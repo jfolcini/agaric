@@ -149,7 +149,7 @@ fn op_task(op_type: &str, payload: &str) -> MaterializeTask {
 /// `child_block_count` and `inbound_link_count` — mirroring production's
 /// background dispatch after the foreground apply.
 async fn run_op(pool: &SqlitePool, task: MaterializeTask, link_block_ids: &[&str]) {
-    // #2042: delete / restore / purge defer the page-wide pages_cache count
+    // Delete / restore / purge defer the page-wide pages_cache count
     // recompute to the background `RebuildPagesCacheCounts` task (production
     // enqueues it via the lifecycle rebuild set). Capture whether this is a
     // cohort lifecycle op before the FG handler consumes the borrow.
@@ -177,7 +177,7 @@ async fn run_op(pool: &SqlitePool, task: MaterializeTask, link_block_ids: &[&str
         .await
         .unwrap();
     }
-    // #2042: drive the deferred page-wide count recompute for cohort lifecycle
+    // Drive the deferred page-wide count recompute for cohort lifecycle
     // ops so the parity assertions see canonical counts (matching production
     // after the background queue drains). Idempotent full-table recompute.
     if is_lifecycle {
@@ -289,7 +289,7 @@ async fn delete_restore_updates_child_count() {
     assert_eq!(child, 1, "child_block_count must return to 1");
 }
 
-/// #2042 — a cohort op must DEFER its page-wide count recompute, not run it
+/// A cohort op must DEFER its page-wide count recompute, not run it
 /// in this transaction.
 ///
 /// `maintain_pages_cache_counts_after_op`'s [`PreOpState::Deferred`] arm adds
@@ -340,7 +340,7 @@ async fn cohort_ops_defer_the_count_recompute_2042() {
     );
 }
 
-/// #5423 — an edit does not recompute its own page's counts. It moves no block
+/// An edit does not recompute its own page's counts. It moves no block
 /// into or out of the page, and the page's inbound count skips sources on the
 /// page itself, so that recompute could only re-derive the stored values; the
 /// edits in the parity tests around this one pin that the counts stay right
@@ -596,7 +596,7 @@ async fn same_page_edge_excluded_from_inbound_count() {
     assert_parity(&pool, "after cross-page edge").await;
 }
 
-/// #1548 — the per-op `inbound_link_count` must be correct SYNCHRONOUSLY,
+/// The per-op `inbound_link_count` must be correct SYNCHRONOUSLY,
 /// i.e. immediately after the foreground `ApplyOp` for a link-adding /
 /// link-removing edit, WITHOUT waiting for the background
 /// `ReindexBlockLinks` task. Before the fix the foreground recompute joined
@@ -792,7 +792,7 @@ async fn cross_page_move_refreshes_both_page_counts() {
 }
 
 // ---------------------------------------------------------------------------
-// #5371 — `pages_cache.{title_sort_key,last_edited_ms}` parity
+// `pages_cache.{title_sort_key,last_edited_ms}` parity
 // ---------------------------------------------------------------------------
 
 /// Every row's `title_sort_key` is the key of its title, and its
@@ -861,7 +861,7 @@ fn edit(block_id: &str, to_text: &str) -> OpPayload {
     })
 }
 
-/// #5371 — the single-op `ApplyOp` path: a child's edit or delete moves its
+/// The single-op `ApplyOp` path: a child's edit or delete moves its
 /// page to the op's time and leaves other pages alone; a retitle re-keys the
 /// page once `RebuildPagesCache` runs.
 #[tokio::test]
@@ -917,7 +917,7 @@ async fn sort_keys_follow_single_ops_5371() {
     assert_sort_key_parity(&pool, "after retitle").await;
 }
 
-/// #5371 — the `BatchApplyOps` path raises every page the batch touched to
+/// The `BatchApplyOps` path raises every page the batch touched to
 /// its own newest op.
 #[tokio::test]
 async fn sort_keys_follow_a_batch_5371() {
@@ -954,7 +954,7 @@ async fn sort_keys_follow_a_batch_5371() {
     assert_sort_key_parity(&pool, "after batch").await;
 }
 
-/// #5371 — a move between pages moves the destination up; the source keeps
+/// A move between pages moves the destination up; the source keeps
 /// the credit its earlier ops gave it.
 #[tokio::test]
 async fn a_cross_page_move_raises_the_destination_only_5371() {
@@ -992,7 +992,7 @@ async fn a_cross_page_move_raises_the_destination_only_5371() {
     assert_sort_key_parity(&pool, "after cross-page move").await;
 }
 
-/// #5371 — a page created through `ApplyOp` carries its title key from the
+/// A page created through `ApplyOp` carries its title key from the
 /// create itself: no `RebuildPagesCache` runs before the read.
 #[tokio::test]
 async fn a_page_create_writes_its_title_key_without_a_rebuild_5371() {
@@ -1026,7 +1026,7 @@ async fn a_page_create_writes_its_title_key_without_a_rebuild_5371() {
 }
 
 // ---------------------------------------------------------------------------
-// #5371 — `pages_cache.space_id` parity
+// `pages_cache.space_id` parity
 // ---------------------------------------------------------------------------
 
 const SP_SPACE_A: &str = "01ARZ3NDEKTSV4RRFFQ69G5371";
@@ -1099,7 +1099,7 @@ fn create_page(block_id: &str, title: &str) -> OpPayload {
     })
 }
 
-/// #5371 — a page's cache row follows its space in the transaction that
+/// A page's cache row follows its space in the transaction that
 /// moves the page: born with the page's space, moved by each `space` op,
 /// cleared with it. No `RebuildPagesCache` runs between an op and its
 /// assertion, so each one sees the in-transaction write alone.
@@ -1151,7 +1151,7 @@ async fn space_id_follows_the_page_through_its_space_ops_5371() {
     assert_space_parity(&pool, "after the clear").await;
 }
 
-/// #5371 — the two other writers: a page row born where the page already has
+/// The two other writers: a page row born where the page already has
 /// a space (a create re-applied after a reset wiped the cache) copies it,
 /// and the page-row rebuild repairs a row any other path left behind.
 #[tokio::test]
@@ -1193,7 +1193,7 @@ async fn space_id_is_born_from_the_page_and_repaired_by_the_rebuild_5371() {
     assert_space_parity(&pool, "after the rebuild").await;
 }
 
-/// #5371 — a `RestoreBlock` the materializer applies (a peer's, or a replay)
+/// A `RestoreBlock` the materializer applies (a peer's, or a replay)
 /// gives the page back the cache row the rebuild swept while it sat in the
 /// trash, in the op's own transaction: the Pages list reads its rows from the
 /// cache. The row is born as the rebuild births one, the restore its newest op.
@@ -1243,8 +1243,8 @@ async fn a_restore_gives_the_page_back_its_swept_row_5371() {
     );
 }
 
-/// #5371 — a `MoveBlock` that carries a nested page out of its deleted parent
-/// (the concurrent delete-vs-move merge, #4204) un-sweeps it, and the page
+/// A `MoveBlock` that carries a nested page out of its deleted parent
+/// (the concurrent delete-vs-move merge) un-sweeps it, and the page
 /// gets back the cache row the rebuild swept, in the op's own transaction.
 /// The parent it left stays trashed and off the list.
 #[tokio::test]

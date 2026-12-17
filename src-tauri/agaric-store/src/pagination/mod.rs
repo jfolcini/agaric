@@ -114,7 +114,7 @@ const CURRENT_CURSOR_VERSION: u8 = 1;
 
 /// Separator used when a keyset needs to pack two String components into the
 /// single [`Cursor::id`] slot — currently only `list_projected_agenda`'s
-/// `(block_id, source)` tiebreaker pair (#3206; see
+/// `(block_id, source)` tiebreaker pair (see
 /// [`Cursor::for_projected_agenda`]).
 ///
 /// ASCII UNIT SEPARATOR (0x1F) is a control character, so it occurs in
@@ -732,7 +732,7 @@ impl Cursor {
     /// `page_title` (NULL last) then `page_id`. `id` carries the source
     /// `page_id`; the `deleted_at` slot reuses its String carrier to stash
     /// the group's `page_title` (`None` ⇒ a title-less group, which sorts
-    /// last). #625 — resuming on `(title, page_id) > cursor` rather than an
+    /// last). Resuming on `(title, page_id) > cursor` rather than an
     /// equality `skip_while` lets pagination continue from the next-greater
     /// group when the cursor's own group has vanished between page requests.
     #[must_use]
@@ -762,7 +762,7 @@ impl Cursor {
     }
 
     /// Cursor keyed on `(projected_date, block_id, source)` — used by
-    /// `list_projected_agenda` (#3206).
+    /// `list_projected_agenda`.
     ///
     /// `projected_agenda_cache`'s primary key is
     /// `(block_id, projected_date, source)`, so `(projected_date, block_id)`

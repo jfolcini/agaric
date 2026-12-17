@@ -1,4 +1,4 @@
-//! Repair 6 (#5608) — attachment rows written before attachments were in the
+//! Repair 6 — attachment rows written before attachments were in the
 //! engine.
 //!
 //! An `attachments` row written before #5608 has its `AddAttachment` op but no

@@ -1,4 +1,4 @@
-//! #6277 G5 — a file whose title names a page with blocks merges into that
+//! A file whose title names a page with blocks merges into that
 //! page as an Edit as Markdown save writes its buffer (decision 7).
 
 use crate::prelude::*;
@@ -220,7 +220,7 @@ async fn an_oversize_merge_is_refused_by_the_op_cap() {
 }
 
 /// A Logseq file, a folder's note and a note with files each merge into the
-/// page of its title (#6277 G5).
+/// page of its title.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_logseq_file_a_folder_note_and_a_note_with_files_merge() {
     let (pool, dir) = test_pool().await;
@@ -630,7 +630,7 @@ async fn import_note(
     result
 }
 
-/// Red (#6277 G5): a page's own export re-imported as a lone file merges
+/// Red: a page's own export re-imported as a lone file merges
 /// into it unchanged, its template flag, done date and files included.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reimporting_a_template_pages_export_leaves_it_as_it_was() {
@@ -686,7 +686,7 @@ async fn a_merged_file_changes_the_template_flag_only_when_it_says_so() {
     mat.shutdown();
 }
 
-/// Red (#6277 G5): a page's own export re-imported as a lone file merges into
+/// Red: a page's own export re-imported as a lone file merges into
 /// it unchanged when the page holds files, whose `attachments:` front matter
 /// and `attachments::` lines a save reads as the app's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -712,7 +712,7 @@ async fn reimporting_the_export_of_a_page_with_files_leaves_it_as_it_was() {
     mat.shutdown();
 }
 
-/// Red (#6277 G5): an export's note folder-imported back into its space, its
+/// Red: an export's note folder-imported back into its space, its
 /// files beside it, merges into its page unchanged: the same block ids, the
 /// same attachments and no new file, the template flag kept.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -736,7 +736,7 @@ async fn reimporting_an_export_folder_into_its_space_leaves_it_as_it_was() {
     mat.shutdown();
 }
 
-/// Red (#6277 G5): an export's note edited elsewhere and folder-imported back
+/// Red: an export's note edited elsewhere and folder-imported back
 /// updates its page in place, its files kept on their blocks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reimporting_an_edited_export_folder_updates_its_page_in_place() {
@@ -766,7 +766,7 @@ async fn reimporting_an_edited_export_folder_updates_its_page_in_place() {
     mat.shutdown();
 }
 
-/// Red (#6277 G5): a file an export's `attachments::` line gains elsewhere is
+/// Red: a file an export's `attachments::` line gains elsewhere is
 /// attached to that block when the folder is imported back, the block keeping
 /// its id and its text.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -844,7 +844,7 @@ async fn an_attachments_line_under_a_new_block_attaches_only_its_new_file_to_it(
     mat.shutdown();
 }
 
-/// Red (#6277 G5): an export merged into another page of its title, its
+/// Red: an export merged into another page of its title, its
 /// anchors naming the blocks of the page it was exported from, attaches its
 /// files to the page it merges into and leaves the other page's as they are.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -875,7 +875,7 @@ async fn an_export_merged_into_another_page_of_its_title_attaches_its_files_ther
     mat.shutdown();
 }
 
-/// Red (#6277 G5): an export of one space merged into another space's page of
+/// Red: an export of one space merged into another space's page of
 /// its title attaches its files there, the first space's blocks unchanged.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_export_merged_into_another_spaces_page_attaches_its_files_there() {
@@ -953,7 +953,7 @@ async fn assert_files_came_to(pool: &SqlitePool, page: &str, before: &[(String, 
     );
 }
 
-/// Red (#6277 G5): a file with an Obsidian `^name` marker and a link to it,
+/// Red: a file with an Obsidian `^name` marker and a link to it,
 /// imported twice, leaves its page as the first import wrote it: the marker
 /// out of the text and the link a ref to its block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -977,7 +977,7 @@ async fn a_file_with_an_obsidian_anchor_reimports_unchanged() {
     mat.shutdown();
 }
 
-/// Red (#6277 G5): a merged file's `^name` marker on a new block leaves its
+/// Red: a merged file's `^name` marker on a new block leaves its
 /// text, and the file's links to it become refs to that block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_merged_files_obsidian_anchor_on_a_new_block_is_its_ref() {
@@ -1102,7 +1102,7 @@ const LOGSEQ_NOTES: &str = concat!(
     "- last\n",
 );
 
-/// Red (#6277 G5): a Logseq file imported twice leaves one page as the first
+/// Red: a Logseq file imported twice leaves one page as the first
 /// import wrote it, appending no op, and reports the block its `collapsed::`
 /// folds again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1164,7 +1164,7 @@ async fn a_logseq_file_imported_twice_leaves_its_page_as_it_was() {
     mat.shutdown();
 }
 
-/// Red (#6277 G5): an edited Logseq file updates its page in place, the
+/// Red: an edited Logseq file updates its page in place, the
 /// blocks it did not change keeping their ids.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_edited_logseq_file_updates_its_page_in_place() {
@@ -1197,7 +1197,7 @@ async fn an_edited_logseq_file_updates_its_page_in_place() {
     mat.shutdown();
 }
 
-/// Red (#6277 G5): an Org file imported twice leaves one page as the first
+/// Red: an Org file imported twice leaves one page as the first
 /// import wrote it, appending no op: TODO keywords with a priority, planning
 /// dates, a `:PROPERTIES:` drawer with an `:ID:` an `id:` link names and a
 /// typed value, a headline tag, nested headlines and a done headline.

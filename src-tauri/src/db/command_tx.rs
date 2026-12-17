@@ -50,7 +50,7 @@ fn record_write_step(step: WriteStep) {
 /// `blocks.space_id` column.
 ///
 /// A read checks on the reader pool; a write checks inside its own
-/// transaction (#5402): a single-op tool through `with_space_guard`, and
+/// transaction: a single-op tool through `with_space_guard`, and
 /// `batch` per op on the batch's connection.
 ///
 /// # Returns
@@ -74,7 +74,7 @@ where
 {
     #[cfg(test)]
     record_write_step(WriteStep::SpaceCheck);
-    // #1666: the compile-time-checked `query_scalar!` macro is used so a
+    // The compile-time-checked `query_scalar!` macro is used so a
     // future `blocks.space_id` / `blocks.page_id` schema change breaks
     // the build here rather than silently altering this security guard.
     // The three-state distinction the LEFT JOIN needs — no row vs.
@@ -85,7 +85,7 @@ where
     // one-row, indexed (the PK on `blocks.id` for both the input lookup
     // and the page self-join), no scan.
     let row: Option<Option<String>> = sqlx::query_scalar!(
-        // #533: prefer the block's own `space_id`, falling back to its
+        // Prefer the block's own `space_id`, falling back to its
         // (live) owning page — mirrors `resolve_block_space` exactly,
         // including the `pg.deleted_at IS NULL` guard so a soft-deleted
         // owning page doesn't authorize a write via its retained space.
@@ -120,7 +120,7 @@ where
     }
 }
 
-/// The blocks a write tool targets and the space they must be in (#5402).
+/// The blocks a write tool targets and the space they must be in.
 pub(crate) struct SpaceGuard {
     pub(crate) space_id: String,
     pub(crate) block_ids: Vec<String>,
@@ -136,7 +136,7 @@ tokio::task_local! {
 /// Run `work`, the placement and repairs that follow an inbound sync session,
 /// with its commits not counted as local edits.
 ///
-/// A local edit asks the sync scheduler for a round (#6551). Work a session
+/// A local edit asks the sync scheduler for a round. Work a session
 /// itself set off must not: if a repair on one device ever undid the other's,
 /// each round would start the next and the pair would never go quiet. What it
 /// writes still reaches the peer on the next pull.
@@ -261,7 +261,7 @@ enum PendingDispatch {
         record: Arc<agaric_store::op_log::OpRecord>,
         block_type: String,
     },
-    /// #2700: `move_block` dispatch with a proven `same_page` hint. When
+    /// `move_block` dispatch with a proven `same_page` hint. When
     /// `same_page` is `true` (a same-parent reorder or same-page indent, proven
     /// at the command site by comparing the moved block's `page_id`
     /// before/after the in-tx rederive) the materializer skips the three
@@ -344,7 +344,7 @@ pub struct CommandTx {
     /// named by the [`Drop`] debug-assert below so a leaked
     /// post-commit dispatch can be traced back to its originating command.
     label: &'static str,
-    /// #2604 — engine-rollback handle for the LOCAL command path. `Some` when
+    /// Engine-rollback handle for the LOCAL command path. `Some` when
     /// this tx was opened via [`arm_engine_rollback`](Self::arm_engine_rollback):
     /// it holds the `LoroState` whose per-tx [`RevertLog`] was armed, so the
     /// engine mutations this command applies in place can be rewound if the tx
@@ -370,7 +370,7 @@ impl CommandTx {
     /// filtered per-command in the tracing output.
     ///
     /// Inside an MCP write tool's `with_space_guard`, the tool's space check
-    /// runs here, in this transaction (#5402).
+    /// runs here, in this transaction.
     pub async fn begin_immediate(pool: &SqlitePool, label: &'static str) -> Result<Self, AppError> {
         let mut inner = begin_immediate_logged(pool, label).await?;
         #[cfg(test)]
@@ -387,7 +387,7 @@ impl CommandTx {
         })
     }
 
-    /// #2604 — arm rollback-safe engine apply for this tx (the LOCAL command
+    /// Arm rollback-safe engine apply for this tx (the LOCAL command
     /// path). Call once, right after opening the tx and BEFORE the first engine
     /// mutation, on any command that applies ops in place via
     /// `apply_op_projected(.., advance_cursor=false)` or a direct
@@ -540,7 +540,7 @@ impl CommandTx {
         });
     }
 
-    /// #2700: queue a LOCAL `move_block` op with a proven `same_page` hint for
+    /// Queue a LOCAL `move_block` op with a proven `same_page` hint for
     /// post-commit dispatch.
     ///
     /// `commit_and_dispatch` hands the hint to
@@ -589,11 +589,11 @@ impl CommandTx {
     /// issue #1316.)
     ///
     /// Before committing, raises `pages_cache.last_edited_ms` for the pages
-    /// the queued ops touched, dispatched or not (#5371). Every local command
+    /// the queued ops touched, dispatched or not. Every local command
     /// commits its ops here, undo and attachment ops included, so this is the
     /// one place the LOCAL path keeps "Last edited" fresh; an error rolls the
     /// command back. When the queued ops remove an alias or purge a block, it
-    /// also hands each alias no row holds to its next claimant (#6229).
+    /// also hands each alias no row holds to its next claimant.
     ///
     /// A commit that wrote ops is a local edit, and runs the materializer's
     /// [`on_local_commit`](crate::materializer::Materializer::on_local_commit)
@@ -680,10 +680,10 @@ impl CommandTx {
         Ok(())
     }
 
-    /// Commit the transaction with the deltas of its engine writes (#6521).
+    /// Commit the transaction with the deltas of its engine writes.
     ///
     /// The engine-rollback checkpoints are detached WHILE the write lock is
-    /// still held (#2604), and each engine's update since its checkpoint is
+    /// still held, and each engine's update since its checkpoint is
     /// saved in `loro_doc_delta` on this transaction. A failed save or commit
     /// rolls the transaction back and rewinds the in-place engine apply, so the
     /// engine never stays ahead of SQL; on success the ops stay.
@@ -706,7 +706,7 @@ impl CommandTx {
     /// committing, but surfaces any rollback error to the caller.
     pub async fn rollback(mut self) -> Result<(), sqlx::Error> {
         self.pending.clear();
-        // #2604 — explicit abort: rewind any in-place engine apply to its pre-tx
+        // Explicit abort: rewind any in-place engine apply to its pre-tx
         // checkpoints (no-op when this tx was not rollback-armed).
         if let Some(state) = self.revert.take() {
             state.revert.detach().revert();
@@ -763,7 +763,7 @@ impl Drop for CommandTx {
     /// with `pending` populated *by design* — the transaction rolls back
     /// and the queue is correctly discarded. Such a drop has
     /// `committed == false`, so it does not (and must not) trip the assert.
-    /// A `tracing::debug!` (issue #1316) now records that legitimate
+    /// A `tracing::debug!` now records that legitimate
     /// rollback-with-pending drop so the path is observable in dev logs.
     fn drop(&mut self) {
         assert!(
@@ -772,7 +772,7 @@ impl Drop for CommandTx {
             self.label,
             self.pending.len(),
         );
-        // #1316: dev-time observability for the LEGITIMATE counterpart of the
+        // Dev-time observability for the LEGITIMATE counterpart of the
         // assert above. When an enqueue-then-`await?`-then-`commit_and_dispatch`
         // command returns `Err` before committing, the `?` drops the
         // `CommandTx` with `committed == false && !pending.is_empty()` on
@@ -787,7 +787,7 @@ impl Drop for CommandTx {
                 "CommandTx rolled back (dropped uncommitted) with pending dispatches — discarding by design"
             );
         }
-        // #2604 — engine-rollback panic/early-return net. The three finalizers
+        // Engine-rollback panic/early-return net. The three finalizers
         // (`commit_and_dispatch` / `commit_without_dispatch` / `rollback`) all
         // `take()` `self.revert` before their work, so reaching `Drop` with it
         // still `Some` means the tx is aborting WITHOUT a finalizer — a
@@ -828,7 +828,7 @@ impl std::ops::DerefMut for CommandTx {
 
 #[cfg(test)]
 mod tests {
-    //! Drop-time debug-assert coverage (issue #654).
+    //! Drop-time debug-assert coverage.
     //!
     //! These tests live in `command_tx.rs` rather than the `db::tests`
     //! block because they need to reach the module-private `committed` /
@@ -918,7 +918,7 @@ mod tests {
         // No panic on drop ⇒ test passes.
     }
 
-    /// #6551: a commit that wrote ops is a local edit and runs the hook once,
+    /// A commit that wrote ops is a local edit and runs the hook once,
     /// dispatched or not. A commit that wrote none does not, and neither does
     /// one made by the work that follows a sync session.
     #[tokio::test]
@@ -962,7 +962,7 @@ mod tests {
         );
     }
 
-    /// #1316: the LEGITIMATE rollback-with-pending path. A `CommandTx` that
+    /// The LEGITIMATE rollback-with-pending path. A `CommandTx` that
     /// enqueues a dispatch and is then dropped WITHOUT committing (the
     /// enqueue-then-`await?`-then-commit `Err` shape) must drop cleanly —
     /// `committed == false`, so the Drop assert does not fire, the inner

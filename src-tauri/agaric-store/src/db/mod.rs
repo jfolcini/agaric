@@ -130,7 +130,7 @@ pub fn distinct_now_ms() {
 /// (or a backward NTP step) collide on `deleted_at`, which makes a
 /// separately-deleted nested subtree structurally indistinguishable from the
 /// outer cohort. Restoring the outer cohort then over-restores the inner,
-/// independently-deleted subtree (#1549).
+/// independently-deleted subtree.
 ///
 /// This accessor returns `max(now_ms(), last + 1)` under a compare-and-swap
 /// loop, so successive calls are **strictly increasing within a process**
@@ -232,8 +232,8 @@ pub async fn search_pool_acquire_logged(
 /// A `BEGIN IMMEDIATE` transaction and its holder's turn at the writer.
 ///
 /// SQLite gives its write lock to whichever connection polls first, so a
-/// writer that begins again at once starved another until the busy timeout
-/// (#6567). Writers queue for a turn in arrival order instead, and the turn
+/// writer that begins again at once starved another until the busy timeout.
+/// Writers queue for a turn in arrival order instead, and the turn
 /// ends when the transaction commits, rolls back or is dropped. Holding one
 /// while waiting for another to begin never ends.
 ///
@@ -344,7 +344,7 @@ pub struct ReadPool(pub SqlitePool);
 
 /// Per-connection page-cache pragma value (negative = KB).
 ///
-/// #420 — SQLite's page cache is **per-connection** heap, not shared. With up
+/// SQLite's page cache is **per-connection** heap, not shared. With up
 /// to 6 pooled connections (2 write + 4 read) the desktop 64 MB cache can peak
 /// near 384 MB, which risks an Android OOM-kill (the app does not request
 /// `largeHeap`). Mobile therefore uses a much smaller per-connection cache and
@@ -357,7 +357,7 @@ pub const CACHE_SIZE_PRAGMA: &str = "-65536"; // 64 MB / connection
 
 /// Memory-mapped read-region pragma value (bytes).
 ///
-/// #420 — the mmap region is clean, file-backed, shared address space (much
+/// The mmap region is clean, file-backed, shared address space (much
 /// cheaper than the page cache), but on a memory-constrained Android device a
 /// 256 MB mapping is still worth trimming. Desktop keeps 256 MB; mobile uses
 /// 64 MB.
@@ -383,11 +383,11 @@ pub fn base_connect_options(db_path: &Path) -> SqliteConnectOptions {
         .pragma("journal_size_limit", "52428800") // 50 MB WAL size cap
         // Page cache (negative value = KB per SQLite docs). Default 2000 pages
         // (~8 MB) thrashes on 100k+ block databases. Per-connection heap, so
-        // platform-gated to avoid Android OOM-kill — see CACHE_SIZE_PRAGMA (#420).
+        // platform-gated to avoid Android OOM-kill — see CACHE_SIZE_PRAGMA.
         .pragma("cache_size", CACHE_SIZE_PRAGMA)
         // Memory-mapped read region. Default is 0 (disabled). Cuts hot-query
         // latency 2-10x on multi-hundred-MB DBs. Platform-gated — see
-        // MMAP_SIZE_PRAGMA (#420).
+        // MMAP_SIZE_PRAGMA.
         .pragma("mmap_size", MMAP_SIZE_PRAGMA)
         // Keep temp B-trees in RAM during large sorts/distinct/groupby
         // instead of spilling to disk. Default is FILE.
@@ -405,7 +405,7 @@ pub fn base_connect_options(db_path: &Path) -> SqliteConnectOptions {
 /// `agaric-engine`'s loro `projection` writer route column-backed properties
 /// through this single helper.
 pub fn reserved_key_blocks_column(key: &str) -> Option<&'static str> {
-    // #589: membership is decided by the single source of truth
+    // Membership is decided by the single source of truth
     // (`op::COLUMN_BACKED_PROPERTY_KEYS`); this function only adds the
     // per-key column-name mapping. The four `RESERVED_PROPERTY_KEYS` map to
     // same-named `blocks` columns; `space` maps to `space_id`.

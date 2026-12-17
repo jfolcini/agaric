@@ -1,16 +1,16 @@
-//! Fuzz target (#2590): the Markdown parsers over arbitrary text.
+//! Fuzz target: the Markdown parsers over arbitrary text.
 //!
 //! The Markdown/Obsidian importer parses fully arbitrary user files — a picked
 //! vault folder, an Obsidian export, or ENEX/JEX notes composed into Markdown
-//! by the frontend importers (#1282). `parse_markdown_file`, which reads them
-//! (#6277 decision 1), and `parse_logseq_markdown`, which reads a Logseq graph
+//! by the frontend importers. `parse_markdown_file`, which reads them,
+//! and `parse_logseq_markdown`, which reads a Logseq graph
 //! or an Org file, are therefore raw-input boundaries: they must never panic,
 //! hang, or OOM on any input; each either produces blocks or records a soft
 //! warning. So are the other
-//! readings of the same grammar (#5160): in the Document dialect (#5691),
+//! readings of the same grammar: in the Document dialect,
 //! `parse_document_outline` and `parse_document_text` run on every Edit as
-//! Markdown save, and `parse_pasted_text`, which reads the Document dialect too
-//! (#6190), on every plain-text paste, each on raw user text through its own
+//! Markdown save, and `parse_pasted_text`, which reads the Document dialect too,
+//! on every plain-text paste, each on raw user text through its own
 //! paths. The structured proptest in
 //! `import/parse_proptest.rs` generates VALID-ish Markdown shapes; libFuzzer's coverage-guided
 //! mutation is the right tool for the truncated/garbage boundary.

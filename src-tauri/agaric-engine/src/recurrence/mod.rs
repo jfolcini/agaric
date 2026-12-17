@@ -19,7 +19,7 @@ pub mod compute;
 pub mod parser;
 
 pub use compute::{RecurrenceOutcome, build_recurrence_sibling_in_tx};
-// (#3647) `validate_repeat_rule` is the write-time gate the app crate's
+// `validate_repeat_rule` is the write-time gate the app crate's
 // `set_property_inner` calls; `REPEAT_RULE_HELP` is the accepted-vocabulary
 // blurb its message embeds (also re-used by the mock-parity test).
 pub use parser::{REPEAT_RULE_HELP, shift_date, validate_repeat_rule};
@@ -342,7 +342,7 @@ mod tests {
         );
     }
 
-    /// #3281: a MALFORMED interval under the `++` prefix must stay on the
+    /// A MALFORMED interval under the `++` prefix must stay on the
     /// `Ok(None)` channel like the other two prefix arms, not masquerade as
     /// an arithmetic overflow.
     ///
@@ -366,7 +366,7 @@ mod tests {
         }
     }
 
-    /// #3281: a GENUINE single-step date overflow under `++` must still be a
+    /// A GENUINE single-step date overflow under `++` must still be a
     /// hard `Err`, and so must the 10 000-iteration safety cap. Fixing the
     /// parse-error channel must not silence either.
     #[test]
@@ -387,7 +387,7 @@ mod tests {
         );
     }
 
-    /// #3281: `yearly` is advertised by the UI vocabulary — the
+    /// `yearly` is advertised by the UI vocabulary — the
     /// `/repeat-yearly` slash command (src/lib/slash-commands.ts) writes the
     /// bare string `yearly` into the `repeat` property, and `repeat.yearly`
     /// is a first-class i18n label — but `shift_date_once` had no `yearly`
@@ -428,7 +428,7 @@ mod tests {
 
     #[test]
     fn monthly_clamp_is_sticky_three_step_chain() {
-        // #679: the month-end clamp is INTENTIONALLY sticky (Org-mode
+        // The month-end clamp is INTENTIONALLY sticky (Org-mode
         // in-place shift). Each recurrence step shifts the PREVIOUS shifted
         // date — not the series origin — so once Jan-31 clamps to Feb-28 the
         // day-of-month is never restored to 31. This test pins the full

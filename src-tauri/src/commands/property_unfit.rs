@@ -1,10 +1,10 @@
-//! A key's values that don't fit its definition (#6206): counted, listed,
+//! A key's values that don't fit its definition: counted, listed,
 //! removed, converted as the user maps each, moved to another key where they
 //! fit, and added to a select's options.
 //!
 //! A value doesn't fit when its `block_properties` row is not in the column
 //! its key's type takes (`declared_type_admits_shape`), or when it is a
-//! select's text outside the options. Under a key that holds a list (#6741),
+//! select's text outside the options. Under a key that holds a list,
 //! a value fits when it is a list a write of it would be taken as
 //! (`check_property_fields`), so a single value doesn't; under any other key
 //! a list doesn't. `space` and `is_space` are left out,
@@ -521,7 +521,7 @@ pub async fn list_distinct_unfit_property_values_inner(
 
 /// `value` as `key` holds it under `decl`: converted as a type change
 /// converts a value on this device (`coerce_in`: a datetime with no zone is a
-/// local time, #6758), under a key that holds a list each item of
+/// local time), under a key that holds a list each item of
 /// one, then admitted by the check every typed write passes
 /// (`check_property_fields`), which adds a select's options and refuses blank
 /// text. `None` when it doesn't fit: a list fits only a key that holds one,

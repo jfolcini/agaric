@@ -1,4 +1,4 @@
-//! Adopting a folder of notes in place (#6540): a folder the user already
+//! Adopting a folder of notes in place: a folder the user already
 //! keeps Markdown in, imported into a space, becomes that space's mirror
 //! folder without a file being rewritten, moved or added.
 //!
@@ -365,8 +365,8 @@ pub struct FolderFile {
 
 /// Every file of `folder`, sorted by path, as the importer is served it: with
 /// `hidden`, hidden ones too, as a browser folder pick gives them to the
-/// folder import (#7201); without, as the mirror sees the folder before an
-/// adoption (#6540).
+/// folder import; without, as the mirror sees the folder before an
+/// adoption.
 ///
 /// # Errors
 ///

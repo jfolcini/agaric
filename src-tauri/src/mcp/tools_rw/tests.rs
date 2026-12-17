@@ -68,7 +68,7 @@ async fn settle(mat: &Materializer) {
 // -------------------------------------------------------------------
 
 /// The write tools in their order, then every read-only tool in RO's order,
-/// each name once (#5379).
+/// each name once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_tools_advertises_the_rw_tools() {
     let (tools, _mat, _pool, _space, _dir) = mk_tools().await;
@@ -134,7 +134,7 @@ async fn append_block_happy_path() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -184,7 +184,7 @@ async fn append_block_missing_parent_id_returns_not_found() {
     );
 }
 
-/// #1606: the schema declares `position` `minimum: 1`, but serde does not
+/// The schema declares `position` `minimum: 1`, but serde does not
 /// honour JSON-Schema constraints. `position: 0` must now be rejected loudly
 /// with a Validation error (→ -32602) instead of being silently clamped to
 /// the first child.
@@ -200,7 +200,7 @@ async fn append_block_position_zero_rejected() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -221,7 +221,7 @@ async fn append_block_position_zero_rejected() {
     );
 }
 
-/// #1606: a negative `position` (e.g. an LLM agent emitting -5) must also be
+/// A negative `position` (e.g. an LLM agent emitting -5) must also be
 /// rejected loudly rather than clamped, and never reaches the `saturating_sub`
 /// underflow backstop.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -236,7 +236,7 @@ async fn append_block_negative_position_rejected() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -257,7 +257,7 @@ async fn append_block_negative_position_rejected() {
     );
 }
 
-/// #1606: `position: 1` is the smallest valid 1-based position and must still
+/// `position: 1` is the smallest valid 1-based position and must still
 /// succeed, mapping to index 0 (the first child).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn append_block_position_one_maps_to_first_child() {
@@ -271,7 +271,7 @@ async fn append_block_position_one_maps_to_first_child() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -291,7 +291,7 @@ async fn append_block_position_one_maps_to_first_child() {
 }
 
 // -------------------------------------------------------------------
-// append_markdown (#5376)
+// append_markdown
 // -------------------------------------------------------------------
 
 /// The live children of `parent`, as their content, in order.
@@ -328,7 +328,7 @@ async fn append_markdown_lands_the_outline_at_its_position() {
             "append_markdown",
             json!({
                 "parent_id": page.to_lowercase(),
-                // A heading owns what is indented under it, as a paste reads it (#6190).
+                // A heading owns what is indented under it, as a paste reads it.
                 "markdown": "# Head\n\n  - item\n",
                 "position": 1,
                 "space_id": space,
@@ -398,7 +398,7 @@ async fn append_markdown_keeps_an_attachments_line_as_text() {
     assert_eq!(stored, 0);
 }
 
-/// #6277 D2 — Obsidian Tasks signifiers at the end of a task line are its
+/// Obsidian Tasks signifiers at the end of a task line are its
 /// fields: a done task's `✅` date is its `completed_at`, not the day of the
 /// append, and one that cannot be read stays text, named in the warnings.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -565,7 +565,7 @@ async fn update_block_content_happy_path() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -645,7 +645,7 @@ async fn mk_in_space_content_block(
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -688,7 +688,7 @@ async fn set_property_happy_path() {
     assert_eq!(result["id"], block.id.as_str());
 }
 
-/// #6758 — a datetime key takes a date and time as the agent wrote it, alone,
+/// A datetime key takes a date and time as the agent wrote it, alone,
 /// in a batch and item for item in a list, and holds it in its stored form;
 /// a day is refused, and a date key still takes only a day.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -786,7 +786,7 @@ async fn set_property_reads_a_datetime_keys_value_6758() {
     );
 }
 
-/// #6741 — a key whose definition holds several values takes `value_list`,
+/// A key whose definition holds several values takes `value_list`,
 /// alone and in a batch, a ref item by its page's title; the read tools show
 /// the list; any other key refuses one, and a list beside a single value is
 /// two values.
@@ -1073,7 +1073,7 @@ async fn set_property_error_message_slots_match_schema_697() {
     }
 }
 
-/// #697: providing value_bool alongside another slot still trips the
+/// Providing value_bool alongside another slot still trips the
 /// exactly-one invariant (value_bool participates in the count).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_property_value_bool_counts_toward_exactly_one_697() {
@@ -1099,10 +1099,10 @@ async fn set_property_value_bool_counts_toward_exactly_one_697() {
 }
 
 // -------------------------------------------------------------------
-// #699 — value_text size cap at the MCP boundary
+// Value_text size cap at the MCP boundary
 // -------------------------------------------------------------------
 
-/// #699: value_text larger than MAX_CONTENT_LENGTH (the cap the IPC
+/// Value_text larger than MAX_CONTENT_LENGTH (the cap the IPC
 /// layer enforces on block content) is rejected with a Validation
 /// error naming the cap, BEFORE any DB work.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1255,7 +1255,7 @@ async fn add_tag_non_tag_target_is_invalid_operation() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -1492,7 +1492,7 @@ async fn delete_block_is_reversible_via_restore() {
 }
 
 // -------------------------------------------------------------------
-// #2728 — list_spaces on the RW registry (RW-only space discovery)
+// List_spaces on the RW registry (RW-only space discovery)
 // -------------------------------------------------------------------
 
 /// #2728 happy path: `list_spaces` dispatched through the RW registry
@@ -1601,7 +1601,7 @@ async fn append_block_stamps_origin_agent_in_op_log() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -1688,7 +1688,7 @@ async fn append_block_populates_last_append_inside_scope() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -1764,7 +1764,7 @@ async fn concurrent_rw_clients_serialize_correctly() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -1971,7 +1971,7 @@ async fn append_block_cross_space_rejected() {
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(&space_b)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -2046,7 +2046,7 @@ async fn set_property_cross_space_rejected() {
     );
 }
 
-/// #3301 — `space` is the column-backed space-membership key, not a
+/// `space` is the column-backed space-membership key, not a
 /// content property: `set_property_in_tx_with_declaration` exempts it from
 /// the cross-space ref guard and projects it as
 /// `UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?`, i.e. the
@@ -2092,7 +2092,7 @@ async fn set_property_reserved_space_key_rejected() {
     );
 }
 
-/// #3301 — a malformed `value_ref` used to be stored verbatim. The
+/// A malformed `value_ref` used to be stored verbatim. The
 /// cross-space guard tolerates a target that resolves to no space, so
 /// `set_property` answered Ok and the agent believed it had linked a block
 /// that does not exist. The lowercase arm pins that the strict parse did not
@@ -2202,7 +2202,7 @@ async fn delete_block_cross_space_rejected() {
 }
 
 // ===================================================================
-// #2505 — view-change event emission (blocks:changed /
+// View-change event emission (blocks:changed /
 // block:properties-changed). Every RW tool must propagate its committed
 // write to open views, not just to the mcp:activity feed. These tests
 // inject a RecordingViewChangeEmitter and assert the emitted payloads.
@@ -2248,7 +2248,7 @@ async fn mk_page(pool: &SqlitePool, mat: &Materializer, space: &str, title: &str
         None,
         Some(1),
         &SpaceScope::Active(SpaceId::from_trusted(space)),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -2279,7 +2279,7 @@ async fn append_block_emits_blocks_changed_for_owning_page() {
         vec![vec![page_id]],
         "append_block must emit blocks:changed with the owning page id",
     );
-    // #6541 — the agent's op is a page op the positional undo numbers.
+    // The agent's op is a page op the positional undo numbers.
     assert_eq!(emitter.local_ops_appended(), vec![true]);
     // Content-only write emits no property-changed event.
     assert!(emitter.property_changed().is_empty());
@@ -2482,7 +2482,7 @@ async fn set_property_emits_blocks_changed_and_property_changed() {
 }
 
 // -------------------------------------------------------------------
-// move_page_to_space / create_tag / delete_property (#5378)
+// move_page_to_space / create_tag / delete_property
 // -------------------------------------------------------------------
 
 async fn space_of(pool: &SqlitePool, block_id: &str) -> Option<String> {
@@ -2605,7 +2605,7 @@ async fn move_page_to_space_target_not_a_live_space_rejected() {
     );
 }
 
-/// #6099 — a page whose title the target space holds stays put, and the agent
+/// A page whose title the target space holds stays put, and the agent
 /// is told the clash in the words a rename gets.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_page_to_space_onto_a_taken_title_rejected() {
@@ -2755,7 +2755,7 @@ async fn create_tag_creates_in_space_and_reuses_the_name() {
         tag_id.as_str(),
         "the space's tag is returned, not a second one"
     );
-    // #6049 — a tag is on no page, so each call names the tag itself: the
+    // A tag is on no page, so each call names the tag itself: the
     // empty set would reload every open page.
     assert_eq!(
         emitter.blocks_changed(),
@@ -3004,7 +3004,7 @@ async fn delete_property_system_managed_key_rejected() {
 }
 
 // -------------------------------------------------------------------
-// undo (#5400) — the happy path, through the op refs a write returns, is
+// undo — the happy path, through the op refs a write returns, is
 // `rmcp_adapter::tests::rw_undo_reverts_an_append_through_its_returned_op_refs_5400`.
 // -------------------------------------------------------------------
 
@@ -3099,7 +3099,7 @@ async fn undo_refuses_a_target_in_another_space_5400() {
 }
 
 // -------------------------------------------------------------------
-// capture (#5396)
+// capture
 // -------------------------------------------------------------------
 
 fn day(s: &str) -> chrono::NaiveDate {
@@ -3334,7 +3334,7 @@ async fn capture_refusals_write_nothing_5396() {
 }
 
 // -------------------------------------------------------------------
-// move_blocks / remove_tag / restore_block (#5399)
+// move_blocks / remove_tag / restore_block
 // -------------------------------------------------------------------
 
 async fn mk_child_of(pool: &SqlitePool, mat: &Materializer, parent: &str, text: &str) -> String {
@@ -3627,7 +3627,7 @@ async fn restore_block_cross_space_rejected_5399() {
 }
 
 // -------------------------------------------------------------------
-// Names in place of ids, and in written content (#5397)
+// Names in place of ids, and in written content
 // -------------------------------------------------------------------
 
 async fn tag_named(pool: &SqlitePool, space: &str, name: &str) -> Vec<String> {
@@ -3666,7 +3666,7 @@ async fn append_block_takes_its_parent_page_by_name_5397() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
     let page = mk_page(&pool, &mat, &space, "Project X").await;
     let dup_a = mk_page(&pool, &mat, &space, "Dup").await;
-    // A create of `DUP` resolves to `Dup` (#6278): the tie sync or old data
+    // A create of `DUP` resolves to `Dup`: the tie sync or old data
     // leaves is seeded below the name check.
     let dup_b = create_block_inner(&pool, DEV, &mat, "page".into(), "DUP".into(), None, None)
         .await
@@ -3687,7 +3687,7 @@ async fn append_block_takes_its_parent_page_by_name_5397() {
     assert_eq!(result["parent_id"], page.as_str());
     assert!(result.get("warnings").is_none(), "no warnings, no key");
 
-    // A tie links its lowest id (#6278), in content as in an argument.
+    // A tie links its lowest id, in content as in an argument.
     let holder = dup_a.as_str().min(dup_b.as_str());
     let result = tools
         .call_tool(
@@ -3769,7 +3769,7 @@ async fn append_block_links_the_names_its_content_writes_5397() {
     assert_eq!(refs, tag, "the tag is attached as an inline ref");
 }
 
-/// #6755 — a `[[Tag/x]]` an agent writes that names no page makes tag `x`
+/// A `[[Tag/x]]` an agent writes that names no page makes tag `x`
 /// and its page, and links that page, as the editor and an import do; the
 /// same link written again links the same page.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3943,7 +3943,7 @@ async fn a_lowercase_ulid_argument_is_still_the_id_5397() {
 }
 
 // -------------------------------------------------------------------
-// One transaction per write (#5402)
+// One transaction per write
 // -------------------------------------------------------------------
 
 /// The write tools that address no existing block, so have no space to check.
@@ -4195,7 +4195,7 @@ async fn list_spaces_answers_while_the_writers_are_busy_5402() {
 }
 
 /// A read tool on RW is RO's handler: the same call returns the same JSON on
-/// both registries (#5379).
+/// both registries.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reads_through_rw_match_ro_5379() {
     let (rw, mat, pool, space, dir) = mk_tools().await;
@@ -4234,7 +4234,7 @@ async fn reads_through_rw_match_ro_5379() {
 }
 
 /// On split pools, a block RW writes is readable through RW's read tools
-/// straight after (#5379).
+/// straight after.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rw_reads_its_own_write_5379() {
     let dir = TempDir::new().unwrap();
@@ -4274,7 +4274,7 @@ async fn rw_reads_its_own_write_5379() {
 
 /// The one read tool that writes: a day `journal_for_date` creates on RW is
 /// created on the writer pool (the reader pool refuses writes), as the agent,
-/// and reaches open views as it does on RO (#5379, #5314).
+/// and reaches open views as it does on RO.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn journal_for_date_on_rw_creates_the_day_as_the_agent_5379() {
     let dir = TempDir::new().unwrap();
@@ -4317,7 +4317,7 @@ async fn journal_for_date_on_rw_creates_the_day_as_the_agent_5379() {
 }
 
 // -------------------------------------------------------------------
-// batch / edit_page_markdown (#5399). That a batch is one activity entry
+// batch / edit_page_markdown. That a batch is one activity entry
 // and one undo is `rmcp_adapter::tests::rw_batch_is_one_activity_entry_and_one_undo_5399`.
 // -------------------------------------------------------------------
 
@@ -4852,7 +4852,7 @@ fn without_anchors(markdown: &str) -> String {
 }
 
 /// What get_page_markdown reads is the page's Document buffer, and sent back
-/// unchanged as its own base it saves as nothing (#6190, #6277 E4).
+/// unchanged as its own base it saves as nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_page_markdown_of_an_unchanged_read_writes_nothing_6190() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
@@ -4884,7 +4884,7 @@ async fn edit_page_markdown_of_an_unchanged_read_writes_nothing_6190() {
 /// A plain code block writes its `^ULID` on a line of its own after the
 /// closing fence, which only the Document dialect reads as that block's
 /// anchor: the save must split the agent's text in that dialect, or the
-/// unchanged block is deleted and created again under a new id (#6190).
+/// unchanged block is deleted and created again under a new id.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_page_markdown_of_an_unchanged_code_block_writes_nothing_6190() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
@@ -4915,7 +4915,7 @@ async fn edit_page_markdown_of_an_unchanged_code_block_writes_nothing_6190() {
 
 /// An unchanged read sent back with CRLF or CR line ends, or opening with a
 /// BOM, as some clients write text, saves as nothing: no block keeps its
-/// ` ^ULID` as text, and the front matter still reads as the page's (#6277 B1).
+/// ` ^ULID` as text, and the front matter still reads as the page's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_page_markdown_of_an_unchanged_crlf_or_bom_read_writes_nothing_6277() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
@@ -4957,7 +4957,7 @@ async fn edit_page_markdown_of_an_unchanged_crlf_or_bom_read_writes_nothing_6277
 
 /// What an agent reads, appended under another page as it is, lands as the
 /// same blocks with the same list kinds, under new ids, and nothing else: the
-/// title is a field of the read, not a line of it (#6190, #6277 E4).
+/// title is a field of the read, not a line of it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_page_markdown_appended_reads_back_as_the_blocks_read_6190() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
@@ -4990,7 +4990,7 @@ async fn get_page_markdown_appended_reads_back_as_the_blocks_read_6190() {
 }
 
 /// A ref to a block of the read page is read as `[[#^ULID]]`, and appended
-/// under another page it is still the ref to that block (#6277 F2).
+/// under another page it is still the ref to that block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_appended_read_keeps_a_ref_to_a_block_of_its_page() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
@@ -5023,8 +5023,7 @@ async fn an_appended_read_keeps_a_ref_to_a_block_of_its_page() {
 }
 
 /// A ref to a heading unique on the read page is read as `[[Title#Heading]]`,
-/// and appended under another page it is still the ref to that heading
-/// (#6277 F4).
+/// and appended under another page it is still the ref to that heading.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_appended_read_keeps_a_ref_to_a_heading_of_its_page() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
@@ -5060,7 +5059,7 @@ async fn an_appended_read_keeps_a_ref_to_a_heading_of_its_page() {
 }
 
 // -------------------------------------------------------------------
-// set_page_aliases (#5378)
+// set_page_aliases
 // -------------------------------------------------------------------
 
 async fn aliases_of(pool: &SqlitePool, page: &str) -> Vec<String> {
@@ -5207,7 +5206,7 @@ async fn set_page_aliases_alias_held_by_another_page_rejected_5378() {
 }
 
 // -------------------------------------------------------------------
-// attach_file (#5410)
+// attach_file
 // -------------------------------------------------------------------
 
 /// `bytes` as the file `name` in `dir`, outside the vault, and its absolute
@@ -5596,7 +5595,7 @@ fn attach_file_reads_the_type_of_a_name_with_stray_spaces_5410() {
     );
 }
 
-// ── add_meeting (#5364) ──────────────────────────────────────
+// ── add_meeting ──────────────────────────────────────
 
 /// The live children of `parent`, in order, as their contents.
 async fn child_texts(pool: &SqlitePool, parent: &str) -> Vec<String> {

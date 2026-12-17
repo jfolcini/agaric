@@ -143,7 +143,7 @@ fn bench_import_markdown_inner(c: &mut Criterion) {
                                 content,
                                 Some("BenchPage.md".into()),
                                 space_id,
-                                // #1925 — no vault files in the bench (measures
+                                // No vault files in the bench (measures
                                 // the pre-#1925 import pipeline cost).
                                 None,
                             )

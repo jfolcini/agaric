@@ -190,7 +190,7 @@ pub async fn list_agenda_range(
 
 /// Pairs an [`ActiveBlockRow`] with the `agenda_cache.date` that ordered it,
 /// so the keyset cursor for [`list_agenda_range`] reads its date straight off
-/// the row instead of from a parallel index-aligned Vec (#1662).
+/// the row instead of from a parallel index-aligned Vec.
 ///
 /// Internal-only: it is unwrapped back to `ActiveBlockRow` before
 /// [`list_agenda_range`] returns, so it never reaches the wire. It derives

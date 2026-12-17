@@ -1,4 +1,4 @@
-//! #6277 G3 — a page's template flag, a task's done date and where each of
+//! A page's template flag, a task's done date and where each of
 //! its files hangs survive an export restored by a folder import (decision 8).
 
 use crate::prelude::*;

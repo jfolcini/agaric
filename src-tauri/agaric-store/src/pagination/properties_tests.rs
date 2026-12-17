@@ -1,4 +1,4 @@
-//! #5426: `query_by_property` runs one static statement per call shape. The
+//! `query_by_property` runs one static statement per call shape. The
 //! `?N IS NULL OR` statements it replaced stay here as the oracle: both must
 //! return the same pages for every value predicate, operator, reserved key and
 //! filter, and each value predicate must narrow its index.

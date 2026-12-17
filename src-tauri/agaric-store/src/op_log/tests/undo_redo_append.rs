@@ -1,4 +1,4 @@
-//! Undo / redo append wrappers (#3443).
+//! Undo / redo append wrappers.
 //!
 //! `append_local_undo_op_in_tx` and `append_local_redo_op_in_tx` are called
 //! only from the app crate's `commands::history`, so nothing in the crate

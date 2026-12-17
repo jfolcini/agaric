@@ -2,7 +2,7 @@
 //! "the vault": `notes.db`, `attachments/`, `logs/`, the device id, the sync
 //! endpoint key, and the MCP socket all live under it.
 //!
-//! # Why this exists (#3334)
+//! # Why this exists
 //!
 //! Every resolution used to be a direct `app.path().app_data_dir()`, scattered
 //! across seven call sites. That call derives a fixed OS location from the

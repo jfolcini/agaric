@@ -11,7 +11,7 @@ pub use command_tx::*;
 // `crate::db`. The local `pool` glob below carries only the app-side remainder
 // (`WriteCtx`, `init_pools`, `init_pool`) — the two export disjoint names, so
 // the globs don't collide.
-// kept (#2897): aggregation seam — app `db` module composes store primitives
+// kept: aggregation seam — app `db` module composes store primitives
 // (`DbPools`/pragmas/`now_ms`) with app-local `command_tx`/`pool`/`recovery`.
 pub use agaric_store::db::*;
 pub use pool::*;

@@ -7,7 +7,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use tempfile::TempDir;
 
-/// #1321 — test shim. `strip_for_fts_with_maps` now takes a `block_id` first
+/// Test shim. `strip_for_fts_with_maps` now takes a `block_id` first
 /// argument (threaded so the FTS truncation warning can name the offending
 /// block). The dozens of strip-semantics tests below don't care about the
 /// block id, so this wrapper injects a fixed placeholder and keeps their call
@@ -202,7 +202,7 @@ fn strip_page_link_resolved() {
     );
 }
 
-/// #5160 D9 — a labelled link indexes its label, the text the reader sees,
+/// A labelled link indexes its label, the text the reader sees,
 /// not the page's title.
 #[test]
 fn strip_labelled_page_link_indexes_the_label() {
@@ -306,7 +306,7 @@ fn strip_with_maps_unknown_refs_empty() {
     );
 }
 
-/// #435 — a pathological multi-MB block must have its FTS-indexed text capped
+/// A pathological multi-MB block must have its FTS-indexed text capped
 /// (UTF-8-safe), so one giant paste cannot dominate the trigram index. A normal
 /// block is returned unchanged.
 #[test]
@@ -315,7 +315,7 @@ fn strip_caps_pathological_block_indexed_length() {
     let page_titles = HashMap::new();
 
     // A small (sub-cap) block is returned unchanged. Call the real function
-    // directly with a named block_id so we exercise the #1321 signature.
+    // directly with a named block_id so we exercise the signature.
     let small = super::strip::strip_for_fts_with_maps(
         "blk-small",
         "just a normal note",
@@ -2118,7 +2118,7 @@ fn sanitize_preserves_quoted_phrases() {
 
 #[test]
 fn sanitize_preserves_not_operator() {
-    // #669 — the sanitiser emits the bare leading `NOT` unchanged. This is a
+    // The sanitiser emits the bare leading `NOT` unchanged. This is a
     // *binary*-operator keyword in FTS5: a leading `NOT term` has no left
     // operand and is an FTS5 syntax error at MATCH time (see the `search_fts`
     // "standalone NOT should produce a validation error" test). The sanitiser
@@ -2133,7 +2133,7 @@ fn sanitize_preserves_not_operator() {
 
 #[test]
 fn sanitize_preserves_binary_not_operator_669() {
-    // #669 — the *valid* form is the binary `A NOT B`, which FTS5 accepts.
+    // The *valid* form is the binary `A NOT B`, which FTS5 accepts.
     // This is the form the rustdoc now advertises (not the leading `NOT B`).
     assert_eq!(
         sanitize_fts_query("cats NOT dogs"),
@@ -2312,7 +2312,7 @@ fn sanitize_unmatched_quote_fallback() {
 
 #[test]
 fn sanitize_drops_dangling_operator_after_subtrigram_drop() {
-    // R5 (#347) — the first pass promotes `NOT` to a bare operator
+    // R5 — the first pass promotes `NOT` to a bare operator
     // because a token (`ab`) follows it, but the trigram length filter
     // then drops `ab` (2 chars), leaving a bare trailing `NOT`. Before
     // the fix this produced `"cats" NOT`, which FTS5 rejects with a
@@ -2368,7 +2368,7 @@ fn sanitize_drops_dangling_operator_after_subtrigram_drop() {
 }
 
 // ======================================================================
-// #477 — empty / whitespace-only QuotedPhrase must not produce FTS5 syntax error
+// Empty / whitespace-only QuotedPhrase must not produce FTS5 syntax error
 // ======================================================================
 
 #[test]
@@ -2391,7 +2391,7 @@ fn sanitize_whitespace_only_quoted_phrase_yields_empty() {
 
 #[test]
 fn sanitize_sub_trigram_quoted_phrase_dropped_673() {
-    // #673 — a quoted phrase shorter than a trigram emits zero trigram
+    // A quoted phrase shorter than a trigram emits zero trigram
     // tokens, so on its own it AND-collapses the query to no rows. Dropping
     // it (rather than honouring the quote-intent bypass) prevents the silent
     // empty result the bare-word length filter already guards against.
@@ -2705,7 +2705,7 @@ async fn search_pagination_close_ranks_epsilon_boundary() {
 
 #[tokio::test]
 async fn search_pagination_equal_ranks_id_tiebreak() {
-    // #1598 — when several blocks share the *same* bm25 rank (identical
+    // When several blocks share the *same* bm25 rank (identical
     // content/length), the rank comparison falls entirely within the
     // epsilon band, so pagination must advance purely on the unique
     // `block_id` tiebreaker. Walk the whole corpus one row per page and
@@ -2769,7 +2769,7 @@ async fn search_pagination_equal_ranks_id_tiebreak() {
     assert_eq!(unique.len(), 3, "no equal-rank row skipped or duplicated");
 }
 
-/// #1598 — the cursor keyset predicate must absorb float-precision drift
+/// The cursor keyset predicate must absorb float-precision drift
 /// proportional to the rank's *magnitude*, so pagination correctness is
 /// not coupled to bm25's numeric scale. Real trigram bm25 ranks are
 /// sub-unit (≈ -1e-6), where the relative band `1e-9 * MAX(1, |rank|)`
@@ -3318,7 +3318,7 @@ async fn reindex_fts_references_updates_inline_only_referencing_block() {
 
     // Tag block + content block with an inline `#[ULID]` ref and no
     // `block_tags`, `block_links` or `block_tag_refs` row, as when the tag is
-    // in another space: the only path is the content token (#6242).
+    // in another space: the only path is the content token.
     insert_block(&pool, tag_id, "tag", "meeting", None, Some(1)).await;
     insert_block(
         &pool,
@@ -4174,7 +4174,7 @@ async fn insert_space_block_for_fts(pool: &SqlitePool, id: &str, name: &str) {
 /// column directly — bypasses the command layer because the test targets
 /// the FTS filter SQL, not op-log semantics.
 async fn assign_to_space_for_fts(pool: &SqlitePool, block_id: &str, space_id: &str) {
-    // #533: stamp the denormalized `blocks.space_id` column the FTS filter
+    // Stamp the denormalized `blocks.space_id` column the FTS filter
     // reads (every block whose owning page is `block_id`).
     sqlx::query("UPDATE blocks SET space_id = ? WHERE page_id = ?")
         .bind(space_id)
@@ -5499,7 +5499,7 @@ async fn partitioned_content_is_capped_to_preview_prefix_snippet_and_order_uncha
     );
 }
 
-/// #4639: each partition measures `has_more` against ITS OWN limit.
+/// Each partition measures `has_more` against ITS OWN limit.
 ///
 /// The split moved that pairing into `partitions_from_probe_windows`, whose
 /// `(pages_rows, page_limit, blocks_rows, block_limit)` is two same-typed
@@ -5662,7 +5662,7 @@ fn partitioned_snippet_skipped_when_post_filter_clears_it() {
     use super::search::fts_select_prefix_for_test;
 
     // Snippet-on branch: the SQL must include the `snippet(` function
-    // call so the FTS path can carry the #828 PUA sentinel boundaries
+    // call so the FTS path can carry the PUA sentinel boundaries
     // (U+E000 / U+E001) to the frontend (the no-toggle case).
     let with = fts_select_prefix_for_test(true);
     assert!(
@@ -5685,7 +5685,7 @@ fn partitioned_snippet_skipped_when_post_filter_clears_it() {
     );
 }
 
-/// #1598: the FTS cursor keyset must scale the rank epsilon by the cursor
+/// The FTS cursor keyset must scale the rank epsilon by the cursor
 /// magnitude (a RELATIVE band `1e-9 * MAX(1.0, ABS(?3))`), not a fixed
 /// `1e-9`, so pagination stays correct independent of bm25's numeric scale.
 /// Pins the SQL `build_fts_fetch` itself emits, so a revert to the
@@ -6620,7 +6620,7 @@ async fn be_a10_post_filter_max_windows_bound_stops_without_hanging() {
         0,
         "survivor at index 1040 is past the 1000-candidate bound → empty page"
     );
-    // #1556 — the window-count ceiling stopped the scan at 1000 candidates
+    // The window-count ceiling stopped the scan at 1000 candidates
     // while the FTS source still had ~50 rows (1050 total > 1000 ceiling).
     // That is NOT exhaustion, so `has_more` must be `true` (matching rows —
     // including the survivor at index 1040 — exist past the scan ceiling) and
@@ -6633,7 +6633,7 @@ async fn be_a10_post_filter_max_windows_bound_stops_without_hanging() {
         .next_cursor
         .expect("window-cap truncation must hand back a resuming next_cursor (#1556)");
 
-    // #1556 — `is_some()` says the cursor exists, not where it resumes. A
+    // `is_some()` says the cursor exists, not where it resumes. A
     // cursor carrying the wrong rank satisfies it while sending the next page
     // back to the same ceiling, so the survivor is never reached and the caller
     // pages forever. Follow the cursor and require the row the first page could
@@ -6754,7 +6754,7 @@ async fn filter_only_by_tag_returns_tagged_excludes_untagged() {
     }
 }
 
-/// #674 — the filter-only scan must NOT inherit `content IS NOT NULL` from
+/// The filter-only scan must NOT inherit `content IS NOT NULL` from
 /// the regex path: a NULL-content block carrying the filter's tag is a valid
 /// structural match and was silently invisible. This is the reproduction
 /// (pre-fix the block is dropped) AND the fix proof (post-fix it is returned).
@@ -7858,7 +7858,7 @@ async fn page_globs_via_projection_matches_legacy_glob_equivalence() {
 }
 
 // ======================================================================
-// #1280 B2 — search metadata (state / block-type / due / scheduled)
+// Search metadata (state / block-type / due / scheduled)
 // routed through `SearchProjection`. The legacy `append_metadata_sql`
 // fragments are the result oracle; these DB tests prove the SEARCH path is
 // wired to the canonical A2 SQL and the row sets match the hand-computed
@@ -8043,7 +8043,7 @@ async fn b2_state_exclude_includes_null_rows_matches_legacy() {
 
 /// State EXCLUDE + `none` sentinel: `not-state:DONE,none` → exclude the
 /// listed values AND the NULL bucket. The corrected SQL AND-joins
-/// `todo_state IS NOT NULL AND todo_state NOT IN ('DONE')` (#2019), so a
+/// `todo_state IS NOT NULL AND todo_state NOT IN ('DONE')`, so a
 /// DONE row is dropped by the `NOT IN`, and a NULL-state row is dropped by
 /// the `IS NOT NULL` guard. Only the non-NULL, non-DONE rows survive.
 ///
@@ -8358,7 +8358,7 @@ async fn fts_stripped(pool: &SqlitePool, id: &str) -> Option<String> {
 
 /// A `[[PAGE]]` whose target had no row when the source was linked has no
 /// `block_links` edge, only a `block_links_unresolved` row; the reindex must
-/// reach the source through it once the page arrives (#6242).
+/// reach the source through it once the page arrives.
 #[tokio::test]
 async fn reindex_fts_references_reaches_an_unlinked_page_mention_6242() {
     let (pool, _dir) = test_pool().await;
@@ -8423,7 +8423,7 @@ async fn reindex_fts_references_scans_content_only_for_a_tag_6242() {
 
 /// A soft-deleted tag still scans, so a mention re-strips to `""`, the
 /// truth for a deleted target: a remote tag delete reaches the reindex
-/// with no liveness filter (#5241).
+/// with no liveness filter.
 #[tokio::test]
 async fn reindex_fts_references_strips_a_deleted_tags_name_6242() {
     let (pool, _dir) = test_pool().await;
@@ -8460,7 +8460,7 @@ async fn reindex_fts_references_strips_a_deleted_tags_name_6242() {
 }
 
 // ======================================================================
-// #6277 B3 — the index holds the text the editor shows: escapes decoded
+// The index holds the text the editor shows: escapes decoded
 // outside code, code raw, a block ref as its target's first line.
 // ======================================================================
 
@@ -8663,7 +8663,7 @@ async fn every_fts_writer_resolves_a_block_ref_6277() {
 }
 
 // ======================================================================
-// #6534 — the deletes find a block's row by rowid, not by scanning
+// The deletes find a block's row by rowid, not by scanning
 // ======================================================================
 
 async fn query_plan(pool: &SqlitePool, sql: &str, arg: &str) -> Vec<String> {
@@ -9341,7 +9341,7 @@ async fn excluded_tags_drop_their_blocks_and_nested_tags_on_every_surface() {
     assert_eq!(ids, ["ON-API", "ON-PROJECTS"], "partitioned scan");
 }
 
-/// #6742 — `filter_expr`, the tree the app sends for a query whose `OR` joins
+/// `filter_expr`, the tree the app sends for a query whose `OR` joins
 /// filters: one parenthesised clause, AND-ed with the rest, on the filter-only
 /// scan and beside a MATCH.
 #[tokio::test]

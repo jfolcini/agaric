@@ -10,20 +10,20 @@
 //!   4. `delete_property_def`          — delete a definition (re-insert between iterations)
 //!   5. `create_property_def_over_held_values` — declare `date` over N values a
 //!      space holds: the whole command, which holds the writer lock while it
-//!      re-types every value (#5841)
+//!      re-types every value
 //!   6. `import_property_def_change`   — a peer imports that declaration over
-//!      its own N values and re-types them (#5841)
+//!      its own N values and re-types them
 //!   7. `rename_property_key`          — rename a key N values hold: the whole
-//!      command, which holds the writer lock (#5841)
+//!      command, which holds the writer lock
 //!   8. `merge_property_key`           — merge a key N values hold into one half
-//!      of them also hold: the whole command (#5841)
+//!      of them also hold: the whole command
 //!   9. `import_rename_property_key`   — a peer imports a rename of the key its
-//!      own N values hold (#5841)
+//!      own N values hold
 //!  10. `change_property_type`         — change the type of a key N values hold:
 //!      the whole command, to text (every value kept and re-projected, none
-//!      written) and to number (every value removed, each written) (#5841)
+//!      written) and to number (every value removed, each written)
 //!  11. `rename_property_option`       — rename a select option N values hold:
-//!      the whole command, which holds the writer lock (#5841)
+//!      the whole command, which holds the writer lock
 //!
 //! Benches 5 to 11 print, once and untimed, the op log payload and the Loro
 //! update their op costs.
@@ -144,7 +144,7 @@ fn bench_create_property_def(c: &mut Criterion) {
 fn bench_list_property_defs(c: &mut Criterion) {
     let mut group = c.benchmark_group("list_property_defs");
 
-    // Cap intentional (#1231): `count` = distinct property *definitions*,
+    // Cap intentional: `count` = distinct property *definitions*,
     // which is schema-like / human-bounded — ~100 is realistic, 100K is not.
     for count in [10, 50, 100] {
         let rt = Runtime::new().unwrap();
@@ -205,7 +205,7 @@ fn bench_list_property_defs(c: &mut Criterion) {
 fn bench_update_property_def_options(c: &mut Criterion) {
     let mut group = c.benchmark_group("update_property_def_options");
 
-    // Cap intentional (#1231): `count` = distinct property *definitions*,
+    // Cap intentional: `count` = distinct property *definitions*,
     // which is schema-like / human-bounded — ~100 is realistic, 100K is not.
     for count in [10, 50, 100] {
         let rt = Runtime::new().unwrap();
@@ -256,7 +256,7 @@ fn bench_update_property_def_options(c: &mut Criterion) {
 fn bench_delete_property_def(c: &mut Criterion) {
     let mut group = c.benchmark_group("delete_property_def");
 
-    // Cap intentional (#1231): `count` = distinct property *definitions*,
+    // Cap intentional: `count` = distinct property *definitions*,
     // which is schema-like / human-bounded — ~100 is realistic, 100K is not.
     for count in [10, 50, 100] {
         let rt = Runtime::new().unwrap();
@@ -327,7 +327,7 @@ fn bench_delete_property_def(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// 5 / 6. Declaring a type over held values (#5841)
+// 5 / 6. Declaring a type over held values
 // ===========================================================================
 
 /// How many values the space holds under [`RETYPE_KEY`].
@@ -647,7 +647,7 @@ fn bench_import_property_def_change(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// 7 / 8 / 9. Renaming and merging a key (#5841)
+// 7 / 8 / 9. Renaming and merging a key
 // ===========================================================================
 
 /// The key [`RETYPE_KEY`] is renamed or merged into.
@@ -961,7 +961,7 @@ fn bench_import_rename_property_key(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// 10. Changing a key's type (#5841)
+// 10. Changing a key's type
 // ===========================================================================
 
 /// Change [`RETYPE_KEY`]'s type to `to`; the change's op refs.
@@ -1009,7 +1009,7 @@ fn bench_change_property_type(c: &mut Criterion) {
         let all = n as i64;
         // Text keeps every date and writes none, so the apply re-projects all
         // `n` rows; a number takes none, so it writes none either and every
-        // value is re-projected as text it does not fit (#6206).
+        // value is re-projected as text it does not fit.
         for (to, kept, acknowledged) in [
             (
                 "text",

@@ -1,5 +1,5 @@
 //! Giving the blocks of a text edited outside Agaric the ids they had when it
-//! was last written (#6277 decision 6): [`pair_unanchored_lines`].
+//! was last written: [`pair_unanchored_lines`].
 //!
 //! A file carries an id only on a block something addresses (its `^ID`
 //! anchor); every other block is found again by its content and properties,

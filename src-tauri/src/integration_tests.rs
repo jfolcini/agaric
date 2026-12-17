@@ -133,7 +133,7 @@ async fn settle_bg_tasks(mat: &Materializer) {
 }
 
 // ---------------------------------------------------------------------------
-// Engine-path helpers (#1689)
+// Engine-path helpers
 // ---------------------------------------------------------------------------
 //
 // `create_block_inner` / the other `*_inner` command helpers write SQL inline
@@ -227,7 +227,7 @@ async fn create_child_via_engine(
     id_str
 }
 
-/// ENGINE-PATH GUARD (#891/#1689): assert every `id` is present in the
+/// ENGINE-PATH GUARD: assert every `id` is present in the
 /// per-space Loro engine tree. The SQL-only fallback never touches the engine,
 /// so this proves the ops genuinely ran the production `apply_*_via_loro` path
 /// (dense reproject) — not the fallback whose provisional `index + 1`
@@ -1301,7 +1301,7 @@ async fn list_by_type_filters_to_matching_block_type() {
 /// 1-based `position` order after reprojection — even when every child is
 /// inserted at the SAME slot.
 ///
-/// #1689: this test deliberately uses a case the SQL-only fallback would get
+/// This test deliberately uses a case the SQL-only fallback would get
 /// WRONG. The fallback stamps a PROVISIONAL `index + 1` position and never
 /// reprojects, so inserting three children all at slot 0 would write position
 /// `0 + 1 = 1` for every one — three duplicate positions, and an order that
@@ -1321,7 +1321,7 @@ async fn children_listed_in_position_order() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // #1689: seed a real ROOT page so child CreateBlock ops resolve a
+    // Seed a real ROOT page so child CreateBlock ops resolve a
     // space (`resolve_block_space`) and route through the production
     // `apply_create_block_via_loro` path instead of the SQL-only
     // fallback. #2249: the engine state IS the materializer's own
@@ -1399,7 +1399,7 @@ async fn edit_content_preserves_position() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // #400: `index` is a 0-based sibling slot; a sole first child projects to
+    // `index` is a 0-based sibling slot; a sole first child projects to
     // the dense 1-based `position` 1.
     let block = create_content(&pool, &mat, "original", None, Some(0)).await;
     assert_eq!(block.position, Some(1), "initial position");
@@ -1488,7 +1488,7 @@ async fn materializer_processes_background_tasks_after_edit() {
     let bg_after = mat.metrics().bg_processed.load(Ordering::Relaxed);
     let bg_delta = bg_after - bg_before;
     // edit_block on a content block dispatches: ReindexBlockLinks + ReindexBlockTagRefs
-    // + ReindexFtsReferences (#6277 B3) + UpdateFtsBlock (4 tasks).
+    // + ReindexFtsReferences + UpdateFtsBlock (4 tasks).
     // flush_background() adds 1 Barrier = 5 total.
     assert_eq!(
         bg_delta, 5,

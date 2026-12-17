@@ -1,4 +1,4 @@
-//! The page's buffer (#5140): the fixtures and the generator the render→read
+//! The page's buffer: the fixtures and the generator the render→read
 //! proptests run over ([`document`] holds them), and the buffer's names, the
 //! clipboard copy and the stored-content vectors. A known limit, which the
 //! generator excludes: a `\r` in content (line splitting takes it as a line
@@ -93,7 +93,7 @@ fn arb_ref_id() -> impl Strategy<Value = &'static str> {
     proptest::sample::select(&REF_IDS[..])
 }
 
-/// A word shaped like an Obsidian Tasks field (#6277 D3): one a task line's
+/// A word shaped like an Obsidian Tasks field: one a task line's
 /// reader reads, one it keeps as text, and one escaped.
 pub(super) fn arb_signifier_word() -> impl Strategy<Value = String> {
     prop_oneof![
@@ -105,7 +105,7 @@ pub(super) fn arb_signifier_word() -> impl Strategy<Value = String> {
     ]
 }
 
-/// Words outside ASCII (#5363): decomposed (NFD) accents, emoji with a skin
+/// Words outside ASCII: decomposed (NFD) accents, emoji with a skin
 /// tone and a joiner, and right-to-left scripts.
 const UNICODE_WORDS: [&str; 7] = [
     "cafe\u{301}",
@@ -159,7 +159,7 @@ fn arb_prose() -> impl Strategy<Value = String> {
 }
 
 /// Whether `line` holds a `\(` or `\[` with its closer later on the line,
-/// which a foreign read takes as math (#6033 S4). No writer stores one.
+/// which a foreign read takes as math. No writer stores one.
 fn holds_foreign_math(line: &str) -> bool {
     [("\\(", "\\)"), ("\\[", "\\]")]
         .iter()
@@ -248,8 +248,8 @@ fn arb_todo_state() -> impl Strategy<Value = Option<String>> {
 }
 
 /// A custom property value: text; text a `key:: value` line cannot carry as
-/// it is, with line breaks, surrounding whitespace, quotes and backslashes
-/// (#5160 X5); or a ref, which the buffer writes as the raw id even though it
+/// it is, with line breaks, surrounding whitespace, quotes and backslashes;
+/// or a ref, which the buffer writes as the raw id even though it
 /// has a title.
 fn arb_property_value() -> impl Strategy<Value = (String, bool)> {
     prop_oneof![
@@ -457,7 +457,7 @@ fn an_open_fence_ends_at_its_blocks_anchor_line() {
 }
 
 /// A copy writes no `^ID` a block reads back without, so a plain subtree has
-/// none. It is written in the Document dialect, which a paste reads (#6190).
+/// none. It is written in the Document dialect, which a paste reads.
 #[test]
 fn a_clipboard_copy_of_a_plain_subtree_has_no_anchor() {
     const A: &str = "01J0000000000000000000000A";
@@ -479,8 +479,8 @@ fn a_clipboard_copy_of_a_plain_subtree_has_no_anchor() {
 /// The blocks that would read back as something else without their `^ID`
 /// keep it: one leaving a fence open, whose anchor line ends the fence before
 /// its child, and one ending in ` ^` and a block id, which a paste takes as
-/// an anchor. One ending in ` ^word` or in a blank line reads back without one
-/// (#6190). The child is a `+` item (decision 2, #6277).
+/// an anchor. One ending in ` ^word` or in a blank line reads back without one.
+/// The child is a `+` item (decision 2, #6277).
 #[test]
 fn a_clipboard_copy_keeps_the_anchors_blocks_need_to_read_back() {
     const A: &str = "01J0000000000000000000000A";
@@ -602,7 +602,7 @@ fn data_with_names(
 }
 
 /// Stored text holding `\(a\)` reads back from the export as the math
-/// `$a$`, as a foreign file's would (#6033 S4): no writer stores it, so the
+/// `$a$`, as a foreign file's would: no writer stores it, so the
 /// round trip need not keep it.
 #[test]
 fn a_stored_latex_inline_span_reads_back_as_math() {
@@ -632,7 +632,7 @@ fn a_name_that_reads_back_to_its_id_is_written() {
     );
 }
 
-/// A title two pages share names the lowest id (#6278): a link to that page
+/// A title two pages share names the lowest id: a link to that page
 /// is written as the title, and one to the other page stays raw.
 #[test]
 fn a_title_two_pages_share_names_the_lowest_id() {
@@ -649,7 +649,7 @@ fn a_title_two_pages_share_names_the_lowest_id() {
     assert_eq!(render_page_document(&data).0, format!("{twin} ^{BLOCK}\n"));
 }
 
-/// Titles a case apart are one name (#6278): the page that holds it is written
+/// Titles a case apart are one name: the page that holds it is written
 /// by its own spelling, and the other, whose spelling is exactly the one a
 /// link would type, stays raw.
 #[test]
@@ -678,7 +678,7 @@ fn a_title_from_another_space_stays_raw() {
     assert_eq!(md, format!("{content} ^{BLOCK}\n"));
 }
 
-/// `[[C# Notes]]` reads back as that page when it is in the space (#5160 D10),
+/// `[[C# Notes]]` reads back as that page when it is in the space,
 /// and otherwise as a link to `C` with an anchor, so the block's other link,
 /// which would read back fine, goes out raw with it.
 #[test]
@@ -713,7 +713,7 @@ fn a_labelled_link_is_written_only_when_no_longer_title_claims_it() {
     );
 }
 
-/// #6277 F1 — a block that is one page embed whose name reads back is written
+/// A block that is one page embed whose name reads back is written
 /// as Obsidian's embed, in the buffer, a copy and the mirror's file; an embed
 /// among text, a block embed, which these write by id as they write a block
 /// ref, and one whose name stays raw are written as stored, bar their names.
@@ -752,7 +752,7 @@ fn a_page_embed_block_is_written_as_obsidians_embed_when_its_name_reads_back() {
     }
 }
 
-/// #6277 F1 — the export writes a block that is one embed, of a page or of a
+/// The export writes a block that is one embed, of a page or of a
 /// block on another page or its own, as Obsidian's; one whose target would
 /// read back as a file, a label or no embed, an embed among text and one
 /// whose target has no name are written as the export writes them otherwise.
@@ -836,7 +836,7 @@ fn source_with_block_refs(content: &str) -> String {
     format!("{first}\n")
 }
 
-/// #6841 — a file's line ids count lines, not bytes: each block's id is on the
+/// A file's line ids count lines, not bytes: each block's id is on the
 /// line it starts on after multi-byte lines.
 #[test]
 fn a_files_line_ids_follow_multi_byte_lines() {
@@ -858,7 +858,7 @@ fn a_files_line_ids_follow_multi_byte_lines() {
     );
 }
 
-/// #6277 F2 — a block ref is written as an Obsidian block link where the link
+/// A block ref is written as an Obsidian block link where the link
 /// reads back as the ref: `[[#^id]]` to a block of the page in the buffer and
 /// the mirror's file, which are the page's own text, and `[[Title#^id]]` to
 /// another page's block, and to the page's own in a copy, which leaves it.
@@ -879,7 +879,7 @@ fn a_block_ref_is_written_as_an_obsidian_block_link() {
     );
 }
 
-/// #6277 F2 — a ref whose block the snapshot does not hold stays raw beside
+/// A ref whose block the snapshot does not hold stays raw beside
 /// one that is named: a deleted block, one in another space, a page. So does
 /// an escaped one, and every ref of a block whose link would read back as
 /// another page: a title holding a `#`, or one another page holds.
@@ -905,7 +905,7 @@ fn a_block_ref_that_would_not_read_back_stays_raw() {
     }
 }
 
-/// #6277 F2 — a block that is one block embed whose link reads back is written
+/// A block that is one block embed whose link reads back is written
 /// as Obsidian's embed, `![[#^id]]` or `![[Title#^id]]`, as the export writes
 /// it; an embed among text keeps `{{embed …}}` around the link.
 #[test]
@@ -942,7 +942,7 @@ fn a_block_embed_block_is_written_as_obsidians_embed() {
 }
 
 /// `Work` and `work` normalise alike, and the importer resolves both to the
-/// smallest-id tag (#1990), which is not this one.
+/// smallest-id tag, which is not this one.
 #[test]
 fn a_tag_that_is_not_the_winner_for_its_name_stays_raw() {
     let content = format!("#[{WORK_LOSER}]");
@@ -1016,7 +1016,7 @@ fn assert_ref_value_written(data: &PageExportData, case: &str, buffer: &str, exp
     );
 }
 
-/// #6277 F3 — a ref-typed value is written as a link, `"[[Title]]"` in front
+/// A ref-typed value is written as a link, `"[[Title]]"` in front
 /// matter and `[[Title]]` on a `key::` line, where the name reads back as its
 /// target, and as the raw id where it would not: a title the lower id of two
 /// pages holds, a page of another space, a deleted target, a title holding a
@@ -1041,7 +1041,7 @@ fn a_ref_value_is_written_as_a_link_where_it_reads_back() {
     assert_ref_value_written(&data, "a block id title", PROJECT, PROJECT);
 }
 
-// ── shared stored-content vectors (#5160) ───────────────────────────────────
+// ── shared stored-content vectors ───────────────────────────────────
 
 /// `conformance/block-content.vectors.json`: stored block content and the
 /// meaning Rust and the block editor must agree on. This side reads each
@@ -1090,7 +1090,7 @@ fn block_content_vectors() -> BlockContentVectors {
 }
 
 /// The code blocks and thematic breaks Rust's grammar reads in `content`, in
-/// order, as a paste reads text (#6033).
+/// order, as a paste reads text.
 fn rust_reads(content: &str) -> Vec<&'static str> {
     import::parse_pasted_text(content)
         .iter()
@@ -1185,7 +1185,7 @@ fn corpus_blocks() -> Vec<(String, String)> {
     rows
 }
 
-/// The text the search index holds for `content` (#6277 B3), with each
+/// The text the search index holds for `content`, with each
 /// `blockRefTargets` id resolving to its target's first line.
 fn fts_text(content: &str, block_ref_targets: &serde_json::Value) -> String {
     let block_titles = block_ref_targets
@@ -1287,7 +1287,7 @@ fn a_stored_block_vector_reads_back_as_one_block() {
 }
 
 /// A checkbox typed after the bullet is the row's `todo_state`, or stays text
-/// when the row has none, in the buffer and in an import alike (#5160 D6), and
+/// when the row has none, in the buffer and in an import alike, and
 /// `task_marker_for` writes the canonical ones.
 #[test]
 fn the_checkbox_alphabet_vector_is_read_by_the_buffer_and_import() {
@@ -1326,7 +1326,7 @@ proptest! {
     /// to its title, as an import reads it, and from the buffer an agent reads, a
     /// ref's as its id, as a paste reads it: one with a line break or
     /// surrounding spaces is quoted, or its later lines would become blocks of
-    /// their own (#6277 A2, E4).
+    /// their own.
     #[test]
     fn a_property_value_survives_the_export_and_the_agent_read(
         properties in prop::collection::btree_map(arb_property_key(), arb_property_value(), 1..=3)

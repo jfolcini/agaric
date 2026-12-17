@@ -1,4 +1,4 @@
-//! The Markdown mirror's commands (#5363): pick a folder, set or clear it,
+//! The Markdown mirror's commands: pick a folder, set or clear it,
 //! choose whether outside changes are read back and whether attachments are
 //! copied in, and read the mirror's status. They exist on every target, because the
 //! bindings are generated once; on mobile, where the mirror does not run, the

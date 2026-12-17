@@ -31,7 +31,7 @@ async fn create_content_block_returns_correct_fields() {
         "content must match input"
     );
     assert!(resp.parent_id.is_none(), "top-level block has no parent");
-    // #400: index 0 (first child) ⇒ provisional dense 1-based rank 1.
+    // Index 0 (first child) ⇒ provisional dense 1-based rank 1.
     assert_eq!(resp.position, Some(1), "index 0 ⇒ position 1");
     assert!(resp.deleted_at.is_none(), "new block must not be deleted");
     assert_eq!(resp.id.as_str().len(), 26, "ULID must be 26 chars");
@@ -74,7 +74,7 @@ async fn create_page_block_returns_correct_fields() {
 
     assert_eq!(resp.block_type, "page", "block_type must be page");
     assert_eq!(resp.content, Some("My Page".into()), "content must match");
-    // #400: index is a 0-based slot; provisional dense rank = index + 1.
+    // Index is a 0-based slot; provisional dense rank = index + 1.
     assert_eq!(resp.position, Some(11), "index 10 ⇒ provisional rank 11");
 }
 
@@ -118,7 +118,7 @@ async fn create_block_with_parent_sets_parent_id() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_block_with_index_maps_to_dense_rank() {
-    // #400: the create arg is a 0-based sibling slot (`index`), not a 1-based
+    // The create arg is a 0-based sibling slot (`index`), not a 1-based
     // sparse position. The optimistic SQL write + response carry the
     // provisional dense 1-based rank = index + 1.
     let (pool, _dir) = test_pool().await;
@@ -1795,7 +1795,7 @@ async fn move_block_reparents_and_updates_position() {
         Some("MV_PAR_B".into()),
         "new parent must be MV_PAR_B"
     );
-    // #400: new_index 5 ⇒ provisional dense 1-based rank = new_index + 1 = 6.
+    // New_index 5 ⇒ provisional dense 1-based rank = new_index + 1 = 6.
     assert_eq!(resp.new_position, 6, "new_index 5 ⇒ rank 6");
 
     // Verify DB state
@@ -1804,7 +1804,7 @@ async fn move_block_reparents_and_updates_position() {
     assert_eq!(row.position, Some(6), "provisional rank in DB");
 }
 
-/// #627 — a cross-page move of a link-bearing block must invalidate
+/// A cross-page move of a link-bearing block must invalidate
 /// `page_link_cache` so the page-level link attribution follows the block
 /// to its new source page. Before the fix the move dispatch never enqueued
 /// `RebuildPageLinkCache`, leaving the OLD page's edge over-counted and the
@@ -1889,7 +1889,7 @@ async fn move_block_to_root_clears_parent() {
         resp.new_parent_id.is_none(),
         "root move must have None parent"
     );
-    // #400: new_index 10 ⇒ provisional dense 1-based rank = new_index + 1 = 11.
+    // New_index 10 ⇒ provisional dense 1-based rank = new_index + 1 = 11.
     assert_eq!(resp.new_position, 11, "new_index 10 ⇒ rank 11");
 
     let row = get_block_inner(&pool, "MV2_CHD".into()).await.unwrap();
@@ -2037,7 +2037,7 @@ async fn move_block_to_deleted_parent_returns_not_found() {
 }
 
 // ======================================================================
-// #2936 — single-subtree-walk cross-parent move: `page_id` AND `space_id`
+// Single-subtree-walk cross-parent move: `page_id` AND `space_id`
 // must cascade to EVERY moved descendant with byte-identical results to the
 // former two-walk form. These tests pin the correlated `space_id` cascade so
 // a regression that walks once but drops / mis-correlates the space step is
@@ -2141,7 +2141,7 @@ async fn move_multilevel_subtree_cross_space_cascades_page_and_space_id() {
     )
     .await;
     // A nested page under R, with its own content — a page boundary the cascade
-    // must NOT cross (#2906).
+    // must NOT cross.
     insert_block(
         &pool,
         "SP2936_NP",

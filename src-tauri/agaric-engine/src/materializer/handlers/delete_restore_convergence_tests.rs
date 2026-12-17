@@ -29,7 +29,7 @@
 //! arm therefore asserts that `sql_only_fallback::count()` did NOT increment
 //! across its ops (delta == 0), proving the engine path actually ran.
 //!
-//! #2249: `LoroState` is an ordinary per-instance value, not a process
+//! `LoroState` is an ordinary per-instance value, not a process
 //! global, so the two arms' engine states cannot interfere with each other.
 //! The fallback arm therefore drives the `apply_*_sql_only` fns directly
 //! (the established pattern — see `tag_convergence_tests`), which is the
@@ -102,7 +102,7 @@ async fn distinct_deleted_at(pool: &SqlitePool) -> Vec<i64> {
 /// in a fresh DB. Used by the FALLBACK arm so the cascade CTE (a SQL
 /// `blocks.parent_id` walk in both arms) sees the identical hierarchy.
 async fn seed_blocks_sql(pool: &SqlitePool) {
-    // The `space` block + its `spaces` registry row (#708).
+    // The `space` block + its `spaces` registry row.
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
              VALUES (?, 'tag', 'space', NULL, 0)",
@@ -222,14 +222,14 @@ async fn create_via_loro(
 /// after_restore_distinct)`.
 ///
 /// Asserts `sql_only_fallback::count()` did NOT move across the two ops —
-/// proving the engine path actually ran (#891).
+/// proving the engine path actually ran.
 async fn run_engine_arm() -> (Vec<DeleteShapeRow>, Vec<i64>, Vec<DeleteShapeRow>, Vec<i64>) {
     let dir = TempDir::new().expect("tempdir");
     let pool = init_pool(&dir.path().join("engine_arm.db"))
         .await
         .expect("init_pool");
 
-    // The `space` block + its `spaces` registry row (#708) must exist before
+    // The `space` block + its `spaces` registry row must exist before
     // `blocks.space_id` (FK → spaces(id)) can be stamped below.
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
@@ -251,7 +251,7 @@ async fn run_engine_arm() -> (Vec<DeleteShapeRow>, Vec<i64>, Vec<DeleteShapeRow>
     //
     // `resolve_block_space` resolves a content block's space via its OWN
     // `space_id`, falling back to its owning page's `space_id` through
-    // `blocks.page_id` (#533). The create projection does NOT stamp these
+    // `blocks.page_id`. The create projection does NOT stamp these
     // (production does it post-commit via the deferred SetBlockPageId /
     // space-propagation tasks, which this op-log-only seed skips), so each
     // CreateBlock would resolve `None` and silently route through the
@@ -268,7 +268,7 @@ async fn run_engine_arm() -> (Vec<DeleteShapeRow>, Vec<i64>, Vec<DeleteShapeRow>
         .execute(&pool)
         .await
         .expect("stamp page space");
-    // #2250: the brand-new page create above legitimately fell back to
+    // The brand-new page create above legitimately fell back to
     // SQL-only (no space at create time), so the page is ABSENT from the
     // engine. Seed it directly so the child creates and the Delete/Restore
     // ops below genuinely take the engine path (a parent-absent create/delete
@@ -315,7 +315,7 @@ async fn run_engine_arm() -> (Vec<DeleteShapeRow>, Vec<i64>, Vec<DeleteShapeRow>
 
     let after_delete_shape = snapshot_delete_shape(&pool).await;
     let after_delete_distinct = distinct_deleted_at(&pool).await;
-    // #891: localize the no-fallback invariant to the DELETE op specifically,
+    // Localize the no-fallback invariant to the DELETE op specifically,
     // so a future regression points at the right arm rather than the
     // aggregate count at the end.
     let fallback_mid = super::sql_only_fallback::count();
@@ -346,7 +346,7 @@ async fn run_engine_arm() -> (Vec<DeleteShapeRow>, Vec<i64>, Vec<DeleteShapeRow>
     let after_restore_shape = snapshot_delete_shape(&pool).await;
     let after_restore_distinct = distinct_deleted_at(&pool).await;
 
-    // #891: the engine path must have run for BOTH ops — no SQL-only
+    // The engine path must have run for BOTH ops — no SQL-only
     // fallback. If this delta is nonzero, the engine arm silently degraded to
     // the fallback and the conformance comparison below would be vacuously
     // "identical" (both arms ran the same fallback).
@@ -495,7 +495,7 @@ async fn delete_restore_sql_only_fallback_converges_with_engine_arm() {
 }
 
 // ---------------------------------------------------------------------------
-// #1884 — live-orphan regression: delete child → delete parent → restore child.
+// Live-orphan regression: delete child → delete parent → restore child.
 //
 // The reachable bug: deleting the CHILD first makes it a trash root; the later
 // DeleteBlock(parent) cascade SKIPS the already-deleted child (it only stamps
@@ -510,7 +510,7 @@ async fn delete_restore_sql_only_fallback_converges_with_engine_arm() {
 // ---------------------------------------------------------------------------
 
 /// `(block_id, deleted_at IS NULL)` for parent + child, ordered by id. Used by
-/// the #1884 orphan scenario to assert both reconnect as LIVE after restore.
+/// the orphan scenario to assert both reconnect as LIVE after restore.
 async fn snapshot_parent_child_shape(pool: &SqlitePool) -> Vec<DeleteShapeRow> {
     sqlx::query_as(
         "SELECT id, deleted_at IS NULL FROM blocks \
@@ -523,7 +523,7 @@ async fn snapshot_parent_child_shape(pool: &SqlitePool) -> Vec<DeleteShapeRow> {
     .expect("snapshot parent/child shape")
 }
 
-/// Engine arm for the #1884 orphan scenario. Seeds parent → child through the
+/// Engine arm for the orphan scenario. Seeds parent → child through the
 /// real pipeline, then drives DeleteBlock(child), DeleteBlock(parent),
 /// RestoreBlock(child) through the FOREGROUND `apply_op_tx` engine path.
 /// Returns the parent/child soft-delete shape after the final restore + asserts
@@ -558,7 +558,7 @@ async fn run_orphan_engine_arm() -> Vec<DeleteShapeRow> {
         .execute(&pool)
         .await
         .expect("stamp page space");
-    // #2250: the brand-new page create above legitimately fell back to
+    // The brand-new page create above legitimately fell back to
     // SQL-only (no space at create time), so the page is ABSENT from the
     // engine. Seed it directly so the child creates and the Delete/Restore
     // ops below genuinely take the engine path (a parent-absent create/delete
@@ -652,7 +652,7 @@ async fn run_orphan_engine_arm() -> Vec<DeleteShapeRow> {
     snapshot_parent_child_shape(&pool).await
 }
 
-/// Fallback arm for the #1884 orphan scenario: NO engine. Seeds parent → child
+/// Fallback arm for the orphan scenario: NO engine. Seeds parent → child
 /// directly in SQL, then drives the `apply_delete_block_sql_only` /
 /// `apply_restore_block_sql_only` fns directly for the same op sequence.
 /// The child and parent are deleted with DISTINCT timestamps (separate
@@ -673,7 +673,7 @@ async fn run_orphan_fallback_arm() -> Vec<DeleteShapeRow> {
     // (`remove_subtree_inherited`); restoring the child must recompute
     // inheritance rooted at the restored ANCESTOR (the parent), not just the
     // child, or the restored parent comes back missing its inherited tag.
-    // This guards the #1884 inheritance re-rooting in the sql_only fallback
+    // This guards the inheritance re-rooting in the sql_only fallback
     // path (`apply_restore_block_sql_only`), which is the path the via-loro
     // arm ALWAYS routes to for the orphan case (space unresolved off the
     // tombstoned parent).
@@ -763,7 +763,7 @@ async fn run_orphan_fallback_arm() -> Vec<DeleteShapeRow> {
     snapshot_parent_child_shape(&pool).await
 }
 
-/// #1884: restoring a child whose parent was deleted AFTER it must reconnect
+/// Restoring a child whose parent was deleted AFTER it must reconnect
 /// the child to a LIVE parent — restoring the soft-deleted ancestor chain
 /// upward — in BOTH the engine and sql_only arms. Without the upward restore
 /// the child becomes a live orphan under a tombstoned parent, absent from both

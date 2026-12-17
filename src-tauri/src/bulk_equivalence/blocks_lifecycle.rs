@@ -1,10 +1,9 @@
-//! #3346 — batch-vs-fold equivalence for the block lifecycle bulk paths.
+//! Batch-vs-fold equivalence for the block lifecycle bulk paths.
 //!
 //! * [`delete_blocks_by_ids_inner`] vs a loop of [`delete_block_inner`]: a
 //!   genuine fork. The bulk path stamps the UNION of its per-root cohorts in
 //!   one `write_cohort_deleted_at_json` call instead of routing each root
-//!   through the apply projection, a documented, permanent exception
-//!   (#2325/#2250).
+//!   through the apply projection, a documented, permanent exception.
 //! * [`restore_blocks_by_ids_inner`] and [`purge_blocks_by_ids_inner`] vs a
 //!   loop of their single-id siblings, which are the same body run with one
 //!   id. These pin that N roots in one transaction leave what N one-root runs
@@ -438,7 +437,7 @@ async fn purge_refuses_a_subtree_past_the_depth_cap() {
 }
 
 // ---------------------------------------------------------------------------
-// #3834 — the restored ancestor chain must reach the ENGINE, not just SQL
+// The restored ancestor chain must reach the ENGINE, not just SQL
 // ---------------------------------------------------------------------------
 //
 // These two are NOT batch-vs-fold scenarios, and deliberately so. The oracle
@@ -523,7 +522,7 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
     // #3834 (ancestor): nothing in either local command reached the engine for
     // the chain — the `apply_op` → `dispatch_restore_ancestors` arm the code
     // cited runs for a locally authored op only if boot replays it (the
-    // snapshot pass moves the cursor past LOCAL ops, #5418), and by then the
+    // snapshot pass moves the cursor past LOCAL ops), and by then the
     // chain is already live in SQL and the projection returns an empty chain).
     //
     // #3856 (seed + descendant cohort): `restore_block_inner` and
@@ -531,7 +530,7 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
     // they never route through `apply_op_projected` the way `delete_block_inner`
     // does — so after #3834 the ancestor came back in the CRDT while the seed
     // and its descendants stayed tombstoned: a tombstoned CHILD under a live
-    // PARENT, the inverse of the #1884 live-orphan.
+    // PARENT, the inverse of the live-orphan.
     let (engine_deleted, engine_deleted_at) = engine_deleted_state(env, label);
     assert!(
         !engine_deleted,
@@ -584,17 +583,17 @@ async fn assert_member_converged(env: &ArmEnv, path: &str, role: &str, label: &s
 ///
 /// The three roles failed independently and were fixed in separate changes
 /// (`R1` the upward ancestor chain, #3834; `R1C1` the seed and `R1C1G1` its
-/// descendant cohort, #3856), by two different mechanisms (an upward fan-out
+/// descendant cohort), by two different mechanisms (an upward fan-out
 /// vs a downward one). Asserting them together is what makes a fix that
-/// converges one while regressing another visible: the #3856 probe found
+/// converges one while regressing another visible: the probe found
 /// exactly that shape, `R1` converged and `R1C1`/`R1C1G1` not.
 async fn assert_restored_subtree_converged(env: &ArmEnv, path: &str) {
-    // #3834 — the contiguous soft-deleted ANCESTOR chain the #1884 upward walk
+    // The contiguous soft-deleted ANCESTOR chain the upward walk
     // un-deletes in SQL.
     assert_member_converged(env, path, "ancestor", R1).await;
-    // #3856 — the SEED the caller actually named.
+    // The SEED the caller actually named.
     assert_member_converged(env, path, "seed", R1C1).await;
-    // #3856 — one DESCENDANT from the seed's delete cohort. The seed alone
+    // One DESCENDANT from the seed's delete cohort. The seed alone
     // would not catch a fan-out driven with a one-element list.
     assert_member_converged(env, path, "descendant", R1C1G1).await;
 }
@@ -614,9 +613,9 @@ fn assert_subtree_tombstoned_in_engine(env: &ArmEnv) {
 }
 
 /// #3834 + #3856, the by-ids restore and its single-id wrapper. The restore
-/// once kept `restore_deleted_ancestor_chain`'s `chain` off the engine (#3834)
+/// once kept `restore_deleted_ancestor_chain`'s `chain` off the engine
 /// and, on the single path, did no engine work at all, so the seed and its
-/// descendant cohort stayed tombstoned in the CRDT (#3856).
+/// descendant cohort stayed tombstoned in the CRDT.
 ///
 /// Run with: `cargo nextest run -E 'test(restore_block_inner_fans_the_restored_subtree)'`
 #[tokio::test]

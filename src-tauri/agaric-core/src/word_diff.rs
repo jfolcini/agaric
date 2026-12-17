@@ -265,7 +265,7 @@ mod tests {
         );
     }
 
-    // ── insta snapshot tests — the exact DiffSpan sequence (#3457) ────────
+    // ── insta snapshot tests — the exact DiffSpan sequence ────────
     //
     // WHY a snapshot rather than more assertions: every hand-written test
     // above checks a *projection* of the output — "some Delete span contains

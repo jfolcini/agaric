@@ -18,7 +18,7 @@ use super::sanitizer::prepare_query;
 /// Results are ordered by FTS5 rank (best match first) with `block_id` as
 /// tiebreaker; a query of short terms alone has no rank and is newest first.  The cursor is a composite `(rank, id)` pair.  Rank comparison
 /// uses a *relative* epsilon — `ABS(rank - cursor_rank) <= 1e-9 * MAX(1, ABS(cursor_rank))`
-/// (#1598) — instead of a fixed absolute band, so the tolerance scales with the
+/// — instead of a fixed absolute band, so the tolerance scales with the
 /// rank's magnitude.  This absorbs floating-point precision drift between cursor
 /// serialization and SQLite's re-computation of the FTS5 rank without coupling
 /// pagination correctness to bm25's numeric scale (equal-rank rows are always
@@ -42,7 +42,7 @@ use super::sanitizer::prepare_query;
 /// case_sensitive 0'`, see migration `0006_fts5_trigram.sql`).  Trigrams
 /// give substring search across all scripts including CJK, at the cost
 /// of increased index size and a 3-character minimum match length —
-/// shorter terms are matched by a substring scan instead (#6752).  Earlier
+/// shorter terms are matched by a substring scan instead.  Earlier
 /// versions of this module used the default `unicode61` tokenizer, which
 /// split CJK incorrectly; the trigram switch is what fixes that.
 ///
@@ -59,7 +59,7 @@ pub async fn search_fts(
     exclude_page_globs: &[String],
     block_type_filter: Option<&str>,
     metadata: &MetadataPredicates,
-    // P4 (#346) — `Some(n)` truncates `content` at the DB (codepoint-safe
+    // P4 — `Some(n)` truncates `content` at the DB (codepoint-safe
     // `substr`); `None` returns full content. The FE/IPC path passes
     // `None`; the MCP `search` tool passes `Some(SEARCH_SNIPPET_CAP)`.
     snippet_len: Option<usize>,
@@ -101,7 +101,7 @@ pub async fn search_fts(
         metadata,
         true, // `search_fts` always emits snippets — its caller has no
         // post-filter that would clobber them.
-        // P4 (#346) — propagate the DB-side content truncation choice.
+        // P4 — propagate the DB-side content truncation choice.
         snippet_len,
         // The non-partitioned `search_fts` path is the
         // cursor-paginated `search_blocks` IPC; it is not subject to

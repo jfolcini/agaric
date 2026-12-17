@@ -1,9 +1,9 @@
-//! Seeded-DB proptest fixture harness (issue #150).
+//! Seeded-DB proptest fixture harness.
 //!
 //! A reusable [`proptest`] generator + driver for **random valid block
 //! trees + op chains** over a real (TempDir-backed) SQLite pool. Built
 //! for the Tier-B property tests that exercise DB-bound logic — code
-//! that reads the `op_log` (and, for the materializer proptests (#1683), the materialised tables)
+//! that reads the `op_log` (and, for the materializer proptests, the materialised tables)
 //! rather than pure in-memory functions.
 //!
 //! Tier A proptests (`word_diff`,
@@ -39,7 +39,7 @@
 //! step seconds), so the `(created_at, seq)` ordering the reverse-op
 //! prior-state lookups depend on is stable across runs.
 //!
-//! # What is reusable for the materializer proptests (#1683)
+//! # What is reusable for the materializer proptests
 //!
 //! * [`AppliedChain`] + [`OpKind`] + [`ChainModel`] — the typed op-chain
 //!   IR and the running validity model. The materializer apply
@@ -77,7 +77,7 @@
 //!   from the op log alone (the inverse law). `RenameAttachment` is left
 //!   out — its reverse needs no chain state, so a directed test suffices.
 //!
-//! ## Valid `deleted_at_ref` for Restore (#2681)
+//! ## Valid `deleted_at_ref` for Restore
 //!
 //! `DeleteBlock` soft-deletes with a deterministic `deleted_at` equal to the
 //! op's `created_at` ([`ts_for`] of the op's chain step). The model records
@@ -124,7 +124,7 @@ const DEFAULT_POOL_SIZE: usize = 4;
 /// Property keys the generator draws from — short identifiers matching
 /// production property shapes (`status`, `priority`, …).
 ///
-/// #4679: the two reserved DATE keys carry `value_date`, `space` carries a
+/// The two reserved DATE keys carry `value_date`, `space` carries a
 /// `value_ref` into one of [`HARNESS_SPACE_IDS`] and `priority` one of its
 /// built-in options; `resolve_inner` routes the payload shape by key so every
 /// emitted `SetProperty` is one the command layer's `validate_property_value`
@@ -139,15 +139,15 @@ const PROP_KEYS: &[&str] = &[
     SPACE_PROPERTY_KEY,
 ];
 
-/// #4679: the two registered spaces a generated `SetProperty(space)` may point
+/// The two registered spaces a generated `SetProperty(space)` may point
 /// at. The apply-path suites (`materializer_app_tests::apply_reproject_proptest`)
 /// register BOTH in `spaces` before driving a chain, so the `value_ref` always
-/// names a real space and the projection's #708 unregistered-target skip is
+/// names a real space and the projection's unregistered-target skip is
 /// never what makes the op a no-op. Fixed 26-char ULID shape.
 pub const HARNESS_SPACE_IDS: [&str; 2] =
     ["01ARZ3NDEKTSV4RRFFQ69G5FAV", "01HZ0000000000000000SPACE2"];
 
-/// #2681: filenames the `AddAttachment` generator draws from. A tiny fixed set
+/// Filenames the `AddAttachment` generator draws from. A tiny fixed set
 /// keeps shrunk counter-examples small; the attachment_id (not the filename) is
 /// what disambiguates attachments.
 const ATTACHMENT_NAMES: &[&str] = &["a.png", "b.png", "c.png"];
@@ -183,19 +183,19 @@ pub enum OpKind {
     Restore {
         deleted_index: usize,
     },
-    /// #2681: hard-purge a currently soft-deleted block (a *deleted seed*).
+    /// Hard-purge a currently soft-deleted block (a *deleted seed*).
     /// Resolved against the deleted-seed set so `PurgeBlock` always targets a
     /// block in trash, mirroring the production lifecycle.
     Purge {
         deleted_index: usize,
     },
-    /// #2681: attach a new file to a live block. Mints a fresh `attachment_id`
+    /// Attach a new file to a live block. Mints a fresh `attachment_id`
     /// so a later [`OpKind::DeleteAttachment`] has a real prior add to reverse.
     AddAttachment {
         live_index: usize,
         name_index: usize,
     },
-    /// #2681: delete a previously-added, still-present attachment.
+    /// Delete a previously-added, still-present attachment.
     DeleteAttachment {
         attachment_index: usize,
     },
@@ -204,7 +204,7 @@ pub enum OpKind {
         parent_choice: Option<usize>,
         position: i64,
     },
-    /// #4679: carries one candidate value per payload shape; `resolve_inner`
+    /// Carries one candidate value per payload shape; `resolve_inner`
     /// picks the one the selected key takes (`date` for the reserved date
     /// keys, `option_index` into [`HARNESS_SPACE_IDS`] for `space` and into
     /// [`PRIORITY_LEVELS`] for `priority`, `value` as `value_text` otherwise)
@@ -245,7 +245,7 @@ fn prop_value_strategy() -> impl Strategy<Value = String> {
     "[a-zA-Z0-9]{1,12}".prop_map(|s| s)
 }
 
-/// #4679: a calendar-valid `YYYY-MM-DD` for the reserved date keys. Days stop
+/// A calendar-valid `YYYY-MM-DD` for the reserved date keys. Days stop
 /// at 28 so every month is valid without a leap-year table; `is_valid_iso_date`
 /// (the command layer's check) rejects impossible dates, not this range.
 fn prop_date_strategy() -> impl Strategy<Value = String> {
@@ -271,7 +271,7 @@ fn op_kind_strategy() -> impl Strategy<Value = OpKind> {
             .prop_map(|(live_index, new_content)| OpKind::Edit { live_index, new_content }),
         1 => any::<usize>().prop_map(|live_index| OpKind::Delete { live_index }),
         1 => any::<usize>().prop_map(|deleted_index| OpKind::Restore { deleted_index }),
-        // #2681: purge a soft-deleted block, and attach/detach files.
+        // Purge a soft-deleted block, and attach/detach files.
         1 => any::<usize>().prop_map(|deleted_index| OpKind::Purge { deleted_index }),
         1 => (any::<usize>(), any::<usize>())
             .prop_map(|(live_index, name_index)| OpKind::AddAttachment { live_index, name_index }),
@@ -285,7 +285,7 @@ fn op_kind_strategy() -> impl Strategy<Value = OpKind> {
             .prop_map(|(live_index, key_index, value, date, option_index)| OpKind::SetProperty {
                 live_index, key_index, value, date, option_index,
             }),
-        // #181: `DeleteProperty` is emitted by the random generator now
+        // `DeleteProperty` is emitted by the random generator now
         // that `reverse::reverse_set_property` honours an intervening
         // `delete_property` when computing the prior value of a later
         // `set_property` (the prior state of a set-after-delete is ABSENT,
@@ -327,27 +327,27 @@ pub struct ChainModel {
     state: BTreeMap<String, bool>, // true = live, false = soft-deleted
     /// Properties set per (block_id, key) — used to gate DeleteProperty.
     props: BTreeMap<(String, String), ()>,
-    /// #2681: current parent per created block (`None` = model root). Tracked
+    /// Current parent per created block (`None` = model root). Tracked
     /// so `Delete` can cascade to the live subtree exactly like the SQL
     /// `descendants_cte_active` cascade — the model then never emits a mutating
     /// op against a cascade-soft-deleted descendant (which would take the
     /// SQL-only fallback in the apply/reproject tests when its space can no
     /// longer resolve).
     parents: BTreeMap<String, Option<String>>,
-    /// #2681: the `deleted_at` timestamp ([`ts_for`] of the deleting op's chain
+    /// The `deleted_at` timestamp ([`ts_for`] of the deleting op's chain
     /// step) stamped on each currently soft-deleted block. Sourced so a later
     /// `RestoreBlock` carries the REAL `deleted_at_ref`.
     deleted_at: BTreeMap<String, i64>,
-    /// #2681: for each *deleted seed* (a block that was the direct target of a
+    /// For each *deleted seed* (a block that was the direct target of a
     /// `DeleteBlock`), the cohort of ids soft-deleted together (seed + its
     /// then-live descendants). Restore/Purge of the seed acts on this set,
     /// mirroring the SQL cohort walk.
     cohorts: BTreeMap<String, Vec<String>>,
-    /// #2681: attachments the chain has added and not yet deleted, as
+    /// Attachments the chain has added and not yet deleted, as
     /// `(attachment_id, fs_path)`. `DeleteAttachment` draws from this so its
     /// reverse (the original `add_attachment`) is reconstructable from the log.
     attachments: Vec<(BlockId, String)>,
-    /// #2681: count of successfully-resolved ops so far — the op's chain step.
+    /// Count of successfully-resolved ops so far — the op's chain step.
     /// Equals `seed_chain`'s `n` and the apply/reproject driver's enumerate
     /// index, so `ts_for(step)` is the timestamp the op will be appended with.
     step: usize,
@@ -439,7 +439,7 @@ impl ChainModel {
     /// rejecting the whole proptest case). Mutates the model to reflect
     /// the op that will be appended.
     ///
-    /// #2681: increments the chain [`step`](Self::step) counter for every op it
+    /// Increments the chain [`step`](Self::step) counter for every op it
     /// actually emits, so `ts_for(step)` (the timestamp the op will be appended
     /// with) is available to arms that mint a `deleted_at`-derived value. A
     /// skipped sketch (`None`) does not advance the step.
@@ -474,7 +474,7 @@ impl ChainModel {
                     }
                 });
                 self.state.insert(id.as_str().to_string(), true);
-                // #2681: record the model parent so `Delete` can cascade to the
+                // Record the model parent so `Delete` can cascade to the
                 // live subtree exactly like the SQL active-descendant cascade.
                 self.parents.insert(
                     id.as_str().to_string(),
@@ -511,7 +511,7 @@ impl ChainModel {
                     return None;
                 }
                 let target = live[live_index % live.len()].clone();
-                // #2681: cascade to the live subtree with a single deterministic
+                // Cascade to the live subtree with a single deterministic
                 // `deleted_at = ts_for(step)` (the timestamp this op will be
                 // appended with), exactly mirroring the SQL cascade. Record the
                 // cohort under the seed so Restore/Purge act on the same set.
@@ -528,11 +528,11 @@ impl ChainModel {
                 }))
             }
             OpKind::Restore { deleted_index } => {
-                // #2681: restore only a *deleted seed* whose parent is currently
+                // Restore only a *deleted seed* whose parent is currently
                 // live, so `apply_restore_block_via_loro` can resolve the space
                 // via the (live) parent and stay on the engine path — and so no
                 // soft-deleted ancestor chain is dragged in (the seed's parent
-                // being live means the #1884 upward restore has nothing to do,
+                // being live means the upward restore has nothing to do,
                 // keeping the model's cohort in step with the SQL cohort walk).
                 let seeds: Vec<String> = self
                     .cohorts
@@ -558,7 +558,7 @@ impl ChainModel {
                 }))
             }
             OpKind::Purge { deleted_index } => {
-                // #2681: purge a deleted seed. Drop its cohort from
+                // Purge a deleted seed. Drop its cohort from
                 // `cohorts`/`deleted_at` so the ids are no longer a
                 // restore/purge target, but DELIBERATELY keep each id in `state`
                 // (as soft-deleted) so a later `Create` never reuses that pool
@@ -645,7 +645,7 @@ impl ChainModel {
                 }
                 let target = live[live_index % live.len()].clone();
                 let key = PROP_KEYS[key_index % PROP_KEYS.len()].to_string();
-                // #4679: route the payload shape by key — the shape
+                // Route the payload shape by key — the shape
                 // `validate_property_value` demands, and the one
                 // `project_set_property_to_sql` reads (a date key's value lives
                 // in `value_date`; `value_text` on it projects a column CLEAR).
@@ -656,7 +656,7 @@ impl ChainModel {
                         (None, None, Some(BlockId::from_trusted(space)))
                     }
                     // The command path refuses a value outside the built-in
-                    // options (#5841).
+                    // options.
                     "priority" => (
                         Some(PRIORITY_LEVELS[option_index % PRIORITY_LEVELS.len()].to_owned()),
                         None,
@@ -740,7 +740,7 @@ impl ChainModel {
                 live_index,
                 name_index,
             } => {
-                // #2681: attach a fresh file to a live block. A brand-new
+                // Attach a fresh file to a live block. A brand-new
                 // `attachment_id` per add keeps ids unique, so `DeleteAttachment`
                 // and its reverse target an unambiguous prior add.
                 let live = self.live_ids();
@@ -764,7 +764,7 @@ impl ChainModel {
                 }))
             }
             OpKind::DeleteAttachment { attachment_index } => {
-                // #2681: delete a still-present attachment the chain added. Its
+                // Delete a still-present attachment the chain added. Its
                 // reverse (`reverse_delete_attachment`) reconstructs the original
                 // `add_attachment` from the op log, so a prior add MUST exist.
                 if self.attachments.is_empty() {
@@ -772,7 +772,7 @@ impl ChainModel {
                 }
                 let idx = attachment_index % self.attachments.len();
                 let (attachment_id, fs_path) = self.attachments.remove(idx);
-                // #4262: the delete-time `filename`, which production reads
+                // The delete-time `filename`, which production reads
                 // from the live row. The chain never emits `rename_attachment`,
                 // so the live name is still the one the add wrote — the last
                 // component of the path the add derived from it.
@@ -826,7 +826,7 @@ pub fn ts_for(n: usize) -> i64 {
     // h stays < 24 for the chain lengths we generate (max ~64 ops); guard
     // anyway so a future longer chain doesn't silently wrap.
     assert!(h < 24, "harness chain too long for single-day timestamps");
-    // #109 Phase 2: op_log.created_at is INTEGER epoch-ms.
+    // Op_log.created_at is INTEGER epoch-ms.
     // 2025-01-15T00:00:00Z = 1_736_899_200_000; one minute = 60_000 ms.
     1_736_899_200_000 + i64::try_from(total_minutes).unwrap() * 60_000
 }
@@ -837,7 +837,7 @@ pub fn ts_for(n: usize) -> i64 {
 /// same model-driven validity discipline [`seed_chain`] applies, minus the
 /// side effects.
 ///
-/// The materializer apply/reproject proptests (#1683) need the
+/// The materializer apply/reproject proptests need the
 /// resolved payloads *before* they are appended so they can re-anchor every
 /// root `CreateBlock` under a pre-seeded page (so `resolve_block_space`
 /// succeeds and every op routes through the production engine path rather

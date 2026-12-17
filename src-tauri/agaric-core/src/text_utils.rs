@@ -47,7 +47,7 @@ pub fn truncate_at_char_boundary(
 /// a per-string walk that is dominated by the SQL bind that
 /// follows.
 ///
-/// Moved into `agaric-core` (#2621) as the single canonical NFC helper
+/// Moved into `agaric-core` as the single canonical NFC helper
 /// shared by the FTS layer (`crate::fts::strip` re-exports it) and
 /// `tag_norm`, so the tag layer no longer reaches up into `fts`.
 #[must_use]
@@ -63,7 +63,7 @@ pub fn nfc_normalise(input: &str) -> String {
 /// but accepting quoted values keeps the importer tolerant of hand-edited /
 /// third-party frontmatter without pulling in a YAML crate.
 ///
-/// Moved into `agaric-core` (#2621, wave E4-import) as a pure string helper so
+/// Moved into `agaric-core` (wave E4-import) as a pure string helper so
 /// the query-free import parser (`agaric_engine::import`) can reach it without
 /// depending on the app crate. The app's `commands::pages::markdown_yaml`
 /// re-exports it so its existing call sites resolve unchanged.
@@ -79,7 +79,7 @@ pub fn strip_yaml_quotes(value: &str) -> &str {
 mod tests {
     use super::*;
 
-    /// #1920 — `strip_yaml_quotes` only strips a MATCHING pair; mismatched or
+    /// `strip_yaml_quotes` only strips a MATCHING pair; mismatched or
     /// unbalanced quotes are left verbatim so a value is never corrupted.
     /// #1922 (`no-direct-helper-unit-tests`) — this helper is otherwise only
     /// exercised transitively, so its edge cases are pinned directly here.

@@ -1,4 +1,4 @@
-//! #6755 — an import that makes a page under `Tag/` makes its tag too, in the
+//! An import that makes a page under `Tag/` makes its tag too, in the
 //! same transaction, so a tag's page never lands without its tag: a file, a
 //! link stub, a folder ref value's page and a bibliography entry alike. A tag
 //! the space already holds is the page's, and a name a new tag cannot take
@@ -192,8 +192,8 @@ async fn a_spaced_link_stub_under_the_path_is_dashed_once() {
     mat.shutdown();
 }
 
-/// A ref value naming a later note of the folder makes that note's page
-/// (#6277 G6), and so its tag.
+/// A ref value naming a later note of the folder makes that note's page,
+/// and so its tag.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_folder_ref_value_naming_a_later_note_under_the_path_makes_its_tag() {
     let (pool, mat, dir) = fixture().await;

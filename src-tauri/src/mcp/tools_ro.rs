@@ -12,16 +12,16 @@
 //! | Tool | Backing `*_inner` | Notes |
 //! |------|-------------------|-------|
 //! | `list_pages` | [`list_pages_with_metadata_inner`] | The pages of one space, sorted and filtered as the Pages view does, with their link and block counts. Cursor paginated. Limits outside `[1, 100]` are rejected. `space_id` required. |
-//! | `get_page` | [`get_page_inner`] | Composes `get_active_block_inner` + paginated subtree via `page_id`; `page` carries its properties, tags and aliases (#5377). soft-deleted pages → `NotFound`. `space_id` required; a page in another space is rejected. Children stop at [`RESPONSE_BYTES_CAP`] (#5402). |
-//! | `search` | [`search_blocks_inner`] | FTS5. Result count capped at 50, snippet length at 512 chars. Rows add `page_title` (not on a page, whose `content` is it); `tag_ids` match attached, inline and inherited tags (#5398). |
-//! | `get_block` | [`get_active_block_inner`] | Plus the block's properties, tags, its page's title and, for a page, aliases (#5377). soft-deleted blocks → `NotFound`. `space_id` required; a block in another space is rejected. |
-//! | `list_backlinks` | [`list_backlinks_grouped_inner`] | Grouped by source page. `space_id` required. Groups stop at [`RESPONSE_BYTES_CAP`] (#5402). |
+//! | `get_page` | [`get_page_inner`] | Composes `get_active_block_inner` + paginated subtree via `page_id`; `page` carries its properties, tags and aliases. soft-deleted pages → `NotFound`. `space_id` required; a page in another space is rejected. Children stop at [`RESPONSE_BYTES_CAP`]. |
+//! | `search` | [`search_blocks_inner`] | FTS5. Result count capped at 50, snippet length at 512 chars. Rows add `page_title` (not on a page, whose `content` is it); `tag_ids` match attached, inline and inherited tags. |
+//! | `get_block` | [`get_active_block_inner`] | Plus the block's properties, tags, its page's title and, for a page, aliases. soft-deleted blocks → `NotFound`. `space_id` required; a block in another space is rejected. |
+//! | `list_backlinks` | [`list_backlinks_grouped_inner`] | Grouped by source page. `space_id` required. Groups stop at [`RESPONSE_BYTES_CAP`]. |
 //! | `list_tags` | [`list_tags_inner`] | The tags of one space. Cursor paginated. Limits outside `[1, 100]` are rejected. `space_id` required. |
 //! | `list_property_defs` | [`list_property_defs_inner`] | A space's typed property schema; cursor paginated. |
 //! | `get_agenda` | [`agenda_range_inner`] | Dated blocks in the range plus projected repeats, one row each. `space_id` required. |
-//! | `journal_for_date` | [`journal_for_date_inner`] | Idempotent date → page lookup with a **bounded create carve-out (#2719)**: for `date` within today ± [`JOURNAL_CREATE_WINDOW_MONTHS`] months, creates the missing page on first call (single `CreateBlock`+`SetProperty` op pair, origin `agent:<name>`); outside that window the tool never creates — it returns an existing page as a pure read or `AppError::NotFound`. See [`ReadOnlyTools`] and `handle_journal_for_date` below. |
-//! | `list_spaces` | [`list_spaces_registry_inner`] | #633 — space discovery for agents. Returns `{ id, name, is_default }` per live space from the canonical `spaces` registry (#804). |
-//! | `get_page_markdown` | [`get_page_for_agent_inner`] | #5375 — the page's title, and its buffer as Edit as Markdown edits it and `edit_page_markdown` takes it back (#6277 E4): front matter, then the blocks in the dialect `append_markdown` reads, a name only where it reads back and every block with its `^ID`, a [`RESPONSE_BYTES_CAP`] stretch at a time from a block cursor (#5402). `space_id` required; a page in another space is rejected. |
+//! | `journal_for_date` | [`journal_for_date_inner`] | Idempotent date → page lookup with a **bounded create carve-out**: for `date` within today ± [`JOURNAL_CREATE_WINDOW_MONTHS`] months, creates the missing page on first call (single `CreateBlock`+`SetProperty` op pair, origin `agent:<name>`); outside that window the tool never creates — it returns an existing page as a pure read or `AppError::NotFound`. See [`ReadOnlyTools`] and `handle_journal_for_date` below. |
+//! | `list_spaces` | [`list_spaces_registry_inner`] | #633 — space discovery for agents. Returns `{ id, name, is_default }` per live space from the canonical `spaces` registry. |
+//! | `get_page_markdown` | [`get_page_for_agent_inner`] | #5375 — the page's title, and its buffer as Edit as Markdown edits it and `edit_page_markdown` takes it back: front matter, then the blocks in the dialect `append_markdown` reads, a name only where it reads back and every block with its `^ID`, a [`RESPONSE_BYTES_CAP`] stretch at a time from a block cursor. `space_id` required; a page in another space is rejected. |
 //! | `page_history` | [`list_page_history_inner`] | Ops on a page's blocks, newest first: device, origin, op type, time, clipped before/after. Cursor paginated. `space_id` required. |
 //! | `block_history` | [`get_block_history_inner`] | The same rows for one block. |
 //! | `get_journal` | [`get_journal_page_by_date_inner`] + [`get_page_buffer_inner`] | #5396 — a day as `get_page_markdown` renders it; `date` is `today` (default), `yesterday` or `YYYY-MM-DD` on the device's clock. Never creates: a missing day is an empty `markdown`. |
@@ -58,11 +58,11 @@
 //!   id. The implementation truncates at char boundaries so the output
 //!   is always valid UTF-8 even when the content contains multi-byte
 //!   codepoints (CJK, emoji, etc.).
-//! - **Response bytes (#5402):** `get_page`, `list_backlinks` and
+//! - **Response bytes:** `get_page`, `list_backlinks` and
 //!   `get_page_markdown` stop at [`RESPONSE_BYTES_CAP`] content bytes, on a
 //!   row, group or block boundary, with `truncated: true` and a
 //!   `next_cursor`. One row, group or block always comes back, however large.
-//! - **Filter-term budget (#699):** `search` rejects requests whose
+//! - **Filter-term budget:** `search` rejects requests whose
 //!   combined `tag_ids` + `filter` vector element count exceeds
 //!   [`SEARCH_FILTER_TERMS_CAP`] (= SQLite's bind-parameter limit) —
 //!   such a query could never execute anyway; the boundary check turns
@@ -127,7 +127,7 @@ use agaric_sync::sync_files::validate_attachment_fs_path;
 // ---------------------------------------------------------------------------
 
 /// Content bytes `get_page`, `list_backlinks` and `get_page_markdown` return
-/// in one response (#5402). Past it a response stops at a row, group or block
+/// in one response. Past it a response stops at a row, group or block
 /// boundary with `truncated: true` and a `next_cursor` that continues it, so a
 /// large page cannot overrun an agent's context.
 pub const RESPONSE_BYTES_CAP: usize = 64 * 1024;
@@ -159,7 +159,7 @@ pub const SEARCH_SNIPPET_CAP: usize = 512;
 /// shares.
 pub const AGENDA_RESULT_CAP: i64 = 500;
 
-/// #699 — upper bound on the combined number of `search` filter terms
+/// Upper bound on the combined number of `search` filter terms
 /// (`tag_ids` plus every `filter` vector element).
 ///
 /// Not an invented number: this is [`crate::db::MAX_SQL_PARAMS`] (999),
@@ -172,7 +172,7 @@ pub const AGENDA_RESULT_CAP: i64 = 500;
 /// `-32602 invalid params`.
 pub const SEARCH_FILTER_TERMS_CAP: usize = crate::db::MAX_SQL_PARAMS;
 
-/// #1607 — upper bound on the byte length of any single `search` term
+/// Upper bound on the byte length of any single `search` term
 /// string (the `query`, each page glob, and each property-filter key /
 /// value). `SEARCH_FILTER_TERMS_CAP` caps how *many* terms a request
 /// may carry but never how *large* each one is, so a handful of
@@ -187,7 +187,7 @@ pub const SEARCH_FILTER_TERMS_CAP: usize = crate::db::MAX_SQL_PARAMS;
 /// MCP boundary.
 pub const SEARCH_TERM_BYTES_CAP: usize = crate::commands::MAX_CONTENT_LENGTH;
 
-/// #1607 — upper bound on the *combined* byte length of every `search`
+/// Upper bound on the *combined* byte length of every `search`
 /// term string in one request. Even with each individual string under
 /// [`SEARCH_TERM_BYTES_CAP`], a request packed with up to
 /// [`SEARCH_FILTER_TERMS_CAP`] near-cap strings could still total
@@ -196,7 +196,7 @@ pub const SEARCH_TERM_BYTES_CAP: usize = crate::commands::MAX_CONTENT_LENGTH;
 /// search-term payload can never exceed a single block body.
 pub const SEARCH_TERM_TOTAL_BYTES_CAP: usize = crate::commands::MAX_CONTENT_LENGTH;
 
-/// #2719 — width, in calendar months on either side of "today", of the
+/// Width, in calendar months on either side of "today", of the
 /// window inside which the read-only `journal_for_date` tool is permitted
 /// to CREATE a missing journal page.
 ///
@@ -292,7 +292,7 @@ struct SearchArgs {
     /// The active space's ULID. Required: every search runs
     /// inside a single space and the FTS5 hits are restricted to blocks
     /// whose owning page carries `space = ?space_id`. Agents discover
-    /// space ids with the `list_spaces` tool (#633).
+    /// space ids with the `list_spaces` tool.
     space_id: String,
     /// Optional structured filter set mirroring the
     /// `SearchFilter` user-facing surface. Omitted = the agent runs a
@@ -304,7 +304,7 @@ struct SearchArgs {
     /// structured arguments instead.
     #[serde(default)]
     filter: Option<SearchFilterArgs>,
-    /// Add each row's `match_offsets`, left out by default (#5401).
+    /// Add each row's `match_offsets`, left out by default.
     #[serde(default)]
     include_match_offsets: bool,
 }
@@ -459,7 +459,7 @@ struct ListTagsArgs {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ListPropertyDefsArgs {
-    /// Property definitions are per space (#5841).
+    /// Property definitions are per space.
     space_id: String,
     #[serde(default)]
     cursor: Option<String>,
@@ -480,7 +480,7 @@ struct GetAgendaArgs {
     space_id: String,
 }
 
-/// #633 — `list_spaces` takes no arguments; the empty struct (with
+/// `list_spaces` takes no arguments; the empty struct (with
 /// `deny_unknown_fields`) keeps the strict-boundary posture so a typo'd
 /// argument surfaces as `-32602` instead of being silently ignored.
 #[derive(Debug, Default, Deserialize)]
@@ -493,7 +493,7 @@ struct JournalForDateArgs {
     date: String,
     /// The active space's ULID. Required: every journal page
     /// belongs to a space. Agents discover space ids with the
-    /// `list_spaces` tool (#633).
+    /// `list_spaces` tool.
     space_id: String,
 }
 
@@ -545,7 +545,7 @@ struct ListJournalArgs {
 /// `PRAGMA query_only = ON`, so feeding it to the create path raises
 /// `SQLITE_READONLY`. The struct therefore carries **both** pools: `pool`
 /// (reader) backs every read, the space checks included; `writer_pool` backs
-/// only the in-window create branch of `journal_for_date` (#5402).
+/// only the in-window create branch of `journal_for_date`.
 ///
 /// Because of the carve-out, **a read-only agent may append a single
 /// `CreateBlock` + `SetProperty(space)` op pair to `op_log` (origin
@@ -562,7 +562,7 @@ struct ListJournalArgs {
 /// surface this bounded carve-out to the user / reader. Splitting
 /// `journal_for_date` into RO+RW halves was rejected as a public API
 /// change requiring explicit user approval — bounding the create window
-/// (#2719) closes the unbounded-mutation risk while preserving the v1
+/// closes the unbounded-mutation risk while preserving the v1
 /// tool surface.
 #[derive(Clone)]
 pub struct ReadOnlyTools {
@@ -576,7 +576,7 @@ pub struct ReadOnlyTools {
     /// Yet). Namespaced so future RW tools can stamp the same
     /// origin without a second field.
     device_id: String,
-    /// #5314: `journal_for_date` can create a page, and open views learn of a
+    /// `journal_for_date` can create a page, and open views learn of a
     /// write only through `blocks:changed`. Defaults to a no-op, as on
     /// `ReadWriteTools`.
     view_emitter: Arc<dyn ViewChangeEmitter>,
@@ -615,7 +615,7 @@ impl ReadOnlyTools {
     }
 
     /// Install the emitter that tells open views about a page `journal_for_date`
-    /// created (#5314). Production passes a `TauriViewChangeEmitter`.
+    /// created. Production passes a `TauriViewChangeEmitter`.
     #[must_use]
     pub fn with_view_emitter(mut self, view_emitter: Arc<dyn ViewChangeEmitter>) -> Self {
         self.view_emitter = view_emitter;
@@ -687,7 +687,7 @@ impl ToolRegistry for ReadOnlyTools {
                 TOOL_LIST_PROPERTY_DEFS => handle_list_property_defs(&pool, args).await,
                 TOOL_GET_AGENDA => handle_get_agenda(&pool, args).await,
                 TOOL_JOURNAL_FOR_DATE => {
-                    // #2719 — the handler needs BOTH pools now: the
+                    // The handler needs BOTH pools now: the
                     // reader pool for the out-of-window / lookup-only
                     // path (a pure SELECT), and the writer pool for the
                     // in-window create path, because `journal_for_date_inner`
@@ -1112,7 +1112,7 @@ fn tool_desc_journal_for_date() -> ToolDescription {
         // a tool list does not classify this as read-only based on the
         // file group / leading verb. The tool emits a `CreateBlock` op
         // With origin `agent:<name>` on first miss inside the bounded
-        // create window (#2719) — never outside it.
+        // create window — never outside it.
         description: "Creates the page if missing and `date` is within ~12 months of today (one \
              `CreateBlock` op with origin `agent:<name>`), then returns the journal page for \
              `space_id` on `date`. Idempotent per `(space_id, date)` after the first call. \
@@ -1446,7 +1446,7 @@ fn tool_desc_list_attachments() -> ToolDescription {
 /// exceeded the documented cap. Returns the value unchanged so the
 /// caller can pass it straight through to `*_inner`.
 ///
-/// #1665: on the MCP path this check *shadows* the equivalent range
+/// On the MCP path this check *shadows* the equivalent range
 /// checks inside the backing `*_inner` functions (e.g.
 /// `list_pages_with_metadata_inner` / `get_page_inner` in `commands/pages/`).
 /// Because `validate_limit` runs first and short-circuits, the `*_inner`
@@ -1545,7 +1545,7 @@ async fn handle_get_page(pool: &SqlitePool, args: Value) -> Result<Value, AppErr
     Ok(result)
 }
 
-/// A `get_page` child: its row and its attachment entries (#5410).
+/// A `get_page` child: its row and its attachment entries.
 #[derive(Serialize)]
 struct ChildRow<'a> {
     #[serde(flatten)]
@@ -1554,7 +1554,7 @@ struct ChildRow<'a> {
     attachments: Vec<AttachmentEntry>,
 }
 
-/// An attachment as `get_block` and `get_page` show it on its block (#5410):
+/// An attachment as `get_block` and `get_page` show it on its block:
 /// enough to know it is there; `list_attachments` has the rest.
 #[derive(Serialize)]
 struct AttachmentEntry {
@@ -1590,7 +1590,7 @@ fn count_within_bytes_cap(sizes: impl IntoIterator<Item = usize>) -> usize {
 
 /// Cut `children` to the rows whose content fits [`RESPONSE_BYTES_CAP`],
 /// returning the cursor that resumes after the last row kept, or `None` when
-/// all fit (#5402).
+/// all fit.
 fn cap_children_bytes(children: &mut Vec<BlockRow>) -> Result<Option<String>, AppError> {
     let keep = count_within_bytes_cap(
         children
@@ -1604,7 +1604,7 @@ fn cap_children_bytes(children: &mut Vec<BlockRow>) -> Result<Option<String>, Ap
     Ok(split_position_keyset_page(children, limit)?.next_cursor)
 }
 
-/// A block as `get_block` and `get_page` return it (#5377): its row, every
+/// A block as `get_block` and `get_page` return it: its row, every
 /// `block_properties` row it has, the ids of the tags applied to it, and, for
 /// a page, its aliases.
 #[derive(Serialize)]
@@ -1679,7 +1679,7 @@ fn validate_search_term_count(args: &SearchArgs) -> Result<(), AppError> {
     Ok(())
 }
 
-/// #1607 — the count cap bounds how *many* terms arrive but not
+/// The count cap bounds how *many* terms arrive but not
 /// how *large* each is. Cap every free-text term string by bytes (and
 /// their combined size) so a handful of multi-megabyte strings can't
 /// slip under the count cap and force huge allocations / expensive
@@ -1760,14 +1760,14 @@ async fn handle_search(pool: &SqlitePool, args: Value) -> Result<Value, AppError
     // back to MAX_PAGE_SIZE=200.
     let validated = validate_limit(TOOL_SEARCH, args.limit, SEARCH_RESULT_CAP)?;
     let limit = Some(validated.unwrap_or(SEARCH_RESULT_CAP));
-    // #699 — bound the input vectors before they reach SQL. Two budgets,
+    // Bound the input vectors before they reach SQL. Two budgets,
     // because neither bounds the other: how MANY terms arrived, and how LARGE
     // each of them is.
     validate_search_term_count(&args)?;
     validate_search_term_bytes(&args)?;
-    // #3301 — every id resolves to a real one or errors: a string that matches
+    // Every id resolves to a real one or errors: a string that matches
     // nothing reads to an agent as "no block carries that tag", and it does
-    // not retry. A non-ULID names a page or tag in the space (#5397). Runs
+    // not retry. A non-ULID names a page or tag in the space. Runs
     // after the two budget checks so an oversized vector still gets its own
     // actionable message.
     let space_id = SpaceId::from_string(args.space_id.as_str())?;
@@ -1800,7 +1800,7 @@ async fn handle_search(pool: &SqlitePool, args: Value) -> Result<Value, AppError
         tag_ids,
         space_id.clone(),
     );
-    // P4 (#346) — `search_blocks_inner` returns `content` already cut to
+    // P4 — `search_blocks_inner` returns `content` already cut to
     // `SEARCH_SNIPPET_CAP` codepoints, at the database.
     let resp = search_blocks_inner(
         pool,
@@ -1825,7 +1825,7 @@ fn search_filter(
     crate::commands::SearchFilter {
         parent_id,
         tag_ids,
-        // #2956 — the strictly parsed `space_id`: a malformed one errors
+        // The strictly parsed `space_id`: a malformed one errors
         // upstream rather than becoming an id that matches nothing.
         scope: SearchScope::Spaces(vec![space_id]),
         include_page_globs: f.include_page_globs,
@@ -1861,7 +1861,7 @@ async fn search_result(
     space_id: &SpaceId,
     include_match_offsets: bool,
 ) -> Result<Value, AppError> {
-    // #828 — the backend snippet carries PUA sentinels (U+E000/U+E001) the web
+    // The backend snippet carries PUA sentinels (U+E000/U+E001) the web
     // UI parses; the agent-facing contract is <mark>/</mark>.
     for row in &mut resp.items {
         if let Some(s) = row.snippet.take() {
@@ -1935,7 +1935,7 @@ async fn handle_get_block(pool: &SqlitePool, args: Value) -> Result<Value, AppEr
 async fn handle_list_backlinks(pool: &SqlitePool, args: Value) -> Result<Value, AppError> {
     let args: ListBacklinksArgs = parse_args(TOOL_LIST_BACKLINKS, args)?;
     let limit = validate_limit(TOOL_LIST_BACKLINKS, args.limit, LIST_RESULT_CAP)?;
-    // #3301 — parse, don't wave through. `list_backlinks_grouped_inner`
+    // Parse, don't wave through. `list_backlinks_grouped_inner`
     // rejects only an EMPTY `block_id`; a malformed one binds a string that
     // matches nothing and comes back as an empty grouped response, which an
     // agent reads as "this block has no backlinks" and does not retry.
@@ -1944,7 +1944,7 @@ async fn handle_list_backlinks(pool: &SqlitePool, args: Value) -> Result<Value, 
     let mut resp =
         list_backlinks_grouped_inner(pool, block_id, None, None, args.cursor, limit, &scope, None)
             .await?;
-    // #5402: whole groups up to the byte cap; the group cursor resumes after
+    // Whole groups up to the byte cap; the group cursor resumes after
     // the last group kept, as the store's own page boundary does.
     let keep = count_within_bytes_cap(resp.groups.iter().map(|group| {
         group
@@ -2001,7 +2001,7 @@ async fn handle_get_agenda(pool: &SqlitePool, args: Value) -> Result<Value, AppE
 
 /// Handle the `journal_for_date` MCP tool call.
 ///
-/// **RO tool with a BOUNDED write side-effect (#2719).** Despite living
+/// **RO tool with a BOUNDED write side-effect.** Despite living
 /// on the read-only [`ReadOnlyTools`] registry, this handler may emit a
 /// single `CreateBlock` + `SetProperty(space)` op pair (origin
 /// `agent:<name>`) when the requested date has no existing journal page
@@ -2017,7 +2017,7 @@ async fn handle_get_agenda(pool: &SqlitePool, args: Value) -> Result<Value, AppE
 ///   later calls are pure lookups.
 /// - **Existing, in or out of the window:** pure lookup via
 ///   [`get_journal_page_by_date_inner`] on the reader pool — no write and no
-///   writer lock (#5396).
+///   writer lock.
 /// - **Out-of-window + missing:** returns [`AppError::NotFound`]. The RO
 ///   surface never creates a page for an arbitrary far-future or
 ///   far-past date — that was the unbounded-mutation path #2719 closes
@@ -2054,7 +2054,7 @@ async fn handle_journal_for_date(
     if let Some(row) = get_journal_page_by_date_inner(read_pool, &formatted, &space_id).await? {
         return to_tool_result(&row);
     }
-    // #2719 — out-of-window: this tool may NEVER create here.
+    // Out-of-window: this tool may NEVER create here.
     if !within_journal_create_window(date) {
         return Err(AppError::NotFound(format!(
             "tool `{TOOL_JOURNAL_FOR_DATE}`: no journal page exists for '{formatted}' in space \
@@ -2063,7 +2063,7 @@ async fn handle_journal_for_date(
         )));
     }
     // In-window miss: lookup or create, idempotent per (space_id, date), on
-    // the writer pool. #5314 — the page reaches open views as every RW
+    // the writer pool. The page reaches open views as every RW
     // tool's write does; a lost race to another creator only costs an extra
     // reload.
     let resp = journal_for_date_inner(write_pool, device_id, materializer, date, &space_id).await?;
@@ -2071,7 +2071,7 @@ async fn handle_journal_for_date(
     to_tool_result(&resp)
 }
 
-/// A day's journal page through the `get_page_markdown` renderer (#5396).
+/// A day's journal page through the `get_page_markdown` renderer.
 /// `today` is the device's date, passed in so a test can fix it.
 async fn handle_get_journal(
     pool: &SqlitePool,
@@ -2111,9 +2111,9 @@ async fn handle_list_journal(pool: &SqlitePool, args: Value) -> Result<Value, Ap
     to_tool_result(&resp)
 }
 
-/// Handle the `list_spaces` MCP tool call (#633).
+/// Handle the `list_spaces` MCP tool call.
 ///
-/// Pure read against the canonical `spaces` registry (#804). This is
+/// Pure read against the canonical `spaces` registry. This is
 /// the discovery entry point for the `space_id` argument every other tool
 /// requires — without it an agent
 /// with no out-of-band configuration could not legally call any of
@@ -2711,7 +2711,7 @@ mod split_pool_tests {
         // somewhere to scope under.
         let space = mk_space(&tools.writer_pool, &mat, "Personal").await;
 
-        // #2719 — must stay inside the bounded create window (today ±
+        // Must stay inside the bounded create window (today ±
         // JOURNAL_CREATE_WINDOW_MONTHS), so compute the date relative to
         // "today" instead of a fixed literal that would eventually (and,
         // relative to this repo's current clock, already does) drift
@@ -2754,14 +2754,14 @@ mod split_pool_tests {
     /// Production split (reader pool + writer pool) or the legacy
     /// combined `init_pool` wiring used by the in-tree test fixture
     /// (`mk_tools()`). An existing day is read on the reader pool without
-    /// the writer lock (#5396), so the split lookup runs while another
+    /// the writer lock, so the split lookup runs while another
     /// connection holds that lock.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn journal_for_date_finds_existing_page_via_either_pool() {
         // ── Wiring A — production split via init_pools() ──────────────
         let (tools_split, mat_split, _dir_split) = mk_split_tools().await;
         let space_split = mk_space(&tools_split.writer_pool, &mat_split, "Personal").await;
-        // #2719 — computed relative to "today" so the first `call_tool`
+        // Computed relative to "today" so the first `call_tool`
         // below (which must hit the create branch) stays inside the
         // bounded create window regardless of when this test runs.
         let date = (chrono::Local::now().date_naive() + chrono::Days::new(31))
@@ -2862,7 +2862,7 @@ mod split_pool_tests {
         );
     }
 
-    /// #5402: a read's space check runs on the reader pool, so the reads
+    /// A read's space check runs on the reader pool, so the reads
     /// that address a block or page by id answer while another connection
     /// holds the writer lock; a check that took it would wait out the busy
     /// timeout.

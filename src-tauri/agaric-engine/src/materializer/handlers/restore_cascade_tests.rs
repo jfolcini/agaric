@@ -49,7 +49,7 @@ async fn seed_deleted_subtree(pool: &SqlitePool) {
     .execute(pool)
     .await
     .unwrap();
-    // #708: register in the `spaces` table — `blocks.space_id`
+    // Register in the `spaces` table — `blocks.space_id`
     // REFERENCES spaces(id) since migration 0089.
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
         .bind(SPACE)
@@ -88,7 +88,7 @@ async fn seed_deleted_subtree(pool: &SqlitePool) {
         .await
         .unwrap();
     }
-    // Phase 2 (#533): space membership is read from `blocks.space_id`.
+    // Phase 2: space membership is read from `blocks.space_id`.
     // Set the denormalized column on the page and every block paged to it.
     sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?")
         .bind(SPACE)
@@ -108,9 +108,9 @@ async fn seed_deleted_subtree(pool: &SqlitePool) {
 /// reachable by the other tests in this binary. For why that read is
 /// still sound under `cargo nextest run` and NOT under concurrent plain
 /// `cargo test`, see `crate::loro::shared`'s module docs (the
-/// canonical statement, #3983); this file does not restate the mechanism.
+/// canonical statement); this file does not restate the mechanism.
 fn fresh_loro_state() -> LoroState {
-    // #2249: per-test isolated state (no process global).
+    // Per-test isolated state (no process global).
     LoroState::new()
 }
 
@@ -267,7 +267,7 @@ async fn dispatch_restore_descendants_empty_list_is_noop() {
     }
 }
 
-/// #2031: a malformed root payload makes `dispatch_restore_descendants`
+/// A malformed root payload makes `dispatch_restore_descendants`
 /// abort the fan-out (warn + early-return), leaving the engine
 /// divergent from the SQL restore. The
 /// `descendant_fanout_dropped` counter must bump exactly once on that

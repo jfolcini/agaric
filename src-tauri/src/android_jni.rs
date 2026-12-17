@@ -1,4 +1,4 @@
-//! Android `JNI_OnLoad` — installs the process-global Android context (#3847).
+//! Android `JNI_OnLoad` — installs the process-global Android context.
 //!
 //! ## Why this lives in the app crate and not in `agaric-sync`
 //!
@@ -57,7 +57,7 @@ pub extern "system" fn JNI_OnLoad(vm: *mut c_void, _reserved: *mut c_void) -> i3
     unsafe { agaric_sync::android_context::jni_on_load(vm) }
 }
 
-/// `com.agaric.app.NetworkBlockMonitor.nativeOnBlockedStatusChanged` (#3852).
+/// `com.agaric.app.NetworkBlockMonitor.nativeOnBlockedStatusChanged`.
 ///
 /// Called from `ConnectivityManager`'s callback thread every time the platform
 /// changes its mind about whether this uid's traffic is blocked — the

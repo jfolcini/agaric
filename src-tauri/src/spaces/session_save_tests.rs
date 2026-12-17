@@ -1,4 +1,4 @@
-//! #6525, #6521: what a sync session imported, and what this device wrote,
+//! What a sync session imported, and what this device wrote,
 //! survives the process being killed at any point after the write committed:
 //! each write's delta commits with it, and nothing is saved when a session
 //! ends ([`SpacePlacementSink`]).
@@ -40,7 +40,7 @@ const DEV_B: &str = "device-B";
 /// How a device's process starts over its database.
 #[derive(Clone, Copy)]
 enum Boot {
-    /// As the app does: each engine from its saved rows (#6521).
+    /// As the app does: each engine from its saved rows.
     SavedRows,
     /// As every build before #6521 did, and as boot still does when the saved
     /// rows cannot be used: the snapshots, then the op log replayed past them.
@@ -237,7 +237,7 @@ impl Device {
     /// The OS kills the process, and the database is booted twice: this
     /// device over it as the app boots, from the saved rows; the returned
     /// device over a copy of it by replaying the op log, the boot this one
-    /// replaced, kept as its oracle (#6521).
+    /// replaced, kept as its oracle.
     async fn kill_and_boot_both_ways(&mut self) -> Device {
         self.mat.flush_background().await.unwrap();
         self.mat.shutdown();
@@ -350,7 +350,7 @@ impl Device {
             .unwrap()
     }
 
-    /// The boot repairs, on a vault that ran the #5670 hydration in an
+    /// The boot repairs, on a vault that ran the hydration in an
     /// earlier release, as every vault in use has.
     async fn boot_repairs_after_the_first_hydration(&self) {
         sqlx::query(
@@ -477,7 +477,7 @@ async fn session_bringing_an_edit_and_a_page(
     y
 }
 
-/// #6525 — a session's import is in B's engine after a kill that follows the
+/// A session's import is in B's engine after a kill that follows the
 /// session's end: X's new text and the page A created.
 async fn a_sessions_import_survives_a_kill_after_the_session_ends_6525(boot: Boot) {
     let (a, mut b, space, _page, x) = paired(boot).await;
@@ -500,7 +500,7 @@ async fn a_sessions_import_survives_a_kill_after_the_session_ends_6525(boot: Boo
 }
 under_the_saved_rows_boot!(a_sessions_import_survives_a_kill_after_the_session_ends_6525);
 
-/// #6525 — after the kill B writes over what the session brought: it edits X,
+/// After the kill B writes over what the session brought: it edits X,
 /// and creates a child under A's new page. Both reach B's engine (no SQL-only
 /// fallback), and when A delivers again its insertion is in X once.
 async fn local_writes_after_a_kill_build_on_what_the_session_imported_6525(boot: Boot) {
@@ -542,7 +542,7 @@ async fn local_writes_after_a_kill_build_on_what_the_session_imported_6525(boot:
 }
 under_the_saved_rows_boot!(local_writes_after_a_kill_build_on_what_the_session_imported_6525);
 
-/// #6525 — B ticks a task the session brought, is killed, boots and pulls
+/// B ticks a task the session brought, is killed, boots and pulls
 /// again: the tick is still in SQL, and in what B's engine exports.
 async fn a_tick_on_an_imported_task_survives_a_kill_and_the_next_pull_6525(boot: Boot) {
     let (a, mut b, space, page, _x) = paired(boot).await;
@@ -611,7 +611,7 @@ async fn a_tick_on_an_imported_task_survives_a_kill_and_the_next_pull_6525(boot:
 }
 under_the_saved_rows_boot!(a_tick_on_an_imported_task_survives_a_kill_and_the_next_pull_6525);
 
-/// #6525 — a session that fails after one space's import committed keeps
+/// A session that fails after one space's import committed keeps
 /// that import across a kill: the next space's doc does not import, and the
 /// daemon reports an error, while the import's delta committed with it.
 async fn a_session_that_fails_after_an_import_still_saves_it_6525(boot: Boot) {
@@ -665,7 +665,7 @@ async fn a_session_that_fails_without_an_import_spawns_no_save() {
     b.shutdown();
 }
 
-/// #6525 — the boot-replay divergence through the sync path. B imports A's
+/// The boot-replay divergence through the sync path. B imports A's
 /// edit of X, edits X on top of it, ships that to A and is killed. B's rows
 /// hold both edits, so boot applies nothing and the two converge. A replay
 /// onto a snapshot without A's edit would diverge under equal version vectors
@@ -706,7 +706,7 @@ async fn a_replayed_edit_converges_with_the_peer_it_was_shipped_to_6525(boot: Bo
 }
 under_the_saved_rows_boot!(a_replayed_edit_converges_with_the_peer_it_was_shipped_to_6525);
 
-/// #6525 — a session that imports only a property definition changes no
+/// A session that imports only a property definition changes no
 /// block, and the definition is in B's engine after a kill all the same.
 async fn a_session_that_imports_only_a_property_definition_saves_it_6525(boot: Boot) {
     let (a, mut b, space, _page, _x) = paired(boot).await;
@@ -791,7 +791,7 @@ async fn a_child_stranded_under_a_peers_page()
     (a, b, space, x, y, child)
 }
 
-/// #6525 — the block this device created under a peer's page while its engine
+/// The block this device created under a peer's page while its engine
 /// lacked the page is in SQL only, through later saves, sessions and boots.
 /// The one-time hydration puts it in the engine under that page, with its
 /// task state, and the peer then receives it once.
@@ -855,7 +855,7 @@ async fn the_hydration_brings_a_stranded_local_block_to_the_engine_and_the_peer_
     b.shutdown();
 }
 
-/// #6525 — the hydration leaves a peer's block the engine lacks to sync:
+/// The hydration leaves a peer's block the engine lacks to sync:
 /// seeded from SQL it would be a second node under this device's peer id
 /// beside the one A delivers. The local child under it stays out of the doc
 /// rather than enter it with no parent.
@@ -934,7 +934,7 @@ async fn op_count(pool: &SqlitePool) -> i64 {
         .unwrap()
 }
 
-/// #6518 — the daily compaction can purge ops no save has covered yet (the
+/// The daily compaction can purge ops no save has covered yet (the
 /// periodic save runs every five minutes), so it saves the engines first: a
 /// kill after it boots with the purged ops' blocks still in the engine.
 async fn a_compaction_before_any_save_keeps_its_blocks_after_a_kill_6518(boot: Boot) {
@@ -951,7 +951,7 @@ async fn a_compaction_before_any_save_keeps_its_blocks_after_a_kill_6518(boot: B
 }
 under_both_boots!(a_compaction_before_any_save_keeps_its_blocks_after_a_kill_6518);
 
-/// #6518 — when that save leaves a dirty engine unwritten, the ops are all
+/// When that save leaves a dirty engine unwritten, the ops are all
 /// that boot can restore it from, so neither the History card nor the daily
 /// job purges any.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -999,7 +999,7 @@ async fn a_compaction_whose_save_failed_purges_nothing_6518() {
     a.shutdown();
 }
 
-/// #6533 — a sync import reaches the engine before it takes the writer lock
+/// A sync import reaches the engine before it takes the writer lock
 /// to project. An editor's save that wins the lock in between is rebased on
 /// the engine's text, which holds the peer's edit the row does not hold yet.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1041,7 +1041,7 @@ async fn a_save_between_a_sync_import_and_its_projection_keeps_the_peers_edit_65
     b.shutdown();
 }
 
-/// #6608 — the same gap under `edit_blocks_batch`: the row still holds what
+/// The same gap under `edit_blocks_batch`: the row still holds what
 /// the search returned, the engine holds a peer's edit the write would be
 /// diffed over, so the block is left alone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1073,7 +1073,7 @@ async fn a_batch_edit_between_a_sync_import_and_its_projection_leaves_the_block_
     b.shutdown();
 }
 
-/// #6521 — B's last own op edits X; A then rewrites X and B's session brings
+/// B's last own op edits X; A then rewrites X and B's session brings
 /// that in. A restart of B must leave A's text alone.
 async fn a_restart_keeps_a_peers_edit_made_after_this_devices_last_op_6521(boot: Boot) {
     let (a, mut b, space, _page, x) = paired(boot).await;
@@ -1121,7 +1121,7 @@ async fn a_restart_keeps_a_peers_edit_made_after_this_devices_last_op_6521(boot:
 }
 under_the_saved_rows_boot!(a_restart_keeps_a_peers_edit_made_after_this_devices_last_op_6521);
 
-/// #6521 — the same when B's rows were saved and its cursor did not move, as
+/// The same when B's rows were saved and its cursor did not move, as
 /// a direct `save_all_engines` leaves them and as a kill between a pass's rows
 /// and its cursor move does. B's edit of X
 /// is then after the cursor and in the rows, next to A's later edit.
@@ -1170,7 +1170,7 @@ async fn a_restart_with_rows_saved_and_the_cursor_behind_keeps_a_peers_edit_6521
 }
 under_both_boots!(a_restart_with_rows_saved_and_the_cursor_behind_keeps_a_peers_edit_6521);
 
-/// #6521 — the same for a property, where the replayed write would win as the
+/// The same for a property, where the replayed write would win as the
 /// newer one: B's last own op sets a value, A changes it afterwards, and B's
 /// session saves that.
 async fn a_restart_keeps_a_peers_property_write_made_after_this_devices_last_op_6521(boot: Boot) {
@@ -1288,7 +1288,7 @@ async fn an_imported_restore_leaves_a_sibling_the_restoring_device_kept_in_the_t
 }
 
 // ---------------------------------------------------------------------------
-// #6521 — the boot from saved rows against the boot it replaced
+// The boot from saved rows against the boot it replaced
 // ---------------------------------------------------------------------------
 
 type EngineState = std::collections::BTreeMap<String, Vec<String>>;
@@ -1375,7 +1375,7 @@ async fn local_writes(b: &Device, page: &BlockId, x: &BlockId, text: &str) -> Bl
     kept
 }
 
-/// #6521 — a clean shutdown: the exit pass saved every engine and moved the
+/// A clean shutdown: the exit pass saved every engine and moved the
 /// cursor. Both boots restore the same engines.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn both_boots_agree_after_a_clean_shutdown_6521() {
@@ -1390,7 +1390,7 @@ async fn both_boots_agree_after_a_clean_shutdown_6521() {
     }
 }
 
-/// #6521 — a kill between writes and the next pass: the writes are in
+/// A kill between writes and the next pass: the writes are in
 /// `loro_doc_delta` rows and, for the replay boot, in the op log.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn both_boots_agree_after_a_kill_between_a_write_and_the_next_pass_6521() {
@@ -1404,7 +1404,7 @@ async fn both_boots_agree_after_a_kill_between_a_write_and_the_next_pass_6521() 
     }
 }
 
-/// #6521 — a kill part-way through a pass: its rows are committed, with the
+/// A kill part-way through a pass: its rows are committed, with the
 /// deltas they cover deleted, and the cursor has not moved. More writes
 /// followed before the kill.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1421,7 +1421,7 @@ async fn both_boots_agree_after_a_kill_between_a_passes_rows_and_its_cursor_move
     }
 }
 
-/// #6521 — a command that wrote the engine and rolled back, then one that
+/// A command that wrote the engine and rolled back, then one that
 /// committed: the second reuses the first's op ids. Neither boot holds the
 /// rolled-back text.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1463,7 +1463,7 @@ async fn both_boots_agree_after_a_rolled_back_command_and_a_committed_one_6521()
     }
 }
 
-/// #6521 — a purge: the block is deleted, then purged with the block under
+/// A purge: the block is deleted, then purged with the block under
 /// it, and is in neither boot's engine.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn both_boots_agree_after_a_purge_6521() {
@@ -1506,7 +1506,7 @@ async fn both_boots_agree_after_a_purge_6521() {
     }
 }
 
-/// #6521 — an import from a peer, a local edit on top, then a kill before
+/// An import from a peer, a local edit on top, then a kill before
 /// any pass. The boot from saved rows holds the peer's text: the import's
 /// delta committed with its projection. The replay boot does not: it builds
 /// from a snapshot without the import and replays the local edit over it, so
@@ -1561,7 +1561,7 @@ async fn the_boot_from_saved_rows_keeps_a_peers_import_the_replay_boot_loses_652
     }
 }
 
-/// #6521 — the first boot after the update. The vault's last process was a
+/// The first boot after the update. The vault's last process was a
 /// build whose boot replayed the op log and kept no rows across it: whatever
 /// rows it left are deleted, its ops past the snapshot are replayed once, and
 /// the boot after that builds from the rows the replay and the session saved.
@@ -1612,7 +1612,7 @@ async fn snapshot_rows(pool: &SqlitePool) -> Vec<(String, Vec<u8>)> {
         .unwrap()
 }
 
-/// #6521 — a kill after any commit loses nothing, with no snapshot pass after
+/// A kill after any commit loses nothing, with no snapshot pass after
 /// the fixture's: after each of B's imports and writes, B is killed and boots
 /// with the engines and SQL it held. A session's end writes no snapshot.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1719,7 +1719,7 @@ async fn a_kill_after_any_commit_loses_nothing_6521() {
     b.shutdown();
 }
 
-/// #6521 — why boot still replays the sync inbox. A sync import reaches the
+/// Why boot still replays the sync inbox. A sync import reaches the
 /// engine after its write-ahead inbox slot and before its projection commits;
 /// a compaction in between saves the import in the snapshot, and a kill before
 /// the projection boots with the import in the engine and not in SQL. The peer

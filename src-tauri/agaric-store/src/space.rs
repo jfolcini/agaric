@@ -67,7 +67,7 @@ impl SpaceId {
     /// previous `from_string` call and round-tripped through the DB),
     /// prefer [`SpaceId::from_trusted`] which skips the parse.
     ///
-    /// #4284: rejects a 26-character base32 string that OVERFLOWS the
+    /// Rejects a 26-character base32 string that OVERFLOWS the
     /// 128-bit range as well as a malformed one. This constructor is reached
     /// with AGENT-supplied arguments (`mcp/tools_ro.rs`, `mcp/tools_rw.rs`),
     /// so "returns `Ok` with a different id than it was handed" was a live
@@ -94,16 +94,16 @@ impl SpaceId {
     ///
     /// Reuses the same validator as [`SpaceId::from_string`]
     /// ([`agaric_core::ulid::canonical_ulid`]) — a 26-char Crockford base32
-    /// string that decodes to itself (#4284) — but
+    /// string that decodes to itself — but
     /// operates on the stored value rather than constructing a new id, so
     /// it can gate values that arrived through the lenient `Deserialize`
     /// path (which only uppercase-normalises, mirroring `BlockId`).
     ///
     /// Returns [`AppError::Validation`] on a malformed id so an IPC / sync
     /// boundary surfaces a clear error instead of binding a never-matching
-    /// SQL param and silently returning empty results (issue #1588).
+    /// SQL param and silently returning empty results.
     pub fn validate_shape(&self) -> Result<(), AppError> {
-        // #4284: the same validator as `from_string`, so a value that arrived
+        // The same validator as `from_string`, so a value that arrived
         // through the lenient `Deserialize` path cannot pass a shape check
         // that a constructor would have refused. An overflowing id is the
         // case that matters here: it is precisely the one `ulid::from_str`
@@ -315,7 +315,7 @@ where
 /// invariant #9 — returns `None` for it. On the REMOTE materializer purge
 /// path that `None` used to drop the engine fan-out and clear only SQL,
 /// leaving the per-space Loro tombstone behind to resurrect the purged
-/// block on a snapshot-syncing peer (#2868). The purge cohort is being
+/// block on a snapshot-syncing peer. The purge cohort is being
 /// physically removed, so tombstone-participation concerns do not apply
 /// here; read the block's denormalized `blocks.space_id` column directly —
 /// it survives a soft-delete — mirroring the LOCAL purge path's
@@ -335,7 +335,7 @@ where
 ///    is the whole reason this function exists.
 ///
 /// Case 3 is neither absence nor pre-spaces data, and stating only the first
-/// two has already misled readers at both call sites (#4473). In every case the
+/// two has already misled readers at both call sites. In every case the
 /// caller legitimately falls back to the SQL-only cascade, and the skip is
 /// metered so it stays observable rather than silent.
 ///
@@ -393,7 +393,7 @@ mod tests {
         assert!(matches!(err, AppError::Ulid(_)));
     }
 
-    /// #4284 — `SpaceId::from_string` is reached with AGENT-supplied arguments
+    /// `SpaceId::from_string` is reached with AGENT-supplied arguments
     /// (`mcp/tools_ro.rs`, `mcp/tools_rw.rs`), so it shares `BlockId`'s
     /// exposure: `ulid` 3.0's decoder shifts 130 base-32 bits into a `u128`
     /// without an overflow check, and a leading character above `7` therefore
@@ -411,7 +411,7 @@ mod tests {
         );
     }
 
-    /// #4284 — and `validate_shape`, which exists precisely to gate values that
+    /// And `validate_shape`, which exists precisely to gate values that
     /// arrived through the LENIENT `Deserialize` path, must apply the same rule:
     /// otherwise the one id class that `ulid::from_str` alone calls well-formed
     /// walks straight past the check that was added to catch malformed ids.
@@ -493,7 +493,7 @@ mod tests {
         );
     }
 
-    // --- SpaceId::validate_shape (issue #1588) ---
+    // --- SpaceId::validate_shape ---
 
     #[test]
     fn validate_shape_accepts_valid_ulid() {
@@ -642,7 +642,7 @@ mod tests {
         .execute(pool)
         .await
         .unwrap();
-        // #708: register in the `spaces` table (production does this via
+        // Register in the `spaces` table (production does this via
         // the is_space property -> 0089 trigger); `blocks.space_id` now
         // REFERENCES spaces(id), so unregistered targets fail FK 787.
         sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")

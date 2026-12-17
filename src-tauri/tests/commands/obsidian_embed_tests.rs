@@ -1,4 +1,4 @@
-//! #6277 F1 — a block that is one embed is written as Obsidian's embed,
+//! A block that is one embed is written as Obsidian's embed,
 //! `![[Title]]` and `![[Title#^id]]`, and each surface it is written to reads
 //! it back as the embed it stored: export → import, buffer → save, copy →
 //! paste and the mirror's file → re-import.

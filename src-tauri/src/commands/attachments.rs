@@ -30,7 +30,7 @@ const MAX_ATTACHMENT_FILENAME_BYTES: usize = 255;
 
 /// Validate and normalize a user-supplied attachment *display* filename,
 /// rejecting anything that could be interpreted as a path once the stored
-/// `attachments.filename` is joined to build a filesystem or ZIP path (#2989).
+/// `attachments.filename` is joined to build a filesystem or ZIP path.
 ///
 /// The bytes always live at the backend-generated `fs_path`
 /// (`attachments/<ULID>`), never at a path derived from `filename` — but
@@ -128,8 +128,8 @@ pub(crate) fn validate_new_attachment(
     validate_attachment_filename(filename)
 }
 
-/// The MIME type of each file extension an attachment taken by path may have
-/// (#5410), within [`ALLOWED_MIME_PATTERNS`].
+/// The MIME type of each file extension an attachment taken by path may have,
+/// within [`ALLOWED_MIME_PATTERNS`].
 pub(crate) const ATTACHMENT_EXTENSIONS: &[(&str, &str)] = &[
     ("png", "image/png"),
     ("jpg", "image/jpeg"),
@@ -220,7 +220,7 @@ pub(crate) struct StoredBytes {
 /// A new attachment id, later than every id this process minted before it.
 ///
 /// `list_attachments` orders by `created_at, id`, and two attachments made in
-/// the same millisecond (a meeting's audio and transcript, #5364) tie on
+/// the same millisecond (a meeting's audio and transcript) tie on
 /// `created_at`; a random ULID would then list them in either order.
 fn new_attachment_id() -> String {
     static GENERATOR: std::sync::Mutex<ulid::Generator> =
@@ -236,7 +236,7 @@ fn new_attachment_id() -> String {
 }
 
 /// [`persist_attachment`] inside the caller's rollback-armed transaction
-/// (`add_meeting_inner`, #5364), the op enqueued for the caller's commit.
+/// (`add_meeting_inner`), the op enqueued for the caller's commit.
 pub(crate) async fn persist_attachment_in_tx(
     tx: &mut CommandTx,
     materializer: &Materializer,
@@ -414,8 +414,7 @@ pub async fn verify_written_attachment(full_path: &Path, size_bytes: i64) -> Res
     Ok(())
 }
 
-/// Test-only fault-injection seam for the post-write verification guards
-/// (#3435).
+/// Test-only fault-injection seam for the post-write verification guards.
 ///
 /// [`verify_written_attachment`]'s two rejections are directly unit-tested, but
 /// those tests call the function, so they stay green if someone deletes the
@@ -438,7 +437,7 @@ pub async fn verify_written_attachment(full_path: &Path, size_bytes: i64) -> Res
 /// different faults concurrently under both `cargo nextest` (process per test)
 /// and plain `cargo test` (threads in one process) without a shared registry,
 /// a lock, or cross-talk. The whole module is gated on `test` / the dev-only
-/// `test-util` feature (#4499), so no release binary contains either the
+/// `test-util` feature, so no release binary contains either the
 /// markers or the stat that looks for them.
 #[cfg(any(test, feature = "test-util"))]
 pub mod write_fault {
@@ -503,7 +502,7 @@ pub(crate) async fn write_attachment_bytes(
     size_bytes: i64,
 ) -> Result<(String, String), AppError> {
     // Backend-generated relative storage path — the FE never supplies one.
-    // #3370: minted through the same type the apply / undo / replay writers
+    // Minted through the same type the apply / undo / replay writers
     // coerce into and the resolvers parse, so there is exactly one definition
     // of what a stored attachment path may look like.
     let storage_id = ulid::Ulid::generate().to_string().to_uppercase();
@@ -512,7 +511,7 @@ pub(crate) async fn write_attachment_bytes(
     // could only fail if that guarantee
     // broke — turning a constructor bug into a failed user upload rather than
     // surfacing it. The type carries the invariant; the call site does not
-    // restate it (#3370 review).
+    // restate it.
     let fs_path =
         agaric_core::attachment_path::AttachmentFsPath::for_storage_id(&storage_id).into_string();
 
@@ -528,7 +527,7 @@ pub(crate) async fn write_attachment_bytes(
         let path = fs_path.clone();
         tokio::task::spawn_blocking(move || {
             agaric_sync::sync_files::write_attachment_file(&dir, &path, &bytes)?;
-            // #3435: test-only seam (compiled out of every release binary) that
+            // Test-only seam (compiled out of every release binary) that
             // makes storage disagree with the buffer we are about to hash — the
             // one fault this path cannot otherwise produce, and the only way to
             // prove the post-write verification below is actually CALLED.
@@ -723,7 +722,7 @@ pub async fn delete_attachment_inner(
     // GC passes can reconcile). Byte reclamation is NOT done here — see the
     // post-commit comment below.
     //
-    // #4262: `filename` is captured here for the same reason, and it MUST be
+    // `filename` is captured here for the same reason, and it MUST be
     // read from the live row inside this IMMEDIATE transaction rather than
     // from the original `add_attachment` op. `rename_attachment` is a
     // first-class op, so the add payload's name is the name the row was BORN
@@ -914,7 +913,7 @@ pub async fn list_attachments_batch_inner(
     .fetch_all(pool)
     .await?;
 
-    // M7b (#348): grouping is via a HashMap keyed on `block_id`, so the
+    // M7b: grouping is via a HashMap keyed on `block_id`, so the
     // result is NOT block-id ordered — the leading `block_id` sort key was
     // dead (it never affected the HashMap output). `ORDER BY created_at` is
     // kept because it fixes the order *within* each block's Vec, which the
@@ -932,7 +931,7 @@ pub async fn list_attachments_batch_inner(
 }
 
 /// One page of `block_id`'s attachments, in id order (ULIDs sort by time), for
-/// a caller that cannot take every row at once (#5410).
+/// a caller that cannot take every row at once.
 ///
 /// # Errors
 ///
@@ -969,7 +968,7 @@ pub async fn list_attachments_paged_inner(
 }
 
 /// One page of the attachments on `page_id`'s live blocks, the page's own
-/// included, in id order (#5410). A soft-deleted block keeps its attachment
+/// included, in id order. A soft-deleted block keeps its attachment
 /// rows until it is purged, so the join on `blocks.deleted_at` is what leaves
 /// them out.
 ///
@@ -1021,7 +1020,7 @@ pub async fn add_attachment_with_bytes<R: tauri::Runtime>(
     mime_type: String,
     bytes: Base64Bytes,
 ) -> Result<AttachmentRow, AppError> {
-    // #3334 — via the `app_paths` seam so attachment bytes land in the SAME
+    // Via the `app_paths` seam so attachment bytes land in the SAME
     // directory boot opened `notes.db` in. A direct `app.path().app_data_dir()`
     // here would write into the real vault while a sandboxed run's database
     // lived elsewhere: rows pointing at files nobody sandboxed.
@@ -1049,7 +1048,7 @@ pub async fn add_attachment_with_bytes<R: tauri::Runtime>(
 /// `Result<Vec<u8>, AppError>` shape serde-serialized every byte into a JSON
 /// number (`[137, 80, 78, …]`), roughly quadrupling a multi-MB image/PDF on
 /// the wire and forcing a main-thread `Uint8Array` rebuild exactly on
-/// scroll-into-view (#2654).
+/// scroll-into-view.
 ///
 /// `tauri::ipc::Response` does NOT implement [`specta::Type`], so this command
 /// is deliberately not a `#[specta::specta]` command and is absent from
@@ -1064,7 +1063,7 @@ pub async fn read_attachment<R: tauri::Runtime>(
     pool: State<'_, ReadPool>,
     attachment_id: AttachmentId,
 ) -> Result<tauri::ipc::Response, AppError> {
-    // #3334 — via the `app_paths` seam so attachment bytes land in the SAME
+    // Via the `app_paths` seam so attachment bytes land in the SAME
     // directory boot opened `notes.db` in. A direct `app.path().app_data_dir()`
     // here would write into the real vault while a sandboxed run's database
     // lived elsewhere: rows pointing at files nobody sandboxed.
@@ -1098,7 +1097,7 @@ pub async fn delete_attachment<R: tauri::Runtime>(
     ctx: State<'_, WriteCtx>,
     attachment_id: AttachmentId,
 ) -> Result<(), AppError> {
-    // #3334 — via the `app_paths` seam so attachment bytes land in the SAME
+    // Via the `app_paths` seam so attachment bytes land in the SAME
     // directory boot opened `notes.db` in. A direct `app.path().app_data_dir()`
     // here would write into the real vault while a sandboxed run's database
     // lived elsewhere: rows pointing at files nobody sandboxed.
@@ -1200,7 +1199,7 @@ mod tests {
 
     /// An import ingests a vault, Joplin or Evernote file by the type its name
     /// guesses, so every extension the app takes must guess an allowed type,
-    /// or that file is skipped (#6032): Obsidian records audio as `.webm`.
+    /// or that file is skipped: Obsidian records audio as `.webm`.
     #[test]
     fn an_import_takes_every_attachment_extension_6032() {
         for (extension, _) in ATTACHMENT_EXTENSIONS {

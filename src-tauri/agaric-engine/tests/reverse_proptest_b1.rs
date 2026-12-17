@@ -1,6 +1,6 @@
 // Test and bench bodies are exempt from the 70-code-line ceiling.
 #![allow(clippy::too_many_lines)]
-//! Property tests for [`compute_reverse`] (#150).
+//! Property tests for [`compute_reverse`].
 //!
 //! Three property families, all driven by the shared seeded-DB harness
 //! (`agaric_engine::proptest_db_harness`):
@@ -119,7 +119,7 @@ async fn assert_inverse_law(
     rec: &agaric_store::op_log::OpRecord,
     payload: &OpPayload,
 ) -> Result<(), TestCaseError> {
-    // #3655: make the generator invariant the refusal arms depend on FAIL AT
+    // Make the generator invariant the refusal arms depend on FAIL AT
     // THE SOURCE. `prior_is_reconstructable` is what those arms consult, so
     // they can never mis-attribute a legitimate refusal — but a generator
     // change that quietly stops guaranteeing a prior would only make this
@@ -156,7 +156,7 @@ async fn assert_inverse_law(
             // no position — the generator always sets a position, so this
             // arm should not fire for it in practice).
             //
-            // #3655: ask `prior_is_reconstructable` — which consults the
+            // Ask `prior_is_reconstructable` — which consults the
             // harness's replay oracles — rather than restating the
             // generator's guarantee as a variant list. When the chain really
             // does hold a prior, a refusal means the prior lookup is broken:
@@ -180,7 +180,7 @@ async fn assert_inverse_law(
             return Ok(());
         }
         Err(AppError::NotFound(_)) => {
-            // #3655: same predicate as the NonReversible arm above — see
+            // Same predicate as the NonReversible arm above — see
             // `prior_is_reconstructable`. A NotFound where the chain holds a
             // prior means the lookup is broken; anywhere else it can be a
             // legitimate refusal from an unexpected chain shape.
@@ -323,7 +323,7 @@ async fn assert_inverse_law(
                 reverse
             );
         }
-        // #2681: the harness now emits attachment add/delete. Their reverse is
+        // The harness now emits attachment add/delete. Their reverse is
         // op-log-derived (add→delete carries the id forward; delete→add
         // reconstructs the prior add row), so assert the structural inverse.
         OpPayload::AddAttachment(p) => {
@@ -342,7 +342,7 @@ async fn assert_inverse_law(
                 reverse
             );
         }
-        // #2681: `PurgeBlock` reaches `compute_reverse` but is unconditionally
+        // `PurgeBlock` reaches `compute_reverse` but is unconditionally
         // NonReversible, so it is handled by the early `Err(NonReversible)` arm
         // above and never lands here. `RenameAttachment`, the alias ops and
         // the definition ops are not emitted by the generator. Any of them arriving here (as an `Ok`
@@ -587,7 +587,7 @@ async fn purge_block_is_rejected_not_mis_reversed() {
 // re-enable the `DeleteProperty` arm in `proptest_db_harness`) once the
 // `find_prior_property` query is taught to honour `delete_property`.
 //
-// FIXED (#181): `find_prior_property` now inspects the most-recent prior
+// FIXED: `find_prior_property` now inspects the most-recent prior
 // op of EITHER type for (block, key); if it is a `delete_property` the
 // prior state is absent and the reverse of the final set is `DeleteProperty`.
 #[tokio::test]

@@ -1,5 +1,5 @@
 //! A key's values that don't fit its definition: counted, listed, removed,
-//! and added to a select's options (#6206).
+//! and added to a select's options.
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;

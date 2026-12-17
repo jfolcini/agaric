@@ -21,7 +21,7 @@
 //! `due-date` / `scheduled`, so `list_pages_with_metadata_inner` rejects them
 //! with `AppError::Validation` before ever reaching the primitive matcher —
 //! confirmed empirically (#3314 finding 1 investigation). Their Rust-side
-//! semantics (the #2019 EXCLUDE+is_null AND-join, and inclusive `Between`
+//! semantics (the EXCLUDE+is_null AND-join, and inclusive `Between`
 //! bounds) are pinned directly against `PagesProjection::compile` by
 //! `pages_state_exclude_keeps_null_outside_the_in_list` and
 //! `pages_due_date_matches_legacy_date_predicate_oracle` in that file; the
@@ -114,7 +114,7 @@ async fn seed_filter_page(pool: &SqlitePool, row: &Row) {
     .await
     .unwrap();
     if let Some(last_modified_at) = &row.last_modified_at {
-        // #109 Phase 2: `op_log.created_at` is INTEGER epoch-ms. The fixture
+        // `op_log.created_at` is INTEGER epoch-ms. The fixture
         // expresses timestamps as RFC 3339; parse to epoch-ms.
         let created_at_ms = chrono::DateTime::parse_from_rfc3339(last_modified_at)
             .expect("rfc3339")

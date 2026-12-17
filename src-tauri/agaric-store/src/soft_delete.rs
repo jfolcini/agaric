@@ -18,7 +18,7 @@ pub async fn is_deleted(pool: &SqlitePool, block_id: &str) -> Result<Option<bool
 
 /// Soft-delete a single block (no cascade).
 pub async fn soft_delete_block(pool: &SqlitePool, block_id: &str) -> Result<Option<i64>, AppError> {
-    // #1549: monotonic-per-process delete clock so this primitive's
+    // Monotonic-per-process delete clock so this primitive's
     // `deleted_at` stamp never collides with another same-ms delete's cohort.
     let now = crate::db::next_delete_ms();
     let result = sqlx::query!(

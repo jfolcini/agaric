@@ -333,7 +333,7 @@ async fn set_property_on_deleted_block_fails() {
     )
     .await;
 
-    // #1627: the activeness gate moved into the write tx, which now
+    // The activeness gate moved into the write tx, which now
     // discriminates soft-deleted from missing — a soft-deleted block
     // yields the distinct `Validation("soft-deleted")` (the same error
     // the command wrapper has always surfaced via `verify_active`),
@@ -476,7 +476,7 @@ async fn delete_property_space_clears_space_id_533() {
     );
 }
 
-/// #658 — the public `delete_property` command must reject system-managed
+/// The public `delete_property` command must reject system-managed
 /// *lifecycle* built-in keys (`created_at` / `completed_at` / `repeat-seq` /
 /// `repeat-origin`), which are written only by internal state-transition
 /// helpers. Deleting them from FE/MCP would break recurrence bookkeeping.
@@ -681,7 +681,7 @@ async fn repeat_keys(pool: &SqlitePool, block_id: &str) -> Vec<String> {
     .unwrap()
 }
 
-/// #5160 — removing the rule takes its limit and the occurrence count only
+/// Removing the rule takes its limit and the occurrence count only
 /// recurrence writes with it, in the same undo, so a rule set later starts
 /// unbounded. `/repeat daily`, a limit of 1 and one completion leave the next
 /// occurrence at its limit; `/repeat remove` and `/repeat daily` on it used to
@@ -1015,7 +1015,7 @@ async fn batch_properties_returns_all_for_multiple_blocks() {
     );
 }
 
-/// #2542 — bulk reads return the empty collection on empty input (they do
+/// Bulk reads return the empty collection on empty input (they do
 /// not reject like the bulk-write family). An empty `block_ids` list is a
 /// legitimate state (a page with zero blocks), so `get_batch_properties_inner`
 /// returns an empty map rather than a Validation error.
@@ -1031,7 +1031,7 @@ async fn batch_properties_empty_ids_returns_empty_map() {
     );
 }
 
-/// #2542 — `get_batch_properties_inner` must share the
+/// `get_batch_properties_inner` must share the
 /// [`agaric_store::pagination::MAX_BATCH_BLOCK_IDS`] cap: an over-cap `block_ids`
 /// list rejects with Validation before the runaway `json_each(?1)` scan.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1220,7 +1220,7 @@ async fn batch_resolve_returns_all_requested_blocks() {
     assert!(!r3.deleted, "r3 should not be deleted");
 }
 
-/// #2542 — bulk reads return the empty collection on empty input. An empty
+/// Bulk reads return the empty collection on empty input. An empty
 /// `ids` list is a legitimate state, so `batch_resolve_inner` returns an
 /// empty `Vec` rather than a Validation error (matches the rest of the
 /// batch-read family).
@@ -1923,7 +1923,7 @@ async fn has_completed_at(pool: &SqlitePool, block_id: &str) -> bool {
     .unwrap()
 }
 
-/// #5394 — the Done panel selects on `completed_at`, so a DONE set through
+/// The Done panel selects on `completed_at`, so a DONE set through
 /// `set_property` must stamp it as the checkbox does, and reopening clears it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_property_todo_state_stamps_and_clears_completed_at_5394() {
@@ -1963,7 +1963,7 @@ async fn set_property_todo_state_stamps_and_clears_completed_at_5394() {
     mat.shutdown();
 }
 
-/// #5394 — completing a weekly task through `set_property` creates its next
+/// Completing a weekly task through `set_property` creates its next
 /// occurrence a week on, and reverting the refs that one call appended (what a
 /// single activity-feed entry carries) undoes the completion and the
 /// occurrence together.
@@ -2037,7 +2037,7 @@ async fn set_property_todo_state_done_spawns_next_occurrence_and_reverts_as_one_
     mat.shutdown();
 }
 
-/// #5394 — `todo_state` takes `value_text` only. Another slot must be refused,
+/// `todo_state` takes `value_text` only. Another slot must be refused,
 /// never read as the clear an absent `value_text` means to the state setter.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_property_todo_state_rejects_unknown_state_and_non_text_values_5394() {
@@ -2457,7 +2457,7 @@ async fn set_property_ref_type_enforces_value_ref() {
 
     assign_all_to_test_space(&pool).await;
 
-    // A value_text on a ref-type property names a page (#5160 D11); one that
+    // A value_text on a ref-type property names a page; one that
     // names none is refused
     let result = set_property_inner(
         &pool,
@@ -2590,7 +2590,7 @@ async fn set_due_date_nonexistent_block_returns_not_found() {
 // Soft-deleted block returns the distinct soft-deleted Validation error
 // for all three thin commands.
 //
-// #1627: the pre-tx `verify_active` round-trip was removed from the
+// The pre-tx `verify_active` round-trip was removed from the
 // command wrappers; the activeness gate (existence + soft-deleted-vs-
 // missing discrimination) now runs inside the write transaction. A
 // soft-deleted block therefore yields `Validation("soft-deleted")` — the
@@ -2875,7 +2875,7 @@ async fn set_due_date_writes_op_log_entry() {
 }
 
 // ====================================================================
-// set_scheduled_date tests (#592)
+// set_scheduled_date tests
 // ====================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3061,7 +3061,7 @@ async fn rebuild_agenda_cache_includes_scheduled_date_entries() {
 }
 
 // ====================================================================
-// todo_state_auto_timestamp tests (#593)
+// todo_state_auto_timestamp tests
 // ====================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3313,7 +3313,7 @@ async fn todo_state_auto_todo_to_null_clears_both_timestamps() {
     mat.shutdown();
 }
 
-/// #5074: `completed_at` is present iff `todo_state = 'DONE'`. Every edge
+/// `completed_at` is present iff `todo_state = 'DONE'`. Every edge
 /// into DONE writes it — `CANCELLED → DONE` and `null → DONE` used to fall
 /// through — and every edge out of DONE clears it — `DONE → CANCELLED` used
 /// to leave it behind.
@@ -3381,7 +3381,7 @@ async fn completed_at_is_present_iff_done_on_every_edge_5074() {
 }
 
 // ====================================================================
-// Recurrence on DONE transition tests (#595)
+// Recurrence on DONE transition tests
 // ====================================================================
 
 /// Helper: set a repeat property on a block via block_properties table.
@@ -3413,7 +3413,7 @@ async fn set_repeat_property(
     .unwrap();
 }
 
-/// (#3647) Plant a `repeat` rule the way one gets into a real database
+/// Plant a `repeat` rule the way one gets into a real database
 /// WITHOUT passing the new entry-point gate: through `set_property_in_tx`,
 /// one layer below `set_property_inner`.
 ///
@@ -3454,10 +3454,10 @@ async fn seed_legacy_repeat_property(
 }
 
 // ====================================================================
-// #3647 — repeat-grammar validation at the set_property boundary
+// Repeat-grammar validation at the set_property boundary
 // ====================================================================
 
-/// #3647: a malformed `repeat` rule must be REJECTED where the user typed it,
+/// A malformed `repeat` rule must be REJECTED where the user typed it,
 /// and must leave nothing behind.
 ///
 /// Pre-fix, `set_property` accepted any free text into `repeat`. The rule then
@@ -3627,7 +3627,7 @@ async fn set_property_accepts_every_valid_repeat_rule_3647() {
     mat.shutdown();
 }
 
-/// #3647: the gate lives at the command boundary ONLY.
+/// The gate lives at the command boundary ONLY.
 ///
 /// `set_property_in_tx` is shared with the recurrence flow, which copies the
 /// parent's rule onto every new sibling, and with the sync-apply path. If the
@@ -3799,7 +3799,7 @@ async fn recurrence_daily_creates_next_occurrence() {
     mat.shutdown();
 }
 
-/// #5272 — DONE copies the task's content verbatim into the next occurrence.
+/// DONE copies the task's content verbatim into the next occurrence.
 /// A link the task already held, made cross-space by "Move to space", is not
 /// a new cross-space reference, so the DONE must not roll back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4162,7 +4162,7 @@ async fn recurrence_custom_plus_3d() {
     mat.shutdown();
 }
 
-/// #3281: a MALFORMED `++` repeat rule must not wedge the completion
+/// A MALFORMED `++` repeat rule must not wedge the completion
 /// transaction.
 ///
 /// `repeat` is unvalidated free text (bare `<Input>` / inline `repeat::`),
@@ -4215,9 +4215,9 @@ async fn recurrence_malformed_plus_plus_rule_does_not_wedge_done_3281() {
 
     // `++2w` would be valid; `++2weeks` is the typo.
     //
-    // #3647: the typo can no longer be TYPED — `set_property` now rejects it
+    // The typo can no longer be TYPED — `set_property` now rejects it
     // at the boundary. It can still be PRESENT: written by an older build, or
-    // replicated from a peer. Plant it that way, because the #3281 invariant
+    // replicated from a peer. Plant it that way, because the invariant
     // this test guards is precisely about an already-stored bad rule.
     seed_legacy_repeat_property(&pool, DEV, &mat, block.id.as_str(), "++2weeks").await;
     mat.flush_background().await.unwrap();
@@ -4420,7 +4420,7 @@ async fn test_set_todo_state_recurrence_is_atomic() {
 }
 
 // ======================================================================
-// Recurrence end conditions (#644)
+// Recurrence end conditions
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4936,7 +4936,7 @@ async fn recurrence_preserves_repeat_origin_across_chain() {
 }
 
 // ======================================================================
-// Repeat recurrence hardening (#665)
+// Repeat recurrence hardening
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5186,7 +5186,7 @@ async fn set_todo_state_done_with_malformed_repeat_creates_sibling_without_shift
 
     // Set malformed repeat value.
     //
-    // #3647: `set_property` now rejects `invalid_rule` at the boundary, so a
+    // `set_property` now rejects `invalid_rule` at the boundary, so a
     // user can no longer create this state. An existing row can still hold
     // it (older build / sync peer), and the graceful degradation this test
     // pins is exactly what must keep happening for those rows — hence the
@@ -5331,7 +5331,7 @@ async fn set_todo_state_done_with_repeat_but_no_dates_makes_no_sibling() {
     mat.shutdown();
 }
 
-// ─── built-in definitions are locked (#5841) ─────────────────
+// ─── built-in definitions are locked ─────────────────
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_builtin_definition_refuses_create_update_and_delete_5841() {
@@ -5392,7 +5392,7 @@ async fn every_builtin_definition_refuses_create_update_and_delete_5841() {
 // frontend. Every other write-command wrapper in the codebase applies
 // `sanitize_internal_error` to collapse internal-detail variants
 // (Database/Migration/Io/Json/Channel/Snapshot) into a generic
-// `Internal("an internal error occurred")` (#2045 — wire `kind:"internal"`,
+// `Internal("an internal error occurred")` (wire `kind:"internal"`,
 // distinct from `invalid_operation` which real validation rejects use). These
 // tests pin the sanitization contract: user-facing variants (Validation,
 // NotFound) pass through unchanged, but a Database error becomes Internal.
@@ -5427,10 +5427,10 @@ async fn update_property_def_options_sanitizes_database_errors() {
     let sanitized = raw.map_err(sanitize_internal_error);
 
     match sanitized {
-        // #2045: masked infra failures surface as `Internal` (wire
+        // Masked infra failures surface as `Internal` (wire
         // `kind:"internal"`), distinct from `invalid_operation`.
         Err(AppError::Internal(msg)) => {
-            // #1987: the generic copy is now suffixed with a short
+            // The generic copy is now suffixed with a short
             // correlation id — `an internal error occurred (err: <id>)` —
             // that ties the toast back to the full ERROR-level log line.
             assert!(
@@ -5460,10 +5460,10 @@ async fn delete_property_def_sanitizes_database_errors() {
     let sanitized = raw.map_err(sanitize_internal_error);
 
     match sanitized {
-        // #2045: masked infra failures surface as `Internal` (wire
+        // Masked infra failures surface as `Internal` (wire
         // `kind:"internal"`), distinct from `invalid_operation`.
         Err(AppError::Internal(msg)) => {
-            // #1987: the generic copy is now suffixed with a short
+            // The generic copy is now suffixed with a short
             // correlation id — `an internal error occurred (err: <id>)` —
             // that ties the toast back to the full ERROR-level log line.
             assert!(
@@ -5521,7 +5521,7 @@ async fn update_property_def_options_preserves_user_facing_errors_through_saniti
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn update_property_def_options_reads_back_committed_row() {
-    // #383: the update now wraps check + orphan-count + UPDATE in one
+    // The update now wraps check + orphan-count + UPDATE in one
     // BEGIN IMMEDIATE tx, checks the UPDATE's rows_affected, and reads the
     // post-update row back INSIDE the tx (instead of reconstructing from the
     // pre-update snapshot). The returned options must reflect exactly what was
@@ -5564,7 +5564,7 @@ async fn update_property_def_options_reads_back_committed_row() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn update_property_def_options_missing_key_returns_not_found() {
-    // #383: a missing definition must surface NotFound (the existence check
+    // A missing definition must surface NotFound (the existence check
     // now runs inside the tx; this exercises the early-return rollback path).
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -5793,11 +5793,11 @@ async fn delete_property_def_rejection_message_includes_key_and_count() {
 // the supplied value was one of the allowed options for select-type
 // definitions. These tests exercise the option-membership check added
 // to `set_property_in_tx`, against the built-in options of `todo_state`
-// and `priority` (#5841) and a user's select.
+// and `priority` and a user's select.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_todo_state_accepts_seeded_option() {
-    // Happy path: TODO is one of the built-in todo_state options (#5841).
+    // Happy path: TODO is one of the built-in todo_state options.
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -6048,7 +6048,7 @@ async fn select_property_with_null_options_is_permissive() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_priority_rejects_value_not_in_seeded_options() {
-    // The built-in `priority` options are ["1","2","3"] (#5841). Calling
+    // The built-in `priority` options are ["1","2","3"]. Calling
     // set_property_inner directly for "priority" with a value outside the
     // list must be rejected by the in_tx options check.
     let (pool, _dir) = test_pool().await;
@@ -6092,8 +6092,8 @@ async fn set_priority_rejects_value_not_in_seeded_options() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn issue3124_todo_state_accepts_cancelled_and_refuses_unknown_states() {
-    // Regression for #3124: CANCELLED is one of the built-in task states
-    // (#5841), accepted like the other three, and a value outside them is
+    // Regression for #3124: CANCELLED is one of the built-in task states,
+    // accepted like the other three, and a value outside them is
     // refused.
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -6878,7 +6878,7 @@ async fn set_todo_state_batch_skips_missing_and_deleted() {
     assert_eq!(v, Some("TODO".into()));
 }
 
-/// #2049 — `set_todo_state_batch` atomic abort, with a positive control that
+/// `set_todo_state_batch` atomic abort, with a positive control that
 /// makes the rollback assertion non-trivial.
 ///
 /// Honest scope note (the heart of #2049): `set_todo_state_batch_inner`
@@ -7111,7 +7111,7 @@ async fn set_todo_state_batch_clears_state() {
 }
 
 // ======================================================================
-// set_todo_state_batch — completed_at transitions (#5074)
+// set_todo_state_batch — completed_at transitions
 // ======================================================================
 
 /// Today, as `write_todo_timestamp_transitions_in_tx` spells it.
@@ -7169,7 +7169,7 @@ async fn make_blocks(
     ids
 }
 
-/// #5074 — every edge INTO `DONE` through the BATCH path stamps
+/// Every edge INTO `DONE` through the BATCH path stamps
 /// `completed_at`, whatever the previous state was.
 ///
 /// The batch used to skip the transition entirely, so a multi-select "mark
@@ -7233,7 +7233,7 @@ async fn set_todo_state_batch_stamps_completed_at_on_every_edge_into_done() {
     }
 }
 
-/// #5074 — and every edge OUT of `DONE` clears it again, so the invariant
+/// And every edge OUT of `DONE` clears it again, so the invariant
 /// "`completed_at` present iff `todo_state = 'DONE'`" holds on the batch path
 /// in both directions. A stale `completed_at` would keep the block in
 /// `DonePanel` for a day it was no longer completed on.
@@ -7955,7 +7955,7 @@ async fn set_property_batch_rejects_invalid_reserved_value() {
 }
 
 // ======================================================================
-// set_property_batch — completed_at transitions (#5074)
+// set_property_batch — completed_at transitions
 // ======================================================================
 //
 // `PageBrowserBatchToolbar`'s *Set property → Todo state → DONE* routes to
@@ -8226,7 +8226,7 @@ async fn set_property_batch_rolls_back_completed_at_with_the_rest_of_the_tx() {
 }
 
 // ======================================================================
-// #3264 — set_property_batch's recurrence-skip warning
+// Set_property_batch's recurrence-skip warning
 // ======================================================================
 
 /// Thread-safe buffered writer for in-process log capture (mirrors the helper
@@ -8269,7 +8269,7 @@ fn warn_log(buf: &WarnBuf) -> String {
     String::from_utf8_lossy(&buf.0.lock().unwrap()).into_owned()
 }
 
-/// #3264: `set_property_batch_inner`'s OWN call into
+/// `set_property_batch_inner`'s OWN call into
 /// `warn_if_batch_skips_recurrence` must fire — the half of #3264 that had no
 /// test after the helper was extracted (the sibling
 /// `set_todo_state_batch_inner` call site was the only one exercised, and it
@@ -8373,7 +8373,7 @@ async fn set_property_batch_warns_when_batch_skips_recurrence_3264() {
     mat.shutdown();
 }
 
-/// #6156: page mode clears tasks through `set_todo_state_batch_inner`, and a
+/// Page mode clears tasks through `set_todo_state_batch_inner`, and a
 /// clear rolls nothing forward on the single-row path either, so a clear over
 /// a `repeat` carrier must not log the recurrence-skip warn. Setting a state
 /// over the same block still does.
@@ -8670,7 +8670,7 @@ async fn delete_property_inner_soft_deleted_block_yields_validation_in_tx() {
 }
 
 // ======================================================================
-// create_property_def — the in-use probe (#4399)
+// create_property_def — the in-use probe
 //
 // `create_property_def` is the second door into #4382. #4395 closed the
 // bibliography-import door with a coarse "does this key have any values?"
@@ -8728,7 +8728,7 @@ async fn block_with_text_property(
     block.id.as_str().to_string()
 }
 
-/// #4399 — declaring `number` over a key whose stored values are text is
+/// Declaring `number` over a key whose stored values are text is
 /// refused, nothing is written, and the vault stays writable.
 ///
 /// The four assertions are deliberately not interchangeable. Asserting only
@@ -8824,7 +8824,7 @@ async fn create_property_def_refuses_a_type_that_rejects_stored_values_4399() {
     mat.shutdown();
 }
 
-/// #4399 — the precision half. Values the requested type ALREADY satisfies
+/// The precision half. Values the requested type ALREADY satisfies
 /// are not a conflict: a key whose rows all live in `value_num` may be
 /// declared `number`, because none of #4382's three links can fire.
 ///
@@ -8894,7 +8894,7 @@ async fn create_property_def_allows_a_type_every_stored_value_satisfies_4399() {
     mat.shutdown();
 }
 
-/// #4399 — an UNUSED key is still declared, exactly as before. The
+/// An UNUSED key is still declared, exactly as before. The
 /// anti-"fix it by never declaring" half.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_property_def_declares_an_unused_key_4399() {
@@ -8914,7 +8914,7 @@ async fn create_property_def_declares_an_unused_key_4399() {
     assert_eq!(def_type_of(&pool, "year").await.as_deref(), Some("number"));
 }
 
-/// #4399 — a value on a SOFT-DELETED block still makes a key in-use.
+/// A value on a SOFT-DELETED block still makes a key in-use.
 ///
 /// The probe deliberately omits a `blocks.deleted_at` filter, because
 /// `delete_property_def_inner`'s blocking `COUNT(*)` omits it too: a
@@ -8964,7 +8964,7 @@ async fn create_property_def_treats_soft_deleted_values_as_in_use_4399() {
     mat.shutdown();
 }
 
-/// #4399 — the probe runs only when something would actually be written.
+/// The probe runs only when something would actually be written.
 ///
 /// `create_property_def` is INSERT OR IGNORE: an already-declared key is a
 /// no-op that returns the winning row. Re-asserting a declaration the user
@@ -8997,7 +8997,7 @@ async fn create_property_def_is_still_a_no_op_for_a_declared_in_use_key_4399() {
     mat.shutdown();
 }
 
-/// #4399 — `select` is checked against step 5 (options membership) as well
+/// `select` is checked against step 5 (options membership) as well
 /// as step 4 (payload shape).
 ///
 /// A stored `value_text` outside the declared options is admitted by shape
@@ -9042,7 +9042,7 @@ async fn create_property_def_refuses_select_options_that_exclude_stored_values_4
     mat.shutdown();
 }
 
-/// #4399 — the rename path (`BlockPropertyEditor.tsx`, the third UI entry
+/// The rename path (`BlockPropertyEditor.tsx`, the third UI entry
 /// point) carries the OLD key's definition onto a NEW key that may already
 /// have values of its own.
 ///
@@ -9158,7 +9158,7 @@ async fn create_property_def_refusal_still_lets_a_rename_carry_its_value_4399() 
     mat.shutdown();
 }
 
-/// #4399 — `text` (and `select`) admit a stored `value_ref`, and the engine
+/// `text` (and `select`) admit a stored `value_ref`, and the engine
 /// agrees.
 ///
 /// [`declared_type_admits_shape`] is a hand-written mirror of
@@ -9269,9 +9269,9 @@ async fn create_property_def_admits_stored_refs_under_text_4399() {
     mat.shutdown();
 }
 
-/// #4710 — the `url` arm of `declared_type_admits_shape`: a url is stored as
+/// The `url` arm of `declared_type_admits_shape`: a url is stored as
 /// text, so declaring `url` over stored text is safe and over a stored number
-/// is the #4382 trap.
+/// is the trap.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_property_def_url_admits_stored_text_and_refuses_stored_number_4710() {
     let (pool, _dir) = test_pool().await;
@@ -9329,7 +9329,7 @@ async fn create_property_def_url_admits_stored_text_and_refuses_stored_number_47
     mat.shutdown();
 }
 
-/// #4399 — the `ref` and `boolean` arms, which nothing else covers.
+/// The `ref` and `boolean` arms, which nothing else covers.
 ///
 /// Rewriting BOTH to `shape == "…" || shape == "text"` — the fail-OPEN
 /// direction, which reinstates #4382 for those two types — left all 518
@@ -9403,7 +9403,7 @@ async fn create_property_def_refuses_ref_and_boolean_over_stored_text_4399() {
     mat.shutdown();
 }
 
-/// #5378 — deleting `todo_state` (the MCP `delete_property` tool) un-tasks the
+/// Deleting `todo_state` (the MCP `delete_property` tool) un-tasks the
 /// block as the app's clear does: the `created_at` / `completed_at` stamps go
 /// with the state, so the Done panel stops listing it. Deleting any other
 /// property leaves them.
@@ -9477,7 +9477,7 @@ async fn delete_property_todo_state_clears_task_stamps_5378() {
 }
 
 // ======================================================================
-// #5841 S0.5 — property definitions are per space
+// Property definitions are per space
 // ======================================================================
 
 /// A content block of `space`, with `key` = `text` when one is given,
@@ -9715,7 +9715,7 @@ async fn a_space_without_the_key_reads_and_writes_none_of_another_spaces_row_584
 }
 
 // ======================================================================
-// Property definitions are ops (#5841 S1)
+// Property definitions are ops
 // ======================================================================
 
 /// Every `set_property_def` op, oldest first: `(op_log.block_id, payload)`.
@@ -10219,9 +10219,9 @@ async fn a_new_spaces_doc_holds_the_default_definitions_5841() {
     assert_eq!(held, defaults, "the doc holds every default");
 }
 
-// ─── meeting_date is a built-in Date (#5364) ─────────────────
+// ─── meeting_date is a built-in Date ─────────────────
 
-/// #5364: `meeting_date` is a built-in Date, so "meetings in October" is a
+/// `meeting_date` is a built-in Date, so "meetings in October" is a
 /// date range in every space. A space that defined `meeting_date` itself
 /// before it was built in still lists it once, as the built-in.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

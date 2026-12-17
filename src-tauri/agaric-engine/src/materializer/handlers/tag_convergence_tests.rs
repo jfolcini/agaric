@@ -20,7 +20,7 @@
 //! NOT increment across its ops (delta == 0), proving the engine path
 //! actually ran.
 //!
-//! #2249: `LoroState` is an ordinary per-instance value, not a process
+//! `LoroState` is an ordinary per-instance value, not a process
 //! global — `run_engine_arm` constructs its own fresh instance and
 //! `run_fallback_arm` never constructs one at all, so the two arms cannot
 //! interfere with each other. The fallback arm drives the
@@ -78,7 +78,7 @@ async fn snapshot_inherited(pool: &SqlitePool) -> Vec<InheritedRow> {
 /// fresh DB. Used by BOTH arms so the inheritance walk (which is a SQL
 /// `blocks.parent_id` walk in both arms) sees the identical hierarchy.
 async fn seed_blocks_sql(pool: &SqlitePool) {
-    // The `space` block + its `spaces` registry row (#708).
+    // The `space` block + its `spaces` registry row.
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
              VALUES (?, 'tag', 'space', NULL, 0)",
@@ -174,7 +174,7 @@ async fn create_via_loro(
 /// after_remove_inherited)`.
 ///
 /// Asserts `sql_only_fallback::count()` did NOT move across the two tag
-/// ops — proving the engine path actually ran (#891).
+/// ops — proving the engine path actually ran.
 async fn run_engine_arm() -> (
     Vec<TagRow>,
     Vec<InheritedRow>,
@@ -186,7 +186,7 @@ async fn run_engine_arm() -> (
         .await
         .expect("init_pool");
 
-    // The `space` block + its `spaces` registry row (#708) must exist
+    // The `space` block + its `spaces` registry row must exist
     // before `blocks.space_id` (FK → spaces(id)) can be stamped below.
     // Seed it in SQL only — mirrors `engine_path_tests::fresh_pool_with_page`.
     sqlx::query(
@@ -213,7 +213,7 @@ async fn run_engine_arm() -> (
 
     // Production fills `blocks.page_id` / `space_id` via background rebuild /
     // the deferred SetBlockPageId task, which this op-log-only seed skips.
-    // `resolve_block_space` reads `blocks.space_id` directly (#533), so set
+    // `resolve_block_space` reads `blocks.space_id` directly, so set
     // it inline for every seeded block; without it AddTag falls back.
     sqlx::query("UPDATE blocks SET page_id = ?, space_id = ? WHERE id IN (?, ?, ?)")
         .bind(PAGE_ID)
@@ -262,7 +262,7 @@ async fn run_engine_arm() -> (
     let after_remove_tags = snapshot_block_tags(&pool).await;
     let after_remove_inherited = snapshot_inherited(&pool).await;
 
-    // #891: the engine path must have run for BOTH tag ops — no SQL-only
+    // The engine path must have run for BOTH tag ops — no SQL-only
     // fallback. If this delta is nonzero, the engine arm silently degraded
     // to the fallback and the conformance comparison below would be
     // vacuously "identical" (both arms ran the same fallback).

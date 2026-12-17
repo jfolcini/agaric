@@ -1,4 +1,4 @@
-//! What the Markdown mirror (#5363) keeps: the folder setting, the marker in
+//! What the Markdown mirror keeps: the folder setting, the marker in
 //! the folder naming the device that writes it, and in the app data dir,
 //! outside the folder, a state file per page holding the path and the texts
 //! last written there, and beside them the vault's [`Head`] as of the last
@@ -37,7 +37,7 @@ const UNMIRRORED_KEY: &str = "mirror.unmirrored_spaces";
 const ADOPTED_KEY: &str = "mirror.adopted";
 
 /// `app_settings` key a restore from a daily snapshot writes
-/// (`db::snapshot_restore`, #6744): the folder's files may be newer than the
+/// (`db::snapshot_restore`): the folder's files may be newer than the
 /// vault now. While it is set the mirror is paused; choosing the folder again
 /// clears it.
 pub const RESTORED_KEY: &str = "mirror.restored";
@@ -102,7 +102,7 @@ pub struct Settings {
     pub adopted: Option<Adoption>,
 }
 
-/// A folder of notes adopted in place (#6540): it is `space_id`'s folder, its
+/// A folder of notes adopted in place: it is `space_id`'s folder, its
 /// pages' files directly below it, and no other space is mirrored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Adoption {
@@ -371,7 +371,7 @@ impl Shadow {
 pub struct PageState {
     pub path: String,
     pub shadows: Vec<Shadow>,
-    /// Where the page's file was when it was adopted in place (#6540), and
+    /// Where the page's file was when it was adopted in place, and
     /// the title it had then: the file's place from then on
     /// ([`super::paths::adopted_layout`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -409,7 +409,7 @@ impl PageState {
 
 /// This device's last op as of the folder's last pass, kept outside the
 /// vault so that a vault restored from a backup, or a new one, is told from
-/// the one that wrote the folder (#6887).
+/// the one that wrote the folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Head {
     pub seq: i64,

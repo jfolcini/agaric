@@ -20,7 +20,7 @@ use super::*;
 
 /// Upper bound on the caller-supplied `tag_ids` filter array accepted by the
 /// no-clamp "return all of X" listing IPCs ([`query_by_tags_inner`] and
-/// [`list_all_pages_in_space_inner`]). #1325.
+/// [`list_all_pages_in_space_inner`]).
 ///
 /// Tag filtering on those surfaces is a *secondary* predicate over an
 /// already-bounded result set (every page / block in a single space), so a
@@ -55,7 +55,7 @@ pub async fn add_tag_inner(
     // and the actual mutation. CommandTx couples commit + post-commit
     // dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "add_tag").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     add_tag_in_tx(
         &mut tx,
@@ -73,7 +73,7 @@ pub async fn add_tag_inner(
 }
 
 /// [`add_tag_inner`] inside the caller's rollback-armed transaction (MCP
-/// `batch`, #5399), the `AddTag` op enqueued for the caller's commit.
+/// `batch`), the `AddTag` op enqueued for the caller's commit.
 pub(crate) async fn add_tag_in_tx(
     tx: &mut CommandTx,
     state: &agaric_engine::loro::shared::LoroState,
@@ -177,7 +177,7 @@ pub(crate) async fn add_tag_in_tx(
 /// Pre-conditions the caller MUST have already validated (this helper does
 /// NOT re-check): `block_id` exists + is live, `tag_id` exists + is live +
 /// has `block_type = 'tag'`, and `block_id != tag_id`.
-// #2722 — `pub(crate)` so the markdown importer can write a page's frontmatter
+// `pub(crate)` so the markdown importer can write a page's frontmatter
 // `tags:` as REAL `block_tags` associations through the SAME op-log + engine
 // projection path `add_tag` uses (single source of truth), instead of stamping
 // an inert text property. Caller must have validated the pre-conditions below.
@@ -194,7 +194,7 @@ pub(crate) async fn apply_tag_to_block_in_tx(
     // core. The bulk path (`add_tags_by_ids_inner`) instead pre-resolves the
     // tag space ONCE and every source-block space in ONE batched query, then
     // calls `apply_tag_to_block_resolved` directly, so the loop does O(1)
-    // space queries instead of ~2N (#2191).
+    // space queries instead of ~2N.
     let src_space =
         agaric_store::space::resolve_block_space(&mut ***tx, &BlockId::from_trusted(block_id))
             .await?;
@@ -231,7 +231,7 @@ pub(crate) async fn apply_tag_to_block_in_tx(
 /// Shared core of the tag-apply per-block logic with the source-block space,
 /// the tag's space, and the duplicate status ALREADY resolved by the caller.
 ///
-/// Split out of [`apply_tag_to_block_in_tx`] (#2191) so the bulk path can
+/// Split out of [`apply_tag_to_block_in_tx`] so the bulk path can
 /// pre-resolve the loop-invariant tag space ONCE and every source-block space
 /// in ONE batched query, then drive N blocks through here with O(1) space
 /// queries per block instead of the former ~2N `resolve_block_space` JOINs
@@ -298,7 +298,7 @@ async fn apply_tag_to_block_resolved(
                 let set_space_record =
                     op_log::append_local_op_in_tx(tx, device_id, set_space, crate::db::now_ms())
                         .await?;
-                // #2674/#2326: route the adopted-space `SetProperty(space)`
+                // Route the adopted-space `SetProperty(space)`
                 // through the SHARED projection (`apply_op_projected` →
                 // `apply_set_property_via_loro`) EXACTLY like the `AddTag`
                 // op below — NOT a hand-rolled inline `UPDATE blocks SET
@@ -312,15 +312,15 @@ async fn apply_tag_to_block_resolved(
                 // (same column, same `OR page_id` subtree scope — a tag is
                 // top-level so the `page_id` arm is a no-op — plus the #708
                 // registered-space guard) — AND THEN hydrates the tag block's
-                // subtree into the target space's Loro engine (#2326). The prior
+                // subtree into the target space's Loro engine. The prior
                 // inline UPDATE wrote SQL ONLY, so the adopted tag block never
                 // entered the space engine: for the rest of the session its ops
                 // took the `EngineMissingTarget` fallback and sync shipped engine
                 // state MISSING the tag block, letting peers hold `block_tags`
                 // refs to a tag they lack until a boot replay self-healed (the
                 // #1323 drift class). `advance_cursor = false`: the snapshot
-                // pass, not the command, moves the apply cursor past LOCAL ops
-                // (#5418), matching the `AddTag` call below.
+                // pass, not the command, moves the apply cursor past LOCAL ops,
+                // matching the `AddTag` call below.
                 crate::materializer::apply_op_projected(tx, &set_space_record, state, false)
                     .await?;
                 // Reflect the adoption in the caller's tag-space handle so a
@@ -359,12 +359,12 @@ async fn apply_tag_to_block_resolved(
     // inert: the dup-check above already returned `Ok(None)` if the row existed,
     // so the row is always absent here. We do NOT call `apply_op_tx` /
     // `advance_apply_cursor`: the snapshot pass, not the command, moves the apply
-    // cursor past LOCAL ops (#5418; see `apply_op_projected`). If the source
+    // cursor past LOCAL ops (see `apply_op_projected`). If the source
     // block's space can't be resolved (#2250: `SpaceUnresolved`, the only
     // remaining sql_only trigger), the helper FALLS BACK to
     // `apply_add_tag_sql_only`, which runs the SAME projection + inheritance — so
     // the association is never skipped and we never crash.
-    // #2325/#2250: route through the collapsed single-entry-point projection
+    // Route through the collapsed single-entry-point projection
     // (`advance_cursor = false`, as above). `apply_op_projected` re-derives the
     // `AddTagPayload` from `op_record.payload` and runs the SAME
     // `apply_add_tag_via_loro` (AddTag carries no cohort fan-out, so
@@ -397,7 +397,7 @@ pub async fn remove_tag_inner(
     // and the actual mutation. CommandTx couples commit + post-commit
     // dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "remove_tag").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     remove_tag_inner_in_tx(
         &mut tx,
@@ -415,7 +415,7 @@ pub async fn remove_tag_inner(
 }
 
 /// [`remove_tag_inner`] inside the caller's rollback-armed transaction (MCP
-/// `batch`, #5399): unlike [`remove_tag_in_tx`], a missing block or a block
+/// `batch`): unlike [`remove_tag_in_tx`], a missing block or a block
 /// without the tag is refused. The `RemoveTag` op is enqueued for the
 /// caller's commit.
 pub(crate) async fn remove_tag_inner_in_tx(
@@ -446,7 +446,7 @@ pub(crate) async fn remove_tag_inner_in_tx(
     }
 
     // Association check + op append + projection, shared with the source
-    // save's front matter (#5160 S8).
+    // save's front matter.
     let op_record = remove_tag_in_tx(tx, state, device_id, block_id_str, tag_id.as_str())
         .await?
         .ok_or_else(|| AppError::NotFound("tag association".into()))?;
@@ -497,13 +497,13 @@ pub(crate) async fn remove_tag_in_tx(
     // BOTH `block_tags` AND `block_tag_inherited` end up identical to before
     // (#1323 convergence). We do NOT call `apply_op_tx` / `advance_apply_cursor`:
     // the snapshot pass, not the command, moves the apply cursor past LOCAL ops
-    // (#5418; see `apply_op_projected`). If the block's space can't be resolved
+    // (see `apply_op_projected`). If the block's space can't be resolved
     // (#2250: `SpaceUnresolved`, the only remaining sql_only trigger), the
     // helper FALLS BACK to `apply_remove_tag_sql_only`,
     // which runs the SAME projection + cleanup — so the removal is never skipped
     // and we never crash.
-    // #2325/#2250: route through the collapsed single-entry-point projection
-    // (`advance_cursor = false`, #1257). It re-derives the `RemoveTagPayload`
+    // Route through the collapsed single-entry-point projection
+    // (`advance_cursor = false`). It re-derives the `RemoveTagPayload`
     // from `op_record.payload` and runs the SAME `apply_remove_tag_via_loro`;
     // RemoveTag carries no cohort fan-out, so the returned
     // `ApplyEffects` is empty and discarded.
@@ -527,7 +527,7 @@ pub(crate) async fn remove_tag_in_tx(
 /// into SQL so the unbounded `limit:5000` over-fetch and post-filter
 /// discard collapses into one paginated query.
 ///
-/// #1325 — `tag_ids` is capped at [`MAX_FILTER_TAG_IDS`]: each element fans
+/// `tag_ids` is capped at [`MAX_FILTER_TAG_IDS`]: each element fans
 /// into a `TagExpr::Tag` leaf (resolved via its own per-tag query), so an
 /// unbounded array would scale the query/bind work 1:1 with caller input
 /// (SQLite param-limit error / cheap DoS). Tag filtering here is a
@@ -549,7 +549,7 @@ pub async fn query_by_tags_inner(
     scope: &SpaceScope,
     block_type: Option<String>,
 ) -> Result<PageResponse<ActiveBlockRow>, AppError> {
-    // #1325: bound the caller-supplied filter array before fanning each
+    // Bound the caller-supplied filter array before fanning each
     // element into a `TagExpr::Tag` leaf (each resolved via its own per-tag query).
     if tag_ids.len() > MAX_FILTER_TAG_IDS {
         return Err(AppError::validation("tag_ids.too_many".into()));
@@ -609,7 +609,7 @@ pub async fn list_tags_by_prefix_inner(
 /// `list_tags_by_prefix({ prefix: "", limit: 500 })` and silently get
 /// only 200 rows because `list_tags_by_prefix_inner` clamped at
 /// `MAX_TAGS_PREFIX = 200`.  Tags are space-scoped via the tag block's
-/// own `blocks.space_id` column (#533, migration 0086 — see
+/// own `blocks.space_id` column (migration 0086 — see
 /// `add_tag_inner`'s cross-space guard), so this command takes a
 /// `space_id` and applies the same filter shape as
 /// `list_all_pages_in_space_inner`.
@@ -682,7 +682,7 @@ pub async fn list_tags_for_block_inner(
 
 /// List the tag_ids a block holds via inheritance (`block_tag_inherited`).
 ///
-/// #1423 — paired with [`list_tags_for_block_inner`] so the UI can render
+/// Paired with [`list_tags_for_block_inner`] so the UI can render
 /// derived (inherited) tag chips distinctly from directly-applied ones.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn list_inherited_tags_for_block_inner(
@@ -775,7 +775,7 @@ pub async fn add_tags_by_ids_inner(
     // One IMMEDIATE tx covers the whole batch: tag validation + every
     // per-block op_log append + block_tags insert + inheritance propagation.
     let mut tx = CommandTx::begin_immediate(pool, "add_tags_by_ids").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     ensure_tag_block_in_tx(&mut tx, &tag_id).await?;
@@ -888,7 +888,7 @@ async fn prefetch_batch_state(
 > {
     let tag_id_str = tag_id.as_str();
 
-    // #2038: resolve the live target set in ONE membership query instead of a
+    // Resolve the live target set in ONE membership query instead of a
     // per-block existence SELECT inside the loop (N+1). Skip-on-miss preserved.
     let block_ids_json = serde_json::to_string(block_ids)?;
     let alive: std::collections::HashSet<String> = sqlx::query_scalar!(
@@ -901,7 +901,7 @@ async fn prefetch_batch_state(
     .into_iter()
     .collect();
 
-    // #2191: resolve the loop-invariant tag space ONCE (single `tag_id`, so
+    // Resolve the loop-invariant tag space ONCE (single `tag_id`, so
     // its space cannot vary block-to-block) and every source-block space in
     // ONE batched query, instead of the former ~2N `resolve_block_space` JOINs
     // (one per block, one per tag, every iteration) under the IMMEDIATE writer
@@ -924,7 +924,7 @@ async fn prefetch_batch_state(
         agaric_store::cross_space_validation::resolve_block_spaces_batch(tx, &candidate_ids)
             .await?;
 
-    // #2191: pre-fetch the WHOLE dup set for this tag in ONE query, replacing
+    // Pre-fetch the WHOLE dup set for this tag in ONE query, replacing
     // the former per-block `block_tags` dup SELECT inside the loop. A block in
     // this set already carries the tag → skip (no op, not counted), preserving
     // the lenient-batch + idempotence contract byte-for-byte. The caller GROWS
@@ -973,7 +973,7 @@ pub async fn remove_tag(
     block_id: BlockId,
     tag_id: BlockId,
 ) -> Result<WithOps<TagResponse>, AppError> {
-    // #2468: response carries the produced op ref(s) — see [`add_tag`].
+    // Response carries the produced op ref(s) — see [`add_tag`].
     // Removing an unattached tag is REJECTED (`NotFound("tag association")`
     // from `remove_tag_inner`), so `op_refs` is never empty here either.
     capture_op_refs(remove_tag_inner(

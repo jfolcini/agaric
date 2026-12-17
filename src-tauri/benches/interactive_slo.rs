@@ -26,14 +26,14 @@
 //!
 //! ## Problem-command gating
 //!
-//! The gated measurement tier holds the #2508 tags/pages-cache direct-query
-//! probes, the #2585 MostLinked cache/counterfactual probes, the
+//! The gated measurement tier holds the tags/pages-cache direct-query
+//! probes, the MostLinked cache/counterfactual probes, the
 //! #5422 backlink-panel probes (`list_unlinked_references` at `limit = 1` on a
 //! common title, `count_unlinked_references` on the same fixture,
 //! `list_backlinks_grouped` on a 5k-backlink target), behind
 //! `SLO_INCLUDE_PROBLEM` so they don't fail CI. `list_projected_agenda` was
 //! promoted to the green tier after the nightly lane confirmed it under
-//! budget (#2178). To run the gated probes locally:
+//! budget. To run the gated probes locally:
 //!
 //! ```text
 //! SLO_INCLUDE_PROBLEM=1 cargo bench --features test-util --bench interactive_slo
@@ -127,7 +127,7 @@ const SLO_SPACE_ID: &str = "01SLOSPACE0000000000000001";
 const HISTORY_BENCH_DEVICE: &str = "bench-device";
 
 /// Base `op_log.created_at` value, epoch milliseconds (2025-01-15T12:00:00Z).
-/// `created_at` is INTEGER-NOT-NULL since migration 0079 (#109 Phase 2); the
+/// `created_at` is INTEGER-NOT-NULL since migration 0079; the
 /// STRICT table rejects the RFC-3339 TEXT this bench used to bind. Seeders add
 /// a monotonic per-op offset so ordering matches the old string ordering.
 const SLO_BASE_TS_MS: i64 = 1_736_942_400_000;
@@ -136,7 +136,7 @@ const SLO_BASE_TS_MS: i64 = 1_736_942_400_000;
 /// `AGENDA_SEED_BASE_YMD + (i % AGENDA_SEED_WINDOW_DAYS)` days. Both the seeder
 /// and `bench_count_agenda_batch_by_source`'s untimed probe read these, so the probe's
 /// expected per-date count is *derived* from the distribution instead of
-/// restating a literal that only happens to match it (#3441).
+/// restating a literal that only happens to match it.
 const AGENDA_SEED_WINDOW_DAYS: usize = 30;
 const AGENDA_SEED_BASE_YMD: (i32, u32, u32) = (2025, 7, 1);
 
@@ -158,23 +158,23 @@ const PAGES_CACHE_CHILDREN_PER_PAGE: usize = 9;
 /// Pages-view page)" per the issue's scope description.
 const PAGES_CACHE_SAMPLE_SIZE: usize = 50;
 
-/// #2585 — first-page size for the whole-space `MostLinked` sort probes,
+/// First-page size for the whole-space `MostLinked` sort probes,
 /// mirroring a real Pages-view first page. The temp-B-tree sort evaluates the
 /// key for every space page regardless of this `LIMIT`; it only bounds the
 /// returned row count. `+ 1` is the production probe-for-more pattern.
 const PAGES_MOSTLINKED_PAGE_LIMIT: usize = 50;
 const PAGES_MOSTLINKED_LIMIT_PLUS_ONE: i64 = PAGES_MOSTLINKED_PAGE_LIMIT as i64 + 1;
 
-/// #5712 — the ids the sweep probe purges per call: a big page moved to
+/// The ids the sweep probe purges per call: a big page moved to
 /// another space, whose old doc dropped it while the new one has yet to land.
 const SWEEP_DEFERRED_IDS: usize = 10_000;
 
-/// #5422 — page/children shape for the backlink-panel probes:
+/// Page/children shape for the backlink-panel probes:
 /// `BACKLINK_PANEL_PAGES * (BACKLINK_PANEL_CHILDREN_PER_PAGE + 1) == FIXTURE_SIZE`.
 const BACKLINK_PANEL_PAGES: usize = 1_000;
 const BACKLINK_PANEL_CHILDREN_PER_PAGE: usize = 99;
 
-/// #5422 — the unlinked probe's target. Every third fixture child mentions
+/// The unlinked probe's target. Every third fixture child mentions
 /// its title, so the match set overflows the FTS row cap.
 const UNLINKED_PANEL_TARGET: &str = "01NTSTARGET000000000000001";
 const UNLINKED_PANEL_TITLE: &str = "Notes";
@@ -184,7 +184,7 @@ const UNLINKED_PANEL_MENTION_STRIDE: usize = 3;
 /// unlinked probe asserts its fixture fills it exactly.
 const UNLINKED_FTS_ROW_CAP: usize = 10_000;
 
-/// #5422 — the linked probe's target: the first `LINKED_PANEL_PER_SOURCE_PAGE`
+/// The linked probe's target: the first `LINKED_PANEL_PER_SOURCE_PAGE`
 /// children of every `LINKED_PANEL_SOURCE_PAGE_STRIDE`-th page link to it, read
 /// one `LINKED_PANEL_GROUP_LIMIT`-group page at a time as the expanded panel does.
 const LINKED_PANEL_TARGET: &str = "01BKTARGET0000000000000001";
@@ -295,7 +295,7 @@ async fn assign_all_to_slo_space(pool: &SqlitePool) {
     .execute(pool)
     .await
     .unwrap();
-    // Register the page in the `spaces` registry (#708, migration 0089):
+    // Register the page in the `spaces` registry (migration 0089):
     // `blocks.space_id` now REFERENCES spaces(id), so the space owner must
     // exist there before any block can point its space_id at it.
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
@@ -362,9 +362,9 @@ async fn seed_agenda_blocks(pool: &SqlitePool, n: usize) {
 async fn seed_repeating_blocks(pool: &SqlitePool, n: usize) {
     // Anchor base dates in the PAST so the projected-agenda cache rebuild
     // actually materializes occurrences inside the near-term query window the
-    // bench measures — the warm-cache index-scan path (#2601).
+    // bench measures — the warm-cache index-scan path.
     //
-    // #3160: this seeder previously spread base dates over the next 30 days,
+    // This seeder previously spread base dates over the next 30 days,
     // which materialized NOTHING inside the measured `[today, today+6]` window
     // and so measured the exact opposite of what the bench documents.
     // `project_block_into` projects the occurrences AFTER the base date (the
@@ -509,7 +509,7 @@ async fn seed_export_page(pool: &SqlitePool, page_id: &str, n: usize) -> Vec<Str
 /// `PAGE_COUNT` pages (each `page_id = id`) and `n` content blocks
 /// distributed round-robin across those pages with `page_id` set to
 /// their owning page's id. Every seeded block carries the first-class
-/// `blocks.space_id = SLO_SPACE_ID` column (#533, migration 0086) so the
+/// `blocks.space_id = SLO_SPACE_ID` column (migration 0086) so the
 /// canonical `b.space_id = ?` filter matches it.
 ///
 /// ## Why this seeder exists separately from `seed_blocks_bulk`
@@ -538,7 +538,7 @@ async fn seed_resolve_fixture(pool: &SqlitePool, n: usize) -> Vec<String> {
 
     // The space-owner page + its `spaces` registry row (mirrors
     // `assign_all_to_slo_space`). `blocks.space_id` REFERENCES spaces(id)
-    // (#708, migration 0089), so the owner must exist in `spaces` before the
+    // (migration 0089), so the owner must exist in `spaces` before the
     // pages/content below point their space_id at it.
     sqlx::query(
         "INSERT OR IGNORE INTO blocks (id, block_type, content, parent_id, position, page_id) \
@@ -792,7 +792,7 @@ async fn seed_pages_cache_fixture(
     page_ids
 }
 
-/// #2585 — fixture for the whole-space `MostLinked` sort probes. Reuses
+/// Fixture for the whole-space `MostLinked` sort probes. Reuses
 /// `seed_pages_cache_fixture` (10K pages x 9 children + cross-page links),
 /// assigns every block to `SLO_SPACE_ID` so the production `pc.space_id = ?1`
 /// filter selects the whole set, and populates `pages_cache` for the
@@ -843,7 +843,7 @@ async fn seed_pages_mostlinked_fixture(pool: &SqlitePool) -> Vec<String> {
     page_ids
 }
 
-/// #5422 — the backlink panels' 100K shape: the panel's target page plus
+/// The backlink panels' 100K shape: the panel's target page plus
 /// `BACKLINK_PANEL_PAGES` pages of `BACKLINK_PANEL_CHILDREN_PER_PAGE` children,
 /// all in `SLO_SPACE_ID`. Every block carries `page_id` (both panels group by
 /// it and drop orphans) and an `fts_blocks` row (the unlinked panel's base set
@@ -1113,7 +1113,7 @@ fn gate_skipped(cmd: &str, env_var: &str) -> bool {
     }
 }
 
-/// Skip-gate for the #2508 cache direct-query and #2585 MostLinked
+/// Skip-gate for the cache direct-query and #2585 MostLinked
 /// cache/counterfactual probes that the `bench-slo` workflow measures via
 /// `slo_include_problem`. Set `SLO_INCLUDE_PROBLEM=1` to run.
 fn problem_skipped(cmd: &str) -> bool {
@@ -1122,7 +1122,7 @@ fn problem_skipped(cmd: &str) -> bool {
 
 /// Problem-tier budget failures deferred to `problem_tier_verdict` so ONE
 /// `slo_include_problem=true` dispatch measures EVERY probe before the bench
-/// fails (#2298 — previously the first over-budget probe panicked and the
+/// fails (previously the first over-budget probe panicked and the
 /// remaining probes were never measured).
 static PROBLEM_TIER_FAILURES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
@@ -1146,8 +1146,8 @@ fn assert_under_budget_deferred(cmd: &str, acc: &Acc, budget_ms: f64) {
     }
 }
 
-/// Print-only reporter for a probe with no budget: the #2585 counterfactual
-/// (`_LIVE` MostLinked, expected to be slow) and the #5422 backlink-panel
+/// Print-only reporter for a probe with no budget: the counterfactual
+/// (`_LIVE` MostLinked, expected to be slow) and the backlink-panel
 /// probes (no budget until CI has measured them). It must never fail the
 /// bench. Still emits the same grep-stable `interactive_slo: {cmd} = … ms`
 /// prefix the nightly lane keys on, so the number is captured alongside the
@@ -1161,7 +1161,7 @@ fn report_measurement_only(cmd: &str, acc: &Acc) {
 
 /// Final member of the `slo_problem` group: fails the bench run iff any
 /// deferred problem-tier probe exceeded its budget. Runs after every probe,
-/// so a single dispatch yields the complete problem-tier dataset (#2298).
+/// so a single dispatch yields the complete problem-tier dataset.
 fn problem_tier_verdict(_c: &mut Criterion) {
     let failures = PROBLEM_TIER_FAILURES.lock().unwrap();
     assert!(
@@ -1187,7 +1187,7 @@ fn revert_gate_skipped(cmd: &str) -> bool {
 // Green tier — budgets enforced
 // ===========================================================================
 
-// #3304: every default-enforced read probe in this section must observe one
+// Every default-enforced read probe in this section must observe one
 // command result before the timed loop and assert the fixture's intended
 // shape. Exact expectations are preferred; use only a nonempty/invariant
 // check when the production response is intentionally variable. Mutators must
@@ -1528,7 +1528,7 @@ fn bench_count_agenda_batch_by_source(c: &mut Criterion) {
     // `100_000 % 30 == 10` happens to exceed the seven probed dates. Any
     // `FIXTURE_SIZE` whose remainder falls below `dates.len()` — 90_003, say,
     // with a remainder of 3 — would have made the expectation wrong for four of
-    // the seven dates, with nothing on the page explaining why (#3441).
+    // the seven dates, with nothing on the page explaining why.
     assert!(
         dates.len() <= AGENDA_SEED_WINDOW_DAYS,
         "count_agenda_batch_by_source @ 100K: date index k maps to seeding bucket k only \
@@ -1662,7 +1662,7 @@ fn bench_count_backlinks_batch(c: &mut Criterion) {
 /// baseline measured only the page heading because the fixture children had
 /// no `page_id`. The scale parameter is *children of the exported page*.
 ///
-/// 30 ms is evidenced by CI, not a developer box (#3441): the `bench-slo`
+/// 30 ms is evidenced by CI, not a developer box: the `bench-slo`
 /// lane measured 21.39 ms on 2026-08-17 (run 31996097300, job 95287893266)
 /// and 16.44 ms on 2026-08-24 (run 32691919690, job 97326992053), 1.40× and
 /// 1.83× headroom. Rebaseline only from CI observations; a dev-box sample
@@ -2148,7 +2148,7 @@ enum PageModeRead {
     Resolve,
 }
 
-/// #5691 — the batch reads page mode makes of a page of `n` blocks in the 100K
+/// The batch reads page mode makes of a page of `n` blocks in the 100K
 /// vault, when it opens the page and again after each save (`bringIn`): the
 /// store's `load` (`load_page_subtree`), `readPageFit` (`get_batch_properties`,
 /// `list_attachments_batch`) and `resolveLinks` (`batch_resolve`). Measurement
@@ -2213,7 +2213,7 @@ fn bench_page_mode_reads_at_twice_cap(c: &mut Criterion) {
     time_page_mode_reads(c, 2 * PAGE_MODE_BLOCK_CAP);
 }
 
-/// #5410 — MCP `list_attachments` by `page_id`: the first page of the
+/// MCP `list_attachments` by `page_id`: the first page of the
 /// attachments on a [`PAGE_MODE_BLOCK_CAP`]-block page in the 100K vault, at
 /// the tool's cap. Measurement only: no budget until `bench-slo` has measured
 /// it.
@@ -2437,7 +2437,7 @@ fn time_filtered_blocks_query(
 }
 
 /// `filtered_blocks_query` — the agenda / query-block filter on a key present
-/// on 20 of 100K blocks (#5426). Budget: 1 ms.
+/// on 20 of 100K blocks. Budget: 1 ms.
 fn bench_filtered_blocks_query(c: &mut Criterion) {
     const BUDGET_MS: f64 = 1.0;
 
@@ -2487,7 +2487,7 @@ fn bench_filtered_blocks_query(c: &mut Criterion) {
 /// `list_pages_with_metadata` with `PathGlob "Notes/*"` — `PagesTreeSection`'s
 /// descendant lookup on every page open (no sort, so `Alphabetical`; the
 /// 100-row page limit), over 100K pages of which 20 sit under `Notes/`. The
-/// first page also runs the COUNT (#5426). Budget: 5 ms.
+/// first page also runs the COUNT. Budget: 5 ms.
 fn bench_list_pages_with_metadata_namespace(c: &mut Criterion) {
     const BUDGET_MS: f64 = 5.0;
     const PAGE_SIZE: i64 = 100;
@@ -2677,11 +2677,11 @@ fn bench_create_block(c: &mut Criterion) {
 }
 
 // ---------------------------------------------------------------------------
-// #5423 — write-path probes: edit_block / set_property / move_block on one
+// Write-path probes: edit_block / set_property / move_block on one
 // 2K-block page of a 100K-block vault
 // ---------------------------------------------------------------------------
 
-/// The page the #5423 write-path probes write to. It and its children carry
+/// The page the write-path probes write to. It and its children carry
 /// 26-character Crockford ULIDs, which every command path accepts.
 const WRITE_PATH_PAGE_ID: &str = "01SWRTPATHPG00000000000001";
 
@@ -2690,17 +2690,17 @@ const WRITE_PATH_PAGE_CHILDREN: usize = 2_000;
 
 /// Repeating tasks in the `set_property` probe's vault, so a `todo_state` write
 /// that rebuilt the whole projected agenda instead of refreshing its own block
-/// would show in the settled time (#5423 item 5).
+/// would show in the settled time.
 const WRITE_PATH_REPEATING_BLOCKS: usize = 200;
 
-/// #5423 — the write-path probes' vault: the [`FIXTURE_SIZE`] background blocks,
+/// The write-path probes' vault: the [`FIXTURE_SIZE`] background blocks,
 /// each with one outbound `block_links` row (a vault that size carries about as
 /// many link rows as blocks, and the link maintenance a write pays reads that
 /// table), plus [`WRITE_PATH_PAGE_ID`] and its [`WRITE_PATH_PAGE_CHILDREN`]
 /// children. Everything joins [`SLO_SPACE_ID`], `pages_cache` takes its rows and
 /// counts from the production rebuilds, the search index is built by the
 /// production rebuild, and the production `space` write
-/// hydrates the page into its space's Loro engine (#2326), so the timed
+/// hydrates the page into its space's Loro engine, so the timed
 /// commands take the engine path a real vault takes rather than the SQL-only
 /// fallback. Returns the page's children in position order.
 async fn seed_write_path_fixture(pool: &SqlitePool, materializer: &Materializer) -> Vec<String> {
@@ -2766,10 +2766,10 @@ async fn seed_write_path_fixture(pool: &SqlitePool, materializer: &Materializer)
     materializer.flush_background().await.unwrap();
     rebuild_fts_index(pool).await.unwrap();
 
-    // Untimed shape probe (#3304): the link rows are what a write's link
+    // Untimed shape probe: the link rows are what a write's link
     // maintenance reads, the page's `pages_cache` row is what its
     // in-transaction count recompute updates, and the search index is what a
-    // settled write's FTS update replaces a row in (#6534). Without any of
+    // settled write's FTS update replaces a row in. Without any of
     // them, the probes time a cheaper write than a real vault's.
     let (indexed, indexable): (i64, i64) = sqlx::query_as(
         "SELECT (SELECT COUNT(*) FROM fts_blocks), \
@@ -2807,7 +2807,7 @@ async fn seed_write_path_fixture(pool: &SqlitePool, materializer: &Materializer)
     children
 }
 
-/// #5423 — time one write command twice in the `interactive_slo` group: alone
+/// Time one write command twice in the `interactive_slo` group: alone
 /// (`id`, the interactive latency its probe budgets) and followed by
 /// `flush_background` (`{id}_settled`), which adds the write-lock work its
 /// background tasks do after it returns. `op(n)` makes the n-th call; `n`
@@ -2854,7 +2854,7 @@ where
     (command, settled)
 }
 
-/// #5423 — print-only reporter for a write probe's `_settled` loop, in the
+/// Print-only reporter for a write probe's `_settled` loop, in the
 /// grep-stable `interactive_slo: {cmd} = … ms` shape. Unbudgeted: the SLO is
 /// the command's own latency, which the probe budgets beside it.
 fn report_settled(cmd: &str, acc: &Acc) {
@@ -2864,9 +2864,9 @@ fn report_settled(cmd: &str, acc: &Acc) {
     println!("interactive_slo: {cmd} = {mean_ms:.2} ms (settled, with background — no budget)");
 }
 
-/// `edit_block` — a content save on one child of the 2K-block page (#5423).
-/// Budget: the first `bench-slo` mean × 2. The settled loop has one too
-/// (#6534): its background work replaces the block's row in the 100K-row
+/// `edit_block` — a content save on one child of the 2K-block page.
+/// Budget: the first `bench-slo` mean × 2. The settled loop has one too:
+/// its background work replaces the block's row in the 100K-row
 /// search index, which scanned that index until the delete went by rowid.
 fn bench_edit_block(c: &mut Criterion) {
     const BUDGET_MS: f64 = 4.0;
@@ -2944,9 +2944,9 @@ fn bench_edit_block(c: &mut Criterion) {
     );
 }
 
-/// `set_property` — a `todo_state` write on one child of the 2K-block page
-/// (#5423): the todo cycle, which the command routes through
-/// `set_todo_state_inner` (#5394). Each write refreshes only its own block's
+/// `set_property` — a `todo_state` write on one child of the 2K-block page:
+/// the todo cycle, which the command routes through
+/// `set_todo_state_inner`. Each write refreshes only its own block's
 /// projected-agenda rows; the vault's [`WRITE_PATH_REPEATING_BLOCKS`] repeating
 /// tasks are the rows a whole-vault rebuild would rewrite instead. Budget: the
 /// first `bench-slo` mean × 2.
@@ -3055,9 +3055,9 @@ fn bench_set_property(c: &mut Criterion) {
 }
 
 /// `move_block` — indent one child of the 2K-block page under its previous
-/// sibling, then outdent it back to its slot (#5423). Every call is a reparent
+/// sibling, then outdent it back to its slot. Every call is a reparent
 /// inside the page: the move that still pays the in-transaction page-id and
-/// count maintenance a same-parent reorder skips (#2200). Budget: the first
+/// count maintenance a same-parent reorder skips. Budget: the first
 /// `bench-slo` mean × 2.
 fn bench_move_block(c: &mut Criterion) {
     const BUDGET_MS: f64 = 18.0;
@@ -3435,13 +3435,13 @@ fn bench_add_tag(c: &mut Criterion) {
 
 /// `delete_block` and `restore_block` — the commands page mode's save calls
 /// when a block leaves or comes back to the page (`PageModeEditor`'s `remove`
-/// and `restore`), on one leaf of the 2K-block page (#5691). Each iteration
+/// and `restore`), on one leaf of the 2K-block page. Each iteration
 /// deletes the leaf and restores it, so every iteration deletes and restores
 /// the same shape. One probe times the delete and the other the restore; the
 /// other call of the pair and the shape check run untimed. Each probe also
 /// reports its call with the `flush_background` after it (`settled`): the
-/// write-lock work the call's whole-vault rebuilds do once it has returned
-/// (#6522). The materializer has the app's read pool, so its rebuilds run the
+/// write-lock work the call's whole-vault rebuilds do once it has returned.
+/// The materializer has the app's read pool, so its rebuilds run the
 /// forms the app runs, and each settle also reports the slowest foreground
 /// write issued while it drained ([`worst_write_during_settle`]). The shape
 /// check runs per call, not once before the loop, because a mutator must not
@@ -3627,7 +3627,7 @@ const SETTLE_WRITE_INTERVAL: Duration = Duration::from_millis(2);
 /// Drain the background queue while a one-row write lands on `write_pool`
 /// every [`SETTLE_WRITE_INTERVAL`], and return the longest any of those
 /// writes took: how long a foreground write waits for the writer lock behind
-/// the rebuilds a command left (#6522). The settled time cannot show that,
+/// the rebuilds a command left. The settled time cannot show that,
 /// because nothing else asks for the lock while it is measured.
 async fn worst_write_during_settle(
     write_pool: &SqlitePool,
@@ -3659,7 +3659,7 @@ async fn worst_write_during_settle(
 }
 
 /// One call's wait at the median and the 95th percentile, for a probe whose
-/// question is how long a person waits rather than a budget (#6559).
+/// question is how long a person waits rather than a budget.
 fn report_percentiles(cmd: &str, samples: &RefCell<Vec<Duration>>) {
     let mut samples = samples.borrow_mut();
     if samples.is_empty() {
@@ -3680,7 +3680,7 @@ fn report_percentiles(cmd: &str, samples: &RefCell<Vec<Duration>>) {
 }
 
 /// Enter in the middle of a block and the Backspace-merge that undoes it, as
-/// the block editor sends them (#6531): one `split_block` (the text after the
+/// the block editor sends them: one `split_block` (the text after the
 /// caret created in the next sibling slot, the text before it kept) and one
 /// `merge_blocks` (the joined text written, the emptied block deleted). Each
 /// iteration splits one child of the 2K-block page and merges the pair back,
@@ -3821,7 +3821,7 @@ fn bench_enter_split_and_merge(c: &mut Criterion) {
 
 /// `preview_space_move` — the cross-space move's confirmation read: one page
 /// whose 2K children each hold a property the target space does not define the
-/// same way, so the preview counts every row of the page group (#5691). Its
+/// same way, so the preview counts every row of the page group. Its
 /// SQL joins `block_properties` over `id = root OR page_id = root`, so the cost
 /// grows with the page. Not a save-path command (the move dialog calls it).
 /// Measurement only: no budget until `bench-slo` has measured it.
@@ -4411,7 +4411,7 @@ fn time_oplog_spread_probes(c: &mut Criterion, total_ops: usize) {
         }
     };
 
-    // Untimed shape probe (#3304): the dense page fills a page and has more,
+    // Untimed shape probe: the dense page fills a page and has more,
     // the sparse page returns all of its ops on one.
     let (dense, sparse) = rt.block_on(async {
         (
@@ -4534,7 +4534,7 @@ fn bench_oplog_spread_300k_ops(c: &mut Criterion) {
 /// the graph sends, and since #5415 the only one the command has. Budget:
 /// 200 ms @ 100K. The scoped read that checked both endpoints of every edge
 /// against the space's pages was over budget on this fixture; it now ranges
-/// `page_link_cache.space_id` (#5426) and is green again. The fixture stamps
+/// `page_link_cache.space_id` and is green again. The fixture stamps
 /// every block's space before the rebuild that copies it into the cache.
 fn bench_list_page_links(c: &mut Criterion) {
     const BUDGET_MS: f64 = 200.0;
@@ -4589,7 +4589,7 @@ fn bench_list_page_links(c: &mut Criterion) {
             async move {
                 let start = Instant::now();
                 for _ in 0..iters {
-                    // #2298: returns `PageLinksResponse` — the edge set is
+                    // Returns `PageLinksResponse` — the edge set is
                     // capped at PAGE_LINKS_EDGE_CAP (count-then-cap), so at
                     // 100K this measures the capped read + true-total COUNT.
                     let _ = list_page_links_inner(
@@ -4611,10 +4611,10 @@ fn bench_list_page_links(c: &mut Criterion) {
     assert_under_budget("list_page_links @ 100K", &acc, BUDGET_MS);
 }
 
-/// `list_projected_agenda` — the steady-state WARM-CACHE read (#2601).
+/// `list_projected_agenda` — the steady-state WARM-CACHE read.
 ///
 /// **History.** Was ~620 ms as an O(n×m) in-memory expansion, then improved
-/// by the #2069 date-overlap prefilter but still straddled the 200 ms budget
+/// by the date-overlap prefilter but still straddled the 200 ms budget
 /// on runner variance (181 / 216 ms same-week), so it lived behind
 /// `SLO_INCLUDE_PROBLEM`. The root cause was that this bench measured the
 /// COLD-cache on-the-fly fallback: it seeded repeating blocks but never
@@ -4678,7 +4678,7 @@ fn bench_list_projected_agenda(c: &mut Criterion) {
             rebuild_projected_agenda_cache(&pool).await.unwrap();
         });
 
-        // #3160 — assert the fixture actually feeds the path under test.
+        // Assert the fixture actually feeds the path under test.
         // This bench used to measure an empty window: the cache held 9.1M
         // rows and not one of them was in range, so the timed call was really
         // the on-the-fly fallback returning nothing. A read that returns no
@@ -4751,7 +4751,7 @@ fn bench_list_projected_agenda(c: &mut Criterion) {
 }
 
 /// `list_projected_agenda` for one PAST day — the Due panel on a past journal
-/// page (#5421). Before #5421 any `range_start < today` expanded every
+/// page. Before #5421 any `range_start < today` expanded every
 /// repeating block on the fly; the rebuild now also materializes the
 /// `BACKWARD_WINDOW_DAYS` before its reference date, so a day inside that
 /// window is the same index scan as the forward read above. Budget: 5 ms.
@@ -4875,7 +4875,7 @@ async fn seed_query_by_property_fixture(pool: &SqlitePool) -> Vec<String> {
 }
 
 /// `query_by_property` — a key every one of 100K blocks carries, filtered to a
-/// value 20 of them hold (#5426). Budget: 1 ms.
+/// value 20 of them hold. Budget: 1 ms.
 fn bench_query_by_property_selective_value(c: &mut Criterion) {
     const BUDGET_MS: f64 = 1.0;
 
@@ -4963,14 +4963,14 @@ fn bench_query_by_property_selective_value(c: &mut Criterion) {
     );
 }
 
-// #5366: each starts at the 30 ms list tier; if a warm run is over, measured × 2, never > 200 ms.
+// Each starts at the 30 ms list tier; if a warm run is over, measured × 2, never > 200 ms.
 const TAGS_1K_BUDGET_MS: f64 = 30.0;
 const TAGS_10K_BUDGET_MS: f64 = 64.0;
 const SEARCH_SHORT_BUDGET_MS: f64 = 30.0;
 const SEARCH_WORD_BUDGET_MS: f64 = 10.0;
 
 /// `list_all_tags_in_space` — the Tags view's open read of `tags_cache`, with
-/// `n_tags` tags spread round-robin over the 100K blocks (#5366).
+/// `n_tags` tags spread round-robin over the 100K blocks.
 fn time_list_all_tags_in_space(c: &mut Criterion, n_tags: usize, budget_ms: f64) {
     let cmd = format!("list_all_tags_in_space ({}K tags) @ 100K", n_tags / 1_000);
     let rt = Runtime::new().unwrap();
@@ -5039,7 +5039,7 @@ fn bench_list_all_tags_in_space_10k(c: &mut Criterion) {
     time_list_all_tags_in_space(c, 10_000, TAGS_10K_BUDGET_MS);
 }
 
-/// The Search panel fixture (#5366). Every `SEARCH_SHORT_STRIDE`-th block reads
+/// The Search panel fixture. Every `SEARCH_SHORT_STRIDE`-th block reads
 /// `Meeting notes {i:06}`: equal length and one hit each, so all 10K share one
 /// rank and the first page is the first 50 in id order. `SEARCH_WORD_BLOCKS`
 /// other blocks carry `SEARCH_WORD_QUERY`, whose leading trigrams the
@@ -5166,7 +5166,7 @@ fn time_search_blocks(
     acc
 }
 
-/// `search_blocks` — a 3-character query matching 10K of 100K blocks (#5366).
+/// `search_blocks` — a 3-character query matching 10K of 100K blocks.
 fn bench_search_blocks_short_query(c: &mut Criterion) {
     const CMD: &str = "search_blocks (3-char query, 10K matches) @ 100K";
     let rt = Runtime::new().unwrap();
@@ -5201,7 +5201,7 @@ fn bench_search_blocks_short_query(c: &mut Criterion) {
     assert_under_budget(CMD, &acc, SEARCH_SHORT_BUDGET_MS);
 }
 
-/// `search_blocks` — a word query matching 20 of 100K blocks (#5366).
+/// `search_blocks` — a word query matching 20 of 100K blocks.
 fn bench_search_blocks_word_query(c: &mut Criterion) {
     const CMD: &str = "search_blocks (word query, 20 matches) @ 100K";
     let rt = Runtime::new().unwrap();
@@ -5236,7 +5236,7 @@ fn bench_search_blocks_word_query(c: &mut Criterion) {
     assert_under_budget(CMD, &acc, SEARCH_WORD_BUDGET_MS);
 }
 
-/// `search_blocks` on a term under the trigram floor (#6752), which tests each
+/// `search_blocks` on a term under the trigram floor, which tests each
 /// block's indexed text newest first: `re` is in the `SEARCH_WORD_BLOCKS` blocks alone, so
 /// the scan reads the whole vault; `ee` is in nearly every block, so it reads
 /// one page; and beside `meeting` the term narrows that word's 10K rows.
@@ -5314,7 +5314,7 @@ fn bench_search_blocks_short_terms(c: &mut Criterion) {
     }
 }
 
-/// The Tags view's "Search everything under #tag" (#5679): the tag attached
+/// The Tags view's "Search everything under #tag": the tag attached
 /// to `UNDER_ATTACHED` blocks, inherited by `UNDER_CHILDREN` children of each,
 /// and written inline in `UNDER_ATTACHED` more.
 const UNDER_TAG_ID: &str = "SLOTAG00000000000000UNDER";
@@ -5427,7 +5427,7 @@ fn bench_search_blocks_under_tag(c: &mut Criterion) {
     report_measurement_only(ATTACHED, &acc_attached);
 }
 
-/// #5712 — what the sweep that ends every completed pull
+/// What the sweep that ends every completed pull
 /// (`loro_sync::sweep_deferred_purges`) costs at 100K blocks, which no command
 /// probe times because sync is not a command. Two cases on one fixture, both
 /// measurement only: no budget until `bench-slo` has measured them.
@@ -5638,12 +5638,12 @@ async fn seed_mention_fixture(pool: &SqlitePool) -> Vec<String> {
     notes
 }
 
-/// #6242 — the tag-mention reindex: `MENTION_NOTES` notes in a second space
+/// The tag-mention reindex: `MENTION_NOTES` notes in a second space
 /// mention one tag and one page in `SLO_SPACE_ID`, so neither
 /// `block_tag_refs` nor `block_links` holds their edge. `Tag` pays the
 /// content scan, `Page` the same re-strips through `block_links_unresolved`,
 /// and `TagRefsRebuild` is the whole-table read a tag-carrying sync import
-/// already pays (#6209). Read the scan (`Tag` − `Page`) against that rebuild,
+/// already pays. Read the scan (`Tag` − `Page`) against that rebuild,
 /// not as an absolute: the fixture's content is shorter than a real vault's.
 fn bench_reindex_fts_references(c: &mut Criterion) {
     let rt = Runtime::new().unwrap();
@@ -5751,7 +5751,7 @@ fn bench_reindex_fts_references(c: &mut Criterion) {
     }
 }
 
-/// #5426 — `query_by_property` on `todo_state = 'TODO'`, which half of 100K
+/// `query_by_property` on `todo_state = 'TODO'`, which half of 100K
 /// blocks carry. PROBLEM TIER, report-only: equality reads its value index and
 /// sorts every match before the LIMIT, where an id-order walk stops after one
 /// page, so this is the shape the pushdown makes slower.
@@ -5917,9 +5917,9 @@ const SLO_PAGES_CACHE_COUNTS_DIRECT_SQL: &str = "SELECT p.id AS page_id, \
     WHERE p.id IN (SELECT value FROM json_each(?))";
 
 // ---------------------------------------------------------------------------
-// #2585 — whole-space MostLinked sort probes (cache vs. live subquery)
+// Whole-space MostLinked sort probes (cache vs. live subquery)
 //
-// The #2508 probe above times a 50-page `WHERE page_id IN (…)` sample — the
+// The probe above times a 50-page `WHERE page_id IN (…)` sample — the
 // `↗N` badge-render cost for one visible page. It does NOT measure the axis
 // that justifies the `pages_cache.{inbound_link_count,child_block_count}`
 // columns existing: the `MostLinked`/`MostContent` sort keys the ORDER BY on
@@ -5943,7 +5943,7 @@ const SLO_PAGES_CACHE_COUNTS_DIRECT_SQL: &str = "SELECT p.id AS page_id, \
 // ride in both probes, so they cancel in the delta.
 // ---------------------------------------------------------------------------
 
-/// #2585 — production's `MostLinked` first page, reading the materialised
+/// Production's `MostLinked` first page, reading the materialised
 /// `pc.inbound_link_count` in index order.
 const SLO_PAGES_MOSTLINKED_CACHE_SQL: &str = "SELECT \
        b.id, b.block_type, b.content, b.parent_id, b.position, \
@@ -5968,7 +5968,7 @@ const SLO_PAGES_MOSTLINKED_CACHE_SQL: &str = "SELECT \
    ORDER BY pc.inbound_link_count DESC, pc.page_id ASC \
    LIMIT ?2";
 
-/// #2585 — the same whole-space `MostLinked` first page, but with the count
+/// The same whole-space `MostLinked` first page, but with the count
 /// read live via the pre-0069 `COUNT(DISTINCT) FROM block_links` correlated
 /// subquery (no `pages_cache` join) — the shape dropping the columns reverts
 /// to. The subquery is the exact one `pages_cache.inbound_link_count`
@@ -6143,7 +6143,7 @@ fn bench_pages_cache_counts_direct_query(c: &mut Criterion) {
     assert_under_budget_deferred("pages_cache counts direct query @ 100K", &acc, BUDGET_MS);
 }
 
-/// #2585 — `MostLinked` first page reading the materialised `pages_cache`
+/// `MostLinked` first page reading the materialised `pages_cache`
 /// column in index order (production shape). PROBLEM TIER (gated behind
 /// `SLO_INCLUDE_PROBLEM`; see `bench_tags_cache_direct_query` doc). This is the
 /// axis that actually justifies the count columns — without them the sort
@@ -6199,7 +6199,7 @@ fn bench_pages_mostlinked_sort_cache(c: &mut Criterion) {
     assert_under_budget_deferred("pages MostLinked sort (cache) @ 100K", &acc, BUDGET_MS);
 }
 
-/// #2585 — the same whole-space `MostLinked` first page, but computing the
+/// The same whole-space `MostLinked` first page, but computing the
 /// inbound-link count live via the pre-0069 `COUNT(DISTINCT) FROM block_links`
 /// correlated subquery (the shape dropping the count columns reverts to).
 /// PROBLEM TIER. This is a **counterfactual**, expected to be slow, so it uses
@@ -6253,7 +6253,7 @@ fn bench_pages_mostlinked_sort_live(c: &mut Criterion) {
     report_measurement_only("pages MostLinked sort (live subquery) @ 100K", &acc);
 }
 
-/// #5422 — `list_unlinked_references` at `limit = 1`, for a title common
+/// `list_unlinked_references` at `limit = 1`, for a title common
 /// enough that the FTS row cap fires.
 /// PROBLEM TIER, measurement only: no budget until CI has measured it.
 fn bench_list_unlinked_references_collapsed(c: &mut Criterion) {
@@ -6332,7 +6332,7 @@ fn bench_list_unlinked_references_collapsed(c: &mut Criterion) {
     report_measurement_only(CMD, &acc);
 }
 
-/// #5422 — the expanded linked-references panel's first page: 50 groups of a
+/// The expanded linked-references panel's first page: 50 groups of a
 /// target with 5,000 backlinks over 100 source pages. PROBLEM TIER,
 /// measurement only: no budget until CI has measured it.
 fn bench_list_backlinks_grouped_5k(c: &mut Criterion) {
@@ -6419,7 +6419,7 @@ fn bench_list_backlinks_grouped_5k(c: &mut Criterion) {
     report_measurement_only(CMD, &acc);
 }
 
-/// #5422 — the collapsed unlinked panel's count-only read, on the fixture
+/// The collapsed unlinked panel's count-only read, on the fixture
 /// `bench_list_unlinked_references_collapsed` measures, so one run prints
 /// both. PROBLEM TIER, measurement only.
 fn bench_count_unlinked_references(c: &mut Criterion) {
@@ -6493,7 +6493,7 @@ fn bench_count_unlinked_references(c: &mut Criterion) {
     report_measurement_only(CMD, &acc);
 }
 
-/// #5426 — `filtered_blocks_query` filtering on mere presence of a key every
+/// `filtered_blocks_query` filtering on mere presence of a key every
 /// block carries. PROBLEM TIER, report-only: an id-set pushdown reads every
 /// row with the key before its LIMIT, where a per-row `EXISTS` stops after one
 /// page, so this is the shape the pushdown makes slower.
@@ -6554,7 +6554,7 @@ fn bench_filtered_blocks_query_broad_key(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// MCP read paths (#5402) — each tool as an agent calls it, through the
+// MCP read paths — each tool as an agent calls it, through the
 // read-only registry: argument parsing, the space check, the read and the
 // JSON result.
 // ===========================================================================
@@ -6742,7 +6742,7 @@ mod mcp_reads {
         let args = json!({"page_id": PAGE_ID, "space_id": SPACE_ID});
         let observed = call(&rt, &tools, "get_page_markdown", &args);
         // The read carries the page in its own fields; its `markdown` is the
-        // page buffer, which has no `# Title` line (#6277 E4).
+        // page buffer, which has no `# Title` line.
         assert_eq!(
             (&observed["page_id"], &observed["title"]),
             (&json!(PAGE_ID), &json!("SLO Export Page")),
@@ -6867,7 +6867,7 @@ mod mcp_reads {
 // ===========================================================================
 
 // ===========================================================================
-// #6527 — the page-heavy vault: many pages, few blocks each
+// The page-heavy vault: many pages, few blocks each
 // ===========================================================================
 
 /// The second vault shape (`docs/architecture/operations.md` § Product SLO): a
@@ -7038,7 +7038,7 @@ mod page_heavy {
         space
     }
 
-    /// The fixture is the vault it claims to be (#3304): every page in
+    /// The fixture is the vault it claims to be: every page in
     /// `pages_cache` and its blocks in the FTS index, and the engine's root
     /// order the SQL one, so a create takes the engine path and finds its
     /// siblings at their ranks.

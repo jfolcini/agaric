@@ -38,8 +38,8 @@ use agaric_core::error::AppError;
 /// their relative order is irrelevant.
 ///
 /// Strike and highlight need a non-space next to each delimiter: the editor
-/// stores a space-flanked `~~` or `==` bare because it cannot be a mark
-/// (#5160 N12), so `a == b and c == d` is a comparison, indexed as written.
+/// stores a space-flanked `~~` or `==` bare because it cannot be a mark,
+/// so `a == b and c == d` is a comparison, indexed as written.
 static MARKUP_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\*\*(.+?)\*\*|\*(.+?)\*|~~(\S(?:.*?\S)?)~~|==(\S(?:.*?\S)?)==")
         .expect("invalid combined markup regex")
@@ -168,7 +168,7 @@ impl Shown {
 // `cache::mod` so the cache-rebuild and FTS-strip paths share a single
 // regex compilation. They are imported here for this module's own strip
 // functions (below); `commands::pages` references the canonical
-// `crate::cache` path directly (#1920), so they are not re-exported at
+// `crate::cache` path directly, so they are not re-exported at
 // the `fts` level.
 
 /// Matches tag references: `#[ULID]`. Re-exports the canonical regex
@@ -196,7 +196,7 @@ pub type RefMaps = (
 // Strip functions
 // ---------------------------------------------------------------------------
 
-/// The text the editor shows for `content`, for the index (#6277 B3).
+/// The text the editor shows for `content`, for the index.
 ///
 /// First `mask_shown_spans` takes code, backslash escapes and `((ULID))`
 /// block refs out of reach; then markup is stripped, `#[ULID]` resolves to
@@ -208,9 +208,9 @@ pub type RefMaps = (
 /// `block_titles` maps block_id → first line (`load_block_ref_titles`).
 /// A token whose target is not in its map strips to `""`.
 /// `block_id` is threaded through solely so `cap_indexed_text` can name the
-/// offending block in its truncation warning (#1321). It does not affect the
+/// offending block in its truncation warning. It does not affect the
 /// stripped output.
-// #2945 — widened `pub(crate)` → `pub` so the libFuzzer `fts_strip` harness
+// Widened `pub(crate)` → `pub` so the libFuzzer `fts_strip` harness
 // (src-tauri/fuzz/fuzz_targets/fts_strip.rs) can name this directly as
 // `agaric_store::fts::strip::strip_for_fts_with_maps`.
 pub fn strip_for_fts_with_maps(
@@ -229,7 +229,7 @@ pub fn strip_for_fts_with_maps(
     // otherwise miss NFD-indexed content. The pair to this is the
     // query-time NFC normalisation in `sanitize_fts_query`.
     //
-    // #435 — cap the per-block indexed text. `fts_blocks` is a STANDALONE
+    // Cap the per-block indexed text. `fts_blocks` is a STANDALONE
     // trigram FTS5 table (migration `0006`): it stores `stripped` in a shadow
     // content table AND a trigram index (~3x), so each block's indexed text is
     // duplicated and expanded. Normal blocks are a few KB; a pathological
@@ -256,7 +256,7 @@ static BLOCK_REF_AT_RE: LazyLock<Regex> = LazyLock::new(|| {
 
 /// The text the editor shows for `content`, mapped back to `content`: what
 /// [`strip_for_fts_with_maps`] indexes, before NFC and the cap. Highlighting
-/// matches this text and maps each match back (#6795).
+/// matches this text and maps each match back.
 pub(crate) fn shown_text(
     content: &str,
     tag_names: &HashMap<String, String>,
@@ -276,7 +276,7 @@ pub(crate) fn shown_text(
         })
         .unwrap_or(result);
 
-    // A labelled link shows its label (#5160 D9), else the page's title.
+    // A labelled link shows its label, else the page's title.
     let result = result
         .replace_all(&PAGE_LINK_RE, |caps, span| {
             if crate::cache::page_link_label(caps).is_some() {
@@ -422,7 +422,7 @@ fn is_escapable(c: char) -> bool {
     c.is_ascii_punctuation() || c.is_ascii_digit() || c == ' ' || c == '\t'
 }
 
-/// #435 — hard cap on per-block FTS-indexed text (bytes). Headroom against a
+/// Hard cap on per-block FTS-indexed text (bytes). Headroom against a
 /// pathological pasted block dominating the standalone trigram index; well
 /// above any normal block (a few KB), so only multi-MB outliers are truncated.
 /// Any reasonable value works — it bounds the worst case, it is not a measured
@@ -494,7 +494,7 @@ pub(crate) async fn load_ref_maps(
 }
 
 /// The first line of each block a `((ULID))` in `contents` names: the text its
-/// chip shows, whole, without a trailing `\r` (#6277 B3). There is no
+/// chip shows, whole, without a trailing `\r`. There is no
 /// `deleted_at` filter, so a soft-deleted target keeps its title as the chip
 /// does and its delete or restore owes its referrers nothing. A purged or
 /// missing target has no entry and strips to `""`.

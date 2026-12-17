@@ -6,13 +6,13 @@
 //! Single-user, local-only. On unix the socket is restricted to the
 //! current user via mode `0600`. On Windows the *default* named-pipe DACL
 //! is **not** owner-only — it grants read access to `Everyone` and
-//! `Anonymous` (#2720) — so relying on it would leave the fixed-name MCP
+//! `Anonymous` — so relying on it would leave the fixed-name MCP
 //! pipe open to any local process. Each pipe instance is therefore
 //! created with an *explicit* security descriptor whose DACL grants
 //! access only to the current process user's SID (plus SYSTEM and the
 //! local Administrators group); see
 //! `win_security::current_user_security_attributes`. A connection presents
-//! an agent's token (#5667), which keeps an agent to its mode and spaces;
+//! an agent's token, which keeps an agent to its mode and spaces;
 //! it guards against an agent's mistakes, not an attacker. No rate limits,
 //! no crypto. See `AGENTS.md` §Threat Model for the rationale.
 
@@ -45,7 +45,7 @@ use crate::materializer::Materializer;
 use agaric_core::error::AppError;
 
 // ---------------------------------------------------------------------------
-// Server surface (#693)
+// Server surface
 // ---------------------------------------------------------------------------
 
 /// The id and content-token rules both modes' instructions share.
@@ -61,7 +61,7 @@ macro_rules! ids_and_tokens_primer {
     };
 }
 
-/// The read tools' rules, which both modes serve (#5379).
+/// The read tools' rules, which both modes serve.
 macro_rules! read_tools_primer {
     () => {
         "Where ids come from:\n\
@@ -106,7 +106,7 @@ impl agents::McpAgentMode {
     /// [`RmcpAdapter`](rmcp_adapter::RmcpAdapter)'s `ServerHandler::get_info`:
     /// a short primer so an agent knows the id, token, space and name rules
     /// before its first call. Agents weight it heavily, so a read-write agent
-    /// is never told it is read-only (#693).
+    /// is never told it is read-only.
     pub fn instructions(self) -> &'static str {
         match self {
             Self::ReadOnly => concat!(
@@ -176,7 +176,7 @@ impl agents::McpAgentMode {
 #[derive(Debug, Clone)]
 pub struct McpLifecycle {
     pub disconnect_signal: Arc<Notify>,
-    /// #2824 — **level-triggered** shutdown wake for the accept loop(s).
+    /// **level-triggered** shutdown wake for the accept loop(s).
     ///
     /// The accept loops (`serve_unix` / `serve_pipe`) race their blocking
     /// `accept()` / `connect()` / back-off `sleep` against this channel so
@@ -212,7 +212,7 @@ impl McpLifecycle {
     pub fn new() -> Self {
         Self {
             disconnect_signal: Arc::new(Notify::new()),
-            // #2824 — starts `false` (no shutdown pending).
+            // Starts `false` (no shutdown pending).
             shutdown_signal: Arc::new(tokio::sync::watch::channel(false).0),
             active_connections: Arc::new(AtomicUsize::new(0)),
             task_running: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -268,7 +268,7 @@ impl McpLifecycle {
     ///    (`serve_unix` / `serve_pipe`): it stores the level, so even if
     ///    the loop is mid-FFI (not parked in its `select!` shutdown arm)
     ///    when this fires, the loop still observes the flip on its next
-    ///    poll and cannot miss it (#2824). On wake the loop re-checks the
+    ///    poll and cannot miss it. On wake the loop re-checks the
     ///    gate, drops the listener (the OS port / socket file is
     ///    released), and returns. The next `mcp_set_enabled(true)` call
     ///    sees `task_running == false` and re-spawns a fresh task on a
@@ -289,7 +289,7 @@ impl McpLifecycle {
     /// [`shutdown_signal`]: McpLifecycle#structfield.shutdown_signal
     pub fn shutdown(&self) {
         self.enabled.store(false, Ordering::Release);
-        // #2824 — level-triggered wake for the accept loop (cannot be
+        // Level-triggered wake for the accept loop (cannot be
         // missed even if the loop is not currently parked in its select).
         self.shutdown_signal.send_replace(true);
         // Edge-triggered kick for in-flight per-connection handlers.
@@ -383,7 +383,7 @@ pub fn bridge_path(app_exe: &Path) -> PathBuf {
 
 /// The program and leading arguments an agent config runs to start the
 /// bridge: the AppImage's copy of it at `stable_copy`, which outlives the
-/// AppImage file (#6980), once one exists (a failed refresh leaves the
+/// AppImage file, once one exists (a failed refresh leaves the
 /// previous copy named); else the AppImage file at `appimage` (its
 /// `$APPIMAGE`) with [`BRIDGE_ARG`], since the path inside its mount does not
 /// outlive the run; else the bridge beside the app.
@@ -493,7 +493,7 @@ impl std::fmt::Debug for SocketKind {
 /// `UnixListener`, and enforces mode `0600` on the resulting socket file.
 /// On Windows this creates the first named-pipe instance with an
 /// **explicit** security descriptor: the default named-pipe DACL is *not*
-/// owner-only (it grants read to `Everyone` + `Anonymous`, #2720), so the
+/// owner-only (it grants read to `Everyone` + `Anonymous`), so the
 /// pipe is created via `win_security::create_secured_pipe_instance`,
 /// whose DACL grants access only to the current user's SID (plus SYSTEM /
 /// Administrators).
@@ -556,7 +556,7 @@ pub async fn bind_socket(socket_path: &Path) -> Result<SocketKind, AppError> {
     Ok(SocketKind::Unix(listener))
 }
 
-/// Windows named-pipe security helpers (#2720).
+/// Windows named-pipe security helpers.
 ///
 /// The default DACL on a Windows named pipe is **not** owner-only — it
 /// grants read access to `Everyone` and `Anonymous`. Left unaddressed, any
@@ -860,12 +860,12 @@ pub async fn bind_socket(pipe_path: &Path) -> Result<SocketKind, AppError> {
         ))
     })?;
 
-    // #2720: create the FIRST instance with an explicit per-user DACL (the
+    // Create the FIRST instance with an explicit per-user DACL (the
     // default named-pipe DACL grants read to Everyone + Anonymous) and with
     // `first_pipe_instance(true)`, which also acts as the double-launch /
     // squat lock.
     let server = win_security::create_secured_pipe_instance(pipe_str, true).map_err(|e| {
-        // #2720: on the FIRST instance, ERROR_ACCESS_DENIED (5) /
+        // On the FIRST instance, ERROR_ACCESS_DENIED (5) /
         // ERROR_ALREADY_EXISTS (183) mean the fixed pipe name is already
         // held by another local process — i.e. a squatter (a second Agaric
         // is prevented by the single-instance plugin, so this is not a
@@ -915,7 +915,7 @@ pub async fn bind_socket(pipe_path: &Path) -> Result<SocketKind, AppError> {
 /// because the read pool sets `PRAGMA query_only = ON`. Agents are looked up
 /// on `read_pool` and their last use stamped on `write_pool`.
 ///
-/// `activity_ring` (#695) is the **shared, managed** ring backing the
+/// `activity_ring` is the **shared, managed** ring backing the
 /// `get_mcp_recent_activity` command, so the feed survives enable/disable
 /// cycles. `lifecycle` surfaces connection counts and the disconnect signal
 /// to Settings; `None` for headless / test callers.
@@ -939,7 +939,7 @@ pub fn spawn_mcp_task<R: tauri::Runtime>(
     }
 
     let socket_path = default_mcp_socket_path(app_data_dir);
-    // #2505 / #5314: a write, or `journal_for_date`'s create, emits
+    // A write, or `journal_for_date`'s create, emits
     // `blocks:changed` on the same bus the activity feed uses, so open views
     // reload. Built before the handle moves into the activity context.
     let view_emitter: Arc<dyn view_notify::ViewChangeEmitter> =
@@ -995,7 +995,7 @@ pub fn spawn_mcp_task_with_server<RO, RW>(
         // bind failure does not leave the gate stuck at `false`.
         if let Some(ref lc) = lifecycle {
             lc.enabled.store(true, std::sync::atomic::Ordering::Release);
-            // #2824 — reset the level-triggered shutdown gate too, so a
+            // Reset the level-triggered shutdown gate too, so a
             // prior shutdown's stored `true` does not immediately tear
             // down the freshly-spawned accept loop.
             lc.shutdown_signal.send_replace(false);
@@ -1293,7 +1293,7 @@ mod tests {
         );
     }
 
-    /// #693: agents weight the instructions heavily, and a read-write agent
+    /// Agents weight the instructions heavily, and a read-write agent
     /// told it is read-only stops using its write tools.
     #[test]
     fn instructions_match_the_agents_mode() {

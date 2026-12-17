@@ -30,7 +30,7 @@ async fn pending_pairing_set_check_clear_roundtrip() {
         is_pending_pairing(&pool).await.unwrap(),
         "pending-pairing must be true after set"
     );
-    // #855: the stored proof round-trips so the responder can compare it.
+    // The stored proof round-trips so the responder can compare it.
     assert_eq!(
         get_pending_pairing_proof(&pool).await.unwrap().as_deref(),
         Some(proof.as_str()),

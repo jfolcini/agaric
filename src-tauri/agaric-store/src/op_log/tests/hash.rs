@@ -1,6 +1,6 @@
 //! Hash-chain integrity tests.
 //!
-//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block (#1659).
+//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block.
 
 use super::*;
 
@@ -47,7 +47,7 @@ async fn hash_verification_from_db_read() {
     }
 }
 
-/// #1693 — End-to-end tamper detection on a *stored* op record.
+/// End-to-end tamper detection on a *stored* op record.
 ///
 /// `verify_op_record` is intentionally NOT wired into production (the
 /// single-user/local-first threat model at `hash.rs` leaves it unwired on
@@ -178,7 +178,7 @@ async fn verify_op_record_detects_tamper_on_stored_op() {
     }
 }
 
-/// #5918: a `delete_property` with no `prior` is stored as exactly the bytes a
+/// A `delete_property` with no `prior` is stored as exactly the bytes a
 /// delete was stored as before the field existed, so it hashes as one did, and
 /// those stored bytes still decode.
 #[tokio::test]
@@ -211,7 +211,7 @@ async fn delete_property_without_prior_keeps_its_pre_5918_bytes_and_hash() {
     );
 }
 
-/// #6014: a `set_property` with no `prior` is stored as exactly the bytes a set
+/// A `set_property` with no `prior` is stored as exactly the bytes a set
 /// was stored as before the field existed, so it hashes as one did, and those
 /// stored bytes still decode.
 #[tokio::test]
@@ -236,7 +236,7 @@ async fn set_property_without_prior_keeps_its_pre_6014_bytes_and_hash() {
     );
 }
 
-/// #6046: a `move_block` with no `prior` and an `edit_block` with no
+/// A `move_block` with no `prior` and an `edit_block` with no
 /// `prior_text` are stored as exactly the bytes they were stored as before the
 /// fields existed, so they hash as they did, and those stored bytes still
 /// decode.
@@ -284,7 +284,7 @@ async fn move_and_edit_without_priors_keep_their_pre_6046_bytes_and_hashes() {
     }
 }
 
-/// #6741: a property op with no list, and a definition op with no `multiple`,
+/// A property op with no list, and a definition op with no `multiple`,
 /// are stored as exactly the bytes they were stored as before those fields
 /// existed, so they hash as they did, and those stored bytes still decode.
 /// `SET` has the shape of the release vault's `space` op (`tests/fixtures/release-vault/`).
@@ -338,7 +338,7 @@ async fn property_ops_without_a_list_keep_their_pre_6741_bytes_and_hashes() {
     }
 }
 
-/// #6741: a list and a `multiple` definition are stored, and decode to what
+/// A list and a `multiple` definition are stored, and decode to what
 /// was written.
 #[tokio::test]
 async fn a_list_and_a_multiple_definition_round_trip_through_the_log_6741() {
@@ -410,7 +410,7 @@ async fn a_list_and_a_multiple_definition_round_trip_through_the_log_6741() {
     );
 }
 
-/// #7343: a `purge_block` with no `space_id` is stored as exactly the bytes it
+/// A `purge_block` with no `space_id` is stored as exactly the bytes it
 /// was stored as before the field existed, so it hashes as it did, and those
 /// stored bytes still decode. `HASH` is the hash the build before the field
 /// stored for this op.

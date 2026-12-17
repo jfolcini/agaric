@@ -7,7 +7,7 @@ use agaric_store::pagination::{ActiveBlockRow, NULL_POSITION_SENTINEL};
 use agaric_store::space::SpaceScope;
 
 /// Every filter-shape rejection [`list_blocks_inner`] makes before it takes a
-/// connection. Split out of the dispatcher (#5074), which had grown past
+/// connection. Split out of the dispatcher, which had grown past
 /// `clippy::too_many_lines`; being pure, it also tests without a pool.
 ///
 /// `filters_present` is the exclusive chain in dispatch order — `parent_id`,
@@ -39,7 +39,7 @@ fn validate_list_blocks_filters(
         ));
     }
 
-    // #5074 — only `pagination::list_agenda` carries the todo-state push-down.
+    // Only `pagination::list_agenda` carries the todo-state push-down.
     // Dropping the filter on the other branches would answer a filtered
     // question with an unfiltered set, so reject instead.
     if excludes_todo_states_off_agenda_date {
@@ -73,7 +73,7 @@ fn validate_list_blocks_filters(
 /// threaded through every dispatch path (agenda, tag, by-type, children)
 /// so the result set always reflects the active space.
 ///
-/// `exclude_todo_states` belongs to the `agenda_date` branch alone (#5074).
+/// `exclude_todo_states` belongs to the `agenda_date` branch alone.
 /// The other four helpers carry no todo-state predicate, so passing it with
 /// any other filter is rejected rather than silently ignored: a filter the
 /// caller believes is applied but is not answers with the wrong SET.
@@ -116,7 +116,7 @@ pub async fn list_blocks_inner(
     limit: Option<i64>,
     space_id: String,
 ) -> Result<PageResponse<ActiveBlockRow>, AppError> {
-    // #107: BlockId normalises to uppercase on construction; re-derive owned
+    // BlockId normalises to uppercase on construction; re-derive owned
     // String form so `as_deref()` / sqlx binds below stay unchanged.
     let parent_id = parent_id.map(BlockId::into_string);
     // Treat agenda_date_start/end as an agenda filter for conflict detection
@@ -147,7 +147,7 @@ pub async fn list_blocks_inner(
     if has_agenda_range {
         // `has_agenda_range` is computed from both being `Some`, so this is an
         // invariant; surface an AppError rather than panicking if the guard and
-        // these reads ever drift apart (#542).
+        // these reads ever drift apart.
         let (Some(start), Some(end)) = (agenda_date_start.as_ref(), agenda_date_end.as_ref())
         else {
             return Err(AppError::InvalidOperation(
@@ -209,7 +209,7 @@ pub async fn list_blocks_inner(
 /// PageBrowser "X of Y" progress indicator without paginating
 /// through the entire result set.
 ///
-/// Indexes (M7a, #348): the `block_type`/`deleted_at` scan uses
+/// Indexes (M7a): the `block_type`/`deleted_at` scan uses
 /// `idx_blocks_type(block_type, deleted_at)` — the same index the
 /// LIMIT/OFFSET row fetch uses. The optional `space_id` subquery is a
 /// *separate* fully-indexed lookup against `block_properties(key,
@@ -336,7 +336,7 @@ pub async fn batch_resolve_inner(
     }
     crate::commands::ensure_batch_within_cap("ids", ids.len())?;
 
-    // #107: re-derive owned String form for the JSON membership probe below.
+    // Re-derive owned String form for the JSON membership probe below.
     let ids: Vec<String> = ids.into_iter().map(BlockId::into_string).collect();
     let ids_json = serde_json::to_string(&ids)?;
     let space_filter = scope.space_id().as_str();
@@ -592,7 +592,7 @@ pub async fn first_child_for_blocks_inner(
         return Ok(HashMap::new());
     }
     crate::commands::ensure_batch_within_cap("block_ids", block_ids.len())?;
-    // #107: re-derive owned String form for the JSON membership probe below.
+    // Re-derive owned String form for the JSON membership probe below.
     let block_ids: Vec<String> = block_ids.into_iter().map(BlockId::into_string).collect();
     let ids_json = serde_json::to_string(&block_ids)?;
 
@@ -652,7 +652,7 @@ pub async fn first_child_for_blocks(
 ///
 /// The space-filter shape mirrors `pagination::list_trash` (and the
 /// fragment inlined across `pagination/{hierarchy,trash}.rs`):
-/// `b.space_id = ?1` (#533, migration 0086 — `space_id` is now a
+/// `b.space_id = ?1` (migration 0086 — `space_id` is now a
 /// first-class column). A soft-deleted block retains its `space_id`
 /// column value so the filter applies identically to live and deleted
 /// blocks.
@@ -736,7 +736,7 @@ mod tests {
     /// Assign a block to a space by stamping the denormalized
     /// `blocks.space_id` column directly. Bypasses the command layer.
     async fn assign_to_space(pool: &SqlitePool, block_id: &str, space_id: &str) {
-        // #533: `blocks.space_id` is the sole source of truth these queries
+        // `blocks.space_id` is the sole source of truth these queries
         // filter on (every block whose owning page is `block_id`).
         sqlx::query("UPDATE blocks SET space_id = ? WHERE page_id = ?")
             .bind(space_id)

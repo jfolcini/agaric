@@ -1,4 +1,4 @@
-//! #2326 — space-assignment subtree hydration.
+//! Space-assignment subtree hydration.
 //!
 //! A page created before its `SetProperty(space)` (the create-then-assign
 //! ordering surfaced by #2249) has no space at create time, so its subtree ops
@@ -15,7 +15,7 @@
 //! across the binary, so every assertion is a before/after delta, never an
 //! absolute. For why that delta read is sound under `cargo nextest run` and
 //! NOT under concurrent plain `cargo test` — see `crate::loro::shared`'s
-//! module docs (the canonical statement, #3983); this file does not restate
+//! module docs (the canonical statement); this file does not restate
 //! the mechanism.
 
 use crate::loro::engine::PropertyValue;
@@ -55,7 +55,7 @@ async fn fresh_pool_with_registered_space() -> (SqlitePool, TempDir) {
     .execute(&pool)
     .await
     .unwrap();
-    // #708: `blocks.space_id` REFERENCES spaces(id) since migration 0089, and
+    // `blocks.space_id` REFERENCES spaces(id) since migration 0089, and
     // `project_set_property(space)` skips an unregistered target — so the space
     // must be registered for the assignment (and thus hydration) to land.
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
@@ -485,7 +485,7 @@ async fn re_hydration_and_boot_replay_are_idempotent() {
 }
 
 // --------------------------------------------------------------------------
-// 6a. Guard: assigning an UNREGISTERED space projects a skip (#708) and does
+// 6a. Guard: assigning an UNREGISTERED space projects a skip and does
 //     NOT hydrate — no panic.
 // --------------------------------------------------------------------------
 
@@ -559,7 +559,7 @@ async fn clearing_space_skips_hydration() {
 }
 
 // --------------------------------------------------------------------------
-// 7. #2907 — reassigning a page from registered space S1 to S2 PRUNES its
+// 7. Reassigning a page from registered space S1 to S2 PRUNES its
 //    subtree from S1's per-space LoroDoc. Before this fix the subtree stayed
 //    durably a member of BOTH docs (both persisted as `loro_doc_state`
 //    snapshots), so a peer importing S1's doc re-asserted S1 over the moved
@@ -575,7 +575,7 @@ fn space2() -> SpaceId {
 }
 
 /// Register a SECOND space (its `tag`/`space` block + `spaces` registry row) in
-/// an existing pool so a `SetProperty(space)` reassignment to it lands (#708).
+/// an existing pool so a `SetProperty(space)` reassignment to it lands.
 async fn register_second_space(pool: &SqlitePool) {
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
@@ -599,7 +599,7 @@ async fn reassignment_prunes_old_space_and_converges_only_in_new_2907() {
     let state = crate::loro::shared::LoroState::new();
 
     // Page + subtree, assigned to S1 first — this hydrates the whole subtree
-    // into S1's per-space engine (the #2326 path).
+    // into S1's per-space engine (the path).
     create_no_space_subtree(&pool, &state).await;
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE_ID))).await;
 
@@ -616,7 +616,7 @@ async fn reassignment_prunes_old_space_and_converges_only_in_new_2907() {
         }
     }
 
-    // REASSIGN S1 -> S2 (the #2907 path). old_space=S1, new_space=S2 ⇒ prune S1.
+    // REASSIGN S1 -> S2 (the path). old_space=S1, new_space=S2 ⇒ prune S1.
     apply(&pool, &state, set_space_op(PAGE_ID, Some(SPACE2_ID))).await;
 
     // Live-engine effect + export the OLD (S1) doc snapshot: the whole subtree
@@ -788,7 +788,7 @@ async fn inherited_rows(pool: &SqlitePool, block_id: &str) -> i64 {
         .expect("count block_tag_inherited")
 }
 
-/// A page keeps its own space (#4480): the projection leaves a nested page
+/// A page keeps its own space: the projection leaves a nested page
 /// unstamped (`page_id = ?` misses a block whose `page_id` is itself), so
 /// seeding it into its parent's doc would put it in a doc its SQL space never
 /// joined, and a peer importing that doc projects it into that space.
@@ -869,7 +869,7 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
     stamp(&pool, NEST_K, NEST_K, 1).await;
     stamp(&pool, NEST_C, NEST_P, 2).await;
     stamp(&pool, NEST_KC, NEST_K, 1).await;
-    // Each page joins S1 through its own space op (#4480); K lands under P.
+    // Each page joins S1 through its own space op; K lands under P.
     for id in [NEST_Q, NEST_P, NEST_K] {
         apply(&pool, &state, set_space_op(id, Some(SPACE_ID))).await;
     }
@@ -967,7 +967,7 @@ async fn reassignment_re_roots_a_nested_page_in_the_old_doc_5239() {
 }
 
 // --------------------------------------------------------------------------
-// 10. #5387 — a page's aliases are doc state like its properties and tags, so
+// 10. A page's aliases are doc state like its properties and tags, so
 //     the hydration that seeds a page into a space's doc seeds them too: an
 //     alias written while the page had no space, and the aliases of a page
 //     reassigned to another space, whose old doc is pruned with the page. A
@@ -1027,7 +1027,7 @@ async fn hydration_seeds_the_pages_aliases_into_each_space_it_enters_5387() {
 }
 
 // --------------------------------------------------------------------------
-// 11. #5670 — the repair of a block an engine lost seeds it by the rank SQL
+// 11. The repair of a block an engine lost seeds it by the rank SQL
 //     shows. Hydration at space assignment stamps each block with the rank SQL
 //     gave it then, and a later move leaves that stamp stale.
 // --------------------------------------------------------------------------
@@ -1115,7 +1115,7 @@ async fn a_lost_block_returns_to_its_sql_place_among_reordered_siblings_5670() {
     );
 }
 
-/// #5712: a block a sync import took out of its doc waits in
+/// A block a sync import took out of its doc waits in
 /// `sync_deferred_purges` for the pull's sweep. Boot replays the sync inbox
 /// before the repair runs, so the repair can meet one, and must not seed it
 /// back into the doc it left.
@@ -1167,7 +1167,7 @@ async fn the_repair_leaves_a_block_a_sync_import_deferred_5712() {
 }
 
 // --------------------------------------------------------------------------
-// 12. #5608 — a block's attachments are doc state too, so each space a page
+// 12. A block's attachments are doc state too, so each space a page
 //     enters gets its blocks' attachment rows. Moving back into a space the
 //     page left resurfaces the block's old map there; an attachment deleted
 //     while the page was away must come back deleted, not live.
@@ -1241,7 +1241,7 @@ async fn a_page_moved_away_and_back_brings_no_deleted_attachment_back_5608() {
 }
 
 // --------------------------------------------------------------------------
-// #6527 — a page entering a space reprojects only the root ranks it moved.
+// A page entering a space reprojects only the root ranks it moved.
 // --------------------------------------------------------------------------
 
 fn root_page_id(i: i64) -> String {

@@ -1,4 +1,4 @@
-//! *Read aloud*'s backend (#5745): which engine this build speaks with, and on
+//! *Read aloud*'s backend: which engine this build speaks with, and on
 //! Android the engine itself.
 //!
 //! - macOS and Windows speak through the webview's `speechSynthesis`, so the

@@ -1,4 +1,4 @@
-//! #6277 G6 T2 — a space exported as the ZIP writes it and folder-imported
+//! A space exported as the ZIP writes it and folder-imported
 //! into an empty pool is the same space: the trees are isomorphic up to an id
 //! renaming, and exporting the restore writes the export again (decision 8).
 //!

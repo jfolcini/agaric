@@ -1,4 +1,4 @@
-//! #4717: place a synced-in space-less block when the session that brought
+//! Place a synced-in space-less block when the session that brought
 //! it completes, instead of at the next boot.
 //!
 //! `bootstrap_spaces` names sync as the path that can deliver a block without
@@ -18,32 +18,31 @@
 //! delivered nothing space-less costs one indexed lookup. The boot pass
 //! stays as the backstop for every other ingress.
 //!
-//! #4781: `sync:complete` is forwarded before the placement commits, so the
+//! `sync:complete` is forwarded before the placement commits, so the
 //! frontend's reload on it still sees the unplaced block. Once the placement
 //! and the tag-ref rebuilds its `space` op dispatches have drained, the sink emits
 //! `blocks:changed` with no page ids — the full-reload form — the same signal
 //! an MCP write uses for an out-of-band local write.
 //!
-//! #5251: the same signal follows every session that changed something, once
+//! The same signal follows every session that changed something, once
 //! the debounced post-sync cache rebuild has drained. A block synced in under
 //! another block has `page_id` NULL until that rebuild runs, so
 //! `page_link_cache` credits its links to its parent block and the graph a
 //! mounted view refetched on `sync:complete` has no edge for them. The signal
 //! carries the session's own page ids, or none when a block was placed.
 //!
-//! #6278: after the placement the task runs [`crate::repair::repair_after_sync`]:
+//! After the placement the task runs [`crate::repair::repair_after_sync`]:
 //! the journal merge and the name collision pass, for a duplicate day or a
 //! same-named page or tag the session brought in. A repair that wrote
 //! anything takes the full-reload form too, and the pages this device renamed
 //! go out as `pages:renamed`, its notice.
 //!
-//! #6541: the signal says whether this device appended ops of its own. Only a
+//! The signal says whether this device appended ops of its own. Only a
 //! placement or a repair does; a session alone brings the peer's replicated
 //! ops, which no page's positional undo numbers, so the open pages keep their
 //! undo and redo.
 //!
-//! The task saves no engine: an import's delta commits with its projection
-//! (#6521).
+//! The task saves no engine: an import's delta commits with its projection.
 
 use std::sync::Arc;
 
@@ -153,19 +152,19 @@ impl SpacePlacementSink {
                         false
                     }
                 };
-            // #6278: a duplicate journal day or a same-named page or tag
+            // A duplicate journal day or a same-named page or tag
             // the session brought in, once the placement gave it a space.
             let repaired =
                 crate::repair::repair_after_sync(&pool, &read_pool, &device_id, &materializer)
                     .await;
-            // #5251: signal only once the post-sync rebuild has drained —
+            // Signal only once the post-sync rebuild has drained —
             // it is what fills `page_id` and `page_link_cache` for the
-            // synced-in blocks, and (#4781) what turns a placed block's raw
+            // synced-in blocks, and what turns a placed block's raw
             // `#[ULID]` back into a tag, so a placement, like a repair,
             // takes the full-reload form. The wait fails only on shutdown,
             // when the signal has no listener either.
             let _ = materializer.flush_inbound_rebuilds().await;
-            // #6541: a placement or a repair appended ops of this device's
+            // A placement or a repair appended ops of this device's
             // own; the session alone appended only the peer's.
             if placed || repaired.changed {
                 view.emit_blocks_changed(Vec::new());
@@ -301,7 +300,7 @@ mod tests {
             space_of(&pool, &tag_id).await,
             Some(SPACE_WORK_ULID.to_string())
         );
-        // #4743 — the column is half of it: Work's engine holds the block too.
+        // The column is half of it: Work's engine holds the block too.
         let mut work = materializer
             .loro_state()
             .registry
@@ -310,17 +309,17 @@ mod tests {
         assert!(work.engine_mut().contains_block(&tag_id));
         // The event still reaches the wrapped sink.
         assert_eq!(recording.0.lock().unwrap().len(), 1);
-        // #4781 — and the frontend is told to reload everything once the
+        // And the frontend is told to reload everything once the
         // placement landed: the placed tag is referenced from pages the
         // session never named, so the session's own page set is not enough.
         assert_eq!(view.blocks_changed(), vec![Vec::<String>::new()]);
-        // #6541 — the placement's `space` op is this device's own.
+        // The placement's `space` op is this device's own.
         assert_eq!(view.local_ops_appended(), vec![true]);
         materializer.shutdown();
     }
 
     /// A session that moved blocks but delivered nothing space-less signals
-    /// its own page set once (#5251), never the full-reload form (#4781).
+    /// its own page set once, never the full-reload form.
     #[tokio::test]
     async fn a_session_with_nothing_to_place_signals_its_own_pages_5251() {
         let (pool, _dir) = seeded_pool().await;
@@ -332,12 +331,12 @@ mod tests {
         task.await.unwrap();
 
         assert_eq!(view.blocks_changed(), vec![vec!["PAGE_A".to_string()]]);
-        // #6541 — only the peer's ops: the open pages keep their undo and redo.
+        // Only the peer's ops: the open pages keep their undo and redo.
         assert_eq!(view.local_ops_appended(), vec![false]);
         materializer.shutdown();
     }
 
-    /// #5251 — a block synced in under another block has `page_id` NULL until
+    /// A block synced in under another block has `page_id` NULL until
     /// the debounced post-sync rebuild runs, so `page_link_cache` credits its
     /// link to its parent block and the graph the frontend refetched on
     /// `sync:complete` has no edge for it. The signal follows that rebuild.
@@ -464,7 +463,7 @@ mod tests {
             space_of(&pool, &page_id).await,
             Some(SPACE_PERSONAL_ULID.to_string())
         );
-        // #5418 — the column is half of it: Personal's engine holds the page too.
+        // The column is half of it: Personal's engine holds the page too.
         let mut personal = materializer
             .loro_state()
             .registry
@@ -497,7 +496,7 @@ mod tests {
         fn emit_property_changed(&self, _block_id: String, _changed_keys: Vec<String>) {}
     }
 
-    /// #4785 — the signal waits for the placement's own rebuilds. On the
+    /// The signal waits for the placement's own rebuilds. On the
     /// current-thread runtime nothing runs between the enqueue and the emit
     /// unless the sink awaits the drain barrier, so a signal that does not
     /// wait sees the count it started with.
@@ -528,7 +527,7 @@ mod tests {
         task.await.unwrap();
 
         // The four rebuilds the placement's `space` op dispatches (#5275,
-        // #5426, #6209: the two tag-ref rebuilds, `RebuildPagesCacheCounts`
+        // The two tag-ref rebuilds, `RebuildPagesCacheCounts`
         // and `RebuildPageLinkCache`), and the drain barrier itself.
         assert_eq!(view.drained.lock().unwrap().clone(), vec![before + 5]);
         // ...and those rebuilds are what made the tag resolvable.
@@ -541,7 +540,7 @@ mod tests {
         materializer.shutdown();
     }
 
-    /// #6551 — the placement writes ops, and a local commit asks for a sync
+    /// The placement writes ops, and a local commit asks for a sync
     /// round. Placement follows a session, so its commit must ask for none.
     #[tokio::test]
     async fn the_placement_after_a_session_asks_for_no_sync_round_6551() {

@@ -1,4 +1,4 @@
-//! A tag's page (#6755): tag `x` of a space is paired with the page titled
+//! A tag's page: tag `x` of a space is paired with the page titled
 //! `Tag/x` of that space, by that title alone ([`tag_page_title`]). A page
 //! under `Tag/` is made by its tag ([`create_tag_page_inner`]), or with it by
 //! a `[[Tag/x]]` link or an import ([`create_tag_page_titled_inner`]), and a tag and
@@ -80,7 +80,7 @@ pub async fn create_tag_page(
 }
 
 /// The page a `[[Tag/x]]` link names where no page holds its title, as the
-/// editor makes it (#6755): tag `x` of `space_id` and its page `Tag/x`, each
+/// editor makes it: tag `x` of `space_id` and its page `Tag/x`, each
 /// the one the space holds or a new one, in one transaction, named as an
 /// import names them (`import_tag_page_title`). A title naming no tag is
 /// refused: it is no tag's page.
@@ -252,7 +252,7 @@ pub(crate) async fn tag_path_rename(
 }
 
 /// A clash of the name the other half of a rename moves to, which the user
-/// resolves on the page or tag holding it (#6755).
+/// resolves on the page or tag holding it.
 pub(crate) fn taken_by_another(err: AppError) -> AppError {
     match err {
         AppError::Validation {
@@ -326,7 +326,7 @@ async fn tag_page_of(
     })
 }
 
-/// `ops` with the other half of each tag and page rename among them (#6755):
+/// `ops` with the other half of each tag and page rename among them:
 /// the two `EditBlock`s one rename appends, adjacent on one device, one of a
 /// tag and one of the page of its space titled with its path. A revert takes
 /// both or neither, whichever half the History view or a page's undo names.

@@ -1,4 +1,4 @@
-//! OpenTelemetry observability command handlers (#2110, M3b).
+//! OpenTelemetry observability command handlers (M3b).
 //!
 //! Hosts [`ingest_otel_spans`], the single IPC entry point the frontend tracer
 //! uses to ship its interaction spans to the backend's local trace sink. The
@@ -566,7 +566,7 @@ mod tests {
         rest.iter().filter_map(|p| entry_key(p)).collect()
     }
 
-    /// #3317 — the PII leak-guard that actually looks at the codebase.
+    /// The PII leak-guard that actually looks at the codebase.
     ///
     /// `agaric_observability`'s in-crate leak guard
     /// (`span_pipeline_emits_safe_attributes_only`) asserts an allowlist over a

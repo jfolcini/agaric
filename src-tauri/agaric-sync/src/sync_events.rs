@@ -260,12 +260,12 @@ pub const EVENT_SYNC_ERROR: &str = "sync:error";
 /// Emitted when mDNS peer discovery is unavailable on this device
 /// Payload is [`SyncEvent::MdnsDisabled`].
 pub const EVENT_SYNC_MDNS_DISABLED: &str = "sync:mdns_disabled";
-/// Emitted when the sync endpoint bound a globally-routable address (#3864).
+/// Emitted when the sync endpoint bound a globally-routable address.
 /// Payload is [`SyncEvent::InternetFacingBind`].
 pub const EVENT_SYNC_INTERNET_FACING_BIND: &str = "sync:internet_facing_bind";
 /// Payload is [`SyncEvent::EndpointBinding`].
 pub const EVENT_SYNC_ENDPOINT_BINDING: &str = "sync:endpoint_binding";
-/// Emitted when the OS starts or stops blocking this app's network traffic (#3852).
+/// Emitted when the OS starts or stops blocking this app's network traffic.
 /// Payload is [`SyncEvent::NetworkBlockedByOs`].
 pub const EVENT_SYNC_NETWORK_BLOCKED: &str = "sync:network_blocked";
 /// Payload is [`SyncEvent::ExportRefused`].
@@ -296,7 +296,7 @@ pub struct MdnsStatus {
     pub reason: Option<String>,
 }
 
-/// #2506: managed-state holder for the current [`MdnsStatus`].
+/// Managed-state holder for the current [`MdnsStatus`].
 ///
 /// Written by `TauriEventSink::on_sync_event` whenever a
 /// `SyncEvent::MdnsDisabled` is emitted, reset on `SyncEvent::EndpointBinding`,
@@ -345,7 +345,7 @@ pub struct BindExposureStatus {
     pub internet_facing: Option<InternetFacingBind>,
 }
 
-/// #3864: managed-state holder for the current [`BindExposureStatus`].
+/// Managed-state holder for the current [`BindExposureStatus`].
 ///
 /// Written by `TauriEventSink::on_sync_event` whenever a
 /// `SyncEvent::InternetFacingBind` is emitted, reset on
@@ -403,7 +403,7 @@ pub struct PropertyChangedEvent {
     pub changed_keys: Vec<String>,
 }
 
-/// #2505: event emitted when an **out-of-band local write** — a write that
+/// Event emitted when an **out-of-band local write** — a write that
 /// does not flow through a page store's own optimistic path — changes content
 /// on one or more pages, so any open view rendering those pages reloads.
 ///
@@ -413,11 +413,11 @@ pub struct PropertyChangedEvent {
 /// (stale until navigate-away-and-back — `sync:complete` never fires for a
 /// same-device write). The Markdown mirror, after reading an edited file into
 /// its page (`mirror::ingest`). And `SpacePlacementSink`, once the post-sync
-/// cache rebuild after an inbound sync session has drained (#5251). Any future
+/// cache rebuild after an inbound sync session has drained. Any future
 /// out-of-band local write path (deep-link-driven mutations, automations)
 /// should funnel through this **one** signal rather than minting a new one.
 ///
-/// #6545: the change feed (`change_feed::run` in the app crate) also sends it,
+/// The change feed (`change_feed::run` in the app crate) also sends it,
 /// with `local_command`, after local commits of any origin once their
 /// background rebuilds have settled. Those name the `domains` to refetch and
 /// reload no page store.
@@ -600,7 +600,7 @@ mod tests {
         );
     }
 
-    /// #4305: `Some(0)` and `None` are different answers and must stay
+    /// `Some(0)` and `None` are different answers and must stay
     /// distinguishable across the wire — `Some(0)` is "nothing changed, be
     /// silent", `None` is "changed, count unknown, be loud". A serialization
     /// that collapsed either into the other would turn a whole-space snapshot
@@ -664,7 +664,7 @@ mod tests {
         );
     }
 
-    /// #5728: the code reaches the frontend as the snake-case string
+    /// The code reaches the frontend as the snake-case string
     /// `useSyncEvents.ts` matches on.
     #[test]
     fn sync_event_error_serializes_its_code_5728() {
@@ -678,7 +678,7 @@ mod tests {
         assert_eq!(json["code"], "engine_format_mismatch");
     }
 
-    /// #6523: `useSyncEvents.ts` matches these spellings by hand, and words
+    /// `useSyncEvents.ts` matches these spellings by hand, and words
     /// the mismatch by `peer_is_older`.
     #[test]
     fn sync_event_error_serializes_the_6523_codes_and_peer_is_older() {
@@ -711,7 +711,7 @@ mod tests {
         }
     }
 
-    /// #5739: a user cancel reaches the frontend as `cancelled`, the code
+    /// A user cancel reaches the frontend as `cancelled`, the code
     /// `useSyncEvents.ts` reads as idle rather than as a failure.
     #[test]
     fn sync_event_error_serializes_a_cancel_as_cancelled_5739() {

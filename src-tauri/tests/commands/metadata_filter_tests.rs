@@ -384,7 +384,7 @@ async fn property_filter_exclude_routes_to_not_exists() {
     assert!(ids.contains(&B_NOSTATE));
 }
 
-/// #6051: `prop:` on a column-backed key reads its `blocks` column, where
+/// `prop:` on a column-backed key reads its `blocks` column, where
 /// migration 0088 keeps it, instead of matching no `block_properties` row.
 #[tokio::test]
 async fn property_filter_on_a_column_backed_key_reads_its_blocks_column() {

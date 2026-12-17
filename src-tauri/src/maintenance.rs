@@ -1,4 +1,4 @@
-//! Issue #157 — `MaintenanceDaemon`.
+//! `MaintenanceDaemon`.
 //!
 //! A general-purpose maintenance loop for periodic cleanups that do not
 //! belong inside the materializer's hot path. Modelled on
@@ -13,7 +13,7 @@
 //! are run in declared order, with errors logged at warn level and never
 //! propagated.
 //!
-//! Retry-on-failure (#3311): a failed job is retried on the very NEXT
+//! Retry-on-failure: a failed job is retried on the very NEXT
 //! tick, not after its own `interval` elapses again — `run_tick_at` advances
 //! `last_run` only on `Ok`, so a job that has never succeeded stays
 //! permanently due. This is deliberate (and pinned by
@@ -28,7 +28,7 @@
 //! fail per-item are expected to be poison-tolerant internally (see
 //! [`tombstone_purge`]) rather than to rely on the daemon backing off.
 //!
-//! #4018/#4020 — that expectation has a limit worth stating, because
+//! That expectation has a limit worth stating, because
 //! internal poison-tolerance and this next-tick retry pull against each
 //! other: a body that swallows EVERY failure into `Ok` also opts itself out
 //! of the retry described above, and its next attempt is then gated by its
@@ -105,8 +105,8 @@ type JobPredicate = Box<dyn Fn() -> bool + Send + Sync>;
 pub const TICK_INTERVAL: Duration = Duration::from_secs(60);
 
 /// How long the idle-gated op-log compaction and tombstone purge wait for the
-/// app to go to the background before running in the foreground anyway
-/// (#6518). The WAL truncate does not take it: `journal_size_limit` already
+/// app to go to the background before running in the foreground anyway.
+/// The WAL truncate does not take it: `journal_size_limit` already
 /// bounds the WAL while the window stays visible.
 pub const IDLE_JOB_GRACE: Duration = Duration::from_secs(3600);
 
@@ -124,7 +124,7 @@ pub fn tick_interval() -> Duration {
     }
 }
 
-/// Issue #157 — one periodic maintenance task.
+/// One periodic maintenance task.
 ///
 /// `predicate` gates the per-tick decision: returning `false` skips
 /// this job for the tick without updating `last_run`, so the job
@@ -137,7 +137,7 @@ pub struct MaintenanceJob {
     pub name: &'static str,
     /// Wall-clock target between successful runs.
     pub interval: Duration,
-    /// #3311: the scheduled instant of the last tick in which `run`
+    /// The scheduled instant of the last tick in which `run`
     /// SUCCEEDED — NOT the last time it was invoked. A run that returns
     /// `Err` leaves this untouched, so a failing job stays due and is
     /// retried on the very next tick (see the retry-on-failure note in the
@@ -151,7 +151,7 @@ pub struct MaintenanceJob {
     /// How long a due job may be held back by a `false` predicate before it
     /// runs anyway. `None` holds it back for as long as the predicate says.
     /// The idle-gated jobs need this: "background" means hidden or
-    /// minimised, which a window that stays visible all day never is (#6518).
+    /// minimised, which a window that stays visible all day never is.
     pub predicate_grace: Option<Duration>,
     /// The first tick that found the job due and skipped it on its predicate
     /// since its last success; the grace counts from here.
@@ -173,7 +173,7 @@ impl std::fmt::Debug for MaintenanceJob {
     }
 }
 
-/// Issue #157 — the first job: TRUNCATE-checkpoint the WAL on a 1 h
+/// The first job: TRUNCATE-checkpoint the WAL on a 1 h
 /// cadence. SQLite's `PRAGMA wal_autocheckpoint` (default 1000, our
 /// pool sets it to 5000 in `db::init_pool`) only fires PASSIVE
 /// checkpoints, which copy pages back to the main DB but never resize
@@ -227,7 +227,7 @@ pub async fn op_log_compact(
 }
 
 /// Statistics of a table or index with fewer rows than this are dropped after
-/// each optimize (#6811). Taken from a new vault's handful of blocks, they make
+/// each optimize. Taken from a new vault's handful of blocks, they make
 /// the planner scan `blocks` once per row of a `json_each` batch, and a pull or
 /// an import can grow the vault a thousandfold before the next optimize. With
 /// no statistics the planner assumes a large table, which the queries are
@@ -273,7 +273,7 @@ pub async fn enqueue_cleanup_orphaned_attachments(
     Ok(())
 }
 
-/// #5420 — enqueue the vault-wide `RebuildPageIds` backstop.
+/// Enqueue the vault-wide `RebuildPageIds` backstop.
 pub fn enqueue_rebuild_page_ids(
     materializer: &crate::materializer::Materializer,
 ) -> Result<(), AppError> {
@@ -352,9 +352,9 @@ const TOMBSTONE_PURGE_MAX_BATCHES_PER_RUN: usize = 4;
 /// large accumulated backlog drain within a few 24 h ticks rather than
 /// at ~1000 rows/day, while keeping every individual delete batched and
 /// bounded. Eligibility is `deleted_at < cutoff`, minus any cohort that
-/// holds a block created after its delete (#6543, see the query).
+/// holds a block created after its delete (see the query).
 ///
-/// **Poison tolerance (#3311):** a batch that fails to purge no longer
+/// **Poison tolerance:** a batch that fails to purge no longer
 /// aborts the run. This is the same contract every other unattended loop
 /// in this domain already honours — `replay_unmaterialized_ops` logs and
 /// continues per op, `replay_sync_inbox` advances its cursor past poison
@@ -368,7 +368,7 @@ const TOMBSTONE_PURGE_MAX_BATCHES_PER_RUN: usize = 4;
 /// forever). Skipped roots stay eligible and are retried on the next run,
 /// because the exclusion list is per-invocation and holds nothing durable.
 ///
-/// **Contention is not poison (#4018):** the per-root fallback above is
+/// **Contention is not poison:** the per-root fallback above is
 /// entered ONLY for a failure that could plausibly belong to one root. A
 /// busy/locked writer is the one failure shape that provably does not (see
 /// [`AppError::is_write_contention`]), and it is the shape these jobs actually hit —
@@ -402,7 +402,7 @@ async fn tombstone_purge_before(
     let batch_limit = TOMBSTONE_PURGE_BATCH_LIMIT;
     let mut total_purged: usize = 0;
     let mut batches: usize = 0;
-    // #3311 — roots that failed to purge during THIS run. Excluded from
+    // Roots that failed to purge during THIS run. Excluded from
     // later batches so the drain loop keeps making progress instead of
     // re-selecting the same poison rows forever. Nothing durable is
     // written: the next run retries them from scratch.
@@ -415,7 +415,7 @@ async fn tombstone_purge_before(
     let mut poisoned: std::collections::HashSet<String> = std::collections::HashSet::new();
 
     loop {
-        // #3311 — widen the read window by the number of known-poison roots
+        // Widen the read window by the number of known-poison roots
         // so that dropping them below still leaves a FULL batch of live
         // candidates. At most `poisoned.len()` of the fetched rows can be
         // poison, so this cannot under-fill a batch (which the
@@ -478,7 +478,7 @@ async fn fetch_purge_candidates(
     cutoff_ms: i64,
     fetch_limit: i64,
 ) -> Result<Vec<String>, AppError> {
-    // #6543 — a block whose ULID is newer than its own `deleted_at` was
+    // A block whose ULID is newer than its own `deleted_at` was
     // created after the delete (written on a device that had not yet
     // synced it) and was never visible. Keep its whole cohort (same
     // `deleted_at`) and every ancestor whose purge would cascade onto it.
@@ -526,7 +526,7 @@ async fn fetch_purge_candidates(
 ///
 /// # Errors
 ///
-/// The writer being busy/locked (#4018), or the per-root fallback hitting the
+/// The writer being busy/locked, or the per-root fallback hitting the
 /// same — either way the caller's `?` ends the run so `run_tick_at` retries on
 /// the next 60 s tick instead of 24 h from now.
 async fn purge_batch(
@@ -548,7 +548,7 @@ async fn purge_batch(
     .await
     {
         Ok(_resp) => *total_purged += batch_count,
-        // #4018 — the writer is busy, not the batch. Bail out BEFORE the
+        // The writer is busy, not the batch. Bail out BEFORE the
         // per-root fallback: retrying each root would be up to `batch_limit`
         // serialised `busy_timeout` waits against the writer that just
         // refused the whole batch. The run ends with `Err` (next-tick retry)
@@ -569,7 +569,7 @@ async fn purge_batch(
             return Err(e);
         }
         Err(e) => {
-            // #3311 — the whole batch rolled back. Retry it one root at
+            // The whole batch rolled back. Retry it one root at
             // a time so a single poison root costs only itself, and
             // record the roots that still fail so the loop advances.
             tracing::warn!(
@@ -587,7 +587,7 @@ async fn purge_batch(
 }
 
 /// The end-of-run line for [`tombstone_purge`]: what was purged, and what was
-/// skipped as poison (#3311) and stays eligible for the next run.
+/// skipped as poison and stays eligible for the next run.
 fn log_run_outcome(total_purged: usize, batches: usize, skipped: usize, cutoff_ms: i64) {
     if skipped > 0 {
         tracing::warn!(
@@ -614,12 +614,12 @@ fn log_run_outcome(total_purged: usize, batches: usize, skipped: usize, cutoff_m
     }
 }
 
-/// #3311 — the per-root fallback for a batch that rolled back. Retries each
+/// The per-root fallback for a batch that rolled back. Retries each
 /// root on its own so a single poison root costs only itself: roots that
 /// still fail go into `poisoned` (excluded from the rest of the run), roots
 /// that succeed are added to `total_purged`.
 ///
-/// Split out of [`tombstone_purge`] (#4018) so the contention bail-out can be
+/// Split out of [`tombstone_purge`] so the contention bail-out can be
 /// driven by a test. Reaching it through `tombstone_purge` would need the
 /// writer to go busy BETWEEN two per-root retries, which nothing in-process
 /// can schedule deterministically — hold the write lock from the start and
@@ -800,7 +800,7 @@ pub async fn run_tick_at(jobs: &mut [MaintenanceJob], tick: Instant) {
                 job.skipped_since = None;
                 tracing::debug!(job = job.name, "maintenance job ran");
             }
-            // #3311: `last_run` is deliberately NOT advanced here — the job
+            // `last_run` is deliberately NOT advanced here — the job
             // stays due and is retried on the very next tick. See the
             // retry-on-failure note in the module docs for why this is the
             // policy and not an oversight.
@@ -894,7 +894,7 @@ mod tests {
         );
     }
 
-    /// #6518 — a due job held back by its predicate for longer than its
+    /// A due job held back by its predicate for longer than its
     /// `predicate_grace` runs anyway; held back for less, it stays skipped.
     /// After that run the grace restarts from the next due tick, so the job
     /// does not run on every tick once the grace has been spent.
@@ -940,8 +940,8 @@ mod tests {
         assert_eq!(counter.load(Ordering::Relaxed), 2);
     }
 
-    /// #6518 — a job run on a spent grace that FAILS keeps `last_run`
-    /// unchanged and is retried on the next tick, the same #3311 rule as a
+    /// A job run on a spent grace that FAILS keeps `last_run`
+    /// unchanged and is retried on the next tick, the same rule as a
     /// predicate-true run.
     #[tokio::test]
     async fn a_grace_run_that_fails_does_not_advance_last_run_6518() {
@@ -1032,7 +1032,7 @@ mod tests {
         );
     }
 
-    /// #3311 — the CONSEQUENCE of the `last_run`-only-on-`Ok` rule that
+    /// The CONSEQUENCE of the `last_run`-only-on-`Ok` rule that
     /// `run_tick_does_not_advance_last_run_on_failure` pins as state: a
     /// failed job actually re-runs on the very NEXT tick, without waiting
     /// for its own (24 h here) `interval`. This is the contract the module
@@ -1258,7 +1258,7 @@ mod tests {
             .unwrap()
     }
 
-    /// #6811: an optimize on a new vault leaves `blocks` without statistics,
+    /// An optimize on a new vault leaves `blocks` without statistics,
     /// so the vault a pull or an import then grows keeps the dense-rank write
     /// on its primary-key search instead of a scan of every block per sibling.
     #[tokio::test]
@@ -1433,7 +1433,7 @@ mod tests {
         );
     }
 
-    /// #3311 — one root that cannot be purged must cost only itself: the run
+    /// One root that cannot be purged must cost only itself: the run
     /// still returns `Ok`, every other aged tombstone drains, and the poison
     /// root survives (staying eligible for the next run) instead of aborting
     /// the whole pass and leaving `blocks` growing monotonically forever.
@@ -1518,7 +1518,7 @@ mod tests {
         );
     }
 
-    /// Issue #1644 — a backlog larger than [`TOMBSTONE_PURGE_BATCH_LIMIT`]
+    /// A backlog larger than [`TOMBSTONE_PURGE_BATCH_LIMIT`]
     /// drains fully in a single `tombstone_purge` invocation via the
     /// bounded catch-up loop (rather than ~1 batch/day). Inserts
     /// `batch_limit + 5` aged tombstones plus one recent tombstone; after
@@ -1591,7 +1591,7 @@ mod tests {
         );
     }
 
-    /// Issue #2051 — `tombstone_purge` enforces its per-run batch ceiling
+    /// `tombstone_purge` enforces its per-run batch ceiling
     /// and rolls the remainder over to the next run.
     ///
     /// Drives the `cfg(test)`-shrunk constants (batch limit 3 × ceiling 4 =
@@ -1705,7 +1705,7 @@ mod tests {
         String::from_utf8_lossy(&buf.0.lock().unwrap()).into_owned()
     }
 
-    /// #4018 — [`AppError::is_write_contention`] must split the two failure shapes the
+    /// [`AppError::is_write_contention`] must split the two failure shapes the
     /// `tombstone_purge` fallback branches on, and it must do it against the
     /// errors sqlx ACTUALLY produces (the classifier parses a driver-formatted
     /// extended result code, so a hand-built error would not test the thing
@@ -1720,7 +1720,7 @@ mod tests {
         let db_path = dir.path().join("test.db");
         let pool = crate::db::init_pool(&db_path).await.unwrap();
 
-        // --- Poison: a trigger ABORT, the #3311 shape. ---
+        // --- Poison: a trigger ABORT, the shape. ---
         sqlx::query(
             "INSERT INTO blocks (id, block_type, content, parent_id, position) \
              VALUES ('POISON00', 'content', 'unpurgeable', NULL, 0)",
@@ -1791,7 +1791,7 @@ mod tests {
         );
     }
 
-    /// #4018 — the OTHER half of the contention bail-out: the writer going
+    /// The OTHER half of the contention bail-out: the writer going
     /// busy part-way through a per-root fallback that started for a genuine
     /// poison root.
     ///
@@ -1880,9 +1880,9 @@ mod tests {
         );
     }
 
-    /// #4018 — one busy writer must not turn into a write-lock storm.
+    /// One busy writer must not turn into a write-lock storm.
     ///
-    /// `tombstone_purge`'s #3311 fallback retries a failed batch ONE ROOT AT A
+    /// `tombstone_purge`'s fallback retries a failed batch ONE ROOT AT A
     /// TIME. That isolates a poison root, but under lock contention it is pure
     /// amplification: nothing is wrong with any root, and each retry pays a
     /// full `busy_timeout` against the writer that just refused the batch — at
@@ -1991,7 +1991,7 @@ mod tests {
         );
     }
 
-    /// #4018 — pins the classifier's actual input, not just its output.
+    /// Pins the classifier's actual input, not just its output.
     ///
     /// [`AppError::is_write_contention`] only ever sees whatever crosses the `?` at
     /// `purge_blocks_by_ids_inner`'s `CommandTx::begin_immediate(..).await?`
@@ -2010,7 +2010,7 @@ mod tests {
     /// boundary as — not merely that [`AppError::is_write_contention`] accepts it,
     /// which a rewrap could still satisfy by accident for the wrong reason.
     /// That variant is `PoolTimedOut`, the `pool_busy` kind the frontend
-    /// retries (#6567).
+    /// retries.
     #[tokio::test]
     async fn purge_blocks_by_ids_inner_surfaces_unwrapped_contention_at_the_boundary_4018() {
         let dir = tempfile::TempDir::new().unwrap();
@@ -2150,7 +2150,7 @@ mod tests {
         );
     }
 
-    /// Issue #2051 — a single midnight tick must actually ENQUEUE exactly
+    /// A single midnight tick must actually ENQUEUE exactly
     /// one `RebuildProjectedAgendaCache` (the existing #157-H tests only
     /// asserted the atomic day-number advance, never that the rebuild task
     /// lands on the background queue).
@@ -2197,7 +2197,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// Issue #2051 — N concurrent midnight ticks racing across the same
+    /// N concurrent midnight ticks racing across the same
     /// day rollover must land EXACTLY ONE `RebuildProjectedAgendaCache`.
     /// This is the invariant the CAS in `projected_agenda_midnight_tick`
     /// exists to enforce: only the thread that wins the
@@ -2306,7 +2306,7 @@ mod tests {
             .unwrap()
     }
 
-    /// #6543 — device A deletes page P; device B, not yet synced, writes C
+    /// Device A deletes page P; device B, not yet synced, writes C
     /// under P. After the exchange C sits in P's trash cohort on both devices,
     /// dated at A's delete. Auto-purge past the retention window must keep that
     /// whole cohort (C was never visible to anyone), while a cohort with no
@@ -2461,7 +2461,7 @@ mod tests {
         mat_b.shutdown();
     }
 
-    /// #6543 — the late block sits in an OLDER nested cohort: child D was
+    /// The late block sits in an OLDER nested cohort: child D was
     /// trashed at t0, L was written under D after t0 (so it carries D's date),
     /// and page R was trashed later at t1. R's own cohort holds no late block,
     /// but purging R cascades onto D and L, so R must be kept too.

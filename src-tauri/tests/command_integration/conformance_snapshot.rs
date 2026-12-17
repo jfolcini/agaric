@@ -1,4 +1,4 @@
-//! #763 — the shared normalized-snapshot builder (Rust side).
+//! The shared normalized-snapshot builder (Rust side).
 //!
 //! This is the crux of the conformance harness: it must produce a snapshot
 //! that is BYTE-IDENTICAL to the one the TS side builds from the tauri-mock
@@ -88,7 +88,7 @@ impl RawOp {
         // `write_todo_timestamp_transitions_in_tx` emits a `DeleteProperty` on
         // the edges that clear `created_at` / `completed_at`, so dropping only
         // the writes would leave a backend-only op in the digest the mock can
-        // never match (#5074).
+        // never match.
         if matches!(op_type, "set_property" | "delete_property")
             && matches!(key, Some("created_at" | "completed_at"))
         {

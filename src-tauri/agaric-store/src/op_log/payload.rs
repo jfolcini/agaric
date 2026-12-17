@@ -91,9 +91,9 @@ fn extract_str_field_from_payload(payload_json: &str, field: &'static str) -> Op
 /// aborting ingest.
 ///
 /// The indexed `block_id` is what [`OpPayload::block_id`](crate::op::OpPayload::block_id)
-/// answers for a local append, so an alias op, which names its page as `page_id`
-/// (#5387), is indexed under that page, and a definition op under its
-/// `space_id` (#5841): a peer's row then lists as a local one does.
+/// answers for a local append, so an alias op, which names its page as `page_id`,
+/// is indexed under that page, and a definition op under its
+/// `space_id`: a peer's row then lists as a local one does.
 // `pub` because the engine's remote-ingest path
 // (`agaric_engine::dag::ingest_replicated_record`) calls it across the crate
 // boundary to populate the indexed columns in a single parse.

@@ -28,7 +28,7 @@ use agaric_core::ulid::{ActiveBlockId, BlockId};
 /// Standalone (pool) form. Write commands that already open their own
 /// transaction should call [`verify_active_in_tx`] instead so the
 /// activeness check folds into the write transaction and the row is read
-/// only once (#1627). This pool form remains the gate for read-only and
+/// only once. This pool form remains the gate for read-only and
 /// non-transactional callers (e.g. the MCP `set_property` boundary, which
 /// has no surrounding tx of its own).
 ///
@@ -50,7 +50,7 @@ pub async fn verify_active(pool: &SqlitePool, id: &BlockId) -> Result<ActiveBloc
 /// pool. This lets a write command fold the activeness gate INTO the
 /// same `BEGIN IMMEDIATE` transaction that performs the write, so the
 /// row is read exactly once (TOCTOU-safe) and the previously redundant
-/// pre-transaction round-trip on the pool is eliminated (#1627).
+/// pre-transaction round-trip on the pool is eliminated.
 ///
 /// The returned [`ActiveBlockId`] carries the same type-state guarantee
 /// as [`verify_active`]'s — it is minted only after the row is confirmed

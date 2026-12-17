@@ -201,7 +201,7 @@ pub(crate) fn resolve_filter_with_candidates<'a>(
 
 /// A `PropertyText` or `PropertyDate` leaf, comparing the `value_text` or
 /// `value_date` column named by `column` — a literal at both call sites,
-/// never user input — or the string items of the row's list (#6741).
+/// never user input — or the string items of the row's list.
 async fn resolve_property_string(
     pool: &SqlitePool,
     column: &str,
@@ -253,7 +253,7 @@ async fn resolve_property_string(
     Ok(rows.into_iter().collect())
 }
 
-/// A `PropertyDate` leaf's operand as a [`LocalDay`] (#6906), when it is a
+/// A `PropertyDate` leaf's operand as a [`LocalDay`], when it is a
 /// day and `op` compares: in the device's zone, as each surface reads a day.
 fn day_operand(op: &CompareOp, value: &str) -> Option<LocalDay> {
     let compares = !matches!(op, CompareOp::Contains | CompareOp::StartsWith);
@@ -300,7 +300,7 @@ async fn resolve_property_day(
 }
 
 /// A `PropertyNum` leaf, over `value_num` or the number items of the row's
-/// list (#6741). `Contains`/`StartsWith` are meaningless for a
+/// list. `Contains`/`StartsWith` are meaningless for a
 /// numeric value and short-circuit to the empty set.
 async fn resolve_property_num(
     pool: &SqlitePool,
@@ -464,7 +464,7 @@ async fn resolve_due_date(
 
 /// A `Contains` leaf, over the FTS index and capped at `FTS_ROW_CAP`. A term
 /// under the trigram floor is the search box's substring test on the block's
-/// indexed text (#6752); a query of only such terms walks `blocks` by id and
+/// indexed text; a query of only such terms walks `blocks` by id and
 /// stops at the cap.
 async fn resolve_contains(pool: &SqlitePool, query: &str) -> Result<FxHashSet<String>, AppError> {
     if query.trim().is_empty() {
@@ -481,7 +481,7 @@ async fn resolve_contains(pool: &SqlitePool, query: &str) -> Result<FxHashSet<St
         let (sql, patterns) = shown_text_contains(&parsed.short_terms, match_bind + 1);
         (format!(" AND {sql}"), patterns)
     };
-    // #672 — cap the scan at `FTS_ROW_CAP` rows, matching
+    // Cap the scan at `FTS_ROW_CAP` rows, matching
     // `eval_unlinked_references`. A short common token (e.g. "the")
     // matches a large fraction of the vault; without a cap every
     // matching id is materialised into the `FxHashSet` here and
@@ -534,7 +534,7 @@ async fn resolve_created_in_range(
     after: &Option<String>,
     before: &Option<String>,
 ) -> Result<FxHashSet<String>, AppError> {
-    // #670 — reject an unparseable bound loudly instead of silently
+    // Reject an unparseable bound loudly instead of silently
     // widening the filter to "all blocks".
     let after_prefix = resolve_range_bound(after.as_ref())?;
     let before_prefix = resolve_range_bound(before.as_ref())?;
@@ -598,7 +598,7 @@ async fn resolve_block_type(
     // top-level grouped queries, or nested inside `Or`/`Not`
     // (which deliberately stay unscoped — see those arms). The
     // `And` combinator now threads the parent candidate set
-    // through its conjuncts (#379), so `And { BlockType, … }`
+    // through its conjuncts, so `And { BlockType, … }`
     // takes the scoped json_each path above instead of this
     // whole-vault scan.
     let rows = sqlx::query_scalar::<_, String>(
@@ -689,7 +689,7 @@ async fn resolve_source_page(
 }
 
 /// An `And` node: a set INTERSECTION, so the parent candidate set can be
-/// threaded through every conjunct (#379).
+/// threaded through every conjunct.
 async fn resolve_and<'a>(
     pool: &'a SqlitePool,
     filters: &'a [BacklinkFilter],
@@ -699,7 +699,7 @@ async fn resolve_and<'a>(
     if filters.is_empty() {
         return Ok(FxHashSet::default());
     }
-    // #379: thread the parent candidate set through every
+    // Thread the parent candidate set through every
     // conjunct. `And` is a set INTERSECTION, and the final
     // result is a subset of every conjunct — so scoping each
     // conjunct to `candidates` only drops ids that the
@@ -711,7 +711,7 @@ async fn resolve_and<'a>(
     // via `json_each` instead of scanning the whole vault and
     // discarding the surplus in Rust.
     //
-    // Resolve all sub-filters concurrently (#319) instead of
+    // Resolve all sub-filters concurrently instead of
     // sequentially, turning N serial DB round-trips into N
     // concurrent ones.
     let futures = filters
@@ -726,13 +726,13 @@ async fn resolve_and<'a>(
     Ok(result)
 }
 
-/// An `Or` node: a set UNION, so the disjuncts stay UNSCOPED (#379).
+/// An `Or` node: a set UNION, so the disjuncts stay UNSCOPED.
 async fn resolve_or<'a>(
     pool: &'a SqlitePool,
     filters: &'a [BacklinkFilter],
     depth: u32,
 ) -> Result<FxHashSet<String>, AppError> {
-    // #379: `Or` is a set UNION, NOT an intersection. Scoping a
+    // `Or` is a set UNION, NOT an intersection. Scoping a
     // disjunct to `candidates` would WRONGLY drop matches that
     // lie outside `candidates` but should still appear in the
     // union (the union may legitimately exceed `candidates`,
@@ -742,7 +742,7 @@ async fn resolve_or<'a>(
     // wrapper. Correctness is preserved; only perf is left on
     // the table for `Or` subtrees.
     //
-    // Resolve all sub-filters concurrently (#319) instead of
+    // Resolve all sub-filters concurrently instead of
     // sequentially, turning N serial DB round-trips into N
     // concurrent ones.
     let futures = filters.iter().map(|f| resolve_filter(pool, f, depth + 1));
@@ -755,13 +755,13 @@ async fn resolve_or<'a>(
 }
 
 /// A `Not` node: a set COMPLEMENT over all non-deleted blocks, so the
-/// inner filter is resolved UNSCOPED (#379).
+/// inner filter is resolved UNSCOPED.
 async fn resolve_not<'a>(
     pool: &'a SqlitePool,
     filter: &'a BacklinkFilter,
     depth: u32,
 ) -> Result<FxHashSet<String>, AppError> {
-    // #379: `Not` is a set COMPLEMENT over all non-deleted
+    // `Not` is a set COMPLEMENT over all non-deleted
     // blocks. Scoping the INNER filter to `candidates` would
     // shrink the set being complemented, which inverts to a
     // LARGER (wrong) complement. The complement itself must
@@ -812,7 +812,7 @@ async fn resolve_not<'a>(
 }
 
 // ---------------------------------------------------------------------------
-// #346 P1: compile BacklinkFilter -> correlated SQL WHERE fragment
+// Compile BacklinkFilter -> correlated SQL WHERE fragment
 // ---------------------------------------------------------------------------
 
 /// A single positional bind value for a compiled backlink filter fragment.
@@ -876,7 +876,7 @@ fn membership_fragment(ids: &FxHashSet<String>) -> Result<CompiledFilter, AppErr
     })
 }
 
-/// #1280 — which typed `PropertyValue` to wrap a backlink property leaf's
+/// Which typed `PropertyValue` to wrap a backlink property leaf's
 /// value in when routing through the projection.
 #[derive(Clone, Copy)]
 enum PropValueKind {
@@ -884,7 +884,7 @@ enum PropValueKind {
     Date,
 }
 
-/// #1280 — map a backlink `CompareOp` + typed `PropertyValue` to the shared
+/// Map a backlink `CompareOp` + typed `PropertyValue` to the shared
 /// [`PropertyPredicate`] the projection compiles. The numeric short-circuit
 /// (`Contains`/`StartsWith` on `Num` → `1=0`) is handled inside the
 /// projection's `compile_has_property`, so this is a total mapping.
@@ -901,7 +901,7 @@ fn property_predicate(op: &CompareOp, value: PropertyValue) -> PropertyPredicate
     }
 }
 
-/// #1280 — compile a `has-property` predicate through the projection and
+/// Compile a `has-property` predicate through the projection and
 /// convert the result to a backlink [`CompiledFilter`].
 fn route_has_property(key: &str, predicate: &PropertyPredicate) -> CompiledFilter {
     BacklinkProjection::to_compiled(BacklinkProjection.compile(&FilterPrimitive::HasProperty {
@@ -910,7 +910,7 @@ fn route_has_property(key: &str, predicate: &PropertyPredicate) -> CompiledFilte
     }))
 }
 
-/// #1280 — route a text/date property leaf (the `Text`/`Date`-valued
+/// Route a text/date property leaf (the `Text`/`Date`-valued
 /// backlink property filters) through the projection.
 fn route_property(
     key: &str,
@@ -947,8 +947,7 @@ fn compare_op_to_date_predicate(op: &CompareOp, value: &str) -> Option<DatePredi
 }
 
 /// Compile a [`BacklinkFilter`] subtree into a correlated boolean SQL
-/// fragment (against outer alias `b`) plus its ordered positional binds
-/// (#346 P1).
+/// fragment (against outer alias `b`) plus its ordered positional binds.
 ///
 /// This is the SQL-pushdown counterpart to [`resolve_filter`]: instead of
 /// materialising each leaf to an `FxHashSet` and intersecting in Rust (which
@@ -1122,7 +1121,7 @@ fn compile_created_in_range(
     after: &Option<String>,
     before: &Option<String>,
 ) -> Result<CompiledFilter, AppError> {
-    // #670 — keep the loud rejection here so the resolver path and
+    // Keep the loud rejection here so the resolver path and
     // the compiled path agree on validity BEFORE routing (the
     // projection itself treats an unparseable bound as absent).
     resolve_range_bound(after.as_ref())?;
@@ -1181,7 +1180,7 @@ async fn compile_junction<'a>(
 /// surrounding `WHERE … AND (<fragment>)`. Returns `None` when the list is
 /// absent or empty (no filter constraint).
 ///
-/// #2195 — this is the shared entry point that routes the GROUPED and
+/// This is the shared entry point that routes the GROUPED and
 /// unlinked-references surfaces through the same SQL-pushdown compiler the
 /// flat path uses, replacing the whole-vault Rust materialisation that
 /// `resolve_filter_with_candidates` performed for negative/broad leaves.

@@ -55,7 +55,7 @@ use sqlx::SqlitePool;
 use agaric_core::error::AppError;
 use loro::{Counter, PeerID};
 
-/// #3226 — how many boot replays may observe a slot unresolved before it is
+/// How many boot replays may observe a slot unresolved before it is
 /// moved to durable quarantine.
 ///
 /// ## Why 5, and not 1, 2 or 50
@@ -161,7 +161,7 @@ fn encode_declared_end_vv(end_vv: &[(PeerID, Counter)]) -> String {
 /// ("truncated blob, corrupt payload, or a sender that declared a base it will
 /// never supply"), so both count.
 ///
-/// # The move preserves the #535 invariant
+/// # The move preserves the invariant
 ///
 /// The `INSERT … SELECT` and the `DELETE` share ONE transaction, so the blob is
 /// in exactly one of the two tables at every observable instant — it can never
@@ -180,7 +180,7 @@ pub async fn note_unresolved_slot(
     // no `op_log` row and no derived cache, and exists ONLY to make the
     // inbox→quarantine MOVE atomic (see the inbox slot rule above), so there is
     // no post-commit materializer dispatch for `CommandTx` to couple to.
-    // allow-raw-tx: #110 — system-level write-ahead storage, no op_log write.
+    // allow-raw-tx: System-level write-ahead storage, no op_log write.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "sync_inbox_quarantine").await?;
 
     // Only the counter is read here; `created_at` is carried into the
@@ -290,7 +290,7 @@ pub async fn count_quarantined_slots(pool: &SqlitePool) -> Result<u64, AppError>
 
 /// The preserved bytes of one quarantined slot, or `None` if the id is unknown.
 ///
-/// The #535 proof obligation in one call: what went into quarantine can be read
+/// The proof obligation in one call: what went into quarantine can be read
 /// back out, byte-identical. Used by the invariant test and by any future
 /// export-to-bug-report tooling.
 pub async fn read_quarantined_bytes(
@@ -309,7 +309,7 @@ pub async fn read_quarantined_bytes(
 /// Move a quarantined blob back into `loro_sync_inbox` so the next boot replays
 /// it. Returns the new `loro_sync_inbox.id`, or `None` if the id is unknown.
 ///
-/// # Re-admission is MANUAL ONLY — the decision, and why (#3226)
+/// # Re-admission is MANUAL ONLY — the decision, and why
 ///
 /// A quarantined blob is **never** re-admitted automatically. Nothing in the
 /// boot path, the live apply path, or any background task reads
@@ -335,12 +335,12 @@ pub async fn read_quarantined_bytes(
 ///   sits in quarantine because its content reached neither our op-log nor our
 ///   SQL. In the recoverable case the peer that sent it still holds those ops,
 ///   and the protocol's own machinery fetches them: `from_vv` reachability
-///   failure routes into snapshot catch-up (#1054, #3213), which reconciles the
+///   failure routes into snapshot catch-up, which reconciles the
 ///   whole space rather than one stale blob. Replaying our copy is the strictly
 ///   worse of the two recoveries and is not on the critical path for any of
 ///   them.
 ///
-/// So quarantine's job is the #535 half — never destroy the local durable
+/// So quarantine's job is the half — never destroy the local durable
 /// record while its lineage is still live — and NOT to be a second delivery
 /// mechanism. This function exists so that "manual" means something concrete:
 /// the bytes are byte-identical to what was admitted, so re-admission remains
@@ -350,7 +350,7 @@ pub async fn read_quarantined_bytes(
 /// # A snapshot catch-up does not touch this table
 ///
 /// The snapshot RESET used to delete `loro_sync_quarantine` alongside
-/// `loro_sync_inbox` (#3243, so no row could re-admit pre-reset bytes under
+/// `loro_sync_inbox` (so no row could re-admit pre-reset bytes under
 /// the retired #792 peer epoch); #4699 deleted the RESET, and the Loro
 /// catch-up leaves quarantined slots where they are.
 ///
@@ -358,7 +358,7 @@ pub async fn read_quarantined_bytes(
 /// [`note_unresolved_slot`]'s: the inbox row is inserted and the quarantine row
 /// deleted in ONE transaction, so the blob is never absent from both tables.
 ///
-/// # A re-admission gets one boot (#6057)
+/// # A re-admission gets one boot
 ///
 /// The inbox row starts at `unresolved_boots = QUARANTINE_AFTER_BOOTS - 1`, so
 /// the next boot either applies the blob or moves it straight back here with a
@@ -374,7 +374,7 @@ pub async fn readmit_quarantined_slot(
     // The exact mirror of `note_unresolved_slot`'s move, in the other
     // direction. System-level write-ahead storage only: no `op_log` append, no
     // derived cache, nothing to dispatch after commit.
-    // allow-raw-tx: #110 — system-level write-ahead storage, no op_log write.
+    // allow-raw-tx: System-level write-ahead storage, no op_log write.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "sync_quarantine_readmit").await?;
 
     let Some(row) = sqlx::query!(

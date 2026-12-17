@@ -3,7 +3,7 @@
 //!
 //! The webview's own download does this everywhere except macOS and Android.
 //! WKWebView cancels a download navigation unless the app registered a download
-//! handler, and this app registers none (#6652). Whether this command saves on
+//! handler, and this app registers none. Whether this command saves on
 //! a real Mac is not something CI can show; the check is on #6514. The Android
 //! WebView handles no `blob:` download either, and there the folder is reached
 //! through `MediaStore` ([`super::file_save`], #6546; the check is on #6513).

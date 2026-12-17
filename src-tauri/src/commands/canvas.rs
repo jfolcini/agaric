@@ -1,4 +1,4 @@
-//! A canvas page's writes (#7214): its marker, and its cards' place, shape,
+//! A canvas page's writes: its marker, and its cards' place, shape,
 //! colour and connectors, set or removed in one call so one gesture is one
 //! transaction and one undo step.
 

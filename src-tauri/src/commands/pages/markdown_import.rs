@@ -4,11 +4,11 @@
 
 use super::*;
 
-/// #662 — minimum number of content blocks written into one import chunk
+/// Minimum number of content blocks written into one import chunk
 /// before the import is allowed to flush (commit + release the writer
 /// lock) at the next top-level (depth-0) subtree boundary.
 ///
-/// Tuning rationale (see #662): a hard *cap* on import size was rejected
+/// Tuning rationale: a hard *cap* on import size was rejected
 /// because it would break legitimate large imports, and the verified bug
 /// is the writer-lock *hold time*, not the row count. A chunk size of 500
 /// keeps the common case — the import benches exercise 100 / 1000 / 5000
@@ -26,7 +26,7 @@ use super::*;
 /// `pub(crate)` so chunk-boundary tests can size a multi-chunk import
 /// relative to the threshold instead of hardcoding the number.
 ///
-/// #1921 — chunking bounds only the writer-lock *hold time* (it commits +
+/// Chunking bounds only the writer-lock *hold time* (it commits +
 /// releases the lock periodically); it does NOT bound the per-block
 /// sibling-reproject cost incurred when each block is created. That reproject
 /// cost is a separate concern tracked on its own and is unaffected by this
@@ -35,7 +35,7 @@ pub const IMPORT_CHUNK_BLOCKS: usize = 500;
 
 /// The created blocks the parse marked: those its Logseq `collapsed::` lines
 /// fold, and the one each anchor names ([`ImportResult::collapsed`],
-/// [`ImportResult::anchors`]). A block the import skipped (#1918) is neither.
+/// [`ImportResult::anchors`]). A block the import skipped is neither.
 pub(super) fn marked_blocks(
     page_id: &str,
     parse_output: &import::ParseOutput,
@@ -61,7 +61,7 @@ pub(super) fn marked_blocks(
 
 /// Guard the payload, parse it, and derive the page title.
 ///
-/// #2724 — the AGGREGATE attachment budget is enforced ONCE here, at the command
+/// The AGGREGATE attachment budget is enforced ONCE here, at the command
 /// boundary, before any parsing or ingest. `vault_files` arrives over IPC with
 /// every referenced file's full bytes resident in memory and is retained for the
 /// whole chunked import; the per-file `MAX_ATTACHMENT_SIZE` guard (applied later,
@@ -95,8 +95,8 @@ pub(super) fn parse_import_payload(
     }
     let page_title = import_title(filename);
     // Agaric's own export writes the title as a `# Title` line, which would
-    // otherwise come back as a block repeating it (#5160 S6). A Markdown file
-    // reads as a paste does (#6277 decision 1); a Logseq or Org note of a
+    // otherwise come back as a block repeating it. A Markdown file
+    // reads as a paste does; a Logseq or Org note of a
     // folder import keeps its `((uuid))` refs to other notes for
     // `link_import_anchors`.
     let text = import::strip_title_heading(content, &page_title);
@@ -105,17 +105,17 @@ pub(super) fn parse_import_payload(
         ImportDialect::LogseqOrg if vault_notes.is_some() => import::parse_vault_markdown(&text),
         ImportDialect::LogseqOrg => import::parse_logseq_markdown(&text),
     };
-    // A Logseq or Org file's `#+BEGIN_X` blocks (#6033 S3); a Markdown file
-    // keeps them as written (#6277 E1). Every block, code too: the rewrite
+    // A Logseq or Org file's `#+BEGIN_X` blocks; a Markdown file
+    // keeps them as written. Every block, code too: the rewrite
     // skips the lines of its code fences.
     if dialect == ImportDialect::LogseqOrg {
         for block in &mut parse_output.blocks {
             block.content = import::rewrite_org_blocks(&block.content);
         }
     }
-    // A folder import links its notes by relative path (#5160 N10); a lone
+    // A folder import links its notes by relative path; a lone
     // file has no vault to be relative to. The title is the note's path below
-    // the picked folder (#6277 decision 8), so a top-level note's folder is "".
+    // the picked folder, so a top-level note's folder is "".
     if vault_notes.is_some() {
         let dir = page_title.rsplit_once('/').map_or("", |(dir, _)| dir);
         for block in parse_output.blocks.iter_mut().filter(|b| !b.is_code) {
@@ -158,9 +158,9 @@ pub(super) fn import_title(filename: Option<String>) -> String {
 
 /// Each block's Obsidian note embeds ([`import::rewrite_obsidian_note_embeds`],
 /// `names_note` telling a note from a file), Obsidian comment
-/// ([`import::comment_as_callout`], #6751) and foreign highlight and math
+/// ([`import::comment_as_callout`]) and foreign highlight and math
 /// ([`import::normalize_foreign_inline`]) in Agaric's form, as import, paste,
-/// every MCP content write and Edit as Markdown take text in (#6033). A code
+/// every MCP content write and Edit as Markdown take text in. A code
 /// block keeps its embeds and comments.
 pub(super) fn normalize_foreign_forms(
     blocks: &mut [import::ParsedBlock],
@@ -182,7 +182,7 @@ pub(super) fn normalize_foreign_forms(
 /// The page title each of a folder pick's `.md` paths imports as, keyed by its
 /// file name lowercased in full Unicode, as the frontend's `linkedNotePaths`
 /// keys the notes it ships: the note a bare `[[Name]]` names wherever it sits
-/// in the vault, as Obsidian reads it (#5740). Of two notes of one name the one
+/// in the vault, as Obsidian reads it. Of two notes of one name the one
 /// nearer the vault root wins, then the one whose title sorts first, so every
 /// file of the pick reads a name alike whichever order the files import in.
 pub(super) fn vault_note_titles(paths: &[String]) -> HashMap<String, String> {
@@ -206,7 +206,7 @@ pub(super) fn vault_note_titles(paths: &[String]) -> HashMap<String, String> {
 /// `content` with the name of each `[[Name]]`, `[[Name|label]]` or
 /// `[[Name#anchor]]` link that names one of `notes` written as that note's
 /// title, so the link resolves to the page the note imports as, or creates
-/// the page the note's own import then fills (#5160 D12). The name is the text
+/// the page the note's own import then fills. The name is the text
 /// before the first `|` or `#`, which an Obsidian note name never holds. Tokens
 /// in code, tags, embeds and escaped links are untouched.
 pub(super) fn rewrite_vault_wikilinks(content: &str, notes: &HashMap<String, String>) -> String {
@@ -236,8 +236,8 @@ pub(super) fn rewrite_vault_wikilinks(content: &str, notes: &HashMap<String, Str
 
 /// `content` with each link to a relative note, a file of one of the
 /// [`import::NOTE_EXTENSIONS`] resolved against `dir` (the linking file's
-/// folder), written as a `[[title]]` link to the page that file imports as
-/// (#5160 N10), with the link text as its label when it is not that title
+/// folder), written as a `[[title]]` link to the page that file imports as,
+/// with the link text as its label when it is not that title
 /// (D9). A `#Heading` or `#^id` fragment is kept as the link's anchor. A `<…>`
 /// or titled destination reads as a bare one. External links, links to other
 /// file types, images and links in code or escaped are untouched.
@@ -302,7 +302,7 @@ pub(super) fn relative_md_link_title(path: &str, dir: &str) -> Option<String> {
     Some(folder_path_to_namespace_title(&path)).filter(|t| !t.is_empty())
 }
 
-/// #128 / #1932 / #1934 — announce the import before the transaction opens.
+/// Announce the import before the transaction opens.
 ///
 /// The `Started` event carries the parser's block count so the UI can render a
 /// determinate progress bar from the first event; if the import later fails, the
@@ -345,14 +345,14 @@ pub(super) fn announce_import_start(
 /// Open the import's first chunk and create the page `file` writes into, or
 /// adopt the empty same-title page an earlier file's link created (#5160
 /// D12), returning the transaction, the page's ULID and title and how the
-/// file's property lines read ([`create_note_targets`], #5160 D11). A file that merges
+/// file's property lines read ([`create_note_targets`]). A file that merges
 /// into the page of its title, which holds blocks ([`import_target`], #6277
 /// decision 7), commits the chunk and merges ([`merge_into_page`]),
 /// returning its result. A title under `Tag/` brings its tag, made first in
 /// the chunk, which a merge keeps, and may be respelled
 /// ([`import_tag_page_title`]).
 ///
-/// --- Chunked IMMEDIATE transactions (#662) --- `CommandTx` couples commit +
+/// --- Chunked IMMEDIATE transactions --- `CommandTx` couples commit +
 /// post-commit dispatch; op records enqueue per chunk and drain in FIFO order on
 /// that chunk's commit. Pre-#662 this was a *single* IMMEDIATE transaction
 /// spanning the whole (unbounded) import, so a multi-MB file held the single
@@ -380,7 +380,7 @@ pub(super) async fn create_import_page(
     parse_output: &mut import::ParseOutput,
 ) -> Result<ImportPage, AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "import_markdown").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort). Re-armed per
+    // Rollback-safe engine apply (rewind on tx abort). Re-armed per
     // chunk when the block loop reopens the transaction.
     tx.arm_engine_rollback(materializer.loro_state());
 
@@ -464,7 +464,7 @@ async fn create_space_page(
         title.to_owned(),
         None,
         None,
-        // #2849 PR2: server-generated id.
+        // Server-generated id.
         None,
     )
     .await?;
@@ -501,8 +501,8 @@ async fn read_property_lines(
 }
 
 /// Make the page of each ref value that names a note of the same folder pick
-/// with no page yet, as a link to that note makes it (#6277 G6): the note
-/// adopts it when it imports ([`import_target`], #5160 D12), so the order a
+/// with no page yet, as a link to that note makes it: the note
+/// adopts it when it imports ([`import_target`]), so the order a
 /// pick's notes import in loses no ref. A bare name names the note a bare
 /// link does ([`vault_note_titles`]). Any other title names no page, and its
 /// value is kept as text (D11). A page under `Tag/` brings its tag
@@ -549,16 +549,16 @@ pub(super) struct DocumentRefs {
     pub(super) links: InboundLinks,
     /// Original inline-tag token → tag ULID.
     tag_tokens: HashMap<String, String>,
-    /// #2510 — Obsidian block-anchor id → the INDEX (into `parse_output.blocks`)
+    /// Obsidian block-anchor id → the INDEX (into `parse_output.blocks`)
     /// of the block whose trailing `^block-id` marker the parser stripped (see
     /// `ParsedBlock::block_anchor`).
     pub(super) anchor_to_block_index: HashMap<String, usize>,
-    /// #2567 — normalized heading text → INDEX (into `parse_output.blocks`) of
+    /// Normalized heading text → INDEX (into `parse_output.blocks`) of
     /// the FIRST block whose content is that ATX heading.
     pub(super) heading_to_block_index: HashMap<String, usize>,
 }
 
-/// #2510 — map each Obsidian `^block-id` marker to the index of the block that
+/// Map each Obsidian `^block-id` marker to the index of the block that
 /// carried it, ready for the post-commit anchor pass to turn into a real ULID.
 /// A duplicate anchor id within one document (a user/Obsidian authoring mistake)
 /// last-write-wins, matching a plain map insert — not worth a dedicated
@@ -571,7 +571,7 @@ fn index_block_anchors(blocks: &[import::ParsedBlock]) -> HashMap<String, usize>
         .collect()
 }
 
-/// #2567 — map each normalized ATX heading label to the index of the block that
+/// Map each normalized ATX heading label to the index of the block that
 /// is that heading. A repeated label targets its first occurrence in document
 /// order (`or_insert`), as Obsidian resolves a link to a repeated heading.
 /// `is_code` blocks are skipped — a `# comment` inside a fenced code sample is
@@ -599,18 +599,18 @@ pub(super) async fn resolve_document_refs(
     parse_output: &import::ParseOutput,
     counters: &mut ImportCounters,
 ) -> Result<(CommandTx, DocumentRefs), AppError> {
-    // #1432 — leading YAML frontmatter → page-level properties.
+    // Leading YAML frontmatter → page-level properties.
     let tx = apply_frontmatter_properties(ctx, tx, parse_output, counters).await?;
 
     // #1446 Part B / #1921 — inbound `[[Page Name]]` wiki-link resolution pre-pass.
     let (tx, links) =
         resolve_inbound_page_links(&mut ctx.name_ctx(), tx, &parse_output.blocks).await?;
 
-    // #1924 / #1950 — inbound inline-tag resolution pre-pass.
+    // Inbound inline-tag resolution pre-pass.
     let (tx, mut resolved_tag_norm, tag_tokens, existing_tag_by_norm) =
         resolve_inbound_tags(&mut ctx.name_ctx(), tx, &parse_output.blocks).await?;
 
-    // #2722 — frontmatter `tags:` → real page→tag associations.
+    // Frontmatter `tags:` → real page→tag associations.
     let tx = apply_frontmatter_tags(
         ctx,
         tx,
@@ -631,7 +631,7 @@ pub(super) async fn resolve_document_refs(
     ))
 }
 
-/// #2928 — shared state for the `import_markdown_with_progress` phase helpers
+/// Shared state for the `import_markdown_with_progress` phase helpers
 /// below. Bundles the read-only handles, the derived page identity, and the
 /// running `warnings` list that each phase appends to, so the decomposed phase
 /// functions take a single `&mut ImportCtx` instead of re-threading a long
@@ -719,7 +719,7 @@ pub(super) struct ImportCounters {
 /// the inline `#[ULID]` ref, and a page without it is not a member of the
 /// import's space.
 ///
-/// The op is not dispatched: a fresh block has nothing to re-scope (#5275, the
+/// The op is not dispatched: a fresh block has nothing to re-scope (the
 /// `space` arm of `push_property_op_invalidations`).
 pub(super) async fn stamp_space_property(
     tx: &mut CommandTx,
@@ -745,12 +745,12 @@ pub(super) async fn stamp_space_property(
     Ok(())
 }
 
-/// #662 — commit the open import chunk (draining its op queue in FIFO order,
+/// Commit the open import chunk (draining its op queue in FIFO order,
 /// releasing the writer lock) and open a fresh one. A commit failure here aborts
 /// the import; chunks already committed survive (documented partial-import
 /// semantics).
 ///
-/// #1934 — the failure log carries import context (which chunk, how many blocks
+/// The failure log carries import context (which chunk, how many blocks
 /// were durable when the abort happened) instead of a bare `Database error: …`.
 /// The error itself is routed through `AppError::from(sqlx::Error)` so the IPC
 /// `kind` discrimination is preserved (a writer-busy `PoolTimedOut` stays
@@ -776,7 +776,7 @@ async fn commit_chunk_and_reopen(
         e
     })?;
     counters.chunks_committed += 1;
-    // #1932: per-chunk durability signal so a partial
+    // Per-chunk durability signal so a partial
     // import is observable in the log.
     tracing::debug!(
         page = %page_title,
@@ -785,7 +785,7 @@ async fn commit_chunk_and_reopen(
         "import: chunk committed (writer lock released)"
     );
     let mut tx = CommandTx::begin_immediate(pool, "import_markdown").await?;
-    // #2604 — re-arm rollback for the new per-chunk tx.
+    // Re-arm rollback for the new per-chunk tx.
     tx.arm_engine_rollback(materializer.loro_state());
     Ok(tx)
 }
@@ -793,7 +793,7 @@ async fn commit_chunk_and_reopen(
 /// Commit + dispatch the final chunk's queued ops in FIFO order, releasing the
 /// writer lock.
 ///
-/// #1934 — a final-commit failure carries import context (block count / chunks
+/// A final-commit failure carries import context (block count / chunks
 /// already durable) in an `error!` log. The error is routed through
 /// `AppError::from(sqlx::Error)` so the IPC `kind` is preserved (e.g. a
 /// writer-busy `PoolTimedOut` stays `pool_busy`); flattening to `Internal` would
@@ -840,13 +840,13 @@ fn parent_for_depth(
 /// One parsed block's content in its stored form: inline queries first, then
 /// inbound wiki-links, then inbound inline tags.
 ///
-/// #2968 — a readable `{{query v2n:… names …}}` payload is converted back to the
+/// A readable `{{query v2n:… names …}}` payload is converted back to the
 /// canonical stored `{{query v2:…ULIDs…}}` form, remapping embedded tag/page
 /// names to THIS vault's ids via the same resolve maps. It runs before the
 /// `[[Page]]` / `#tag` rewrites so the resulting base64url token is inert for
 /// them (its alphabet has no `[[` / `#[` sequences).
 ///
-/// #3605 — a code block's `[[Page]]` and `#tag` text is literal, so both
+/// A code block's `[[Page]]` and `#tag` text is literal, so both
 /// rewrites skip it wholesale (inline-code spans within a non-code block are
 /// skipped inside `rewrite_inbound_tags`). Leaving the link rewrite eager meant
 /// the SAME block kept its `#tag`s verbatim while its wiki-links were swapped
@@ -872,7 +872,7 @@ pub(super) fn rewrite_block_content_for_import(
     rewrite_inbound_tags(&content, resolved_tag_tokens)
 }
 
-/// #1925 — the attachment refs in one block's (already tag/link-rewritten)
+/// The attachment refs in one block's (already tag/link-rewritten)
 /// content, to be ingested + rewritten AFTER the import tx commits. A code block
 /// keeps its `![[...]]` / `![](...)` text literal (mirroring the inline-tag
 /// skip), and with no supplied vault files detection is a no-op.
@@ -888,11 +888,11 @@ pub(super) fn detect_import_attachment_refs(
     import::detect_attachment_refs(content, &spans)
 }
 
-/// The attachment refs an import ingests once its blocks have committed
-/// (#1925), per block: `linked`, those its text links, which the ingest
+/// The attachment refs an import ingests once its blocks have committed,
+/// per block: `linked`, those its text links, which the ingest
 /// rewrites to `attachment:<id>` tokens, and `scoped`, the files a block's
-/// `attachments::` line or the page's `attachments:` front matter names
-/// (#6277 G3), which it attaches and writes nowhere in the text.
+/// `attachments::` line or the page's `attachments:` front matter names,
+/// which it attaches and writes nowhere in the text.
 #[derive(Default)]
 pub(super) struct PendingAttachments {
     pub(super) linked: Vec<(String, Vec<import::AttachmentRef>)>,
@@ -959,7 +959,7 @@ impl PendingAttachments {
     }
 }
 
-/// Whether `key` is the reserved `attachments` key (#6277 decision 9), in
+/// Whether `key` is the reserved `attachments` key, in
 /// any spelling ([`import::fold_property_key`]).
 pub(super) fn is_attachments_key(key: &str) -> bool {
     import::fold_property_key(key) == "attachments"
@@ -968,7 +968,7 @@ pub(super) fn is_attachments_key(key: &str) -> bool {
 /// Create one imported block inside the current chunk's transaction, queueing
 /// its op for post-commit dispatch and returning its ULID.
 ///
-/// #1918 — a SINGLE problematic block degrades gracefully (`Ok(None)`:
+/// A SINGLE problematic block degrades gracefully (`Ok(None)`:
 /// skip-and-warn) rather than `?`-aborting the whole chunk/import. Two
 /// RECOVERABLE per-block validation conditions are skipped:
 ///
@@ -1000,7 +1000,7 @@ async fn create_import_block(
             content,
             Some(parent_id),
             None,
-            // #2849 PR2: server-generated id.
+            // Server-generated id.
             None,
         )
         .await;
@@ -1033,13 +1033,13 @@ async fn create_import_block(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PropertyWrite {
     /// An imported file: a value its definition refuses stays text in the
-    /// block, with a warning (#5160 D11).
+    /// block, with a warning.
     Import,
     /// Duplicate re-stores values a block already held, from a Document
     /// buffer: a `ref`-declared value is the raw id, and options the key has
     /// since retired or narrowed must not make the copy fail.
     Copy,
-    /// Pasted text, read as an import reads a file (#5160 D11).
+    /// Pasted text, read as an import reads a file.
     Paste,
     /// A buffer save writes what the user typed: a value its definition
     /// refuses refuses the save, naming the line.
@@ -1051,11 +1051,11 @@ pub(super) enum PropertyWrite {
 /// properties across a chunk boundary (they are written before the next
 /// depth-0 flush check). Returns how many it set.
 ///
-/// Each value is typed by its key's declared `value_type` (#2982): a
+/// Each value is typed by its key's declared `value_type`: a
 /// number-, boolean- or date-typed custom property imports into the column it
 /// exported from, a `ref`-declared one as the block its id or title names, one
-/// under a key that holds a list as the list its text writes (#6741), and the
-/// reserved date keys as `value_date` (#623). `lines` read the definitions
+/// under a key that holds a list as the list its text writes, and the
+/// reserved date keys as `value_date`. `lines` read the definitions
 /// once for the whole surface; a line they refuse is an error here, which only
 /// a source save reaches: an import and a paste keep such a line as text first
 /// ([`PropertyLines::keep_refused_as_text`]).
@@ -1091,7 +1091,7 @@ pub(super) async fn apply_block_properties(
 }
 
 /// The `priority` an import stores for `value`: an Org priority letter, which
-/// the parser writes for `[#A]`–`[#C]` (#5160 D7), is the first, second or
+/// the parser writes for `[#A]`–`[#C]`, is the first, second or
 /// third built-in level, so a Logseq `[#A]` is what `Ctrl+Shift+1` sets. Any
 /// other value is what was written.
 pub(super) fn import_priority_value(value: &str) -> String {
@@ -1102,7 +1102,7 @@ pub(super) fn import_priority_value(value: &str) -> String {
         .map_or_else(|| value.to_string(), |level| (*level).to_string())
 }
 
-/// #662 — chunked block-insertion loop + final commit. Accumulates into the
+/// Chunked block-insertion loop + final commit. Accumulates into the
 /// running counters and returns the per-block-index created ULIDs plus the
 /// pending attachment refs consumed by the post-commit phases. Consumes `tx` (it
 /// commits the final chunk).
@@ -1121,12 +1121,12 @@ pub(super) async fn insert_blocks(
     let page_title = ctx.page_title.clone();
     let blocks_total = ctx.blocks_total;
     let progress = ctx.progress;
-    // #662 — number of blocks written into the *current* chunk's
+    // Number of blocks written into the *current* chunk's
     // transaction. Reset to 0 each time a chunk is flushed. A new chunk is
     // only opened at a top-level (depth-0) subtree boundary, so a chunk
     // never splits a subtree (parent + all descendants commit together).
     let mut chunk_blocks: usize = 0;
-    // #1925 — attachment refs detected per committed content block, collected
+    // Attachment refs detected per committed content block, collected
     // DURING the block loop but ingested AFTER the import writer tx fully
     // commits (see the post-commit phase below). Each entry is (block_id,
     // detected refs in that block's content). The block content is written with
@@ -1139,15 +1139,15 @@ pub(super) async fn insert_blocks(
     // empty and the whole phase is a no-op.
     let mut pending_attachments = PendingAttachments::of_page(ctx, parse_output, vault_files);
     let mut parent_stack: Vec<(usize, String)> = vec![(0, page_id.clone())];
-    // #2510 — index-aligned with `parse_output.blocks`: the created ULID of
-    // each block, or `None` for one skipped by the #1918 recoverable-failure
+    // Index-aligned with `parse_output.blocks`: the created ULID of
+    // each block, or `None` for one skipped by the recoverable-failure
     // path. Used by the block-anchor resolution pass after this loop to map
     // an anchor's owning `ParsedBlock` INDEX (`anchor_to_block_index`) to the
     // actual block it became.
     let mut created_block_ids: Vec<Option<String>> = vec![None; parse_output.blocks.len()];
 
     for (block_index, block) in parse_output.blocks.iter().enumerate() {
-        // #662 — chunk-boundary flush. We may only break the import into a
+        // Chunk-boundary flush. We may only break the import into a
         // new transaction at a top-level (depth-0) block: that guarantees
         // the chunk just closed holds whole subtrees (a parent and all its
         // descendants), never a half-written one. Flush when the open
@@ -1180,7 +1180,7 @@ pub(super) async fn insert_blocks(
         };
         counters.blocks_created += 1;
         chunk_blocks += 1;
-        // #2510 — record this ParsedBlock's created ULID by its original
+        // Record this ParsedBlock's created ULID by its original
         // document index, for the block-anchor resolution pass below.
         created_block_ids[block_index] = Some(new_block_id.clone());
         parent_stack.push((block.depth, new_block_id.clone()));
@@ -1188,7 +1188,7 @@ pub(super) async fn insert_blocks(
             ctx.deferred.push(new_block_id.clone());
         }
 
-        // #1925 — record this block's detected attachment refs against its now
+        // Record this block's detected attachment refs against its now
         // committed-pending id. Ingested + rewritten in the post-commit phase.
         let properties = pending_attachments.queue_block(
             &new_block_id,
@@ -1198,7 +1198,7 @@ pub(super) async fn insert_blocks(
             &mut ctx.warnings,
         );
 
-        // #128 — per-block progress tick. Emitted inside the loop so a
+        // Per-block progress tick. Emitted inside the loop so a
         // large file shows forward motion; the rows are not yet committed
         // (the `Complete` event after `commit_and_dispatch` is the
         // durability signal).
@@ -1227,7 +1227,7 @@ pub(super) async fn insert_blocks(
     Ok((created_block_ids, pending_attachments))
 }
 
-/// #128 / #1932 / #1934 — emit the `Complete` progress event, log the collected
+/// Emit the `Complete` progress event, log the collected
 /// diagnostics + completion telemetry, and build the returned [`ImportResult`].
 pub(super) fn finish(
     ctx: ImportCtx<'_>,
@@ -1249,7 +1249,7 @@ pub(super) fn finish(
         deferred,
         ..
     } = ctx;
-    // #128 — `Complete` is emitted only after the final chunk commits, so
+    // `Complete` is emitted only after the final chunk commits, so
     // a consumer can treat it as the "whole import is durable" signal.
     // Mirrors the returned `ImportResult` counts.
     if let Some(sink) = progress {
@@ -1260,7 +1260,7 @@ pub(super) fn finish(
         });
     }
 
-    // #1932: log every collected diagnostic at WARN. Until now
+    // Log every collected diagnostic at WARN. Until now
     // warnings lived only in the returned struct (frontend toast), so once the
     // import dialog was dismissed there was no record that, e.g., blocks were
     // flattened or a property/block-ref was dropped. Logging them makes every
@@ -1274,7 +1274,7 @@ pub(super) fn finish(
         );
     }
 
-    // #1932 / #1934 — completion summary line with the final counts and the
+    // Completion summary line with the final counts and the
     // measured elapsed time, so a completed import is no longer invisible in
     // logs and its duration/size are observable in the field.
     let elapsed_ms = started_at.elapsed().as_millis();

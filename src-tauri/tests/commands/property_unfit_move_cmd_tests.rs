@@ -1,5 +1,5 @@
 //! A key's values that don't fit its definition, moved to another key where
-//! they fit, on the same blocks (#6206).
+//! they fit, on the same blocks.
 
 use super::prelude::*;
 use super::property_unfit_cmd_tests::{

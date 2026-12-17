@@ -47,7 +47,7 @@ async fn disable_op_log_mutation_bypass_conn(
 /// dangling. This raw pair remains for callers (and tests) that need to
 /// drive their own multi-statement bypass window.
 ///
-/// # A raw DELETE must ALSO capture the seq high-water (#3310 / #3998)
+/// # A raw DELETE must ALSO capture the seq high-water
 /// The bracket is not the only obligation a wholesale `op_log` delete
 /// carries. [`prune`] additionally records the pre-delete
 /// per-device `MAX(seq)` into `super::high_water` so the local-append
@@ -103,7 +103,7 @@ pub async fn disable_op_log_mutation_bypass(
 /// after the snapshot read (seq > `max_seq`) are never deleted even if their
 /// `created_at` predates the cutoff. Returns the number of rows deleted.
 ///
-/// # Seq high-water (#3310)
+/// # Seq high-water
 /// Neither bound stops the DELETE from emptying the device: on a vault whose
 /// newest op predates the retention window, the cutoff is newer than every row
 /// and the frontier covers all of them. Before the DELETE this therefore
@@ -129,7 +129,7 @@ pub async fn prune(
     device_id: &str,
     max_seq: i64,
 ) -> Result<u64, AppError> {
-    // #3310: record this device's frontier BEFORE the DELETE. A cutoff newer
+    // Record this device's frontier BEFORE the DELETE. A cutoff newer
     // than every op purges the device to zero rows, after which a `MAX(seq)`
     // allocator would restart it at seq 1. Recording the frontier rather than
     // refusing to delete the newest row keeps compaction's contract intact

@@ -13,7 +13,7 @@ use agaric_core::error::AppError;
 
 /// Total order on grouped-backlink groups: by `page_title` (ascending, with
 /// `None` sorting LAST), then by `page_id`. This is the single source of truth
-/// for both the `group_list.sort_by` calls below AND the #625 cursor resume,
+/// for both the `group_list.sort_by` calls below AND the cursor resume,
 /// so the cursor comparison can never diverge from the on-page ordering.
 fn cmp_group(
     a_title: Option<&str>,
@@ -33,7 +33,7 @@ fn cmp_group(
 /// `group_list`, returning the groups STRICTLY GREATER than the cursor in
 /// [`cmp_group`] order.
 ///
-/// #625 — the old `skip_while(|g| g.page_id != cursor_id).skip(1)` resumed by
+/// The old `skip_while(|g| g.page_id != cursor_id).skip(1)` resumed by
 /// *equality*: if the cursor's source page no longer appeared in the freshly
 /// rebuilt `group_list` (its last backlink was deleted/unlinked between page
 /// requests, or a different FTS truncation window dropped it), `skip_while`
@@ -103,7 +103,7 @@ pub async fn eval_backlink_query_grouped(
     space_id: Option<&str>,
     kind: Option<LinkKind>,
 ) -> Result<GroupedBacklinkResponse, AppError> {
-    // #4551 — the link-kind filter. Bound as the stored column string in
+    // The link-kind filter. Bound as the stored column string in
     // every query below, so `Some` narrows to one shape and `None` is the
     // no-op the `? IS NULL` arm answers.
     let kind: Option<&'static str> = kind.map(LinkKind::as_str);
@@ -117,7 +117,7 @@ pub async fn eval_backlink_query_grouped(
     //    as the target as self-references because the UI never shows
     //    "your own page" as a source group.
     //
-    // #2201 item 1b: the grouped counts (`total_count` / `filtered_count`)
+    // The grouped counts (`total_count` / `filtered_count`)
     // are page-invariant — the "N references" header shows the FIRST page's
     // total, and the FE keeps that value across load-more (it no longer
     // overwrites `totalCount` on append; see `LinkedReferences.tsx`). So only
@@ -141,7 +141,7 @@ pub async fn eval_backlink_query_grouped(
     }
 
     // 2. Compile filters (if any) into a single correlated SQL WHERE
-    //    fragment (#2195) — the SAME `compile_backlink_filter` pushdown the
+    //    fragment — the SAME `compile_backlink_filter` pushdown the
     //    flat path uses, replacing the old whole-vault Rust materialisation.
     //    The fragment is correlated on the outer source-block alias `b`
     //    (which every grouped query below joins as `blocks b ON b.id =
@@ -154,7 +154,7 @@ pub async fn eval_backlink_query_grouped(
         compile_backlink_filters(pool, filters.as_deref()).await?;
     let filter = compiled_filter.as_ref();
 
-    // #2042 — the OLD path materialised the ENTIRE post-filter source-id
+    // The OLD path materialised the ENTIRE post-filter source-id
     // set into a Rust `FxHashSet`, resolved root pages for ALL of them,
     // bucketed + sorted the FULL group list, then cursor-sliced to ONE
     // page. So every page request reloaded all (e.g. 50k) ids regardless
@@ -176,7 +176,7 @@ pub async fn eval_backlink_query_grouped(
     //     bl.source_id` everywhere (count + member fetch) for parity with
     //     the old set semantics and defensive safety. With no filter this
     //     equals `total_count`; we still run the query for simplicity.
-    // dynamic-sql (#2195): the compiled filter fragment (`compiled_filter`)
+    // dynamic-sql: the compiled filter fragment (`compiled_filter`)
     // is spliced inline with bare `?` placeholders; every user value
     // (block_id, space_id, and the fragment binds) is applied via `.bind()`
     // in declaration order so the positional binds interleave correctly —
@@ -192,7 +192,7 @@ pub async fn eval_backlink_query_grouped(
         None => String::new(),
     };
 
-    // #2201: skip the `filtered_count` COUNT round-trip entirely when there
+    // Skip the `filtered_count` COUNT round-trip entirely when there
     // is NO filter. With `compiled_filter == None` this query carries EXACTLY
     // the base predicates the `total_count` query used (target match,
     // self-exclusion, `deleted_at`, orphan/self-page exclusion, space scope)
@@ -203,7 +203,7 @@ pub async fn eval_backlink_query_grouped(
     // counts are provably identical. Reuse `total_count` and save the query.
     // Only a present filter (which narrows the set) needs the extra COUNT.
     //
-    // #2201 item 1b: also gate this COUNT on the FIRST page only. On a later
+    // Also gate this COUNT on the FIRST page only. On a later
     // page `is_first_page` is false, so we skip the round-trip entirely and
     // report `filtered_count: 0` (the FE ignores it on append). On the first
     // page the existing behaviour is preserved: no filter reuses `total_count`
@@ -239,7 +239,7 @@ pub async fn eval_backlink_query_grouped(
     let groups = sorted_capped_groups(pool, &visible_groups, &member_rows, sort).await?;
 
     // Build cursor from the last VISIBLE group's (page_title, page_id) if
-    // has_more. #625 — the cursor carries the sort key (title + id) so the
+    // has_more. The cursor carries the sort key (title + id) so the
     // next page resumes via the keyset filter in (b), surviving a vanished
     // group by construction (the keyset resumes at the next-greater group).
     let next_cursor = if has_more {
@@ -357,8 +357,8 @@ struct GroupPage {
     has_more: bool,
 }
 
-/// Groups STRICTLY GREATER than the cursor in [`cmp_group`] order (#625).
-/// Bare `?` placeholders in appearance order (#2195): cursor_title,
+/// Groups STRICTLY GREATER than the cursor in [`cmp_group`] order.
+/// Bare `?` placeholders in appearance order: cursor_title,
 /// cursor_title, cursor_title, cursor_title, cursor_pid,
 /// cursor_title, cursor_pid.
 const GROUP_KEYSET_CLAUSE: &str = " AND ( \
@@ -387,13 +387,13 @@ async fn fetch_group_page(
     //     detects `has_more`). Predicates are identical to (a) PLUS the
     //     keyset filter.
     //
-    //     Target ordering — MUST match `cmp_group` exactly (the #625 cursor
+    //     Target ordering — MUST match `cmp_group` exactly (the cursor
     //     contract): `page_title` ASC with NULL LAST, then `page_id` ASC,
     //     i.e. `ORDER BY (p.content IS NULL) ASC, p.content ASC, b.page_id
     //     ASC`. `(p.content IS NULL) ASC` sorts non-null titles (0) before
     //     null titles (1), mirroring `cmp_group`'s `Some < None`.
     //
-    //     Keyset filter (#625) — only spliced when a cursor is present. The
+    //     Keyset filter — only spliced when a cursor is present. The
     //     cursor stashes the group's `page_title` in the `deleted_at` slot
     //     and the `page_id` in the `id` slot (see `Cursor::for_group`). We
     //     emit groups STRICTLY GREATER than the cursor in the target order.
@@ -438,7 +438,7 @@ async fn fetch_group_page(
          ORDER BY (p.content IS NULL) ASC, p.content ASC, b.page_id ASC \
          LIMIT ?"
     );
-    // dynamic-sql (#2195): bare `?` placeholders bound left-to-right so the
+    // dynamic-sql: bare `?` placeholders bound left-to-right so the
     // compiled filter fragment's binds interleave between the kind clause
     // and the keyset clause. Order: block_id ×3, space_id ×2, kind ×2,
     // fragment binds, cursor binds (only when a cursor is present), then the
@@ -500,7 +500,7 @@ async fn fetch_group_members(
     //     this fetch only materialises the member slice we will cap.
     let visible_pids: Vec<&str> = visible_groups.iter().map(|g| g.page_id.as_str()).collect();
     let visible_pids_json = serde_json::to_string(&visible_pids)?;
-    // dynamic-sql (#2195): bare `?` placeholders bound left-to-right — the
+    // dynamic-sql: bare `?` placeholders bound left-to-right — the
     // compiled filter fragment's binds interleave between the kind clause
     // and the visible-page-id membership clause. Order: block_id ×3,
     // space_id ×2, kind ×2, fragment binds, then the visible-pids JSON array.
@@ -586,7 +586,7 @@ async fn sorted_capped_groups(
 
     // Build each visible group's sorted, capped id list in the SAME order
     // as the keyset page (b). `truncated` comes from the TRUE `cnt` (b), so
-    // the badge stays accurate (#380) even though the cap bounds the
+    // the badge stays accurate even though the cap bounds the
     // materialised slice to `MAX_BLOCKS_PER_GROUP`.
     let mut capped_groups: Vec<CappedGroup<'_>> = Vec::with_capacity(visible_groups.len());
     for g in visible_groups {
@@ -721,7 +721,7 @@ pub async fn eval_unlinked_references(
 
     // 6. Apply filters (AND semantics at top level) — mirrors
     //    eval_backlink_query_grouped step #2. Filters compile to a single
-    //    correlated SQL fragment (#2195) via `compile_backlink_filters` (the
+    //    correlated SQL fragment via `compile_backlink_filters` (the
     //    SAME pushdown the flat path uses) instead of resolving each leaf to
     //    a whole-vault Rust set. The fragment is correlated on `b`; we
     //    intersect it with the FTS match set by embedding `matching_ids` as
@@ -741,7 +741,7 @@ pub async fn eval_unlinked_references(
     let (group_list, filtered_count) =
         group_unlinked_matches(&filtered_matching, &root_map, page_id);
 
-    // 8. Apply cursor pagination on groups. #625 — resume by sort-order
+    // 8. Apply cursor pagination on groups. Resume by sort-order
     //    comparison (next-greater group), NOT by equality on the cursor's
     //    page_id, so a vanished cursor group does not terminate pagination.
     let groups_after_cursor = groups_after_cursor(&group_list, page.after.as_ref());
@@ -769,7 +769,7 @@ pub async fn eval_unlinked_references(
     let groups = sorted_capped_unlinked_groups(pool, &actual_groups, sort).await?;
 
     // 13. Build cursor from last group's (page_title, page_id) if has_more.
-    //     #625 — carry the sort key so the next page resumes via `cmp_group`
+    //     Carry the sort key so the next page resumes via `cmp_group`
     //     comparison, surviving a vanished group.
     let next_cursor = if has_more {
         let last = actual_groups.last().expect("has_more implies non-empty");
@@ -1080,7 +1080,7 @@ async fn sorted_capped_unlinked_groups(
     // 9. Sort all block IDs across groups by the user-specified sort, then
     //    distribute. Mirrors eval_backlink_query_grouped step #7 — default
     //    to Created Asc (ULID order). The expensive
-    //    `fetch_block_rows_by_ids` runs AFTER the per-group cap (#380).
+    //    `fetch_block_rows_by_ids` runs AFTER the per-group cap.
     let sort = sort.unwrap_or(BacklinkSort::Created { dir: SortDir::Asc });
     let all_block_ids_set: FxHashSet<String> = actual_groups
         .iter()
@@ -1096,7 +1096,7 @@ async fn sorted_capped_unlinked_groups(
         .collect();
 
     // 10. Build each group's sorted, capped id list FIRST, recording
-    //     truncation (#380). `filtered_count` (step #7) reflects the
+    //     truncation. `filtered_count` (step #7) reflects the
     //     untruncated sizes, so the badge stays accurate; only the
     //     materialised slice is bounded to `MAX_BLOCKS_PER_GROUP`.
     let mut capped_groups: Vec<CappedGroup<'_>> = Vec::with_capacity(actual_groups.len());

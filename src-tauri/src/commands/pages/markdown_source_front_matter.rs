@@ -1,4 +1,4 @@
-//! The page's own properties in its source buffer (#5160 S8): the YAML front
+//! The page's own properties in its source buffer: the YAML front
 //! matter the buffer opens with, the export's form, or Logseq's `key:: value`
 //! lines above its first bullet. A save writes what they changed from the
 //! source the edit started from, as the property drawer, the alias list and
@@ -9,7 +9,7 @@ use crate::commands::tags::remove_tag_in_tx;
 
 /// A page's properties, aliases and tags as its front matter writes them,
 /// each property under the key it is written as, a YAML list's value its
-/// items' text ([`frontmatter_values`], #6741).
+/// items' text ([`frontmatter_values`]).
 #[derive(Clone, Default)]
 pub(super) struct FrontMatter {
     properties: Vec<(String, String)>,

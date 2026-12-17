@@ -104,7 +104,7 @@ pub async fn build_recurrence_sibling_in_tx(
     // Both are `Err(AppError::Validation)` and propagate via `?` here so
     // The IMMEDIATE tx rolls back cleanly — same shape as the
     // `set_property_in_tx` propagation below, no half-formed sibling.
-    // #679: each completion shifts the block's CURRENT date forward by
+    // Each completion shifts the block's CURRENT date forward by
     // one interval and writes it back, so the next recurrence step uses
     // this freshly-shifted date as its base. For `monthly` rules this
     // makes the month-end clamp intentionally sticky: once Jan-31 clamps
@@ -288,9 +288,8 @@ async fn create_recurrence_sibling(
     // All writes below happen in the same IMMEDIATE tx the caller opened.
     let mut op_records: Vec<op_log::OpRecord> = Vec::new();
 
-    // (#400): append the next occurrence after the last living sibling.
-    // The pre-#400 code computed `MAX(position) + 1` to avoid collisions; with
-    // the fractional-index scheme a bare append (`index = None`) is the engine's
+    // Append the next occurrence after the last living sibling. Under the
+    // fractional-index scheme a bare append (`index = None`) is the engine's
     // "after last sibling" placement and carries no collision/overflow concern.
     let new_index = None;
 
@@ -303,7 +302,7 @@ async fn create_recurrence_sibling(
         original.content.unwrap_or_default(),
         original.parent_id.clone().map(BlockId::into_string),
         new_index,
-        // #2849 PR2: recurrence siblings mint server ids.
+        // Recurrence siblings mint server ids.
         None,
     )
     .await?;
@@ -407,7 +406,7 @@ async fn copy_shifted_dates(
     // tracing::warn!-logged the error and continued, hiding partial
     // failures (e.g. a date validation rejection) behind a log line.
     //
-    // #1547: the post-shift `is_valid_iso_date` guard used to `warn!` and
+    // The post-shift `is_valid_iso_date` guard used to `warn!` and
     // *skip* the property write while still committing the sibling. The
     // shifted date should always be a valid `YYYY-MM-DD` (it comes from
     // `chrono::NaiveDate::format` with the year clamped to the calendar
@@ -590,7 +589,7 @@ async fn copy_repeat_counter(
     Ok(())
 }
 
-/// #1547: write a shifted `due_date` / `scheduled_date` onto the recurrence
+/// Write a shifted `due_date` / `scheduled_date` onto the recurrence
 /// sibling, propagating `AppError::Validation` if the shifted value somehow
 /// fails post-shift ISO validation.
 ///
@@ -599,7 +598,7 @@ async fn copy_repeat_counter(
 /// the calendar guard rail in `shift_date`. The validation here is therefore
 /// defensive. But it must NOT silently skip on failure: the source block's
 /// own date has already advanced and the sibling is about to commit, so a
-/// skipped write leaves a *dateless* sibling committed (the #1547 bug). By
+/// skipped write leaves a *dateless* sibling committed (the bug). By
 /// returning `Err(AppError::Validation)` we let the `?` at the call site roll
 /// Back the IMMEDIATE tx, matching the contract for the other property
 /// writes in this flow.

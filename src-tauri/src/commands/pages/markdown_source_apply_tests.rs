@@ -1,5 +1,5 @@
-//! `apply_page_source` over generated pages on a real pool (#5140): saving a
-//! page's own Document buffer by its line ids writes nothing (#5691), and
+//! `apply_page_source` over generated pages on a real pool: saving a
+//! page's own Document buffer by its line ids writes nothing, and
 //! saving its blocks rearranged lands exactly that tree with the fewest moves. The pages come
 //! from the render proptests' generator ([`arb_forest`]).
 
@@ -137,7 +137,7 @@ async fn write_metadata(pool: &SqlitePool, ids: &[String], forest: &[BlockSpec])
     }
 }
 
-/// A page's front matter (#5363): its aliases, whether it carries the
+/// A page's front matter: its aliases, whether it carries the
 /// fixture's tag, and its own properties.
 #[derive(Debug, Clone)]
 struct FrontSpec {
@@ -152,7 +152,7 @@ impl FrontSpec {
     }
 }
 
-/// A page property's value: a block property's, but with no `\r` (#6325).
+/// A page property's value: a block property's, but with no `\r`.
 fn arb_front_value() -> impl Strategy<Value = (String, bool)> {
     arb_property_value().prop_filter("no carriage return", |(value, _)| !value.contains('\r'))
 }
@@ -398,7 +398,7 @@ proptest! {
 
     /// #5691 G1 — the page's own Document buffer, saved by its line ids, writes
     /// nothing, a task whose list style the buffer hides among the blocks
-    /// the generator writes, under the page's front matter (#5363).
+    /// the generator writes, under the page's front matter.
     #[test]
     fn saving_a_pages_own_document_by_its_line_ids_writes_nothing(
         (forest, front) in (arb_forest(), arb_front())
@@ -692,7 +692,7 @@ fn a_save_normalizes_only_the_blocks_it_writes() {
     });
 }
 
-/// #6751 — a save reads an Obsidian comment typed as a block as import and
+/// A save reads an Obsidian comment typed as a block as import and
 /// paste do: a `comment` callout of its text.
 #[test]
 fn a_save_reads_a_comment_block_as_a_comment_callout() {
@@ -724,7 +724,7 @@ fn a_save_reads_a_comment_block_as_a_comment_callout() {
     });
 }
 
-/// #6277 D2 — Tasks signifiers typed at the end of a task's line are saved as
+/// Tasks signifiers typed at the end of a task's line are saved as
 /// the fields a typed task keeps: its dates, priority and rule, and a done
 /// task's `completed_at`, the `✅` date and not the day of the save. One that
 /// cannot be read stays in the text, with a warning.
@@ -817,7 +817,7 @@ fn tasks_signifiers_typed_on_a_task_line_save_as_its_fields() {
     });
 }
 
-/// #6277 D3 — a task whose stored text ends in a Tasks signifier is written
+/// A task whose stored text ends in a Tasks signifier is written
 /// with it escaped, so a save that edits the block keeps the signifier as its
 /// text and reads no field from it.
 #[test]
@@ -852,7 +852,7 @@ fn a_tasks_own_signifier_text_survives_an_edit_of_its_block() {
     });
 }
 
-/// #6277 D3 — a done task's `✅` is its done date, which only the task state
+/// A done task's `✅` is its done date, which only the task state
 /// writes and clears: taking it off a done task's line keeps the date, and
 /// unticking the task clears it once.
 #[test]
@@ -945,7 +945,7 @@ fn a_ticked_repeat_with_no_date_makes_no_occurrence_and_warns() {
     });
 }
 
-/// #6033 — Obsidian's older singular front matter keys: a buffer's `alias:`
+/// Obsidian's older singular front matter keys: a buffer's `alias:`
 /// is the page's alias and its `tag:` the page's tag, not text properties.
 #[test]
 fn a_buffers_yaml_alias_and_tag_are_the_pages_aliases_and_tags() {
@@ -1033,7 +1033,7 @@ fn a_save_reads_note_embeds_only_in_the_blocks_it_writes() {
     });
 }
 
-/// #6325 — a page property holding a carriage return, alone, in a CRLF line or
+/// A page property holding a carriage return, alone, in a CRLF line or
 /// beside a literal `\r` in a quoted value, keeps one buffer line per `\n`, and
 /// the page's own buffer saved by its line ids writes nothing.
 #[test]
@@ -1089,7 +1089,7 @@ fn a_page_property_with_a_carriage_return_saves_by_its_line_ids() {
     });
 }
 
-/// #6277 F2 — a buffer holding block refs, written as Obsidian block links,
+/// A buffer holding block refs, written as Obsidian block links,
 /// `[[#^id]]` to a block of the page and `[[Title#^id]]` to another page's,
 /// and a block embed of each as Obsidian's, saves as nothing; edited, each
 /// link and embed saves as the ref or embed it was written from.

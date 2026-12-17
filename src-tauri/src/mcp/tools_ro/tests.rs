@@ -560,7 +560,7 @@ async fn search_malformed_ids_error_rather_than_empty() {
         "empty space_id must surface as AppError::Ulid, got {err:?}"
     );
 
-    // #3301 — `parent_id`: only `normalize_ulid_arg`-ed before the fix, so a
+    // `parent_id`: only `normalize_ulid_arg`-ed before the fix, so a
     // non-ULID bound a string that matched nothing. Since #5397 it names a
     // page, and no page has that name.
     let err = tools
@@ -580,7 +580,7 @@ async fn search_malformed_ids_error_rather_than_empty() {
         "malformed parent_id must surface as Validation, got {err:?}"
     );
 
-    // #3301 — `tag_ids`: a truncated (25-char) tag ULID, the realistic
+    // `tag_ids`: a truncated (25-char) tag ULID, the realistic
     // copy/paste slip. An agent would conclude no block carries that tag.
     let err = tools
         .call_tool(
@@ -763,7 +763,7 @@ async fn search_truncates_long_content() {
     );
 }
 
-/// P4 (#346) — the MCP `search` path truncates `content` at the DB
+/// P4 — the MCP `search` path truncates `content` at the DB
 /// (`search_blocks_inner(.., Some(SEARCH_SNIPPET_CAP))`), while the FE/IPC
 /// path (`search_blocks_inner(.., None)`) returns the FULL block content.
 /// This pins the path-dependent contract: the same block yields a
@@ -1263,7 +1263,7 @@ async fn list_backlinks_happy_path() {
     );
 }
 
-/// #3301 — `list_backlinks` waved `block_id` through `normalize_ulid_arg`,
+/// `list_backlinks` waved `block_id` through `normalize_ulid_arg`,
 /// and `list_backlinks_grouped_inner` rejects only an EMPTY id, so a
 /// malformed one bound a string that matched nothing and came back as an
 /// empty grouped response: an agent reads "this block has no backlinks"
@@ -1419,7 +1419,7 @@ async fn list_tags_rejects_unknown_field() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_property_defs_happy_path() {
     // A space lists the built-in property definitions and its own rows (the
-    // defaults a new space starts with, #5841). The exact wire shape is
+    // defaults a new space starts with). The exact wire shape is
     // snapshot-locked by
     // `tool_response_list_property_defs.snap`; this test just pins
     // (a) a stable subset of must-be-present keys (the four reserved
@@ -1460,7 +1460,7 @@ async fn list_property_defs_happy_path() {
         );
     }
 
-    // (b) Cross-check against the live DB and the built-ins (#5841) so this
+    // (b) Cross-check against the live DB and the built-ins so this
     //     test detects drift in either direction without requiring a
     //     hand-edited count constant.
     let live_count: i64 = sqlx::query_scalar!(
@@ -1498,7 +1498,7 @@ async fn list_property_defs_rejects_unknown_field() {
     assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
 }
 
-/// #5841 — definitions are per space, so the space is required, and a
+/// Definitions are per space, so the space is required, and a
 /// malformed one is refused rather than listing nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_property_defs_requires_a_well_formed_space_id_5841() {
@@ -1522,7 +1522,7 @@ async fn list_property_defs_requires_a_well_formed_space_id_5841() {
     assert!(matches!(malformed, AppError::Ulid(_)), "got {malformed:?}");
 }
 
-/// #5841 — each space lists its own definitions: a key declared in one space
+/// Each space lists its own definitions: a key declared in one space
 /// is absent from another's listing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_property_defs_lists_only_the_given_spaces_rows_5841() {
@@ -1593,7 +1593,7 @@ async fn get_agenda_happy_path() {
     assert!(result["next_cursor"].is_null());
 }
 
-/// #5393 — `get_agenda` returns dated blocks as well as projected repeats.
+/// `get_agenda` returns dated blocks as well as projected repeats.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_agenda_returns_dated_and_projected_rows() {
     let (tools, _mat, _dir) = mk_tools().await;
@@ -1701,7 +1701,7 @@ async fn insert_spaced_block(
     .unwrap();
 }
 
-/// #5415 — `list_backlinks` takes a required `space_id`: without it the call
+/// `list_backlinks` takes a required `space_id`: without it the call
 /// is refused rather than answered across every space, and with it only the
 /// named space's sources come back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1758,7 +1758,7 @@ async fn list_backlinks_requires_space_id_and_returns_only_that_space() {
     }
 }
 
-/// #5415 — `get_agenda` takes a required `space_id`: without it the call is
+/// `get_agenda` takes a required `space_id`: without it the call is
 /// refused rather than answered across every space, and with it only the
 /// named space's dated blocks come back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1815,7 +1815,7 @@ async fn get_agenda_requires_space_id_and_returns_only_that_space() {
 async fn journal_for_date_happy_path_creates_page() {
     let (tools, mat, _dir) = mk_tools().await;
     let space = mk_space(&tools.pool, "Personal").await;
-    // #2719: the create carve-out is bounded to today ± 12 months, so use
+    // The create carve-out is bounded to today ± 12 months, so use
     // today's date (trivially in-window) rather than a hardcoded literal
     // that drifts out of the window as the wall clock advances.
     let date = chrono::Local::now()
@@ -1850,7 +1850,7 @@ async fn journal_for_date_happy_path_creates_page() {
     );
 }
 
-/// #5314 — a page `journal_for_date` creates must reach open views, as every
+/// A page `journal_for_date` creates must reach open views, as every
 /// RW tool's write does; a plain lookup emits nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn journal_for_date_emits_blocks_changed_only_when_it_creates_5314() {
@@ -1876,7 +1876,7 @@ async fn journal_for_date_emits_blocks_changed_only_when_it_creates_5314() {
 
     let page_id = created["id"].as_str().expect("id present").to_string();
     assert_eq!(emitter.blocks_changed(), vec![vec![page_id]]);
-    // #6541 — the create appended this device's ops.
+    // The create appended this device's ops.
     assert_eq!(emitter.local_ops_appended(), vec![true]);
 }
 
@@ -1916,7 +1916,7 @@ async fn journal_for_date_invalid_date_validation() {
 }
 
 // -------------------------------------------------------------------
-// #633 — list_spaces
+// List_spaces
 // -------------------------------------------------------------------
 
 /// #633 happy path: the seeded Personal + Work spaces surface as
@@ -1965,7 +1965,7 @@ async fn list_spaces_happy_path_returns_spaces_with_default_flag() {
     // list_spaces must be directly usable as the `space_id` argument
     // of a space-requiring tool.
     let space_id = personal["id"].as_str().unwrap().to_string();
-    // #2719: use an in-window date (today) so the create carve-out fires.
+    // Use an in-window date (today) so the create carve-out fires.
     let date = chrono::Local::now()
         .date_naive()
         .format("%Y-%m-%d")
@@ -1993,7 +1993,7 @@ async fn list_spaces_rejects_unknown_field() {
     assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
 }
 
-/// #633: a soft-deleted space block keeps its registry row (0089
+/// A soft-deleted space block keeps its registry row (0089
 /// semantics) but must NOT surface from list_spaces — liveness is the
 /// standard `blocks.deleted_at IS NULL` predicate.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2039,7 +2039,7 @@ async fn snapshot_list_spaces_response_shape() {
 }
 
 // -------------------------------------------------------------------
-// #694 — journal_for_date normalises space_id at the boundary
+// Journal_for_date normalises space_id at the boundary
 // -------------------------------------------------------------------
 
 /// #694 / sibling of `get_block_accepts_lowercase_ulid`:
@@ -2055,7 +2055,7 @@ async fn journal_for_date_accepts_lowercase_space_id_694() {
     let lower = space.to_lowercase();
     assert_ne!(lower, space, "fixture space ULID must not be all-lowercase");
 
-    // #2719: use an in-window date (today) so the create carve-out fires.
+    // Use an in-window date (today) so the create carve-out fires.
     let date = chrono::Local::now()
         .date_naive()
         .format("%Y-%m-%d")
@@ -2089,10 +2089,10 @@ async fn journal_for_date_accepts_lowercase_space_id_694() {
 }
 
 // -------------------------------------------------------------------
-// #699 — search filter-term budget
+// Search filter-term budget
 // -------------------------------------------------------------------
 
-/// #699: a `tag_ids` list larger than the SQLite bind-parameter limit
+/// A `tag_ids` list larger than the SQLite bind-parameter limit
 /// (`MAX_SQL_PARAMS` = SEARCH_FILTER_TERMS_CAP) is rejected at the
 /// boundary with an actionable Validation error instead of surfacing
 /// as an opaque internal error from the doomed SQL statement.
@@ -2125,7 +2125,7 @@ async fn search_rejects_oversized_tag_ids_vector_699() {
     }
 }
 
-/// #699: filter vectors count against the same combined
+/// Filter vectors count against the same combined
 /// budget — two half-budget vectors together overflow it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn search_rejects_oversized_combined_filter_vectors_699() {
@@ -2189,14 +2189,14 @@ async fn search_accepts_in_budget_filter_vectors_699() {
 }
 
 // -------------------------------------------------------------------
-// #1607 — per-term and aggregate byte caps on search terms
+// Per-term and aggregate byte caps on search terms
 //
-// The #699 count cap bounds how *many* terms arrive but not how *large*
+// The count cap bounds how *many* terms arrive but not how *large*
 // each is. These cover the byte-size guard that rejects multi-megabyte
 // term strings before they reach glob / regex / SQL.
 // -------------------------------------------------------------------
 
-/// #1607: a single `query` string larger than `SEARCH_TERM_BYTES_CAP`
+/// A single `query` string larger than `SEARCH_TERM_BYTES_CAP`
 /// is rejected at the boundary with an actionable Validation error
 /// naming the offending dimension.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2223,7 +2223,7 @@ async fn search_rejects_oversized_query_string_1607() {
     }
 }
 
-/// #1607: an oversized page glob is rejected (the glob vectors flow
+/// An oversized page glob is rejected (the glob vectors flow
 /// straight into glob matching, so they need the same per-term guard).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn search_rejects_oversized_page_glob_1607() {
@@ -2247,7 +2247,7 @@ async fn search_rejects_oversized_page_glob_1607() {
     );
 }
 
-/// #1607: an oversized property-filter value is rejected (property
+/// An oversized property-filter value is rejected (property
 /// values are matched against `block_properties.value_text`).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn search_rejects_oversized_property_value_1607() {
@@ -2274,7 +2274,7 @@ async fn search_rejects_oversized_property_value_1607() {
 /// #1607 (review): the state/priority/block-type filter strings are NOT
 /// enum-validated — `prepare_metadata_with_today` binds them verbatim
 /// into the `IN (…)` predicate — so a single multi-MB `state_filter`
-/// entry (one term, under the #699 count cap) must still trip the
+/// entry (one term, under the count cap) must still trip the
 /// per-term byte guard.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn search_rejects_oversized_state_filter_1607() {
@@ -2322,7 +2322,7 @@ async fn search_rejects_oversized_block_type_filter_1607() {
     );
 }
 
-/// #1607: many individually-in-cap strings whose combined size exceeds
+/// Many individually-in-cap strings whose combined size exceeds
 /// `SEARCH_TERM_TOTAL_BYTES_CAP` are rejected by the aggregate guard,
 /// even though no single string trips the per-term cap.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3043,7 +3043,7 @@ async fn snapshot_list_pages_response_shape() {
         "page".into(),
         "Alpha".into(),
         None,
-        // #400: 0-based slot 0 ⇒ first page ⇒ dense `position` 1.
+        // 0-based slot 0 ⇒ first page ⇒ dense `position` 1.
         Some(0),
     )
     .await
@@ -3076,7 +3076,7 @@ async fn snapshot_get_page_response_shape() {
         "page".into(),
         "Root".into(),
         None,
-        // #400: 0-based slot 0 ⇒ first root page ⇒ dense `position` 1.
+        // 0-based slot 0 ⇒ first root page ⇒ dense `position` 1.
         Some(0),
     )
     .await
@@ -3088,7 +3088,7 @@ async fn snapshot_get_page_response_shape() {
         "content".into(),
         "child".into(),
         Some(page.id.clone()),
-        // #400: 0-based slot 0 ⇒ sole first child ⇒ dense `position` 1.
+        // 0-based slot 0 ⇒ sole first child ⇒ dense `position` 1.
         Some(0),
     )
     .await
@@ -3126,7 +3126,7 @@ async fn snapshot_search_response_shape() {
         "content".into(),
         "findme please".into(),
         None,
-        // #400: 0-based slot 0 ⇒ sole first child ⇒ dense `position` 1.
+        // 0-based slot 0 ⇒ sole first child ⇒ dense `position` 1.
         Some(0),
     )
     .await
@@ -3158,7 +3158,7 @@ async fn snapshot_get_block_response_shape() {
         "content".into(),
         "text".into(),
         None,
-        // #400: `index` is now a 0-based sibling slot; slot 0 ⇒ sole first
+        // `index` is now a 0-based sibling slot; slot 0 ⇒ sole first
         // child ⇒ dense 1-based `position` 1.
         Some(0),
     )
@@ -3259,7 +3259,7 @@ async fn snapshot_get_agenda_response_shape() {
         "content".into(),
         "recurring".into(),
         None,
-        // #400: 0-based slot 0 ⇒ sole first child ⇒ dense `position` 1.
+        // 0-based slot 0 ⇒ sole first child ⇒ dense `position` 1.
         Some(0),
     )
     .await
@@ -3319,7 +3319,7 @@ async fn snapshot_get_agenda_response_shape() {
 async fn snapshot_journal_for_date_response_shape() {
     let (tools, _mat, _dir) = mk_tools().await;
     let space = mk_space(&tools.pool, "Personal").await;
-    // #2719: the create carve-out is bounded to today ± 12 months, so drive
+    // The create carve-out is bounded to today ± 12 months, so drive
     // the snapshot with today's date and redact the (now wall-clock-derived)
     // `content` so the pinned wire shape stays stable across runs.
     let date = chrono::Local::now()
@@ -3378,7 +3378,7 @@ async fn list_pages_does_not_populate_last_append() {
 }
 
 // -------------------------------------------------------------------
-// #5377 — `get_block` / `get_page` carry properties, tags and aliases
+// `get_block` / `get_page` carry properties, tags and aliases
 // -------------------------------------------------------------------
 
 /// A page marked `template:: true`, with an alias and a tag, shows all three
@@ -3532,10 +3532,10 @@ async fn get_block_without_properties_tags_or_aliases_returns_empty_arrays_5377(
 }
 
 // -------------------------------------------------------------------
-// #5375 — `get_page_markdown`
+// `get_page_markdown`
 // -------------------------------------------------------------------
 
-/// The page as an agent reads it (#6277 E4): its title as a field, then the
+/// The page as an agent reads it: its title as a field, then the
 /// buffer, the front matter, a link as the linked page's title, which reads
 /// back to it, and the block's `^ID`. The id is accepted in lower case and
 /// echoed canonical, and the activity summary has the id prefix and the line
@@ -3671,7 +3671,7 @@ async fn get_page_markdown_on_a_content_block_is_validation_5375() {
 }
 
 // -------------------------------------------------------------------
-// page_history / block_history (#5400)
+// page_history / block_history
 // -------------------------------------------------------------------
 
 async fn mk_page_in(tools: &ReadOnlyTools, mat: &Materializer, space: &str) -> String {
@@ -3910,7 +3910,7 @@ async fn block_history_refuses_a_block_in_another_space_5400() {
 }
 
 // -------------------------------------------------------------------
-// get_journal / list_journal (#5396)
+// get_journal / list_journal
 // -------------------------------------------------------------------
 
 fn day(s: &str) -> chrono::NaiveDate {
@@ -4098,7 +4098,7 @@ async fn list_journal_pages_every_day_once_across_cursors_5396() {
 }
 
 // -------------------------------------------------------------------
-// list_trash (#5399)
+// list_trash
 // -------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4168,7 +4168,7 @@ async fn list_trash_refuses_a_space_id_that_is_not_a_ulid_5399() {
 }
 
 // -------------------------------------------------------------------
-// Names in place of ids (#5397)
+// Names in place of ids
 // -------------------------------------------------------------------
 
 async fn mk_named(
@@ -4259,14 +4259,13 @@ async fn resolve_matches_a_title_in_any_case_an_alias_and_a_tag_5397() {
     assert_eq!(result[3]["name"], " Work ", "each answer echoes its name");
 }
 
-/// A name pages share answers the lowest id, as a pasted `[[Name]]` links it
-/// (#6278).
+/// A name pages share answers the lowest id, as a pasted `[[Name]]` links it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn resolve_answers_a_shared_name_with_its_lowest_id_6278() {
     let (tools, mat, _dir) = mk_tools().await;
     let space = mk_space(&tools.pool, "S").await;
     let a = mk_named(&tools, &mat, &space, "page", "Dup").await;
-    // A create of `DUP` resolves to `Dup` (#6278): the tie sync or old data
+    // A create of `DUP` resolves to `Dup`: the tie sync or old data
     // leaves is seeded below the name check.
     let b = create_block_inner(
         &tools.pool,
@@ -4390,7 +4389,7 @@ async fn search_takes_a_parent_page_and_tags_by_name_5397() {
 }
 
 // -------------------------------------------------------------------
-// #5415 — `list_pages`, `get_page`, `get_page_markdown`, `get_block`
+// `list_pages`, `get_page`, `get_page_markdown`, `get_block`
 // read one space
 // -------------------------------------------------------------------
 
@@ -4547,7 +4546,7 @@ async fn get_block_refuses_a_block_in_another_space_5415() {
 }
 
 // -------------------------------------------------------------------
-// query (#5398)
+// query
 // -------------------------------------------------------------------
 
 /// A block created in 2016 (its ULID's time) with no op, so it was last
@@ -4948,7 +4947,7 @@ async fn query_rejects_a_limit_out_of_range_5398() {
 }
 
 // -------------------------------------------------------------------
-// #5402 — byte caps: a large read stops early and continues from a cursor
+// Byte caps: a large read stops early and continues from a cursor
 // -------------------------------------------------------------------
 
 /// More content than one response carries, alone.
@@ -5227,7 +5226,7 @@ async fn mk_list_page(tools: &ReadOnlyTools, mat: &Materializer) -> (String, Vec
 }
 
 /// A bulleted block reads as a `- ` item and the plain block under it as a
-/// `+ ` item, each with its `^ID`, as append_markdown reads them (#6190).
+/// `+ ` item, each with its `^ID`, as append_markdown reads them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_page_markdown_writes_list_blocks_as_append_markdown_reads_them_6190() {
     let (tools, mat, _dir) = mk_tools().await;
@@ -5304,7 +5303,7 @@ async fn get_page_markdown_stretches_cut_mid_list_are_the_uncut_page_6190() {
 }
 
 // -------------------------------------------------------------------
-// #5398 / #5401 — search fixes, compact rows, list_pages on the metadata
+// Search fixes, compact rows, list_pages on the metadata
 // backend
 // -------------------------------------------------------------------
 
@@ -5440,7 +5439,7 @@ async fn search_tag_matches_attached_inline_and_inherited_tags_5398() {
     }
 
     // The app's search sets the mode over IPC ("Search everything under
-    // #tag", #5679); without it, `tagIds` matches attached tags only.
+    // #tag"); without it, `tagIds` matches attached tags only.
     let app_search = |widen: Option<bool>| {
         let mut filter = json!({
             "scope": SearchScope::Spaces(vec![SpaceId::from_trusted(&space)]),
@@ -5668,7 +5667,7 @@ async fn list_pages_sorts_and_filters_across_a_cursor_5401() {
 }
 
 // -------------------------------------------------------------------
-// list_attachments, and attachment entries on get_block / get_page (#5410)
+// list_attachments, and attachment entries on get_block / get_page
 // -------------------------------------------------------------------
 
 /// Attach `bytes` to `block` as the app does, under the registry's
@@ -6024,7 +6023,7 @@ async fn snapshot_list_attachments_response_shape() {
     });
 }
 
-/// #6741 — a `set_property` op that wrote a list shows its items.
+/// A `set_property` op that wrote a list shows its items.
 #[test]
 fn history_after_shows_a_lists_items_6741() {
     let payload = json!({ "key": "scores", "value_text": null, "value_list": ["a, b", 2.5] });

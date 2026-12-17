@@ -159,7 +159,7 @@ impl FromStr for OpType {
 
 /// Payload for the `create_block` op — creates a new block with the given type, content, and optional parent.
 ///
-/// Sibling placement (#400): new ops carry [`Self::index`] — a 0-based slot
+/// Sibling placement: new ops carry [`Self::index`] — a 0-based slot
 /// among `parent_id`'s children — and Loro derives the convergent fractional
 /// key at apply time. Pre-#400 ops carry only the legacy sparse [`Self::position`];
 /// op-log replay maps that to a slot (see `LoroEngine::apply_create_block`).
@@ -173,7 +173,7 @@ pub struct CreateBlockPayload {
     /// Legacy sparse 1-based sibling position (pre-#400 ops only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<i64>,
-    /// New-scheme 0-based sibling slot among `parent_id`'s children (#400).
+    /// New-scheme 0-based sibling slot among `parent_id`'s children.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<i64>,
     pub content: String,
@@ -196,7 +196,7 @@ pub struct EditBlockPayload {
     pub prev_edit: Option<(String, i64)>,
     /// The text the edit overwrote, which its undo restores, recorded only
     /// when no op in the log holds it: a Loro merge of two devices' edits, or a
-    /// block whose ops never reached this log (#6046). `None` otherwise and on
+    /// block whose ops never reached this log. `None` otherwise and on
     /// ops written before it existed; omitted then, so an ordinary edit keeps
     /// its size and an older op its hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -223,18 +223,18 @@ pub struct RestoreBlockPayload {
 pub struct PurgeBlockPayload {
     pub block_id: BlockId,
     /// The space the block was in, which History lists the purge and the
-    /// block's earlier ops under: the purge deletes the row that held it
-    /// (#7343). `None` for a block in no space and on ops written before the
+    /// block's earlier ops under: the purge deletes the row that held it.
+    /// `None` for a block in no space and on ops written before the
     /// field existed; omitted then, so those ops keep their hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub space_id: Option<BlockId>,
     /// The blocks purged with `block_id`, in id order: they get no purge op of
-    /// their own, so History places their ops by this list (#7343). Omitted
+    /// their own, so History places their ops by this list. Omitted
     /// when empty, as on ops written before the field existed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub descendants: Vec<BlockId>,
     /// The page `block_id` sat on, which that page's own History lists the
-    /// purged blocks' ops by (#7394). `None` for a purged page, for a block on
+    /// purged blocks' ops by. `None` for a purged page, for a block on
     /// no page and on ops written before the field existed; omitted then, so
     /// those ops keep their hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -244,7 +244,7 @@ pub struct PurgeBlockPayload {
 /// Payload for the `move_block` op — reparents a block under a new parent at a
 /// given sibling slot.
 ///
-/// Sibling placement (#400): new ops carry [`Self::new_index`] — a 0-based
+/// Sibling placement: new ops carry [`Self::new_index`] — a 0-based
 /// insertion slot among the target parent's *other* children (the moved node is
 /// excluded, matching `LoroTree::mov_to`) — and Loro derives the convergent
 /// fractional key at apply time. Pre-#400 ops carry only the legacy sparse
@@ -256,16 +256,16 @@ pub struct PurgeBlockPayload {
 pub struct MoveBlockPayload {
     pub block_id: BlockId,
     pub new_parent_id: Option<BlockId>,
-    /// Legacy sparse 1-based sibling position. For new (#400) ops this mirrors
+    /// Legacy sparse 1-based sibling position. For new ops this mirrors
     /// `new_index` (0-based) as a non-authoritative breadcrumb; the materializer
     /// routes on `new_index` when present.
     pub new_position: i64,
-    /// New-scheme 0-based sibling slot (#400). `None` ⇒ a pre-#400 op.
+    /// New-scheme 0-based sibling slot. `None` ⇒ a pre-#400 op.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_index: Option<i64>,
     /// Where the block sat before the move, which its undo restores. The op
     /// log cannot always supply it: a block created on a peer has no local
-    /// create, and a peer's move of it no local move (#6046). `None` on ops
+    /// create, and a peer's move of it no local move. `None` on ops
     /// written before it existed and on the boot repairs' moves; omitted then,
     /// so those ops keep their hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -316,7 +316,7 @@ pub struct RemovePageAliasPayload {
 pub struct PropertyDefState {
     pub value_type: String,
     pub options: Option<String>,
-    /// The key holds a list of `value_type` items (#6741). Omitted when
+    /// The key holds a list of `value_type` items. Omitted when
     /// `false`, so ops written before it keep their hash.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiple: bool,
@@ -327,7 +327,7 @@ pub struct PropertyDefState {
 }
 
 /// Payload for the `set_property_def` op — creates, edits or deletes
-/// `space_id`'s definition of `key` (#5841).
+/// `space_id`'s definition of `key`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetPropertyDefPayload {
     pub space_id: BlockId,
@@ -340,7 +340,7 @@ pub struct SetPropertyDefPayload {
 }
 
 /// Payload for the `rename_property_key` op — moves `space_id`'s definition of
-/// `old_key`, and every value under it, to `new_key` (#5841). A block or a
+/// `old_key`, and every value under it, to `new_key`. A block or a
 /// space already holding `new_key` keeps what it holds, so a replay that meets
 /// a later write under `old_key` leaves it there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -353,7 +353,7 @@ pub struct RenamePropertyKeyPayload {
 /// Payload for the `rename_property_option` op — renames `old_option` of
 /// `space_id`'s select `key` to `new_option`, in the definition's options (in
 /// place, keeping their order) and in every value of the space's blocks equal
-/// to it (#5841).
+/// to it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RenamePropertyOptionPayload {
     pub space_id: BlockId,
@@ -362,8 +362,7 @@ pub struct RenamePropertyOptionPayload {
     pub new_option: String,
 }
 
-/// Why a `rewrite_properties` op rewrote `space_id`'s definitions and values
-/// (#5841).
+/// Why a `rewrite_properties` op rewrote `space_id`'s definitions and values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RewriteReason {
@@ -372,13 +371,13 @@ pub enum RewriteReason {
     /// A key's type changed; each value the new type converts to another
     /// form is written.
     ChangeType,
-    /// Every value of a key its definition does not take was removed (#6206).
+    /// Every value of a key its definition does not take was removed.
     RemoveUnfit,
     /// Values of a key its definition does not take were replaced by ones it
-    /// does (#6206).
+    /// does.
     ConvertUnfit,
     /// Values of a key its definition does not take were moved to another
-    /// key, on the same blocks, where they fit (#6206).
+    /// key, on the same blocks, where they fit.
     MoveUnfit,
 }
 
@@ -401,7 +400,7 @@ pub struct PropertyValueWrite {
     pub prior: Option<PropertyValueFields>,
 }
 
-/// Payload for the `rewrite_properties` op (#5841): absolute writes of
+/// Payload for the `rewrite_properties` op: absolute writes of
 /// `space_id`'s definitions, then of its values, each recording what it
 /// replaced, so a replay writes the same state and the reverse is the swap.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -428,14 +427,14 @@ pub struct SetPropertyPayload {
     pub value_ref: Option<BlockId>,
     #[serde(default)]
     pub value_bool: Option<bool>,
-    /// A list value (#6741). Omitted when `None`, so ops written before it
+    /// A list value. Omitted when `None`, so ops written before it
     /// keep their hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_list: Option<PropertyList>,
     /// The value the set overwrote, which its undo restores; every slot `None`
     /// when the block held none. The op log cannot always supply it: a value
     /// set on a peer arrives through the engine with no local op behind it,
-    /// and so does the deletion of one (#6014). `None` on ops written before
+    /// and so does the deletion of one. `None` on ops written before
     /// it existed, and on the writers that only set a key the block does not
     /// hold (the space migrations and orphan-tag adoption); omitted then, so
     /// those ops keep their hash.
@@ -570,8 +569,8 @@ pub struct DeletePropertyPayload {
     pub key: String,
     /// The value the delete removed, which its undo restores. The op log
     /// cannot always supply it: a value set on a peer arrives through the
-    /// engine with no local op behind it, and compaction prunes old ones
-    /// (#5918). `None` on ops written before it existed and on a delete of a
+    /// engine with no local op behind it, and compaction prunes old ones.
+    /// `None` on ops written before it existed and on a delete of a
     /// key the block did not hold; omitted then, so those ops keep their hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prior: Option<PropertyValueFields>,
@@ -587,7 +586,7 @@ pub struct DeletePropertyPayload {
 /// cross-device sync. The serde wire format is unchanged (`BlockId` is
 /// `#[serde(transparent)]`).
 ///
-/// `content_hash` is the blake3 hex of the bytes (#5608 step 6). A peer's row
+/// `content_hash` is the blake3 hex of the bytes. A peer's row
 /// carries it, so the receiver can refuse bytes that do not match and link
 /// bytes it already holds instead of requesting them. Op-log entries written
 /// before it decode as `None`, and `None` is omitted when serialized, so those
@@ -616,7 +615,7 @@ pub struct AddAttachmentPayload {
 /// for the same reason `fs_path` does: `rename_attachment` is a first-class op,
 /// so the name on the original `add_attachment` is the name the row was *born*
 /// with, not the one it was deleted under. Reconstructing the undo from the add
-/// payload alone therefore resurrects a pre-rename name (#4262). Marked
+/// payload alone therefore resurrects a pre-rename name. Marked
 /// `#[serde(default)]` so op-log entries written before #4262 still deserialize
 /// — they yield `filename = ""`, which
 /// `reverse::attachment_ops::adopt_delete_time_state` treats as "nothing was
@@ -814,7 +813,7 @@ impl OpPayload {
 /// columns on the `blocks` table (`todo_state`, `priority`, `due_date`,
 /// `scheduled_date`) rather than as `block_properties` rows.
 ///
-/// #589 — single source of truth for the reserved-key set. The migration-0088
+/// Single source of truth for the reserved-key set. The migration-0088
 /// `key_not_reserved` CHECK on `block_properties` and `db::reserved_key_blocks_column`
 /// must stay in sync with [`COLUMN_BACKED_PROPERTY_KEYS`] (which is this set plus
 /// `space`); the drift tests in `db.rs`
@@ -824,14 +823,14 @@ impl OpPayload {
 pub const RESERVED_PROPERTY_KEYS: [&str; 4] =
     ["todo_state", "priority", "due_date", "scheduled_date"];
 
-/// The `space` property is also column-backed (`blocks.space_id`, #533) but is
+/// The `space` property is also column-backed (`blocks.space_id`) but is
 /// routed separately from the four [`RESERVED_PROPERTY_KEYS`] because it maps to
 /// a differently-named column with page-group fan-out.
 pub const SPACE_PROPERTY_KEY: &str = "space";
 
 /// Every property key that lives in a dedicated `blocks` column and is therefore
 /// FORBIDDEN as a `block_properties` row (enforced by the migration-0088 CHECK):
-/// the four [`RESERVED_PROPERTY_KEYS`] plus [`SPACE_PROPERTY_KEY`]. (#589)
+/// the four [`RESERVED_PROPERTY_KEYS`] plus [`SPACE_PROPERTY_KEY`].
 pub const COLUMN_BACKED_PROPERTY_KEYS: [&str; 5] = [
     RESERVED_PROPERTY_KEYS[0],
     RESERVED_PROPERTY_KEYS[1],
@@ -846,12 +845,12 @@ pub fn is_reserved_property_key(key: &str) -> bool {
 }
 
 /// Whether `key` is column-backed on `blocks` and thus forbidden as a
-/// `block_properties` row (the four reserved keys plus `space`). (#589)
+/// `block_properties` row (the four reserved keys plus `space`).
 pub fn is_column_backed_property_key(key: &str) -> bool {
     COLUMN_BACKED_PROPERTY_KEYS.contains(&key)
 }
 
-/// A built-in property definition (#5841): a code constant, so it is the same
+/// A built-in property definition: a code constant, so it is the same
 /// in every vault and on every device, and nothing can create, edit or delete
 /// it. `property_definitions` holds only the user's own definitions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -889,9 +888,9 @@ impl BuiltinPropertyDef {
 /// The built-in `priority` options, highest first.
 pub const PRIORITY_LEVELS: [&str; 3] = ["1", "2", "3"];
 
-/// Every built-in property definition (#5841): the reserved column keys,
+/// Every built-in property definition: the reserved column keys,
 /// the task-lifecycle and recurrence keys the app writes itself, the space
-/// membership keys, the list style and a meeting page's date (#5364).
+/// membership keys, the list style and a meeting page's date.
 /// Mirrored by `BUILTIN_PROPERTY_DEFS` in `src/lib/property-save-utils.ts`, which
 /// `property-save-utils-rust-parity.test.ts` parses this array against.
 pub const BUILTIN_PROPERTY_DEFS: [BuiltinPropertyDef; 15] = [
@@ -913,11 +912,11 @@ pub const BUILTIN_PROPERTY_DEFS: [BuiltinPropertyDef; 15] = [
 ];
 
 /// The keys the app writes for its own bookkeeping, which a user's rename or
-/// merge moves neither from nor onto (#5841): the built-ins the app sets itself,
+/// merge moves neither from nor onto: the built-ins the app sets itself,
 /// the template markers, the image layout, a migration marker,
 /// `attachments`, the key a file writes a block's files under (#6277
 /// decision 9), `bookmark`, a page's place in the sidebar's bookmarks,
-/// `saved_view`, which makes a page a saved view (#6544), and
+/// `saved_view`, which makes a page a saved view, and
 /// [`TAG_PROPERTIES_KEY`]. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
 /// mirrored by `INTERNAL_PROPERTY_KEYS` in `src/lib/block-utils.ts`.
 pub const INTERNAL_PROPERTY_KEYS: [&str; 18] = [
@@ -941,18 +940,18 @@ pub const INTERNAL_PROPERTY_KEYS: [&str; 18] = [
     "tag_properties",
 ];
 
-/// The keys a tag's blocks are offered as empty rows (#6755): a list of user
+/// The keys a tag's blocks are offered as empty rows: a list of user
 /// property keys on the tag block, the one internal key that holds a list.
 pub const TAG_PROPERTIES_KEY: &str = "tag_properties";
 
-/// A PDF highlight's or comment's place in its file (#6629), internal keys too.
+/// A PDF highlight's or comment's place in its file, internal keys too.
 pub const PDF_PLACE_KEYS: [&str; 3] = ["pdf_attachment", "pdf_page", "pdf_boxes"];
 
-/// A canvas page's marker and its cards' place, shape and colour (#7214),
+/// A canvas page's marker and its cards' place, shape and colour,
 /// internal keys too.
 pub const CANVAS_KEYS: [&str; 4] = ["canvas", "canvas_rect", "canvas_shape", "canvas_color"];
 
-/// A canvas connector's key is this prefix and its target card's id (#7214).
+/// A canvas connector's key is this prefix and its target card's id.
 pub const CANVAS_EDGE_KEY_PREFIX: &str = "canvas_edge_";
 
 /// Whether `key` is one of a canvas's: [`CANVAS_KEYS`] or a connector's.
@@ -973,7 +972,7 @@ pub fn builtin_property_def(key: &str) -> Option<&'static BuiltinPropertyDef> {
 }
 
 /// Whether `key` has a built-in definition, which nothing can create, edit or
-/// delete (#5841).
+/// delete.
 ///
 /// User-settable properties like `effort`, `assignee`, and `location` are
 /// intentionally **not** built in — users must be able to remove them.
@@ -1087,7 +1086,7 @@ pub fn validate_set_property(p: &SetPropertyPayload) -> Result<(), agaric_core::
     }
 }
 
-/// A list value's shape (#6741): at least one item (clearing the last removes
+/// A list value's shape: at least one item (clearing the last removes
 /// the property, as clearing a scalar does), each a non-blank string or a
 /// finite number.
 fn validate_list_items(list: &PropertyList) -> Result<(), agaric_core::error::AppError> {
@@ -1404,7 +1403,7 @@ mod tests {
             json.contains("\"parent_id\":null"),
             "parent_id should serialize as null"
         );
-        // #400: the sibling-slot fields are `skip_serializing_if = is_none`, so
+        // The sibling-slot fields are `skip_serializing_if = is_none`, so
         // a `None` is OMITTED (keeps new-op payloads minimal). The old behaviour
         // serialized `"position":null`; legacy rows still deserialize (below).
         assert!(
@@ -1557,7 +1556,7 @@ mod tests {
         }
     }
 
-    /// #6014: an empty `prior` records that the key was absent, so it has to
+    /// An empty `prior` records that the key was absent, so it has to
     /// survive the stored JSON as a present object. Dropped on write, it would
     /// read back as the `None` of an older op, and its reverse would ask the op
     /// log again.
@@ -1589,7 +1588,7 @@ mod tests {
         assert_eq!(read_back.prior, Some(PropertyValueFields::default()));
     }
 
-    /// #6014: only a value with no slot set reads as "held none". A `false`, a
+    /// Only a value with no slot set reads as "held none". A `false`, a
     /// `0` and an empty string are values, and each sets its slot.
     #[test]
     fn property_value_into_held_is_none_only_when_every_slot_is_empty() {
@@ -1612,7 +1611,7 @@ mod tests {
         }
     }
 
-    /// #6106: the value a set writes is the value its undo deletes and its
+    /// The value a set writes is the value its undo deletes and its
     /// redo restores, so a payload reads back each slot it was built with.
     #[test]
     fn set_property_payload_value_is_the_value_it_was_built_with() {
@@ -1713,7 +1712,7 @@ mod tests {
         }
     }
 
-    /// #5608 step 6: an `add_attachment` written before `content_hash` existed
+    /// An `add_attachment` written before `content_hash` existed
     /// decodes with no hash, and re-serializes to the exact text it was stored
     /// as, so its op hash still verifies.
     #[test]
@@ -1728,7 +1727,7 @@ mod tests {
         assert_eq!(serde_json::to_string(&parsed).unwrap(), legacy);
     }
 
-    /// #5608 step 6: the hash round-trips when present.
+    /// The hash round-trips when present.
     #[test]
     fn add_attachment_payload_round_trips_with_content_hash() {
         let payload = AddAttachmentPayload {
@@ -1797,7 +1796,7 @@ mod tests {
         insta::assert_yaml_snapshot!("op_payload_json_rewrite_properties_change_type", json);
     }
 
-    /// #6206: removing a key's values that don't fit is a `rewrite_properties`
+    /// Removing a key's values that don't fit is a `rewrite_properties`
     /// whose reason is `remove_unfit`: no definition write, and a value write
     /// per value removed, recording it.
     #[test]
@@ -1834,7 +1833,7 @@ mod tests {
         insta::assert_yaml_snapshot!("op_payload_json_rewrite_properties_remove_unfit", json);
     }
 
-    /// #6206: converting a key's values that don't fit is a
+    /// Converting a key's values that don't fit is a
     /// `rewrite_properties` whose reason is `convert_unfit`: no definition
     /// write, and a value write per value replaced, recording it.
     #[test]
@@ -1863,7 +1862,7 @@ mod tests {
         insta::assert_yaml_snapshot!("op_payload_json_rewrite_properties_convert_unfit", json);
     }
 
-    /// #6206: moving a key's values that don't fit to another key is a
+    /// Moving a key's values that don't fit to another key is a
     /// `rewrite_properties` whose reason is `move_unfit`: no definition write,
     /// and per block the value removed under its key, then written under the
     /// other.
@@ -2390,7 +2389,7 @@ mod tests {
         assert!(err.to_string().contains("found 2"));
     }
 
-    /// #6741: a list is one value. It is accepted alone, and refused beside
+    /// A list is one value. It is accepted alone, and refused beside
     /// another slot, when empty, and when an item is blank or not finite.
     #[test]
     fn validate_set_property_holds_a_list_to_its_shape_6741() {
@@ -2803,7 +2802,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // #465: SetPropertyPayload.value_ref is Option<BlockId> — auto-uppercase
+    // SetPropertyPayload.value_ref is Option<BlockId> — auto-uppercase
     // -----------------------------------------------------------------------
 
     /// Regression test for issue #465: `value_ref` is now `Option<BlockId>`,
@@ -2872,7 +2871,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // is_column_backed_property_key / COLUMN_BACKED_PROPERTY_KEYS (#589)
+    // is_column_backed_property_key / COLUMN_BACKED_PROPERTY_KEYS
     // -----------------------------------------------------------------------
 
     #[test]
@@ -2959,7 +2958,7 @@ mod tests {
         );
     }
 
-    /// #5841: the rename and merge refusals check built-ins only; a
+    /// The rename and merge refusals check built-ins only; a
     /// column-backed key is one of them.
     #[test]
     fn every_column_backed_key_is_builtin() {
@@ -3008,7 +3007,7 @@ mod tests {
         }
     }
 
-    /// #6106: a built-in's definition and the value check read a select's
+    /// A built-in's definition and the value check read a select's
     /// options as the JSON array `property_definitions.options` stores; a
     /// built-in of another type has none.
     #[test]

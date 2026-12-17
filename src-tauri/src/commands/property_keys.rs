@@ -1,4 +1,4 @@
-//! Rename a property key, and merge one key into another (#5841): one
+//! Rename a property key, and merge one key into another: one
 //! `RenamePropertyKey` or `RewriteProperties` op each, in the space whose
 //! definitions they are.
 
@@ -51,8 +51,8 @@ pub(crate) fn refuse_internal_key(key: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Refuse `key` as the key a rename, or its undo, moves a space's values to
-/// (#5841): it must be a well-formed key of the user's, and one `space_id`
+/// Refuse `key` as the key a rename, or its undo, moves a space's values to:
+/// it must be a well-formed key of the user's, and one `space_id`
 /// neither declares nor holds a value under on any block, the Trash's
 /// included.
 pub(crate) async fn refuse_taken_key(
@@ -96,7 +96,7 @@ pub(crate) async fn declared_def(
         .ok_or_else(|| AppError::NotFound(format!("property definition '{key}'")))
 }
 
-/// Rename `space_id`'s property `old_key` to `new_key` (#5841): the
+/// Rename `space_id`'s property `old_key` to `new_key`: the
 /// definition and every value of the space's blocks under it, the Trash's
 /// included, move in one `RenamePropertyKey` op. Returns the definition under
 /// its new key.
@@ -142,7 +142,7 @@ pub async fn rename_property_key_inner(
 }
 
 /// The definitions of `from_key` and `into_key`, which `space_id` must both
-/// declare, as user keys of one type (#5841).
+/// declare, as user keys of one type.
 async fn mergeable_defs(
     conn: &mut SqliteConnection,
     space_id: &str,
@@ -221,8 +221,8 @@ pub(super) async fn visible_holders(
     Ok(ids.into_iter().collect())
 }
 
-/// What merging `from_key` into `into_key` would move and drop in `space_id`
-/// (#5841), which [`merge_property_key_inner`] takes as its acknowledgement.
+/// What merging `from_key` into `into_key` would move and drop in `space_id`,
+/// which [`merge_property_key_inner`] takes as its acknowledgement.
 /// Refused as the merge is.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn preview_property_merge_inner(
@@ -363,8 +363,8 @@ fn merge_def_writes(
     ])
 }
 
-/// Merge `space_id`'s property `from_key` into `into_key`, of the same type
-/// (#5841), in one `RewriteProperties` op: every value under `from_key` moves
+/// Merge `space_id`'s property `from_key` into `into_key`, of the same type,
+/// in one `RewriteProperties` op: every value under `from_key` moves
 /// to `into_key`, except on a block already holding `into_key`, which keeps it
 /// (the `from_key` value is recorded, so an undo brings it back); `from_key`'s
 /// definition is deleted, and a select's options are unioned. Returns

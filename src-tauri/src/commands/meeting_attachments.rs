@@ -1,4 +1,4 @@
-//! A meeting page with its recording (#5364): `add_meeting_inner` creates
+//! A meeting page with its recording: `add_meeting_inner` creates
 //! the page `<Title> <YYYY-MM-DD>`, tagged `#meeting` with `meeting_date`,
 //! copies the chosen template, and puts the audio, transcript and summary on
 //! one recording block, all in one transaction. The MCP `add_meeting` tool
@@ -175,7 +175,7 @@ pub async fn add_meeting<R: tauri::Runtime>(
     ctx: tauri::State<'_, crate::db::WriteCtx>,
     input: AddMeetingInput,
 ) -> Result<super::WithOps<MeetingResult>, AppError> {
-    // #3334 — the same `app_paths` seam the attachment writes use.
+    // The same `app_paths` seam the attachment writes use.
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
     let req = input.into_request()?;
     super::capture_op_refs(add_meeting_inner(
@@ -197,7 +197,7 @@ enum Role {
     Summary,
 }
 
-/// The name `filename` is stored under as `role` (#5364): a transcript is
+/// The name `filename` is stored under as `role`: a transcript is
 /// `<name>.transcript.md` and a summary `<name>.summary.md`, so the layout
 /// tells them apart. A trailing `.md`, `.markdown` or `.txt` is replaced; a
 /// name that already ends in the role's suffix is kept. Audio keeps its name.
@@ -312,7 +312,7 @@ async fn cleanup_written(written: &[Written]) {
     }
 }
 
-/// Add a meeting (#5364), as one transaction and one undo: a new meeting page
+/// Add a meeting, as one transaction and one undo: a new meeting page
 /// with its template, tag, `meeting_date`, link and files, or the files onto
 /// an existing meeting. Every file is optional; a summary given as text is
 /// written as blocks just above the recording block.
@@ -368,7 +368,7 @@ async fn add_meeting_in_new_tx(
 ) -> Result<MeetingResult, AppError> {
     let space_id = req.space_id.to_ascii_uppercase();
     let mut tx = CommandTx::begin_immediate(pool, "add_meeting").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     crate::commands::spaces::require_live_space_in_tx(&mut tx, &space_id).await?;
     let (page_id, recording, link_block_id) = Box::pin(resolve_target_in_tx(
@@ -575,7 +575,7 @@ async fn create_tagged_page_in_tx(
     .await?;
     tx.enqueue_background(page_op);
     let id = page.id.as_str().to_owned();
-    // Not dispatched: a fresh block has nothing to re-scope (#5275).
+    // Not dispatched: a fresh block has nothing to re-scope.
     let (_, space_op) = set_property_in_tx(
         tx,
         state,

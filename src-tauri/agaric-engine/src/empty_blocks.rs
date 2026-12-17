@@ -1,4 +1,4 @@
-//! Boot-time sweep of leaked empty blocks (#4729, part 2).
+//! Boot-time sweep of leaked empty blocks (part 2).
 //!
 //! Nothing ever deleted an empty block: a measured vault carried 508 live
 //! content blocks with blank content, 106 of them stranded between real
@@ -7,7 +7,7 @@
 //! crash, or a peer on an older build.
 //!
 //! The sweep only ever SOFT-deletes, and only through a `DeleteBlock` op on
-//! the normal pipeline, stamped `origin = 'housekeeping'` (#4741) so the
+//! the normal pipeline, stamped `origin = 'housekeeping'` so the
 //! interactive positional undo never mistakes the batch for the user's own
 //! last edit. `blocks` is a projection of the Loro doc + op log;
 //! a raw `UPDATE blocks SET deleted_at` would be reverted on the next
@@ -191,7 +191,7 @@ pub async fn sweep_leaked_empty_blocks(
     hold_back_last_page_children(tx, &mut candidates).await?;
     let held_back = examined - candidates.len();
 
-    // #4741: every delete is appended as `Actor::Housekeeping`, so its
+    // Every delete is appended as `Actor::Housekeeping`, so its
     // `op_log.origin` is `'housekeeping'` rather than the default `'user'`.
     // That tag is what keeps the batch out of the interactive positional
     // undo (`commands::history::undo_page_group_inner` and its siblings):
@@ -297,7 +297,7 @@ async fn select_candidates(
 }
 
 /// Guard 7 — candidate ids that some live block's content names as
-/// `((id))`, `[[id]]`, `[[id|label]]` (#5160 D9) or, in a table cell,
+/// `((id))`, `[[id]]`, `[[id|label]]` or, in a table cell,
 /// `[[id\|label]]`.
 ///
 /// One pass over the blocks that contain a link opener at all, driven as
@@ -560,7 +560,7 @@ mod tests {
         assert!(sweep.exhausted);
     }
 
-    /// #4741: the sweep's ops carry `origin = 'housekeeping'` — the tag
+    /// The sweep's ops carry `origin = 'housekeeping'` — the tag
     /// `commands::history`'s positional undo excludes — and the scope ends
     /// with the sweep, so the next ordinary append is `'user'` again.
     #[tokio::test]
@@ -760,7 +760,7 @@ mod tests {
         id
     }
 
-    // Guard 5 (#5412): an attachment is content with no text. Deleting one
+    // Guard 5: an attachment is content with no text. Deleting one
     // removes its row, so the block it left behind is blank again.
     #[tokio::test]
     async fn empty_holding_an_attachment_survives_until_the_attachment_is_deleted() {
@@ -883,7 +883,7 @@ mod tests {
         assert_survives(&pool, &id, "guard 7: [[id]] link").await;
     }
 
-    // Guard 7c (#5160 D9)
+    // Guard 7c
     #[tokio::test]
     async fn empty_referenced_by_a_labelled_page_link_survives() {
         let (pool, _tmp) = fresh_pool().await;

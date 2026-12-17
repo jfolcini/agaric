@@ -28,8 +28,8 @@ async fn append_op(
         .unwrap()
 }
 
-/// #2549: seed a REPLICATED (audit-only, `is_replicated = 1`) op — a row
-/// ingested for provenance that is NEVER applied to local state (#2481/#2495).
+/// Seed a REPLICATED (audit-only, `is_replicated = 1`) op — a row
+/// ingested for provenance that is NEVER applied to local state.
 ///
 /// Goes through the real sync-ingest core (`dag::insert_replicated_op`) so the
 /// denormalized `block_id` column is populated and the `is_replicated = 1`
@@ -577,7 +577,7 @@ async fn revert_ops_returns_results_newest_first_by_created_at_desc_seq_desc() {
     // and the same `created_at`. Each has no prior set_property for
     // its (block, key) pair, so `compute_reverse` returns a bare
     // `DeleteProperty`. The block needs its row: a revert refuses an op
-    // on a block that has none (#7388).
+    // on a block that has none.
     let block_id = BlockId::test_id("BLK_BATCH");
     seed_block_row(&pool, &block_id).await;
     let mk = |key: &str| {
@@ -732,7 +732,7 @@ async fn revert_ops_appends_reverse_op_without_mutating_original() {
     );
 }
 
-/// C5 (#344): `revert_ops_inner` must reject a batch larger than
+/// C5: `revert_ops_inner` must reject a batch larger than
 /// `MAX_REVERT_OPS` with a clean `Validation` error, before any
 /// DB work — so a point-in-time restore that sweeps an unbounded op set
 /// can never hand the batch helpers a Vec large enough to overflow the
@@ -912,11 +912,11 @@ async fn revert_ops_rejects_replicated_target_2549() {
 }
 
 // ======================================================================
-// #3280 / #3281 — one prev_edit decision, honoured by BOTH reverse
+// One prev_edit decision, honoured by BOTH reverse
 // kernels, and never sourced from a replicated audit row.
 // ======================================================================
 
-/// #3644: the STAMPING site. `find_prev_edit_in_tx` picks the causal
+/// The STAMPING site. `find_prev_edit_in_tx` picks the causal
 /// predecessor that goes into `EditBlockPayload::prev_edit`, and it must be
 /// able to name a REPLICATED audit row.
 ///

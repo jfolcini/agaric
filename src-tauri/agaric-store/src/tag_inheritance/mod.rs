@@ -8,7 +8,7 @@
 //! ## Recursive CTE policy (invariant #9)
 //!
 //! Every CTE that walks the `parent_id` edge in this module — downwards to
-//! descendants, and (since #3926) upwards to ancestors — filters
+//! descendants, and upwards to ancestors — filters
 //! `deleted_at IS NULL` in the recursive member, so no walk passes THROUGH
 //! a soft-deleted block. Since #3944 `tag_inh_ancestors_walk!` additionally
 //! constrains `?1` itself, so that walk does not START at one either: a
@@ -19,7 +19,7 @@
 //!   — it is called AFTER the blocks have been soft-deleted, so filtering
 //!   would miss the very rows we need to clean up.
 //! * `tag_inh_subtree_active!`'s SEED deliberately admits a soft-deleted
-//!   `?1` (#3944). Unlike the ancestor walk, that CTE also scopes
+//!   `?1`. Unlike the ancestor walk, that CTE also scopes
 //!   `recompute_subtree_inheritance`'s step-1 DELETEs, so emptying it for a
 //!   tombstoned root would stop the helper sweeping the root's LIVE
 //!   descendants — leaving rows a structural change below the tombstone had

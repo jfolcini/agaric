@@ -493,7 +493,7 @@ async fn query_by_tags_inner_empty_inputs_returns_empty() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn query_by_tags_inner_rejects_oversized_tag_ids() {
-    // #1325: a `tag_ids` array longer than MAX_FILTER_TAG_IDS must be
+    // A `tag_ids` array longer than MAX_FILTER_TAG_IDS must be
     // rejected up-front with AppError::validation("tag_ids.too_many") BEFORE
     // each element is fanned into a `TagExpr::Tag` node (one dynamic SQL
     // placeholder each) — otherwise the placeholder/bind count scales 1:1
@@ -1932,7 +1932,7 @@ async fn count_backlinks_batch_empty_page_ids_returns_empty() {
     );
 }
 
-/// #2542 — `count_backlinks_batch_inner` must share the
+/// `count_backlinks_batch_inner` must share the
 /// [`agaric_store::pagination::MAX_BATCH_BLOCK_IDS`] cap: an over-cap `page_ids` list
 /// rejects with Validation before the runaway `json_each(?1)` scan.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3099,7 +3099,7 @@ async fn list_unlinked_references_disjointness_feat3p4() {
 }
 
 // ----------------------------------------------------------------------
-// count_unlinked_references_inner — the collapsed panel's count (#5422)
+// count_unlinked_references_inner — the collapsed panel's count
 // ----------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3471,7 +3471,7 @@ async fn query_by_property_scope_parity() {
     assert_eq!(active_a.items[0].id, "P18_QP_A");
 }
 
-/// #1573 — `first_child_for_blocks_inner` must share the
+/// `first_child_for_blocks_inner` must share the
 /// [`agaric_store::pagination::MAX_BATCH_BLOCK_IDS`] cap with the rest of the batch
 /// family: an over-cap `block_ids` list rejects with Validation, while an
 /// under-cap list returns the first-child map (here an empty map, since no
@@ -3505,12 +3505,12 @@ async fn first_child_for_blocks_rejects_oversize() {
     );
 }
 
-/// #1795 — `batch_resolve_inner` must share the
+/// `batch_resolve_inner` must share the
 /// [`agaric_store::pagination::MAX_BATCH_BLOCK_IDS`] cap with the rest of the batch
 /// family: an over-cap `ids` list rejects with Validation before reaching
 /// the unbounded `json_each(?1)` membership scan, while an under-cap list
 /// resolves normally (here an empty result, since no matching ids exist).
-/// Mirrors `first_child_for_blocks_rejects_oversize` (#1573).
+/// Mirrors `first_child_for_blocks_rejects_oversize`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn batch_resolve_rejects_oversize() {
     let (pool, _dir) = test_pool().await;
@@ -3537,11 +3537,11 @@ async fn batch_resolve_rejects_oversize() {
     );
 }
 
-/// #1795 — `trash_descendant_counts` (via `trash_descendant_counts_inner`)
+/// `trash_descendant_counts` (via `trash_descendant_counts_inner`)
 /// must share the [`agaric_store::pagination::MAX_BATCH_BLOCK_IDS`] cap: an over-cap
 /// `root_ids` list rejects with Validation before seeding the recursive-CTE
 /// root walk, while an under-cap list returns the (here empty) count map.
-/// Mirrors `first_child_for_blocks_rejects_oversize` (#1573).
+/// Mirrors `first_child_for_blocks_rejects_oversize`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn trash_descendant_counts_rejects_oversize() {
     let (pool, _dir) = test_pool().await;
@@ -4150,7 +4150,7 @@ async fn filtered_blocks_query_reserved_key_routes_to_column() {
 }
 
 // ======================================================================
-// count_backlinks_in_page (#6746)
+// count_backlinks_in_page
 // ======================================================================
 
 async fn insert_link_of_kind(
@@ -4262,7 +4262,7 @@ async fn count_backlinks_in_page_rejects_an_empty_page_id() {
 }
 
 // ======================================================================
-// list_outgoing_links (#6749)
+// list_outgoing_links
 // ======================================================================
 
 /// Page `OL_PAGE` (space A) whose blocks link to: page `OL_T1` twice (from

@@ -14,7 +14,7 @@
 //! unfiltered synced surface — cross-space ref-type `block_properties`
 //! (`value_ref`) landing in the source-of-truth table — is covered by
 //! **detection**: the `audit_cross_space_refs` diagnostic's A5 category
-//! (#436) reports exactly what [`validate_ref_property_cross_space`] would
+//! reports exactly what [`validate_ref_property_cross_space`] would
 //! reject. Write-time gating of the apply path remains a deferred design
 //! decision (it needs a divergence-tolerant strategy, not a hard reject).
 //!
@@ -35,7 +35,7 @@
 //! orphan (unassigned) block is not "cross-space" to anything, so it is
 //! tolerated (mirrors the orphan-tag adoption in `add_tag`).
 //!
-//! Only a write that INTRODUCES a cross-space target is refused (#5272):
+//! Only a write that INTRODUCES a cross-space target is refused:
 //! "Move to space" leaves tokens whose target now lives elsewhere, and
 //! those render as broken chips, so a target the page's live blocks
 //! already hold passes the content scan.
@@ -146,7 +146,7 @@ pub async fn validate_content_cross_space_refs(
 /// `source_block_id` is used only for the error message. `on_page_of` is a
 /// live block of the page the write lands on (the edited block, or the new
 /// block's parent): a cross-space target that page already holds is not
-/// introduced by this write (#5272), so it passes.
+/// introduced by this write, so it passes.
 pub async fn validate_content_refs_in_space(
     conn: &mut sqlx::SqliteConnection,
     source_block_id: &BlockId,
@@ -169,7 +169,7 @@ pub async fn validate_content_refs_in_space(
 
 /// The targets `content` names by `[[ULID]]`, `((ULID))` or `#[ULID]` that
 /// [`validate_content_refs_in_space`] refuses, each once with its space, in
-/// the order it checks them: a paste writes them as text first (#6277 B2).
+/// the order it checks them: a paste writes them as text first.
 pub async fn foreign_content_refs(
     conn: &mut sqlx::SqliteConnection,
     source_space: &SpaceId,
@@ -189,7 +189,7 @@ pub async fn foreign_content_refs(
         }
     }
 
-    // P8 (#346): resolve every target's space in one chunked pass instead
+    // P8: resolve every target's space in one chunked pass instead
     // of a per-token `resolve_block_space` round-trip. A target absent from
     // the map is an orphan (no space) and is tolerated — not cross-space yet.
     let target_spaces = resolve_block_spaces_batch(&mut *conn, &targets).await?;
@@ -301,7 +301,7 @@ mod tests {
                 id, name, id,
             )
             .execute(pool).await.unwrap();
-            // #708: register in the `spaces` table — `blocks.space_id`
+            // Register in the `spaces` table — `blocks.space_id`
             // REFERENCES spaces(id) since migration 0089 (production
             // registers via the is_space property -> trigger).
             sqlx::query!("INSERT OR IGNORE INTO spaces (id) VALUES (?)", id)
@@ -544,7 +544,7 @@ mod tests {
 
     #[tokio::test]
     async fn ref_property_space_key_exempts_cross_space_target() {
-        // #2239: the `space` property itself is the space-move carve-out —
+        // The `space` property itself is the space-move carve-out —
         // pointing it at a block in a DIFFERENT space is exactly how a page
         // moves between spaces (a user reassignment, or the boot backfill
         // `migrate_pages_to_personal_space`). The cross-space gate

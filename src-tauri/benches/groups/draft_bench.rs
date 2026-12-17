@@ -183,7 +183,7 @@ fn bench_flush_draft(c: &mut Criterion) {
 // ===========================================================================
 
 fn bench_save_draft_with_background_drafts(c: &mut Criterion) {
-    // Cap intentional (#1231): only a handful of drafts are in flight in
+    // Cap intentional: only a handful of drafts are in flight in
     // reality; these sizes are already generous, so this is not pushed to 100K.
     let sizes: &[usize] = &[10, 100, 1000];
 
@@ -228,7 +228,7 @@ fn bench_save_draft_with_background_drafts(c: &mut Criterion) {
 // ===========================================================================
 
 fn bench_flush_draft_with_background_drafts(c: &mut Criterion) {
-    // Cap intentional (#1231): only a handful of drafts are in flight in
+    // Cap intentional: only a handful of drafts are in flight in
     // reality; these sizes are already generous, so this is not pushed to 100K.
     let sizes: &[usize] = &[10, 100, 1000];
     let rt = Runtime::new().unwrap();
@@ -275,7 +275,7 @@ fn bench_flush_draft_with_background_drafts(c: &mut Criterion) {
 // ===========================================================================
 
 fn bench_delete_draft(c: &mut Criterion) {
-    // Cap intentional (#1231): in-flight drafts are bounded by human behavior;
+    // Cap intentional: in-flight drafts are bounded by human behavior;
     // 10K is generous, so this is not extended to the 100K vault ceiling.
     let sizes: &[usize] = &[100, 1000, 10_000];
 
@@ -324,7 +324,7 @@ fn bench_delete_draft(c: &mut Criterion) {
 // ===========================================================================
 
 fn bench_list_drafts(c: &mut Criterion) {
-    // Cap intentional (#1231): in-flight drafts are bounded by human behavior;
+    // Cap intentional: in-flight drafts are bounded by human behavior;
     // 10K is generous, so this is not extended to the 100K vault ceiling.
     let sizes: &[usize] = &[100, 1000, 10_000];
 

@@ -14,7 +14,7 @@ use agaric_core::error::AppError;
 use agaric_store::link_metadata::{self, LinkMetadata};
 
 // ---------------------------------------------------------------------------
-// #2200 — fetch_link_metadata single-flight dedup
+// Fetch_link_metadata single-flight dedup
 // ---------------------------------------------------------------------------
 //
 // Before #2200, M concurrent `fetch_link_metadata` calls for the same cold URL

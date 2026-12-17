@@ -2,7 +2,7 @@
 #![allow(clippy::cast_possible_wrap)]
 
 //! Criterion benchmark for `load_page_subtree_inner` — the single-SELECT
-//! page loader that replaced the FE-side recursive `listBlocks` walk (#978).
+//! page loader that replaced the FE-side recursive `listBlocks` walk.
 //! Runs on every page open; latency here is the time-to-first-render of a
 //! page.
 //!

@@ -179,7 +179,7 @@ fn cursor_encode_decode_with_deleted_at() {
 
 #[test]
 fn cursor_projected_agenda_key_roundtrips_block_id_and_source() {
-    // #3206 — `list_projected_agenda`'s keyset is the three-String triple
+    // `list_projected_agenda`'s keyset is the three-String triple
     // `(projected_date, block_id, source)`, one more String than `Cursor`
     // has slots, so `block_id` and `source` share the `id` slot. The pair
     // must come back out intact across an encode/decode round trip.
@@ -696,7 +696,7 @@ async fn list_children_sentinel_positions_sort_after_positioned() {
     assert_eq!(r2.items[1].id, "TAG00002", "second sentinel-position item");
 }
 
-/// #1555 — a genuine `NULL` position must not be mis-ordered or dropped
+/// A genuine `NULL` position must not be mis-ordered or dropped
 /// across a pagination boundary.
 ///
 /// `list_children`'s keyset and `ORDER BY` wrap `position` in
@@ -937,7 +937,7 @@ async fn list_by_type_returns_empty_for_unknown_type() {
     );
 }
 
-/// #6544 — a saved view (a page carrying `saved_view`) is hidden from
+/// A saved view (a page carrying `saved_view`) is hidden from
 /// `list_by_type`, while the `query_by_property` path the saved-view lists
 /// read still finds it.
 #[tokio::test]
@@ -1247,7 +1247,7 @@ async fn list_trash_pagination_cursor_with_mixed_root_sizes() {
     assert_eq!(r3.items[0].id, "ROOT0001");
 }
 
-/// #386 — trash same-`deleted_at` tie-break across page boundaries.
+/// Trash same-`deleted_at` tie-break across page boundaries.
 ///
 /// `list_trash` keysets on `(deleted_at DESC, id ASC)` with the predicate
 /// `deleted_at < ?2 OR (deleted_at = ?2 AND id > ?3)`. When several
@@ -3568,7 +3568,7 @@ async fn test_list_block_history_multi_device_pagination() {
 
     // Paginate with limit=1 so every op lands on its own page.
     //
-    // #4964 — the keyset leads on `created_at`, so the answer is the ops in
+    // The keyset leads on `created_at`, so the answer is the ops in
     // reverse chronological order: B2 (03:00), B1 (02:00), A2 (01:00), A1
     // (00:00). The timestamps above deliberately make that DIFFER from the
     // old bare-`seq` order, which put A's seq-2 op from 01:00 ahead of B's
@@ -4418,7 +4418,7 @@ async fn test_list_page_history_includes_nested_children() {
 }
 
 // ====================================================================
-// #4277 — attachment ops in list_page_history
+// Attachment ops in list_page_history
 // ====================================================================
 //
 // `delete_attachment` and `rename_attachment` carry NO `block_id` in their
@@ -5222,7 +5222,7 @@ async fn test_list_block_history_includes_a_peer_added_attachments_delete_4336()
 }
 
 // ====================================================================
-// #476 L2 — list_page_history device_id tiebreaker
+// List_page_history device_id tiebreaker
 // ====================================================================
 
 /// Verifies the 3-way `(created_at DESC, seq DESC, device_id DESC)` keyset
@@ -5380,7 +5380,7 @@ async fn insert_space_block(pool: &SqlitePool, id: &str, name: &str) {
 /// column directly. Bypasses `set_property_in_tx` intentionally — these
 /// tests target the filter SQL, not the command layer.
 async fn assign_to_space(pool: &SqlitePool, block_id: &str, space_id: &str) {
-    // #533: stamp the denormalized `blocks.space_id` column — every block
+    // Stamp the denormalized `blocks.space_id` column — every block
     // whose owning page is `block_id` (pages carry `page_id = id`) is in
     // this space. Equivalent to the old `b.page_id IN (...)` filter.
     sqlx::query("UPDATE blocks SET space_id = ? WHERE page_id = ?")
@@ -5418,7 +5418,7 @@ async fn insert_block_with_page_id(
     .execute(pool)
     .await
     .unwrap();
-    // #533: a block inherits the denormalized `space_id` of its owning
+    // A block inherits the denormalized `space_id` of its owning
     // page (mirrors production `set_block_space_id_from_parent`), so tests
     // that assign the page's space before inserting children still resolve.
     sqlx::query("UPDATE blocks SET space_id = (SELECT p.space_id FROM blocks p WHERE p.id = ?) WHERE id = ?")
@@ -5834,7 +5834,7 @@ mod space_scoped_history_tests {
         );
     }
 
-    /// #4277 — the History VIEW is the `__all__` + `space_id` consumer
+    /// The History VIEW is the `__all__` + `space_id` consumer
     /// (`HistoryView.tsx` passes `pageId: '__all__'` plus the effective
     /// space unless a page's menu opened it), so the space-scoped global
     /// branch needs the same paired-`add_attachment` probe as the per-page
@@ -5929,7 +5929,7 @@ mod space_scoped_history_tests {
 }
 
 // ====================================================================
-// #5424 — the History view seeks `idx_op_log_created`
+// The History view seeks `idx_op_log_created`
 // ====================================================================
 
 mod global_history_keyset_5424 {
@@ -6233,7 +6233,7 @@ mod global_history_keyset_5424 {
         }
         // Rows per (op_type, space), in loop order: the unfiltered walk sees
         // the whole fixture, and every space lists GHOST's ops, the unknown
-        // one nothing else (#7343).
+        // one nothing else.
         assert_eq!(
             counts,
             vec![
@@ -6242,7 +6242,7 @@ mod global_history_keyset_5424 {
         );
     }
 
-    /// #5841: a definition op's `block_id` is its space, whose block is in no
+    /// A definition op's `block_id` is its space, whose block is in no
     /// space, so the space filter lists it by that id.
     #[tokio::test]
     async fn global_history_space_filter_lists_the_spaces_definition_ops() {
@@ -6296,7 +6296,7 @@ mod global_history_keyset_5424 {
         assert_eq!(seqs, vec![3, 1], "space A's definition ops, not space B's");
     }
 
-    /// #5841: a key or option rename and a merge name their space as
+    /// A key or option rename and a merge name their space as
     /// `block_id` too, so the space filter lists them as it lists a
     /// definition op.
     #[tokio::test]
@@ -6382,7 +6382,7 @@ mod global_history_keyset_5424 {
         }
     }
 
-    /// #7343: a purge deletes the block's row, so its space is the one the
+    /// A purge deletes the block's row, so its space is the one the
     /// purge op records, and the block's earlier ops follow it there. The
     /// purge is another device's, as a peer's purge of a block edited here is.
     #[tokio::test]
@@ -6440,7 +6440,7 @@ mod global_history_keyset_5424 {
         );
     }
 
-    /// #7343: a purge names only its root, so it lists the blocks purged with
+    /// A purge names only its root, so it lists the blocks purged with
     /// it, and their ops follow the root to its space.
     #[tokio::test]
     async fn global_history_lists_a_purged_descendants_ops_in_the_space_its_purge_records_7343() {
@@ -6483,7 +6483,7 @@ mod global_history_keyset_5424 {
         );
     }
 
-    /// #7343: an op whose block is gone and whose space no purge records is
+    /// An op whose block is gone and whose space no purge records is
     /// listed in every space, not hidden: the root of a purge from before the
     /// payload carried a space, and a block purged with it, which that purge
     /// records no `descendants` to name.
@@ -6733,7 +6733,7 @@ mod global_history_keyset_5424 {
                             !lines.iter().any(|l| l == "USE TEMP B-TREE FOR ORDER BY"),
                             "{label}: {lines:#?}"
                         );
-                        // #7343: the one list is the blocks purged from other
+                        // The one list is the blocks purged from other
                         // spaces, read from the purge ops alone, root and
                         // descendants.
                         let count = |line: &str| lines.iter().filter(|l| l.contains(line)).count();
@@ -6753,7 +6753,7 @@ mod global_history_keyset_5424 {
 }
 
 // ====================================================================
-// #6522 — per-block History seeks `idx_op_log_block_created`
+// Per-block History seeks `idx_op_log_block_created`
 // ====================================================================
 
 mod block_history_plan_6522 {
@@ -6848,7 +6848,7 @@ mod block_history_plan_6522 {
 }
 
 // ====================================================================
-// #4335 — per-page History seeks both arms of its OR
+// Per-page History seeks both arms of its OR
 // ====================================================================
 
 mod page_history_plan_4335 {
@@ -7143,7 +7143,7 @@ async fn test_list_unfinished_tasks_empty() {
     assert!(res.items.is_empty());
 }
 
-/// T1 (#349): exhaustive multi-page keyset walk of `list_unfinished_tasks`.
+/// T1: exhaustive multi-page keyset walk of `list_unfinished_tasks`.
 ///
 /// The keyset path (DESC ordering on `COALESCE(due_date, scheduled_date)`
 /// with an `id DESC` tiebreak, plus the side-vector `sort_dates`
@@ -7402,7 +7402,7 @@ async fn space_filter_pre_and_post_section_5_3_match() {
     .await
     .unwrap();
 
-    // #534: `space` is column-backed (`blocks.space_id`), the single source of
+    // `space` is column-backed (`blocks.space_id`), the single source of
     // truth — a `block_properties` row for it is CHECK-forbidden. Assign the
     // page and its descendants to the space directly on the column, mirroring
     // the live `space` projection (`WHERE id = ? OR page_id = ?`).

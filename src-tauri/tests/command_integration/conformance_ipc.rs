@@ -1,4 +1,4 @@
-//! #6529 — the transport of the conformance command leg: a fixture's
+//! The transport of the conformance command leg: a fixture's
 //! `via: "command"` op crosses the app's own IPC surface.
 //!
 //! [`IpcTransport`] is a [`HeadlessApp`] over the fixture's pool, materializer
@@ -188,7 +188,7 @@ async fn expand_op_args(
             }
         }
     }
-    // `set_property_on_tagged_blocks`'s one `write` object (#6755).
+    // `set_property_on_tagged_blocks`'s one `write` object.
     if let Some(Value::Object(write)) = out.get_mut("write") {
         resolve_key(write, "tag_id", created_ids);
     }

@@ -81,7 +81,7 @@ use agaric_core::error::AppError;
 /// `Some`, only rows whose block matches are returned. `None` is
 /// unfiltered.
 ///
-/// # Value-filter type coverage (#349, C9)
+/// # Value-filter type coverage
 ///
 /// The scalar value filter only consults the **text** (`value_text`) and
 /// **date** (`value_date`) columns — never `value_num`, `value_ref`, or
@@ -140,7 +140,7 @@ pub async fn query_by_property(
 struct PropertyFilters<'a> {
     value_text: Option<&'a str>,
     value_date: Option<&'a str>,
-    /// `value_date` as a day each row reads by its form (#6906).
+    /// `value_date` as a day each row reads by its form.
     value_day: Option<LocalDay>,
     /// `value_date_range`'s bounds read the same way.
     range_days: Option<(LocalDay, LocalDay)>,
@@ -168,8 +168,8 @@ struct PropertyFilters<'a> {
     exclude_todo_states_json: Option<String>,
 }
 
-/// `value_date` and `value_date_range` read as the device's local days
-/// (#6906); none on a reserved key, whose column holds days only.
+/// `value_date` and `value_date_range` read as the device's local days;
+/// none on a reserved key, whose column holds days only.
 fn local_days(
     key: &str,
     value_date: Option<&str>,
@@ -250,7 +250,7 @@ fn reserved_column(key: &str) -> Result<&'static str, AppError> {
 /// The statement [`query_by_property`] runs for one call shape, with its binds
 /// in placeholder order; the caller binds the fetch limit last.
 ///
-/// A filter the caller left out adds no SQL (#5426). Only the selective shapes
+/// A filter the caller left out adds no SQL. Only the selective shapes
 /// let a value index drive the plan: equality and `value_text_in` on either
 /// path, and a range on `due_date` / `scheduled_date`. On the property path
 /// every other shape orders by `bp.block_id`, so the plan walks
@@ -276,7 +276,7 @@ fn query_by_property_sql<'a>(
         binds.push(key);
         // A day `=` seeks `idx_block_props_date` with both of its arms; the
         // unary `+` keeps the planner from rating `idx_block_props_key` above
-        // that union (#6906).
+        // that union.
         let key_col = if filters.value_day.is_some() && filters.sql_op == "=" {
             "+bp.key"
         } else {
@@ -421,7 +421,7 @@ fn push_block_filters<'a>(
 }
 
 /// `col = ?`, `range_col {sql_op} ?` for the ordering operators, and `!=`
-/// special-cased (#384).
+/// special-cased.
 ///
 /// A `block_properties` row stores its value in exactly one of `value_text` /
 /// `value_date`, leaving the sibling NULL. For `!=`, `NULL != 'X'` is NULL and

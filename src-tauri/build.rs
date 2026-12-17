@@ -1,6 +1,6 @@
 fn main() {
     // `fuzzing` is the cfg cargo-fuzz sets for src-tauri/fuzz, which lib.rs gates
-    // `run()` on (#2123). Declared here, not in `[lints.rust]`, so this crate takes
+    // `run()` on. Declared here, not in `[lints.rust]`, so this crate takes
     // `[workspace.lints]` without declaring the cfg for every member.
     println!("cargo::rustc-check-cfg=cfg(fuzzing)");
     // `sqlx::migrate!` reads the directory listing but tells cargo only about
@@ -10,7 +10,7 @@ fn main() {
     tauri_build::build();
 }
 
-/// Force 16 KB ELF `LOAD` alignment on every Android artifact (#4425).
+/// Force 16 KB ELF `LOAD` alignment on every Android artifact.
 ///
 /// Android 15+ devices can boot with a **16 KB page size**. On those the
 /// dynamic linker refuses to map a shared library whose `PT_LOAD` segments

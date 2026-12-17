@@ -1,6 +1,6 @@
 // Test and bench bodies are exempt from the 70-code-line ceiling.
 #![allow(clippy::too_many_lines)]
-//! Domain command tests (#4499 phase 0d) — one integration-test binary for the
+//! Domain command tests — one integration-test binary for the
 //! 25 per-domain suites that used to live in `src/commands/tests/`.
 //!
 //! Consolidated rather than one binary per file: each integration-test root is its

@@ -5,7 +5,7 @@
 
 use super::*;
 
-/// A link into another page (#5160 D10): `name` is `Page#anchor`, and
+/// A link into another page: `name` is `Page#anchor`, and
 /// `page_id` the page its base names.
 pub(super) struct CrossPageAnchor {
     pub(super) anchor: String,
@@ -13,7 +13,7 @@ pub(super) struct CrossPageAnchor {
     pub(super) page_id: String,
 }
 
-/// Link each of `anchors` to the block it names on its page (#5160 D10): the
+/// Link each of `anchors` to the block it names on its page: the
 /// first heading in document order whose text is the anchor, compared as the
 /// same-file pass compares it and as Obsidian resolves a repeated heading, or,
 /// for `^id`, the block of that id, which is the anchor an
@@ -21,8 +21,8 @@ pub(super) struct CrossPageAnchor {
 /// no block once its own file's import is done: a folder import, `defer`,
 /// leaves it, and any anchor whose page is not imported yet, for
 /// [`link_import_anchors_inner`] ([`PageLinks::deferred`]). Any other anchor
-/// links the page, and the anchors dropped so are counted in one warning
-/// (#1282). Each name keeps its page too, which an inline query naming it
+/// links the page, and the anchors dropped so are counted in one warning.
+/// Each name keeps its page too, which an inline query naming it
 /// remaps to.
 pub(super) async fn link_cross_page_anchors(
     conn: &mut sqlx::SqliteConnection,
@@ -76,8 +76,8 @@ pub(super) async fn load_anchor_candidates(
     Ok(candidates)
 }
 
-/// The blocks among `candidates` that pass `is_target` and that a link may name by heading
-/// (#6277 F4), each with its [`heading_link_text`]: a heading whose text no
+/// The blocks among `candidates` that pass `is_target` and that a link may name by heading,
+/// each with its [`heading_link_text`]: a heading whose text no
 /// other heading of its page shares, compared as [`anchor_block`] compares
 /// it, so `[[Title#Heading]]` names that block whichever reader resolves it.
 pub(super) fn unique_headings(
@@ -104,7 +104,7 @@ pub(super) fn unique_headings(
 }
 
 /// Warn of `n` anchors whose links fell back to their page, when there are
-/// any (#1282).
+/// any.
 pub(super) fn warn_dropped_anchors(warnings: &mut Vec<String>, n: usize) {
     if n > 0 {
         warnings.push(format!(
@@ -177,7 +177,7 @@ fn tree_path<'a>(
     path
 }
 
-/// #2510 / #2567 — what one document's deferred anchor links resolved to, so
+/// What one document's deferred anchor links resolved to, so
 /// each outcome can surface its own diagnostic once, in aggregate.
 #[derive(Default)]
 struct AnchorOutcomes {
@@ -186,7 +186,7 @@ struct AnchorOutcomes {
     resolved_heading_refs: usize,
     unresolved_headings: usize,
     unresolved_empty_base_headings: std::collections::BTreeSet<String>,
-    /// Labels on links that became block refs, which have no label (#5160 D9).
+    /// Labels on links that became block refs, which have no label.
     dropped_labels: usize,
 }
 
@@ -239,8 +239,8 @@ async fn fetch_anchor_block_content(
 ///     (scroll/focus-to-block) is reused verbatim.
 ///   * otherwise (marker not found anywhere in this document, or its owning
 ///     block was skipped) → fall back to a link to THIS page, mirroring #1282's
-///     dropped-anchor fallback, with its label unless that is `page_title`
-///     (#5160 D9). The one exception is an anchor-only
+///     dropped-anchor fallback, with its label unless that is `page_title`.
+/// The one exception is an anchor-only
 ///     `[[#Heading]]` that matched no heading: it is left LITERAL with a
 ///     per-token "no page target" warning, exactly as before #2567.
 fn rewrite_anchor_tokens(
@@ -268,8 +268,8 @@ fn rewrite_anchor_tokens(
             if is_internal_page_link(whole) {
                 return whole.to_string();
             }
-            // A block ref has no label form, so a label is dropped with it
-            // (#5160 D9); the page-link fallback keeps it.
+            // A block ref has no label form, so a label is dropped with it;
+            // the page-link fallback keeps it.
             let body = unescape_link_pipes(&caps[1]);
             let Some((name, label)) = refs.links.page_links.readings.get(body.trim()) else {
                 return whole.to_string();
@@ -334,7 +334,7 @@ fn push_anchor_warnings(warnings: &mut Vec<String>, outcomes: &AnchorOutcomes) {
         );
     }
     if outcomes.unresolved_block_anchors > 0 {
-        // #2510 — mirrors #1282's dropped-anchor aggregate warning: the
+        // Mirrors #1282's dropped-anchor aggregate warning: the
         // block-anchor marker was not found anywhere in this document
         // (or its owning block was skipped), so the link fell back to a
         // page link to this page instead of a block-ref.
@@ -352,7 +352,7 @@ fn push_anchor_warnings(warnings: &mut Vec<String>, outcomes: &AnchorOutcomes) {
         );
     }
     if outcomes.unresolved_headings > 0 {
-        // #2567 — mirrors the block-anchor aggregate warning: an explicit
+        // Mirrors the block-anchor aggregate warning: an explicit
         // self-title heading link matched no heading in this document, so it
         // fell back to a page link instead of a block-ref.
         let unresolved_heading_count = outcomes.unresolved_headings;
@@ -362,7 +362,7 @@ fn push_anchor_warnings(warnings: &mut Vec<String>, outcomes: &AnchorOutcomes) {
         ));
     }
     for name in &outcomes.unresolved_empty_base_headings {
-        // #1282 — an anchor-only `[[#Heading]]` with no matching heading is
+        // An anchor-only `[[#Heading]]` with no matching heading is
         // left literal; surface the same per-occurrence "no page target"
         // diagnostic the pre-#2567 pre-pass emitted, so behavior (and the
         // #1282 test) is unchanged for the unresolved case.
@@ -373,10 +373,10 @@ fn push_anchor_warnings(warnings: &mut Vec<String>, outcomes: &AnchorOutcomes) {
     warn_dropped_labels(warnings, outcomes.dropped_labels);
 }
 
-/// #2510 / #2567 — post-commit resolution of deferred same-document block- and
+/// Post-commit resolution of deferred same-document block- and
 /// heading-anchor wiki-links to real `((block ULID))` refs (with the #1282
 /// page-link fallback), and of Logseq `((uuid))` refs to the block whose `id::`
-/// line names it (#5160 D14). Warn-and-continue only; never aborts the durable
+/// line names it. Warn-and-continue only; never aborts the durable
 /// import.
 ///
 /// Runs HERE, AFTER the import writer tx has fully committed (mirrors the #1925
@@ -409,14 +409,14 @@ pub(super) async fn resolve_anchor_links(
         // A cheap in-memory pre-filter over the ORIGINAL parsed content so
         // only blocks that could possibly carry a pending token are re-fetched
         // from the database. A code block's `((uuid))` is literal, as its
-        // links and tags are (#3605).
+        // links and tags are.
         let links = pending && block.content.contains("[[");
         let logseq_refs = anchored && !block.is_code && block.content.contains("((");
         if !links && !logseq_refs {
             continue;
         }
         let Some(Some(container_id)) = created_block_ids.get(block_index) else {
-            // The containing block itself was skipped (#1918) — nothing
+            // The containing block itself was skipped — nothing
             // to patch.
             continue;
         };
@@ -437,7 +437,7 @@ pub(super) async fn resolve_anchor_links(
                 )
             })
             .flatten();
-        // #5160 D14 — a Logseq `((uuid))` to a block of this file refs it.
+        // A Logseq `((uuid))` to a block of this file refs it.
         let resolved = logseq_refs
             .then(|| {
                 import::resolve_logseq_refs(linked.as_deref().unwrap_or(&current_content), |uuid| {

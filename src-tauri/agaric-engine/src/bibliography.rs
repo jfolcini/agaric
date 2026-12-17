@@ -635,7 +635,7 @@ pub fn parse_bibtex(content: &str) -> Result<BibParseOutput, AppError> {
     }
 
     // Not a single '@' in the whole input: this is not BibTeX at all (a
-    // CSL-JSON export is the common mix-up, #4505). The import command
+    // CSL-JSON export is the common mix-up). The import command
     // already reports "no importable bibliography entries found" for an
     // empty result; this adds the CSL-JSON hint on top, so the user sees
     // both messages. A file that does hold '@' markers — e.g. only
@@ -1349,7 +1349,7 @@ mod tests {
         }
     }
 
-    /// #4505 — a CSL-JSON file fed to the BibTeX parser parses to zero
+    /// A CSL-JSON file fed to the BibTeX parser parses to zero
     /// entries and, before the fix, zero warnings: the caller saw an empty
     /// result with no reason for it. No '@' anywhere means it is not BibTeX.
     #[test]

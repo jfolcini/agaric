@@ -72,7 +72,7 @@ pub struct LinkMetadata {
 }
 
 // ---------------------------------------------------------------------------
-// SSRF protection (#2661)
+// SSRF protection
 // ---------------------------------------------------------------------------
 //
 // `fetch_metadata` issues an HTTP GET to a caller-supplied URL that fires
@@ -334,7 +334,7 @@ impl Resolve for SsrfGuardResolver {
 const MAX_BODY_SIZE: usize = 512 * 1024;
 
 /// Trust the bundled Mozilla roots and nothing else, so the handshake never
-/// reaches `rustls-platform-verifier` (#6763).
+/// reaches `rustls-platform-verifier`.
 ///
 /// On Android that verifier panics unless the app has handed it a JVM handle
 /// and ships its Kotlin component; this app does neither, and a release build
@@ -342,7 +342,7 @@ const MAX_BODY_SIZE: usize = 512 * 1024;
 /// not trusted: such a link fails to preview and stays a plain link.
 ///
 /// Compiled into tests so the host can check the root set; that
-/// [`shared_client`] applies it on Android is checked only on a device (#6513).
+/// [`shared_client`] applies it on Android is checked only on a device.
 #[cfg(any(target_os = "android", test))]
 pub(crate) fn with_bundled_roots(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     builder.tls_certs_only(
@@ -361,7 +361,7 @@ fn shared_client() -> Result<reqwest::Client, AppError> {
     if let Some(existing) = CELL.get() {
         return Ok(existing.clone());
     }
-    // Redirect policy (#2661): keep the 5-hop limit, but ALSO re-validate
+    // Redirect policy: keep the 5-hop limit, but ALSO re-validate
     // each hop's scheme + literal-IP host. hyper-util's connector parses a
     // literal-IP host directly and never calls `SsrfGuardResolver`, so
     // without this a redirect to e.g. `http://127.0.0.1/` would slip past the
@@ -381,7 +381,7 @@ fn shared_client() -> Result<reqwest::Client, AppError> {
         }
     });
 
-    // Proxy policy (#3317): the SSRF guard is a *connect-target* control, and a
+    // Proxy policy: the SSRF guard is a *connect-target* control, and a
     // proxy replaces the connect target. With `HTTP_PROXY` / `http_proxy` /
     // `ALL_PROXY` exported — routine on corporate and containerised machines,
     // and inherited by any GUI app launched from a shell — reqwest's default
@@ -415,7 +415,7 @@ fn shared_client() -> Result<reqwest::Client, AppError> {
 
 /// Fetch metadata for a URL by downloading the page and parsing HTML.
 pub async fn fetch_metadata(url: &str) -> Result<LinkMetadata, AppError> {
-    // SSRF guard (#2661): reject non-HTTP(S) schemes and literal-IP hosts in
+    // SSRF guard: reject non-HTTP(S) schemes and literal-IP hosts in
     // a blocked range BEFORE opening any socket. Domain hosts are validated
     // at connect time by `SsrfGuardResolver` (and every redirect hop by the
     // custom redirect policy in `shared_client`).
@@ -438,7 +438,7 @@ pub async fn fetch_metadata(url: &str) -> Result<LinkMetadata, AppError> {
     let final_url = response.url().to_string();
 
     // A 5xx or 429 is transient: an error caches nothing, so the next hover
-    // or paste fetches again (#5290).
+    // or paste fetches again.
     if response.status().is_server_error() || status == 429 {
         return Err(AppError::InvalidOperation(format!("HTTP {status}: {url}")));
     }
@@ -453,7 +453,7 @@ pub async fn fetch_metadata(url: &str) -> Result<LinkMetadata, AppError> {
     //   * `not_found` (404/410): terminal "page is gone" presentation
     //   * neither flag, `title.is_none()`: any other non-2xx
     //
-    // #628: key the error-state row under the **requested** `url`, not
+    // Key the error-state row under the **requested** `url`, not
     // `final_url` — the cache upsert keys on `meta.url` and every lookup
     // (`get_cached(pool, &url)`) uses the requested url, so storing the
     // post-redirect `final_url` here meant a redirected non-2xx (e.g.

@@ -1,6 +1,6 @@
 //! Pages command handlers.
 //!
-//! #644 — split from the former monolithic `commands/pages.rs` into cohesive
+//! Split from the former monolithic `commands/pages.rs` into cohesive
 //! feature submodules (behaviour-preserving verbatim move). Each submodule is
 //! glob-re-exported so every `crate::commands::pages::<name>` path — the
 //! `invoke_handler!` macro in `lib.rs`, the `pub use pages::{…}` blocks in

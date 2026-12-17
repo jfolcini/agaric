@@ -54,7 +54,7 @@ use super::server::ERROR_CLIP_CAP;
 use agaric_core::error::AppError;
 use agaric_store::task_locals::{ACTOR, Actor, ActorContext};
 
-/// #2954 — drop-safe activity-feed emission guard.
+/// Drop-safe activity-feed emission guard.
 ///
 /// An RW tool's DB write becomes durable inside
 /// `registry.call_tool(...).await` — specifically at `CommandTx::commit().await`
@@ -120,7 +120,7 @@ impl Drop for ToolCompletionGuard {
         // returned it), so the summary degrades to the bare tool name and the
         // outcome is recorded as `Ok`.
         //
-        // #3066 — on this cancel path `Ok` means "reached the commit attempt",
+        // On this cancel path `Ok` means "reached the commit attempt",
         // NOT "confirmed durable commit". `record_append` fires inside
         // `append_local_op_in_tx`, i.e. once the op-log INSERT is staged but
         // while the transaction is still open, so a drop landing between that
@@ -128,7 +128,7 @@ impl Drop for ToolCompletionGuard {
         // actually rolled back. Making the entry exact would mean moving
         // `record_append` after commit-completion across ~800 call sites; the
         // trade-off is deliberate, because the alternative this guard replaced
-        // (#2954) lost REAL committed entries, which is the worse failure.
+        // lost REAL committed entries, which is the worse failure.
         //
         // The inaccuracy is cosmetic and bounded: it needs an already-
         // disconnected client, and `blocks:changed` only triggers a re-read of
@@ -214,7 +214,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
             .scope(actor_ctx, async move {
                 agaric_store::task_locals::LAST_APPEND
                     .scope(std::cell::RefCell::new(Vec::new()), async move {
-                        // #2954 — the guard is armed for the duration of the
+                        // The guard is armed for the duration of the
                         // (cancellable) call. It is `None` when there is no
                         // activity context to emit into.
                         let r = registry.call_tool(&name, args, &call_ctx).await;
@@ -290,7 +290,7 @@ impl<R: ToolRegistry> RmcpAdapter<R> {
             },
             request_id: Ulid::generate().to_string(),
         };
-        // #2954 — the drop-safe emission guard, built here so the values it
+        // The drop-safe emission guard, built here so the values it
         // needs can move into the scoped future alongside `registry`/`args`.
         let guard = self.activity_ctx.clone().map(|ctx| ToolCompletionGuard {
             activity_ctx: ctx,
@@ -412,7 +412,7 @@ impl<R: ToolRegistry> ServerHandler for RmcpAdapter<R> {
 
 /// A tool's result as one compact JSON text block. No tool declares an
 /// `outputSchema`, so no `structuredContent` copy is sent: the MCP spec pairs
-/// the two, and the copy doubled every response (#5401).
+/// the two, and the copy doubled every response.
 fn tool_result(value: &Value) -> CallToolResult {
     CallToolResult::success(vec![ContentBlock::text(value.to_string())])
 }
@@ -439,8 +439,8 @@ fn with_op_refs(mut value: Value, op_refs: &[agaric_store::op::OpRef]) -> Value 
     value
 }
 
-/// Generic wire message for the `app_error_to_rmcp` catch-all arm
-/// (#698). Mirrors the wording of the IPC boundary's
+/// Generic wire message for the `app_error_to_rmcp` catch-all arm.
+/// Mirrors the wording of the IPC boundary's
 /// `sanitize_internal_error` so both agent-facing surfaces speak the
 /// same sentence.
 pub(crate) const INTERNAL_ERROR_WIRE_MESSAGE: &str = "an internal error occurred";
@@ -452,7 +452,7 @@ pub(crate) const INTERNAL_ERROR_WIRE_MESSAGE: &str = "an internal error occurred
 /// hand-rolled path deliberately uses -32001 to leave -32002 free
 /// for a future second resource class.
 ///
-/// #698 — the catch-all arm no longer copies `err.to_string()` onto the
+/// The catch-all arm no longer copies `err.to_string()` onto the
 /// wire: internal `AppError` variants (Database / Io / Json / …) embed
 /// sqlx / OS detail that has no business reaching an automation client
 /// (the Tauri IPC boundary already strips the same variants via
@@ -477,10 +477,10 @@ pub(crate) fn app_error_to_rmcp(err: &AppError) -> ErrorData {
             ErrorData::new(ErrorCode(code), err.to_string(), None)
         }
         AppError::Validation { .. } | AppError::InvalidOperation(_) | AppError::Ulid(_) => {
-            // #3301 — `Ulid` is produced by `BlockId`/`SpaceId::from_string`
+            // `Ulid` is produced by `BlockId`/`SpaceId::from_string`
             // on an agent-supplied argument, so it is a bad parameter, not a
             // server fault. Its `Display` ("ULID error: …") names the offending
-            // string and carries no internal detail, so the #698 scrubbing
+            // string and carries no internal detail, so the scrubbing
             // contract is unaffected.
             ErrorData::invalid_params(err.to_string(), None)
         }
@@ -498,7 +498,7 @@ pub(crate) fn app_error_to_rmcp(err: &AppError) -> ErrorData {
         | AppError::StorageFull
         | AppError::StorageReadOnly
         | AppError::StorageCorrupt => {
-            // #698 — log the real chain, send a generic message.
+            // Log the real chain, send a generic message.
             tracing::error!(
                 target: "mcp",
                 error = %err,
@@ -627,7 +627,7 @@ mod tests {
         }
     }
 
-    /// #2954 — mock RW registry that records an op ref (exactly as
+    /// Mock RW registry that records an op ref (exactly as
     /// `append_local_op_in_tx` does INSIDE the committed transaction) and
     /// then HANGS. The hang stands in for the future being suspended past
     /// the commit's only cancellation window — the point at which
@@ -665,7 +665,7 @@ mod tests {
         }
     }
 
-    /// #2954 — a committed RW mutation must reach the activity feed (and its
+    /// A committed RW mutation must reach the activity feed (and its
     /// `blocks:changed` view-refresh event) even when the connection future
     /// is cancelled mid-commit.
     ///
@@ -850,7 +850,7 @@ mod tests {
 
     /// A 2026 discover-lifecycle request carries the client's identity in
     /// request metadata; the call is still attributed to the agent, whose
-    /// token the connection presented (#5667). The complete result
+    /// token the connection presented. The complete result
     /// discriminator also pins the 2026 half of rmcp's negotiated
     /// `tools/call` wire behavior.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1322,7 +1322,7 @@ mod tests {
                 "Invalid operation: cannot do that",
             ),
             (
-                // #3301 — a malformed ULID is an agent-supplied bad
+                // A malformed ULID is an agent-supplied bad
                 // argument, so it joins the invalid-params arm rather
                 // than being reported as an internal server fault.
                 "Ulid → -32602",
@@ -1331,7 +1331,7 @@ mod tests {
                 "ULID error: Invalid ULID 'personal': invalid length",
             ),
             (
-                // #698 — the catch-all arm sends a GENERIC message;
+                // The catch-all arm sends a GENERIC message;
                 // the sqlx detail goes to tracing, not the wire. The
                 // previous revision of this test pinned the raw
                 // "attempted to acquire a connection on a closed pool"
@@ -1358,7 +1358,7 @@ mod tests {
         }
     }
 
-    /// #698 — exhaustive leak guard for the catch-all arm: internal
+    /// Exhaustive leak guard for the catch-all arm: internal
     /// `AppError` variants must never put their `Display` payload on
     /// the wire. NotFound / Validation / InvalidOperation / Ulid keep
     /// their crafted, agent-actionable messages (covered above); everything
@@ -1403,7 +1403,7 @@ mod tests {
         (RmcpAdapter::new(registry, None, agent), dir)
     }
 
-    /// #693: a read-write agent's `initialize` carries the read-write
+    /// A read-write agent's `initialize` carries the read-write
     /// instructions over the wire.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_read_write_agent_is_told_read_write_over_the_wire() {
@@ -1440,7 +1440,7 @@ mod tests {
             .expect("block row")
     }
 
-    /// #5400: an agent undoes its own `append_block` through the `op_refs` the
+    /// An agent undoes its own `append_block` through the `op_refs` the
     /// append returned; the undo lands in the activity feed, and the user can
     /// undo that undo from its entry.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1539,7 +1539,7 @@ mod tests {
         );
     }
 
-    /// #5399: a batch is one activity entry carrying every op it wrote, and
+    /// A batch is one activity entry carrying every op it wrote, and
     /// one undo of those refs reverts all of it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn rw_batch_is_one_activity_entry_and_one_undo_5399() {

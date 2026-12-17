@@ -1,5 +1,4 @@
-//! Integration tests for the draft-flush materialization + supersession fix
-//! (#2651).
+//! Integration tests for the draft-flush materialization + supersession fix.
 //!
 //! Before the fix, `flush_draft` / `flush_all_drafts` appended an `edit_block`
 //! op but never materialized `blocks.content` nor applied the op to the Loro

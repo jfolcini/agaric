@@ -564,7 +564,7 @@ async fn rebuild_all_matches_propagation() {
     assert_eq!(rows.len(), 5);
 }
 
-/// #1546: the full rebuild and the incremental path must produce IDENTICAL
+/// The full rebuild and the incremental path must produce IDENTICAL
 /// `inherited_from` attribution for every block in a multi-tagger chain.
 ///
 /// Scenario: GRAND -> PARENT -> CHILD, where GRAND **and** PARENT both hold
@@ -619,7 +619,7 @@ async fn rebuild_matches_incremental_for_multi_tagger_chain() {
     rebuild_all(&pool).await.unwrap();
     let rebuild_rows = get_inherited(&pool).await;
 
-    // Parity: the two strategies must agree row-for-row (the #1546 fix).
+    // Parity: the two strategies must agree row-for-row (the fix).
     assert_eq!(
         incremental_rows, rebuild_rows,
         "full rebuild and incremental propagation must produce identical \
@@ -875,7 +875,7 @@ async fn rebuild_all_split_matches_rebuild_all() {
     assert!(rows.contains(&("GRANDCHILD".into(), "TAG".into(), "PAGE".into())));
 }
 
-/// #6522: each kind of drift the comparison can meet — a row missing, a row
+/// Each kind of drift the comparison can meet — a row missing, a row
 /// that should not be there, a row inherited from the wrong ancestor — makes
 /// the split rebuild rewrite the table to what `rebuild_all` gives.
 #[tokio::test]
@@ -913,7 +913,7 @@ async fn rebuild_all_split_repairs_every_kind_of_drift_6522() {
     }
 }
 
-/// #6522: `rebuild_all_split` leaves the table where `rebuild_all` does after
+/// `rebuild_all_split` leaves the table where `rebuild_all` does after
 /// every round of random writes to `blocks`, `block_tags` and the table
 /// itself.
 #[tokio::test]
@@ -938,7 +938,7 @@ async fn rebuild_all_split_matches_rebuild_all_on_random_vaults_6522() {
     .await;
 }
 
-/// #6522: with the table already right, the split rebuild never asks for the
+/// With the table already right, the split rebuild never asks for the
 /// writer lock, so it finishes while another connection holds it.
 #[tokio::test]
 async fn rebuild_all_split_takes_no_writer_lock_when_nothing_is_stale_6522() {
@@ -1261,7 +1261,7 @@ async fn rebuild_all_split_serialises_with_concurrent_add_tag() {
 }
 
 // ======================================================================
-// #2669 — the per-op incremental keeps `block_tag_inherited` correct
+// The per-op incremental keeps `block_tag_inherited` correct
 // WITHOUT the redundant whole-vault RebuildTagInheritanceCache task.
 //
 // These tests are the evidence behind the dispatch-table change: they
@@ -1272,7 +1272,7 @@ async fn rebuild_all_split_serialises_with_concurrent_add_tag() {
 // cache to a from-scratch `rebuild_all`.
 // ======================================================================
 
-/// #2669 — MoveBlock: `recompute_subtree_inheritance` reproduces the full
+/// MoveBlock: `recompute_subtree_inheritance` reproduces the full
 /// rebuild byte-for-byte (block_id, tag_id AND inherited_from) after a
 /// cross-page move that changes the moved subtree's inherited tags. This
 /// justifies dropping the redundant `RebuildTagInheritanceCache` from the
@@ -1330,14 +1330,14 @@ async fn move_block_incremental_matches_full_rebuild_2669() {
     );
 }
 
-/// #2669 — RemoveTag: `remove_inherited_tag` reproduces the full rebuild
+/// RemoveTag: `remove_inherited_tag` reproduces the full rebuild
 /// byte-for-byte, including nearest-ancestor re-attribution. Nested case:
 /// A and B both directly tag T (A above B above D); removing T from B must
 /// re-attribute D's inherited row from B up to A — exactly what the full
 /// rebuild computes. This justifies dropping `RebuildTagInheritanceCache`
 /// from the RemoveTag path.
 ///
-/// #3923 — the fixture originally stopped at `DD`, a descendant that holds no
+/// The fixture originally stopped at `DD`, a descendant that holds no
 /// tag of its own. That is a HALF-COVERED PAIR: the property (incremental ==
 /// rebuild) was right, but the generator could not produce the input that
 /// falsifies it, so the convergence this test is cited for was never shown for
@@ -1364,7 +1364,7 @@ async fn remove_tag_incremental_matches_full_rebuild_2669() {
     insert_block(&pool, "AA", "page", "a", None).await;
     insert_block(&pool, "BB", "content", "b", Some("AA")).await;
     insert_block(&pool, "DD", "content", "d", Some("BB")).await;
-    // #3923: a descendant that holds the tag DIRECTLY as well as inheriting it.
+    // A descendant that holds the tag DIRECTLY as well as inheriting it.
     insert_block(&pool, "EE", "content", "e", Some("BB")).await;
     insert_block(&pool, "FF", "content", "f", Some("EE")).await;
     insert_tag_assoc(&pool, "AA", "TG").await;
@@ -1394,7 +1394,7 @@ async fn remove_tag_incremental_matches_full_rebuild_2669() {
     // D re-attributes to A (nearest remaining tagger); B inherits from A.
     assert!(incremental.contains(&("DD".into(), "TG".into(), "AA".into())));
     assert!(incremental.contains(&("BB".into(), "TG".into(), "AA".into())));
-    // #3923: EE holds TG directly AND inherited it from BB; once BB loses the
+    // EE holds TG directly AND inherited it from BB; once BB loses the
     // tag, EE must re-attribute up to AA exactly like DD does. The direct
     // `block_tags` row is irrelevant to the inheritance relation.
     assert!(
@@ -1413,7 +1413,7 @@ async fn remove_tag_incremental_matches_full_rebuild_2669() {
     );
 }
 
-/// #3923 — the issue's own fixture, minimal: `A[#T] > B[#T] > C[#T]`, remove
+/// The issue's own fixture, minimal: `A[#T] > B[#T] > C[#T]`, remove
 /// `#T` from `B`. `C` must inherit `#T` from `A`.
 ///
 /// `remove_inherited_tag` used to refuse the `(C, T, A)` row because `C` holds
@@ -1472,7 +1472,7 @@ async fn remove_tag_keeps_direct_holder_descendant_inheriting_3923() {
     );
 }
 
-/// #2669 — AddTag: single-tagger propagation across a subtree matches the
+/// AddTag: single-tagger propagation across a subtree matches the
 /// full rebuild. This is the common case and confirms the incremental is
 /// effective-tag-complete for a fresh tag add.
 #[tokio::test]
@@ -1586,7 +1586,7 @@ async fn add_tag_nested_diverges_from_rebuild_provenance_only_2669() {
 }
 
 // ======================================================================
-// #3876 — `rebuild_all` and `recompute_subtree_inheritance` must converge
+// `rebuild_all` and `recompute_subtree_inheritance` must converge
 // ======================================================================
 //
 // For a block that holds a tag BOTH directly (`block_tags`) and by
@@ -1602,7 +1602,7 @@ async fn add_tag_nested_diverges_from_rebuild_provenance_only_2669() {
 // overlap). The tests below drive BOTH paths over the same fixture and
 // assert they land on the same rows.
 
-/// Fixture for the #3876 convergence tests.
+/// Fixture for the convergence tests.
 ///
 /// ```text
 /// TAG3876 (tag)
@@ -1709,7 +1709,7 @@ async fn restore_recompute_converges_with_rebuild_3876() {
 }
 
 // ======================================================================
-// #3926 — a walk must not pass THROUGH a soft-deleted block
+// A walk must not pass THROUGH a soft-deleted block
 // ======================================================================
 //
 // `rebuild_all` propagates a tag down a chain of LIVE blocks only
@@ -1729,7 +1729,7 @@ async fn restore_recompute_converges_with_rebuild_3876() {
 // than only asserting the two agree — otherwise a change that broke
 // `rebuild_all` in the same direction would keep them green.
 
-/// #3926 — `recompute_subtree_inheritance` rooted BELOW a soft-deleted
+/// `recompute_subtree_inheritance` rooted BELOW a soft-deleted
 /// ancestor must not pull a tag across it.
 ///
 /// The fixture is `recompute_subtree_skips_deleted`'s, recomputed from the
@@ -1789,12 +1789,12 @@ async fn recompute_subtree_stops_at_soft_deleted_ancestor_3926() {
     );
 }
 
-/// #3926 — `remove_inherited_tag`'s re-attribution walk (its
+/// `remove_inherited_tag`'s re-attribution walk (its
 /// `nearest_ancestor` CTE, used at two call-sites) must likewise refuse to
 /// climb past a tombstone.
 ///
 /// This path matters more than the recompute one: RemoveTag's materializer
-/// fan-out carries no `RebuildTagInheritanceCache` (#2669), so a row
+/// fan-out carries no `RebuildTagInheritanceCache`, so a row
 /// invented here is durable.
 #[tokio::test]
 async fn remove_tag_stops_at_soft_deleted_ancestor_3926() {
@@ -1852,7 +1852,7 @@ async fn remove_tag_stops_at_soft_deleted_ancestor_3926() {
 }
 
 // ======================================================================
-// #3925 — nearest-ancestor provenance must be ranked, not emitted
+// Nearest-ancestor provenance must be ranked, not emitted
 // ======================================================================
 //
 // Both recompute steps insert from a walk that emits one row per tagging
@@ -1866,7 +1866,7 @@ async fn remove_tag_stops_at_soft_deleted_ancestor_3926() {
 // minimum shape that can tell "attributed to the nearest" from "attributed
 // to the furthest". Step 3 was demonstrably picking the FURTHEST.
 
-/// #3925 — two taggers ABOVE the recompute subtree (step 3). The subtree
+/// Two taggers ABOVE the recompute subtree (step 3). The subtree
 /// must be attributed to the nearer one, as `rebuild_all` is.
 #[tokio::test]
 async fn recompute_subtree_ranks_nearest_ancestor_above_subtree_3925() {
@@ -1929,7 +1929,7 @@ async fn recompute_subtree_ranks_nearest_ancestor_above_subtree_3925() {
     );
 }
 
-/// #3925 — two taggers INSIDE the recompute subtree (step 2). Same rule,
+/// Two taggers INSIDE the recompute subtree (step 2). Same rule,
 /// same failure mode, on the other insert.
 ///
 /// **What this test does and does not pin.** Unlike the step-3 fixture
@@ -1993,7 +1993,7 @@ async fn recompute_subtree_ranks_nearest_tagger_inside_subtree_3925() {
 }
 
 // ======================================================================
-// #3944 — a walk must not START at a soft-deleted block either
+// A walk must not START at a soft-deleted block either
 // ======================================================================
 //
 // #3919/#3925/#3926 covered the deleted ANCESTOR and the deleted
@@ -2026,10 +2026,10 @@ async fn recompute_subtree_ranks_nearest_tagger_inside_subtree_3925() {
 // `apply_move_block_sql_only` call `recompute_subtree_inheritance(block_id)`
 // unconditionally, and `project_move_block_to_sql` has no `deleted_at`
 // filter — so a concurrent delete-on-A / move-on-B lands a recompute rooted
-// at a tombstone. `RemoveTag` carries no `RebuildTagInheritanceCache`
-// (#2669), so rows written on that path are DURABLE, not self-healing.
+// at a tombstone. `RemoveTag` carries no `RebuildTagInheritanceCache`,
+// so rows written on that path are DURABLE, not self-healing.
 
-/// #3944 — a recompute rooted at a soft-deleted block must equal
+/// A recompute rooted at a soft-deleted block must equal
 /// `rebuild_all`'s answer, which is "nothing for the tombstone".
 ///
 /// The issue's PROBE-E: `AP3944[#TG3944] > RQ3944(deleted)`. Step 3's
@@ -2144,7 +2144,7 @@ async fn remove_tag_rooted_at_soft_deleted_block_matches_rebuild_3944() {
     );
 }
 
-/// #3944 — tombstone root, all four `tag_inh_subtree_active!` call-sites at
+/// Tombstone root, all four `tag_inh_subtree_active!` call-sites at
 /// once: step 1's two DELETEs still sweep the tombstone's LIVE subtree, and
 /// steps 2 and 3 re-derive exactly what the arbiter computes for it.
 ///
@@ -2206,7 +2206,7 @@ async fn recompute_at_tombstone_keeps_live_descendant_inheritance_3944() {
     );
 }
 
-/// #3944 — DELETE-scope matrix, LIVE root: both of step 1's DELETEs must
+/// DELETE-scope matrix, LIVE root: both of step 1's DELETEs must
 /// still sweep the WHOLE subtree, not merely the root itself.
 ///
 /// The stale rows here sit on blocks OTHER than `?1` deliberately. An earlier
@@ -2301,7 +2301,7 @@ async fn recompute_delete_scope_sweeps_the_whole_subtree_3944() {
     );
 }
 
-/// #3944 — DELETE-scope matrix, tombstone root: step 1 must still sweep the
+/// DELETE-scope matrix, tombstone root: step 1 must still sweep the
 /// TOMBSTONE'S OWN rows.
 ///
 /// A row whose `block_id` is a soft-deleted block, or whose `inherited_from`
@@ -2310,7 +2310,7 @@ async fn recompute_delete_scope_sweeps_the_whole_subtree_3944() {
 /// stale and needs no re-insert, and step 1 sweeps it because
 /// `tag_inh_subtree_active!`'s seed still admits a tombstoned `?1`. Filtering
 /// that seed empties `subtree` and this test goes red — it is one of the two
-/// pins on the negative half of the #3944 rule.
+/// pins on the negative half of the rule.
 ///
 /// This is not hypothetical: `(RS3944, TS3944, AS3944)` is exactly the row
 /// pre-#3944 code wrote (the issue's PROBE-E), and `(OU3944, TS3944, RS3944)`
@@ -2361,7 +2361,7 @@ async fn recompute_at_tombstone_sweeps_the_tombstones_own_rows_3944() {
     );
 }
 
-/// #3944 — the counter-test: `tag_inh_subtree_active!`'s seed must NOT filter
+/// The counter-test: `tag_inh_subtree_active!`'s seed must NOT filter
 /// `?1`, or a recompute rooted at a tombstone strands rows and the
 /// incremental path yields MORE than `rebuild_all`.
 ///
@@ -2416,7 +2416,7 @@ async fn recompute_at_tombstone_after_structural_change_below_matches_rebuild_39
     // A structural change strictly BELOW the tombstone: the leaf leaves the
     // tagged DL3944B and reattaches directly under the tombstoned root. Its
     // inherited row is now stale and NOTHING else will sweep it — RemoveTag
-    // and MoveBlock carry no `RebuildTagInheritanceCache` fan-out (#2669).
+    // and MoveBlock carry no `RebuildTagInheritanceCache` fan-out.
     sqlx::query("UPDATE blocks SET parent_id = 'RB3944B' WHERE id = 'EL3944B'")
         .execute(&pool)
         .await
@@ -2447,7 +2447,7 @@ async fn recompute_at_tombstone_after_structural_change_below_matches_rebuild_39
 }
 
 // ======================================================================
-// #4121 — the deleted SUBJECT, on the AddTag side
+// The deleted SUBJECT, on the AddTag side
 // ======================================================================
 //
 // #3944 closed the deleted-subject direction for `recompute_subtree_inheritance`
@@ -2465,14 +2465,14 @@ async fn recompute_at_tombstone_after_structural_change_below_matches_rebuild_39
 // narrows — unlike `tag_inh_subtree_active!`, which scopes two DELETEs and
 // must keep admitting a tombstoned root.
 
-/// #4121 — `propagate_tag_to_descendants` rooted at a soft-deleted block must
+/// `propagate_tag_to_descendants` rooted at a soft-deleted block must
 /// equal `rebuild_all`'s answer, which is "nothing".
 ///
 /// Fixture `RT4121(deleted, #TG4121) > DC4121(live)`. Pre-fix the helper
 /// walked `RT4121`'s live child and inserted `(DC4121, TG4121, RT4121)` — an
 /// inherited row whose `inherited_from` is a tombstone. `rebuild_all`'s
 /// `tag_inh_descendant_tags_full!` seed carries `tagged.deleted_at IS NULL`
-/// and emits nothing. Reverting `tag_inh_descendants_active!`'s #4121 seed
+/// and emits nothing. Reverting `tag_inh_descendants_active!`'s seed
 /// filter reddens this test.
 #[tokio::test]
 async fn propagate_tag_rooted_at_soft_deleted_block_matches_rebuild_4121() {
@@ -2524,7 +2524,7 @@ async fn propagate_tag_rooted_at_soft_deleted_block_matches_rebuild_4121() {
 /// subject still propagates through its whole live subtree, and still stops at
 /// a soft-deleted intermediate.
 ///
-/// The #3944 lesson is that a seed filter can silently empty a walk that was
+/// The lesson is that a seed filter can silently empty a walk that was
 /// doing real work. `descendants_active` is INSERT-only so there is no DELETE
 /// scope to strand, but the INSERT itself must keep working — a filter written
 /// on the wrong alias (e.g. constraining the emitted CHILD twice instead of the

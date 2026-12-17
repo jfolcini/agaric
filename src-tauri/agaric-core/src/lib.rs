@@ -1,8 +1,8 @@
 // Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
 // ban; production functions over the ceiling carry `#[expect]` so the marker
-// expires when the function is split (#4639).
+// expires when the function is split.
 #![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
-//! `agaric-core` — foundation crate for the layered-workspace split (#2621).
+//! `agaric-core` — foundation crate for the layered-workspace split.
 //!
 //! Wave 1: the pure-leaf modules carved out of the `agaric` app crate.
 //! Each depends only on std + external crates, never on another app

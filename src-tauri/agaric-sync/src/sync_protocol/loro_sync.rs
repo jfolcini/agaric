@@ -2505,7 +2505,7 @@ fn import_payload_into_engine(
 /// still cannot sweep purged rows — a purge whose Pass D never committed is
 /// invisible to a redundant re-import (the engine index already dropped the
 /// subtree, so the purged delta is empty), so this fallback leaves those stale
-/// rows (a known gap, #2128). The RECOVERY-REPLAY path does not have it:
+/// rows (a known gap). The RECOVERY-REPLAY path does not have it:
 /// it re-sweeps them from the durable `purged_ids` tombstone persisted on the
 /// inbox row, independent of the (empty) re-import delta. Remaining
 /// non-goal: a Live redelivery into a space that still holds a leftover

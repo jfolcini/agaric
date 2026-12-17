@@ -1,4 +1,4 @@
-//! Runtime-adjustable head sampler (#2110, M5).
+//! Runtime-adjustable head sampler.
 //!
 //! The earlier tracer provider installed a *fixed* `ParentBased(TraceIdRatioBased)`
 //! sampler — the ratio was frozen at provider-build time. Tracing needs a single

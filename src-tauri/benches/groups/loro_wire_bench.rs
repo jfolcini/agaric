@@ -1,4 +1,4 @@
-//! #5761 — a Loro payload's trip across the sync wire, at 100K blocks.
+//! A Loro payload's trip across the sync wire, at 100K blocks.
 //!
 //! The responder writes one `SyncMessage::LoroSync` with
 //! `transport::session::send_sync_message` and the initiator reads it with

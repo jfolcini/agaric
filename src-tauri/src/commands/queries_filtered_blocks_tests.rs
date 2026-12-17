@@ -1,4 +1,4 @@
-//! #5426: `filtered_blocks_query` resolves property and tag filters as
+//! `filtered_blocks_query` resolves property and tag filters as
 //! `b.id IN (…)` candidate sets. The correlated-`EXISTS` composition it
 //! replaced stays here as the oracle: both must return the same pages for every
 //! filter shape, and the new plan must look blocks up by candidate id.
@@ -606,7 +606,7 @@ async fn pushdown_plan_looks_blocks_up_by_candidate_id() {
     }
 }
 
-/// #6741: a value filter holds for a list when it holds for one of its string
+/// A value filter holds for a list when it holds for one of its string
 /// items, and `neq` when none is equal; a list without a string item is
 /// unequal, as a value of another type is.
 #[tokio::test]

@@ -73,7 +73,7 @@ pub const MAX_BLOCK_DEPTH: i64 = 20;
 ///
 /// The CTEs live inside `macro_rules!` string literals consumed by
 /// `sqlx::query!` (which demands a raw string-literal first argument) and are
-/// pinned by the #1655 drift guard (which greps the literal text
+/// pinned by the drift guard (which greps the literal text
 /// `d.depth < 100`). Neither can accept an interpolated `const`, so the number
 /// stays inline at every site and this constant names it, documents it, and is
 /// the value the drift tests pin the emitted SQL against. Grep
@@ -140,7 +140,7 @@ macro_rules! descendants_cte_active {
 /// rather than blindly sweeping every block under the seed regardless of
 /// how it came to be deleted.
 ///
-/// Used by the restore projection (#1055) so cohort identity is keyed on
+/// Used by the restore projection so cohort identity is keyed on
 /// **structure** (a connected chain of same-cohort blocks descending from
 /// the restored seed) rather than on a flat `deleted_at = ?` equality
 /// over the whole subtree. The flat form over-restored an independently
@@ -252,7 +252,7 @@ pub const ANCESTORS_CTE_ACTIVE: &str = ancestors_cte_active!();
 
 /// Minimum cascade affected-row count that can imply the depth-100 cap
 /// fired, and therefore the threshold above which a [`cascade_depth_saturated`]
-/// probe is worth paying for (#2268).
+/// probe is worth paying for.
 ///
 /// A `descendants_cte_active!()` cascade can only reach depth `d` by newly
 /// soft-deleting the whole `d+1`-node chain down to it (its recursive arm
@@ -343,7 +343,7 @@ pub enum DescendantWalkFilter {
     Cohort(i64),
     /// Descend through EVERY child regardless of `deleted_at` — the
     /// standard shape ([`descendants_cte_standard`](crate::descendants_cte_standard)). Used by the
-    /// point-in-time restore's page-subtree materialization (#2201), which
+    /// point-in-time restore's page-subtree materialization, which
     /// must reach blocks deleted *after* the restore target so the ops that
     /// deleted them (and every op before that) are still swept.
     All,
@@ -377,7 +377,7 @@ pub async fn collect_subtree_ids_unbounded(
     // single-root `id = ?` anchor, so the batched walk uses the `json_each`
     // anchor shape (same as the multi-root `crud.rs` bulk cascades). The
     // recursive arm is byte-aligned with the macros' load-bearing filters —
-    // the #1655 drift guard checks every arm in the crate.
+    // the drift guard checks every arm in the crate.
     // dynamic-sql: json_each multi-seed anchor; not expressible via the
     // compile-checked `query!` macro (see the module-level CTE notes).
     const ACTIVE_SQL: &str = "WITH RECURSIVE descendants(id, depth) AS ( \
@@ -394,7 +394,7 @@ pub async fn collect_subtree_ids_unbounded(
          INNER JOIN descendants d ON b.parent_id = d.id \
          WHERE b.deleted_at = ?2 AND d.depth < 100 \
      ) SELECT id, depth FROM descendants ORDER BY depth, id";
-    // #2201: unfiltered variant mirroring `descendants_cte_standard!()` —
+    // Unfiltered variant mirroring `descendants_cte_standard!()` —
     // no `deleted_at` filter, so blocks deleted after a restore target are
     // still reached (the point-in-time restore must sweep their ops).
     const ALL_SQL: &str = "WITH RECURSIVE descendants(id, depth) AS ( \
@@ -576,10 +576,10 @@ where
 /// member (`topmost`, greatest depth from the block — the one nearest the live
 /// anchor / root).
 ///
-/// `chain` exists for the #2017 engine fan-out: the SQL UPDATE restores the
+/// `chain` exists for the engine fan-out: the SQL UPDATE restores the
 /// ancestors but the per-space Loro engine is per-block-id, so the caller must
 /// drive `RestoreBlock` onto the engine for every id in `chain`. `topmost`
-/// exists for the #1884 re-derivation root (page/space + tag inheritance
+/// exists for the re-derivation root (page/space + tag inheritance
 /// recompute climbs from there). Both are empty / `None` when nothing was
 /// restored.
 #[derive(Debug, Default, Clone)]
@@ -592,7 +592,7 @@ pub struct RestoredAncestorChain {
     pub chain: Vec<String>,
 }
 
-/// #1884: restore the contiguous soft-deleted ANCESTOR chain above a
+/// Restore the contiguous soft-deleted ANCESTOR chain above a
 /// block being restored, up to (but not including) the nearest LIVE
 /// ancestor (or the root).
 ///
@@ -622,7 +622,7 @@ pub struct RestoredAncestorChain {
 ///
 /// The caller can drive page/space re-derivation and tag-inheritance recompute
 /// from `topmost` so the whole reconnected subtree is refreshed, and MUST fan
-/// the `chain` out to the per-space Loro engine (#2017) — the SQL UPDATE clears
+/// the `chain` out to the per-space Loro engine — the SQL UPDATE clears
 /// `deleted_at` upward but the engine is per-block-id, so without an engine
 /// fan-out the ancestors stay tombstoned in the CRDT and a later reproject
 /// re-deletes them in SQL (self-perpetuating divergence). Idempotent: a re-run
@@ -660,9 +660,9 @@ pub async fn restore_deleted_ancestor_chain(
     // the walk's terminus is the highest tombstoned ancestor in the contiguous
     // chain, i.e. the block whose own parent is live-or-NULL. An empty result
     // means the parent chain was already live, so there is nothing to restore.
-    // We capture every id (not just the topmost) because the #2017 caller fans
+    // We capture every id (not just the topmost) because the caller fans
     // each one out to the per-space Loro engine; the topmost is the last row
-    // (greatest depth) and drives the #1884 re-derivation root.
+    // (greatest depth) and drives the re-derivation root.
     // dynamic-sql: recursive CTE assembled from `deleted_chain_cte!()` at runtime
     let chain: Vec<String> = sqlx::query_scalar::<_, String>(concat!(
         deleted_chain_cte!(),
@@ -723,10 +723,10 @@ async fn root_page_context(
 }
 
 /// Re-derive `page_id` + `space_id` for a moved/restored subtree root and its
-/// non-page active descendants, synchronously and in the caller's IMMEDIATE tx
-/// (#533/#664). The `page_id` + `space_id` rederive CTE previously appeared
+/// non-page active descendants, synchronously and in the caller's IMMEDIATE tx.
+/// The `page_id` + `space_id` rederive CTE previously appeared
 /// four times (`move_ops.rs`, `crud.rs` restore, and the two reverse arms in
-/// `history.rs`); two of them had drifted to skip the `space_id` step (#533),
+/// `history.rs`); two of them had drifted to skip the `space_id` step,
 /// leaving stale space membership after an undo until the async
 /// `RebuildPageIds` task landed.
 ///
@@ -739,8 +739,7 @@ async fn root_page_context(
 ///   3. Cascade `page_id` to every non-page descendant that belongs to the
 ///      root's OWN page — the recursion STOPS at a nested-page boundary, so
 ///      a content block under a nested page keeps that nested page's
-///      `page_id` instead of being flattened onto the moved root's page
-///      (#2906).
+///      `page_id` instead of being flattened onto the moved root's page.
 ///   4. Cascade `space_id` to the root + those same non-page descendants,
 ///      deriving it from each row's owning page's `space_id`.
 ///
@@ -797,7 +796,7 @@ async fn root_page_context(
 /// Operates on a borrowed `&mut SqliteConnection` (obtained by callers via
 /// `&mut **tx` from their existing `CommandTx` / `Transaction`). Opens no
 /// transaction of its own — it runs inside the caller's IMMEDIATE tx,
-/// preserving the #110 raw-write-tx convention.
+/// preserving the raw-write-tx convention.
 pub async fn rederive_page_and_space_ids(
     conn: &mut sqlx::SqliteConnection,
     root: &str,
@@ -846,7 +845,7 @@ pub async fn rederive_page_and_space_ids(
     // multi-seed walkers in this module.
     // depth<100: DESCENDANT_DEPTH_CAP, see block_descendants
     //
-    // #3919: NO `deleted_at` filter in either member. Ownership is structural,
+    // NO `deleted_at` filter in either member. Ownership is structural,
     // so a soft-deleted descendant has an owning page just like a live one —
     // and both authorities this walk mirrors (`DESIRED_PAGE_ID_SQL`,
     // `rebuild_space_ids`) derive it for tombstoned rows too. Filtering them
@@ -877,8 +876,8 @@ pub async fn rederive_page_and_space_ids(
     //    row-set and same constant value (`?2` = effective_page_id) as the old
     //    step-3 UPDATE — only the anchor changed from an inline re-walk to the
     //    once-captured id-set. Nested pages are excluded via `block_type !=
-    //    'page'`, keeping the #2906 page-boundary behaviour.
-    // dynamic-sql: json_each anchor over the once-captured subtree id-set (#2936).
+    //    'page'`, keeping the page-boundary behaviour.
+    // dynamic-sql: json_each anchor over the once-captured subtree id-set.
     sqlx::query(
         "UPDATE blocks SET page_id = ?2 \
          WHERE id IN (SELECT value FROM json_each(?1)) AND block_type != 'page'",
@@ -899,14 +898,14 @@ pub async fn rederive_page_and_space_ids(
     //    per-row derivation the old two-walk form had. A content block under a
     //    nested page derives its space from that nested page (unchanged by the
     //    move — pages own their space), so it is left untouched here rather than
-    //    re-attributed to the moved root's space (#2906). The `id = ?2 OR` term
+    //    re-attributed to the moved root's space. The `id = ?2 OR` term
     //    re-includes the root (excluded from step 3's set); `page_id IS NOT NULL`
     //    preserves the exact old skip when the destination has no page (so a
     //    NULL-page destination leaves space_id untouched, not nulled). This
     //    mirrors the canonical `rebuild_space_ids` (each non-page block's
     //    space = its own `page_id`'s space), so the in-tx rederive matches a
     //    full rebuild.
-    // dynamic-sql: json_each anchor over the once-captured subtree id-set (#2936).
+    // dynamic-sql: json_each anchor over the once-captured subtree id-set.
     sqlx::query(
         "UPDATE blocks SET space_id = ( \
              SELECT p.space_id FROM blocks p WHERE p.id = blocks.page_id \
@@ -1290,7 +1289,7 @@ mod ancestor_db_tests {
 ///
 /// Forcing these onto one literal would mean either converting the
 /// compile-time `query!` sites to runtime SQL (rejected — keeps
-/// type-checking and the #646 baseline) or contorting the multi-root
+/// type-checking and the baseline) or contorting the multi-root
 /// anchor into the single-root macro (it cannot express `json_each`).
 /// So the *bodies* legitimately differ; what MUST stay aligned is the set
 /// of **load-bearing invariants**:
@@ -1306,7 +1305,7 @@ mod ancestor_db_tests {
 /// crate is normalised and checked. A new cascade site, or a drifted depth
 /// cap / deleted_at filter in any existing one, fails the test. This is the
 /// machine-checked replacement for the prose-comment + parity-test coupling
-/// the #1655 finding called out.
+/// the finding called out.
 #[cfg(test)]
 mod cohort_cascade_drift_guard {
     use regex::Regex;

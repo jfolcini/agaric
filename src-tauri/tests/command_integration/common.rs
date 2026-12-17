@@ -3,7 +3,7 @@
 pub use agaric_lib::commands::tests::common::{create_test_property_def, newest_op_ref};
 pub use agaric_lib::commands::*;
 pub use agaric_lib::db::ReadPool;
-// kept (#2897): test-prelude re-exports consumed by sibling integration-test
+// kept: test-prelude re-exports consumed by sibling integration-test
 // modules via `use super::common::*` (siblings see only pub items).
 pub use agaric_core::error::AppError;
 pub use agaric_lib::materializer::Materializer;
@@ -82,7 +82,7 @@ pub async fn ensure_test_space(pool: &SqlitePool) {
     .execute(pool)
     .await
     .unwrap();
-    // #708: register in the `spaces` table — `blocks.space_id` REFERENCES
+    // Register in the `spaces` table — `blocks.space_id` REFERENCES
     // spaces(id) since migration 0089 (production registers via the
     // `is_space = 'true'` property write → 0089 trigger).
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
@@ -97,7 +97,7 @@ pub async fn ensure_test_space(pool: &SqlitePool) {
 /// query layer reads `blocks.space_id` regardless of how it got set.
 pub async fn assign_to_test_space(pool: &SqlitePool, block_id: &str) {
     ensure_test_space(pool).await;
-    // #533: `blocks.space_id` is the sole source of truth — every block
+    // `blocks.space_id` is the sole source of truth — every block
     // whose owning page is `block_id` (pages carry `page_id = id`) belongs
     // to this space. Equivalent to the old `b.page_id IN (...)` filter.
     sqlx::query("UPDATE blocks SET space_id = ? WHERE page_id = ?")
@@ -123,7 +123,7 @@ pub async fn assign_all_to_test_space(pool: &SqlitePool) {
         .execute(pool)
         .await
         .unwrap();
-    // #533: `blocks.space_id` is the sole source of truth. Derive each
+    // `blocks.space_id` is the sole source of truth. Derive each
     // block's membership from its owning page (pages carry `page_id = id`),
     // in two stable steps that mirror the previous "seed `space` property →
     // derive column from the page's property":

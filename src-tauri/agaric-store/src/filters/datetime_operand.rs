@@ -1,5 +1,5 @@
-//! The operand of a property filter on a key a space declares `datetime`
-//! (#6758), read as the user wrote it into what the stored instants
+//! The operand of a property filter on a key a space declares `datetime`,
+//! read as the user wrote it into what the stored instants
 //! (`YYYY-MM-DDTHH:MMZ` in `value_date`) compare with.
 //!
 //! A full datetime is the instant it names. A day alone is a [`LocalDay`],
@@ -19,7 +19,7 @@ use sqlx::SqlitePool;
 use super::expr::FilterExpr;
 use super::primitive::{FilterPrimitive, PropertyPredicate, PropertyValue};
 
-/// A day operand (#6758, #6906): the day as written, and the bounds of the
+/// A day operand: the day as written, and the bounds of the
 /// device's local day in the stored form, `[from, until)`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalDay {
@@ -453,7 +453,7 @@ mod tests {
 
     /// Each comparison against stored instants on either side of both local
     /// midnights, single and in lists, against days as a `date` key holds
-    /// them (#6906), and a block without the key.
+    /// them, and a block without the key.
     #[tokio::test]
     async fn a_day_operand_selects_the_local_days_instants() {
         let (pool, _dir) = crate::test_support::test_pool().await;

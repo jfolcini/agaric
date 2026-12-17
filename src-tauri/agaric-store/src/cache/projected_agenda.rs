@@ -38,7 +38,7 @@ const REBUILD_CHUNK: usize = MAX_SQL_PARAMS / 3; // 333
 /// peak memory bounded.
 const CHUNK_SIZE: usize = 10_000;
 
-/// #2601 — bounded materialization horizon: the number of future
+/// Bounded materialization horizon: the number of future
 /// occurrences materialized per repeating block **per date source**
 /// (`due_date` / `scheduled_date`). `13 * 7 = 91`, chosen so the densest
 /// possible cadence (daily, the finest `shift_date_once` granularity)
@@ -66,7 +66,7 @@ pub const HORIZON_OCCURRENCES: usize = 13 * 7;
 #[allow(clippy::cast_possible_wrap)]
 pub const HORIZON_DAYS: i64 = HORIZON_OCCURRENCES as i64 - 1;
 
-/// #5421 — the days BEFORE the rebuild's reference date that are
+/// The days BEFORE the rebuild's reference date that are
 /// materialized too, so the Due panel of a recent past journal day is an
 /// index scan instead of an on-the-fly expansion of every repeating block.
 ///
@@ -106,7 +106,7 @@ struct CacheRepeatingRow {
 /// 1. Fetches all repeating blocks (non-DONE, non-deleted, has repeat property,
 ///    has at least one date column).
 /// 2. For each block, projects every occurrence in the
-///    `BACKWARD_WINDOW_DAYS` before today (#5421), then the next
+///    `BACKWARD_WINDOW_DAYS` before today, then the next
 ///    `HORIZON_OCCURRENCES` (91) occurrences per date source from today
 ///    (#2601 bounded horizon).
 /// 3. Respects end conditions (repeat-until, repeat-count).
@@ -163,7 +163,7 @@ async fn rebuild_projected_agenda_cache_impl(
     pool: &SqlitePool,
     today: chrono::NaiveDate,
 ) -> Result<u64, AppError> {
-    // #2601 — bounded materialization: project the next
+    // Bounded materialization: project the next
     // `HORIZON_OCCURRENCES` (91) occurrences per block per source rather
     // than every occurrence inside a fixed 365-day window. Queries beyond
     // the guaranteed horizon (`today + HORIZON_DAYS`, persisted below) fall
@@ -219,7 +219,7 @@ async fn rebuild_projected_agenda_cache_impl(
 
     // Advertise the guaranteed-complete horizon in the SAME transaction as
     // the cache contents so the read path can never observe a horizon that
-    // disagrees with the rows (#2601).
+    // disagrees with the rows.
     write_horizon(&mut tx, today, horizon_date).await?;
 
     tx.commit().await?;
@@ -303,7 +303,7 @@ async fn flush_projection_chunk(
     Ok(())
 }
 
-/// Persist the guaranteed-complete materialization span (#2601, #3160).
+/// Persist the guaranteed-complete materialization span.
 ///
 /// Writes the single-row
 /// `projected_agenda_horizon(id = 0, horizon_date, rebuild_today)` via UPSERT
@@ -314,7 +314,7 @@ async fn flush_projection_chunk(
 ///
 /// `rebuild_today` (migration 0105) is the reference date this rebuild
 /// projected from; the span runs from `rebuild_today - BACKWARD_WINDOW_DAYS`
-/// (#5421) to `horizon_date`. It is stored rather
+/// to `horizon_date`. It is stored rather
 /// than left to the reader to derive as `horizon_date - HORIZON_DAYS`: that
 /// inverse silently decodes stale rows to the wrong date the moment
 /// `HORIZON_OCCURRENCES` is retuned, and nothing invalidates the row on
@@ -360,9 +360,9 @@ async fn write_horizon(
 /// buffer.
 ///
 /// Two passes over the same series: the backward window
-/// `[today - BACKWARD_WINDOW_DAYS, today - 1]`, uncapped (#5421), then
+/// `[today - BACKWARD_WINDOW_DAYS, today - 1]`, uncapped, then
 /// `range_start = today` with a far-future `range_end` sentinel and
-/// `max_emitted = Some(HORIZON_OCCURRENCES)` (#2601), so the forward emit set
+/// `max_emitted = Some(HORIZON_OCCURRENCES)`, so the forward emit set
 /// is the next N occurrences per source rather than every occurrence in a
 /// fixed calendar window. Both rebuild paths must produce
 /// Identical entries for identical inputs (invariant #7 + the
@@ -482,8 +482,8 @@ async fn rebuild_projected_agenda_cache_split_impl(
     // Capture `today` + horizon **before** the read tx so every entry in
     // this rebuild shares one reference date — matches the single-pool
     // Variant's semantics and the device-local-timezone pin. The horizon is
-    // now the guaranteed-complete date for the count-capped materialization
-    // (#2601), persisted to `projected_agenda_horizon` below.
+    // now the guaranteed-complete date for the count-capped materialization,
+    // persisted to `projected_agenda_horizon` below.
     let today = chrono::Local::now().date_naive();
     let horizon_date = today + chrono::Duration::days(HORIZON_DAYS);
 
@@ -544,7 +544,7 @@ async fn rebuild_projected_agenda_cache_split_impl(
 }
 
 // ---------------------------------------------------------------------------
-// update_projected_agenda_block (#5423)
+// update_projected_agenda_block
 // ---------------------------------------------------------------------------
 
 /// Recompute one block's `projected_agenda_cache` rows, after a property op on
@@ -758,7 +758,7 @@ mod tests {
     /// Forces the chunk-flush boundary in the rebuild path by seeding a
     /// fixture that produces exactly `CHUNK_SIZE * 2 + 5` projections.
     ///
-    /// #2601: each daily block with `due_date = today` now materializes
+    /// Each daily block with `due_date = today` now materializes
     /// `HORIZON_OCCURRENCES` rows (today+1 .. today+HORIZON_OCCURRENCES)
     /// rather than a full 365-day window. The fixture is derived from the
     /// constants so the exact chunk-boundary arithmetic survives a horizon
@@ -994,7 +994,7 @@ mod tests {
         );
     }
 
-    /// #5421 — the rebuild also writes every occurrence in the
+    /// The rebuild also writes every occurrence in the
     /// `BACKWARD_WINDOW_DAYS` before its reference date, and nothing earlier,
     /// without eating into the forward `HORIZON_OCCURRENCES`.
     #[tokio::test]
@@ -1054,7 +1054,7 @@ mod tests {
         d.format("%Y-%m-%d").to_string()
     }
 
-    /// #5423 — the per-block refresh projects from the stored `rebuild_today`,
+    /// The per-block refresh projects from the stored `rebuild_today`,
     /// which this test pins far from the wall clock, so a projection anchored
     /// anywhere else lands on different dates. The subject's base date sits
     /// inside the backward window, so both windows carry rows for it.
@@ -1096,7 +1096,7 @@ mod tests {
         );
     }
 
-    /// #5423 — without a horizon row, or with one anchored to another day, the
+    /// Without a horizon row, or with one anchored to another day, the
     /// per-block refresh runs the full rebuild, which re-anchors every block's
     /// rows and the horizon to `today`.
     #[tokio::test]
@@ -1138,7 +1138,7 @@ mod tests {
         }
     }
 
-    /// #2601 — the bounded materialization caps a never-ending recurrence at
+    /// The bounded materialization caps a never-ending recurrence at
     /// exactly `HORIZON_OCCURRENCES` rows per source, and records the
     /// guaranteed-complete horizon (`today + HORIZON_DAYS`) in
     /// `projected_agenda_horizon`.

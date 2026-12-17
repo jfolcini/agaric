@@ -151,7 +151,7 @@ async fn status_info() {
     );
 }
 
-/// #1326: the SQL-only fallback observability counter must be reachable
+/// The SQL-only fallback observability counter must be reachable
 /// through the production `StatusInfo` surface. `record()` increments a
 /// *process-global* monotonic `AtomicU64`, so other tests running in the
 /// same process may have bumped it; we assert a **delta** (count-before vs
@@ -184,7 +184,7 @@ async fn status_surfaces_sql_only_fallback_count() {
     );
 }
 
-/// #4638: an `edit_block` record without a `block_id` sidecar is rejected in
+/// An `edit_block` record without a `block_id` sidecar is rejected in
 /// every build instead of silently skipping the per-block reindexes.
 #[tokio::test]
 async fn dispatch_bg_empty_block_id_returns_validation_err() {
@@ -481,7 +481,7 @@ async fn handle_bg_unexpected_batch_apply_returns_validation_err() {
 }
 
 // ---------------------------------------------------------------------------
-// #3382: firing proofs for the three counters that only had "must not bump"
+// Firing proofs for the three counters that only had "must not bump"
 // tests.
 //
 // A counter whose every assertion pins it to zero passes forever after its

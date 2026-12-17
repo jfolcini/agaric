@@ -61,7 +61,7 @@ pub async fn list_property_keys_inner(
 }
 
 /// List the distinct text values in use for a single property `key` on the
-/// live blocks of `space_id`, usage-ranked (#1425).
+/// live blocks of `space_id`, usage-ranked.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn list_property_values_inner(
     pool: &SqlitePool,
@@ -78,7 +78,7 @@ pub async fn list_property_values_inner(
 /// [`set_todo_state_inner`] writes it instead, so it stamps and recurs as the
 /// app's checkbox does; a clear (no value) is a clear there too. A `value_text`
 /// under a `ref` definition is the block its id, `[[Title]]` or title names
-/// in the block's space (#5160 D11), and is refused when it names none or
+/// in the block's space, and is refused when it names none or
 /// two.
 ///
 /// `caller_context`: when `Some(name)`, the exactly-one-value
@@ -140,7 +140,7 @@ pub async fn set_property_reporting_inner(
 ) -> Result<TodoStateSet, AppError> {
     // CommandTx couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "set_property").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     // Boxed: inlined, it makes the `set_property` wrapper's future trip
     // `clippy::large_futures`.
@@ -162,7 +162,7 @@ pub async fn set_property_reporting_inner(
     Ok(block)
 }
 
-/// [`set_property_inner`] for a list value (#6741), which only a key its
+/// [`set_property_inner`] for a list value, which only a key its
 /// space declares `multiple` takes. `value` is every slot the caller sent, so
 /// a list beside a single value is refused as two values are.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
@@ -221,7 +221,7 @@ pub(crate) async fn set_property_list_in_tx(
 }
 
 /// [`set_property_inner`] inside the caller's rollback-armed transaction
-/// (MCP `batch`, #5399).
+/// (MCP `batch`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn set_property_inner_in_tx(
     tx: &mut CommandTx,
@@ -262,7 +262,7 @@ pub(crate) async fn set_property_inner_in_tx(
             )));
         }
     }
-    // #5394 — a state set through the generic path (MCP `set_property`, the
+    // A state set through the generic path (MCP `set_property`, the
     // property drawer) owes the stamps and the next occurrence a click owes.
     // `priority`, `due_date` and `scheduled_date` need no routing: their
     // dedicated setters only validate what `set_property_in_tx` validates.
@@ -289,7 +289,7 @@ pub(crate) async fn set_property_inner_in_tx(
         )
         .await;
     }
-    // #3647 — validate the `repeat` recurrence grammar HERE, at the user's
+    // Validate the `repeat` recurrence grammar HERE, at the user's
     // point of entry, so a malformed rule fails where it was typed.
     //
     // `repeat` is free text in a plain `text` column (its built-in
@@ -305,7 +305,7 @@ pub(crate) async fn set_property_inner_in_tx(
     // the recurrence flow copies the parent's rule onto the new sibling
     // through that same helper (`compute::set_recurrence_property`), so
     // validating there would make a task carrying an already-stored bad rule
-    // un-completable — re-creating the #3281 wedge for existing rows. It is
+    // un-completable — re-creating the wedge for existing rows. It is
     // also NOT in `op::validate_set_property`, which runs on the remote-op
     // ingest path (`dag::ingest_replicated_record`): a peer's legacy rule must still
     // land, or the two devices stop converging. See the back-compat note in
@@ -320,7 +320,7 @@ pub(crate) async fn set_property_inner_in_tx(
         agaric_engine::recurrence::validate_repeat_rule(rule)?;
     }
 
-    // #5160 D11 — text under a `ref` definition names its target as a typed
+    // Text under a `ref` definition names its target as a typed
     // `key:: value` line does, so the block editor can commit one.
     let (value_text, value_ref) = match value_text {
         Some(text) if value_ref.is_none() => {
@@ -356,7 +356,7 @@ pub(crate) async fn set_property_inner_in_tx(
 /// `compute_reverse_batch` aborts the whole undo group.
 /// Multi-selecting TODO blocks and hitting *Clear* is the gesture that hit it
 /// — every one of those blocks got a `DeleteProperty(completed_at)` for a key
-/// it never had, and the next Ctrl+Z restored nothing (#5074).
+/// it never had, and the next Ctrl+Z restored nothing.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PriorTaskState {
     todo_state: Option<String>,
@@ -366,7 +366,7 @@ pub(crate) struct PriorTaskState {
 
 /// One block's [`PriorTaskState`], read on the caller's transaction by
 /// primary key. The `blocks` read [`set_todo_state_inner`] already issued,
-/// widened (#5074) to carry the two stamp-presence flags so the transition
+/// widened to carry the two stamp-presence flags so the transition
 /// never emits a clear for a key that is not there. A missing or soft-deleted
 /// block answers the default, and `set_property_in_tx` then raises the
 /// `NotFound` that single-row path owes its caller.
@@ -401,7 +401,7 @@ pub(crate) async fn prior_task_state_in_tx(
 /// Write the `created_at` / `completed_at` rows implied by a
 /// `todo_state` transition, on the caller's already-open transaction.
 ///
-/// Extracted from `set_todo_state_inner` (#4639); since #5074 both batch
+/// Extracted from `set_todo_state_inner`; since #5074 both batch
 /// paths run it per block too. `completed_at` is present iff
 /// `todo_state = 'DONE'` on every path that writes the state, because
 /// `DonePanel` selects on `completed_at` and the agenda excludes DONE in SQL
@@ -453,7 +453,7 @@ pub(crate) async fn write_todo_timestamp_transitions_in_tx(
         _ => {}
     }
 
-    // `completed_at` is present iff `todo_state = 'DONE'` (#5074): written on
+    // `completed_at` is present iff `todo_state = 'DONE'`: written on
     // every edge into DONE, cleared on every edge out of it, whatever the
     // other end.
     //
@@ -550,7 +550,7 @@ pub async fn set_todo_state_reporting_inner(
     // could leave a `done` state with no `completed_at` and no
     // next-occurrence sibling.
     let mut tx = CommandTx::begin_immediate(pool, "set_todo_state").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     // Just the task lifecycle — the full SELECT * is unnecessary here since
@@ -574,10 +574,10 @@ pub async fn set_todo_state_reporting_inner(
 }
 
 /// [`set_todo_state_inner`]'s writes on the caller's transaction, for a block
-/// whose task state before them was `prior`: the state, its #5074 stamps and,
+/// whose task state before them was `prior`: the state, its stamps and,
 /// on the edge into DONE, the next occurrence, or none when the repeat has no
 /// date to shift ([`TodoStateSet::repeat_needs_date`]). Shared with the page
-/// source save (#5140), so a checkbox typed there does what a click does.
+/// source save, so a checkbox typed there does what a click does.
 ///
 /// # Errors
 ///
@@ -645,7 +645,7 @@ pub(crate) async fn set_todo_state_in_tx(
 /// carry one, because none of the batch paths run the per-block recurrence
 /// advance the single-row `set_todo_state_inner` performs.
 ///
-/// #3264: this used to be open-coded inside [`set_todo_state_batch_inner`]
+/// This used to be open-coded inside [`set_todo_state_batch_inner`]
 /// only. [`set_property_batch_inner`] — its generalisation across the four
 /// reserved column-backed keys — skips recurrence identically but emitted
 /// nothing, so the two live batch surfaces behaved the same and logged
@@ -712,7 +712,7 @@ async fn warn_if_batch_skips_recurrence(
 
 /// The caller-shape rejections [`set_todo_state_batch_inner`] makes before it
 /// opens a transaction: an empty list, an oversize list, a `state` outside
-/// 1-50 characters. Split out (#5074) to keep that command under
+/// 1-50 characters. Split out to keep that command under
 /// `clippy::too_many_lines`; pure, so it needs no pool.
 ///
 /// # Errors
@@ -741,7 +741,7 @@ fn validate_todo_state_batch_input(
 
 /// Every live block in `block_ids`, with the [`PriorTaskState`] the
 /// `todo_state` batch paths need — ONE query for the whole batch, never a
-/// per-block read in the loop (#2038).
+/// per-block read in the loop.
 ///
 /// Missing and soft-deleted ids are simply absent from the map, which IS the
 /// batch paths' skip-on-miss contract: a row deleted between the FE selection
@@ -810,7 +810,7 @@ pub(crate) async fn resolve_prior_task_states_batch(
 ///
 /// The `created_at`/`completed_at` transitions DO run here, per block,
 /// through the same `write_todo_timestamp_transitions_in_tx` the
-/// single-row path uses (#5074): `completed_at` is what `DonePanel`
+/// single-row path uses: `completed_at` is what `DonePanel`
 /// selects on and what the agenda's DONE exclusion assumes, so a batch
 /// that skipped it dropped the blocks out of both surfaces at once.
 ///
@@ -834,13 +834,13 @@ pub async fn set_todo_state_batch_inner(
     // One IMMEDIATE tx covers every per-block write (op_log + blocks
     // column). Either every state change commits or none of them.
     let mut tx = CommandTx::begin_immediate(pool, "set_todo_state_batch").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     // This batch path skips the per-block recurrence advance
     // that the single-row `set_todo_state_inner` performs; since #5074 it no
     // longer skips the timestamp transitions (see the loop below).
-    // #3264: the probe + `warn!` live in the shared
+    // The probe + `warn!` live in the shared
     // [`warn_if_batch_skips_recurrence`] so `set_property_batch_inner` — which
     // skips recurrence in exactly the same way — emits the same diagnostic
     // instead of nothing.
@@ -850,7 +850,7 @@ pub async fn set_todo_state_batch_inner(
         warn_if_batch_skips_recurrence(&mut tx, "set_todo_state_batch_inner", &block_ids).await?;
     }
 
-    // #2038 / #5074: one membership query for the whole batch, carrying each
+    // One membership query for the whole batch, carrying each
     // survivor's prior lifecycle state. See
     // [`resolve_prior_task_states_batch`].
     let alive = resolve_prior_task_states_batch(&mut tx, &block_ids).await?;
@@ -882,7 +882,7 @@ pub async fn set_todo_state_batch_inner(
         )
         .await?;
         tx.enqueue_background(op_record);
-        // #5074 — same tx, so the state change and its `completed_at` row
+        // Same tx, so the state change and its `completed_at` row
         // commit or roll back together, exactly as on the single-row path.
         write_todo_timestamp_transitions_in_tx(
             &mut tx,
@@ -1034,10 +1034,10 @@ pub async fn set_property_batch_inner(
     // One IMMEDIATE tx covers every per-block write (op_log + blocks
     // column). Either every property change commits or none of them.
     let mut tx = CommandTx::begin_immediate(pool, "set_property_batch").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
-    // #3264: `todo_state` is the only allowlisted key with recurrence
+    // `todo_state` is the only allowlisted key with recurrence
     // semantics, and this path skips them exactly as
     // `set_todo_state_batch_inner` does — so it now emits the same warning
     // through the same shared probe. Gated on the KEY, not on
@@ -1086,7 +1086,7 @@ pub async fn set_property_batch_inner(
         )
         .await?;
         tx.enqueue_background(op_record);
-        // #5074 — same tx as the state change, so the stamp commits or rolls
+        // Same tx as the state change, so the stamp commits or rolls
         // back with it. Gated on the KEY, like the recurrence probe above:
         // `todo_state` is the only allowlisted key these timestamps track.
         if key == "todo_state" {
@@ -1110,7 +1110,7 @@ pub async fn set_property_batch_inner(
 
 /// Set the priority on a block (level value or clear).
 ///
-/// The levels are the built-in `priority` options (#5841); `set_property_in_tx`
+/// The levels are the built-in `priority` options; `set_property_in_tx`
 /// refuses any other. A block that already holds an out-of-range level from
 /// before keeps it until this sets another.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
@@ -1214,7 +1214,7 @@ pub async fn set_scheduled_date_inner(
     .await
 }
 
-/// The keys only state transitions and recurrence write (#658): a task's
+/// The keys only state transitions and recurrence write: a task's
 /// `created_at` / `completed_at` stamps and each occurrence's `repeat-seq` /
 /// `repeat-origin`. The recurrence rule itself (`repeat`, `repeat-until`,
 /// `repeat-count`) is the user's to remove, as `/repeat remove` does. Mirrored
@@ -1235,7 +1235,7 @@ const SYSTEM_MANAGED_PROPERTY_KEYS: [&str; 4] =
 ///
 /// - [`AppError::Validation`] — `key` is one of the
 ///   `SYSTEM_MANAGED_PROPERTY_KEYS`; direct FE/MCP deletion is rejected to
-///   protect that bookkeeping (#658).
+///   protect that bookkeeping.
 /// - [`AppError::NotFound`] — block does not exist or is soft-deleted
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn delete_property_inner(
@@ -1245,7 +1245,7 @@ pub async fn delete_property_inner(
     block_id: ActiveBlockId,
     key: String,
 ) -> Result<Vec<String>, AppError> {
-    // #658: `delete_property_core` is the standalone path that owns its
+    // `delete_property_core` is the standalone path that owns its
     // transaction, and this is its sole production caller. Keep the lifecycle
     // guard here before delegating. State-transition helpers that already hold
     // a transaction use `delete_property_in_tx` to clear `created_at` /
@@ -1356,7 +1356,7 @@ pub async fn get_property_inner<'e>(
     Ok(row)
 }
 
-/// Refuse a definition write to a built-in key (#5841): those are code
+/// Refuse a definition write to a built-in key: those are code
 /// constants, the same in every vault.
 pub(crate) fn refuse_builtin_definition_write(key: &str) -> Result<(), AppError> {
     if agaric_store::op::is_builtin_property_key(key) {
@@ -1384,7 +1384,7 @@ fn builtin_definition(def: &agaric_store::op::BuiltinPropertyDef) -> PropertyDef
 }
 
 /// [`validate_property_def_shape`] of `def`, and the one rule `multiple` adds:
-/// a boolean is never a list (#6741).
+/// a boolean is never a list.
 pub(crate) fn validate_property_def_state(
     key: &str,
     def: &PropertyDefState,
@@ -1461,7 +1461,7 @@ pub(crate) fn validate_property_def_shape(
 }
 
 /// Whether a declaration of `value_type` would still accept a
-/// `block_properties` row stored in the `shape` column (#4399).
+/// `block_properties` row stored in the `shape` column.
 ///
 /// This is `validate_property_value`'s step-4 `type_matches`
 /// (`agaric-engine/src/block_ops.rs`) read backwards: there it asks "does
@@ -1474,7 +1474,7 @@ pub(crate) fn validate_property_def_shape(
 /// nothing, so nothing conflicts with it). The `CASE` in `unfit_values`
 /// (`property_unfit.rs`) is this table in SQL: change them together. A list
 /// is no row of this table: `conflicting_existing_values` holds it to
-/// `multiple` (#6741).
+/// `multiple`.
 fn declared_type_admits_shape(value_type: &str, shape: &str) -> bool {
     match value_type {
         "text" | "select" => shape == "text" || shape == "ref",
@@ -1484,8 +1484,8 @@ fn declared_type_admits_shape(value_type: &str, shape: &str) -> bool {
         "boolean" => shape == "boolean",
         // A url is text with a link rendering, never a block reference.
         "url" => shape == "text",
-        // Step 4 takes `value_date`, and step 2 only a stored datetime in it
-        // (#6758): no value an undeclared key holds is one, its `value_date`
+        // Step 4 takes `value_date`, and step 2 only a stored datetime in it:
+        // no value an undeclared key holds is one, its `value_date`
         // rows being days. `unfit_values` reads a declared key's rows, whose
         // `value_date` is a stored datetime.
         "datetime" => false,
@@ -1495,23 +1495,23 @@ fn declared_type_admits_shape(value_type: &str, shape: &str) -> bool {
 
 /// Would declaring `key` as `value_type` in `space_id` orphan values the
 /// space's blocks already hold under that key? Returns the rejection message
-/// when it would, and `None` when the declaration is safe (#4399).
+/// when it would, and `None` when the declaration is safe.
 ///
 /// # Why a declaration over existing values is a trap
 ///
 /// `property_definitions` is keyed by `(space_id, key)`, so a declaration
-/// constrains **every block in the space** (#5841). The dangerous case is a key
+/// constrains **every block in the space**. The dangerous case is a key
 /// with existing values and no declaration — the ordinary state, since
 /// `validate_property_value` skips its type check entirely when
 /// `declaration` is `None`, so an undeclared non-reserved key accepts any
 /// of the five typed slots. Declaring a contradicting type over those
-/// values costs the user three things at once (#4382):
+/// values costs the user three things at once:
 ///
 ///  1. every later write of the stored shape, on any block of the space, is
 ///     rejected —
 ///     `"Property 'year' expects type 'number', got 'text'."`;
 ///  2. every such value is one the type does not take, kept as text out of
-///     the type's column (#6206), so the type's readers never see it;
+///     the type's column, so the type's readers never see it;
 ///  3. the declaration cannot be withdrawn —
 ///     [`delete_property_def_inner`] refuses while any `block_properties`
 ///     row references the key, and the remedy its error names
@@ -1547,7 +1547,7 @@ fn declared_type_admits_shape(value_type: &str, shape: &str) -> bool {
 /// here would let link 3 back in through the trash.
 ///
 /// Built-in keys never reach the probe: [`validate_property_def_shape`]
-/// refuses them first (#5841).
+/// refuses them first.
 async fn conflicting_existing_values(
     conn: &mut sqlx::SqliteConnection,
     space_id: &str,
@@ -1590,7 +1590,7 @@ async fn conflicting_existing_values(
         (counts.n_ref, "ref"),
         (counts.n_bool, "boolean"),
     ] {
-        // A definition that holds a list takes no single value (#6741).
+        // A definition that holds a list takes no single value.
         if n > 0 && (def.multiple || !declared_type_admits_shape(value_type, shape)) {
             offending += n;
             parts.push(format!("{n} stored as {shape}"));
@@ -1653,12 +1653,12 @@ async fn count_values_out_of_options(
     .await?)
 }
 
-/// Create a property definition in `space_id` (#5841), as one `SetPropertyDef`
+/// Create a property definition in `space_id`, as one `SetPropertyDef`
 /// op. Idempotent: if the space already declares the key, nothing is written
 /// and the existing row is returned unchanged. A built-in key is refused with
 /// [`ValidationCode::BuiltinPropertyLocked`].
 ///
-/// # Refuses to declare a type over values that contradict it (#4399)
+/// # Refuses to declare a type over values that contradict it
 ///
 /// Before writing, this probes the space's `block_properties` for the key
 /// and rejects with [`AppError::Validation`] when any value already stored
@@ -1704,7 +1704,7 @@ pub async fn create_property_def_inner(
 }
 
 /// [`create_property_def_inner`] for any definition, one that holds a list
-/// among them (#6741).
+/// among them.
 #[instrument(skip(pool, device_id, materializer, def), err(level = "info"))]
 pub async fn create_property_def_state_inner(
     pool: &SqlitePool,
@@ -1771,7 +1771,7 @@ pub(crate) async fn user_property_def(
     .await?)
 }
 
-/// In-transaction twin of [`create_property_def_inner`] (#4382).
+/// In-transaction twin of [`create_property_def_inner`].
 ///
 /// Same validation and the same idempotency — a key the space already
 /// declares is left as it is — but written through a caller-owned
@@ -1788,7 +1788,7 @@ pub(crate) async fn user_property_def(
 /// there is no such window.
 ///
 /// This is the raw writer and deliberately carries **no** in-use probe of
-/// its own (#4399); each caller decides what an in-use key means for it,
+/// its own; each caller decides what an in-use key means for it,
 /// and runs that decision in this same transaction. The two callers do
 /// differ: `declare_bib_property_defs` warns and continues, because
 /// refusing to import a bibliography over an unrelated key elsewhere in
@@ -1812,7 +1812,7 @@ pub async fn create_property_def_in_tx(
     write_property_def_in_tx(tx, state, device_id, space_id, key, Some(def)).await
 }
 
-/// The one writer of a space's definitions (#5841): appends the
+/// The one writer of a space's definitions: appends the
 /// `SetPropertyDef` taking `space_id`'s definition of `key` from what it holds
 /// to `def` (`None` deletes it), applies it and enqueues its dispatch. Writing
 /// the definition the space already holds appends nothing.
@@ -1903,7 +1903,7 @@ pub(crate) async fn refuse_restoring_def_over_conflicting_values(
     }
 }
 
-/// The editable definitions a new space starts with (#5841): ordinary user
+/// The editable definitions a new space starts with: ordinary user
 /// definitions, so the user can change or delete them. Mirrored by
 /// `DEFAULT_PROPERTY_DEFS` in `src/lib/tauri-mock/seed.ts`.
 pub const DEFAULT_PROPERTY_DEFS: [(&str, &str, Option<&str>); 5] = [
@@ -1944,7 +1944,7 @@ pub async fn seed_default_property_defs_in_tx(
 }
 
 /// List `space_id`'s property definitions, paginated and ordered by
-/// `key ASC` (AGENTS.md invariant #3): the built-ins (#5841), marked
+/// `key ASC` (AGENTS.md invariant #3): the built-ins, marked
 /// `builtin`, merged with the space's own rows.
 ///
 /// `key` is unique within a space (a string, not a ULID), so the keyset
@@ -2007,7 +2007,7 @@ pub async fn list_property_defs_inner(
     })
 }
 
-/// Fetch a single property definition by key: the built-in (#5841), else
+/// Fetch a single property definition by key: the built-in, else
 /// `space_id`'s row. Returns `Ok(None)` for a key the space does not declare.
 ///
 /// The SQL shape mirrors the existing single-key `SELECT` already used
@@ -2053,7 +2053,7 @@ pub async fn get_property_def_inner(
 /// failed write. Sync replay behaves identically on both ends, so
 /// this is not a corruption vector.
 ///
-/// ## Why this warns where `create_property_def` refuses (#4399)
+/// ## Why this warns where `create_property_def` refuses
 ///
 /// [`create_property_def_inner`] now **rejects** a declaration whose
 /// stored values would fail step 5's options membership — the same
@@ -2093,7 +2093,7 @@ pub async fn update_property_def_options_inner(
         return Err(AppError::validation("options must not be empty".into()));
     }
 
-    // #383: open a BEGIN IMMEDIATE tx so the existence/type check, the orphan
+    // Open a BEGIN IMMEDIATE tx so the existence/type check, the orphan
     // count, and the op are TOCTOU-safe — a concurrent
     // `delete_property_def`/`set_property` cannot race in between the read and
     // the write. Mirrors the sibling `delete_property_def_inner`. Dropping the
@@ -2159,7 +2159,7 @@ pub async fn update_property_def_options_inner(
     )
     .await?;
 
-    // #383: read the post-update row back INSIDE the tx instead of
+    // Read the post-update row back INSIDE the tx instead of
     // reconstructing the return value from the pre-update snapshot, so the
     // returned shape reflects exactly what is committed.
     let updated = user_property_def(&mut tx, space_id, &key)
@@ -2315,7 +2315,7 @@ pub struct PropertyUsage {
 
 /// Count, for every key `space_id` defines and every built-in, the live
 /// blocks of the space holding a value under it, and its values that don't
-/// fit it, live and trashed (#6206), ordered by key. Bounded by the space's
+/// fit it, live and trashed, ordered by key. Bounded by the space's
 /// vocabulary, so it is one flat list (invariant 3's exception).
 ///
 /// `count` leaves trashed blocks out, though [`delete_property_def_inner`]
@@ -2493,7 +2493,7 @@ pub async fn set_property<R: tauri::Runtime>(
     key: String,
     value: SetPropertyArgs,
 ) -> Result<WithOps<BlockRow>, AppError> {
-    // #1627: mint the type-state newtype without a pre-tx round-trip.
+    // Mint the type-state newtype without a pre-tx round-trip.
     // The activeness gate (existence + soft-deleted discrimination, with
     // identical NotFound/Validation errors) now runs inside the write
     // transaction's existing re-validation (`set_property_in_tx`).
@@ -2554,7 +2554,7 @@ pub async fn set_todo_state<R: tauri::Runtime>(
     block_id: BlockId,
     state: Option<String>,
 ) -> Result<WithOps<TodoStateSet>, AppError> {
-    // #1627: see `set_property` — activeness gate folded into the tx.
+    // See `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
     let events = property_changed_events([block_id], &["todo_state".to_owned()]);
     // Boxed: inlined, the recurrence's future makes the wrapper's trip `clippy::large_futures`.
@@ -2664,7 +2664,7 @@ pub async fn set_priority<R: tauri::Runtime>(
     block_id: BlockId,
     level: Option<String>,
 ) -> Result<BlockRow, AppError> {
-    // #1627: see `set_property` — activeness gate folded into the tx.
+    // See `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
     let events = property_changed_events([block_id], &["priority".to_owned()]);
     let result = set_priority_inner(
@@ -2689,7 +2689,7 @@ pub async fn set_due_date<R: tauri::Runtime>(
     block_id: BlockId,
     date: Option<String>,
 ) -> Result<BlockRow, AppError> {
-    // #1627: see `set_property` — activeness gate folded into the tx.
+    // See `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
     let events = property_changed_events([block_id], &["due_date".to_owned()]);
     let result = set_due_date_inner(
@@ -2714,7 +2714,7 @@ pub async fn set_scheduled_date<R: tauri::Runtime>(
     block_id: BlockId,
     date: Option<String>,
 ) -> Result<BlockRow, AppError> {
-    // #1627: see `set_property` — activeness gate folded into the tx.
+    // See `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
     let events = property_changed_events([block_id], &["scheduled_date".to_owned()]);
     let result = set_scheduled_date_inner(
@@ -2747,7 +2747,7 @@ pub async fn delete_property<R: tauri::Runtime>(
 ) -> Result<WithOps<DeletePropertyResponse>, AppError> {
     let block_id_clone = block_id.clone().into_string();
     let key_clone = key.clone();
-    // #1627: mint the type-state newtype without a pre-tx round-trip.
+    // Mint the type-state newtype without a pre-tx round-trip.
     // The activeness gate (existence + soft-deleted discrimination, with
     // identical NotFound/Validation errors) now runs inside the write
     // transaction's existing re-validation (`delete_property_core`).
@@ -2959,7 +2959,7 @@ pub async fn count_property_usage(
         .map_err(sanitize_internal_error)
 }
 
-/// #4399 — the pin on [`declared_type_admits_shape`], which is a
+/// The pin on [`declared_type_admits_shape`], which is a
 /// hand-written mirror of `validate_property_value`'s step-4 `type_matches`
 /// (`agaric-engine/src/block_ops.rs`) and is therefore only as good as
 /// whatever reddens when it drifts.
@@ -3242,7 +3242,7 @@ mod count_property_usage_tests {
         mat.shutdown();
     }
 
-    /// #5841: the one definition writer refuses a built-in, and a change of
+    /// The one definition writer refuses a built-in, and a change of
     /// the type the space declares a key with, whatever path reaches it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn the_definition_writer_refuses_a_builtin_and_a_type_change() {
@@ -3325,7 +3325,7 @@ mod count_property_usage_tests {
         );
     }
 
-    /// #5841: a definition written in an armed tx that is dropped uncommitted
+    /// A definition written in an armed tx that is dropped uncommitted
     /// leaves no trace: not in the doc, the table or the op log.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_dropped_definition_write_leaves_no_trace() {

@@ -1,4 +1,4 @@
-//! Fuzz target (#4497): `parse_bibtex` / `parse_csl_json` over arbitrary text.
+//! Fuzz target: `parse_bibtex` / `parse_csl_json` over arbitrary text.
 //!
 //! The bibliography importer parses a file the user picked — a `.bib` exported
 //! by Zotero, a CSL-JSON blob from a reference manager, or something that only

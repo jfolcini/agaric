@@ -2,7 +2,7 @@
 #![allow(clippy::cast_possible_wrap)]
 #![allow(clippy::cast_precision_loss)]
 
-//! #2604 — per-op checkpoint / fork overhead for the rollback-safe engine apply.
+//! Per-op checkpoint / fork overhead for the rollback-safe engine apply.
 //!
 //! ## What this answers
 //!
@@ -44,7 +44,7 @@
 //! ```
 //!
 //! This is a MEASUREMENT bench (no timing budget / `assert`) — it reports
-//! per-op numbers for the #2604 design note; it does not gate CI on a threshold.
+//! per-op numbers for the design note; it does not gate CI on a threshold.
 
 use std::cell::Cell;
 use std::hint::black_box;
@@ -99,7 +99,7 @@ impl Acc {
 }
 
 /// Print a grep-stable per-op line so the numbers can be pulled from CI logs
-/// or a local run into the #2604 design note.
+/// or a local run into the design note.
 fn report(label: &str, n: usize, acc: &Acc) {
     println!(
         "engine_checkpoint: {label} @ {n} blocks = {:.2} µs/op",

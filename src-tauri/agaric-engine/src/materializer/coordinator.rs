@@ -550,7 +550,7 @@ impl Materializer {
             &mat.runtime,
             Self::inbound_rebuild_debounce_loop(mat.clone()),
         );
-        // #2935: driver for the LOCAL lifecycle global cache-rebuild debounce.
+        // Driver for the LOCAL lifecycle global cache-rebuild debounce.
         Self::spawn_task(
             &mat.tasks,
             &mat.runtime,
@@ -614,7 +614,7 @@ impl Materializer {
         }
     }
 
-    /// What local commits changed since the app last emitted it (#6545).
+    /// What local commits changed since the app last emitted it.
     pub fn change_feed(&self) -> &super::ChangeFeed {
         &self.change_feed
     }
@@ -836,7 +836,7 @@ impl Materializer {
     /// The method is cheap in the common "already initialized" case — a
     /// single Acquire atomic load. Production code does not call this:
     /// the backing flag/notify live in the test-only
-    /// [`BlockCountTestHooks`] sidecar (#1059), so the helper is
+    /// [`BlockCountTestHooks`] sidecar, so the helper is
     /// `#[cfg(test)]` and available only to tests in sibling modules.
     #[cfg(test)]
     pub async fn wait_for_initial_block_count_cache(&self) {

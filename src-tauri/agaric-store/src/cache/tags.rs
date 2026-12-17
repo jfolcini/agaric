@@ -5,7 +5,7 @@
 //! the name slot is `UNIQUE (space_id, name)` (migration 0121, #5237), so
 //! the same name in two spaces is two cached tags.
 //!
-//! **Measurement justification (#2508).** The pre-cache read shape is the
+//! **Measurement justification.** The pre-cache read shape is the
 //! [`DESIRED_TAGS_SQL`] projection run live. The `interactive_slo` bench
 //! probe `bench_tags_cache_direct_query` (gated behind `SLO_INCLUDE_PROBLEM`,
 //! `src-tauri/benches/interactive_slo.rs`) measured it at **~183 ms @ 100K**
@@ -49,10 +49,10 @@ type TagRow = (String, String, i64, Option<String>);
 ///     `block_tags` (explicit) ∪ `block_tag_refs` (inline `#[ULID]`).
 ///   - Both joins enforce `deleted_at IS NULL` on the referenced block and
 ///     keep only blocks in the tag's own space (`blk.space_id IS
-///     tag.space_id`, #5275): a `block_tags` / `block_tag_refs` row
+///     tag.space_id`): a `block_tags` / `block_tag_refs` row
 ///     survives the block's move to another space, and the Tags view is
 ///     space-scoped.
-///   - Neither counts a template page or a block on one (#6659): the tag's
+///   - Neither counts a template page or a block on one: the tag's
 ///     page lists its holders with a query that leaves them out, and the
 ///     count is the number on that list's badge. The guard is the agenda's
 ///     (`DESIRED_AGENDA_SQL`).
@@ -62,7 +62,7 @@ type TagRow = (String, String, i64, Option<String>);
 /// [`merge_tag_streams`] can walk this stream alongside
 /// `tags_cache` (also `ORDER BY tag_id ASC`) in lockstep.
 ///
-/// **Duplicate-name de-duplication (#626).** `tags_cache` is
+/// **Duplicate-name de-duplication.** `tags_cache` is
 /// `UNIQUE (space_id, name)` (migration 0121) but `blocks.content` has no
 /// uniqueness for `block_type='tag'`: two live tags in one space can
 /// legitimately share a name (a rename collision, or two devices
@@ -76,10 +76,10 @@ type TagRow = (String, String, i64, Option<String>);
 /// We instead de-duplicate by name *deterministically*: among all live
 /// tags sharing a name within one space, only the one with the smallest
 /// `id` (ULID → earliest-created) survives. The same name in another
-/// space is a different tag and keeps its own row (#5237); `space_id` is
+/// space is a different tag and keeps its own row; `space_id` is
 /// the tag block's own `blocks.space_id`, NULL for an unscoped tag.
 ///
-/// **#1990 — normalize-consistent identity.** Tag identity is defined by
+/// Normalize-consistent identity.** Tag identity is defined by
 /// [`agaric_core::tag_norm::normalize_tag_name`] (NFC → full-Unicode lowercase
 /// → NFC) — the SAME key the Loro sync engine stores its tag map under
 /// (`loro/engine/apply.rs::tag_map_key_for`). SQLite's NOCASE folds only
@@ -167,7 +167,7 @@ const CURRENT_TAGS_SQL: &str =
 const CURRENT_TAGS_OF_SQL: &str = "SELECT tag_id, name, usage_count, space_id FROM tags_cache \
      WHERE tag_id IN (SELECT value FROM json_each(?1)) ORDER BY tag_id ASC";
 
-/// Scoped desired-state SQL for a SINGLE tag (#676).
+/// Scoped desired-state SQL for a SINGLE tag.
 ///
 /// Computes the `(name, usage_count)` a full [`DESIRED_TAGS_SQL`] rebuild
 /// would emit for exactly one `tag_id`, reusing the **identical** usage
@@ -177,7 +177,7 @@ const CURRENT_TAGS_OF_SQL: &str = "SELECT tag_id, name, usage_count, space_id FR
 ///
 /// The de-dup guard is the load-bearing difference from a naive
 /// `WHERE b.id = ?`: in a full rebuild, among all live tags in one space
-/// sharing a normalized name (#1990 — [`normalize_tag_name`], the engine's
+/// sharing a normalized name ([`normalize_tag_name`], the engine's
 /// tag identity key) only the smallest-id tag occupies the cache slot; the
 /// rest are omitted. So this query emits a row **only if** the candidate
 /// is that smallest-id winner — i.e. no live tag in its space with the
@@ -235,8 +235,8 @@ const DESIRED_TAG_USAGE_SQL: &str =
 
 /// All live tag blocks (id, content) in one space (`?1`, `IS` so a NULL
 /// space matches NULL), ordered by `id ASC`, used by the scoped refresh to
-/// confirm the smallest-id winner for a candidate's normalized name in Rust
-/// (#1990). SQLite's NOCASE folds only ASCII, so a SQL prefilter on
+/// confirm the smallest-id winner for a candidate's normalized name in Rust.
+/// SQLite's NOCASE folds only ASCII, so a SQL prefilter on
 /// `content = ? COLLATE NOCASE` would MISS a non-ASCII case-variant sibling
 /// (`#Σ` for a `#σ` candidate) — the exact relationship the winner check
 /// must detect. So we scan every live tag of the space and confirm the
@@ -252,7 +252,7 @@ const LIVE_TAGS_IN_SPACE_SQL: &str = "SELECT id, content
            AND space_id IS ?1
          ORDER BY id ASC";
 
-/// Incremental, single-tag refresh of `tags_cache.usage_count` (#676).
+/// Incremental, single-tag refresh of `tags_cache.usage_count`.
 ///
 /// `add_tag` / `remove_tag` mutate exactly one `(block_id, tag_id)` edge in
 /// `block_tags`. The only `tags_cache` column that can change as a result is
@@ -291,7 +291,7 @@ async fn refresh_tag_usage_count_impl(pool: &SqlitePool, tag_id: &str) -> Result
         return Ok(0);
     };
 
-    // #1990 — confirm the candidate is the smallest-id winner among the live
+    // Confirm the candidate is the smallest-id winner among the live
     // tags of ITS SPACE sharing its NORMALIZED name (the engine's tag
     // identity). SQLite cannot compute `normalize_tag_name`, so we resolve the
     // winner in Rust (same fold the full rebuild's `next_desired_winner`
@@ -374,7 +374,7 @@ async fn apply_tags_diff(
             // stale row and preserves the incoming (correct) row.
             //
             // The desired projection de-duplicates names deterministically per
-            // space (DESIRED_TAGS_SQL, #626), so each rebuild's insert set holds
+            // space (DESIRED_TAGS_SQL), so each rebuild's insert set holds
             // at most one row per (space_id, name) and OR REPLACE no longer
             // flip-flops between two same-name tags: the same winner (smallest
             // id) is inserted every rebuild and the cache converges (changed ==
@@ -449,7 +449,7 @@ async fn merge_tag_streams(
     mut on_stale: impl FnMut(Option<&TagRow>, Option<&TagRow>),
 ) -> Result<u64, AppError> {
     let mut changed: u64 = 0;
-    // #1990 — winning `(space_id, normalized name)` keys seen so far. The
+    // Winning `(space_id, normalized name)` keys seen so far. The
     // desired stream is de-duplicated by that key in Rust (the smallest-id tag
     // wins each key); `seen` tracks those winners as the stream advances. The
     // desired stream stays `id`-ordered after the filter (we drop rows, never
@@ -796,7 +796,7 @@ mod tests {
     ///
     /// With `INSERT OR IGNORE` the new row for A was silently dropped because B
     /// still occupied the UNIQUE(name) slot (B was not in the delete set). With
-    /// the deterministic de-dup projection (#626), the smaller-id tag wins the
+    /// the deterministic de-dup projection, the smaller-id tag wins the
     /// shared name and the cache stays correct.
     #[tokio::test]
     async fn tags_cache_rename_collision_does_not_silently_drop_tag() {
@@ -834,7 +834,7 @@ mod tests {
         );
     }
 
-    /// #626 — two LIVE tags sharing a name must NOT flip-flop forever.
+    /// Two LIVE tags sharing a name must NOT flip-flop forever.
     ///
     /// `tags_cache.name` is UNIQUE but two live tags can legitimately share a
     /// name (rename collision / two devices each create `#project` then sync).
@@ -896,7 +896,7 @@ mod tests {
         );
     }
 
-    /// #1990 — two live tags that are NON-ASCII case-variants (`#Σ` / `#σ`)
+    /// Two live tags that are NON-ASCII case-variants (`#Σ` / `#σ`)
     /// share one normalized identity (`normalize_tag_name`, the engine's tag
     /// key) and must converge to ONE cache row deterministically — the
     /// smallest-id winner — WITHOUT a UNIQUE-violation crash or flip-flop. The
@@ -952,7 +952,7 @@ mod tests {
         );
     }
 
-    /// #1990 — the existing ASCII behaviour (a strict subset of the Unicode
+    /// The existing ASCII behaviour (a strict subset of the Unicode
     /// fold) must still hold: `#Foo`/`#foo` converge to one row, smaller-id
     /// winner. Belt-and-braces alongside the NOCASE convergence tests, pinning
     /// that the dedup-mechanism swap did not regress ASCII case-folding.
@@ -1000,7 +1000,7 @@ mod tests {
         snapshot(pool).await
     }
 
-    /// #676 — the scoped single-tag refresh must produce the SAME
+    /// The scoped single-tag refresh must produce the SAME
     /// `tags_cache` as a full rebuild for add / remove / re-add (dedupe) /
     /// remove-missing, AND must not touch unrelated tags' rows.
     #[tokio::test]
@@ -1152,7 +1152,7 @@ mod tests {
         );
     }
 
-    /// #676 — the scoped refresh must respect the same name-deduplication
+    /// The scoped refresh must respect the same name-deduplication
     /// rule as the full rebuild: a name *loser* (a larger-id tag sharing a
     /// name with a smaller-id tag) has NO cache slot, so refreshing it must
     /// be a no-op that does not resurrect a row a full rebuild would omit.
@@ -1206,7 +1206,7 @@ mod tests {
         );
     }
 
-    /// #1990 — the scoped refresh's name-dedup must use the full-Unicode
+    /// The scoped refresh's name-dedup must use the full-Unicode
     /// `normalize_tag_name`, not ASCII NOCASE. A NON-ASCII case-variant loser
     /// (`#σ`, larger id, sharing the normalized identity of the smaller-id
     /// `#Σ` winner) has NO cache slot, so refreshing it must be a no-op — and
@@ -1271,7 +1271,7 @@ mod tests {
         );
     }
 
-    /// #676 — the scoped refresh counts inline `#[ULID]` tag refs
+    /// The scoped refresh counts inline `#[ULID]` tag refs
     /// (`block_tag_refs`) in `usage_count`, exactly as the full rebuild's
     /// UNION does. Proves the two usage subqueries stay in lockstep.
     #[tokio::test]
@@ -1391,7 +1391,7 @@ mod tests {
         insert_tag_in_space(pool, TODO_HOME_DUP, "Todo", SPACE_HOME).await;
     }
 
-    /// #5237 — the same name in two spaces is two tags: the full rebuild
+    /// The same name in two spaces is two tags: the full rebuild
     /// caches one row PER SPACE, the winner rule within a space is unchanged
     /// (smallest id, normalized name), and the cache converges.
     #[tokio::test]
@@ -1436,7 +1436,7 @@ mod tests {
         assert_eq!(changes, vec![2, 0, 0], "converges after the first rebuild");
     }
 
-    /// #5237 — the incremental path from a cold cache: refreshing the Home
+    /// The incremental path from a cold cache: refreshing the Home
     /// `todo` while Work's `todo` already holds the name lands Home's own
     /// row (the old vault-wide UNIQUE evicted it), and the same-space loser
     /// is still a no-op. Scoped refresh equals a full rebuild throughout.
@@ -1484,7 +1484,7 @@ mod tests {
         );
     }
 
-    /// #5275 — a block that left the tag's space (its `block_tags` /
+    /// A block that left the tag's space (its `block_tags` /
     /// `block_tag_refs` rows survive a move) no longer counts, on both the
     /// scoped refresh and the full rebuild.
     #[tokio::test]
@@ -1552,7 +1552,7 @@ mod tests {
         );
     }
 
-    /// #6659: a tag's count leaves out what its page's list leaves out: a
+    /// A tag's count leaves out what its page's list leaves out: a
     /// template page and the blocks on it, whether the tag is attached or
     /// written inline. The rebuild and the one-tag refresh count alike.
     #[tokio::test]
@@ -1606,7 +1606,7 @@ mod tests {
     /// The rebuild [`rebuild_tags_cache_split`] replaced, as it was: it took
     /// the writer lock, then compared the whole desired state with the whole
     /// cache and wrote the difference. The oracle the split is tested
-    /// against (#6522).
+    /// against.
     mod replaced {
         use super::super::*;
 
@@ -1624,7 +1624,7 @@ mod tests {
             let mut deletes: Vec<String> = Vec::new();
             let mut inserts: Vec<TagRow> = Vec::new();
             let mut changed: u64 = 0;
-            // #1990 — winning `(space_id, normalized name)` keys seen so far. The
+            // Winning `(space_id, normalized name)` keys seen so far. The
             // desired stream is de-duplicated by that key in Rust (the smallest-id tag
             // wins each key); `seen` tracks those winners as the stream advances. The
             // desired stream stays `id`-ordered after the filter (we drop rows, never
@@ -1750,7 +1750,7 @@ mod tests {
         (tag_id.to_owned(), name.to_owned(), usage_count)
     }
 
-    /// #6522: the split rebuild leaves `tags_cache` where the rebuild it
+    /// The split rebuild leaves `tags_cache` where the rebuild it
     /// replaced does, and changes the same tags.
     #[tokio::test]
     async fn rebuild_tags_cache_split_matches_the_rebuild_it_replaced_6522() {
@@ -1782,7 +1782,7 @@ mod tests {
         );
     }
 
-    /// #6522: the same, after every round of random writes to the tables the
+    /// The same, after every round of random writes to the tables the
     /// rebuild reads and to the cache itself.
     #[tokio::test]
     async fn rebuild_tags_cache_split_matches_the_rebuild_it_replaced_on_random_vaults_6522() {
@@ -1795,7 +1795,7 @@ mod tests {
         .await;
     }
 
-    /// #6522: the write half re-derives only the tags it is handed, from
+    /// The write half re-derives only the tags it is handed, from
     /// what the tables hold when it runs.
     #[tokio::test]
     async fn rederive_tags_of_touches_only_the_tags_named_6522() {
@@ -1830,7 +1830,7 @@ mod tests {
         );
     }
 
-    /// #6522: a tag named stale that has since lost its name to a smaller id
+    /// A tag named stale that has since lost its name to a smaller id
     /// loses its row, as the whole-vault de-duplication would have it.
     #[tokio::test]
     async fn rederive_tags_of_drops_a_tag_that_is_no_longer_its_names_winner_6522() {
@@ -1850,7 +1850,7 @@ mod tests {
         assert_eq!(snapshot(&pool).await, vec![]);
     }
 
-    /// #6522: with nothing stale the rebuild never asks for the writer lock,
+    /// With nothing stale the rebuild never asks for the writer lock,
     /// so it finishes while another connection holds it.
     #[tokio::test]
     async fn rebuild_tags_cache_takes_no_writer_lock_when_nothing_is_stale_6522() {
@@ -1867,7 +1867,7 @@ mod tests {
             .unwrap();
     }
 
-    /// #6522: what runs under the writer lock seeks the stale tags and their
+    /// What runs under the writer lock seeks the stale tags and their
     /// usage by id, and a space's tags by index; it never scans a table.
     #[tokio::test]
     async fn rederive_tags_of_never_scans_a_table_6522() {

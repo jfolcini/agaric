@@ -1,4 +1,4 @@
-//! Tests for the reconciliation oracle (#3345, extended by #3654).
+//! Tests for the reconciliation oracle (extended by #3654).
 //!
 //! Three things are proved here:
 //!
@@ -95,7 +95,7 @@ async fn seed_fts_index(pool: &sqlx::SqlitePool) {
 /// `MaterializeTask::CleanupOrphanedAttachments` handler.
 ///
 /// `delete_attachment_inner` and every purge path deliberately leave both the
-/// bytes and the `attachment_blobs` row behind (#1993/#3259): unlinking under
+/// bytes and the `attachment_blobs` row behind: unlinking under
 /// a shared blob is only race-free inside the GC, where the reference test and
 /// the unlink are colocated. So the settled state is the post-GC state, and a
 /// driver asserts reconciliation after this call, not before it.
@@ -173,7 +173,7 @@ async fn blob_refcount_reconciles_across_shared_blob_lifecycle() {
     assert_reconciled(&pool, "after two adds sharing one blob").await;
 
     // Refcount 2 -> 1. The blob and its bytes must survive; a prune here is
-    // the #3259 data-loss shape.
+    // the data-loss shape.
     delete_attachment_inner(&pool, DEV, &mat, app_data_dir, first.id.clone())
         .await
         .expect("delete first");
@@ -458,7 +458,7 @@ proptest! {
 }
 
 // ---------------------------------------------------------------------------
-// `pages_cache` row membership and page ownership (#3654)
+// `pages_cache` row membership and page ownership
 // ---------------------------------------------------------------------------
 
 /// A page tree shaped so that every branch of the ownership walk is exercised
@@ -622,7 +622,7 @@ async fn pages_cache_row_membership_reconciles_in_both_directions() {
     // the orphan sweep runs. Its counts stay reconciled (it has no children),
     // so the row itself is the only thing the oracle can be reporting.
     soft_delete_block(&pool, PAGE_B).await;
-    // #4733: a delete de-indexes its cohort. This fixture tombstones the row
+    // A delete de-indexes its cohort. This fixture tombstones the row
     // by hand, so it must run that maintainer by hand too — otherwise the FTS
     // artefact reports the leftover row and masks the pages_cache divergence
     // this test is about.
@@ -837,7 +837,7 @@ const SPACE_Y: &str = "SPACE_Y";
 /// reaches once its `SetBlockPageId` has run.
 const B_CHILD: &str = "B_CHILD";
 /// A top-level tag OWNS its `space_id` (no page to derive from); the fold must
-/// leave it alone, or a rebuild written the same way would null it (#533).
+/// leave it alone, or a rebuild written the same way would null it.
 const SPACE_TAG: &str = "SPACE_TAG";
 
 /// Write one block's `space_id` directly. The fixture's way of giving a page
@@ -1051,7 +1051,7 @@ async fn block_space_ids_reconcile_and_report_a_missed_stamp_3345() {
 }
 
 // ---------------------------------------------------------------------------
-// `page_link_cache` — the page-level `block_links` roll-up (#3296)
+// `page_link_cache` — the page-level `block_links` roll-up
 // ---------------------------------------------------------------------------
 
 /// Record one outbound edge the way the in-tx `reindex_block_links_conn` arm
@@ -1249,7 +1249,7 @@ async fn move_page_group(pool: &sqlx::SqlitePool, page: &str, space: &str) {
         .expect("move page group");
 }
 
-/// **`page_link_cache.space_id`** (#5426). The column must equal the fold for
+/// **`page_link_cache.space_id`**. The column must equal the fold for
 /// an edge that becomes same-space AND for one that stops being, because the
 /// scoped graph read filters on it alone.
 ///
@@ -1335,7 +1335,7 @@ async fn page_link_cache_space_id_follows_a_page_between_spaces_5426() {
 }
 
 // ---------------------------------------------------------------------------
-// `block_links` ITSELF — the base table, audited against block CONTENT (#3955)
+// `block_links` ITSELF — the base table, audited against block CONTENT
 // ---------------------------------------------------------------------------
 //
 // Every other artefact in this module folds `block_links` as ground truth, so
@@ -1353,7 +1353,7 @@ const BL_SPACE: &str = "01SPACE3955000000000000000";
 const BL_SRC_PAGE: &str = "01SRCPAGE39550000000000000";
 const BL_SRC: &str = "01SRCBLOCK3955000000000000";
 const BL_TGT_PAGE: &str = "01TGTPAGE39550000000000000";
-/// The #3903 target: on a page in the source's space, but its OWN `space_id`
+/// The target: on a page in the source's space, but its OWN `space_id`
 /// column is still NULL — the window between the block committing and
 /// `SetBlockPageId`'s `set_block_space_id_from_parent` stamping it.
 const BL_TGT_PENDING: &str = "01TGTPEND39550000000000000";
@@ -1447,7 +1447,7 @@ async fn bl_stored_targets(pool: &sqlx::SqlitePool, source: &str) -> Vec<String>
     rows
 }
 
-/// The #3903 fixture: one source in a space linking three targets — one whose
+/// The fixture: one source in a space linking three targets — one whose
 /// space resolves only through the owning-page fallback, one already stamped,
 /// and one genuinely in another space.
 ///
@@ -1519,7 +1519,7 @@ async fn bl_fixture() -> (sqlx::SqlitePool, TempDir) {
 ///   rather than hold a different opinion;
 /// * the cross-space target is expected to be ABSENT, so an oracle that simply
 ///   forgot the filter would report a false MISSING here rather than passing;
-/// * the coverage counters make the fixture's #3903 relevance an ASSERTION:
+/// * the coverage counters make the fixture's relevance an ASSERTION:
 ///   `page_fallback_space_targets` is the one number that distinguishes the
 ///   pre-#3894 subquery from the post-#3894 one, and a fixture with zero of
 ///   them audits nothing about this defect however many edges it checks.
@@ -1613,8 +1613,8 @@ async fn block_links_oracle_audits_the_base_table_against_content_3955() {
     // `assert_block_links_reconciled`.
     //
     // The ONE thing `reconcile` does see is `BL_TGT_PENDING`'s NULL
-    // `space_id` — the stamping window this fixture deliberately holds open
-    // (#3903), which Artefact 9 exists to name. Pinning it as the ONLY
+    // `space_id` — the stamping window this fixture deliberately holds open,
+    // which Artefact 9 exists to name. Pinning it as the ONLY
     // divergence keeps both claims exact: the link roll-ups reconcile, and the
     // space artefact reports the window rather than being silenced by a
     // stamp that would also erase the page-fallback target the counters above
@@ -1669,7 +1669,7 @@ async fn block_links_oracle_audits_the_base_table_against_content_3955() {
 /// tokens, with no existence and no space predicate — so this is the one
 /// direction the writer is unconditionally responsible for. The state is a
 /// real one: an `EditBlock` landed and its `ReindexBlockLinks` has not run (or
-/// was never enqueued, the #3296 shape one arm over).
+/// was never enqueued, the shape one arm over).
 #[tokio::test]
 async fn block_links_oracle_reports_a_row_the_content_no_longer_names_3955() {
     let (pool, _dir) = bl_fixture().await;
@@ -1829,7 +1829,7 @@ fn oracle_link_grammar_matches_production_3955() {
             .count(),
         2
     );
-    // A label rides along (#5160 D9); a newline in it makes the token text.
+    // A label rides along; a newline in it makes the token text.
     assert_eq!(
         super::ORACLE_LINK_TOKEN_RE
             .captures_iter(&corpus[11])
@@ -1862,7 +1862,7 @@ fn oracle_link_grammar_reads_a_table_cells_escaped_pipe() {
     }
 }
 
-/// The measurement behind the LANE decision (#3955), kept `#[ignore]`d so the
+/// The measurement behind the LANE decision, kept `#[ignore]`d so the
 /// per-PR suite does not pay for it — `scheduled-deep-checks.yml`'s
 /// `--run-ignored=only` sweep runs it, where it is expected to PASS.
 ///
@@ -1950,7 +1950,7 @@ async fn block_links_oracle_scale_sweep_3955() {
 }
 
 // ===========================================================================
-// `block_links_unresolved` — the OBLIGATIONS artefact (#4229)
+// `block_links_unresolved` — the OBLIGATIONS artefact
 // ===========================================================================
 
 /// Read the obligation index, so a test can assert on the TABLE and not only
@@ -1990,7 +1990,7 @@ async fn blu_delete(pool: &sqlx::SqlitePool, source: &str, target: &str) {
 }
 
 /// **The acceptance criterion of #4229.** `block_links_unresolved` was shipped
-/// (#4210, for #4118) as derived state with NO auditor: nothing re-derived it,
+/// (for #4118) as derived state with NO auditor: nothing re-derived it,
 /// nothing compared it against what block content implies, and nothing would
 /// have noticed if it silently went wrong.
 ///
@@ -2007,7 +2007,7 @@ async fn blu_delete(pool: &sqlx::SqlitePool, source: &str, target: &str) {
 ///   agree on a vault holding a resolvable target, a page-fallback target and
 ///   a cross-space target, so the artefact can be trusted to report a bug
 ///   rather than hold a different opinion;
-/// * an obligation erased AFTER the writer recorded it — the #4229 loss, and
+/// * an obligation erased AFTER the writer recorded it — the loss, and
 ///   the exact shape #4218 found on the restore path — is reported by name;
 /// * production's vault-wide arm (`rebuild_block_links_unresolved`, the
 ///   snapshot-RESET rebuild) puts it back, which is the ONE place the
@@ -2112,7 +2112,7 @@ async fn block_links_unresolved_oracle_audits_the_obligation_index_4229() {
     );
 
     // And the vault-wide arm puts it back — `rebuild_block_links_unresolved`
-    // (#4218; its production caller went in #4699). This
+    // (its production caller went in #4699). This
     // is the pin between the two derivations: the fold above is a
     // transcription, not a call, so a rebuild that disagreed with it would
     // redden here rather than agree with itself.
@@ -2450,7 +2450,7 @@ async fn block_links_unresolved_oracle_distinguishes_all_three_target_states_424
 }
 
 /// The measurement behind the LANE decision, mirroring
-/// [`block_links_oracle_scale_sweep_3955`] (#4241): `reconcile_block_links_unresolved`
+/// [`block_links_oracle_scale_sweep_3955`]: `reconcile_block_links_unresolved`
 /// runs the SAME shape of cost — two `dump_*` passes and a fold over every
 /// block — and had no equivalent sweep pinning it at scale.
 ///
@@ -2670,7 +2670,7 @@ async fn block_links_unresolved_oracle_scale_sweep_4241() {
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 8 — `fts_blocks` (#3345)
+// Artefact 8 — `fts_blocks`
 // ---------------------------------------------------------------------------
 
 const FTS_PAGE: &str = "01FTSPAGE3345000000000000A";
@@ -3037,7 +3037,7 @@ async fn fts_coverage_counts_the_index_and_its_obligations_3345() {
     assert_eq!(dupe.fts_tombstoned_blocks, 0);
 
     // A tombstone moves a block from "must be indexed" to "must NOT be"
-    // (#4733) — the two counters must not both claim it.
+    // — the two counters must not both claim it.
     soft_delete_block(&pool, FTS_PLAIN).await;
     let tombstoned = oracle_coverage(&pool).await.expect("coverage");
     assert_eq!(tombstoned.fts_indexable_blocks, 3);
@@ -3045,7 +3045,7 @@ async fn fts_coverage_counts_the_index_and_its_obligations_3345() {
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 12 — `block_tag_refs` (#3345)
+// Artefact 12 — `block_tag_refs`
 // ---------------------------------------------------------------------------
 
 const BTR_SPACE: &str = "01SPACE3345000000000000000";
@@ -3318,7 +3318,7 @@ fn oracle_tag_grammar_matches_production_3345() {
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 13 — `tags_cache` (#3345)
+// Artefact 13 — `tags_cache`
 // ---------------------------------------------------------------------------
 
 const TC_PAGE: &str = "01TCPAGE334500000000000000";
@@ -3399,7 +3399,7 @@ async fn tc_fixture() -> (sqlx::SqlitePool, TempDir) {
     tc_insert_tag(&pool, TC_TAG_NULL, None, None).await;
     // Deleted → no row (`b.deleted_at IS NULL`).
     tc_insert_tag(&pool, TC_TAG_DEAD, Some("dead"), Some(1)).await;
-    // #1990 — a NON-ASCII case pair. `normalize_tag_name` folds these to one
+    // A NON-ASCII case pair. `normalize_tag_name` folds these to one
     // key; SQLite's `COLLATE NOCASE` folds ASCII only and would keep both,
     // which is the exact latent hazard #1990 fixed. Smallest id wins.
     tc_insert_tag(&pool, TC_DUP_LO, Some("Σigma"), None).await;
@@ -3418,7 +3418,7 @@ async fn tc_fixture() -> (sqlx::SqlitePool, TempDir) {
     (pool, dir)
 }
 
-/// #5237 — the dedup key is `(space_id, normalized name)`: the same name in
+/// The dedup key is `(space_id, normalized name)`: the same name in
 /// two spaces is two rows, each carrying its own space, and production's
 /// rebuild writes exactly what the fold derives. A fold that still deduped
 /// vault-wide would drop the larger-id space's row and diverge here.
@@ -3472,7 +3472,7 @@ async fn tags_cache_keeps_one_row_per_space_for_a_shared_name_5237() {
     assert_tags_cache_reconciled(&pool, "two spaces sharing a tag name").await;
 }
 
-/// #6659 — a holder on a template page, and the template page itself, do not
+/// A holder on a template page, and the template page itself, do not
 /// count: the fold leaves them out, and production's rebuild writes exactly
 /// what the fold derives.
 #[tokio::test]
@@ -3622,7 +3622,7 @@ async fn tags_cache_dedup_folds_non_ascii_case_variants_3345() {
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 14 — `block_tag_inherited` (#5628)
+// Artefact 14 — `block_tag_inherited`
 // ---------------------------------------------------------------------------
 
 const TI_PAGE: &str = "01TIPAGE562800000000000000";
@@ -3810,7 +3810,7 @@ async fn block_tag_inherited_reconciles_and_reports_each_drift_5628() {
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 15 — `blocks` against the Loro engine (#5628); the column and
+// Artefact 15 — `blocks` against the Loro engine; the column and
 // membership arms are driven through the command path in
 // `commands::reconciliation`'s tests.
 // ---------------------------------------------------------------------------
@@ -3829,7 +3829,7 @@ fn an_unreadable_engine_doc_fails_the_run_5628() {
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 10 — `agenda_cache` (#3345)
+// Artefact 10 — `agenda_cache`
 // ---------------------------------------------------------------------------
 
 const AG_PAGE: &str = "01AGPAGE334500000000000000";
@@ -3967,7 +3967,7 @@ async fn ag_fixture() -> (sqlx::SqlitePool, TempDir) {
     bl_insert_content(&pool, AG_TCHILD, AG_TPAGE, None, "tchild").await;
     ag_set_columns(&pool, AG_TCHILD, Some("2026-03-11"), None).await;
 
-    // Lifecycle timestamps (#5074) → nothing, from arm 0.
+    // Lifecycle timestamps → nothing, from arm 0.
     bl_insert_content(&pool, AG_LIFE, AG_PAGE, None, "life").await;
     ag_date_property(&pool, AG_LIFE, "created_at", "2026-03-12").await;
     ag_date_property(&pool, AG_LIFE, "completed_at", "2026-03-13").await;
@@ -4117,7 +4117,7 @@ async fn agenda_cache_reconciles_and_reports_a_stale_row_3345() {
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 11 — `projected_agenda_cache` (#3345)
+// Artefact 11 — `projected_agenda_cache`
 // ---------------------------------------------------------------------------
 
 const PA_PAGE: &str = "01PAPAGE334500000000000000";
@@ -4185,7 +4185,7 @@ async fn pa_fixture() -> (sqlx::SqlitePool, TempDir) {
     ag_set_columns(&pool, PA_BOTH, Some("2026-01-01"), Some("2026-01-01")).await;
     pa_text_property(&pool, PA_BOTH, "repeat", "+1d").await;
 
-    // Based before the backward window (#5421), so it fills that window too.
+    // Based before the backward window, so it fills that window too.
     bl_insert_content(&pool, PA_PAST, PA_PAGE, None, "past").await;
     ag_set_columns(&pool, PA_PAST, Some("2025-09-03"), None).await;
     pa_text_property(&pool, PA_PAST, "repeat", "+1d").await;
@@ -4350,7 +4350,7 @@ async fn projected_agenda_reconciles_and_reports_a_dropped_occurrence_3345() {
 }
 
 // ===========================================================================
-// `reconcile_all` — the release sweep (#4886), one `blocks` dump (#4901)
+// `reconcile_all` — the release sweep, one `blocks` dump
 // ===========================================================================
 
 const EQ_SPACE: &str = "01EQSPACE49010000000000000";
@@ -4443,7 +4443,7 @@ async fn eq_fixture() -> (sqlx::SqlitePool, TempDir) {
     insert_block_link(&pool, EQ_TAG_G, EQ_LIVE_B).await;
     tc_tag_edge(&pool, EQ_LIVE_B, EQ_TAG_G).await;
 
-    // The engine-held space (#6206): its page's date-typed value sits in
+    // The engine-held space: its page's date-typed value sits in
     // `value_text`, and its doc declares a key SQL does not (`eq_engines`).
     bl_insert_page(&pool, EQ_SPACE_E, None).await;
     bl_register_space(&pool, EQ_SPACE_E).await;
@@ -4479,7 +4479,7 @@ async fn eq_fixture() -> (sqlx::SqlitePool, TempDir) {
         .execute(&pool)
         .await
         .expect("zero P's child count");
-    // A registry row with no `is_space` row (#6207).
+    // A registry row with no `is_space` row.
     // dynamic-sql: test-only fault injection.
     sqlx::query("INSERT INTO spaces (id) VALUES (?)")
         .bind(EQ_PAGE_Q)
@@ -4553,7 +4553,7 @@ async fn reconcile_all_reports_every_artefact_from_one_unfiltered_dump_4901() {
     let l_day1 = format!("2026-01-01 / {EQ_REPEAT_L}");
     let r_day1 = format!("2026-01-01 / {EQ_REPEAT_R}");
     // `repeat-until` is a dated PROPERTY but a lifecycle one, so agenda arm 0
-    // skips it (#5074): R's 2026-01-05 is a projected occurrence only.
+    // skips it: R's 2026-01-05 is a projected occurrence only.
     let l_rows: Vec<String> = ["2026-01-02", "2026-01-03"]
         .iter()
         .map(|d| format!("{EQ_REPEAT_L} / {d} / due_date"))
@@ -4868,7 +4868,7 @@ async fn a_write_after_the_blocks_dump_still_reads_as_a_divergence_4901() {
 }
 
 // ===========================================================================
-// Artefact 16 — `block_tags` and `page_aliases` against the engine (#6207)
+// Artefact 16 — `block_tags` and `page_aliases` against the engine
 // ===========================================================================
 
 /// A user space holding two pages and a child of the first, a tag on that
@@ -5241,7 +5241,7 @@ async fn purging_a_contested_alias_holder_hands_it_to_the_other_claimant_6229() 
 }
 
 // ===========================================================================
-// Artefact 17 — the `spaces` registry (#6207)
+// Artefact 17 — the `spaces` registry
 // ===========================================================================
 
 const SR_SPACE: &str = "01SRSPACE62070000000000000";
@@ -5305,7 +5305,7 @@ async fn spaces_registry_reconciles_with_is_space_and_reports_each_drift_6207() 
 
 // ===========================================================================
 // Artefact 18 — `block_properties` and `property_definitions` against the
-// engine (#6206)
+// engine
 // ===========================================================================
 
 /// The blocks [`pp_vault`] writes to, by role.

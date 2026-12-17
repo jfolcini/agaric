@@ -1,4 +1,4 @@
-//! Android's check for a newer release (#6546).
+//! Android's check for a newer release.
 //!
 //! Android has no Tauri updater: a newer APK is installed by hand from the
 //! releases page. So that a phone learns one exists before sync stops against
@@ -14,7 +14,7 @@
 //!
 //! Tests run on the host against a [`ManifestFetcher`] fake. The Kotlin plugin
 //! has no test harness in this repo: CI's `android-build` compiles it, and the
-//! request itself is checked on a phone (#6513).
+//! request itself is checked on a phone.
 
 use std::future::Future;
 use std::pin::Pin;

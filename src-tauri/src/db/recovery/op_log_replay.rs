@@ -7,9 +7,9 @@
 //! a registered space (`a_lost_blocks_table_comes_back_with_its_spaces_7457`).
 
 use agaric_core::attachment_filename::sanitize_attachment_filename;
-// #4232: the recursion-depth cap every recursive CTE in this file carries. The
+// The recursion-depth cap every recursive CTE in this file carries. The
 // SQL still spells it `100` inline — raw-string statements cannot interpolate a
-// `const`, and the #1655 drift guard greps every `descendants` recursive arm in
+// `const`, and the drift guard greps every `descendants` recursive arm in
 // this crate for that literal — exactly as `agaric_store::block_descendants`
 // documents for its own macros. Importing the name here means the cap has ONE
 // definition across the engine, the store and this pre-migration replay: it is
@@ -27,18 +27,18 @@ use crate::db::now_ms;
 // `db` module's re-export so the replay calls below stay unqualified.
 use crate::db::reserved_key_blocks_column;
 
-/// #616: `app_settings` key marking that block-table recovery fired and the
+/// `app_settings` key marking that block-table recovery fired and the
 /// post-migration derived-state replay has not yet completed. Written by
 /// [`ensure_blocks_table_exists`] (same tx as the temp-table rebuild),
 /// cleared by [`recover_attachments_from_op_log`] — the LAST pass of the
-/// sequence (#3268) — in the same tx as its replay. So the whole recovery
+/// sequence — in the same tx as its replay. So the whole recovery
 /// retries on every boot until it lands in full, and never runs without a
 /// positive corruption signal. Deliberately NOT cleared by
 /// [`recover_derived_state_from_op_log`]: a crash between the two passes must
 /// leave the signal armed, or the attachment replay is lost for good.
 pub(crate) const DERIVED_RECOVERY_PENDING_KEY: &str = "recovery.derived_replay_pending";
 
-/// #429: read an `op_log` row's `created_at` as an rfc3339 string, for use as
+/// Read an `op_log` row's `created_at` as an rfc3339 string, for use as
 /// `blocks.deleted_at` when recovery replays a `delete_block` on a pre-0080
 /// database (post-0080 the column is INTEGER ms — see [`op_created_at_ms`],
 /// #618).
@@ -78,7 +78,7 @@ pub(crate) fn op_created_at_rfc3339(row: &sqlx::sqlite::SqliteRow, fallback: &st
     fallback.to_string()
 }
 
-/// #618: read an `op_log` row's `created_at` as epoch-ms, for use as
+/// Read an `op_log` row's `created_at` as epoch-ms, for use as
 /// `blocks.deleted_at` when recovery replays a `delete_block` on a database
 /// where migration 0080 has already run (`deleted_at` is INTEGER ms there,
 /// and no later migration converts — the 0085/0089 rebuild re-runs copy the
@@ -109,7 +109,7 @@ pub(crate) fn op_created_at_ms(row: &sqlx::sqlite::SqliteRow, fallback_ms: i64) 
     fallback_ms
 }
 
-/// #3269 R5 / #3268: what one [`recover_blocks_from_op_log`] pass observed.
+/// What one [`recover_blocks_from_op_log`] pass observed.
 ///
 /// The replay accumulates rather than logs, because
 /// [`ensure_blocks_table_exists`] may run it twice (constrained head table,
@@ -122,14 +122,14 @@ pub(super) struct ReplayDiagnostics {
     pub(super) op_log_missing: bool,
     /// Persisted per-space Loro snapshots in `loro_doc_state`. Non-zero means
     /// this device has synced and the op-log-only rebuild is dropping every
-    /// remote-authored block (#2504).
+    /// remote-authored block.
     pub(super) engine_snapshots: i64,
     /// Ops actually read and replayed.
     pub(super) ops_replayed: usize,
     /// `create_block` ops whose `INSERT OR IGNORE` matched an id ALREADY in the
     /// table — the op_log carried two creates for one id, i.e. log corruption.
     pub(super) duplicate_creates: Vec<String>,
-    /// #3269 R4: `create_block` ops whose `INSERT OR IGNORE` inserted nothing
+    /// `create_block` ops whose `INSERT OR IGNORE` inserted nothing
     /// and whose id is NOT in the table — the row was refused by a table
     /// CONSTRAINT (the head shape's `block_type_valid` / `page_id_self_for_pages`
     /// CHECK constraints, or STRICT typing), not by an id collision. A DIFFERENT event from
@@ -138,16 +138,16 @@ pub(super) struct ReplayDiagnostics {
     /// post-mortem reader that a perfectly healthy op_log was corrupt — on the
     /// one path where the op_log is the only forensic artefact left.
     pub(super) constraint_rejected_creates: Vec<String>,
-    /// #4187: ids of blocks a replayed `move_block` parked LIVE under a
+    /// Ids of blocks a replayed `move_block` parked LIVE under a
     /// TOMBSTONED ancestor and which this pass swept into that ancestor's
     /// trash cohort — the recovery-side mirror of the materializer's
-    /// `sweep_move_under_tombstoned_ancestor` (#4112). One entry per swept
+    /// `sweep_move_under_tombstoned_ancestor`. One entry per swept
     /// move op, not per block: a block can appear twice only if something
     /// made it LIVE again between the two moves (a `restore_block` op
     /// carrying its cohort token), because the sweep's own live-subject
     /// guard suppresses it on a block a previous sweep already tombstoned.
     pub(super) move_swept_under_tombstone: Vec<String>,
-    /// #4204/#4188: ids of blocks a replayed `move_block` carried out of a
+    /// Ids of blocks a replayed `move_block` carried out of a
     /// deletion cohort they had only INHERITED, and whose inherited `deleted_at`
     /// this pass therefore cleared so the sweep could re-derive it from the new
     /// position. The recovery-side mirror of the materializer's
@@ -159,11 +159,11 @@ pub(super) struct ReplayDiagnostics {
     /// in `move_swept_under_tombstone` too. Only an entry here WITHOUT a
     /// matching sweep is a block that came back (#4204's shape).
     pub(super) move_unswept_inherited_cohort: Vec<String>,
-    /// #4232: recursive cascades that stopped at [`DESCENDANT_DEPTH_CAP`] with
+    /// Recursive cascades that stopped at [`DESCENDANT_DEPTH_CAP`] with
     /// tree still beyond it. One entry per truncated walk, naming WHICH walk
     /// and at what depth.
     pub(super) cascade_truncations: Vec<CascadeTruncation>,
-    /// #4287: the heads of the subtrees a truncated `purge_block` cascade could
+    /// The heads of the subtrees a truncated `purge_block` cascade could
     /// not reach, which the replay finished purging instead of leaving for the
     /// orphan cleanup to adopt as live top-level blocks. One entry per
     /// re-anchored FRONTIER child (a row at `DESCENDANT_DEPTH_CAP + 1` relative
@@ -174,7 +174,7 @@ pub(super) struct ReplayDiagnostics {
     /// also named the seeds it skipped would send a post-mortem reader after
     /// ids that are still alive in the vault.
     pub(super) purge_tails_finished: Vec<String>,
-    /// #4287: how many rows those follow-up cascades removed, i.e. the size of
+    /// How many rows those follow-up cascades removed, i.e. the size of
     /// the hard-purged content that would otherwise have been resurrected. The
     /// count and the seed list say different things (a single unreachable
     /// frontier child can carry an arbitrarily large subtree) and a post-mortem
@@ -182,7 +182,7 @@ pub(super) struct ReplayDiagnostics {
     pub(super) purge_tail_rows_removed: u64,
 }
 
-/// #4232: one recursive walk in this replay that hit the depth cap with more
+/// One recursive walk in this replay that hit the depth cap with more
 /// tree beyond it — i.e. answered from an INCOMPLETE view of the tree.
 ///
 /// STRUCTURAL, not semantic. An entry means "this walk was cut off", never
@@ -202,10 +202,10 @@ pub(super) struct ReplayDiagnostics {
 /// create-path guard constrains what a merge produces — so a rebuild of such a
 /// vault stamps a partial cohort, and the rebuilt `blocks` silently disagrees
 /// with the live one on the one code path whose whole job is to be trustworthy
-/// once everything else has failed. Reported, not logged, for the same #3269 R5
+/// once everything else has failed. Reported, not logged, for the same R5
 /// reason as every other entry here: the replay may run twice.
 ///
-/// # No per-entry depth (#4289)
+/// # No per-entry depth
 ///
 /// There is deliberately no `depth` field. The depth a walk stops at is
 /// [`DESCENDANT_DEPTH_CAP`] for EVERY entry — invariant by construction, not
@@ -231,21 +231,21 @@ pub(super) struct CascadeTruncation {
 /// Truncation here means the sweep may have found NO tombstone where one
 /// exists further up, so a live block was left parked under a trashed ancestor.
 pub(super) const CASCADE_MOVE_SWEEP_ANCESTOR_PROBE: &str = "move_block ancestor probe";
-/// The `move_block` arm's downward sweep into the ancestor's deletion cohort
-/// (#4187). Truncation leaves the deep tail of the moved subtree live.
+/// The `move_block` arm's downward sweep into the ancestor's deletion cohort.
+/// Truncation leaves the deep tail of the moved subtree live.
 pub(super) const CASCADE_MOVE_SWEEP: &str = "move_block sweep cascade";
 /// The `move_block` arm's downward un-sweep, clearing an INHERITED cohort the
-/// reparent invalidated (#4204/#4188). Truncation leaves the deep tail of the
+/// reparent invalidated. Truncation leaves the deep tail of the
 /// moved subtree stamped at the OLD cohort — split from the head it moved with,
 /// and therefore unrestorable as one unit.
 const CASCADE_MOVE_UNSWEEP: &str = "move_block un-sweep cascade";
-/// The `delete_block` arm's soft-delete cascade (#429). Truncation leaves the
+/// The `delete_block` arm's soft-delete cascade. Truncation leaves the
 /// deep tail live under a tombstoned ancestor.
 pub(super) const CASCADE_DELETE: &str = "delete_block cascade";
-/// The `restore_block` arm's cohort un-delete (#613). Truncation leaves the
+/// The `restore_block` arm's cohort un-delete. Truncation leaves the
 /// deep tail tombstoned after a restore that should have raised it.
 pub(super) const CASCADE_RESTORE: &str = "restore_block cascade";
-/// The `purge_block` arm's hard-delete cascade (#615). Truncation leaves the
+/// The `purge_block` arm's hard-delete cascade. Truncation leaves the
 /// deep tail of user-destroyed data in the table, which the orphan cleanup
 /// after the replay loop then PROMOTES to live top-level blocks.
 pub(super) const CASCADE_PURGE: &str = "purge_block cascade";
@@ -263,7 +263,7 @@ impl ReplayDiagnostics {
             );
         }
 
-        // #3269 R4: report the CHECK-rejected cohort as its own event, and as an
+        // Report the CHECK-rejected cohort as its own event, and as an
         // aggregate. Silently skipping these rows is defensible — a healthy
         // vault's `blocks` could not hold them either — but misattributing them
         // to op_log corruption is not.
@@ -284,10 +284,10 @@ impl ReplayDiagnostics {
     /// [`ReplayDiagnostics::emit`]'s `move_block` reconciliations: the #4187
     /// sweep and its #4204/#4188 mirror image.
     fn emit_move_reconciliations(&self) {
-        // #4187: a cross-device reconciliation, not a user action — the same
-        // reason the materializer's sweep (#4112) and R9's snapshot-import
+        // A cross-device reconciliation, not a user action — the same
+        // reason the materializer's sweep and R9's snapshot-import
         // sweep both warn. Reported here rather than logged at the site so the
-        // twice-run replay (#3269 R5) cannot double-report it.
+        // twice-run replay cannot double-report it.
         if !self.move_swept_under_tombstone.is_empty() {
             tracing::warn!(
                 swept = self.move_swept_under_tombstone.len(),
@@ -302,7 +302,7 @@ impl ReplayDiagnostics {
             );
         }
 
-        // #4204/#4188: the sweep's mirror image, and reported separately
+        // The sweep's mirror image, and reported separately
         // because it is the louder of the two — a block whose new position has
         // no tombstoned ancestor comes BACK, visible again on a device where
         // the user had watched it go into the trash with its old parent. Same
@@ -324,12 +324,12 @@ impl ReplayDiagnostics {
         }
     }
 
-    /// [`ReplayDiagnostics::emit`]'s #4232 report of the walks that hit the
+    /// [`ReplayDiagnostics::emit`]'s report of the walks that hit the
     /// depth cap.
     fn emit_cascade_truncations(&self) {
-        // #4232: a walk that ran out of rope answered from a PARTIAL view of
+        // A walk that ran out of rope answered from a PARTIAL view of
         // the tree, so the rebuilt table may be wrong and no longer merely
-        // noisy — hence an error, alongside the #2504 data-loss report, rather
+        // noisy — hence an error, alongside the data-loss report, rather
         // than a warning. Before this the failure was indistinguishable from
         // success, which is the worst property a recovery path can have.
         //
@@ -403,10 +403,10 @@ impl ReplayDiagnostics {
         }
     }
 
-    /// [`ReplayDiagnostics::emit`]'s #4287 report of the truncated purge tails
+    /// [`ReplayDiagnostics::emit`]'s report of the truncated purge tails
     /// the replay finished.
     fn emit_purge_tails_finished(&self) {
-        // #4287: the repair, reported separately from the truncation that
+        // The repair, reported separately from the truncation that
         // caused it. A truncated purge used to end with its unreached tail
         // adopted by the orphan cleanup as a live, FTS-indexed top-level block
         // — hard-purged content the user could neither find in the outline nor
@@ -441,7 +441,7 @@ impl ReplayDiagnostics {
             return;
         }
 
-        // #2504: loudly surface the device-local-only limitation of this
+        // Loudly surface the device-local-only limitation of this
         // rebuild. The op-log replay reconstructs only locally-authored content
         // (and, post-#3268, only ops this device authored). If the device has
         // synced, the per-space Loro engine snapshots in `loro_doc_state` hold
@@ -482,7 +482,7 @@ impl ReplayDiagnostics {
     }
 }
 
-/// #4289: how many truncation sites the report names before it starts counting
+/// How many truncation sites the report names before it starts counting
 /// instead of listing.
 ///
 /// `cascade_truncations` grows per truncated OP and has a documented
@@ -497,7 +497,7 @@ impl ReplayDiagnostics {
 /// list's own `…and N more` suffix.
 pub(super) const MAX_REPORTED_TRUNCATION_SITES: usize = 20;
 
-/// Render `cascade_truncations` as a bounded `; `-joined site list (#4289).
+/// Render `cascade_truncations` as a bounded `; `-joined site list.
 ///
 /// Free function rather than a method so the bound itself is unit-testable
 /// without capturing a `tracing` subscriber.
@@ -533,7 +533,7 @@ fn bounded_site_list<T: std::fmt::Display>(sites: impl IntoIterator<Item = T>) -
     out
 }
 
-/// #4289: the connection-local scratch table each descendant cascade
+/// The connection-local scratch table each descendant cascade
 /// materialises its ONE depth-capped walk into.
 ///
 /// Deliberately carries NO `PRIMARY KEY`/`UNIQUE` on `id`: the row set must
@@ -549,7 +549,7 @@ const CASCADE_COHORT_DDL: &str = "CREATE TEMP TABLE IF NOT EXISTS recovery_casca
      depth INTEGER NOT NULL \
  )";
 
-/// #4233: which children a cascade's walk descends INTO. This is the cascade's
+/// Which children a cascade's walk descends INTO. This is the cascade's
 /// REACH, and it is a different question from the outer `WHERE` each caller
 /// puts on its own DML — the reach decides which rows are candidates at all,
 /// the predicate decides which candidates are written.
@@ -587,7 +587,7 @@ pub(super) enum CascadeReach {
     Active,
 }
 
-/// #4232/#4289: run the cascades' depth-capped descendant walk ONCE, and answer
+/// Run the cascades' depth-capped descendant walk ONCE, and answer
 /// from it both "which rows does the cascade touch" and "was the walk cut off
 /// with tree still beyond it".
 ///
@@ -606,7 +606,7 @@ pub(super) enum CascadeReach {
 /// i.e. is a descendant the cascade provably did not touch, so the answer is
 /// the same as walking one level deeper. Asking it in a follow-up query over
 /// the materialised rows — rather than in a second, one-level-deeper recursive
-/// arm — is also what keeps the #1655 drift guard
+/// arm — is also what keeps the drift guard
 /// (`every_descendants_cte_keeps_depth_cap`, agaric-store) satisfied without
 /// loosening it. Since #4233 both walks come from the store's
 /// `descendants_cte_*!()` macros, so the literal `d.depth < 100` lives — and is
@@ -617,7 +617,7 @@ pub(super) enum CascadeReach {
 /// Era-agnostic by construction, like the cascades' own statements: it reads
 /// `id`, `parent_id` and (under [`CascadeReach::Active`]) `deleted_at IS NULL`,
 /// binds no timestamp, and all three behave the same in every era this
-/// pre-migration pass can run at — the #618 TEXT/INTEGER split is about the
+/// pre-migration pass can run at — the TEXT/INTEGER split is about the
 /// STAMP, not about nullness. That is why it does not call
 /// `agaric_store::block_descendants::cascade_depth_saturated`, which is
 /// additionally deliberately conservative (`>= CAP - 1`, so it fires on a tree
@@ -626,8 +626,8 @@ pub(super) enum CascadeReach {
 ///
 /// A corrupted `parent_id` CYCLE saturates any bound and so reports here too.
 /// That is correct: the cascade's answer is equally untrustworthy either way,
-/// and the cycle is not hypothetical — this replay carries no cycle probe
-/// (#2894), so a corrupt op_log can close one.
+/// and the cycle is not hypothetical — this replay carries no cycle probe,
+/// so a corrupt op_log can close one.
 ///
 /// # What the truncation flag does NOT establish
 ///
@@ -654,7 +654,7 @@ pub(super) enum CascadeReach {
 /// report rather than letting the reader infer a certainty that is not there.
 ///
 /// `purge_block` is the one arm where the flag is not merely advisory — see
-/// [`purge_truncated_tails`] (#4287).
+/// [`purge_truncated_tails`].
 pub(super) async fn materialize_cascade_cohort(
     executor: &mut sqlx::SqliteConnection,
     seed: &str,
@@ -680,9 +680,9 @@ pub(super) async fn materialize_cascade_cohort(
     // `query!`'s head-shaped check must not be assumed (same reason as the
     // cascade statements below). Both arms read `id` / `parent_id` /
     // `deleted_at IS NULL` and bind no timestamp, so both stay era-agnostic —
-    // the #618 TEXT/INTEGER split is about the STAMP, not the walk.
+    // the TEXT/INTEGER split is about the STAMP, not the walk.
     // depth<100: DESCENDANT_DEPTH_CAP, see block_descendants
-    // #4233: the CTE bodies come from the store's macros rather than being
+    // The CTE bodies come from the store's macros rather than being
     // copied, so recovery's reach cannot drift from the shape the engine
     // walks — the parity this function exists to hold is structural, not
     // maintained by review. The macros expand to string literals precisely so
@@ -726,7 +726,7 @@ pub(super) async fn materialize_cascade_cohort(
     .await
 }
 
-/// #4287: the ids one level past the cap that the walk just materialised could
+/// The ids one level past the cap that the walk just materialised could
 /// not reach — the frontier rows' children.
 ///
 /// Only meaningful straight after a [`materialize_cascade_cohort`] call that
@@ -756,11 +756,11 @@ pub(super) async fn cascade_cohort_unreached_children(
 /// One `purge_block` cascade step: materialise the walk, take the frontier it
 /// could not reach, hard-delete the cohort.
 ///
-/// Factored out so the replay arm (#615) and the post-loop finisher
-/// ([`purge_truncated_tails`], #4287) drive the SAME `DELETE FROM blocks`
+/// Factored out so the replay arm and the post-loop finisher
+/// ([`purge_truncated_tails`]) drive the SAME `DELETE FROM blocks`
 /// statement — one purge cascade in this file, not two that could drift.
 struct PurgeCascadeStep {
-    /// Did this step's walk stop at the cap with tree still beyond it (#4232)?
+    /// Did this step's walk stop at the cap with tree still beyond it?
     truncated: bool,
     /// The unreached frontier children, if so — the seeds the next step needs.
     unreached: Vec<String>,
@@ -798,7 +798,7 @@ async fn purge_cascade_step(
 /// What [`purge_truncated_tails`] actually did, as opposed to what it was asked
 /// to do. The two differ whenever a seed no longer exists by the time its step
 /// runs, and a diagnostic that conflated them would name ids the reader can
-/// still find in the vault (#4287 review).
+/// still find in the vault.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct PurgeTailRepair {
     /// The frontier heads this REALLY re-anchored from and purged — never a
@@ -823,7 +823,7 @@ fn dedup_preserving_order(ids: impl IntoIterator<Item = String>) -> Vec<String> 
         .collect()
 }
 
-/// #4287: finish the purge the depth cap cut short, instead of letting the
+/// Finish the purge the depth cap cut short, instead of letting the
 /// orphan cleanup adopt its survivors.
 ///
 /// A `purge_block` whose subtree is deeper than the cap deletes rows 0..=CAP
@@ -847,7 +847,7 @@ fn dedup_preserving_order(ids: impl IntoIterator<Item = String>) -> Vec<String> 
 /// would have done — a block whose ancestor was purged follows it — and it is
 /// the only outcome that keeps the purge's contract: leaving the dangling
 /// `parent_id` in place would instead fail the deferred FK check at COMMIT,
-/// dropping the whole head-shaped rebuild into the #3269 scaffold fallback,
+/// dropping the whole head-shaped rebuild into the scaffold fallback,
 /// which has no FK constraints at all and resurrects the tail unconditionally.
 ///
 /// Each step re-anchors `DESCENDANT_DEPTH_CAP` levels further down, so a
@@ -859,7 +859,7 @@ fn dedup_preserving_order(ids: impl IntoIterator<Item = String>) -> Vec<String> 
 /// cycle terminates for the same reason — its members are inside the cohort and
 /// are deleted by the step that named them.
 ///
-/// # Why this runs INSIDE the replay loop (#4287 review)
+/// # Why this runs INSIDE the replay loop
 ///
 /// It must observe the tree as the purge left it, not as the end of the replay
 /// left it. Deferring the frontier to a post-loop pass was wrong in BOTH
@@ -887,7 +887,7 @@ fn dedup_preserving_order(ids: impl IntoIterator<Item = String>) -> Vec<String> 
 /// after some later op had already corrupted the answer.
 ///
 /// Reports rather than logs, like every other [`ReplayDiagnostics`] entry: the
-/// replay may run twice (#3269 R5).
+/// replay may run twice.
 async fn purge_truncated_tails(
     executor: &mut sqlx::SqliteConnection,
     frontier: &[String],
@@ -926,13 +926,13 @@ async fn purge_truncated_tails(
 /// `blocks` table.  Called by [`ensure_blocks_table_exists`] inside a
 /// transaction so the rebuild is atomic.
 ///
-/// `deleted_at_is_ms` (#618) selects the era-correct encoding the delete arm
+/// `deleted_at_is_ms` selects the era-correct encoding the delete arm
 /// writes into `deleted_at`: INTEGER epoch-ms once `_sqlx_migrations` shows
 /// 0080 applied (nothing converts after 0080 — the 0085/0089 rebuilds copy
 /// RAW into a STRICT INTEGER column), rfc3339 TEXT before that (0080's
 /// julianday() backfill is the designated converter).
 ///
-/// **Device-local recovery caveat (#2504).** This rebuild replays the op_log,
+/// **Device-local recovery caveat.** This rebuild replays the op_log,
 /// and replays only the LOCALLY-AUTHORED rows in it (#3268: post-#2481-phase-1
 /// the log is no longer strictly device-local — the sync puller lands foreign
 /// audit records stamped `is_replicated = 1`, which migration 0099 defines as
@@ -942,15 +942,15 @@ async fn purge_truncated_tails(
 /// per-space Loro engine snapshots (`loro_doc_state`); when those are present
 /// the returned diagnostics say loudly that remote content is being dropped
 /// (see [`ReplayDiagnostics::emit`]). The complete content is
-/// restored by [`reproject_blocks_from_engine`] (the engine-first rebuild, #2504),
+/// restored by [`reproject_blocks_from_engine`] (the engine-first rebuild),
 /// which the caller runs after migrations; this op-log replay remains the
 /// device-local scaffold that gives migration 73's rebuild a target table and
 /// the last-resort fallback when the engine snapshots are themselves unreadable.
 ///
-/// **Reports, does not log (#3269 R5).** `ensure_blocks_table_exists` may run
+/// **Reports, does not log.** `ensure_blocks_table_exists` may run
 /// this replay twice — once into the constrained head table, once into the
 /// scaffold fallback — so logging from in here double-reported the
-/// `DISASTER RECOVERY DATA LOSS (#2504)` error and every per-op warning to a
+/// `DISASTER RECOVERY DATA LOSS` error and every per-op warning to a
 /// post-mortem reader. Everything worth saying is accumulated into
 /// [`ReplayDiagnostics`] and emitted by the caller, for the attempt that
 /// actually committed.
@@ -964,7 +964,7 @@ pub(super) async fn recover_blocks_from_op_log(
         return Ok(diagnostics);
     }
 
-    // #429: fallbacks only — used when an op's own `created_at` cannot be
+    // Fallbacks only — used when an op's own `created_at` cannot be
     // read/converted (it never should). The delete arm stamps the op's OWN
     // timestamp so each delete cohort keeps a distinct `(seed, deleted_at)`
     // identity that `list_trash` / `restore_block` group on; a shared
@@ -1018,7 +1018,7 @@ pub(super) async fn recover_blocks_from_op_log(
 /// The LOCALLY-AUTHORED ops to replay, oldest first, and the diagnostics that
 /// describe the op_log they came from.
 ///
-/// Extracted from [`recover_blocks_from_op_log`] (#4639); body unchanged.
+/// Extracted from [`recover_blocks_from_op_log`]; body unchanged.
 /// Returns an EMPTY vec both when `op_log` does not exist (ancient database)
 /// and when it holds no local ops — the caller has nothing to replay either
 /// way, and `diagnostics.op_log_missing` distinguishes them.
@@ -1027,7 +1027,7 @@ async fn load_local_ops(
     diagnostics: &mut ReplayDiagnostics,
 ) -> Result<Vec<sqlx::sqlite::SqliteRow>, agaric_core::error::AppError> {
     // Guard: op_log might not exist on ancient databases.
-    // R4 (#347): propagate with `?` — a transient probe failure must not
+    // R4: propagate with `?` — a transient probe failure must not
     // silently skip block recovery.
     let op_log_exists = sqlx::query_scalar!(
         "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'op_log'"
@@ -1041,13 +1041,13 @@ async fn load_local_ops(
         return Ok(Vec::new());
     }
 
-    // #2504: the device-local-only limitation of this rebuild. Recorded here,
+    // The device-local-only limitation of this rebuild. Recorded here,
     // reported by `ReplayDiagnostics::emit` on the attempt that commits.
     // (Engine-first reprojection that would recover the missing remote content
     // is a separate rework: #2503 / #2504.)
     diagnostics.engine_snapshots = persisted_engine_snapshot_count(&mut *executor).await?;
 
-    // C8 (#345): replay in ascending `(created_at, device_id, seq)` order —
+    // C8: replay in ascending `(created_at, device_id, seq)` order —
     // this function's own deterministic last-writer-wins convention.
     // Replaying in `(device_id, seq)` order alone would let the
     // lexically-largest `device_id` win regardless of wall-clock time;
@@ -1060,7 +1060,7 @@ async fn load_local_ops(
     // `agaric_store::op_log::BlockEditScan`, `commands::history`, and every
     // `reverse::*` scan use — a pre-existing divergence, unrelated to and
     // not widened by #4402.)
-    // #3268: replay LOCALLY-AUTHORED ops only. Post-#2481-phase-1 the op_log is
+    // Replay LOCALLY-AUTHORED ops only. Post-#2481-phase-1 the op_log is
     // no longer strictly device-local: the sync puller lands foreign audit
     // records through `dag::insert_replicated_op`, stamped `is_replicated = 1`.
     // Migration 0099 makes the filter the isolation boundary — "Boot replay and
@@ -1106,11 +1106,11 @@ async fn load_local_ops(
 /// The post-replay repair pass: re-home orphans, re-derive `page_id`, and drop
 /// the temp cascade table.
 ///
-/// Extracted from [`recover_blocks_from_op_log`] (#4639); body unchanged.
+/// Extracted from [`recover_blocks_from_op_log`]; body unchanged.
 async fn finish_block_recovery(
     executor: &mut sqlx::SqliteConnection,
 ) -> Result<(), agaric_core::error::AppError> {
-    // #4287: the truncated purges were already finished in the loop above, each
+    // The truncated purges were already finished in the loop above, each
     // one immediately after its own cascade. That ordering matters: the cleanup
     // below cannot tell "orphaned by a truncated purge" from "orphaned by
     // legitimate historical damage" — it sees only a dangling `parent_id` — and
@@ -1155,7 +1155,7 @@ async fn finish_block_recovery(
         }
     }
 
-    // #4287 review: the cohort table is TEMP, so it dies with the connection —
+    // The cohort table is TEMP, so it dies with the connection —
     // but this connection goes back to the pool and then serves normal app
     // traffic, carrying the last cascade's rows in its temp schema for the rest
     // of the process. Drop it rather than leave recovery-scoped residue on a
@@ -1175,14 +1175,14 @@ async fn finish_block_recovery(
 
 /// The OLD parent's id when the subject's tombstone is INHERITED from it.
 ///
-/// Extracted from [`replay_move_block`] (#4639); body unchanged. Must run
+/// Extracted from [`replay_move_block`]; body unchanged. Must run
 /// BEFORE the reparent — one `SET parent_id` from now the old parent is
 /// unrecoverable, because `move_block`'s payload does not carry it.
 async fn probe_inherited_tombstone(
     executor: &mut sqlx::SqliteConnection,
     block_id: &str,
 ) -> Result<Option<String>, agaric_core::error::AppError> {
-    // #4204/#4188: classify the subject's tombstone BEFORE the
+    // Classify the subject's tombstone BEFORE the
     // reparent. An INHERITED tombstone (the subject is a cascade
     // member of its parent's cohort, not a cohort ROOT) is a fact
     // about the OLD parent, and one `SET parent_id` from now that
@@ -1218,21 +1218,21 @@ async fn probe_inherited_tombstone(
 
 /// The nearest tombstoned ancestor of `block_id`.
 ///
-/// Extracted from [`replay_move_block`] (#4639); body unchanged.
+/// Extracted from [`replay_move_block`]; body unchanged.
 async fn climb_to_tombstoned_ancestor(
     executor: &mut sqlx::SqliteConnection,
     block_id: &str,
     inherited_from_parent: Option<&str>,
     diagnostics: &mut ReplayDiagnostics,
 ) -> Result<Option<String>, agaric_core::error::AppError> {
-    // #4187: the UPDATE above may have parked a LIVE block under a
+    // The UPDATE above may have parked a LIVE block under a
     // TOMBSTONED ancestor — the ordinary concurrent
     // `{Delete(P), Move(B → P)}` pair, replayed delete-first
     // because this loop orders by `created_at`. That rebuilds an
     // invisible orphan: `B` is absent from the tree (its ancestor
     // is trashed) and absent from the trash (it is not). The live
     // materializer's two arms stopped producing that state in
-    // #4112; this is the third interpreter of the same op (#2894)
+    // #4112; this is the third interpreter of the same op
     // and it must agree with them, or the rebuild diverges from the
     // table it is supposed to reconstruct. Nothing downstream heals
     // it either: `reproject_block_deleted_at_from_engine`'s
@@ -1244,7 +1244,7 @@ async fn climb_to_tombstoned_ancestor(
     // #4112's. Since #4233 the downward REACH of the two walks it
     // is built from agrees; what still differs is the DEPTH bound
     // (the engine re-anchors past the cap, this replay stops at it and
-    // REPORTS the truncation, #4232) — see
+    // REPORTS the truncation) — see
     // `sweep_move_under_tombstoned_ancestor`'s doc comment for why
     // sweeping is the only candidate behaviour that CONVERGES with
     // the move-first replay order, and why a move whose SUBJECT is
@@ -1253,7 +1253,7 @@ async fn climb_to_tombstoned_ancestor(
     //
     // That helper cannot be CALLED from here, for three independent
     // reasons, so this arm hand-rolls the same rule the way the
-    // `delete_block` arm below hand-rolls the same cascade (#2043):
+    // `delete_block` arm below hand-rolls the same cascade:
     //
     //  1. It is `pub(crate)` to `agaric-engine`; the app crate's
     //     `materializer::handlers::sql_only` re-export cannot see
@@ -1264,7 +1264,7 @@ async fn climb_to_tombstoned_ancestor(
     //     `project_delete_block_to_sql` BINDS an `i64`. This pass
     //     runs before `sqlx::migrate!`, at whatever era
     //     `max_applied_migration` names, and pre-0080 `deleted_at`
-    //     is rfc3339 TEXT (#618) — the decode would fail outright
+    //     is rfc3339 TEXT — the decode would fail outright
     //     and the stamp would be the wrong era. The two statements
     //     below never move `deleted_at` through Rust at all (the
     //     probe only tests `IS NOT NULL`; the cascade copies the
@@ -1311,7 +1311,7 @@ async fn climb_to_tombstoned_ancestor(
     // terminates at the cap rather than re-anchoring past it the
     // way `nearest_tombstoned_ancestor` does).
     //
-    // #4289: the climb's TRUNCATION answer rides in the same
+    // The climb's TRUNCATION answer rides in the same
     // statement, off the same CTE. `ancestors` is a recursive CTE,
     // which SQLite materialises once, so both subqueries below read
     // one walk — where #4232's separate `ancestor_probe_truncated`
@@ -1352,7 +1352,7 @@ async fn climb_to_tombstoned_ancestor(
         .fetch_one(&mut *executor)
         .await?;
 
-    // #4232: only when the probe found NOTHING. A tombstone found
+    // Only when the probe found NOTHING. A tombstone found
     // within the cap is by construction the nearest one
     // (`ORDER BY a.depth LIMIT 1`), so anything above the cap could
     // not have changed the answer and reporting it would be noise.
@@ -1372,7 +1372,7 @@ async fn climb_to_tombstoned_ancestor(
 
 /// Lift the subject's cohort back out of its OLD parent's tombstone.
 ///
-/// Extracted from [`replay_move_block`] (#4639); body unchanged.
+/// Extracted from [`replay_move_block`]; body unchanged.
 async fn unsweep_old_parent(
     executor: &mut sqlx::SqliteConnection,
     block_id: &str,
@@ -1380,7 +1380,7 @@ async fn unsweep_old_parent(
     tombstoned_ancestor: Option<&str>,
     diagnostics: &mut ReplayDiagnostics,
 ) -> Result<(), agaric_core::error::AppError> {
-    // #4204/#4188: the un-sweep, the sweep's mirror image. An
+    // The un-sweep, the sweep's mirror image. An
     // INHERITED tombstone is POSITIONAL — it says "my parent's
     // cohort swallowed me" — so the reparent above invalidated it.
     // Clear it and let the sweep below re-derive the cohort from
@@ -1388,7 +1388,7 @@ async fn unsweep_old_parent(
     // `agaric_engine::apply::sql_only::unsweep_inherited_cohort_after_move`
     // for the rule and its order-independence argument, which this
     // arm implements rather than restates. Recovery is the third
-    // interpreter of the same op (#2894), so leaving it out would
+    // interpreter of the same op, so leaving it out would
     // let a boot rebuild reintroduce exactly the divergence the
     // materializer just stopped producing.
     //
@@ -1398,7 +1398,7 @@ async fn unsweep_old_parent(
     // an equality between two stored `deleted_at` values, so it is
     // era-agnostic for the same reason the probe above is.
     //
-    // #4390 — the engine mirror is OUT OF SCOPE here, decided
+    // The engine mirror is OUT OF SCOPE here, decided
     // explicitly rather than left implicit. #4390 made the
     // materializer's un-sweep durable by threading the ids it
     // cleared out to an engine fan-out
@@ -1452,11 +1452,11 @@ async fn unsweep_old_parent(
             // The cohort to clear is recovery's own FLAT
             // `(subtree, deleted_at)` shape — the `restore_block`
             // arm's, not the projection's connected-cohort walk,
-            // for the #2043 reason that arm states: recovery
+            // for the reason that arm states: recovery
             // deliberately keeps one cascade shape across its arms
             // rather than importing the head-shaped one.
             //
-            // #4204 — the residual third-interpreter disagreement,
+            // The residual third-interpreter disagreement,
             // stated rather than left to be rediscovered. The
             // materializer's `unsweep_inherited_cohort_after_move`
             // routes through `clear_cohort_deleted_at_downward`,
@@ -1522,14 +1522,14 @@ async fn unsweep_old_parent(
 
 /// Stamp the subject's live cohort with its NEW tombstoned ancestor's cohort.
 ///
-/// Extracted from [`replay_move_block`] (#4639); body unchanged.
+/// Extracted from [`replay_move_block`]; body unchanged.
 async fn sweep_under_ancestor(
     executor: &mut sqlx::SqliteConnection,
     block_id: &str,
     tombstoned_ancestor: Option<String>,
     diagnostics: &mut ReplayDiagnostics,
 ) -> Result<(), agaric_core::error::AppError> {
-    // #4204: the sweep's OWN live-subject guard, re-read AFTER the
+    // The sweep's OWN live-subject guard, re-read AFTER the
     // un-sweep has had its chance to run. It is the exact mirror of
     // `sweep_move_under_tombstoned_ancestor`'s
     // `matches!(own_deleted_at, Some(None))` early return, and it
@@ -1602,13 +1602,13 @@ async fn sweep_under_ancestor(
         // already-trashed descendant's original cohort, exactly as
         // it does there.
         //
-        // REACH (#4233): `CascadeReach::Active` — see the variant's
+        // REACH: `CascadeReach::Active` — see the variant's
         // doc for why, and why this arm and the `delete_block` arm
         // below must carry the SAME reach. The residual gap to the
         // engine is depth only: its walk is unbounded (it
         // re-anchors), this one stops at the depth-100 cap and
-        // REPORTS the truncation (#4232).
-        // #4232/#4289: the sweep's own reach, answered off the
+        // REPORTS the truncation.
+        // The sweep's own reach, answered off the
         // SAME walk the UPDATE below is keyed on — one enumeration
         // per swept move, not two.
         if materialize_cascade_cohort(&mut *executor, block_id, CascadeReach::Active).await? {
@@ -1649,7 +1649,7 @@ async fn replay_move_block(
     let new_parent_id = payload
         .get("new_parent_id")
         .and_then(serde_json::Value::as_str);
-    // #1252: prefer the new-scheme 0-based `new_index` (as a
+    // Prefer the new-scheme 0-based `new_index` (as a
     // 1-based provisional position) when present, else the legacy
     // `new_position`. Mirrors `apply_move_block_sql_only`. The
     // `move_block` arm was less broken than `create_block`
@@ -1666,7 +1666,7 @@ async fn replay_move_block(
                 .and_then(serde_json::Value::as_i64)
         });
 
-    // #2894: this arm shares the byte-identical UPDATE shape with the
+    // This arm shares the byte-identical UPDATE shape with the
     // shared projection (`project_move_block_to_sql`:
     // `UPDATE blocks SET parent_id = ?, position = ? WHERE id = ?`),
     // but is INTENTIONALLY left inline rather than routed through it.
@@ -1723,7 +1723,7 @@ async fn replay_move_block(
 
 /// Replay one `create_block` op into the pre-migration `blocks` table.
 ///
-/// Extracted from [`recover_blocks_from_op_log`]'s `match` (#4639); the body is
+/// Extracted from [`recover_blocks_from_op_log`]'s `match`; the body is
 /// unchanged.
 async fn replay_create_block(
     executor: &mut sqlx::SqliteConnection,
@@ -1737,7 +1737,7 @@ async fn replay_create_block(
         .and_then(serde_json::Value::as_str)
         .unwrap_or("");
     let parent_id = payload.get("parent_id").and_then(serde_json::Value::as_str);
-    // #1252: a new-scheme (#400/#603) `create_block` carries a
+    // A new-scheme `create_block` carries a
     // 0-based `index` and OMITS the legacy sparse `position`
     // (`CreateBlockPayload.position` is
     // `skip_serializing_if = "Option::is_none"`). Reading only
@@ -1757,7 +1757,7 @@ async fn replay_create_block(
                 .map(agaric_store::pagination::index_to_provisional_position)
         });
 
-    // #1536: keep `OR IGNORE` so recovery is idempotent (a re-run,
+    // Keep `OR IGNORE` so recovery is idempotent (a re-run,
     // or a row already materialized by an earlier op in this same
     // replay, must not abort). But unlike the keyed UPDATE/DELETE
     // arms, a silently-ignored create is invisible: ULIDs make a
@@ -1766,7 +1766,7 @@ async fn replay_create_block(
     // i.e. corruption. The first create wins and is preserved
     // (success behaviour unchanged); we only surface the drop so a
     // corrupted log is observable rather than silently flattened.
-    // #3269: `page_id` stays NULL here even under the head-shaped
+    // `page_id` stays NULL here even under the head-shaped
     // recovery table (`CONSTRAINT page_id_self_for_pages CHECK
     // (block_type != 'page' OR page_id = id)`). A SQLite CHECK
     // rejects only a FALSE result, and for a page row the
@@ -1787,7 +1787,7 @@ async fn replay_create_block(
     .execute(&mut *executor)
     .await?;
     if result.rows_affected() == 0 {
-        // #3269 R4: `rows_affected() == 0` now has TWO causes, and
+        // `rows_affected() == 0` now has TWO causes, and
         // reporting the wrong one is worse than reporting nothing.
         //
         //  * The id is already in the table → the op_log really did
@@ -1825,7 +1825,7 @@ async fn replay_create_block(
 
 /// Replay one `edit_block` op into the pre-migration `blocks` table.
 ///
-/// Extracted from [`recover_blocks_from_op_log`]'s `match` (#4639); the body is
+/// Extracted from [`recover_blocks_from_op_log`]'s `match`; the body is
 /// unchanged.
 async fn replay_edit_block(
     executor: &mut sqlx::SqliteConnection,
@@ -1833,14 +1833,14 @@ async fn replay_edit_block(
 ) -> Result<(), agaric_core::error::AppError> {
     let block_id = payload["block_id"].as_str().unwrap_or("");
     if let Some(to_text) = payload.get("to_text").and_then(serde_json::Value::as_str) {
-        // #2043: route the content UPDATE through the shared
+        // Route the content UPDATE through the shared
         // projection (`project_edit_block_to_sql`) so its shape
         // (`SET content = ? WHERE id = ?`, with no `deleted_at`
-        // filter, #2909) cannot drift from the engine/sql-only
+        // filter) cannot drift from the engine/sql-only
         // arms. The recovered
         // `blocks` table's `content` column is `TEXT` under BOTH
         // shapes — plain TEXT in the scaffold, `TEXT` in a STRICT
-        // table under the head shape (#3269) — and the projection
+        // table under the head shape — and the projection
         // binds a Rust `String`, which is exactly what STRICT `TEXT`
         // accepts, so the macro-checked query runs unchanged against
         // either. We
@@ -1863,7 +1863,7 @@ async fn replay_edit_block(
 
 /// Replay one `delete_block` op into the pre-migration `blocks` table.
 ///
-/// Extracted from [`recover_blocks_from_op_log`]'s `match` (#4639); the body is
+/// Extracted from [`recover_blocks_from_op_log`]'s `match`; the body is
 /// unchanged.
 async fn replay_delete_block(
     executor: &mut sqlx::SqliteConnection,
@@ -1875,7 +1875,7 @@ async fn replay_delete_block(
     deleted_at_is_ms: bool,
 ) -> Result<(), agaric_core::error::AppError> {
     let block_id = payload["block_id"].as_str().unwrap_or("");
-    // #429: a `delete_block` op encodes ONLY the root, but the
+    // A `delete_block` op encodes ONLY the root, but the
     // production path (`delete_block_inner`) soft-deletes the whole
     // active subtree and stamps every member with the op's single
     // timestamp. Recovery must do the same or descendants reappear
@@ -1886,27 +1886,27 @@ async fn replay_delete_block(
     // production). The `deleted_at IS NULL` guard preserves an
     // already-deleted descendant's original cohort timestamp.
     //
-    // REACH (#4233): `CascadeReach::Active` — see the variant's doc.
+    // REACH: `CascadeReach::Active` — see the variant's doc.
     // The `deleted_at IS NULL` guard above was not enough on its
     // own: it prunes the WRITE, while the walk kept descending, so
     // a LIVE block under a tombstoned child was still reached and
     // stamped. The move sweep above carries the same reach, and the
-    // two move together (#4187).
+    // two move together.
     //
-    // #618: encode per era — INTEGER epoch-ms once 0080 has run
+    // Encode per era — INTEGER epoch-ms once 0080 has run
     // (any later rebuild re-run copies `deleted_at` RAW into a
     // STRICT INTEGER column, so rfc3339 TEXT wedges 0085/0089 and
     // corrupts at-head i64 reads), rfc3339 TEXT before that
     // (0080's julianday() backfill converts it).
     //
-    // #2043: this arm is INTENTIONALLY left inline, not routed
+    // This arm is INTENTIONALLY left inline, not routed
     // through `project_delete_block_to_sql`. The reach is now the
     // same, but that projection is i64-only (`deleted_at` INTEGER):
     // the era-switched TEXT/INTEGER stamp above cannot be expressed
     // through it, so unifying would mis-stamp the pre-0080 (TEXT)
     // era. The walk FILTER carries no timestamp, which is why the
     // reach could be aligned while the stamp stayed hand-rolled.
-    // #4232: a truncated delete cohort leaves the subtree's deep
+    // A truncated delete cohort leaves the subtree's deep
     // tail LIVE under a tombstoned ancestor — the invisible orphan
     // this arm exists to prevent, below depth 100.
     if materialize_cascade_cohort(&mut *executor, block_id, CascadeReach::Active).await? {
@@ -1915,9 +1915,9 @@ async fn replay_delete_block(
             block_id: block_id.to_owned(),
         });
     }
-    // dynamic-sql: era-varying `deleted_at` stamp (#618) against
+    // dynamic-sql: era-varying `deleted_at` stamp against
     // the pre-migration `blocks`, keyed on the TEMP cohort
-    // materialised above (#4289).
+    // materialised above.
     let query = sqlx::query(
         "UPDATE blocks SET deleted_at = ?1 \
          WHERE deleted_at IS NULL \
@@ -1934,7 +1934,7 @@ async fn replay_delete_block(
 
 /// Replay one `restore_block` op into the pre-migration `blocks` table.
 ///
-/// Extracted from [`recover_blocks_from_op_log`]'s `match` (#4639); the body is
+/// Extracted from [`recover_blocks_from_op_log`]'s `match`; the body is
 /// unchanged.
 async fn replay_restore_block(
     executor: &mut sqlx::SqliteConnection,
@@ -1943,15 +1943,15 @@ async fn replay_restore_block(
     deleted_at_is_ms: bool,
 ) -> Result<(), agaric_core::error::AppError> {
     let block_id = payload["block_id"].as_str().unwrap_or("");
-    // #613: a `restore_block` op encodes ONLY the root. This arm
+    // A `restore_block` op encodes ONLY the root. This arm
     // un-deletes a FLAT subtree cohort keyed on the originating
     // delete op's `deleted_at_ref`, by design.
     //
-    // #2043: this is INTENTIONALLY DIVERGENT from the projection
+    // This is INTENTIONALLY DIVERGENT from the projection
     // (`project_restore_block_to_sql` / `collect_restore_cohort`)
     // and MUST NOT be unified with it. The projection uses the
-    // stricter connected-cohort walk (#1055) plus upward ancestor
-    // restore (#1884/#2017); routing recovery through it would
+    // stricter connected-cohort walk plus upward ancestor
+    // restore; routing recovery through it would
     // CHANGE which blocks get un-deleted (the exact
     // orphan-promotion / RestoreBlock regression class #2043
     // cites). Recovery deliberately keeps the flat
@@ -1963,10 +1963,10 @@ async fn replay_restore_block(
     // independently earlier would get resurrected by a later
     // unrelated restore op).
     //
-    // Use the #429 delete-arm cascade shape, keyed on the cohort
+    // Use the delete-arm cascade shape, keyed on the cohort
     // timestamp: `deleted_at_ref` is the originating delete op's
     // `created_at` in epoch-ms — exactly what the delete arm
-    // above stamped into `deleted_at` (per era, #618). Pre-0080
+    // above stamped into `deleted_at` (per era). Pre-0080
     // (TEXT era) the delete arm stored rfc3339, so the guard
     // compares via the same julianday()→ms conversion migration
     // 0079/0080 use; this is the deliberate TEXT-era exception
@@ -1978,7 +1978,7 @@ async fn replay_restore_block(
     let deleted_at_ref = payload
         .get("deleted_at_ref")
         .and_then(serde_json::Value::as_i64);
-    // #4232: the mirror-image truncation — a restore that stops at
+    // The mirror-image truncation — a restore that stops at
     // the cap leaves the deep tail TOMBSTONED, orphaned from the
     // cohort it was raised with. Probed before the UPDATE for
     // symmetry; the walk is the standard one, so the answer does
@@ -1989,7 +1989,7 @@ async fn replay_restore_block(
             block_id: block_id.to_owned(),
         });
     }
-    // #4289: keyed on the TEMP cohort the probe above materialised,
+    // Keyed on the TEMP cohort the probe above materialised,
     // so the un-delete and the truncation answer come from one walk.
     const RESTORE_CASCADE_PREFIX: &str = "UPDATE blocks SET deleted_at = NULL \
          WHERE id IN (SELECT id FROM recovery_cascade_cohort)";
@@ -2029,7 +2029,7 @@ async fn replay_restore_block(
 
 /// Replay one `purge_block` op into the pre-migration `blocks` table.
 ///
-/// Extracted from [`recover_blocks_from_op_log`]'s `match` (#4639); the body is
+/// Extracted from [`recover_blocks_from_op_log`]'s `match`; the body is
 /// unchanged.
 async fn replay_purge_block(
     executor: &mut sqlx::SqliteConnection,
@@ -2037,7 +2037,7 @@ async fn replay_purge_block(
     diagnostics: &mut ReplayDiagnostics,
 ) -> Result<(), agaric_core::error::AppError> {
     let block_id = payload["block_id"].as_str().unwrap_or("");
-    // #615: production purge (`apply_purge_block_*`) hard-deletes
+    // Production purge (`apply_purge_block_*`) hard-deletes
     // the whole subtree, but the temp recovery table has no FK
     // cascade (created constraint-free above), so a root-only
     // DELETE left every purged descendant alive — and the orphan
@@ -2046,14 +2046,14 @@ async fn replay_purge_block(
     // user-destroyed data. Cascade with the same depth-bounded
     // recursive CTE shape as the delete arm.
     //
-    // #4232: the walk is materialised BEFORE the DELETE — unlike
+    // The walk is materialised BEFORE the DELETE — unlike
     // the soft-delete arms, this one removes the very rows it
     // walks, so afterwards there is nothing left to ask.
     // Truncation here is the worst of the four descendant walks:
     // the unreached tail survives the purge with a dangling
     // `parent_id`.
     //
-    // #4287: which is why this arm does not just report it. The
+    // Which is why this arm does not just report it. The
     // frontier the walk could not reach is finished off by
     // [`purge_truncated_tails`] right here, so the blanket orphan
     // cleanup after this loop never NULLs a `parent_id` whose
@@ -2069,7 +2069,7 @@ async fn replay_purge_block(
             block_id: block_id.to_owned(),
         });
     }
-    // #4287: finish the tail NOW, while the tree still looks the
+    // Finish the tail NOW, while the tree still looks the
     // way this purge left it. See [`purge_truncated_tails`] for why
     // a post-loop pass was wrong in both directions.
     let repair = purge_truncated_tails(&mut *executor, &step.unreached).await?;
@@ -2085,7 +2085,7 @@ async fn replay_set_property_clear(
     block_id: &str,
     key: &str,
 ) -> Result<(), agaric_core::error::AppError> {
-    // #534: reserved keys are column-backed on `blocks` (the
+    // Reserved keys are column-backed on `blocks` (the
     // single source of truth); a clear is replayed as nulling
     // the column, never a `block_properties` DELETE (which is
     // now CHECK-forbidden for these keys anyway).
@@ -2118,7 +2118,7 @@ async fn replay_set_property_clear(
 }
 
 /// [`recover_derived_state_from_op_log`]'s `set_property` arm for a reserved
-/// key: the value lands on its `blocks` column (#534), never in
+/// key: the value lands on its `blocks` column, never in
 /// `block_properties`.
 async fn replay_reserved_set_property(
     conn: &mut sqlx::SqliteConnection,
@@ -2128,7 +2128,7 @@ async fn replay_reserved_set_property(
     col_value: Option<&str>,
 ) -> Result<(), agaric_core::error::AppError> {
     if key == agaric_store::op::SPACE_PROPERTY_KEY {
-        // #605: `blocks.space_id` carries an FK and recovery
+        // `blocks.space_id` carries an FK and recovery
         // runs with `foreign_keys=ON`, so an op whose target
         // is absent (purged locally, or created on another
         // device and never present in the local op_log) would
@@ -2137,10 +2137,10 @@ async fn replay_reserved_set_property(
         // becomes a PERMANENT boot failure. Skip the op
         // instead, exactly like the generic value_ref branch
         // below: a dead ref means the assignment is dead.
-        // #708: the FK target is now `spaces(id)` (migration
+        // The FK target is now `spaces(id)` (migration
         // 0089), so the guard checks the registry — a target
         // that exists as a block but was never flagged
-        // `is_space` (the #612 mis-stamp class) is skipped
+        // `is_space` (the mis-stamp class) is skipped
         // too. Replay order keeps legitimate targets
         // registered before they are referenced: the
         // `SetProperty(is_space)` op precedes any
@@ -2211,7 +2211,7 @@ async fn replay_set_property_op(
         .get("value_bool")
         .and_then(serde_json::Value::as_bool)
         .map(i64::from);
-    // A list (#6741), as the JSON array text `value_list` holds.
+    // A list, as the JSON array text `value_list` holds.
     let value_list = payload
         .get("value_list")
         .filter(|list| list.as_array().is_some_and(|items| !items.is_empty()))
@@ -2236,18 +2236,18 @@ async fn replay_set_property_op(
         return Ok(());
     }
 
-    // #534: reserved keys (`todo_state` / `priority` / `due_date` /
+    // Reserved keys (`todo_state` / `priority` / `due_date` /
     // `scheduled_date` / `space`) are column-backed on `blocks` and
     // are FORBIDDEN in `block_properties` by the migration-0088
     // CHECK constraint. Route the set to the dedicated `blocks` column
     // (the same reserved-key→column mapping the projection uses)
     // instead of inserting a (now-rejected) property row.
     //
-    // #2043: this arm is INTENTIONALLY left inline, not routed
+    // This arm is INTENTIONALLY left inline, not routed
     // through `project_set_property_to_sql`. Recovery adds
     // FK-existence guards the projection LACKS — it skips the op if
     // the owning block is absent (purged / never reached this
-    // device, below) and skips a dangling `space` ref (#605/#708) —
+    // device, below) and skips a dangling `space` ref —
     // because recovery runs with `foreign_keys=ON` on every boot, so
     // a dangling write would trip FK 787 and PERMANENTLY wedge boot.
     // Dropping those guards to share the projection is unsafe.
@@ -2264,13 +2264,13 @@ async fn replay_set_property_op(
         return Ok(());
     }
 
-    // #4020: this `EXISTS` skip now also fires on a
+    // This `EXISTS` skip now also fires on a
     // LOCALLY-authored op whose target block is PEER-authored.
     // `recover_blocks_from_op_log` filters `is_replicated = 0`,
     // so peer-authored blocks are still absent from `blocks`
     // while this pass runs — the identical drop that forced the
-    // attachment arms into their own post-reprojection pass
-    // (#3268). It is safe HERE, and only here, because
+    // attachment arms into their own post-reprojection pass.
+    // It is safe HERE, and only here, because
     // `reproject_blocks_from_engine` runs next and
     // DELETE-then-reinserts `block_properties` (and
     // `block_tags`) per block straight from the engine, which
@@ -2296,7 +2296,7 @@ async fn replay_set_property_op(
     // ref means the whole property is dead — nulling it would just
     // trade FK 787 for a CHECK violation on the now all-NULL row.
     // A list of refs keeps an item whose block is gone until the reprojection
-    // that follows rewrites the row (#6741).
+    // that follows rewrites the row.
     sqlx::query(
         "INSERT OR REPLACE INTO block_properties \
      (block_id, key, value_text, value_num, value_date, value_ref, value_bool, value_list) \
@@ -2333,7 +2333,7 @@ async fn replay_derived_op(
             let block_id = payload["block_id"].as_str().unwrap_or("");
             let key = payload["key"].as_str().unwrap_or("");
 
-            // #2043: route through the shared projection
+            // Route through the shared projection
             // (`project_delete_property_to_sql`) instead of re-hand-rolling
             // the per-key fan-out. It is genuinely equivalent: reserved
             // keys clear the dedicated `blocks` column (single source of
@@ -2357,7 +2357,7 @@ async fn replay_derived_op(
             // Both columns are FKs to blocks(id): skip the tag if either
             // the tagged block or the tag block is absent (purged, or
             // never created in the local op_log) to avoid FK 787 panic.
-            // #4020: as on the `set_property` arm above, that "absent"
+            // As on the `set_property` arm above, that "absent"
             // set now includes PEER-authored blocks, which
             // `recover_blocks_from_op_log`'s `is_replicated = 0` filter
             // leaves out of `blocks` until the engine reprojection runs.
@@ -2380,7 +2380,7 @@ async fn replay_derived_op(
             .execute(&mut *conn)
             .await?;
         }
-        // #614: a later `remove_tag` must win over its earlier `add_tag`
+        // A later `remove_tag` must win over its earlier `add_tag`
         // (LWW replay order) — the exact analogue of the #374
         // `delete_attachment` arm below. Without this arm every tag the
         // user added and later removed resurrected after a recovery.
@@ -2388,14 +2388,14 @@ async fn replay_derived_op(
             let block_id = payload["block_id"].as_str().unwrap_or("");
             let tag_id = payload["tag_id"].as_str().unwrap_or("");
 
-            // #2894: route the `block_tags` delete through the shared
+            // Route the `block_tags` delete through the shared
             // projection (`project_remove_tag_to_sql`) — the exact fn the
             // engine arm (`apply_remove_tag_via_loro`) and the SQL-only
             // fallback (`apply_remove_tag_sql_only`) both run — so the
             // `DELETE FROM block_tags WHERE block_id = ? AND tag_id = ?`
             // shape lives in ONE place and cannot drift between the three
             // paths. This is the exact analogue of the already-converged
-            // `delete_property` arm above (#2043): a keyed DELETE cannot
+            // `delete_property` arm above: a keyed DELETE cannot
             // trip FK 787 (it removes a child row), is idempotent (0-row
             // no-op when the pair is absent), and reads only `block_id` /
             // `tag_id` straight from the payload — so unlike the `add_tag`
@@ -2412,7 +2412,7 @@ async fn replay_derived_op(
             )
             .await?;
         }
-        // #5387: the alias arms route through the forward projections, which
+        // The alias arms route through the forward projections, which
         // skip a page with no `blocks` row and keep an alias with the page
         // that claimed it first in this replay order.
         "add_page_alias" => {
@@ -2442,9 +2442,9 @@ async fn replay_derived_op(
 /// persisted pending marker from a prior crashed attempt) AND the derived
 /// tables are empty. Reserved-key properties (todo_state, priority,
 /// due_date, scheduled_date, space) are replayed directly onto their
-/// denormalised `blocks` columns (#534), not into `block_properties`.
+/// denormalised `blocks` columns, not into `block_properties`.
 ///
-/// #3268: this pass replays locally-authored STATE ops only. The ATTACHMENT
+/// This pass replays locally-authored STATE ops only. The ATTACHMENT
 /// arms live in [`recover_attachments_from_op_log`], which the caller must run
 /// AFTER [`reproject_blocks_from_engine`] — see that function for why the
 /// ordering is load-bearing.
@@ -2457,7 +2457,7 @@ pub(crate) async fn recover_derived_state_from_op_log(
     pool: &SqlitePool,
     blocks_recovered_this_boot: bool,
 ) -> Result<bool, agaric_core::error::AppError> {
-    // #616: require a POSITIVE corruption signal before replaying anything.
+    // Require a POSITIVE corruption signal before replaying anything.
     //
     // The old gate ("recover iff block_properties AND block_tags are both
     // empty", C9/#345) assumed the two tables never empty independently of
@@ -2480,7 +2480,7 @@ pub(crate) async fn recover_derived_state_from_op_log(
             .fetch_one(pool)
             .await?;
 
-    // #5420: before the op_log count, which reads the whole log: a healthy
+    // Before the op_log count, which reads the whole log: a healthy
     // boot owes neither replay.
     if !blocks_recovered_this_boot && marker_pending == 0 {
         return Ok(false);
@@ -2488,11 +2488,11 @@ pub(crate) async fn recover_derived_state_from_op_log(
 
     // Guard: skip if op_log is empty or missing.
     //
-    // R4 (#347): propagate probe errors with `?` rather than masking them
+    // R4: propagate probe errors with `?` rather than masking them
     // as `0` (which would wrongly skip recovery against an already-populated
     // DB, or silently swallow a transient query failure at boot).
     //
-    // #3268: count exactly the population the two replays read, no more. This
+    // Count exactly the population the two replays read, no more. This
     // guard must AGREE with the replay it gates — an unfiltered count sent a
     // vault whose op_log holds nothing either pass would act on into the full
     // replay, the call-site half of the same defect. The predicate here is the
@@ -2530,7 +2530,7 @@ pub(crate) async fn recover_derived_state_from_op_log(
     // same "there is nothing left for a retry to do" situation; these two must
     // agree.
     //
-    // #4020: why this retire needs NO `ENGINE_REPROJECT_PENDING_KEY` check,
+    // Why this retire needs NO `ENGINE_REPROJECT_PENDING_KEY` check,
     // unlike the one at the end of [`recover_attachments_from_op_log`]. That
     // one is conditional because an incomplete engine reprojection means the
     // attachment arms' `EXISTS` guard DROPPED rows a later boot could still
@@ -2557,7 +2557,7 @@ pub(crate) async fn recover_derived_state_from_op_log(
     // Secondary duplicate-protection guard: only replay into EMPTY derived
     // tables — otherwise we would duplicate / clobber rows.
     //
-    // R4 (#347): propagate probe errors with `?` rather than masking them
+    // R4: propagate probe errors with `?` rather than masking them
     // as `0` (which would wrongly trigger a full re-replay against an
     // already-populated DB).
     let prop_count: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM block_properties")
@@ -2568,7 +2568,7 @@ pub(crate) async fn recover_derived_state_from_op_log(
         .fetch_one(pool)
         .await?;
 
-    // C9 (#345) — the OR is intentional; a per-table gate is NOT safe here.
+    // C9 — the OR is intentional; a per-table gate is NOT safe here.
     // The corruption this recovery targets (a rebuild migration's
     // `DROP TABLE blocks` CASCADE) empties both tables *together*, so any
     // rows in EITHER table mean the DB is already populated and replaying
@@ -2593,7 +2593,7 @@ pub(crate) async fn recover_derived_state_from_op_log(
 
     let mut tx = pool.begin().await?;
 
-    // C8 (#345): replay derived-state ops in the same ascending
+    // C8: replay derived-state ops in the same ascending
     // `(created_at, device_id, seq)` order as `recover_blocks_from_op_log`
     // (`created_at DESC` last-writer-wins semantics via ascending replay
     // with each later write overwriting an earlier one, `(device_id, seq)`
@@ -2601,9 +2601,9 @@ pub(crate) async fn recover_derived_state_from_op_log(
     // pass's own convention, not the canonical `(created_at, seq,
     // device_id)` order used elsewhere.
     //
-    // #616: streamed in keyset-paginated chunks — see [`fetch_derived_replay_chunk`].
+    // Streamed in keyset-paginated chunks — see [`fetch_derived_replay_chunk`].
     //
-    // #3268: `is_replicated = 0` — replay LOCALLY-AUTHORED ops. Migration 0099
+    // `is_replicated = 0` — replay LOCALLY-AUTHORED ops. Migration 0099
     // makes that filter the isolation boundary that keeps replicated audit rows
     // "provably inert for state"; without it this pass replayed a PEER's
     // `set_property` / `add_tag` ops onto this device. The attachment ops are
@@ -2631,13 +2631,13 @@ pub(crate) async fn recover_derived_state_from_op_log(
         }
     }
 
-    // #534: the denormalised reserved-key columns (`todo_state` / `priority`
+    // The denormalised reserved-key columns (`todo_state` / `priority`
     // / `due_date` / `scheduled_date` / `space_id`) are written directly in
     // the replay loop above — they are the single source of truth and no
     // longer have backing `block_properties` rows (migration-0088 forbids
     // them), so there is nothing to backfill from `block_properties` here.
 
-    // #3268: the pending marker is NOT cleared here. It is retired by
+    // The pending marker is NOT cleared here. It is retired by
     // [`recover_attachments_from_op_log`], the second half of this recovery,
     // so a crash between the two passes still leaves the retry signal armed.
     tx.commit().await?;
@@ -2657,7 +2657,7 @@ async fn clear_derived_recovery_marker(
     Ok(())
 }
 
-/// #3268: the op-log rows [`recover_derived_state_from_op_log`] replays —
+/// The op-log rows [`recover_derived_state_from_op_log`] replays —
 /// LOCALLY-AUTHORED state ops. The attachment op types are excluded because
 /// they are replayed by [`recover_attachments_from_op_log`] in a later pass,
 /// and replaying them twice in one boot would run them out of LWW order
@@ -2665,7 +2665,7 @@ async fn clear_derived_recovery_marker(
 const STATE_REPLAYABLE: &str = "is_replicated = 0 \
      AND op_type NOT IN ('add_attachment', 'delete_attachment', 'rename_attachment')";
 
-/// #3268: the op-log rows [`recover_attachments_from_op_log`] replays — every
+/// The op-log rows [`recover_attachments_from_op_log`] replays — every
 /// attachment op, BOTH provenances (the `add_attachment` arm gates a replicated
 /// op on blob possession instead; see that function).
 const ATTACHMENT_REPLAYABLE: &str =
@@ -2675,14 +2675,14 @@ const ATTACHMENT_REPLAYABLE: &str =
 /// `(created_at, device_id, seq)` last-writer-wins order as
 /// `recover_blocks_from_op_log` (see the rationale there).
 ///
-/// #616: the replay streams in chunks instead of one unbounded `fetch_all` — at
+/// The replay streams in chunks instead of one unbounded `fetch_all` — at
 /// the 100k-op target a whole-log buffer inside a write tx is a multi-second,
 /// multi-MB boot stall. The row-value comparison
 /// `(created_at, device_id, seq) > (?, ?, ?)` continues exactly where the
 /// previous chunk ended under the same total order; the caller's surrounding tx
 /// gives a stable snapshot, so the iteration is consistent.
 ///
-/// #374: `created_at` is selected so the `add_attachment` arm can restore
+/// `created_at` is selected so the `add_attachment` arm can restore
 /// `attachments.created_at` (a NOT NULL column) from the originating op's
 /// timestamp — the same value the live `apply_add_attachment_tx` writes.
 ///
@@ -2777,7 +2777,7 @@ async fn replay_add_attachment(
     }
     let created_at: i64 = row.try_get("created_at")?;
 
-    // #3268: a REPLICATED `add_attachment` is restored only when
+    // A REPLICATED `add_attachment` is restored only when
     // this device actually holds the bytes it names. The
     // `attachment_blobs` row is written by
     // `register_received_blob` after a hash-verified receive
@@ -2797,7 +2797,7 @@ async fn replay_add_attachment(
     // pre-0094 vault, or before the boot-time blob backfill has
     // run), and their provenance is not in question.
     //
-    // Known conservative case, and it errs the safe way. #1993
+    // Known conservative case, and it errs the safe way.
     // dedup (`maybe_link_local_blob`) can repoint an
     // `attachments` row at ANOTHER blob's canonical file, after
     // which the originating op's own `fs_path` is no longer a
@@ -2841,7 +2841,7 @@ async fn replay_add_attachment(
     // startup. `INSERT OR IGNORE` makes a duplicate `add_attachment`
     // (same id) a no-op and keeps recovery idempotent across boots.
     //
-    // #3268: this is why the pass runs after the engine
+    // This is why the pass runs after the engine
     // reprojection. `blocks` must already be COMPLETE here —
     // peer-authored rows included — or this guard reads "the
     // block is gone" for a block that is merely not restored
@@ -2874,7 +2874,7 @@ async fn replay_attachment_op(
     payload: &serde_json::Value,
 ) -> Result<(), agaric_core::error::AppError> {
     match op_type {
-        // #374: `attachments` is the one AUTHORITATIVE child of `blocks`
+        // `attachments` is the one AUTHORITATIVE child of `blocks`
         // (its rows are the source of truth for fs_path / mime_type /
         // filename / size_bytes — NOT a derived cache). Migration 0061
         // gave `attachments.block_id` an `ON DELETE CASCADE` to
@@ -2887,7 +2887,7 @@ async fn replay_attachment_op(
         // signal as the property/tag pass, one step later — see the
         // function docs).
         "add_attachment" => replay_add_attachment(conn, row, payload).await?,
-        // #374: a later `delete_attachment` must win over its earlier
+        // A later `delete_attachment` must win over its earlier
         // `add_attachment` (LWW replay order), so drop any row this op
         // removed — otherwise recovery would resurrect a deleted file.
         "delete_attachment" => {
@@ -2898,7 +2898,7 @@ async fn replay_attachment_op(
                 .execute(&mut *conn)
                 .await?;
         }
-        // #651: replay `rename_attachment` so a recovered attachment
+        // Replay `rename_attachment` so a recovered attachment
         // keeps its post-rename filename instead of reverting to the
         // `add_attachment` original. LWW replay order means the last
         // rename wins, mirroring the live `apply_rename_attachment_tx`.
@@ -2934,7 +2934,7 @@ async fn replay_attachment_op(
     Ok(())
 }
 
-/// #5608: every attachment id an engine snapshot holds under a block of its
+/// Every attachment id an engine snapshot holds under a block of its
 /// tree, live or tombstoned — the ids [`reproject_blocks_from_engine`]
 /// projects. A space whose snapshot does not decode contributes none, so its
 /// rows still come from the op log.
@@ -2957,14 +2957,14 @@ async fn engine_held_attachment_ids(
 }
 
 /// The second half of the derived recovery: replay the `attachments` ops of
-/// the ids no engine holds (#5608). The engine is the merge truth for the
+/// the ids no engine holds. The engine is the merge truth for the
 /// rest, and [`reproject_blocks_from_engine`] has already projected them.
 ///
 /// **Run this AFTER [`reproject_blocks_from_engine`]** — the caller
 /// ([`crate::db::pool::init_pools`] / [`crate::db::init_pool`]) does, and the
 /// ordering is the whole point of this function existing separately.
 ///
-/// #3268: every arm here writes through `attachments.block_id REFERENCES
+/// Every arm here writes through `attachments.block_id REFERENCES
 /// blocks(id)`, so the `add_attachment` arm has to guard on the owning block
 /// existing (an FK 787 abort at boot is worse than a missing row). But `blocks`
 /// is rebuilt in TWO stages: [`recover_blocks_from_op_log`] replays only
@@ -3036,7 +3036,7 @@ pub(crate) async fn recover_attachments_from_op_log(
         }
     }
 
-    // #616 / #3268: retire the pending marker only now — this is the LAST pass
+    // Retire the pending marker only now — this is the LAST pass
     // of the recovery, so a crash anywhere before this commit leaves the whole
     // sequence armed for the next boot's retry.
     //

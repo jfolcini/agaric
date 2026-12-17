@@ -15,12 +15,12 @@
 //! SQL string + bind order the resolver's leaf arm for that filter produces
 //! (alias `b`, the `bp` property alias, the per-op
 //! `IS NOT NULL` guards, the ULID-prefix `Created` range), the property
-//! leaves with the list half (`list_items_match`, #6741). The resolver
+//! leaves with the list half (`list_items_match`). The resolver
 //! (`resolve_filter_with_candidates`) is the parity oracle for this byte
 //! identity; in production it resolves only the hybrid leaves, since the
 //! flat and grouped surfaces both run `compile_backlink_filters`. A
 //! column-backed property key is the exception to the identity: its leaf
-//! reads the `blocks` column (#6051), where the resolver's still looks in
+//! reads the `blocks` column, where the resolver's still looks in
 //! `block_properties`.
 //! The projection-emitted [`WhereClause`] converts cleanly to the backlink
 //! [`CompiledFilter`] via [`From<Bind> for FilterBind`].
@@ -37,7 +37,7 @@ use agaric_core::sql_utils::escape_like;
 
 use super::filters::{CompiledFilter, FilterBind, ms_to_ulid_prefix};
 
-/// #1280 — convert a shared [`Bind`] into the backlink [`FilterBind`].
+/// Convert a shared [`Bind`] into the backlink [`FilterBind`].
 /// `Text` → `Text`, `Real` → `Num`, `Int` → `Num` (as `f64`). The backlink
 /// leaves only ever produce text + numeric binds, so this is total and
 /// lossless for every value the routed primitives emit.
@@ -52,7 +52,7 @@ impl From<Bind> for FilterBind {
     }
 }
 
-/// #1280 — the backlink surface's allowed primitive keys. The routed
+/// The backlink surface's allowed primitive keys. The routed
 /// leaves' `allowed_key()` tokens (plus the shared property / priority
 /// tokens) so the cross-surface consistency test can find them.
 pub static BACKLINK_ALLOWED_KEYS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
@@ -67,7 +67,7 @@ pub static BACKLINK_ALLOWED_KEYS: LazyLock<HashSet<&'static str>> = LazyLock::ne
     ])
 });
 
-/// #1280 — projection for the correlated backlink leaf fragments.
+/// Projection for the correlated backlink leaf fragments.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BacklinkProjection;
 
@@ -373,7 +373,7 @@ fn due_or_scheduled(predicate: &DatePredicate, column: &str) -> WhereClause {
     }
 }
 
-/// The list half of a backlink property leaf, over `bp.value_list` (#6741):
+/// The list half of a backlink property leaf, over `bp.value_list`:
 /// one item satisfies `{op} {operand}`, or, for `<>`, the list holds an item
 /// of the value's kind and none equals `operand`, so `<>` still needs the key
 /// as on a scalar row. `prop_cmp` (`?`) and the resolver (`?2`) share it.
@@ -452,7 +452,7 @@ fn prop_cmp(key: &str, value: &PropertyValue, cmp: PropCmp) -> WhereClause {
     )
 }
 
-/// [`prop_cmp`] of a day operand (#6906): the row's `value_date` and its
+/// [`prop_cmp`] of a day operand: the row's `value_date` and its
 /// list's string items, each read by its form ([`LocalDay::test`]).
 fn prop_day(key: &str, day: &LocalDay, op: &str) -> WhereClause {
     let mut binds = vec![Bind::Text(key.to_string())];
@@ -500,7 +500,7 @@ mod tests {
 
     // ── Byte-identity: each routed leaf reproduces the resolver's literal
     //    SQL + bind order EXACTLY. The
-    //    property leaves with the list half (#6741) the resolver shares.
+    //    property leaves with the list half the resolver shares.
 
     #[test]
     fn property_text_eq_byte_identical() {
@@ -801,7 +801,7 @@ mod tests {
 
     #[test]
     fn bind_to_filter_bind_conversion() {
-        // #1280 — `From<Bind>` maps Text→Text, Real→Num, Int→Num(as f64).
+        // `From<Bind>` maps Text→Text, Real→Num, Int→Num(as f64).
         assert_eq!(
             FilterBind::from(Bind::Text("x".into())),
             FilterBind::Text("x".into())

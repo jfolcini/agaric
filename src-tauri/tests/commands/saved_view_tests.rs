@@ -1,4 +1,4 @@
-//! #6544 — a saved view is a page carrying the internal `saved_view` property.
+//! A saved view is a page carrying the internal `saved_view` property.
 //! Every page list, search and query leaves it out, and it holds no page name;
 //! its property, its id and the Trash still reach it.
 

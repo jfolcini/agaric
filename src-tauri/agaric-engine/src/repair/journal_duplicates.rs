@@ -1,4 +1,4 @@
-//! Repair 2 (#4715) — merge duplicate journal pages onto the oldest one.
+//! Repair 2 — merge duplicate journal pages onto the oldest one.
 //!
 //! `resolve_or_create_journal_page` looks a date up with `AND b.space_id = ?`.
 //! While a freshly created page could still be space-less, that lookup could
@@ -8,7 +8,7 @@
 //! one space split across 31 extra pages holding 37 live blocks, of which the
 //! UI shows one page's worth. Two devices that each create the day while apart
 //! still make one more each, so the app also runs this after each sync session
-//! that changed something (#6278).
+//! that changed something.
 //!
 //! # The predicate
 //!
@@ -166,7 +166,7 @@ async fn merge_group(
 }
 
 /// Whether any date has a duplicate journal page: the read a sync session
-/// probes on before the repair takes the writer (#6278).
+/// probes on before the repair takes the writer.
 pub async fn journal_duplicates_pending(
     conn: &mut sqlx::SqliteConnection,
 ) -> Result<bool, AppError> {

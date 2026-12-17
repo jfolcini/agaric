@@ -3,8 +3,8 @@ pub use crate::db::ReadPool;
 use crate::db::init_pool;
 use crate::materializer::Materializer;
 use agaric_core::ulid::BlockId;
-// kept (#2897): test-prelude re-export, now consumed through
-// `tests/commands/prelude.rs` by the moved command suites (#4499 phase 0d).
+// kept: test-prelude re-export, now consumed through
+// `tests/commands/prelude.rs` by the moved command suites.
 pub use agaric_store::space::{SpaceId, SpaceScope};
 use sqlx::SqlitePool;
 use std::path::PathBuf;
@@ -101,7 +101,7 @@ pub async fn ensure_test_space(pool: &SqlitePool) {
     .execute(pool)
     .await
     .unwrap();
-    // #708: register in the `spaces` table — `blocks.space_id` now
+    // Register in the `spaces` table — `blocks.space_id` now
     // REFERENCES spaces(id) (migration 0089), so the assign helpers below
     // would otherwise fail FK 787. Production registers via the
     // `is_space = 'true'` property write → 0089 trigger.
@@ -130,7 +130,7 @@ pub async fn mark_block_as_space(pool: &SqlitePool, space_id: &str) {
 }
 
 /// Give [`TEST_SPACE_ID`] the default property definitions, as
-/// `create_space` gives a new space (#5841). Definitions are ops, applied
+/// `create_space` gives a new space. Definitions are ops, applied
 /// through a materializer of the helper's own.
 pub async fn ensure_test_space_with_defs(pool: &SqlitePool) {
     let saved = delta_head(pool).await;
@@ -162,7 +162,7 @@ async fn delta_head(pool: &SqlitePool) -> i64 {
 
 /// Delete the deltas saved after `head`: a helper that writes through a
 /// materializer of its own writes engines the caller's materializer does not
-/// hold, so its deltas describe none of the caller's (#6521).
+/// hold, so its deltas describe none of the caller's.
 async fn discard_deltas_after(pool: &SqlitePool, head: i64) {
     sqlx::query("DELETE FROM loro_doc_delta WHERE id > ?")
         .bind(head)
@@ -172,7 +172,7 @@ async fn discard_deltas_after(pool: &SqlitePool, head: i64) {
 }
 
 /// `create_property_def_inner` in [`TEST_SPACE_ID`]. Definitions are per
-/// space (#5841), so they type the values of that space's blocks only
+/// space, so they type the values of that space's blocks only
 /// (`assign_all_to_test_space`). The definition is an op, applied through a
 /// materializer of the helper's own.
 pub async fn create_test_property_def(
@@ -204,7 +204,7 @@ pub async fn create_test_property_def(
 /// how it got set.
 pub async fn assign_to_test_space(pool: &SqlitePool, block_id: &str) {
     ensure_test_space(pool).await;
-    // #533: stamp the denormalized `blocks.space_id` column the way the
+    // Stamp the denormalized `blocks.space_id` column the way the
     // materializer would. Space membership covers the block itself
     // (`id = ?`, e.g. a top-level content block whose `page_id` is NULL)
     // AND every block whose owning page is `block_id` (`page_id = ?`,
@@ -222,7 +222,7 @@ pub async fn assign_to_test_space(pool: &SqlitePool, block_id: &str) {
 }
 
 /// The `pages_cache` half of a raw space stamp: production's `space` op
-/// moves a page's cache row with the page, in the same transaction (#5371).
+/// moves a page's cache row with the page, in the same transaction.
 /// `None` syncs every row. Two statements, because `?1 IS NULL OR page_id =
 /// ?1` cannot use the key: each seeded page then scanned the whole cache.
 async fn sync_pages_cache_space(pool: &SqlitePool, page_id: Option<&str>) {
@@ -255,7 +255,7 @@ pub async fn ensure_test_space_b(pool: &SqlitePool) {
     .execute(pool)
     .await
     .unwrap();
-    // #708: register in the `spaces` table — see `ensure_test_space`.
+    // Register in the `spaces` table — see `ensure_test_space`.
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
         .bind(TEST_SPACE_B_ID)
         .execute(pool)
@@ -269,7 +269,7 @@ pub async fn ensure_test_space_b(pool: &SqlitePool) {
 /// (`ensure_test_space` / `ensure_test_space_b`) so the FK on
 /// `blocks.space_id → blocks(id)` is satisfied.
 pub async fn assign_to_space(pool: &SqlitePool, block_id: &str, space_id: &str) {
-    // #533: stamp the denormalized `blocks.space_id` column (see
+    // Stamp the denormalized `blocks.space_id` column (see
     // `assign_to_test_space`) — cover the block itself AND its page
     // descendants via the `id = ? OR page_id = ?` grouping.
     sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?")
@@ -306,7 +306,7 @@ pub async fn assign_all_to_test_space(pool: &SqlitePool) {
         .execute(pool)
         .await
         .unwrap();
-    // #533: stamp the `blocks.space_id` column directly. Only blocks with
+    // Stamp the `blocks.space_id` column directly. Only blocks with
     // a NULL `space_id` are touched, so any block already in a space
     // (command-path creates, cross-space pre-assignments) is preserved.
     sqlx::query(

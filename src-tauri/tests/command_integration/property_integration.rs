@@ -618,7 +618,7 @@ async fn get_batch_properties_happy_path() {
     assert_eq!(result[b2.id.as_str()][0].value_text, Some("done".into()));
 }
 
-/// #2542 — bulk reads return the empty collection on empty input (they do
+/// Bulk reads return the empty collection on empty input (they do
 /// not reject like the bulk-write family). An empty `block_ids` list yields
 /// an empty map rather than a Validation error.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -994,7 +994,7 @@ async fn query_by_property_happy_path() {
 }
 
 // ======================================================================
-// Property definitions — happy paths (#548, #549, #550, #557)
+// Property definitions — happy paths
 // ======================================================================
 
 #[tokio::test]
@@ -1094,7 +1094,7 @@ async fn list_property_defs_returns_all_ordered() {
     assert!(page.next_cursor.is_none());
 }
 
-/// #5841 — the built-ins come from the constant, marked `builtin`, between
+/// The built-ins come from the constant, marked `builtin`, between
 /// a new space's default rows in key order; `due` is not among them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_property_defs_lists_builtins_with_the_seeded_rows_5841() {
@@ -1650,7 +1650,7 @@ async fn thin_commands_survive_delete_property_cycle() {
 
 /// Helper: clear the seeded rows and seed `count` deterministic
 /// property defs (`m85_def_<NNN>`) so the keyset ordering is
-/// predictable. The built-ins (#5841) still interleave with them.
+/// predictable. The built-ins still interleave with them.
 async fn seed_paginated_property_defs(pool: &sqlx::SqlitePool, count: usize) -> Vec<String> {
     sqlx::query("DELETE FROM property_definitions")
         .execute(pool)

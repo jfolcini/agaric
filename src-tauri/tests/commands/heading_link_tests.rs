@@ -1,4 +1,4 @@
-//! #6277 F4 — a ref to a heading whose text is unique on its page is written
+//! A ref to a heading whose text is unique on its page is written
 //! `[[Title#Heading]]`, and a whole-block embed of one `![[Title#Heading]]`,
 //! on its own page too; a heading that repeats on its page, or whose text the
 //! link would not carry, keeps `[[Title#^id]]`. Each surface reads the links
@@ -276,7 +276,7 @@ async fn held_headings(pool: &SqlitePool, mat: &Materializer, h: &Headings) -> [
 }
 
 /// Every link `[[Title#anchor]]` in `files`, `(title, text)`, names a line
-/// of its title's file as Obsidian reads one (#6277 F4): a `#^id` link a line
+/// of its title's file as Obsidian reads one: a `#^id` link a line
 /// carrying `^id`, and a `#Heading` link a heading line of that text, which
 /// carries no `^ULID`. An anchor-only link names its own file. Returns the
 /// heading links checked.

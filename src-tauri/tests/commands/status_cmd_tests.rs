@@ -114,7 +114,7 @@ async fn get_status_total_ops_in_log_reflects_op_log_count() {
     );
 }
 
-/// #385: the cached op_log count must (a) reflect the real row count on a
+/// The cached op_log count must (a) reflect the real row count on a
 /// cold/stale call and (b) be rate-limited — a row inserted within the TTL
 /// window after a refresh is NOT reflected until the cache is invalidated.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -155,7 +155,7 @@ async fn get_status_total_ops_in_log_is_rate_limited_cache() {
     // assertion below already depends on that — an unstamped `0` would make
     // every call look stale and re-COUNT to 5 — but only implicitly, and
     // nothing in this file ever named the timestamp in an assertion, so the
-    // metric-provability guard read it as unobserved (#3382, #3384). Assert it
+    // metric-provability guard read it as unobserved. Assert it
     // directly: a regression that stopped stamping now fails HERE, naming the
     // field, instead of surfacing as a confusing count mismatch two lines down.
     let stamped_at = mat
@@ -245,10 +245,10 @@ async fn get_status_reports_bg_dropped_counter() {
     );
 }
 
-/// #6047 — Settings › App health tells the user the SQL-only fallback count
+/// Settings › App health tells the user the SQL-only fallback count
 /// "should stay at zero", so an ordinary first session must leave it there:
 /// bootstrap's two seeded spaces (renamed and recoloured here, though they are
-/// in no doc by design, #4775), a space of the user's own, then a page, a tag,
+/// in no doc by design), a space of the user's own, then a page, a tag,
 /// a journal day, a block and an edit.
 ///
 /// Counter-delta test: reads the process-global count

@@ -10,7 +10,7 @@
 //! * a mid-batch rejection in `move_blocks_batch` / `create_blocks_batch`
 //!   must not leave earlier ops applied in the engine;
 //! * `purge_block` / `purge_all_deleted_inner` must drop the purged subtree
-//!   from the engine like `purge_blocks_by_ids` does (#1257);
+//!   from the engine like `purge_blocks_by_ids` does;
 //! * a create rejected by cross-space validation must not leave a
 //!   phantom committed block in the engine;
 //! * the reserved `space` key must not be stampable onto a content block
@@ -223,7 +223,7 @@ async fn create_blocks_batch_mid_batch_rejection_leaves_engine_in_lockstep_with_
     );
 }
 
-/// #6530: a typed property a LATER nested spec cannot hold fails inside the
+/// A typed property a LATER nested spec cannot hold fails inside the
 /// loop, after the earlier specs reached the engine; the rollback must take
 /// them back out of it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -268,8 +268,8 @@ async fn create_blocks_batch_failing_nested_typed_property_leaves_engine_in_lock
 }
 
 // ======================================================================
-// #1257 — single purge_block / purge_all_deleted_inner must drop the purged
-// subtree from the engine (like purge_blocks_by_ids does, #1257)
+// Single purge_block / purge_all_deleted_inner must drop the purged
+// subtree from the engine (like purge_blocks_by_ids does)
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -311,7 +311,7 @@ async fn purge_block_drops_purged_subtree_from_loro_engine() {
             .unwrap();
     assert_eq!(sql_rows, 0, "purged rows must be physically deleted");
 
-    // REGRESSION (#1257): the engine must drop the purged subtree too,
+    // REGRESSION: the engine must drop the purged subtree too,
     // exactly as the batch `purge_blocks_by_ids` path does — otherwise the
     // subtree stays alive in the CRDT and resurrects over sync.
     assert!(
@@ -361,7 +361,7 @@ async fn purge_all_deleted_drops_purged_subtrees_from_loro_engine() {
         .expect("empty trash");
     assert_eq!(resp.affected_count, 3, "C, C1 and D purged");
 
-    // REGRESSION (#1257): 'Empty trash' must drop every purged subtree
+    // REGRESSION: 'Empty trash' must drop every purged subtree
     // from the engine, mirroring the by-ids batch path.
     for id in ["PA_C", "PA_C1", "PA_D"] {
         assert!(

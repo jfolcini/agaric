@@ -10,7 +10,7 @@ use super::super::*;
 /// ancestor-walking CTE, appends a `MoveBlock` op, updates `parent_id` and
 /// `position` in the `blocks` table, and dispatches background cache tasks.
 ///
-/// # Position contract (#383)
+/// # Position contract
 ///
 /// `position` is **NOT unique** among siblings. The canonical sibling
 /// ordering is `(position ASC, id ASC)` — `id` (a monotonically increasing
@@ -36,7 +36,7 @@ pub async fn move_block_inner(
     new_parent_id: Option<BlockId>,
     new_index: i64,
 ) -> Result<MoveResponse, AppError> {
-    // #107: BlockId normalises to uppercase on construction; re-derive owned
+    // BlockId normalises to uppercase on construction; re-derive owned
     // String form for sqlx binds / format! / the MoveResponse below.
     let block_id = block_id.into_string();
     let new_parent_id = new_parent_id.map(BlockId::into_string);
@@ -46,11 +46,11 @@ pub async fn move_block_inner(
     // validation and mutation. CommandTx couples commit + post-commit dispatch
     // so a failed commit never leaks the op_record to the materializer.
     //
-    // #2274: the per-move body now lives in `move_block_in_tx` so the batched
+    // The per-move body now lives in `move_block_in_tx` so the batched
     // `move_blocks_batch_inner` can run N moves inside ONE tx with identical
     // slot/cycle/depth semantics — this wrapper is the single-move arity of it.
     let mut tx = CommandTx::begin_immediate(pool, "move_block").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let response = move_block_in_tx(
         &mut tx,
@@ -65,7 +65,7 @@ pub async fn move_block_inner(
     Ok(response)
 }
 
-/// The move target must be live, and must not be a tag: #4725 — a tag holds
+/// The move target must be live, and must not be a tag: A tag holds
 /// the blocks tagged with it, never children of its own, exactly as on the
 /// create path (`create_block_in_tx`).
 async fn validate_new_parent_in_tx(tx: &mut CommandTx, pid: &str) -> Result<(), AppError> {
@@ -133,7 +133,7 @@ async fn validate_move_in_tx(
     if let Some(pid) = new_parent_id {
         validate_new_parent_in_tx(tx, pid).await?;
 
-        // Cycle detection (#1323 Step 4): the SHARED
+        // Cycle detection: the SHARED
         // `block_descendants::move_would_cycle` probe — the SAME helper the
         // SQL-only fallback (`apply_move_block_sql_only`) uses, so the two
         // SQL-side paths cannot drift. It walks the new parent's ancestors via
@@ -154,7 +154,7 @@ async fn validate_move_in_tx(
         // Recursive members bound the walk with `depth < 100`
         // (invariant #9).
         //
-        // NOTE (#470 L2): the `path` CTE below is semantically identical to
+        // NOTE: the `path` CTE below is semantically identical to
         // `ancestors_cte_standard!()`.  It cannot be replaced by the macro
         // here because this query also needs a second CTE (`descendants`) that
         // walks in the opposite direction — a combined single-statement round
@@ -203,7 +203,7 @@ async fn validate_move_in_tx(
 
 /// Apply ONE move inside an already-open [`CommandTx`], WITHOUT committing.
 ///
-/// Extracted from [`move_block_inner`] (#2274) so both the single-move command
+/// Extracted from [`move_block_inner`] so both the single-move command
 /// and the batched [`move_blocks_batch_inner`] share one implementation of the
 /// validation + op_log-append + engine-apply + reprojection + cache-recompute
 /// pipeline. The caller owns the transaction lifecycle (BEGIN / COMMIT); this
@@ -244,7 +244,7 @@ pub(crate) async fn move_block_in_tx(
     // Provisional 1-based dense rank for the optimistic SQL write + response;
     // the materializer reprojects the authoritative ranks from the engine's
     // fractional order shortly after (eventual consistency, as for engine state).
-    // #400/#383: overflow-safe 0-based slot → 1-based provisional rank, capped
+    // Overflow-safe 0-based slot → 1-based provisional rank, capped
     // below the reserved keyset tail marker; reprojection sets the dense rank.
     let provisional_position = agaric_store::pagination::index_to_provisional_position(new_index);
 
@@ -280,7 +280,7 @@ pub(crate) async fn move_block_in_tx(
     //    collapsed apply-projection entry point (`apply_op_projected`), IN this
     //    CommandTx, INSTEAD of the direct `apply_move_block_via_loro` call plus
     //    the hand-rolled LOCAL maintenance that used to follow it — the MoveBlock
-    //    arm of the #2325 apply-path collapse, the FINAL single-op slice. This is
+    //    arm of the apply-path collapse, the FINAL single-op slice. This is
     //    the SAME engine-apply + SQL projection the boot-replay / sync `ApplyOp`
     //    path uses (via `apply_op_tx`'s MoveBlock arm), so the LOCAL and REMOTE
     //    move paths now share one entry point. `apply_op_projected` re-derives the
@@ -289,23 +289,23 @@ pub(crate) async fn move_block_in_tx(
     //    `project_move_block_to_sql` parent_id/position write →
     //    `reproject_dense_positions` of both sibling groups →
     //    `recompute_subtree_inheritance` for the moved subtree), PLUS — via
-    //    `PreOpState::Move` in `maintain_pages_cache_counts_after_op` (#2351) —
+    //    `PreOpState::Move` in `maintain_pages_cache_counts_after_op` —
     //    ALL of the LOCAL maintenance that used to live inline here:
     //      * the shared `rederive_page_and_space_ids` (page_id AND space_id for
-    //        the moved subtree, #664),
+    //        the moved subtree),
     //      * the IDENTICAL affected-pages CTE (old owning page ∪ the moved
-    //        subtree's page ids ∪ its outbound-target pages, #417) fed to
+    //        subtree's page ids ∪ its outbound-target pages) fed to
     //        `recompute_pages_cache_counts_for_pages`, and
-    //      * the #2200 same-parent reorder early-out (skip ALL count maintenance
+    //      * the same-parent reorder early-out (skip ALL count maintenance
     //        when `old_parent_id == new_parent_id`).
     //    The maintain step captures `old_parent_id` / `src_page` PRE-projection
     //    itself, so the former LOCAL captures + `same_parent_reorder` gate are now
     //    redundant and removed. Because `apply_op_projected` passes `chunk = None`
     //    (a "chunk of one"), that maintenance runs INLINE per-op — synchronously,
-    //    before this call returns — which preserves the #774 in-tx slot semantics
+    //    before this call returns — which preserves the in-tx slot semantics
     //    the batch path (`move_blocks_batch_inner`) relies on. We pass
     //    `advance_cursor = false`: the snapshot pass, not the command, moves the
-    //    apply cursor past LOCAL ops (#5418; see `apply_op_projected`). The
+    //    apply cursor past LOCAL ops (see `apply_op_projected`). The
     //    op-log append above is unchanged, and the
     //    cycle/TOCTOU/depth checks above still gate this user-driven move (the
     //    helper's own cycle probe no-op-warns; the command already surfaced the
@@ -321,7 +321,7 @@ pub(crate) async fn move_block_in_tx(
     //    subject arrives already TOMBSTONED by a concurrent cascade, and
     //    `validate_move_in_tx` above refuses a trashed subject outright — that
     //    shape reaches the materializer only as a replayed remote op.
-    // #2700: capture the moved block's `page_id` BEFORE the in-tx rederive so
+    // Capture the moved block's `page_id` BEFORE the in-tx rederive so
     // we can tell whether this move changes page attribution. The
     // `apply_op_projected` call below re-derives `page_id`/`space_id` for the
     // moved subtree SYNCHRONOUSLY, in-tx (chunk = None), so re-reading `page_id`
@@ -340,7 +340,7 @@ pub(crate) async fn move_block_in_tx(
 
     crate::materializer::apply_op_projected(&mut *tx, &op_record, state, false).await?;
 
-    // #2700 / #2906: re-read the moved block's `page_id` AFTER the rederive. A
+    // Re-read the moved block's `page_id` AFTER the rederive. A
     // move only reparents the root, so every descendant keeps its position
     // relative to its nearest page ancestor: a content block under the moved
     // root resolves to the root's page, and a content block under a NESTED page
@@ -355,7 +355,7 @@ pub(crate) async fn move_block_in_tx(
     // genuine cross-page reparent (page_id changed, including → NULL) keeps the
     // full conservative set — as does a move within a PAGE-LESS subtree, where
     // `page_id` is NULL at both ends but the `COALESCE(page_id, parent_id, id)`
-    // roll-up key still moves (#3886).
+    // roll-up key still moves.
     //
     // Before #2906 the rederive FLATTENED a nested page's content descendants
     // onto the moved root's page, so a root-only check was NOT sufficient when
@@ -363,7 +363,7 @@ pub(crate) async fn move_block_in_tx(
     // required `!subtree_has_nested_page`. Now that the cascade honours page
     // boundaries the flattening is gone, so that carve-out has been removed.
     //
-    // #4200: `deleted_at` comes back in the SAME round-trip. A `MoveBlock`
+    // `deleted_at` comes back in the SAME round-trip. A `MoveBlock`
     // apply has exactly one way to stamp it — #4112's
     // `sweep_move_under_tombstoned_ancestor`, which sweeps a block that landed
     // LIVE under a TOMBSTONED ancestor into that ancestor's trash cohort,
@@ -388,7 +388,7 @@ pub(crate) async fn move_block_in_tx(
         }
     };
 
-    // #3886: the hint is computed by the dispatch-side
+    // The hint is computed by the dispatch-side
     // `move_same_page_hint`, not inline here — `Some(true)` unlocks the
     // `RebuildPageLinkCache` skip, whose roll-up key is
     // `COALESCE(page_id, parent_id, id)`, so an UNCHANGED-but-NULL `page_id`
@@ -445,8 +445,8 @@ pub async fn move_block(
     .map_err(sanitize_internal_error)
 }
 
-/// Where `block_id` sits now, the placement its move records for undo
-/// (#6046); `None` when it is not live. The slot is counted the way a reverse
+/// Where `block_id` sits now, the placement its move records for undo;
+/// `None` when it is not live. The slot is counted the way a reverse
 /// move places it: among the parent's other live children, `(position, id)`.
 pub(crate) async fn live_placement(
     tx: &mut CommandTx,
@@ -512,7 +512,7 @@ pub(crate) async fn ordered_live_children(
 /// `apply_move_block_to(index)` treats `index` as a LIVE-sibling slot among the
 /// OTHER children (moved node excluded). Because the members move one at a time,
 /// a not-yet-moved selected member still occupying the group shifts a naive
-/// `start_index + k` slot — the #2305 bug (interleaved selections landed
+/// `start_index + k` slot — the bug (interleaved selections landed
 /// non-contiguous, e.g. `[A,B,C,D]` move `[A,C]` → B,A,D,C). Instead we pin an
 /// ANCHOR (the non-selected child the run lands BEFORE) and send each member to
 /// the live-slot immediately before it; stacking them there in selection order
@@ -599,7 +599,7 @@ fn contiguous_run_slots(
 
 /// Atomically move an ORDERED list of block subtrees under a single new parent,
 /// landing them as ONE contiguous run at base position `new_index` among the
-/// target parent's non-selected children (#2274; contiguous-run semantics per
+/// target parent's non-selected children (contiguous-run semantics per
 /// Refs #914 / Closes #2305).
 ///
 /// This is the batched arity of [`move_block_inner`]: instead of the frontend
@@ -622,7 +622,7 @@ fn contiguous_run_slots(
 ///   as one contiguous run, in selection order, among the target parent's
 ///   NON-selected children — a remove-then-splice outcome. Landing each member at
 ///   a naive `new_index + k` slot does NOT achieve this when the selection
-///   interleaves with non-moved siblings (the #2305 bug: `[A,B,C,D]` move `[A,C]` →
+///   interleaves with non-moved siblings (the bug: `[A,B,C,D]` move `[A,C]` →
 ///   B,A,D,C instead of the promised contiguous B,D,A,C). The loop below pins an
 ///   ANCHOR and derives each member's slot so the N sequential engine moves +
 ///   dense-rank reprojections settle into a contiguous run.
@@ -651,7 +651,7 @@ pub async fn move_blocks_batch_inner(
     new_index: i64,
 ) -> Result<Vec<MoveResponse>, AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "move_blocks_batch").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let responses = move_blocks_batch_in_tx(
         &mut tx,
@@ -667,7 +667,7 @@ pub async fn move_blocks_batch_inner(
 }
 
 /// [`move_blocks_batch_inner`] inside the caller's rollback-armed transaction
-/// (MCP `batch`, #5399), each move enqueued for the caller's commit.
+/// (MCP `batch`), each move enqueued for the caller's commit.
 pub(crate) async fn move_blocks_batch_in_tx(
     tx: &mut CommandTx,
     state: &agaric_engine::loro::shared::LoroState,
@@ -684,7 +684,7 @@ pub(crate) async fn move_blocks_batch_in_tx(
     ensure_batch_within_cap("block_ids", block_ids.len())?;
 
     let new_parent_id = new_parent_id.map(BlockId::into_string);
-    // #400: `new_index` is a 0-based sibling slot; clamp a stray negative once
+    // `new_index` is a 0-based sibling slot; clamp a stray negative once
     // (each per-move call re-clamps its own derived slot defensively).
     let start_index = new_index.max(0);
 

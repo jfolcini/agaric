@@ -1,15 +1,15 @@
-//! The Document dialect of Edit as Markdown's buffer (#5691 G1): a plain block
+//! The Document dialect of Edit as Markdown's buffer: a plain block
 //! is its own paragraph, a list block carries its marker, a task is `- [ ] x`.
 //! `render_page_document` renders a page and `import::parse_document_outline` and
 //! `import::parse_document_text` must read it back as that tree, or a save with
 //! no edits would not be a no-op. A clipboard copy (`render_clipboard_source`)
 //! is written in the dialect too, and must read back as a paste
-//! (`import::parse_pasted_text`) reads it, as the same tree less the anchors
-//! (#6190). The render→read proptests are the oracle, over [`super`]'s
+//! (`import::parse_pasted_text`) reads it, as the same tree less the anchors.
+//! The render→read proptests are the oracle, over [`super`]'s
 //! generator.
 //!
 //! One normalisation: a block with both a task state and a list style is
-//! written as a task, which has no list style (#5691 D3), so it reads back without
+//! written as a task, which has no list style, so it reads back without
 //! one ([`as_document`]). The text with ids beside it has the exceptions
 //! [`document_text_carries`] names. The writer escapes every line that would
 //! start a block of its own (#5691 D1 as amended), so the render→read proptests
@@ -48,7 +48,7 @@ fn task(level: usize, content: &str, state: &str) -> BlockSpec {
 }
 
 /// What each block reads back as from a Document buffer: a task has no list
-/// style (#5691 D3).
+/// style.
 fn as_document(mut expected: Vec<Expected>) -> Vec<Expected> {
     for (.., properties) in &mut expected {
         if properties.contains_key("todo_state") {
@@ -88,12 +88,12 @@ fn arb_document_block() -> impl Strategy<Value = BlockSpec> {
 }
 
 /// A forest of [`arb_document_block`]s led by one of the dialect's hard shapes
-/// (§ g.4): a plain block under a list block, which only `+` carries (#5691 D4), a
+/// (§ g.4): a plain block under a list block, which only `+` carries, a
 /// first block opening with `---` and a second one, whose line would close the
 /// front matter the first opened, an empty plain block, which only `\`
-/// carries (#5691 D4), a plain block under a plain block, a `+` item too (decision 2,
+/// carries, a plain block under a plain block, a `+` item too (decision 2,
 /// #6277), or a task whose text ends in a word shaped like a Tasks field, which
-/// only an escape keeps text (#6277 D3).
+/// only an escape keeps text.
 fn arb_document_forest() -> impl Strategy<Value = Vec<BlockSpec>> {
     let lead = (
         arb_block(),
@@ -199,7 +199,7 @@ fn read_by_ids(text: &str, line_ids: &[Option<String>]) -> import::ParseOutput {
     parsed
 }
 
-/// `text` as another editor may save it (#6277 H1): with `\r\n` line ends
+/// `text` as another editor may save it: with `\r\n` line ends
 /// when `crlf`, after a byte order mark when `bom`.
 fn saved_as(text: &str, (crlf, bom): (bool, bool)) -> String {
     let text = if crlf {
@@ -271,7 +271,7 @@ proptest! {
     }
 
     /// A copy of every block, so each root carries its subtree, pastes back
-    /// as the tree, but for [`as_document`] (#6190).
+    /// as the tree, but for [`as_document`].
     #[test]
     fn a_clipboard_copy_pastes_back_as_the_tree_it_was_rendered_from(
         forest in arb_document_forest()
@@ -283,7 +283,7 @@ proptest! {
     }
 
     /// The mirror's file has one id entry per line, a block's on the line it
-    /// reads back as starting on, its anchor's id where it has one (#5363).
+    /// reads back as starting on, its anchor's id where it has one.
     #[test]
     fn a_files_line_ids_are_where_its_blocks_start(forest in arb_document_forest()) {
         let (data, _) = build_page(&forest);
@@ -308,7 +308,7 @@ proptest! {
     /// The mirror's file anchors exactly the addressed blocks (#6277 decision
     /// 6), and with its anchors taken out it is the buffer's text with the
     /// buffer's ids on the same lines, so a save reads the file as it reads
-    /// the buffer (#5363), also once another editor saved it with `\r\n` line
+    /// the buffer, also once another editor saved it with `\r\n` line
     /// ends or a BOM ([`saved_as`]).
     #[test]
     fn a_file_without_its_anchors_is_the_buffer_by_its_line_ids(
@@ -430,8 +430,8 @@ proptest! {
 }
 
 /// A block that leaves a fence open is exported with its `^ID` on a line of
-/// its own, which ends the fence, so the block after it reads back as its own
-/// (#6277 E2): unanchored, a paragraph's open fence would run to the end of the
+/// its own, which ends the fence, so the block after it reads back as its own:
+/// unanchored, a paragraph's open fence would run to the end of the
 /// file and take every later block into its code.
 #[test]
 fn an_export_ends_a_blocks_open_fence_with_its_anchor() {
@@ -454,7 +454,7 @@ fn an_export_ends_a_blocks_open_fence_with_its_anchor() {
 
 /// A file's first block that opens with `# ` reads back as written, from the
 /// export, the export less its title line as a ZIP writes it, and the mirror's
-/// file (#6277 E2): an import takes a bare `# Title` there for the page's title
+/// file: an import takes a bare `# Title` there for the page's title
 /// (`import::strip_title_heading`), and a bare heading over `---` rules for an
 /// older export's title over its front matter.
 #[test]
@@ -959,7 +959,7 @@ fn repeat(rule: &str) -> BTreeMap<String, (String, bool)> {
     BTreeMap::from([("repeat".to_string(), (rule.to_string(), false))])
 }
 
-/// Text pasted from outside (#6190): each text and the tree a paste reads it
+/// Text pasted from outside: each text and the tree a paste reads it
 /// as. A paste reads the dialect as it reads any text from outside: no page
 /// properties, a `key::` with no value is text, a fence ends with the list
 /// item holding it, and a trailing `^word` that is no block id is text.

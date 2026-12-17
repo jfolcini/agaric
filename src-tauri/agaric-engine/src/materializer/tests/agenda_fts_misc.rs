@@ -190,7 +190,7 @@ async fn dispatch_create_block_enqueues_projected_agenda_cache() {
 }
 
 // ======================================================================
-// #2196: MoveBlock makes projected_agenda_cache authoritative on a
+// MoveBlock makes projected_agenda_cache authoritative on a
 // template-status flip. Moving a repeating block INTO a template page must
 // rebuild the cache so the block's stale projections are dropped — the cache
 // itself is correct, not merely masked by the read-path `NOT EXISTS(template)`
@@ -282,7 +282,7 @@ async fn move_block_into_template_page_rebuilds_projected_agenda_cache() {
     .await
     .unwrap();
 
-    // Dispatch the move op and drain the background queue. With the #2196 fix
+    // Dispatch the move op and drain the background queue. With the fix
     // the MoveBlock arm enqueues RebuildProjectedAgendaCache, which recomputes
     // the cache against the corrected DB state and drops the now
     // template-owned block. Without the fix, no projected rebuild is enqueued
@@ -639,7 +639,7 @@ async fn dispatch_commit_logs_seq_and_device_id_on_serde_error() {
 #[test]
 fn full_cache_rebuild_tasks_has_nine_entries_in_canonical_order() {
     let tasks = &super::super::dispatch::FULL_CACHE_REBUILD_TASKS;
-    // #6216: `RebuildBlockTagRefsCache` leads, so `RebuildTagsCache` counts
+    // `RebuildBlockTagRefsCache` leads, so `RebuildTagsCache` counts
     // the refs it re-derives however the set splits across drains.
     let labels: Vec<String> = tasks.iter().map(|t| format!("{t:?}")).collect();
     assert_eq!(
@@ -688,7 +688,7 @@ async fn enqueue_full_cache_rebuild_dispatches_all_six_tasks() {
 }
 
 /// `dispatch_op` on a `DeleteBlock` op must produce the full cache fan-out
-/// less `RebuildPageIds` (#6522) + a `RemoveFtsBlock` for the target, plus
+/// less `RebuildPageIds` + a `RemoveFtsBlock` for the target, plus
 /// the flush barrier. This guards against the delete arm drifting away
 /// from `enqueue_full_cache_rebuild`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -711,7 +711,7 @@ async fn dispatch_delete_block_enqueues_full_cache_rebuild_plus_fts_removal() {
     let after_bg = mat.metrics().bg_processed.load(AtomicOrdering::Relaxed);
 
     // 8 rebuild tasks + 1 RemoveFtsBlock + 1 flush Barrier = 10: the full set
-    // without `RebuildPageIds`, which a delete cannot need (#6522).
+    // without `RebuildPageIds`, which a delete cannot need.
     assert_eq!(
         after_bg - before_bg,
         10,
@@ -720,7 +720,7 @@ async fn dispatch_delete_block_enqueues_full_cache_rebuild_plus_fts_removal() {
 }
 
 /// `dispatch_op` on a `RestoreBlock` op must produce the full cache fan-out
-/// less `RebuildPageIds` (#6522) + a per-block `ReindexBlockLinks` (#4209) +
+/// less `RebuildPageIds` + a per-block `ReindexBlockLinks` +
 /// an `UpdateFtsBlock` for the target, plus the flush barrier.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn dispatch_restore_block_enqueues_full_cache_rebuild_plus_fts_update() {
@@ -745,7 +745,7 @@ async fn dispatch_restore_block_enqueues_full_cache_rebuild_plus_fts_update() {
 
     // 8 rebuild tasks + 1 ReindexBlockLinks + 1 UpdateFtsBlock + 1 flush
     // Barrier = 11: the full set without `RebuildPageIds`, which a restore
-    // cannot need (#6522). #4209 added the per-block link reindex — the
+    // cannot need. #4209 added the per-block link reindex — the
     // restore is the third way a block becomes linkable, and it is the only
     // member of this set that re-derives `block_links` from content rather
     // than folding it.
@@ -758,7 +758,7 @@ async fn dispatch_restore_block_enqueues_full_cache_rebuild_plus_fts_update() {
 }
 
 /// `dispatch_op` on a `PurgeBlock` op must produce the full cache fan-out,
-/// `RebuildPageIds` included (#6522), + a `RemoveFtsBlock` for the target,
+/// `RebuildPageIds` included, + a `RemoveFtsBlock` for the target,
 /// plus the flush barrier.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn dispatch_purge_block_enqueues_full_cache_rebuild_plus_fts_removal() {
@@ -879,7 +879,7 @@ async fn apply_op_purge_block_removes_block_tag_inherited_when_block_is_tag() {
     );
 }
 
-/// #3382: `fts_last_optimize_ms` firing proof.
+/// `fts_last_optimize_ms` firing proof.
 ///
 /// This gauge is seeded to `now_ms` in `QueueMetrics::default`, so unlike a
 /// counter it is non-zero from birth and "did it fire" really means "did it
@@ -969,7 +969,7 @@ async fn drive_edit_block_fan_out(pool: &SqlitePool, block_id: &str, hint: Optio
     }
 }
 
-/// #3296: rename a tag, then UNDO the rename, driving each step through the
+/// Rename a tag, then UNDO the rename, driving each step through the
 /// fan-out production actually uses for it — and assert the referencing
 /// block's FTS text follows BOTH ways.
 ///
@@ -980,7 +980,7 @@ async fn drive_edit_block_fan_out(pool: &SqlitePool, block_id: &str, hint: Optio
 /// UNHINTED `CommandTx::enqueue_background` → `Materializer::dispatch_commit`
 /// → `collect_fan_out(record, None, None, ..)`. Remote replay and boot
 /// take the same unhinted path; inbound sync enqueues its own reference
-/// reindex (#5241, pinned below).
+/// reindex (pinned below).
 ///
 /// `agaric_store::fts::reindex_fts_references` is the ONLY thing that
 /// re-resolves a referencing block's inline `#[ULID]` token to the tag's
@@ -1066,7 +1066,7 @@ async fn undo_of_a_tag_rename_reindexes_fts_references_3296() {
 }
 
 // ======================================================================
-// #5241 — a peer's page / tag rename must reach the FTS rows of the blocks
+// A peer's page / tag rename must reach the FTS rows of the blocks
 // that reference it, not only the renamed block's own row.
 // ======================================================================
 
@@ -1180,7 +1180,7 @@ async fn inbound_tag_rename_reindexes_the_tagged_blocks_5241() {
 }
 
 // ======================================================================
-// #6277 B3 — a `((ULID))` indexes as its target's first line, so an edit to
+// A `((ULID))` indexes as its target's first line, so an edit to
 // the target re-strips the blocks that reference it, locally and from a peer.
 // ======================================================================
 
@@ -1260,7 +1260,7 @@ async fn an_arriving_block_ref_target_re_strips_the_ref_6277() {
     mat.shutdown();
 }
 
-/// #6843: a purge takes the target's first line out of its referrers' index
+/// A purge takes the target's first line out of its referrers' index
 /// text, here through an applied `PurgeBlock`. The target sits under the
 /// purged root, so the referrers are looked up for the whole subtree.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1298,7 +1298,7 @@ async fn an_applied_purge_strips_the_target_from_the_ref_6843() {
 }
 
 // ======================================================================
-// #4733 — the delete/restore cohort must move OUT OF and BACK INTO
+// The delete/restore cohort must move OUT OF and BACK INTO
 // `fts_blocks` as a whole, not one seed at a time.
 // ======================================================================
 
@@ -1580,7 +1580,7 @@ async fn restore_of_a_subtree_re_indexes_every_descendant_4733() {
 }
 
 /// **#4733, the ancestor chain.** Restoring a NESTED member un-deletes the
-/// contiguous tombstoned ancestors above it (#1884). Those are live blocks
+/// contiguous tombstoned ancestors above it. Those are live blocks
 /// with content the delete de-indexed, and only a walk that goes UP as well
 /// as down puts them back — the seed-only `UpdateFtsBlock` reaches neither.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1616,7 +1616,7 @@ async fn restore_of_a_nested_block_re_indexes_its_un_deleted_ancestors_4733() {
     mat.flush_foreground().await.unwrap();
     mat.flush_background().await.unwrap();
 
-    // The #1884 upward un-delete is what makes this test about ancestors;
+    // The upward un-delete is what makes this test about ancestors;
     // assert it rather than assume it.
     assert!(
         tombstone_of(&pool, "FTS-COHORT-P").await.is_none(),
@@ -1637,7 +1637,7 @@ async fn restore_of_a_nested_block_re_indexes_its_un_deleted_ancestors_4733() {
 /// **#4733, the batch path.** `handle_foreground_task`'s `BatchApplyOps` arm
 /// does not route through `apply_op`; it runs its own post-commit fan-out
 /// loop, and it is the arm inbound sync delivers through — so both halves
-/// need their own call there (the #4285 link repair's batch test, mirrored).
+/// need their own call there (the link repair's batch test, mirrored).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_batched_delete_and_restore_move_the_whole_cohort_4733() {
     let (pool, _dir) = test_pool().await;

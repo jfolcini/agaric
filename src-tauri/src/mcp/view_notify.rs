@@ -1,4 +1,4 @@
-//! #2505 — the change-notification seam for MCP read-write tools.
+//! The change-notification seam for MCP read-write tools.
 //!
 //! An MCP RW tool commits a write in SQL + the Loro engine and (pre-#2505)
 //! emitted only `mcp:activity` — nothing told an open page to reload. This
@@ -8,7 +8,7 @@
 //!
 //! - [`EVENT_BLOCKS_CHANGED`] (`blocks:changed`) — a page-keyed content-change
 //!   signal whose `changed_page_ids` payload is byte-identical to
-//!   [`SyncEvent::Complete`](agaric_sync::sync_events::SyncEvent::Complete)'s #1071 field, so the frontend reuses the same
+//!   [`SyncEvent::Complete`](agaric_sync::sync_events::SyncEvent::Complete)'s field, so the frontend reuses the same
 //!   `forEachPageStore` targeted-reload path with no new vocabulary.
 //! - [`EVENT_PROPERTY_CHANGED`] (`block:properties-changed`) — the SAME event
 //!   local `set_property` already emits (`property_changed_events`,
@@ -42,7 +42,7 @@ pub trait ViewChangeEmitter: Send + Sync {
 
     /// Emit [`EVENT_BLOCKS_CHANGED`] for a sync session's own changes, a
     /// peer's replicated ops: this device appended none, so the pages keep
-    /// their undo and redo (#6541). Defaults to the form that re-anchors.
+    /// their undo and redo. Defaults to the form that re-anchors.
     fn emit_blocks_changed_by_peer(&self, changed_page_ids: Vec<String>) {
         self.emit_blocks_changed(changed_page_ids);
     }
@@ -52,7 +52,7 @@ pub trait ViewChangeEmitter: Send + Sync {
     fn emit_property_changed(&self, block_id: String, changed_keys: Vec<String>);
 
     /// Emit [`EVENT_PAGES_RENAMED`] for the pages this device's collision pass
-    /// renamed after a sync (#6278). Only the post-sync sink calls it, never an
+    /// renamed after a sync. Only the post-sync sink calls it, never an
     /// MCP tool, so it defaults to a no-op.
     fn emit_pages_renamed(&self, _renamed: Vec<PageRenamed>) {}
 }
@@ -277,7 +277,7 @@ mod tests {
         assert_eq!(emitted_on, main_thread);
     }
 
-    /// #6541: `useSyncEvents.ts` reads `local_ops_appended` by this name, and
+    /// `useSyncEvents.ts` reads `local_ops_appended` by this name, and
     /// an absent one as `true`, so a rename would drop every page's undo and
     /// redo on each sync.
     #[test]
@@ -308,7 +308,7 @@ mod tests {
     }
 
     /// The renames notice's wire shape, which `usePageRenameNotices` reads by
-    /// the literal event name and the `{ page_id, from, to }` entries (#6278).
+    /// the literal event name and the `{ page_id, from, to }` entries.
     #[test]
     fn pages_renamed_is_emitted_under_the_name_and_shape_the_hook_reads() {
         let (app, _main_thread) = crate::main_thread::test_support::running_mock_app();

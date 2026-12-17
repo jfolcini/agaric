@@ -1,4 +1,4 @@
-//! #6811 — a split, a merge and a 300-line paste on a vault pulled from a
+//! A split, a merge and a 300-line paste on a vault pulled from a
 //! paired peer, beside the same writes on the vault that wrote the blocks, and
 //! on a pulled vault the maintenance optimize ran on while it was empty.
 //!

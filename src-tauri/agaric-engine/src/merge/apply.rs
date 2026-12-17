@@ -31,7 +31,7 @@ mod engine_apply_unit_tests {
     const DEVICE_ID: &str = "device-engine-apply-test";
 
     fn fresh_state() -> LoroState {
-        // #2295: `LoroState` now carries private replay-suppression fields,
+        // `LoroState` now carries private replay-suppression fields,
         // so construct via the canonical constructor instead of a struct
         // literal.
         LoroState::new()
@@ -347,7 +347,7 @@ mod engine_apply_unit_tests {
         );
     }
 
-    /// #603 — new-scheme creates (`index: Some(slot)`, `position: None`)
+    /// New-scheme creates (`index: Some(slot)`, `position: None`)
     /// routed through `engine_apply` must land at the requested slot,
     /// exactly like `apply_create_block_via_loro` does. Pre-#603 the
     /// CreateBlock arm ignored `index` and fell back to the legacy
@@ -396,7 +396,7 @@ mod engine_apply_unit_tests {
         );
     }
 
-    /// #603 — new-scheme moves (`new_index: Some(slot)`) routed through
+    /// New-scheme moves (`new_index: Some(slot)`) routed through
     /// `engine_apply` must use the slot-based move, mirroring
     /// `apply_move_block_via_loro`.
     #[test]
@@ -449,7 +449,7 @@ mod engine_apply_unit_tests {
         );
     }
 
-    /// #1571: when a swallowed `engine_apply` failure occurs in a
+    /// When a swallowed `engine_apply` failure occurs in a
     /// cohort fan-out, `engine_apply` must bump the
     /// dedicated, machine-detectable divergence counter — not only emit a
     /// free-text warn.
@@ -499,7 +499,7 @@ mod engine_apply_unit_tests {
         );
     }
 
-    /// #2026: a malformed SetProperty that reaches `engine_apply` with more
+    /// A malformed SetProperty that reaches `engine_apply` with more
     /// than one value field set (one that bypassed
     /// `validate_set_property` — e.g. a pre-fix legacy row already on disk)
     /// must be OBSERVABLE: `engine_apply` records a divergence + warns

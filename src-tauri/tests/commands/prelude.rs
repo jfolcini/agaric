@@ -1,4 +1,4 @@
-//! What `use super::super::*;` used to mean (#4499 phase 0d).
+//! What `use super::super::*;` used to mean.
 //!
 //! These suites lived at `crate::commands::tests::*`, so their `super::super`
 //! glob reached `commands` from *inside* it and pulled in the module's private
@@ -34,8 +34,8 @@ pub use agaric_store::op_log;
 pub use agaric_store::pagination::{self, BlockRow, HistoryEntry, PageResponse};
 pub use agaric_sync::pairing::PairingSession;
 
-// `commands` re-exports these from `agaric_engine::block_ops` as `pub(crate)`
-// (#882, #642), which an external test binary cannot see; take them from the
+// `commands` re-exports these from `agaric_engine::block_ops` as `pub(crate)`,
+// which an external test binary cannot see; take them from the
 // engine directly rather than widening a re-export nothing outside the lib
 // needs.
 pub use agaric_engine::block_ops::{

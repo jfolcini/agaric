@@ -5,7 +5,7 @@
 //! (`agaric_engine::recurrence`), and the app command surface
 //! (`crate::commands::{journal, agenda, properties, blocks::queries}`). They
 //! depend only on [`crate::error::AppError`] + `chrono`, so they sit at the
-//! bottom of the DAG (#2633) rather than in the engine layer where they used
+//! bottom of the DAG rather than in the engine layer where they used
 //! to live (`agaric_engine::block_ops`). `agaric_engine::block_ops` re-exports
 //! both (`pub use agaric_core::date_validation::…`) so every existing
 //! `block_ops::validate_date_format` / `crate::domain::block_ops::…` call site
@@ -74,7 +74,7 @@ pub struct ReadDatetime {
     pub seconds_dropped: bool,
 }
 
-/// Read a `datetime` property value (#6758) from user or file text:
+/// Read a `datetime` property value from user or file text:
 /// `YYYY-MM-DD`, then `T` or one space, then `HH:MM` or `HH:MM:SS`, then
 /// nothing, `Z`, `±HH:MM` or `±HHMM`. A text with no zone is a local time in
 /// `tz`; one in a daylight-saving gap is no instant, and one a clock showed

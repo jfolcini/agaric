@@ -1,20 +1,20 @@
-//! Boot driver for [`agaric_engine::repair`] (#4728, #4715, #5074, #5387, #5670, #5608, #5841, #6525).
+//! Boot driver for [`agaric_engine::repair`].
 //!
 //! Runs once per boot, after `bootstrap_spaces` and the empty-block sweep,
 //! and never fails boot. Each repair gets a `CommandTx` of its own with the
-//! engine rollback armed (#2604), so a failure in one — a busy
+//! engine rollback armed, so a failure in one — a busy
 //! writer, one block whose apply refuses — rolls that repair back whole,
 //! logs, and leaves the others and the boot itself untouched; the next
 //! boot retries the same population. `bootstrap_spaces` is boot-fatal by
 //! design; sharing its transaction would have made a repair boot-fatal too.
 //!
-//! The one-shot engine hydration (#5670, #6525) follows them, with the same
-//! contract: see `hydrate_engine_missing_blocks_once`. The #5608 attachment
+//! The one-shot engine hydration follows them, with the same
+//! contract: see `hydrate_engine_missing_blocks_once`. The attachment
 //! and #5841 definition backfills run after it: each creates an engine for a
 //! space that had none, and the hydration, which skips a space with no engine,
 //! would then seed that space whole.
 //!
-//! The #6278 name collision pass ([`name_collisions`]) runs right after the
+//! The name collision pass ([`name_collisions`]) runs right after the
 //! op-emitting repairs, so the journal merge has already folded the date
 //! duplicates it leaves alone. [`repair_after_sync`] runs the two of them
 //! again after each sync session that changed something: a session is what
@@ -51,7 +51,7 @@ pub mod name_collisions;
 
 /// The repairs. The op-emitting ones run first, in [`Repair::OPS`] order,
 /// which is only the order the issues were filed in; `Attachments` and
-/// `PropertyDefinitions` run after the #5670 hydration (see the module docs).
+/// `PropertyDefinitions` run after the hydration (see the module docs).
 #[derive(Debug, Clone, Copy)]
 enum Repair {
     Orphans,
@@ -128,8 +128,8 @@ pub struct AfterSyncRepair {
     pub renamed: Vec<name_collisions::PageRenamed>,
 }
 
-/// #6278 — the repairs a sync session can make due, after it completes:
-/// the journal merge (#4715), then the name collision pass. Never fails; a
+/// The repairs a sync session can make due, after it completes:
+/// the journal merge, then the name collision pass. Never fails; a
 /// failure is logged and the next session or boot retries. The journal
 /// merge first probes on the read pool, so a session that brought no
 /// duplicate day never takes the writer for it.
@@ -247,16 +247,16 @@ fn backfilled(ops: Vec<RepairOp>) -> (Vec<RepairOp>, String) {
 }
 
 /// `app_settings` key retiring [`hydrate_engine_missing_blocks_once`]. `v2`
-/// (#6525) runs it once more on a vault that ran `v1` (#5670).
+/// runs it once more on a vault that ran `v1`.
 const ENGINE_MISSING_BLOCKS_MARKER: &str = "repair.engine_missing_live_blocks.v2";
 
-/// #5670, #6525 — hydrate the live blocks this device created and their
+/// Hydrate the live blocks this device created and their
 /// space's engine does not hold, once. Returns how many it hydrated, or `None`
 /// when the marker says it already ran.
 ///
 /// One-shot because it repairs what two defects left: the pre-#5418 replays,
 /// and the sync imports a kill took before the session-end save existed.
-/// Drift that arises later is for the integrity check (#5628) to report, not
+/// Drift that arises later is for the integrity check to report, not
 /// for a boot pass to hide. The hydration is in memory until a snapshot
 /// persists it and no op replays it, so the marker is written after the save:
 /// a crash in between leaves the repair to the next boot.
@@ -389,7 +389,7 @@ mod tests {
         (keeper, dup, dup_children)
     }
 
-    /// A DONE task on `page` with no `completed_at` — the #5074 population.
+    /// A DONE task on `page` with no `completed_at` — the population.
     async fn insert_done_task(pool: &SqlitePool, page: &str) -> String {
         let id = fresh_id();
         sqlx::query(
@@ -497,7 +497,7 @@ mod tests {
             .unwrap()
     }
 
-    /// The content repairs' ops. The #5841 definition backfill's are left out:
+    /// The content repairs' ops. The definition backfill's are left out:
     /// each boot here starts from an empty engine registry, so it backfills the
     /// seeded defaults anew, which a persisted engine does not (its own tests
     /// pin that).
@@ -617,9 +617,9 @@ mod tests {
         assert!(deleted_at(&pool, &dup).await.is_some());
     }
 
-    /// #5608 — boot runs the attachment backfill: a row written before
+    /// Boot runs the attachment backfill: a row written before
     /// attachments were in the engine has its entry in the block's doc after.
-    /// It runs after the #5670 hydration, which leaves a space with no engine
+    /// It runs after the hydration, which leaves a space with no engine
     /// alone.
     #[tokio::test]
     async fn boot_hydrates_legacy_attachment_rows_into_the_engine_5608() {
@@ -675,7 +675,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #5074 — `DESIRED_AGENDA_SQL` stopped projecting `created_at` /
+    /// `DESIRED_AGENDA_SQL` stopped projecting `created_at` /
     /// `completed_at` / `repeat-until`, but nothing rewrites the
     /// `agenda_cache` rows the old shape left. The rewrite runs whatever the
     /// repairs found, so the vault that has NOTHING to repair — the one that
@@ -686,13 +686,13 @@ mod tests {
     async fn boot_rewrites_the_agenda_cache_once_with_no_repair_candidate() {
         let (pool, _tmp) = test_pool().await;
         // One materializer from bootstrap through the repairs, as at boot: the
-        // engines then hold the definitions bootstrap seeded (#5841).
+        // engines then hold the definitions bootstrap seeded.
         let mat = Materializer::new(pool.clone());
         crate::spaces::bootstrap_spaces(&pool, DEV, &mat)
             .await
             .unwrap();
         let page = insert_page(&pool, "Tasks").await;
-        // Already on the right side of the #5074 invariant — DONE and
+        // Already on the right side of the invariant — DONE and
         // stamped — so neither direction of `repair_completed_at` has a
         // candidate, and neither do the other two repairs.
         let done = insert_done_task(&pool, &page).await;
@@ -752,7 +752,7 @@ mod tests {
         );
     }
 
-    /// #5420 — the marker is written only once the rewrite commits: a rewrite
+    /// The marker is written only once the rewrite commits: a rewrite
     /// that fails leaves it unset, and the next boot runs the rewrite.
     #[tokio::test]
     async fn a_failed_agenda_rewrite_is_retried_by_the_next_boot() {
@@ -900,7 +900,7 @@ mod tests {
             .unwrap()
     }
 
-    /// #5670 — a live block its space's engine lost comes back under its SQL
+    /// A live block its space's engine lost comes back under its SQL
     /// parent at its SQL place, as the doc's one live node for that id, and
     /// persisted before the marker is. SQL is left as it was, and the
     /// integrity check then finds the engine and SQL agree.
@@ -956,7 +956,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5670 — the marker retires the repair: a block lost again after it ran
+    /// The marker retires the repair: a block lost again after it ran
     /// stays lost, for the integrity check to report.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_second_run_is_a_no_op_5670() {
@@ -985,7 +985,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5670 — on a vault whose engines hold every live block the repair
+    /// On a vault whose engines hold every live block the repair
     /// appends no op and writes no block, no snapshot and no engine change:
     /// only its marker.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1026,7 +1026,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5670 — a failure inside the repair's transaction rolls the engine seed
+    /// A failure inside the repair's transaction rolls the engine seed
     /// back with the SQL, leaves no marker, and boot carries on; the next boot
     /// repairs.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1084,7 +1084,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5670 — the marker retires the repair only once the engines are saved:
+    /// The marker retires the repair only once the engines are saved:
     /// the hydration lives in memory until then, and a boot that loses it
     /// without a marker repairs again.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -138,7 +138,7 @@ pub async fn get_status_inner(
 // them for SQL composition) can depend *down* instead of *up* on `commands`.
 // They are re-exported here for every command-internal caller and the
 // `tauri-specta` binding collection.
-// kept (#2897): removing this shim would churn the tauri-specta binding paths
+// kept: removing this shim would churn the tauri-specta binding paths
 // (the `#[tauri::command]` signatures in this module reference these types).
 pub use agaric_store::search_types::{
     DateFilter, DateOp, MatchOffset, NamedDateRange, SearchBlockRow, SearchFilter,
@@ -174,9 +174,9 @@ struct PreparedSearchFilter {
 /// Reproduces the pre- FTS-only behaviour.
 /// Resolve state / priority / due / scheduled / property
 ///   metadata against today's date, and a `datetime` key's operands
-///   against the definitions of the spaces searched (#6758). Invalid dates / unknown bucket
+///   against the definitions of the spaces searched. Invalid dates / unknown bucket
 ///   keywords surface as `AppError::Validation` with the
-///   structured `InvalidDateFilter` code the frontend keys on (#2251).
+///   structured `InvalidDateFilter` code the frontend keys on.
 async fn prepare_search_filter(
     pool: &SqlitePool,
     filter: &SearchFilter,
@@ -517,7 +517,7 @@ pub async fn count_backlinks_batch_inner(
     // `?2` carries the active space id. The shape mirrors
     // `agaric_store::backlink::query::eval_backlink_query`:
     //   `(?N IS NULL OR b.space_id = ?N)`
-    // (#533, migration 0086 — `space_id` is a first-class column)
+    // (migration 0086 — `space_id` is a first-class column)
     // — applied to the SOURCE block (`b`) so a backlink whose source
     // page lives outside the active space is excluded from the count.
     let sql = "SELECT bl.target_id, COUNT(*) as cnt \
@@ -547,7 +547,7 @@ pub async fn count_backlinks_batch_inner(
 
 /// Count, for each block of `page_id` that something links to, the live
 /// blocks of the scope's space linking to it from another page: the
-/// reference count a referenced block shows (#6746), which counts what
+/// reference count a referenced block shows, which counts what
 /// zooming the block lists (`count_grouped_backlinks` leaves the target's own
 /// page out too). One read for the whole page, whatever its size, and only
 /// the blocks with a count are in the map.
@@ -591,7 +591,7 @@ pub async fn count_backlinks_in_page_inner(
 }
 
 /// List the links `page_id`'s blocks hold, grouped by the page their target
-/// lives on, unresolved targets last (#6749). `kind` narrows to one link
+/// lives on, unresolved targets last. `kind` narrows to one link
 /// shape, as [`list_backlinks_grouped_inner`]'s does.
 ///
 /// # Errors
@@ -663,7 +663,7 @@ pub async fn search_blocks(
     limit: Option<i64>,
     filter: SearchFilter,
 ) -> Result<PageResponse<SearchBlockRow>, AppError> {
-    // P4 (#346) — the FE/IPC path always wants full block content
+    // P4 — the FE/IPC path always wants full block content
     // (`snippet_len = None`); only the MCP `search` tool opts into DB-side
     // truncation.
     search_blocks_inner(&pool.0, query, cursor, limit, filter, None)
@@ -916,7 +916,7 @@ pub async fn search_blocks_partitioned(
 ///
 /// A cancelled task (wrapper future dropped → guard fired) becomes
 /// [`AppError::Cancelled`]; a panicked worker becomes
-/// [`AppError::Internal`] (#1664) so `sanitize_internal_error` collapses
+/// [`AppError::Internal`] so `sanitize_internal_error` collapses
 /// it to InvalidOperation on the wire while the real cause is logged via
 /// the warn path. A panic is an internal/unexpected failure, not a
 /// dropped channel/receiver, so it must NOT be misrouted through
@@ -935,7 +935,7 @@ mod join_error_tests {
 
     #[tokio::test]
     async fn panicked_search_task_maps_to_internal_not_channel() {
-        // #1664 — a panicked worker task must surface as
+        // A panicked worker task must surface as
         // `AppError::Internal`, not `AppError::Channel`, so log triage
         // keyed on `kind=channel` is not polluted by worker panics.
         let join_err = tokio::spawn(async { panic!("boom") })
@@ -1171,10 +1171,10 @@ pub async fn list_outgoing_links(
 // `b.id IN (<id set>)` candidate set; a reserved key is a predicate on its
 // `blocks` column. Candidate sets let SQLite look up only the matching ids,
 // where a correlated per-row `EXISTS` walked every block in the space in id
-// order until the page filled (#5426).
+// order until the page filled.
 
 /// `{bp_alias}`'s block is one whose list under the key bound at
-/// `?{key_param}` holds a string item `li.value` meeting `condition` (#6741).
+/// `?{key_param}` holds a string item `li.value` meeting `condition`.
 /// A join rather than a correlated `EXISTS`, so SQLite builds the set once
 /// instead of once per property row.
 fn listed(bp_alias: &str, key_param: usize, condition: &str) -> String {
@@ -1185,7 +1185,7 @@ fn listed(bp_alias: &str, key_param: usize, condition: &str) -> String {
     )
 }
 
-/// [`scalar_or_listed`] on `value_date` of a day operand (#6906): the scalar
+/// [`scalar_or_listed`] on `value_date` of a day operand: the scalar
 /// and each string item read by its form ([`LocalDay::test`]).
 fn day_or_listed(
     bp_alias: &str,
@@ -1205,7 +1205,7 @@ fn day_or_listed(
     }
 }
 
-/// A half-open range of days on `value_date` (#6906), the scalar and each
+/// A half-open range of days on `value_date`, the scalar and each
 /// string item read by its form ([`LocalDay::test`]).
 fn day_range_or_listed(
     bp_alias: &str,
@@ -1332,7 +1332,7 @@ fn property_value_predicate_sql(
 }
 
 /// The `value_date` / `value_date_range` arm of [`property_value_predicate_sql`]:
-/// days read as the device's local days (#6906), anything else as written;
+/// days read as the device's local days, anything else as written;
 /// empty when `pf` has neither.
 fn date_predicate_sql(
     pf: &PropertyFilter,
@@ -1371,7 +1371,7 @@ fn date_predicate_sql(
 }
 
 /// The predicate of `pf`'s `value_date` or `value_date_range` read as the
-/// device's local days (#6906), when it holds days.
+/// device's local days, when it holds days.
 fn local_day_predicate_sql(
     pf: &PropertyFilter,
     bp_alias: &str,

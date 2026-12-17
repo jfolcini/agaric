@@ -1,4 +1,4 @@
-//! #6277 G5 — a merged file's Obsidian `^name` markers. An import takes a
+//! A merged file's Obsidian `^name` markers. An import takes a
 //! marker out of its block's text and makes the file's links to it refs to
 //! that block; a buffer save reads neither, so a merge does both around it.
 

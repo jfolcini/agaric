@@ -1,4 +1,4 @@
-//! Renaming a select property's option (#5841 S4).
+//! Renaming a select property's option.
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;

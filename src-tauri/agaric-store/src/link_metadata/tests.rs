@@ -862,7 +862,7 @@ fn resolve_url_handles_all_forms() {
     );
 }
 
-/// #3282 — the userinfo strip must address the authority structurally,
+/// The userinfo strip must address the authority structurally,
 /// never by scanning the serialized URL for `://`.
 ///
 /// `<link rel="icon" href="…">` is attacker-controlled, and `Url::join`
@@ -994,7 +994,7 @@ async fn read_body_limited_returns_full_small_body() {
 // minimal metadata (no title, no description, no favicon) immediately
 // when the HTTP status is non-2xx — only `auth_required` is computed
 // (401/403) so the existing reauth UX keeps working. A 5xx or 429 is
-// an error instead (#5290).
+// an error instead.
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1077,7 +1077,7 @@ async fn fetch_metadata_401_marks_auth_required_without_parsing_body() {
     );
 }
 
-/// #5290: a 5xx or 429 is an error, and `fetch_link_metadata_inner` stores only
+/// A 5xx or 429 is an error, and `fetch_link_metadata_inner` stores only
 /// an `Ok`, so the next hover or paste reaches the host again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fetch_metadata_transient_status_is_an_error() {
@@ -1209,7 +1209,7 @@ async fn upsert_and_get_cached_round_trip_preserves_not_found() {
 }
 
 // ======================================================================
-// #628 — redirected non-2xx must be cached under the REQUESTED url
+// Redirected non-2xx must be cached under the REQUESTED url
 //
 // Regression: the non-2xx short-circuit in `fetch_metadata` stored
 // `url: final_url` (post-redirect), while both 2xx arms store the
@@ -1294,7 +1294,7 @@ async fn redirected_error_result_cache_hits_on_second_lookup() {
 }
 
 // ======================================================================
-// #2661 — SSRF + IP-leak protection
+// SSRF + IP-leak protection
 //
 // `fetch_metadata` fires automatically on link hover, including links in
 // synced / pasted content the user never authored. Without guards it
@@ -1530,7 +1530,7 @@ fn validate_url_target_accepts_public_host() {
 }
 
 // ======================================================================
-// #2958: UTF-8 offset-desync regression tests
+// UTF-8 offset-desync regression tests
 //
 // The parser used to lowercase strings with `to_lowercase()`, compute
 // byte offsets on that copy, then slice back into the ORIGINAL string.
@@ -1633,7 +1633,7 @@ fn detect_auth_required_title_keyword_with_length_changing_char_2958() {
 }
 
 // ======================================================================
-// #3317 — the SSRF guard must not be routable around via a system proxy
+// The SSRF guard must not be routable around via a system proxy
 // ======================================================================
 
 /// Minimal HTTP stub on an ephemeral loopback port.
@@ -1664,7 +1664,7 @@ fn spawn_http_stub() -> (String, std::sync::mpsc::Receiver<()>) {
     (addr.to_string(), rx)
 }
 
-/// #3317: an ambient `HTTP_PROXY` must not intercept the link-preview fetch.
+/// An ambient `HTTP_PROXY` must not intercept the link-preview fetch.
 ///
 /// A proxy replaces the connect target, so `SsrfGuardResolver` — which only
 /// runs on the client's own DNS path — is never consulted and the proxy
@@ -1738,7 +1738,7 @@ async fn link_fetch_client_never_uses_the_system_proxy() {
 }
 
 // ======================================================================
-// #6763 — Android's bundled roots keep the platform verifier out
+// Android's bundled roots keep the platform verifier out
 // ======================================================================
 
 /// TLS stub on an ephemeral loopback port, presenting `issued` and answering
@@ -1782,7 +1782,7 @@ fn spawn_tls_stub(issued: &rcgen::CertifiedKey<rcgen::KeyPair>) -> std::net::Soc
     addr
 }
 
-/// #6763: a client built with [`super::with_bundled_roots`] must not ask
+/// A client built with [`super::with_bundled_roots`] must not ask
 /// `rustls-platform-verifier` anything, because on Android asking it panics.
 ///
 /// The host cannot run the Android verifier, so this pins the property that

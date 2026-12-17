@@ -1,4 +1,4 @@
-//! #6527 — a new page sends SQL its own rank, whatever its space already
+//! A new page sends SQL its own rank, whatever its space already
 //! holds.
 //!
 //! Every page and tag of a space is a root child of its doc, so a create that

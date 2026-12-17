@@ -114,7 +114,7 @@ pub(crate) async fn search_fts_partitioned(
     exclude_page_globs: &[String],
     metadata: &MetadataPredicates,
     with_snippet: bool,
-    // P4 (#346 / #2200) — DB-side `content` prefix cap. `Some(n)` truncates
+    // P4 — DB-side `content` prefix cap. `Some(n)` truncates
     // each row's `content` to the first `n` codepoints via `substr` at the
     // DB; `None` ships full content. The all-toggles-off (display-only) caller
     // passes `Some(PALETTE_CONTENT_PREVIEW_CAP)`; the case-sensitive /
@@ -155,7 +155,7 @@ pub(crate) async fn search_fts_partitioned(
         Some("page"), // page-only pre-filter at SQL
         metadata,
         with_snippet,
-        // P4 (#346 / #2200) — caller-controlled `content` cap. The
+        // P4 — caller-controlled `content` cap. The
         // display-only path passes `Some(cap)` (the highlight comes from
         // `snippet()`; `content` is only the clipped no-snippet fallback);
         // the post-filter path passes `None` (full content for regex
@@ -181,7 +181,7 @@ pub(crate) async fn search_fts_partitioned(
         None, // unrestricted
         metadata,
         with_snippet,
-        // P4 (#346 / #2200) — same caller-controlled cap as the pages
+        // P4 — same caller-controlled cap as the pages
         // partition above; the blocks partition ships far more rows, so it
         // benefits most from not shipping full bodies per keystroke when the
         // caller opts into the display-only cap.

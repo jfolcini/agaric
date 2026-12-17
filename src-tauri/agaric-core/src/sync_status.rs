@@ -1,4 +1,4 @@
-//! The two sync-side records `materializer::StatusInfo` carries (#4502).
+//! The two sync-side records `materializer::StatusInfo` carries.
 //! Defined here so the materializer's status type does not depend on the sync
 //! crate; `agaric_sync::sync_protocol::{snapshot_fallback_metrics,
 //! audit_ingest_metrics}` own the counters that produce them and re-export

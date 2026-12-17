@@ -22,7 +22,7 @@
 //!   allowed to appear.** Full identifier/reference values are never included;
 //!   property keys are emitted verbatim as schema strings.
 //! - **Ids come from the result.** A page, parent or tag argument may be a
-//!   name (#5397), so a summariser reads the resolved id from the result, or
+//!   name, so a summariser reads the resolved id from the result, or
 //!   an argument through `id_arg_prefix`.
 //! - **Property keys are schema, not content.** A property key like
 //!   `effort` or `due_date` is fine to include; the corresponding
@@ -216,7 +216,7 @@ pub fn summarise_get_block(_args: &Value, result: &Value) -> String {
 pub fn summarise_list_backlinks(args: &Value, result: &Value) -> String {
     let block_id = str_field(args, "block_id").unwrap_or("");
     let prefix = ulid_prefix(block_id);
-    // #2201 item 1b: the backend now runs the grouped COUNT queries on the
+    // The backend now runs the grouped COUNT queries on the
     // FIRST page only and returns `total_count: 0` on later pages (the FE
     // keeps the first page's total for the header). So `total_count` is only
     // meaningful on the first page; on a paginated call it is 0 even though the
@@ -277,7 +277,7 @@ pub fn summarise_list_trash(_args: &Value, result: &Value) -> String {
 }
 
 /// `list_attachments — N attachment(s) on <id-prefix>` (`(more)` if
-/// `has_more`) (#5410). Never the filenames, which are user text.
+/// `has_more`). Never the filenames, which are user text.
 pub fn summarise_list_attachments(args: &Value, result: &Value) -> String {
     let prefix = ["block_id", "page_id"]
         .into_iter()
@@ -294,7 +294,7 @@ pub fn summarise_list_attachments(args: &Value, result: &Value) -> String {
     }
 }
 
-/// `resolve — N name(s), M matched` (#5397). Never the names, which are page
+/// `resolve — N name(s), M matched`. Never the names, which are page
 /// titles and tag names.
 pub fn summarise_resolve(_args: &Value, result: &Value) -> String {
     let answers = result.as_array().map_or(&[][..], Vec::as_slice);
@@ -371,7 +371,7 @@ pub fn summarise_journal_for_date(args: &Value, result: &Value) -> String {
     }
 }
 
-/// `list_spaces — N space(s)` (#633). Space names are user-authored
+/// `list_spaces — N space(s)`. Space names are user-authored
 /// content (like tag names) and never appear in the summary; the
 /// response is a top-level JSON array, so count via `root_array_len`.
 pub fn summarise_list_spaces(_args: &Value, result: &Value) -> String {
@@ -382,7 +382,7 @@ pub fn summarise_list_spaces(_args: &Value, result: &Value) -> String {
     )
 }
 
-/// `get_page_markdown — <id-prefix> (N lines)` (#5375). Never includes the
+/// `get_page_markdown — <id-prefix> (N lines)`. Never includes the
 /// markdown, which is the page's content.
 pub fn summarise_get_page_markdown(_args: &Value, result: &Value) -> String {
     let prefix = ulid_prefix(str_field(result, "page_id").unwrap_or(""));
@@ -409,8 +409,8 @@ pub fn summarise_history(tool: &str, id_key: &str, args: &Value, result: &Value)
     }
 }
 
-/// `get_journal — <date> (N lines)`, or `(no page)` for a missing day
-/// (#5396). The date is the argument as given; never the markdown.
+/// `get_journal — <date> (N lines)`, or `(no page)` for a missing day.
+/// The date is the argument as given; never the markdown.
 pub fn summarise_get_journal(args: &Value, result: &Value) -> String {
     let date = str_field(args, "date").unwrap_or("today");
     match str_field(result, "markdown").filter(|md| !md.is_empty()) {
@@ -425,7 +425,7 @@ pub fn summarise_get_journal(args: &Value, result: &Value) -> String {
     }
 }
 
-/// `list_journal — N day(s) (from..to)` (`(more)` if `has_more`) (#5396).
+/// `list_journal — N day(s) (from..to)` (`(more)` if `has_more`).
 pub fn summarise_list_journal(args: &Value, result: &Value) -> String {
     let n = array_len(result, "items").unwrap_or(0);
     let from = str_field(args, "from").unwrap_or("");
@@ -469,7 +469,7 @@ pub fn summarise_append_markdown(args: &Value, result: &Value) -> String {
     summarise_markdown_append(TOOL_APPEND_MARKDOWN, &place, result)
 }
 
-/// `capture — N block(s) on <date>` (#5396), counted as `append_markdown`
+/// `capture — N block(s) on <date>`, counted as `append_markdown`
 /// counts. The date is the argument as given.
 pub fn summarise_capture(args: &Value, result: &Value) -> String {
     let date = str_field(args, "date").unwrap_or("today");
@@ -537,7 +537,7 @@ pub fn summarise_set_property(args: &Value, _result: &Value) -> String {
     } else if let Some(date) = args.get("value_date").and_then(Value::as_str) {
         Some(format!("={date}"))
     } else if let Some(b) = args.get("value_bool").and_then(Value::as_bool) {
-        // #697 — booleans are included by the field-filtering contract.
+        // Booleans are included by the field-filtering contract.
         Some(format!("={b}"))
     } else if let Some(items) = args.get("value_list").and_then(Value::as_array) {
         Some(format!("={}", list_summary(items)))
@@ -688,7 +688,7 @@ pub fn summarise_set_page_aliases(_args: &Value, result: &Value) -> String {
     }
 }
 
-/// `attach_file — <mime type>, N bytes on <block-prefix>` (#5410). Never the
+/// `attach_file — <mime type>, N bytes on <block-prefix>`. Never the
 /// filename or the path, which are user text.
 pub fn summarise_attach_file(_args: &Value, result: &Value) -> String {
     let mime = str_field(result, "mime_type").unwrap_or("file");
@@ -853,7 +853,7 @@ mod tests {
     ];
 
     /// Checks each secret's first [`ULID_PREFIX_LEN`] characters: a name
-    /// passed where an id goes (#5397) leaks as its prefix.
+    /// passed where an id goes leaks as its prefix.
     fn assert_no_secrets(summary: &str) {
         for s in SECRETS {
             assert!(
@@ -880,7 +880,7 @@ mod tests {
     // ulid_prefix helper
     // -----------------------------------------------------------------
 
-    /// #6741 — a list's numbers, dates and block ids are shown as a single
+    /// A list's numbers, dates and block ids are shown as a single
     /// one is; a list holding any other text shows only how many items.
     #[test]
     fn summarise_set_property_shows_a_lists_structural_items_only_6741() {
@@ -1065,7 +1065,7 @@ mod tests {
         assert!(s.contains("3 inbound"));
     }
 
-    /// #2201 item 1b — on a paginated (non-first) MCP `list_backlinks` call the
+    /// On a paginated (non-first) MCP `list_backlinks` call the
     /// backend skips the grouped COUNT and returns `total_count: 0`, yet the
     /// page still carries groups/blocks. The summary must report THIS page's
     /// inbound count (from the groups) rather than a misleading "0 inbound".
@@ -1720,11 +1720,11 @@ mod tests {
             "markdown": "- SECRET_BLOCK_CONTENT [[SECRET_TITLE]] #SECRET_TAG_NAME",
             "value_text": "SECRET_TEXT_VALUE",
             "block_id": ULID_A,
-            // #5397 — a page, parent or tag argument may be a name.
+            // A page, parent or tag argument may be a name.
             "parent_id": "SECRET_TITLE",
             "tag_id": "SECRET_TAG_NAME",
             "page_id": "SECRET_TITLE",
-            // #5378 — `create_tag` / `move_page_to_space` / `set_page_aliases` args.
+            // `create_tag` / `move_page_to_space` / `set_page_aliases` args.
             "name": "SECRET_TAG_NAME",
             "aliases": ["SECRET_ALIAS"],
             "space_id": ULID_B,
@@ -1733,12 +1733,12 @@ mod tests {
             "date": "2025-01-15",
             "start_date": "2025-01-01",
             "end_date": "2025-01-31",
-            // #5396 — `list_journal`'s range.
+            // `list_journal`'s range.
             "from": "2025-01-01",
             "to": "2025-01-31",
-            // #5398 — `query`'s predicates carry user text.
+            // `query`'s predicates carry user text.
             "where": { "type": "Leaf", "primitive": { "type": "Tag", "tag": "SECRET_TAG_NAME" } },
-            // #5410 — `attach_file` names a file on this device.
+            // `attach_file` names a file on this device.
             "path": "/home/SECRET_PATH/a.ogg",
             "filename": "SECRET_FILENAME",
         });
@@ -1754,7 +1754,7 @@ mod tests {
             "block_type": "content",
             "content": "SECRET_BLOCK_CONTENT",
             "parent_id": ULID_B,
-            // #5400 — history rows carry a clipped before / after.
+            // History rows carry a clipped before / after.
             "items": [{
                 "id": ULID_A,
                 "content": "SECRET_BLOCK_CONTENT",
@@ -1762,10 +1762,10 @@ mod tests {
                 "origin": "agent:test",
                 "before": "SECRET_TEXT_VALUE",
                 "after": "SECRET_BLOCK_CONTENT",
-                // #5410 — `list_attachments` rows carry the filename.
+                // `list_attachments` rows carry the filename.
                 "filename": "SECRET_FILENAME",
             }],
-            // #5400 — `undo` returns what it reverted.
+            // `undo` returns what it reverted.
             "undone": [{
                 "reversed_op": { "device_id": ULID_B, "seq": 1 },
                 "reversed_op_type": "create_block",
@@ -1782,21 +1782,21 @@ mod tests {
                 "aliases": ["SECRET_ALIAS"],
             },
             "children": [{ "id": ULID_B, "content": "SECRET_BLOCK_CONTENT" }],
-            // #5398 — `query` rows carry content, the page title and property values.
+            // `query` rows carry content, the page title and property values.
             "rows": [{
                 "id": ULID_A,
                 "page_title": "SECRET_TITLE",
                 "content": "SECRET_BLOCK_CONTENT",
                 "properties": [{ "key": "notes", "value_text": "SECRET_TEXT_VALUE" }],
             }],
-            // #5377 — `get_block` carries the block's properties, tags and aliases.
+            // `get_block` carries the block's properties, tags and aliases.
             "properties": [{ "key": "notes", "value_text": "SECRET_TEXT_VALUE" }],
             "tags": [ULID_TAG],
             "aliases": ["SECRET_ALIAS"],
-            // #5375 — `get_page_markdown` returns the page as text.
+            // `get_page_markdown` returns the page as text.
             "page_id": ULID_A,
             "markdown": "# SECRET_TITLE\n\n---\naliases: [SECRET_ALIAS]\n---\n\n- SECRET_BLOCK_CONTENT\n",
-            // #5376 — `append_markdown` returns the rows it wrote and warnings
+            // `append_markdown` returns the rows it wrote and warnings
             // naming what stayed text.
             "blocks": [
                 { "id": ULID_A, "block_type": "page", "content": "SECRET_TITLE" },
@@ -1815,7 +1815,7 @@ mod tests {
             "tag_id": ULID_TAG,
             "moves": [{ "block_id": ULID_A, "new_parent_id": ULID_B, "new_position": 0 }],
             "deleted_at": "2025-01-01",
-            // #5410 — `attach_file` returns the attachment, with its name and path.
+            // `attach_file` returns the attachment, with its name and path.
             "filename": "SECRET_FILENAME",
             "mime_type": "audio/ogg",
             "size_bytes": 4,

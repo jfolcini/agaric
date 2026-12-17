@@ -1,5 +1,5 @@
 //! Conformance tests for the Pages `Tag` + `HasProperty` filter primitives
-//! (#1908, slice 2 / increment c), driven by the SHARED golden fixture
+//! (slice 2 / increment c), driven by the SHARED golden fixture
 //! `conformance/pages-metadata/tag-property.vectors.json`.
 //!
 //! The SAME fixture is asserted by the tauri-mock TS reimplementation

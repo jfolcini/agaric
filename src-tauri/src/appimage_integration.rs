@@ -21,7 +21,7 @@
 //! outlives the AppImage file ([`stable_bridge_path`]) and links
 //! `~/.local/bin/agaric-mcp` to it (`install_bridge`), so scripts and copied
 //! agent configs keep working, at the app's version, after an update or a
-//! move (#6980). Only the file logic is unit-tested over temp dirs; no CI lane
+//! move. Only the file logic is unit-tested over temp dirs; no CI lane
 //! runs a real AppImage.
 //!
 //! The desktop cache tools run with the session's environment rather than the
@@ -302,8 +302,8 @@ fn run_cache_tool(tool: &mut Command, host_env: &[(OsString, Option<OsString>)])
 ///
 /// The AppImage's launchers point `LD_LIBRARY_PATH`, `PATH`, `GIO_MODULE_DIR`
 /// and more into the bundle, and a child inherits them: a host program linked
-/// to GLib then loads the bundle's older copy and can exit on a missing symbol
-/// (#6871). The app keeps them for itself, because its WebKit helper processes
+/// to GLib then loads the bundle's older copy and can exit on a missing symbol.
+/// The app keeps them for itself, because its WebKit helper processes
 /// load the bundle's libraries.
 fn host_env() -> Vec<(OsString, Option<OsString>)> {
     match std::env::var_os("APPDIR") {

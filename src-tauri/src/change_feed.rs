@@ -1,4 +1,4 @@
-//! #6545 — the task that turns the materializer's
+//! The task that turns the materializer's
 //! [`ChangeFeed`](crate::materializer::ChangeFeed) into `blocks:changed`
 //! events: one for the local commits recorded since the last, sent once the
 //! background queue has settled, so a view that refetches on it reads caches

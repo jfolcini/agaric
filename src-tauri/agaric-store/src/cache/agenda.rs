@@ -78,7 +78,7 @@ async fn apply_agenda_diff(
 /// 1. `block_properties` rows whose `value_date` is a day (ten characters;
 ///    a `datetime` property's instant, #6758, is no agenda date) →
 ///    `source = 'property:<key>'`, `prio = 0`. The lifecycle timestamps
-///    `created_at` / `completed_at` / `repeat-until` are excluded (#5074):
+///    `created_at` / `completed_at` / `repeat-until` are excluded:
 ///    they record when a task changed state, not when it is due, and
 ///    projecting them pinned every task to its creation and completion
 ///    days. The set is the LIFECYCLE keys only, spelled as a literal because
@@ -116,7 +116,7 @@ async fn apply_agenda_diff(
 /// Liveness: `deleted_at IS NULL` on every block reference is the sole
 /// liveness guard.
 ///
-/// SQL/C9(c) (#345): the `date/YYYY-MM-DD` tag projection (the second
+/// SQL/C9(c): the `date/YYYY-MM-DD` tag projection (the second
 /// UNION arm) validates only the *digit shape* via `GLOB`
 /// (`[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]`), not calendar
 /// validity — a tag like `date/2025-13-99` passes the shape check and
@@ -429,7 +429,7 @@ async fn flush_pending_agenda_diff(
 /// one pool for both halves.
 ///
 /// The four sources are `DESIRED_AGENDA_SQL`'s, which is the single place
-/// they are defined — including the #5074 exclusion of the lifecycle
+/// they are defined — including the exclusion of the lifecycle
 /// timestamps (`created_at` / `completed_at` / `repeat-until`) from source 1.
 #[tracing::instrument(skip(pool), err)]
 pub async fn rebuild_agenda_cache(pool: &SqlitePool) -> Result<(), AppError> {
@@ -691,7 +691,7 @@ mod tests {
         );
     }
 
-    /// #5074: a task's lifecycle timestamps are not agenda dates. One block
+    /// A task's lifecycle timestamps are not agenda dates. One block
     /// carrying every date-valued lifecycle key plus a real `due` property
     /// projects exactly the `due` row; only that key reaches the cache.
     #[tokio::test]
@@ -716,7 +716,7 @@ mod tests {
         );
     }
 
-    /// #6758: a `datetime` property shares `value_date` with dates and is no
+    /// A `datetime` property shares `value_date` with dates and is no
     /// agenda source, in the whole-vault rebuild and the per-block one.
     #[tokio::test]
     async fn a_datetime_property_is_not_an_agenda_source_6758() {
@@ -962,7 +962,7 @@ mod tests {
     /// The rebuild [`rebuild_agenda_cache_split`] replaced, as it was: it
     /// took the writer lock, then compared the whole desired state with the
     /// whole cache and wrote the difference. The oracle the split is tested
-    /// against (#6522).
+    /// against.
     mod replaced {
         use super::super::*;
 
@@ -1173,7 +1173,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #6522: the split rebuild leaves `agenda_cache` where the rebuild it
+    /// The split rebuild leaves `agenda_cache` where the rebuild it
     /// replaced does, and changes the same keys.
     #[tokio::test]
     async fn rebuild_agenda_cache_split_matches_the_rebuild_it_replaced_6522() {
@@ -1212,7 +1212,7 @@ mod tests {
         );
     }
 
-    /// #6522: the same, after every round of random writes to the tables the
+    /// The same, after every round of random writes to the tables the
     /// rebuild reads and to the cache itself.
     #[tokio::test]
     async fn rebuild_agenda_cache_split_matches_the_rebuild_it_replaced_on_random_vaults_6522() {
@@ -1225,7 +1225,7 @@ mod tests {
         .await;
     }
 
-    /// #6522: the write half re-derives only the blocks it is handed, from
+    /// The write half re-derives only the blocks it is handed, from
     /// what the tables hold when it runs.
     #[tokio::test]
     async fn rederive_agenda_of_touches_only_the_blocks_named_6522() {
@@ -1262,7 +1262,7 @@ mod tests {
         );
     }
 
-    /// #6522: with nothing stale the rebuild never asks for the writer lock,
+    /// With nothing stale the rebuild never asks for the writer lock,
     /// so it finishes while another connection holds it.
     #[tokio::test]
     async fn rebuild_agenda_cache_takes_no_writer_lock_when_nothing_is_stale_6522() {
@@ -1282,7 +1282,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #6522: what runs under the writer lock seeks the stale blocks by id;
+    /// What runs under the writer lock seeks the stale blocks by id;
     /// it never scans a base table.
     #[tokio::test]
     async fn rederive_agenda_of_never_scans_a_base_table_6522() {

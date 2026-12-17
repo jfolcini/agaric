@@ -1,4 +1,4 @@
-//! #4554 — task reminders: one OS notification per task on its due
+//! Task reminders: one OS notification per task on its due
 //! date, fired by a [`crate::maintenance::MaintenanceJob`] on the daemon's
 //! 60 s tick.
 //!

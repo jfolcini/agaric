@@ -70,7 +70,7 @@ pub(super) async fn fts_fetch_rows(
     block_type_filter: Option<&str>,
     metadata: &MetadataPredicates,
     with_snippet: bool,
-    // P4 (#346) — `Some(n)` truncates `content` to the first `n` codepoints
+    // P4 — `Some(n)` truncates `content` to the first `n` codepoints
     // via `substr(b.content, 1, n)` in SQL; `None` selects the full column.
     snippet_len: Option<usize>,
     cancel: Option<CancellationToken>,
@@ -78,7 +78,7 @@ pub(super) async fn fts_fetch_rows(
     // Single-shot path: assemble the query, then execute one window. A
     // paginating caller (the post-filter loop) should instead call
     // [`build_fts_fetch`] ONCE and [`execute_fts_fetch`] per window so the SQL
-    // assembly + filter compilation are not repeated up to ten times (#2282).
+    // assembly + filter compilation are not repeated up to ten times.
     let prepared = build_fts_fetch(
         query,
         parent_id,
@@ -108,7 +108,7 @@ pub(super) async fn fts_fetch_rows(
 /// filter binds. Built once by [`build_fts_fetch`] and executed (with a
 /// per-window cursor) by [`execute_fts_fetch`], so the post-filter pagination
 /// loop pays the SQL assembly + filter compilation ONCE rather than once per
-/// window (#2282).
+/// window.
 pub(super) struct PreparedFtsFetch {
     sql: String,
     filter: crate::fts::filter_builder::StructuralFilterBuilder,
@@ -120,7 +120,7 @@ pub(super) struct PreparedFtsFetch {
 /// query (`?1`), the `LIMIT` (`?5`), the snippet projection, and every
 /// structural filter (parent / tags / space / globs / block-type / metadata).
 ///
-/// A query with no MATCH expression has only short terms (#6752), which the
+/// A query with no MATCH expression has only short terms, which the
 /// trigram index cannot answer: it walks `blocks` newest first, testing each
 /// block's indexed text for them, and pages on `b.id` alone. It keeps the placeholder layout and the
 /// row shape (a constant rank, no snippet), so every caller pages it as it
@@ -128,7 +128,7 @@ pub(super) struct PreparedFtsFetch {
 ///
 /// Only the composite cursor (`?2`/`?3`/`?4`), bound later in
 /// [`execute_fts_fetch`], advances between windows — so a paginating caller
-/// builds this once and re-executes per window (#2282).
+/// builds this once and re-executes per window.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_fts_fetch(
     query: &ParsedQuery,
@@ -162,8 +162,8 @@ pub(super) fn build_fts_fetch(
     } else {
         "NULL as snippet"
     };
-    // The cursor tiebreak uses a RELATIVE epsilon
-    // (#1598). Two ranks are treated as "equal" (and disambiguated by the
+    // The cursor tiebreak uses a RELATIVE epsilon.
+    // Two ranks are treated as "equal" (and disambiguated by the
     // unique `b.id` tiebreaker) when they fall within
     // `1e-9 * MAX(1, ABS(?3))` of each other, i.e. the band half-width
     // scales with the magnitude of the cursor's rank rather than being a
@@ -176,7 +176,7 @@ pub(super) fn build_fts_fetch(
     // The `MAX(1, ...)` floor keeps the band from collapsing to zero (which
     // would re-expose raw float-equality drift) when ranks are sub-unit.
     //
-    // #671 — the strict-greater arm must clear the epsilon band, i.e.
+    // The strict-greater arm must clear the epsilon band, i.e.
     // `fts.rank > ?3 + eps`, NOT `fts.rank > ?3`. The boundary row's
     // recomputed rank can drift UPWARD into `(?3, ?3 + eps)`; with a bare
     // `> ?3` that row satisfies the first disjunct and is re-emitted on the
@@ -185,7 +185,7 @@ pub(super) fn build_fts_fetch(
     // inside the epsilon band falls through to the id tiebreak, only a
     // genuinely-greater rank advances past it. `eps` is the same relative
     // band on both arms, so the partition stays exact (no skipped/dup rows).
-    // P4 (#346) — when the caller (the MCP `search` tool) supplies a
+    // P4 — when the caller (the MCP `search` tool) supplies a
     // `snippet_len`, truncate `content` at the DB with `substr(b.content,
     // 1, N)` instead of shipping the full column up to Rust to be
     // truncated. `substr` on TEXT counts codepoints, so the cut is always
@@ -231,7 +231,7 @@ pub(super) fn build_fts_fetch(
         )
     };
 
-    // M2 (#348) — `StructuralFilterBuilder` owns the dynamic fragment,
+    // M2 — `StructuralFilterBuilder` owns the dynamic fragment,
     // the running `?N` index, and the ordered bind sequence atomically,
     // so the SQL-append order and the `.bind()` order cannot drift. The
     // first 5 placeholders (`?1..?5`) are this builder's fixed base
@@ -313,7 +313,7 @@ pub(super) fn build_fts_fetch(
 /// composite cursor (`?2`/`?3`/`?4`), replays the structural-filter binds, and
 /// runs the query with optional cancellation + slow-query logging. Split out
 /// from [`build_fts_fetch`] so the post-filter loop pays the SQL assembly +
-/// filter compilation once and only rebinds the cursor per window (#2282).
+/// filter compilation once and only rebinds the cursor per window.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn execute_fts_fetch(
     pool: &SqlitePool,
@@ -431,7 +431,7 @@ pub(super) async fn execute_fts_fetch(
 /// string is exactly the invariant prefix, read from production rather
 /// than restated. Used to assert that `snippet(` is absent when the
 /// downstream pipeline will clear `row.snippet`, and that the cursor
-/// keyset keeps the relative rank epsilon (#1598).
+/// keyset keeps the relative rank epsilon.
 #[cfg(test)]
 pub(crate) fn fts_select_prefix_for_test(with_snippet: bool) -> String {
     build_fts_fetch(

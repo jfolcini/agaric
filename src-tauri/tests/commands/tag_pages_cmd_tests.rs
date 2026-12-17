@@ -1,4 +1,4 @@
-//! #6755 — a tag's page: the page titled `Tag/<tag>` of the tag's space, made
+//! A tag's page: the page titled `Tag/<tag>` of the tag's space, made
 //! through the tag, moved with the tag's rename, and refused to any other
 //! create or rename.
 //!
@@ -576,7 +576,7 @@ async fn undoing_one_half_by_ref_answers_that_half() {
     }
 }
 
-/// #6971 — each half's reverse names the tag or page it renamed, so a page's
+/// Each half's reverse names the tag or page it renamed, so a page's
 /// undo counts only its own.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn each_half_of_an_undone_rename_names_its_block() {
@@ -618,7 +618,7 @@ async fn each_half_of_an_undone_rename_names_its_block() {
     assert_eq!(undone[0].paired_rename_of, None, "a rename with no pair");
 }
 
-/// The page a `[[Tag/x]]` link names (#6755): `create_tag_page_titled`.
+/// The page a `[[Tag/x]]` link names: `create_tag_page_titled`.
 impl Fixture {
     async fn link_page(&self, title: &str) -> Result<BlockRow, AppError> {
         let page =

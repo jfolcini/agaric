@@ -18,7 +18,7 @@
 //! `deleted_at IS NULL` guard) can never drift from the engine arm. This test is
 //! the arbiter that the shapes converged.
 //!
-//! ## The `position` divergence is PINNED, not hidden (#1245 / #1257)
+//! ## The `position` divergence is PINNED, not hidden
 //!
 //! The engine arm runs `reproject_dense_positions` AFTER
 //! `project_create_block_to_sql` — re-ranking the whole sibling group to a
@@ -46,10 +46,10 @@
 //! resolve their parent in the engine rather than cascading into the
 //! parent-absent fallback.
 //!
-//! Process isolation (#2249): the ENGINE STATE is the per-instance
+//! Process isolation: the ENGINE STATE is the per-instance
 //! `LoroState::new()` each arm constructs — there is no process-global
 //! `OnceLock` registry anymore — so the registry race that made engine-path
-//! tests nextest-only (#1079) is gone. HOWEVER, the `count() == delta` guard
+//! tests nextest-only is gone. HOWEVER, the `count() == delta` guard
 //! above reads the process-global `sql_only_fallback::count()` counter, which
 //! is still shared across every test in the binary. For why that read is
 //! still sound under `cargo nextest run` and NOT under concurrent plain
@@ -105,7 +105,7 @@ async fn snapshot_shape(pool: &SqlitePool) -> Vec<ShapeRow> {
 }
 
 /// The `position` written for a single block (NULL-able). Asserted per arm
-/// because the two arms legitimately diverge on it (#1245 / #1257).
+/// because the two arms legitimately diverge on it.
 async fn position_of(pool: &SqlitePool, id: &str) -> Option<i64> {
     sqlx::query_scalar("SELECT position FROM blocks WHERE id = ?")
         .bind(id)
@@ -123,7 +123,7 @@ async fn content_of(pool: &SqlitePool, id: &str) -> String {
         .expect("fetch content")
 }
 
-/// Seed the `space` block + its `spaces` registry row (#708) — required before
+/// Seed the `space` block + its `spaces` registry row — required before
 /// any `blocks.space_id` can be stamped (FK → spaces(id)).
 async fn seed_space(pool: &SqlitePool) {
     sqlx::query(
@@ -204,7 +204,7 @@ async fn create_via_loro(
 /// + per-block positions + the edited content.
 ///
 /// Asserts `sql_only_fallback::count()` did NOT move across the create/edit ops
-/// — proving the engine path actually ran (#891).
+/// — proving the engine path actually ran.
 async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i64>, String) {
     let dir = TempDir::new().expect("tempdir");
     let pool = init_pool(&dir.path().join("engine_arm.db"))
@@ -229,7 +229,7 @@ async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i6
         .execute(&pool)
         .await
         .expect("stamp page space");
-    // #2250: the page create above legitimately fell back to SQL-only (a
+    // The page create above legitimately fell back to SQL-only (a
     // brand-new page has no space at create time), so it is ABSENT from the
     // engine tree. A child create whose parent is absent from the engine now
     // ALSO falls back (rather than silently dropping the child to the engine
@@ -267,7 +267,7 @@ async fn run_engine_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<i6
     // arm LEGITIMATELY routes this create through the sql_only fallback too —
     // exactly as documented on `apply_create_block_via_loro` ("fresh
     // page-create with no SetProperty(space) yet"). Both arms therefore run the
-    // SAME fallback fn for the page, which still stamps `page_id = id` (#1324).
+    // SAME fallback fn for the page, which still stamps `page_id = id`.
     // We create it BEFORE the no-fallback-delta window below so this expected,
     // production-faithful fallback does not trip the engine-path invariant. Its
     // PARENT-less create does not affect PARENT's child dense ranks.
@@ -454,7 +454,7 @@ async fn run_fallback_arm() -> (Vec<ShapeRow>, Option<i64>, Option<i64>, Option<
     )
     .await
     .expect("create index-only");
-    // #2344: mirror the engine arm's in-tx maintain-step stamp for a NON-PAGE
+    // Mirror the engine arm's in-tx maintain-step stamp for a NON-PAGE
     // block. In production the sql_only fallback runs INSIDE `apply_op_tx`, so
     // `maintain_pages_cache_counts_after_op` stamps the new content block's
     // page_id/space_id right after the projection (which itself still writes
@@ -535,7 +535,7 @@ async fn create_edit_sql_only_fallback_converges_with_engine_arm() {
             Some(PARENT_ID.to_string()),
             Some(PAGE_ID.to_string()),
         ),
-        // page block ⇒ page_id == own id (#1324)
+        // page block ⇒ page_id == own id
         (
             NEW_PAGE_ID.to_string(),
             "page".to_string(),

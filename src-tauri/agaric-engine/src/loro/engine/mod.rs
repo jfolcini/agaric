@@ -415,7 +415,7 @@ impl PropertyValue {
             // observable rather than corrupting data invisibly. Reworking this
             // into a lossless `PropertyValue::Int(i64)` variant (the eventual
             // fix) touches every match arm, the SQL projection, and the wire
-            // types, so it is deliberately left as future work (issue #1542).
+            // types, so it is deliberately left as future work.
             LoroValue::I64(i) => {
                 // 2^53 is the largest magnitude for which every integer is
                 // representable exactly as f64; `unsigned_abs` avoids the

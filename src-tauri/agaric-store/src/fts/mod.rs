@@ -20,7 +20,7 @@ pub mod glob_filter;
 mod index;
 pub mod metadata_filter;
 mod search;
-// #2945 — widened `pub(crate)` → `pub` so the libFuzzer `fts_strip` harness
+// Widened `pub(crate)` → `pub` so the libFuzzer `fts_strip` harness
 // (src-tauri/fuzz/fuzz_targets/fts_strip.rs) can name
 // `agaric_store::fts::strip::strip_for_fts_with_maps` directly; no other
 // caller behaviour changes (still crate-internal in practice — only the
@@ -39,7 +39,7 @@ pub use index::{
     update_fts_for_block_split_with_maps, update_fts_for_block_with_maps,
 };
 pub use search::search_fts;
-// #828 — re-export the snippet highlight sentinels so the MCP search tool
+// Re-export the snippet highlight sentinels so the MCP search tool
 // (mcp::tools_ro::handle_search) can convert them back to <mark>/</mark>.
 pub use search::{SNIPPET_HL_CLOSE, SNIPPET_HL_OPEN};
 pub use toggle_filter::{SearchToggles, search_with_toggles};
@@ -54,10 +54,10 @@ pub use search::FtsPartitionedScan;
 pub use toggle_filter::search_with_toggles_partitioned;
 
 // Re-export crate-internal API
-// #2945 — widened `pub(crate)` → `pub` so the libFuzzer `fts_strip` harness
+// Widened `pub(crate)` → `pub` so the libFuzzer `fts_strip` harness
 // can name `agaric_store::fts::sanitize_fts_query` directly.
 pub use search::sanitize_fts_query;
-// #6752 — the backlink `Contains` filter and the query engine's text filter
+// The backlink `Contains` filter and the query engine's text filter
 // answer a term under the trigram floor with the search path's predicate.
 pub(crate) use filter_builder::shown_text_contains;
 pub(crate) use search::{ParsedQuery, parse_query};

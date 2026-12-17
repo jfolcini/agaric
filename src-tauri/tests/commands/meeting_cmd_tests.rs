@@ -1,4 +1,4 @@
-//! `add_meeting_inner` (#5364): a meeting page, its template, tag, date,
+//! `add_meeting_inner`: a meeting page, its template, tag, date,
 //! link and recording files in one transaction.
 
 use crate::prelude::*;
@@ -431,7 +431,7 @@ async fn a_taken_title_is_refused_5364() {
     assert_eq!(f.live_pages_titled("Sync 2031-03-14").await, 1);
 }
 
-/// #6755 — a meeting's page is no way under a tag's path.
+/// A meeting's page is no way under a tag's path.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_meeting_titled_under_the_tag_path_is_refused_6755() {
     let f = fixture().await;

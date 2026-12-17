@@ -1,4 +1,4 @@
-//! Fuzz target (#2945): `strip_for_fts_with_maps` / `sanitize_fts_query`
+//! Fuzz target: `strip_for_fts_with_maps` / `sanitize_fts_query`
 //! over arbitrary text.
 //!
 //! `strip_for_fts_with_maps` converts raw block content — arbitrary note

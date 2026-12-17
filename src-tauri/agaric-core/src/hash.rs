@@ -123,7 +123,7 @@ pub fn compute_op_hash(
 /// The fields a record must expose for [`verify_op_record`] to recompute and
 /// check its stored hash.
 ///
-/// #2621: this trait is the inversion that lets `hash` live in `agaric-core`
+/// This trait is the inversion that lets `hash` live in `agaric-core`
 /// without depending on `op_log`. The concrete `op_log::OpRecord` implements
 /// it up in the app/store layer (`impl HashableOpRecord for OpRecord` in
 /// `op_log/record.rs`), so the dependency points *down* into core rather than
@@ -196,7 +196,7 @@ pub fn verify_op_hash(
     constant_time_eq(stored_hash.as_bytes(), computed.as_bytes())
 }
 
-/// Byte-slice equality used for hash comparison (and the #855 pairing-proof
+/// Byte-slice equality used for hash comparison (and the pairing-proof
 /// compare in `sync_daemon::server`).
 ///
 /// The body XOR-accumulates over the whole slice rather than early-exiting on
@@ -206,8 +206,8 @@ pub fn verify_op_hash(
 /// relied upon to be constant-time. (It is, in any case, not constant-time
 /// across unequal lengths because of the early length check below.) Inputs
 /// here are always fixed-length 64-byte blake3 hex hashes.
-// Widened `pub(crate)` → `pub` when `hash` moved into `agaric-core` (#2621):
-// the #855 pairing-proof compare in `sync_daemon::server` (app crate) calls it
+// Widened `pub(crate)` → `pub` when `hash` moved into `agaric-core`:
+// the pairing-proof compare in `sync_daemon::server` (app crate) calls it
 // via `crate::hash::constant_time_eq` (a re-export of `agaric_core::hash::…`).
 #[inline]
 pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
@@ -452,7 +452,7 @@ mod tests {
     /// Minimal [`HashableOpRecord`] for the generic-path tests. The real
     /// `op_log::OpRecord` impl is exercised end-to-end against a persisted
     /// row in `op_log/tests/hash.rs` (app crate); here we only need the six
-    /// hash fields, decoupled from `op_log` so these tests live in core (#2621).
+    /// hash fields, decoupled from `op_log` so these tests live in core.
     struct FakeOpRecord {
         device_id: String,
         seq: i64,
@@ -556,7 +556,7 @@ mod tests {
 
     // ── debug_assert: null-byte separator (dev-time invariant) ────
     //
-    // #1600 — these are `debug_assert!`s (not `assert!`): in release
+    // These are `debug_assert!`s (not `assert!`): in release
     // `compute_op_hash` never panics on a NUL byte. The
     // production-facing rejection lives in `dag::ingest_replicated_record`,
     // which returns `AppError::InvalidOperation` *before* reaching this

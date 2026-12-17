@@ -142,7 +142,7 @@ pub trait ToolRegistry: Send + Sync + 'static {
     /// - `AppError::Validation`, `InvalidOperation` and `Ulid` for bad
     ///   arguments → `-32602`.
     /// - everything else → `-32603` (internal) carrying a generic message,
-    ///   never the `AppError`'s own (#698): the real chain is logged and
+    ///   never the `AppError`'s own: the real chain is logged and
     ///   `INTERNAL_ERROR_WIRE_MESSAGE` goes on the wire.
     ///
     /// `ctx` carries the `Actor` + `request_id` that the server scoped

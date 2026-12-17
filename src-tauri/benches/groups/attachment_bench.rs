@@ -48,8 +48,8 @@ async fn seed_blocks_bulk(pool: &SqlitePool, n: usize) -> Vec<String> {
 
 /// Insert M attachments on a given block via direct SQL.
 ///
-/// `attachments.created_at` is INTEGER epoch-milliseconds since migration 0081
-/// (#109 Phase 2); the STRICT table rejects the RFC-3339 TEXT this bench used
+/// `attachments.created_at` is INTEGER epoch-milliseconds since migration 0081;
+/// the STRICT table rejects the RFC-3339 TEXT this bench used
 /// to bind. `1767225600000` = 2026-01-01T00:00:00Z in epoch-ms.
 async fn seed_attachments_for_block(pool: &SqlitePool, block_id: &str, m: usize) {
     let mut tx = pool.begin().await.unwrap();
@@ -58,7 +58,7 @@ async fn seed_attachments_for_block(pool: &SqlitePool, block_id: &str, m: usize)
         // `fs_path` carries a partial UNIQUE index (migration 0037,
         // `idx_attachments_fs_path_unique`); a shared literal path would make
         // the 2nd row collide. Derive a per-attachment path from `att_id`.
-        // #3370: `fs_path` is confined to the `attachments/` subtree and the
+        // `fs_path` is confined to the `attachments/` subtree and the
         // shape is enforced by migration 0108's triggers, so the seed has to
         // mint the same shape production does.
         let fs_path = format!("attachments/bench_{att_id}.txt");
@@ -83,7 +83,7 @@ async fn seed_attachments_for_block(pool: &SqlitePool, block_id: &str, m: usize)
 fn bench_add_attachment_with_bytes(c: &mut Criterion) {
     let mut group = c.benchmark_group("add_attachment_with_bytes");
 
-    // Cap intentional (#1231): attachments number in the thousands at most;
+    // Cap intentional: attachments number in the thousands at most;
     // 10K is already reasonable, so this is not extended to the 100K ceiling.
     for size in [100, 1_000, 10_000] {
         let rt = Runtime::new().unwrap();
@@ -140,7 +140,7 @@ fn bench_add_attachment_with_bytes(c: &mut Criterion) {
 fn bench_delete_attachment(c: &mut Criterion) {
     let mut group = c.benchmark_group("delete_attachment");
 
-    // Cap intentional (#1231): attachments number in the thousands at most;
+    // Cap intentional: attachments number in the thousands at most;
     // 10K is already reasonable, so this is not extended to the 100K ceiling.
     for size in [100, 1_000, 10_000] {
         let rt = Runtime::new().unwrap();
@@ -236,7 +236,7 @@ fn bench_delete_attachment(c: &mut Criterion) {
 fn bench_list_attachments(c: &mut Criterion) {
     let mut group = c.benchmark_group("list_attachments");
 
-    // Cap intentional (#1231): attachments number in the thousands at most;
+    // Cap intentional: attachments number in the thousands at most;
     // 10K is already reasonable, so this is not extended to the 100K ceiling.
     for size in [100, 1_000, 10_000] {
         let rt = Runtime::new().unwrap();

@@ -2,8 +2,8 @@
 //!
 //! A `Vec<u8>` argument is a JSON array of numbers on the wire: the webview
 //! builds one JS number per byte and the backend one `serde_json::Value` per
-//! byte, seconds of UI-thread time and hundreds of megabytes for a recording
-//! (#6539). A raw invoke body does not replace it, because Tauri sends every
+//! byte, seconds of UI-thread time and hundreds of megabytes for a recording.
+//! A raw invoke body does not replace it, because Tauri sends every
 //! Android invoke through `postMessage`, which turns a `Uint8Array` back into
 //! that array. A base64 string is one allocation on each side on every
 //! platform. The frontend encodes with `blobToBase64` (`src/lib/file-utils.ts`).

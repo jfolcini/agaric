@@ -58,7 +58,7 @@ pub const MASS_CHANGE: usize = 5;
 
 /// The space folders holding more than [`MASS_CHANGE`] of `changed`, files
 /// that are not among `confirmed` as they changed, each with how many. In a
-/// folder adopted as one space's (#6540), every file is that space's: they
+/// folder adopted as one space's, every file is that space's: they
 /// all count under `adopted`, the space's name, as a space folder's name
 /// reads as its space.
 pub fn mass_changed<'a>(

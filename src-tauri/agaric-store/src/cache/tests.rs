@@ -74,7 +74,7 @@ async fn add_tag(pool: &SqlitePool, block_id: &str, tag_id: &str) {
 /// CHECK constraint.  When `value_date` is `None` the helper would otherwise
 /// insert an all-NULL value row that violates the same CHECK; in that case
 /// we store `value_text = 'placeholder'` as a sentinel so the row is still
-/// schema-valid (issue #547).
+/// schema-valid.
 async fn set_property(pool: &SqlitePool, block_id: &str, key: &str, value_date: Option<&str>) {
     if let Some(date) = value_date {
         sqlx::query!(
@@ -847,7 +847,7 @@ async fn block_links_basic_reindex() {
     );
 }
 
-/// #5160 D9 — a labelled `[[ULID|label]]` link is an edge to the ULID, so
+/// A labelled `[[ULID|label]]` link is an edge to the ULID, so
 /// backlinks see it whether or not it carries a label.
 #[tokio::test]
 async fn block_links_index_a_labelled_page_link() {
@@ -2343,7 +2343,7 @@ async fn projected_agenda_cache_basic_rebuild() {
     rebuild_projected_agenda_cache(&pool).await.unwrap();
 
     let count = count_rows(&pool, "projected_agenda_cache").await;
-    // #2601: the fixed 365-day calendar window was replaced by a fixed
+    // The fixed 365-day calendar window was replaced by a fixed
     // occurrence count. An unbounded weekly series is now capped at
     // `HORIZON_OCCURRENCES` (91) materialized occurrences regardless of
     // cadence, so the count is exact and — unlike the old calendar-window
@@ -4043,7 +4043,7 @@ async fn page_link_spaces(pool: &SqlitePool) -> Vec<(String, String, Option<Stri
     .unwrap()
 }
 
-/// #5426: `space_id` is the space both pages share, and the per-block
+/// `space_id` is the space both pages share, and the per-block
 /// reindex, the full rebuild and its read/write split all write the same
 /// value. The fixture holds one edge of each kind: inside a space, into
 /// another space, into a space-less page, into a same-space block that is not
@@ -4162,7 +4162,7 @@ async fn page_link_cache_space_id_matches_across_writers_5426() {
 }
 
 // ---------------------------------------------------------------------------
-// Issue #103: contention-mode regression guard for the
+// Contention-mode regression guard for the
 // `pool.begin()` → `begin_immediate_logged` migration. A cache rebuild
 // must wait (up to `busy_timeout`) for a competing writer, not fail with
 // `SQLITE_BUSY_SNAPSHOT` mid-tx the way the DEFERRED form would.
@@ -4220,7 +4220,7 @@ async fn reindex_block_links_waits_for_competing_writer() {
 }
 
 // ---------------------------------------------------------------------------
-// Issue #108: aggregate UPSERT + NOT EXISTS DELETE rewrite must
+// Aggregate UPSERT + NOT EXISTS DELETE rewrite must
 // produce the same end state as the original per-target loop across the
 // full mix of {insert / update / delete} operations in one call.
 // ---------------------------------------------------------------------------
@@ -4324,7 +4324,7 @@ async fn reindex_page_link_cache_for_block_multi_target_full_lifecycle() {
     );
 }
 
-/// P6 (#346): `reindex_block_links` pushes the per-target
+/// P6: `reindex_block_links` pushes the per-target
 /// `resolve_block_space` filter into the INSERT's correlated subquery
 /// (was an N+1 Rust loop). This test verifies (a) a same-space target is
 /// inserted, (b) a cross-space target is filtered out, and (c) the
@@ -4348,7 +4348,7 @@ async fn reindex_block_links_cross_space_pushdown_preserves_soft_delete() {
         .unwrap();
     }
     async fn set_space(pool: &SqlitePool, block_id: &str, space_id: &str) {
-        // #708: register the space (blocks.space_id REFERENCES spaces(id)).
+        // Register the space (blocks.space_id REFERENCES spaces(id)).
         sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
             .bind(space_id)
             .execute(pool)
@@ -4421,7 +4421,7 @@ async fn reindex_block_links_cross_space_pushdown_preserves_soft_delete() {
     );
 }
 
-/// #3903: the pushed-down cross-space filter must resolve the TARGET's space
+/// The pushed-down cross-space filter must resolve the TARGET's space
 /// the same way it resolves the SOURCE's — `COALESCE(own space_id, owning
 /// page's space_id)`, per `space::resolve_block_space`.
 ///
@@ -4438,7 +4438,7 @@ async fn reindex_block_links_cross_space_pushdown_preserves_soft_delete() {
 /// Both targets below sit on pages in the source's space. Only the one whose
 /// own `space_id` column happens to be materialised survived the old filter.
 ///
-/// Filed as its own issue (#3903) rather than riding the #3842/#3839 rollup
+/// Filed as its own issue rather than riding the #3842/#3839 rollup
 /// PR's closing keywords, so a bisect that lands here finds a title about THIS
 /// defect. The fix is strictly widening — see the filter's comment.
 #[tokio::test]
@@ -4529,7 +4529,7 @@ async fn cs375_insert_page(pool: &SqlitePool, id: &str) {
         .unwrap();
 }
 async fn cs375_set_space(pool: &SqlitePool, block_id: &str, space_id: &str) {
-    // #708: register the space (blocks.space_id REFERENCES spaces(id)).
+    // Register the space (blocks.space_id REFERENCES spaces(id)).
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
         .bind(space_id)
         .execute(pool)
@@ -4546,7 +4546,7 @@ async fn cs375_set_space(pool: &SqlitePool, block_id: &str, space_id: &str) {
         .unwrap();
 }
 
-/// #375: the production `reindex_block_links_split` path (read_pool present)
+/// The production `reindex_block_links_split` path (read_pool present)
 /// must apply the same cross-space exclusion as the single-pool variant.
 /// Regression — the split INSERT previously omitted the cross-space filter.
 #[tokio::test]
@@ -4604,7 +4604,7 @@ async fn reindex_block_links_split_excludes_cross_space_375() {
 ///
 /// The two `INSERT … SELECT` statements are textual twins — `_split`'s comment
 /// says so outright ("a verbatim copy of the single-pool variant's SQL") — but
-/// only the single-pool arm had a #3903 regression test, so nothing held the
+/// only the single-pool arm had a regression test, so nothing held the
 /// split copy to it. That is the half of the pair that could silently rot: the
 /// split path is the one the materializer actually takes whenever a read pool
 /// is configured (`task_handlers::run_reindex_block_links` picks `_split` when
@@ -4695,7 +4695,7 @@ async fn reindex_block_links_split_target_space_falls_back_to_owning_page_3903()
     );
 }
 
-/// #375: the production `reindex_block_tag_refs_split` path must exclude
+/// The production `reindex_block_tag_refs_split` path must exclude
 /// cross-space tags AND soft-deleted tags. Regression — the split INSERT
 /// previously dropped both the cross-space filter and the `deleted_at IS NULL`
 /// guard on the tag-existence EXISTS.
@@ -4754,7 +4754,7 @@ async fn reindex_block_tag_refs_split_excludes_cross_space_and_deleted_tag_375()
     );
 }
 
-/// #375: the full rebuild (`push_desired_pairs`) must apply the same
+/// The full rebuild (`push_desired_pairs`) must apply the same
 /// cross-space exclusion the incremental path does — otherwise a snapshot
 /// restore / boot fallback / explicit rebuild re-admits cross-space tag-refs.
 #[tokio::test]
@@ -4803,7 +4803,7 @@ async fn rebuild_block_tag_refs_cache_excludes_cross_space_375() {
     );
 }
 
-/// SQL/C9(b) (#345): the page-link rollup keys edges by the OWNING PAGE
+/// SQL/C9(b): the page-link rollup keys edges by the OWNING PAGE
 /// (`blocks.page_id`), not the immediate parent. A link inside a block
 /// nested two levels under a page must roll up to the page, not the
 /// intermediate block. This test seeds page → mid block → leaf block
@@ -4871,7 +4871,7 @@ async fn reindex_page_link_cache_rolls_up_to_owning_page() {
     );
 }
 
-/// SQL/C2 (#342): the full `pages_cache` rebuild UPSERTs only
+/// SQL/C2: the full `pages_cache` rebuild UPSERTs only
 /// `(page_id, title, updated_at)`; before the fix the two aggregate
 /// columns fell to DEFAULT 0 on every fresh insert, so after a
 /// snapshot/sync RESET (which wipes `pages_cache` then re-inserts) every
@@ -4960,7 +4960,7 @@ async fn rebuild_pages_cache_recomputes_counts() {
         .unwrap();
     assert_eq!(pre, 0, "cache must start empty (RESET state)");
 
-    // #417: the title/orphan rebuild now only inserts the page rows with
+    // The title/orphan rebuild now only inserts the page rows with
     // DEFAULT-0 counts; the count recompute moved to the dedicated
     // RESET-path entry point. Mirror the production snapshot ordering:
     // RebuildPagesCache (rows) THEN RebuildPagesCacheCounts (counts).
@@ -5143,7 +5143,7 @@ async fn reindex_page_link_cache_for_block_skips_an_unstranded_stale_key_3891() 
 }
 
 // ====================================================================
-// block_links_unresolved (#4118)
+// block_links_unresolved
 // ====================================================================
 
 /// Read the unresolved link tokens recorded for `source_id`.
@@ -5157,7 +5157,7 @@ async fn unresolved_targets(pool: &SqlitePool, source_id: &str) -> Vec<String> {
     .unwrap()
 }
 
-/// #4118 — a token whose target does not exist yet is DROPPED from
+/// A token whose target does not exist yet is DROPPED from
 /// `block_links` (the INSERT's `WHERE EXISTS` guard) and, before this issue,
 /// was forgotten with it. The reindexer's only trigger is a change to the
 /// SOURCE's content, so once the target arrived nothing re-ran it and the edge
@@ -5215,7 +5215,7 @@ async fn block_links_records_a_token_whose_target_does_not_exist_yet_4118() {
     );
 }
 
-/// #4118 — a token that leaves the content while it is STILL unresolved must
+/// A token that leaves the content while it is STILL unresolved must
 /// drop its record.
 ///
 /// This is the case the pre-#4118 `to_delete.is_empty() && to_insert.is_empty()`
@@ -5254,7 +5254,7 @@ async fn block_links_forgets_an_unresolved_token_removed_from_content_4118() {
     );
 }
 
-/// #4118 — the same recording on the READ/WRITE-SPLIT writer.
+/// The same recording on the READ/WRITE-SPLIT writer.
 ///
 /// The split variant is a second, hand-maintained copy of the same diff (that
 /// duplication is what #375 and #3903 were both about), so it gets its own
@@ -5364,7 +5364,7 @@ async fn block_links_records_a_target_whose_space_is_not_stamped_yet_4118() {
 }
 
 // ====================================================================
-// rebuild_block_links_unresolved (#4218)
+// rebuild_block_links_unresolved
 // ====================================================================
 
 /// Every `(source, target)` obligation in the vault, sorted.
@@ -5388,7 +5388,7 @@ async fn plant_unresolved(pool: &SqlitePool, source: &str, target: &str) {
         .unwrap();
 }
 
-/// #4218 — the vault-wide recompute, which the snapshot RESET runs in its own
+/// The vault-wide recompute, which the snapshot RESET runs in its own
 /// transaction after wiping the table.
 ///
 /// It must reproduce, for every source at once, exactly what
@@ -5398,7 +5398,7 @@ async fn plant_unresolved(pool: &SqlitePool, source: &str, target: &str) {
 /// The fixture puts one block in each equivalence class the rule distinguishes,
 /// so an implementation that dropped any single clause changes the answer:
 ///
-/// * a token whose target does not exist — OWED (the #4118 case);
+/// * a token whose target does not exist — OWED (the case);
 /// * a token that IS an edge — NOT owed (the `NOT EXISTS block_links` clause);
 /// * a token under a TOMBSTONED source — NOT owed (a reindex of a tombstone
 ///   clears its rows, so a rebuild must not resurrect them);
@@ -5454,7 +5454,7 @@ async fn rebuild_block_links_unresolved_recomputes_the_whole_vault_4218() {
     );
 }
 
-/// #4218 — the degenerate vault. A rebuild with nothing to derive from must
+/// The degenerate vault. A rebuild with nothing to derive from must
 /// write nothing and, in particular, must not fail: the snapshot RESET calls
 /// it inside the restore transaction, so an error here would abort an
 /// otherwise-valid restore, and an empty snapshot is a legal one.
@@ -5481,7 +5481,7 @@ async fn rebuild_block_links_unresolved_on_an_empty_vault_writes_nothing_4218() 
     );
 }
 
-/// #4292 — one source, the SAME unresolvable target named three times, must
+/// One source, the SAME unresolvable target named three times, must
 /// owe exactly ONE obligation.
 ///
 /// Filed because the property had no dedicated coverage against this fold.
@@ -5490,7 +5490,7 @@ async fn rebuild_block_links_unresolved_on_an_empty_vault_writes_nothing_4218() 
 /// and every fixture that reaches `rebuild_block_links_unresolved` (both
 /// `_4218` tests and the `_4242` equivalence pin) gives each source exactly one
 /// token. So the vault-wide fold's behaviour on a repeated token was asserted
-/// nowhere, and the `_4242` pin's corrected comment (#4291) handed it to tests
+/// nowhere, and the `_4242` pin's corrected comment handed it to tests
 /// that do not cover it.
 ///
 /// # What this pins, and what it deliberately does not
@@ -5569,7 +5569,7 @@ async fn rebuild_block_links_unresolved_dedups_a_repeated_token_4292() {
 }
 
 // ====================================================================
-// #4242 — the residency measurement behind the `fetch_all` -> streaming
+// The residency measurement behind the `fetch_all` -> streaming
 // change in `rebuild_block_links_unresolved_conn`
 // ====================================================================
 //
@@ -5685,7 +5685,7 @@ async fn rebuild_block_links_unresolved_dedups_a_repeated_token_4292() {
 // `src-tauri/.config/nextest.toml`: flagged SLOW at 30s, TERMINATED at
 // 2x30s = 60s. That is the same window
 // `block_links_unresolved_oracle_scale_sweep_4241` reasons about at length,
-// and it is stated here rather than inherited silently (#4282).
+// and it is stated here rather than inherited silently.
 //
 // Measured with all four of the lane's block-links tests run together under
 // nextest on one 16-core dev box at load ~4, two runs: 20k 1.02s / 1.02s,
@@ -5991,7 +5991,7 @@ async fn rebuild_block_links_unresolved_residency_at_100k_blocks_4242() {
     measure_unresolved_rebuild_residency(100_000).await;
 }
 
-/// #4273 — the non-Linux TWIN of the three `_4242` residency measurements
+/// The non-Linux TWIN of the three `_4242` residency measurements
 /// above, and the reason they cannot vanish quietly any more.
 ///
 /// Those three are `#[cfg(target_os = "linux")]` because they sample RSS out
@@ -6029,7 +6029,7 @@ fn residency_lane_is_not_linux_4273() -> ! {
     );
 }
 
-/// #4273 — non-Linux twin of point 1 of 3. See `residency_lane_is_not_linux_4273`.
+/// Non-Linux twin of point 1 of 3. See `residency_lane_is_not_linux_4273`.
 #[cfg(not(target_os = "linux"))]
 #[test]
 #[ignore = "deep-checks lane: seeds a 20k-block vault to measure rebuild peak residency"]
@@ -6037,7 +6037,7 @@ fn rebuild_block_links_unresolved_residency_at_20k_blocks_4242() {
     residency_lane_is_not_linux_4273();
 }
 
-/// #4273 — non-Linux twin of point 2 of 3. See `residency_lane_is_not_linux_4273`.
+/// Non-Linux twin of point 2 of 3. See `residency_lane_is_not_linux_4273`.
 #[cfg(not(target_os = "linux"))]
 #[test]
 #[ignore = "deep-checks lane: seeds a 50k-block vault to measure rebuild peak residency"]
@@ -6045,7 +6045,7 @@ fn rebuild_block_links_unresolved_residency_at_50k_blocks_4242() {
     residency_lane_is_not_linux_4273();
 }
 
-/// #4273 — non-Linux twin of point 3 of 3. See `residency_lane_is_not_linux_4273`.
+/// Non-Linux twin of point 3 of 3. See `residency_lane_is_not_linux_4273`.
 #[cfg(not(target_os = "linux"))]
 #[test]
 #[ignore = "deep-checks lane: seeds a 100k-block vault to measure rebuild peak residency"]
@@ -6232,7 +6232,7 @@ async fn backfill_block_links_scans_again_a_vault_that_ran_the_first_pass() {
 }
 
 // ====================================================================
-// block_links.kind (#4551)
+// block_links.kind
 // ====================================================================
 
 /// The Rust classifier and migration 0119's SQL probe are two spellings of one

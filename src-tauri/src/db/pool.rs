@@ -14,7 +14,7 @@ use super::recovery::{
 // reaches the primitives via `crate::db::`.
 use crate::db::{DbPools, base_connect_options};
 
-/// #1056 — bundled write-path context for the IPC arg ceiling.
+/// Bundled write-path context for the IPC arg ceiling.
 ///
 /// Write commands previously threaded the same three Tauri `State` args —
 /// `pool: State<'_, WritePool>` + `device_id: State<'_, DeviceId>` +
@@ -74,7 +74,7 @@ impl WriteCtx {
     }
 }
 
-/// #1575 — clear any leaked op-log bypass sentinel at write-pool boot.
+/// Clear any leaked op-log bypass sentinel at write-pool boot.
 ///
 /// `_op_log_mutation_allowed` is a shared (non-temp) table and the op_log
 /// immutability triggers (migration 0036) gate on a global
@@ -110,14 +110,14 @@ async fn clear_leaked_bypass_sentinel(
 /// The vault database's file name inside the app data folder.
 pub const VAULT_DB_FILE: &str = "notes.db";
 
-/// #2919 / #3062 — number of timestamped pre-migration backups to retain.
+/// Number of timestamped pre-migration backups to retain.
 ///
 /// Pruning keeps the newest [`MAX_KEPT_BACKUPS`] siblings and deletes older
 /// ones, bounding on-disk accumulation. The just-created backup counts as one
 /// of the kept set.
 const MAX_KEPT_BACKUPS: usize = 3;
 
-/// #2919 / #3062 — take a best-effort backup of the vault database immediately
+/// Take a best-effort backup of the vault database immediately
 /// before migrations run, but ONLY when a migration is actually pending, and
 /// prune stale backups so they don't accumulate unbounded.
 ///
@@ -126,7 +126,7 @@ const MAX_KEPT_BACKUPS: usize = 3;
 /// the user's data. Before `sqlx::migrate!` touches the file, snapshot it to a
 /// timestamped sibling so the user can recover.
 ///
-/// #3062 — the backup used to fire on EVERY boot, even the common case where the
+/// The backup used to fire on EVERY boot, even the common case where the
 /// DB is already fully migrated and no migration will run. That grew a fresh
 /// timestamped copy per launch forever. This gate skips the copy when the
 /// embedded migration set has nothing new to apply, and prunes old backups down
@@ -156,7 +156,7 @@ const MAX_KEPT_BACKUPS: usize = 3;
 /// `warn` and returns — we NEVER abort boot because the safety copy could not be
 /// written. The migration is what must proceed; the backup is a bonus.
 ///
-/// #3267 — the snapshot is a `VACUUM INTO` ([`snapshot_vault`]), not a file
+/// The snapshot is a `VACUUM INTO` ([`snapshot_vault`]), not a file
 /// copy: it is a single self-contained file holding every committed
 /// transaction, including the ones still only in the `-wal`. A vault SQLite
 /// will not open falls back to the raw copy, which is all such a file admits.
@@ -174,7 +174,7 @@ async fn backup_db_before_migration(db_path: &Path) {
         return;
     }
 
-    // #3062 — the whole point: skip the copy when the DB is already fully
+    // The whole point: skip the copy when the DB is already fully
     // migrated. Prune anyway so historical accumulation still shrinks. Fail-safe
     // returns `true` on any uncertainty, so we never skip when unsure.
     if !has_pending_migration(db_path).await {
@@ -218,7 +218,7 @@ async fn backup_db_before_migration(db_path: &Path) {
     prune_old_backups(db_path, MAX_KEPT_BACKUPS);
 }
 
-/// #3267 — snapshot the vault at `db_path` into the new file `backup` with
+/// Snapshot the vault at `db_path` into the new file `backup` with
 /// `VACUUM INTO`.
 ///
 /// A raw `std::fs::copy` of the `.db` only captured the state as of the last
@@ -252,7 +252,7 @@ pub(super) async fn snapshot_vault(db_path: &Path, backup: &Path) -> Result<(), 
     vacuumed.map(|_| ())
 }
 
-/// #3062 — is any embedded migration not yet recorded in the vault's
+/// Is any embedded migration not yet recorded in the vault's
 /// `_sqlx_migrations` table?
 ///
 /// The embedded migrator (`sqlx::migrate!("./migrations")`) is the source of
@@ -309,7 +309,7 @@ async fn has_pending_migration(db_path: &Path) -> bool {
     embedded.iter().any(|v| !applied.contains(v))
 }
 
-/// #3062 — delete all but the newest `keep` pre-migration backups next to
+/// Delete all but the newest `keep` pre-migration backups next to
 /// `db_path`.
 ///
 /// Scans the DB file's directory for siblings named
@@ -391,22 +391,22 @@ async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::
     // corruption signal from `ensure_blocks_table_exists` (this boot's flag
     // or the persisted pending marker), never on empty-table inference.
     //
-    // #3268: `attachments` is deliberately NOT restored here — see part 4.
+    // `attachments` is deliberately NOT restored here — see part 4.
     let attachment_replay_pending =
         recover_derived_state_from_op_log(pool, blocks_recovered).await?;
 
-    // #2504: engine-first rebuild. The two op-log passes above reconstruct only
+    // Engine-first rebuild. The two op-log passes above reconstruct only
     // locally-authored content (the replay skips the op_log's `is_replicated = 1` audit records),
     // so on a synced device every remote-authored block/property/tag is missing.
     // Reproject the SQL primary state authoritatively from the per-space Loro
     // engine snapshots (`loro_doc_state` — the complete convergent state), on top
     // of the op-log passes. Gated on the same this-boot block-recovery signal.
-    // #2920: also re-attempt when a PRIOR boot's engine reprojection skipped
+    // Also re-attempt when a PRIOR boot's engine reprojection skipped
     // some spaces/blocks and armed the retry marker. The `blocks_recovered` gate
     // is this-boot-only (the `blocks` table is present again on the next boot),
     // so without the marker check a partial engine recovery would be silently,
     // permanently lost — remote-authored content invisible in SQL forever.
-    // #3268: `attachment_replay_pending` joins the gate. It is true exactly when
+    // `attachment_replay_pending` joins the gate. It is true exactly when
     // the derived recovery fired, which includes the crash-retry case (a prior
     // boot armed `DERIVED_RECOVERY_PENDING_KEY` and died before finishing) —
     // and part 4 below needs a COMPLETE `blocks`, peer-authored rows included,
@@ -416,8 +416,8 @@ async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::
         reproject_blocks_from_engine(pool).await?;
     }
 
-    // Recovery part 4 (#3268): restore the `attachments` rows no engine holds
-    // (#5608) — the ones the engine reprojection above cannot repair, and the
+    // Recovery part 4: restore the `attachments` rows no engine holds
+    // — the ones the engine reprojection above cannot repair, and the
     // only replay that needs `blocks` to be complete first. Its arms are FK-guarded on the owning
     // block existing, and a peer-authored block only exists once the engine
     // reprojection has run, so this must come after it. This pass is also what
@@ -427,7 +427,7 @@ async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::
         recover_attachments_from_op_log(pool).await?;
     }
 
-    // #1575: defense-in-depth — clear any leaked op-log bypass sentinel that
+    // Defense-in-depth — clear any leaked op-log bypass sentinel that
     // a prior bypass transaction may have committed without removing. Must
     // run after migrations (the table exists) and before serving traffic.
     clear_leaked_bypass_sentinel(pool).await?;
@@ -447,10 +447,10 @@ async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::
 /// Enables `PRAGMA foreign_keys = ON` on every connection in both pools —
 /// SQLite does NOT enforce FK constraints by default, so this is mandatory.
 pub async fn init_pools(db_path: &Path) -> Result<DbPools, agaric_core::error::AppError> {
-    // #2919 — snapshot the existing on-disk vault before migrations run. No-op
+    // Snapshot the existing on-disk vault before migrations run. No-op
     // for a fresh or in-memory DB. Must precede the pool connect below so a
     // fresh vault's `create_if_missing` shell isn't mistaken for real data.
-    // #3062 — gated on an actually-pending migration; prunes old backups.
+    // Gated on an actually-pending migration; prunes old backups.
     let started = std::time::Instant::now();
     backup_db_before_migration(db_path).await;
     tracing::info!(
@@ -463,7 +463,7 @@ pub async fn init_pools(db_path: &Path) -> Result<DbPools, agaric_core::error::A
     let write_opts = base_connect_options(db_path);
     let write_pool = SqlitePoolOptions::new()
         .max_connections(2)
-        // #434 — cap pool-acquire wait at 10s. sqlx defaults acquire_timeout
+        // Cap pool-acquire wait at 10s. sqlx defaults acquire_timeout
         // to 30s, but busy_timeout is 5s; a saturated pool would otherwise
         // freeze the UI for 30s before surfacing an error. 10s gives the
         // pool enough time to recover from a momentary write-heavy burst
@@ -498,13 +498,13 @@ async fn open_read_pool(db_path: &Path) -> Result<SqlitePool, agaric_core::error
     let read_opts = base_connect_options(db_path).pragma("query_only", "ON");
     let read_pool = SqlitePoolOptions::new()
         .max_connections(4)
-        // #434 — see write pool: align acquire_timeout with the UX freeze budget
+        // See write pool: align acquire_timeout with the UX freeze budget
         // instead of sqlx's 30s default.
         .acquire_timeout(std::time::Duration::from_secs(10))
         .connect_with(read_opts)
         .await?;
 
-    // R2 (#347): assert the read pool actually came up `query_only`. The
+    // R2: assert the read pool actually came up `query_only`. The
     // `.pragma("query_only", "ON")` above is the structural guard against
     // an accidental write through a read connection, but a
     // mis-wired connect-options builder or a future sqlx change could
@@ -515,7 +515,7 @@ async fn open_read_pool(db_path: &Path) -> Result<SqlitePool, agaric_core::error
         .fetch_one(&read_pool)
         .await?;
     if query_only != 1 {
-        // #655: this is a read-pool *configuration* failure, not a snapshot
+        // This is a read-pool *configuration* failure, not a snapshot
         // failure — surface it in the database domain so logs and the IPC
         // `kind` attribute the failure correctly. Route through
         // `sqlx::Error::Configuration` → `From<sqlx::Error>` so we honour the
@@ -581,7 +581,7 @@ mod tests {
         (pool, dir)
     }
 
-    /// #1575 — the boot cleanup helper deletes a leaked bypass sentinel so
+    /// The boot cleanup helper deletes a leaked bypass sentinel so
     /// op_log append-only enforcement is restored. Revert-sensitive: if the
     /// `DELETE FROM _op_log_mutation_allowed` is removed, the row survives and
     /// this assertion fails.
@@ -670,7 +670,7 @@ mod tests {
     /// Remove the newest `_sqlx_migrations` record from a migrated `pool` so
     /// the embedded migrator has exactly one version that is no longer applied —
     /// i.e. a genuinely pending migration. Deliberately no checkpoint: the
-    /// deletion may sit in the `-wal`, and the backup must see it there (#3267).
+    /// deletion may sit in the `-wal`, and the backup must see it there.
     async fn make_migration_pending(pool: &SqlitePool) {
         let deleted = sqlx::query(
             "DELETE FROM _sqlx_migrations \
@@ -707,10 +707,10 @@ mod tests {
         sqlx::query_scalar(sql).fetch_one(&mut conn).await.unwrap()
     }
 
-    /// #3062 — when a migration is genuinely pending, a timestamped backup of
+    /// When a migration is genuinely pending, a timestamped backup of
     /// the pre-migration vault is created and opens as a SQLite file holding the
     /// vault's content. Not a byte comparison: `VACUUM INTO` rebuilds pages, so
-    /// the backup is a logical snapshot, not a copy of the file (#3267).
+    /// the backup is a logical snapshot, not a copy of the file.
     /// Revert-sensitive: removing the `backup_db_before_migration` snapshot fails.
     #[tokio::test]
     async fn backup_created_with_vault_content_when_migration_pending() {
@@ -734,7 +734,7 @@ mod tests {
         );
     }
 
-    /// #3267 — the backup must hold commits that are still only in the `-wal`.
+    /// The backup must hold commits that are still only in the `-wal`.
     /// The app never closes its pools, so a killed process leaves the session's
     /// last commits uncheckpointed; a raw copy of the `.db` lost them.
     /// Revert-sensitive: replacing `VACUUM INTO` with `std::fs::copy` fails.
@@ -771,7 +771,7 @@ mod tests {
         );
     }
 
-    /// #3062 — the core fix: a fully-migrated DB has nothing pending, so NO
+    /// The core fix: a fully-migrated DB has nothing pending, so NO
     /// backup is created (this is what stopped the per-boot accumulation).
     #[tokio::test]
     async fn backup_skipped_when_no_migration_pending() {
@@ -790,7 +790,7 @@ mod tests {
         );
     }
 
-    /// #3062 — fail-safe: if the pending state can't be determined (a non-empty
+    /// Fail-safe: if the pending state can't be determined (a non-empty
     /// file whose `_sqlx_migrations` table can't be read), the backup MUST still
     /// happen. Never skip when a migration might run.
     #[tokio::test]
@@ -809,7 +809,7 @@ mod tests {
         );
     }
 
-    /// #3062 — pruning keeps exactly the newest `MAX_KEPT_BACKUPS` (3) backups by
+    /// Pruning keeps exactly the newest `MAX_KEPT_BACKUPS` (3) backups by
     /// trailing timestamp and removes all older ones.
     #[tokio::test]
     async fn prune_old_backups_keeps_newest_three() {
@@ -841,7 +841,7 @@ mod tests {
         );
     }
 
-    /// #2919 — the backup is a safe no-op for the cases that must NOT produce a
+    /// The backup is a safe no-op for the cases that must NOT produce a
     /// copy and must NOT error: a missing file (fresh vault), the `:memory:`
     /// sentinel, and a zero-byte shell. These return before the pending probe.
     #[tokio::test]

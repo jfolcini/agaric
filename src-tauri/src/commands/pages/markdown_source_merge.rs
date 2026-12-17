@@ -1,5 +1,5 @@
 //! Folding the changes a page took after its source was read into the buffer
-//! edited from that source (#5140): [`merge_outlines`].
+//! edited from that source: [`merge_outlines`].
 //!
 //! The three parses (the source the edit started from, the page's source now,
 //! and the buffer) pair block by block on their block id, so a block is

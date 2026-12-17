@@ -1,4 +1,4 @@
-//! #4661 — the release-build guard on the single global apply cursor.
+//! The release-build guard on the single global apply cursor.
 //!
 //! `apply_op_projected(.., advance_cursor = true)` moves ONE global scalar
 //! cursor to `record.seq`, which is sound only while every applied op comes
@@ -177,7 +177,7 @@ async fn locally_authored_record_still_advances_the_cursor() {
     assert_eq!(read_cursor(&pool).await, record.seq);
 }
 
-/// `advance_cursor = false` — the LOCAL command sites (#1257) — is untouched by
+/// `advance_cursor = false` — the LOCAL command sites — is untouched by
 /// the guard: it never reaches the check, and never moves the cursor.
 #[tokio::test]
 async fn command_path_without_cursor_advance_skips_the_guard() {

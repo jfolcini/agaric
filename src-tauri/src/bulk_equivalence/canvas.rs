@@ -1,4 +1,4 @@
-//! #7214 — [`set_canvas_properties_inner`] against a loop of
+//! [`set_canvas_properties_inner`] against a loop of
 //! [`set_property_inner`] and [`delete_property_inner`].
 //!
 //! The batch loops `set_property_value_in_tx` and `delete_property_in_tx`

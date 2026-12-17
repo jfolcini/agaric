@@ -1,4 +1,4 @@
-//! A daily local snapshot of the vault (#6554).
+//! A daily local snapshot of the vault.
 //!
 //! Once per local calendar day the maintenance daemon copies the database to
 //! `<db>.daily-<YYYY-MM-DD>` beside it and keeps the newest

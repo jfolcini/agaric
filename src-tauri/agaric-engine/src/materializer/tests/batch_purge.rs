@@ -374,7 +374,7 @@ async fn purge_handler_runs_cleanly_when_invoked_consecutively() {
 }
 
 // ======================================================================
-// #2275: purge cascade must consume subtrees DEEPER than the
+// Purge cascade must consume subtrees DEEPER than the
 // `descendants_cte_purge!()` depth-100 cap. The cap left depth-101+
 // descendants uncollected; deleting their depth-100 parents then left
 // dangling `parent_id` FKs that abort the COMMIT (deferred FK) opaquely.

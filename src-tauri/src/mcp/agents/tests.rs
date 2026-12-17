@@ -1,4 +1,4 @@
-//! The agent gate at tool dispatch (#5667): mode, spaces, revoke, the
+//! The agent gate at tool dispatch: mode, spaces, revoke, the
 //! throttled `last_used_ms`, and the cross-space gaps the design accepts.
 //!
 //! Calls go through `RmcpAdapter::dispatch_tool_call` over the registry the
@@ -270,7 +270,7 @@ async fn a_restricted_agent_neither_reads_nor_writes_outside_its_spaces_5667() {
         .expect("search in its own space");
     assert_eq!(search["items"], json!([]), "B's block is not found from A");
 
-    // Property definitions are per space (#5841), behind the same gate.
+    // Property definitions are per space, behind the same gate.
     v.call(
         &agent,
         "list_property_defs",
@@ -545,7 +545,7 @@ async fn link_that_crosses_to_b(v: &Vault) -> (String, String) {
     (from_a, linked)
 }
 
-/// Gap 1, closed (#6277 E4): Markdown writes a linked page of another space
+/// Gap 1, closed: Markdown writes a linked page of another space
 /// by its id, since its title does not read back in the agent's space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn markdown_writes_a_linked_page_of_another_space_by_its_id_6277() {

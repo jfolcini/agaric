@@ -1,4 +1,4 @@
-//! Reconciliation oracle (#3345, programme #3351 theme T3).
+//! Reconciliation oracle (programme #3351 theme T3).
 //!
 //! Derived state in this codebase is **hand-maintained per op arm**. The
 //! apply kernel (`agaric_engine::apply::kernel::apply_op_tx_with_mode`)
@@ -50,10 +50,10 @@
 //! op history no fixture can manufacture. That command reads through the
 //! reader pool and an export of each engine, and writes nothing: a divergence
 //! is data to return, never a panic and never a repair. Repair stays out of
-//! this module on purpose (#5628): rebuilding on a non-empty report erases the
+//! this module on purpose: rebuilding on a non-empty report erases the
 //! evidence the check exists to produce, and no rebuild repairs SQL that has
 //! drifted from the engine. The separate Rebuild command
-//! (`commands::reconciliation::rebuild_derived_state`, #6488) rebuilds the
+//! (`commands::reconciliation::rebuild_derived_state`) rebuilds the
 //! caches only, after the user has had the report to copy.
 //!
 //! Everything that WRITES (the `settle_*` helpers
@@ -77,23 +77,23 @@
 //! | `blocks.page_id` (page OWNERSHIP) | `blocks` | `set_block_page_id_from_parent_in_tx` (create arm) / `rederive_page_and_space_ids` (move arm) / `rebuild_page_ids` (vault-wide arm) |
 //! | `pages_cache.{inbound_link_count,child_block_count}` | `blocks`, `block_links` | `maintain_pages_cache_counts_after_op` (sync arms) / `rebuild_pages_cache_counts` (deferred cohort arm) |
 //! | `page_link_cache` (the page-level `block_links` roll-up) | `blocks`, `block_links` | `reindex_page_link_cache_for_block` (the `ReindexBlockLinks` task — the SOLE per-block writer) / `reindex_page_link_cache_for_blocks` (the `ReindexBlockLinksBatch` task and the restore fan-out) / `rebuild_page_link_cache` (the `RebuildPageLinkCache` task) |
-//! | `block_links` ITSELF (#3955) | `blocks` — **`blocks.content`**, not `block_links` | `reindex_block_links_conn` / `reindex_block_links_split` (the incremental writers) / `backfill_block_links` (the one-shot vault-wide arm, marker-gated at boot, #4905) — audited by [`reconcile_block_links`], NOT by [`reconcile`] |
-//! | `block_links_unresolved` (#4229) | `blocks.content` **and** `block_links` | `sync_unresolved_links` (inside both reindex writers) / `rebuild_block_links_unresolved` (the vault-wide arm, #4218; no production caller since #4699 — `backfill_block_links` reaches this table through the reindex writers instead) — audited by [`reconcile_block_links_unresolved`], NOT by [`reconcile`] |
-//! | `fts_blocks` (#3345) | `blocks` — `content`, `deleted_at`, and the tag/page names and block-ref first lines the refs resolve to | `update_fts_for_block` / `remove_fts_for_block` / `reindex_fts_references` / `rebuild_fts_index` (the four FTS tasks; NOTHING writes it inside `apply_op_tx`) |
-//! | `blocks.space_id` on DERIVED rows (#3345) | `blocks` — `parent_id`, `block_type`, and the owning PAGE's own `space_id` | `maintain_pages_cache_counts_after_op`'s Create arm (in-tx, from the owning page) + `set_block_space_id_from_parent` (the post-commit re-stamp, the space half of the `SetBlockPageId` task) / `project_set_property_to_sql` + `project_delete_property_to_sql` (the in-tx page-group write of a `space` op) / `rederive_page_and_space_ids` (the in-tx move arm) / `rebuild_space_ids` (the vault-wide arm, second half of `RebuildPageIds`) — see [`fold_block_space_ids`] for what "derived" excludes |
-//! | `block_tag_refs` (the INLINE tag index, #3345) | `blocks` — **`blocks.content`** | `reindex_block_tag_refs(_in_tx/_split/_split_in_tx)` / `rebuild_block_tag_refs_cache` (the vault-wide arm) — audited by [`reconcile_block_tag_refs`], NOT by [`reconcile`] |
-//! | `tags_cache.usage_count` (#3345) | `blocks`, `block_tags` **and** `block_tag_refs` (explicit + inline, so it rides on Artefact 12), plus `block_properties` for the `template` key that takes a page's blocks out of the count (#6659) | `rebuild_tags_cache(_split)` / `refresh_tag_usage_count` — audited by [`reconcile_tags_cache`], NOT by [`reconcile`] |
-//! | `agenda_cache` (the date roll-up, #3345) | `blocks`, `block_properties` **and** `block_tags` | `rebuild_agenda_cache(_split)` (the `RebuildAgendaCache` task) — audited by [`reconcile_agenda_cache`], NOT by [`reconcile`] |
-//! | `projected_agenda_cache` (the recurrence horizon, #3345) | `blocks` **and** `block_properties`, plus a `today` the caller supplies | `rebuild_projected_agenda_cache(_split)` (the `RebuildProjectedAgendaCache` task) — audited by [`reconcile_projected_agenda`], NOT by [`reconcile`] |
-//! | `pages_cache.{title_sort_key,last_edited_ms,space_id}` (the Pages sort keys, #5371) | the cached `pages_cache.title`; `op_log` and `blocks.page_id` for a floor; the page's `blocks.space_id` | the page-row rebuild, its restore insert (`insert_missing_pages_cache_rows`) and the page-create INSERT (key, space) / `raise_pages_last_edited_ms` on every op-landing path (last edited) / `sync_pages_cache_space_ids` in a `space` op's projection (space) — audited by [`reconcile_pages_cache_sort_keys`], NOT by [`reconcile`] |
-//! | `block_tag_inherited` (tag inheritance, #5628) | `blocks` — `parent_id`, `deleted_at` — **and** `block_tags` | the in-transaction arms of `tag_inheritance::apply_op_tag_inheritance`, the purge cascades, `loro_sync`'s post-import refresh / `rebuild_all` (the `RebuildTagInheritanceCache` task) — row membership in [`reconcile`], `inherited_from` in [`diff_block_tag_inherited_provenance`] only |
-//! | SQL `blocks` ITSELF against the Loro engine (#5628) | the live engine docs — not a SQL table | the per-op projections in `loro::projection` (`project_*_to_sql`) after every engine apply / the SQL-only fallbacks, which write SQL without the engine — audited by [`reconcile_engine`], NOT by [`reconcile`] |
-//! | SQL `attachments` against the Loro engine (#5608) | the attachment entries the live engine docs' nodes hold | `apply::attachments` (the op path) / `reproject_attachments_from_engine` (imports and recovery) / `repair::attachments` (the boot backfill) — audited by [`reconcile_engine`], NOT by [`reconcile`] |
-//! | SQL `block_tags` and `page_aliases` against the Loro engine (#6207) | each space doc's tag maps and `page_aliases` root, for the blocks both sides hold | `project_add_tag_to_sql` / `project_remove_tag_to_sql` and `project_add_page_alias_to_sql` / `project_remove_page_alias_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_tags_from_engine` and `reproject_page_aliases_from_engine` (imports and recovery) / `project_dropped_tags` (a tag the FK guard dropped, once the tag has a row, #6236) / `project_unheld_page_alias_claims` (the hand-off to the next claimant, at a local commit, a sync import and the deferred-purge sweep, #6229) / `repair::page_aliases` (the boot backfill) / the purge cascades — audited by [`reconcile_engine`], NOT by [`reconcile`] |
-//! | SQL `block_properties` and `property_definitions` against the Loro engine (#6206) | each held node's property map, typed by its space's `property_definitions` rows and the built-ins, for the blocks both sides hold; each space doc's `property_definitions` root | `project_set_property_to_sql` / `project_delete_property_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_properties_from_engine` (imports and recovery) / `reproject_key_values` and `project_property_value_writes` (retypes and rewrites) / `project_dropped_refs` (a ref the FK guard dropped, once its target has a row, #6236) / the rename projections / the purge cascades; `project_property_def_to_sql` (every definition op, `project_pass_defs`, recovery) / `repair::property_definitions` (the boot backfill) — audited by [`reconcile_engine`], NOT by [`reconcile`] |
-//! | `spaces`, the registry (#6207) | `block_properties` — the `is_space = 'true'` rows, a soft-deleted space's included | the `spaces_register_is_space` trigger (migration 0089), fired by every `is_space` property insert / the FK cascade of a purge (the only removal) — in [`reconcile`] |
+//! | `block_links` ITSELF | `blocks` — **`blocks.content`**, not `block_links` | `reindex_block_links_conn` / `reindex_block_links_split` (the incremental writers) / `backfill_block_links` (the one-shot vault-wide arm, marker-gated at boot) — audited by [`reconcile_block_links`], NOT by [`reconcile`] |
+//! | `block_links_unresolved` | `blocks.content` **and** `block_links` | `sync_unresolved_links` (inside both reindex writers) / `rebuild_block_links_unresolved` (the vault-wide arm, #4218; no production caller since #4699 — `backfill_block_links` reaches this table through the reindex writers instead) — audited by [`reconcile_block_links_unresolved`], NOT by [`reconcile`] |
+//! | `fts_blocks` | `blocks` — `content`, `deleted_at`, and the tag/page names and block-ref first lines the refs resolve to | `update_fts_for_block` / `remove_fts_for_block` / `reindex_fts_references` / `rebuild_fts_index` (the four FTS tasks; NOTHING writes it inside `apply_op_tx`) |
+//! | `blocks.space_id` on DERIVED rows | `blocks` — `parent_id`, `block_type`, and the owning PAGE's own `space_id` | `maintain_pages_cache_counts_after_op`'s Create arm (in-tx, from the owning page) + `set_block_space_id_from_parent` (the post-commit re-stamp, the space half of the `SetBlockPageId` task) / `project_set_property_to_sql` + `project_delete_property_to_sql` (the in-tx page-group write of a `space` op) / `rederive_page_and_space_ids` (the in-tx move arm) / `rebuild_space_ids` (the vault-wide arm, second half of `RebuildPageIds`) — see [`fold_block_space_ids`] for what "derived" excludes |
+//! | `block_tag_refs` (the INLINE tag index) | `blocks` — **`blocks.content`** | `reindex_block_tag_refs(_in_tx/_split/_split_in_tx)` / `rebuild_block_tag_refs_cache` (the vault-wide arm) — audited by [`reconcile_block_tag_refs`], NOT by [`reconcile`] |
+//! | `tags_cache.usage_count` | `blocks`, `block_tags` **and** `block_tag_refs` (explicit + inline, so it rides on Artefact 12), plus `block_properties` for the `template` key that takes a page's blocks out of the count | `rebuild_tags_cache(_split)` / `refresh_tag_usage_count` — audited by [`reconcile_tags_cache`], NOT by [`reconcile`] |
+//! | `agenda_cache` (the date roll-up) | `blocks`, `block_properties` **and** `block_tags` | `rebuild_agenda_cache(_split)` (the `RebuildAgendaCache` task) — audited by [`reconcile_agenda_cache`], NOT by [`reconcile`] |
+//! | `projected_agenda_cache` (the recurrence horizon) | `blocks` **and** `block_properties`, plus a `today` the caller supplies | `rebuild_projected_agenda_cache(_split)` (the `RebuildProjectedAgendaCache` task) — audited by [`reconcile_projected_agenda`], NOT by [`reconcile`] |
+//! | `pages_cache.{title_sort_key,last_edited_ms,space_id}` (the Pages sort keys) | the cached `pages_cache.title`; `op_log` and `blocks.page_id` for a floor; the page's `blocks.space_id` | the page-row rebuild, its restore insert (`insert_missing_pages_cache_rows`) and the page-create INSERT (key, space) / `raise_pages_last_edited_ms` on every op-landing path (last edited) / `sync_pages_cache_space_ids` in a `space` op's projection (space) — audited by [`reconcile_pages_cache_sort_keys`], NOT by [`reconcile`] |
+//! | `block_tag_inherited` (tag inheritance) | `blocks` — `parent_id`, `deleted_at` — **and** `block_tags` | the in-transaction arms of `tag_inheritance::apply_op_tag_inheritance`, the purge cascades, `loro_sync`'s post-import refresh / `rebuild_all` (the `RebuildTagInheritanceCache` task) — row membership in [`reconcile`], `inherited_from` in [`diff_block_tag_inherited_provenance`] only |
+//! | SQL `blocks` ITSELF against the Loro engine | the live engine docs — not a SQL table | the per-op projections in `loro::projection` (`project_*_to_sql`) after every engine apply / the SQL-only fallbacks, which write SQL without the engine — audited by [`reconcile_engine`], NOT by [`reconcile`] |
+//! | SQL `attachments` against the Loro engine | the attachment entries the live engine docs' nodes hold | `apply::attachments` (the op path) / `reproject_attachments_from_engine` (imports and recovery) / `repair::attachments` (the boot backfill) — audited by [`reconcile_engine`], NOT by [`reconcile`] |
+//! | SQL `block_tags` and `page_aliases` against the Loro engine | each space doc's tag maps and `page_aliases` root, for the blocks both sides hold | `project_add_tag_to_sql` / `project_remove_tag_to_sql` and `project_add_page_alias_to_sql` / `project_remove_page_alias_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_tags_from_engine` and `reproject_page_aliases_from_engine` (imports and recovery) / `project_dropped_tags` (a tag the FK guard dropped, once the tag has a row) / `project_unheld_page_alias_claims` (the hand-off to the next claimant, at a local commit, a sync import and the deferred-purge sweep) / `repair::page_aliases` (the boot backfill) / the purge cascades — audited by [`reconcile_engine`], NOT by [`reconcile`] |
+//! | SQL `block_properties` and `property_definitions` against the Loro engine | each held node's property map, typed by its space's `property_definitions` rows and the built-ins, for the blocks both sides hold; each space doc's `property_definitions` root | `project_set_property_to_sql` / `project_delete_property_to_sql` (the op apply arms, the op-log recovery arms) / `reproject_block_properties_from_engine` (imports and recovery) / `reproject_key_values` and `project_property_value_writes` (retypes and rewrites) / `project_dropped_refs` (a ref the FK guard dropped, once its target has a row) / the rename projections / the purge cascades; `project_property_def_to_sql` (every definition op, `project_pass_defs`, recovery) / `repair::property_definitions` (the boot backfill) — audited by [`reconcile_engine`], NOT by [`reconcile`] |
+//! | `spaces`, the registry | `block_properties` — the `is_space = 'true'` rows, a soft-deleted space's included | the `spaces_register_is_space` trigger (migration 0089), fired by every `is_space` property insert / the FK cascade of a purge (the only removal) — in [`reconcile`] |
 //!
-//! # `page_link_cache` has NO synchronous arm at all (#3296)
+//! # `page_link_cache` has NO synchronous arm at all
 //!
 //! Unlike the `pages_cache` counts, this roll-up is maintained **only** by
 //! background tasks the DISPATCHER decides to enqueue: nothing in
@@ -109,7 +109,7 @@
 //! `CreateBlock` gap surfaces structurally rather than by someone noticing an
 //! empty graph.
 //!
-//! # The counts' page-ownership assumption is no longer unfalsifiable (#3654)
+//! # The counts' page-ownership assumption is no longer unfalsifiable
 //!
 //! Both `pages_cache` count rules read the denormalised `blocks.page_id`, and
 //! so does the incremental UPDATE they audit — so on its own the count
@@ -121,7 +121,7 @@
 //! agreed on, which is what makes the count comparison meaningful rather than
 //! self-confirming.
 //!
-//! # `block_links` used to be a base table with no independent expected side (#3955)
+//! # `block_links` used to be a base table with no independent expected side
 //!
 //! Two artefacts above fold `block_links` as GROUND TRUTH, and so does the
 //! roll-up's vault-wide maintainer (`rebuild_page_link_cache_impl` reads
@@ -129,7 +129,7 @@
 //! content). A wrong row in `block_links` therefore produced a
 //! CONSISTENT wrong answer on both sides of every diff above: the divergence
 //! was not merely unlikely to be generated, it was arithmetically impossible
-//! for [`reconcile`] to express. #3903 — the pushed-down cross-space filter
+//! for [`reconcile`] to express. The pushed-down cross-space filter
 //! dropping same-space links whose target `space_id` was not yet stamped — is
 //! exactly that shape, and every oracle run stayed green throughout.
 //!
@@ -149,13 +149,13 @@
 //! Two of the maintenance arms are deliberately DEFERRED in production:
 //!
 //! * `maintain_pages_cache_counts_after_op` adds nothing to its affected set for
-//!   `PreOpState::Deferred` (#2042) and
+//!   `PreOpState::Deferred` and
 //!   `materializer::dispatch` enqueues `MaterializeTask::RebuildPagesCacheCounts`
 //!   instead;
 //! * `delete_attachment_inner` / the purge paths never unlink bytes or prune
-//!   `attachment_blobs` (#1993/#3259); `cleanup_orphaned_attachments` does.
+//!   `attachment_blobs`; `cleanup_orphaned_attachments` does.
 //!
-//! A peer's attachment is the same shape from the other side (#5728): its row
+//! A peer's attachment is the same shape from the other side: its row
 //! lands in the op-sync phase with the hash it was added with, and its
 //! `attachment_blobs` entry is written when the file phase lands the bytes or
 //! links ones already held. Until then its bytes are pending, not lost, and
@@ -221,8 +221,8 @@ impl std::fmt::Display for Divergence {
 
 /// One `blocks` row, reduced to the columns the derived artefacts depend on.
 ///
-/// [`reconcile_all`] dumps it once and hands the same slice to every artefact
-/// (#4901): each `rebuild_*_from_base` / `reconcile_*` below takes the dump
+/// [`reconcile_all`] dumps it once and hands the same slice to every artefact:
+/// each `rebuild_*_from_base` / `reconcile_*` below takes the dump
 /// rather than reading `blocks` — every row, including `content`, and no
 /// liveness filter — for itself.
 #[derive(Debug, Clone)]
@@ -238,7 +238,7 @@ pub struct BaseBlock {
     block_type: String,
     /// A page with no content has no title and therefore no cache row.
     ///
-    /// #3955: it is also the INDEPENDENT source for `block_links` — the
+    /// It is also the INDEPENDENT source for `block_links` — the
     /// `[[ULID]]` / `((ULID))` tokens the reindexer parses out of it are the
     /// only thing in the schema that says what that table's rows must be.
     content: Option<String>,
@@ -248,7 +248,7 @@ pub struct BaseBlock {
     /// `spaces` registry by 0089). NULL until `SetBlockPageId`'s
     /// `set_block_space_id_from_parent` stamps it post-commit — which is the
     /// whole reason `block_links`' cross-space filter needs the owning-page
-    /// fallback (#3903), and therefore why this column is dumped at all.
+    /// fallback, and therefore why this column is dumped at all.
     space_id: Option<String>,
     /// The promoted `due_date` property (migration 0012), a `YYYY-MM-DD` TEXT
     /// column. One of `agenda_cache`'s four upstreams.
@@ -264,7 +264,7 @@ pub struct BaseBlock {
     /// The dense sibling rank the engine's tree order projects to. Read only
     /// to compare against the engine.
     position: Option<i64>,
-    /// In `sync_deferred_purges` (#5712): a sync import took the block out of
+    /// In `sync_deferred_purges`: a sync import took the block out of
     /// its doc and the next completed pull purges it.
     awaiting_purge: bool,
 }
@@ -354,7 +354,7 @@ async fn dump_attachments(pool: &SqlitePool) -> Result<Vec<BaseAttachment>, AppE
 const PAGE_BLOCK_TYPE: &str = "page";
 
 // ---------------------------------------------------------------------------
-// Artefact 3 — `pages_cache` ROW MEMBERSHIP (#3654 part 1)
+// Artefact 3 — `pages_cache` ROW MEMBERSHIP
 // ---------------------------------------------------------------------------
 
 /// The set of block ids that MUST have a `pages_cache` row.
@@ -387,7 +387,7 @@ async fn read_pages_cache_page_ids(pool: &SqlitePool) -> Result<BTreeSet<String>
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 4 — `blocks.page_id`, i.e. page OWNERSHIP (#3654 part 2)
+// Artefact 4 — `blocks.page_id`, i.e. page OWNERSHIP
 // ---------------------------------------------------------------------------
 
 /// Derive every block's owning page STRUCTURALLY, from `parent_id` alone.
@@ -439,7 +439,7 @@ fn fold_page_ownership(blocks: &[BaseBlock]) -> BTreeMap<String, Option<String>>
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 9 — `blocks.space_id` on DERIVED rows (#3345, reachable since #4679)
+// Artefact 9 — `blocks.space_id` on DERIVED rows (reachable since #4679)
 // ---------------------------------------------------------------------------
 
 /// What the from-base fold says one derived block's `space_id` must be, and
@@ -471,7 +471,7 @@ pub struct DerivedSpace {
 ///   space is except the column itself.
 /// * **Top-level tags and orphans** (no page ancestor) — `rebuild_space_ids`'s
 ///   `page_id IS NOT NULL` guard leaves them untouched because a tag OWNS its
-///   value (nulling it was the #533 data-loss hazard) and orphan content
+///   value (nulling it was the data-loss hazard) and orphan content
 ///   "keeps its last value". The latter is history, not a function of base
 ///   tables, so no from-base rebuild can express it; the fold omits the row
 ///   rather than guess.
@@ -543,7 +543,7 @@ pub struct PageCounts {
 /// * `inbound_link_count[P]` — distinct link SOURCES that point at any live
 ///   block owned by `P`, excluding sources that are themselves deleted,
 ///   orphaned (`page_id IS NULL`), on page `P` (same-page/self links), or
-///   outside `P`'s space (#5275 — a `block_links` row survives a move to
+///   outside `P`'s space (a `block_links` row survives a move to
 ///   another space, and the count must match the space-scoped panel).
 ///
 /// Folded in Rust over three flat row dumps: no `COUNT`, no `DISTINCT`, no
@@ -551,7 +551,7 @@ pub struct PageCounts {
 /// from the correlated-subquery UPDATE it audits.
 ///
 /// # The input this rebuild shares with the thing it audits — and why that is
-/// no longer an unfalsifiable assumption (#3654)
+/// no longer an unfalsifiable assumption
 ///
 /// Both count rules above read the denormalised `blocks.page_id` column, and
 /// so does the maintenance UPDATE. On its own that would put page ownership
@@ -749,7 +749,7 @@ async fn read_attachment_blobs(pool: &SqlitePool) -> Result<BTreeMap<String, Str
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 5 — `page_link_cache` (the page-level `block_links` roll-up, #3296)
+// Artefact 5 — `page_link_cache` (the page-level `block_links` roll-up)
 // ---------------------------------------------------------------------------
 
 /// The payload of one `page_link_cache` row; its `(source_page, target)` PK is
@@ -773,7 +773,7 @@ pub struct PageLinkEdge {
     pub tgt_deleted: bool,
     /// Is the target block a `page`?
     pub tgt_is_page: bool,
-    /// The space both ends share, when both are pages (#5426).
+    /// The space both ends share, when both are pages.
     pub space_id: Option<String>,
 }
 
@@ -805,12 +805,12 @@ pub struct PageLinkEdge {
 /// * `edge_count` is how many such rows land in the group;
 /// * `src_deleted` is the state of the SOURCE PAGE — the group key — and is
 ///   `true` when that page is soft-deleted. A source page that does not exist
-///   at all yields NO row (#3894): `source_page_id` is `NOT NULL REFERENCES
+///   at all yields NO row: `source_page_id` is `NOT NULL REFERENCES
 ///   blocks(id)` with foreign keys ON, so such a row is unstorable and the
 ///   writers' `EXISTS` guard skips the group;
 /// * `tgt_deleted` / `tgt_is_page` come from the single target block;
 /// * `space_id` is the `space_id` the source and the target share when both
-///   are pages, and none otherwise (#5426).
+///   are pages, and none otherwise.
 ///
 /// Folded in Rust over two flat row dumps: no `GROUP BY`, no `COUNT`, no
 /// `COALESCE`, no `LEFT JOIN` is delegated to SQLite. Both production writers
@@ -858,8 +858,8 @@ pub async fn rebuild_page_link_cache_from_base(
             .clone()
             .or_else(|| source.parent_id.clone())
             .unwrap_or_else(|| source_id.clone());
-        // A source page that is ABSENT from `blocks` yields no row at all
-        // (#3894). Not a rule borrowed from the writers — it is forced by the
+        // A source page that is ABSENT from `blocks` yields no row at all.
+        // Not a rule borrowed from the writers — it is forced by the
         // schema: `page_link_cache.source_page_id` is `NOT NULL REFERENCES
         // blocks(id)` (0065) and foreign keys are ON, so a row keyed on an id
         // that is not in `blocks` is UNSTORABLE. The writers' `EXISTS` guard
@@ -921,7 +921,7 @@ async fn read_page_link_cache(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 6 — `block_links` ITSELF, re-derived from block CONTENT (#3955)
+// Artefact 6 — `block_links` ITSELF, re-derived from block CONTENT
 // ---------------------------------------------------------------------------
 
 /// The `[[ULID]]` / `((ULID))` link-token grammar — **transcribed**, not
@@ -938,7 +938,7 @@ async fn read_page_link_cache(
 /// than a wave of unexplained divergences.
 ///
 /// Crockford base-32, exactly 26 uppercase alphanumerics, an optional
-/// `|label` (#5160 D9), or `\|label` as a table cell escapes it; mixed
+/// `|label`, or `\|label` as a table cell escapes it; mixed
 /// delimiters (`[[ULID))`) match, exactly as production's does.
 static ORACLE_LINK_TOKEN_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:\[\[|\(\()([0-9A-Z]{26})(?:\\?\|[^\]\n]*)?(?:\]\]|\)\))")
@@ -1042,7 +1042,7 @@ fn fold_block_space(by_id: &BTreeMap<&str, &BaseBlock>, block_id: &str) -> Optio
 ///
 /// It re-derives what the writers WOULD insert against the CURRENT state of
 /// `blocks`. Production recomputes this set once per vault
-/// (`cache::backfill_block_links`, #4905) and never again: the per-block
+/// (`cache::backfill_block_links`) and never again: the per-block
 /// reindexer is a DIFF driven by content change alone. The gap between the two
 /// is real and is enumerated on [`reconcile_block_links`].
 fn fold_block_links_from_content(blocks: &[BaseBlock]) -> BTreeSet<(String, String)> {
@@ -1099,7 +1099,7 @@ const BLOCK_LINKS_OWNER: &str = "reindex_block_links_conn (the single-pool write
      page/space stamp)";
 
 /// Diff `block_links` against a from-CONTENT rebuild — the artefact that makes
-/// a base table auditable (#3955).
+/// a base table auditable.
 ///
 /// # Why this is separate from [`reconcile`], and which lane it runs in
 ///
@@ -1119,7 +1119,7 @@ const BLOCK_LINKS_OWNER: &str = "reindex_block_links_conn (the single-pool write
 ///    row, i.e. it would break the roll-up artefact's fixtures for a reason
 ///    that is not a defect.
 /// 3. **The two windows below are triage, not a gate.** They are real
-///    permanent-loss shapes of the #3903 family, so they must NOT be
+///    permanent-loss shapes of the family, so they must NOT be
 ///    suppressed — but a per-PR gate that reddens on them would get muted, and
 ///    a muted oracle is worse than the blind spot it replaced.
 ///
@@ -1132,13 +1132,13 @@ const BLOCK_LINKS_OWNER: &str = "reindex_block_links_conn (the single-pool write
 /// writer actually implements:
 ///
 /// * **MISSING** (expected edge, no row). Sound for the shape it exists to
-///   catch — the insert-time filter dropping an edge it should have kept
-///   (#3903). It CAN also fire when the target only became linkable after the
+///   catch — the insert-time filter dropping an edge it should have kept.
+/// It CAN also fire when the target only became linkable after the
 ///   source's last reindex: the target was created later, or its `space_id`
 ///   was stamped later. #4118 closed that as an ONGOING loss — the declined
 ///   token is recorded in `block_links_unresolved` and the referrer is
 ///   re-linked when the target is next reindexed — and `backfill_block_links`
-///   (#4905) reindexed every token-bearing block once, so losses from before
+/// reindexed every token-bearing block once, so losses from before
 ///   either landed are repaired too. The arm can still fire transiently, in
 ///   the window between the target becoming linkable and the referrer's
 ///   repair draining. That is a finding to triage, not a regression signal,
@@ -1233,7 +1233,7 @@ pub async fn reconcile_block_links(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 12 — `block_tag_refs`, the INLINE tag index (#3345)
+// Artefact 12 — `block_tag_refs`, the INLINE tag index
 // ---------------------------------------------------------------------------
 
 /// Transcribed from `agaric_store::cache::TAG_REF_RE` DELIBERATELY, on the same
@@ -1389,7 +1389,7 @@ pub async fn reconcile_block_tag_refs(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 13 — `tags_cache`, the tag roll-up (#3345)
+// Artefact 13 — `tags_cache`, the tag roll-up
 // ---------------------------------------------------------------------------
 
 /// One `tags_cache` row's derived content.
@@ -1400,7 +1400,7 @@ pub struct DerivedTagRow {
     pub name: String,
     /// Distinct LIVE source blocks referencing this tag, explicitly or inline.
     pub usage_count: i64,
-    /// The tag block's own `blocks.space_id` (#5237): the name slot is
+    /// The tag block's own `blocks.space_id`: the name slot is
     /// `UNIQUE (space_id, name)`, so this is half of the dedup key.
     pub space_id: Option<String>,
 }
@@ -1443,16 +1443,15 @@ async fn dump_tags_cache(pool: &SqlitePool) -> Result<BTreeMap<String, DerivedTa
 ///     DISTINCT) of `block_tags` and `block_tag_refs`, each arm keeping only
 ///     pairs whose SOURCE block is live, in the tag's own space (#5275 —
 ///     the rows survive the block's move to another space) and not on a
-///     template page (#6659, [`fold_template_pages`]). A tag with no
+///     template page ([`fold_template_pages`]). A tag with no
 ///     usages still gets a row, via the `LEFT JOIN` + `COALESCE(…, 0)`;
-///   * duplicate names collapse (#626): `tags_cache` is `UNIQUE (space_id,
+///   * duplicate names collapse: `tags_cache` is `UNIQUE (space_id,
 ///     name)` but `blocks.content` is not, so among live tags of ONE SPACE
 ///     sharing a name only the SMALLEST `id` survives; the same name in
-///     another space is its own row (#5237). Identity is
+///     another space is its own row. Identity is
 ///     [`agaric_core::tag_norm::normalize_tag_name`] — NFC → full-Unicode
 ///     lowercase → NFC — and NOT `COLLATE NOCASE`, which folds ASCII only and
-///     split non-ASCII case-variants the sync engine had already merged
-///     (#1990).
+///     split non-ASCII case-variants the sync engine had already merged.
 ///
 /// `block_tag_refs` is read as STORED rather than re-derived from content.
 /// It is audited by Artefact 12, so each artefact checks one derivation step and
@@ -1627,7 +1626,7 @@ pub async fn reconcile_tags_cache(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 14 — `block_tag_inherited`, materialised tag inheritance (#5628)
+// Artefact 14 — `block_tag_inherited`, materialised tag inheritance
 // ---------------------------------------------------------------------------
 
 /// How many parents up a tag can reach a block. Production's walk seeds a
@@ -1641,7 +1640,7 @@ const TAG_INHERITANCE_REACH: usize = 101;
 /// hold.
 ///
 /// Transcribed from the definition on `tag_inheritance::rebuild_all` — the
-/// arbiter every incremental maintainer converges on (#3876) — and folded
+/// arbiter every incremental maintainer converges on — and folded
 /// UPWARD from each block in Rust rather than re-expressed as its recursive
 /// CTE:
 ///
@@ -1651,7 +1650,7 @@ const TAG_INHERITANCE_REACH: usize = 101;
 ///   through live blocks only — the climb stops at the first tombstone, so a
 ///   tombstoned tagger is never a source either;
 /// * the NEAREST such ancestor is `inherited_from`;
-/// * a block that holds the tag itself still inherits it from above (#3876);
+/// * a block that holds the tag itself still inherits it from above;
 /// * neither the tag block's liveness nor any `block_type` is consulted.
 ///
 /// No `visited` set, deliberately: production's `UNION ALL` recursion walks a
@@ -1773,8 +1772,8 @@ fn diff_block_tag_inherited_rows(
 /// sides hold.
 ///
 /// Kept out of [`reconcile`]: `add_tag`'s in-transaction arm leaves a stale
-/// ancestor here by design and relies on the vault-wide rebuild it enqueues
-/// (#2669). Running that rebuild as a per-op settle would also repair every
+/// ancestor here by design and relies on the vault-wide rebuild it enqueues.
+/// Running that rebuild as a per-op settle would also repair every
 /// delete and restore a generated chain drives, which is what the gate exists
 /// to audit. A whole-vault run after the app has settled is the place for it.
 fn diff_block_tag_inherited_provenance(
@@ -1797,7 +1796,7 @@ fn diff_block_tag_inherited_provenance(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 15 — SQL `blocks` against the Loro engine (#5628)
+// Artefact 15 — SQL `blocks` against the Loro engine
 // ---------------------------------------------------------------------------
 
 /// The promoted property keys the engine holds like any other key, each with
@@ -1844,7 +1843,7 @@ struct EngineView {
     /// in one of these must be in it.
     spaces: BTreeSet<String>,
     /// Keyed by attachment id: the entries the docs' nodes hold, tombstones
-    /// included (#5608).
+    /// included.
     attachments: BTreeMap<String, EngineAttachmentEntry>,
     /// Keyed `(space_id, key)`: each doc's `property_definitions` root.
     definitions: BTreeMap<(String, String), PropertyDefState>,
@@ -1965,7 +1964,7 @@ const ENGINE_LIVENESS_OWNER: &str = "a delete that reached SQL but not the engin
 /// in no doc; a tombstone is left out the way `resolve_block_space` leaves it
 /// out when routing an op. So is a block in `sync_deferred_purges`: a sync
 /// import took it out of its doc, and the next completed pull purges it, or
-/// keeps it if another space's doc claims it (#5712).
+/// keeps it if another space's doc claims it.
 fn diff_engine_membership(
     view: &EngineView,
     by_id: &BTreeMap<&str, &BaseBlock>,
@@ -2054,7 +2053,7 @@ fn sibling_places(
 }
 
 /// Every engine-owned column of every node SQL also holds, then the one
-/// liveness direction production already requires to be empty (#1257).
+/// liveness direction production already requires to be empty.
 ///
 /// `deleted_at` is not compared value for value: the register holds a delete
 /// seed on the import path but the whole cohort on the op path
@@ -2147,7 +2146,7 @@ const ENGINE_ATTACHMENT_FIELD_OWNER: &str = "the attachment writers in agaric-en
      row from the op or the engine: SQL shows one value while peers and an engine-first recovery \
      use the engine's";
 
-/// `attachments` against the engine entries the docs' nodes hold (#5608), in
+/// `attachments` against the engine entries the docs' nodes hold, in
 /// both directions: a live entry SQL has no row for, a row the engine holds
 /// deleted, and a row whose block resolves to a space with an engine that
 /// holds no entry for it. Each field the projection writes from the engine is
@@ -2265,7 +2264,7 @@ fn diff_attachment_fields(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 16 — `block_tags` and `page_aliases` against the Loro engine (#6207)
+// Artefact 16 — `block_tags` and `page_aliases` against the Loro engine
 // ---------------------------------------------------------------------------
 
 async fn dump_page_aliases(pool: &SqlitePool) -> Result<Vec<(String, String)>, AppError> {
@@ -2326,7 +2325,7 @@ fn fold_engine_block_tags(
 
 /// `page_aliases` as the held pages' alias maps make it. An alias belongs to
 /// the lowest page id that claims it, spelled as that page's map holds it,
-/// whichever device merged the claims (#5387); claims are keyed by the alias
+/// whichever device merged the claims; claims are keyed by the alias
 /// trimmed and ASCII-lowercased, the fold `COLLATE NOCASE` compares with.
 fn fold_engine_page_aliases(
     held: &BTreeMap<&str, (&str, &EngineBlock)>,
@@ -2387,7 +2386,7 @@ fn diff_engine_block_tags(
 
 /// `(page, alias)` rows against the engine's, both directions, over the held
 /// pages only. The key carries ids alone: an alias is the user's text, and the
-/// report a user files keeps keys and drops values (#609).
+/// report a user files keeps keys and drops values.
 fn diff_engine_page_aliases(
     held: &BTreeMap<&str, (&str, &EngineBlock)>,
     page_aliases: &[(String, String)],
@@ -2438,7 +2437,7 @@ fn diff_engine_tags_and_aliases(
 
 // ---------------------------------------------------------------------------
 // Artefact 18 — `block_properties` and `property_definitions` against the
-// Loro engine (#6206)
+// Loro engine
 // ---------------------------------------------------------------------------
 
 /// One `property_definitions` row: a space's own definition of a key. The
@@ -2505,7 +2504,7 @@ fn oracle_is_date(s: &str) -> bool {
             .is_ok_and(|date| date.format("%Y-%m-%d").to_string() == s)
 }
 
-/// `s` is a `datetime` property's stored form, `YYYY-MM-DDTHH:MMZ` (#6758).
+/// `s` is a `datetime` property's stored form, `YYYY-MM-DDTHH:MMZ`.
 fn oracle_is_datetime(s: &str) -> bool {
     const STORED: &str = "%Y-%m-%dT%H:%MZ";
     s.len() == 17
@@ -2710,7 +2709,7 @@ fn diff_block_property_rows(
 /// definitions (the SQL rows, as the projection types by them, and the
 /// built-ins), and each row against an engine value. The key carries ids
 /// alone: the property key and the values are the user's text, and the report
-/// a user files keeps keys and drops values (#609).
+/// a user files keeps keys and drops values.
 fn diff_engine_block_properties(
     held: &BTreeMap<&str, (&str, &EngineBlock)>,
     by_id: &BTreeMap<&str, &BaseBlock>,
@@ -2823,11 +2822,11 @@ fn diff_engine_properties(
 /// order (see [`sibling_places`]) and the four promoted property columns,
 /// plus "live in the engine, deleted in SQL", the `attachments` rows (see
 /// [`diff_engine_attachments`]), the `block_tags` and `page_aliases` rows
-/// of the blocks both sides hold (#6207), with a purged tag's id dropped (see
+/// of the blocks both sides hold, with a purged tag's id dropped (see
 /// [`fold_engine_block_tags`]) and a contested alias given to the lower page
 /// id (see [`fold_engine_page_aliases`]), the other `block_properties` rows of
 /// those blocks against the rows their values admit (see [`admissible_rows`]),
-/// and `property_definitions` against each doc's root (#6206). Not compared,
+/// and `property_definitions` against each doc's root. Not compared,
 /// because a correct vault legitimately differs: the reverse liveness
 /// direction (see [`diff_engine_columns`]).
 ///
@@ -2857,7 +2856,7 @@ pub fn reconcile_engine(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 10 — `agenda_cache`, the date roll-up (#3345)
+// Artefact 10 — `agenda_cache`, the date roll-up
 // ---------------------------------------------------------------------------
 
 /// One `block_properties` row: its six value columns, exactly one of them set
@@ -2975,7 +2974,7 @@ fn date_tag_date(content: Option<&str>) -> Option<String> {
 ///
 ///   * four upstreams, in precedence order — any `block_properties` row with a
 ///     non-NULL `value_date` (`property:<key>`) other than the lifecycle
-///     timestamps `created_at` / `completed_at` / `repeat-until` (#5074), a
+///     timestamps `created_at` / `completed_at` / `repeat-until`, a
 ///     `date/YYYY-MM-DD` tag on the block (`tag:<tag_id>`), then the promoted
 ///     `due_date` and `scheduled_date` columns;
 ///   * every arm requires the SOURCE block live, and the tag arm additionally
@@ -3157,7 +3156,7 @@ pub async fn reconcile_agenda_cache(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 11 — `projected_agenda_cache`, the recurrence horizon (#3345)
+// Artefact 11 — `projected_agenda_cache`, the recurrence horizon
 // ---------------------------------------------------------------------------
 
 /// One `projected_agenda_cache` row: `(block_id, projected_date, source)`, the
@@ -3203,7 +3202,7 @@ async fn dump_projected_agenda_cache(
 ///     `count` when `seq` is absent, and `0` when `count <= seq` — the arm that
 ///     silently stops a finished series;
 ///   * two windows: every occurrence in
-///     `[today - BACKWARD_WINDOW_DAYS, today - 1]`, uncapped (#5421), then
+///     `[today - BACKWARD_WINDOW_DAYS, today - 1]`, uncapped, then
 ///     `range_start = today` with `NaiveDate::MAX` as the end sentinel, capped
 ///     at `HORIZON_OCCURRENCES` occurrences PER SOURCE.
 ///
@@ -3376,7 +3375,7 @@ pub async fn reconcile_projected_agenda(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 7 — `block_links_unresolved`, the OBLIGATIONS index (#4229)
+// Artefact 7 — `block_links_unresolved`, the OBLIGATIONS index
 // ---------------------------------------------------------------------------
 
 /// Every `(source, target)` row of `block_links_unresolved`.
@@ -3458,7 +3457,7 @@ const BLOCK_LINKS_UNRESOLVED_OWNER: &str = "sync_unresolved_links (agaric-store'
      auditor more than its sibling does, not less";
 
 /// The MISSING arm's account of the owed target, folded into the report so a
-/// triager does not have to re-derive it by hand (#4241).
+/// triager does not have to re-derive it by hand.
 ///
 /// A LIVE target names a debt that is actively repairable right now (the
 /// #4118 case-2 timing/cross-space shape, or a genuinely lost repair): the
@@ -3490,8 +3489,7 @@ fn unresolved_target_state(by_id: &BTreeMap<&str, &BaseBlock>, target_id: &str) 
     }
 }
 
-/// Diff `block_links_unresolved` against a re-derivation from block content
-/// (#4229).
+/// Diff `block_links_unresolved` against a re-derivation from block content.
 ///
 /// # Why the satellite needs its own auditor
 ///
@@ -3629,7 +3627,7 @@ pub async fn reconcile_block_links_unresolved(
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 8 — `fts_blocks`, the full-text search index (#3345)
+// Artefact 8 — `fts_blocks`, the full-text search index
 // ---------------------------------------------------------------------------
 
 /// `blocks.block_type` for a tag block — the rows whose content is a tag NAME.
@@ -3649,8 +3647,8 @@ const TAG_BLOCK_TYPE: &str = "tag";
 ///
 /// A NULL-content block contributes no entry: an unresolvable `#[ULID]` /
 /// `[[ULID]]` / `((ULID))` token strips to the empty string on both sides. A
-/// block-ref target keeps its first line while soft-deleted, as its chip does
-/// (#6277 B3), so that map is folded before the `deleted_at` skip.
+/// block-ref target keeps its first line while soft-deleted, as its chip does,
+/// so that map is folded before the `deleted_at` skip.
 fn fold_ref_maps(blocks: &[BaseBlock]) -> agaric_store::fts::strip::RefMaps {
     let mut tag_names = std::collections::HashMap::new();
     let mut page_titles = std::collections::HashMap::new();
@@ -3699,13 +3697,13 @@ fn fold_ref_maps(blocks: &[BaseBlock]) -> agaric_store::fts::strip::RefMaps {
 /// * `strip_for_fts_with_maps` is a PURE function of `(content, tag_names,
 ///   page_titles, block_titles)`. It has no per-op-type arms, so it is not the
 ///   thing this module exists to audit; it is unit-tested in `fts/tests.rs`
-///   and fuzzed by `fuzz/fuzz_targets/fts_strip.rs` (#2945).
+///   and fuzzed by `fuzz/fuzz_targets/fts_strip.rs`.
 /// * What IS hand-maintained per op arm — and therefore what this artefact
 ///   audits — is *which blocks get reindexed and when*:
 ///   `materializer::dispatch::invalidations_for_op` decides whether an op
 ///   enqueues `UpdateFtsBlock`, `RemoveFtsBlock`, `ReindexFtsReferences`, a
 ///   full `RebuildFtsIndex`, or nothing at all. Nothing writes this index
-///   inside `apply_op_tx` — same shape as `page_link_cache` (#3296).
+///   inside `apply_op_tx` — same shape as `page_link_cache`.
 /// * A 400-line Rust transcription of markdown stripping, NFC normalisation,
 ///   reference substitution and the `FTS_MAX_INDEXED_BYTES` cap would drift
 ///   from production on its first bug fix and report the drift as a data
@@ -3714,7 +3712,7 @@ fn fold_ref_maps(blocks: &[BaseBlock]) -> agaric_store::fts::strip::RefMaps {
 /// So the claim this artefact makes is precise: **membership, freshness and
 /// row multiplicity**, not projection semantics.
 ///
-/// # A tombstoned block's row is a divergence (#4733)
+/// # A tombstoned block's row is a divergence
 ///
 /// It used to be tolerated, and counted, because production really did leave
 /// one behind: `DeleteBlock` soft-deletes the whole cohort but its dispatch
@@ -3734,11 +3732,11 @@ fn fold_ref_maps(blocks: &[BaseBlock]) -> agaric_store::fts::strip::RefMaps {
 /// a row it still has is reported.
 ///
 /// The rows earlier deletes had ALREADY stranded are swept once by migration
-/// 0118 (#4904). Nothing else reached them then: the only pass that would,
+/// 0118. Nothing else reached them then: the only pass that would,
 /// `RebuildFtsIndex`, was enqueued at boot solely when `fts_blocks` was
 /// entirely empty, which a vault carrying residue is not. Boot now also runs
 /// it while the current version of `Derivation::FtsStrip` is not recorded
-/// (`agaric-store/src/derivations.rs`, #6488).
+/// (`agaric-store/src/derivations.rs`).
 ///
 /// The reference maps ARE folded independently (see [`fold_ref_maps`]) and
 /// re-read on every call, which is what makes a stale row after a tag rename,
@@ -3781,7 +3779,7 @@ pub fn rebuild_fts_index_from_base(blocks: &[BaseBlock]) -> BTreeMap<String, Str
 /// on every path B6 drives.
 async fn read_fts_blocks(pool: &SqlitePool) -> Result<BTreeMap<String, Vec<String>>, AppError> {
     // dynamic-sql: `fts_blocks` is an FTS5 virtual table; sqlx-macros' describe
-    // SIGSEGVs on a column select over it (#4886), so this one read stays a
+    // SIGSEGVs on a column select over it, so this one read stays a
     // static literal — the only dynamic site in the module.
     let rows = sqlx::query_as::<_, (String, String)>("SELECT block_id, stripped FROM fts_blocks")
         .fetch_all(pool)
@@ -3794,7 +3792,7 @@ async fn read_fts_blocks(pool: &SqlitePool) -> Result<BTreeMap<String, Vec<Strin
 }
 
 // ---------------------------------------------------------------------------
-// Artefact 17 — the `spaces` registry (#6207)
+// Artefact 17 — the `spaces` registry
 // ---------------------------------------------------------------------------
 
 /// Every block carrying `is_space = 'true'`.
@@ -3977,7 +3975,7 @@ const SPACE_OWNER: &str = "maintain_pages_cache_counts_after_op's PreOpState::Cr
      listed in the wrong one";
 
 /// Artefact 9 — `blocks.space_id` on DERIVED rows against the owning page's
-/// own column (#3345).
+/// own column.
 fn diff_block_space_ids(blocks: &[BaseBlock], out: &mut Vec<Divergence>) {
     let expected = fold_block_space_ids(blocks);
     let stored: BTreeMap<&str, Option<&str>> = blocks
@@ -4026,7 +4024,7 @@ const PAGES_CACHE_SPACE_OWNER: &str = "the page-create INSERT in apply::pages_ca
      the Pages list filters on this column, so a stale value lists the page in a space it \
      left and hides it from the one it is in";
 
-/// The Pages sort keys on `pages_cache` (#5371), for every row, and the
+/// The Pages sort keys on `pages_cache`, for every row, and the
 /// `space_id` every sort's index leads with.
 ///
 /// `title_sort_key` must be the key of the title the row holds. The rule is
@@ -4195,8 +4193,7 @@ const PAGE_LINK_OWNER: &str = "reindex_page_link_cache_for_block (the ReindexBlo
      task is enqueued at all (#3296): the Graph view and the page-links panel \
      read page_link_cache EXCLUSIVELY, and nothing rebuilds it on read";
 
-/// Artefact 5 — `page_link_cache` against the roll-up fold, all four columns
-/// (#3296).
+/// Artefact 5 — `page_link_cache` against the roll-up fold, all four columns.
 fn diff_page_link_cache(
     expected: &BTreeMap<(String, String), PageLinkEdge>,
     actual: &BTreeMap<(String, String), PageLinkEdge>,
@@ -4248,7 +4245,7 @@ const FTS_OWNER: &str = "update_fts_for_block(_with_maps) / remove_fts_for_block
      block missing from it is a block the user cannot find";
 
 /// Artefact 8 — `fts_blocks` membership, freshness and row multiplicity
-/// (#3345; the duplicate arm is #345 / C6, see [`read_fts_blocks`]).
+/// (the duplicate arm is #345 / C6, see [`read_fts_blocks`]).
 fn diff_fts_blocks(
     expected: &BTreeMap<String, String>,
     actual: &BTreeMap<String, Vec<String>>,
@@ -4327,7 +4324,7 @@ type InheritedMaps = (
 /// [`reconcile`], also handing back the `block_tag_inherited` maps it read so
 /// [`reconcile_all`]'s provenance diff does not read and fold them again.
 /// With `app_data_dir`, a hash with no blob whose referrers' files are all
-/// absent is left out: a peer's bytes that have not landed yet (#5728).
+/// absent is left out: a peer's bytes that have not landed yet.
 async fn reconcile_keeping_inherited(
     pool: &SqlitePool,
     blocks: &[BaseBlock],
@@ -4397,7 +4394,7 @@ async fn reconcile_keeping_inherited(
 }
 
 /// Every artefact this module audits, in one sweep — the release entry point
-/// behind `commands::reconciliation::compute_reconciliation_report` (#4886).
+/// behind `commands::reconciliation::compute_reconciliation_report`.
 ///
 /// [`reconcile`] is the per-op gate the drivers assert after every generated
 /// op. The artefacts it leaves out are triaged deep checks — see
@@ -4415,7 +4412,7 @@ async fn reconcile_keeping_inherited(
 /// phantom divergence. The order is [`reconcile`]'s, then the rest in the
 /// order the header table lists them, so `first` stays deterministic.
 ///
-/// # One `blocks` dump, not one snapshot (#4901)
+/// # One `blocks` dump, not one snapshot
 ///
 /// `blocks` is read once and every artefact folds that slice, so the
 /// `blocks`-derived expectations agree with each other and the sweep does not
@@ -4467,7 +4464,7 @@ const ID_FORM_OWNER: &str = "older data: no current writer stores a lowercase id
      Restore all) looks for a row that is not there and skips it. Not rebuildable: the id is \
      the row's identity, and rewriting it is a repair someone decides on";
 
-/// #6488 — blocks whose `id`, `parent_id` or `page_id` is not in the
+/// Blocks whose `id`, `parent_id` or `page_id` is not in the
 /// uppercase form `BlockId` reads it as (invariant 8). One divergence per
 /// block, keyed by its stored id; `actual` names the columns.
 pub fn reconcile_block_id_form(blocks: &[BaseBlock]) -> Vec<Divergence> {
@@ -4496,7 +4493,7 @@ pub fn reconcile_block_id_form(blocks: &[BaseBlock]) -> Vec<Divergence> {
         .collect()
 }
 
-/// The blocks a sync import left awaiting their purge (#5712).
+/// The blocks a sync import left awaiting their purge.
 async fn dump_deferred_purges(pool: &SqlitePool) -> Result<BTreeSet<String>, AppError> {
     let rows = sqlx::query_scalar!("SELECT block_id FROM sync_deferred_purges")
         .fetch_all(pool)

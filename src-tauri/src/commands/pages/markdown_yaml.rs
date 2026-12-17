@@ -1,5 +1,5 @@
 //! Shared YAML scalar/flow emit + parse helpers for the markdown
-//! import/export round-trip (#1920).
+//! import/export round-trip.
 //!
 //! These helpers are the symmetric pair that keeps the exporter
 //! (`markdown::export_page_markdown_inner`) and the importer
@@ -124,7 +124,7 @@ fn yaml_scalar_is_plain_safe(value: &str) -> bool {
         && !value.chars().any(char::is_control)
 }
 
-/// #2715 — emit one frontmatter `key: value` line (terminated with `\n`) that
+/// Emit one frontmatter `key: value` line (terminated with `\n`) that
 /// re-imports to the byte-identical `value`. Three shapes, in agreement with
 /// the import-side `parse_frontmatter` grammar:
 ///
@@ -134,12 +134,12 @@ fn yaml_scalar_is_plain_safe(value: &str) -> bool {
 ///   literal-block lines with `\n` after stripping the uniform two-space
 ///   content indent, recovering `value` exactly. This is the shape that stops
 ///   an embedded `\n---` from breaking out of the frontmatter fence, or an
-///   embedded `\nkey: v` from injecting a spurious property (#2715).
+///   embedded `\nkey: v` from injecting a spurious property.
 /// * otherwise, unless [`yaml_scalar_is_plain_safe`] → a **double-quoted**
 ///   scalar whose `\\`, `\r` and `\n` are YAML escapes and whose quotes stay
 ///   as written. The importer takes off the outer quote pair and decodes those
 ///   three escapes, so the value round-trips for any interior, and a carriage
-///   return never reaches the buffer as a line end (#6325).
+///   return never reaches the buffer as a line end.
 /// * otherwise → verbatim `key: value`.
 ///
 /// NOTE (reconciliation): the importer's block-scalar reader auto-detects the
@@ -178,7 +178,7 @@ mod tests {
     use super::*;
     use agaric_core::text_utils::strip_yaml_quotes;
 
-    /// #1920 — the quote/unquote pair must round-trip: a value that
+    /// The quote/unquote pair must round-trip: a value that
     /// `yaml_flow_item` decides to QUOTE (because it is a special token) must
     /// be recovered exactly by `strip_yaml_quotes`. We feed the emitted item
     /// (sans the outer `[` `]`) back through the unquoter.
@@ -204,7 +204,7 @@ mod tests {
         }
     }
 
-    /// #1920 — `yaml_looks_like_special_token` happy + edge cases: numbers,
+    /// `yaml_looks_like_special_token` happy + edge cases: numbers,
     /// booleans, null/inf/nan, hex/octal are special; plain names are not.
     #[test]
     fn special_token_detection_edges() {
@@ -235,7 +235,7 @@ mod tests {
         }
     }
 
-    /// #1920 — a value containing a flow-significant char (comma) or whitespace
+    /// A value containing a flow-significant char (comma) or whitespace
     /// is double-quoted on emit and recovered by `strip_yaml_quotes` (one
     /// layer); the inner comma is preserved verbatim.
     #[test]
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(strip_yaml_quotes(&emitted), "Beta, Inc");
     }
 
-    /// #2715 — `yaml_scalar_emit` produces a shape that `parse_frontmatter`
+    /// `yaml_scalar_emit` produces a shape that `parse_frontmatter`
     /// re-imports byte-identically. Here we assert the EMITTED text (the DB
     /// round-trip is pinned in `page_cmd_tests`), plus the quote/unquote
     /// symmetry for single-line ambiguous values.
@@ -279,7 +279,7 @@ mod tests {
         assert_eq!(multi, "k: |\n  line one\n  ---\n  tail: end\n");
     }
 
-    /// #6277 F3 — a ref value's link is quoted, or YAML reads `[[Title]]` as
+    /// A ref value's link is quoted, or YAML reads `[[Title]]` as
     /// a nested flow sequence, and a raw id is written bare; the front matter
     /// reader gives each back as written.
     #[test]
@@ -297,7 +297,7 @@ mod tests {
         }
     }
 
-    /// #1920 — `yaml_flow_sequence` joins quoted/bare items with `, ` inside
+    /// `yaml_flow_sequence` joins quoted/bare items with `, ` inside
     /// `[...]`.
     #[test]
     fn yaml_flow_sequence_mixes_bare_and_quoted() {

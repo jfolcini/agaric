@@ -41,7 +41,7 @@ mod tests;
 // inner ULID from wiki-style `[[ULID]]` link tokens and block-reference
 // `((ULID))` tokens.
 //
-// A page link may carry a label (#5160 D9): `[[ULID|label]]`. The label is
+// A page link may carry a label: `[[ULID|label]]`. The label is
 // the text after the first `|`, any run holding neither `]` nor a newline;
 // `PAGE_LINK_RE` captures it as group 2 (empty when the token has none). In a
 // GFM table cell the editor escapes every pipe, so the token reads
@@ -84,7 +84,7 @@ pub static PAGE_LINK_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\[\[([0-9A-Z]{26})(?:\\?\|([^\]\n]*))?\]\]").expect("invalid page-link regex")
 });
 
-/// The label a [`PAGE_LINK_RE`] match carries, if any (#5160 D9): group 2 when
+/// The label a [`PAGE_LINK_RE`] match carries, if any: group 2 when
 /// it is non-empty.
 pub fn page_link_label<'a>(caps: &'a regex::Captures<'_>) -> Option<&'a str> {
     caps.get(2)
@@ -96,8 +96,8 @@ pub fn page_link_label<'a>(caps: &'a regex::Captures<'_>) -> Option<&'a str> {
 /// `((ULID))` block-reference token (and captures the inner ULID) but NOT the
 /// `[[ULID]]` page-link form. Used by markdown export to resolve `((ULID))`
 /// block references to a human-readable, roundtrip-safe Obsidian block-anchor
-/// wiki-link (#2963), and by the FTS strip to index one as its target's first
-/// line (#6277 B3). Kept distinct from [`ULID_LINK_RE`] (which matches both
+/// wiki-link, and by the FTS strip to index one as its target's first
+/// line. Kept distinct from [`ULID_LINK_RE`] (which matches both
 /// delimiter styles) so the exporter can rewrite block references and page
 /// links independently.
 pub static BLOCK_REF_RE: LazyLock<Regex> =
@@ -255,12 +255,12 @@ use sqlx::SqlitePool;
 #[cfg(test)]
 pub async fn rebuild_all_caches(pool: &SqlitePool) -> Result<(), AppError> {
     rebuild_page_ids(pool).await?;
-    // #533: space_id is derived from page_id, so it must rebuild after it.
+    // Space_id is derived from page_id, so it must rebuild after it.
     rebuild_space_ids(pool).await?;
     rebuild_block_tag_refs_cache(pool).await?;
     rebuild_tags_cache(pool).await?;
     rebuild_pages_cache(pool).await?;
-    // #417: production enqueues `RebuildPagesCacheCounts` separately after
+    // Production enqueues `RebuildPagesCacheCounts` separately after
     // `RebuildPagesCache`; this wrapper keeps that order.
     rebuild_pages_cache_counts(pool).await?;
     rebuild_agenda_cache(pool).await?;

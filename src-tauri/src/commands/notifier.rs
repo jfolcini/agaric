@@ -5,7 +5,7 @@
 //! (`notify-rust` directly on Linux, `tauri-plugin-notification` elsewhere).
 //! [`notify_task`] fires one notification right now; it is the dispatch
 //! path for both the Settings "send test notification" button and the
-//! desktop reminder job in [`crate::reminders`] (#4554), which owns the
+//! desktop reminder job in [`crate::reminders`], which owns the
 //! *when* and the fired ledger while this module owns only the *how*.
 //! [`get_reminder_settings`] / [`set_reminder_settings`] expose that job's
 //! device-local preferences to the Settings tab, and [`set_reminder_text`]
@@ -174,7 +174,7 @@ const REMINDER_CHANNEL_ID: &str = "reminders";
 /// Create the reminder channel. Creating one that exists changes nothing the
 /// user set, only its name, so it runs before every notification instead of
 /// tracking a first run, and a language change renames the channel at the next
-/// one. Only a device shows the result: CI has no Android emulator (#6513).
+/// one. Only a device shows the result: CI has no Android emulator.
 #[cfg(target_os = "android")]
 fn create_reminder_channel<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -246,7 +246,7 @@ const LINUX_NOTIFY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 /// call off the Tokio runtime. See [`notify_task_inner`] for why the plugin
 /// path is bypassed.
 ///
-/// #702: the dedicated-thread workaround is kept (it's what makes the
+/// The dedicated-thread workaround is kept (it's what makes the
 /// blocking `show()` independent of the surrounding async runtime), but the
 /// thread is **detached** and its result delivered over a Tokio oneshot. The
 /// receiver is awaited under [`tokio::time::timeout`], so a hung notification
@@ -273,7 +273,7 @@ async fn dispatch_linux_notification(title: String, body: Option<String>) -> Res
 /// `timeout` for its result over an async oneshot.
 ///
 /// Split from [`dispatch_linux_notification`] so the timeout / hang-guard
-/// behaviour (#702) is unit-testable without a live D-Bus daemon: a test can
+/// behaviour is unit-testable without a live D-Bus daemon: a test can
 /// pass controlled work and assert the async caller stays schedulable while it
 /// waits, without depending on a live D-Bus daemon.
 ///
@@ -439,7 +439,7 @@ mod tests {
         }
     }
 
-    /// #3266: awaiting a parked native worker must yield a single-threaded
+    /// Awaiting a parked native worker must yield a single-threaded
     /// Tokio runtime. The sibling future releases the OS worker only after one
     /// runtime turn; a synchronous receive would prevent that release, hit the
     /// five-second error path, and make this assertion fail. No elapsed-time

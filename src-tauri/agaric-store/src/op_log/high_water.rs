@@ -1,4 +1,4 @@
-//! Durable per-device op-log high-water marks (#3310, #3998).
+//! Durable per-device op-log high-water marks.
 //!
 //! ## Why this exists
 //!
@@ -15,10 +15,10 @@
 //!
 //! * [`super::prune`] (compaction) — bounded by `created_at < cutoff` and the
 //!   device's own snapshot frontier, so a vault whose newest op predates the
-//!   retention window is purged to **zero** rows (#3310). The IPC
+//!   retention window is purged to **zero** rows. The IPC
 //!   `MIN_RETENTION_DAYS` guard bounds only the window, not the outcome: a
 //!   90-day-retention vault left untouched for a quarter reaches it too.
-//! * The snapshot RESET's unbounded `DELETE FROM op_log` (#3998) — deleted
+//! * The snapshot RESET's unbounded `DELETE FROM op_log` — deleted
 //!   in #4699; the marks it recorded stay valid on a vault that went through
 //!   one.
 //!
@@ -53,7 +53,7 @@
 //! aliasing is reachable **by construction**, because its only production
 //! caller is a live paired-peer catch-up — completely untouched.
 //!
-//! ## Read failures fail CLOSED (the #2023 lesson)
+//! ## Read failures fail CLOSED (the lesson)
 //!
 //! [`next_seq_for_device`] returns the error rather than coercing a failed
 //! read to "no mark". #2023 established the same rule for the peer epoch:
@@ -312,7 +312,7 @@ pub(super) async fn capture_device_frontier(
 }
 
 // ---------------------------------------------------------------------------
-// #3310 — a corrupt mark must be LOUD
+// A corrupt mark must be LOUD
 // ---------------------------------------------------------------------------
 //
 // These live inline rather than under `op_log/tests/` because they are about

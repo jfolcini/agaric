@@ -2,7 +2,7 @@
 #![allow(clippy::cast_possible_wrap)]
 #![allow(clippy::cast_precision_loss)]
 
-//! #5712 — what the session-end sweep costs a pull.
+//! What the session-end sweep costs a pull.
 //!
 //! A pull's imports record the blocks they take out of a doc in
 //! `sync_deferred_purges`, and the session's end purges the ones no engine

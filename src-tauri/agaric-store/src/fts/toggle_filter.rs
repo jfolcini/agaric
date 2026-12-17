@@ -181,7 +181,7 @@ async fn fts_page_with_toggles(
         |row| post_filter_row(row, &re),
     )
     .await?;
-    // P4 (#346) — the post-filter regex matched against FULL content (so
+    // P4 — the post-filter regex matched against FULL content (so
     // matches / offsets beyond `snippet_len` are correct), but the MCP
     // caller still wants the shipped `content` truncated. Apply the cut in
     // Rust here (codepoint-safe, same `substr(content, 1, n)` semantics as
@@ -207,7 +207,7 @@ pub async fn search_with_toggles(
     toggles: SearchToggles,
     block_type_filter: Option<&str>,
     metadata: &MetadataPredicates,
-    // P4 (#346) — `Some(n)` truncates each result's `content` to the first
+    // P4 — `Some(n)` truncates each result's `content` to the first
     // `n` codepoints. The plain-FTS / filter-only / regex paths push the
     // `substr(b.content, 1, n)` into SQL; the toggle post-filter path keeps
     // full content for regex matching and truncates survivors afterwards
@@ -291,7 +291,7 @@ pub async fn search_with_toggles(
     .await
 }
 
-/// P4 (#346) — codepoint-safe content truncation applied in Rust for the
+/// P4 — codepoint-safe content truncation applied in Rust for the
 /// toggle post-filter path (the only `search_with_toggles` branch that must
 /// match its regex against full content before truncating output).
 ///
@@ -356,7 +356,7 @@ async fn regex_partitioned_scan(
         toggles,
         Some("page"),
         metadata,
-        // P4 (#346) — partitioned (palette) path always returns full content.
+        // P4 — partitioned (palette) path always returns full content.
         None,
     );
     let blocks_future = regex_mode_query(
@@ -371,7 +371,7 @@ async fn regex_partitioned_scan(
         toggles,
         None,
         metadata,
-        // P4 (#346) — partitioned (palette) path always returns full content.
+        // P4 — partitioned (palette) path always returns full content.
         None,
     );
     // Race the two parallel scans against the
@@ -451,7 +451,7 @@ async fn fts_partitioned_with_toggles(
             exclude_page_globs,
             metadata,
             true,
-            // P4 (#346 / #2200) — display-only path: `content` is only the
+            // P4 — display-only path: `content` is only the
             // no-snippet fallback (highlight comes from `snippet()`), so cap
             // it to the preview prefix. No post-filter runs on this path, so
             // truncation cannot drop a row.
@@ -485,7 +485,7 @@ async fn fts_partitioned_with_toggles(
     // Snippets are clobbered to `None` by the post-filter,
     // so omit the SQL `snippet()` call (skips the per-row tokenizer walk).
     //
-    // P4 (#346 / #2200) — pass `None` (FULL content), NOT the display cap.
+    // P4 — pass `None` (FULL content), NOT the display cap.
     // `apply_post_filter` below runs a literal regex against `row.content`
     // and DROPS rows with no match; a DB-side `substr(content, 1, 512)`
     // truncation would hide any match that first appears after codepoint 512
@@ -715,13 +715,13 @@ fn apply_post_filter(rows: &mut Vec<SearchBlockRow>, re: &Regex) {
     rows.retain_mut(|row| post_filter_row(row, re));
 }
 
-/// Mark the matches of a query that has a short term (#6752). FTS5's
+/// Mark the matches of a query that has a short term. FTS5's
 /// `snippet()` marks only what the trigram index matched, so such a query's
 /// rows carry offsets for every term instead, and a row they mark drops its
 /// snippet as the toggle rows do. A query without a short term is untouched.
 ///
 /// The terms are matched in the text the editor shows, as the scan and FTS5
-/// match them, and each match maps back to the raw content (#6795). A match
+/// match them, and each match maps back to the raw content. A match
 /// in a resolved name (a tag's, a link's page title, a block ref's first
 /// line) has no raw counterpart, so it marks the whole token.
 async fn highlight_short_term_rows(
@@ -920,7 +920,7 @@ async fn scan_regex_candidates(
              AND {NOT_SAVED_VIEW}",
     );
 
-    // (#348) `StructuralFilterBuilder` owns the dynamic fragment,
+    // `StructuralFilterBuilder` owns the dynamic fragment,
     // the running `?N` index, and the ordered binds atomically (no
     // separate hand-tracked bind pass to drift out of sync). This
     // builder has no fixed base params, so dynamic filters start at
@@ -943,7 +943,7 @@ async fn scan_regex_candidates(
     // one — see migration `0001_initial.sql`). Document this in
     // `docs/SEARCH.md`'s regex-mode trade-off section.
     //
-    // IX3 (#347) — EQP verified on a 6k-row seed (5k alive+content):
+    // IX3 — EQP verified on a 6k-row seed (5k alive+content):
     // this scan already runs `SCAN … USING INDEX sqlite_autoindex_blocks_1`
     // (the `id` PK) with NO temp B-tree — the PK walk satisfies
     // `ORDER BY b.id DESC` directly. A partial `idx_blocks_alive_content
@@ -958,7 +958,7 @@ async fn scan_regex_candidates(
         "\n           ORDER BY b.id DESC\n           LIMIT ?{cap_idx}"
     ));
 
-    // (#348) base query has no fixed params; the builder replays
+    // base query has no fixed params; the builder replays
     // every dynamic filter bind in declaration order, then the trailing
     // `LIMIT ?cap_idx` cap is bound last (its placeholder index was
     // reserved last via `fb.next_param()`).
@@ -1019,7 +1019,7 @@ async fn regex_mode_query(
     toggles: SearchToggles,
     block_type_filter: Option<&str>,
     metadata: &MetadataPredicates,
-    // P4 (#346) — `Some(n)` truncates each emitted row's `content` to the
+    // P4 — `Some(n)` truncates each emitted row's `content` to the
     // first `n` codepoints. The regex matches against FULL `blocks.content`
     // (so matches / offsets are correct), then the truncation is applied
     // when the output row is built — NOT pushed into the SQL `SELECT`,
@@ -1110,7 +1110,7 @@ async fn regex_mode_query(
             continue;
         }
         let offsets = byte_to_utf16_offsets(content, &byte_matches);
-        // P4 (#346) — matching is done; `into_search_row` truncates the SHIPPED
+        // P4 — matching is done; `into_search_row` truncates the SHIPPED
         // content to `snippet_len` codepoints (codepoint-safe, same as SQL
         // `substr`) and attaches the UTF-16 match offsets.
         out.push(r.into_search_row(snippet_len, offsets));
@@ -1147,7 +1147,7 @@ struct RegexScanRow {
 }
 
 impl RegexScanRow {
-    /// Map a raw scan row onto a [`SearchBlockRow`], applying the P4 (#346)
+    /// Map a raw scan row onto a [`SearchBlockRow`], applying the P4
     /// codepoint-safe `content` truncation and attaching the supplied match
     /// offsets. Shared by [`regex_mode_query`] (which passes its computed
     /// UTF-16 offsets and the caller's `snippet_len`) and [`filter_only_scan`]
@@ -1235,7 +1235,7 @@ fn apply_structural_filters(
 
     fb.add_space(prefix, inputs.scope);
 
-    // P2 (#346) — shared page-glob sub-select helper (via the builder).
+    // P2 — shared page-glob sub-select helper (via the builder).
     fb.add_page_globs_via_projection(prefix, false, inputs.include_page_globs);
     fb.add_page_globs_via_projection(prefix, true, inputs.exclude_page_globs);
 
@@ -1244,7 +1244,7 @@ fn apply_structural_filters(
     // fragment's binds in call order, so this ordering stays self-consistent.
     fb.add_metadata(inputs.metadata, "b");
 
-    // #1280 B2 — routed through `SearchProjection::compile_block_type`.
+    // Routed through `SearchProjection::compile_block_type`.
     fb.add_block_type_via_projection(prefix, inputs.block_type_filter);
 }
 
@@ -1284,14 +1284,14 @@ async fn filter_only_scan(
     metadata: &MetadataPredicates,
     after_id: Option<&str>,
     fetch_limit: i64,
-    // P4 (#346) — `Some(n)` truncates `content` at the DB via
+    // P4 — `Some(n)` truncates `content` at the DB via
     // `substr(b.content, 1, n)`. This path does NO content matching (no
     // free-text pattern), so DB-side truncation is fully equivalent to the
     // old Rust-side `.chars().take(n)` — push it down.
     snippet_len: Option<usize>,
 ) -> Result<Vec<SearchBlockRow>, AppError> {
     let content_select = super::search::content_select_expr(snippet_len);
-    // #674 — this blank-query path does NO content matching (no free-text
+    // This blank-query path does NO content matching (no free-text
     // pattern); it only applies structural filters (parent / tag / space /
     // glob / metadata / block-type). The `AND b.content IS NOT NULL` clause
     // was inherited from `regex_mode_query`, where it is required because the
@@ -1308,7 +1308,7 @@ async fn filter_only_scan(
              AND {NOT_SAVED_VIEW}",
     );
 
-    // (#348) same `StructuralFilterBuilder` as `regex_mode_query`,
+    // same `StructuralFilterBuilder` as `regex_mode_query`,
     // with the extra `after_id` keyset predicate. No fixed base params;
     // dynamic filters start at `?1`, 13-space `AND ` prefix.
     const PREFIX: &str = "\n             AND ";
@@ -1377,7 +1377,7 @@ pub(crate) async fn fts_fetch_filter_only_page(
     exclude_page_globs: &[String],
     block_type_filter: Option<&str>,
     metadata: &MetadataPredicates,
-    // P4 (#346) — propagated to the SQL `substr(b.content, 1, n)` truncation.
+    // P4 — propagated to the SQL `substr(b.content, 1, n)` truncation.
     snippet_len: Option<usize>,
 ) -> Result<PageResponse<SearchBlockRow>, AppError> {
     let effective_limit = page.limit.min(super::search::MAX_SEARCH_RESULTS);
@@ -1452,7 +1452,7 @@ pub(crate) async fn fts_fetch_filter_only_partitioned(
         metadata,
         None,
         i64::from(page_limit) + 1,
-        // P4 (#346) — partitioned (palette) path always returns full content.
+        // P4 — partitioned (palette) path always returns full content.
         None,
     )
     .await?;
@@ -1467,7 +1467,7 @@ pub(crate) async fn fts_fetch_filter_only_partitioned(
         metadata,
         None,
         i64::from(block_limit) + 1,
-        // P4 (#346) — see the pages partition above; full content here too.
+        // P4 — see the pages partition above; full content here too.
         None,
     )
     .await?;
@@ -1751,7 +1751,7 @@ mod unit_tests {
 
             /// Every offset lands on the raw content's char boundaries and
             /// covers the term, case-folded, once the markup the strip drops
-            /// is taken out (#6795).
+            /// is taken out.
             #[test]
             fn every_offset_covers_the_term_on_char_boundaries(
                 content in text(

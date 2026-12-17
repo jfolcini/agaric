@@ -6,7 +6,7 @@
 //! owning page, which is the source's own id when the source IS a page)
 //! and whose target is `target_page_id`.
 //!
-//! SQL/C9 (#345): the roll-up prefers `blocks.page_id` over
+//! SQL/C9: the roll-up prefers `blocks.page_id` over
 //! `blocks.parent_id` — `COALESCE(page_id, parent_id, id)`. `parent_id`
 //! is the *immediate* parent, so a link inside a block nested
 //! two-or-more levels under a page was mis-attributed to the intermediate
@@ -55,7 +55,7 @@
 //! one-shot backfill running the same roll-up as [`rebuild_page_link_cache`].
 //!
 //! The static-literal queries here use the compile-checked `query!` /
-//! `query_as!` macros (#235), validated against the `.sqlx` offline cache.
+//! `query_as!` macros, validated against the `.sqlx` offline cache.
 //! The dynamic chunked upserts (variable `json_each`/placeholder counts)
 //! remain runtime-checked [`sqlx::query`] via `AssertSqlSafe`, since the
 //! macros require a single string literal. The schema-existence check
@@ -119,7 +119,7 @@ const REBUILD_CHUNK: usize = MAX_SQL_PARAMS / 7;
 /// Rows can cross spaces: `reindex_block_links` filters a pair only when the
 /// source has a space at write time, and a page that later changes space
 /// keeps its `block_links`. Such a row carries a NULL `space_id`, which is
-/// what keeps it out of every space-scoped read (#5426).
+/// what keeps it out of every space-scoped read.
 pub async fn reindex_page_link_cache_for_block(
     pool: &SqlitePool,
     block_id: &str,
@@ -128,7 +128,7 @@ pub async fn reindex_page_link_cache_for_block(
     let (source_page, stale_keys) = rollup_keys_of(&mut tx, block_id).await?;
 
     // Recompute the block's CURRENT key, then every key it may have been
-    // counted under before `page_id` was stamped (#3842). Same recompute for
+    // counted under before `page_id` was stamped. Same recompute for
     // both: it is keyed on the roll-up key alone, so re-running it for a
     // stranded key both DROPS rows nothing supports any more and CORRECTS the
     // `edge_count` of rows other blocks still support.
@@ -150,9 +150,9 @@ pub async fn reindex_page_link_cache_for_block(
 /// what it saves is the repeat: N blocks of one page are N recomputes of that
 /// page through the per-block function, and one here.
 ///
-/// A stale key (#3842) that is also some block's current key is recomputed
+/// A stale key that is also some block's current key is recomputed
 /// ungated with the current keys; the rest are gated as in the per-block
-/// function (#3891).
+/// function.
 pub async fn reindex_page_link_cache_for_blocks<S: AsRef<str>>(
     pool: &SqlitePool,
     block_ids: &[S],
@@ -181,13 +181,13 @@ pub async fn reindex_page_link_cache_for_blocks<S: AsRef<str>>(
 }
 
 /// `block_id`'s current roll-up key, and the keys it may have been counted
-/// under before `page_id` was stamped (#3842).
+/// under before `page_id` was stamped.
 async fn rollup_keys_of(
     conn: &mut sqlx::SqliteConnection,
     block_id: &str,
 ) -> Result<(String, Vec<String>), AppError> {
     // Resolve the source page (the page the changed block lives on).
-    // SQL/C9 (#345): prefer `page_id` (the denormalised owning page, set
+    // SQL/C9: prefer `page_id` (the denormalised owning page, set
     // by migration 0027/0066) over `parent_id` (the immediate parent).
     // For a content block nested several levels under a page, `parent_id`
     // is the intermediate block, not the page — keying edges by it
@@ -217,7 +217,7 @@ async fn rollup_keys_of(
         .or_else(|| parent_id.clone())
         .unwrap_or_else(|| block_id.to_owned());
 
-    // #3842: the roll-up key is `COALESCE(page_id, parent_id, id)`, so a block
+    // The roll-up key is `COALESCE(page_id, parent_id, id)`, so a block
     // whose `page_id` was NULL when a previous `ReindexBlockLinks` ran had its
     // edges written under `parent_id` (or its own id). Once the deferred
     // `SetBlockPageId` stamps the real owning page the key MOVES, and the rows
@@ -237,19 +237,18 @@ async fn rollup_keys_of(
     Ok((source_page, stale_keys))
 }
 
-/// Recompute a stale key (#3842), unless no cached row is stranded under it
-/// (#3891).
+/// Recompute a stale key, unless no cached row is stranded under it.
 async fn recompute_stale_key_if_stranded(
     conn: &mut sqlx::SqliteConnection,
     stale_key: &str,
 ) -> Result<(), AppError> {
-    // #3891: the stale-key sweep is gated on a PK-prefix existence check, an
+    // The stale-key sweep is gated on a PK-prefix existence check, an
     // index seek on `page_link_cache` (`sqlite_autoindex_page_link_cache_1
     // (source_page_id=?)`) in place of a recompute run inside the caller's
     // `BEGIN IMMEDIATE`, i.e. on held write-lock time.
     //
     // Why skipping is sound. A stale key is a key this block has MOVED AWAY
-    // from, and the sweep exists (#3842) to drop the rows stranded under it.
+    // from, and the sweep exists to drop the rows stranded under it.
     // Stranding presupposes that a previous `ReindexBlockLinks` WROTE rows
     // under that key — i.e. that a `page_link_cache` row for it exists. When
     // none does, there is nothing stranded to drop and nothing to recount, so
@@ -274,7 +273,7 @@ async fn recompute_stale_key_if_stranded(
     // also the direction the reconciliation oracle can see — a missing
     // `page_link_cache` row is a covered artefact (`reconciliation_oracle`
     // artefact 5), unlike a dropped `block_links` row, which is a BASE table
-    // there and structurally invisible (#3903).
+    // there and structurally invisible.
     //
     // The CURRENT key is deliberately NOT gated: it must be able to create the
     // block's first cached row.
@@ -305,7 +304,7 @@ async fn recompute_rows_for_rollup_key(
 ) -> Result<(), AppError> {
     let touched_targets = read_touched_targets_for_rollup_key(conn, source_page).await?;
 
-    // Issue #108: collapse the per-target COUNT + UPSERT/DELETE
+    // Collapse the per-target COUNT + UPSERT/DELETE
     // loop into two statements regardless of K. The aggregate UPSERT
     // covers every touched target with a non-zero edge_count; targets
     // that no longer have any live edges don't appear in the GROUP BY
@@ -316,7 +315,7 @@ async fn recompute_rows_for_rollup_key(
     }
     let targets_json = serde_json::to_string(&touched_targets)?;
 
-    // #2070: also compute and write the denormalised predicate flags so
+    // Also compute and write the denormalised predicate flags so
     // an incremental upsert never resurrects a row with stale default
     // flags. `src_deleted` is the soft-delete state of the source PAGE
     // (`?1`), looked up once; `tgt_deleted` / `tgt_is_page` come from the
@@ -358,7 +357,7 @@ async fn recompute_rows_for_rollup_key(
     // so it cannot violate an FK, and a row that somehow exists under a
     // dangling key should be swept, not preserved.
     //
-    // #5426: `space_id` is the space both pages share (the rule the rebuilds
+    // `space_id` is the space both pages share (the rule the rebuilds
     // and migration 0122 spell as a `CASE`).
     sqlx::query!(
         "WITH desired AS ( \
@@ -440,7 +439,7 @@ async fn read_touched_targets_for_rollup_key(
     // blocks contribute zero to the count (`JOIN blocks sb ON ... AND
     // sb.deleted_at IS NULL`).
     //
-    // #5423: the roll-up `COALESCE(sb.page_id, sb.parent_id, sb.id) = ?1` is
+    // The roll-up `COALESCE(sb.page_id, sb.parent_id, sb.id) = ?1` is
     // spelled as its three cases, one branch each, because SQLite cannot use
     // an index for a COALESCE comparison: as one predicate it read the whole
     // vault (all of `block_links`, or every block once statistics exist) on
@@ -496,7 +495,7 @@ async fn read_touched_targets_for_rollup_key(
 ///
 /// - the delete/restore/purge/cross-page-move `FULL_CACHE_REBUILD_TASKS`
 ///   fan-out and the inbound-sync one,
-/// - a `space` op, which moves `space_id` on edges in both directions (#5426),
+/// - a `space` op, which moves `space_id` on edges in both directions,
 /// - boot, when the roll-up's version record is not current
 ///   (`crate::derivations`).
 ///
@@ -570,7 +569,7 @@ async fn rebuild_page_link_cache_impl(pool: &SqlitePool) -> Result<u64, AppError
     // boot, where the same abort would be an unrecoverable startup failure
     // rather than a logged background error.
     //
-    // #5426: `space_id` is the space both pages share; `sp` and `tb` are one
+    // `space_id` is the space both pages share; `sp` and `tb` are one
     // block each per group, so the `MAX` is identity.
     let rows = sqlx::query!(
         "SELECT
@@ -656,7 +655,7 @@ async fn rebuild_page_link_cache_split_impl(
     // The `MAX`/`MIN` aggregates are identity per group, present only to
     // satisfy the GROUP BY.
     //
-    // Carries the same #3894 `EXISTS` foreign-key guard as the single-pool
+    // Carries the same `EXISTS` foreign-key guard as the single-pool
     // variant — it writes the same `NOT NULL REFERENCES blocks(id)` columns,
     // so a rollup key that names no `blocks` row would raise here too. See
     // `rebuild_page_link_cache_impl` for why the source side needs it and the
@@ -725,7 +724,7 @@ async fn rebuild_page_link_cache_split_impl(
 
 #[cfg(test)]
 mod touched_targets_tests {
-    //! #5423 — the touched-targets read against the scanning form it replaced.
+    //! The touched-targets read against the scanning form it replaced.
 
     use super::*;
 

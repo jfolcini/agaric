@@ -116,7 +116,7 @@ pub async fn eval_backlink_query(
     }
 
     // 2. Compile filters (if any) into a single correlated SQL WHERE
-    //    fragment (#346 P1) instead of materialising each leaf to a Rust
+    //    fragment instead of materialising each leaf to a Rust
     //    set and intersecting in memory. Top-level filters carry AND
     //    semantics, so each compiles independently and the fragments are
     //    AND-joined. The fragment is correlated on the outer source-block
@@ -697,7 +697,7 @@ async fn property_sort_response(
 /// faster Fx hash. Callers were already on Fx-flavoured sets, so this
 /// keeps the family aligned.
 ///
-/// C9 (#345) — invariant: the `JOIN blocks p ON p.id = b.page_id` is
+/// C9 — invariant: the `JOIN blocks p ON p.id = b.page_id` is
 /// deliberately *unguarded* (no `p.block_type = 'page'`, no
 /// `p.deleted_at IS NULL`). It relies on the data invariant that a
 /// block's `page_id` always points at a live `page` row:
@@ -893,11 +893,11 @@ pub async fn list_property_keys(
     pool: &SqlitePool,
     space_id: &str,
 ) -> Result<Vec<String>, AppError> {
-    // #1424: order the `::` property-key picker by usage frequency
+    // Order the `::` property-key picker by usage frequency
     // (most-used first) so the highest-signal keys surface at the top,
     // mirroring how the tag picker ranks by usage. `key ASC` is a stable
     // tiebreaker so equal-count keys have a deterministic order.
-    // #7214: a canvas's connector keys, one per edge, are the app's, and
+    // A canvas's connector keys, one per edge, are the app's, and
     // thousands of them would push the user's keys past the cap.
     let mut rows = sqlx::query_scalar!(
         "SELECT bp.key FROM block_properties bp \
@@ -924,13 +924,13 @@ pub async fn list_property_keys(
 /// live blocks of `space_id`, usage-ranked (most-used first) with `value ASC`
 /// as a stable tiebreaker.
 ///
-/// #1425: powers the property-VALUE autocomplete — the value side of a
+/// Powers the property-VALUE autocomplete — the value side of a
 /// `prop:key=value` editor — mirroring the usage-ranked ordering shipped
 /// for keys in #1424. Only the text channel (`value_text`) is surfaced:
 /// numeric / date / ref / bool channels are typed and don't benefit from
 /// a free-text typeahead, and `value_text` is also the channel that
 /// `select`-type definitions store their option values in. A text, select or
-/// url list adds its items (#6741).
+/// url list adds its items.
 ///
 /// The same `PROPERTY_KEY_CAP` insurance applies: a single key carrying
 /// more than the cap distinct values is well beyond any realistic
@@ -947,7 +947,7 @@ pub async fn list_property_values(
     // equal-count values. `value_text IS NOT NULL` filters out rows whose
     // value lives in a non-text channel. A list adds its string items where
     // its block's space defines the key as text, select or url, or does not
-    // define it (#6741): a ref list holds block ids, as `value_ref` does, and
+    // define it: a ref list holds block ids, as `value_ref` does, and
     // is left out like it. A block counts an item once, however often its
     // list repeats it. The `CAST` is for the macro, which cannot type a
     // `json_each` column.
@@ -1135,7 +1135,7 @@ mod tests {
             .unwrap();
     }
 
-    /// #1424: the `::` property-key picker must surface the most-used key
+    /// The `::` property-key picker must surface the most-used key
     /// first and fall back to `key ASC` as a stable tiebreaker for keys
     /// with equal usage counts.
     #[tokio::test]
@@ -1169,7 +1169,7 @@ mod tests {
         );
     }
 
-    /// #7214: a canvas's connector keys, one per edge, are the app's, and so
+    /// A canvas's connector keys, one per edge, are the app's, and so
     /// many of them would push the user's keys past the picker's cap.
     #[tokio::test]
     async fn list_property_keys_leaves_out_canvas_edge_keys() {
@@ -1194,7 +1194,7 @@ mod tests {
         assert_eq!(keys, ["alpha", "status", "zeta"]);
     }
 
-    /// #1424: empty vault yields no property keys.
+    /// Empty vault yields no property keys.
     #[tokio::test]
     async fn list_property_keys_empty() {
         let (pool, _dir) = test_pool().await;
@@ -1247,7 +1247,7 @@ mod tests {
             .unwrap();
     }
 
-    /// #1425: the property-VALUE picker must surface the most-used value
+    /// The property-VALUE picker must surface the most-used value
     /// first and fall back to `value ASC` as a stable tiebreaker for
     /// values with equal usage counts, scoped to the requested key.
     #[tokio::test]
@@ -1282,7 +1282,7 @@ mod tests {
         );
     }
 
-    /// #1425: values are scoped to the requested key — a different key's
+    /// Values are scoped to the requested key — a different key's
     /// values must not leak in.
     #[tokio::test]
     async fn list_property_values_scoped_to_key() {
@@ -1309,7 +1309,7 @@ mod tests {
         assert_eq!(category_values, vec!["work".to_string()]);
     }
 
-    /// #6741: the picker offers the string items of a list whose key its
+    /// The picker offers the string items of a list whose key its
     /// space defines as text, select or url, or does not define, counted with
     /// the scalar values, an item a list repeats once; a ref list's items are
     /// block ids, so it offers none, as it offers no `value_ref`.
@@ -1409,7 +1409,7 @@ mod tests {
         );
     }
 
-    /// #1425: a key with no recorded values (or an unknown key) yields an
+    /// A key with no recorded values (or an unknown key) yields an
     /// empty list rather than an error.
     #[tokio::test]
     async fn list_property_values_empty() {

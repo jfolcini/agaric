@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// #2722 / #5387 — make the page's aliases `aliases` through
+/// Make the page's aliases `aliases` through
 /// `RemovePageAlias` / `AddPageAlias` ops in the caller's transaction. An alias
 /// another page holds stays off the page, with a warning rather than silently.
 pub(super) async fn apply_frontmatter_aliases<S: AsRef<str>>(
@@ -44,10 +44,10 @@ async fn import_frontmatter_aliases(
     apply_frontmatter_aliases(tx, materializer, device_id, page_id, &aliases, warnings).await
 }
 
-/// #1432 — apply the leading YAML frontmatter as page-level properties. Returns
+/// Apply the leading YAML frontmatter as page-level properties. Returns
 /// the (possibly moved-through) transaction.
 ///
-/// A key names the reserved key or definition it folds to (#5160 D13), and a
+/// A key names the reserved key or definition it folds to, and a
 /// value its definition refuses is skipped with a warning naming it (D11):
 /// front matter has no block to keep it in as text.
 pub(super) async fn apply_frontmatter_properties(
@@ -61,7 +61,7 @@ pub(super) async fn apply_frontmatter_properties(
     let page_id = ctx.page_id.clone();
     let lines = &mut ctx.lines;
     let warnings = &mut ctx.warnings;
-    // #1432 — apply the leading YAML frontmatter as PAGE-level properties,
+    // Apply the leading YAML frontmatter as PAGE-level properties,
     // closing the export↔import asymmetry: `export_page_markdown_inner`
     // already emits page properties as frontmatter, but the importer used to
     // discard them. The parser (`import::parse_markdown_file` or
@@ -73,7 +73,7 @@ pub(super) async fn apply_frontmatter_properties(
     // before the block loop opens any new chunk, so they share the page's
     // atomic write.
     for (key, value) in &frontmatter_values(parse_output) {
-        // #2722 — `aliases` and `tags` are SEMANTIC frontmatter keys the
+        // `aliases` and `tags` are SEMANTIC frontmatter keys the
         // exporter emits from the `page_aliases` table and `block_tags`
         // associations (NOT from `block_properties`). The pre-#2722 importer
         // had no special-casing, so it stamped them as inert TEXT properties
@@ -93,7 +93,7 @@ pub(super) async fn apply_frontmatter_properties(
         }
         if is_attachments_key(key) {
             // The page's own files, which `insert_blocks` queues for the
-            // post-commit ingest (#6277 G3).
+            // post-commit ingest.
             continue;
         }
         if key.as_str() == "tags" {
@@ -106,15 +106,15 @@ pub(super) async fn apply_frontmatter_properties(
             .frontmatter_list_items
             .contains_key(key.as_str());
         let key = lines.canonical_key(key);
-        // #6741 — a YAML list is a list value, item for item, under any key
+        // A YAML list is a list value, item for item, under any key
         // but one that holds a single value, which takes its items joined.
         if is_list {
             lines.note_list(HeldBy::FrontMatter, key.clone(), value.clone());
         }
-        // #1921 (B1) — the declaration read once for the whole import. A key
+        // The declaration read once for the whole import. A key
         // with no `property_definitions` row stays undeclared (`None`). A ref
         // value reads as a `key::` line's does: a live block id of the space,
-        // or `[[Title]]` or a title by the link rule (#6277 F3).
+        // or `[[Title]]` or a title by the link rule.
         let declaration = lines.declaration(&key);
         let args = match lines.read(HeldBy::FrontMatter, &key, value) {
             Ok(args) => args,
@@ -145,7 +145,7 @@ pub(super) async fn apply_frontmatter_properties(
 }
 
 /// The front matter's `(key, value)` pairs, a YAML list's value its items'
-/// text ([`import::write_property_list`], #6741), which reads back as exactly
+/// text ([`import::write_property_list`]), which reads back as exactly
 /// those items where the comma-joined `frontmatter` value would split an item
 /// holding a comma.
 pub(super) fn frontmatter_values(parse_output: &import::ParseOutput) -> Vec<(String, String)> {
@@ -163,7 +163,7 @@ pub(super) fn frontmatter_values(parse_output: &import::ParseOutput) -> Vec<(Str
 
 /// The individual items of a frontmatter list value.
 ///
-/// #2829 — the comma-joined scalar in `frontmatter` is lossy for an item that
+/// The comma-joined scalar in `frontmatter` is lossy for an item that
 /// itself contains a literal comma, so the REAL parsed item boundaries from
 /// `frontmatter_list_items` win whenever the key arrived as a genuine YAML
 /// sequence; a plain unbracketed scalar (no boundary info available) falls back
@@ -184,7 +184,7 @@ pub(super) fn frontmatter_items<'a>(
     }
 }
 
-/// #2722 — write the real page→tag association via the shared tag-apply helper
+/// Write the real page→tag association via the shared tag-apply helper
 /// (op-log `AddTag` + engine projection), queueing the op for post-commit
 /// dispatch. An association that already exists is an idempotent no-op
 /// (`Ok(None)`). A cross-space rejection is impossible here (page and tag share
@@ -262,7 +262,7 @@ async fn resolve_or_create_frontmatter_tag(
         tag_name.clone(),
         None,
         None,
-        // #2849 PR2: server-generated id.
+        // Server-generated id.
         None,
     )
     .await
@@ -295,7 +295,7 @@ async fn resolve_or_create_frontmatter_tag(
     }
 }
 
-/// #2722 — apply page-level frontmatter `tags:` as real `block_tags`
+/// Apply page-level frontmatter `tags:` as real `block_tags`
 /// associations, reusing the inline-tag pre-pass state. Returns the transaction.
 pub(super) async fn apply_frontmatter_tags(
     ctx: &mut ImportCtx<'_>,
@@ -307,7 +307,7 @@ pub(super) async fn apply_frontmatter_tags(
     let materializer = ctx.materializer;
     let device_id = ctx.device_id;
     let page_id = ctx.page_id.clone();
-    // #2722 — apply page-level frontmatter `tags:` as REAL `block_tags`
+    // Apply page-level frontmatter `tags:` as REAL `block_tags`
     // associations on the imported page, instead of the inert text property the
     // pre-#2722 importer stamped (which silently disabled tag filtering on
     // re-import). The historical blocker cited in #1924/#1950 was #1917 (typed

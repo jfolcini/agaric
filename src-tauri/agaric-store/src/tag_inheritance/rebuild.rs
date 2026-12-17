@@ -19,8 +19,8 @@ use agaric_core::error::AppError;
 /// # The definition of `block_tag_inherited`
 ///
 /// This function is the canonical statement of what the table contains, and
-/// every incremental maintainer in `super::incremental` must converge on it
-/// (#3876). A row `(block_id, tag_id, inherited_from)` exists iff:
+/// every incremental maintainer in `super::incremental` must converge on it.
+/// A row `(block_id, tag_id, inherited_from)` exists iff:
 ///
 /// * some STRICT ancestor of `block_id` holds `tag_id` directly in
 ///   `block_tags`, reached through a chain of live (`deleted_at IS NULL`)
@@ -31,13 +31,13 @@ use agaric_core::error::AppError;
 /// Notably the relation does NOT depend on whether `block_id` ALSO holds
 /// `tag_id` directly: a block that is tagged `#t` and sits under an ancestor
 /// tagged `#t` appears in BOTH `block_tags` and `block_tag_inherited`
-/// (#3876; migration 0021's backfill has always done this). Consumers wanting
+/// (migration 0021's backfill has always done this). Consumers wanting
 /// "inherited but not direct" subtract — `useBlockTags` does exactly that, and
 /// [`crate::tag_query::list_inherited_tags_for_block`] documents the overlap.
 /// No consumer counts the two tables additively: every read is a `UNION` or an
 /// `EXISTS`, so the overlap cannot double-count.
 pub async fn rebuild_all(pool: &SqlitePool) -> Result<(), AppError> {
-    // #117: BEGIN IMMEDIATE takes the writer lock up front, so concurrent
+    // BEGIN IMMEDIATE takes the writer lock up front, so concurrent
     // `apply_op_tag_inheritance` calls serialise behind the DELETE +
     // recompute: an incremental update lands wholly before or wholly after
     // it. `begin_immediate_logged` adds the slow-acquire log.

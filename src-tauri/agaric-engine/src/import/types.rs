@@ -11,11 +11,11 @@ pub struct ParsedBlock {
     /// The block's `key:: value` lines and the properties its markers stand
     /// for: `listStyle`, `todo_state` (a checkbox on every surface; a task
     /// keyword on import), the Tasks fields a checkbox task's line ends
-    /// with on every surface (#6277 D2), and on import `priority` as an Org
+    /// with on every surface, and on import `priority` as an Org
     /// letter (`A`–`C`) and the `scheduled_date` / `due_date` / `repeat` of a
     /// planning line. Later entries win.
     pub properties: Vec<(String, String)>,
-    /// #1924 — `true` when the block's source line(s) fell inside a fenced
+    /// `true` when the block's source line(s) fell inside a fenced
     /// ```` ``` ```` code region. Set MINIMALLY: the parser does not change
     /// how blocks are split, it only flags blocks born inside a fence so the
     /// inline-tag pre-pass (`collect_inbound_tag_names` / `rewrite_inbound_tags`
@@ -26,7 +26,7 @@ pub struct ParsedBlock {
     /// separate work; this flag is the smallest hook the tag-safety acceptance
     /// test needs.
     pub is_code: bool,
-    /// #2510 — the raw Obsidian block-anchor id (WITHOUT the leading `^`)
+    /// The raw Obsidian block-anchor id (WITHOUT the leading `^`)
     /// when this block's assembled content ended in a trailing `^block-id`
     /// marker, stripped out of `content` by the post-parse pass
     /// `extract_block_anchors` (private, so not linked). `None` for the
@@ -38,8 +38,8 @@ pub struct ParsedBlock {
     /// page (#1282's fallback).
     pub block_anchor: Option<String>,
     /// The line the block starts on, counting from 1, in text read as a
-    /// source buffer is (the buffer, a paste), so a refused save can name it
-    /// (#5160 X3). `None` otherwise: an import, an HTML paste.
+    /// source buffer is (the buffer, a paste), so a refused save can name it.
+    /// `None` otherwise: an import, an HTML paste.
     pub line: Option<usize>,
 }
 
@@ -100,21 +100,21 @@ pub struct ImportAnchor {
 #[derive(Debug, Clone)]
 pub struct ParseOutput {
     pub blocks: Vec<ParsedBlock>,
-    /// Page-level properties parsed from a leading YAML frontmatter block
-    /// (#1432). These are the scalar `key: value` pairs Agaric's own
+    /// Page-level properties parsed from a leading YAML frontmatter block.
+    /// These are the scalar `key: value` pairs Agaric's own
     /// markdown export emits between the leading `---` fences, ready to be
     /// stamped onto the imported page block as page properties (mirroring
     /// the export → import round-trip). Internal/reserved keys
     /// (see `FRONTMATTER_RESERVED_KEYS`) are filtered out here so they are
     /// never re-imported. Logseq's page properties, the `key:: value` lines
-    /// before the first block (#5160 P3), join them. Empty when the file has
+    /// before the first block, join them. Empty when the file has
     /// neither.
     pub frontmatter: Vec<(String, String)>,
     /// For frontmatter keys whose value arrived as a genuine multi-item YAML
     /// sequence — an inline flow sequence (`key: [a, "b, c"]`) or a
     /// block-style sequence (`key:` / `- item` lines) — the exact parsed
     /// items, in order, BEFORE they are comma-joined into the `frontmatter`
-    /// scalar above (#2829). `frontmatter`'s joined form is lossy when an
+    /// scalar above. `frontmatter`'s joined form is lossy when an
     /// item itself contains a literal comma (`["Beta, Inc"]` and `["a",
     /// "b"]` both join to `"Beta, Inc, a, b"`-shaped strings that a naive
     /// re-split on every comma cannot tell apart); consumers that need exact
@@ -123,14 +123,14 @@ pub struct ParseOutput {
     /// no entry here either has no frontmatter value or arrived as a plain
     /// (non-sequence) scalar.
     pub frontmatter_list_items: std::collections::HashMap<String, Vec<String>>,
-    /// Read for a source buffer only (#5160 S8): the buffer line, counted
+    /// Read for a source buffer only: the buffer line, counted
     /// from 1, each `frontmatter` key was read from.
     pub frontmatter_lines: std::collections::HashMap<String, usize>,
     /// Read for a source buffer only: its first front matter line no page
     /// property is read from, and why, which a save refuses.
     pub frontmatter_refusal: Option<(usize, String)>,
-    /// The indices of the blocks a Logseq `collapsed:: true` line folds
-    /// (#5160 D14). Collapse is a per-device layout rather than a property,
+    /// The indices of the blocks a Logseq `collapsed:: true` line folds.
+    /// Collapse is a per-device layout rather than a property,
     /// so the import hands them to the frontend.
     pub collapsed: Vec<usize>,
     pub warnings: Vec<String>,

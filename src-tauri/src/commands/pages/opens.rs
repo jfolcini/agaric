@@ -1,4 +1,4 @@
-//! `record_page_open` — the Pages view's "Last opened" key (#5371).
+//! `record_page_open` — the Pages view's "Last opened" key.
 //!
 //! `page_opens` is device-local, like `block_drafts`: no op is appended and
 //! the engine never sees it, so nothing syncs or exports it.

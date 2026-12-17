@@ -1,4 +1,4 @@
-//! Boot driver for [`agaric_engine::empty_blocks`] (#4729 part 2).
+//! Boot driver for [`agaric_engine::empty_blocks`].
 //!
 //! Runs once per boot, after `bootstrap_spaces`, in a `CommandTx` of its own,
 //! and never fails boot. The sweep deletes real (if empty) user data and is
@@ -9,7 +9,7 @@
 //!
 //! Each delete gets the content-narrowed lifecycle cache rebuild
 //! `commands::blocks::crud::delete_block_inner` dispatches after its commit.
-//! The engine rollback is armed (#2604) so a tx abort part-way through a
+//! The engine rollback is armed so a tx abort part-way through a
 //! batch rewinds the in-place engine applies along with the SQL.
 
 use sqlx::SqlitePool;

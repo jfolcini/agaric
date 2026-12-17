@@ -16,7 +16,7 @@ use tokio::runtime::Runtime;
 async fn seed_op_log(pool: &sqlx::SqlitePool, count: usize) {
     for i in 0..count {
         // `op_log.created_at` is INTEGER-NOT-NULL epoch-ms since migration 0079
-        // (#109 Phase 2) with no default, so it must be supplied. A monotonic
+        // with no default, so it must be supplied. A monotonic
         // base + seq keeps ordering stable; `1736942400000` =
         // 2025-01-15T12:00:00Z.
         sqlx::query(

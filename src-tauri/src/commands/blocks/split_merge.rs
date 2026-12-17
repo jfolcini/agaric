@@ -1,5 +1,5 @@
 //! Enter inside a block's text and a merge into the block above, each as one
-//! transaction of the ops the single commands append (#6531).
+//! transaction of the ops the single commands append.
 
 use agaric_engine::block_ops::create_block_in_tx;
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,7 @@ pub struct MergeResponse {
 /// next sibling, in one transaction.
 ///
 /// The create comes first: a `[[link]]` into another space that sits after the
-/// caret is accepted only while a live block of the page still holds it (#5272).
+/// caret is accepted only while a live block of the page still holds it.
 ///
 /// # Errors
 ///
@@ -111,7 +111,7 @@ pub async fn split_block_inner(
 /// children of `block_id` move under it after its own, and `block_id` is
 /// deleted, in one transaction.
 ///
-/// The edit precedes the delete for the #5272 reason [`split_block_inner`]
+/// The edit precedes the delete for the reason [`split_block_inner`]
 /// gives; the moves precede it so the delete's cascade takes the block alone.
 ///
 /// # Errors

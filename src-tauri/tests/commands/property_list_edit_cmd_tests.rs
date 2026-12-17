@@ -1,4 +1,4 @@
-//! #6741 — defining and editing a list: a type change to and from a list, the
+//! Defining and editing a list: a type change to and from a list, the
 //! list shape in the don't-fit rules, a list as one line of text in Duplicate
 //! and Edit as Markdown, and a key rename or merge carrying one.
 

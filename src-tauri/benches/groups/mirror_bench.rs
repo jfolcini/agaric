@@ -1,7 +1,7 @@
 // Bench helpers cast small loop indices between usize/i64 freely.
 #![allow(clippy::cast_possible_wrap)]
 
-//! Criterion benchmarks for the Markdown mirror (#5363), the task that writes
+//! Criterion benchmarks for the Markdown mirror, the task that writes
 //! every page to a folder and reads back edits made there:
 //!   - `mirror_dirty_tick` — a tick writing N pages a sync named
 //!   - `mirror_large_page_tick` — a tick writing one page of 2K blocks, the

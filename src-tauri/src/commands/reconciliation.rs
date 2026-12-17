@@ -1,4 +1,4 @@
-//! Reconciliation-oracle command (#4886).
+//! Reconciliation-oracle command.
 //!
 //! Points `crate::reconciliation_oracle` — the from-base rebuild of every
 //! derived artefact, diffed against the incrementally-maintained state — at
@@ -21,7 +21,7 @@
 //! attachment's `fs_path`. A row VALUE is the user's content while a row KEY
 //! is an opaque ULID, hash or date the maintainer cannot resolve without the
 //! vault, and the frontend embeds the copied report verbatim in a prefilled
-//! PUBLIC GitHub issue body (#609, #4854). So each artefact reports its name,
+//! PUBLIC GitHub issue body. So each artefact reports its name,
 //! how many rows diverged, and a bounded sample of keys — enough to say "17
 //! rows of `pages_cache.child_block_count` disagree, starting with these",
 //! which is a bug report — and the copied text carries nothing else.
@@ -29,7 +29,7 @@
 //! The one value the report does carry is [`ReconciliationReport::samples`]:
 //! one truncated expected-versus-actual pair per artefact, for the screen
 //! alone, so the user can see what is wrong before they decide to rebuild or
-//! report it (#6488). The copy and the bug report leave it out.
+//! report it. The copy and the bug report leave it out.
 
 use std::collections::BTreeMap;
 
@@ -185,8 +185,8 @@ pub async fn compute_reconciliation_report_inner(
     })
 }
 
-/// [`compute_reconciliation_report_inner`] once the materializer has settled
-/// (#6488): an op still in the foreground queue, a background reindex not yet
+/// [`compute_reconciliation_report_inner`] once the materializer has settled:
+/// an op still in the foreground queue, a background reindex not yet
 /// run or shed by a full queue, or an inbound-sync rebuild waiting out its
 /// debounce leaves a cache behind its base tables for a moment, and reporting
 /// that moment names a divergence a second run would not reproduce.
@@ -227,7 +227,7 @@ pub async fn compute_reconciliation_report(
 }
 
 /// Rebuild every derived cache from the base tables, then report what still
-/// disagrees (#6488). What it rebuilds is every artefact the report lists
+/// disagrees. What it rebuilds is every artefact the report lists
 /// outside `engine.*`: those are caches, and a rebuild loses nothing the base
 /// tables do not still hold. It never touches `blocks` against the engine,
 /// which no rebuild can repair. The user copies the report first, so the
@@ -388,7 +388,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #6488 — an inbound-sync rebuild still waiting out its debounce is work
+    /// An inbound-sync rebuild still waiting out its debounce is work
     /// in flight, not a divergence: the report waits for it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_pending_inbound_rebuild_lands_before_the_report_6488() {
@@ -451,7 +451,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5371 — the Pages sort keys: a title key that is not the key of the
+    /// The Pages sort keys: a title key that is not the key of the
     /// cached title, and a last edit below the newest op on the page, each
     /// report as their own artefact.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -490,7 +490,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5371 — a cache row whose space is not its page's reports as its own
+    /// A cache row whose space is not its page's reports as its own
     /// artefact: the Pages list would show the page in the wrong space.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_cache_row_in_the_wrong_space_is_reported_5371() {
@@ -567,7 +567,7 @@ mod tests {
         (pool, dir, mat, ids)
     }
 
-    /// #5628 — `blocks` against the Loro engine on a vault the command path
+    /// `blocks` against the Loro engine on a vault the command path
     /// built: it agrees as built, then each engine-owned column written behind
     /// the engine's back reports as its own artefact, on its own block, and so
     /// does a row on either side only.
@@ -659,7 +659,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5728: a peer's attachment row lands before its bytes, and has no blob
+    /// A peer's attachment row lands before its bytes, and has no blob
     /// until they do. With the attachments directory to look in, the report
     /// leaves out a hash whose file is absent, and still names one whose file
     /// is on disk with no blob.
@@ -708,7 +708,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5608 — `attachments` against the engine on a vault the commands built:
+    /// `attachments` against the engine on a vault the commands built:
     /// it agrees as built, then a row deleted, a row written and a row edited
     /// behind the engine, and an entry deleted in the engine alone, each report
     /// on their own attachment. A row repointed at other bytes' path with no
@@ -853,7 +853,7 @@ mod tests {
         );
     }
 
-    /// #6488 — the screen's sample: the first divergence of each artefact,
+    /// The screen's sample: the first divergence of each artefact,
     /// each side cut to `SAMPLE_CHARS` characters on a character boundary.
     #[test]
     fn each_artefact_samples_its_first_divergence_cut_to_length_6488() {
@@ -890,7 +890,7 @@ mod tests {
         assert_eq!(samples[1].actual, "short", "a short side is whole");
     }
 
-    /// #6488 — a block a sync import left awaiting its purge is expected to be
+    /// A block a sync import left awaiting its purge is expected to be
     /// out of its doc, so the membership check does not report it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_block_awaiting_its_purge_is_not_missing_from_the_engine_6488() {
@@ -937,7 +937,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #6488 — Rebuild rewrites every stale cache and returns the report it
+    /// Rebuild rewrites every stale cache and returns the report it
     /// leaves: a count, a search row, a title key and a last edit, each
     /// written stale.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -951,7 +951,7 @@ mod tests {
         .await
         .expect("corrupt the page row");
         // dynamic-sql: `fts_blocks` is an FTS5 virtual table, which
-        // sqlx-macros' describe cannot read (#4886).
+        // sqlx-macros' describe cannot read.
         sqlx::query("UPDATE fts_blocks SET stripped = 'an older strip' WHERE block_id != ?")
             .bind(&page_id)
             .execute(&pool)
@@ -982,7 +982,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #6488 — a block stored under a lowercase id, or naming a lowercase
+    /// A block stored under a lowercase id, or naming a lowercase
     /// parent, is reported under its own artefact, by its stored id.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_block_id_in_a_non_standard_form_is_reported_6488() {

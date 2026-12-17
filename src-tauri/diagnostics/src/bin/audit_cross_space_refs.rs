@@ -1,6 +1,5 @@
 // Test bodies are exempt from the 70-code-line ceiling; production functions
-// over it carry `#[expect]` so the marker expires when the function is split
-// (#4639).
+// over it carry `#[expect]` so the marker expires when the function is split.
 #![cfg_attr(test, allow(clippy::too_many_lines))]
 //! `audit_cross_space_refs` — Phase 0 read-only diagnostic.
 //!
@@ -17,7 +16,7 @@
 //!   that cross a space boundary.
 //! * **A4** — Inline `[[ULID]]` / `((ULID))` / `#[ULID]` tokens in
 //!   `blocks.content` whose target resolves to a different space.
-//! * **A5** (#436) — ref-type `block_properties` rows (`value_ref`, e.g.
+//! * **A5** — ref-type `block_properties` rows (`value_ref`, e.g.
 //!   `linked_page`) whose target block resolves to a different space than
 //!   the source block. Unlike A1/A3 (link/tag-ref caches), ref properties
 //!   land in the source-of-truth `block_properties` table with NO write-time
@@ -172,7 +171,7 @@ pub(crate) struct AuditReport {
     pub a2: CategoryReport,
     pub a3: CategoryReport,
     pub a4: CategoryReport,
-    /// #436 — cross-space ref-type `block_properties` (`value_ref`).
+    /// Cross-space ref-type `block_properties` (`value_ref`).
     pub a5: CategoryReport,
 }
 
@@ -223,7 +222,7 @@ async fn audit_a1(
     limit: usize,
     names: &FxHashMap<String, String>,
 ) -> Result<CategoryReport, sqlx::Error> {
-    // P8 (#346): a CTE computes each row's source/target space ONCE; the
+    // P8: a CTE computes each row's source/target space ONCE; the
     // outer query filters on the aliases (was 4 correlated subqueries/row —
     // 2 in SELECT, 2 in WHERE — recomputing the same value twice each).
     let rows = sqlx::query!(
@@ -265,7 +264,7 @@ async fn audit_a2(
     limit: usize,
     names: &FxHashMap<String, String>,
 ) -> Result<CategoryReport, sqlx::Error> {
-    // P8 (#346): CTE computes source/target space once per row (see audit_a1).
+    // P8: CTE computes source/target space once per row (see audit_a1).
     let rows = sqlx::query!(
         r#"WITH cs AS (
               SELECT bt.block_id AS block_id, bt.tag_id AS tag_id,
@@ -305,7 +304,7 @@ async fn audit_a3(
     limit: usize,
     names: &FxHashMap<String, String>,
 ) -> Result<CategoryReport, sqlx::Error> {
-    // P8 (#346): CTE computes source/target space once per row (see audit_a1).
+    // P8: CTE computes source/target space once per row (see audit_a1).
     let rows = sqlx::query!(
         r#"WITH cs AS (
               SELECT btr.source_id AS source_id, btr.tag_id AS tag_id,
@@ -429,7 +428,7 @@ async fn audit_a4(
     Ok(CategoryReport { count, examples })
 }
 
-/// A5 (#436) — cross-space ref-type `block_properties` rows. A `value_ref`
+/// A5 — cross-space ref-type `block_properties` rows. A `value_ref`
 /// property (e.g. `linked_page`) whose target block resolves to a different
 /// *assigned* space than the source block. The `space` key is exempt (it is
 /// how pages move between spaces — matches
@@ -882,7 +881,7 @@ mod tests {
         assert_eq!(report.a5.count, 0);
     }
 
-    /// #436 — A5 flags a cross-space ref-type property, tolerates an
+    /// A5 flags a cross-space ref-type property, tolerates an
     /// orphan-target ref, and exempts the `space` key (matching
     /// `validate_ref_property_cross_space`).
     #[tokio::test]
@@ -915,7 +914,7 @@ mod tests {
         const ORPHAN: &str = "01ORPHANTARGET0000000000Z1";
         insert_content_block(&pool, ORPHAN, ORPHAN, "orphan").await;
         set_ref("project", BLOCK_WORK, ORPHAN).await;
-        // Phase 2 (#533): `block_properties(key='space')` rows no longer exist
+        // Phase 2: `block_properties(key='space')` rows no longer exist
         // (space lives in `blocks.space_id`), so the former `space`-key
         // exemption case is unrepresentable and has been dropped. The audit
         // still guards `bp.key <> 'space'` defensively.
@@ -947,7 +946,7 @@ mod tests {
         insert_content_block(&pool, BLOCK_WORK, PAGE_WORK, "target body").await;
         insert_tag(&pool, TAG_GLOBAL, "shared", Some(WORK)).await;
         // Source in Personal embeds tokens pointing at Work-space targets,
-        // one of them a labelled link (#5160 D9).
+        // one of them a labelled link.
         let content = format!(
             "see [[{BLOCK_WORK}]] and (({BLOCK_WORK})) plus #[{TAG_GLOBAL}] or [[{BLOCK_WORK}|it]]"
         );

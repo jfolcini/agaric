@@ -1,4 +1,4 @@
-//! The collision pass across two devices (#6278 I3).
+//! The collision pass across two devices.
 //!
 //! Each device is a pool, a `Materializer` with its own `LoroState`, and the
 //! app's own commands; a sync ships one space's doc the way the catch-up does.
@@ -418,7 +418,7 @@ async fn the_rename_takes_the_first_name_no_page_holds() {
     pair.shutdown();
 }
 
-/// #6755 — two devices each start their tag's page, and the tie's later page
+/// Two devices each start their tag's page, and the tie's later page
 /// takes its suffix under `Tag/`, which no user's rename may write.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_tie_under_the_tag_path_is_renamed_as_any_other() {

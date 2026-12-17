@@ -1,4 +1,4 @@
-//! Ingest of frontend-produced spans into the local trace sink (#2110, M3b).
+//! Ingest of frontend-produced spans into the local trace sink (M3b).
 //!
 //! The frontend tracer produces W3C/OTLP-shaped interaction spans and
 //! ships them to the backend over a single Tauri command
@@ -65,7 +65,7 @@ const MAX_ATTRS_PER_SPAN: usize = 64;
 /// Per-field byte ceiling for every frontend-supplied span string field
 /// (`name`, ids, `status`, and each attribute `key`/`value`).
 ///
-/// #2275 — [`MAX_SPANS_PER_CALL`] and [`MAX_ATTRS_PER_SPAN`] bound how MANY
+/// [`MAX_SPANS_PER_CALL`] and [`MAX_ATTRS_PER_SPAN`] bound how MANY
 /// fields a call writes, but not how LONG any single field is; without a
 /// per-field cap one span could write an effectively unbounded line (`name` and
 /// each attr value pass verbatim through [`sanitize_inline`], which only escapes
@@ -158,7 +158,7 @@ impl FrontendSpanIngestor {
         let take = spans.len().min(MAX_SPANS_PER_CALL);
         // Build the full buffer outside the lock, then write under it (one
         // atomic write per call), mirroring the backend exporter. Each span is
-        // appended directly into `buf` (#2282) — no per-span `String` is
+        // appended directly into `buf` — no per-span `String` is
         // allocated just to be copied in and dropped.
         let mut buf = String::with_capacity(take * 128);
         for span in &spans[..take] {
@@ -170,7 +170,7 @@ impl FrontendSpanIngestor {
 
 /// Serialize one frontend span as a single line, appended directly to `out`.
 ///
-/// #2282 — writes INTO the caller's buffer instead of allocating a fresh
+/// Writes INTO the caller's buffer instead of allocating a fresh
 /// `String` per span just to be copied in and dropped (the ingest loop builds
 /// one buffer for the whole batch). The small `parent` / `status` `sanitize_-`
 /// `inline` allocations remain — they are the sanitizer's owned results.
@@ -190,7 +190,7 @@ fn write_frontend_span(out: &mut String, span: &FrontendSpan) {
 
     let end = epoch_millis_to_rfc3339(span.end_unix_millis);
 
-    // #2275 — every frontend-supplied string field goes through `cap_field`,
+    // Every frontend-supplied string field goes through `cap_field`,
     // not just name/attrs: the id/status fields are plain IPC strings too, so
     // an adversarial span could otherwise smuggle an unbounded line through
     // e.g. `trace_id`. Legit ids (32/16 hex chars) are far below the cap.
@@ -397,7 +397,7 @@ mod tests {
         );
     }
 
-    /// #2275 — a single oversized field (name / attr value) is truncated to the
+    /// A single oversized field (name / attr value) is truncated to the
     /// per-field byte cap on a char boundary, so one span cannot write an
     /// unbounded line even when the batch/attr COUNT caps are respected.
     #[test]

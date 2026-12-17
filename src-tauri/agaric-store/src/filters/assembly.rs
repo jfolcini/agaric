@@ -1,4 +1,4 @@
-//! #2255 — structured composition of compiled SQL filter fragments.
+//! Structured composition of compiled SQL filter fragments.
 //!
 //! A [`Projection::compile_*`](crate::filters::Projection) call yields a
 //! [`WhereClause`] whose `sql` carries bare `?` placeholders in left-to-right

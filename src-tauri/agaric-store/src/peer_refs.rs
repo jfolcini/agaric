@@ -180,7 +180,7 @@ pub async fn get_peer_ref(pool: &SqlitePool, peer_id: &str) -> Result<Option<Pee
 /// It also rejects `EndpointId::fmt_short()`'s 10 characters, which is the convenient
 /// thing to reach for when logging and the mistake the migration header calls out.
 ///
-/// # Why the spelling check is not enough on its own (#3561)
+/// # Why the spelling check is not enough on its own
 ///
 /// An `EndpointId` is not an arbitrary 32-byte value. It is a *compressed Edwards
 /// point*: `FromStr` decodes the hex and hands the bytes to `VerifyingKey::from_bytes`,
@@ -208,7 +208,7 @@ pub async fn get_peer_ref(pool: &SqlitePool, peer_id: &str) -> Result<Option<Pee
 /// [`get_peer_ref`] and [`list_peer_refs`] hand the column back verbatim and never
 /// validate a row on the way out, so tightening the door cannot make already-stored
 /// data unreadable. The consumer that needs a key still parses and still reports its
-/// own failure (#3550).
+/// own failure.
 fn validate_endpoint_id(endpoint_id: &str) -> Result<(), AppError> {
     if endpoint_id.len() != 64
         || !endpoint_id
@@ -266,7 +266,7 @@ fn validate_endpoint_id(endpoint_id: &str) -> Result<(), AppError> {
 /// check — has always carried `WHERE peer_id != ''`. Without the same predicate here the
 /// two queries disagree about what a row *means*: a row whose `peer_id` is `''` would be
 /// invisible to everything a user can act on while still resolving at the responder's
-/// unpaired-device gate, and resolving there is what makes the #855 passphrase proof unnecessary.
+/// unpaired-device gate, and resolving there is what makes the passphrase proof unnecessary.
 /// A row nobody can see must not be a row that authorizes a session. The predicate is
 /// repeated rather than assumed because the two queries have to agree by construction,
 /// not by every write path being careful.
@@ -305,7 +305,7 @@ pub async fn get_peer_ref_by_endpoint_id(
 
 /// Bind an authenticated `EndpointId` to a peer, on the trust-on-first-use path.
 ///
-/// Called once per peer, during the pairing window, after the #855 passphrase proof has
+/// Called once per peer, during the pairing window, after the passphrase proof has
 /// authorized the key. Thereafter the binding is what
 /// [`get_peer_ref_by_endpoint_id`] reads and nothing re-derives it from the wire.
 ///
@@ -472,7 +472,7 @@ pub async fn upsert_peer_ref_in_tx(
 ///
 /// 1. `sync_protocol::session_state_machine`'s `record_pull_in_tx`
 ///    passes the `""` literal on every pull, because no per-peer
-///    sent-hash delta is tracked under the loro-vv send path (#490 M1).
+///    sent-hash delta is tracked under the loro-vv send path.
 /// 2. `sync_daemon::snapshot_transfer::try_receive_snapshot_catchup`
 ///    explicitly passes `""` after applying a snapshot, because the
 ///    snapshot apply path does not stream ops in either direction.
@@ -502,7 +502,7 @@ pub async fn update_on_sync(
 ) -> Result<(), AppError> {
     let now = crate::db::now_ms();
     let result = sqlx::query!(
-        // #4297: a session that pulled from this peer is proof it still holds
+        // A session that pulled from this peer is proof it still holds
         // a pairing with us, so it disproves any recorded `Unpaired` refusal.
         // Cleared in the SAME statement rather than a second one so the
         // "we synced" and "we are still paired" facts cannot disagree after a
@@ -543,7 +543,7 @@ pub async fn update_on_sync_in_tx(
 ) -> Result<(), AppError> {
     let now = crate::db::now_ms();
     let result = sqlx::query!(
-        // #4297: a session that pulled from this peer is proof it still holds
+        // A session that pulled from this peer is proof it still holds
         // a pairing with us, so it disproves any recorded `Unpaired` refusal.
         // Cleared in the SAME statement rather than a second one so the
         // "we synced" and "we are still paired" facts cannot disagree after a
@@ -565,7 +565,7 @@ pub async fn update_on_sync_in_tx(
     Ok(())
 }
 
-/// Record that we STREAMED our state to a peer this session (#4084).
+/// Record that we STREAMED our state to a peer this session.
 ///
 /// The mirror of [`update_on_sync_in_tx`] for the direction that column
 /// deliberately cannot record. Stamps `streamed_at` and **nothing else** —
@@ -586,7 +586,7 @@ pub async fn update_on_stream_in_tx(
 ) -> Result<(), AppError> {
     let now = crate::db::now_ms();
     let result = sqlx::query!(
-        // #4297: cleared here for the same reason as in `update_on_sync_in_tx`
+        // Cleared here for the same reason as in `update_on_sync_in_tx`
         // — a peer that just pulled from us demonstrably still holds a pairing
         // with this device, in the one direction `synced_at` cannot record.
         "UPDATE peer_refs SET streamed_at = ?, unpaired_by_peer_at_ms = NULL
@@ -604,7 +604,7 @@ pub async fn update_on_stream_in_tx(
 }
 
 /// Record that this peer refused our dial because **it** holds no pairing with
-/// this device (#4297) — the durable half of an unpair the other side
+/// this device — the durable half of an unpair the other side
 /// performed and never told us about.
 ///
 /// Returns `true` when the row moved from "not flagged" to "flagged", i.e. this
@@ -627,7 +627,7 @@ pub async fn update_on_stream_in_tx(
 /// *refusal*, and the refusal a stranger sends is indistinguishable on the wire
 /// from the one an ex-partner sends — the whole difference is whether we hold a
 /// row. `WHERE peer_id = ?` is therefore the discriminator, not a lookup that
-/// can fail: a joiner mid-pairing dials every discovered device (#3502/#3505)
+/// can fail: a joiner mid-pairing dials every discovered device
 /// and is refused by each, and none of that is an error, an event, or anything
 /// a user should see. The caller checks the loaded peer list as well, so this
 /// is the second of two agreeing guards rather than the only one.
@@ -644,11 +644,11 @@ pub async fn mark_unpaired_by_peer(pool: &SqlitePool, peer_id: &str) -> Result<b
     Ok(result.rows_affected() > 0)
 }
 
-/// Clear the #4297 "this peer says we are not paired" flag from **every** row.
+/// Clear the "this peer says we are not paired" flag from **every** row.
 ///
 /// The pairing-act counterpart to the per-session clears folded into
 /// [`update_on_sync_in_tx`] and [`update_on_stream_in_tx`], and it clears every
-/// peer for the same reason `SyncScheduler::clear_backoff` does (#3547): the
+/// peer for the same reason `SyncScheduler::clear_backoff` does: the
 /// user performing a pairing act is new information about the whole device
 /// list, and the frontend has no peer id to scope it by anyway — the pairing
 /// flow carries a passphrase, and which peer it resolves to is only known once
@@ -745,7 +745,7 @@ pub async fn delete_peer_ref(pool: &SqlitePool, peer_id: &str) -> Result<(), App
 
 /// Update the USER'S display override for a peer ([`PeerRef::device_name`]).
 ///
-/// The local half of the #4298 name pair, and the only writer of that column.
+/// The local half of the name pair, and the only writer of that column.
 /// Passing `None` clears the override, which — since 0114 — falls back to the
 /// name the peer supplied over the wire ([`update_remote_device_name`]) rather
 /// than to a truncated peer id.
@@ -810,7 +810,7 @@ pub async fn update_device_name(
 /// Same reasoning as [`mark_unpaired_by_peer`], for the same reason: the input
 /// is an unauthenticated claim from the wire, and "we hold no row for this
 /// device" is the normal answer for a stranger — a joiner mid-pairing dials
-/// every discovered device (#3502/#3505). `WHERE peer_id = ?` matching nothing
+/// every discovered device. `WHERE peer_id = ?` matching nothing
 /// is the discriminator, not a lookup that failed.
 ///
 /// # What this does NOT touch
@@ -874,7 +874,7 @@ pub async fn update_last_address(
 }
 
 // ---------------------------------------------------------------------------
-// Per-peer Loro version vectors (#2502)
+// Per-peer Loro version vectors
 // ---------------------------------------------------------------------------
 //
 // `loro_vv_bytes` (migration 0100) persists the PEER's advertised per-space
@@ -887,7 +887,7 @@ pub async fn update_last_address(
 // boundary (`commands::sync_cmds::list_peer_refs` / `get_peer_ref`, generating
 // TS bindings), and a raw BLOB has no place in the frontend peer list.
 
-/// Read a peer's persisted per-space Loro version-vector blob (#2502).
+/// Read a peer's persisted per-space Loro version-vector blob.
 ///
 /// Returns `Ok(None)` when the peer row is absent OR the column is NULL (we
 /// have not yet completed a version-vector exchange with this peer). Callers
@@ -908,7 +908,7 @@ pub async fn get_loro_vv_bytes(
     Ok(row.flatten())
 }
 
-/// In-transaction: persist a peer's per-space Loro version-vector blob (#2502).
+/// In-transaction: persist a peer's per-space Loro version-vector blob.
 ///
 /// Composes inside the same `BEGIN IMMEDIATE` transaction as the streamer's
 /// post-session bookkeeping so the persisted frontier commits atomically with
@@ -949,7 +949,7 @@ pub async fn update_loro_vv_bytes_in_tx(
 /// real peer exists.
 const PENDING_PAIRING_KEY: &str = "sync.pending_pairing";
 
-/// #1603: time-to-live for the pending-pairing marker, in milliseconds.
+/// Time-to-live for the pending-pairing marker, in milliseconds.
 ///
 /// The marker is written when a pairing is confirmed but the first peer
 /// connection has not yet arrived; it is cleared once a real peer is
@@ -977,7 +977,7 @@ pub const PAIRING_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 
 /// Mark that a pairing just completed and a first peer connection is expected.
 ///
-/// #855: `expected_proof` is the `pairing::pairing_proof` of the
+/// `expected_proof` is the `pairing::pairing_proof` of the
 /// pairing passphrase — the value the responder compares against the
 /// initiator's advertised `HeadExchange.pairing_proof` before it TOFU-pins an
 /// unpaired device during the pairing window. Storing the proof (a
@@ -985,7 +985,7 @@ pub const PAIRING_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// the marker `value` is what binds the "accept a first connection" bridge to
 /// knowledge of the out-of-band passphrase, closing the CN-spoof window.
 pub async fn set_pending_pairing(pool: &SqlitePool, expected_proof: &str) -> Result<(), AppError> {
-    // M5 (#348): bind `now_ms()` (epoch-ms, the column's contract) into both
+    // M5: bind `now_ms()` (epoch-ms, the column's contract) into both
     // branches instead of `strftime('%s','now') * 1000` (second precision).
     let now = crate::db::now_ms();
     sqlx::query!(
@@ -1007,7 +1007,7 @@ pub async fn set_pending_pairing(pool: &SqlitePool, expected_proof: &str) -> Res
 
 /// Whether a pairing is awaiting its first peer connection.
 ///
-/// #1603: the marker is treated as expired (and reads as *not* pending) once
+/// The marker is treated as expired (and reads as *not* pending) once
 /// it is older than `PENDING_PAIRING_TTL_MS`, so an abandoned pairing stops
 /// driving the daemon into pairing mode. An expired marker is cleared lazily
 /// on this read so it does not linger in `app_settings`.
@@ -1021,7 +1021,7 @@ pub async fn is_pending_pairing(pool: &SqlitePool) -> Result<bool, AppError> {
 }
 
 /// The expected pairing proof for an in-window pending pairing, or `None` when
-/// no pairing is pending (no marker, empty value, or TTL-expired) (#855).
+/// no pairing is pending (no marker, empty value, or TTL-expired).
 ///
 /// Shares the TTL + lazy-clear logic with [`is_pending_pairing`] so the
 /// "pending?" and "which proof?" answers can never disagree.
@@ -1029,7 +1029,7 @@ pub async fn get_pending_pairing_proof(pool: &SqlitePool) -> Result<Option<Strin
     pending_pairing_proof_if_fresh(pool).await
 }
 
-/// Read the pending-pairing marker, applying the #1603 TTL gate (with lazy
+/// Read the pending-pairing marker, applying the TTL gate (with lazy
 /// clear of a stale marker). Returns the stored proof when the marker exists,
 /// is non-empty, and is within [`PENDING_PAIRING_TTL_MS`]; otherwise `None`.
 async fn pending_pairing_proof_if_fresh(pool: &SqlitePool) -> Result<Option<String>, AppError> {
@@ -1047,7 +1047,7 @@ async fn pending_pairing_proof_if_fresh(pool: &SqlitePool) -> Result<Option<Stri
         return Ok(None);
     }
 
-    // #1603: TTL gate. `updated_at` is epoch-ms (written via `now_ms()` in
+    // TTL gate. `updated_at` is epoch-ms (written via `now_ms()` in
     // `set_pending_pairing`). If it is older than the TTL, the marker is
     // stale — clear it lazily and report "not pending".
     let now = crate::db::now_ms();
@@ -1072,12 +1072,12 @@ pub async fn clear_pending_pairing(pool: &SqlitePool) -> Result<(), AppError> {
 }
 
 // ---------------------------------------------------------------------------
-// This device's own name (#4298)
+// This device's own name
 // ---------------------------------------------------------------------------
 
 /// `app_settings` key holding THIS device's own name — the value advertised to
 /// peers in `HeadExchange` and stored by each of them as
-/// [`PeerRef::remote_device_name`] (#4298).
+/// [`PeerRef::remote_device_name`].
 ///
 /// # Why `app_settings` and not a constant the sync layer reads directly
 ///
@@ -1094,7 +1094,7 @@ pub async fn clear_pending_pairing(pool: &SqlitePool) -> Result<(), AppError> {
 /// *remote* device, and this is a fact about the local one.
 const LOCAL_DEVICE_NAME_KEY: &str = "sync.local_device_name";
 
-/// Record this device's own name, to be advertised to peers (#4298).
+/// Record this device's own name, to be advertised to peers.
 ///
 /// Written at every app boot from the OS hostname rather than once on first
 /// run: a hostname is user-editable and does change (a laptop renamed in system
@@ -1123,7 +1123,7 @@ pub async fn set_local_device_name(pool: &SqlitePool, device_name: &str) -> Resu
     Ok(())
 }
 
-/// Read this device's own name for advertisement in `HeadExchange` (#4298).
+/// Read this device's own name for advertisement in `HeadExchange`.
 ///
 /// `None` when the marker is absent (a boot in which the hostname could not be
 /// read, or a headless test harness that never wrote one) or empty. Both mean
@@ -1141,7 +1141,7 @@ pub async fn get_local_device_name(pool: &SqlitePool) -> Result<Option<String>, 
 }
 
 // ---------------------------------------------------------------------------
-// The sync endpoint's port (#6526)
+// The sync endpoint's port
 // ---------------------------------------------------------------------------
 
 const SYNC_PORT_KEY: &str = "sync.endpoint_port";
@@ -1230,11 +1230,11 @@ mod tests {
         );
     }
 
-    // ── update_on_stream_in_tx (#4084) ──────────────────────────────────
+    // ── update_on_stream_in_tx ──────────────────────────────────
 
     /// Happy path: the streamer's stamp advances `streamed_at` and touches
     /// **nothing else** — in particular not `synced_at`, whose "we pulled from
-    /// them" meaning `peers_due_for_resync` depends on (#610).
+    /// them" meaning `peers_due_for_resync` depends on.
     #[tokio::test]
     async fn update_on_stream_stamps_streamed_at_without_touching_synced_at_4084() {
         let (pool, _dir) = test_pool().await;
@@ -1421,7 +1421,7 @@ mod tests {
 
     #[tokio::test]
     async fn increment_reset_count_in_tx_increments_atomically() {
-        // #2046: the in-tx variant must bump reset_count + stamp
+        // The in-tx variant must bump reset_count + stamp
         // last_reset_at on the passed transaction, composing with the
         // sync-frontier advance in one commit (0 → 1 → 2).
         let (pool, _dir) = test_pool().await;
@@ -1666,7 +1666,7 @@ mod tests {
     // `crate::pairing::pairing_proof`, so it lives in the app crate
     // (`src/peer_refs_app_tests.rs`) rather than here.
 
-    /// #1603: a pending-pairing marker older than `PENDING_PAIRING_TTL_MS`
+    /// A pending-pairing marker older than `PENDING_PAIRING_TTL_MS`
     /// reads as *not* pending (and is cleared lazily), while a freshly-set
     /// marker reads as pending. This stops an abandoned pairing from leaving
     /// the daemon in pairing mode indefinitely.
@@ -1712,7 +1712,7 @@ mod tests {
         );
     }
 
-    /// #1603: a marker exactly at the TTL boundary (age == TTL) is still
+    /// A marker exactly at the TTL boundary (age == TTL) is still
     /// considered fresh — only `age > TTL` expires.
     #[tokio::test]
     async fn pending_pairing_marker_fresh_within_ttl() {
@@ -1749,11 +1749,11 @@ mod tests {
         assert_eq!(peers[0].peer_id, "PEER_REAL");
     }
 
-    // ── loro_vv_bytes (#2502) ───────────────────────────────────────────
+    // ── loro_vv_bytes ───────────────────────────────────────────
 
     #[tokio::test]
     async fn loro_vv_bytes_defaults_to_none_and_round_trips() {
-        // #2502: a fresh peer row has a NULL `loro_vv_bytes` (read as `None`);
+        // A fresh peer row has a NULL `loro_vv_bytes` (read as `None`);
         // an in-tx write persists the opaque blob verbatim and a subsequent
         // read returns exactly those bytes.
         let (pool, _dir) = test_pool().await;
@@ -2130,7 +2130,7 @@ mod tests {
     /// `get_peer_ref_by_endpoint_id` (no such filter) disagreed about what this row
     /// means: invisible to the device list and to unpair, and yet the thing the
     /// responder's unpaired-device gate resolves the authenticated key to — which is what
-    /// makes the #855 passphrase proof unnecessary for the rest of that session.
+    /// makes the passphrase proof unnecessary for the rest of that session.
     #[tokio::test]
     async fn a_row_with_no_device_id_is_invisible_to_the_lookup_that_authorizes_it() {
         let (pool, _dir) = test_pool().await;
@@ -2250,7 +2250,7 @@ mod tests {
         );
     }
 
-    // ── endpoint_id: the rule SQL cannot state (#3561) ──────────────────
+    // ── endpoint_id: the rule SQL cannot state ──────────────────
 
     /// The gap this closes, stated as the value that used to fall through it.
     ///
@@ -2315,7 +2315,7 @@ mod tests {
     /// written around the API, and the point of a tolerant read path is that it does
     /// not depend on the write guard having held. Whatever is in the column comes back
     /// verbatim; validation happens where a *key* is needed, and the consumer reports
-    /// its own failure (#3550).
+    /// its own failure.
     #[tokio::test]
     async fn a_row_holding_unparseable_hex_still_reads_back_verbatim() {
         let (pool, _dir) = test_pool().await;
@@ -2358,7 +2358,7 @@ mod tests {
         );
     }
 
-    // ── unpaired_by_peer_at_ms (#4297) ──────────────────────────────────
+    // ── unpaired_by_peer_at_ms ──────────────────────────────────
 
     /// A fresh row starts unflagged, and the first refusal flags it with an
     /// epoch-ms instant taken during the call.
@@ -2435,8 +2435,8 @@ mod tests {
 
     /// The guard that keeps this off strangers: an `Unpaired` refusal from a
     /// device we hold no row for writes nothing and creates nothing. A joiner
-    /// mid-pairing dials every discovered device and is refused by each
-    /// (#3502/#3505); none of that is a dead pairing.
+    /// mid-pairing dials every discovered device and is refused by each;
+    /// none of that is a dead pairing.
     #[tokio::test]
     async fn marking_a_peer_we_hold_no_row_for_writes_nothing_4297() {
         let (pool, _dir) = test_pool().await;
@@ -2506,7 +2506,7 @@ mod tests {
         );
     }
 
-    /// The other direction (#4084): a peer that pulled from US also proves the
+    /// The other direction: a peer that pulled from US also proves the
     /// pairing is alive, and `synced_at` deliberately cannot record that.
     #[tokio::test]
     async fn a_successful_stream_clears_the_unpaired_flag_4297() {
@@ -2535,7 +2535,7 @@ mod tests {
         );
     }
 
-    /// The pairing-act clear is list-wide (mirroring `clear_backoff`, #3547)
+    /// The pairing-act clear is list-wide (mirroring `clear_backoff`)
     /// and reports how many rows it actually changed.
     #[tokio::test]
     async fn a_pairing_act_clears_the_flag_on_every_peer_4297() {
@@ -2589,7 +2589,7 @@ mod tests {
         );
     }
 
-    // ── remote_device_name / local device name (#4298) ──────────────────
+    // ── remote_device_name / local device name ──────────────────
 
     /// The peer-supplied name is persisted and readable through the query the
     /// device list actually uses.
@@ -2670,7 +2670,7 @@ mod tests {
 
     /// The input is an unauthenticated claim from the wire and "we hold no row
     /// for this device" is the normal answer for a stranger — a joiner
-    /// mid-pairing dials every discovered device (#3502/#3505). That must be
+    /// mid-pairing dials every discovered device. That must be
     /// `false`, not an error, exactly as `mark_unpaired_by_peer` decided.
     #[tokio::test]
     async fn a_stranger_supplying_a_name_records_nothing_4298() {

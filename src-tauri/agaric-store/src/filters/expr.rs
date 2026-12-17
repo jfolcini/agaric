@@ -1,7 +1,7 @@
 //! Composable boolean filter expressions.
 //!
 //! [`FilterExpr`] is the boolean tree over [`FilterPrimitive`] leaves that the
-//! advanced query mode (#1280) composes — `And` / `Or` / `Not` combinators with
+//! advanced query mode composes — `And` / `Or` / `Not` combinators with
 //! primitive leaves. It is the cross-surface twin of the backlink resolver's
 //! existing `BacklinkFilter` boolean tree (`crate::backlink::filters`): the
 //! `compile_expr` default on [`Projection`] lifts the SAME 3-valued
@@ -63,15 +63,15 @@ impl FilterExpr {
         }
     }
 
-    /// Maximum boolean-tree nesting depth accepted from any caller (#1396).
+    /// Maximum boolean-tree nesting depth accepted from any caller.
     ///
     /// Mirrors the backlink resolver's `compile_backlink_filter` bound
     /// (`backlink/filters.rs`: `depth > 50`) so the two boolean-tree compilers
     /// reject pathological nesting identically.
     pub const MAX_DEPTH: usize = 50;
 
-    /// Reject a `FilterExpr` whose nesting exceeds [`FilterExpr::MAX_DEPTH`]
-    /// (#1396). Callers that build a tree from UNTRUSTED input — a future IPC
+    /// Reject a `FilterExpr` whose nesting exceeds [`FilterExpr::MAX_DEPTH`].
+    /// Callers that build a tree from UNTRUSTED input — a future IPC
     /// command deserialising an advanced query — MUST call this before
     /// [`CompileExpr::compile_expr`], exactly as the allow-list gate must reject
     /// unsupported leaves before compiling. `compile_expr` recurses UNBOUNDED
@@ -94,7 +94,7 @@ impl FilterExpr {
             )));
         }
         match self {
-            // #1455 — a `has-parent-matching` leaf carries a NESTED FilterExpr
+            // A `has-parent-matching` leaf carries a NESTED FilterExpr
             // (the parent matcher). It must count toward depth so a chain of
             // `has-parent-matching` whose matchers nest each other cannot run
             // the compile recursion away. The boxed matcher is one frame deeper
@@ -130,7 +130,7 @@ pub trait CompileExpr: Projection + Sized {
     /// emitted.
     ///
     /// This recurses UNBOUNDED. Callers building a tree from untrusted input
-    /// MUST call [`FilterExpr::validate_depth`] first (#1396) — it bounds the
+    /// MUST call [`FilterExpr::validate_depth`] first — it bounds the
     /// nesting to [`FilterExpr::MAX_DEPTH`] so this recursion cannot overflow
     /// the stack.
     fn compile_expr(&self, expr: &FilterExpr) -> WhereClause {
@@ -161,7 +161,7 @@ pub trait CompileExpr: Projection + Sized {
     /// Empty list yields the supplied identity (`1=1` for AND, `1=0` for OR).
     /// Propagates `unsupported` if any child is unsupported.
     ///
-    /// When `cost_order` is set (the AND path only, #2201), the children are
+    /// When `cost_order` is set (the AND path only), the children are
     /// STABLE-sorted by `child_cost` ascending — cheapest first — BEFORE
     /// compiling, so index-backed conjuncts narrow the row set before
     /// full-scan ones run, exactly as the Pages path sorts its flat primitive
@@ -209,8 +209,8 @@ pub trait CompileExpr: Projection + Sized {
     }
 }
 
-/// Conservative cost estimate for ordering AND conjuncts cheapest-first
-/// (#2201). Because `combine` works over a [`FilterExpr`] TREE — not the flat
+/// Conservative cost estimate for ordering AND conjuncts cheapest-first.
+/// Because `combine` works over a [`FilterExpr`] TREE — not the flat
 /// `Vec<FilterPrimitive>` the Pages path sorts — a composite child needs an
 /// AGGREGATE estimate, not just a leaf `cost_hint`:
 ///

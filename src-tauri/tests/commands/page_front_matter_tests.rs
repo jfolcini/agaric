@@ -1,4 +1,4 @@
-//! The page's properties in the Edit as Markdown buffer (#5160 S8): YAML front
+//! The page's properties in the Edit as Markdown buffer: YAML front
 //! matter at its top, the export's form, written only when the page has
 //! properties, aliases or tags. A save writes what the front matter changed as
 //! the property drawer writes it, a key left out is deleted, and a line no
@@ -135,7 +135,7 @@ async fn apply_page_source_sets_adds_and_deletes_page_properties() {
     assert_eq!(hidden_keys(&pool, &page).await, ["created_at", "template"]);
 }
 
-/// The page's bookmark (#6544) is the sidebar's: the buffer does not show it,
+/// The page's bookmark is the sidebar's: the buffer does not show it,
 /// so a save that changes the front matter keeps it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn page_buffer_hides_the_bookmark_and_a_save_keeps_it() {
@@ -180,7 +180,7 @@ async fn page_buffer_hides_the_bookmark_and_a_save_keeps_it() {
     assert_eq!(kept, Some(2.0));
 }
 
-/// A saved view's payload (#6544) is the app's: the buffer does not show it,
+/// A saved view's payload is the app's: the buffer does not show it,
 /// so a save keeps it, and the export writes it so a restore makes the view
 /// again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -215,7 +215,7 @@ async fn page_buffer_hides_the_saved_view_and_a_save_keeps_it() {
     assert!(md.contains("saved_view: v1:e30\n"), "{md}");
 }
 
-/// A PDF highlight's place in its file (#6629) is the app's: the buffer and the
+/// A PDF highlight's place in its file is the app's: the buffer and the
 /// mirror's file do not show it, so a save that edits the block keeps it, and
 /// the export writes it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -267,7 +267,7 @@ async fn page_buffer_hides_a_highlights_place_and_a_save_keeps_it() {
 /// A connector's style, its label holding `, ` and `"`.
 const EDGE: &str = r#"{"line":"dashed","label":"a, \"b\""}"#;
 
-/// A canvas page (#7214): [`front_matter_page`] marked a canvas, `body` a card
+/// A canvas page: [`front_matter_page`] marked a canvas, `body` a card
 /// with a place, a shape, a colour and a connector ([`EDGE`]) to the card
 /// `two`. Returns the page, `body` and `two`.
 async fn canvas_page(pool: &SqlitePool, mat: &Materializer) -> (BlockId, BlockId, BlockId) {
@@ -299,7 +299,7 @@ async fn canvas_rows(pool: &SqlitePool) -> Vec<(String, String, String)> {
 }
 
 /// A canvas's marker, its cards' places and looks and its connectors are the
-/// app's (#7214): the buffer and the mirror's file do not show them, so a save
+/// app's: the buffer and the mirror's file do not show them, so a save
 /// that edits the front matter and a card keeps every one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn page_buffer_hides_the_canvas_keys_and_a_save_keeps_them() {
@@ -334,7 +334,7 @@ async fn page_buffer_hides_the_canvas_keys_and_a_save_keeps_them() {
     assert_eq!(canvas_rows(&pool).await, stored);
 }
 
-/// The export leaves every canvas key out, the marker included (#7214).
+/// The export leaves every canvas key out, the marker included.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn export_leaves_out_the_canvas_keys() {
     let (pool, _dir) = test_pool().await;
@@ -349,7 +349,7 @@ async fn export_leaves_out_the_canvas_keys() {
     assert!(!md.contains("canvas"), "{md}");
 }
 
-/// A duplicated card keeps its place, its look and its connectors (#7214),
+/// A duplicated card keeps its place, its look and its connectors,
 /// the label's `, ` and `"` included.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_block_keeps_a_cards_canvas_keys() {
@@ -757,7 +757,7 @@ async fn apply_page_source_by_line_ids_names_lines_below_the_front_matter() {
     );
 }
 
-/// #6033 — Obsidian's older singular keys: an imported file's `alias:` is the
+/// Obsidian's older singular keys: an imported file's `alias:` is the
 /// page's aliases and its `tag:` the page's tags, in either list form, and
 /// neither is a text property.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -805,7 +805,7 @@ async fn a_yaml_alias_and_tag_are_the_pages_aliases_and_tags() {
     mat.shutdown();
 }
 
-// ── ref-typed values as links (#6277 F3) ────────────────────────────────────
+// ── ref-typed values as links ────────────────────────────────────
 
 /// A page in the test space, `Holder`, whose front matter and block `held`
 /// both hold `owner`, a ref to the page `Linked Target`; the page `Other

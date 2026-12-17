@@ -42,7 +42,7 @@ async fn apply_op_create() {
         "position should match created block position"
     );
 }
-// #1057: prove the SQL-only fallback instrumentation actually fires. The
+// Prove the SQL-only fallback instrumentation actually fires. The
 // created block is a bare content block with no `space` ancestor, so the
 // create flows through `apply_create_block_sql_only` (the SpaceUnresolved
 // fallback arm — the only remaining trigger after #2249/#2250 deleted
@@ -78,7 +78,7 @@ async fn apply_op_create_records_sql_only_fallback() {
             .is_some(),
         "block should exist after the SQL-only fallback apply"
     );
-    // ...and the fallback was observed by the #1057 instrumentation.
+    // ...and the fallback was observed by the instrumentation.
     assert!(
         sql_only_fallback::count() > before,
         "apply_op create on a space-less block must record a SQL-only fallback"
@@ -224,9 +224,9 @@ async fn apply_op_purge() {
     );
 }
 
-// #2275: `apply_purge_block_via_loro` was the sole engine-routed apply helper
+// `apply_purge_block_via_loro` was the sole engine-routed apply helper
 // that did NOT record a SQL-only fallback on its two early-return arms, so a
-// purge that fell back was invisible to the #1057 instrumentation every sibling
+// purge that fell back was invisible to the instrumentation every sibling
 // (create/edit/delete/…) surfaces. `insert_block_direct` below writes the
 // block straight to SQL with no `space_id`, so `resolve_block_space` misses
 // and the purge takes the `SpaceUnresolved` fallback arm; this test asserts
@@ -261,7 +261,7 @@ async fn apply_op_purge_records_sql_only_fallback() {
             .is_none(),
         "block should be physically removed after the SQL-only purge fallback"
     );
-    // ...and the fallback is now observed by the #1057 instrumentation.
+    // ...and the fallback is now observed by the instrumentation.
     assert!(
         sql_only_fallback::count() > before,
         "apply_op purge on a block with no resolvable space must record a SQL-only fallback"
@@ -548,7 +548,7 @@ async fn apply_op_success() {
     mat.shutdown();
 }
 
-// #412 / #667 — single-op apply mirror of the `BatchApplyOps`
+// Single-op apply mirror of the `BatchApplyOps`
 // single-device-cursor `return Err`. `apply_op` advances a single
 // global apply cursor for `record.seq`, which is only sound when the
 // op_log belongs to ONE device (op_log seq is a per-device counter).

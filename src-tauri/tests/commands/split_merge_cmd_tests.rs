@@ -1,4 +1,4 @@
-//! `split_block` and `merge_blocks` (#6531): each is one transaction of the
+//! `split_block` and `merge_blocks`: each is one transaction of the
 //! ops the single commands append.
 
 use super::prelude::*;

@@ -35,7 +35,7 @@ use tokio::runtime::Runtime;
 const BENCH_DEVICE: &str = "bench-device";
 
 /// Base `op_log.created_at` value, epoch milliseconds (2025-01-15T12:00:00Z).
-/// `created_at` is INTEGER-NOT-NULL since migration 0079 (#109 Phase 2); the
+/// `created_at` is INTEGER-NOT-NULL since migration 0079; the
 /// STRICT table rejects the RFC-3339 TEXT this bench used to bind. Seeders add
 /// a monotonic per-op offset so ordering matches the old string ordering.
 const BASE_TS_MS: i64 = 1_736_942_400_000;
@@ -403,7 +403,7 @@ fn bench_list_page_history_deep_nesting(c: &mut Criterion) {
 fn bench_undo_page_group_various_depths(c: &mut Criterion) {
     let mut group = c.benchmark_group("undo_page_group_depth");
 
-    // Cap intentional (#1231): undo depth is bounded session/undo history;
+    // Cap intentional: undo depth is bounded session/undo history;
     // 500 ops is already generous, so this is not pushed to a 100K axis.
     for depth in [0, 10, 50, 100, 500] {
         let rt = Runtime::new().unwrap();
@@ -486,7 +486,7 @@ fn bench_revert_ops_batch_50(c: &mut Criterion) {
 fn bench_restore_page_to_op(c: &mut Criterion) {
     let mut group = c.benchmark_group("restore_page_to_op");
 
-    // Cap intentional (#1231): op-history length is bounded by undo session
+    // Cap intentional: op-history length is bounded by undo session
     // size; 1000 ops is generous, so this is not pushed to a 100K axis.
     for total_ops in [100, 500, 1000] {
         let num_blocks = total_ops / 2;

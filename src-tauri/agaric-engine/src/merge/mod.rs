@@ -7,13 +7,13 @@
 //! Every op type is engine-applied INSIDE the materializer apply
 //! transaction (`materializer::handlers::apply_op_tx` →
 //! `apply_*_via_loro`), so there is no per-op post-commit re-dispatch
-//! (#603 — the old `dispatch_for_record` re-apply ignored the
+//! (the old `dispatch_for_record` re-apply ignored the
 //! new-scheme `index`/`new_index` routing and converged engine sibling
 //! order toward ULID order). `engine_apply` remains the shared
 //! dispatcher for the Restore/Delete/Purge descendant-cohort fanout
 //! (`dispatch_restore_descendants` / `dispatch_delete_descendants` in
 //! `materializer::handlers`), which runs in the op's transaction too
-//! (#6521) and synthesises per-descendant payloads the engine applies
+//! and synthesises per-descendant payloads the engine applies
 //! one block id at a time.
 
 mod apply;
@@ -42,7 +42,7 @@ pub(crate) mod divergence;
 ///
 /// `op_created_at` is the originating op's `created_at` as an epoch-ms
 /// decimal string (what production writes via `created_at.to_string()`;
-/// #668 — NOT RFC-3339). It is the real `deleted_at` timestamp the
+/// NOT RFC-3339). It is the real `deleted_at` timestamp the
 /// `DeleteBlock` arm writes onto the engine seed (Phase 2) so
 /// the value is lossless across sync — see
 /// [`LoroEngine::apply_delete_block`](crate::loro::engine::LoroEngine::apply_delete_block), and the
@@ -51,7 +51,7 @@ pub(crate) mod divergence;
 ///
 /// The write records into `state`'s rollback log, which the caller's
 /// transaction armed: its commit saves the write's delta, and its rollback
-/// rewinds it (#6521).
+/// rewinds it.
 ///
 /// Returns nothing.  Errors `tracing::warn!` and never propagate —
 /// the engine dispatch must not break the materializer hot path.
@@ -63,7 +63,7 @@ pub fn engine_apply(
     op_created_at: &str,
     state: &crate::loro::shared::LoroState,
 ) {
-    // #2295: `LoroState` gained private replay-suppression fields, so bind the
+    // `LoroState` gained private replay-suppression fields, so bind the
     // registry by field access rather than an exhaustive destructure.
     let registry = &state.registry;
 
@@ -76,7 +76,7 @@ pub fn engine_apply(
                 error = %e,
                 "engine_apply: registry.for_space failed; skipping",
             );
-            // #1571: failing to reach the engine here silently diverges the
+            // Failing to reach the engine here silently diverges the
             // LoroDoc mirror from the SQL source of truth. Emit the dedicated,
             // durable signal.
             divergence::record(
@@ -96,7 +96,7 @@ pub fn engine_apply(
             error = %e,
             "engine_apply: engine apply failed; skipping",
         );
-        // #1571: a swallowed engine apply failure leaves the per-space
+        // A swallowed engine apply failure leaves the per-space
         // LoroDoc diverged from the op-log / SQL source of truth. Emit a
         // durable, machine-detectable signal (counter + stable marker) so
         // a health check can observe the drift, not just a free-text warn.
@@ -115,7 +115,7 @@ fn dispatch_engine_op(
     match op {
         agaric_store::op::OpPayload::CreateBlock(p) => {
             let parent = p.parent_id.as_ref().map(agaric_core::ulid::BlockId::as_str);
-            // #400/#603/#4688: the same routing `apply_create_block_via_loro`
+            // The same routing `apply_create_block_via_loro`
             // uses, so re-apply cannot converge sibling order toward ULID order.
             engine.apply_create_payload(p, parent)
         }
@@ -206,7 +206,7 @@ fn apply_move_op(
     }
 }
 
-/// `op_created_at` (an epoch-ms decimal string, #668) as the integer an
+/// `op_created_at` (an epoch-ms decimal string) as the integer an
 /// attachment entry stores.
 fn op_created_ms(op_created_at: &str) -> Result<i64, agaric_core::error::AppError> {
     op_created_at.parse().map_err(|e| {
@@ -219,7 +219,7 @@ fn op_created_ms(op_created_at: &str) -> Result<i64, agaric_core::error::AppErro
 /// Store the value with its NATIVE type so the
 /// engine is type-lossless. This must mirror
 /// `materializer::handlers::apply_set_property_via_loro` exactly
-/// (#603 — the in-tx via-loro path is the production apply; any
+/// (the in-tx via-loro path is the production apply; any
 /// payload routed through this dispatcher must produce the same
 /// engine mutation). A divergent (e.g. stringified) encoding here
 /// would silently overwrite the native value, defeating the
@@ -235,7 +235,7 @@ fn apply_set_property_op(
     p: &agaric_store::op::SetPropertyPayload,
 ) -> Result<(), agaric_core::error::AppError> {
     use crate::loro::engine::PropertyValue;
-    // #2026 — observability for a malformed multi-value SetProperty
+    // Observability for a malformed multi-value SetProperty
     // that slipped through ingest. The local append path and (since
     // #2026) `dag::ingest_replicated_record` both run SetProperty payloads
     // through `validate_set_property`, which rejects more than one

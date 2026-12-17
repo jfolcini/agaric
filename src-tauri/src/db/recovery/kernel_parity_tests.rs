@@ -1,4 +1,4 @@
-//! #2894: recovery↔kernel differential parity net.
+//! Recovery↔kernel differential parity net.
 //!
 //! ## Why this file exists
 //!
@@ -29,7 +29,7 @@
 //!    shape over the active rows. `position` / `page_id` are DELIBERATELY
 //!    excluded from the cross-arm compare: recovery reconstructs them
 //!    differently (#1252 provisional ranks; its own `page_id` fixed-point loop),
-//!    exactly as the sibling create/edit convergence net (#1323 Step 3) excludes
+//!    exactly as the sibling create/edit convergence net excludes
 //!    `position` as the documented #1245/#1257 reproject-gap.
 //!
 //! 2. **Divergence pins (delete_block + restore_block).** #2043 keeps the
@@ -40,7 +40,7 @@
 //!    reconstructs the exact orphan scenario and asserts the kernel restores the
 //!    tombstoned ancestor while recovery leaves it deleted. The pin is
 //!    non-vacuous: it fails if either interpreter is changed to match the other.
-//!    The same corpus carries the #4233 CONVERGENCE pin on the delete cascade's
+//!    The same corpus carries the CONVERGENCE pin on the delete cascade's
 //!    REACH: a live block under an already-tombstoned child must get the same
 //!    `deleted_at` from both interpreters. Divergence here is not a documented
 //!    trade — it decides whether the Pass C sweep can still heal the row.
@@ -56,7 +56,7 @@
 //! restore's `deleted_at_ref` must match it — cloning the log makes the cohort
 //! timestamps line up across arms with zero hand-synchronisation.
 //!
-//! ## Proving the kernel arm really ran the ENGINE path (#891)
+//! ## Proving the kernel arm really ran the ENGINE path
 //!
 //! #891's lesson: a fixture that never seeds the engine silently runs the
 //! sql_only FALLBACK, not the production kernel path. The structural arm
@@ -79,7 +79,7 @@ use sqlx::{Row, SqlitePool};
 use tempfile::TempDir;
 
 /// The registered space every block resolves to (a `tag`/`space` block + its
-/// `spaces(id)` registry row, #708). Seeded via direct SQL, so it is NOT an op
+/// `spaces(id)` registry row). Seeded via direct SQL, so it is NOT an op
 /// and never appears in the recovery arm — the compares filter to the created
 /// blocks only.
 const SPACE_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
@@ -104,7 +104,7 @@ type ShapeRow = (String, String, String, Option<String>);
 // Shared fixture helpers
 // ---------------------------------------------------------------------------
 
-/// Seed the `space` block + its `spaces` registry row (#708) so any block's
+/// Seed the `space` block + its `spaces` registry row so any block's
 /// `blocks.space_id` (FK → spaces(id)) can be stamped.
 async fn seed_space(pool: &SqlitePool) {
     sqlx::query(
@@ -122,7 +122,7 @@ async fn seed_space(pool: &SqlitePool) {
         .expect("register space");
 }
 
-/// #2250: seed a block directly into the per-space engine tree, bypassing the
+/// Seed a block directly into the per-space engine tree, bypassing the
 /// op/create pipeline. Used to place a page that legitimately cannot engine-
 /// apply through its create op (a brand-new page has no resolvable space at
 /// create time, so its create falls back to sql_only and never enters the
@@ -523,9 +523,9 @@ async fn run_structural_kernel_arm(
 
     // (1) Page create — legitimately falls back to sql_only (no space yet), so
     // seed it into the engine to give the descendant creates a resolvable
-    // parent in the tree (#2250).
+    // parent in the tree.
     create_via_kernel(&pool, &state, S_PAGE, "page", None, "structural-page").await;
-    // A page's own page_id is itself (#1324); a page has no parent.
+    // A page's own page_id is itself; a page has no parent.
     stamp_owner(&pool, S_PAGE, None, S_PAGE).await;
     seed_block_into_engine(&state, SPACE_ID, S_PAGE, "page", None, 0);
 
@@ -687,7 +687,7 @@ const D_PAGE: &str = "01HZ0000000000000000DVPG01";
 const D_PARENT: &str = "01HZ0000000000000000DVPR01";
 // The leaf that is deleted first, then restored — its restore is the divergence.
 const D_CHILD: &str = "01HZ0000000000000000DVCH01";
-// #4233: created UNDER the already-tombstoned CHILD, so it is LIVE beneath a
+// Created UNDER the already-tombstoned CHILD, so it is LIVE beneath a
 // tombstone when PARENT is deleted — the row whose stamp the delete cascade's
 // REACH decides.
 const D_GRANDCHILD: &str = "01HZ0000000000000000DVGC01";
@@ -697,7 +697,7 @@ const D_GRANDCHILD: &str = "01HZ0000000000000000DVGC01";
 /// Corpus (all through `apply_op_tx`):
 ///   1. create PAGE > PARENT > CHILD (nested).
 ///   2. DeleteBlock(CHILD)  — CHILD alone gets cohort `ts_child`.
-///   3. CreateBlock(GRANDCHILD) under the tombstoned CHILD (#4233). The create
+///   3. CreateBlock(GRANDCHILD) under the tombstoned CHILD. The create
 ///      arm carries no tombstoned-parent guard, so both interpreters accept it
 ///      and it is LIVE under a tombstone when step 4 runs.
 ///   4. DeleteBlock(PARENT) — PARENT gets cohort `ts_parent`; the already-
@@ -706,7 +706,7 @@ const D_GRANDCHILD: &str = "01HZ0000000000000000DVGC01";
 ///   5. RestoreBlock(CHILD, deleted_at_ref = ts_child).
 ///
 /// After step 5 the kernel restores CHILD *and* the contiguous soft-deleted
-/// ancestor PARENT (#1884/#2017), so both are active. Recovery, replaying the
+/// ancestor PARENT, so both are active. Recovery, replaying the
 /// SAME op_log, restores only the flat CHILD cohort and leaves PARENT deleted.
 /// GRANDCHILD is inert to that restore in BOTH arms — whatever stamp step 4
 /// leaves on it, it is not `ts_child`, so the cohort UPDATE never matches it.
@@ -811,8 +811,8 @@ async fn run_divergence_kernel_arm(dir: &TempDir) -> SqlitePool {
 
 /// The load-bearing #2894 divergence pin: for an orphan restore (delete child,
 /// then delete its parent, then restore the child), the kernel restores the
-/// tombstoned ANCESTOR (#1884/#2017) while the recovery interpreter deliberately
-/// does NOT (#2043 — it un-deletes only the flat `(seed, deleted_at_ref)`
+/// tombstoned ANCESTOR while the recovery interpreter deliberately
+/// does NOT (it un-deletes only the flat `(seed, deleted_at_ref)`
 /// cohort). This pin is NON-VACUOUS: it fails if recovery is changed to restore
 /// ancestors, or if the kernel is changed to stop.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -824,7 +824,7 @@ async fn restore_ancestor_divergence_is_pinned() {
     let recovery_pool = run_recovery_arm(&kernel_pool, &recovery_dir).await;
 
     // --- Agreement on the restored SEED (both un-delete the child cohort). ---
-    // #2043: the recovery restore arm shares the delete-arm's descendant-cohort
+    // The recovery restore arm shares the delete-arm's descendant-cohort
     // shape keyed on `deleted_at = deleted_at_ref`, so the seed itself is
     // restored in BOTH interpreters.
     assert_eq!(
@@ -839,7 +839,7 @@ async fn restore_ancestor_divergence_is_pinned() {
     );
 
     // --- THE DIVERGENCE: the tombstoned ANCESTOR. ---
-    // #1884/#2017: the kernel's `project_restore_block_to_sql` restores the
+    // The kernel's `project_restore_block_to_sql` restores the
     // contiguous soft-deleted ancestor chain above the seed, so PARENT is
     // un-deleted (no live-orphan under a tombstone).
     assert_eq!(
@@ -848,7 +848,7 @@ async fn restore_ancestor_divergence_is_pinned() {
         "kernel MUST restore the tombstoned ancestor PARENT (#1884/#2017 \
          live-orphan fix); if this fails the kernel stopped restoring ancestors"
     );
-    // #2043: recovery INTENTIONALLY keeps the flat `(seed, deleted_at_ref)`
+    // Recovery INTENTIONALLY keeps the flat `(seed, deleted_at_ref)`
     // cohort with NO ancestor restore, so PARENT stays deleted. If a future
     // change routes recovery through the connected-cohort/ancestor projection,
     // this assertion fires — the pin's whole purpose.
@@ -870,7 +870,7 @@ async fn restore_ancestor_divergence_is_pinned() {
     );
 }
 
-/// #4233: the delete cascade's REACH past an already-tombstoned child must be
+/// The delete cascade's REACH past an already-tombstoned child must be
 /// the same in both interpreters.
 ///
 /// `PAGE > PARENT > CHILD(tombstoned) > GRANDCHILD(live)`, then
@@ -915,7 +915,7 @@ async fn delete_cascade_reach_past_a_tombstoned_child_agrees_with_kernel() {
 
     // Non-vacuity anchor: the `DeleteBlock(PARENT)` cascade demonstrably RAN in
     // the recovery arm — its seed is still tombstoned there (recovery does not
-    // restore ancestors, #2043) — so GRANDCHILD's NULL is a REACH result, not a
+    // restore ancestors) — so GRANDCHILD's NULL is a REACH result, not a
     // cascade that quietly did nothing.
     assert_eq!(
         is_deleted(&recovery_pool, D_PARENT).await,
@@ -943,7 +943,7 @@ async fn delete_cascade_reach_past_a_tombstoned_child_agrees_with_kernel() {
 ///
 /// WHAT THE KERNEL ARM ACTUALLY CARRIES (not a hidden tautology, but read
 /// carefully): `apply_op_tx` stamps `page_id` ONLY for `block_type = 'page'`
-/// blocks (`project_create_block_to_sql`, #1324); for CONTENT blocks it leaves
+/// blocks (`project_create_block_to_sql`); for CONTENT blocks it leaves
 /// `page_id` NULL, and the value is filled post-commit by the deferred
 /// `SetBlockPageId` MATERIALIZER task — which is NOT an `apply_op_tx` op and so
 /// does not run in this in-tx harness. This fixture therefore stands that
@@ -1003,9 +1003,9 @@ async fn structural_page_id_converges_with_kernel() {
 /// dense rank (the moved block B, index 0 → position 1, matches its dense rank
 /// of 1 as A's sole child) and diverge on the create-only blocks (recovery 0 vs
 /// kernel's 1-based rank). This mirrors the Part 1 module-doc rationale and the
-/// sibling create/edit convergence net (#1323 Step 3), which likewise exclude
+/// sibling create/edit convergence net, which likewise exclude
 /// `position` as the #1245/#1257/#1252 reproject-gap. The pin is the honest
-/// divergence half of the #2894 contract: pin divergence where divergence is
+/// divergence half of the contract: pin divergence where divergence is
 /// the reality. It is NON-VACUOUS — the two arms replay a byte-identical
 /// op_log, so any change that made recovery reproject the dense rank (or the
 /// kernel stop) would flip these asserts.
@@ -1151,7 +1151,7 @@ async fn delete_restore_edit_move_converges_with_kernel() {
     ];
     assert_eq!(kernel_shape, expected, "got {kernel_shape:?}");
 
-    // #891: prove the kernel arm drove the engine path — the edit + move on the
+    // Prove the kernel arm drove the engine path — the edit + move on the
     // RESTORED block must be visible in the per-space engine.
     let x = engine_read(&state, W_X).expect("X present in engine");
     assert_eq!(x.content, "w-x-edited");
@@ -1166,7 +1166,7 @@ const PG_X: &str = "01HZ0000000000000000P4CX01";
 const PG_GX: &str = "01HZ0000000000000000P4GX01";
 
 /// Build the 4b kernel arm. Corpus: create PAGE > P > X > GX, then soft-delete
-/// P (production purges a TRASHED block, #2868) and purge P. The purge
+/// P (production purges a TRASHED block) and purge P. The purge
 /// hard-deletes the whole P/X/GX subtree; PAGE survives.
 async fn run_purge_mid_lineage_arm(dir: &TempDir) -> SqlitePool {
     let pool = init_pool(&dir.path().join("kernel_arm.db"))
@@ -1208,7 +1208,7 @@ async fn purge_mid_lineage_absent_from_both() {
 
     // The purged subtree must be GONE (row absent → `is_deleted` returns None,
     // NOT merely soft-deleted) in BOTH arms. A root-only purge that left
-    // descendants behind would surface here (the #615 orphan-resurrection class).
+    // descendants behind would surface here (the orphan-resurrection class).
     for id in [PG_P, PG_X, PG_GX] {
         assert_eq!(
             is_deleted(&kernel_pool, id).await,
@@ -1325,7 +1325,7 @@ async fn reparent_under_restored_ancestor_converges() {
     ];
     assert_eq!(kernel_shape, expected, "got {kernel_shape:?}");
 
-    // #891: the reparent under the restored ancestor took the engine path.
+    // The reparent under the restored ancestor took the engine path.
     let c = engine_read(&state, R_C).expect("C present in engine");
     assert_eq!(c.parent_id.as_deref(), Some(R_A));
     // The restored descendant B is active in the engine too.

@@ -1,4 +1,4 @@
-//! Android's half of `save_to_downloads` (#6546): the shared Downloads
+//! Android's half of `save_to_downloads`: the shared Downloads
 //! collection, reached through `MediaStore`.
 //!
 //! The Android WebView handles no `blob:` download, and an app cannot write
@@ -14,7 +14,7 @@
 //!
 //! Tests run on the host against a [`FileSaver`] fake. The Kotlin plugin has no
 //! test harness in this repo: CI's `android-build` compiles it, and what it
-//! writes is checked on a phone (#6513).
+//! writes is checked on a phone.
 
 use std::future::Future;
 use std::path::Path;

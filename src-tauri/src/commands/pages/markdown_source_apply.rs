@@ -1,4 +1,4 @@
-//! Saving a page edited as its source buffer (#5140): [`apply_page_source`].
+//! Saving a page edited as its source buffer: [`apply_page_source`].
 //!
 //! The save parses two buffers: the page's current source (T0), rendered as
 //! `get_page_buffer` renders it and read as the text it gives, and the text
@@ -61,7 +61,7 @@ pub struct PageSourceReport {
 }
 
 /// Save `source`, the text of the page's buffer as the user edited it, in the
-/// Document dialect (#5691), over the page (#5140), as one transaction and so
+/// Document dialect, over the page, as one transaction and so
 /// one undo. `flags.line_ids`
 /// holds the id each of its lines carries (#5160 A). `base_source` is the
 /// source the edit started from, `get_page_buffer`'s `source`: when it is not
@@ -84,7 +84,7 @@ pub struct PageSourceReport {
 ///
 /// A name typed into a block is resolved in the page's space as an import
 /// resolves it, creating the page or tag no name there matches. A checkbox
-/// does what a click on it does: the #5074 stamps and, on the edge into DONE,
+/// does what a click on it does: the stamps and, on the edge into DONE,
 /// the next occurrence. A task shows no list style: a block hiding one
 /// loses it when the save changes the block, and keeps it otherwise.
 ///
@@ -93,7 +93,7 @@ pub struct PageSourceReport {
 /// value is a block id or a page title in the space (D11).
 ///
 /// The page's own properties, aliases and tags are the front matter the
-/// buffer opens with (#5160 S8), written as their drawers write them: a key
+/// buffer opens with, written as their drawers write them: a key
 /// the front matter no longer holds is deleted, and a tag name no tag of the
 /// space has is created.
 ///
@@ -111,7 +111,7 @@ pub struct PageSourceReport {
 ///   block the save would delete holds a nested page; a block would be nested
 ///   past `MAX_BLOCK_DEPTH`; or the save would append more ops than one undo
 ///   reverts. A refusal at a block of the buffer starts with its line,
-///   `line N: ` (#5160 X3).
+///   `line N: `.
 #[instrument(
     skip(pool, device_id, materializer, source, base_source),
     err(level = "info")
@@ -127,7 +127,7 @@ pub async fn apply_page_source_inner(
 ) -> Result<PageSourceReport, AppError> {
     let page_id = BlockId::from_string(page_id)?;
     let mut tx = CommandTx::begin_immediate(pool, "apply_page_source").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let (tx, report, deletes) = Box::pin(apply_page_source_in_tx(
         tx,
@@ -168,7 +168,7 @@ pub async fn create_page_from_source_inner(
     line_ids: Vec<Option<String>>,
 ) -> Result<Option<(BlockId, PageSourceReport)>, AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "create_page_from_source").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let space_id = space_id.to_ascii_uppercase();
     let page = Box::pin(crate::commands::spaces::create_user_page_in_space_in_tx(
@@ -528,7 +528,7 @@ pub(super) fn outline_parents(blocks: &[import::ParsedBlock]) -> Vec<Option<usiz
 }
 
 /// `err` naming the buffer line it was refused at, `line N: ` before its
-/// message (#5160 X3), when it is a refusal and the block has a line.
+/// message, when it is a refusal and the block has a line.
 pub(super) fn at_line(line: Option<usize>, err: AppError) -> AppError {
     match (line, err) {
         (Some(line), AppError::Validation { code, message }) => AppError::Validation {
@@ -661,7 +661,7 @@ async fn resolve_buffer_names(
         warnings,
     ))
     .await?;
-    // A label equal to its page's title is not stored (#5160 D9): the page's
+    // A label equal to its page's title is not stored: the page's
     // rendered titles cover the names a block held, the pass's the new ones.
     let mut titles = data.page_titles.clone();
     titles.extend(resolved.titles);
@@ -932,7 +932,7 @@ async fn create_child(
 }
 
 /// A paired block's property changes: the last line for a key wins, and one
-/// with no value (`key::`) deletes the property (#5160 P7).
+/// with no value (`key::`) deletes the property.
 #[derive(Default)]
 struct PropertyChanges {
     set: Vec<(String, String)>,
@@ -1051,7 +1051,7 @@ async fn write_changes(
 }
 
 /// Whether the page stores a list style for base block `slot` that its buffer
-/// does not show: the buffer writes a task with no list style (#5691 D3), so a
+/// does not show: the buffer writes a task with no list style, so a
 /// block it changes loses the style, and one it leaves keeps it.
 fn hides_list_style(data: &PageExportData, base: &Base, slot: usize) -> bool {
     data.list_styles.contains_key(&base.ids[slot])
@@ -1082,7 +1082,7 @@ async fn write_properties(
             save.report.properties_deleted += 1;
         }
     }
-    // A `✅` date (#6277 D2) goes after the task state, whose move into DONE
+    // A `✅` date goes after the task state, whose move into DONE
     // stamps today.
     let (set, completed): (Vec<_>, Vec<_>) = changes
         .set
@@ -1339,7 +1339,7 @@ mod tests {
     }
 
     proptest! {
-        /// #5160 — whatever a hand-written buffer reads as renders back to the
+        /// Whatever a hand-written buffer reads as renders back to the
         /// same tree, content and properties, each block under its own id, once
         /// stored as [`stored`] models a save storing it and read back as its
         /// text: read ∘ render ∘ model ∘ read, with the model standing in for

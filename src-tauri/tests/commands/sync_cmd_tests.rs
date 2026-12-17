@@ -78,7 +78,7 @@ async fn sync_delete_peer_ref_removes_existing_peer() {
 }
 
 // ======================================================================
-// Sync — get_local_sync_address (#6526)
+// Sync — get_local_sync_address
 // ======================================================================
 
 fn scheduler_bound_at(address: &str) -> SyncScheduler {
@@ -154,7 +154,7 @@ async fn sync_list_peer_refs_returns_inserted_peers() {
 }
 
 // ======================================================================
-// Sync — start_pairing (#275)
+// Sync — start_pairing
 // ======================================================================
 
 #[test]
@@ -176,7 +176,7 @@ fn sync_start_pairing_returns_passphrase_and_qr() {
 
     // PairingInfo carries the passphrase and the rendered QR, never an
     // address of its own — where this device is reachable rides inside the QR
-    // payload (#4037). Asserted structurally by the test below.
+    // payload. Asserted structurally by the test below.
 
     // Session should be stored in state
     let session = pairing_state.lock().unwrap();
@@ -192,7 +192,7 @@ fn sync_start_pairing_returns_passphrase_and_qr() {
 /// are compared as rendered bytes, so a command that stopped encoding what it
 /// claims to encode fails here even though `pairing_qr_payload` is fine.
 ///
-/// #4037: `start_pairing_inner` is the variant that does NOT arm the pairing
+/// `start_pairing_inner` is the variant that does NOT arm the pairing
 /// window. Arming is what wakes a dormant daemon into binding an endpoint, so
 /// this variant has no address to resolve and passes `None` by construction.
 /// The command the frontend actually calls is `start_pairing_armed_inner`,
@@ -266,10 +266,10 @@ fn sync_start_pairing_replaces_existing_session() {
 }
 
 // ======================================================================
-// Sync — confirm_pairing (#275, #3463)
+// Sync — confirm_pairing
 // ======================================================================
 //
-// #3463: pairing is asymmetric. The HOST calls `start_pairing_armed_inner`,
+// Pairing is asymmetric. The HOST calls `start_pairing_armed_inner`,
 // which mints a passphrase and arms this device's pending-pairing marker with
 // its proof. The JOINER types that same passphrase into
 // `confirm_pairing_inner`, which arms the joiner's marker with the proof of
@@ -370,7 +370,7 @@ async fn confirm_pairing_two_devices_converge_on_same_proof_3463() {
         state_b.lock().unwrap().is_none(),
         "confirming makes this device a joiner; its own offer session must be cleared"
     );
-    // Neither side writes a peer_ref at confirm time (#855) — TOFU does, on the
+    // Neither side writes a peer_ref at confirm time — TOFU does, on the
     // first proof-verified connection.
     assert!(
         peer_refs::list_peer_refs(&pool_b).await.unwrap().is_empty(),
@@ -468,7 +468,7 @@ async fn sync_confirm_pairing_sets_pending_marker_with_proof_and_clears_session(
     .await
     .unwrap();
 
-    // #855: confirm no longer writes a peer_ref directly (the CN-spoof-prone
+    // Confirm no longer writes a peer_ref directly (the CN-spoof-prone
     // NULL-cert row is gone). It sets the pending-pairing marker carrying the
     // passphrase proof; the peer_ref is established by proof-verified TOFU on
     // the first connection.
@@ -494,7 +494,7 @@ async fn sync_confirm_pairing_sets_pending_marker_with_proof_and_clears_session(
     );
 }
 
-/// #3463 (replaces the #1603 attempt-cap tests): a mistyped passphrase must be
+/// #3463 (replaces the attempt-cap tests): a mistyped passphrase must be
 /// correctable by simply typing it again.
 ///
 /// `MAX_PASSPHRASE_ATTEMPTS` / `pairing.attempts_exhausted` bounded repeated
@@ -564,7 +564,7 @@ async fn confirm_pairing_retry_after_typo_is_not_rationed_3463() {
     );
 }
 
-/// #3463: a device that never generated a passphrase — a *pure joiner* — must be
+/// A device that never generated a passphrase — a *pure joiner* — must be
 /// able to confirm.
 ///
 /// This inverts the previous `confirm_pairing_inner_errors_when_no_pairing_in_flight`,
@@ -609,7 +609,7 @@ async fn confirm_pairing_pure_joiner_with_no_local_session_succeeds_3463() {
     );
 
     // Still no peer_ref — TOFU establishes it on the first authenticated
-    // connection, not here (#855).
+    // connection, not here.
     assert!(
         peer_refs::get_peer_ref(&pool, "device-remote")
             .await
@@ -620,7 +620,7 @@ async fn confirm_pairing_pure_joiner_with_no_local_session_succeeds_3463() {
 }
 
 // ======================================================================
-// Sync — cancel_pairing (#275)
+// Sync — cancel_pairing
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -658,7 +658,7 @@ async fn sync_cancel_pairing_noop_when_no_session() {
     );
 }
 
-/// #3493 — happy path: cancelling a pairing wait must disarm the DB-side
+/// Happy path: cancelling a pairing wait must disarm the DB-side
 /// pending-pairing marker, not just the in-memory session. Before the fix,
 /// `cancel_pairing_inner` never touched the marker at all, so this assertion
 /// on `is_pending_pairing`/`get_pending_pairing_proof` fails against the
@@ -705,7 +705,7 @@ async fn sync_cancel_pairing_disarms_pending_pairing_row() {
     );
 }
 
-/// #3493 — error/ordering-trap path: the joiner's `confirm_pairing_inner`
+/// Error/ordering-trap path: the joiner's `confirm_pairing_inner`
 /// already nulls the local `pairing_state` the moment it arms the marker
 /// (the joiner has no local session by design — see #3463), so by the time
 /// the user cancels while still waiting on the wire handshake, the local
@@ -758,7 +758,7 @@ async fn sync_cancel_pairing_disarms_row_after_joiner_confirm_already_cleared_se
     );
 }
 
-/// #3547 — a user-initiated pairing act clears the per-peer backoff, so the one
+/// A user-initiated pairing act clears the per-peer backoff, so the one
 /// wake it fires cannot be swallowed by it.
 ///
 /// # The interaction, and why `notify_change` alone is not enough
@@ -766,7 +766,7 @@ async fn sync_cancel_pairing_disarms_row_after_joiner_confirm_already_cleared_se
 /// Both pairing commands end with a single `notify_change()`, and Branch B is
 /// parked on exactly that `Notify`. It is *one* wake: if it lands inside an
 /// accumulated backoff window, `may_retry` skips the peer and nothing retries
-/// until the next scheduled round — the #3502 symptom (pairing appears to hang)
+/// until the next scheduled round — the symptom (pairing appears to hang)
 /// reached by a different route.
 ///
 /// Backoff accumulates in that window for a reason that is not the peer's
@@ -867,7 +867,7 @@ async fn sync_start_sync_returns_queued_info() {
     );
 }
 
-/// #6523: the scheduled tick leaves a backoff alone and is told the peer is
+/// The scheduled tick leaves a backoff alone and is told the peer is
 /// waiting, which is not an error.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_scheduled_start_sync_leaves_a_backoff_alone_and_reports_it_6523() {
@@ -904,7 +904,7 @@ async fn a_scheduled_start_sync_leaves_a_backoff_alone_and_reports_it_6523() {
     );
 }
 
-/// #6523: a press clears the peer's backoff and asks for a round, so the
+/// A press clears the peer's backoff and asks for a round, so the
 /// press reports that dial's result.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_pressed_start_sync_clears_that_peers_backoff_and_dials_6523() {
@@ -961,7 +961,7 @@ async fn sync_start_sync_after_backoff_reset_succeeds() {
 }
 
 // ======================================================================
-// Sync — start_sync's busy probe (#3550)
+// Sync — start_sync's busy probe
 //
 // The probe used to call `try_lock_peer(&peer_id)` — a *device* id — against a
 // table #3511 had re-keyed on `EndpointId`, so it could never collide and
@@ -1012,7 +1012,7 @@ async fn bind_peer_and_lock_key(pool: &sqlx::SqlitePool, peer_id: &str) -> Strin
     agaric_sync::sync_daemon::peer_lock_key_from_stored(&endpoint_id).unwrap()
 }
 
-/// #7457: the session already running is the sync the caller asked for, so busy
+/// The session already running is the sync the caller asked for, so busy
 /// is an answer, not an error, and it leaves no channel behind for the next,
 /// unrelated session to stream into.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1153,7 +1153,7 @@ async fn sync_start_sync_succeeds_for_a_peer_with_no_bound_endpoint_id() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn sync_start_sync_rejects_a_corrupt_stored_endpoint_id() {
-    // #3550 review: the `?` on `peer_lock_key_from_stored` is a NEW failure mode —
+    // The `?` on `peer_lock_key_from_stored` is a NEW failure mode —
     // before the fix, `start_sync_inner` never read `peer_refs` and so could not
     // fail on its contents. This pins where that lands.
     //
@@ -1210,7 +1210,7 @@ async fn sync_start_sync_rejects_a_corrupt_stored_endpoint_id() {
 fn sync_cancel_sync_sets_flag_while_session_active() {
     let flag = AtomicBool::new(false);
     let scheduler = SyncScheduler::new();
-    // #2537: the cancel only latches while a session is live.
+    // The cancel only latches while a session is live.
     let _activity = scheduler.begin_session_activity();
     let result = cancel_sync_inner(&flag, &scheduler);
     assert!(result.is_ok(), "cancel_sync must succeed");
@@ -1220,7 +1220,7 @@ fn sync_cancel_sync_sets_flag_while_session_active() {
     );
 }
 
-/// #2537: with NO live session there is nothing to cancel — and, crucially,
+/// With NO live session there is nothing to cancel — and, crucially,
 /// nothing that would ever reset the flag. `cancel_sync` must be a no-op so
 /// the flag cannot latch and instantly fail every future inbound session.
 #[test]
@@ -1239,7 +1239,7 @@ fn sync_cancel_sync_is_noop_without_active_session() {
 }
 
 // ======================================================================
-// set_peer_address — manual peer address management (#522)
+// set_peer_address — manual peer address management
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1287,7 +1287,7 @@ async fn set_peer_address_rejects_unknown_peer() {
 }
 
 // ======================================================================
-// Sync — list_quarantined_sync_slots (#6057)
+// Sync — list_quarantined_sync_slots
 // ======================================================================
 
 use agaric_sync::sync_protocol::loro_sync_quarantine::{
@@ -1414,7 +1414,7 @@ async fn list_quarantined_sync_slots_is_empty_on_a_fresh_db() {
 }
 
 // ======================================================================
-// Sync — readmit_quarantined_sync_slot (#6057)
+// Sync — readmit_quarantined_sync_slot
 // ======================================================================
 
 async fn inbox_count(pool: &SqlitePool) -> i64 {

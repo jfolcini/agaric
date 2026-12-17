@@ -36,7 +36,7 @@ async fn seed_page(pool: &SqlitePool, state: &LoroState) {
     .execute(pool)
     .await
     .expect("seed space block");
-    // #708: `blocks.space_id` REFERENCES spaces(id) since migration 0089 —
+    // `blocks.space_id` REFERENCES spaces(id) since migration 0089 —
     // register the space before stamping memberships.
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
         .bind(SPACE)
@@ -214,7 +214,7 @@ async fn full_apply_op_keeps_engine_and_sql_sibling_order_in_lockstep() {
     );
 }
 
-/// #4688: a bare append (`index: None, position: None`, the payload every
+/// A bare append (`index: None, position: None`, the payload every
 /// command-path create builds) lands after the current siblings, in creation
 /// order. Before the fix it was routed through the legacy `position` sort as
 /// `i64::MAX`, where every earlier bare append tied and the block-id tiebreak

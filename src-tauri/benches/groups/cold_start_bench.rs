@@ -1,7 +1,7 @@
 // Bench helpers cast small loop indices between usize/i64 freely.
 #![allow(clippy::cast_possible_wrap)]
 
-//! Cold-start / vault-open benchmark on a 100K-block vault (#1231 Phase 2).
+//! Cold-start / vault-open benchmark on a 100K-block vault.
 //!
 //! This measures the most user-visible scale metric that previously had ZERO
 //! coverage: opening the app on a large vault and getting to a first usable
@@ -55,7 +55,7 @@ use tokio::runtime::Runtime;
 // Constants
 // ---------------------------------------------------------------------------
 
-/// 100K-block vault — the realistic ceiling the SLO is defined at (#1231).
+/// 100K-block vault — the realistic ceiling the SLO is defined at.
 const VAULT_SIZE: usize = 100_000;
 
 /// ~1 page per 100 content blocks → 1000 pages at 100K total, matching the

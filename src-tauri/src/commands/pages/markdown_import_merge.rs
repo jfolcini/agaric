@@ -130,8 +130,8 @@ pub(super) enum ImportTarget {
 
 /// What `file` does with the page of its title in its space. It adopts one
 /// with no blocks (the placeholder a `[[link]]` in an earlier file created),
-/// so the links to it resolve (#5160 D12). It merges into one with blocks
-/// when its rule lets it (#6277 decision 7); otherwise it is a new page under
+/// so the links to it resolve. It merges into one with blocks
+/// when its rule lets it; otherwise it is a new page under
 /// the first free `Title (n)`, with a warning, and leaves the page of its
 /// title alone. With no page of that title, it is a new page of its title.
 pub(super) async fn import_target(
@@ -163,7 +163,7 @@ pub(super) async fn import_target(
 }
 
 /// Merge `file` into the page `page_id` as an Edit as Markdown save writes
-/// its buffer (#6277 decision 7): the page is rendered as its buffer, each
+/// its buffer: the page is rendered as its buffer, each
 /// line of the file gets the id of the block it pairs with, by its anchor
 /// where that names a block of the page and else by
 /// [`pair_unanchored_lines`], and [`apply_page_source_inner`] saves the file
@@ -309,7 +309,7 @@ pub async fn list_import_merges_inner(
     let mut titles = Vec::with_capacity(filenames.len());
     for name in filenames {
         let title = import_title(Some(name));
-        // A spaced name under `Tag/` imports under its dashed title (#6755).
+        // A spaced name under `Tag/` imports under its dashed title.
         let naming = import_tag_page_naming(&mut tx, space_id, &title).await?;
         titles.push(naming.map_or(title, |(_, title)| title));
     }

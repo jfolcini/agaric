@@ -1,4 +1,4 @@
-//! B3 property tests for soft-delete cascade / restore (TEST-PROPTEST-B, #150).
+//! B3 property tests for soft-delete cascade / restore (TEST-PROPTEST-B).
 //!
 //! Three property families over **random valid block trees**, driven
 //! through the PRODUCTION delete/restore command path
@@ -113,7 +113,7 @@
 //! of an 11.1s single-proptest run — **89%**. The cascade/restore CTEs
 //! under test were only ~1.2s / 64 ≈ 19ms per case. With THREE such 64-case
 //! proptests in this file, each ran ~11s idle; under ≥2× CPU load that
-//! pushes past the 30s nextest slow-timeout, which is the #333 SLOW report.
+//! pushes past the 30s nextest slow-timeout, which is the SLOW report.
 //!
 //! **Fix.** Cut `B3_CASES` 64 → 32 (the migration overhead is ~flat per
 //! case, so halving cases ≈ halves wall-time) and `TREE_LEN` 1..=24 → 1..=20
@@ -345,7 +345,7 @@ proptest! {
     /// production SQL projection `project_delete_block_to_sql` directly
     /// with a FRESH, strictly-later timestamp — the same RE-PROJECTION boot
     /// replay performs for a locally-authored delete op committed after the
-    /// last snapshot pass (#5418). Note boot replay re-projects
+    /// last snapshot pass. Note boot replay re-projects
     /// with the op's ORIGINAL `created_at`, not a new value, so with a fresh
     /// timestamp this is strictly the SHAPE of that re-projection and
     /// literally an independent concurrent delete racing in from another
@@ -443,7 +443,7 @@ proptest! {
             // either — the contract domain where the round-trip is the
             // identity under PRODUCTION restore semantics. The ancestor
             // exclusion is required because `restore_block_inner` also
-            // restores any contiguous soft-deleted ANCESTOR chain (#1884);
+            // restores any contiguous soft-deleted ANCESTOR chain;
             // without it, restoring `root` could ALSO clear an
             // independently pre-deleted parent's `deleted_at`, which is
             // correct production behaviour but breaks this identity. Such a

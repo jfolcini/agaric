@@ -1,4 +1,4 @@
-//! #3310 / #3998 — neither wholesale `op_log` wipe may restart the device's
+//! Neither wholesale `op_log` wipe may restart the device's
 //! `seq` allocator at 1.
 //!
 //! `op_log`'s identity is `PRIMARY KEY (device_id, seq)` with no epoch

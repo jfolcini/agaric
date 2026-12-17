@@ -11,7 +11,7 @@ async fn test_pool() -> (SqlitePool, TempDir) {
     (pool, dir)
 }
 
-/// #618 / #851: the TEXT-era (pre-0080) `restore_block` cohort branch in
+/// The TEXT-era (pre-0080) `restore_block` cohort branch in
 /// [`recover_blocks_from_op_log`]. Before migration 0080, `deleted_at` was
 /// rfc3339 TEXT, so the cohort guard cannot string-compare against the
 /// epoch-ms `deleted_at_ref`; it converts the stored TEXT via
@@ -131,7 +131,7 @@ async fn recover_text_era_restore_block_cohort_julianday_branch() {
     );
 }
 
-/// #1252: recovery must honor the new-scheme (#400/#603) `index`/`new_index`
+/// Recovery must honor the new-scheme `index`/`new_index`
 /// sibling-placement fields, not just the legacy `position`/`new_position`.
 ///
 /// Production `create_block` ops have carried only a 0-based `index` (with
@@ -256,14 +256,14 @@ async fn recover_honors_new_scheme_index_for_sibling_order() {
 }
 
 // ---------------------------------------------------------------------
-// #4187: the `move_block` arm's live-block-under-a-tombstone sweep.
+// The `move_block` arm's live-block-under-a-tombstone sweep.
 // ---------------------------------------------------------------------
 
 /// Seed one `op_log` row. `created_at` is doing two jobs at once and both
 /// matter to these tests: it is the replay key
 /// (`ORDER BY created_at, device_id, seq`), so the order the test writes IS
 /// the order recovery replays, and for a `delete_block` it is also the
-/// cohort timestamp the delete arm stamps into `deleted_at` (#429).
+/// cohort timestamp the delete arm stamps into `deleted_at`.
 async fn seed_replay_op(
     pool: &SqlitePool,
     seq: i64,
@@ -382,7 +382,7 @@ async fn recover_move_under_a_tombstoned_ancestor_joins_its_deletion_cohort() {
         .unwrap();
     drop(conn);
 
-    // The cohort anchor, produced by the delete arm (#429) — the value the
+    // The cohort anchor, produced by the delete arm — the value the
     // sweep has to reproduce, not a value this test wrote.
     let cohort = deleted_at_ms(&pool, "P").await;
     assert_eq!(
@@ -421,13 +421,13 @@ async fn recover_move_under_a_tombstoned_ancestor_joins_its_deletion_cohort() {
 /// `delete_block` arm are the two ways the same op pair can be replayed
 /// (`{Delete(P), Move(B → P)}` lands here, `{Move(B → P), Delete(P)}` in
 /// the delete arm), so they must agree on REACH or recovery diverges with
-/// itself across replay orders (#4187).
+/// itself across replay orders.
 ///
 /// `B > X(tombstoned) > Y(live)`, then `Move(B → P)` with `P` tombstoned.
 /// The sweep's walk is `CascadeReach::Active`: it stops AT `X` instead of
 /// descending through it, so `Y` keeps its `NULL` and the Pass C sweep is
 /// still free to give it `X`'s cohort — the nearest tombstoned ancestor in
-/// the converged tree (#4188/#4204). The pre-#4233 standard walk reached
+/// the converged tree. The pre-#4233 standard walk reached
 /// `Y` and stamped it with `P`'s cohort instead, which the resurrection
 /// guard then cements.
 ///
@@ -521,7 +521,7 @@ async fn recover_move_under_a_live_parent_stays_live() {
 /// until the process dies.
 ///
 /// The cycle is not hypothetical here. This replay deliberately carries no
-/// cycle probe (#2894 — unlike `apply_move_block_sql_only`, which runs the
+/// cycle probe (unlike `apply_move_block_sql_only`, which runs the
 /// shared `move_would_cycle`), so a corrupt op_log CAN close a loop:
 /// `Move(A → B)` where `B` is already a child of `A` gives `A → B → A`.
 /// The probe for the NEXT move then climbs it. Nothing in the loop is
@@ -636,7 +636,7 @@ async fn recover_move_of_an_already_tombstoned_block_keeps_its_original_cohort()
 }
 
 /// #4204 in the THIRD interpreter. Recovery replays the same op log as the
-/// materializer (#2894), so an un-sweep that lives only in
+/// materializer, so an un-sweep that lives only in
 /// `apply_move_block_via_loro` / `apply_move_block_sql_only` is undone by
 /// the next boot rebuild — the divergence comes straight back.
 ///
@@ -896,7 +896,7 @@ async fn recover_move_within_one_cohort_leaves_a_live_orphan_alone_4188() {
 }
 
 // ---------------------------------------------------------------------
-// #4232: every recursive cascade here stops dead at DESCENDANT_DEPTH_CAP.
+// Every recursive cascade here stops dead at DESCENDANT_DEPTH_CAP.
 //
 // The engine's walks re-anchor past the cap and warn; these cannot (the
 // batched walk is written against the head shape and this pass runs before
@@ -950,7 +950,7 @@ fn truncation(cascade: &'static str, block_id: &str) -> CascadeTruncation {
     }
 }
 
-/// #4232 acceptance, on the `delete_block` cascade (#429). A chain one
+/// #4232 acceptance, on the `delete_block` cascade. A chain one
 /// level deeper than the cap: the cascade stamps the cohort down to the
 /// frontier and stops, leaving `c{CAP+1}` LIVE under a tombstoned ancestor
 /// — an invisible orphan the rebuilt table carries and the live one does
@@ -1030,7 +1030,7 @@ async fn recover_delete_cascade_at_exactly_the_cap_reports_nothing() {
     );
 }
 
-/// #4232 on the `restore_block` cascade (#613), and the harm is the mirror
+/// #4232 on the `restore_block` cascade, and the harm is the mirror
 /// image: the deep tail stays TOMBSTONED after a restore that should have
 /// raised it.
 ///
@@ -1094,7 +1094,7 @@ async fn recover_restore_cascade_reports_its_depth_cap_truncation() {
     );
 }
 
-/// #4232 on the `purge_block` cascade (#615), whose truncation is the worst
+/// #4232 on the `purge_block` cascade, whose truncation is the worst
 /// of the four descendant walks: the unreached tail survives the purge with
 /// a dangling `parent_id`.
 ///
@@ -1615,7 +1615,7 @@ fn truncation_site_list_is_head_bounded_and_names_the_true_total() {
     );
 }
 
-/// #4232 on the `move_block` arm's DOWNWARD sweep (#4187). `P` is trashed,
+/// #4232 on the `move_block` arm's DOWNWARD sweep. `P` is trashed,
 /// `b0` is moved under it carrying a `CAP + 1`-deep subtree; the sweep
 /// stamps the cohort to the cap and stops, so the tail stays live under a
 /// tombstone — the invisible orphan #4187 exists to remove, reintroduced
@@ -1954,7 +1954,7 @@ async fn recover_move_ancestor_probe_reports_a_deep_live_chain_with_no_tombstone
     );
 }
 
-/// #4233: the DOWNWARD arm no longer has that characteristic. Everything
+/// The DOWNWARD arm no longer has that characteristic. Everything
 /// past the cap is already tombstoned in an earlier cohort, and the delete
 /// cascade's walk is now `CascadeReach::Active` — it stops AT the tombstone
 /// rather than descending through it — so there is nothing beyond the cap
@@ -2006,7 +2006,7 @@ async fn recover_delete_cascade_stops_at_an_already_tombstoned_deep_tail() {
     );
 }
 
-/// #618 / #4187: the pre-0080 (TEXT) era. `deleted_at` is rfc3339 TEXT
+/// The pre-0080 (TEXT) era. `deleted_at` is rfc3339 TEXT
 /// there, and the sweep has to stay era-correct — which is the concrete
 /// reason it cannot delegate to the materializer's
 /// `sweep_move_under_tombstoned_ancestor`, whose ancestor probe DECODES
@@ -2089,7 +2089,7 @@ async fn recover_text_era_move_sweep_stamps_the_ancestors_rfc3339_cohort() {
 /// `{Create(P), Create(B), Delete(P), Move(B → P), Restore(P)}` twice — once
 /// with the restore carrying the delete's cohort token, once with a
 /// non-matching one — since the restore arm keys its cascade on
-/// `deleted_at = deleted_at_ref` (#613).
+/// `deleted_at = deleted_at_ref`.
 ///
 /// The non-matching replay is the falsifying half: pre-fix `B` was never
 /// stamped, so it read live there too.
@@ -2146,7 +2146,7 @@ async fn recover_swept_move_joins_a_cohort_the_restore_arm_keys_on() {
     );
 }
 
-/// #1536: a corrupted op_log carrying two `create_block` ops for the SAME
+/// A corrupted op_log carrying two `create_block` ops for the SAME
 /// id must not silently flatten. ULIDs make a real collision impossible, so
 /// the duplicate is corruption. Recovery stays idempotent — `OR IGNORE`
 /// tolerates the second create (no abort, first row intact) — but the
@@ -2475,7 +2475,7 @@ async fn recover_single_create_block_no_duplicate_warn() {
     assert_eq!(content, "hello", "single create_block must recover cleanly");
 }
 
-/// #2504: [`persisted_engine_snapshot_count`] counts only `loro_doc_state`
+/// [`persisted_engine_snapshot_count`] counts only `loro_doc_state`
 /// rows that carry an actual snapshot blob — the recoverable engine state
 /// the op-log rebuild would drop. An absent table, an empty table, and an
 /// empty-blob row all read as "nothing to lose".
@@ -2527,7 +2527,7 @@ async fn persisted_engine_snapshot_count_counts_only_real_snapshots_2504() {
 /// synced engine snapshot plus one locally-authored op; after recovery the
 /// local block survives, the engine snapshot is left untouched (never
 /// consulted), and no remote-authored block is reconstructed. When the
-/// engine-first reprojection lands (#2503 / #2504), recovery should instead
+/// engine-first reprojection lands, recovery should instead
 /// reproject the engine state and the "remote content survives" assertion in
 /// the issue's acceptance criteria flips — at which point this test is
 /// updated to assert survival rather than the gap.
@@ -2636,7 +2636,7 @@ async fn recover_reprojects_remote_content_from_engine_2504() {
     // A's snapshot in `loro_doc_state`. The content child lives UNDER the
     // page so its `page_id` is derivable (a parentless block would resolve
     // to NULL and could not exercise the derived-cache rebuild). Remote ops
-    // never reach B's op_log (#490-M1), so there is deliberately no op_log
+    // never reach B's op_log, so there is deliberately no op_log
     // row for the remote content.
     let snapshot = {
         let mut engine = agaric_engine::loro::engine::LoroEngine::with_peer_id("device-A").unwrap();
@@ -2788,7 +2788,7 @@ async fn recover_reprojects_remote_content_from_engine_2504() {
     );
 }
 
-/// #5387: after a disaster-recovery reprojection, a page's `page_aliases`
+/// After a disaster-recovery reprojection, a page's `page_aliases`
 /// rows are exactly its aliases in the engine, while a page the engine
 /// holds no alias map for keeps the rows the boot backfill has not reached.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2852,7 +2852,7 @@ async fn recovery_projects_page_aliases_equal_to_the_engine_5387() {
     );
 }
 
-/// #5841: disaster recovery projects each doc's definitions before its
+/// Disaster recovery projects each doc's definitions before its
 /// blocks, so a definition SQL lost comes back and types the doc's values,
 /// while a row the doc lacks stays for the boot backfill.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2926,7 +2926,7 @@ async fn recovery_restores_definitions_from_the_engine_and_types_values_by_them_
     );
 }
 
-/// #6206: disaster recovery keeps a string its key's type does not take,
+/// Disaster recovery keeps a string its key's type does not take,
 /// as text, out of the type's column.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn recovery_keeps_a_value_its_type_does_not_take_as_text_6206() {
@@ -2965,7 +2965,7 @@ async fn recovery_keeps_a_value_its_type_does_not_take_as_text_6206() {
     );
 }
 
-/// #6236: disaster recovery keeps a ref into a space it projects later.
+/// Disaster recovery keeps a ref into a space it projects later.
 /// It projects the spaces in id order, so the holder's, first, finds no row
 /// for the target, and the FK guard drops the ref.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3025,7 +3025,7 @@ async fn recovery_keeps_a_ref_into_a_space_it_projects_later_6236() {
     );
 }
 
-/// #6741: disaster recovery rebuilds a list and the definition that holds
+/// Disaster recovery rebuilds a list and the definition that holds
 /// it from the engine's saved snapshot: the definition's `multiple`, and
 /// the list's items in the order written, numbers as numbers.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3096,8 +3096,8 @@ async fn recovery_restores_a_list_and_its_definition_from_the_engine_6741() {
     );
 }
 
-/// #6741: disaster recovery keeps the item of a ref list whose target is
-/// in a space it projects later, as it keeps a single ref (#6236), and
+/// Disaster recovery keeps the item of a ref list whose target is
+/// in a space it projects later, as it keeps a single ref, and
 /// leaves out the one whose target no doc holds.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn recovery_keeps_a_ref_list_item_into_a_space_it_projects_later_6741() {
@@ -3167,7 +3167,7 @@ async fn recovery_keeps_a_ref_list_item_into_a_space_it_projects_later_6741() {
     );
 }
 
-/// #6236: disaster recovery keeps a tag into a space it projects later,
+/// Disaster recovery keeps a tag into a space it projects later,
 /// and the holder's child inherits it. It projects the spaces in id order,
 /// so the holder's, first, finds no row for the tag, and the FK guard drops
 /// the edge.
@@ -3230,7 +3230,7 @@ async fn recovery_keeps_a_tag_into_a_space_it_projects_later_6236() {
     );
 }
 
-/// #5608: disaster recovery takes attachment rows from the engine, the
+/// Disaster recovery takes attachment rows from the engine, the
 /// merge truth: a peer's attachment this device has no op for, and one
 /// whose local rename a peer's later rename superseded. The op-log replay
 /// skips the ids the engine holds, so the older local rename does not win.
@@ -3294,7 +3294,7 @@ async fn recovery_restores_attachment_rows_from_the_engine_5608() {
     );
 }
 
-/// #2504: with no persisted engine snapshots (a device that never synced, or
+/// With no persisted engine snapshots (a device that never synced, or
 /// an ancient DB) the engine reprojection is a no-op returning `false`, so
 /// the caller keeps the op-log pass's local-only content — the documented
 /// fallback that is correct when local content is already complete.
@@ -3308,7 +3308,7 @@ async fn reproject_blocks_from_engine_no_snapshots_is_noop_2504() {
     );
 }
 
-/// #6521 — this pass rebuilds SQL from the snapshots, which lack what the
+/// This pass rebuilds SQL from the snapshots, which lack what the
 /// `loro_doc_delta` rows hold, and leaves the ops past them to boot
 /// replay. So it clears the marker that would have boot build the engines
 /// from those rows and replay nothing. With no snapshot it rebuilds
@@ -3343,7 +3343,7 @@ async fn an_engine_reprojection_sends_the_boot_through_the_replay_6521() {
 }
 
 // Uppercase ids so `BlockId::from_trusted`'s `to_ascii_uppercase()` round-trips
-// them unchanged (same convention as the #2504 tests above).
+// them unchanged (same convention as the tests above).
 async fn insert_snapshot(pool: &SqlitePool, space_id: &str, bytes: Vec<u8>) {
     sqlx::query(
         "INSERT INTO loro_doc_state (space_id, snapshot, updated_at, op_count) \
@@ -3364,7 +3364,7 @@ async fn marker_count(pool: &SqlitePool) -> i64 {
         .unwrap()
 }
 
-/// #2920: a single un-projectable block must NOT `?`-abort the shared boot
+/// A single un-projectable block must NOT `?`-abort the shared boot
 /// transaction and roll back the spaces/blocks that projected cleanly.
 ///
 /// Space-1 holds a valid page + a valid content child PLUS one block whose
@@ -3457,7 +3457,7 @@ async fn engine_reproject_tolerates_bad_block_commits_good_content_and_arms_retr
     );
 }
 
-/// #5841: each space's string values are typed by that space's own
+/// Each space's string values are typed by that space's own
 /// definitions. `due` is declared `date` in space-1 only, so the same
 /// stored string lands in `value_date` there and `value_text` in space-2.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3502,7 +3502,7 @@ async fn engine_reproject_types_values_by_their_spaces_definitions_5841() {
     );
 }
 
-/// #2920: a fully-clean reprojection CLEARS the retry marker (so the
+/// A fully-clean reprojection CLEARS the retry marker (so the
 /// all-clean path does not retry forever). Pre-arm the marker to simulate a
 /// prior partial boot, then reproject a fully-valid snapshot.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3540,7 +3540,7 @@ async fn engine_reproject_clean_clears_retry_marker_2920() {
     assert!(!engine_reproject_pending(&pool).await.unwrap());
 }
 
-/// #2920: the existing corrupt-PER-SPACE tolerance still holds AND now arms
+/// The existing corrupt-PER-SPACE tolerance still holds AND now arms
 /// the retry marker. Space-1 is valid, space-2's snapshot bytes are
 /// undecodable — the valid space still commits and the skipped space arms the
 /// retry.
@@ -3581,7 +3581,7 @@ async fn engine_reproject_tolerates_corrupt_space_and_arms_retry_2920() {
     );
 }
 
-/// #2920: when EVERY snapshot fails to decode the reprojection returns
+/// When EVERY snapshot fails to decode the reprojection returns
 /// `Ok(false)` (op-log local content stands) but STILL arms the retry marker
 /// — the pre-fix silent-permanent-loss trap re-attempted nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3602,7 +3602,7 @@ async fn engine_reproject_all_snapshots_corrupt_returns_false_and_arms_retry_292
 }
 
 // ==================================================================
-// #3268 — op-log recovery must replay LOCALLY-AUTHORED ops only
+// Op-log recovery must replay LOCALLY-AUTHORED ops only
 // ==================================================================
 
 /// The post-migration half of the boot recovery sequence, in the order
@@ -3655,7 +3655,7 @@ async fn seed_op(
     .unwrap();
 }
 
-/// #3268: [`recover_blocks_from_op_log`] must skip replicated (foreign)
+/// [`recover_blocks_from_op_log`] must skip replicated (foreign)
 /// audit rows. Device B holds device A's `create_block` audit record
 /// (`is_replicated = 1`); rebuilding B's `blocks` from the op_log must
 /// reconstruct B's own block and NOT materialise A's — state flows only
@@ -3906,7 +3906,7 @@ async fn derived_replay_op_count_guard_ignores_replicated_ops_3268() {
     );
 }
 
-/// #6741: the op-log replay writes a `set_property` that carries a list as
+/// The op-log replay writes a `set_property` that carries a list as
 /// a list row, and the single-value set and the delete after it as they
 /// replay any other. With no engine snapshot to reproject from, this pass
 /// is the only one that restores the row.
@@ -4080,7 +4080,7 @@ async fn derived_replay_empty_op_log_without_marker_is_a_noop_3268() {
     assert_eq!(marker, 0, "nothing to retire, nothing written");
 }
 
-/// #5387: the derived replay rebuilds `page_aliases` from the local alias
+/// The derived replay rebuilds `page_aliases` from the local alias
 /// ops in replay order — a later remove wins over its add, and an alias two
 /// pages claimed stays with the first claim.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4124,7 +4124,7 @@ async fn derived_replay_rebuilds_page_aliases_from_alias_ops_5387() {
     );
 }
 
-/// #5420: a healthy boot (no this-boot signal, no marker) returns before
+/// A healthy boot (no this-boot signal, no marker) returns before
 /// the op_log count, so neither the count's cost nor its failure reaches
 /// it. Dropping `op_log` makes the count fail; the signalled call proves
 /// it does, so the healthy `Ok(false)` is not vacuous.
@@ -4152,7 +4152,7 @@ async fn derived_replay_healthy_boot_skips_the_op_log_count_5420() {
 }
 
 // ==================================================================
-// #3269 — a recovered `blocks` must be schema-identical to a healthy one
+// A recovered `blocks` must be schema-identical to a healthy one
 // ==================================================================
 
 /// The `blocks` table DDL plus every `blocks` index DDL, straight out of
@@ -4390,7 +4390,7 @@ async fn replicated_attachment_restored_only_when_blob_is_held_3268() {
     );
 }
 
-/// #3268: a peer's LATER `delete_attachment` must still win over its own
+/// A peer's LATER `delete_attachment` must still win over its own
 /// earlier `add_attachment`, or restoring held peer metadata would resurrect
 /// an attachment the peer removed. The replicated delete/rename arms are
 /// replayed for the same reason the add arm is: `attachments` is the one
@@ -4453,7 +4453,7 @@ async fn replicated_attachment_delete_wins_over_replicated_add_3268() {
     );
 }
 
-/// #3269: the constrained rebuild is an ATTEMPT, and this pins that its
+/// The constrained rebuild is an ATTEMPT, and this pins that its
 /// failure branch is real and reachable. External damage that also took the
 /// `spaces` table makes the head DDL's `space_id REFERENCES spaces(id)`
 /// unsatisfiable, so the constrained attempt aborts; recovery must degrade
@@ -4511,7 +4511,7 @@ async fn constrained_rebuild_failure_falls_back_to_scaffold_3269() {
     );
 }
 
-/// #3269: a page block must satisfy `page_id_self_for_pages` the moment it
+/// A page block must satisfy `page_id_self_for_pages` the moment it
 /// is inserted — the constraint is a CHECK, and CHECK constraints are never deferred,
 /// so deriving `page_id` only after the replay loop would abort the whole
 /// constrained rebuild on the first page. Drives a real page + nested
@@ -4571,7 +4571,7 @@ async fn constrained_rebuild_replays_pages_and_nesting_3269() {
     );
 }
 
-/// #3269 R4: `rows_affected() == 0` on the replay's `INSERT OR IGNORE` has
+/// `rows_affected() == 0` on the replay's `INSERT OR IGNORE` has
 /// TWO causes once the head CHECK constraints are live, and the pre-existing diagnostic
 /// claimed only one of them ("op_log carries two create ops for the same id
 /// … possible op_log corruption"). Told about a CHECK rejection, that
@@ -4642,7 +4642,7 @@ async fn replay_distinguishes_check_rejection_from_duplicate_create_3269() {
     );
 }
 
-/// #3269 R5: the `DISASTER RECOVERY DATA LOSS (#2504)` banner and the
+/// The `DISASTER RECOVERY DATA LOSS` banner and the
 /// per-op warnings must be emitted ONCE per boot. They used to be logged
 /// from inside the replay, which `ensure_blocks_table_exists` may run twice
 /// (constrained attempt, then scaffold fallback) — so on exactly the path a
@@ -4800,7 +4800,7 @@ async fn constrained_rebuild_drops_ops_the_head_check_rejects_3269() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn attachments_on_a_peer_authored_block_survive_boot_recovery_3268() {
     // Uppercase so `BlockId::from_trusted`'s `to_ascii_uppercase()`
-    // round-trips them (same convention as the #2504 tests above).
+    // round-trips them (same convention as the tests above).
     const PEER_PAGE: &str = "01HZ0000000000000000000P0G";
     const PEER_B: &str = "01HZ0000000000000000000P0B";
     const LOCAL_A: &str = "01HZ0000000000000000000L0A";

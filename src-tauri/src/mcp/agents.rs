@@ -1,4 +1,4 @@
-//! The `mcp_agents` table (#5667, migration 0125): the agents Settings →
+//! The `mcp_agents` table (migration 0125): the agents Settings →
 //! Agent access manages, and the gate every MCP connection and tool call
 //! passes. Each agent has a name, a mode, the spaces it may use and the
 //! token its `agaric-mcp` bridge presents. Device-local: no op is
@@ -305,8 +305,8 @@ pub struct ConnectedAgent {
 impl ConnectedAgent {
     /// The agent as it stands now, when it may make a call with `args`.
     /// Read on every call, so a revoke takes effect on the next one; stamps
-    /// `last_used_ms`. That read is the accepted cost of an immediate revoke
-    /// (#5667), measured by `core_bench -- mcp_dispatch`.
+    /// `last_used_ms`. That read is the accepted cost of an immediate revoke,
+    /// measured by `core_bench -- mcp_dispatch`.
     pub async fn authorize(&self, args: &Value) -> Result<McpAgent, AppError> {
         let agent = agent_by_id(&self.store.reads, &self.id)
             .await?

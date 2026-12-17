@@ -86,8 +86,8 @@ pub const TRANSFER_TEMP_REAP_AFTER: std::time::Duration = std::time::Duration::f
 /// the byte-existence guard refusing the undo the user reopened the app to
 /// perform.
 ///
-/// Seven days is a product decision, not a derivation — the maintainer's
-/// (#4250). The horizon undo is *actually* bounded by is the op log, which
+/// Seven days is a product decision, not a derivation — the maintainer's.
+/// The horizon undo is *actually* bounded by is the op log, which
 /// compaction keeps for `agaric_sync::snapshot::DEFAULT_RETENTION_DAYS`
 /// (90); honouring that would hold every deleted attachment's bytes for a
 /// quarter, an unbounded-disk cost. Seven days covers "I deleted the wrong file and

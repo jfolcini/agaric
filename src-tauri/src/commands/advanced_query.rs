@@ -1,4 +1,4 @@
-//! #1280 — the `run_advanced_query` Tauri command.
+//! The `run_advanced_query` Tauri command.
 //!
 //! Thin IPC wrapper over [`agaric_store::query::compile_and_run`]: it takes an
 //! [`AdvancedQueryRequest`] (a [`agaric_store::filters::FilterExpr`] boolean tree +

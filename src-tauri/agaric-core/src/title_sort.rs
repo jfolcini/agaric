@@ -1,4 +1,4 @@
-//! The key the Pages view's Alphabetical sort orders by (#5371).
+//! The key the Pages view's Alphabetical sort orders by.
 //!
 //! SQLite's `COLLATE NOCASE` folds ASCII only, so `Émile` sorted after
 //! `Zebra`. The key is computed here and stored in

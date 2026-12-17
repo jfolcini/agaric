@@ -1,4 +1,4 @@
-//! #6521 — a command's engine writes are saved in `loro_doc_delta` in the
+//! A command's engine writes are saved in `loro_doc_delta` in the
 //! command's own transaction, the cascade of a delete, a restore, a purge or a
 //! move with them, and so are those of an op the materializer applies.
 //!
@@ -200,7 +200,7 @@ async fn tombstones(
     (sql, engine)
 }
 
-/// #6521 — a delete's row holds its cascade: with every later row refused,
+/// A delete's row holds its cascade: with every later row refused,
 /// the engine the saved rows rebuild has the children tombstoned too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_delete_saves_its_cascade_in_its_own_transaction_6521() {
@@ -229,7 +229,7 @@ async fn trashed(pool: &SqlitePool, mat: &Materializer, parent: &BlockId) -> i64
     deleted.deleted_at
 }
 
-/// #6521 — a restore writes the engine only through its cascade. When that
+/// A restore writes the engine only through its cascade. When that
 /// cannot be saved `command` fails, and neither SQL nor the engine holds it.
 async fn a_restore_whose_cascade_cannot_be_saved_restores_nothing(command: &str) {
     let (pool, _dir, mat, blocks) = parent_with_two_children().await;
@@ -273,7 +273,7 @@ async fn restore_all_deleted_whose_cascade_cannot_be_saved_restores_nothing_6521
     a_restore_whose_cascade_cannot_be_saved_restores_nothing("restore_all_deleted").await;
 }
 
-/// #6521 — a purge writes the engine only through its cascade. When that
+/// A purge writes the engine only through its cascade. When that
 /// cannot be saved `command` fails, and SQL and the engine keep the blocks.
 async fn a_purge_whose_cascade_cannot_be_saved_purges_nothing(command: &str) {
     let (pool, _dir, mat, blocks) = parent_with_two_children().await;
@@ -315,7 +315,7 @@ async fn purge_all_deleted_whose_cascade_cannot_be_saved_purges_nothing_6521() {
     a_purge_whose_cascade_cannot_be_saved_purges_nothing("purge_all_deleted").await;
 }
 
-/// #6521 — the batch delete writes the engine only through its cascade. When
+/// The batch delete writes the engine only through its cascade. When
 /// that cannot be saved the delete fails, and the blocks stay live in both.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_batch_delete_whose_cascade_cannot_be_saved_deletes_nothing_6521() {
@@ -360,7 +360,7 @@ async fn materialize(
     handle_foreground_task(pool, &task, mat.loro_state()).await
 }
 
-/// #6521 — an op the materializer applies saves its cascade in its own
+/// An op the materializer applies saves its cascade in its own
 /// transaction: with every later row refused, the engine the saved rows
 /// rebuild holds the delete's, then the restore's, whole cohort.
 async fn an_applied_delete_and_restore_save_their_cascade_in_their_own_transaction(
@@ -413,7 +413,7 @@ async fn an_op_applied_in_a_batch_saves_its_cascade_in_its_own_transaction_6521(
         .await;
 }
 
-/// #6521 — a move of a block out of a deleted parent brings it back to life
+/// A move of a block out of a deleted parent brings it back to life
 /// in SQL with no engine write of its own; the engine learns it from the
 /// cascade. When that cannot be saved the move fails and changes nothing.
 async fn an_applied_move_whose_cascade_cannot_be_saved_moves_nothing(applied: Applied) {
@@ -470,7 +470,7 @@ async fn space_rows(pool: &SqlitePool, table: &str, space: &str) -> i64 {
     .unwrap()
 }
 
-/// #6521 — a space purged through `command` drops its engine and its saved
+/// A space purged through `command` drops its engine and its saved
 /// rows, as an applied purge does: left behind, the rows rebuild the dead
 /// space's engine at every boot.
 async fn a_purged_space_leaves_no_engine_and_no_rows(command: &str) {

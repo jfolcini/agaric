@@ -302,7 +302,7 @@ async fn dispatch_op_delete_property() {
 }
 
 /// #802 regression: the engine-less SQL-only fallback for `SetProperty`
-/// had no arm for the column-backed `space` key (#533) — the op fell into
+/// had no arm for the column-backed `space` key — the op fell into
 /// the generic `block_properties` INSERT and aborted on migration 0088's
 /// `key_not_reserved` CHECK. The fallback now delegates to the same
 /// projection the via-loro path uses, so a `space` op routes to
@@ -613,7 +613,7 @@ async fn dispatch_background_delete() {
     );
 }
 
-/// #6545: the change feed's domains, one representative op for each.
+/// The change feed's domains, one representative op for each.
 #[test]
 fn domains_for_op_names_what_each_kind_of_op_can_stale() {
     use crate::materializer::ChangeDomain::{

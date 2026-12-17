@@ -413,7 +413,7 @@ async fn malformed_json_does_not_panic_server() {
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// #5667 — the agent token handshake
+// The agent token handshake
 // ──────────────────────────────────────────────────────────────────────
 
 type ClientReader = BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>;
@@ -582,7 +582,7 @@ async fn a_first_line_that_never_ends_is_refused_at_the_cap_5667() {
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// #5667 — the agent's mode picks the registry
+// The agent's mode picks the registry
 // ──────────────────────────────────────────────────────────────────────
 
 type Client = rmcp::service::RunningService<rmcp::RoleClient, ClientConfig>;
@@ -716,7 +716,7 @@ async fn each_read_tool_serves_both_modes_5667() {
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// #5667 — attribution
+// Attribution
 // ──────────────────────────────────────────────────────────────────────
 
 async fn call_json(client: &Client, name: &str, args: Value) -> Value {

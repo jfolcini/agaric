@@ -1,4 +1,4 @@
-//! Repair 5 (#5841) — property definitions written before definitions were
+//! Repair 5 — property definitions written before definitions were
 //! ops.
 //!
 //! A `property_definitions` row written before #5841 has no op and no entry in

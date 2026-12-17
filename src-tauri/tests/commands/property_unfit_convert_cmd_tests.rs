@@ -1,5 +1,5 @@
 //! A key's values that don't fit its definition, grouped by the value as
-//! shown and replaced as the user maps each (#6206).
+//! shown and replaced as the user maps each.
 
 use super::prelude::*;
 use super::property_unfit_cmd_tests::{

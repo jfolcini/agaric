@@ -21,8 +21,8 @@ async fn append_op(
         .unwrap()
 }
 
-/// #2549: seed a REPLICATED (audit-only, `is_replicated = 1`) op — a row
-/// ingested for provenance that is NEVER applied to local state (#2481/#2495).
+/// Seed a REPLICATED (audit-only, `is_replicated = 1`) op — a row
+/// ingested for provenance that is NEVER applied to local state.
 ///
 /// Goes through the real ingest core (`dag::ingest_replicated_record`, the
 /// function `agaric_sync::sync_protocol::insert_replicated_op` wraps; this
@@ -148,7 +148,7 @@ async fn reverse_edit_block_produces_edit_with_prior_text() {
     }
 }
 
-/// #1526: undo of an edit must restore the text of its CAUSAL predecessor
+/// Undo of an edit must restore the text of its CAUSAL predecessor
 /// (`EditBlockPayload::prev_edit`), NOT the ancestor that merely happens to be
 /// nearest in `(created_at, seq, device_id)` order. The two disagree under
 /// cross-device clock skew, where a concurrent edit from another device lands
@@ -270,7 +270,7 @@ async fn reverse_edit_follows_prev_edit_not_timestamp_under_skew_1526() {
     }
 }
 
-/// #1526: when `prev_edit` is `None` (e.g. legacy ops), the reverse falls back
+/// When `prev_edit` is `None` (e.g. legacy ops), the reverse falls back
 /// to the timestamp-ordered `find_prior_text` — the pre-fix behaviour is
 /// preserved for ops that carry no causal pointer.
 #[tokio::test]
@@ -321,7 +321,7 @@ async fn reverse_edit_falls_back_to_timestamp_when_prev_edit_none_1526() {
     }
 }
 
-/// #1526: a dangling `prev_edit` (its op removed by op-log compaction) falls
+/// A dangling `prev_edit` (its op removed by op-log compaction) falls
 /// back to `find_prior_text` rather than erroring out — the timestamp scan is
 /// the best remaining reconstruction.
 #[tokio::test]
@@ -689,7 +689,7 @@ fn effort(block_id: &BlockId, value_num: f64) -> SetPropertyPayload {
     )
 }
 
-/// #5918: a delete restores the value it recorded, in both kernels, over the
+/// A delete restores the value it recorded, in both kernels, over the
 /// op log's last local set. The value can change after that set without a
 /// local op (a peer's write arrives through the engine), so the log answers
 /// with a stale value or none at all.
@@ -738,7 +738,7 @@ async fn reverse_delete_property_restores_its_recorded_prior_5918() {
     );
 }
 
-/// #5918: undoing a set that created its key appends a delete, and that
+/// Undoing a set that created its key appends a delete, and that
 /// delete records the value the set wrote, so its own reverse (the redo)
 /// needs no lookup either.
 #[tokio::test]
@@ -774,7 +774,7 @@ async fn reverse_of_a_first_set_records_the_set_value_as_prior_5918() {
     assert_eq!(batched, vec![expected], "batch kernel");
 }
 
-/// #6014: a set restores the value it recorded, in both kernels, over the op
+/// A set restores the value it recorded, in both kernels, over the op
 /// log's last local set. A peer's write arrives through the engine with no local
 /// op, so the log answers with a stale value.
 #[tokio::test]
@@ -819,7 +819,7 @@ async fn reverse_set_property_restores_its_recorded_prior_6014() {
     );
 }
 
-/// #6014: a set that found its key absent records an empty `prior`, and both
+/// A set that found its key absent records an empty `prior`, and both
 /// kernels answer with a delete over the op log's last local set: that value was
 /// deleted on a peer, which leaves no local op to say so.
 #[tokio::test]
@@ -884,7 +884,7 @@ async fn both_kernels(pool: &SqlitePool, rec: &agaric_store::op_log::OpRecord) -
     single
 }
 
-/// #6046: a move restores the placement it recorded, in both kernels, over
+/// A move restores the placement it recorded, in both kernels, over
 /// the op log's last local placement. A peer's move arrives through the
 /// engine with no local op, so the log answers with a stale slot.
 #[tokio::test]
@@ -933,7 +933,7 @@ async fn reverse_move_block_restores_its_recorded_prior_6046() {
     );
 }
 
-/// #6046: an edit restores the text it recorded, in both kernels, over the
+/// An edit restores the text it recorded, in both kernels, over the
 /// text its `prev_edit` pointer names: a Loro merge left the block holding
 /// text no op wrote.
 #[tokio::test]
@@ -989,8 +989,8 @@ async fn reverse_edit_block_restores_its_recorded_prior_text_6046() {
 /// Every field it carries is asserted, not just the variant and the id. Both
 /// of the other two are forwarded from the add payload so the minted op is a
 /// complete `DeleteAttachmentPayload` rather than a defaulted one:
-/// `fs_path` (#3706 review) so the reverse can unlink the file the add
-/// created, and `filename` (#4262) because an EMPTY `filename` is the legacy
+/// `fs_path` so the reverse can unlink the file the add
+/// created, and `filename` because an EMPTY `filename` is the legacy
 /// "nothing was recorded" sentinel `adopt_delete_time_state` reads — minting
 /// one would make a brand-new op indistinguishable from a pre-#4262 record.
 /// Neither carry had an assertion before: dropping either line left the whole
@@ -1032,7 +1032,7 @@ async fn reverse_add_attachment_produces_delete_attachment() {
     }
 }
 
-/// #4259 — BOTH arms of the live-row read `reverse_add_attachment` gained.
+/// BOTH arms of the live-row read `reverse_add_attachment` gained.
 ///
 /// The bug this closes is an asymmetry: `delete_attachment_inner` captures
 /// `fs_path`/`filename` from the LIVE row, so a real `delete_attachment`
@@ -1206,7 +1206,7 @@ async fn reverse_restore_block_produces_delete_block() {
     assert!(matches!(reverse, OpPayload::DeleteBlock(ref p) if p.block_id == "BLK14"));
 }
 
-/// #3645: an `edit_block` with no reconstructable prior answers
+/// An `edit_block` with no reconstructable prior answers
 /// `NonReversible`, NOT `NotFound`.
 ///
 /// The condition is "no inverse exists for this op", which is what
@@ -1245,7 +1245,7 @@ async fn reverse_edit_block_without_prior_returns_non_reversible_3645() {
     );
 }
 
-/// #6046: a move that records no prior placement and has no local create or
+/// A move that records no prior placement and has no local create or
 /// move behind it has no inverse. `NonReversible` lets "Restore page to here"
 /// skip it; a `NotFound` aborted the whole restore.
 #[tokio::test]
@@ -1788,7 +1788,7 @@ async fn reverse_delete_attachment_returns_add_attachment_with_metadata() {
     }
 }
 
-/// #4262: `add ("photo.png") → rename ("receipt-2024.png") → delete → undo`
+/// `add ("photo.png") → rename ("receipt-2024.png") → delete → undo`
 /// must restore the POST-rename name.
 ///
 /// `reverse_delete_attachment` rebuilds the reverse from the original
@@ -1935,7 +1935,7 @@ async fn reverse_delete_attachment_legacy_payload_without_filename_falls_back_to
     }
 }
 
-/// #4655: the OTHER legacy shape — a pre-`fs_path` `delete_attachment` op, written
+/// The OTHER legacy shape — a pre-`fs_path` `delete_attachment` op, written
 /// before the payload had an `fs_path` field either. `fs_path` is
 /// `#[serde(default)]`, so it deserializes to `""`, and that empty string is
 /// the same "nothing was recorded" sentinel the `filename` sibling above
@@ -1965,7 +1965,7 @@ async fn reverse_delete_attachment_legacy_payload_without_fs_path_keeps_the_add_
 
     // The pre-`fs_path` wire shape: neither `fs_path` nor `filename` present.
     // `op_log` is append-only (migration 0036 rejects UPDATE), so the legacy
-    // shape has to be written at INSERT time, same as the #4262 sibling above.
+    // shape has to be written at INSERT time, same as the sibling above.
     let att_id = BlockId::test_id("ATT_4655L").as_str().to_owned();
     let legacy_seq = add.seq + 1;
     sqlx::query(
@@ -2307,7 +2307,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         1_736_942_400_000 + *ts * 60_000
     };
 
-    // #3280: remember each block's `create_block` op so the edits below
+    // Remember each block's `create_block` op so the edits below
     // can carry a REALISTIC `prev_edit` pointer. Production never emits
     // `prev_edit: None` for an `edit_block` — `find_prev_edit_in_tx`
     // stamps the pointer on every local edit — and `None` is precisely
@@ -2316,7 +2316,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     let mut create_refs: std::collections::HashMap<&str, (String, i64)> =
         std::collections::HashMap::new();
 
-    // #4656: every seeded prior is DISTINCT PER BLOCK — the create's
+    // Every seeded prior is DISTINCT PER BLOCK — the create's
     // `position`, the `priority` value, the `todo_state` value. The batch
     // kernel reads each op-type's prefetched priors through a per-type cursor
     // it advances itself, so a cursor that stops advancing (or advances
@@ -2386,7 +2386,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     //   * 4 × delete_attachment — soft-delete each just-added attachment
     let mut op_refs: Vec<agaric_store::op::OpRef> = Vec::new();
 
-    // #3280: the oracle must exercise BOTH arms of the shared decision.
+    // The oracle must exercise BOTH arms of the shared decision.
     // Stamping a RESOLVING pointer on every edit covers the pointer arm but
     // leaves `fetch_prior_text_batch` — the batch module's hand-copied
     // TIMESTAMP-FALLBACK SQL — completely unexercised, i.e. it swaps the
@@ -2398,7 +2398,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     //   * ORDER — two local candidates ("v0" create, "v0.5" edit), so a
     //     drifted `ORDER BY` picks the create instead of the newest edit;
     //   * PROVENANCE — a replicated audit row that is the timestamp-NEWEST
-    //     candidate, so a copy missing `is_replicated = 0` (#2549/#3281)
+    //     candidate, so a copy missing `is_replicated = 0`
     //     picks never-applied foreign text.
     // The per-op kernel resolves through the shared primitive, so either
     // drift in the batch copy breaks parity here.
@@ -2490,7 +2490,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
             seq: rec.seq,
         });
     }
-    // #4656: `delete_property` — the fifth context-bearing op-type, and the
+    // `delete_property` — the fifth context-bearing op-type, and the
     // one this oracle never covered. Its whole batch path was unexercised:
     // deleting the `OpType::DeleteProperty` arm from the bucketing match, or
     // breaking its result cursor, left the entire suite green.
@@ -2516,7 +2516,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     }
     // 4 × add_attachment — record so we can target the matching delete.
     //
-    // #4259: the reverse of an `add_attachment` is no longer a pure payload
+    // The reverse of an `add_attachment` is no longer a pure payload
     // transform — it mints a `delete_attachment` describing the LIVE
     // `attachments` row — so the batch kernel gained a prefetch
     // (`fetch_live_attachment_state_batch`) that the single-op kernel does not
@@ -2557,7 +2557,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
             device_id: rec.device_id,
             seq: rec.seq,
         });
-        // #4259: the live row, repointed onto a shared blob AND renamed —
+        // The live row, repointed onto a shared blob AND renamed —
         // both fields differ from the add payload above.
         sqlx::query(
             "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, fs_path, created_at) \
@@ -2573,7 +2573,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         att_ids.push(att_id);
     }
 
-    // #4346: a SECOND `add_attachment` naming an `attachment_id` already in
+    // A SECOND `add_attachment` naming an `attachment_id` already in
     // this batch — the "add, undone and redone, reverted again in one sweep"
     // shape. `fetch_live_attachment_state_batch` maps its fetched rows back to
     // ops BY ID, not by index, and that is what makes every occurrence resolve
@@ -2620,7 +2620,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     // the delete-time path, so the parity comparison below could not tell a
     // correct adoption from a same-payload no-op.
     //
-    // #4262: the delete's `filename` VARIES from the add's for exactly the
+    // The delete's `filename` VARIES from the add's for exactly the
     // same reason (`renamed_{att_id}.png` vs `{att_id}.png`) — simulating a
     // `rename_attachment` between the add and the delete. Seeding the two
     // ops with an identical name is the defect #4253's review caught for
@@ -2634,7 +2634,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     // literal offset silently RETARGETS onto a different op-type the moment
     // anyone inserts an op earlier in the batch — surfacing as a bogus
     // "expected AddAttachment" panic that reads like an attachment-reverse
-    // regression rather than a stale index (#3706 review).
+    // regression rather than a stale index.
     let delete_att_base = op_refs.len();
     for att_id in &att_ids {
         let rec = append_op(
@@ -2658,7 +2658,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     // The 20 ops above all originate on a single device with monotonic
     // timestamps, so `seq` order and `created_at` order coincide and the
     // pointer-first kernel and the timestamp-scan kernel cannot be told
-    // apart. Add the #1526 skew shape (mirrors
+    // apart. Add the skew shape (mirrors
     // `reverse_edit_follows_prev_edit_not_timestamp_under_skew_1526`) so
     // the oracle can actually observe a divergence:
     //   * device-a creates "v0"                       @ T+0  (a, 1)
@@ -2736,7 +2736,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     // The block arrived via sync: its only op_log row is a REPLICATED audit
     // row, its content reached this device through Loro, and the user's
     // first local edit points at that audit row. Both kernels must RESOLVE
-    // the pointer — the blind scan is barred from replicated rows (#2549)
+    // the pointer — the blind scan is barred from replicated rows
     // and would find nothing at all here, so this fixture is what pins the
     // deliberate ABSENCE of an `is_replicated` predicate on
     // `fetch_prev_edit_rows_batch` against the single-op
@@ -2791,7 +2791,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     let records = get_op_records_batch(&mut pool.acquire().await.unwrap(), &op_refs)
         .await
         .unwrap();
-    // #2020: per-op `Result`s — every op in this batch is reversible, so
+    // Per-op `Result`s — every op in this batch is reversible, so
     // unwrap each inner result into the byte-for-byte payload comparison.
     let batched: Vec<OpPayload> =
         compute_reverse_batch(&mut pool.acquire().await.unwrap(), &records)
@@ -2814,7 +2814,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         );
     }
 
-    // #3280: pin the ABSOLUTE answer for the FALLBACK-arm op (idx 0 is
+    // Pin the ABSOLUTE answer for the FALLBACK-arm op (idx 0 is
     // B3_BLK1's pointerless edit) — a drift shared by both kernels would
     // otherwise still satisfy the parity comparison above.
     match batched.first().expect("fallback-arm reverse present") {
@@ -2827,7 +2827,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         other => panic!("expected EditBlock for the fallback-arm op, got {other:?}"),
     }
 
-    // #3280: pin the ABSOLUTE answer for the skew op too, not just
+    // Pin the ABSOLUTE answer for the skew op too, not just
     // batch/per-op agreement — a shared regression in both kernels would
     // otherwise still satisfy the parity comparison above.
     match &batched[batched.len() - 2] {
@@ -2839,7 +2839,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         other => panic!("expected EditBlock for the skew op, got {other:?}"),
     }
 
-    // #3644: same, for the peer-originated block — the blind scan has
+    // Same, for the peer-originated block — the blind scan has
     // nothing to offer here, so this can only pass by resolving the pointer
     // into the replicated audit row.
     match batched.last().expect("peer-origin reverse present") {
@@ -2851,7 +2851,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         other => panic!("expected EditBlock for the peer-origin op, got {other:?}"),
     }
 
-    // #4656: pin the ABSOLUTE answer for the two `delete_property` reverses.
+    // Pin the ABSOLUTE answer for the two `delete_property` reverses.
     // Each must resurrect ITS OWN block's `todo_state`, which is what makes a
     // per-type cursor that never advances visible here rather than only in the
     // parity comparison.
@@ -2876,7 +2876,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         }
     }
 
-    // #3706 review: pin the ABSOLUTE answer for the attachment reverses too —
+    // Pin the ABSOLUTE answer for the attachment reverses too —
     // not just batch/per-op agreement. The `delete_attachment` reverses
     // occupy `delete_att_base .. delete_att_base + att_ids.len()`, an offset
     // DERIVED from `op_refs.len()` at the point that group was appended (see
@@ -2895,7 +2895,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
                     "#3706 review: the restored row must name the path the row \
                      held at DELETE time, not the one it was created with"
                 );
-                // #4262: the BATCH twin specifically. `build_reverse_delete_attachment`
+                // The BATCH twin specifically. `build_reverse_delete_attachment`
                 // is a separate function from the single-op kernel, and #4253's
                 // review found the kernel's own adoption untested — "deleting
                 // that one line would leave the suite green". This pin is what
@@ -2913,7 +2913,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         }
     }
 
-    // #4259: the same absolute pin for the OTHER attachment twin — the
+    // The same absolute pin for the OTHER attachment twin — the
     // `add_attachment` reverses at `add_att_base ..`. Parity alone cannot see
     // a regression shared by both kernels (they call one
     // `build_reverse_add_attachment`), and parity alone could not see the bug
@@ -2946,7 +2946,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         }
     }
 
-    // #4346: the SECOND occurrence of an `attachment_id` already present in
+    // The SECOND occurrence of an `attachment_id` already present in
     // this batch. The absolute pin above only ever reaches the first
     // occurrence of each id, so the by-id remap in
     // `fetch_live_attachment_state_batch` is asserted here or nowhere: this
@@ -3054,7 +3054,7 @@ async fn compute_reverse_batch_set_delete_set_yields_delete_property() {
     let records = get_op_records_batch(&mut pool.acquire().await.unwrap(), &op_refs)
         .await
         .unwrap();
-    // #2020: per-op `Result`s — this single reversible op unwraps cleanly.
+    // Per-op `Result`s — this single reversible op unwraps cleanly.
     let batched: Vec<OpPayload> =
         compute_reverse_batch(&mut pool.acquire().await.unwrap(), &records)
             .await
@@ -3069,7 +3069,7 @@ async fn compute_reverse_batch_set_delete_set_yields_delete_property() {
     );
 }
 
-/// C5 (#344): a batch large enough to overflow SQLite's bind-parameter
+/// C5: a batch large enough to overflow SQLite's bind-parameter
 /// limit must still compute its reverses. Before chunking, each per-op
 /// `edit_block` subquery in `fetch_prior_text_batch` bound 5 params, so
 /// any batch over `floor(999 / 5) = 199` ops blew past the conservative
@@ -3141,7 +3141,7 @@ async fn compute_reverse_batch_chunks_large_edit_batch() {
         .unwrap();
     assert_eq!(records.len(), N_EDITS, "all op records round-tripped");
 
-    // #2020: per-op `Result`s — every edit is reversible, so unwrap each.
+    // Per-op `Result`s — every edit is reversible, so unwrap each.
     let batched: Vec<OpPayload> =
         compute_reverse_batch(&mut pool.acquire().await.unwrap(), &records)
             .await
@@ -3245,7 +3245,7 @@ async fn find_prior_text_tie_breaks_on_device_id_at_equal_created_at_seq() {
 }
 
 // ======================================================================
-// #2549 — reverse prior-state reconstruction must skip replicated audit
+// Reverse prior-state reconstruction must skip replicated audit
 // rows (`is_replicated = 1`) that were NEVER applied to local state.
 //
 // #2495 introduced audit-only replicated ops: rows landed in `op_log`
@@ -3415,7 +3415,7 @@ async fn compute_reverse_set_property_skips_replicated_prior_2549() {
     }
 }
 
-/// #5262 — the `space` carve-out of the #2549 rule above: a peer's
+/// The `space` carve-out of the rule above: a peer's
 /// `set_property(space)` is what placed the page in the space doc this device
 /// received it through, so it IS a value this device held. The reverse of the
 /// page's first local move must be the move back, on both kernels — where any
@@ -3474,7 +3474,7 @@ async fn compute_reverse_restores_the_replicated_prior_space_5262() {
     );
 }
 
-/// #3644: `EditBlockPayload::prev_edit` may name a REPLICATED audit row, and
+/// `EditBlockPayload::prev_edit` may name a REPLICATED audit row, and
 /// the reverse MUST follow it.
 ///
 /// The pointer is authored locally and names one specific op — the value
@@ -3605,7 +3605,7 @@ async fn batch_reverse_edit_without_prior_is_skippable_not_fatal_3280() {
     .await;
     // First LOCAL edit of that block, written BEFORE #1526 introduced the
     // pointer — so there is no causal anchor, and the blind scan is
-    // correctly barred from the peer's audit row (#2549).
+    // correctly barred from the peer's audit row.
     let peer_edit = append_op(
         &pool,
         OpPayload::EditBlock(EditBlockPayload {
@@ -3681,7 +3681,7 @@ async fn batch_reverse_edit_without_prior_is_skippable_not_fatal_3280() {
 }
 
 // ---------------------------------------------------------------------------
-// #382 / #3646 — the cross-device `(created_at, seq)` collision.
+// The cross-device `(created_at, seq)` collision.
 //
 // `seq` is a PER-DEVICE counter, so two devices' first ops both carry
 // `seq = 1`; append them at the same frozen `created_at` and the canonical
@@ -3757,7 +3757,7 @@ async fn reverse_anchor_both_kernels(pool: &SqlitePool) -> OpPayload {
     batched
 }
 
-/// #382/#3646: `fetch_prior_text_batch` and the single-op `StrictlyBefore`
+/// `fetch_prior_text_batch` and the single-op `StrictlyBefore`
 /// scan must both break an equal-`(created_at, seq)` cross-device tie on
 /// `device_id DESC`.
 ///
@@ -3810,7 +3810,7 @@ async fn reverse_edit_tie_breaks_on_device_id_3646() {
     }
 }
 
-/// #382/#3646: same collision, on the `move_block` prior-placement scan —
+/// Same collision, on the `move_block` prior-placement scan —
 /// `fetch_prior_position_batch` and `block_ops::find_prior_position`.
 #[tokio::test]
 async fn reverse_move_tie_breaks_on_device_id_3646() {
@@ -3872,7 +3872,7 @@ async fn reverse_move_tie_breaks_on_device_id_3646() {
     }
 }
 
-/// #382/#3646: same collision, on the property prior-value scan —
+/// Same collision, on the property prior-value scan —
 /// `fetch_prior_property_batch` and `property_ops::find_prior_property`.
 ///
 /// Unlike its three siblings this test does NOT redden when `, device_id
@@ -3939,7 +3939,7 @@ async fn reverse_set_property_tie_breaks_on_device_id_3646() {
     }
 }
 
-/// #382/#3646: same collision, on the attachment prior-add scan —
+/// Same collision, on the attachment prior-add scan —
 /// `fetch_prior_attachment_batch` and
 /// `attachment_ops::reverse_delete_attachment`.
 ///
@@ -3962,7 +3962,7 @@ async fn reverse_set_property_tie_breaks_on_device_id_3646() {
 /// So the two candidates are discriminated by `size_bytes`, a field NOTHING
 /// adopts, and the delete carries a realistic post-rename `filename` that
 /// differs from both candidates'. Both properties are then asserted at once:
-/// `size_bytes` shows the #382 tie-break still picks `TIE_WINNER`, and
+/// `size_bytes` shows the tie-break still picks `TIE_WINNER`, and
 /// `filename` shows #4262's adoption still applied on top of it. Either one
 /// applied at the wrong point reddens this test.
 ///
@@ -4045,7 +4045,7 @@ async fn reverse_delete_attachment_tie_breaks_on_device_id_3646() {
 }
 
 // ---------------------------------------------------------------------------
-// #4656 / #4655 — the batch chunker's per-chunk output base, the error triage,
+// The batch chunker's per-chunk output base, the error triage,
 // the revert-target guard, and the two non-reversible predicates.
 //
 // Every batch prior-context helper processes its input in chunks of
@@ -4391,13 +4391,13 @@ async fn compute_reverse_batch_prev_edit_group_resolves_its_own_prev_edit_pointe
     }
 }
 
-/// #4656: `compute_reverse_batch`'s error triage. A `delete_property` whose
+/// `compute_reverse_batch`'s error triage. A `delete_property` whose
 /// key was never set yields `AppError::NotFound`, which
 /// `is_skippable_non_reversible` does NOT match — so the WHOLE batch must
 /// abort, exactly as the single-op kernel's `?` does. A match guard that
 /// classifies every error as skippable turns that into an inner `Err` and an
 /// outer `Ok`: silent partial progress on a fatal error, the mirror image of
-/// the #3280 bug.
+/// the bug.
 #[tokio::test]
 async fn compute_reverse_batch_aborts_on_a_fatal_non_skippable_error_4656() {
     let (pool, _dir) = test_pool().await;
@@ -4463,7 +4463,7 @@ async fn compute_reverse_batch_aborts_on_a_fatal_non_skippable_error_4656() {
     );
 }
 
-/// #2549/#4656: the revert-target guard refuses a REPLICATED audit op and
+/// The revert-target guard refuses a REPLICATED audit op and
 /// accepts local ones.
 ///
 /// Both calls pass TWO refs, deliberately: the guard builds an OR-of-pairs
@@ -4534,7 +4534,7 @@ async fn reject_replicated_targets_refuses_a_replicated_revert_target_2549() {
     );
 }
 
-/// #4656: a 1000-ref revert is under `MAX_REVERT_OPS`, so it is legal input, and a
+/// A 1000-ref revert is under `MAX_REVERT_OPS`, so it is legal input, and a
 /// chunk wide enough to hold one in a single statement is too deep for SQLite to
 /// parse — every revert of a large page would die with a raw database error.
 /// Why the guard chunks at 499 is [`reject_replicated_targets`]' own doc.
@@ -4591,7 +4591,7 @@ async fn reject_replicated_targets_chunks_a_max_size_revert_4656() {
     );
 }
 
-/// #4656: the two halves of the non-reversible contract are predicates the
+/// The two halves of the non-reversible contract are predicates the
 /// restore path branches on, so each needs both answers pinned. Nothing
 /// asserted the FALSE side of either: a body replaced by a constant left the
 /// suite green.

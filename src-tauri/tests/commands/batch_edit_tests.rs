@@ -1,4 +1,4 @@
-//! `edit_blocks_batch` (#6608): the write half of replace across pages.
+//! `edit_blocks_batch`: the write half of replace across pages.
 
 use super::prelude::*;
 

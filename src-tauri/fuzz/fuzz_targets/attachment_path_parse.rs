@@ -1,4 +1,4 @@
-//! Fuzz target (#4497): `AttachmentFsPath::parse` over arbitrary text.
+//! Fuzz target: `AttachmentFsPath::parse` over arbitrary text.
 //!
 //! This is the validation boundary for attachment paths, and the one with a
 //! security argument rather than only a robustness one: #2989 was a

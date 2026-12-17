@@ -1,4 +1,4 @@
-//! #5712: whatever order a pull delivers the spaces' docs in, and wherever a
+//! Whatever order a pull delivers the spaces' docs in, and wherever a
 //! session stops, a peer ends with the moved and purged pages exactly as their
 //! author has them.
 //!
@@ -160,7 +160,7 @@ async fn built_vaults(template: &std::path::Path) -> Vaults {
         .await
         .unwrap()
         .id;
-    // Definitions are per space (#5841): each device declares `related` in
+    // Definitions are per space: each device declares `related` in
     // every space the note can move to before the devices first meet.
     for space in &spaces {
         create_property_def_inner(

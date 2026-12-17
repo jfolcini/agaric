@@ -1,6 +1,6 @@
 //! `op_log.origin` column, block_id extraction, and sidecar tests.
 //!
-//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block (#1659).
+//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block.
 
 use super::*;
 
@@ -564,7 +564,7 @@ async fn idx_op_log_seq_exists_and_boot_replay_order_is_seq_asc() {
     // ── 3. Boot-replay ordering assertion ────────────────────────────────
     //
     // Re-run the keyset-ordering query shape that migration 0083 documents
-    // for the #411 boot op-log replay walk
+    // for the boot op-log replay walk
     // (`WHERE seq > ? ORDER BY seq ASC, device_id ASC`); we pass 0 for the
     // `seq > ?` cursor so all rows appear. This confirms the index delivers
     // rows in `seq ASC, device_id ASC` order regardless of insertion order.

@@ -1,4 +1,4 @@
-//! A merged file in the form a buffer save reads (#6277 G5): the import's
+//! A merged file in the form a buffer save reads: the import's
 //! per-file rewrites applied to its text before [`merge_into_page`] saves it,
 //! and what only a file says ([`FILE_KEYS`](agaric_engine::import)) taken
 //! out, for [`finish_merge`] to apply once the save is done.

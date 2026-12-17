@@ -12,7 +12,7 @@ mod record;
 
 pub use append::*;
 pub use bypass::*;
-// #3310 / #3998: the durable per-device seq high-water that survives a
+// The durable per-device seq high-water that survives a
 // wholesale op_log wipe (compaction's `prune`).
 pub use high_water::*;
 // `payload` exports two `pub` production helpers (`serialize_inner_payload`,

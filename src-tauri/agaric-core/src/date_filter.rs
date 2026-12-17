@@ -3,7 +3,7 @@
 //! [`DateFilter`] / [`NamedDateRange`] / [`DateOp`] are self-contained wire
 //! shapes — plain enums deriving only `serde` + `specta::Type`, with no
 //! reference to any store/engine type. They moved DOWN into `agaric-core`
-//! (#2633) from `agaric_store::search_types`, where the composite
+//! from `agaric_store::search_types`, where the composite
 //! `SearchFilter` (which couples to `SpaceScope` / `LastEditedSpec`) still
 //! lives and re-exports these three (`pub use agaric_core::date_filter::…`).
 //! Every `crate::search_types::DateFilter` / `agaric_store::search_types::…`

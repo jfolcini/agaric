@@ -1,9 +1,9 @@
-//! Fuzz target (#650): `parse_deep_link` over arbitrary strings.
+//! Fuzz target: `parse_deep_link` over arbitrary strings.
 //!
 //! Deep-link URLs come from the OS (custom-scheme handler), so the parser
 //! sees fully external input. It is strict-by-design and must reject every
 //! malformed shape with a clean `DeepLinkError` — never panic. The byte-as-
-//! char class of bug (#624, in the sibling FTS parser) is exactly what
+//! char class of bug (in the sibling FTS parser) is exactly what
 //! coverage-guided fuzzing surfaces. We fuzz a UTF-8 view of the bytes
 //! (`parse_deep_link` takes `&str`); the URL crate's own byte handling is
 //! exercised through it.

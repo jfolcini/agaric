@@ -1,6 +1,6 @@
 // Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
 // ban; production functions over the ceiling carry `#[expect]` so the marker
-// expires when the function is split (#4639).
+// expires when the function is split.
 #![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 // `recursion_depth_exceeding_limit` (rust-lang/rust#159228), a future hard
 // error the pinned nightly already reports: proving these async futures `Send`
@@ -16,7 +16,7 @@
         reason = "the fuzz build leaves out run() and the wiring only it reaches"
     )
 )]
-// #3847 — `JNI_OnLoad`, exported from this crate's `cdylib` (`libagaric_lib.so`)
+// `JNI_OnLoad`, exported from this crate's `cdylib` (`libagaric_lib.so`)
 // so the Android JavaVM + Application context are installed before any Rust
 // code runs. Must live in the cdylib root crate; see the module docs.
 #[cfg(target_os = "android")]
@@ -25,7 +25,7 @@ mod android_jni;
 pub mod appimage_integration;
 #[cfg(target_os = "linux")]
 mod snap_single_instance;
-// #3334 — the ONE seam that resolves the app-data directory ("the vault"),
+// The ONE seam that resolves the app-data directory ("the vault"),
 // honouring `AGARIC_DATA_DIR` and refusing to fall back to the real vault under
 // `AGARIC_E2E_SANDBOX`. Nothing else may call `app.path().app_data_dir()`.
 pub mod app_paths;
@@ -57,7 +57,7 @@ pub mod spaces;
 // `sync_events` (the pure event types + `SyncEventSink` trait) lives in
 // `agaric-sync` and is re-exported below.
 pub mod sync_event_sinks;
-// #4502: the sync half of `StatusInfo`, kept out of `materializer/` so that
+// The sync half of `StatusInfo`, kept out of `materializer/` so that
 // module does not depend on `agaric_sync`.
 pub mod sync_host;
 pub mod ulid;
@@ -306,7 +306,7 @@ macro_rules! agaric_commands {
             $crate::commands::attachments::add_attachment_with_bytes::<tauri::Wry>,
             $crate::commands::meeting_attachments::add_meeting::<tauri::Wry>,
             // NOTE: `read_attachment` is intentionally ABSENT here. It returns a
-            // raw-byte `tauri::ipc::Response` (zero JSON encoding, #2654), which
+            // raw-byte `tauri::ipc::Response` (zero JSON encoding), which
             // does not implement `specta::Type`, so it cannot be a tauri-specta
             // command. It is registered directly on the invoke handler in `run()`.
             $crate::commands::attachments::read_attachment_meta,
@@ -485,7 +485,7 @@ mod reconciliation_oracle;
 mod upgrade_vault_tests;
 // LoroSync end-to-end integration tests live in
 // `agaric_sync::sync_protocol::tests` (`loro_sync_e2e_*`).
-// #4499 phase 0d: the command suites, the command-integration suites and the
+// The command suites, the command-integration suites and the
 // five `*_app_tests` modules left this crate for the `commands`,
 // `command_integration` and `app_tests` binaries under `src-tauri/tests/`.
 
@@ -512,7 +512,7 @@ use std::sync::atomic::AtomicBool;
 /// daemon hasn't started yet.
 pub struct SyncCancelFlag(pub Arc<AtomicBool>);
 
-// #703: the per-sweeper shutdown flags were previously also wrapped in
+// The per-sweeper shutdown flags were previously also wrapped in
 // dedicated managed-state newtypes (`RetryQueueSweeperShutdown`,
 // `OrphanDraftsSweeperShutdown`, `MaintenanceDaemonShutdown`,
 // `SnapshotTaskShutdown`) "for the rare case a shutdown handler wants to
@@ -540,7 +540,7 @@ pub struct LogGuard(pub tracing_appender::non_blocking::WorkerGuard);
 /// deriving the path some other way) so the on-disk log files cannot
 /// diverge from the OS-correct app-data location across platforms. See.
 ///
-/// #3246 — the helper exists because TWO paths have to agree on this
+/// The helper exists because TWO paths have to agree on this
 /// directory, not one:
 ///
 /// - the WRITE path — `init_logging`, called from [`run`] — which points the
@@ -562,7 +562,7 @@ pub fn log_dir_for_app_data(app_data_dir: &std::path::Path) -> std::path::PathBu
     app_data_dir.join("logs")
 }
 
-/// #635: try to prepare the on-disk log directory and build the rolling
+/// Try to prepare the on-disk log directory and build the rolling
 /// file appender, degrading gracefully instead of aborting the process.
 ///
 /// The previous code did `let _ = create_dir_all(..)` (silent) followed by
@@ -630,7 +630,7 @@ fn disable_webkit_dmabuf_if_unset() {
 }
 
 // Linux: WebKitGTK denies a `permission-request` the app leaves unanswered, so
-// the pairing QR scanner's camera (#5386) and a voice note's microphone (#5717)
+// the pairing QR scanner's camera and a voice note's microphone
 // failed with `NotAllowedError`. Granting both without a prompt is safe because
 // the webview loads only the app's own origin (AGENTS.md "Threat Model"); every
 // other request stays on WebKitGTK's default.
@@ -689,7 +689,7 @@ fn enable_mock_capture_devices_under_e2e_sandbox(app: &tauri::App) {
 ///   installed must not point at the releases page, Android's only other
 ///   update path: Play forbids an app updating itself outside Play. A
 ///   failed read keeps the check on, as the frontend does for a failed IPC.
-///   Only a device shows this path working (#6513).
+///   Only a device shows this path working.
 fn self_update_disabled() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -738,7 +738,7 @@ fn is_windows_apps_path(path: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// #1058 — boot-wiring helpers
+// Boot-wiring helpers
 //
 // The Tauri `.setup(|app| { … })` closure was a ~1072-line god-function that
 // inlined every boot phase back to back with a hand-threaded, order-fragile
@@ -843,7 +843,7 @@ fn directives_admit_mdns_debug(directives: &str) -> bool {
         })
 }
 
-/// Install the `log` → `tracing` bridge (#3852).
+/// Install the `log` → `tracing` bridge.
 ///
 /// # This is a bug fix, not a nicety
 ///
@@ -855,7 +855,7 @@ fn directives_admit_mdns_debug(directives: &str) -> bool {
 /// discovery crate was `mdns-sd` and reported every socket failure through
 /// `log`.
 ///
-/// `mdns-sd` is gone (#3464): `swarm-discovery` and `iroh-mdns-address-lookup`
+/// `mdns-sd` is gone: `swarm-discovery` and `iroh-mdns-address-lookup`
 /// report through `tracing` natively, so the bridge is no longer on the
 /// discovery path. It stays because the silence it fixes is a property of the
 /// `log` facade, not of one crate — any remaining `log`-facade dependency would
@@ -990,7 +990,7 @@ fn manage_logging_guards<R: tauri::Runtime>(
 }
 
 /// Boot-phase 1 — install the tracing-appender file/stderr subscriber and
-/// Keep the non-blocking worker guard alive in managed state (#635).
+/// Keep the non-blocking worker guard alive in managed state.
 ///
 /// Must run with the OS-correct `app_data_dir` so the on-disk log files and
 /// the "Open logs folder" action resolve to the same path on every platform.
@@ -1031,7 +1031,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     let rust_log = std::env::var("RUST_LOG").unwrap_or_default();
     let directives = build_log_directives(&rust_log, &defaults);
 
-    // #3852 — install the `log` → `tracing` bridge, so that records emitted
+    // Install the `log` → `tracing` bridge, so that records emitted
     // through the `log` facade by dependencies are not silently discarded. See
     // `init_log_bridge` for why this is a bug fix and not a nicety, and why its
     // ceiling tracks the filter built just above rather than being a constant.
@@ -1062,7 +1062,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // #157 sub-item D's `retry_queue_giveup` job for the upstream
     // root-cause fix that prevents the noisy-warn-storm class.
     //
-    // #635: a read-only / full disk used to abort here (silent
+    // A read-only / full disk used to abort here (silent
     // create_dir_all + `.expect()` before the subscriber existed).
     // `build_log_file_appender` now degrades to `None`, and the
     // file layer below is simply omitted so the app keeps running
@@ -1085,7 +1085,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     let stderr_log = std::env::var("AGARIC_STDERR_LOG").unwrap_or_default();
     let (stderr_filter, stderr_log_error) = stderr_log_filter(&stderr_log, make_log_filter);
 
-    // #2110 M3 — the OTel trace layer captures at `debug` (default), so the
+    // The OTel trace layer captures at `debug` (default), so the
     // dispatch-time `ipc::request::run` span (Tauri `tracing` feature; target
     // `agaric_lib::…`, debug level) is recorded and carries the frontend
     // `traceparent` parent into the async command future. RUST_LOG still
@@ -1108,7 +1108,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // Note: `agaric.log` is now JSON-per-line. Read it with `jq`:
     //   tail -f agaric.log | jq
     // or any structured-log viewer.
-    // #635: the JSON file layer is present only when the on-disk
+    // The JSON file layer is present only when the on-disk
     // appender was successfully built; `Option<Layer>` is a no-op
     // layer when `None`, so the stderr layer always runs and the
     // app stays usable on a read-only / full disk.
@@ -1163,7 +1163,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
         // `init_log_bridge` above has already installed the bridge (with the
         // capped level that is the entire point of that function), that second
         // install always returns `SetLoggerError`, so `.init()` panicked on
-        // every boot (#4034). `try_init` sets the global default FIRST and only
+        // every boot. `try_init` sets the global default FIRST and only
         // then attempts the bridge, so an `Err` here means exactly one thing:
         // the subscriber is live and the bridge we deliberately installed
         // ourselves is still the one in place.
@@ -1223,7 +1223,7 @@ async fn log_build_each_day() {
     }
 }
 
-/// Boot-phase 3 — swap in a daily snapshot whose restore is pending (#6744),
+/// Boot-phase 3 — swap in a daily snapshot whose restore is pending,
 /// open the read/write SQLite pools and resolve the persistent device UUID +
 /// sync endpoint identity.
 ///
@@ -1283,7 +1283,7 @@ fn build_materializer(
     use agaric_sync::foreground::LifecycleHooks;
     use materializer::Materializer;
 
-    // #2249: construct the process-wide Loro engine state FIRST and hand
+    // Construct the process-wide Loro engine state FIRST and hand
     // it to the materializer as a constructor argument. Engine state
     // therefore exists before the materializer can apply its first op —
     // and before recovery replay (which receives the materializer) — by
@@ -1316,7 +1316,7 @@ fn build_materializer(
     // and every enqueue of it needs this dir, or the sweep silently stops
     // running:
     //   * the 24 h `cleanup_orphaned_attachments_tick` maintenance job, whose
-    //     first tick (`last_run: None`) runs about a minute after boot (#5420),
+    //     first tick (`last_run: None`) runs about a minute after boot,
     //   * after any `compact_op_log_cmd` that actually purged ops
     //     (`commands::compaction`),
     //   * after a purge (`commands::blocks::crud`).
@@ -1332,7 +1332,7 @@ fn build_materializer(
 /// per-space bootstrap. Returns the [`recovery::RecoveryReport`] so the caller
 /// can refresh caches for recovered drafts later.
 ///
-/// The peer-epoch load, the snapshot rehydrate (#6525), `recover_at_boot` and
+/// The peer-epoch load, the snapshot rehydrate, `recover_at_boot` and
 /// `bootstrap_spaces` (the "every page belongs to a space" invariant cannot be
 /// honoured without it) are boot-fatal; every other step here is best-effort
 /// and logs on failure.
@@ -1358,21 +1358,21 @@ fn recover_and_bootstrap(
     // flush task is spawned separately (it's a long-running background
     // task; blocking on it would pin boot).
     let loro_state = materializer.loro_state();
-    // #792: install the persisted peer-id epoch BEFORE any engine is
+    // Install the persisted peer-id epoch BEFORE any engine is
     // constructed (rehydrate below + every lazy `for_space`). A vault
     // that went through a snapshot RESET or a restore from a daily
-    // snapshot (#6744) carries its own epoch in
+    // snapshot carries its own epoch in
     // `app_settings`; deriving the Loro PeerID from it keeps this
     // device off its retired pre-reset peer id, whose (peer, counter)
     // ranges peers still hold. Absent row == epoch 0 == the legacy
     // mapping, so never-reset vaults are byte-for-byte unaffected.
     {
-        // #2023: `load_peer_epoch` now distinguishes "row absent" (epoch
+        // `load_peer_epoch` now distinguishes "row absent" (epoch
         // 0, the legitimate never-reset state) from a genuine read
         // FAILURE. A read failure is propagated (after a bounded retry)
         // rather than coerced to 0 — boot fails CLOSED instead of
         // minting every engine under this device's retired pre-reset
-        // PeerID and re-forking the (peer, counter) space (#792). A
+        // PeerID and re-forking the (peer, counter) space. A
         // transient single blip is absorbed by the retry inside
         // `load_peer_epoch`; a persistent DB read failure here is
         // correctly boot-fatal (the same DB is unusable for recovery
@@ -1391,7 +1391,7 @@ fn recover_and_bootstrap(
         }
     }
     let started = std::time::Instant::now();
-    // #6525: boot-fatal, like the epoch load above. Going on without a space's
+    // Boot-fatal, like the epoch load above. Going on without a space's
     // engine would let the first save overwrite the snapshot this build cannot
     // read, and the periodic save is spawned only after this returns.
     let rehydrated_spaces =
@@ -1421,7 +1421,7 @@ fn recover_and_bootstrap(
         );
     }
     if report.replay_failed() {
-        // #1255: a wholesale replay failure (corrupted op_log / stuck
+        // A wholesale replay failure (corrupted op_log / stuck
         // foreground queue / #412 multi-device abort) means an unbounded
         // set of unmaterialized ops was skipped — the materialized view is
         // stale. This is NOT a routine info: log at error so the degraded
@@ -1457,7 +1457,7 @@ fn recover_and_bootstrap(
 /// Boot-phase 5b — the per-space bootstrap (boot-fatal), then the two
 /// best-effort passes that run right after it: the empty-block sweep and
 /// the unreachable-content repairs. Split out of [`recover_and_bootstrap`]
-/// (#4639) when the sweep landed.
+/// when the sweep landed.
 fn bootstrap_spaces_and_sweep(
     pools: &db::DbPools,
     device_id: &str,
@@ -1478,7 +1478,7 @@ fn bootstrap_spaces_and_sweep(
         return Err(Box::new(e));
     }
 
-    // #4729 part 2 — soft-delete leaked empty blocks. Best-effort, in a
+    // Soft-delete leaked empty blocks. Best-effort, in a
     // transaction of its own: a cleanup must never keep the app from
     // starting, and it is load-bearing for no invariant. After
     // `bootstrap_spaces` so every candidate's page already has its space.
@@ -1488,7 +1488,7 @@ fn bootstrap_spaces_and_sweep(
         materializer,
     ));
 
-    // #4728 / #4715 — re-home orphaned content, merge duplicate journal
+    // Re-home orphaned content, merge duplicate journal
     // pages. Same contract as the sweep: best-effort, one transaction per
     // repair, never boot-fatal. After the sweep so the bare orphans it
     // deletes are already gone when the orphan repair selects what is left.
@@ -1534,7 +1534,7 @@ fn bootstrap_spaces_and_sweep(
     Ok(())
 }
 
-/// #1255 — surface a degraded boot to the user.
+/// Surface a degraded boot to the user.
 ///
 /// Computes the [`RecoveryStatus`](recovery::RecoveryStatus) from the boot
 /// report, stores it in managed state (so the `get_recovery_status` command
@@ -1614,7 +1614,7 @@ async fn schedule_fts_rebuild_if_empty(
     }
 }
 
-/// [`boot_cache_gating`]'s version check (#6488): rebuild every cache whose
+/// [`boot_cache_gating`]'s version check: rebuild every cache whose
 /// rule's version is not the one its last vault-wide rebuild recorded
 /// (`agaric_store::derivations`). The queued rebuilds record it themselves;
 /// the two passes with no task run here, on the writer, each in one
@@ -1721,7 +1721,7 @@ async fn schedule_block_tag_refs_rebuild_if_empty(
     }
 }
 
-/// [`boot_cache_gating`]'s `pages_cache` check (#5371): schedules the
+/// [`boot_cache_gating`]'s `pages_cache` check: schedules the
 /// page-row rebuild when a live page's row is missing, unfilled or in another
 /// space, since the Pages list reads its rows from there. An unfilled row
 /// (`last_edited_ms = 0`) is migration 0123's, whose NFKD `title_sort_key`
@@ -1834,7 +1834,7 @@ fn spawn_boot_maintenance(
     }
 }
 
-/// Issue #157 — the `wal_checkpoint_truncate` job; its predicate is the
+/// The `wal_checkpoint_truncate` job; its predicate is the
 /// canonical pattern described at [`spawn_background_tasks`].
 fn wal_checkpoint_truncate_job(
     lifecycle: &agaric_sync::foreground::LifecycleHooks,
@@ -1890,7 +1890,7 @@ fn op_log_compact_job(
 }
 
 /// Issue #157 sub-item G — periodic PRAGMA optimize. Boot runs none of its
-/// own (#5420): `last_run: None` makes the daemon's first tick, a minute
+/// own: `last_run: None` makes the daemon's first tick, a minute
 /// after boot, the post-migration planner-stats refresh.
 fn pragma_optimize_tick_job(pools: &db::DbPools) -> maintenance::MaintenanceJob {
     let optimize_write_pool = pools.write.clone();
@@ -1908,7 +1908,7 @@ fn pragma_optimize_tick_job(pools: &db::DbPools) -> maintenance::MaintenanceJob 
     }
 }
 
-/// The daily vault snapshot (#6554): each hour, a snapshot if the local day
+/// The daily vault snapshot: each hour, a snapshot if the local day
 /// has none yet and none was tried, so the first one is taken a tick after the
 /// day's first launch and a session left open over midnight still gets the
 /// next day's.
@@ -2011,7 +2011,7 @@ fn tombstone_purge_job(
 }
 
 /// The vault-wide `page_id` / `space_id` re-derivation (`RebuildPageIds`):
-/// the daemon's first tick, about a minute after boot, then daily (#5420).
+/// the daemon's first tick, about a minute after boot, then daily.
 /// Local writes derive both in their own transaction, and every purge and
 /// every non-empty inbound sync enqueues this task itself, so what is left
 /// for a backstop is a fan-out lost to process death (an inbound sync's is
@@ -2042,7 +2042,7 @@ fn projected_agenda_midnight_job(
 ) -> maintenance::MaintenanceJob {
     let projected_agenda_materializer = materializer.clone();
     // Boot enqueues its own `RebuildProjectedAgendaCache`, so the first tick
-    // waits for the next local day instead of rebuilding a second time (#5420).
+    // waits for the next local day instead of rebuilding a second time.
     let projected_agenda_last_day = Arc::new(std::sync::atomic::AtomicI32::new(
         maintenance::local_day_number(),
     ));
@@ -2063,7 +2063,7 @@ fn projected_agenda_midnight_job(
     }
 }
 
-/// #4554 — due-today task reminders. Always-on predicate: unlike the
+/// Due-today task reminders. Always-on predicate: unlike the
 /// WAL and op-log jobs it must NOT gate on `is_foreground`, because a
 /// minimised window is exactly when a reminder is useful.
 fn reminders_tick_job(pools: &db::DbPools, app: tauri::AppHandle) -> maintenance::MaintenanceJob {
@@ -2127,7 +2127,7 @@ fn build_maintenance_jobs(
 /// vector built here), and the periodic Loro-snapshot task.
 ///
 /// Each task receives an `Arc<AtomicBool>` shutdown flag that is never set
-/// (#703) — the flags exist only to keep the spawn signatures stable.
+/// — the flags exist only to keep the spawn signatures stable.
 fn spawn_background_tasks(
     app: tauri::AppHandle,
     db_path: &std::path::Path,
@@ -2141,7 +2141,7 @@ fn spawn_background_tasks(
     // one) get drained on a 60-second cadence. The sweeper uses
     // its own shutdown flag; it dies when this flag is set and
     // re-enqueues rows that have reached their `next_attempt_at`.
-    // #703: the flag is never set (no exit handler signals it), so
+    // The flag is never set (no exit handler signals it), so
     // the sweeper observes a constant `false`; it remains a
     // parameter only to keep the spawn signature stable.
     let retry_shutdown = Arc::new(AtomicBool::new(false));
@@ -2160,7 +2160,7 @@ fn spawn_background_tasks(
     // task runs once at boot and then every hour for the
     // process lifetime; cancellation is via the managed
     // shutdown flag, mirroring the retry-queue sweeper above.
-    // #703: flag never set; sweeper observes constant `false`.
+    // Flag never set; sweeper observes constant `false`.
     let orphan_drafts_shutdown = Arc::new(AtomicBool::new(false));
     agaric_engine::draft::spawn_orphan_drafts_sweeper(
         pools.write.clone(),
@@ -2173,11 +2173,11 @@ fn spawn_background_tasks(
         },
     );
 
-    // #6545: one `blocks:changed` per burst of local commits, after their
+    // One `blocks:changed` per burst of local commits, after their
     // background rebuilds.
     change_feed::spawn(&app, pools.read.clone(), materializer.clone());
 
-    // Issue #157 — MaintenanceDaemon, wired with its full job
+    // MaintenanceDaemon, wired with its full job
     // vector (wal_checkpoint_truncate, op_log_compact,
     // pragma_optimize_tick, cleanup_orphaned_attachments_tick,
     // fts_idle_optimize, tombstone_purge,
@@ -2198,14 +2198,14 @@ fn spawn_background_tasks(
     // writer holds the WAL, so the gating is double-belted.)
     let maintenance_shutdown = Arc::new(AtomicBool::new(false));
     let jobs = build_maintenance_jobs(app, db_path, pools, device_id, materializer, lifecycle);
-    // #703: flag never set; daemon observes constant `false`.
+    // Flag never set; daemon observes constant `false`.
     maintenance::spawn_daemon(jobs, maintenance_shutdown);
 
     // The engines' delta rows are folded into snapshots once they reach the
-    // compaction threshold, and the apply cursor follows the index work
-    // (#6521). Cancellation is via the managed flag, mirroring the sweepers
+    // compaction threshold, and the apply cursor follows the index work.
+    // Cancellation is via the managed flag, mirroring the sweepers
     // above.
-    // #703: flag never set; the task observes constant `false`.
+    // Flag never set; the task observes constant `false`.
     let snapshot_shutdown = Arc::new(AtomicBool::new(false));
     agaric_engine::loro::snapshot::spawn_periodic_compaction(
         pools.write.clone(),
@@ -2227,7 +2227,7 @@ fn spawn_background_tasks(
 /// `scheduler` by value: it is the single point where the originals are
 /// moved, which is why every prior phase took them by reference (cloning the
 /// cheap `Arc`s it needed). The returned `cancel_flag` is shared with the
-/// `SyncDaemon` spawned immediately afterwards (#528).
+/// `SyncDaemon` spawned immediately afterwards.
 fn register_managed_state<R: tauri::Runtime>(
     app: &tauri::App<R>,
     pools: db::DbPools,
@@ -2240,7 +2240,7 @@ fn register_managed_state<R: tauri::Runtime>(
     use db::{ReadPool, WriteCtx, WritePool};
     use tauri::Manager;
 
-    // #1056 — assemble the bundled write-path context BEFORE the originals
+    // Assemble the bundled write-path context BEFORE the originals
     // are moved into the standalone managed states. Every field is a cheap
     // `Arc`-backed clone (`SqlitePool`, `Materializer`) or a small `String`
     // clone (`DeviceId`), so `WriteCtx` and the standalone `WritePool` /
@@ -2262,19 +2262,19 @@ fn register_managed_state<R: tauri::Runtime>(
     app.manage(device_id);
     app.manage(materializer);
 
-    // Sync state (#275, #278)
+    // Sync state
     app.manage(commands::PairingState(std::sync::Mutex::new(None)));
     app.manage(scheduler);
 
-    // Sync cancel flag (#528) — registered before daemon spawns so
+    // Sync cancel flag — registered before daemon spawns so
     // cancel_sync can always resolve managed state.
     let cancel_flag = Arc::new(AtomicBool::new(false));
     app.manage(SyncCancelFlag(cancel_flag.clone()));
 
-    // #704: install a window-event listener that flips `is_foreground` on
+    // Install a window-event listener that flips `is_foreground` on
     // genuine background transitions.
     //
-    // #704: `WindowEvent::Focused(false)` fires both on mere focus-loss
+    // `WindowEvent::Focused(false)` fires both on mere focus-loss
     // (the app is still on-screen — another window is on top) and as a
     // side effect of a real minimize/hide. We must NOT treat plain
     // focus-loss as backgrounded, or maintenance jobs gated on
@@ -2296,7 +2296,7 @@ fn register_managed_state<R: tauri::Runtime>(
                     // can fail on some platforms; default to the
                     // focus-implies-foreground reading on error.
                     //
-                    // #704: on Linux/GTK the `focus-out` and
+                    // On Linux/GTK the `focus-out` and
                     // `window-state-event` (ICONIFIED) signals have no
                     // guaranteed relative order, so a minimize MAY briefly
                     // read `minimized=false` here and be classified as
@@ -2363,14 +2363,14 @@ fn on_app_suspended(
     tracing::info!("app suspended by OS — backgrounding");
     lifecycle.mark_backgrounded();
     // Here and not on the daemon's tick: Android freezes a suspended process
-    // before the tick comes round (#6526).
+    // before the tick comes round.
     #[cfg(target_os = "android")]
     agaric_sync::sync_daemon::app_suspended();
     drop(spawn_save_on_suspend(pool, materializer));
 }
 
 /// A mobile OS freezes a suspended app, often before the periodic tick, so
-/// suspend compacts when due and moves the apply cursor (#6521). Every
+/// suspend compacts when due and moves the apply cursor. Every
 /// engine write is durable without it.
 #[cfg(any(mobile, test))]
 fn spawn_save_on_suspend(
@@ -2424,7 +2424,7 @@ struct SyncDaemonWiring {
 ///   (read from the kernel's embedded `IKCFG_ST` config blob).
 const NON_IDENTIFYING_HOSTNAMES: [&str; 2] = ["localhost", "(none)"];
 
-/// The OS hostname, if it actually names *this particular* device (#4298).
+/// The OS hostname, if it actually names *this particular* device.
 ///
 /// # Why a non-name must become *no* name rather than a name
 ///
@@ -2468,7 +2468,7 @@ fn identifying_hostname(hostname: &str) -> Option<&str> {
 }
 
 /// Publish this device's own name — its OS hostname — into `app_settings`, so
-/// the sync layer can advertise it to peers in `HeadExchange` (#4298).
+/// the sync layer can advertise it to peers in `HeadExchange`.
 ///
 /// # Why the app crate writes it and the sync crate reads it back off the pool
 ///
@@ -2543,7 +2543,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
     // Install rustls CryptoProvider before any TLS usage (#sync)
     let _ = rustls::crypto::ring::default_provider().install_default();
 
-    // Spawn SyncDaemon (#382, #383, #278)
+    // Spawn SyncDaemon
     //
     // Use `start_if_peers_exist` so the daemon enters
     // dormant mode when no peers are paired. mDNS announce/browse
@@ -2555,7 +2555,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
     // wake notify into the daemon loop so its periodic resync
     // tick short-circuits while the app is backgrounded.
     tauri::async_runtime::spawn(async move {
-        // #4549: read once, here, so the setting takes effect at the next app
+        // Read once, here, so the setting takes effect at the next app
         // launch — the endpoint binds exactly once per daemon. A read failure
         // keeps the LAN-only default rather than stopping sync.
         let internet_relay = match commands::get_sync_relay_settings_inner(&w.pool).await {
@@ -2622,10 +2622,10 @@ pub(crate) struct SettingsState {
 ///   disconnect signal.
 /// - `McpToggleGate` serialises rapid `mcp_set_enabled` toggles so the marker
 ///   write and the spawn cannot interleave.
-/// - `McpActivityRing` (#695): one ring, so `get_mcp_recent_activity` reads
+/// - `McpActivityRing`: one ring, so `get_mcp_recent_activity` reads
 ///   what the serve task writes, kept across enable/disable cycles.
-/// - `MirrorState` (#5363): the Markdown mirror's commands.
-/// - `MdnsStatusState` (#2506) and `BindExposureStatusState` (#3864): managed
+/// - `MirrorState`: the Markdown mirror's commands.
+/// - `MdnsStatusState` and `BindExposureStatusState`: managed
 ///   before the sync daemon spawns, or its first emission lands nowhere and
 ///   `get_mdns_status` / `get_bind_exposure_status` report a clean device
 ///   that isn't.
@@ -2663,7 +2663,7 @@ fn wire_mcp_server<R: tauri::Runtime>(
     app_data_dir: &std::path::Path,
     w: McpServerWiring,
 ) {
-    // #5667 — access that was on under either pre-#5667 socket stays on.
+    // Access that was on under either pre-#5667 socket stays on.
     if let Err(e) = mcp::adopt_legacy_markers(app_data_dir) {
         tracing::error!(target: "mcp", error = %e, "could not adopt the legacy MCP markers");
     }
@@ -2683,7 +2683,7 @@ fn wire_mcp_server<R: tauri::Runtime>(
     );
 }
 
-/// #634: extract the human-readable payload + source location from a
+/// Extract the human-readable payload + source location from a
 /// [`std::panic::PanicHookInfo`].
 ///
 /// Factored out of the panic hook so the (otherwise untestable) hook's
@@ -2704,7 +2704,7 @@ fn panic_payload_and_location(info: &std::panic::PanicHookInfo<'_>) -> (String, 
     (payload, location)
 }
 
-/// #634: format the complete, abort-safe panic report written synchronously
+/// Format the complete, abort-safe panic report written synchronously
 /// to stderr from the panic hook.
 ///
 /// Under the release profile's `panic = "abort"` (see `Cargo.toml`), the
@@ -2725,13 +2725,13 @@ fn format_panic_report(payload: &str, location: &str, backtrace: &str) -> String
     format!("PANIC at {location}: {payload}\nstack backtrace:\n{backtrace}")
 }
 
-/// #2972 / #2919 — whether a boot-fatal exit goes without its BLOCKING native
+/// Whether a boot-fatal exit goes without its BLOCKING native
 /// dialog, which it shows itself because the webview may not exist yet.
 ///
 /// True, with no window, from the test binary, and on headless hosts (CI /
 /// `AGARIC_HEADLESS`, or — on Linux — no `DISPLAY`/`WAYLAND_DISPLAY`), so unit
 /// tests and CI never block on an un-dismissable window with no display to
-/// render it. True on Android/iOS too (#3072): `rfd` has no backend there, so
+/// render it. True on Android/iOS too: `rfd` has no backend there, so
 /// mobile logs the error and relies on the platform to surface the crash.
 fn fatal_dialog_suppressed(title: &str) -> bool {
     if cfg!(test) {
@@ -2781,13 +2781,13 @@ fn show_fatal_error_dialog(title: &str, body: &str) {
 /// The title of the dialog a failed [`boot`] shows.
 const BOOT_FAILURE_TITLE: &str = "Agaric failed to start";
 
-/// #6554 — where a failed [`boot`] sends the user: where the backups are, how
+/// Where a failed [`boot`] sends the user: where the backups are, how
 /// to open one, and what not to do with one on a paired device.
 #[cfg(desktop)]
 const BOOT_RECOVERY_DOCS_URL: &str = "https://github.com/jfolcini/agaric/blob/main/docs/TROUBLESHOOTING.md#8-agaric-failed-to-start-the-vault-will-not-open";
 
 /// [`setup_app`]'s dialog for a failed [`boot`]: [`boot_failure_dialog_body`],
-/// with *Open data folder* and *Copy details* beside *Close* (#6554). An action
+/// with *Open data folder* and *Copy details* beside *Close*. An action
 /// brings the dialog back, so the user can take both, and paste the details
 /// while Agaric still owns the clipboard, which on Linux empties when the
 /// process exits. Desktop only: mobile has no dialog to put them on, nor a file
@@ -2926,7 +2926,7 @@ fn rfd_boot_failure_dialog(
     }
 }
 
-/// #634: install a custom panic hook so panics are captured in the log file
+/// Install a custom panic hook so panics are captured in the log file
 /// AND survive `panic = "abort"` (release profile, Cargo.toml).
 fn install_panic_hook() {
     // Two abort-safety problems the previous hook had:
@@ -3047,13 +3047,13 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
         // Tauri plugin coupled stack per AGENTS.md §"Coupled Dependency
         // Updates" — move in lockstep with the other tauri-plugin-* crates.
         .plugin(tauri_plugin_notification::init())
-        // Read aloud's engine (#5745): Android's `TextToSpeech` plugin, and
+        // Read aloud's engine: Android's `TextToSpeech` plugin, and
         // the state the speech commands read on every build.
         .plugin(commands::speech::plugin())
-        // Android's file save (#6546): the `MediaStore` plugin, and the state
+        // Android's file save: the `MediaStore` plugin, and the state
         // `save_to_downloads` reads on every build.
         .plugin(commands::file_save::plugin())
-        // Android's check for a newer release (#6546): the HTTPS plugin, and
+        // Android's check for a newer release: the HTTPS plugin, and
         // the state the check command reads on every build.
         .plugin(commands::release_check::plugin());
 
@@ -3131,7 +3131,7 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
 /// [`boot`]'s `SyncDaemonWiring`, assembled from clones while the originals
 /// are still live. `cancel_flag` is a placeholder that `boot` replaces with the
 /// one `register_managed_state` allocates, so the daemon and `cancel_sync`
-/// share the same flag (#528).
+/// share the same flag.
 fn build_sync_daemon_wiring(
     app: &tauri::App,
     pools: &db::DbPools,
@@ -3147,7 +3147,7 @@ fn build_sync_daemon_wiring(
         materializer: materializer.clone(),
         scheduler: Arc::clone(scheduler),
         endpoint_secret,
-        // #4717: place a synced-in space-less block when the
+        // Place a synced-in space-less block when the
         // session completes, not at the next boot.
         sink: std::sync::Arc::new(spaces::SpacePlacementSink::new(
             std::sync::Arc::new(sync_event_sinks::TauriEventSink(app.handle().clone())),
@@ -3163,7 +3163,7 @@ fn build_sync_daemon_wiring(
         lifecycle: lifecycle.clone(),
         // `cancel_flag` is filled in below from the value
         // `register_managed_state` allocates + registers, so the
-        // daemon and `cancel_sync` share the same flag (#528).
+        // daemon and `cancel_sync` share the same flag.
         cancel_flag: Arc::new(AtomicBool::new(false)),
     }
 }
@@ -3191,7 +3191,7 @@ fn build_mcp_server_wiring(
 /// clones, so the "clone-before-move" discipline is enforced by the borrow
 /// checker.
 fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    // #3334 — resolve the app data directory through the single
+    // Resolve the app data directory through the single
     // `app_paths` seam: normally the OS-standard directory derived
     // from the `tauri.conf.json` identifier, but `AGARIC_DATA_DIR`
     // relocates it and `AGARIC_E2E_SANDBOX` makes that relocation
@@ -3237,7 +3237,7 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // (bootstrap_spaces is boot-fatal).
     let report = recover_and_bootstrap(&pools, &device_id, &materializer)?;
 
-    // #1255: surface a degraded boot to the user. When the boot-time
+    // Surface a degraded boot to the user. When the boot-time
     // op-log replay failed wholesale (`replay_errors` non-empty),
     // the materialized view is behind the canonical `op_log` —
     // previously this was downgraded to a `warn` and the user
@@ -3253,7 +3253,7 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     spawn_boot_maintenance(&pools, &materializer, &report);
 
     let settings = manage_settings_state(app, &app_data_dir);
-    // #5363: the Markdown mirror runs on desktop only. Its first pass is off
+    // The Markdown mirror runs on desktop only. Its first pass is off
     // the critical path, a tick after boot.
     if cfg!(desktop) {
         let ingest = mirror::ingest::Ingest::for_app(
@@ -3282,14 +3282,14 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Create scheduler wrapped in Arc for sharing with the SyncDaemon
     let scheduler = std::sync::Arc::new(agaric_sync::sync_scheduler::SyncScheduler::new());
-    // #6551: a local edit asks for a sync round, so it reaches the other
+    // A local edit asks for a sync round, so it reaches the other
     // device without waiting for the periodic one.
     materializer.on_local_commit({
         let scheduler = std::sync::Arc::clone(&scheduler);
         move || scheduler.notify_local_edit()
     });
 
-    // #1058: gather the cheap `Arc` clones each downstream consumer
+    // Gather the cheap `Arc` clones each downstream consumer
     // needs BEFORE the originals are moved into managed state by
     // `register_managed_state`. Passing them through the wiring
     // function signatures is what collapses the old
@@ -3311,11 +3311,11 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Move all originals into Tauri managed state + install the
     // window-focus lifecycle listener. Returns the shared sync
-    // cancel flag (#528) used by the daemon spawned next.
+    // cancel flag used by the daemon spawned next.
     let cancel_flag =
         register_managed_state(app, pools, device_id, materializer, scheduler, &lifecycle);
 
-    // #2696 — sweep orphaned `snapshot-recv-*.tmp` files left in
+    // Sweep orphaned `snapshot-recv-*.tmp` files left in
     // `app_data_dir` by a previous process that died mid-receive
     // (SIGKILL / OOM / power-loss, where the receive path's temp-file
     // guard never ran). #3487 deleted that receive path, so no NEW
@@ -3326,13 +3326,13 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // connections, so no snapshot receive can be in flight yet.
     agaric_sync::sync_daemon::sweep_orphaned_snapshot_temps(&app_data_dir);
 
-    // #4298 — publish this device's hostname before the daemon
+    // Publish this device's hostname before the daemon
     // spawns, so the first session that reaches `HeadExchange` has
     // a name to advertise and the peer stops rendering this device
     // as a truncated UUID.
     spawn_local_device_name_refresh(daemon_wiring.pool.clone());
 
-    // Install rustls + spawn the SyncDaemon (#382/#383/#278).
+    // Install rustls + spawn the SyncDaemon.
     let daemon_wiring = SyncDaemonWiring {
         cancel_flag,
         ..daemon_wiring
@@ -3378,7 +3378,7 @@ fn boot_failure_details(error: &dyn std::fmt::Display) -> String {
 /// The Tauri `setup` hook: run [`boot`] and turn any failure into a native
 /// dialog + exit.
 fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    // #2919 / #2972 — run the boot orchestration through the fallible `boot`
+    // Run the boot orchestration through the fallible `boot`
     // so ANY failure (corrupt SQLite page, failed `sqlx::migrate!` run —
     // e.g. `MigrateError::VersionMissing` after a downgrade — or a failed
     // engine reprojection) surfaces to the user in a native dialog rather
@@ -3387,7 +3387,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // the `.build().unwrap_or_else` handler and pop a second dialog.
     if let Err(e) = boot(app) {
         tracing::error!(error = %e, "fatal error during application setup");
-        // #2919 — a downgrade / failed update, a corrupt vault database,
+        // A downgrade / failed update, a corrupt vault database,
         // or a failed reprojection reaches here. Show it, then exit.
         show_boot_failure_dialog(app, &e);
         std::process::exit(1);
@@ -3412,7 +3412,7 @@ fn build_invoke_handler<R: tauri::Runtime>(
     builder: &tauri_specta::Builder<R>,
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     let specta_invoke_handler = builder.invoke_handler();
-    // #2654 — `read_attachment` returns a raw-byte `tauri::ipc::Response`
+    // `read_attachment` returns a raw-byte `tauri::ipc::Response`
     // (see its doc comment) which cannot be a tauri-specta command, so it
     // lives on its own generated handler and is routed here by command
     // name. Every other command flows through the tauri-specta handler.
@@ -3422,11 +3422,11 @@ fn build_invoke_handler<R: tauri::Runtime>(
         ]);
     move |invoke| {
         use tracing_opentelemetry::OpenTelemetrySpanExt as _;
-        // #2110 M6 — time each IPC command dispatch and record it to the
+        // Time each IPC command dispatch and record it to the
         // `agaric.ipc.duration` histogram, attributed by the command
         // NAME (an opaque compile-time identifier, never user data).
         //
-        // #2282 — gate the timing on the process-global IPC-metrics flag
+        // Gate the timing on the process-global IPC-metrics flag
         // (set in `agaric_observability::init` only when the meter is
         // installed). When observability is OFF (the default) this skips
         // BOTH per-invoke `String` allocations — the command-name clone
@@ -3470,7 +3470,7 @@ fn build_invoke_handler<R: tauri::Runtime>(
     }
 }
 
-// #2123: the src-tauri/fuzz crate compiles this lib as a path dependency under
+// The src-tauri/fuzz crate compiles this lib as a path dependency under
 // `--cfg fuzzing` to reach the byte-level parsers
 // (`deeplink::parse_deep_link`). `run()` is the tauri app entry; its
 // `generate_context!` ACL codegen is both irrelevant to fuzzing pure parsers and
@@ -3483,7 +3483,7 @@ pub fn run() {
     use db::WritePool;
     use tauri_specta::Builder;
 
-    // #7203 — in a snap, before anything opens a window, the database or a
+    // In a snap, before anything opens a window, the database or a
     // socket: become the one instance or hand this launch to it and exit.
     #[cfg(target_os = "linux")]
     let snap_instance = snap_single_instance::claim_or_hand_off();
@@ -3528,7 +3528,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .unwrap_or_else(|e| {
             tracing::error!(error = %e, "failed to build Tauri application");
-            // #2972 — surface the failure in a native dialog instead of exiting
+            // Surface the failure in a native dialog instead of exiting
             // with no visible window. Setup-closure failures exit inside the
             // `setup` handler (see its own dialog above), so reaching here means
             // a Tauri-internal build failure.
@@ -3547,7 +3547,7 @@ pub fn run() {
         })
         .run(|app_handle, event| {
             // A session shorter than the periodic tick still compacts when
-            // due and moves the apply cursor (#6521). Every engine write is
+            // due and moves the apply cursor. Every engine write is
             // durable without it.
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
@@ -3592,7 +3592,7 @@ mod specta_tests {
         // ever needs to carry values >2^53.
         Builder::<tauri::Wry>::new()
             .commands(agaric_commands!())
-            // #6539 — the events `useSyncEvents` reloads on are not commands,
+            // The events `useSyncEvents` reloads on are not commands,
             // so their payload types and names are registered by hand: a
             // renamed field or event then fails `ts_bindings_up_to_date` and
             // the frontend type check, where it used to compile on both sides.
@@ -3676,7 +3676,7 @@ mod specta_tests {
     }
 }
 
-/// #3852 — the `log` → `tracing` bridge, and the filter that lets the bridged
+/// The `log` → `tracing` bridge, and the filter that lets the bridged
 /// records through.
 #[cfg(test)]
 mod log_bridge_tests {
@@ -3688,7 +3688,7 @@ mod log_bridge_tests {
     /// EVERY `log::debug!` in every dependency short-circuits inside the macro
     /// — the record is never even constructed. That is the state Agaric shipped
     /// in, and it is why `mdns-sd`'s socket/send diagnostics were unreachable
-    /// no matter what filter was configured (#3852). The discovery crate now
+    /// no matter what filter was configured. The discovery crate now
     /// reports through `tracing`; the bridge stays for any other `log`-facade
     /// dependency.
     ///
@@ -4040,7 +4040,7 @@ mod boot_path_tests {
 
     /// Access that was on under either pre-#5667 socket stays on: the boot
     /// phase that starts the MCP server turns a legacy marker into
-    /// `mcp-enabled` (#5667).
+    /// `mcp-enabled`.
     #[test]
     fn boot_turns_a_legacy_mcp_marker_into_mcp_enabled_5667() {
         let runtime = tokio::runtime::Runtime::new().expect("a runtime for the pool");
@@ -4119,8 +4119,8 @@ mod boot_path_tests {
     }
 
     /// An older build that opened this vault used to skip the snapshot it
-    /// cannot read, and its next save replaced it with a near-empty one
-    /// (#6525). Boot stops instead, names the fix, and leaves the row alone.
+    /// cannot read, and its next save replaced it with a near-empty one.
+    /// Boot stops instead, names the fix, and leaves the row alone.
     #[test]
     fn boot_stops_on_a_snapshot_from_a_newer_build_and_keeps_it_6525() {
         use agaric_engine::loro::engine::{ENGINE_FORMAT_VERSION, LoroEngine};
@@ -4165,7 +4165,7 @@ mod boot_path_tests {
         );
     }
 
-    /// #6521 — an OS suspend below the compaction threshold writes no
+    /// An OS suspend below the compaction threshold writes no
     /// snapshot: the write's delta row is what keeps it. It moves the apply
     /// cursor to the op-log head, so the next boot does not fan the write
     /// out again.
@@ -4215,7 +4215,7 @@ mod boot_path_tests {
             .collect()
     }
 
-    /// #6554 — the boot-failure dialog links the troubleshooting section that
+    /// The boot-failure dialog links the troubleshooting section that
     /// says where the backups are and how to use one, so renaming that heading
     /// breaks this test, not the link in a dialog nobody sees until boot fails.
     #[test]
@@ -4237,7 +4237,7 @@ mod boot_path_tests {
         );
     }
 
-    /// #6554 — *Copy details* carries what a bug report needs, and the link a
+    /// *Copy details* carries what a bug report needs, and the link a
     /// macOS or Windows dialog does not let the user select.
     #[cfg(desktop)]
     #[test]
@@ -4506,7 +4506,7 @@ mod log_dir_tests {
     use std::path::Path;
     use tempfile::TempDir;
 
-    /// #635: a writable log dir yields a real appender (the happy path
+    /// A writable log dir yields a real appender (the happy path
     /// that keeps file logging on).
     #[test]
     fn writable_log_dir_builds_appender() {
@@ -4520,7 +4520,7 @@ mod log_dir_tests {
         assert!(log_dir.exists(), "create_dir_all must have run");
     }
 
-    /// #635: an unwritable log dir must DEGRADE (return `None`) rather than
+    /// An unwritable log dir must DEGRADE (return `None`) rather than
     /// panic/abort. Pre-#635 this path hit `.expect(..)` before the tracing
     /// subscriber existed, killing the app silently under the abort profile.
     ///
@@ -4594,7 +4594,7 @@ mod log_dir_tests {
         );
     }
 
-    /// #3246 — the log-dir divergence guard, re-pointed at the pair that
+    /// The log-dir divergence guard, re-pointed at the pair that
     /// still exists.
     ///
     /// `log_dir_for_app_data` is a single source of truth precisely because
@@ -4697,7 +4697,7 @@ mod log_dir_tests {
     }
 }
 
-// #634: unit tests for the abort-safe panic-report helpers. A full
+// Unit tests for the abort-safe panic-report helpers. A full
 // `panic = "abort"` integration test can't run in-process (the test binary
 // would die), so we test the extracted, pure formatting + payload-extraction
 // logic the hook delegates to.
@@ -4825,7 +4825,7 @@ mod boot_cache_gating_tests {
         }
     }
 
-    /// #5420 — the FTS and `block_tag_refs` emptiness probes read through the
+    /// The FTS and `block_tag_refs` emptiness probes read through the
     /// read pool. The writer handed in is closed: a probe on it errors, reads
     /// as "no indexable blocks", and schedules nothing. A second boot over the
     /// rebuilt tables schedules nothing either.
@@ -4915,7 +4915,7 @@ mod boot_cache_gating_tests {
         mat.shutdown();
     }
 
-    /// #6488 — a vault upgrading past a change to the FTS strip holds rows the
+    /// A vault upgrading past a change to the FTS strip holds rows the
     /// old rule wrote. The first boot re-strips them and leaves the marker; the
     /// next boot schedules nothing.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4977,7 +4977,7 @@ mod boot_cache_gating_tests {
         mat.shutdown();
     }
 
-    /// #5420 — content with no inline `#[` token keeps `block_tag_refs` empty
+    /// Content with no inline `#[` token keeps `block_tag_refs` empty
     /// for good, so once the first boot has built the FTS index, a boot
     /// schedules nothing at all.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5009,7 +5009,7 @@ mod boot_cache_gating_tests {
         mat.shutdown();
     }
 
-    /// #6659 — a tag count written before template blocks were left out is
+    /// A tag count written before template blocks were left out is
     /// recounted at boot. Every other rule is recorded as current, so the
     /// count rule's version alone schedules the rebuild.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5072,7 +5072,7 @@ mod boot_cache_gating_tests {
         mat.shutdown();
     }
 
-    /// #5371 — a `pages_cache` row migration 0123 left unfilled is filled by
+    /// A `pages_cache` row migration 0123 left unfilled is filled by
     /// the boot-scheduled page-row rebuild, and a filled vault schedules
     /// nothing on the next boot.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5131,7 +5131,7 @@ mod boot_cache_gating_tests {
         mat.shutdown();
     }
 
-    /// #5371 — recovery's engine reproject writes `blocks` without the cache,
+    /// Recovery's engine reproject writes `blocks` without the cache,
     /// so a live page can come out of it with no row, or with a row in another
     /// space when it writes the page's `space_id`. Boot schedules the page-row
     /// rebuild for each, and a repaired vault schedules nothing on the next
@@ -5210,7 +5210,7 @@ mod boot_cache_gating_tests {
         mat.shutdown();
     }
 
-    /// #5371 — a seeded space page's ULID time is 0, and compaction can leave
+    /// A seeded space page's ULID time is 0, and compaction can leave
     /// it with no op. Its row is born at 1, not at the unfilled 0, so the
     /// next boot schedules no rebuild.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5298,7 +5298,7 @@ mod page_ids_backstop_tests {
         }
     }
 
-    /// #5420 — boot leaves a stale `page_id` alone; the maintenance job's
+    /// Boot leaves a stale `page_id` alone; the maintenance job's
     /// first tick re-derives it, with nothing gating it on the app's
     /// foreground state.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5349,7 +5349,7 @@ mod page_ids_backstop_tests {
 mod projected_agenda_midnight_job_tests {
     use super::{maintenance, materializer, projected_agenda_midnight_job};
 
-    /// #5420 — boot enqueues its own projected-agenda rebuild, so the job's
+    /// Boot enqueues its own projected-agenda rebuild, so the job's
     /// first tick, about a minute later, must not enqueue a second. Counted
     /// via `bg_processed` minus the flush barrier.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

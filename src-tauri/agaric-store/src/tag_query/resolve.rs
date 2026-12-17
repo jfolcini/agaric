@@ -80,7 +80,7 @@ pub async fn resolve_tag_leaves(
 /// and a plain `LIKE 'prefix%'` (no `ESCAPE` clause). SQLite then applies
 /// the `LIKE`→range optimization and probes `idx_tags_cache_name_nocase`
 /// instead of scanning every row of `tags_cache`. The unconditional
-/// `ESCAPE '\'` form defeats that optimization (#1891 item 1).
+/// `ESCAPE '\'` form defeats that optimization.
 ///
 /// When it DOES, we keep the [`escape_like`] + `ESCAPE '\'` form so the
 /// metacharacters match literally — correctness is identical to before.
@@ -117,7 +117,7 @@ pub async fn resolve_tag_prefix_leaves(
 ) -> Result<Vec<String>, AppError> {
     // Metacharacter-free prefixes bind verbatim and use a plain
     // `LIKE 'prefix%'` (no ESCAPE) so SQLite applies the LIKE→range
-    // optimization on `idx_tags_cache_name_nocase` (#1891 item 1).
+    // optimization on `idx_tags_cache_name_nocase`.
     // Prefixes containing `%`/`_`/`\` keep the escaped + `ESCAPE '\'`
     // form so those characters match literally — same tags either way.
     if prefix_has_like_metachars(prefix) {
@@ -249,7 +249,7 @@ async fn prefix_leaves_plain(pool: &SqlitePool, pattern: &str) -> Result<Vec<Str
     Ok(rows)
 }
 
-/// #1622 — bare id-set subquery (no `b.id IN (...)` wrapper) for a single
+/// Bare id-set subquery (no `b.id IN (...)` wrapper) for a single
 /// `TagExpr::Tag` leaf, suitable for composition under SQLite set
 /// operators (`INTERSECT`/`UNION`/`EXCEPT`). Mirrors
 /// [`resolve_tag_leaves`] EXACTLY — `block_tags` ∪ `block_tag_refs`
@@ -260,7 +260,7 @@ async fn prefix_leaves_plain(pool: &SqlitePool, pattern: &str) -> Result<Vec<Str
 /// Returns a column named `block_id` so the same shape composes whether
 /// it is the only term or one term of a larger set expression.
 ///
-/// #1661 — `pub(crate)` so the #414 leaf fast path in `query.rs` wraps
+/// `pub(crate)` so the leaf fast path in `query.rs` wraps
 /// THIS exact body as `b.id IN (<body>)` instead of hand-duplicating the
 /// SQL. The `tag_leaf_fast_path_clause_matches_shared_body` drift guard
 /// pins that single-source invariant.
@@ -288,12 +288,12 @@ pub(crate) fn tag_leaf_subquery_body(include_inherited: bool) -> &'static str {
     }
 }
 
-/// #1622 — bare id-set subquery for a single `TagExpr::Prefix` leaf.
+/// Bare id-set subquery for a single `TagExpr::Prefix` leaf.
 /// Mirrors [`resolve_tag_prefix_leaves`] EXACTLY: same UNION shape as the
 /// tag leaf but joining `tags_cache tc` with `tc.name LIKE ? ESCAPE '\'`
 /// and `SELECT DISTINCT`. The LIKE pattern is bound once per arm.
 ///
-/// #1661 — `pub(crate)` so the #414 prefix-leaf fast path in `query.rs`
+/// `pub(crate)` so the prefix-leaf fast path in `query.rs`
 /// wraps THIS exact body (see [`tag_leaf_subquery_body`]).
 pub(crate) fn prefix_leaf_subquery_body(include_inherited: bool) -> &'static str {
     if include_inherited {
@@ -329,7 +329,7 @@ pub(crate) fn prefix_leaf_subquery_body(include_inherited: bool) -> &'static str
     }
 }
 
-/// #1622 — recursively compile a `TagExpr` boolean tree into a SINGLE
+/// Recursively compile a `TagExpr` boolean tree into a SINGLE
 /// id-set subquery (the SELECT body, no surrounding parentheses) plus the
 /// ordered list of bind values for its leaf placeholders.
 ///

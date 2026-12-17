@@ -14,11 +14,11 @@ use super::*;
 
 /// Reject a draft whose stored content exceeds `MAX_CONTENT_LENGTH`.
 ///
-/// Split out of [`flush_draft_inner`] (#4639), and private to it: this is the
+/// Split out of [`flush_draft_inner`], and private to it: this is the
 /// SINGLE-draft contract, where an oversized draft is a caller-visible
 /// [`AppError::Validation`] and the tx rolls back with the row intact.
 /// [`flush_all_drafts_inner`] deliberately does the opposite — it `warn!`s and
-/// skips the offender so the rest of the batch still flushes (#3262) — so it
+/// skips the offender so the rest of the batch still flushes — so it
 /// must not route through this guard.
 fn ensure_draft_within_max_content_length(content: &str) -> Result<(), AppError> {
     if content.len() > super::MAX_CONTENT_LENGTH {
@@ -57,7 +57,7 @@ pub async fn flush_draft_inner(
 ) -> Result<(), AppError> {
     let block_id_str = block_id.as_str();
     let mut tx = CommandTx::begin_immediate(pool, "flush_draft").await?;
-    // #2651 — arm rollback-safe engine apply: the in-tx `apply_op_projected`
+    // Arm rollback-safe engine apply: the in-tx `apply_op_projected`
     // below mutates the per-space Loro engine in place; if this tx aborts the
     // engine is rewound so it never stays ahead of the rolled-back SQL
     // (mirrors `edit_block_inner`).
@@ -106,7 +106,7 @@ pub async fn flush_draft_inner(
     };
     let block_type = target.block_type;
 
-    // 2b. #2651 — SUPERSESSION GUARD (mirrors
+    // 2b. SUPERSESSION GUARD (mirrors
     //    `recovery::draft_recovery::recover_single_draft`). Unlike boot
     //    draft-recovery, the flush path previously had NO supersession check:
     //    a stale stored draft flushed AFTER a newer `edit_block`/`create_block`
@@ -164,7 +164,7 @@ pub async fn flush_draft_inner(
     //    same tx so `blocks.content` is written and the per-space Loro engine
     //    is updated ATOMICALLY with the op append. `advance_cursor = false`:
     //    the snapshot pass, not the command, moves the apply cursor past LOCAL
-    //    ops (#5418; see `apply_op_projected`). Without this the op sat
+    //    ops (see `apply_op_projected`). Without this the op sat
     //    unmaterialized until the next boot replay — SQL/engine stayed stale
     //    after an unmount flush (typing appeared reverted on navigate-back;
     //    FTS/link reindex indexed the pre-flush text). The returned
@@ -191,7 +191,7 @@ pub async fn flush_draft_inner(
 /// the caller counts the row as consumed and moves on. The caller still owns
 /// the single commit.
 ///
-/// Split out of the loop body (#4639) and private to it: [`flush_draft_inner`]
+/// Split out of the loop body and private to it: [`flush_draft_inner`]
 /// commits and returns on the same condition, and logs under its own
 /// `flush_draft:` prefix.
 async fn resolve_or_drop_orphan_draft_in_tx(
@@ -223,7 +223,7 @@ async fn resolve_or_drop_orphan_draft_in_tx(
 /// and moves to the next draft. Writes only through the passed-in transaction;
 /// the caller still owns the single commit.
 ///
-/// Split out of the loop body (#4639) and private to it. The single-draft
+/// Split out of the loop body and private to it. The single-draft
 /// [`flush_draft_inner`] runs the same probe against its own tx but then
 /// commits and returns, and logs under its own `flush_draft:` prefix, so the
 /// two stay separate rather than sharing one parameterised guard.
@@ -321,7 +321,7 @@ pub async fn flush_all_drafts_inner(
     materializer: &Materializer,
 ) -> Result<FlushAllDraftsResult, AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "flush_all_drafts").await?;
-    // #2651 — arm rollback-safe engine apply. Each live draft's
+    // Arm rollback-safe engine apply. Each live draft's
     // `apply_op_projected` below mutates the per-space Loro engine in place; if
     // any draft errors and the whole batch rolls back, every in-place engine
     // mutation made so far is rewound (mirrors `edit_block_inner`).
@@ -380,7 +380,7 @@ pub async fn flush_all_drafts_inner(
             continue;
         };
 
-        // #2651 — SUPERSESSION GUARD (mirrors `flush_draft_inner` step 3b /
+        // SUPERSESSION GUARD (mirrors `flush_draft_inner` step 3b /
         // `recovery::draft_recovery::recover_single_draft`). If a newer
         // block-scoped op exists past this draft's monotonic anchor seq, the
         // stored draft is stale — drop the row and append/apply nothing so it
@@ -399,10 +399,10 @@ pub async fn flush_all_drafts_inner(
         }
 
         // Enforce MAX_CONTENT_LENGTH. Skip the offender so the rest
-        // of the batch still flushes (#3262). The row is KEPT, unlike the
+        // of the batch still flushes. The row is KEPT, unlike the
         // orphan drop above — not to preserve the text, which nothing reads
-        // back, but so a row we failed to process is never silently dropped
-        // (#2540). The next keystroke overwrites it.
+        // back, but so a row we failed to process is never silently dropped.
+        // The next keystroke overwrites it.
         if content.len() > super::MAX_CONTENT_LENGTH {
             tracing::warn!(
                 block_id = %block_id,
@@ -420,7 +420,7 @@ pub async fn flush_all_drafts_inner(
         let overwrites = super::blocks::find_prev_edit_in_tx(&mut tx, &block_id).await?;
 
         // Append the edit_block op + delete the draft row, on the outer tx.
-        // #2651: mirror `edit_block_inner` — materialize `blocks.content` +
+        // Mirror `edit_block_inner` — materialize `blocks.content` +
         // the per-space Loro engine IN this same tx via `apply_op_projected`
         // (`advance_cursor = false` on the LOCAL path), instead of leaving the
         // op unmaterialized until boot replay. Block-type-aware dispatch so the
@@ -448,7 +448,7 @@ pub async fn save_draft(
     block_id: BlockId,
     content: String,
 ) -> Result<(), AppError> {
-    // #1256: pass `device_id` so `save_draft` can capture the local op-log
+    // Pass `device_id` so `save_draft` can capture the local op-log
     // high-water as the draft's monotonic supersession anchor (migration 0092).
     draft::save_draft(ctx.pool(), ctx.device_id(), block_id.as_str(), &content)
         .await

@@ -53,7 +53,7 @@ async fn fg_apply_dropped_bumps_once_per_failed_batch() {
     .unwrap();
     mat.flush_foreground().await.unwrap();
     let m = mat.metrics();
-    // #649: the spec above says "exactly once for the failed batch,
+    // The spec above says "exactly once for the failed batch,
     // regardless of batch size". The old `>= 1` left a weakening mutant
     // (an off-by-N bump) undetected; assert the exact count the comment
     // promises so the test actually constrains the implementation.
@@ -178,7 +178,7 @@ async fn record_failure_persist_error_is_metered() {
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// #851 — bounded persist-failure mitigation. The previous
+// Bounded persist-failure mitigation. The previous
 // budget retried `record_failure` exactly ONCE; if both the first attempt
 // and that single retry hit transient WAL-lock contention, the op was
 // permanently un-materialized (it already failed its foreground apply, so
@@ -376,7 +376,7 @@ async fn foreground_applyop_exhausted_persists_and_re_enqueues_on_boot() {
         n, 1,
         "the planted ApplyOp retry row must be re-enqueued onto the foreground queue"
     );
-    // Issue #378: the sweeper now LEASES the row on enqueue instead of
+    // The sweeper now LEASES the row on enqueue instead of
     // deleting it — the row stays put until the re-enqueued task
     // completes durably, at which point the consumer's
     // `clear_on_success` deletes it. We do NOT assert the leased row is
@@ -399,7 +399,7 @@ async fn foreground_applyop_exhausted_persists_and_re_enqueues_on_boot() {
     // already cover that path.
     mat.flush_foreground().await.unwrap();
 
-    // Issue #378: after the durable foreground success the leased row is
+    // After the durable foreground success the leased row is
     // cleared. `flush_foreground` returns once the consumer has drained
     // the batch, but the post-success `clear_on_success` DELETE may lag
     // slightly — poll briefly for the confirmed-success clear.
@@ -594,7 +594,7 @@ async fn retry_with_backoff_emits_error_log_when_all_retries_fail() {
         last_msg.contains("permanent failure"),
         "last_error_msg should embed the closure's error, got: {last_msg:?}"
     );
-    // #3295: `RetryOutcome::panicked` is gone, so the `"panic: "` prefix is
+    // `RetryOutcome::panicked` is gone, so the `"panic: "` prefix is
     // now the only thing distinguishing an unwound handler panic from an
     // ordinary `Err`. A returned error must not be mislabelled as one.
     assert!(
@@ -619,7 +619,7 @@ async fn retry_with_backoff_emits_error_log_when_all_retries_fail() {
     );
 }
 
-/// #3295: the panic-isolation contract, pinned on the one side where it is
+/// The panic-isolation contract, pinned on the one side where it is
 /// observable.
 ///
 /// `retry_with_backoff` runs every attempt in its own `tokio::task::spawn`.
@@ -721,7 +721,7 @@ async fn retry_with_backoff_isolates_a_panicking_attempt_where_the_build_unwinds
     );
 }
 
-/// #3295: the release half of the panic contract, guarded where it *is*
+/// The release half of the panic contract, guarded where it *is*
 /// checkable — the build configuration.
 ///
 /// This test asserts nothing about runtime panic behaviour (see
@@ -777,7 +777,7 @@ fn release_profile_still_sets_panic_abort() {
     // the full list of what to update — which was the only real value the doc
     // half was reaching for.
     //
-    // `scripts/check-metric-provable.mjs` pins the same manifest key (#3349).
+    // `scripts/check-metric-provable.mjs` pins the same manifest key.
     // The duplication is intentional: that guard fails with a metrics-shaped
     // message, this one fails next to the machinery whose contract changes.
     assert!(

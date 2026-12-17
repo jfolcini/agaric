@@ -134,7 +134,7 @@ pub struct QuarantinedSlotList {
 }
 
 /// List the sync deltas the boot replay gave up on and moved to
-/// `loro_sync_quarantine` (#3226), across every space.
+/// `loro_sync_quarantine`, across every space.
 ///
 /// Returns [`AppError::Validation`] when `limit` is outside
 /// `[1, MAX_QUARANTINED_SYNC_SLOTS]`.
@@ -154,7 +154,7 @@ pub async fn list_quarantined_sync_slots_inner(
     })
 }
 
-/// Move quarantined sync delta `id` back into the boot replay's inbox (#6057).
+/// Move quarantined sync delta `id` back into the boot replay's inbox.
 /// The next start retries it once and quarantines it again if it still fails.
 ///
 /// Returns [`AppError::NotFound`] when no quarantined row has that id, as for a
@@ -170,7 +170,7 @@ pub async fn readmit_quarantined_sync_slot_inner(
         .ok_or_else(|| AppError::NotFound(format!("quarantined sync slot {id}")))
 }
 
-/// `app_settings` key: `'1'` when the opt-in internet fallback is on (#4549),
+/// `app_settings` key: `'1'` when the opt-in internet fallback is on,
 /// anything else off. Read by the daemon once at start, so a change takes
 /// effect at the next app launch.
 const INTERNET_RELAY_KEY: &str = "sync.internet_relay";
@@ -252,7 +252,7 @@ pub fn get_device_id_inner(device_id: &DeviceId) -> String {
 }
 
 /// Start a new pairing session. The logic lives in
-/// [`agaric_sync::pairing::start_pairing`] (#3120); this keeps the command's
+/// [`agaric_sync::pairing::start_pairing`]; this keeps the command's
 /// `_inner` shape.
 pub fn start_pairing_inner(
     pairing_state: &Mutex<Option<PairingSession>>,
@@ -260,7 +260,7 @@ pub fn start_pairing_inner(
 ) -> Result<PairingInfo, AppError> {
     // `None`: this variant does not arm the pairing window, so it never wakes a
     // dormant daemon and has nothing to resolve an address from. Its QR is the
-    // passphrase-only shape (#4037). The command the frontend actually calls is
+    // passphrase-only shape. The command the frontend actually calls is
     // `start_pairing_armed_inner`.
     agaric_sync::pairing::start_pairing(pairing_state, device_id)
 }
@@ -357,7 +357,7 @@ pub async fn cancel_pairing_inner(
 ) -> Result<(), AppError> {
     *lock_pairing_state(pairing_state)? = None;
     peer_refs::clear_pending_pairing(pool).await?;
-    // #4037: the scanned candidate belongs to the attempt being cancelled. The
+    // The scanned candidate belongs to the attempt being cancelled. The
     // `pairing_pending` gate keeps it inert only BETWEEN windows, so without
     // this it would be re-dialled in every later window for the process
     // lifetime — including one this device opens as host for a different peer.
@@ -374,10 +374,10 @@ pub async fn cancel_pairing_inner(
 /// only for that queued session.
 ///
 /// A peer in backoff is dialled only when `user_initiated`: a press clears the
-/// backoff, so it reports that dial's result (#6523). A scheduled call leaves
+/// backoff, so it reports that dial's result. A scheduled call leaves
 /// the backoff alone and returns "backoff", which is the peer waiting, not a
 /// failure. A peer the daemon is mid-session with returns "in_progress": that
-/// session is the sync asked for, so it is not a failure either (#7457).
+/// session is the sync asked for, so it is not a failure either.
 ///
 /// It takes a pool because the daemon keys its per-peer lock on the peer's
 /// bound `endpoint_id`, which only `peer_refs` knows; the key comes from
@@ -442,9 +442,9 @@ pub async fn start_sync_inner(
 /// Cancel an active sync session.
 ///
 /// Sets the cancel flag that the dial and every receive of the sync message
-/// exchange loops (initiator and responder) race against (#5739).
+/// exchange loops (initiator and responder) race against.
 ///
-/// #2537: the flag is only latched while a session is actually live
+/// The flag is only latched while a session is actually live
 /// ([`SyncScheduler::request_cancel`] gates on the scheduler's
 /// live-session count). With nothing running the call is a no-op —
 /// previously the flag was stored unconditionally, and since the only
@@ -546,7 +546,7 @@ pub async fn start_pairing(
 #[specta::specta]
 pub async fn confirm_pairing(
     passphrase: String,
-    // #4037: the host a scanned QR named, or `None` when the passphrase was
+    // The host a scanned QR named, or `None` when the passphrase was
     // typed. A candidate to race mDNS with, never a substitute for it.
     scanned_peer: Option<ScannedPeerCandidate>,
     pool: State<'_, WritePool>,
@@ -604,7 +604,7 @@ pub async fn start_sync<R: tauri::Runtime>(
             channel: crate::main_thread::UiChannel::new(app, progress),
         })
     });
-    // #3550: the read pool is here so the busy probe can resolve the peer's bound
+    // The read pool is here so the busy probe can resolve the peer's bound
     // `endpoint_id` and take the per-peer lock key the daemon actually locks under. Read
     // rather than write — this only ever `SELECT`s a `peer_refs` row.
     start_sync_inner(

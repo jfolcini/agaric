@@ -4,7 +4,7 @@ use agaric_sync::sync_scheduler::SyncScheduler;
 use std::sync::Mutex;
 
 // ======================================================================
-// list_peer_refs / update_peer_name / delete_peer_ref — wiring tests (#455)
+// list_peer_refs / update_peer_name / delete_peer_ref — wiring tests
 // ======================================================================
 
 #[tokio::test]
@@ -22,7 +22,7 @@ async fn list_peer_refs_returns_peers_ordered_by_synced_at() {
     peer_refs::upsert_peer_ref(&pool, "PEER_B").await.unwrap();
 
     // PEER_A synced earlier, PEER_B synced later → PEER_B should appear first.
-    // #109 Phase 2: synced_at is now epoch-ms (INTEGER), not an RFC 3339 string.
+    // Synced_at is now epoch-ms (INTEGER), not an RFC 3339 string.
     sqlx::query!(
         "UPDATE peer_refs SET synced_at = ? WHERE peer_id = ?",
         1_735_689_600_000_i64, // 2025-01-01T00:00:00Z
@@ -173,7 +173,7 @@ async fn pairing_lifecycle_arms_pending_window_with_proof() {
         .await
         .unwrap();
 
-    // #855: confirm arms the pending-pairing window with the passphrase proof
+    // Confirm arms the pending-pairing window with the passphrase proof
     // rather than persisting a peer_ref directly — the peer_ref is established by
     // proof-verified TOFU on the first connection (removing the CN-spoof-prone
     // NULL-cert row the old else-branch created).
@@ -200,7 +200,7 @@ async fn pairing_lifecycle_arms_pending_window_with_proof() {
     );
 }
 
-/// #2008: the host side (`start_pairing`) must also arm the pairing window
+/// The host side (`start_pairing`) must also arm the pairing window
 /// — set the pending-pairing marker so its dormant daemon goes active and
 /// announces/listens — otherwise the joiner can never reach it. The marker
 /// must be set even though no `peer_ref` exists yet (TOFU writes that on the
@@ -257,7 +257,7 @@ async fn pairing_start_then_cancel_clears_session() {
     );
 }
 
-/// #3463: confirming without a prior `start_pairing` is the **normal joiner
+/// Confirming without a prior `start_pairing` is the **normal joiner
 /// path**, and must succeed while still creating no `peer_ref`.
 ///
 /// This test previously asserted the opposite. Its rationale read: "the joining
@@ -270,7 +270,7 @@ async fn pairing_start_then_cancel_clears_session() {
 ///
 /// The half worth keeping is the property that a confirm must not conjure a
 /// `peer_ref` for an arbitrary string. That is asserted below and is unchanged:
-/// the real peer arrives via TOFU on the first authenticated connection (#855),
+/// the real peer arrives via TOFU on the first authenticated connection,
 /// gated on the proof this call arms.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn confirm_without_prior_start_arms_proof_and_creates_no_peer_3463() {
@@ -332,7 +332,7 @@ async fn start_sync_returns_queued_info() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn full_pair_then_sync_workflow() {
-    // #3463: two devices with independent pairing state and independent DBs.
+    // Two devices with independent pairing state and independent DBs.
     // This test used to feed one device's own passphrase back into
     // `confirm_pairing_inner` on the same `PairingState`, which models a device
     // confirming itself and is green regardless of whether real pairing works.
@@ -414,7 +414,7 @@ async fn full_pair_then_sync_workflow() {
     .unwrap();
     assert_eq!(sync_info.state, "queued");
 
-    // #855: confirm arms the pending-pairing window (proof stored) rather than
+    // Confirm arms the pending-pairing window (proof stored) rather than
     // persisting a peer_ref; the peer_ref is established by proof-verified TOFU
     // on the first real connection (not exercised by this stubbed sync helper).
     let peers = agaric_lib::commands::list_peer_refs_inner(&pool)
@@ -428,7 +428,7 @@ async fn full_pair_then_sync_workflow() {
         peer_refs::is_pending_pairing(&pool).await.unwrap(),
         "the pending-pairing window must be armed after confirm"
     );
-    // #3463: and the two devices agree on the proof, which is what the
+    // And the two devices agree on the proof, which is what the
     // wire-side #855 gate actually checks.
     assert_eq!(
         peer_refs::get_pending_pairing_proof(&pool).await.unwrap(),
@@ -444,7 +444,7 @@ async fn cancel_sync_succeeds() {
     let flag = std::sync::atomic::AtomicBool::new(false);
     let scheduler = SyncScheduler::new();
 
-    // #2537: with no live session the cancel is a no-op (nothing would ever
+    // With no live session the cancel is a no-op (nothing would ever
     // reset the flag) — it must still succeed but NOT latch the flag.
     let result = cancel_sync_inner(&flag, &scheduler);
     assert!(result.is_ok(), "cancel_sync should always succeed");

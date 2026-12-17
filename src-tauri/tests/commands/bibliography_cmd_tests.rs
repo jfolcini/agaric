@@ -510,7 +510,7 @@ async fn import_bibliography_falls_back_to_citation_key_title_1454() {
     mat.shutdown();
 }
 
-/// #6032 — the paper title is a property only when the entry has one.
+/// The paper title is a property only when the entry has one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_bibliography_entry_without_title_stores_none_6032() {
     let (pool, _dir) = test_pool().await;
@@ -543,7 +543,7 @@ async fn import_bibliography_entry_without_title_stores_none_6032() {
     mat.shutdown();
 }
 
-/// #6032 — case braces, `~`, accents, biblatex `journaltitle` / `date`,
+/// Case braces, `~`, accents, biblatex `journaltitle` / `date`,
 /// `booktitle` and a braced corporate author all import as plain text.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_bibliography_decodes_biblatex_fields_and_latex_6032() {
@@ -612,7 +612,7 @@ async fn import_bibliography_decodes_biblatex_fields_and_latex_6032() {
     mat.shutdown();
 }
 
-/// #6032 — a CSL `literal` first author is the whole family in the title.
+/// A CSL `literal` first author is the whole family in the title.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_bibliography_csl_literal_author_titles_page_6032() {
     let (pool, _dir) = test_pool().await;
@@ -872,7 +872,7 @@ async fn import_bibliography_rejects_invalid_space_1454() {
 }
 
 // ======================================================================
-// property-definition ownership (#4382)
+// property-definition ownership
 // ======================================================================
 
 /// The `property_definitions.value_type` for `key`, or `None` when the key
@@ -902,12 +902,12 @@ const ONE_ENTRY_BIBTEX_1920: &str = r"
 }
 ";
 
-/// #4382 — an import must NOT declare a global type for a key whose values
+/// An import must NOT declare a global type for a key whose values
 /// the user is already keeping in another shape.
 ///
 /// The trap this pins: `year` is declared `number` vault-wide, so (1) every
 /// later text write to `year` on any block is rejected, (2) those values are
-/// kept as text no number reader sees (#6206), and (3) the
+/// kept as text no number reader sees, and (3) the
 /// declaration cannot be deleted while rows reference the key — and the
 /// remedy `delete_property_def_inner` names, `set_property(value = None)`,
 /// is itself rejected for a non-reserved key. Un-exitable short of deleting
@@ -1116,7 +1116,7 @@ async fn import_bibliography_declares_year_as_number_when_unused_4382() {
     mat.shutdown();
 }
 
-/// #4382 — a user's pre-existing DECLARATION still wins, unchanged. The
+/// A user's pre-existing DECLARATION still wins, unchanged. The
 /// guard must not regress the behaviour the old comment described.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_bibliography_keeps_existing_year_declaration_4382() {
@@ -1414,7 +1414,7 @@ async fn import_bibliography_treats_soft_deleted_values_as_in_use_4382() {
     mat.shutdown();
 }
 
-/// #5275 — an imported reference page is a fresh block: its `space` stamp
+/// An imported reference page is a fresh block: its `space` stamp
 /// must not dispatch, or every entry would queue the full-table rebuilds the
 /// `space` arm of `push_property_op_invalidations` exists for.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

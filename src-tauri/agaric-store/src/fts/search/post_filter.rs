@@ -38,7 +38,7 @@ const POST_FILTER_WINDOW: i64 = MAX_SEARCH_RESULTS;
 /// drops > 1000 candidates without filling a page, we stop scanning — but
 /// the FTS source is still live, so the page reports `has_more = true` and
 /// carries a cursor resuming past the ceiling, rather than declaring the
-/// results exhausted (#1556, pinned by
+/// results exhausted (pinned by
 /// `be_a10_post_filter_max_windows_bound_stops_without_hanging`). Only a
 /// genuinely exhausted scan reports `has_more = false`. 10 windows is a
 /// round design figure, not a benchmarked value.
@@ -175,7 +175,7 @@ struct PostFilterScan {
     cursor_flag: Option<i64>,
     cursor_rank: f64,
     cursor_id: String,
-    /// #1556 — distinguish "the FTS scan ran dry" from "the window-count
+    /// Distinguish "the FTS scan ran dry" from "the window-count
     /// ceiling stopped us mid-scan". The loop has two truncating exits
     /// (`fetched == 0` and `fetched < window_usize`) that mean the source is
     /// genuinely exhausted; set this flag there. If the loop instead runs out
@@ -205,7 +205,7 @@ where
         if scan.survivors.len() >= target {
             break;
         }
-        // #2282 — re-execute the prebuilt query, rebinding only the advancing
+        // Re-execute the prebuilt query, rebinding only the advancing
         // cursor for this window (the SQL + filters were assembled once by the caller).
         let rows = execute_fts_fetch(
             pool,
@@ -255,7 +255,7 @@ where
 }
 
 /// Assemble the page from a finished scan: the window ceiling can stop a live
-/// FTS scan short (#1556), which still means `has_more`, and then the cursor
+/// FTS scan short, which still means `has_more`, and then the cursor
 /// resumes from the last candidate reached rather than the last survivor.
 fn post_filtered_page_from_scan(
     scan: PostFilterScan,
@@ -274,7 +274,7 @@ fn post_filtered_page_from_scan(
         survivors.truncate(limit_usize);
     }
 
-    // #1556 — the window-count ceiling can stop the scan before a full page is
+    // The window-count ceiling can stop the scan before a full page is
     // filled even though the FTS source still has rows (every fetched window
     // came back full and we ran out of windows). In that case there may be
     // matching rows past the scan ceiling, so we must report `has_more = true`

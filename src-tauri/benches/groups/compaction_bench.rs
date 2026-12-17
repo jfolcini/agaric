@@ -23,8 +23,8 @@ const BENCH_DEVICE: &str = "dev-bench";
 /// A deliberately old timestamp that will always be older than any retention
 /// cutoff (even `retention_days=0` uses `Utc::now()` as the cutoff).
 ///
-/// `op_log.created_at` is INTEGER epoch-milliseconds since migration 0079
-/// (#109 Phase 2); the STRICT table rejects the RFC-3339 TEXT this bench used
+/// `op_log.created_at` is INTEGER epoch-milliseconds since migration 0079;
+/// the STRICT table rejects the RFC-3339 TEXT this bench used
 /// to bind. 2020-01-01T00:00:00Z in epoch-ms — comfortably older than any
 /// `Utc::now()`-derived retention cutoff.
 const OLD_TIMESTAMP_MS: i64 = 1_577_836_800_000;

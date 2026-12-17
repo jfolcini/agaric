@@ -15,7 +15,7 @@ use super::record::OpRecord;
 ///
 /// Delegates to [`append_local_op_at`] with the current UTC timestamp.
 ///
-/// # TEST/BENCH ONLY — never call on a runtime path (#224, #1657)
+/// # TEST/BENCH ONLY — never call on a runtime path
 ///
 /// This self-opening-transaction form opens **and commits** its own
 /// `BEGIN IMMEDIATE` transaction, which decouples the op-log append from the
@@ -66,10 +66,10 @@ pub async fn append_local_op(
 /// (see its `pool.begin_with("BEGIN IMMEDIATE")` line below); every
 /// other production caller does too.
 ///
-/// # How the contract is enforced (#653)
+/// # How the contract is enforced
 ///
 /// This was previously a doc-only contract. It is now lint-enforced by the
-/// `check-raw-tx` prek hook (`scripts/check-raw-tx.mjs`, the #110 CommandTx
+/// `check-raw-tx` prek hook (`scripts/check-raw-tx.mjs`, the CommandTx
 /// guard): in any file that references `append_local_op_in_tx` /
 /// `append_local_undo_op_in_tx`, a bare `pool.begin()` (the sqlx default,
 /// which opens `BEGIN DEFERRED`) is flagged as a violation. The proximity
@@ -108,7 +108,7 @@ pub async fn append_local_op_in_tx(
     append_local_op_in_tx_with_provenance(tx, device_id, op_payload, created_at, false, None).await
 }
 
-/// #659: append a local op flagged as an UNDO op (`op_log.is_undo = 1`,
+/// Append a local op flagged as an UNDO op (`op_log.is_undo = 1`,
 /// migration 0090).
 ///
 /// Only the reverse-producing path in `commands::history` calls this
@@ -121,7 +121,7 @@ pub async fn append_local_op_in_tx(
 /// [`append_local_op_in_tx`]. Same `BEGIN IMMEDIATE` contract as the plain
 /// variant.
 ///
-/// #2468: `reverses` is the ref of the FORWARD op whose computed inverse
+/// `reverses` is the ref of the FORWARD op whose computed inverse
 /// `op_payload` is. It lands in `op_log.(reverses_device_id, reverses_seq)`
 /// (migration 0101) so the ref-addressed undo (`undo_op` / `undo_ops`) can
 /// enforce its already-reversed guard.
@@ -144,7 +144,7 @@ pub async fn append_local_undo_op_in_tx(
     .await
 }
 
-/// #2468: append a local REDO op — forward-equivalent (`is_undo = 0`, its
+/// Append a local REDO op — forward-equivalent (`is_undo = 0`, its
 /// effect re-applies the original op, so it must stay redo-invisible per
 /// migration 0090) but carrying the `reverses` link to the UNDO op it
 /// reverses (migration 0101). The link is what returns the original op to
@@ -220,7 +220,7 @@ async fn append_local_op_in_tx_with_provenance(
     // partial index `idx_op_log_attachment_id`).
     let attachment_id: Option<&str> = op_payload.attachment_id();
 
-    // #3310 / #3998: allocate from `MAX(surviving MAX(seq), durable
+    // Allocate from `MAX(surviving MAX(seq), durable
     // high-water) + 1`, NOT from the surviving rows alone. A wholesale
     // op_log wipe — compaction's `prune` — can empty this device's rows,
     // and a `MAX(seq)`-only allocator then restarts the device at seq 1,
@@ -268,12 +268,12 @@ async fn append_local_op_in_tx_with_provenance(
     // tagged with different origins must still hash-match for sync.
     let origin = crate::task_locals::current_actor().origin_tag();
 
-    // #659: `is_undo` (migration 0090) records undo provenance so
+    // `is_undo` (migration 0090) records undo provenance so
     // `redo_page_op` can verify its target really is an undo op. Like
     // `origin`, it is local metadata and NOT part of the hash preimage.
     let is_undo_flag: i64 = i64::from(is_undo);
 
-    // #2468: `reverses_*` (migration 0101) links a reverse op (undo OR
+    // `reverses_*` (migration 0101) links a reverse op (undo OR
     // redo) to the op it reverses, powering the ref-addressed undo's
     // already-reversed guard. Local metadata, NOT in the hash preimage.
     let reverses_device_id: Option<&str> = reverses.map(|r| r.device_id.as_str());
@@ -339,7 +339,7 @@ async fn append_local_op_in_tx_with_provenance(
 /// 4. Computes the blake3 content hash.
 /// 5. Inserts the row and returns the full [`OpRecord`].
 ///
-/// # TEST/BENCH ONLY — never call on a runtime path (#224, #1657)
+/// # TEST/BENCH ONLY — never call on a runtime path
 ///
 /// This opens **and commits** its own `BEGIN IMMEDIATE` transaction,
 /// decoupling the op-log append from the caller's post-commit materializer
@@ -347,7 +347,7 @@ async fn append_local_op_in_tx_with_provenance(
 /// outer `CommandTx` so dispatch stays coupled to the commit. See
 /// [`append_local_op`] for why this contract is enforced by doc-comment rather
 /// than `#[cfg(test)]` (the benches consume the public API without `cfg(test)`)
-/// and for the #1657 audit confirming there are no runtime callers.
+/// and for the audit confirming there are no runtime callers.
 #[tracing::instrument(skip(pool, device_id, op_payload, created_at), err)]
 pub async fn append_local_op_at(
     pool: &SqlitePool,
@@ -364,7 +364,7 @@ pub async fn append_local_op_at(
     // Test/bench-only convenience wrapper — production couples dispatch via
     // append_local_op_in_tx on an outer CommandTx; this self-opened tx only
     // ever serves unit tests + benches, never a runtime path.
-    // allow-raw-tx: test/bench-only helper (#224)
+    // allow-raw-tx: test/bench-only helper
     let mut tx = crate::db::begin_immediate_logged(pool, "append_local_op_at").await?;
     let record = append_local_op_in_tx(&mut tx, device_id, op_payload, created_at).await?;
     tx.commit().await?;

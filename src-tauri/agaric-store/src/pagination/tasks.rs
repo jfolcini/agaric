@@ -9,7 +9,7 @@ use agaric_core::error::AppError;
 /// `(due_date < before_date OR scheduled_date < before_date)`.
 /// Ordered by `COALESCE(due_date, scheduled_date) DESC, id DESC`.
 ///
-/// # Admission column vs sort key mismatch (#349, C9)
+/// # Admission column vs sort key mismatch
 ///
 /// The **admission** predicate (`due_date < ?1 OR scheduled_date < ?1`)
 /// and the **sort key** (`COALESCE(due_date, scheduled_date)`) are not the

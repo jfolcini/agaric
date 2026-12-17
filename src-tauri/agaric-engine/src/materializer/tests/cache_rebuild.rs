@@ -90,7 +90,7 @@ async fn enqueue_inbound_sync_rebuilds_refreshes_derived_caches() {
     insert_block_direct(&pool, "SYNC_PAGE_1", "page", "Synced Page").await;
     insert_block_direct(&pool, "SYNC_NOTE_1", "content", "searchable inbound text").await;
 
-    // #421: FTS is now driven from the changed-block set (per-block
+    // FTS is now driven from the changed-block set (per-block
     // `UpdateFtsBlock` for a small incremental import). Pass the seeded ids.
     let changed = [
         agaric_core::ulid::BlockId::test_id("SYNC_TAG_1"),
@@ -100,7 +100,7 @@ async fn enqueue_inbound_sync_rebuilds_refreshes_derived_caches() {
     mat.enqueue_inbound_sync_rebuilds(&changed, &[])
         .await
         .expect("enqueue inbound sync rebuilds");
-    // #2291: the global rebuilds are now trailing-debounced; pump them
+    // The global rebuilds are now trailing-debounced; pump them
     // (and drain the FTS tasks enqueued inline) so the caches converge.
     mat.flush_inbound_rebuild_debounce().await;
 
@@ -132,7 +132,7 @@ async fn enqueue_inbound_sync_rebuilds_refreshes_derived_caches() {
     );
 }
 
-/// #2264: a complete no-op inbound import (changed AND purged both empty —
+/// A complete no-op inbound import (changed AND purged both empty —
 /// a redelivered / echoed delta) must enqueue NOTHING: nothing was
 /// projected, so every derived cache is already consistent. Observable via
 /// a seeded tag block whose `tags_cache` row would appear iff
@@ -160,7 +160,7 @@ async fn enqueue_inbound_sync_rebuilds_noop_import_enqueues_nothing() {
     );
 }
 
-/// #2264: a purge-ONLY inbound import (changed empty, purged non-empty)
+/// A purge-ONLY inbound import (changed empty, purged non-empty)
 /// must still fan out — Pass D removed base-table rows and the aggregate
 /// caches only converge through these rebuilds.
 #[tokio::test]
@@ -174,7 +174,7 @@ async fn enqueue_inbound_sync_rebuilds_purge_only_import_still_fans_out() {
     mat.enqueue_inbound_sync_rebuilds(&[], &purged)
         .await
         .expect("enqueue inbound sync rebuilds");
-    // #2291: pump the trailing-debounced global fan-out.
+    // Pump the trailing-debounced global fan-out.
     mat.flush_inbound_rebuild_debounce().await;
 
     let tag_rows: i64 =
@@ -188,7 +188,7 @@ async fn enqueue_inbound_sync_rebuilds_purge_only_import_still_fans_out() {
     );
 }
 
-/// #2265: the inbound fan-out must NOT rebuild `block_tag_inherited` (that
+/// The inbound fan-out must NOT rebuild `block_tag_inherited` (that
 /// cache is refreshed synchronously — and scoped — by `import_and_project`
 /// before the fan-out is enqueued), while #2264 keeps `RebuildPageIds` so a
 /// moved subtree's descendants converge on their new `page_id`.
@@ -224,7 +224,7 @@ async fn enqueue_inbound_sync_rebuilds_skips_tag_inheritance_but_rebuilds_page_i
     mat.enqueue_inbound_sync_rebuilds(&changed, &[])
         .await
         .expect("enqueue inbound sync rebuilds");
-    // #2291: pump the trailing-debounced global fan-out.
+    // Pump the trailing-debounced global fan-out.
     mat.flush_inbound_rebuild_debounce().await;
 
     let child_page_id: Option<String> =
@@ -280,7 +280,7 @@ async fn arm_debounce(mat: &Materializer, purged: &[agaric_core::ulid::BlockId])
     settle().await;
 }
 
-/// #2291: a burst of inbound imports arriving within the trailing
+/// A burst of inbound imports arriving within the trailing
 /// `INBOUND_REBUILD_DEBOUNCE` window must collapse to EXACTLY ONE run of the
 /// global rebuilds (not one per import). Observed via the test-only
 /// `fanout_fires` counter the debounce loop bumps on each fire.
@@ -317,7 +317,7 @@ async fn inbound_rebuild_debounce_coalesces_burst_to_single_fanout() {
     );
 }
 
-/// #2291: a single inbound import arms the debounce, and the fan-out fires
+/// A single inbound import arms the debounce, and the fan-out fires
 /// exactly once after the trailing window elapses.
 #[tokio::test]
 async fn inbound_rebuild_debounce_trailing_fire() {
@@ -342,7 +342,7 @@ async fn inbound_rebuild_debounce_trailing_fire() {
     );
 }
 
-/// #2291: a sustained stream of imports each arriving *within* the debounce
+/// A sustained stream of imports each arriving *within* the debounce
 /// window (so the trailing deadline never elapses) must still fire by the
 /// `INBOUND_REBUILD_MAX_WAIT` cap measured from the first arm — the fan-out
 /// can never be starved forever.
@@ -540,12 +540,12 @@ async fn snapshot_block_tag_refs(pool: &SqlitePool) -> Vec<(String, String)> {
     .expect("snapshot block_tag_refs")
 }
 
-/// #2667 — EQUIVALENCE: a below-threshold inbound delta drives `block_tag_refs`
+/// EQUIVALENCE: a below-threshold inbound delta drives `block_tag_refs`
 /// per changed block (`ReindexBlockTagRefs`), NOT the global rebuild. Prove the
 /// scoped path is byte-identical to the global `RebuildBlockTagRefsCache` (no
 /// under-invalidation): apply a small delta, snapshot `block_tag_refs`, then run
 /// the FULL rebuild on the same pool and assert the table is unchanged. Mirrors
-/// the #2669 equivalence approach and the #421 FTS narrowing this parallels.
+/// the equivalence approach and the FTS narrowing this parallels.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn inbound_block_tag_refs_scoped_equals_global_rebuild_2667() {
     let (pool, _dir) = test_pool().await;
@@ -634,7 +634,7 @@ async fn inbound_block_tag_refs_scoped_equals_global_rebuild_2667() {
     );
 }
 
-/// #2667 — a PURGE-only inbound import (`changed_blocks` empty) enqueues NO
+/// A PURGE-only inbound import (`changed_blocks` empty) enqueues NO
 /// `block_tag_refs` task: the `ON DELETE CASCADE` FKs (migration 0034) already
 /// removed the purged block's / tag's rows, and the resulting table still
 /// matches a full rebuild. Guards the `inbound_sync_block_tag_refs_tasks`
@@ -703,7 +703,7 @@ fn lifecycle_debounce_fires(mat: &Materializer) -> u64 {
         .load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// #2935: a burst of local `delete_block` ops — each landing on its own
+/// A burst of local `delete_block` ops — each landing on its own
 /// background-queue drain — must collapse the argument-less global full-vault
 /// rebuild set to EXACTLY ONE debounced fire (not one per op), while every
 /// op's per-block TARGETED `RemoveFtsBlock` still runs INLINE.
@@ -791,7 +791,7 @@ async fn local_lifecycle_rebuild_debounce_coalesces_delete_burst() {
     );
 }
 
-/// The `page_id` of `id`, for the #6522 debounce test below.
+/// The `page_id` of `id`, for the debounce test below.
 async fn page_id_of(pool: &SqlitePool, id: &str) -> Option<String> {
     sqlx::query_scalar("SELECT page_id FROM blocks WHERE id = ?")
         .bind(id)
@@ -800,7 +800,7 @@ async fn page_id_of(pool: &SqlitePool, id: &str) -> Option<String> {
         .unwrap()
 }
 
-/// #6522: a burst keeps `RebuildPageIds` when any op in it is a purge, even
+/// A burst keeps `RebuildPageIds` when any op in it is a purge, even
 /// when a delete lands after the purge in the same window, and the next burst
 /// starts without it. The witness is a `page_id` planted on a block no op
 /// touches, which only that rebuild rewrites.

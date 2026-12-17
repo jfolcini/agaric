@@ -110,9 +110,9 @@ async fn save_draft_upserts_existing_row() {
     );
 }
 
-/// #1256 / #2282 — `draft_anchor_seq` is the SAVING device's op-log high-water
+/// `draft_anchor_seq` is the SAVING device's op-log high-water
 /// (`MAX(seq)`), scoped to that device. The single-statement subquery form
-/// (#2282, which folded the old separate SELECT MAX(seq) into the INSERT) must
+/// (which folded the old separate SELECT MAX(seq) into the INSERT) must
 /// still ignore other devices' rows: an other-device row with a HIGHER seq must
 /// not bleed into this device's anchor.
 #[tokio::test]
@@ -938,13 +938,13 @@ async fn content_containing_json_like_strings() {
     );
 }
 
-// ── insta snapshot tests — the durable draft shape (#3459) ──────────────
+// ── insta snapshot tests — the durable draft shape ──────────────
 //
 // WHY: `Draft` is two things at once. It is an IPC payload (`Serialize +
 // Deserialize + specta::Type`) handed to the recovery UI, and it is the
 // projection of a `block_drafts` row — so its field set is coupled to the
 // schema, not just to a function signature. The two anchor fields,
-// `draft_anchor_seq` / `draft_anchor_device` (#1256, migration 0092), are
+// `draft_anchor_seq` / `draft_anchor_device` (migration 0092), are
 // the pair the supersession query keys on: recovery treats a draft as
 // superseded iff a block-scoped op exists with `seq > draft_anchor_seq` on
 // the same device.

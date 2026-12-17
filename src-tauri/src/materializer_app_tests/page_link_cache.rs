@@ -224,7 +224,7 @@ async fn set_block_page_id_repairs_rollup_written_under_absent_parent_3842() {
 /// `changed` is `false` and the repair is skipped FOREVER, leaving exactly the
 /// spurious-row-plus-missing-row state #3842 exists to fix. This is the #2831
 /// defect class (a dependent maintenance step coupled to a transient diff), so
-/// the fix takes the #2831 shape: a durable, idempotent `ReindexBlockLinks`
+/// the fix takes the shape: a durable, idempotent `ReindexBlockLinks`
 /// obligation seeded INSIDE the transaction that commits the `page_id` write.
 ///
 /// The failure is injected for real, not simulated: `block_links` is renamed
@@ -498,7 +498,7 @@ async fn page_link_rollup_recount_keeps_supported_old_key_3842() {
     mat.shutdown();
 }
 
-/// #3909 — the `P1 → P2` write DEGRADES; it does not panic the worker.
+/// The `P1 → P2` write DEGRADES; it does not panic the worker.
 ///
 /// The stale-key sweep in `reindex_page_link_cache_for_block` recomputes
 /// `{parent_id, own id}`. That is sufficient for `SetBlockPageId` only while
@@ -623,7 +623,7 @@ async fn set_block_page_id_page_to_page_move_degrades_instead_of_panicking_3909(
     );
 }
 
-/// #3908 — the `Some(P) → NULL` DEMOTION is REFUSED, so `blocks.page_id` stays
+/// The `Some(P) → NULL` DEMOTION is REFUSED, so `blocks.page_id` stays
 /// CORRECT (and, a fortiori, the `P1 → P2` guard is not tripped — #3894).
 ///
 /// `resolve_owning_page` stamps `page_id` by walking the `parent_id` chain,
@@ -857,7 +857,7 @@ async fn rebuild_page_link_cache_task_populates_cache() {
 }
 
 // ====================================================================
-// #4118 — a target that becomes linkable AFTER the referrer's last reindex
+// A target that becomes linkable AFTER the referrer's last reindex
 // ====================================================================
 
 /// Read the unresolved link tokens recorded for `source_id`.
@@ -879,7 +879,7 @@ async fn all_edges(pool: &SqlitePool) -> Vec<(String, String)> {
         .unwrap()
 }
 
-/// #4118 — THE reported scenario. A reference written before its target
+/// THE reported scenario. A reference written before its target
 /// exists must resolve when the target arrives, without the referrer ever
 /// being touched again.
 ///
@@ -888,7 +888,7 @@ async fn all_edges(pool: &SqlitePool) -> Vec<(String, String)> {
 /// reindexer has exactly ONE trigger: a change to the SOURCE's content. Only
 /// `CreateBlock` and `EditBlock` enqueue `ReindexBlockLinks`, both keyed on
 /// the source. There is no vault-wide `rebuild_block_links` behind it —
-/// the one wholesale wipe of it went with the snapshot restore (#4699)
+/// the one wholesale wipe of it went with the snapshot restore
 /// — and every downstream artefact (`page_link_cache`,
 /// `pages_cache.inbound_link_count`) folds `block_links` as ground truth, so
 /// the loss is self-consistent and invisible. The edge was gone permanently.
@@ -1149,7 +1149,7 @@ async fn a_target_whose_space_is_stamped_later_relinks_the_referrer_4118() {
 /// fails inside that moment — or the process dies — nothing re-runs it, and
 /// the edge is lost for exactly as long as neither block is touched again,
 /// which in the reported scenario is forever. That is the #2831 / #3842 defect
-/// class, so it takes the #2831 shape: a durable, idempotent
+/// class, so it takes the shape: a durable, idempotent
 /// `ReindexBlockLinks` obligation seeded for each referrer BEFORE the inline
 /// repair is attempted, and cleared only once it succeeds.
 ///
@@ -1290,7 +1290,7 @@ async fn a_failed_referrer_relink_is_owed_durably_4118() {
     mat.shutdown();
 }
 
-/// #4118 — the referrer's inline repair must NOT discharge a retry-queue
+/// The referrer's inline repair must NOT discharge a retry-queue
 /// obligation it did not author.
 ///
 /// `resolve_referrers_of` seeds a `ReindexBlockLinks` obligation per referrer
@@ -1409,7 +1409,7 @@ async fn a_referrers_preexisting_reindex_obligation_survives_the_inline_relink_4
     mat.shutdown();
 }
 
-/// #4118 — `SetBlockPageId` stamps `space_id` unconditionally, so the referrer
+/// `SetBlockPageId` stamps `space_id` unconditionally, so the referrer
 /// repair must not hang off the `page_id`-changed guard.
 ///
 /// The arm's structure is: write `page_id` (reporting `changed`), then
@@ -1419,7 +1419,7 @@ async fn a_referrers_preexisting_reindex_obligation_survives_the_inline_relink_4
 /// conditions.
 ///
 /// Reaching the gap needs `page_id` unchanged while `space_id` goes NULL →
-/// stamped, which the #3894 owning-page fallback normally forecloses (a target
+/// stamped, which the owning-page fallback normally forecloses (a target
 /// carrying a `page_id` resolves its space through that page and was never
 /// dropped). It survives here because the two values come down two DIFFERENT
 /// edges: `space_id` is inherited from `parent_id`, `page_id` from the
@@ -1551,10 +1551,10 @@ async fn set_block_page_id_space_stamp_relinks_referrers_without_a_page_id_chang
 }
 
 // ====================================================================
-// #4209 — a target RESTORED from soft-delete (#4118's third transition)
+// A target RESTORED from soft-delete (#4118's third transition)
 // ====================================================================
 
-// Canonical-ULID fixture ids. Unlike the #4118 tests above — whose ids never
+// Canonical-ULID fixture ids. Unlike the tests above — whose ids never
 // leave SQL — these drive a real `RestoreBlock` op, so the id round-trips
 // through `BlockId`'s ULID codec. A ULID's first character encodes only the
 // top 2 bits of the 128-bit value, so anything above `7` OVERFLOWS and is
@@ -1565,7 +1565,7 @@ const RESTORE_PAGE_P: &str = "01PP0000000000000000000000";
 const RESTORE_SOURCE_S: &str = "01SS0000000000000000000000";
 const RESTORE_TARGET_T: &str = "01TT0000000000000000000000";
 
-/// #4209 — THE reported scenario. A reference written while its target sits
+/// THE reported scenario. A reference written while its target sits
 /// SOFT-DELETED must resolve when the target is restored, without either block
 /// ever being edited again.
 ///
@@ -1719,7 +1719,7 @@ async fn a_restored_target_relinks_the_referrers_waiting_on_it_4209() {
 /// tombstoned source reindexes as CONTENT-LESS — `to_delete` becomes its whole
 /// edge set and `new_targets` is empty, which drops the edges AND leaves
 /// `sync_unresolved_links` nothing to record (correctly: only a LIVE source
-/// owes a target, which is the rule the #4229 oracle folds). So
+/// owes a target, which is the rule the oracle folds). So
 /// `resolve_referrers_of` on the target can never reach this half; only a
 /// reindex of the restored block itself can.
 ///
@@ -1937,7 +1937,7 @@ async fn a_pre_delete_edge_survives_the_targets_delete_restore_untouched_4209() 
 }
 
 // ====================================================================
-// #4285 — a restore un-deletes a COHORT, not just the seed
+// A restore un-deletes a COHORT, not just the seed
 // ====================================================================
 
 /// The restored SEED of the cohort tests below — a content block that is
@@ -1978,7 +1978,7 @@ async fn seed_cohort_blocks(pool: &SqlitePool, child_content: &str) {
     }
 }
 
-/// #4285 — THE reported residual, INBOUND half. A `RestoreBlock` un-deletes a
+/// THE reported residual, INBOUND half. A `RestoreBlock` un-deletes a
 /// whole cohort, but only the SEED gets a `ReindexBlockLinks`, so a referrer
 /// waiting on a restored DESCENDANT stays stranded.
 ///
@@ -1987,7 +1987,7 @@ async fn seed_cohort_blocks(pool: &SqlitePool, child_content: &str) {
 /// everyone waiting on the restored block (`resolve_referrers_of`). But that
 /// function is a pure function of an `OpRecord` — no pool, no `ApplyEffects` —
 /// so it sees only `record.block_id`, while the restore itself clears
-/// `deleted_at` across the descendant cohort (plus the #1884 ancestor chain).
+/// `deleted_at` across the descendant cohort (plus the ancestor chain).
 /// Every non-seed member became LINKABLE with nothing enqueued for it, and the
 /// unresolved row survived with nothing left to trigger it: #4118's permanent
 /// loss, one hop below the block the user actually restored.
@@ -2083,12 +2083,12 @@ async fn a_cohort_restore_relinks_the_referrer_waiting_on_a_restored_descendant_
     mat.shutdown();
 }
 
-/// #4285 — the OUTBOUND mirror. A restored DESCENDANT's own edges are equally
+/// The OUTBOUND mirror. A restored DESCENDANT's own edges are equally
 /// stranded, and for the reason #4209 established: a reindex that runs while
 /// the block is soft-deleted reads its content as
 /// `WHERE id = ? AND deleted_at IS NULL`, sees a content-less block, and diffs
 /// its WHOLE edge set away — while correctly leaving no `block_links_unresolved`
-/// row behind, because only a LIVE source owes a target (#4229). So nothing on
+/// row behind, because only a LIVE source owes a target. So nothing on
 /// the target side can ever repair it; only a reindex of that block itself, and
 /// the descendant never got one.
 ///
@@ -2166,12 +2166,12 @@ async fn a_cohort_restore_re_derives_a_restored_descendants_own_outbound_edges_4
     mat.shutdown();
 }
 
-/// #4285 — the same residual on the LOCAL command path, which is the one most
+/// The same residual on the LOCAL command path, which is the one most
 /// users are on and which the natural single-site fix does not reach.
 ///
 /// `restore_block_inner` never routes through `apply_op`: it does its own SQL
-/// cohort walk and its own `dispatch_restore_descendants` (#3856),
-/// deliberately leaving the apply cursor put (#1257). So a fix that lives only
+/// cohort walk and its own `dispatch_restore_descendants`,
+/// deliberately leaving the apply cursor put. So a fix that lives only
 /// in `handlers::apply` covers the remote / replay path and nothing the user
 /// does. Both cohort sets are in hand at this site, which is why the repair is
 /// called from here as well.
@@ -2267,7 +2267,7 @@ async fn the_local_restore_command_repairs_a_restored_descendants_links_4285() {
     mat.shutdown();
 }
 
-/// Seed the #4285 "stranded descendant" scenario shared by the three
+/// Seed the "stranded descendant" scenario shared by the three
 /// batch restore tests below: `P → parent → child` with the parent and child
 /// tombstoned as one cohort, and a LIVE referrer written during the window
 /// naming the child, indexed by the real production task so its declined
@@ -2325,7 +2325,7 @@ async fn assert_descendant_relinked(pool: &SqlitePool, site: &str) {
     );
 }
 
-/// #4285 — the THIRD production site the repair had to reach: a restore that
+/// The THIRD production site the repair had to reach: a restore that
 /// arrives inside a `BatchApplyOps` chunk.
 ///
 /// `handle_foreground_task`'s batch arm does NOT route through `apply_op`; it
@@ -2358,7 +2358,7 @@ async fn a_batched_cohort_restore_relinks_the_referrer_waiting_on_a_descendant_4
     mat.shutdown();
 }
 
-/// #4285 — `restore_blocks_by_ids_inner`, the "restore the selected rows" form
+/// `restore_blocks_by_ids_inner`, the "restore the selected rows" form
 /// of the trash view. It is the batch counterpart of `restore_block_inner` and
 /// has its own post-commit fan-out loop, so it needs its own cohort repair.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2381,7 +2381,7 @@ async fn the_batch_restore_by_ids_command_relinks_a_restored_descendants_referre
     mat.shutdown();
 }
 
-/// #4285 — `restore_all_deleted_inner`, the "empty the trash back into the
+/// `restore_all_deleted_inner`, the "empty the trash back into the
 /// vault" form. It clears EVERY tombstone in one transaction and fans out per
 /// root; the same cohort-vs-seed gap applies to each root's cohort.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2400,7 +2400,7 @@ async fn the_restore_all_command_relinks_a_restored_descendants_referrer_4285() 
 }
 
 // ====================================================================
-// #4286 — a reindex must never be aimed at a TOMBSTONED referrer
+// A reindex must never be aimed at a TOMBSTONED referrer
 // ====================================================================
 
 /// The live target whose edge must survive.
@@ -2408,7 +2408,7 @@ const COLLATERAL_LIVE_T1: &str = "01B10000000000000000000000";
 /// The unrelated target whose restore triggers the collateral damage.
 const COLLATERAL_RESTORED_T2: &str = "01B20000000000000000000000";
 
-/// #4286 — restoring one block must not destroy an UNRELATED tombstoned
+/// Restoring one block must not destroy an UNRELATED tombstoned
 /// block's link edges.
 ///
 /// `resolve_referrers_of` reindexes every source recorded as waiting on the
@@ -2531,7 +2531,7 @@ async fn a_tombstoned_referrers_edge_to_a_live_target_survives_an_unrelated_rest
 }
 
 // ====================================================================
-// #4293 — a target made linkable by a PEER's op
+// A target made linkable by a PEER's op
 // ====================================================================
 
 /// The page the referrer lives on.
@@ -2541,7 +2541,7 @@ const REMOTE_SOURCE_S: &str = "01C20000000000000000000000";
 /// The target, created by a PEER — never touched locally.
 const REMOTE_TARGET_T: &str = "01C30000000000000000000000";
 
-/// #4293 — THE reported scenario, on the REMOTE path.
+/// THE reported scenario, on the REMOTE path.
 ///
 /// #4118 fixed this for a target created locally: `invalidations_for_op`
 /// enqueues a per-block `ReindexBlockLinks`, whose `resolve_referrers_of` half

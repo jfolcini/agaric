@@ -1,4 +1,4 @@
-//! #1280 — DB-level tests for the advanced-query engine.
+//! DB-level tests for the advanced-query engine.
 //!
 //! Seeds blocks (varied tags / state / dates / space) into a fresh
 //! migrated pool, builds [`AdvancedQueryRequest`]s with [`FilterExpr`]
@@ -315,7 +315,7 @@ async fn date_leaf_due_before() {
     assert_eq!(ids(&resp), set(&["01B4000000000000000000000"]));
 }
 
-/// #6051: `has-property` on a column-backed key reads its `blocks` column,
+/// `has-property` on a column-backed key reads its `blocks` column,
 /// where migration 0088 keeps it, instead of matching no `block_properties`
 /// row.
 #[tokio::test]
@@ -377,7 +377,7 @@ async fn has_property_on_a_column_backed_key_reads_its_blocks_column() {
     );
 }
 
-/// #6051: `Contains` and `StartsWith` on a column-backed key match the text the
+/// `Contains` and `StartsWith` on a column-backed key match the text the
 /// `blocks` column holds, as `LIKE` does for a property row's text: ASCII case
 /// folded, the substring anywhere for one and only at the start for the other.
 #[tokio::test]
@@ -607,7 +607,7 @@ async fn sort_by_last_edited_desc() {
 #[tokio::test]
 async fn sort_by_title_ascending_with_keyset_pagination() {
     // Guards the correlated-subquery → LEFT JOIN materialisation for the Title
-    // sort (issue #1631): the sort key (`pages_cache.title`) must drive the
+    // sort: the sort key (`pages_cache.title`) must drive the
     // ORDER BY and the keyset WHERE identically across page boundaries.
     let (pool, _d) = test_pool().await;
 
@@ -1058,7 +1058,7 @@ async fn explicit_relevance_sort_accepted_with_fulltext() {
     assert_eq!(ids(&resp), set(&[F1, F2, F3]));
 }
 
-/// #6752 — a full-text term under three characters is the search box's
+/// A full-text term under three characters is the search box's
 /// substring test: alone (no MATCH), beside a longer word, with a filter that
 /// binds and a cursor page, and under a `Relevance` sort it cannot rank on.
 #[tokio::test]
@@ -1482,7 +1482,7 @@ async fn group_by_property_value_text() {
     assert!(counts.contains_key("none"), "got {counts:?}");
 }
 
-/// #4570 — group by a property DECLARED `number`. Migration `0062`'s
+/// Group by a property DECLARED `number`. Migration `0062`'s
 /// exactly-one-value-column CHECK means such a property lives in `value_num`
 /// with `value_text IS NULL`, so the pre-fix `gp.value_text` group key read
 /// NULL for every one of these blocks and swept all four into the single
@@ -1548,7 +1548,7 @@ async fn group_by_property_declared_number_buckets_by_value() {
     );
 }
 
-/// #4607 — group by a property DECLARED `date`, which migration `0062`'s
+/// Group by a property DECLARED `date`, which migration `0062`'s
 /// exactly-one-value-column CHECK puts in `value_date` alone, so the pre-fix
 /// key read NULL and swept every such block into `none`. The label is the
 /// stored ISO text verbatim, as the UI shows it — no CAST, no `strftime`.
@@ -1584,7 +1584,7 @@ async fn group_by_property_declared_date_buckets_by_value() {
     assert_eq!(counts.len(), 3, "no stray bucket: {counts:?}");
 }
 
-/// #4607 — group by a property DECLARED `boolean`, which lives in `value_bool`
+/// Group by a property DECLARED `boolean`, which lives in `value_bool`
 /// (INTEGER 0/1) alone, so the pre-fix key bucketed all of these under `none`.
 /// Both labels are pinned: `false` is a stored `0`, which a CASE arm must
 /// spell out (handling only the truthy side drops it back into `none`).
@@ -1628,7 +1628,7 @@ async fn group_by_property_declared_bool_buckets_by_value() {
     );
 }
 
-/// #4607 — group by a property DECLARED `ref`, which lives in `value_ref`
+/// Group by a property DECLARED `ref`, which lives in `value_ref`
 /// alone, so the pre-fix key bucketed all of these under `none`. The label is
 /// the raw referenced block id, as the UI shows it — no title JOIN.
 #[tokio::test]
@@ -1833,7 +1833,7 @@ async fn grouped_member_preview_left_join_equals_correlated_2269() {
     assert_eq!(members(find_group(&pr, "none")), none_set);
 }
 
-/// #5286 — compaction deletes old ops, so `Created` reads the ULID's own time
+/// Compaction deletes old ops, so `Created` reads the ULID's own time
 /// even when a later op survives, and `LastEdited` (bucket and sort) falls back
 /// to that creation time when no op does.
 #[tokio::test]
@@ -2010,7 +2010,7 @@ async fn group_composes_with_fulltext() {
     );
 }
 
-// ── Aggregation (#1280 C4) ────────────────────────────────────────────────
+// ── Aggregation ────────────────────────────────────────────────
 
 use crate::query::{AggOp, AggregateColumn, AggregateResult, AggregateSpec, AggregateTarget};
 
@@ -2035,7 +2035,7 @@ async fn seed_estimates(pool: &SqlitePool) {
     set_property(pool, "01B4000000000000000000000", "estimate", "big").await;
 }
 
-/// #4553 — set a numeric `value_num` property on a block: the column a
+/// Set a numeric `value_num` property on a block: the column a
 /// GENUINELY `number`-declared property is written to
 /// (`src/lib/property-save-utils.ts`; migration `0062`'s
 /// exactly-one-value-column CHECK forbids also populating `value_text` on the
@@ -2055,7 +2055,7 @@ async fn set_property_num(pool: &SqlitePool, block_id: &str, key: &str, value: f
         .unwrap();
 }
 
-/// #4607 — set a `date`-declared property: ISO text in `value_date`, the only
+/// Set a `date`-declared property: ISO text in `value_date`, the only
 /// value column migration `0062` lets such a row populate (as below).
 async fn set_property_date(pool: &SqlitePool, block_id: &str, key: &str, value: &str) {
     sqlx::query("INSERT INTO block_properties (block_id, key, value_date) VALUES (?, ?, ?)")
@@ -2067,7 +2067,7 @@ async fn set_property_date(pool: &SqlitePool, block_id: &str, key: &str, value: 
         .unwrap();
 }
 
-/// #4607 — set a `boolean`-declared property: INTEGER 0/1 in `value_bool`.
+/// Set a `boolean`-declared property: INTEGER 0/1 in `value_bool`.
 async fn set_property_bool(pool: &SqlitePool, block_id: &str, key: &str, value: bool) {
     sqlx::query("INSERT INTO block_properties (block_id, key, value_bool) VALUES (?, ?, ?)")
         .bind(block_id)
@@ -2078,7 +2078,7 @@ async fn set_property_bool(pool: &SqlitePool, block_id: &str, key: &str, value: 
         .unwrap();
 }
 
-/// #4607 — set a `ref`-declared property: the referenced block id in
+/// Set a `ref`-declared property: the referenced block id in
 /// `value_ref`, an FK to `blocks(id)`.
 async fn set_property_ref(pool: &SqlitePool, block_id: &str, key: &str, value: &str) {
     sqlx::query("INSERT INTO block_properties (block_id, key, value_ref) VALUES (?, ?, ?)")
@@ -2090,7 +2090,7 @@ async fn set_property_ref(pool: &SqlitePool, block_id: &str, key: &str, value: &
         .unwrap();
 }
 
-/// #4553 — seed a `points` property DECLARED numeric (stored in `value_num`,
+/// Seed a `points` property DECLARED numeric (stored in `value_num`,
 /// never `value_text`): B1=3, B2=5, B3=8. Same shape/expected totals as
 /// `seed_estimates` (sum=16, avg=16/3, min=3, max=8, numeric-count=3) but via
 /// the column a `number`-declared property actually uses.
@@ -2283,7 +2283,7 @@ async fn declare(pool: &SqlitePool, space: &str, key: &str, value_type: &str) {
     .unwrap();
 }
 
-/// #6206 — a string its key's type does not take is kept in `value_text`, and
+/// A string its key's type does not take is kept in `value_text`, and
 /// the numeric guard passes "2026-02-30", "1-2" and "7". The fold reads
 /// `value_text` only where the key's type keeps its strings there: `hours` is
 /// a number, `when` a date, `flag` a boolean and `link` a ref in this space,
@@ -2707,7 +2707,7 @@ async fn equal_count_grouped_pagination_no_dup() {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// #1455 — relational / multi-hop predicates (links-to / linked-from /
+// Relational / multi-hop predicates (links-to / linked-from /
 // has-parent-matching). These tests seed `block_links` edges and
 // `parent_id` chains on top of the standard fixture and assert the
 // matched id set, AND/OR/NOT composition, keyset pagination, and the
@@ -3127,7 +3127,7 @@ async fn has_parent_matching_depth_exceeded_is_rejected() {
     seed(&pool).await;
 
     // Build a chain of MAX_DEPTH + 2 nested has-parent-matching leaves so the
-    // depth gate (which now descends into the boxed matcher, #1455) rejects it
+    // depth gate (which now descends into the boxed matcher) rejects it
     // BEFORE the unbounded compile recursion runs.
     let mut expr = leaf(FilterPrimitive::State {
         values: vec!["TODO".to_string()],
@@ -3146,7 +3146,7 @@ async fn has_parent_matching_depth_exceeded_is_rejected() {
     );
 }
 
-/// #2304: the FLAT search path's `LastEdited` sort key must be a per-candidate
+/// The FLAT search path's `LastEdited` sort key must be a per-candidate
 /// correlated seek on the composite `op_log(block_id, created_at)` index
 /// (`idx_op_log_block_created`, migration 0095) — the SAME expression in the
 /// SELECT projection, ORDER BY, and keyset WHERE — NOT the pre-aggregated
@@ -3281,13 +3281,13 @@ async fn flat_last_edited_sort_is_correlated_index_seek_2304() {
     );
 }
 
-/// #2269 review: the GROUPED path's op_log date-bucket key must stay a
+/// The GROUPED path's op_log date-bucket key must stay a
 /// per-candidate correlated seek on `idx_op_log_block_created` — NOT a
 /// pre-aggregated `LEFT JOIN (… GROUP BY block_id)`, which SQLite MATERIALIZEs
 /// over the WHOLE op_log per statement regardless of how selective the WHERE
 /// is (measured ~300× slower for a filtered candidate set on a 500k-row
 /// op_log). The flat path pins the same correlated shape in
-/// `flat_last_edited_sort_is_correlated_index_seek_2304` (#2304); this one pins
+/// `flat_last_edited_sort_is_correlated_index_seek_2304`; this one pins
 /// the grouped statement's shape: a correlated `SEARCH` on the composite index
 /// and NO `MATERIALIZE` node.
 #[tokio::test]
@@ -3320,7 +3320,7 @@ async fn grouped_date_bucket_key_is_correlated_index_seek_2269() {
     );
 }
 
-/// #4638: a malformed `last-edited` range bound is rejected at the
+/// A malformed `last-edited` range bound is rejected at the
 /// advanced-query boundary (IPC and the markdown-persisted `v2:` payload);
 /// letting it through would panic in the projection compiler.
 #[tokio::test]
@@ -3382,7 +3382,7 @@ async fn seed_with_template_page(pool: &SqlitePool) {
     .unwrap();
 }
 
-/// #6548: a template page and the placeholder blocks under it are not notes,
+/// A template page and the placeholder blocks under it are not notes,
 /// so an unfiltered query leaves them out of the rows, the count, the groups
 /// and the aggregates alike, as the agenda does.
 #[tokio::test]
@@ -3425,7 +3425,7 @@ async fn empty_query_excludes_blocks_under_template_pages_6548() {
     assert_eq!(members, 8, "the grouped buckets must skip them too");
 }
 
-/// #6548: a query that names the `template` property asks for templates, so it
+/// A query that names the `template` property asks for templates, so it
 /// still sees them: the template page itself, and its blocks through
 /// `has-parent-matching`.
 #[tokio::test]
@@ -3454,7 +3454,7 @@ async fn query_naming_the_template_property_still_lists_templates_6548() {
     );
 }
 
-/// #6548: "not a template", negated, as `NotExists` or as `Ne`, asks to leave
+/// "not a template", negated, as `NotExists` or as `Ne`, asks to leave
 /// templates out, so it keeps the guard and the placeholder block stays out.
 #[tokio::test]
 async fn query_negating_the_template_property_still_excludes_templates_6548() {
@@ -3532,7 +3532,7 @@ async fn seed_lists(pool: &SqlitePool) {
     set_property_list(pool, B2, "related", &format!(r#"["{TAG_RED}"]"#)).await;
 }
 
-/// #6741: a comparison holds for a list when it holds for one of its items,
+/// A comparison holds for a list when it holds for one of its items,
 /// and `Ne` when none is equal. A text, ref or date value compares the string
 /// items, a number the number items, so neither kind reaches the other.
 #[tokio::test]
@@ -3655,7 +3655,7 @@ async fn has_property_compares_each_list_item_6741() {
     }
 }
 
-/// #6741: grouped by a list key, a block sits in the group of each of its
+/// Grouped by a list key, a block sits in the group of each of its
 /// items, as a block with two tags sits in both tag groups; a number item
 /// labels as a number value does (`3`, not `3.0`), and an item a list repeats
 /// puts its block in that group once. The global aggregate reads no group
@@ -3703,7 +3703,7 @@ async fn group_by_list_property_puts_a_block_in_each_item_group_6741() {
     assert_eq!(agg_at(&resp, 0).count, Some(6));
 }
 
-/// #6758 — a filter on a key the space declares `datetime` compares stored
+/// A filter on a key the space declares `datetime` compares stored
 /// instants: an operand with an offset is the instant it names, whatever the
 /// device's zone, and the same operand on an undeclared key stays text.
 #[tokio::test]

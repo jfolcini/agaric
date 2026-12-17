@@ -1,4 +1,4 @@
-//! #3346 — the batch-vs-fold equivalence ORACLE.
+//! The batch-vs-fold equivalence ORACLE.
 //!
 //! Every bulk command in this codebase is an optimisation of a loop. The
 //! contract is always the same: running the bulk function once over
@@ -71,7 +71,7 @@
 //! closures return (rendered to strings), which is how the read-only
 //! `compute_reverse_batch` scenario gets a surface at all.
 //!
-//! `block_links_unresolved` (#4217) was NOT in that list when the table
+//! `block_links_unresolved` was NOT in that list when the table
 //! shipped, and its absence was worse than an ordinary missing-table gap: the
 //! table exists to make a lost link edge RECOVERABLE, so leaving it outside the
 //! oracle made the thing that exists to make a loss detectable itself
@@ -87,7 +87,7 @@
 //!   batch call is one operation, so all its roots share one cohort id; N
 //!   folded calls are N operations and get N distinct cohort ids. That
 //!   difference is inherent to batching, not a bug — see
-//!   `delete_blocks_by_ids_inner`'s #1549 comment. To keep the oracle from
+//!   `delete_blocks_by_ids_inner`'s comment. To keep the oracle from
 //!   going blind on the timestamp entirely, each block row additionally
 //!   carries the DERIVED, timestamp-free column
 //!   `tombstone_matches_a_delete_op`: whether its `deleted_at` equals the
@@ -453,7 +453,7 @@ pub async fn capture(pool: &SqlitePool, norm: &Normalisation) -> DbSnapshot {
     )
     .await;
 
-    // #4217 — the OBLIGATION index (`block_links_unresolved`, migration 0112).
+    // The OBLIGATION index (`block_links_unresolved`, migration 0112).
     //
     // Without this the oracle reproduced the blind spot #4118 exists to close,
     // one level up: a bulk path that writes `block_links` correctly but
@@ -1002,7 +1002,7 @@ mod harness_self_tests {
     }
 
     /// A source naming a target that does not exist, and the target itself
-    /// absent — the #4118 shape.
+    /// absent — the shape.
     const U_SRC: &str = "01UNRESOLVEDSRC0000000000A";
     const U_TGT: &str = "01UNRESOLVEDTGT0000000000B";
 

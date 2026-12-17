@@ -1,4 +1,4 @@
-//! Repair 4 (#5387) — page aliases written before aliases were ops.
+//! Repair 4 — page aliases written before aliases were ops.
 //!
 //! A `page_aliases` row written before #5387 has no op and no entry in its
 //! page's Loro doc, so it never reaches another device and an engine

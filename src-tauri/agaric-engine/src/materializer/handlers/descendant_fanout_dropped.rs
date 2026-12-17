@@ -45,7 +45,7 @@ pub(crate) fn record() {
 ///
 /// The production read side is `super::super::coordinator`'s status
 /// builder, which surfaces this through
-/// `StatusInfo::descendant_fanout_dropped` (#2031); it is additionally
+/// `StatusInfo::descendant_fanout_dropped`; it is additionally
 /// exercised by the unit tests.
 pub fn count() -> u64 {
     DESCENDANT_FANOUT_DROPPED.load(Ordering::Relaxed)

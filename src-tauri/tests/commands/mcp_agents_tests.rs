@@ -1,4 +1,4 @@
-//! #5667 — `list_mcp_agents`, `create_mcp_agent` and `revoke_mcp_agent` over
+//! `list_mcp_agents`, `create_mcp_agent` and `revoke_mcp_agent` over
 //! the device-local `mcp_agents` table.
 
 use crate::prelude::*;

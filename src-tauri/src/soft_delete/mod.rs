@@ -1,6 +1,6 @@
 //! Soft-delete with cascade, restore, and purge operations.
 //!
-//! NOTE (#386/#1656): the `cascade_soft_delete` and `restore_block`
+//! NOTE: the `cascade_soft_delete` and `restore_block`
 //! primitives re-exported below have **no production callers**. Production
 //! deletes go through `commands::blocks::crud::delete_block_inner`, and
 //! production restores through `loro::engine::apply_restore_block` /
@@ -26,7 +26,7 @@ pub use trash::cascade_soft_delete;
 
 // Query helpers (`agaric_store::soft_delete`) — pulled in only for the
 // inline `#[cfg(test)]` tests below; production call sites reference them at
-// `agaric_store::soft_delete::…` directly (#2897).
+// `agaric_store::soft_delete::…` directly.
 #[cfg(test)]
 use agaric_store::soft_delete::{is_deleted, soft_delete_block};
 

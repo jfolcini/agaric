@@ -189,7 +189,7 @@ async fn re_enable_rebinds_listener_after_shutdown() {
     lifecycle
         .enabled
         .store(true, std::sync::atomic::Ordering::Release);
-    // #2824 — mirror `spawn_mcp_task_with_server`: reset the
+    // Mirror `spawn_mcp_task_with_server`: reset the
     // level-triggered shutdown gate too, else the first disable's stored
     // `true` would tear the second loop down immediately (or spin it).
     lifecycle.shutdown_signal.send_replace(false);
@@ -303,7 +303,7 @@ async fn shutdown_during_active_connection_blocks_new_connects() {
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// #636 — a transient accept() error must NOT kill the serve loop
+// A transient accept() error must NOT kill the serve loop
 // ──────────────────────────────────────────────────────────────────────
 
 /// #636 acceptance test: inject a REAL `accept()` failure (EMFILE via
@@ -433,7 +433,7 @@ fn lifecycle_shutdown_clears_enabled_and_fires_signal() {
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// #2824 — the shutdown wake for the accept loop must be LEVEL-triggered
+// The shutdown wake for the accept loop must be LEVEL-triggered
 //
 // The bug: `shutdown()` used to wake the accept loop via
 // `disconnect_signal.notify_waiters()`, which is edge-triggered and

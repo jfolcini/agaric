@@ -1,4 +1,4 @@
-//! #6567 — head's boot over a vault a released build wrote.
+//! Head's boot over a vault a released build wrote.
 //!
 //! Every other database the suite opens was written by the code under test.
 //! `tests/fixtures/release-vault/<tag>/` was written by the tag's own boot
@@ -352,7 +352,7 @@ fn head_boots_the_vault_the_last_release_wrote_6567() {
     });
 }
 
-/// #6521 — the released vault was written by a build that saved no engine
+/// The released vault was written by a build that saved no engine
 /// rows, so its first boot under head replays the op log and then marks the
 /// saved rows as holding every engine write. An edit after that is in a
 /// `loro_doc_delta` row, and the next boot builds the engine with it from the

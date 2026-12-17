@@ -1,4 +1,4 @@
-//! Rename a select property's option (#5841): one `RenamePropertyOption` op,
+//! Rename a select property's option: one `RenamePropertyOption` op,
 //! in the space whose definition it is, renaming the option in place and every
 //! value of the space's blocks holding it, the Trash's included.
 
@@ -18,7 +18,7 @@ use super::property_keys::{declared_def, refuse_internal_key};
 use super::{PropertyDefinition, WithOps, capture_op_refs, sanitize_internal_error};
 
 /// Refuse renaming `old_option` of `space_id`'s select `key` to `new_option`,
-/// or the undo of such a rename (#5841): the key must be a declared select
+/// or the undo of such a rename: the key must be a declared select
 /// listing `old_option`, and `new_option` neither listed nor held by any block
 /// of the space, the Trash's included. A name already taken would merge two
 /// options, which a rename back could not split again.
@@ -70,7 +70,7 @@ pub(crate) async fn refuse_unrenamable_option(
     Ok(())
 }
 
-/// Rename `old_option` of `space_id`'s select `key` to `new_option` (#5841):
+/// Rename `old_option` of `space_id`'s select `key` to `new_option`:
 /// the option in place, keeping the options' order, and every value of the
 /// space's blocks equal to it, the Trash's included, in one
 /// `RenamePropertyOption` op. Returns the definition after.
