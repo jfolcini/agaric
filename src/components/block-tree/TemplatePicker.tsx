@@ -112,8 +112,7 @@ export function TemplatePicker({
     <>
       {/* Presentational backdrop: click-to-dismiss only. Keyboard users
           dismiss via Escape (handled by the document keydown listener above);
-          role="presentation" marks it as non-interactive scenery, matching
-          JournalCalendarDropdown's backdrop. */}
+          role="presentation" marks it as non-interactive scenery. */}
       <div role="presentation" className="fixed inset-0 z-40" onClick={onClose} />
       <div
         ref={dialogRef}
