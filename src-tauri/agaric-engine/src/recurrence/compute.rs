@@ -30,9 +30,9 @@ use crate::loro::shared::LoroState;
 /// 3. Creates a new sibling block with TODO state and shifted dates
 /// 4. Copies recurrence properties to the new block
 ///
-/// Returns `Ok((true, ops))` if a sibling was created, `Ok((false, vec![]))`
-/// if recurrence was skipped (no repeat rule, end condition met, etc.). All
-/// writes happen inside the caller-provided transaction; the caller is
+/// Returns [`RecurrenceOutcome::Created`] with the sibling's ops, or no ops
+/// with [`RecurrenceOutcome::Skipped`] (no repeat rule, an end condition met)
+/// or [`RecurrenceOutcome::NeedsDate`]. All writes happen inside the caller-provided transaction; the caller is
 /// responsible for committing and for dispatching the returned op records as
 /// background work.
 ///
@@ -58,7 +58,7 @@ pub async fn build_recurrence_sibling_in_tx(
     state: &LoroState,
     device_id: &str,
     block_id: &str,
-) -> Result<(bool, Vec<op_log::OpRecord>), AppError> {
+) -> Result<(RecurrenceOutcome, Vec<op_log::OpRecord>), AppError> {
     // Check for repeat property (inside tx)
     let repeat_rule: Option<String> = sqlx::query_scalar!(
         "SELECT value_text FROM block_properties WHERE block_id = ?1 AND key = 'repeat'",
@@ -70,7 +70,7 @@ pub async fn build_recurrence_sibling_in_tx(
 
     let Some(rule) = repeat_rule else {
         // No repeat rule — caller drops/commits the (read-only) tx.
-        return Ok((false, Vec::new()));
+        return Ok((RecurrenceOutcome::Skipped, Vec::new()));
     };
 
     // Fetch the original block (with updated DONE state) inside the tx.
@@ -126,8 +126,12 @@ pub async fn build_recurrence_sibling_in_tx(
 
     let Some(bounds) = remaining_repeat_bounds(&mut *tx, block_id, reference_date).await? else {
         // An end condition fired — this occurrence is the last one.
-        return Ok((false, Vec::new()));
+        return Ok((RecurrenceOutcome::Skipped, Vec::new()));
     };
+
+    if original.due_date.is_none() && original.scheduled_date.is_none() {
+        return Ok((RecurrenceOutcome::NeedsDate, Vec::new()));
+    }
 
     // --- Resolve repeat-origin for the chain ---
     let repeat_origin: Option<String> = sqlx::query_scalar!(
@@ -155,7 +159,19 @@ pub async fn build_recurrence_sibling_in_tx(
     .await?;
 
     // Hand the op records back to the caller, which drives commit + dispatch.
-    Ok((true, op_records))
+    Ok((RecurrenceOutcome::Created, op_records))
+}
+
+/// What completing a task did about its next occurrence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecurrenceOutcome {
+    /// The next occurrence was created.
+    Created,
+    /// None was due: no `repeat` rule, or an end condition fired.
+    Skipped,
+    /// The task repeats but has neither a due nor a scheduled date to shift,
+    /// so no next occurrence was made (the user is told to add one).
+    NeedsDate,
 }
 
 /// The `repeat-until` / `repeat-count` / `repeat-seq` bounds carried forward

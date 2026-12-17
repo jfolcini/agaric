@@ -1,6 +1,7 @@
 use super::*;
 use crate::commands::{
     create_block_inner, create_block_inner_with_space, create_space_inner, restore_block_inner,
+    set_property_inner,
 };
 use crate::db::init_pool;
 use crate::materializer::Materializer;
@@ -879,6 +880,64 @@ async fn set_property_missing_block_returns_not_found() {
         .await
         .expect_err("missing block");
     assert!(matches!(err, AppError::NotFound(_)), "got {err:?}");
+}
+
+/// A repeating task with no due or scheduled date is done, makes no next
+/// occurrence, and the result says why; a dated one makes it and says nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn set_property_done_on_an_undated_repeat_reports_repeat_needs_date() {
+    let (tools, mat, pool, space, _dir) = mk_tools().await;
+    let set = |block: &str, key: &str, value: Value| {
+        let mut args = json!({ "block_id": block, "key": key, "space_id": &space });
+        args.as_object_mut()
+            .unwrap()
+            .extend(value.as_object().unwrap().clone());
+        let tools = &tools;
+        async move {
+            tools
+                .call_tool("set_property", args, &test_ctx_agent())
+                .await
+        }
+    };
+    let undated = mk_in_space_content_block(&pool, &mat, &space, "undated").await;
+    let dated = mk_in_space_content_block(&pool, &mat, &space, "dated").await;
+    for block in [&undated, &dated] {
+        set(
+            block.id.as_str(),
+            "repeat",
+            json!({ "value_text": "weekly" }),
+        )
+        .await
+        .unwrap();
+    }
+    set(
+        dated.id.as_str(),
+        "due_date",
+        json!({ "value_date": "2026-06-01" }),
+    )
+    .await
+    .unwrap();
+    settle(&mat).await;
+
+    let done = |block: &str| set(block, "todo_state", json!({ "value_text": "DONE" }));
+    let undated_result = done(undated.id.as_str()).await.unwrap();
+    let dated_result = done(dated.id.as_str()).await.unwrap();
+    settle(&mat).await;
+
+    assert_eq!(undated_result["todo_state"], "DONE");
+    assert_eq!(undated_result["repeat_needs_date"], true);
+    assert_eq!(dated_result["repeat_needs_date"], Value::Null);
+    let contents: Vec<String> = sqlx::query_scalar(
+        "SELECT content FROM blocks WHERE todo_state = 'TODO' AND deleted_at IS NULL",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        contents,
+        ["dated"],
+        "only the dated task made a next occurrence"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

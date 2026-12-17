@@ -706,6 +706,10 @@ async fn delete_property_repeat_leaves_nothing_for_a_later_rule() {
         .await
         .unwrap();
     set_repeat_property(&pool, DEV, &mat, first, "daily").await;
+    // Completing a repeat makes its next occurrence from a date.
+    set_due_date_inner(&pool, DEV, &mat, first.into(), Some("2025-06-15".into()))
+        .await
+        .unwrap();
     set_property_inner(
         &pool,
         DEV,
@@ -4347,6 +4351,16 @@ async fn test_set_todo_state_recurrence_is_atomic() {
     mat.flush_background().await.unwrap();
 
     set_repeat_property(&pool, DEV, &mat, block.id.as_str(), "daily").await;
+    // Completing a repeat makes its next occurrence from a date.
+    set_due_date_inner(
+        &pool,
+        DEV,
+        &mat,
+        block.id.as_str().into(),
+        Some("2025-06-15".into()),
+    )
+    .await
+    .unwrap();
     mat.flush_background().await.unwrap();
 
     // Transition to DONE — should atomically create the recurring block
@@ -4628,6 +4642,16 @@ async fn recurrence_continues_when_repeat_count_not_exhausted() {
     mat.flush_background().await.unwrap();
 
     set_repeat_property(&pool, DEV, &mat, block.id.as_str(), "daily").await;
+    // Completing a repeat makes its next occurrence from a date.
+    set_due_date_inner(
+        &pool,
+        DEV,
+        &mat,
+        block.id.as_str().into(),
+        Some("2025-06-15".into()),
+    )
+    .await
+    .unwrap();
     mat.flush_background().await.unwrap();
 
     // Set repeat-count=3
@@ -5211,7 +5235,7 @@ async fn set_todo_state_done_with_malformed_repeat_creates_sibling_without_shift
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn set_todo_state_done_with_repeat_until_without_dates_still_creates_sibling() {
+async fn set_todo_state_done_with_repeat_but_no_dates_makes_no_sibling() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -5275,8 +5299,9 @@ async fn set_todo_state_done_with_repeat_until_without_dates_still_creates_sibli
     .unwrap();
     mat.flush_background().await.unwrap();
 
-    // Transition to DONE — should create sibling (repeat-until can't be checked without reference date)
-    set_todo_state_inner(
+    // Transition to DONE: the task is done, but a repeat with no date to
+    // shift makes no next occurrence and says so.
+    let done = set_todo_state_reporting_inner(
         &pool,
         DEV,
         &mat,
@@ -5286,20 +5311,21 @@ async fn set_todo_state_done_with_repeat_until_without_dates_still_creates_sibli
     .await
     .unwrap();
     mat.flush_background().await.unwrap();
-
-    // Find siblings with TODO state
-    let count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM blocks WHERE todo_state = 'TODO' AND id != ?1 AND deleted_at IS NULL",
-    )
-    .bind(&resp.id)
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-
-    // Sibling should be created (repeat-until check is skipped when no dates)
+    assert_eq!(done.block.todo_state.as_deref(), Some("DONE"));
     assert!(
-        count >= 1,
-        "should create sibling even without dates (repeat-until check skipped)"
+        done.repeat_needs_date,
+        "the reply says why no occurrence was made"
+    );
+
+    let count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM blocks WHERE id != ?1 AND deleted_at IS NULL")
+            .bind(&resp.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        count, 0,
+        "a repeat with no due or scheduled date makes no next occurrence"
     );
 
     mat.shutdown();

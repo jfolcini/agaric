@@ -1,5 +1,5 @@
 {
-  "description": "#6054 D3 — the end conditions `remaining_repeat_bounds` reads on the edge into DONE, and what `copy_repeat_bounds` carries onto the next occurrence. `repeat-until` stops the chain once the shifted due date passes it, and is copied when it does not; with no date to shift it is not checked at all. `repeat-count` stops the chain once `repeat-seq` reaches it, and is copied with `repeat-seq` one higher (from 0 when unset); a `repeat-seq` without a `repeat-count` is not carried. A `++` rule that cannot catch up with today in its step budget refuses the completion, and nothing is written: the date is 1900-01-01, so this holds whatever the date the fixture runs. Both batch writers skip recurrence (`warn_if_batch_skips_recurrence`). Every DONE rides `via: \"command\"`: payload-replayed ops do not run recurrence on the backend. Seed: S1 (Bounded) > S2 (until passed), S3 (until ahead), S4 (count spent), S5 (count 3, seq 1), S6 (seq alone), S7 (until, undated), S8 (count 1, no seq), S9 (`++1d` from 1900), S10 (batch), S11 (property batch). Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#6054 D3 — the end conditions `remaining_repeat_bounds` reads on the edge into DONE, and what `copy_repeat_bounds` carries onto the next occurrence. `repeat-until` stops the chain once the shifted due date passes it, and is copied when it does not. A task with no date to shift makes no occurrence at all, and the reply says `repeat_needs_date`. `repeat-count` stops the chain once `repeat-seq` reaches it, and is copied with `repeat-seq` one higher (from 0 when unset); a `repeat-seq` without a `repeat-count` is not carried. A `++` rule that cannot catch up with today in its step budget refuses the completion, and nothing is written: the date is 1900-01-01, so this holds whatever the date the fixture runs. Both batch writers skip recurrence (`warn_if_batch_skips_recurrence`). Every DONE rides `via: \"command\"`: payload-replayed ops do not run recurrence on the backend. Seed: S1 (Bounded) > S2 (until passed), S3 (until ahead), S4 (count spent), S5 (count 3, seq 1), S6 (seq alone), S7 (until, undated), S8 (count 1, no seq), S9 (`++1d` from 1900), S10 (batch), S11 (property batch). Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -200,9 +200,9 @@
       },
       {
         "block_type": "content",
-        "content": "until undated",
+        "content": "count no seq",
         "deleted_at": null,
-        "due_date": null,
+        "due_date": "2025-06-16",
         "id": "B16",
         "page_id": "B1",
         "parent_id": "B1",
@@ -210,23 +210,10 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": "TODO"
-      },
-      {
-        "block_type": "content",
-        "content": "count no seq",
-        "deleted_at": null,
-        "due_date": "2025-06-16",
-        "id": "B17",
-        "page_id": "B1",
-        "parent_id": "B1",
-        "position": 16,
-        "priority": null,
-        "scheduled_date": null,
-        "todo_state": "TODO"
       }
     ],
     "op_log_digest": {
-      "count": 76,
+      "count": 71,
       "ops": [
         {
           "key": "repeat",
@@ -442,24 +429,6 @@
         },
         {
           "op_type": "set_todo_state"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "op_type": "set_todo_state"
-        },
-        {
-          "key": "repeat",
-          "op_type": "set_property"
-        },
-        {
-          "key": "repeat-until",
-          "op_type": "set_property"
-        },
-        {
-          "key": "repeat-origin",
-          "op_type": "set_property"
         },
         {
           "op_type": "set_todo_state"
@@ -699,36 +668,18 @@
       },
       {
         "block_id": "B16",
-        "key": "repeat-origin",
-        "value": "B7",
-        "value_type": "Ref"
-      },
-      {
-        "block_id": "B16",
-        "key": "repeat-until",
-        "value": "2020-01-01",
-        "value_type": "Date"
-      },
-      {
-        "block_id": "B17",
-        "key": "repeat",
-        "value": "daily",
-        "value_type": "Text"
-      },
-      {
-        "block_id": "B17",
         "key": "repeat-count",
         "value": 1.0,
         "value_type": "Num"
       },
       {
-        "block_id": "B17",
+        "block_id": "B16",
         "key": "repeat-origin",
         "value": "B8",
         "value_type": "Ref"
       },
       {
-        "block_id": "B17",
+        "block_id": "B16",
         "key": "repeat-seq",
         "value": 1.0,
         "value_type": "Num"
@@ -789,8 +740,8 @@
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B7#changed_keys=[\"todo_state\"]"],
-      "name": "until_without_a_date_is_not_checked",
-      "returns": ["B7#todo_state=DONE"]
+      "name": "undated_repeat_makes_no_occurrence",
+      "returns": ["B7#todo_state=DONE#repeat_needs_date=true"]
     },
     {
       "code": null,
@@ -841,8 +792,7 @@
         "B13#parent_id=B1#page_id=B1#position=12#deleted_at=null",
         "B14#parent_id=B1#page_id=B1#position=13#deleted_at=null",
         "B15#parent_id=B1#page_id=B1#position=14#deleted_at=null",
-        "B16#parent_id=B1#page_id=B1#position=15#deleted_at=null",
-        "B17#parent_id=B1#page_id=B1#position=16#deleted_at=null"
+        "B16#parent_id=B1#page_id=B1#position=15#deleted_at=null"
       ],
       "total_count": null
     },
@@ -858,11 +808,8 @@
       "cursor": null,
       "error": null,
       "has_more": false,
-      "name": "unchecked_until_is_carried",
-      "rows": [
-        "B7#parent_id=B1#page_id=B1#position=6#deleted_at=null",
-        "B16#parent_id=B1#page_id=B1#position=15#deleted_at=null"
-      ],
+      "name": "undated_repeat_carries_nothing",
+      "rows": ["B7#parent_id=B1#page_id=B1#position=6#deleted_at=null"],
       "total_count": null
     }
   ],
@@ -1007,8 +954,8 @@
         "state": "DONE"
       },
       "command": "set_todo_state",
-      "comment": "No date to shift, so the past `repeat-until` does not stop C5, which carries it.",
-      "name": "until_without_a_date_is_not_checked",
+      "comment": "No date to shift: S7 is done, but makes no occurrence, and the reply says so.",
+      "name": "undated_repeat_makes_no_occurrence",
       "via": "command"
     },
     {
@@ -1017,7 +964,7 @@
         "state": "DONE"
       },
       "command": "set_todo_state",
-      "comment": "C6 carries `repeat-count` 1 and `repeat-seq` 1.",
+      "comment": "C5 carries `repeat-count` 1 and `repeat-seq` 1.",
       "name": "count_without_seq_starts_at_one",
       "via": "command"
     },
@@ -1067,7 +1014,7 @@
         }
       },
       "command": "list_blocks",
-      "comment": "Six occurrences after S2..S11, in the order they were made: none for S2, S4, C3, S9, S10 or S11.",
+      "comment": "Five occurrences after S2..S11, in the order they were made: none for S2, S4, C3, S7, S9, S10 or S11.",
       "name": "occurrences_only_where_the_chain_goes_on"
     },
     {
@@ -1099,8 +1046,8 @@
         }
       },
       "command": "query_by_property",
-      "comment": "S7 and C5, which carries the bound it was not checked against.",
-      "name": "unchecked_until_is_carried"
+      "comment": "S7 alone: no occurrence carries its bound.",
+      "name": "undated_repeat_carries_nothing"
     }
   ],
   "seed": {

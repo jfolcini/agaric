@@ -207,8 +207,14 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     ("set_property", "id", &[], &[]),
     // #5074 — the row the state was set on. The `completed_at` it stamps or
     // clears carries a clock date, so the snapshot drops it and a
-    // `query_by_property` step reads which blocks hold one.
-    ("set_todo_state", "id", &["todo_state"], &[]),
+    // `query_by_property` step reads which blocks hold one. A completed repeat
+    // with no date to shift says so.
+    (
+        "set_todo_state",
+        "id",
+        &["todo_state", "repeat_needs_date?"],
+        &[],
+    ),
     // #6054 — the three single-column setters, each the row it set.
     ("set_priority", "id", &["priority"], &[]),
     ("set_due_date", "id", &["due_date"], &[]),
