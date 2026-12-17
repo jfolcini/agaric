@@ -170,6 +170,19 @@ test.describe('Structured DSL filters narrow the results @search', () => {
     await expectFilterKeeps(page, 'due:today', [{ due: 0 }], [{ due: 1 }, {}])
   })
 
+  test('due:this-week follows the week-start setting: Sunday to Saturday', async ({ page }) => {
+    const sundayOffset = await page.evaluate(() => {
+      localStorage.setItem('week-start-preference', '0')
+      return -new Date().getDay()
+    })
+    await expectFilterKeeps(
+      page,
+      'due:this-week',
+      [{ due: sundayOffset }, { due: sundayOffset + 6 }],
+      [{ due: sundayOffset - 1 }, { due: sundayOffset + 7 }],
+    )
+  })
+
   test('due: comparison keeps blocks due on or after the date', async ({ page }) => {
     await expectFilterKeeps(
       page,

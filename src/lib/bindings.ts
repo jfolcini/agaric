@@ -3249,7 +3249,7 @@ export type MovedBlocks = {
  *  - `Overdue`   → column `< today AND column IS NOT NULL`.
  *  - `Today`     → column `= today`.
  *  - `Yesterday` → column `= today - 1d`.
- *  - `ThisWeek`  → column `BETWEEN start_of_week AND end_of_week` (Mon..Sun).
+ *  - `ThisWeek`  → column `BETWEEN start_of_week AND end_of_week` (Mon..Sun, or Sun..Sat with `SearchFilter::week_starts_on_sunday`).
  *  - `ThisMonth` → column `BETWEEN start_of_month AND end_of_month`.
  *  - `NextWeek`  → column `BETWEEN start_of_next_week AND end_of_next_week`.
  *  - `Older`     → column `< today - 30d AND column IS NOT NULL`.
@@ -4576,10 +4576,8 @@ export type SearchFilter = {
 	 */
 	caseSensitive?: boolean,
 	/**
-	 *  Whole-word search toggle. ASCII-only via the regex
-	 *  crate's `(?-u:\b)` predicate. CJK content does NOT match `\b`
-	 *  (no ASCII word boundary inside CJK runs); v1 documents this and
-	 *  a future plan revisits Unicode whole-word.
+	 *  Whole-word search toggle: a match counts only when no letter, digit
+	 *  or `_` of any script touches it on either side, as in find in page.
 	 */
 	wholeWord?: boolean,
 	/**
@@ -4606,12 +4604,10 @@ export type SearchFilter = {
 	blockTypeFilter?: string | null,
 	/**
 	 *  Restrict matches to blocks with `blocks.todo_state IN
-	 *  (...)`. Each entry is matched verbatim — the column is a
-	 *  free-form `TEXT` so custom states are allowed. The literal
+	 *  (...)`. Each entry is matched verbatim; the search syntax only
+	 *  writes the task states (`register.ts` `isKnownState`). The literal
 	 *  keyword `none` (case-insensitive) selects `todo_state IS NULL`
-	 *  (the `state:none` token); a custom state literally called
-	 *  `"none"` is still matched correctly because the AST projects
-	 *  `state:none` into a distinct sentinel (see the SQL composition).
+	 *  (the `state:none` token).
 	 */
 	stateFilter?: string[],
 	/**
@@ -4697,6 +4693,12 @@ export type SearchFilter = {
 	 *  the search syntax writes are accepted (`prepare_metadata`).
 	 */
 	filterExpr?: FilterExpr | null,
+	/**
+	 *  Weeks of the `this-week` / `next-week` date buckets start on Sunday
+	 *  instead of Monday: the app sends its week-start setting, as the agenda
+	 *  reads it.
+	 */
+	weekStartsOnSunday?: boolean,
 };
 
 /**

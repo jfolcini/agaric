@@ -56,7 +56,7 @@ pub enum DateFilter {
 /// - `Overdue`   → column `< today AND column IS NOT NULL`.
 /// - `Today`     → column `= today`.
 /// - `Yesterday` → column `= today - 1d`.
-/// - `ThisWeek`  → column `BETWEEN start_of_week AND end_of_week` (Mon..Sun).
+/// - `ThisWeek`  → column `BETWEEN start_of_week AND end_of_week` (Mon..Sun, or Sun..Sat with `SearchFilter::week_starts_on_sunday`).
 /// - `ThisMonth` → column `BETWEEN start_of_month AND end_of_month`.
 /// - `NextWeek`  → column `BETWEEN start_of_next_week AND end_of_next_week`.
 /// - `Older`     → column `< today - 30d AND column IS NOT NULL`.

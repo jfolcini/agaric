@@ -598,7 +598,7 @@ export const references: Record<string, string> = {
   'search.help.toggles.notes.caseSensitive':
     'Erzwingt einen Durchlauf nach der FTS-Suche — kostet auch dann Zeit, wenn die anderen Schalter aus sind.',
   'search.help.toggles.notes.wholeWord':
-    'Wortgrenzen nur für ASCII. CJK-Inhalte werden nicht gefunden.',
+    'Kein Buchstabe gleich welcher Schrift, keine Ziffer und kein Unterstrich darf an den Treffer grenzen: caf findet café nicht.',
   'search.help.toggles.notes.regex':
     'Umgeht den FTS-Index — der verbleibende Freitext wird zu einem Rust-Regex-Muster; strukturelle Filter (tag:, path:, …) gelten weiterhin.',
   'search.help.regex.intro':

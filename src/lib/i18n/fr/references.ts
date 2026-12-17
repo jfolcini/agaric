@@ -601,7 +601,7 @@ export const references: Record<string, string> = {
   'search.help.toggles.notes.caseSensitive':
     'Impose une passe après FTS — a un coût même lorsque les autres boutons sont désactivés.',
   'search.help.toggles.notes.wholeWord':
-    'Limites de mot ASCII uniquement. Le contenu CJK ne correspond pas.',
+    'Aucune lettre de quelque écriture que ce soit, aucun chiffre ni trait de soulignement ne doit toucher la correspondance : caf ne trouve pas café.',
   'search.help.toggles.notes.regex':
     'Contourne l’index FTS — le reste du texte libre devient un motif regex Rust\u00A0; les filtres structurels (tag:, path:, …) s’appliquent toujours.',
   'search.help.regex.intro':

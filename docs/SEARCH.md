@@ -205,7 +205,7 @@ The popover anchors at the start of the value portion (the character after the p
 
 `due:` and `scheduled:` accept three shapes:
 
-- **Bucket keyword** — one of `today`, `yesterday`, `overdue`, `this-week`, `this-month`, `next-week`, `older`, `none`. Resolved against today's date in Rust at query time; week starts on Monday (mirrors the agenda view's convention).
+- **Bucket keyword** — one of `today`, `yesterday`, `overdue`, `this-week`, `this-month`, `next-week`, `older`, `none`. Read on the day the search runs; `this-week` and `next-week` start on the day your week-start setting names, as the agenda's weeks do.
 - **Absolute ISO date** — `due:2026-05-17` is equivalent to `due:=2026-05-17` (calendar-validated).
 - **Comparison form** — `<`, `<=`, `=`, `>=`, `>` followed by an ISO date: `due:>=2026-01-01`.
 
@@ -278,7 +278,7 @@ The toggle row sits to the right of the search input — three pressable buttons
 | Toggle | Icon | Effect |
 |---|---|---|
 | **Case-sensitive** | `Aa` | The post-FTS filter narrows results to case-sensitive matches. The FTS5 trigram index is `case_sensitive 0`, so enabling this toggle forces a regex pass over the candidate set even when no other toggle is on — i.e. it has a non-zero cost on every keystroke. |
-| **Whole word** | `Ab\|` | The post-FTS filter wraps the query in ASCII word boundaries (`(?-u:\b)`). **CJK content does NOT match** — CJK characters are not ASCII word characters, so the boundary never asserts. |
+| **Whole word** | `Ab\|` | Keeps only matches not flanked by a word character (a letter of any script, a digit or `_`), as find in page does: `caf` does not match inside *café*. |
 | **Regex** | `.*` | The free-text portion of the query is treated as a Rust [`regex`] pattern verbatim (structural filter tokens are still parsed out and applied — see [Regex mode and structural filters](#regex-mode-and-structural-filters)). The FTS5 MATCH path is **bypassed entirely** — there's no FTS-index acceleration; wall-time scales with the structurally-filtered block count. |
 
 Toggle state persists in `localStorage` (`agaric:searchToggles:v1`) so opening a fresh window restores your preference.
@@ -300,7 +300,7 @@ The find-across-pages view uses the Rust [`regex`] crate. Key differences from J
 - **Linear-time guarantees** — there is no catastrophic backtracking.
 - **No lookaround** — `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)` are not supported.
 - **No backreferences** — `\1`, `\k<name>` are not supported.
-- **`\b` is Unicode-aware.** The whole-word toggle wraps the query in the ASCII variant `(?-u:\b)`.
+- **`\b` is Unicode-aware.**
 - **Inline flags** `(?i)` / `(?m)` / `(?s)` / `(?x)` work as expected. The case-sensitive toggle injects `(?i)` (disabled) or `(?-i)` (enabled) at the start of the composed pattern.
 - **Unicode classes** like `\p{Han}` work; precompile UCD tables ship with the binary.
 

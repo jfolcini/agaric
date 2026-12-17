@@ -1168,6 +1168,7 @@ async fn partitioned_all_filters_populated_executes_cleanly() {
         tag_any_of: Vec::new(),
         excluded_tag_ids: Vec::new(),
         filter_expr: None,
+        week_starts_on_sunday: false,
     };
 
     // The corpus deliberately does NOT match all of these predicates —

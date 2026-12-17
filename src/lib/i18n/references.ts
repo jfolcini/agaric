@@ -1178,7 +1178,8 @@ export const references: Record<string, string> = {
   'search.help.toggles.mode.regex': 'Regex',
   'search.help.toggles.notes.caseSensitive':
     'Forces a post-FTS pass — has a cost even when other toggles are off.',
-  'search.help.toggles.notes.wholeWord': 'ASCII-only word boundary. CJK content does not match.',
+  'search.help.toggles.notes.wholeWord':
+    'No letter of any script, digit or underscore may touch the match: caf does not match café.',
   'search.help.toggles.notes.regex':
     'Bypasses the FTS index — the free-text remainder becomes a Rust regex pattern; structural filters (tag:, path:, …) still apply.',
 

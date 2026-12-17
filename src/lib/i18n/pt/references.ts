@@ -592,7 +592,7 @@ export const references: Record<string, string> = {
   'search.help.toggles.notes.caseSensitive':
     'Força uma passagem depois do FTS — tem custo mesmo com os outros modos desativados.',
   'search.help.toggles.notes.wholeWord':
-    'Limite de palavra apenas ASCII. Conteúdo CJK não corresponde.',
+    'Nenhuma letra de qualquer escrita, dígito ou sublinhado pode encostar na correspondência: caf não encontra café.',
   'search.help.toggles.notes.regex':
     'Ignora o índice FTS — o restante do texto livre vira um padrão regex do Rust; os filtros estruturais (tag:, path:, …) continuam valendo.',
   'search.help.regex.intro':
