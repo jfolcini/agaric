@@ -70,8 +70,8 @@ pub struct SearchToggles {
     /// Case-sensitive post-filter (FTS5 trigram tokenizer is
     /// `case_sensitive 0`, so this always forces the regex pass).
     pub case_sensitive: bool,
-    /// ASCII whole-word boundary via `(?-u:\b)`. CJK runs
-    /// don't match `\b`; documented as v1 behaviour.
+    /// Whole-word match: no word character (`\w`, any script) on either
+    /// side, as find in page counts them.
     pub whole_word: bool,
     /// Regex-mode. FTS5 MATCH is bypassed; candidates come
     /// from a recency-ordered SQL scan capped at
@@ -659,6 +659,12 @@ fn probe_limit_i64(limit: u32) -> i64 {
     i64::try_from(raw).unwrap_or(i64::MAX)
 }
 
+/// Whole-word edges: no word character before the match, none after it. The
+/// half boundaries test only the neighbour, as find in page does
+/// (`matcher.ts` `isWholeWord`), so a term's own edge characters do not matter.
+const WORD_START: &str = r"\b{start-half}";
+const WORD_END: &str = r"\b{end-half}";
+
 /// Compose the post-FTS regex pattern for the **non-regex** toggle
 /// combinations (i.e. one or both of `case_sensitive` / `whole_word`).
 ///
@@ -679,9 +685,7 @@ fn compose_literal_pattern(query: &str, toggles: SearchToggles) -> String {
         "(?i)"
     };
     if toggles.whole_word {
-        // `(?-u:\b)` — explicit ASCII word boundary. CJK content does
-        // NOT match (documented v1 limitation).
-        format!("{prefix}(?-u:\\b){escaped}(?-u:\\b)")
+        format!("{prefix}{WORD_START}{escaped}{WORD_END}")
     } else {
         format!("{prefix}{escaped}")
     }
@@ -877,7 +881,7 @@ fn compose_regex_pattern(query: &str, toggles: SearchToggles) -> Result<String, 
     let query_nfc = super::strip::nfc_normalise(query);
     let query: &str = &query_nfc;
 
-    // `case_sensitive` flips the (?i) flag; `whole_word` wraps in `(?-u:\b)`.
+    // `case_sensitive` flips the (?i) flag; `whole_word` wraps in the word edges.
     let mut pattern = String::with_capacity(query.len() + 16);
     if toggles.case_sensitive {
         pattern.push_str("(?-i)");
@@ -885,9 +889,11 @@ fn compose_regex_pattern(query: &str, toggles: SearchToggles) -> Result<String, 
         pattern.push_str("(?i)");
     }
     if toggles.whole_word {
-        pattern.push_str("(?-u:\\b)(?:");
+        pattern.push_str(WORD_START);
+        pattern.push_str("(?:");
         pattern.push_str(query);
-        pattern.push_str(")(?-u:\\b)");
+        pattern.push(')');
+        pattern.push_str(WORD_END);
     } else {
         // Wrap the user pattern in a non-capturing
         // group so a leading inline flag in the user's input (e.g.
@@ -1536,20 +1542,6 @@ mod unit_tests {
     }
 
     #[test]
-    fn compose_literal_pattern_whole_word_wraps_in_ascii_boundary() {
-        let pat = compose_literal_pattern(
-            "cat",
-            SearchToggles {
-                case_sensitive: false,
-                whole_word: true,
-                is_regex: false,
-            },
-        );
-        // ASCII-only boundary via `(?-u:\b)` — documented in the plan.
-        assert!(pat.contains("(?-u:\\b)cat(?-u:\\b)"), "got: {pat}");
-    }
-
-    #[test]
     fn compose_literal_pattern_escapes_user_regex_metacharacters() {
         // Literal mode must escape `.`, `*`, `[`, etc. — those only
         // become metacharacters when `is_regex=true`.
@@ -1721,24 +1713,34 @@ mod unit_tests {
     }
 
     #[test]
-    fn whole_word_does_not_match_cjk_runs() {
-        // Documented v1 limitation: `(?-u:\b)` is ASCII-only. CJK
-        // characters aren't ASCII word characters, so `\b会議\b`
-        // never asserts a boundary inside a CJK run.
-        let pat = compose_literal_pattern(
-            "会議",
-            SearchToggles {
+    fn whole_word_counts_every_letter_as_a_word_character() {
+        // Find in page's rule (`matcher.ts` `WORD_RE`): the match is whole
+        // when neither neighbour is a letter, digit or `_` of any script.
+        for regex_mode in [false, true] {
+            let toggles = SearchToggles {
                 case_sensitive: false,
                 whole_word: true,
-                is_regex: false,
-            },
-        );
-        let re = build_regex(&pat).unwrap();
-        // `会議に行く` — no ASCII boundary anywhere; expect zero matches.
-        assert!(
-            re.find("会議に行く").is_none(),
-            "ASCII \\b cannot match inside CJK"
-        );
+                is_regex: regex_mode,
+            };
+            let re = |q: &str| {
+                let pat = if regex_mode {
+                    compose_regex_pattern(q, toggles).unwrap()
+                } else {
+                    compose_literal_pattern(q, toggles)
+                };
+                build_regex(&pat).unwrap()
+            };
+            assert!(re("cat").find("concat").is_none());
+            assert!(re("cat").find("a cat.").is_some());
+            assert!(re("caf").find("un café").is_none(), "é is a letter");
+            assert!(re("café").find("un café noir").is_some());
+            assert!(re("会議").find("会議に行く").is_none(), "に is a letter");
+            assert!(re("会議").find("会議。行く").is_some());
+            assert!(
+                re("-x").find("a -x b").is_some(),
+                "neighbours decide, not the term's own edges"
+            );
+        }
     }
 
     mod shown_match_tests {

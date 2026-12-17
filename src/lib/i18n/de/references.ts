@@ -575,7 +575,7 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.boolean':
     'Boolesche Operatoren (großgeschrieben) — werden an FTS5 übergeben.',
   'search.help.filter.datePredicates':
-    '<strong>Datumsprädikate</strong>: Die Zeitraum-Schlüsselwörter sind <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Wochen beginnen am Montag.',
+    '<strong>Datumsprädikate</strong>: Die Zeitraum-Schlüsselwörter sind <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Wochen beginnen an dem Tag, der in der Einstellung zum Wochenstart festgelegt ist.',
   'search.help.filter.propertyFilters':
     '<strong>Eigenschaftsfilter</strong>: <mono>prop:KEY=VALUE</mono> findet einen gespeicherten Eigenschaftswert; ein leerer Wert (<mono>prop:KEY=</mono>) prüft nur, ob der Schlüssel vorhanden ist. Bei Eigenschaftsschlüsseln wird <strong>Groß- und Kleinschreibung unterschieden</strong>.',
   'search.help.filter.globs':
@@ -598,7 +598,7 @@ export const references: Record<string, string> = {
   'search.help.toggles.notes.caseSensitive':
     'Erzwingt einen Durchlauf nach der FTS-Suche — kostet auch dann Zeit, wenn die anderen Schalter aus sind.',
   'search.help.toggles.notes.wholeWord':
-    'Wortgrenzen nur für ASCII. CJK-Inhalte werden nicht gefunden.',
+    'Kein Buchstabe gleich welcher Schrift, keine Ziffer und kein Unterstrich darf an den Treffer grenzen: caf findet café nicht.',
   'search.help.toggles.notes.regex':
     'Umgeht den FTS-Index — der verbleibende Freitext wird zu einem Rust-Regex-Muster; strukturelle Filter (tag:, path:, …) gelten weiterhin.',
   'search.help.regex.intro':

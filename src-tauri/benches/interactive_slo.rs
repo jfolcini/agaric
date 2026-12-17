@@ -5108,6 +5108,7 @@ fn slo_search_filter() -> SearchFilter {
         tag_any_of: Vec::new(),
         excluded_tag_ids: Vec::new(),
         filter_expr: None,
+        week_starts_on_sunday: false,
     }
 }
 

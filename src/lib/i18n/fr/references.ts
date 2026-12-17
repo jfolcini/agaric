@@ -578,7 +578,7 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.phrase': 'Expression entre guillemets — transmise telle quelle à FTS5.',
   'search.help.filter.cell.boolean': 'Opérateurs booléens (en majuscules) — transmis à FTS5.',
   'search.help.filter.datePredicates':
-    '<strong>Prédicats de date</strong>\u00A0: les mots-clés de plage sont <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Les semaines commencent le lundi.',
+    '<strong>Prédicats de date</strong>\u00A0: les mots-clés de plage sont <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Les semaines commencent le jour défini dans Réglages › Premier jour de la semaine.',
   'search.help.filter.propertyFilters':
     '<strong>Filtres de propriété</strong>\u00A0: <mono>prop:KEY=VALUE</mono> correspond à une valeur de propriété enregistrée\u00A0; une valeur vide (<mono>prop:KEY=</mono>) correspond à la seule présence de la clé. Les clés de propriété sont <strong>sensibles à la casse</strong>.',
   'search.help.filter.globs':
@@ -601,7 +601,7 @@ export const references: Record<string, string> = {
   'search.help.toggles.notes.caseSensitive':
     'Impose une passe après FTS — a un coût même lorsque les autres boutons sont désactivés.',
   'search.help.toggles.notes.wholeWord':
-    'Limites de mot ASCII uniquement. Le contenu CJK ne correspond pas.',
+    'Aucune lettre de quelque écriture que ce soit, aucun chiffre ni trait de soulignement ne doit toucher la correspondance : caf ne trouve pas café.',
   'search.help.toggles.notes.regex':
     'Contourne l’index FTS — le reste du texte libre devient un motif regex Rust\u00A0; les filtres structurels (tag:, path:, …) s’appliquent toujours.',
   'search.help.regex.intro':
