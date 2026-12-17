@@ -312,9 +312,7 @@ export function QueryResult({
     }
     // The `eslint-` spelling is load-bearing: the React Compiler skips a component only for
     // that spelling, so `oxlint-` here would switch the Compiler on for QueryResult.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on every
-    // fetch, not on `results`: a property-only change leaves the ids, and so
-    // `results`, alone
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on every fetch, not on `results`: a property-only change leaves the ids, and so `results`, alone
   }, [tableMode, resultsUpdatedAt, t, blockId])
 
   const { sortedResults, sortKey, sortDir, handleColumnSort } = useQuerySorting({
