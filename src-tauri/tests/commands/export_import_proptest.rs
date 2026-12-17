@@ -432,12 +432,11 @@ async fn export_zip(
     pool: &SqlitePool,
     dir: &std::path::Path,
 ) -> (Vec<(String, String)>, Vec<VaultFile>) {
-    let attachments: Vec<(String, String, String)> = sqlx::query_as(
-        "SELECT id, filename, fs_path FROM attachments WHERE deleted_at IS NULL ORDER BY id",
-    )
-    .fetch_all(pool)
-    .await
-    .unwrap();
+    let attachments: Vec<(String, String, String)> =
+        sqlx::query_as("SELECT id, filename, fs_path FROM attachments ORDER BY id")
+            .fetch_all(pool)
+            .await
+            .unwrap();
     let mut notes = Vec::new();
     for (page, title) in space_pages(pool).await {
         let md = export_page_markdown_inner(pool, &page).await.unwrap();
@@ -550,7 +549,7 @@ async fn names(pool: &SqlitePool) -> HashMap<String, String> {
         names.insert(id, format!("T[{name}]"));
     }
     let attachments: Vec<(String, String, String)> =
-        sqlx::query_as("SELECT id, block_id, filename FROM attachments WHERE deleted_at IS NULL")
+        sqlx::query_as("SELECT id, block_id, filename FROM attachments")
             .fetch_all(pool)
             .await
             .unwrap();
@@ -639,7 +638,7 @@ async fn snapshot(pool: &SqlitePool) -> BTreeMap<String, Vec<String>> {
         entry.extend(tags.into_iter().map(|tag| format!("tag {tag}")));
         let files: Vec<(String, String, i64)> = sqlx::query_as(
             "SELECT filename, mime_type, size_bytes FROM attachments \
-             WHERE block_id = ? AND deleted_at IS NULL ORDER BY filename",
+             WHERE block_id = ? ORDER BY filename",
         )
         .bind(id)
         .fetch_all(pool)

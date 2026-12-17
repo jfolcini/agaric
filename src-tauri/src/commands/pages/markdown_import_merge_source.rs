@@ -22,8 +22,7 @@ pub(super) async fn held_files(
         r#"SELECT a.id AS "id!", a.filename AS "filename!",
                   a.mime_type AS "mime!", a.content_hash
            FROM attachments a JOIN blocks b ON b.id = a.block_id
-           WHERE (b.id = ?1 OR b.page_id = ?1) AND a.deleted_at IS NULL
-             AND b.deleted_at IS NULL"#,
+           WHERE (b.id = ?1 OR b.page_id = ?1) AND b.deleted_at IS NULL"#,
         page_id,
     )
     .fetch_all(&mut *conn)

@@ -601,7 +601,7 @@ async fn import_ingests_logseq_parent_assets_refs_as_attachments() {
     let result = import(&pool, &mat, dir.path(), "Cats.md", md, LOGSEQ, Some(vault)).await;
     let rows: Vec<(String, String, String, i64)> = sqlx::query_as(
         "SELECT a.id, b.content, a.filename, a.size_bytes FROM attachments a \
-         JOIN blocks b ON b.id = a.block_id WHERE a.deleted_at IS NULL ORDER BY a.filename",
+         JOIN blocks b ON b.id = a.block_id ORDER BY a.filename",
     )
     .fetch_all(&pool)
     .await
@@ -729,12 +729,10 @@ async fn page_titled(pool: &SqlitePool, title: &str) -> String {
 
 /// Every live attachment as `(filename, id)`, by filename.
 async fn attachment_ids(pool: &SqlitePool) -> Vec<(String, String)> {
-    sqlx::query_as(
-        "SELECT filename, id FROM attachments WHERE deleted_at IS NULL ORDER BY filename",
-    )
-    .fetch_all(pool)
-    .await
-    .unwrap()
+    sqlx::query_as("SELECT filename, id FROM attachments ORDER BY filename")
+        .fetch_all(pool)
+        .await
+        .unwrap()
 }
 
 /// What `enexNoteToMarkdown` writes for a note (`src/lib/enex-import.ts`): its
