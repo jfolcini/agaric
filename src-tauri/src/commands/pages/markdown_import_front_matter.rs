@@ -48,7 +48,7 @@ async fn import_frontmatter_aliases(
 /// the (possibly moved-through) transaction.
 ///
 /// A key names the reserved key or definition it folds to, and a
-/// value its definition refuses is skipped with a warning naming it (D11):
+/// value its definition refuses is skipped with a warning naming it:
 /// front matter has no block to keep it in as text.
 pub(super) async fn apply_frontmatter_properties(
     ctx: &mut ImportCtx<'_>,

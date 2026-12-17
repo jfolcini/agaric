@@ -191,10 +191,10 @@ pub(super) enum PageRead {
 /// How a render writes a page's block tree, each block laid out as a Document
 /// buffer lays it out, which `import::parse_document_outline` reads
 /// back as exactly this tree: a plain block is its own paragraph, a list block
-/// carries its marker and a task is `- [ ] x`, which has no list style (D3), or
+/// carries its marker and a task is `- [ ] x`, which has no list style, or
 /// a `todo_state::` line for a state outside the checkbox alphabet; a blank
-/// line separates blocks but neighbouring list lines (D1), a plain block under
-/// another block is a `+` item and a line holding only `\` an empty line (D4).
+/// line separates blocks but neighbouring list lines, a plain block under
+/// another block is a `+` item and a line holding only `\` an empty line.
 /// Two policies tell the renderings apart: which ids it writes as
 /// names, and which blocks carry their `^ID`.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -377,7 +377,7 @@ fn render_block(
     }
 
     // The block's own files, those its text does not link, as
-    // one `attachments::` line (decision 9), which an import reads back as
+    // one `attachments::` line, which an import reads back as
     // the block's attachments.
     let links = scoped_attachment_links(&id, content, data);
     if !links.is_empty() {

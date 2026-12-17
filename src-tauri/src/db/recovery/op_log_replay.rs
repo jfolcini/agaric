@@ -1418,7 +1418,7 @@ async fn unsweep_old_parent(
     // op path did before #4390. It is narrower than what #4390
     // closed (that was every remote move; this is only a move
     // replayed by a corrupt-DB rebuild) and it is not made worse by
-    // #4390. Widening the derived pass to cover it means giving
+    // Widening the derived pass to cover it means giving
     // recovery an engine handle after migration, which is a change
     // to the boot sequence, not to this arm.
     if let Some(old_parent_id) = inherited_from_parent {

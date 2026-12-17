@@ -421,7 +421,7 @@ pub(crate) async fn move_block_in_tx(
 /// (#400). `new_index` is an insertion slot among the target parent's other
 /// children; slot 0 is "first child" / "top". Delegates to [`move_block_inner`].
 ///
-/// #2468: the response carries the produced op ref(s) (`WithOps` — a
+/// The response carries the produced op ref(s) (`WithOps` — a
 /// flattened, strict superset of the previous `MoveResponse` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 #[tauri::command]
@@ -744,7 +744,7 @@ pub(crate) async fn move_blocks_batch_in_tx(
 /// run at base position `new_index` (0-based, counted over the target parent's
 /// non-selected children — Refs #914 / Closes #2305).
 ///
-/// #5140: the response carries the produced op refs (`WithOps`, one per
+/// The response carries the produced op refs (`WithOps`, one per
 /// moved root in input order) — see [`move_block`].
 #[tauri::command]
 #[specta::specta]

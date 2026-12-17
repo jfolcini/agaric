@@ -623,7 +623,7 @@ describe('#4071/#4076: markdown-string convergence on the SECOND pass', () => {
   }
 
   /**
-   * #4071. Two ordered lists separated by a paragraph whose own text is
+   * Two ordered lists separated by a paragraph whose own text is
    * indented a whole nest level. The input's markers carry the CommonMark
    * 3-space tolerance, which puts the first item's content column at 5 — past
    * the paragraph's 4 — so the parse correctly keeps the three blocks siblings.
@@ -646,7 +646,7 @@ describe('#4071/#4076: markdown-string convergence on the SECOND pass', () => {
   })
 
   /**
-   * #4076.1. The same defect one level in, with a tab: the tab-indented
+   * The same defect one level in, with a tab: the tab-indented
    * blockquote line is a sibling paragraph of a list whose markers are indented
    * on the way in, and the list's own normalization pulls it inside the item on
    * pass two — where the recursive parse re-reads the dedented text as a
@@ -715,7 +715,7 @@ describe('#4072: a callout-shaped link at a blockquote head', () => {
   const link = (t: string) => text(t, [{ type: 'link', attrs: { href: LINK } }])
 
   /**
-   * #4072.1. A link whose visible text starts with `!` serializes to
+   * A link whose visible text starts with `!` serializes to
    * `[!a](https://example.com)` — the exact shape of the `[!TYPE]` callout
    * marker with a destination glued to it. As the FIRST thing in a blockquote
    * that string was read back as a callout named `a`, so the label came out
@@ -767,7 +767,7 @@ describe('#4072: a callout-shaped link at a blockquote head', () => {
 
 describe('#4072: whitespace at a table cell edge and the block-marker escape', () => {
   /**
-   * #4072.2. A markdown cell is single-line, so a hardBreak inside one degrades
+   * A markdown cell is single-line, so a hardBreak inside one degrades
    * to a space, and the cell's own text is TRIMMED on both edges because
    * `parseTable` trims it. Those two rules used to run in the wrong order: the
    * break became a space at the NODE level, `serializeParagraph` then saw a

@@ -2473,7 +2473,7 @@ async fn import_markdown_frontmatter_round_trips_typed_page_properties_1432() {
     mat.shutdown();
 }
 
-/// #1432 (review fix) — the frontmatter `ref` reverse-resolution must be
+/// The frontmatter `ref` reverse-resolution must be
 /// SAME-SPACE-SCOPED. Before the fix the title→ULID lookup was app-wide:
 /// if the rendered ref title collided with a page in a DIFFERENT space,
 /// the lookup returned that foreign block id, which then flowed into

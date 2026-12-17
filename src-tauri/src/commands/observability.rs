@@ -675,7 +675,7 @@ mod tests {
     /// note 1); whether rustfmt has wrapped a `.record(` onto the next line
     /// or a comment sits between its paren and its key ([`record_keys`], note
     /// 2 and its review); and — for every file but the one reviewed —
-    /// what a non-span `.record` receiver happens to be called (note 3).
+    /// what a non-span `.record` receiver happens to be called.
     ///
     /// Scope note: this covers span ATTRIBUTES. Span EVENTS — the `tracing`
     /// events `tracing-opentelemetry` folds into the enclosing span, including

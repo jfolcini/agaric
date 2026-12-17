@@ -575,7 +575,7 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
-  // #976 (items 13/14) — the duplicate / turn-into block bindings. Like the
+  // The duplicate / turn-into block bindings. Like the
   // drawers above, these go through the real `matchesShortcutBinding` catalog
   // path, so the test pins the default key → action mapping end to end.
   describe('Duplicate / Turn into (#976 items 13/14)', () => {

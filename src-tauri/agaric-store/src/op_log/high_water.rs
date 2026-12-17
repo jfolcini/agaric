@@ -227,7 +227,7 @@ static CORRUPT_MARK_REPORTED: std::sync::LazyLock<
 /// Is this the first time this process has seen a corrupt mark for
 /// `device_id`?
 ///
-/// #3310 (review follow-up): the warn above is emitted from
+/// The warn above is emitted from
 /// [`read_high_water`], which [`next_seq_for_device`] calls on **every local
 /// append** — i.e. once per user edit, not once per boot. The cited precedent,
 /// `loro::peer_epoch::load_peer_epoch`, runs once at startup, and the
@@ -451,7 +451,7 @@ mod corrupt_mark_tests {
         }
     }
 
-    /// #3310 (review follow-up): the report must be ONCE per device, not once
+    /// The report must be ONCE per device, not once
     /// per append.
     ///
     /// `read_high_water` is called from `next_seq_for_device`, which runs inside

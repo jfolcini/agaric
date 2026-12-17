@@ -112,8 +112,8 @@ describe('once-residue guard', () => {
       const dep = vi.fn(() => 'BASE')
       dep.mockReturnValueOnce('NEVER-USED')
 
-      // This is `BlockPropertyEditor.test.tsx`'s fix, and the shape the
-      // earlier residue-at-teardown design wrongly failed.
+      // Reset then re-stub, as `BlockPropertyEditor.test.tsx` does: the
+      // shape a residue-at-teardown check would wrongly fail.
       dep.mockReset()
       dep.mockReturnValue('BASE')
 

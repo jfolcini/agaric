@@ -472,7 +472,7 @@ pub struct StatusInfo {
     /// Number of rows currently queued in `materializer_retry_queue` —
     /// per-block tasks waiting for their next retry window.
     pub retry_queue_pending: Option<i64>,
-    /// #2509: persistent-enqueue events of the `ApplyOp` **correctness**
+    /// Persistent-enqueue events of the `ApplyOp` **correctness**
     /// class since process start (fresh INSERT + every escalating UPSERT).
     /// The signal that the durable tier is protecting a real primary-state
     /// write, not just cache freshness — expected to track boots with a
@@ -480,16 +480,16 @@ pub struct StatusInfo {
     /// "is the persistent retry queue earning its keep?" (#2509 measure-item
     /// 1): correctness churn here vs. cache churn there.
     pub retry_persist_apply_op: u64,
-    /// #2509: persistent-enqueue events of the idempotent **cache-rebuild**
+    /// Persistent-enqueue events of the idempotent **cache-rebuild**
     /// class (per-block + global) since process start. This is the class
     /// #2509 proposes could move to "mark dirty, rebuild on next boot/idle
     /// tick"; a near-zero field value is the evidence that would sanction
     /// retiring the persistent tier for caches.
     pub retry_persist_cache: u64,
-    /// #2509: subset of `retry_persist_cache` attributable to **global**
+    /// Subset of `retry_persist_cache` attributable to **global**
     /// cache rebuilds (`'__GLOBAL__'` sentinel).
     pub retry_persist_cache_global: u64,
-    /// #2509: persistent-enqueue events that reached the **1h backoff-cap**
+    /// Persistent-enqueue events that reached the **1h backoff-cap**
     /// tier (`attempts >= 4` on the failure ladder; a shed row's 5 min cap
     /// is not counted). #2509 measure-item 2: if this stays ~0 in the
     /// field, no failure mode ever exercises the deep backoff schedule and
@@ -521,11 +521,11 @@ pub struct StatusInfo {
     /// carry `op` + `reason`) for triage. Sourced from
     /// [`super::handlers::sql_only_fallback::count`].
     pub sql_only_fallback_count: u64,
-    /// #2031: process-global count of descendant fan-out
+    /// Process-global count of descendant fan-out
     /// skips that left the Loro engine potentially divergent from SQL.
     /// Bumped whenever `super::handlers::apply::dispatch_restore_descendants`,
     /// `super::handlers::apply::dispatch_delete_descendants` or — since
-    /// #4390 — `super::handlers::apply::dispatch_unswept_cohort` aborts at a
+    /// `super::handlers::apply::dispatch_unswept_cohort` aborts at a
     /// divergence-leaving early-return: a malformed root payload, a
     /// `resolve_block_space` error, or a missing space (for the un-sweep
     /// fan-out, a `resolve_soft_deleted_block_space` that answered `None`).
@@ -537,7 +537,7 @@ pub struct StatusInfo {
     /// fanout` / `un-sweep fanout` warn/trace lines for triage. Sourced from
     /// [`super::handlers::descendant_fanout_dropped::count`].
     pub descendant_fanout_dropped: u64,
-    /// #1319: process-global, cross-session count of sync snapshot-fallbacks
+    /// Process-global, cross-session count of sync snapshot-fallbacks
     /// taken because a peer advertised a `from_vv` unreachable from our local
     /// `oplog_vv()`. Monotonic, never reset. A steadily rising
     /// value means sync keeps falling back to snapshot catch-up instead of
@@ -546,14 +546,14 @@ pub struct StatusInfo {
     /// offending peer / reason. Sourced from
     /// `sync_protocol::snapshot_fallback_metrics::count`.
     pub snapshot_fallback_count: u64,
-    /// #1319: the most recent sync snapshot-fallback occurrence (peer id,
+    /// The most recent sync snapshot-fallback occurrence (peer id,
     /// space id, diagnostic reason, monotonic occurrence ordinal), or `None`
     /// if none has happened in this process. Lets an operator correlate a
     /// recurring fallback pattern without scraping per-session log lines.
     /// Sourced from
     /// `sync_protocol::snapshot_fallback_metrics::last`.
     pub snapshot_fallback_last: Option<agaric_core::sync_status::SnapshotFallbackLast>,
-    /// #3727: process-global count of replicated audit op records left for the
+    /// Process-global count of replicated audit op records left for the
     /// peer to re-ship because a transient DB failure hit their device's chain
     /// (`BatchIngestOutcome::deferred`, summed over every pull session).
     /// Monotonic, never reset. A few is an ordinary busy writer; a total that
@@ -564,12 +564,12 @@ pub struct StatusInfo {
     /// `audit_ingest_last_stall`. Sourced from
     /// `sync_protocol::audit_ingest_metrics::deferred_records`.
     pub audit_ingest_deferred: u64,
-    /// #3727: process-global count of *stall events* — one per device whose
+    /// Process-global count of *stall events* — one per device whose
     /// chain was deferred in a batch, as opposed to `audit_ingest_deferred`,
     /// which counts the records that cost. Monotonic, never reset. Sourced from
     /// `sync_protocol::audit_ingest_metrics::stalls`.
     pub audit_ingest_stalls: u64,
-    /// #3726: process-global count of replicated audit records presented out of
+    /// Process-global count of replicated audit records presented out of
     /// ascending-`seq` order for their device. Monotonic, never reset, and
     /// **expected to stay zero** — `collect_ops_for_peer` emits
     /// `ORDER BY device_id ASC, seq ASC` and the ingest buffer preserves it. A
@@ -579,7 +579,7 @@ pub struct StatusInfo {
     /// — a permanent hole in that device's replicated history. Sourced from
     /// `sync_protocol::audit_ingest_metrics::out_of_order_records`.
     pub audit_ingest_out_of_order: u64,
-    /// #3727: the most recent audit-ingest stall (peer, op device, faulting
+    /// The most recent audit-ingest stall (peer, op device, faulting
     /// seq, consecutive-batch run, rendered error), or `None` if none has
     /// happened in this process. `consecutive` is the field that separates a
     /// passing busy writer from a device whose audit history is frozen.

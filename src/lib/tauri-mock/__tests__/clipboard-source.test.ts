@@ -116,7 +116,7 @@ describe('tauri-mock clipboard pair', () => {
       expect(source([CODE], false)).toBe(`${FENCED}\n`)
     })
 
-    // A plain child is a `+` item (decision 2).
+    // A plain child is a `+` item.
     it('renders the content subtree two columns deeper per level, skipping a nested page', () => {
       expect(source([CODE], true)).toBe(`${FENCED}\n\n  + child\n    + grandchild\n`)
     })

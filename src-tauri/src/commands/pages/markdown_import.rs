@@ -504,7 +504,7 @@ async fn read_property_lines(
 /// adopts it when it imports ([`import_target`]), so the order a
 /// pick's notes import in loses no ref. A bare name names the note a bare
 /// link does ([`vault_note_titles`]). Any other title names no page, and its
-/// value is kept as text (D11). A page under `Tag/` brings its tag
+/// value is kept as text. A page under `Tag/` brings its tag
 /// ([`import_tag_page_title`]).
 async fn create_note_targets(
     tx: &mut CommandTx,

@@ -1,7 +1,7 @@
 import { expect, openPage, selectedCheckboxes, test, waitForBoot } from './helpers'
 
 /**
- * E2E tests for keyboard multi-block selection (finding 1).
+ * E2E tests for keyboard multi-block selection.
  *
  * Block multi-selection used to be mouse-only (Ctrl+Click / Shift+Click).
  * This spec exercises the keyboard chord that extends a contiguous selection

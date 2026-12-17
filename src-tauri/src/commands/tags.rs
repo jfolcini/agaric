@@ -692,7 +692,7 @@ pub async fn list_inherited_tags_for_block_inner(
 
 /// Tauri command: add a tag to a block. Delegates to [`add_tag_inner`].
 ///
-/// #2468: the response carries the produced op ref(s) (`WithOps` — a
+/// The response carries the produced op ref(s) (`WithOps` — a
 /// flattened, strict superset of the previous `TagResponse` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 /// An already-present tag is REJECTED (`InvalidOperation("tag already

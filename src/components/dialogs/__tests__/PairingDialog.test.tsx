@@ -181,7 +181,7 @@ const mockPeers = [
   },
 ]
 
-// #4035 (review note 4) — commands every mounted dialog issues on its own,
+// Commands every mounted dialog issues on its own,
 // answered here so no individual test has to know about them. Without this,
 // `get_os_network_block_status` resolves `undefined` for any test that did not
 // name it, `unwrap` throws on the non-`Result`, and the rejection surfaces as a
@@ -1414,7 +1414,7 @@ describe('PairingDialog', () => {
     })
 
     // -------------------------------------------------------------------
-    // #3610 (review, finding 1) — a failed explicit-Cancel used to clear
+    // A failed explicit-Cancel used to clear
     // `backendArmedRef` optimistically and swallow the rejection into a
     // silent `logger.error`: the marker stayed armed for its full TTL
     // while the user believed Cancel had worked — the same shape #3493
@@ -2161,7 +2161,7 @@ describe('PairingDialog', () => {
     })
 
     // -------------------------------------------------------------------
-    // #3620.1 — the host's QR screen is a live pairing window, exactly as
+    // The host's QR screen is a live pairing window, exactly as
     // the joiner's wait is. Since #3610 an Esc/backdrop close genuinely
     // disarms it, and the joiner then fails the responder's proof check
     // with nothing on the host to say why. Guard it symmetrically.
@@ -2213,7 +2213,7 @@ describe('PairingDialog', () => {
     })
 
     // -------------------------------------------------------------------
-    // #3620.2 — the close/unmount cleanup fires its clear UN-AWAITED (a
+    // The close/unmount cleanup fires its clear UN-AWAITED (a
     // React cleanup function cannot be async). On a fast reopen the DELETE
     // can land AFTER the new `start_pairing` upsert, leaving the user
     // looking at a QR + ticking countdown for a window that has already
@@ -2257,7 +2257,7 @@ describe('PairingDialog', () => {
     })
 
     // -------------------------------------------------------------------
-    // #3620.3 — `handleSwitchToJoiner` cleared `backendArmedRef` BEFORE
+    // `handleSwitchToJoiner` cleared `backendArmedRef` BEFORE
     // awaiting its cancel, contradicting the invariant
     // `executeCancelPairingExplicit` documents: the ref means "something is
     // armed on the backend", so a clear that never landed must leave it

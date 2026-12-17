@@ -1,5 +1,5 @@
 /**
- * #5160 follow-up, item 23 — the trash row's content is one clamped
+ * The trash row's content is one clamped
  * `truncate` line, so a stored line break renders as a space there, not as a
  * second line. `TrashRowItem.test.tsx` mocks `renderRichContent` down to the
  * raw string, so the `<br>` this asserts on never exists there; this file uses

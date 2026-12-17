@@ -236,7 +236,7 @@ pub struct SearchFilter {
     /// [`Self::tags_match_inline_and_inherited`] does not widen it.
     #[serde(default)]
     pub excluded_tag_ids: Vec<String>,
-    /// #6742 — the filters of a search whose `OR` joins filters, as one tree,
+    /// The filters of a search whose `OR` joins filters, as one tree,
     /// AND-ed with the fields above (which the app leaves empty beside it).
     /// Compiled through [`crate::filters::SearchProjection`]; only the leaves
     /// the search syntax writes are accepted (`prepare_metadata`).

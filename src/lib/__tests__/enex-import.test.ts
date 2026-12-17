@@ -8,7 +8,7 @@
  * attachment ingestion: base64 decode + MD5 hash-match + `en-media` →
  * `![](path)` rewrite, dangling-hash graceful fallback, and orphan resources.
  *
- * Advanced ENML fidelity (part 3): `<en-todo>` at the start of an `<li>`
+ * Advanced ENML fidelity: `<en-todo>` at the start of an `<li>`
  * → native checkbox item, nested `<table>` flattened inline without corrupting
  * the outer table, and `<en-crypt>` → a `> [!warning]` callout placeholder that
  * never leaks the ciphertext.

@@ -305,8 +305,8 @@ proptest! {
         }
     }
 
-    /// The mirror's file anchors exactly the addressed blocks (#6277 decision
-    /// 6), and with its anchors taken out it is the buffer's text with the
+    /// The mirror's file anchors exactly the addressed blocks,
+    /// and with its anchors taken out it is the buffer's text with the
     /// buffer's ids on the same lines, so a save reads the file as it reads
     /// the buffer, also once another editor saved it with `\r\n` line
     /// ends or a BOM ([`saved_as`]).
@@ -1089,8 +1089,8 @@ fn each_hard_case_is_written_as_its_row_and_read_back() {
 }
 
 /// The mirror's file writes a task's fields as Tasks signifiers, escaped where
-/// the task's own text would read as one, as the buffer does (#6277 decision
-/// 4), and an addressed task's `^ID` after them (decision 6).
+/// the task's own text would read as one, as the buffer does,
+/// and an addressed task's `^ID` after them.
 #[test]
 fn a_file_writes_a_tasks_fields_as_signifiers() {
     let rows: Vec<_> = document_rows()

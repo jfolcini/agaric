@@ -83,7 +83,7 @@ pub enum FilterPrimitive {
         #[serde(default)]
         exclude: bool,
     },
-    /// #1280 — block's `todo_state` is in `values` (or IS NULL when
+    /// Block's `todo_state` is in `values` (or IS NULL when
     /// `is_null`). `exclude=true` negates the membership test. Multi-value
     /// to support the chip vocabulary; the single-value backlink `TodoState`
     /// leaf routes to `{ values: [state], is_null: false, exclude: false }`.
@@ -94,7 +94,7 @@ pub enum FilterPrimitive {
         #[serde(default)]
         exclude: bool,
     },
-    /// #1280 — block's `block_type` is in `values`. `exclude=true` negates.
+    /// Block's `block_type` is in `values`. `exclude=true` negates.
     /// The single-value backlink `BlockType` leaf routes to
     /// `{ values: [block_type], exclude: false }`.
     BlockType { values: Vec<String>, exclude: bool },
@@ -102,7 +102,7 @@ pub enum FilterPrimitive {
     DueDate { predicate: DatePredicate },
     /// #1280 — block's `scheduled_date` matches the date predicate.
     Scheduled { predicate: DatePredicate },
-    /// #1280 — block was created (by ULID-prefix range) at or after `after`
+    /// Block was created (by ULID-prefix range) at or after `after`
     /// and before `before`. Bounds are ISO dates; the projection converts
     /// each to a ULID prefix and compares `b.id`. Routes the backlink
     /// `CreatedInRange` leaf.
@@ -111,17 +111,17 @@ pub enum FilterPrimitive {
         before: Option<String>,
     },
     // ── #1455 relational / multi-hop predicates ───────────────────
-    /// #1455 — block has an OUTBOUND link to the concrete `target` block id:
+    /// Block has an OUTBOUND link to the concrete `target` block id:
     /// `EXISTS (SELECT 1 FROM block_links l WHERE l.source_id = b.id AND
     /// l.target_id = ?)`. The richer "target is itself a `FilterExpr`" form
     /// is a deliberate follow-up; this leaf takes a concrete id.
     LinksTo { target: String },
-    /// #1455 — block has an INBOUND link FROM the page `source`: a link held
+    /// Block has an INBOUND link FROM the page `source`: a link held
     /// by any live block on that page, its title row included (links are
     /// stored against the block that holds them). The richer FilterExpr-source
     /// form is a follow-up; this leaf takes a concrete page id.
     LinkedFrom { source: String },
-    /// #1455 — block's PARENT row satisfies the nested `matcher` expression:
+    /// Block's PARENT row satisfies the nested `matcher` expression:
     /// `EXISTS (SELECT 1 FROM blocks p WHERE p.id = b.parent_id AND
     /// (<matcher compiled against the parent row `p`>))`. The boxed
     /// [`FilterExpr`](crate::filters::FilterExpr) is compiled against the parent alias `p` rather than the
@@ -185,7 +185,7 @@ pub enum PropertyPredicate {
     /// matching `(key, value)` row). `Text` compares `value_text`; `Ref`
     /// compares `value_ref`.
     Ne { value: PropertyValue },
-    /// #1280 — property value is strictly less than the operand. The
+    /// Property value is strictly less than the operand. The
     /// compared column is chosen from the [`PropertyValue`] variant (see
     /// `property_value_column`).
     Lt { value: PropertyValue },
@@ -195,10 +195,10 @@ pub enum PropertyPredicate {
     Lte { value: PropertyValue },
     /// #1280 — property value is greater than or equal to the operand.
     Gte { value: PropertyValue },
-    /// #1280 — property value contains the operand as a substring
+    /// Property value contains the operand as a substring
     /// (`LIKE '%v%' ESCAPE '\'`). Meaningless on a `Num` value → `1=0`.
     Contains { value: PropertyValue },
-    /// #1280 — property value starts with the operand (`LIKE 'v%' ESCAPE
+    /// Property value starts with the operand (`LIKE 'v%' ESCAPE
     /// '\'`). Meaningless on a `Num` value → `1=0`.
     StartsWith { value: PropertyValue },
 }
@@ -219,12 +219,12 @@ pub enum PropertyValue {
     Ref {
         value: String,
     },
-    /// #1280 — a numeric value compared against `block_properties.value_num`.
+    /// A numeric value compared against `block_properties.value_num`.
     /// Bound as [`Bind::Real`] so it keeps its native SQLite REAL affinity.
     Num {
         value: f64,
     },
-    /// #1280 — an ISO-TEXT date value compared against
+    /// An ISO-TEXT date value compared against
     /// `block_properties.value_date` (a TEXT column). Bound as
     /// [`Bind::Text`] — lexical ISO comparison, same as the backlink
     /// `PropertyDate` leaf.
@@ -240,7 +240,7 @@ pub enum PropertyValue {
     DatetimeDay(LocalDay),
 }
 
-/// #1280 — a predicate over a TEXT-ISO date column (`blocks.due_date`,
+/// A predicate over a TEXT-ISO date column (`blocks.due_date`,
 /// `blocks.scheduled_date`, or any `YYYY-MM-DD[...]` column). Comparisons
 /// are **lexical**: ISO-8601 dates sort the same byte-wise as
 /// chronologically, so `'2026-01-02' > '2026-01-01'` holds as a string

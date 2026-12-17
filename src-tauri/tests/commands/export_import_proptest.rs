@@ -1,6 +1,6 @@
 //! A space exported as the ZIP writes it and folder-imported
 //! into an empty pool is the same space: the trees are isomorphic up to an id
-//! renaming, and exporting the restore writes the export again (decision 8).
+//! renaming, and exporting the restore writes the export again.
 //!
 //! Each case seeds a space through the commands a user's edits run, with
 //! front matter (a typed property, an alias, a tag, the template flag), block

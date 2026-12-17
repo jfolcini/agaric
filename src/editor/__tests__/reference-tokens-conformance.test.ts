@@ -138,7 +138,7 @@ describe('name-rule vectors through the editor parse (#5160)', () => {
 
 /**
  * The title the Rust reader of `nameRuleCases` looks up for a link text: the
- * whole text when the fixture holds a page of that title (D10), else the text
+ * whole text when the fixture holds a page of that title, else the text
  * before its first `#`. The resolver's business, not the scanner's; `cases`
  * pins the raw link text.
  */

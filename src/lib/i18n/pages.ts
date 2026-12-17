@@ -1101,7 +1101,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.propertyOpEq': 'is',
   'pageBrowser.filter.propertyOpNe': 'is not',
   // The six comparison operators the advanced surface adds
-  // on top of the Pages browser's classic Eq/Ne/Exists/NotExists (D24).
+  // on top of the Pages browser's classic Eq/Ne/Exists/NotExists.
   'pageBrowser.filter.propertyOpLt': 'is less than',
   'pageBrowser.filter.propertyOpLte': 'is at most',
   'pageBrowser.filter.propertyOpGt': 'is greater than',

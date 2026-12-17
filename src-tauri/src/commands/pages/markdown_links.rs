@@ -383,7 +383,7 @@ fn rewrite_logseq_labelled_links(content: &str) -> std::borrow::Cow<'_, str> {
 /// the target's title in `titles`. Logseq's `[label]([[Page]])` is
 /// normalised to that token first, whether or not `Page` resolves, so one that
 /// stays text stays as `[[Page|label]]`. A name with a block in `links` is a
-/// `((ULID))` ref, which has no label (D10).
+/// `((ULID))` ref, which has no label.
 pub(super) fn rewrite_inbound_page_links(
     content: &str,
     links: &PageLinks,

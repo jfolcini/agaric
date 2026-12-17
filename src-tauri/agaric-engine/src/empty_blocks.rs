@@ -1,8 +1,8 @@
-//! Boot-time sweep of leaked empty blocks (part 2).
+//! Boot-time sweep of leaked empty blocks.
 //!
 //! Nothing ever deleted an empty block: a measured vault carried 508 live
 //! content blocks with blank content, 106 of them stranded between real
-//! blocks mid-page. The frontend now drops an empty block on blur (part 1);
+//! blocks mid-page. The frontend now drops an empty block on blur;
 //! this sweep clears the backlog and backstops whatever blur misses — a
 //! crash, or a peer on an older build.
 //!

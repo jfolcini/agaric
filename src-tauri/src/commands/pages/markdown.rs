@@ -1045,7 +1045,7 @@ pub struct VaultImport {
 /// Without its space property (invariant). Validation against a
 /// live space block happens TOCTOU-safe inside the same transaction.
 ///
-/// #128 — `progress` streams per-block import
+/// `progress` streams per-block import
 /// progress to the frontend. The frontend always supplies a
 /// `Channel<ImportProgressUpdate>` (mirroring `start_sync`); sends are
 /// best-effort, so a dropped channel never aborts the import.
@@ -1539,7 +1539,7 @@ mod tests {
 
     /// The name rules each text surface applies, with the names
     /// resolved from the fixture's maps as `resolve_link_names` keys them: by
-    /// the whole name a body reads as, to the page the whole title names (D10)
+    /// the whole name a body reads as, to the page the whole title names
     /// or else its base names.
     #[test]
     fn name_rule_vectors_pin_the_name_pass() {

@@ -829,7 +829,7 @@ describe('keyboard-config', () => {
     })
   })
 
-  // #976 (items 13/14) — the duplicate-block + turn-into-block bindings, the
+  // The duplicate-block + turn-into-block bindings, the
   // final two sub-items of the editor audit. Pin their default chords and prove
   // those chords are collision-free against every other catalog entry.
   describe('Duplicate / Turn into block shortcuts (#976 items 13/14)', () => {

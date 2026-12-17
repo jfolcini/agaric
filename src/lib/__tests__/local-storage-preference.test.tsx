@@ -616,7 +616,7 @@ describe('useLocalStoragePreference', () => {
     })
 
     // The three points below pin the success-path clear added for
-    // #4406. That clear is deliberately guarded on `failedWriteRef.current`
+    // That clear is deliberately guarded on `failedWriteRef.current`
     // (a ref), not on `failedWrite` (the state it mirrors for render output).
     // A test that only checks "the value is correct after a successful
     // write" passes under EITHER guard, so it proves nothing about which one

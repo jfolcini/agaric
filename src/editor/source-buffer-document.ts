@@ -878,7 +878,7 @@ export class DocumentLayout {
    * task, `- [ ] `, whatever its list marker, and another state leaves it
    * none. A plain block is bare at the top, but a `+` item under any block,
    * where an indented bare line would continue a list block and read as
-   * code to other tools past four columns (decision 2), and where
+   * code to other tools past four columns, and where
    * `opensMisread`, a first block an import would misread bare: one opening
    * the buffer with `---`, which would open front matter, or a file with `# `,
    * which a file import takes for the page's title. A bare parent's children

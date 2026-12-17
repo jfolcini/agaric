@@ -28,7 +28,7 @@ pub struct Draft {
     pub content: String,
     /// Epoch-ms (block_drafts.updated_at is INTEGER since migration 0082).
     pub updated_at: i64,
-    /// #1256: MONOTONIC supersession anchor. The local device's op-log
+    /// MONOTONIC supersession anchor. The local device's op-log
     /// high-water (`MAX(seq)`) at the moment this draft was saved — "every op
     /// up to this seq is already reflected in the draft's view." Recovery
     /// treats the draft as superseded iff a block-scoped op exists with
@@ -36,7 +36,7 @@ pub struct Draft {
     /// `0` (the backfill default) means "no local op preceded this draft", so
     /// any existing op supersedes it.
     pub draft_anchor_seq: i64,
-    /// #1256: which device's per-device `seq` space `draft_anchor_seq` lives
+    /// Which device's per-device `seq` space `draft_anchor_seq` lives
     /// in. `None` (legacy/backfill) is treated by the recovery query as
     /// "matches the recovering device".
     pub draft_anchor_device: Option<String>,

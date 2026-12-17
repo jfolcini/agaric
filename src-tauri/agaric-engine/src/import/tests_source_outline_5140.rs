@@ -223,7 +223,7 @@ fn an_escaped_anchor_line_is_code() {
 }
 
 /// A property line the save would not store — a reserved key in any
-/// spelling (D13), or one with no block at or above its indentation — is
+/// spelling, or one with no block at or above its indentation — is
 /// what the user typed: content. An import still drops both, with a
 /// warning. One above the first bullet is the page's.
 #[test]

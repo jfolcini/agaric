@@ -1,7 +1,7 @@
 /**
  * The page editor on a desktop window: the editing box holds a
  * task's whole row, the link kinds share one look, a range selection draws no
- * Markdown markers (decision 19), and the selection bubble opens above the
+ * Markdown markers, and the selection bubble opens above the
  * selection, clear of the block below.
  */
 

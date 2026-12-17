@@ -146,7 +146,7 @@ describe('BlockRef NodeView — mounted Editor, resolve-store title contract (#4
     expect(chip?.classList.contains('cursor-pointer')).toBe(true)
   })
 
-  // #4228 criterion 1 — a block whose content begins with "\n" must render
+  // A block whose content begins with "\n" must render
   // a NON-BLANK chip. `resolveContent` here is wired exactly the way
   // production wires it: to the same normalisation the resolve-store seed
   // applies, given the raw content.
@@ -172,7 +172,7 @@ describe('BlockRef NodeView — mounted Editor, resolve-store title contract (#4
     expect(chip?.textContent).toBe('real title')
   })
 
-  // #4228 criterion 3 — multi-line content renders a BOUNDED chip: only the
+  // Multi-line content renders a BOUNDED chip: only the
   // first line, never the raw multi-line content the pre-#4228 NodeView
   // assigned verbatim (its own docblock claimed first-line-only, but the
   // code never enforced it).

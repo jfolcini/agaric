@@ -604,7 +604,7 @@ describe('PageBlockMenu: the commands’ rows', () => {
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.copySubtreeContent')))
     // The clipboard carries the Document dialect, which a paste reads, a plain
-    // child a `+` item (decision 2).
+    // child a `+` item.
     await waitFor(() => expect(mockedWriteText).toHaveBeenLastCalledWith('parent\n\n  + child\n'))
 
     await rightClick(view, view.ids[0] as string)
@@ -1123,7 +1123,7 @@ describe('PageBlockMenu: a selection of several blocks', () => {
 
     fireEvent.click(row(t('contextMenu.copySelectionContent')))
 
-    // A plain child is a `+` item (decision 2).
+    // A plain child is a `+` item.
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith('a\n\nb\n\n  + c\n'))
   })
 

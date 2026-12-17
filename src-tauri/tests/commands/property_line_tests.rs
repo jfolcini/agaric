@@ -1,8 +1,8 @@
 //! `key:: value` lines on the markdown surfaces: the
 //! recurrence rule as property lines (P4), a line with no value clearing the
 //! property in Edit as Markdown (P7), key spelling folded to the reserved key
-//! or definition (D13), and a refused value kept as text on import and paste
-//! while Edit as Markdown refuses the save naming the line (D11).
+//! or definition, and a refused value kept as text on import and paste
+//! while Edit as Markdown refuses the save naming the line.
 
 use crate::prelude::*;
 

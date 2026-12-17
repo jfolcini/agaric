@@ -1,5 +1,5 @@
 //! A file whose title names a page with blocks merges into that
-//! page as an Edit as Markdown save writes its buffer (decision 7).
+//! page as an Edit as Markdown save writes its buffer.
 
 use crate::prelude::*;
 use agaric_engine::import::{ImportDialect, ImportResult, VaultFile};
@@ -126,7 +126,7 @@ async fn importing_a_file_twice_keeps_its_page_ids_aliases_links_and_anchors() {
     assert_eq!(page_state(&pool, &first.page_id).await, before);
     assert_eq!(again.warnings, Vec::<String>::new());
 
-    // An anchor is written on a block something addresses (decision 6).
+    // An anchor is written on a block something addresses.
     let (last, _) = children(&pool, &first.page_id).await.pop().unwrap();
     let other = dup_page(&pool, &mat, "Other").await;
     let referrer = dup_child(&pool, &mat, &other, &format!("see (({last}))")).await;

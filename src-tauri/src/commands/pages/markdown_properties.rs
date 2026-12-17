@@ -1,7 +1,7 @@
 //! How a markdown surface reads a block's `key:: value` lines against the
 //! property definitions: a key names the reserved key or definition it
-//! folds to (D13), and a value a definition refuses is kept as text by an
-//! import and a paste, and refuses an Edit as Markdown save (D11). Under a
+//! folds to, and a value a definition refuses is kept as text by an
+//! import and a paste, and refuses an Edit as Markdown save. Under a
 //! key that holds a list, a line's value is the list's text
 //! (`import::property_list_items`).
 

@@ -341,7 +341,7 @@ fn the_export_escape_keeps_task_syntax_as_text() {
     }
 }
 
-/// `LogseqOrg` only (D7): a paste, the buffer and a Markdown file keep the
+/// `LogseqOrg` only: a paste, the buffer and a Markdown file keep the
 /// keyword, the cookie and the planning line as the text they are, a bare
 /// `TODO` included.
 #[test]

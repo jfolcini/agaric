@@ -90,7 +90,7 @@ pub struct PageSourceReport {
 ///
 /// A property key names the reserved key or definition it folds to (#5160
 /// D13), a `key::` line with no value deletes the property (P7), and a ref
-/// value is a block id or a page title in the space (D11).
+/// value is a block id or a page title in the space.
 ///
 /// The page's own properties, aliases and tags are the front matter the
 /// buffer opens with, written as their drawers write them: a key

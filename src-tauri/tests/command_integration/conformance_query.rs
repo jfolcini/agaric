@@ -4193,7 +4193,7 @@ mod query_runner_context_tests {
         );
     }
 
-    /// #3833 item 5. `list_page_links` requires `scope`; the message must name
+    /// `list_page_links` requires `scope`; the message must name
     /// the fixture and the step, because the suite runs every fixture under one
     /// `#[tokio::test]` and the arg name alone identifies ~150 sites.
     #[tokio::test]

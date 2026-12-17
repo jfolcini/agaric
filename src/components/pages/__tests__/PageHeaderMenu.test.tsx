@@ -674,7 +674,7 @@ describe('PageHeaderMenu on a phone', () => {
   })
 })
 
-// #7040 O6 (decision 21) — separators group the rows into Add, View, Template
+// Separators group the rows into Add, View, Template
 // and Edit; an Export submenu holds copy link, Markdown, save file and print;
 // Delete sits alone at the bottom.
 describe('PageHeaderMenu sections', () => {

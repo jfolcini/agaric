@@ -175,7 +175,7 @@ describe('a query block in the search syntax', () => {
       ['path:journal', [D1, D2, O1, OTHER]],
       ['not-path:journal state:TODO', [B1, B7]],
       ['path:journal path:Page priority:1', [B1]],
-      // With the tag nested under it: attached (D1) and inherited (D2).
+      // With the tag nested under it: attached and inherited.
       ['under:#work', [B1, B3, B7, C1, D1, D2]],
       ['under:#work review', [C1]],
       ['review', [C1, O1]],

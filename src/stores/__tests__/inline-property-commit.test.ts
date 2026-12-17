@@ -1,9 +1,9 @@
 /**
  * The block editor's typed `key:: value` lines, committed
  * against the REAL tauri-mock dispatch and read back from it: a key in another
- * spelling lands on the reserved key or definition it folds to (D13), the
+ * spelling lands on the reserved key or definition it folds to, the
  * recurrence rule is a property line (P4), and a value that cannot be stored
- * stays as text with one toast naming it (D11).
+ * stays as text with one toast naming it.
  */
 
 import type { InvokeArgs } from '@tauri-apps/api/core'

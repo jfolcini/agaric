@@ -2479,7 +2479,7 @@ pub async fn list_property_values(
 /// Typed value fields are bundled into [`SetPropertyArgs`] so the
 /// IPC signature stays at 7 positional args (under specta's 10-arg cap).
 /// Adding `value_bool` as a 5th flat field would have exceeded the limit.
-/// #2468: the response carries the produced op ref(s) (`WithOps` — a
+/// The response carries the produced op ref(s) (`WithOps` — a
 /// flattened, strict superset of the previous `BlockRow` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 #[tauri::command]
@@ -2542,7 +2542,7 @@ pub async fn set_property<R: tauri::Runtime>(
 
 /// Tauri command: set todo state on a block. Delegates to [`set_todo_state_inner`].
 ///
-/// #6156: the reply carries the refs of every op it appended, the stamps' and
+/// The reply carries the refs of every op it appended, the stamps' and
 /// the next occurrence's among them, so the frontend undoes it by those refs.
 #[tauri::command]
 #[specta::specta]
@@ -2583,7 +2583,7 @@ pub async fn set_todo_state<R: tauri::Runtime>(
 /// or not ([`property_changed_events`]), so the per-block listeners
 /// (e.g. agenda recompute, property drawer) get the single-row signal.
 ///
-/// #6156: the reply carries the refs of every op the batch appended, the
+/// The reply carries the refs of every op the batch appended, the
 /// stamps' among them, so the frontend undoes it by those refs.
 #[tauri::command]
 #[specta::specta]
@@ -2730,7 +2730,7 @@ pub async fn set_scheduled_date<R: tauri::Runtime>(
 
 /// Tauri command: delete a property from a block. Delegates to [`delete_property_inner`].
 ///
-/// #2468: previously returned unit; now echoes `(block_id, key)` plus the
+/// Previously returned unit; now echoes `(block_id, key)` plus the
 /// produced op ref(s) (`WithOps<DeletePropertyResponse>`) so the frontend
 /// undo stack can address the action by exact ref (`undo_op`). The wire
 /// change is `null` → an object — additive for every existing caller (all

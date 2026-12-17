@@ -468,7 +468,7 @@ pub struct QueryByPropertyRequest {
     pub exclude_todo_states: Option<Vec<String>>,
 }
 
-/// #2468: a mutating command's response plus the `OpRef`(s) of the op-log
+/// A mutating command's response plus the `OpRef`(s) of the op-log
 /// rows the command appended, so the frontend can seed its undo stack with
 /// exact refs at `notifyUndoNewAction` time (ref-addressed undo via
 /// `undo_op` / `undo_ops`) instead of positional depth accounting.
@@ -570,7 +570,7 @@ pub struct DeleteResponse {
 
 /// Reply of the batch soft-delete [`delete_blocks_by_ids`].
 ///
-/// #4480 — this used to be a bare `i64` count. A count is enough to word a
+/// This used to be a bare `i64` count. A count is enough to word a
 /// toast, but not to invalidate anything: the cascade tombstones the whole
 /// `parent_id` subtree of every root, and that walk does NOT stop at a nested
 /// page boundary ([`agaric_store::block_descendants::collect_subtree_ids_unbounded`]
@@ -686,7 +686,7 @@ pub struct TagResponse {
     pub tag_id: String,
 }
 
-/// #2468: echo payload for `delete_property` (previously returned unit).
+/// Echo payload for `delete_property` (previously returned unit).
 /// Exists so the command can ride the [`WithOps`] flatten (a unit can't be
 /// flattened) and surface the produced op ref to the frontend undo stack.
 #[derive(Debug, Clone, Serialize, Type)]

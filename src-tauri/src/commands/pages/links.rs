@@ -304,7 +304,7 @@ async fn count_page_link_edges(
 /// frontend GraphView passes its active tag filter here so the backend
 /// no longer ships every space-wide edge for the renderer to discard.
 ///
-/// #2298 — the edge set is capped at [`PAGE_LINKS_EDGE_CAP`] (strongest
+/// The edge set is capped at [`PAGE_LINKS_EDGE_CAP`] (strongest
 /// edges first); the response carries the true `total` and a `truncated`
 /// flag so the FE can show a "showing N of M" affordance.
 #[tauri::command]

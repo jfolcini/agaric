@@ -351,23 +351,23 @@ pub struct BugReport {
     /// `agaric.log.YYYY-MM-DD` files, newest last. Lines that differ only in
     /// their timestamp appear once, at the newest, prefixed `[logged N×]`.
     ///
-    /// #4216: this is a recency window, not a calendar-day one — the walk
+    /// This is a recency window, not a calendar-day one — the walk
     /// crosses UTC day boundaries backwards until the cap is full or the
     /// bundle's own `MAX_ROLLED_AGE_DAYS` retention runs out, so a report
     /// filed minutes after midnight still shows the errors that prompted
     /// it. See `recent_errors_from_log_dir`.
     ///
-    /// #609: ALWAYS redacted through the same pipeline as the ZIP export
+    /// ALWAYS redacted through the same pipeline as the ZIP export
     /// (`redact_line_with_redactor`) — the frontend embeds these lines
     /// verbatim into the prefilled PUBLIC GitHub issue body
     /// (`src/lib/bug-report.ts::formatReportBody`), and unlike the ZIP
     /// path there is no user-facing redact toggle on the issue-body path.
     pub recent_errors: Vec<String>,
-    /// #4854 — the derived-state backstop's own backlog, or `None` when the
+    /// The derived-state backstop's own backlog, or `None` when the
     /// read failed. `None` and a zero `depth` are different answers and the
     /// report must not conflate them.
     pub retry_queue: Option<RetryQueueSummary>,
-    /// #6563 — what the op log costs on disk, or absent when the read failed
+    /// What the op log costs on disk, or absent when the read failed
     /// or the backend has no SQLite file to measure (the browser mock).
     #[specta(optional)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -401,7 +401,7 @@ pub struct OpTypeUsage {
 
 /// `materializer_retry_queue` reduced to the shape a bug report can carry.
 ///
-/// #4854 — derived views (`pages_cache`, `fts_blocks`, `block_links`,
+/// Derived views (`pages_cache`, `fts_blocks`, `block_links`,
 /// `agenda_cache`, `blocks.space_id`) are rebuilt by background tasks, and a
 /// task that failed or that a saturated queue shed lands in this table to be
 /// retried with backoff. A vault whose queue is deep, or whose oldest entry is
@@ -796,7 +796,7 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
 /// Does a plain, undated `agaric.log` outrank the dated `agaric.log.<date>`
 /// family — i.e. is it the file the app is currently writing?
 ///
-/// #4290. The question is answered by RECENCY (mtime) because the two
+/// The question is answered by RECENCY (mtime) because the two
 /// shapes that matter are indistinguishable by CATEGORY:
 ///
 /// - a stale plain leftover sitting next to live dated files (the
@@ -978,7 +978,7 @@ pub fn collect_bug_report_metadata_inner(
 /// device id, recent ERROR/WARN log lines). Delegates to
 /// [`collect_bug_report_metadata_inner`].
 ///
-/// #609: redaction inputs (home dir, peer device ids) are
+/// Redaction inputs (home dir, peer device ids) are
 /// resolved here — same sources as [`read_logs_for_report`] — so the
 /// recent-error tail embedded in the prefilled public GitHub issue body
 /// goes through the same redaction pipeline as the ZIP export.

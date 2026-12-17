@@ -78,7 +78,7 @@ function source(pageId = PAGE): string {
  * `buffer`, written as the page's buffer writes it, each block's ` ^ID` ending
  * its last line, as the editor holds it: the text less those anchors, each id
  * beside the line its block starts on, the first after a blank line or a `+`
- * item's line (decision 2).
+ * item's line.
  */
 function byLine(buffer: string): { source: string; lineIds: Array<string | null> } {
   const lines = buffer.split('\n')
@@ -143,7 +143,7 @@ function isLive(blockId: string): boolean {
 
 const COUNTS_NONE = { created: 0, edited: 0, moved: 0, deleted: 0 }
 
-// A plain child is a `+` item (decision 2).
+// A plain child is a `+` item.
 const INITIAL = [
   `alpha ^${A}`,
   ``,
@@ -616,7 +616,7 @@ describe('tauri-mock get_page_buffer and apply_page_source by line ids (#5160 A)
   it('gives the source, the source less its anchors, and the id each line carries', () => {
     const { source: anchored, text, line_ids } = buffer()
 
-    // A plain child is a `+` item (decision 2).
+    // A plain child is a `+` item.
     expect(anchored).toBe(
       `alpha ^${A}\n\nbravo ^${B}\n\n  + bravo child ^${B1}\n\ncharlie ^${C}\n\nmulti\n\\\n  indented line ^${M}\n`,
     )

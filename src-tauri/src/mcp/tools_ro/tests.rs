@@ -2271,7 +2271,7 @@ async fn search_rejects_oversized_property_value_1607() {
     );
 }
 
-/// #1607 (review): the state/priority/block-type filter strings are NOT
+/// The state/priority/block-type filter strings are NOT
 /// enum-validated — `prepare_metadata_with_today` binds them verbatim
 /// into the `IN (…)` predicate — so a single multi-MB `state_filter`
 /// entry (one term, under the count cap) must still trip the
@@ -2298,7 +2298,7 @@ async fn search_rejects_oversized_state_filter_1607() {
     );
 }
 
-/// #1607 (review): the `block_type_filter` string flows straight into
+/// The `block_type_filter` string flows straight into
 /// the FTS query as a bound `&str`; bound it by bytes too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn search_rejects_oversized_block_type_filter_1607() {

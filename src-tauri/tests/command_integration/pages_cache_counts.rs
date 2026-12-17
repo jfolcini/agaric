@@ -587,7 +587,7 @@ async fn batch_purge_updates_inbound_link_count() {
     );
 }
 
-/// #446 (review of #417) — purging a soft-deleted subtree that still owns an
+/// Purging a soft-deleted subtree that still owns an
 /// ACTIVE descendant must recompute the SURVIVING owning page's
 /// `child_block_count`. The purge affected-page set previously captured only
 /// outbound link targets, omitting the ownership branch that delete/restore/
