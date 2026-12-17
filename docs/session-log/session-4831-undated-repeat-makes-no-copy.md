@@ -1,4 +1,4 @@
-# Session 4810 — completing an undated repeating task makes no dateless copy, and says why
+# Session 4831 — completing an undated repeating task makes no dateless copy, and says why
 
 Found by the feature-docs review (session 4800). The maintainer chose "Refuse, ask for a date": the task is still marked DONE, no next occurrence is made, and the user is told the repeat needs a due or scheduled date.
 
