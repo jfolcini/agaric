@@ -1,5 +1,5 @@
 /**
- * #3647 — parity between the tauri-mock's `repeat` grammar gate and the
+ * Parity between the tauri-mock's `repeat` grammar gate and the
  * backend's.
  *
  * Both gates run their stack's interval parser and read its verdict

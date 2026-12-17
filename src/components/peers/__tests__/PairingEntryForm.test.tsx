@@ -52,7 +52,7 @@ const defaultProps = {
 }
 
 describe('PairingEntryForm', () => {
-  // #2852 — the Suspense fallback for the lazy-loaded QR scanner renders a
+  // The Suspense fallback for the lazy-loaded QR scanner renders a
   // shaped LoadingSkeleton placeholder (label text preserved) instead of a
   // bare centered spinner. Must run before any other test triggers
   // `entryMode="scan"` — React.lazy() caches the dynamic import's promise at

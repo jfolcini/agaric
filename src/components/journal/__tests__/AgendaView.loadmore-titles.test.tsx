@@ -1,5 +1,5 @@
 /**
- * Tests for AgendaView page-title resolution across load-more (#3340).
+ * Tests for AgendaView page-title resolution across load-more.
  *
  * Title resolution used to live inside the initial-query effect, whose deps
  * (`agendaFilters` / `refreshKey` / `currentSpaceId`) none of which change when
@@ -42,7 +42,7 @@ vi.mock('@/hooks/useRichContentCallbacks', () => ({
   useTagClickHandler: vi.fn(() => vi.fn()),
 }))
 
-// The pure range helpers stay real: the projection plan reads them (#5735).
+// The pure range helpers stay real: the projection plan reads them.
 vi.mock('@/lib/agenda-filters', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/agenda-filters')>()),
   executeAgendaFilters: vi.fn(),
@@ -156,7 +156,7 @@ async function clickLoadMore(user: ReturnType<typeof userEvent.setup>): Promise<
 }
 
 beforeEach(() => {
-  // #5415 — every space-scoped IPC carries the active space.
+  // Every space-scoped IPC carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // Titles a test resolves are written back to the shared cache.
   useResolveStore.setState({ cache: new Map(), version: 0 })

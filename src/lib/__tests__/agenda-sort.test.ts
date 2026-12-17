@@ -246,7 +246,7 @@ describe('groupByDate', () => {
     // implied by the test's silence.
     expect(groups.map((g) => g.label)).toEqual(['Today', 'Today'])
 
-    // #3845 — the duplicate LABEL pinned above is cosmetic; the duplicate
+    // The duplicate LABEL pinned above is cosmetic; the duplicate
     // RENDER KEY it produces downstream is the more consequential half.
     // `AgendaResults` derives its React key from `getAgendaGroupKey`
     // (`header:${...}`, see `useVirtualizedGroupedRows`), which used to be
@@ -260,7 +260,7 @@ describe('groupByDate', () => {
     expect(new Set(keys).size).toBe(2)
   })
 
-  // Title narrowed (#3845): this covers only `groupByDate`'s bucket-KEY
+  // Title narrowed: this covers only `groupByDate`'s bucket-KEY
   // namespace, not the display-layer label→i18n-key lookup one layer
   // downstream (`AgendaResults`'s `GROUP_I18N`) — that hazard is separate
   // and is pinned by AgendaResults.test.tsx's "renders 'constructor' as a
@@ -360,7 +360,7 @@ describe('groupByDate', () => {
     expect(groups[1]?.label).toBe('Today')
   })
 
-  // #757 — concrete date headers are formatted via the app locale
+  // Concrete date headers are formatted via the app locale
   // (`getAppLocaleTag()`, #4555 — was `toLocaleDateString(undefined, …)`
   // i.e. the OS/browser locale, until that was found to disagree with the
   // pinned-`'en'` UI catalog) instead of hardcoded English weekday/month
@@ -378,7 +378,7 @@ describe('groupByDate', () => {
     })
   }
 
-  // #757 — pin the locale-awareness contract itself: the same Intl option
+  // Pin the locale-awareness contract itself: the same Intl option
   // set produces language-correct weekday/month names per locale (Node
   // ships full ICU), which the removed WEEKDAYS/MONTH_SHORT tables never
   // could.
@@ -393,7 +393,7 @@ describe('groupByDate', () => {
     expect(date.toLocaleDateString('fr-FR', opts)).toBe('lun. 15 juin 2026')
   })
 
-  // #4555 — pins the TRACKING behaviour end to end: `groupByDate`'s date
+  // Pins the TRACKING behaviour end to end: `groupByDate`'s date
   // headers must follow a real `i18n.changeLanguage()`, not the OS/browser
   // locale (nothing here touches `navigator`) and not a hardcoded English
   // table. Fails if `formatGroupDate` reverts to `toLocaleDateString
@@ -410,7 +410,7 @@ describe('groupByDate', () => {
     expect(groupByDate(blocks)[0]?.label).toBe('Mon, Jun 15, 2026')
   })
 
-  // #719 — date groups beyond Tomorrow were ordered alphabetically by
+  // Date groups beyond Tomorrow were ordered alphabetically by
   // their formatted label ("Fri, Jun 19" < "Mon, Jun 15"), not
   // chronologically. These tests pin the relative order of concrete
   // future-date groups, the exact gap the original suite never covered.
@@ -998,8 +998,8 @@ describe('mutation coverage: groupByDate Overdue-before-earlier-raw-date orderin
     // Reachability: '0000-00-00' is rejected by the backend
     // (`validate_date_format` — month 00 is not a calendar date), so this
     // fixture models hand-edited or imported data rather than anything the UI
-    // can write. The *reachable* member of this bug class is '9999-12-31'
-    // (#3806), covered by the `groupByDate` suite above.
+    // can write. The *reachable* member of this bug class is '9999-12-31',
+    // covered by the `groupByDate` suite above.
     const blocks = [
       makeBlock({ id: 'overdueBlock', due_date: '2020-01-01', todo_state: 'TODO' }),
       makeBlock({ id: 'zeroDateDone', due_date: '0000-00-00', todo_state: 'DONE' }),
@@ -1038,7 +1038,7 @@ describe('getAgendaGroupKey', () => {
   // `useVirtualizedGroupedRows` renders `header:${getAgendaGroupKey(g)}` as a
   // React key, so both halves of the returned string are load-bearing: the
   // `special:` / `label:` namespace tag is what keeps a raw `due_date` that
-  // spells "Today" from colliding with the real Today bucket (#3845), and the
+  // spells "Today" from colliding with the real Today bucket, and the
   // interpolated value is what keeps two groups within one namespace apart.
   it('namespaces a special bucket and a same-named raw date bucket into different keys', () => {
     expect(getAgendaGroupKey({ label: 'Today', blocks: [], special: 'Today' })).toBe(
@@ -1654,7 +1654,7 @@ describe('mutation coverage: formatGroupDate malformed input fallback', () => {
 
 /*
  * ---------------------------------------------------------------------------
- * EQUIVALENT-MUTANT LEDGER — src/lib/agenda-sort.ts (#3749)
+ * EQUIVALENT-MUTANT LEDGER — src/lib/agenda-sort.ts
  * ---------------------------------------------------------------------------
  * Mutants that survive the Stryker run and CANNOT be killed: each produces
  * output identical to the original for every reachable input. Recorded so the

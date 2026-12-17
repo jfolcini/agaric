@@ -1,5 +1,5 @@
 /**
- * #4723 — page titles are unique per space, on the mock as on the backend.
+ * Page titles are unique per space, on the mock as on the backend.
  *
  * The conformance runner replays raw `OpPayload`s below command-level
  * validation, so it cannot drive a resolve-or-create or a refusal; the mock's
@@ -65,7 +65,7 @@ describe('tauri-mock page-title uniqueness (#4723)', () => {
     expect(id).not.toBe(HOME_A)
     expect(blocks.get(id)?.['content']).toBe('Home')
     expect(blocks.get(id)?.['space_id']).toBe(SPACE_B)
-    // #5057 — `create_page_in_space_inner` creates the block and then sets its
+    // `create_page_in_space_inner` creates the block and then sets its
     // `space` in ONE transaction, so the backend's op log carries BOTH ops. The
     // mock appended only the `create_block`, which left an e2e undo of "new page
     // in space" unable to reach the membership write. `?? '{}'` already fails

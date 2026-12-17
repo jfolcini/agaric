@@ -1,5 +1,5 @@
 /**
- * #4812 — the user picks Espanol, changes their mind, and picks English
+ * The user picks Espanol, changes their mind, and picks English
  * again before the Spanish catalog chunk has loaded.
  *
  * Its own file because the whole point is a catalog load that is still in

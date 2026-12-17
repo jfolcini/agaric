@@ -1,5 +1,5 @@
 /**
- * Tests for DiagramViewer (#5638): the Expand button and the full-screen view
+ * Tests for DiagramViewer: the Expand button and the full-screen view
  * shared by Mermaid diagrams and display math.
  *
  * happy-dom has no layout, so the viewer's screen and content sizes are

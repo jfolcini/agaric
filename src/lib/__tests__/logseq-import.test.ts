@@ -132,7 +132,7 @@ describe('logseqGraph journal links', () => {
   })
 })
 
-// #6755 — a page the graph makes a tag is that tag's page.
+// A page the graph makes a tag is that tag's page.
 describe('logseqTagPages', () => {
   it('maps each page under `pages/` whose title is a tag to its tag page, by the title lowercased', () => {
     const paths = ['pages/Project.md', 'pages/a___b.md', 'pages/plain.md', 'journals/x.md']

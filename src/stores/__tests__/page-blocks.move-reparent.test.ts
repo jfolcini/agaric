@@ -1,4 +1,4 @@
-// Split from the page-blocks.test.ts monolith (#2929). Concern: moveToParent
+// Split from the page-blocks.test.ts monolith. Concern: moveToParent
 // reparenting, its race conditions, and stale-capture races.
 import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,7 +23,7 @@ const mockedInvoke = vi.mocked(invoke)
 
 const TEST_SPACE_ID = 'SPACE_TEST'
 
-// #1258 — `load_page_subtree` now returns `{ blocks, truncated, total }`
+// `load_page_subtree` now returns `{ blocks, truncated, total }`
 // (the `PageSubtree` wrapper) instead of a bare `BlockRow[]`. `load()` reads
 // `.blocks` and surfaces `.truncated`/`.total`. This helper wraps a row array
 // in the un-truncated shape so the many `load()` mocks below keep their
@@ -33,7 +33,7 @@ function subtreeResp(blocks: BlockRow[]): CommandReturns['load_page_subtree'] {
   return { blocks, truncated: false, total: blocks.length }
 }
 
-// #2849 PR2 — `createBelow` now generates the new block's id CLIENT-SIDE (a
+// `createBelow` now generates the new block's id CLIENT-SIDE (a
 // ULID) BEFORE the create IPC, so the row can be spliced in optimistically. Mock
 // the generator deterministically (`CID_1`, `CID_2`, …, reset per test) so tests
 // can address the new block by a stable, predictable id instead of a random
@@ -69,13 +69,13 @@ let mockGlobalBlockState = {
   selectedBlockIds: [] as string[],
 }
 const mockGlobalSetState = vi.fn()
-// #773 — load() clears phantom focus via the store ACTION (setFocused), not
+// Load() clears phantom focus via the store ACTION (setFocused), not
 // raw setState. Mirror the real action's semantics (clearing focus also
 // clears the coupled selection) so state assertions hold after the call.
 const mockSetFocused = vi.fn((blockId: string | null) => {
   mockGlobalBlockState = { focusedBlockId: blockId, selectedBlockIds: [] }
 })
-// #798 — load() prunes remotely-deleted ids from the global selection via the
+// Load() prunes remotely-deleted ids from the global selection via the
 // store ACTION (setSelected). Mirror the real action so post-load assertions
 // can read the pruned selection back off the mock.
 const mockSetSelected = vi.fn((ids: string[]) => {
@@ -107,10 +107,10 @@ describe('PageBlockStore', () => {
     // Every test installs its own persistent implementation, so restore the
     // strict base first — otherwise one test's handlers would serve the next.
     mockedInvoke.mockImplementation(strictInvokeFallback)
-    // #2849 PR2 — reset the client-ULID counter so each test's first
+    // Reset the client-ULID counter so each test's first
     // `createBelow` mints `CID_1` deterministically.
     resetClientIds()
-    // #2850 — the prefetch map is a module-level singleton; reset it so a
+    // The prefetch map is a module-level singleton; reset it so a
     // prefetch parked by one test can never leak into the next.
     _resetPrefetchPageSubtreeForTest()
   })
@@ -307,7 +307,7 @@ describe('PageBlockStore', () => {
       // the OLD field values and renders a stale depth while the unzoomed tree
       // renders the new one. The cache is safe ONLY because this reducer (and
       // its siblings) copy on write — the dependency a #4370 reviewer named by
-      // hand and oxlint 1.79's `react/refs` then flagged mechanically (#4377).
+      // hand and oxlint 1.79's `react/refs` then flagged mechanically.
       // `FlatBlock` is not `readonly`, so nothing but this test refuses the
       // "optimisation".
       const g = makeBlock({ id: 'G', position: 0, parent_id: null, depth: 0 })
@@ -511,7 +511,7 @@ describe('PageBlockStore', () => {
       const create = deferred<CommandReturns['create_block']>()
       stubInvoke(mockedInvoke, { create_block: () => create.promise, edit_block: echoEditBlock })
       const createPromise = store.getState().createBelow('A', 'new content')
-      // #2849 PR2 — the provisional block is spliced in SYNCHRONOUSLY, before
+      // The provisional block is spliced in SYNCHRONOUSLY, before
       // the IPC resolves, under the client id `CID_1`.
       expect(store.getState().blocks.map((b) => b.id)).toEqual(['A', 'CID_1', 'B'])
 
@@ -927,7 +927,7 @@ describe('PageBlockStore', () => {
       expectMapMatchesArray(s)
     })
 
-    // #2543 — remove() used to compute its descendant set from the
+    // Remove() used to compute its descendant set from the
     // PRE-await `get()` snapshot, then filter COMMIT-time state with that
     // stale set. Example B from the issue: a block is dedented OUT of the
     // parent's subtree while the parent's delete_block IPC is still in
@@ -1001,7 +1001,7 @@ describe('PageBlockStore', () => {
     })
   })
 
-  // #3759 — the resolve/rollback half of the #2849 optimistic-move machinery
+  // The resolve/rollback half of the #2849 optimistic-move machinery
   // (`reconcileProvisionalMoveSuccess` / `rollbackProvisionalMove`). The suites
   // above drive the SPLICE; these drive the reconcile's own decisions: which
   // half of the "is the splice still in place?" identity check fires, whether
@@ -1017,7 +1017,7 @@ describe('PageBlockStore', () => {
     // merely unobserved — the same canary run recorded 24 hits on
     // `provIndex === 0` and 2 on `!cur`, so it does reach the boundaries.
     //
-    // UNREPRODUCED (#4223): every count in this ledger (122/96/74/24/2 above,
+    // UNREPRODUCED: every count in this ledger (122/96/74/24/2 above,
     // and every "N of M" figure below) is from that one ad-hoc canary run —
     // never committed, no re-runnable harness — so none of it can be
     // re-derived by a future reader. The structural arguments each entry
@@ -1025,7 +1025,7 @@ describe('PageBlockStore', () => {
     // treat the counts as corroboration that was never re-run, not as
     // standing proof.
     //
-    // #3765 — Stryker scores a Timeout as DETECTED and this module times
+    // Stryker scores a Timeout as DETECTED and this module times
     // mutants out nondeterministically, so re-check an entry below by
     // hand-applying its exact replacement to `page-blocks-move.ts` and running
     // the scoped suites, never by reading the reported status.
@@ -1053,7 +1053,7 @@ describe('PageBlockStore', () => {
     //
     //   361:9  ConditionalExpression `!cur` -> `false`
     //   361:15 BlockStatement `{ needsReload = true; return {} }` -> `{}`
-    //     ACCEPTED GAP (#3765) — unkilled, and not an equivalence claim.
+    //     ACCEPTED GAP — unkilled, and not an equivalence claim.
     //     A racing delete does reach this path, as the doc comment on
     //     `reconcileProvisionalMoveSuccess` says; but every writer drops the
     //     id from `blocks` and `blocksById` together, so `stillInPlace` is

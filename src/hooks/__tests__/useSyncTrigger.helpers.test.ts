@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { computeNextSyncDelay } from '@/hooks/useSyncTrigger'
 
-// #3715 — `runWithTimeout`'s tests moved with the helper itself to
+// `runWithTimeout`'s tests moved with the helper itself to
 // `src/lib/__tests__/promise-timeout.test.ts`.
 
 const BASE_INTERVAL_MS = 60_000

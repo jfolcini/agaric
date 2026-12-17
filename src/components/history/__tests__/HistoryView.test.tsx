@@ -63,7 +63,7 @@ vi.mock('@/lib/announcer', () => ({
   announce: vi.fn(),
 }))
 
-// perf-review Tier 2 #6 (2026-05-14) — mirror the PageBrowser mock so
+// Mirror the PageBrowser mock so
 // jsdom's zero-height scroll container doesn't collapse the virtual
 // list to zero rows. Returning every row keeps every existing
 // `getByTestId('history-item-N')` / `getAllByRole('row')` assertion
@@ -82,14 +82,14 @@ const mockedInvoke = vi.mocked(invoke)
  * The three commands `HistoryView` fires. Handlers ACCUMULATE within a test,
  * so a later `stubHistory({ revert_ops: … })` refines the set the load
  * installed rather than replacing it — which is what the positional
- * `mockResolvedValueOnce` chains expressed by call order alone (#3217).
+ * `mockResolvedValueOnce` chains expressed by call order alone.
  */
 let historyHandlers: TypedInvokeHandlers = {}
 
 function stubHistory(extra: TypedInvokeHandlers = {}): void {
   historyHandlers = { ...historyHandlers, ...extra }
   // A successful revert reloads like a sync, which refreshes the space list;
-  // with a space active (#5415) the resolve-store preload also scans pages.
+  // with a space active the resolve-store preload also scans pages.
   stubInvoke(mockedInvoke, {
     list_spaces: () => useSpaceStore.getState().availableSpaces,
     list_all_pages_in_space: () => [],
@@ -141,7 +141,7 @@ beforeEach(() => {
   historyHandlers = {}
   stubHistory({ list_page_history: () => emptyPage })
   _resetAttachmentInvalidationForTest()
-  // #5415 — the history IPC carries the active space; the no-space arm
+  // The history IPC carries the active space; the no-space arm
   // below clears it.
   useSpaceStore.setState({
     currentSpaceId: 'SPACE_1',
@@ -543,7 +543,7 @@ describe('HistoryView', () => {
     })
   })
 
-  // #2639 — the op-type filter switches in place (no remount), so `staleTime: 0`
+  // The op-type filter switches in place (no remount), so `staleTime: 0`
   // is what makes returning to a previously-viewed filter re-hit the backend
   // rather than serving its (possibly stale, pre-mutation) cached page.
   it('refetches history on returning to a previously-viewed op-type filter (staleTime: 0)', async () => {
@@ -956,7 +956,7 @@ describe('HistoryView', () => {
     expect(await screen.findByText('reverse op')).toBeInTheDocument()
   })
 
-  // #4335 review — a revert can mutate `attachments` directly
+  // A revert can mutate `attachments` directly
   // (`rename_attachment` is now revertible), and `AttachmentList` has no
   // query key this view's `resetQueries` reaches. `reloadAfterMutation`
   // must also bump the cross-tree attachment-invalidation counter so a
@@ -986,7 +986,7 @@ describe('HistoryView', () => {
     })
   })
 
-  // #4963 — same story one counter over: a revert rewrites block content,
+  // Same story one counter over: a revert rewrites block content,
   // `[[links]]` and whole pages behind the page-block store's back, so the
   // graph view and the reference panels have no other signal that the
   // topology moved.
@@ -1126,7 +1126,7 @@ describe('HistoryView', () => {
     })
   })
 
-  // -- Focus management edge cases (#187) -------------------------------------
+  // -- Focus management edge cases -------------------------------------
 
   it('cursor resets when op type filter changes', async () => {
     const user = userEvent.setup()
@@ -1898,7 +1898,7 @@ describe('HistoryView screen reader announcements', () => {
   })
 
   // ===========================================================================
-  // #5415 — space scoping. The IPC carries the active space; with none known
+  // Space scoping. The IPC carries the active space; with none known
   // nothing is dispatched, and hydration is what triggers the first fetch.
   // ===========================================================================
   describe('space scoping (#5415)', () => {
@@ -1947,7 +1947,7 @@ describe('HistoryView screen reader announcements', () => {
   })
 })
 
-// #5276 — a revert or restore-to-here rewrites pages behind every store's
+// A revert or restore-to-here rewrites pages behind every store's
 // back, so it must carry the change into the titles and deleted marks the
 // chips, tabs and recents hold, as a sync does.
 describe('HistoryView revert fan-out (#5276)', () => {

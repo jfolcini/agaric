@@ -1,5 +1,5 @@
 /**
- * Tests for markdown image support (#1434).
+ * Tests for markdown image support.
  *
  * Covers `![alt](url)` parsing (incl. empty alt), serialization, round-trip
  * stability both ways, the `!` discriminator that keeps a `[text](url)` link
@@ -133,7 +133,7 @@ describe('image — round-trip stability (#1434)', () => {
     ])
   })
 
-  // #4712 — the resize width rides in the alt (Obsidian's `|width`), so the
+  // The resize width rides in the alt (Obsidian's `|width`), so the
   // parser and serializer must carry it as plain alt text, byte for byte.
   it('a sized image `![cat|300](x.png)` keeps `cat|300` as its alt and round-trips', () => {
     const md = '![cat|300](x.png)'

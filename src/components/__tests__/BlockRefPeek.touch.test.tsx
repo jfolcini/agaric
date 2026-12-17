@@ -1,7 +1,7 @@
 /**
- * #6746 — on a touch phone a long press on a `((ref))` chip opens the peek's
+ * On a touch phone a long press on a `((ref))` chip opens the peek's
  * content as a bottom sheet, with Open and Copy reference; a tap still
- * navigates. The real gesture on a device is pending (#6513).
+ * navigates. The real gesture on a device is pending.
  */
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'

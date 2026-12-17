@@ -38,7 +38,7 @@ import type { PeerRef, SyncProgressUpdate } from '@/lib/bindings'
 import { comparePeers } from '@/lib/peer-sync-activity'
 import { PREFERENCES } from '@/lib/preferences'
 
-// #2506: DeviceManagement now mounts `useMdnsStatus`, which registers a
+// DeviceManagement now mounts `useMdnsStatus`, which registers a
 // `sync:mdns_disabled` listener via `useTauriEventListener` → `listen()`.
 // Mock the event bus so tests can drive that listener directly (mirrors
 // AgentAccessTab.test.tsx's `@tauri-apps/api/event` mock).
@@ -97,7 +97,7 @@ vi.mock('@/components/dialogs/RenameDialog', () => ({
     ) : null,
 }))
 
-// #1076: DeviceManagement now mirrors its backend peer list into the
+// DeviceManagement now mirrors its backend peer list into the
 // shared store via `useSyncStore.getState().setPeers`, so the mock must
 // expose `getState` alongside the selector-call form. Hoisted so the
 // same state object is reachable from the (also-hoisted) factory.
@@ -230,7 +230,7 @@ describe('DeviceManagement', () => {
     expect(screen.queryByText('Device Management')).not.toBeInTheDocument()
   })
 
-  // #5629 — the main action first and the device ID last.
+  // The main action first and the device ID last.
   it('orders Pair new device, the paired devices, the internet fallback, then the device ID', async () => {
     mockInvokeByCommand({
       get_device_id: () => mockDeviceId,
@@ -321,14 +321,14 @@ describe('DeviceManagement', () => {
       // `startSync` constructs a `Channel<SyncProgressUpdate>`
       // and forwards it as `progress`. The exact channel instance is an
       // implementation detail; assert the IPC name, peerId, and that the press
-      // dials through the peer's backoff (#6523).
+      // dials through the peer's backoff.
       expect(mockedInvoke).toHaveBeenCalledWith(
         'start_sync',
         expect.objectContaining({ peerId: 'peer-abc-1234567890', userInitiated: true }),
       )
     })
 
-    // #5842 — the backend streams this session's progress over the channel
+    // The backend streams this session's progress over the channel
     // the press registered; it must reach the store under that peer.
     const startSyncArgs = mockedInvoke.mock.calls.find(([cmd]) => cmd === 'start_sync')?.[1] as {
       progress: { onmessage?: (update: SyncProgressUpdate) => void }
@@ -531,7 +531,7 @@ describe('DeviceManagement', () => {
     expect(srOnly?.textContent).toContain('Sync error: Connection refused by peer')
   })
 
-  // #4298 — the sr-only "Syncing with device …" announcement must name the
+  // The sr-only "Syncing with device …" announcement must name the
   // device the same way the sighted row does (device_name, then
   // remote_device_name, then a truncated id) instead of reading a raw
   // 36-char peer_id aloud. `start_sync` is held pending so the assertion can
@@ -772,7 +772,7 @@ describe('DeviceManagement', () => {
     })
   })
 
-  // --- Sync all tests (#379) ---
+  // --- Sync all tests ---
 
   it('shows Sync all button when 2+ peers exist', async () => {
     mockInvokeByCommand({
@@ -832,7 +832,7 @@ describe('DeviceManagement', () => {
     await waitFor(() => {
       expect(syncCalls).toEqual(['peer-1', 'peer-2'])
     })
-    // #6523 — Sync all is a press for every peer.
+    // Sync all is a press for every peer.
     expect(userInitiated).toEqual([true, true])
   })
 
@@ -1004,7 +1004,7 @@ describe('DeviceManagement', () => {
     expect(names[2]).toBe('peer-3')
   })
 
-  // #1673: total-order comparator properties + tiebreaks
+  // Total-order comparator properties + tiebreaks
   describe('comparePeers (#1673)', () => {
     const row = makePeerRef
 
@@ -1038,7 +1038,7 @@ describe('DeviceManagement', () => {
       expect(sign(comparePeers(never, synced))).toBe(1)
     })
 
-    // #4084: key 3 is MAX(synced_at, streamed_at). A responder-only device
+    // Key 3 is MAX(synced_at, streamed_at). A responder-only device
     // never advances synced_at (#610 forbids the streamer touching it), so
     // sorting on synced_at alone buried an actively-syncing peer among the
     // genuinely-never-synced ones.
@@ -1246,7 +1246,7 @@ describe('DeviceManagement', () => {
     })
   })
 
-  // --- Peer address (manual IP entry) tests (#522) ---
+  // --- Peer address (manual IP entry) tests ---
 
   describe('peer address display (#522)', () => {
     it('shows "No address" when peer has no last_address', async () => {
@@ -1331,7 +1331,7 @@ describe('DeviceManagement', () => {
     })
   })
 
-  // --- mDNS-disabled banner (#2506) ---
+  // --- mDNS-disabled banner ---
 
   describe('mDNS-disabled banner (#2506)', () => {
     // `useMdnsStatus` (like `useRecoveryStatus`) gates both its live listener
@@ -1406,7 +1406,7 @@ describe('DeviceManagement', () => {
     })
   })
 
-  // --- internet-facing-bind banner (#3864) ---
+  // --- internet-facing-bind banner ---
 
   describe('internet-facing-bind banner (#3864)', () => {
     // Same `__TAURI_INTERNALS__` gate as `useMdnsStatus`: `useBindExposure`
@@ -1654,7 +1654,7 @@ describe('DeviceManagement', () => {
     expect(renameBtn?.parentElement).toBe(nameEl?.parentElement)
   })
 
-  // #2058: recovery-path copy must come from i18n (t()), not hardcoded
+  // Recovery-path copy must come from i18n (t()), not hardcoded
   // English literals or hand-rolled pluralization.
   describe('#2058 i18n recovery path', () => {
     it('surfaces device.loadFailed key on load failure', async () => {

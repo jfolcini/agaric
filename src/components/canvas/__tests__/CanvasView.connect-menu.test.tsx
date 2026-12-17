@@ -1,5 +1,5 @@
 /**
- * CanvasView's keyboard twins of the side dot and of a click on a connector (#7214): *Connect to…*
+ * CanvasView's keyboard twins of the side dot and of a click on a connector: *Connect to…*
  * in a single card's `⋯` menu, a searchable list of the page's other cards whose choice stores a
  * connector through the dot's own write, and *Connections*, which lists the card's connectors in
  * and out and selects the one chosen. Over the mock backend; `e2e/canvas-keyboard.spec.ts` runs

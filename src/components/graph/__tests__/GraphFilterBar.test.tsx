@@ -126,7 +126,7 @@ describe('GraphFilterBar', () => {
     )
   })
 
-  // An icon that labels a button sits inside it, not beside it (#7155 R8).
+  // An icon that labels a button sits inside it, not beside it.
   it('draws its funnel inside the Add filter button, with no standalone icon or label', () => {
     const { container } = render(
       <GraphFilterBar filters={[]} onFiltersChange={onFiltersChange} allTags={sampleTags} />,
@@ -285,7 +285,7 @@ describe('GraphFilterBar', () => {
     expect(onFiltersChange).toHaveBeenCalledWith([])
   })
 
-  // #2260 — Apply must stay disabled until a multi-value dimension has at
+  // Apply must stay disabled until a multi-value dimension has at
   // least one concrete value, so an empty set can't build a match-everything
   // no-op filter with a broken pill label ('Tag: 0' / 'Status: ').
   describe('Apply gating (#2260)', () => {
@@ -645,7 +645,7 @@ describe('GraphFilterBar', () => {
       })
     })
 
-    // #5294 — a tag filter holds tag ids, which match nothing in another space.
+    // A tag filter holds tag ids, which match nothing in another space.
     it('keeps one filter list per space', async () => {
       const user = userEvent.setup()
       const keyA = `${STORAGE_KEY}:SPACE_A`
@@ -686,7 +686,7 @@ describe('GraphFilterBar', () => {
       await waitFor(() => {
         const raw = localStorage.getItem(STORAGE_KEY)
         expect(raw).not.toBeNull()
-        // #1646 — the persisted shape is now the CANONICAL `FilterPredicate[]`
+        // The persisted shape is now the CANONICAL `FilterPredicate[]`
         // model, not the surface-local `GraphFilter[]`. Assert through the
         // canonical → graph projection so the test pins the round-trip contract
         // rather than the storage encoding.
@@ -753,7 +753,7 @@ describe('GraphFilterBar', () => {
       expect(document.querySelector('[data-slot="filter-pill"]')).toBeNull()
     })
 
-    // #3791 — the persisted value is `unknown` fresh out of `JSON.parse`;
+    // The persisted value is `unknown` fresh out of `JSON.parse`;
     // an entry can carry a recognised `kind` while its other fields are
     // wrong-typed or borrowed from a different variant. The boundary
     // validator must drop such entries instead of letting them reach
@@ -775,7 +775,7 @@ describe('GraphFilterBar', () => {
       await waitFor(() => {
         expect(screen.getByText(/Status.*TODO/)).toBeInTheDocument()
       })
-      // The unrecognised-kind entry is rejected outright (#3791) rather than
+      // The unrecognised-kind entry is rejected outright rather than
       // silently passed through — the boundary logs the drop so a corrupted
       // localStorage value doesn't fail perfectly silently.
       expect(logger.warn).toHaveBeenCalledWith(
@@ -819,7 +819,7 @@ describe('GraphFilterBar', () => {
       expect(document.querySelector('[data-slot="filter-pill"]')).toBeNull()
     })
 
-    // #3889 — a wholly-corrupt value must not sit in storage re-warning on
+    // A wholly-corrupt value must not sit in storage re-warning on
     // every mount: the cleaned (empty) list is persisted over it, and a
     // second mount against the now-clean value does not warn again.
     it('self-heals a wholly-invalid persisted value in place, so a later mount does not re-warn', async () => {
@@ -932,7 +932,7 @@ describe('GraphFilterBar', () => {
       expect(screen.queryByText(/Status:/)).not.toBeInTheDocument()
     })
 
-    // #5370 — the parent (GraphView) starts from the exclude-journal default;
+    // The parent (GraphView) starts from the exclude-journal default;
     // only a space with nothing stored keeps it.
     describe('default excludeJournal filter', () => {
       const DEFAULT_FILTERS: GraphFilter[] = [{ type: 'excludeJournal', value: true }]

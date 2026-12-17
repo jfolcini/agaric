@@ -1,5 +1,5 @@
 /**
- * What keeps a page out of page mode (#5691): more blocks than its cap. Its
+ * What keeps a page out of page mode: more blocks than its cap. Its
  * blocks' properties and attachments, read with one IPC each, are what page
  * mode draws of them.
  */

@@ -485,7 +485,7 @@ describe('resolveAndInsertPickerToken — editor destroyed mid-resolve', () => {
   })
 })
 
-// ── REAL editor.destroy() mid-resolve (#2048) ───────────────────
+// ── REAL editor.destroy() mid-resolve ───────────────────
 //
 // The mock-`view`-stub cases above set `view.isDestroyed = true` — a state
 // TipTap v3 never actually produces. In real v3, calling `editor.destroy()`

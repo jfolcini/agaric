@@ -1,5 +1,5 @@
 /**
- * #6206 — Move, the step of the "don't fit" review that moves a key's values
+ * Move, the step of the "don't fit" review that moves a key's values
  * that don't fit to another key on the same blocks, against the mock backend:
  * the keys offered, the preview of what moves and what stays (already set
  * there, or not fitting there), the Trash counted, a preview answered after

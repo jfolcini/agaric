@@ -1,5 +1,5 @@
 /**
- * What a key costs in the *Edit as Markdown* buffer (#5691 G3) at page mode's
+ * What a key costs in the *Edit as Markdown* buffer at page mode's
  * block cap (`PAGE_MODE_BLOCK_CAP`). The Document dialect is read whole
  * (`parseDocument`) wherever a block is looked up, so the outline keys read
  * the buffer once for all the lines a selection touches, never once a line.

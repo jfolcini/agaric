@@ -1,4 +1,4 @@
-// Split from the page-blocks.test.ts monolith (#2929). Concern: sibling
+// Split from the page-blocks.test.ts monolith. Concern: sibling
 // reorder, moveUp/moveDown, DnD slot-safety invariants, and moveBlocks.
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from 'sonner'
@@ -23,7 +23,7 @@ const mockedInvoke = vi.mocked(invoke)
 
 const TEST_SPACE_ID = 'SPACE_TEST'
 
-// #1258 — `load_page_subtree` now returns `{ blocks, truncated, total }`
+// `load_page_subtree` now returns `{ blocks, truncated, total }`
 // (the `PageSubtree` wrapper) instead of a bare `BlockRow[]`. `load()` reads
 // `.blocks` and surfaces `.truncated`/`.total`. This helper wraps a row array
 // in the un-truncated shape so the many `load()` mocks below keep their
@@ -33,7 +33,7 @@ function subtreeResp(blocks: BlockRow[]): CommandReturns['load_page_subtree'] {
   return { blocks, truncated: false, total: blocks.length }
 }
 
-// #2849 PR2 — `createBelow` now generates the new block's id CLIENT-SIDE (a
+// `createBelow` now generates the new block's id CLIENT-SIDE (a
 // ULID) BEFORE the create IPC, so the row can be spliced in optimistically. Mock
 // the generator deterministically (`CID_1`, `CID_2`, …, reset per test) so tests
 // can address the new block by a stable, predictable id instead of a random
@@ -69,13 +69,13 @@ let mockGlobalBlockState = {
   selectedBlockIds: [] as string[],
 }
 const mockGlobalSetState = vi.fn()
-// #773 — load() clears phantom focus via the store ACTION (setFocused), not
+// Load() clears phantom focus via the store ACTION (setFocused), not
 // raw setState. Mirror the real action's semantics (clearing focus also
 // clears the coupled selection) so state assertions hold after the call.
 const mockSetFocused = vi.fn((blockId: string | null) => {
   mockGlobalBlockState = { focusedBlockId: blockId, selectedBlockIds: [] }
 })
-// #798 — load() prunes remotely-deleted ids from the global selection via the
+// Load() prunes remotely-deleted ids from the global selection via the
 // store ACTION (setSelected). Mirror the real action so post-load assertions
 // can read the pruned selection back off the mock.
 const mockSetSelected = vi.fn((ids: string[]) => {
@@ -107,10 +107,10 @@ describe('PageBlockStore', () => {
     // Every test installs its own persistent implementation, so restore the
     // strict base first — otherwise one test's handlers would serve the next.
     mockedInvoke.mockImplementation(strictInvokeFallback)
-    // #2849 PR2 — reset the client-ULID counter so each test's first
+    // Reset the client-ULID counter so each test's first
     // `createBelow` mints `CID_1` deterministically.
     resetClientIds()
-    // #2850 — the prefetch map is a module-level singleton; reset it so a
+    // The prefetch map is a module-level singleton; reset it so a
     // prefetch parked by one test can never leak into the next.
     _resetPrefetchPageSubtreeForTest()
   })
@@ -316,7 +316,7 @@ describe('PageBlockStore', () => {
       expect(blocks[1]?.position).toBe(5)
     })
 
-    // #2200 — reorder's splice now builds one id→index map over `remaining`
+    // Reorder's splice now builds one id→index map over `remaining`
     // and reuses it across every anchor lookup (the "past the last sibling"
     // branch previously scanned `remaining` twice for the same id — once via
     // `getDragDescendants`, once via `findIndex` — #2041/#2200, mirrors the
@@ -327,7 +327,7 @@ describe('PageBlockStore', () => {
     it("#2200 — reordering past the last sibling lands after that sibling's subtree, preserving identity", async () => {
       // Y starts BEFORE X (slot 0) so moving it past X (slot 1, its own
       // sibling-count-excluding-self length) is a real move, not the
-      // own-slot no-op (#928 f6).
+      // own-slot no-op.
       const blockY = makeBlock({ id: 'Y', position: 0, parent_id: null, depth: 0 })
       const blockX = makeBlock({ id: 'X', position: 1, parent_id: null, depth: 0 })
       const blockX1 = makeBlock({ id: 'X1', position: 0, parent_id: 'X', depth: 1 })
@@ -422,7 +422,7 @@ describe('PageBlockStore', () => {
 
       await store.getState().moveUp('B')
 
-      // #400: target slot is the previous sibling's slot (B is at slot 1 → 0).
+      // Target slot is the previous sibling's slot (B is at slot 1 → 0).
       expect(mockedInvoke).toHaveBeenCalledWith('move_block', {
         blockId: 'B',
         newParentId: null,
@@ -530,7 +530,7 @@ describe('PageBlockStore', () => {
 
       stubInvoke(mockedInvoke, { move_block: () => Promise.reject(new Error('move failed')) })
 
-      // R6 (#405): move actions now resolve `false` on a caught backend error.
+      // R6: move actions now resolve `false` on a caught backend error.
       await expect(store.getState().moveUp('B')).resolves.toBe(false)
       expect(store.getState().blocks).toHaveLength(2)
     })
@@ -588,7 +588,7 @@ describe('PageBlockStore', () => {
 
       await store.getState().moveDown('A')
 
-      // #400: A is at slot 0; once it vacates, B slides to slot 0, so landing
+      // A is at slot 0; once it vacates, B slides to slot 0, so landing
       // AFTER B is slot 1.
       expect(mockedInvoke).toHaveBeenCalledWith('move_block', {
         blockId: 'A',
@@ -693,7 +693,7 @@ describe('PageBlockStore', () => {
 
       stubInvoke(mockedInvoke, { move_block: () => Promise.reject(new Error('move failed')) })
 
-      // R6 (#405): move actions now resolve `false` on a caught backend error.
+      // R6: move actions now resolve `false` on a caught backend error.
       await expect(store.getState().moveDown('A')).resolves.toBe(false)
       expect(store.getState().blocks).toHaveLength(2)
     })
@@ -804,7 +804,7 @@ describe('PageBlockStore', () => {
     function reloaded() {
       return mockedInvoke.mock.calls.some(([cmd]) => cmd === 'load_page_subtree')
     }
-    /** One op ref per moved root, as the backend mints them (#5140). */
+    /** One op ref per moved root, as the backend mints them. */
     function batchRefs(ids: string[]): OpRef[] {
       return ids.map((_, i) => ({ device_id: 'dev1', seq: i + 1 }))
     }
@@ -842,7 +842,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks.map((b) => b.id)).toEqual(['C', 'D', 'A', 'B'])
       // blocksById stays in lockstep with the flat array.
       expect([...store.getState().blocksById.keys()].toSorted()).toEqual(['A', 'B', 'C', 'D'])
-      // #5140 — the batch response's refs seed the undo entry.
+      // The batch response's refs seed the undo entry.
       expect(mockOnNewAction).toHaveBeenCalledWith('PAGE_1', batchRefs(['A', 'B']))
     })
 
@@ -1125,15 +1125,15 @@ describe('PageBlockStore', () => {
     // the splice), with the mutants the tests below DO kill included as
     // controls — all five were detected, so a zero was meaningful. That sweep
     // was "a canary compiled into the source and then reverted" — never
-    // committed, so it could not be re-run (#3804).
+    // committed, so it could not be re-run.
     //
-    // UNREPRODUCED (#4223): the 3,068/722 figures above are from that
+    // UNREPRODUCED: the 3,068/722 figures above are from that
     // uncommitted sweep — a future reader cannot re-derive them. Superseded
     // below by the committed, re-runnable harness for the one claim that is
     // still live code; treat this paragraph's numbers as historical color,
     // not standing evidence.
     //
-    // #3804 — #3799 (same PR as this comment's own line-number correction,
+    // #3799 (same PR as this comment's own line-number correction,
     // #3887) deleted THREE of the four equivalence entries this ledger used
     // to carry outright: the `byId.has` pre-check and the vacated-source
     // dense-renumber loop were removed as subsumed/redundant, and the dead
@@ -1158,7 +1158,7 @@ describe('PageBlockStore', () => {
     //     6,488 / 21,120 generated inputs (restricted sweep) — strong
     //     confirmation the harness has power, not just a report of zero.
     //
-    // RETIRED (#3804, code deleted by #3799/#3887 — nothing left to be
+    // RETIRED (code deleted by #3799/#3887 — nothing left to be
     // equivalent about):
     //   - the `byId.has` pre-check (previously 101:32 BlockStatement / 102:9
     //     ConditionalExpression): replaced outright by the `wouldCreateMoveCycle`
@@ -1174,7 +1174,7 @@ describe('PageBlockStore', () => {
     //     `b.position ?? null` -> `b.position && null`, reported NoCoverage):
     //     the `posOf.has(b.id) ? … : (b.position ?? null)` ternary itself is
     //     gone — `page-blocks-move.ts` now just reads `posOf.get(b.id) ?? null`
-    //     unconditionally (Finding 3, #3799), exactly the outcome this
+    //     unconditionally (Finding 3), exactly the outcome this
     //     equivalence note predicted (the arm was dead code) made literal.
     //
     // SURVIVING equivalence claims:
@@ -1196,7 +1196,7 @@ describe('PageBlockStore', () => {
     //     is allowed to use `rootParentId: null`, 0 when restricted to the
     //     shapes the factory can actually produce. Killing it would require a
     //     test that observes Stryker's own placeholder, which is not a
-    //     contract worth pinning. UNREPRODUCED (#4223): the 526/0 pair above
+    //     contract worth pinning. UNREPRODUCED: the 526/0 pair above
     //     is from the same uncommitted sweep as this ledger's other original
     //     figures — superseded by the re-measurement immediately below, which
     //     IS reproducible.
@@ -1214,7 +1214,7 @@ describe('PageBlockStore', () => {
     //     test still green — so a mismatch on re-run means the sweep moved,
     //     not that the equivalence broke.
 
-    // #3759 — the OTHER half of the backend-echo guard. The parent-echo loop
+    // The OTHER half of the backend-echo guard. The parent-echo loop
     // above only inspects the responses that came back; a SHORT response means
     // the backend did not move every root we asked for, and the local
     // remove-then-splice replay (which lands all of `orderedIds` unconditionally)
@@ -1250,7 +1250,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks.map((b) => b.id)).toEqual(['B', 'C', 'A'])
     })
 
-    // #3759 — every other splice test lands the run at (or past) the tail, where
+    // Every other splice test lands the run at (or past) the tail, where
     // the head slice happens to BE the whole base. This one lands it strictly
     // inside the base run so head and tail slices are both non-empty.
     it('splices the run at a MID-LIST base slot and re-densifies the whole destination group', async () => {
@@ -1277,7 +1277,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks.map((b) => b.position)).toEqual([1, 2, 3, 4])
     })
 
-    // #3759 — the vacated source group is renumbered from 1, matching the
+    // The vacated source group is renumbered from 1, matching the
     // backend's 1-based dense ranks. An off-by-one here is invisible in the
     // rendered ORDER (a uniform shift preserves the sort) but leaves the group
     // holding 0/-1 ranks that no backend reprojection can produce.
@@ -1307,7 +1307,7 @@ describe('PageBlockStore', () => {
       })
     })
 
-    // #3759 — the row-reuse guard is per-FIELD: a block whose dense rank happens
+    // The row-reuse guard is per-FIELD: a block whose dense rank happens
     // to be unchanged still needs a new row when its PARENT changed. Reusing the
     // old row on a rank match alone silently drops the reparent.
     it('re-parents a block whose new dense rank EQUALS its stored position', async () => {
@@ -1331,7 +1331,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocksById.get('X')?.depth).toBe(1)
     })
 
-    // #3759/#3799 — `moveBlocks` now has a `wouldCreateMoveCycle` guard that
+    // `moveBlocks` now has a `wouldCreateMoveCycle` guard that
     // rejects a cyclic request up front, so this reload is no longer the only
     // thing standing between such a request and a lost subtree. The two are
     // outcome-equivalent (a moved id whose new parent is its own descendant is
@@ -1366,7 +1366,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks.map((b) => b.id)).toEqual(['A', 'A1', 'B'])
     })
 
-    // #3759 — `wouldCreateMoveCycle` rejects UP FRONT and logs a warning
+    // `wouldCreateMoveCycle` rejects UP FRONT and logs a warning
     // BEFORE returning null; the presence check below it (previous test)
     // reaches the SAME null/reload outcome for a DIFFERENT reason and never
     // logs. Asserting the exact warning call is the only way to prove the
@@ -1408,7 +1408,7 @@ describe('PageBlockStore', () => {
       }
     })
 
-    // #3759 — the presence check is the SOLE catch-all for a moved id that no
+    // The presence check is the SOLE catch-all for a moved id that no
     // longer exists in local `blocks` AT ALL by commit time — as opposed to a
     // CYCLE (caught by `wouldCreateMoveCycle` above, which never fires here:
     // 'C' is absent, not a self/descendant match). Documented directly in
@@ -1491,7 +1491,7 @@ describe('PageBlockStore', () => {
       expect(batchCall()?.blockIds).toEqual(['A', 'A1'])
     })
 
-    // #3320 — `reconcileBatchMove` densely renumbers only the destination and
+    // `reconcileBatchMove` densely renumbers only the destination and
     // vacated-source sibling groups; every OTHER group falls through with its
     // stale, possibly duplicated/out-of-order `position` integers untouched,
     // and `buildFlatTree`'s position-only sibling sort then re-derives that
@@ -1592,10 +1592,10 @@ describe('PageBlockStore', () => {
   })
 })
 
-// #4223 — the direct `wouldCreateMoveCycle` unit coverage that used to live
+// The direct `wouldCreateMoveCycle` unit coverage that used to live
 // here (four cases: null parent, unrelated parent, self-parent, multi-root
 // descendant) duplicated `src/stores/__tests__/page-blocks-move.test.ts`'s
-// `wouldCreateMoveCycle (#3799)` describe once #4215 wired that file into
+// `wouldCreateMoveCycle` describe once #4215 wired that file into
 // `stryker.modules.mjs`'s `page-blocks-move` scoping entry — the scoped
 // mutation run can see both files now, so the second copy bought no
 // additional kills. Removed; its one non-duplicate artifact (the

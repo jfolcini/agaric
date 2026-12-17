@@ -70,7 +70,7 @@ const noopBoot = vi.fn(async () => {})
 const navigateToPageSpy = vi.fn()
 
 /**
- * #3308 — a stateful fake of the sample-pages IPC surface.
+ * A stateful fake of the sample-pages IPC surface.
  *
  * `createSamplePages` is idempotent now: it asks `resolve_page_title` for
  * each sample title first, reuses a page whose title already
@@ -94,7 +94,7 @@ function installSampleIpcMock(opts: { failCreateBlockCall?: number } = {}): {
   mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
     if (cmd === 'resolve_page_title') {
       const title = (args as { title: string }).title
-      // Under the key the backend resolves a title by (#6278).
+      // Under the key the backend resolves a title by.
       const page = pages.find((p) => nameKey(p.content) === nameKey(title))
       return { title: page?.content ?? title, page_id: page?.id ?? null }
     }
@@ -175,7 +175,7 @@ beforeEach(() => {
     availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
     isReady: true,
   })
-  // #3308 — the success path navigates to the Getting Started page. Stub
+  // The success path navigates to the Getting Started page. Stub
   // the store action so the assertion is direct and the real cross-store
   // navigation cascade stays out of these component tests.
   useTabsStore.setState({ navigateToPage: navigateToPageSpy })
@@ -191,7 +191,7 @@ describe('WelcomeModal', () => {
     ).toBeInTheDocument()
   })
 
-  // #7040 — the brand, then the two primaries, then the secondary actions, then the tips.
+  // The brand, then the two primaries, then the secondary actions, then the tips.
   it('opens on the logo and title, then the primaries, the secondary actions and the tips', () => {
     render(<WelcomeModal />)
 
@@ -430,7 +430,7 @@ describe('WelcomeModal', () => {
     await user.click(screen.getByRole('button', { name: 'Create sample pages' }))
 
     await waitFor(() => {
-      // #3308 — the message is unchanged; it now rides with a Retry action
+      // The message is unchanged; it now rides with a Retry action
       // (asserted in detail by the dedicated regression below).
       expect(mockedToastError).toHaveBeenCalledWith(
         i18n.t('welcome.samplePagesFailed'),
@@ -506,7 +506,7 @@ describe('WelcomeModal', () => {
       ).toHaveLength(1)
     })
 
-    // #6278 — a page titled in another case is the same name, and the create
+    // A page titled in another case is the same name, and the create
     // would resolve to it, so it is reused as an exact title is.
     it('reuses a page whose title is another spelling of a sample title', async () => {
       const user = userEvent.setup()
@@ -523,7 +523,7 @@ describe('WelcomeModal', () => {
       expect(createdPageTitles()).toEqual([i18n.t('welcome.sampleQuickTipsTitle')])
     })
 
-    // #4338 — `ensureSamplePage` is a module-level function with no hook
+    // `ensureSamplePage` is a module-level function with no hook
     // context, so the bus is its only route to a picker cache. Usually there
     // is none to update (first boot), but Settings → "Show the welcome tour
     // again" re-runs this flow mid-session with `BlockTree`s mounted.
@@ -797,7 +797,7 @@ describe('WelcomeModal', () => {
   // accessible under both code paths.
   // ----------------------------------------------------------------------
 
-  // #6520 — the two things a newcomer came for: bringing notes in and pairing.
+  // The two things a newcomer came for: bringing notes in and pairing.
   describe('import and pairing actions', () => {
     it.each([
       ['Import notes', 'data'],

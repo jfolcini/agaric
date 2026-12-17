@@ -1,4 +1,4 @@
-/** The pure halves of replace across pages (#6608): the text to find and its candidate search. */
+/** The pure halves of replace across pages: the text to find and its candidate search. */
 import { describe, expect, it } from 'vitest'
 
 import { candidateQuery, findTextOf } from '@/components/SearchPanel/useSearchReplace'

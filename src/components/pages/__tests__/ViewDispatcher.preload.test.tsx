@@ -1,5 +1,5 @@
 /**
- * #5444 — `ViewDispatcher` preloads every view chunk at idle, and a preloaded
+ * `ViewDispatcher` preloads every view chunk at idle, and a preloaded
  * view renders on its first visit without the Suspense fallback.
  *
  * Its own file because the lazy views are module singletons: once any test

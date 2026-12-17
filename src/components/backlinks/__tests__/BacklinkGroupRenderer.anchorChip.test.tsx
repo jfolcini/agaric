@@ -1,5 +1,5 @@
 /**
- * #4551 — the anchor highlight on a linked-reference row.
+ * The anchor highlight on a linked-reference row.
  *
  * A backlink row is a whole block, and a block routinely links several
  * targets. Exactly one of them is the reason the row is in THIS list: the

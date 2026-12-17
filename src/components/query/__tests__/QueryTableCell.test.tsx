@@ -1,5 +1,5 @@
 /**
- * A query table's cells edit their block (#6743), against the mock backend's
+ * A query table's cells edit their block, against the mock backend's
  * seed: "Weekly standup notes" holds context=@office and project=alpha, and
  * "Design review feedback" context=@remote and project=beta. `project` is a
  * select of alpha, beta and gamma; `context` is text.
@@ -193,7 +193,7 @@ describe('a query table cell against the mock backend', () => {
     )
   })
 
-  // #6741 — a key that holds several values: the cell shows the items and edits
+  // A key that holds several values: the cell shows the items and edits
   // them with the list editor, which writes the whole list, never one scalar.
   async function holdList(key: string, valueType: string | null, items: string[]): Promise<void> {
     if (valueType !== null) {

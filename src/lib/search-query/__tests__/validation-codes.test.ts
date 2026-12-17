@@ -1,5 +1,5 @@
 /**
- * #1061 / #2251 — pin the shared validation sub-kind contract.
+ * Pin the shared validation sub-kind contract.
  *
  * Since #2251 the primary cross-language pin is **by construction**: the
  * `ValidationCode` const object is `satisfies`-checked against the
@@ -11,7 +11,7 @@
  * that the frontend-side validators still route their **display copy**
  * through the shared constants rather than raw literals.
  *
- * #3686 — "by construction" was true of the TYPE side only. The runtime pin
+ * "by construction" was true of the TYPE side only. The runtime pin
  * was a hand-written literal compared against a hand-written const object, so
  * a variant added on the Rust side and absent from BOTH left every assertion
  * in this file green; the contract held only for whoever ran `tsc`. The first
@@ -33,7 +33,7 @@ import { prefixed, ValidationCode } from '@/lib/search-query/validation-codes'
 const BINDINGS_PATH = path.resolve(import.meta.dirname, '..', '..', 'bindings.ts')
 
 /**
- * #3686 — read the variant set straight out of the specta-generated
+ * Read the variant set straight out of the specta-generated
  * `ValidationCode` union in `bindings.ts`.
  *
  * The union is a TYPE, so it evaporates at runtime and vitest cannot enumerate

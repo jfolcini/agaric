@@ -1,12 +1,12 @@
 /**
- * #763 / #4669 — the mock half of the conformance replay, as a module instead
+ * The mock half of the conformance replay, as a module instead
  * of private helpers inside `conformance.test.ts`.
  *
  * Two drivers share this ONE replay path:
  *
  *   * `conformance.test.ts` replays every committed `conformance/fixtures/*.json`
  *     and asserts the snapshot equals the backend-authored `expected`.
- *   * `conformance-fuzz-bridge.ts` (#4669) answers the Rust differential-fuzz
+ *   * `conformance-fuzz-bridge.ts` answers the Rust differential-fuzz
  *     lane, which generates an op chain, renders it as a fixture, replays it
  *     against the REAL backend, and asks this module for the mock's snapshot of
  *     the same chain.
@@ -68,48 +68,48 @@ export interface Fixture {
     properties: Array<Record<string, unknown>>
     tags: Array<Record<string, unknown>>
     /**
-     * #3830 — the property-definition registry, when the fixture pins it. A
+     * The property-definition registry, when the fixture pins it. A
      * fixture that declares it declares the WHOLE set of user rows: the Rust
      * twin clears the migrations' seeded rows first, because this map starts
      * empty (`clearMock`) and the two stacks must begin in the same state. The
-     * built-ins (#5841) are constants on both stacks.
+     * built-ins are constants on both stacks.
      */
     property_defs?: Array<Record<string, unknown>>
     /**
-     * #3830 — attachment metadata rows, when the fixture pins the attachment
+     * Attachment metadata rows, when the fixture pins the attachment
      * readers. Copied verbatim into the mock's `attachments` map; the Rust
      * twin inserts the same columns into the `attachments` table. The bytes
      * and the blob store are not seeded on either stack.
      */
     attachments?: Array<Record<string, unknown>>
     /**
-     * #3830 — link metadata cache rows, when the fixture pins
+     * Link metadata cache rows, when the fixture pins
      * `get_link_metadata`. Copied verbatim into the mock's `linkMetadata` map;
      * the Rust twin inserts the same columns into the `link_metadata` table.
      */
     link_metadata?: Array<Record<string, unknown>>
     /**
-     * #3830 — device-local `app_settings` rows, when the fixture pins
+     * Device-local `app_settings` rows, when the fixture pins
      * `get_reminder_settings`. Copied verbatim into the mock's `appSettings`
      * map; the Rust twin inserts the same `(key, value)` pairs into the
      * `app_settings` table.
      */
     app_settings?: Array<Record<string, unknown>>
     /**
-     * #3830 — peer registry rows, when the fixture pins `list_peer_refs`.
+     * Peer registry rows, when the fixture pins `list_peer_refs`.
      * Copied verbatim into the mock's `peerRefs` map; the Rust twin inserts
      * the same thirteen columns into the `peer_refs` table.
      */
     peer_refs?: Array<Record<string, unknown>>
     /**
-     * #3830 — page-alias rows, when the fixture pins the three alias readers.
+     * Page-alias rows, when the fixture pins the three alias readers.
      * `page_id` is a seed label; each `alias` is appended, in fixture order,
      * to that page's list in the mock's `pageAliases` map; the Rust twin
      * inserts the same `(page_id, alias)` pairs into the `page_aliases` table.
      */
     page_aliases?: Array<{ page_id: string; alias: string }>
     /**
-     * #5667 — MCP agent rows, copied verbatim into the mock's `mcpAgents`
+     * MCP agent rows, copied verbatim into the mock's `mcpAgents`
      * map; the Rust twin inserts the same columns into `mcp_agents`. A seeded
      * id is how `revoke_mcp_agent` names the same agent on both stacks.
      */
@@ -191,7 +191,7 @@ function loadSeedProperty(p: Record<string, unknown>): void {
     value_ref: v['value_ref'] == null ? null : seedLabelToId(v['value_ref'] as string),
     value_bool: v['value_bool'] == null ? null : (v['value_bool'] as boolean) ? 1 : 0,
   })
-  // #5057 — a seeded PROPERTY is not a raw insert on the backend: its seed
+  // A seeded PROPERTY is not a raw insert on the backend: its seed
   // loader calls `set_property_inner`, the real command, which appends an op.
   // Seeded BLOCKS are inserted raw and append nothing, which is why the two
   // halves of this loader differ. Without this the mock starts every fixture
@@ -200,7 +200,7 @@ function loadSeedProperty(p: Record<string, unknown>): void {
   pushOp('set_property', { block_id: blockId, key, from_value: null })
 }
 
-/** The harness space's definitions (#5841), as the Rust seed declares them. */
+/** The harness space's definitions, as the Rust seed declares them. */
 function loadSeedPropertyDef(d: Record<string, unknown>): void {
   spacePropertyDefs(CONFORMANCE_SPACE_ID).set(d['key'] as string, {
     key: d['key'],
@@ -248,7 +248,7 @@ export function loadSeed(fixture: Fixture): void {
   for (const b of fixture.seed.blocks) {
     loadSeedBlock(b)
   }
-  // #1775: `makeBlock` stamps a non-page block's `page_id` with its IMMEDIATE
+  // `makeBlock` stamps a non-page block's `page_id` with its IMMEDIATE
   // parent, but the backend's `page_id` is the ROOT page of the parent chain.
   // Resolve every seeded block's `page_id` to its root page so nested-subtree
   // fixtures match the backend-authored snapshot (the move handler already does
@@ -302,7 +302,7 @@ export function loadSeed(fixture: Fixture): void {
 /**
  * Resolve one id-shaped op arg.
  *
- * `Sn` (and any label under 26 chars) expands to the seed id. `Cn` (#4669) is
+ * `Sn` (and any label under 26 chars) expands to the seed id. `Cn` is
  * the id of the **n-th block the ops created so far**, 1-based, read from the
  * op log — the only way a fixture can name a block that did not exist when it
  * was authored, because BOTH runners mint their own ULID for a `create_block`
@@ -333,8 +333,8 @@ function resolveOpArgId(label: string, createdIds: readonly string[]): string {
 const CONTENT_LABEL = /\[\[([CS]\d{1,6})\]\]|\(\(([CS]\d{1,6})\)\)|#\[([CS]\d{1,6})\]/g
 
 /**
- * Resolve the labels inside the link tokens of a `content` or `toText` arg
- * (#6054), so a fixture's text can link, reference or tag-reference a block an
+ * Resolve the labels inside the link tokens of a `content` or `toText` arg,
+ * so a fixture's text can link, reference or tag-reference a block an
  * earlier op created: `see [[C3]]` reaches the command as `see [[<id of C3>]]`.
  *
  * The grammar is the three token forms the backend scans (`[[id]]`, `((id))`,
@@ -383,7 +383,7 @@ function opRefsInOpOrder(): Array<{ device_id: string; seq: number }> {
 /**
  * Resolve an `On` fixture op arg into the op-log coordinate it names.
  *
- * `On` (#5057) is the **n-th op the fixture has appended so far**, 1-based —
+ * `On` is the **n-th op the fixture has appended so far**, 1-based —
  * the `OpRef` analogue of `Cn`, and for the same reason. An `OpRef` is
  * `(device_id, seq)` and the two runners' device ids differ, so a fixture
  * cannot spell one literally.
@@ -432,7 +432,7 @@ function expandTaggedWrite(
 }
 
 /**
- * #6531 — `split_block` and `merge_blocks` take one `request` object, whose
+ * `split_block` and `merge_blocks` take one `request` object, whose
  * block ids are labels.
  */
 function expandSplitMergeRequest(
@@ -463,7 +463,7 @@ export function expandOpArgs(
   createdIds: readonly string[] = [],
 ): Record<string, unknown> {
   const out = { ...args }
-  // #5057 — `spaceId` joined the list with the spaces cluster. The Rust runner
+  // `spaceId` joined the list with the spaces cluster. The Rust runner
   // expands it (`arg_label_id("spaceId")`), so leaving it out here handed the
   // mock a raw `C1`: the page was still created, under a space id nothing
   // matched, and only its sibling RANK gave the mismatch away.
@@ -484,7 +484,7 @@ export function expandOpArgs(
   // `$SPACE` names the harness space, as inside a `scope` below. Mirror of the
   // Rust runner's `arg_label_id`.
   if (args['spaceId'] === '$SPACE') out['spaceId'] = CONFORMANCE_SPACE_ID
-  // #5236 — `create_block` takes its space as the wire's `scope` object; the
+  // `create_block` takes its space as the wire's `scope` object; the
   // `space_id` inside is a label like `spaceId`, or `$SPACE` for the harness
   // space.
   const scope = out['scope']
@@ -501,11 +501,11 @@ export function expandOpArgs(
   if (isPlainObject(out['request'])) {
     out['request'] = expandSplitMergeRequest(out['request'], createdIds)
   }
-  // #5057 — a batch command takes the SAME labels as a list, so each entry
+  // A batch command takes the SAME labels as a list, so each entry
   // expands exactly as the scalar keys above do. Without it the mock is
   // handed raw labels, matches no block, and every batch op silently
   // degenerates into a no-op that still "passes" its own guards.
-  // #5057 — `create_blocks_batch` carries its labels inside a list of SPECS
+  // `create_blocks_batch` carries its labels inside a list of SPECS
   // rather than a list of ids, so `parentId` and `blockId` there expand exactly
   // as the scalar keys of the same names do.
   if (Array.isArray(out['specs'])) {
@@ -538,7 +538,7 @@ export function expandOpArgs(
   if (typeof out['attachmentId'] === 'string') {
     out['attachmentId'] = resolveAttachmentLabel(out['attachmentId'])
   }
-  // #5057 — an `OpRef` arg is an `On` label, never a literal.
+  // An `OpRef` arg is an `On` label, never a literal.
   if (typeof out['opRef'] === 'string') out['opRef'] = resolveOpRefLabel(out['opRef'])
   // The list form, mirroring `blockIds`.
   if (Array.isArray(out['ops'])) {
@@ -584,7 +584,7 @@ export function canonicalOrder(fixture: Fixture): string[] {
 }
 
 /**
- * Replay `fixture.ops` against the loaded mock. A `via: "command"` op (#4670)
+ * Replay `fixture.ops` against the loaded mock. A `via: "command"` op
  * is recorded — raw ids, relabelled by the caller — and its declared refusal
  * is caught there rather than crashing the replay; a
  * {@link COMMANDS_BACKEND_ONLY} op is skipped; every other op dispatches as

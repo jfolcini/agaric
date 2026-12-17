@@ -14,7 +14,7 @@ const STORAGE_KEY = 'agaric:recent-pages'
 
 describe('useRecentPagesStore', () => {
   beforeEach(() => {
-    // Phase 3 — clear both the flat MRU and the per-space slices so
+    // clear both the flat MRU and the per-space slices so
     // a prior test's per-space write doesn't leak into the active view via
     // the selector fall-back path. #1149 — also reset `rawKeysMerged` so the
     // raw-key migration's one-time guard starts fresh each test.
@@ -120,7 +120,7 @@ describe('useRecentPagesStore', () => {
     /**
      * Bookmarks used to be a `pinned` flag on these rows; the rescue puts them
      * in the old `starred-pages` list, which the boot migration moves onto
-     * the pages (#6544). The coercion drops the flag, so rehydrate
+     * the pages. The coercion drops the flag, so rehydrate
      * has to rescue it first or upgrading silently loses every bookmark made
      * from the command palette — on any device this has not run on yet.
      */
@@ -241,7 +241,7 @@ describe('useRecentPagesStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // Phase 3 — per-space MRU partitioning
+  // per-space MRU partitioning
   // ---------------------------------------------------------------------------
   describe(' per-space MRU', () => {
     beforeEach(() => {
@@ -456,7 +456,7 @@ describe('useRecentPagesStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // #1149 — consolidated pinning + removal + addRecentPage (folded in from the
+  // Consolidated pinning + removal + addRecentPage (folded in from the
   // removed `lib/recent-pages.ts`).
   // ---------------------------------------------------------------------------
   describe('#1149 addRecentPage', () => {
@@ -614,7 +614,7 @@ describe('useRecentPagesStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // #1149 — one-time migration of the raw `recent_pages:<spaceId>` keys
+  // One-time migration of the raw `recent_pages:<spaceId>` keys
   // written by the removed `lib/recent-pages.ts`.
   // ---------------------------------------------------------------------------
   describe('#1149 raw-key migration', () => {
@@ -703,7 +703,7 @@ describe('useRecentPagesStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // CR-PERSIST (#1578) — coerce malformed persisted blobs on rehydrate. The
+  // CR-PERSIST — coerce malformed persisted blobs on rehydrate. The
   // store's `persist` config wires `coercePersistedRecentPages` into BOTH
   // `migrate` (version-mismatched blobs) and `merge` (same-version blobs), so
   // a corrupt/hand-edited `agaric:recent-pages` payload can't flow unvalidated

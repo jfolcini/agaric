@@ -1,5 +1,5 @@
 /**
- * sceneFrom (#7214): which blocks of a canvas page are cards, where each is drawn, the grid a
+ * sceneFrom: which blocks of a canvas page are cards, where each is drawn, the grid a
  * card without a valid `canvas_rect` waits in, each card's shape and colour, and its connectors;
  * which connectors are drawn.
  */

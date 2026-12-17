@@ -115,7 +115,7 @@ describe('keyboard-config', () => {
     expect(getCustomOverrides()).toEqual({})
   })
 
-  // #3881 — the previous reader was `JSON.parse(raw) as Record<string,
+  // The previous reader was `JSON.parse(raw) as Record<string,
   // string>`, a bare type assertion. A non-string `keys` value would flow
   // straight into `normalizeBinding`/`s.keys.split(' / ')` elsewhere in this
   // module. Pin the actual drop, not just "no crash".
@@ -818,7 +818,7 @@ describe('keyboard-config', () => {
       expect(s?.keys).toBe('Ctrl + Shift + P')
     })
 
-    // #2679 — heading1-6 used to default to Ctrl+1-Ctrl+6, colliding with
+    // Heading1-6 used to default to Ctrl+1-Ctrl+6, colliding with
     // switchSpace1-switchSpace6 (see below); moved to Ctrl+Alt+1-Ctrl+Alt+6
     // so a block-focused Ctrl+1 no longer silently mutates the block.
     it('heading1-6 default to Ctrl + Alt + 1 through Ctrl + Alt + 6', () => {
@@ -1035,7 +1035,7 @@ describe('keyboard-config', () => {
       }
     })
 
-    // #2679 — the bare Ctrl+1 chord (no Alt) used to also match heading1,
+    // The bare Ctrl+1 chord (no Alt) used to also match heading1,
     // colliding with switchSpace1; it must no longer match now that
     // heading1 lives on Ctrl+Alt+1.
     it('does not match the bare Ctrl+1 (no Alt) for heading1', () => {
@@ -1143,7 +1143,7 @@ describe('keyboard-config', () => {
     })
 
     it('strikethrough defaults to Ctrl + Shift + S (#211)', () => {
-      // #211: rebound from the low-mnemonic `Ctrl+Shift+X` to
+      // Rebound from the low-mnemonic `Ctrl+Shift+X` to
       // `Ctrl+Shift+S`.
       const s = DEFAULT_SHORTCUTS.find((sc) => sc.id === 'strikethrough')
       expect(s?.keys).toBe('Ctrl + Shift + S')
@@ -1248,7 +1248,7 @@ describe('keyboard-config', () => {
     })
   })
 
-  // #789 item 2 — `tipTapShortcutMap` expands ` / ` alternatives into one
+  // `tipTapShortcutMap` expands ` / ` alternatives into one
   // TipTap keymap entry per alternative. Before this, a rebinding with
   // alternatives was fed straight into `configKeyToTipTap` as a single
   // computed object key, producing a malformed token TipTap never fires.
@@ -1994,7 +1994,7 @@ describe('keyboard-config', () => {
       expect(matchesShortcutBinding(ev('?', { shiftKey: true }), 'showShortcuts')).toBe(false)
     })
 
-    // #789 item 1 — AltGr layouts present as Ctrl+Alt together. On several
+    // AltGr layouts present as Ctrl+Alt together. On several
     // non-US layouts `?` is only reachable via AltGr, so the event arrives
     // with ctrlKey && altKey set even though the user pressed no chord. The
     // matcher must treat that pair as a layout shift for unmodified symbol
@@ -2146,7 +2146,7 @@ describe('keyboard-config', () => {
       expect(matchesShortcutBinding(ev('Enter'), 'histRevertSelected')).toBe(false)
     })
 
-    // ── Graph zoom (#1172) — plain symbol/digit keys, no modifier ──────────
+    // ── Graph zoom — plain symbol/digit keys, no modifier ──────────
     // `graphZoomIn = '+ / =', graphZoomOut = '-', graphZoomReset = '0'`. These
     // are the catalog bindings the keyboard zoom handler resolves; the matcher
     // must accept both `+` and `=` for zoom-in (the `/` alternative) and treat
@@ -2169,7 +2169,7 @@ describe('keyboard-config', () => {
       expect(matchesShortcutBinding(ev('+'), 'graphZoomOut')).toBe(false)
     })
 
-    // ── Priority chords (#1172) — Ctrl+Shift+1..3 ─────────────────────────
+    // ── Priority chords — Ctrl+Shift+1..3 ─────────────────────────
     it.each([
       ['priority1', '1'],
       ['priority2', '2'],
@@ -2182,7 +2182,7 @@ describe('keyboard-config', () => {
       expect(matchesShortcutBinding(ev(digit), id)).toBe(false)
     })
 
-    // ── switchSpace1..9 (#1172) — parametrize all nine, only Alt+N fires ──
+    // ── switchSpace1..9 — parametrize all nine, only Alt+N fires ──
     it.each([1, 2, 3, 4, 5, 6, 7, 8, 9] as const)(
       'switchSpace%i resolves from Alt+N but not Ctrl+N or the bare digit',
       (n) => {
@@ -2256,7 +2256,7 @@ describe('keyboard-config', () => {
       ).toBe(false)
     })
 
-    // ── heading1..6 (#1172, moved off Ctrl+N by #2679) ────────────────────
+    // ── heading1..6 (moved off Ctrl+N by #2679) ────────────────────
     it.each([1, 2, 3, 4, 5, 6] as const)(
       'heading%i resolves from Ctrl+Alt+%i but not the bare digit / Shift chord',
       (n) => {
@@ -2265,12 +2265,12 @@ describe('keyboard-config', () => {
         expect(matchesShortcutBinding(ev(digit, { ctrlKey: true, altKey: true }), id)).toBe(true)
         expect(matchesShortcutBinding(ev(digit), id)).toBe(false)
         expect(matchesShortcutBinding(ev(digit, { ctrlKey: true, shiftKey: true }), id)).toBe(false)
-        // #2679 — the bare Ctrl+N (no Alt) chord must not resolve heading{n}.
+        // The bare Ctrl+N (no Alt) chord must not resolve heading{n}.
         expect(matchesShortcutBinding(ev(digit, { ctrlKey: true }), id)).toBe(false)
       },
     )
 
-    // ── heading, tab and space digit chords are disjoint (#2679) ──────────
+    // ── heading, tab and space digit chords are disjoint ──────────
     it.each([1, 2, 3, 4, 5, 6] as const)(
       'Ctrl+%i selects a tab only; Ctrl+Alt+N is the heading, Alt+N the space',
       (n) => {
@@ -2296,7 +2296,7 @@ describe('keyboard-config', () => {
       expect(matchesShortcutBinding(ev('k'), 'linkPopover')).toBe(false)
     })
 
-    // ── strikethrough (#1172) — primary chord ──────────────────────────────
+    // ── strikethrough — primary chord ──────────────────────────────
     it('strikethrough: the catalog binding matches S, not the former X chord', () => {
       expect(
         matchesShortcutBinding(ev('s', { ctrlKey: true, shiftKey: true }), 'strikethrough'),

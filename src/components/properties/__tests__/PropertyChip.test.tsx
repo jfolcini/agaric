@@ -34,7 +34,7 @@ describe('PropertyChip', () => {
     expect(chip).toBeInTheDocument()
   })
 
-  // #7040 — a property is outlined, never filled: the fill is a tag's.
+  // A property is outlined, never filled: the fill is a tag's.
   it('is outlined in muted text, with no fill', () => {
     const { container } = render(<PropertyChip propKey="effort" value="1h" />)
 
@@ -43,7 +43,7 @@ describe('PropertyChip', () => {
     expect(chip?.className).not.toMatch(/(^|\s)bg-/)
   })
 
-  // #1678: the wrapper composes the shared Badge primitive's chrome via
+  // The wrapper composes the shared Badge primitive's chrome via
   // badgeVariants() (badge radius + base flex layout) so it stays in the
   // chip family.
   it('composes the shared Badge chrome (badge radius + base layout)', () => {
@@ -60,7 +60,7 @@ describe('PropertyChip', () => {
     expect(chip?.className).toContain('text-block-chip')
   })
 
-  // #1678: PropertyChip overrides the Badge default padding/gap with its own
+  // PropertyChip overrides the Badge default padding/gap with its own
   // tighter tokens (twMerge resolves the conflict so only the override remains).
   it('takes the Badge’s padding and keeps its own tighter gap', () => {
     const { container } = render(<PropertyChip propKey="effort" value="2h" />)
@@ -159,7 +159,7 @@ describe('PropertyChip', () => {
     expect(handleClick).toHaveBeenCalledOnce()
   })
 
-  // #1498: the chip lives outside the contenteditable. With the block's editor
+  // The chip lives outside the contenteditable. With the block's editor
   // focused, an un-prevented mousedown on either inner button blurs the editor
   // first (flush → re-mount) and swallows the click. preventDefault on mousedown
   // keeps the editor focused so the edit flow opens and the caret stays put.
@@ -343,7 +343,7 @@ describe('PropertyChip', () => {
     expect(valueButton.className).toContain('focus-ring-visible')
   })
 
-  // #4710 — a property value that parses as http/https/mailto gets a trailing
+  // A property value that parses as http/https/mailto gets a trailing
   // open-link control. The decision is made on the VALUE: chips carry no
   // property definition, so the declared `url` type is not visible here.
   describe('open-link control', () => {
@@ -421,7 +421,7 @@ describe('PropertyChip', () => {
     })
   })
 
-  // #6206 — a value that doesn't fit its key's definition carries a mark.
+  // A value that doesn't fit its key's definition carries a mark.
   describe('a value that does not fit', () => {
     const MARK = t('property.unfitReview', { key: 'Project', value: 'beta' })
 

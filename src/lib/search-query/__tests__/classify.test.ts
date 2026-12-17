@@ -203,7 +203,7 @@ describe('classify / parse', () => {
     }
   })
 
-  // #4555 — register.ts's parser error strings used to be hardcoded English
+  // Register.ts's parser error strings used to be hardcoded English
   // literals (`'tag: value required'`, `` `unknown ${noun} '${value}'` ``).
   // The English catalog value is byte-equal to the old literal, so a test
   // only checking the rendered English text can't tell "reads the catalog"
@@ -356,7 +356,7 @@ describe('classify / parse', () => {
     expect(ast.filters[1]).toMatchObject({ kind: 'priority', value: 'none' })
   })
 
-  // #2276 — an out-of-vocabulary state/priority must be an invalid chip, not a
+  // An out-of-vocabulary state/priority must be an invalid chip, not a
   // false-valid green one that projects a never-matching value to the wire.
   it('flags an out-of-vocabulary state: value as invalid', () => {
     const tok = parse('state:BOGUS').filters[0]

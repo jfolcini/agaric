@@ -2,7 +2,7 @@
  * Tests for GlobalDateControls component.
  *
  * Validates:
- *  - Renders Today alone on every view but the journal (#6548)
+ *  - Renders Today alone on every view but the journal
  *  - Clicking Today navigates to journal daily view
  *  - Hidden on a touch phone only
  *  - a11y compliance
@@ -67,7 +67,7 @@ describe('GlobalDateControls', () => {
     expect(useJournalStore.getState().mode).toBe('daily')
   })
 
-  // #6548 — Agenda and the calendar used to join Today on an allowlist of
+  // Agenda and the calendar used to join Today on an allowlist of
   // views; every view outside the journal now carries the same one button.
   it.each<View>(['pages', 'search', 'tags', 'query', 'settings', 'history', 'graph', 'trash'])(
     'renders Today alone on the %s view',

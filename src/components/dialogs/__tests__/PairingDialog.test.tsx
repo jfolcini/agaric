@@ -1,7 +1,7 @@
 /**
  * Tests for PairingDialog component.
  *
- * #3463 — the dialog opens directly on the host path (this device's own
+ * The dialog opens directly on the host path (this device's own
  * code); there is no upfront role question. Opening it DOES fire a backend
  * command (`start_pairing`, once) because the host session starts
  * immediately. Switching to the joiner path (via the "Have a code from the
@@ -15,7 +15,7 @@
  *
  * Validates:
  *  - Opening the dialog starts a host session exactly once; role choice is exclusive
- *  - Switching to the joiner path cancels the host session (#3463)
+ *  - Switching to the joiner path cancels the host session
  *  - Only the host path calls startPairing; only the joiner path calls confirmPairing
  *  - Shows QR code / passphrase when the host starts a session
  *  - Shows 4 word input fields on the joiner path
@@ -46,7 +46,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { announce } from '@/lib/announcer'
 import { PAIRING_MUTATION_TIMEOUT_MS, resetPairingMutationQueue } from '@/lib/pairing-mutations'
 
-// The dialog swaps to a bottom Sheet via `useDialogOrSheet` (#2665) when
+// The dialog swaps to a bottom Sheet via `useDialogOrSheet` when
 // `useIsMobile()` is true. Mock the hook so each test can pin the
 // viewport-state boolean.
 vi.mock('@/hooks/useIsMobile', () => ({
@@ -67,7 +67,7 @@ vi.mock('@tauri-apps/api/event', () => ({
   listen: (...args: unknown[]) => mockListen(...args),
 }))
 
-// #4037 — a stand-in scanner whose payload each test sets, so the QR-payload
+// A stand-in scanner whose payload each test sets, so the QR-payload
 // compatibility tests can hand `handleQrScan` an exact byte string. The real
 // component needs a camera; nothing else in this file enters scan mode, so the
 // mock is inert everywhere except the compatibility suite at the end.
@@ -105,11 +105,11 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// #1076: the component now also calls `useSyncStore.getState().setPeers`
+// The component now also calls `useSyncStore.getState().setPeers`
 // to mirror the dialog's local peer list into the shared store. The mock
 // must expose `getState` in addition to the selector-call form. Hoisted
 // so the same state object is reachable from the (also-hoisted) factory.
-// #3495 — `setState` must mirror the real reducer (`src/stores/sync.ts`:
+// `setState` must mirror the real reducer (`src/stores/sync.ts`:
 // `set({ state, error: error ?? null })`), not be a bare no-op. A no-op
 // can't exercise the stale-error-in-the-store regression at all: the
 // component's `call` (PairingDialog.tsx) calls `syncSetState('idle')`
@@ -200,7 +200,7 @@ function mockInvokeByCommand(commands: Record<string, unknown>) {
   })
 }
 
-// #3463 — the dialog opens directly on the host path; there is no upfront
+// The dialog opens directly on the host path; there is no upfront
 // role question left to click past. `selectHostRole` is kept as a no-op so
 // existing call sites don't need touching. `selectJoinerRole` clicks the
 // affordance on the host screen that switches roles — choosing to enter a
@@ -274,7 +274,7 @@ function countInvokes(cmd: string): number {
 }
 
 beforeEach(async () => {
-  // #3715 — drain before clearing the counters, not after.
+  // Drain before clearing the counters, not after.
   //
   // Every test here ends with a live pairing window, so RTL's `cleanup()`
   // unmounts an armed dialog and its cleanup effect dispatches a
@@ -289,7 +289,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   // Default to the desktop path so existing test bodies keep their semantics.
   mockedUseIsMobile.mockReturnValue(false)
-  // #3715 — the mutation queue is a module-level promise tail now, scoped to
+  // The mutation queue is a module-level promise tail now, scoped to
   // the DEVICE because the pending-pairing row it serialises is device-global
   // (see `src/lib/pairing-mutations.ts`). That scope is the fix and it is also
   // a leak between tests: several tests below deliberately leave an IPC
@@ -308,7 +308,7 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #3463 — role split: the dialog's first state, and the constraints that
+  // Role split: the dialog's first state, and the constraints that
   // make "both roles at once" (the original bug) unrepresentable.
   // -----------------------------------------------------------------------
   describe('#3463 role split', () => {
@@ -324,7 +324,7 @@ describe('PairingDialog', () => {
         screen.getByRole('button', { name: /Have a code from the other device\?/i }),
       ).toBeInTheDocument()
 
-      // #3463: unlike the old chooser (zero backend effects on open), the
+      // Unlike the old chooser (zero backend effects on open), the
       // host session now starts immediately — but only once.
       const startPairingCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'start_pairing')
       expect(startPairingCalls).toHaveLength(1)
@@ -360,7 +360,7 @@ describe('PairingDialog', () => {
       expect(screen.queryByLabelText('Passphrase word 1')).not.toBeInTheDocument()
     })
 
-    // #3463: the required regression coverage for this change. Without this,
+    // The required regression coverage for this change. Without this,
     // a device could simultaneously offer its own code (host) and enter
     // another's (joiner) — the exact #3463 shape wearing a different hat.
     // Switching to the joiner path must cancel the host's own session so it
@@ -692,15 +692,15 @@ describe('PairingDialog', () => {
         const loadingEl = document.querySelector('.pairing-loading')
         expect(loadingEl).toBeTruthy()
         expect(loadingEl?.textContent).toContain('Starting pairing...')
-        // #2852 — a shaped LoadingSkeleton placeholder replaces the bare
+        // A shaped LoadingSkeleton placeholder replaces the bare
         // centered spinner; the "starting" label text is preserved.
         expect(loadingEl?.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
         expect(loadingEl?.querySelector('[data-slot="spinner"]')).toBeFalsy()
       })
 
-      // #3810 — drain before the test ends, don't leave `start_pairing`
+      // Drain before the test ends, don't leave `start_pairing`
       // hanging forever. `initHost` arms `backendArmedRef` before dispatching
-      // it (#3628), so RTL's global `afterEach(cleanup())` unmounting this
+      // it, so RTL's global `afterEach(cleanup())` unmounting this
       // still-open dialog queues a `cancel_pairing` BEHIND the still-pending
       // `start_pairing` in the module-level mutation queue
       // (`src/lib/pairing-mutations.ts`). That queued clear is bounded only by
@@ -780,7 +780,7 @@ describe('PairingDialog', () => {
       // `cancel_pairing` really was dispatched, and — because the loop above
       // resolves it — settled, inside this test. (Same assertion the
       // sibling fake-timer test, "a start_pairing that never answers
-      // surfaces the bound through the error banner (#3715)", uses.)
+      // surfaces the bound through the error banner", uses.)
       expect(countInvokes('cancel_pairing')).toBe(1)
     } finally {
       // #3904 (review) — this test's `mockImplementation` above closes over
@@ -1082,7 +1082,7 @@ describe('PairingDialog', () => {
       // Should show "Session expired"
       expect(screen.getByText('Session expired')).toBeInTheDocument()
 
-      // #3463 — the host screen never renders a Pair button (only the
+      // The host screen never renders a Pair button (only the
       // joiner's entry form does, and the joiner has no local countdown to
       // expire — see the "isExpired={false} on the joiner" note in
       // PairingDialog.tsx). The old combined-screen test asserted a
@@ -1139,7 +1139,7 @@ describe('PairingDialog', () => {
     document.body.removeChild(triggerRef.current)
   })
 
-  // #3469 — `confirm_pairing` only arms this device's local proof; it does
+  // `confirm_pairing` only arms this device's local proof; it does
   // NOT validate the passphrase against the peer, so the dialog cannot
   // claim success (or close) the instant it resolves. It must stay open in
   // an honest waiting state until the peer is actually observed. See the
@@ -1166,7 +1166,7 @@ describe('PairingDialog', () => {
     const pairBtn = screen.getByRole('button', { name: /^Pair$/i })
     await user.click(pairBtn)
 
-    // #3469: the dialog enters the waiting state — it does NOT close and
+    // The dialog enters the waiting state — it does NOT close and
     // does NOT toast a success claim it cannot back up.
     expect(await screen.findByTestId('pairing-waiting-state')).toBeInTheDocument()
     expect(screen.queryByLabelText('Passphrase word 1')).not.toBeInTheDocument()
@@ -1199,12 +1199,12 @@ describe('PairingDialog', () => {
         vi.advanceTimersByTime(301_000)
       })
 
-      // #420: Retry button should appear in the expiry section
+      // Retry button should appear in the expiry section
       expect(screen.getByText('Session expired')).toBeInTheDocument()
       const retryBtn = screen.getByRole('button', { name: /Retry/i })
       expect(retryBtn).toBeInTheDocument()
 
-      // #430: Focus should have moved to the Retry button
+      // Focus should have moved to the Retry button
       expect(document.activeElement).toBe(retryBtn)
     } finally {
       vi.useRealTimers()
@@ -1278,7 +1278,7 @@ describe('PairingDialog', () => {
     expect(screen.getByText('peer-abc-123...')).toBeInTheDocument()
   })
 
-  // #3469 — `executePair`'s `call` no longer fetches `list_peer_refs`
+  // `executePair`'s `call` no longer fetches `list_peer_refs`
   // inline (that used to be the immediate post-confirm refresh this test
   // was written against). It now only calls `confirm_pairing`, then hands
   // off to the background poll for the TOFU-pin signal — so a transient
@@ -1307,7 +1307,7 @@ describe('PairingDialog', () => {
       render(<PairingDialog open onOpenChange={vi.fn()} />)
       await enterWaitingStateFake()
 
-      // #3495 — `toBeGreaterThanOrEqual(3)` was vacuous: that condition is
+      // `toBeGreaterThanOrEqual(3)` was vacuous: that condition is
       // already true the instant the waiting state shows (per the comment on
       // `listCallCount <= 3`), so it never forced a later poll tick to
       // actually happen. Capture a baseline here and require the count to
@@ -1325,7 +1325,7 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #3469 — the four resolution paths out of the waiting state: render/
+  // The four resolution paths out of the waiting state: render/
   // announce, success (peer appears in peer_refs), failure (responder
   // rejects the proof), and timeout (TTL elapses with neither signal).
   // -----------------------------------------------------------------------
@@ -1372,7 +1372,7 @@ describe('PairingDialog', () => {
     })
 
     // -------------------------------------------------------------------
-    // #3493 — the CALL SITE for `cancel_pairing_inner`'s marker clear.
+    // The CALL SITE for `cancel_pairing_inner`'s marker clear.
     //
     // The backend can only disarm the pending-pairing row if the frontend
     // actually invokes `cancel_pairing`, and the joiner's Cancel used to be
@@ -1779,7 +1779,7 @@ describe('PairingDialog', () => {
       expect(results).toHaveNoViolations()
     })
 
-    // #3495 — a rejection string already sitting in the shared sync store
+    // A rejection string already sitting in the shared sync store
     // from an EARLIER, unrelated `sync:error` event must not be mistaken
     // for THIS attempt's rejection and immediately fail a fresh wait. The
     // protection is `syncSetState('idle')` in `executePair`'s `call`
@@ -1811,7 +1811,7 @@ describe('PairingDialog', () => {
       }
     })
 
-    // #3504 — a typed code names no host, so a not-paired answer cannot be told
+    // A typed code names no host, so a not-paired answer cannot be told
     // from any other unpaired device's: the wait runs on, as it always has.
     it('a typed code keeps waiting through a not-paired answer', async () => {
       mockInvokeByCommand({ list_peer_refs: [], confirm_pairing: undefined })
@@ -1863,7 +1863,7 @@ describe('PairingDialog', () => {
         // again, not a dead end.
         expect(screen.queryByTestId('pairing-waiting-state')).not.toBeInTheDocument()
         expect(screen.getByLabelText('Passphrase word 1')).toBeInTheDocument()
-        // #3952 — the message must name BOTH causes. The timeout cannot tell
+        // The message must name BOTH causes. The timeout cannot tell
         // an expired code from a blocked connection, and a VPN or firewall
         // that drops the dial gets no other hint. Asserting only "no response"
         // would let the single-cause wording back in, so both halves are
@@ -1927,7 +1927,7 @@ describe('PairingDialog', () => {
           'Still no answer from the other device. A VPN or firewall on either device may be blocking the connection. Try it the other way round: cancel, open pairing again on this device, and enter the code it shows on the other one.',
         )
         // A typed code names no host, so there is no address to name, and no key
-        // for the internet fallback to dial (#7414).
+        // for the internet fallback to dial.
         expect(hint).not.toHaveTextContent(/Trying/)
         expect(screen.queryByTestId('internet-fallback-offer')).not.toBeInTheDocument()
       } finally {
@@ -1969,7 +1969,7 @@ describe('PairingDialog', () => {
       }
     })
 
-    // #3496 — the issue's stated cause ("polling leaks on parent unmount")
+    // The issue's stated cause ("polling leaks on parent unmount")
     // is misleading: `usePollingQuery` cleans up correctly on a genuine
     // unmount. The real defect is that a parent-driven `open={false}` does
     // NOT unmount this component — `if (!open) return null` sits after
@@ -2056,12 +2056,12 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #3615 / #3620 — one invariant, four gaps: cancel only what you armed,
+  // One invariant, four gaps: cancel only what you armed,
   // and only when you know the clear succeeded.
   //
   // `backendArmedRef` means "this device holds backend-side pairing state a
   // `cancel_pairing` would tear down". Every gap below is that ref
-  // disagreeing with reality: armed after the pair completed (#3615), a
+  // disagreeing with reality: armed after the pair completed, a
   // close that disarms a live window with no confirmation (#3620.1), a
   // re-arm racing an in-flight clear (#3620.2), and a clear recorded as
   // done before it landed (#3620.3).
@@ -2080,7 +2080,7 @@ describe('PairingDialog', () => {
     }
 
     // -------------------------------------------------------------------
-    // #3615 — a SYMMETRIC pair. The joiner arm has held since #3610 (its
+    // A SYMMETRIC pair. The joiner arm has held since #3610 (its
     // poll-success effect disarms the ref); the host arm is the gap: the
     // host had no success detection at all, so a completed pair left the
     // ref armed and closing the dialog fired a `cancel_pairing` that owned
@@ -2461,7 +2461,7 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #3628 — an arm that is IN FLIGHT is still an arm.
+  // An arm that is IN FLIGHT is still an arm.
   //
   // `backendArmedRef` used to be set when an arming IPC RESOLVED, which left
   // the round-trip itself unguarded: close the dialog between `start_pairing`
@@ -2578,14 +2578,13 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #3714/#3715 — the queue's scope and its bound.
+  // The queue's scope and its bound.
   //
   // Every other test in this file passes `onOpenChange={vi.fn()}`, so `open`
   // never flips and the close/unmount cleanup effect never runs: production's
   // SECOND clear — the one that makes the fire-and-forget teardown safe — is
-  // invisible to them (#3714). And every test drove one component instance,
-  // where a per-instance queue is indistinguishable from a device-scoped one
-  // (#3715).
+  // invisible to them. And every test drove one component instance,
+  // where a per-instance queue is indistinguishable from a device-scoped one.
   // -----------------------------------------------------------------------
   describe('#3714/#3715 the queue is device-scoped and bounded', () => {
     /**
@@ -2620,7 +2619,7 @@ describe('PairingDialog', () => {
      * Holds `open` in state the way `DeviceManagement` does, so
      * `onOpenChange(false)` genuinely closes the dialog instead of being
      * swallowed by a spy. Without this the cleanup effect never fires and
-     * only the first of the two clears is observable (#3714).
+     * only the first of the two clears is observable.
      */
     function PairingDialogHarness() {
       const [open, setOpen] = useState(true)
@@ -2795,7 +2794,7 @@ describe('PairingDialog', () => {
 
         // Close inside the unanswered arm. The clear is correctly queued
         // behind it — a DELETE that overtook the upsert would delete a row
-        // that does not exist yet and let the late arm stand (#3628).
+        // that does not exist yet and let the late arm stand.
         rerender(<PairingDialog open={false} onOpenChange={vi.fn()} />)
         await flushMicrotasks()
         expect(countInvokes('cancel_pairing')).toBe(0)
@@ -2866,7 +2865,7 @@ describe('PairingDialog', () => {
     // without weakening the assertion: the wrong element still fails.
     //
     // The sibling assertion in "shows Retry button when the host session
-    // expires and focuses it (#420, #430)" does NOT need this — it drives
+    // expires and focuses it" does NOT need this — it drives
     // fake timers inside `await act(...)`, which flushes effects before it
     // returns.
     await waitFor(() => expect(document.activeElement).toBe(retryBtn))
@@ -3168,7 +3167,7 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #2058: error/recovery copy must come from i18n (t()), not hardcoded
+  // Error/recovery copy must come from i18n (t()), not hardcoded
   // English literals. Assert each setError() path resolves through its
   // translation key (the resolved English matches the key template).
   // -----------------------------------------------------------------------
@@ -3189,7 +3188,7 @@ describe('PairingDialog', () => {
       expect(errorEl).toHaveTextContent('Failed to start pairing: network error')
     })
 
-    // #7341 — an IPC refusal is an `AppError` object, not an `Error`: the
+    // An IPC refusal is an `AppError` object, not an `Error`: the
     // banner read "Failed to start pairing: [object Object]".
     it("names an IPC refusal's reason, not [object Object], on startPairing failure", async () => {
       const user = userEvent.setup()
@@ -3275,7 +3274,7 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #2665 — the dialog mounts under both the desktop Dialog path and the
+  // The dialog mounts under both the desktop Dialog path and the
   // mobile Sheet path via useDialogOrSheet('dialog'). Pairing is a
   // phone-first flow, so this matters more here than for most dialogs.
   // Assert on body content (title + word inputs) being visible rather than
@@ -3431,7 +3430,7 @@ describe('PairingDialog', () => {
     })
 
     // ---------------------------------------------------------------------
-    // #4035 — a block ALREADY IN PROGRESS when this UI started listening.
+    // A block ALREADY IN PROGRESS when this UI started listening.
     //
     // The daemon spent the one event for that block before anything here was
     // subscribed — the user is on this screen *because* the network already
@@ -3499,7 +3498,7 @@ describe('PairingDialog', () => {
     })
   })
 
-  // #4037 — the pairing QR payload gained `endpoint_id` and an `addrs` array
+  // The pairing QR payload gained `endpoint_id` and an `addrs` array
   // alongside `v` and `passphrase`, and the version tag went to 2.
   //
   // The scanner is the compatibility boundary and it is crossed in both
@@ -3569,7 +3568,7 @@ describe('PairingDialog', () => {
       expectWordsFilled()
     })
 
-    // #4037 — the joiner side of the payload. The v2 fields are not decoration:
+    // The joiner side of the payload. The v2 fields are not decoration:
     // they are what `confirm_pairing` seeds the daemon's dial with, and until
     // this pass-through existed every host paid a denser QR for a capability
     // nothing consumed.
@@ -3612,7 +3611,7 @@ describe('PairingDialog', () => {
       })
     })
 
-    // #7414: a desktop with no camera pastes the same text into the first box.
+    // A desktop with no camera pastes the same text into the first box.
     it('hands the host of a pasted pairing code on to confirm_pairing', async () => {
       const user = userEvent.setup()
       render(<PairingDialog open onOpenChange={vi.fn()} />)
@@ -3722,7 +3721,7 @@ describe('PairingDialog', () => {
     })
 
     it('drops a scanned host when the user leaves and re-enters the joiner path', async () => {
-      // #4037 review: `scannedPeerRef` is a ref, so nothing about switching
+      // `scannedPeerRef` is a ref, so nothing about switching
       // roles clears it on its own. Scan A, go to host, come back, pair with B
       // — without the clears this sends A, and the daemon dials a device the
       // user is not pairing with for the whole pairing window.
@@ -3844,7 +3843,7 @@ describe('PairingDialog', () => {
         })
       })
 
-      // #3504 — every unpaired device on the LAN answers a pairing dial this
+      // Every unpaired device on the LAN answers a pairing dial this
       // way, so the same words from any other device say nothing about the host.
       it('keeps waiting when another device says it is not paired', async () => {
         await scanThenWaitFake()
@@ -3857,7 +3856,7 @@ describe('PairingDialog', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       })
 
-      // #7414: the scan named the host's key, which is all a relayed dial needs.
+      // The scan named the host's key, which is all a relayed dial needs.
       it('offers to turn on the internet fallback with the no-answer hint when it is off here', async () => {
         const answer = mockedInvoke.getMockImplementation()
         mockedInvoke.mockImplementation(async (cmd, args) =>

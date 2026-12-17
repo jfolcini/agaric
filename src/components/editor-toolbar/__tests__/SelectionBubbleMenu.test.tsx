@@ -34,7 +34,7 @@ import { t } from '@/lib/i18n'
 // can assert show/hide behaviour. The real BubbleMenu portals into a
 // generated div; we render `children` inline conditionally on `shouldShow`.
 let bubbleMenuSelectionEmpty = false
-// #924 — whether the mocked selection is a TextSelection (true) or a
+// Whether the mocked selection is a TextSelection (true) or a
 // NodeSelection-like over an atom/chip (false). The bubble must hide for the latter.
 let bubbleMenuIsTextSelection = true
 
@@ -64,7 +64,7 @@ vi.mock('@tiptap/react/menus', () => ({
     className?: string
     'data-testid'?: string
   }) => {
-    // #924 — a NodeSelection carries a `node` property; a TextSelection /
+    // A NodeSelection carries a `node` property; a TextSelection /
     // AllSelection does not. The component duck-types on that (module-copy-safe,
     // unlike `instanceof TextSelection`).
     const fakeSelection = bubbleMenuIsTextSelection
@@ -109,7 +109,7 @@ const mockEditorState = {
   italic: false,
   code: false,
   strike: false,
-  // #2995 — mirrors `editor.can().toggleStrike()`; false inside inline
+  // Mirrors `editor.can().toggleStrike()`; false inside inline
   // `code` / `codeBlock` where the strike mark is schema-excluded.
   canStrike: true,
   underline: false,
@@ -121,7 +121,7 @@ vi.mock('@tiptap/react', () => ({
   useEditorState: () => mockEditorState,
 }))
 
-// #925 f4 — control the coarse-pointer (touch) detection so we can assert the
+// Control the coarse-pointer (touch) detection so we can assert the
 // bubble is suppressed on touch and unchanged on desktop.
 let mockIsTouch = false
 vi.mock('@/hooks/useIsTouch', () => ({
@@ -309,7 +309,7 @@ describe('SelectionBubbleMenu', () => {
       expect(screen.queryByRole('button', { name: t('toolbar.bold') })).toBeNull()
     })
 
-    // #924 — a non-empty NodeSelection (a selected block-link/block-ref chip or
+    // A non-empty NodeSelection (a selected block-link/block-ref chip or
     // image atom) must NOT show the mark bubble; the toggles are meaningless there.
     it('does not render over a non-empty NodeSelection (atom/chip)', () => {
       bubbleMenuSelectionEmpty = false
@@ -318,7 +318,7 @@ describe('SelectionBubbleMenu', () => {
       expect(screen.queryByTestId('selection-bubble-menu')).toBeNull()
     })
 
-    // #925 f4 — on coarse-pointer (touch) devices the floating bubble collides
+    // On coarse-pointer (touch) devices the floating bubble collides
     // with the OS's native selection handles, so it must be suppressed even over
     // a non-empty text selection; mobile formatting goes through the toolbar.
     it('does not render on touch (coarse pointer) even with a non-empty selection', () => {
@@ -354,7 +354,7 @@ describe('SelectionBubbleMenu', () => {
     })
   })
 
-  // #3276 f3 — an existing link's URL/label had NO touch-reachable edit path:
+  // An existing link's URL/label had NO touch-reachable edit path:
   // this bubble is the only place `LinkEditPopover` mounts, and the blanket
   // `!isTouch` above suppressed it unconditionally. A caret resting inside a
   // link (an empty selection from a tap, not a drag) doesn't fight the OS
@@ -420,7 +420,7 @@ describe('SelectionBubbleMenu', () => {
       expect(screen.getByRole('button', { name: t('toolbar.code') })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: t('toolbar.strikethrough') })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: t('toolbar.highlight') })).toBeInTheDocument()
-      // #1170 — Underline was missing from the bubble unit test entirely; the
+      // Underline was missing from the bubble unit test entirely; the
       // bubble renders all 6 marks from createMarkToggles, Underline included.
       expect(screen.getByRole('button', { name: t('toolbar.underline') })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: t('toolbar.link') })).toBeInTheDocument()
@@ -529,7 +529,7 @@ describe('SelectionBubbleMenu', () => {
     })
   })
 
-  // #2995 — strikethrough is a no-op inside inline `code` / `codeBlock`
+  // Strikethrough is a no-op inside inline `code` / `codeBlock`
   // (schema excludes the strike mark there); the button must grey out
   // rather than render as an available-but-inert control.
   describe('disabled marks (#2995)', () => {
@@ -614,7 +614,7 @@ describe('SelectionBubbleMenu', () => {
       expect(mockRun).toHaveBeenCalled()
     })
 
-    // #1170 — Underline was never rendered nor exercised by the bubble unit
+    // Underline was never rendered nor exercised by the bubble unit
     // test. Assert its pointerdown drives the toggleUnderline chain command.
     it('toggles underline via editor chain on pointerdown', () => {
       render(<SelectionBubbleMenu editor={makeEditor()} />)

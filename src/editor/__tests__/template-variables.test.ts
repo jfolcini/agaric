@@ -5,7 +5,7 @@ import { substituteTemplateVariables } from '@/editor/template-variables'
 import { i18n } from '@/lib/i18n'
 import { registerDateLocale, __unregisterDateLocaleForTests } from '@/lib/i18n/locales'
 
-// #4555 — falsification helper: see the matching comment in
+// Falsification helper: see the matching comment in
 // `src/lib/__tests__/date-utils.test.ts` for why a plain 'xx' tag (rather
 // than a real locale) proves TRACKING of `i18n.language`, not a literal.
 const TEST_LOCALE_TAG = 'xx'
@@ -65,7 +65,7 @@ describe('substituteTemplateVariables', () => {
       expect(text).toBe('Mar 7, 2026')
     })
 
-    // #6277 — an Obsidian template's Moment day tokens read as Moment does.
+    // An Obsidian template's Moment day tokens read as Moment does.
     it('maps the Moment day tokens dddd, ddd, Do and D onto date-fns', () => {
       expect(substituteTemplateVariables('{{date:dddd, MMMM Do}}', { now: NOW }).text).toBe(
         'Saturday, March 7th',
@@ -84,7 +84,7 @@ describe('substituteTemplateVariables', () => {
       expect(text).toBe('2026-03-07')
     })
 
-    // #4555 — a textual-token FORMAT used to always render English
+    // A textual-token FORMAT used to always render English
     // (`format(now, pattern)` with no `locale:`) regardless of `i18n.language`.
     // Pins the tracking behaviour, not a literal.
     it('resolves the textual-token format through the app date locale', async () => {

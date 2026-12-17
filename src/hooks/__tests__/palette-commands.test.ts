@@ -16,7 +16,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     ...actual,
     commands: {
       ...actual.commands,
-      // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+      // Opening a page stamps it for the Pages view's "Last opened" sort.
       recordPageOpen: () => Promise.resolve({ status: 'ok', data: null }),
     },
   }
@@ -77,7 +77,7 @@ describe('PALETTE_COMMANDS — keyboard-shortcuts entry (#922)', () => {
   })
 })
 
-// #5637 — "New page" opens the New page dialog; the page is made there.
+// "New page" opens the New page dialog; the page is made there.
 describe('PALETTE_COMMANDS — create-new-page opens the New page dialog', () => {
   it('closes the palette and opens the dialog with no title', () => {
     const onClose = vi.fn()
@@ -94,7 +94,7 @@ describe('PALETTE_COMMANDS — create-new-page opens the New page dialog', () =>
   })
 })
 
-// #5269 — the sidebar's theme row and Status view are gone; these two
+// The sidebar's theme row and Status view are gone; these two
 // commands are their keyboard paths.
 describe('PALETTE_COMMANDS — toggle-theme and go-status (#5269)', () => {
   beforeEach(() => {
@@ -124,7 +124,7 @@ describe('PALETTE_COMMANDS — toggle-theme and go-status (#5269)', () => {
   })
 })
 
-// #5433 — one action from the open page lands on its local graph. GraphView
+// One action from the open page lands on its local graph. GraphView
 // seeds local mode from the active tab's top page and reads the per-space mode
 // on mount, so the persisted mode plus the view are the whole observable effect.
 describe('PALETTE_COMMANDS — show-page-in-graph (#5433)', () => {

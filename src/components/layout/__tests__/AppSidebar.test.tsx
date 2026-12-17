@@ -77,7 +77,7 @@ function renderSidebar(overrides: Partial<AppSidebarProps> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  // #4713 — the embedded BookmarksSection reads this store; reset it so a
+  // The embedded BookmarksSection reads this store; reset it so a
   // prior test's pins don't leak into the next sidebar render.
   useRecentPagesStore.setState({ recentPages: [], recentPagesBySpace: {}, rawKeysMerged: true })
 
@@ -119,9 +119,9 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('combobox', { name: /Switch space/ })).toBeInTheDocument()
   })
 
-  // #5269 — the sidebar is cut down to the daily surfaces. Pin the whole row
+  // The sidebar is cut down to the daily surfaces. Pin the whole row
   // list, in order, so a row that creeps back (or goes missing) reddens this.
-  // #6532 — Agenda, the journal's agenda mode, follows Journal. #7155 R21 —
+  // Agenda, the journal's agenda mode, follows Journal. #7155 R21 —
   // Graph and Trash end the list, above Sync and Settings; Templates is not
   // in the sidebar.
   it('renders exactly New Page, the four daily views, Agenda, Graph and Trash as rows, Sync and Settings as labelled footer rows (#5269, #7040 P11, #7155 R21)', () => {
@@ -402,7 +402,7 @@ describe('AppSidebar', () => {
 
   // "offline" (network problem) and "no peers" (pairing problem) must read
   // apart, so users can tell whether to fix the network or pair a device. The
-  // sync row says which in words (#7040 P11).
+  // sync row says which in words.
   it('names offline and no-peers apart in the sync row', () => {
     const { rerender, props } = renderSidebar({ isOnline: false })
     expect(screen.getByTestId('sync-state')).toHaveTextContent(t('sidebar.offline'))
@@ -415,7 +415,7 @@ describe('AppSidebar', () => {
     expect(screen.getByTestId('sync-state')).toHaveTextContent(t('sync.noPeersTitle'))
   })
 
-  // #1076 — the sync state follows `syncPeers.length > 0`. Before the store was
+  // The sync state follows `syncPeers.length > 0`. Before the store was
   // wired to the backend, `syncPeers` was permanently `[]`, so the state was
   // stuck on no-peers even when devices were paired.
   it('reflects hasPeers in the sync row when paired vs unpaired (#1076)', () => {
@@ -437,7 +437,7 @@ describe('AppSidebar', () => {
 
   // The "last synced" line lives in the sync
   // button's tooltip and, for screen readers, its description. A fresh install
-  // has no paired device, and says so in both (#6528).
+  // has no paired device, and says so in both.
   it('includes the pairing and last synced status in the sync button tooltip and description', async () => {
     const user = userEvent.setup()
     // `lastSyncedAt` lives in the store now; the default
@@ -529,7 +529,7 @@ describe('AppSidebar', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #4713 — the Bookmarks section is mounted in the sidebar's content, below
+  // The Bookmarks section is mounted in the sidebar's content, below
   // the nav list. Its own behaviour is covered by BookmarksSection.test.tsx;
   // this pins the wiring, which nothing else would catch.
   it('mounts the Bookmarks section listing the bookmarked pages (#4713)', () => {
@@ -695,7 +695,7 @@ describe('AppSidebar — mobile Sheet dismissal', () => {
 })
 
 // A sync error is toasted when it happens; afterwards the button itself must
-// say so, in its glyph, its row, its tooltip and its description (#6528).
+// say so, in its glyph, its row, its tooltip and its description.
 describe('a standing sync error is not colour-only (#6528)', () => {
   const peer: PeerInfo = { peerId: 'PEER1', lastSyncedAt: null, resetCount: 0, name: null }
   const failed = t('sync.failed', { message: 'Connection refused' })
@@ -743,7 +743,7 @@ describe('a standing sync error is not colour-only (#6528)', () => {
   })
 })
 
-// #6523 — a paired device that is away reads as waiting: the button names the
+// A paired device that is away reads as waiting: the button names the
 // device and its own last sync, in a neutral tone and glyph, never as an error.
 describe('an away device reads as waiting, not as a failure (#6523)', () => {
   const lastSyncedAt = new Date(Date.now() - 5 * 60_000).toISOString()

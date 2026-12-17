@@ -1,6 +1,6 @@
 /**
  * The one-time move of a device's localStorage bookmarks into the synced
- * `bookmark` page property (#6544).
+ * `bookmark` page property.
  *
  * `invoke` is routed through the real tauri-mock `dispatch`, so each
  * assertion re-reads the stored property.

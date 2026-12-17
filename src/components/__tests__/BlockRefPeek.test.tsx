@@ -1,5 +1,5 @@
 /**
- * Tests for `BlockRefPeek` — the popover a `((ULID))` chip opens (#4551).
+ * Tests for `BlockRefPeek` — the popover a `((ULID))` chip opens.
  *
  * Driven through the REAL `useBlockRefPeek` and real chips: the whole point of
  * the feature is the delegation, so a suite that mocked the hook would pin
@@ -222,7 +222,7 @@ describe('BlockRefPeek', () => {
     expect(chip).toHaveFocus()
   })
 
-  // #5086 — the app shell's `closeOverlays` handler consumes Escape and
+  // The app shell's `closeOverlays` handler consumes Escape and
   // broadcasts `CLOSE_ALL_OVERLAYS_EVENT` instead. Registering the stand-in
   // BEFORE the peek is what makes `defaultPrevented` swallow the raw key, so
   // only the broadcast can still close the peek — the shape of the defect,
@@ -614,7 +614,7 @@ describe('BlockRefPeek', () => {
 
     it('parks the chip title while open and puts it back on close', async () => {
       const user = setupUser()
-      // A labelled chip is shortened, so it carries its full title (#6895).
+      // A labelled chip is shortened, so it carries its full title.
       render(<PageLink link={`[[${PAGE}|Notes]]`} />)
 
       const chip = screen.getByTestId('block-link-chip')

@@ -1,6 +1,6 @@
 /**
  * useSavedPagesViews — the active space's Pages-view saved views, view pages
- * carrying the synced `saved_view` property (#6544), and the one the live
+ * carrying the synced `saved_view` property, and the one the live
  * `{ sort, filters }` tuple matches.
  *
  * `invoke` is routed through the real tauri-mock `dispatch`, so every

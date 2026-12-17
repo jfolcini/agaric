@@ -1,5 +1,5 @@
 /**
- * `{{embed …}}` token parsing (#4550).
+ * `{{embed …}}` token parsing.
  *
  * The failure these guard against: a sloppy parse either misses the token
  * (the block renders literal `{{embed ((X))}}` text, i.e. the feature is

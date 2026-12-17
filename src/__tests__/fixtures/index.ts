@@ -75,7 +75,7 @@ export function makeHistoryEntry(
     op_type: opType,
     payload: JSON.stringify(payload),
     created_at: createdAt,
-    // #2481 phase 2: foreign audit rows carry is_replicated=1.
+    // Foreign audit rows carry is_replicated=1.
     is_replicated: isReplicated,
     agent: null,
   }
@@ -173,7 +173,7 @@ export function makePageHeading(
  * camelCase, and it carries metadata columns (`lastModifiedAt`,
  * `inboundLinkCount`, `childBlockCount`, `flags`) that no `BlockRow` has.
  * Suites stubbed the command with `BlockRow`s for exactly as long as nothing
- * typed the seam (#4668).
+ * typed the seam.
  */
 export function asPageWithMetadataRow(row: BlockRow): PageWithMetadataRow {
   return {

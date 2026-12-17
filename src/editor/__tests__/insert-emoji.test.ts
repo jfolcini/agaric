@@ -1,5 +1,5 @@
 /**
- * #286 — `insertEmojiIntoActiveEditor` unit tests.
+ * `insertEmojiIntoActiveEditor` unit tests.
  *
  * Mirrors the CommandPalette active-editor insertion test: register a fluent
  * `chain().focus().insertContent().run()` stub via the active-editor registry

@@ -1,5 +1,5 @@
 /**
- * Page mode's lists with tasks (#5691 D3): a task is a list kind, so a block
+ * Page mode's lists with tasks: a task is a list kind, so a block
  * holding a task state shows its checkbox and no marker, whatever style it
  * stores, is numbered as a plain block, and is keyed as one.
  */

@@ -1,5 +1,5 @@
 /**
- * Tests for the token-driven Mermaid theme (#5638).
+ * Tests for the token-driven Mermaid theme.
  *
  * happy-dom has no 2D canvas, so a fake context stands in: it paints a `#rrggbb`
  * fill as that colour and anything else it cannot parse as nothing, the way a

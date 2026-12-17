@@ -3,14 +3,14 @@
  *
  * Validates:
  *  - Calls get_status on mount
- *  - Renders all 6 metrics, the two sync-engine miss counters among them (#6047)
+ *  - Renders all 6 metrics, the two sync-engine miss counters among them
  *  - Polls every 5 seconds (uses fake timers)
  *  - Cleans up interval on unmount
  *  - a11y compliance
  *  - Error/panic section renders when counts > 0 and hides when all zero
  *  - High-water marks displayed under queue depth cards
  *  - Health color classes applied based on queue depth (green/default/amber)
- *  - Each metric label opens its explanation on click or Enter (#6895)
+ *  - Each metric label opens its explanation on click or Enter
  *  - SyncStatusCard: sync state and metrics once a device is paired, nothing before
  */
 
@@ -61,7 +61,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
 /**
  * What `get_status` actually resolves with.
  *
- * #4668 — this fixture used to carry four fields. `StatusInfo` has thirty-odd,
+ * This fixture used to carry four fields. `StatusInfo` has thirty-odd,
  * all of them required: the panel's `?? 0` defaults for `fg_high_water`,
  * `bg_high_water` and `bg_dropped` can never fire against the real backend,
  * and the tests that pinned them were pinning a response nothing sends. The
@@ -147,7 +147,7 @@ describe('StatusPanel', () => {
     expect(screen.getByText('Background dispatched')).toBeInTheDocument()
   })
 
-  // #6047 — a write that missed the sync engine never reaches the user's other
+  // A write that missed the sync engine never reaches the user's other
   // devices, so its counters sit with the others instead of only in the log.
   it('shows the two counts of writes the sync engine missed', async () => {
     stubInvoke({
@@ -184,7 +184,7 @@ describe('StatusPanel', () => {
     expect(screen.queryByTestId('sync-panel-title')).not.toBeInTheDocument()
   })
 
-  // #5269 — the panel is the body of Settings › App health, whose `<h1>` belongs
+  // The panel is the body of Settings › App health, whose `<h1>` belongs
   // to SettingsView; a second one would announce two page headings.
   it('renders no page heading of its own', async () => {
     stubInvoke({ get_status: () => mockStatus })
@@ -343,7 +343,7 @@ describe('StatusPanel', () => {
     vi.useRealTimers()
   })
 
-  // #3382: the panel used to carry `fg_panics` / `bg_panics` alongside the
+  // The panel used to carry `fg_panics` / `bg_panics` alongside the
   // error counts. Those counters were deleted — `panic = "abort"` in the
   // release profile guarantees they read zero in a shipped build — so a panic
   // that a debug build can still observe now surfaces as an error here.
@@ -401,7 +401,7 @@ describe('StatusPanel', () => {
     })
 
     it('is hidden for the base status, whose error counters are zero', async () => {
-      // #4668 — this case used to omit the error fields entirely and lean on
+      // This case used to omit the error fields entirely and lean on
       // the component's `?? 0`. `StatusInfo` requires them, so the backend
       // always sends a number; zero is the shape it sends when nothing failed.
       stubInvoke({ get_status: () => mockStatus })
@@ -536,7 +536,7 @@ describe('StatusPanel', () => {
       expect(screen.getByText(/Peak: 22/)).toBeInTheDocument()
     })
 
-    // #4668 — was "when high-water fields are undefined". They are required
+    // Was "when high-water fields are undefined". They are required
     // on `StatusInfo`; a quiet queue reports zero, which is what this pins.
     it('shows Peak: 0 when the high-water marks are zero', async () => {
       stubInvoke({ get_status: () => mockStatus })
@@ -550,7 +550,7 @@ describe('StatusPanel', () => {
   })
 
   describe('health color classes', () => {
-    // #5345 — an empty queue is the normal state, so it gets no accent.
+    // An empty queue is the normal state, so it gets no accent.
     it('applies no accent when queue depth is 0', async () => {
       stubInvoke({
         get_status: () => ({
@@ -726,9 +726,9 @@ describe('StatusPanel', () => {
     })
   })
 
-  // #5629 — the sync card left App health for the top of Sync & devices.
+  // The sync card left App health for the top of Sync & devices.
   describe('SyncStatusCard', () => {
-    // #5629 — with nothing paired, the device list's empty state says so.
+    // With nothing paired, the device list's empty state says so.
     it('renders nothing when no device is paired', () => {
       const { container } = render(<SyncStatusCard />)
       expect(container).toBeEmptyDOMElement()
@@ -741,7 +741,7 @@ describe('StatusPanel', () => {
       expect(screen.getByText('Idle')).toBeInTheDocument()
     })
 
-    // #1076: the full Sync panel (state dot, error, peer count, ops
+    // The full Sync panel (state dot, error, peer count, ops
     // metrics) was permanently unreachable dead UI because store `peers`
     // was always `[]`. With the store wired to the backend, peers existing
     // must render it.
@@ -769,7 +769,7 @@ describe('StatusPanel', () => {
       expect(alert).toHaveClass('sync-panel-error')
     })
 
-    // #6523 — an away device is no failure: a neutral line naming it and its
+    // An away device is no failure: a neutral line naming it and its
     // own last sync, never the red alert.
     describe('waiting for an away device', () => {
       afterEach(() => {
@@ -801,7 +801,7 @@ describe('StatusPanel', () => {
       })
     })
 
-    // #6523 — a space whose outbound sync is refused is named, in both cards,
+    // A space whose outbound sync is refused is named, in both cards,
     // until a report without it arrives.
     describe('a space whose outbound sync is refused', () => {
       beforeEach(() => {
@@ -882,7 +882,7 @@ describe('StatusPanel', () => {
     // at the panel) can tell the states apart beyond colour. The icon
     // is decorative — the text label carries the canonical state.
     //
-    // #1076: the `discovering` / `pairing` icon cases were removed with
+    // The `discovering` / `pairing` icon cases were removed with
     // those (dead, never-written) SyncState members.
     describe('per-state icon', () => {
       it('renders a CheckCircle-style icon for the idle state', async () => {

@@ -1,7 +1,7 @@
 /**
  * Tests for EmojiPickerDialog's Dialog and mobile Sheet shells.
  *
- * #3336 — the picker used to hand-roll `max-h-[80dvh]` because `SheetContent`
+ * The picker used to hand-roll `max-h-[80dvh]` because `SheetContent`
  * carried no cap of its own. The cap now lives in the primitive, so this
  * call site must inherit it rather than restate a divergent value.
  */

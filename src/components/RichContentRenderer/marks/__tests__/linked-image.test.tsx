@@ -1,6 +1,6 @@
 /**
  * A linked image (`[![alt](src)](href)`, a README badge) renders as an image
- * that opens its link (#6342), and a blocked-scheme href leaves the bare image.
+ * that opens its link, and a blocked-scheme href leaves the bare image.
  */
 
 import { render, screen } from '@testing-library/react'

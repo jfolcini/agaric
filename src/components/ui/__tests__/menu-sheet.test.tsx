@@ -1,5 +1,5 @@
 /**
- * Tests for MenuSheet, the phone form of a long action menu (#5931).
+ * Tests for MenuSheet, the phone form of a long action menu.
  */
 
 import { render, screen, within } from '@testing-library/react'

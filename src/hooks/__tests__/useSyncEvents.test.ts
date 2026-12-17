@@ -50,11 +50,11 @@ const {
   const setOpsSent = vi.fn()
   const updateLastSynced = vi.fn()
   const load = vi.fn().mockResolvedValue(undefined)
-  // #1071 — a SECOND mounted page store so targeted-vs-fallback tests can
+  // A SECOND mounted page store so targeted-vs-fallback tests can
   // assert that only the changed page reloads (PAGE_1) while the untouched
   // one (PAGE_2) is skipped, and that the fallback reloads BOTH.
   const load2 = vi.fn().mockResolvedValue(undefined)
-  // #4550 — a SECOND live provider store for PAGE_1. A page can legitimately
+  // A SECOND live provider store for PAGE_1. A page can legitimately
   // have two mounted stores (open in a tab AND embedded elsewhere); only one
   // of them is the registry slot's, and the pre-#4550 `forEachPageStore`
   // fan-out reached only that one, leaving the other serving the pre-sync
@@ -84,7 +84,7 @@ const {
       }),
     },
   ])
-  // #1075 / #4550 — useSyncEvents fans out via `forEachLivePageStoreGroup`
+  // useSyncEvents fans out via `forEachLivePageStoreGroup`
   // (single source of truth), which yields EVERY live provider store per
   // pageId rather than only the registry slot's newest one.
   const forEachLivePageStoreGroup = vi.fn(
@@ -95,10 +95,10 @@ const {
 
   const preload = vi.fn().mockResolvedValue(undefined)
   const reanchorUndo = vi.fn()
-  // #5242 — what the preload left in the resolve cache. Unresolved by
+  // What the preload left in the resolve cache. Unresolved by
   // default, so only the retitle tests see any page as renamed.
   const resolvedPages = new Map<string, { title: string; deleted: boolean }>()
-  // #5728 — the paired devices the store knows, for naming a peer.
+  // The paired devices the store knows, for naming a peer.
   const syncPeers: Array<{ peerId: string; name: string | null }> = []
 
   return {
@@ -150,7 +150,7 @@ vi.mock('@/stores/page-blocks', () => ({
   forEachLivePageStoreGroup: mockForEachLivePageStoreGroup,
 }))
 
-// #731 — useSyncEvents re-anchors each reloaded page's undo state.
+// useSyncEvents re-anchors each reloaded page's undo state.
 vi.mock('@/stores/undo', () => ({
   useUndoStore: {
     getState: vi.fn(() => ({
@@ -191,7 +191,7 @@ vi.mock('@/lib/announcer', () => ({
   announce: vi.fn(),
 }))
 
-// #6049 — a spy that still drops the caches; which caches is `derived-caches.test.ts`.
+// A spy that still drops the caches; which caches is `derived-caches.test.ts`.
 vi.mock('@/hooks/derived-caches', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/derived-caches')>()
   return {
@@ -385,7 +385,7 @@ describe('useSyncEvents', () => {
     })
   })
 
-  // Phase 2 — `sync:progress` listener was dropped. Per-state
+  // `sync:progress` listener was dropped. Per-state
   // progress (`streaming_ops`, `applying_ops`, etc.) now flows through
   // the Channel<SyncProgressUpdate> set up by `startSync`; see the
   // useSyncTrigger tests for the consumer side. The `mapBackendState`
@@ -418,7 +418,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    // #6870 — a peer's changes land in the open page; the sync says nothing.
+    // A peer's changes land in the open page; the sync says nothing.
     it('raises no toast or announcement for a sync that changed blocks (#6870)', async () => {
       const { unmount } = renderHook(() => useSyncEvents())
 
@@ -584,13 +584,13 @@ describe('useSyncEvents', () => {
       // sync-events hook reads currentSpaceId from useSpaceStore (mocked
       // to 'SPACE_TEST' above) and forwards forceRefresh=true. This payload
       // carries NO `changed_page_ids`, so the third argument is `undefined`
-      // and the resolve store runs its full pages+tags scan (#3321).
+      // and the resolve store runs its full pages+tags scan.
       expect(mockPreload).toHaveBeenCalledWith('SPACE_TEST', true, undefined)
 
       unmount()
     })
 
-    // #4007 — a peer's rename/delete arrives here, not through any local
+    // A peer's rename/delete arrives here, not through any local
     // surface, so without this the `[[` / `#` pickers keep offering the old
     // name for the rest of the session.
     it('invalidates the picker name caches when blocks changed (#4007)', async () => {
@@ -743,7 +743,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    // #4305 — the whole-space snapshot catch-up cannot enumerate a block count,
+    // The whole-space snapshot catch-up cannot enumerate a block count,
     // and `null` must NOT be read as "nothing changed". It is the loudest
     // change there is: it says so without claiming a number, and it takes the
     // full-reload path its empty `changed_page_ids` selects.
@@ -772,7 +772,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    // #4305 — a producer that forgets the field must still reload. Skipping is
+    // A producer that forgets the field must still reload. Skipping is
     // reserved for an explicit `0`, so a missing field can never swallow a real
     // sync.
     it('reloads when changed_blocks is absent entirely (#4305)', async () => {
@@ -797,7 +797,7 @@ describe('useSyncEvents', () => {
     })
   })
 
-  // #1071 — targeted post-sync invalidation. When the backend threads the
+  // Targeted post-sync invalidation. When the backend threads the
   // set of page-root ids its applied ops touched (`changed_page_ids`), the
   // handler reloads ONLY those mounted page stores; when the field is
   // absent/empty it falls back to reloading EVERY mounted store.
@@ -829,7 +829,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    // #4550 — the case the embed feature makes ordinary: PAGE_1 has TWO live
+    // The case the embed feature makes ordinary: PAGE_1 has TWO live
     // provider stores (its own view plus an `{{embed}}` of it on another
     // page). Only one of them is the registry slot's; before the live-group
     // fan-out the other kept serving the pre-sync snapshot for the rest of
@@ -957,7 +957,7 @@ describe('useSyncEvents', () => {
         },
       })
 
-      // #3321 — the SAME targeted set that drove the page-store reloads above
+      // The SAME targeted set that drove the page-store reloads above
       // is forwarded, so the preload's page half re-resolves just `PAGE_1`
       // instead of paginating the whole space. Its tag half still runs.
       expect(mockPreload).toHaveBeenCalledWith('SPACE_TEST', true, new Set(['PAGE_1']))
@@ -966,7 +966,7 @@ describe('useSyncEvents', () => {
     })
   })
 
-  // #2505 — the `blocks:changed` listener routes an out-of-band local write
+  // The `blocks:changed` listener routes an out-of-band local write
   // (today: an MCP RW tool) through the SAME targeted-reload machinery
   // `sync:complete` uses, minus the toast / ops-counter side effects.
   describe('blocks:changed handler (#2505)', () => {
@@ -1010,7 +1010,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    // #6545 — a typing commit sends one; a reload would remount the editor.
+    // A typing commit sends one; a reload would remount the editor.
     it("drops only the named domain's caches for a local commit, reloading no page", async () => {
       const changes: NameChange[] = []
       const unsubscribe = subscribeToNameChanges((c) => changes.push(c))
@@ -1081,7 +1081,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    // #4007 — an MCP write is out-of-band exactly like an inbound sync: no
+    // An MCP write is out-of-band exactly like an inbound sync: no
     // local surface announces its renames/deletes on the name-change bus.
     it('invalidates the picker name caches (#4007)', async () => {
       const changes: NameChange[] = []
@@ -1100,7 +1100,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    // #6049 — MCP `create_tag` names the tag, which no page owns.
+    // MCP `create_tag` names the tag, which no page owns.
     it('reloads no page store for an id none holds, and still drops the picker name caches', async () => {
       const changes: NameChange[] = []
       const unsubscribe = subscribeToNameChanges((c) => changes.push(c))
@@ -1141,7 +1141,7 @@ describe('useSyncEvents', () => {
   })
 
   describe('sync:error handler', () => {
-    // #6870 — only a pressed sync's failure is toasted; most cases here are one.
+    // Only a pressed sync's failure is toasted; most cases here are one.
     beforeEach(() => {
       pressedSyncPeers.add('device-42')
     })
@@ -1216,7 +1216,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    // #6538 — Android does not update itself, so the mismatch toast says where.
+    // Android does not update itself, so the mismatch toast says where.
     describe('#6538 the version-mismatch toast on Android links the releases page', () => {
       const mismatch = {
         payload: {
@@ -1283,7 +1283,7 @@ describe('useSyncEvents', () => {
       })
     })
 
-    // #5728 / #6523 — a peer on another engine format. The responder knows both
+    // A peer on another engine format. The responder knows both
     // formats and the initiator reads the refusal frame, so either device names
     // the one to update, and the peer when the store knows its name.
     describe('#6523 a version mismatch names the device to update', () => {
@@ -1360,7 +1360,7 @@ describe('useSyncEvents', () => {
       })
     })
 
-    // #6523 — a peer that synced before closed the session without answering
+    // A peer that synced before closed the session without answering
     // our HeadExchange: how a build without the refusal frame ends a mismatch.
     describe('#6523 an unanswered handshake says to check the versions', () => {
       const unanswered = {
@@ -1404,7 +1404,7 @@ describe('useSyncEvents', () => {
       })
     })
 
-    // #6523 — the other device holds changes this device made and no longer
+    // The other device holds changes this device made and no longer
     // has (an older backup was restored here). The sentence gives the cause
     // and the recovery; the raw text is for the log.
     describe('#6523 a device that forked its own history is told why and what to do', () => {
@@ -1451,7 +1451,7 @@ describe('useSyncEvents', () => {
       })
     })
 
-    // #7065 — the same fork seen from the other device: this one holds changes
+    // The same fork seen from the other device: this one holds changes
     // the peer made and lost, so the sentence sends the user to the peer.
     describe('#7065 the peer of a device that forked its own history is told why and what to do', () => {
       const peerForked = {
@@ -1495,7 +1495,7 @@ describe('useSyncEvents', () => {
       })
     })
 
-    // #6523 — a paired device that neither answers nor announces itself is
+    // A paired device that neither answers nor announces itself is
     // away. The status says so; nothing failed, so nothing is toasted.
     describe('#6523 an away peer reads as waiting, not as a failure', () => {
       const away = (code?: 'peer_away') => ({
@@ -1538,7 +1538,7 @@ describe('useSyncEvents', () => {
       })
     })
 
-    // #5739 — the device row's Cancel ends the session with an error coded
+    // The device row's Cancel ends the session with an error coded
     // `cancelled`. The user asked for that; nothing failed.
     describe('#5739 a user cancel reads as idle', () => {
       const ended = (code?: 'cancelled') => ({
@@ -1582,7 +1582,7 @@ describe('useSyncEvents', () => {
     })
 
     // ---------------------------------------------------------------------
-    // #3505 — a pairing-window refusal is the handshake working, not a
+    // A pairing-window refusal is the handshake working, not a
     // failed sync.
     //
     // Both dialogs arm their pending-pairing marker the moment they open, so
@@ -1670,7 +1670,7 @@ describe('useSyncEvents', () => {
 
   // Screen-reader announcements paired with sync toast feedback
   describe('screen reader announcements', () => {
-    // #4305 — the assistive-technology twin of the silent no-op sync. A screen
+    // The assistive-technology twin of the silent no-op sync. A screen
     // reader user must not be read "changes received from sync" once a minute
     // on a converged pair any more than a sighted user should see the toast.
     it('announces nothing on a converged no-op sync (#4305)', async () => {
@@ -1724,8 +1724,8 @@ describe('useSyncEvents', () => {
     })
   })
 
-  // An out-of-band write refreshes the task panels (#5256), the journal's
-  // day→page map (#5258) and the persisted title copies (#5242), whichever of
+  // An out-of-band write refreshes the task panels, the journal's
+  // day→page map and the persisted title copies, whichever of
   // the two events carries it.
   describe.each([
     [

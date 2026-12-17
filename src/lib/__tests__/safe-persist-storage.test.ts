@@ -1,6 +1,6 @@
 /**
  * Tests for src/lib/safe-persist-storage.ts — guarded localStorage backing
- * for Zustand's `persist` middleware (#2925).
+ * for Zustand's `persist` middleware.
  *
  * zustand calls `setItem()` synchronously after every `set()`; the default
  * JSON storage leaves that call unguarded, so a write-time failure (e.g.

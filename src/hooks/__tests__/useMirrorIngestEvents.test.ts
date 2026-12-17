@@ -97,7 +97,7 @@ describe('useMirrorIngestEvents', () => {
     )
   })
 
-  // #6870 — one toast for the type: a file is named, several are counted.
+  // One toast for the type: a file is named, several are counted.
   it('names one file, counts several, and starts over once the toast closes', async () => {
     renderHook(() => useMirrorIngestEvents())
     await fire({ page_id: PAGE, path: 'S/A.md', op_refs: [], report: report(['kept twice']) })
@@ -144,7 +144,7 @@ describe('useMirrorIngestEvents', () => {
     )
   })
 
-  // #6887 E — a page trashed, renamed or created from the folder is said.
+  // A page trashed, renamed or created from the folder is said.
   it('names a page trashed from the folder, in a notice that stays and opens the Trash', async () => {
     renderHook(() => useMirrorIngestEvents())
     await fromFolder('trashed', PAGE, 'S/A.md')
@@ -238,7 +238,7 @@ describe('useMirrorIngestEvents', () => {
     )
   })
 
-  // #6964 — a hold is said while Settings is closed, in one notice that stays.
+  // A hold is said while Settings is closed, in one notice that stays.
   it('says a hold in one notice that stays and opens Settings › Data', async () => {
     renderHook(() => useMirrorIngestEvents())
     await held(['Work'])

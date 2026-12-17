@@ -1,5 +1,5 @@
 /**
- * The *Edit as Markdown* buffer's outline keys (#5160 phase 5, #5691): the
+ * The *Edit as Markdown* buffer's outline keys (#5160 phase 5): the
  * keyboard catalog's indent, dedent, task-cycle, move and heading bindings
  * acting on the blocks of a Document buffer. A real TipTap editor with the
  * buffer's extensions; keys go through ProseMirror's `handleKeyDown`, so a key

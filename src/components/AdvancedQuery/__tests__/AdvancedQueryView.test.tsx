@@ -46,7 +46,7 @@ function makeResponse(over: Partial<AdvancedQueryResponse> = {}): AdvancedQueryR
 }
 
 /**
- * The space's tags, as the id-emitting Tag facet picker lists them (#3339).
+ * The space's tags, as the id-emitting Tag facet picker lists them.
  * `seededTagId(name)` is the ULID a leaf built by picking `name` compiles to.
  */
 const TAG_ROWS = [
@@ -77,10 +77,10 @@ function routeInvoke(response: AdvancedQueryResponse): void {
   mockedInvoke.mockImplementation(async (cmd, args) => {
     if (cmd === 'run_advanced_query') return response
     if (cmd === 'batch_resolve') return [{ id: 'PAGE001', title: 'Parent page' }]
-    // The Tag facet is an id-emitting picker (#3339); serve the space's tags
+    // The Tag facet is an id-emitting picker; serve the space's tags
     // so a leaf can be added by NAME and compiles to the tag's ULID.
     if (cmd === 'list_tags_by_prefix') return tagsByPrefix(args)
-    // The space's saved views (#6544): none.
+    // The space's saved views: none.
     if (cmd === 'query_by_property') {
       return { items: [], next_cursor: null, has_more: false, total_count: null }
     }
@@ -101,7 +101,7 @@ beforeEach(() => {
     nextAddId: 0,
   })
   // Tags are preloaded into the resolve cache on boot in production; seed it
-  // so an id-carrying tag chip renders the tag NAME (#3339).
+  // so an id-carrying tag chip renders the tag NAME.
   useResolveStore.setState({ cache: new Map(), version: 0 })
   useResolveStore
     .getState()
@@ -118,7 +118,7 @@ afterEach(() => {
   })
 })
 
-/** Unfold the form, which a query that has run opens folded (#7040). */
+/** Unfold the form, which a query that has run opens folded. */
 async function unfoldForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.click(screen.getByRole('button', { name: t('advancedQuery.form.edit') }))
 }
@@ -129,7 +129,7 @@ function builder(): ReturnType<typeof within> {
 }
 
 describe('AdvancedQueryView', () => {
-  // #2852 — initial load (no prior results to keep on screen) renders a
+  // Initial load (no prior results to keep on screen) renders a
   // list-shaped LoadingSkeleton mirroring QueryResultList rows, not a bare
   // centered spinner.
   it('shows a list-shaped loading skeleton on initial load', () => {
@@ -203,7 +203,7 @@ describe('AdvancedQueryView', () => {
     expect(screen.getByTestId('advanced-query-total')).toHaveTextContent('1 matching block')
   })
 
-  // #2281 — refetch UX: announce loading via a polite live region and keep the
+  // Refetch UX: announce loading via a polite live region and keep the
   // prior results mounted (dimmed + aria-busy) instead of blanking to a spinner.
   it('announces "Searching…" via a polite live region while a query is in flight', async () => {
     let resolveFetch: () => void = () => {}
@@ -1031,7 +1031,7 @@ describe('AdvancedQueryView', () => {
 })
 
 describe('AdvancedQueryView — saved views (#1460)', () => {
-  // Saved views are view pages (#6544): every IPC but the query itself goes
+  // Saved views are view pages: every IPC but the query itself goes
   // to the real tauri-mock `dispatch`, so the assertions re-read the store.
   beforeEach(() => {
     seedBlocks()

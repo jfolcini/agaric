@@ -1,5 +1,5 @@
 /**
- * The in-page find bar's replace row (#6608) over a page's block tree: what
+ * The in-page find bar's replace row over a page's block tree: what
  * Replace and Replace all save, the one undo entry Replace all leaves, a match
  * in a chip left alone, and a failed save stopping the run.
  */
@@ -228,7 +228,7 @@ describe('InPageFind replace row', () => {
     )
   })
 
-  // #6895: the shortcut moved out of a native title into a tooltip; the button's text is its name.
+  // The shortcut moved out of a native title into a tooltip; the button's text is its name.
   it.each([
     ['Replace', 'Enter'],
     ['Replace all', 'Ctrl+Alt+Enter'],

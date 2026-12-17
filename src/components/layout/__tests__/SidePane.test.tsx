@@ -1,5 +1,5 @@
 /**
- * The side pane (#6550), beside the real `ViewDispatcher` as `App` mounts
+ * The side pane, beside the real `ViewDispatcher` as `App` mounts
  * it: the pane opens on a page and closes by its button, by Escape, with its
  * space and with its page, and a crash on one side of the divider stays there.
  */

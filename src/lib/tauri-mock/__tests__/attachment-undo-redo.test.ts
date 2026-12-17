@@ -1,5 +1,5 @@
 /**
- * #5057 — the half of the attachment undo/redo round trip that
+ * The half of the attachment undo/redo round trip that
  * `attachment_add_bytes.json` cannot observe.
  *
  * That fixture pins the op TYPES each leg appends and the state the round trip
@@ -87,7 +87,7 @@ describe('attachment add → undo → redo (mock-internal)', () => {
   })
 
   // `delete_attachment_inner` takes its app-data dir as `_app_data_dir` and
-  // reclaims nothing: the bytes outlive the row and the GC pass (#1993) is what
+  // reclaims nothing: the bytes outlive the row and the GC pass is what
   // frees them. So an undone delete has a file to point back at. The mock used
   // to drop the bytes with the row, which restored a row that read as empty.
   it('restores readable bytes when the delete is undone', () => {

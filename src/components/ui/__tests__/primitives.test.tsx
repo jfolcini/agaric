@@ -99,7 +99,7 @@ describe('Spinner', () => {
     expect(el).toHaveAttribute('aria-hidden', 'true')
   })
 
-  // #1753: decorative by default — silent to assistive tech so a caller that
+  // Decorative by default — silent to assistive tech so a caller that
   // supplies its own loading text isn't double-announced.
   it('is aria-hidden and exposes no role by default (decorative)', () => {
     const { container } = render(<Spinner />)
@@ -109,7 +109,7 @@ describe('Spinner', () => {
     expect(el).not.toHaveAttribute('aria-label')
   })
 
-  // #1753: opt-in announced mode via `label` → role="status" + accessible name.
+  // Opt-in announced mode via `label` → role="status" + accessible name.
   it('exposes role="status" with the default loading label when label is true', () => {
     render(<Spinner label />)
     const status = screen.getByRole('status')
@@ -118,7 +118,7 @@ describe('Spinner', () => {
     expect(status).not.toHaveAttribute('aria-hidden')
   })
 
-  // #1753: keep it a primitive — callers can override the label text.
+  // Keep it a primitive — callers can override the label text.
   it('uses a custom label string as the accessible name', () => {
     render(<Spinner label="Saving changes" />)
     const status = screen.getByRole('status', { name: 'Saving changes' })
@@ -932,7 +932,7 @@ describe('IconButton', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // #1735: Radix hover tooltips never open on a coarse-pointer tap, so the
+  // Radix hover tooltips never open on a coarse-pointer tap, so the
   // visible label of an icon-only control is invisible to sighted touch users.
   // IconButton opts into the press-and-hold fallback so a long-press surfaces it.
   it('surfaces the tooltip on a press-and-hold (touch fallback, #1735)', async () => {

@@ -49,7 +49,7 @@ import {
   loadTemplatePagesWithPreview,
 } from '@/lib/template-utils'
 
-// #4555 — falsification helper: see the matching comment in
+// Falsification helper: see the matching comment in
 // `src/lib/__tests__/date-utils.test.ts` for why a plain 'xx' tag (rather
 // than a real locale) proves TRACKING of `i18n.language`, not a literal.
 const TEST_LOCALE_TAG = 'xx'
@@ -140,7 +140,7 @@ describe('loadTemplatePages', () => {
 
     // `blockType: 'page'` is pushed into SQL via
     // Tier 3.4's `query_by_property` push-down, so the IPC carries it
-    // as a field of the single `request` DTO (#2277 item 7).
+    // as a field of the single `request` DTO.
     expect(mockedInvoke).toHaveBeenCalledWith('query_by_property', {
       request: {
         key: 'template',
@@ -180,7 +180,7 @@ describe('insertTemplateBlocks', () => {
     // `create_blocks_batch` for the whole tree. For a flat template with
     // two siblings we expect ONE load_page_subtree and ONE
     // create_blocks_batch.
-    // #1258 — `load_page_subtree` returns `{ blocks, truncated, total }`.
+    // `load_page_subtree` returns `{ blocks, truncated, total }`.
     stubTemplates({
       load_page_subtree: () => ({
         blocks: [
@@ -810,7 +810,7 @@ describe('expandTemplateVariables — resolver map (#1450 Phase 1)', () => {
       expect(expandTemplateVariables("<% today:' %>", { now: NOW })).toBe('2026-03-07')
     })
 
-    // #6277 — the `<% %>` path shares the `{{date:FORMAT}}` Moment mapping.
+    // The `<% %>` path shares the `{{date:FORMAT}}` Moment mapping.
     it('<% today:dddd, MMMM Do %> reads the Moment day tokens', () => {
       expect(expandTemplateVariables('<% today:dddd, MMMM Do %>', { now: NOW })).toBe(
         'Saturday, March 7th',
@@ -863,7 +863,7 @@ describe('expandTemplateVariables — resolver map (#1450 Phase 1)', () => {
       expect(expandTemplateVariables('<% weekday:EEE %>', { now: NOW })).toBe('Sat')
     })
 
-    // #4555 — `weekday`/`month` (and any user-supplied FORMAT argument)
+    // `weekday`/`month` (and any user-supplied FORMAT argument)
     // used to always render English regardless of `i18n.language`. Pins
     // the tracking behaviour, not a literal — the app locale is the same
     // source the UI catalog resolves from, so this can never disagree
@@ -1005,7 +1005,7 @@ describe('deleteSpaceTextJournalTemplates', () => {
   })
 })
 
-// #5415 — template lookups carry the active space; with none known they
+// Template lookups carry the active space; with none known they
 // resolve empty without dispatching.
 describe('template lookups — no active space', () => {
   it('loadTemplatePages / loadJournalTemplate resolve empty without an IPC', async () => {
@@ -1260,7 +1260,7 @@ describe('insertTemplateBlocks — task state, priority, dates and properties (#
     expect(typed?.['reviewed']).toMatchObject({ value_bool: true })
   })
 
-  // #6741 — a list goes as the copy's `value_list`; flattened into the text
+  // A list goes as the copy's `value_list`; flattened into the text
   // map, or dropped, the copy would lose it or the insert be refused.
   it('sends a list value as the typed value_list', async () => {
     let sent: unknown

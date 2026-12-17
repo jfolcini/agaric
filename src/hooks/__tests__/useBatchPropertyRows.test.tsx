@@ -121,7 +121,7 @@ describe('useBatchPropertyRows', () => {
     })
 
     expect(result.current?.get('B2')?.length).toBe(0)
-    // #2701: B3 was requested and the response omitted it (no properties) —
+    // B3 was requested and the response omitted it (no properties) —
     // the provider caches `[]` (not `undefined`) so the delta-fetch cache
     // can tell "confirmed empty" apart from "never fetched" (only the
     // latter needs a refetch when it re-enters a window).
@@ -270,7 +270,7 @@ describe('useBatchPropertyRows', () => {
     expect(batchCalls).toHaveLength(2)
   })
 
-  // #6741 — a refetch that changes only a list's items is fresh data, not
+  // A refetch that changes only a list's items is fresh data, not
   // the cached rows again.
   it('a refetch that changes only a list publishes the new items', async () => {
     let callCount = 0
@@ -369,7 +369,7 @@ describe('useBatchPropertyRows', () => {
   })
 
   // -------------------------------------------------------------------------
-  // #2701 — delta fetching + single context commit per scroll settle
+  // Delta fetching + single context commit per scroll settle
   // -------------------------------------------------------------------------
 
   describe('windowed scroll settle (#2701)', () => {
@@ -637,7 +637,7 @@ describe('useBatchPropertyRows', () => {
   })
 
   // -------------------------------------------------------------------------
-  // #5443 — answers that land after the window moved on
+  // Answers that land after the window moved on
   // -------------------------------------------------------------------------
 
   describe('answers that land after the window moved on (#5443)', () => {
@@ -767,7 +767,7 @@ describe('useBatchPropertyRows', () => {
     })
   })
 
-  // #7457 — a list style shows before its write answers.
+  // A list style shows before its write answers.
   describe('a shown list style', () => {
     function renderPeeked(blockIds: string[]) {
       const ref = createRef<BatchPropertiesPeek>()

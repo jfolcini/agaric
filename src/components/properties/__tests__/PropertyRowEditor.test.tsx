@@ -96,7 +96,7 @@ function makeDef(key: string, valueType: string, options?: string): PropertyDefi
 /**
  * `list_all_pages_in_space` returns `PageHeading[]`. The stubs here handed it
  * bare `{ id, content }` objects, dropping the four scheduling columns the
- * backend always sends (#4668) — `makePageHeading` fills them in.
+ * backend always sends — `makePageHeading` fills them in.
  */
 function heading(id: string, content: string): PageHeading {
   return makePageHeading({ id, content })
@@ -104,7 +104,7 @@ function heading(id: string, content: string): PageHeading {
 
 /**
  * What `set_property` resolves with: `WithOps<BlockRow>`, not `undefined`.
- * The stubs here returned nothing because nothing typed the seam (#4668).
+ * The stubs here returned nothing because nothing typed the seam.
  */
 const savedRow: WithOps<BlockRow> = withOps(makeBlockRow({ id: 'BLOCK_1' }))
 
@@ -464,7 +464,7 @@ describe('PropertyRowEditor NL date input', () => {
   })
 })
 
-// #6758 — a datetime row is a date and a time in the device's time zone.
+// A datetime row is a date and a time in the device's time zone.
 describe('PropertyRowEditor datetime input', () => {
   const label = t('pageProperty.valueLabel', { key: 'meeting' })
   const dateInput = () => screen.getByLabelText(t('property.datetimeDateLabel', { label }))
@@ -1497,7 +1497,7 @@ describe('PropertyRowEditor ref picker', () => {
     })
   })
 
-  // #5841 — a built-in's options are fixed, so the row offers no editor for them.
+  // A built-in's options are fixed, so the row offers no editor for them.
   describe('built-in definitions', () => {
     it('offers no edit options for a built-in select', () => {
       render(
@@ -1531,7 +1531,7 @@ describe('PropertyRowEditor ref picker', () => {
   })
 })
 
-// #6206 — a value that doesn't fit its key's definition stays visible in the
+// A value that doesn't fit its key's definition stays visible in the
 // row, wears the mark that opens its review, and is not rewritten by a blur.
 describe("PropertyRowEditor values that don't fit", () => {
   const mark = (key: string, value: string) =>

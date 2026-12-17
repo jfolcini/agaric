@@ -7,8 +7,8 @@
  *    is configured for the active space
  *  - Skips page creation when an entry already exists in pageMap
  *  - Skips page creation when an entry already exists in createdPages (local)
- *  - Renders the day the backend created, journal template included
- *    (#5395), and focuses its first block without inserting the template
+ *  - Renders the day the backend created, journal template included,
+ * and focuses its first block without inserting the template
  *    a second time
  *  - Surfaces a toast on errors and bails out gracefully
  *  - Refuses to create a page without an active space
@@ -183,7 +183,7 @@ describe('useJournalBlockCreation', () => {
     expect(result.current.createdPages.get('2025-06-15')).toBe('PNEW')
   })
 
-  // #4358 / #4338 — this hook creates a date page in exactly the way the
+  // This hook creates a date page in exactly the way the
   // date picker's `handleDateMode` does, but it never calls
   // `useBlockResolve()`, so it cannot use `registerCreatedPage`. Before the
   // bus emission it did not reach the picker's cache at all: a journal day
@@ -250,7 +250,7 @@ describe('useJournalBlockCreation', () => {
       parentId: 'PEXIST',
       index: null,
       scope: { kind: 'active', space_id: 'SPACE_TEST' },
-      // #2849 PR2 — direct createBlock supplies no client id (null).
+      // Direct createBlock supplies no client id (null).
       blockId: null,
     })
     expect(pageCreatedCalls).toHaveLength(0)
@@ -317,7 +317,7 @@ describe('useJournalBlockCreation', () => {
     })
   })
 
-  // #5395 — the probe only decides the caret; the day it cannot read still
+  // The probe only decides the caret; the day it cannot read still
   // renders, and no error toast blames a page that was created.
   it('renders the day and focuses nothing when the first-child probe rejects', async () => {
     stubInvoke({
@@ -393,7 +393,7 @@ describe('useJournalBlockCreation', () => {
     expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_block')).toEqual([])
   })
 
-  // #2543 — `createdPages` is only updated AFTER the whole page-create +
+  // `createdPages` is only updated AFTER the whole page-create +
   // template-load sequence settles, so (unlike the previous test, which
   // covers the ALREADY-created case) a genuine double-click BEFORE the
   // first invocation resolves used to see `createdPages`/`pageMap` both
@@ -462,7 +462,7 @@ describe('useJournalBlockCreation', () => {
     expect(createBlockCalls).toHaveLength(1)
   })
 
-  // #2543 — the hook set focus via a raw `useBlockStore.setState({
+  // The hook set focus via a raw `useBlockStore.setState({
   // focusedBlockId })` partial, which left `selectedBlockIds` /
   // `selectionAnchorId` / `selectionFocusId` untouched. That breaks the
   // #2465 focus/selection mutual-exclusivity invariant: after this, the
@@ -695,7 +695,7 @@ describe('useJournalBlockCreation — journal template page', () => {
     return templateId
   }
 
-  // #5373 — the text template this replaced flattened every line to the top
+  // The text template this replaced flattened every line to the top
   // level; the page template must keep its nesting.
   it("copies the template page's nested blocks into a new journal page", async () => {
     const templateId = await seedJournalTemplate()
@@ -728,7 +728,7 @@ describe('useJournalBlockCreation — journal template page', () => {
     expect(copiedNested?.parent_id).toBe(copiedNotes?.id)
   })
 
-  // #5395 — the backend copies the template when it creates the day; the
+  // The backend copies the template when it creates the day; the
   // hook renders that day and must not insert the template a second time.
   it('renders a backend-created day once, variables expanded, and focuses its first block', async () => {
     const templateId = await seedJournalTemplate()

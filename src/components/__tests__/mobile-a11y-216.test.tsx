@@ -61,7 +61,7 @@ function setCoarse(coarse: boolean): void {
       dispatchEvent: vi.fn(),
     })),
   })
-  // #1236: useIsTouch() now requires real touch hardware
+  // useIsTouch() now requires real touch hardware
   // (navigator.maxTouchPoints > 0) alongside a coarse pointer. The afterEach
   // calls setCoarse(false), which resets this back to the desktop default (0).
   Object.defineProperty(navigator, 'maxTouchPoints', {
@@ -151,7 +151,7 @@ describe('#216 B — drag handle a11y (BlockGutterControls)', () => {
     expect(handle.getAttribute('aria-label')?.length ?? 0).toBeGreaterThan(0)
   })
 
-  // #5332 item 10: on touch there is no drag handle — the row itself is the
+  // On touch there is no drag handle — the row itself is the
   // activator — so the reorder shortcut is announced by the context menu's
   // Move items. The chevron keeps the collapse shortcut.
   it('on touch the chevron exposes the collapse shortcut', () => {
@@ -162,7 +162,7 @@ describe('#216 B — drag handle a11y (BlockGutterControls)', () => {
   })
 })
 
-// #1968: the collapse chevron (and its colour-blind cue) moved out of
+// The collapse chevron (and its colour-blind cue) moved out of
 // BlockInlineControls into the gutter lane as `BlockCollapseControl`.
 describe('#216 C4 — colour-blind collapse cue (BlockCollapseControl)', () => {
   const baseProps = {

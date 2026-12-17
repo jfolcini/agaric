@@ -19,7 +19,7 @@ const { cases } = JSON.parse(
 ) as { cases: AssetNameCase[] }
 
 // The rows `asset_names_match_the_export_vectors` reads in Rust: the export's
-// asset names and the Markdown mirror's copies' names cannot drift (#5363).
+// asset names and the Markdown mirror's copies' names cannot drift.
 describe('assetName names an attachment in assets/<id>/ as the mirror does', () => {
   it('reads every row', () => {
     expect(cases).toHaveLength(25)

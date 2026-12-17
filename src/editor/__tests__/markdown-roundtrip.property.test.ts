@@ -87,20 +87,20 @@ const NUM_RUNS = Number(process.env['SWEEP_RUNS'] ?? 300)
  * when violations 2 and 3 are fixed, not before". All three are now fixed, so
  * it is deleted.
  *
- *  1. FIXED (#4071/#4076). `serialize(parse('   1. item\n    - item\n3. item'))`
+ *  1. FIXED. `serialize(parse('   1. item\n    - item\n3. item'))`
  *     did not converge in one pass — two ordered lists separated by a sibling
  *     paragraph merged and renumbered on the SECOND pass (`1./1.` → `1./2.`),
  *     because serializing normalized the list markers to column 0 and thereby
  *     dropped the item's content column below the paragraph's own leading
  *     indent, so the paragraph was swallowed as nested content. 7 of the 10
  *     seeds. Fixed in `serializeBlockSequence`.
- *  2. FIXED (#4072). A link whose text starts with `!` as the first child of a
+ *  2. FIXED. A link whose text starts with `!` as the first child of a
  *     blockquote re-read as a callout label and normalized its case:
  *     `> [!a](https://example.com)a` → `> [!A] (https://example.com)a`, which
  *     also destroyed the link. Seeds 1, 6 and 9. Fixed in `CALLOUT_RE`, which
  *     now refuses a `(` directly after the `]` — the one follower a callout
  *     marker never has and a link destination always does.
- *  3. FIXED (#4072). A leading hardBreak in a table cell followed by `>` (or
+ *  3. FIXED. A leading hardBreak in a table cell followed by `>` (or
  *     `#`) was not a fixpoint: the cell degraded the break to a space, the
  *     space talked `serializeParagraph` out of escaping the block marker behind
  *     it, and only then did the string trim remove the space — so pass one
@@ -126,8 +126,8 @@ const NUM_RUNS = Number(process.env['SWEEP_RUNS'] ?? 300)
 /**
  * Text alphabet: the mark/block delimiters of the locked grammar PLUS the
  * `$` / `!` / digit / paren chars behind the seam-escape fixes, a tab, the
- * `"` and `.` of link titles and sentence ends (#5160 N9), and the `^` of
- * Logseq's highlight (#6033), so the fixpoint property keeps re-exploring
+ * `"` and `.` of link titles and sentence ends, and the `^` of
+ * Logseq's highlight, so the fixpoint property keeps re-exploring
  * exactly the collision space the audit findings came from.
  *
  * The tab makes `#\t` (a heading marker) reachable, not reached: with its
@@ -152,7 +152,7 @@ const LINK_HREFS: readonly string[] = [
   'https://example.com',
   'https://a.com/path?q=1&x=2',
   'https://ex.com/page(1)',
-  // #5160 N9: hrefs the bare destination form would misread as a title, or
+  // Hrefs the bare destination form would misread as a title, or
   // lose a layer of `<…>` from, so they are written in `<…>` form.
   'https://x.com "title"',
   '<https://x.com>',
@@ -260,9 +260,9 @@ const arbInlineContent: fc.Arbitrary<InlineNode[]> = fc
 const TODO_STATES: readonly TodoState[] = ['TODO', 'DOING', 'DONE', 'CANCELLED']
 
 /**
- * A paragraph, occasionally carrying a todoState (a task block, #1435).
+ * A paragraph, occasionally carrying a todoState (a task block).
  *
- * FIXED (#1436/#4156): this generator used to filter out any paragraph whose
+ * FIXED: this generator used to filter out any paragraph whose
  * serialized form began with a bare `* ` — an italic whose text begins with a
  * space used to land exactly that at column 0 (`italic(' a')` → `* a*`),
  * which reparsed as a bulletList wherever block dispatch runs. The serializer
@@ -332,7 +332,7 @@ const arbTable: fc.Arbitrary<TableNode> = fc
           ),
           { minLength: rows, maxLength: rows },
         ),
-        // #6277 — a column's alignment sits on every one of its cells.
+        // A column's alignment sits on every one of its cells.
         fc.array(fc.constantFrom<TableCellAlign | null>(null, 'left', 'right', 'center'), {
           minLength: cols,
           maxLength: cols,
@@ -376,7 +376,7 @@ const arbBulletList: fc.Arbitrary<BlockLevelNode> = fc
   .array(arbListItem, { minLength: 1, maxLength: 3 })
   .map((items) => ({ type: 'bulletList' as const, content: items }))
 
-// #6530: a list keeps the number it starts at; 1 is the start a list without `attrs` has.
+// A list keeps the number it starts at; 1 is the start a list without `attrs` has.
 const arbOrderedList: fc.Arbitrary<BlockLevelNode> = fc
   .tuple(fc.array(arbListItem, { minLength: 1, maxLength: 3 }), fc.integer({ min: 0, max: 999 }))
   .map(([items, start]) =>
@@ -418,7 +418,7 @@ const arbDoc: fc.Arbitrary<DocNode> = fc
  * in one pass instead of already being a fixpoint. They are exercised by the
  * convergence property below and excluded from the strict-fixpoint property.
  *
- * RECURSIVE (#4053): the merge rule is a property of a node's CHILD list, not
+ * RECURSIVE: the merge rule is a property of a node's CHILD list, not
  * of the document's top level. Two ordered lists nested inside a blockquote or
  * a list item renumber exactly like top-level ones (`> 1. a` / `> 1. b` →
  * `> 1. a` / `> 2. b`), so a top-level-only walk let them through the exclusion
@@ -428,7 +428,7 @@ const arbDoc: fc.Arbitrary<DocNode> = fc
  * but nothing renumbers, so the STRING is a fixpoint and excluding them would
  * only cost coverage. Pinned by the bullet-list seeds in `FIXPOINT_SEEDS`.
  *
- * `table` stays in the set even though `splitTableRuns` (#4012 item 1) does
+ * `table` stays in the set even though `splitTableRuns` does
  * split SOME adjacent-table runs back apart — only those whose width changes
  * at the boundary, where the merged reading would be malformed GFM. Such a
  * pair is already a strict fixpoint, so keeping `table` here is merely
@@ -456,7 +456,7 @@ const ULID = '01HZ00000000000000000BLOCK'
  * issue-number order, each under a comment naming its issue.
  */
 const FIXPOINT_SEEDS: readonly DocNode[] = [
-  // #2412: hardBreak inside a table cell (degrades to a space, table stays intact)
+  // hardBreak inside a table cell (degrades to a space, table stays intact)
   doc(
     table(
       tableRow(
@@ -466,23 +466,23 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
       tableRow(tableCell(paragraph(text('c'))), tableCell(paragraph(text('d')))),
     ),
   ),
-  // #2413: math_inline immediately followed by digit text (currency-closer seam)
+  // math_inline immediately followed by digit text (currency-closer seam)
   doc(paragraph(mathInline('x'), text('5 apples'))),
-  // #2414: hardBreak inside a heading
+  // hardBreak inside a heading
   doc(heading(2, text('line one'), hardBreak(), text('line two'))),
-  // #2415: hardBreak inside a task paragraph
+  // hardBreak inside a task paragraph
   doc(task('TODO', text('buy milk'), hardBreak(), text('and eggs'))),
-  // #2416: cross-node `$` seam (node-final literal `$` before a marked node)
+  // Cross-node `$` seam (node-final literal `$` before a marked node)
   doc(paragraph(text('Prices: 5$'), bold('or 10$'))),
-  // #2417: math_inline latex containing `$` and edge whitespace
+  // math_inline latex containing `$` and edge whitespace
   doc(paragraph(mathInline('a$b'), text(' and '), mathInline(' x '))),
-  // #2418: literal ((ULID)) text alongside a live block_ref
+  // Literal ((ULID)) text alongside a live block_ref
   doc(paragraph(text(`see ((${ULID})) here `), blockRef(ULID))),
-  // #2419: adjacent sibling blockquotes (doc merges; the STRING is already stable)
+  // Adjacent sibling blockquotes (doc merges; the STRING is already stable)
   doc(blockquote(paragraph(text('first quote'))), blockquote(paragraph(text('second quote')))),
-  // #2420: task paragraph as first child of a listItem (`- - [ ]`)
+  // Task paragraph as first child of a listItem (`- - [ ]`)
   doc(bulletList(listItem(task('TODO', text('buy milk'))), listItem(paragraph(text('plain'))))),
-  // #4019: a list followed by a sibling paragraph whose text starts with a
+  // A list followed by a sibling paragraph whose text starts with a
   // SPACE. `- \\` + `\n` + ` a` — the item text is an escaped backslash, so the
   // trailing run is even and the next line is not a hard-break continuation
   // either. The one-space line must stay a sibling paragraph; the parser used
@@ -502,7 +502,7 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
   // second seed — so the widened escape is still what keeps both stable.
   doc(bulletList(listItem(paragraph(text('a')))), paragraph(text('     - [x] a'))),
   doc(bulletList(listItem(paragraph(text('a')), paragraph(text('     - [x] a'))))),
-  // #4049: the same adjacency with a leading `_`. Nested inside the item (the
+  // The same adjacency with a leading `_`. Nested inside the item (the
   // second seed) the text is re-emitted dedented, which moves the `_` from
   // "preceded by a space" to the start of the text node. The inline-escape
   // verdict must not notice; it keys on WORD-ness alone, and a space and a
@@ -525,7 +525,7 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
       ),
     ),
   ),
-  // #4053: adjacent BULLET lists merge like every greedy production, but
+  // Adjacent BULLET lists merge like every greedy production, but
   // nothing renumbers, so the string is already a fixpoint. Pinned at both
   // levels because `hasGreedyAdjacency` deliberately leaves `bulletList` out of
   // the exclusion set and this is what justifies that.
@@ -539,7 +539,7 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
       ),
     ),
   ),
-  // #4071: a list, a sibling paragraph whose own text is indented a whole nest
+  // A list, a sibling paragraph whose own text is indented a whole nest
   // level, and a SECOND list. Serializing normalizes the markers to column 0,
   // which drops the item's content column below the paragraph's indent — so
   // before the defuse the paragraph was swallowed on reparse, the two lists
@@ -567,7 +567,7 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
   doc(paragraph(text('a')), paragraph(text('\tx'))),
   doc(paragraph(text('a'), hardBreak(), text('\tb'))),
   doc(bulletList(listItem(paragraph(text('a')), paragraph(text('\tx'))))),
-  // #5160 D2: a hardBreak is a bare `\n`, so every line of a paragraph is a
+  // A hardBreak is a bare `\n`, so every line of a paragraph is a
   // line the block parser dispatches, and two sibling paragraphs need a blank
   // line between them. The break at a paragraph's edge, or doubled, keeps the
   // legacy marker so no line of the paragraph is empty.
@@ -582,14 +582,14 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
   doc(paragraph(text('a'), hardBreak(), hardBreak(), text('b'))),
   doc(blockquote(paragraph(text('a')), paragraph(text('b')))),
   doc(bulletList(listItem(paragraph(text('p')), paragraph(text('a')), paragraph(text('b'))))),
-  // #6033: a literal `^^` that could pair, escaped so the backend does not
+  // A literal `^^` that could pair, escaped so the backend does not
   // read it as Logseq's highlight: mid-line, at a trimmed line's start, across
   // a mark's seam and in a cell.
   doc(paragraph(text('a ^^b^^ c'))),
   doc(paragraph(text('^^b'), hardBreak(), text('  ^^c^^'))),
   doc(paragraph(text('^^'), bold('x'), text('^^'))),
   doc(table(tableRow(tableHeader(paragraph(text('^^a^^')))))),
-  // #6033: a `~~~` fence and a `***` / `___` rule are blocks, so a paragraph
+  // A `~~~` fence and a `***` / `___` rule are blocks, so a paragraph
   // of that text, a dash run trailing whitespace, and code holding a tilde
   // fence must come back as written.
   doc(paragraph(text('~~~'))),
@@ -600,7 +600,7 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
   doc(paragraph(text('a'), hardBreak(), text('---\u00A0'))),
   doc(codeBlock('~~~\nx\n~~~')),
   doc(paragraph(text('a')), horizontalRule(), paragraph(text('b'))),
-  // #6033: a callout's `-` / `+` fold marker follows its type, which may be
+  // A callout's `-` / `+` fold marker follows its type, which may be
   // hyphenated, and a title opening with `-` after the space stays title text.
   doc({
     type: 'blockquote',
@@ -619,7 +619,7 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
   }),
   doc({ type: 'blockquote', attrs: { calloutType: 'faq', calloutFold: '-' } }),
   doc({ type: 'blockquote', attrs: { calloutType: 'note' }, content: [paragraph(text('-x'))] }),
-  // #6033: a footnote reference, the literal text that reads as one, definition
+  // A footnote reference, the literal text that reads as one, definition
   // blocks, a reference inside bold, and a `(` after a reference, which would
   // otherwise read as a link.
   doc(paragraph(footnoteRef('1'))),
@@ -628,9 +628,9 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
   doc(paragraph(bold('a '), footnoteRef('1'), bold(' b'))),
   doc(paragraph(footnoteRef('note'), text(': see '), bold('this'), text(' and [^1]'))),
   doc(paragraph(footnoteRef('1'), text('(x)'))),
-  // #6277: a header-only aligned table, whose delimiter is all it has after the header.
+  // A header-only aligned table, whose delimiter is all it has after the header.
   doc(table(tableRow(aligned('right', tableHeader(paragraph(text('a'))))))),
-  // #6530: a link's and an image's title, with the `"` and `\` its `"…"` form escapes.
+  // A link's and an image's title, with the `"` and `\` its `"…"` form escapes.
   doc(
     paragraph(
       text('t', [{ type: 'link', attrs: { href: 'https://x.com', title: 'say "hi" a\\' } }]),
@@ -642,7 +642,7 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
 /** Shapes that normalize (string changes once) before becoming stable. */
 const CONVERGENCE_SEEDS: readonly DocNode[] = [
   // adjacent sibling tables: the absorbed table's header becomes a data row
-  // and its separator becomes a literal (escaped) `---` data row (#3274)
+  // and its separator becomes a literal (escaped) `---` data row
   doc(
     table(tableRow(tableHeader(paragraph(text('a'))))),
     table(tableRow(tableHeader(paragraph(text('b'))))),
@@ -652,7 +652,7 @@ const CONVERGENCE_SEEDS: readonly DocNode[] = [
     { type: 'orderedList', content: [listItem(paragraph(text('a')))] },
     { type: 'orderedList', content: [listItem(paragraph(text('b')))] },
   ),
-  // #4053: the same renumbering one level down, inside a blockquote —
+  // The same renumbering one level down, inside a blockquote —
   // `> 1. a` / `> 1. b` → `> 1. a` / `> 2. b`. The top-level-only exclusion let
   // this shape into the strict-fixpoint property; it belongs here.
   doc(
@@ -909,7 +909,7 @@ const arbDeepListDoc: fc.Arbitrary<DocNode> = fc
   // normalization, covered by the convergence property above), so they are not
   // strict fixpoints and belong to that property, not this one. This generator
   // is where a list item's children can BE adjacent greedy siblings, which is
-  // why the exclusion has to recurse (#4053).
+  // why the exclusion has to recurse.
   .filter((d) => !hasGreedyAdjacency(d))
 
 describe('property (#4019): deep, heterogeneous list nesting is a strict fixpoint', () => {
@@ -1000,7 +1000,7 @@ const arbForeignLine: fc.Arbitrary<string> = fc
       '- [ ] task',
       '- [x] task',
       'plain text',
-      // #5160 D2: a second plain line is a hard-break continuation of the
+      // A second plain line is a hard-break continuation of the
       // first, and the legacy marker form still reads as one.
       'second line',
       'marked line\\',
@@ -1036,7 +1036,7 @@ describe('property (#4019): foreign markdown import converges in one pass', () =
   })
 })
 
-// -- P4: the line ending is not part of the document (#4051) ------------------
+// -- P4: the line ending is not part of the document ------------------
 // The property above asserts only that a CRLF document CONVERGES; convergence
 // is satisfied by converging on the wrong document, which is exactly what a
 // `\r` left on the end of a line did (every `^…$` production missed, and the
@@ -1072,7 +1072,7 @@ describe('property (#4051): a CRLF document parses as its LF twin', () => {
   })
 })
 
-// -- P5: a tab is a column, not a character (#4052) ---------------------------
+// -- P5: a tab is a column, not a character ---------------------------
 
 /**
  * The same foreign lines, but indented with a single leading tab or with the

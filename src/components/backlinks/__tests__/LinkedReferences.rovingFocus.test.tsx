@@ -118,7 +118,7 @@ function makeGroupedResponse() {
 }
 
 beforeEach(() => {
-  // #5415 — every space-scoped IPC carries the active space.
+  // Every space-scoped IPC carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   vi.clearAllMocks()
   virtualWindow.size = WINDOW_SIZE

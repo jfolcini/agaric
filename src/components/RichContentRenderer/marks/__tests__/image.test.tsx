@@ -1,9 +1,9 @@
 /**
- * Tests for the static image renderer (#1434, #1492).
+ * Tests for the static image renderer.
  *
  * The renderer delegates to the shared `GatedImage`. For LOCAL srcs (relative /
  * `data:`) it must draw an `<img src alt>` and, on a load error, fall back to a
- * labelled placeholder (#1434). The #1492 external-image gating is covered in
+ * labelled placeholder. The #1492 external-image gating is covered in
  * `GatedImage.test.tsx`; here we assert local images are never gated and that
  * the static-render wiring passes src/alt through.
  */
@@ -67,7 +67,7 @@ describe('renderImage (#1434/#1492)', () => {
     expect(getByTestId('image-broken').textContent).toContain('/missing.png')
   })
 
-  // #4711: the static renderer draws every image that is not on the focused
+  // The static renderer draws every image that is not on the focused
   // block (invariant 4), so collapse has to reach it too — not just the node
   // view. The toggle's own behaviour is covered in `CollapsibleImage.test.tsx`.
   it('carries the collapse toggle, and collapsing replaces the `<img>` with the chip', async () => {
@@ -83,7 +83,7 @@ describe('renderImage (#1434/#1492)', () => {
     expect(queryByTestId('image-rendered')).toBeNull()
   })
 
-  // #4712: the alt's `|width` suffix is a size, not words for the reader.
+  // The alt's `|width` suffix is a size, not words for the reader.
   it('draws `![a cat|300](…)` 300px wide and labels it `a cat` everywhere', async () => {
     const user = userEvent.setup()
     const { container, getByTestId } = render(
@@ -107,7 +107,7 @@ describe('renderImage (#1434/#1492)', () => {
     expect(img.style.width).toBe('300px')
   })
 
-  // #4859 — `ResultCard` wraps its whole row in a native <button> and passes
+  // `ResultCard` wraps its whole row in a native <button> and passes
   // `interactive: false`. A collapse toggle there would nest a button inside a
   // button (axe `nested-interactive`) and its click would bubble to the card's
   // navigate handler, taking the user off the panel.

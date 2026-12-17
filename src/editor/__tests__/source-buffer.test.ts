@@ -1,5 +1,5 @@
 /**
- * The *Edit as Markdown* buffer's document (#5160 phase 5): lines of plain
+ * The *Edit as Markdown* buffer's document: lines of plain
  * text, each under the id of the block that starts on it. A real TipTap editor
  * with the buffer's extensions; keys go through ProseMirror's `handleKeyDown`,
  * the clipboard through the view's own cut, copy and paste handlers, and a drag
@@ -329,7 +329,7 @@ describe('Enter', () => {
         [1, 'foo', B],
         [1, 'bar', null],
       ])
-      // The sibling is a `+` item, its text past the marker (decision 2, #6277).
+      // The sibling is a `+` item, its text past the marker (decision 2).
       expect(ed.state.selection.from).toBe(at(ed, 4, 4))
     })
 
@@ -417,7 +417,7 @@ describe('Enter', () => {
       ])
     })
 
-    // A plain child's sibling is a `+` item (decision 2, #6277).
+    // A plain child's sibling is a `+` item (decision 2).
     it.each([
       ['a top-level heading', '', '', '## foo bar'],
       ['a child heading', '  ', '  + ', '### foo bar'],

@@ -1,5 +1,5 @@
 /**
- * canvas-props (#7214): the `canvas_rect` codec reads back what it wrote and reads anything else
+ * canvas-props: the `canvas_rect` codec reads back what it wrote and reads anything else
  * as absent, never throwing; the shape and colour readers, which read anything they do not know as
  * the default; the marker check; the connector keys, and the connector value, whose reader skips
  * what it cannot read and whose writer keeps it.

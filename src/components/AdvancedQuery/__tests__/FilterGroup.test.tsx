@@ -49,7 +49,7 @@ function renderRoot() {
 }
 
 describe('FilterGroup', () => {
-  // #6895 — the All / Any and NOT explanations open on a tap, not a hover title.
+  // The All / Any and NOT explanations open on a tap, not a hover title.
   it('opens what All and Any mean from the ⓘ beside the toggle', async () => {
     const user = userEvent.setup()
     const { container } = renderRoot()

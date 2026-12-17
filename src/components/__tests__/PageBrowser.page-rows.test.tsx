@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Split from the PageBrowser.test.tsx monolith (#2929). Concern: page rows
+// Split from the PageBrowser.test.tsx monolith. Concern: page rows
 // and the metadata IPC behind them.
 
 import { invoke } from '@tauri-apps/api/core'
@@ -22,7 +22,7 @@ vi.mock('@tanstack/react-virtual', () => mockReactVirtual())
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
 // (see src/__tests__/mocks/ui-select.tsx).
 
-// #1149 — recent-pages moved from `lib/recent-pages` to the zustand store.
+// Recent-pages moved from `lib/recent-pages` to the zustand store.
 // Override only the snapshot reader the PageBrowser sort/grouping uses;
 // keep every other store export real (the full PageBrowser render pulls in
 // `useRecentPagesStore`, `QuickAccessBar`, etc.).
@@ -38,12 +38,12 @@ beforeEach(() => {
   sessionStorage.clear()
   localStorage.removeItem('page-browser-sort')
   // Compound-filter chips now live in a module-global per-space store that
-  // persists to localStorage (#1750); reset both the in-memory slice and the
+  // persists to localStorage; reset both the in-memory slice and the
   // persisted key so chips added in one test don't leak into the next.
   localStorage.removeItem('agaric:page-browser-filters')
-  // An empty slice, not an absent one: absent is the default journal chip (#5370).
+  // An empty slice, not an absent one: absent is the default journal chip.
   usePageBrowserFiltersStore.setState({ filtersBySpace: { SPACE_TEST: [] }, nextAddId: 0 })
-  // Phase 2 — PageBrowser now gates its render and page query
+  // PageBrowser now gates its render and page query
   // on `useSpaceStore.isReady`. Seed the store so tests exercise the
   // real code path rather than the loading skeleton.
   useSpaceStore.setState({
@@ -200,7 +200,7 @@ describe('PageBrowser', () => {
 
       await waitFor(() => {
         // The most recent IPC call carries `sort: alphabetical`: every
-        // option is a server sort (#5371).
+        // option is a server sort.
         const last = calls.at(-1)
         expect(last).toBeDefined()
         const filter = last?.['filter'] as Record<string, unknown> | undefined

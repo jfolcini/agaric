@@ -167,7 +167,7 @@ describe('SearchHistoryDropdown', () => {
     }
   })
 
-  // CR-A11Y (#151) — the listbox container hosts `aria-activedescendant`
+  // CR-A11Y — the listbox container hosts `aria-activedescendant`
   // pointing at the active row id, matching the VirtualizedResultListbox
   // convention. This is the load-bearing wiring that makes the roving
   // selection (and the keyboard per-row delete it enables) announce to AT.

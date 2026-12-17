@@ -1,5 +1,5 @@
 /**
- * Page mode's collapse (#5691): a collapsed block hides the deeper blocks that
+ * Page mode's collapse: a collapsed block hides the deeper blocks that
  * follow it, from block mode's own saved layout, which a toggle writes; the
  * caret's block always shows; Enter keeps what a collapsed block hides with
  * it; and typing redraws nothing.

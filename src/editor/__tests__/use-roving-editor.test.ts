@@ -33,7 +33,7 @@ import { unresolvedBlockLabel, unresolvedBlockRefLabel } from '@/lib/block-title
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 
-// #2222: `dispatchBlockCommand` no longer broadcasts a legacy document
+// `dispatchBlockCommand` no longer broadcasts a legacy document
 // CustomEvent (the broadcast had zero production listeners; the focus-keyed
 // command bus is the only delivery path). These tests observe producer
 // dispatches as document events, so shim the bus back onto `document`: the
@@ -112,7 +112,7 @@ describe('dispatchPriorityEvent', () => {
     document.removeEventListener('set-priority-1', handler)
   })
 
-  // #1251: the producer now routes through the typed `dispatchBlockCommand`
+  // The producer now routes through the typed `dispatchBlockCommand`
   // helper, so the emitted name must equal the `BLOCK_EVENTS` constant a
   // listener subscribes to (no hand-matched literal that could silently
   // desync on a rename). Assert producer ↔ constant for each level.
@@ -263,7 +263,7 @@ describe('computeContentDelta', () => {
 
 // -- shouldSplitOnBlur --------------------------------------------------------
 
-// #5160 D2 — `shouldSplitOnBlur(changed, loaded)`: the edit added top-level
+// `shouldSplitOnBlur(changed, loaded)`: the edit added top-level
 // blocks beyond what the block was loaded with.
 describe('shouldSplitOnBlur', () => {
   it('returns false for single line', () => {
@@ -303,7 +303,7 @@ describe('shouldSplitOnBlur', () => {
     expect(shouldSplitOnBlur('# Title\nParagraph', '')).toBe(true)
   })
 
-  // #1630 — the blur flush calls shouldSplitOnBlur with the same content more
+  // The blur flush calls shouldSplitOnBlur with the same content more
   // than once (Step 3 early-persist check + Step 5 split decision). The
   // single-entry parse memo must reuse the parse for back-to-back identical
   // strings, parsing once instead of twice, while returning the same result.
@@ -443,7 +443,7 @@ function createEditor(extensions: any[]): Editor {
  * `configure` is merged into the extension's own options (lowlight is always
  * supplied, as in production) and `extras` lets a test add an extension that
  * contributes global attributes — the two inputs that can make the node view's
- * DOM disagree with `renderHTML` (#4316).
+ * DOM disagree with `renderHTML`.
  */
 function createCodeBlockEditor(
   configure: Record<string, unknown> = {},
@@ -514,7 +514,7 @@ describe('custom extension keyboard shortcuts', () => {
     const pre = editor.view.dom.querySelector('pre')
     expect(pre).not.toBeNull()
     expect(pre?.firstElementChild?.tagName).toBe('CODE')
-    // The freeze fix (#4312): non-mermaid must never mount a React node view.
+    // The freeze fix: non-mermaid must never mount a React node view.
     expect(editor.view.dom.querySelector('[data-node-view-wrapper]')).toBeNull()
   })
 
@@ -559,7 +559,7 @@ describe('custom extension keyboard shortcuts', () => {
     expect(Object.keys(shortcuts)).toEqual(['Mod-Shift-s'])
   })
 
-  // #2679 — `@tiptap/extension-heading` ships hardcoded `Mod-Alt-1`…`Mod-Alt-6`
+  // `@tiptap/extension-heading` ships hardcoded `Mod-Alt-1`…`Mod-Alt-6`
   // keyboard shortcuts baked into its own `addKeyboardShortcuts()`. Once the
   // `heading1`-`heading6` catalog defaults moved to that exact same
   // `Ctrl+Alt+1`-`Ctrl+Alt+6` chord family (to stop colliding with
@@ -658,7 +658,7 @@ describe('custom extension keyboard shortcuts', () => {
     expect(editor.isActive('codeBlock')).toBe(true)
   })
 
-  // Regression: tiptap 3.23.6 (#7848) tightened `deleteSelection` so that on
+  // Regression: tiptap 3.23.6 tightened `deleteSelection` so that on
   // an emptied doc the selection collapses to position 0 — outside the
   // first node. A naive `toggleCodeBlock` then creates the code block but
   // leaves the cursor outside it, so the next keystroke would land in a
@@ -699,7 +699,7 @@ describe('custom extension keyboard shortcuts', () => {
   })
 })
 
-// -- Editor keymap key→action firing (#1172) ----------------------------------
+// -- Editor keymap key→action firing ----------------------------------
 //
 // The existing `custom extension keyboard shortcuts` suite above asserts the
 // extensions REGISTER and that the toggle commands work. What was missing:
@@ -811,7 +811,7 @@ describe('editor keymap key→action firing (#1172)', () => {
   })
 })
 
-// -- Frozen-at-creation shortcut bindings (#752) ------------------------------
+// -- Frozen-at-creation shortcut bindings ------------------------------
 
 describe('shortcut bindings are frozen at editor creation (#752)', () => {
   let editor: Editor
@@ -1066,7 +1066,7 @@ describe('useRovingEditor integration (renderHook)', () => {
   })
 
   // `markdownReveal` runs at priority 1001, so its Backspace and arrow keys act
-  // before the marks', the quote's and the lists' (#5689), which keep main's order (#5691).
+  // before the marks', the quote's and the lists', which keep main's order.
   it('runs markdownReveal ahead of the marks, the quote and the lists', async () => {
     const { result, unmount: unmountHook } = await setup()
     const order = [
@@ -1086,7 +1086,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #925 — the contenteditable carries deliberate soft-keyboard attributes so
+  // The contenteditable carries deliberate soft-keyboard attributes so
   // mobile keyboards don't guess the action key / capitalization.
   it('sets soft-keyboard attributes on the contenteditable', async () => {
     const { result, unmount: unmountHook } = await setup()
@@ -1105,10 +1105,10 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #544 — the placeholder default is empty; callers own the (i18n-keyed)
+  // The placeholder default is empty; callers own the (i18n-keyed)
   // text and pass it explicitly. A caller that forgets shows no hint rather
   // than leaking a hardcoded English string that bypasses i18n.
-  // #921 — placeholder is the function form (live per focused block), not a
+  // Placeholder is the function form (live per focused block), not a
   // string frozen at editor creation. The fn reads the current ref value.
   function readPlaceholder(editor: Editor): unknown {
     const ext = editor.extensionManager.extensions.find((e) => e.name === 'placeholder')
@@ -1177,7 +1177,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     hook.unmount()
   })
 
-  // #726 — the extensions array is built once (useMemo with []) and keeps a
+  // The extensions array is built once (useMemo with []) and keeps a
   // stable identity across renders. Without this, `useEditor` (deps.length===0
   // path) diffed a fresh array of fresh `.configure()` instances every render,
   // `compareOptions` failed unconditionally, and `setOptions` + view.updateState
@@ -1250,7 +1250,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     hook.unmount()
   })
 
-  // #539 — mount() resets undo history by finding ProseMirror's history plugin
+  // Mount() resets undo history by finding ProseMirror's history plugin
   // via its private `history$`-prefixed key. That key is @internal, so a PM
   // upgrade could rename it and silently break history reset. This regression
   // test fails loudly at the boundary if the key convention ever changes.
@@ -1283,7 +1283,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #2275 — mount() parses + replaces the doc BEFORE committing the identity
+  // Mount() parses + replaces the doc BEFORE committing the identity
   // refs, guarded. If replaceDocSilently throws (schema-invalid JSON →
   // editor.schema.nodeFromJSON), the aborted mount must NOT advance the refs;
   // otherwise the editor keeps the OLD block's doc while the refs name the NEW
@@ -1321,7 +1321,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #752 — DeleteBlockOpts.cursorPlacement is forwarded to mount(); 'end'
+  // DeleteBlockOpts.cursorPlacement is forwarded to mount(); 'end'
   // must land the caret at the end of the document instead of the bare
   // focus() default.
   it("mount() with cursorPlacement 'end' places the caret at the end of the doc", async () => {
@@ -1357,7 +1357,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #6562 — a click on the static block hands mount() where in the text it landed.
+  // A click on the static block hands mount() where in the text it landed.
   it('mount() with a clicked text point places the caret there, and past the text at its end', async () => {
     const { result, unmount: unmountHook } = await setup()
     const editor = (): Editor => result.current.editor as Editor
@@ -1395,7 +1395,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #909 — caret-based split.
+  // Caret-based split.
   it('splitAtCaret() splits the block content at a collapsed caret', async () => {
     const { result, unmount: unmountHook } = await setup()
 
@@ -1435,7 +1435,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #6547 — the empty heading or quote `doc.cut` leaves at the end serialises
+  // The empty heading or quote `doc.cut` leaves at the end serialises
   // as `# ` / `> `, which made every sibling created by Enter a heading.
   it.each([
     ['heading', '# Title'],
@@ -1489,7 +1489,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #1691 — split exactly on an active-mark boundary. The caret sits at the
+  // Split exactly on an active-mark boundary. The caret sits at the
   // seam between a bold run and a plain run; both halves must round-trip and
   // the bold must survive on the before-half (doc.cut carries spanning marks).
   it('splitAtCaret() at an active-mark boundary keeps the mark on the before-half', async () => {
@@ -1514,7 +1514,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #1691 — split INSIDE an active mark (not on its boundary). Both halves
+  // Split INSIDE an active mark (not on its boundary). Both halves
   // carry the mark across the seam, so each half re-serializes its own bold
   // wrapper. This is the case where a naive cut could drop the mark on one
   // side; doc.cut preserves it on both.
@@ -1532,7 +1532,7 @@ describe('useRovingEditor integration (renderHook)', () => {
 
     const split = result.current.splitAtCaret()
     // Both halves keep the bold mark across the seam. The second half starts
-    // with the space, which a `**` cannot open onto (#5160 N9), so the mark
+    // with the space, which a `**` cannot open onto, so the mark
     // opens after it.
     expect(split).toEqual({ before: '**bold**', after: ' **text**' })
 
@@ -1540,7 +1540,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #1691 — split adjacent to an inline atom (tag_ref). Caret BEFORE the atom:
+  // Split adjacent to an inline atom (tag_ref). Caret BEFORE the atom:
   // the before-half holds the leading text, the after-half holds the atom and
   // the atom must round-trip as `#[ULID]`.
   it('splitAtCaret() before an inline atom keeps the atom whole on the after-half', async () => {
@@ -1572,7 +1572,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #1691 — split adjacent to an inline atom (tag_ref). Caret AFTER the atom:
+  // Split adjacent to an inline atom (tag_ref). Caret AFTER the atom:
   // the before-half holds the atom (round-tripping as `#[ULID]`), the
   // after-half holds the trailing text.
   it('splitAtCaret() after an inline atom keeps the atom whole on the before-half', async () => {
@@ -1884,7 +1884,7 @@ describe('useRovingEditor integration (renderHook)', () => {
     unmountHook()
   })
 
-  // #5160 N9: the mark shortcuts follow the parser's flanking rule as typed.
+  // The mark shortcuts follow the parser's flanking rule as typed.
   it.each([
     ['5 * 3 = 15 and 2 *', [['5 * 3 = 15 and 2 *', []]]],
     ['a ** b **', [['a ** b **', []]]],
@@ -2316,7 +2316,7 @@ describe('shouldSplitOnBlur — hard breaks (#710-5, #5160 D2)', () => {
   })
 })
 
-// #2938 — the `update` handler is a PURE SIGNAL: it fires the registered
+// The `update` handler is a PURE SIGNAL: it fires the registered
 // callback synchronously on every keystroke WITHOUT serializing the document
 // (the per-frame `getJSON()` + `serialize(...)` that taxed typing latency is
 // gone). Consumers serialize on demand at debounce-fire / flush time via
@@ -2419,7 +2419,7 @@ describe('#2938 — update handler is a pure change signal (renderHook)', () => 
   })
 })
 
-// -- Code block node view ⇄ renderHTML parity (#4316) --------------------------
+// -- Code block node view ⇄ renderHTML parity --------------------------
 //
 // The non-mermaid code block is rendered by a hand-written node view (#4312 —
 // a React node view froze the editor on mobile). That node view used to
@@ -2520,7 +2520,7 @@ describe('code block node view derives its DOM from the node spec', () => {
   })
 })
 
-// -- The <pre> keeps following the spec after mount (#4356) --------------------
+// -- The <pre> keeps following the spec after mount --------------------
 //
 // #4316 (above) made the FIRST render spec-derived. `update()` then re-derived
 // only the content hole — the `<code>` — so a global attribute that renders onto
@@ -2807,7 +2807,7 @@ describe('code block node view re-syncs the <pre> after an attribute-only edit',
   })
 })
 
-// #4551/#4568 — an unresolved `((ULID))` block ref must render the SAME
+// An unresolved `((ULID))` block ref must render the SAME
 // `(( id… ))` shape in the editing surface (this NodeView) that
 // `renderBlockRef` (`@/components/RichContentRenderer/marks/blockRef.tsx`)
 // already renders read-only. Exercises the real `useRovingEditor` wiring —

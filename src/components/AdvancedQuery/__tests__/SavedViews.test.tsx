@@ -3,7 +3,7 @@
 // attribute selectors axe-core synthesizes from aria-labels that embed double
 // quotes (the view names `"My view"`), so the a11y audit must run under jsdom.
 //
-// Saved queries are view pages (#6544): `invoke` is routed through the real
+// Saved queries are view pages: `invoke` is routed through the real
 // tauri-mock `dispatch`, so each assertion re-reads the stored pages.
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'

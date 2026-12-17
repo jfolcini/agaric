@@ -33,7 +33,7 @@ import { useBlockStore } from '@/stores/blocks'
 // #2675 tests drive the real `commitInlineProperties`, which now calls
 // `commands.{getPropertyDef,listPropertyDefs,setProperty}` — each unwraps the
 // `Result` envelope.
-// `saveDraft`/`deleteDraft`/`getPropertyDef` (#4411) and `setProperty` (#4412)
+// `saveDraft`/`deleteDraft`/`getPropertyDef` and `setProperty`
 // retired their hand-written wrappers, so only `commands.*` is mocked — assert
 // on the bare `mockSaveDraft`/`mockDeleteDraft`/`mockGetPropertyDef`/
 // `mockSetProperty` spies.
@@ -51,7 +51,7 @@ const {
   mockFlushDraft: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
   mockDeleteDraft: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
   mockGetPropertyDef: vi.fn(() => Promise.resolve({ status: 'ok', data: null })),
-  // #5160 D13 — a key with no definition of its own is folded against them all.
+  // A key with no definition of its own is folded against them all.
   mockListPropertyDefs: vi.fn(() =>
     Promise.resolve({
       status: 'ok',
@@ -59,7 +59,7 @@ const {
     }),
   ),
   mockSetProperty: vi.fn(() => Promise.resolve({ status: 'ok', data: { op_refs: [] } })),
-  // #3278 — the checkbox-fold-on-blur tests drive the real `commitCheckboxState`,
+  // The checkbox-fold-on-blur tests drive the real `commitCheckboxState`,
   // which calls `commands.setTodoState`.
   mockSetTodoState: vi.fn(() => Promise.resolve({ status: 'ok', data: { todo_state: 'TODO' } })),
 }))
@@ -435,7 +435,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent())
       })
 
-      // The mount-time baseline is read BEFORE unmount() resets it (#5160 D2).
+      // The mount-time baseline is read BEFORE unmount() resets it.
       expect(mockShouldSplitOnBlur).toHaveBeenCalledWith(multiParagraph, 'existing content')
       expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph)
       expect(mockEdit).not.toHaveBeenCalled()
@@ -625,7 +625,7 @@ describe('useEditorBlur', () => {
       expect(mockEdit).not.toHaveBeenCalled()
     })
 
-    // #1062 — fresh-block plain-blur double-persist regression.
+    // Fresh-block plain-blur double-persist regression.
     //
     // A block created empty (`originalMarkdown === ''`) where the user types
     // single-paragraph text and then blurs the ORDINARY way (no portal in the
@@ -967,7 +967,7 @@ describe('useEditorBlur', () => {
      * `setFocused`, which is true with or without `flushSync` — the calls are
      * sequential statements either way. They therefore cannot tell a pinned
      * invariant from a passing coincidence: dropping `invokeSync: flushSync`
-     * left the whole file green (#4004).
+     * left the whole file green.
      *
      * What DOES discriminate is React's commit timing, and it can be observed
      * without mocking `react-dom` at all. `discardDraft` is called
@@ -1560,7 +1560,7 @@ describe('useEditorBlur', () => {
 
     it('forwards the splitBlock outcome on the split path', () => {
       mockShouldSplitOnBlur.mockReturnValue(true)
-      // splitBlock resolves a boolean like edit() (#2451 review): false when
+      // splitBlock resolves a boolean like edit(): false when
       // any of the split's writes failed, so the draft discard can gate on it.
       const splitOutcome = Promise.resolve(false)
       const mockSplitBlock = vi.fn(() => splitOutcome)
@@ -1817,7 +1817,7 @@ describe('useEditorBlur', () => {
       await flushMicrotasks()
 
       // Data-loss invariant: a failed write writes its line back over the
-      // text written on the leave (#7457).
+      // text written on the leave.
       expect(mockEdit.mock.calls).toEqual([
         ['B1', ''],
         ['B1', 'context:: home'],
@@ -1973,7 +1973,7 @@ describe('useEditorBlur', () => {
 
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to set task state')
       // The marker survives: the raw content is written back over the text
-      // written on the leave (#7457), so the box stays re-parseable.
+      // written on the leave, so the box stays re-parseable.
       expect(mockEdit.mock.calls).toEqual([
         ['B1', 'task'],
         ['B1', '- [ ] task'],
@@ -2220,7 +2220,7 @@ describe('useEditorBlur', () => {
     })
 
     // A handle drag flushes the editor and clears focus; Escape gives the focus
-    // back, and the block mounts a new editor (#923).
+    // back, and the block mounts a new editor.
     it('leaves the block alone when focus left it and came back during the press', () => {
       const { roving, unmount, setFocused, blur } = setup()
       press('pointerdown')

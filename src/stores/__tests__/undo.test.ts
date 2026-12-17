@@ -10,15 +10,15 @@ import {
   useUndoStore,
 } from '@/stores/undo'
 
-// #2190 — the undo store reverts an entire Ctrl+Z group through a SINGLE
+// The undo store reverts an entire Ctrl+Z group through a SINGLE
 // `undoPageGroup` IPC (one IMMEDIATE tx) instead of the old `findUndoGroup` +
 // N-call loop. #2468 — entries whose refs were captured at
 // `onNewAction` time are reverted by exact ref instead (`undoOp` for a single
 // op, ONE atomic `undoOps` for a coalesced group); `undoPageGroup` remains
 // the positional fallback for ref-less entries and pre-tracking history.
-// #2901 — `listPageHistory` backs `undoDeleteOf`, moved in from
+// `listPageHistory` backs `undoDeleteOf`, moved in from
 // SortableBlock's old `undoSwipeDelete`.
-// The store calls `commands.*` from `@/lib/bindings` directly (#4411); the
+// The store calls `commands.*` from `@/lib/bindings` directly; the
 // spies resolve the `{ status: 'ok', data }` envelope `unwrap` expects.
 const spies = vi.hoisted(() => ({
   undoPageGroup: vi.fn(),
@@ -42,7 +42,7 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// #2901 — `announce` touches a singleton DOM node; mock it so store tests stay
+// `announce` touches a singleton DOM node; mock it so store tests stay
 // DOM-side-effect-free (matches the `vi.mock('@/lib/announcer', ...)`
 // convention used throughout the component test suites).
 vi.mock('@/lib/announcer', () => ({
@@ -120,7 +120,7 @@ describe('useUndoStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // undo — single IPC per Ctrl+Z (#2190)
+  // undo — single IPC per Ctrl+Z
   // ---------------------------------------------------------------------------
   describe('undo', () => {
     it('issues ONE undoPageGroup IPC with depth=0 on the first undo', async () => {
@@ -164,7 +164,7 @@ describe('useUndoStore', () => {
       expect(pageState?.undoDepth).toBe(3)
       expect(pageState?.redoStack).toHaveLength(3)
       // Response order is newest-first; each `new_op_ref` (the appended
-      // reverse op — the ref redo must reverse, #659) is prepended, so the
+      // reverse op — the ref redo must reverse) is prepended, so the
       // OLDEST original op's reverse (newSeq 1002) ends up at the FRONT — the
       // order redo pops for a correct oldest-first replay.
       expect(pageState?.redoStack).toEqual([
@@ -296,7 +296,7 @@ describe('useUndoStore', () => {
       const returned = await useUndoStore.getState().redo('page1')
 
       // Redo targets the undo's `new_op_ref` (the reverse op, seq 6) — not the
-      // original forward op (seq 5), which `redo_page_op` rejects (#659).
+      // original forward op (seq 5), which `redo_page_op` rejects.
       expect(mockedRedoPageOp).toHaveBeenCalledWith('dev1', 6)
       expect(returned).toEqual(redoResult)
     })
@@ -385,7 +385,7 @@ describe('useUndoStore', () => {
       expect(result).not.toBeNull()
       expect(mockedRedoPageOp).toHaveBeenCalledTimes(3)
       // Redo replays oldest-first, popping each undo's `new_op_ref` (the
-      // reverse ops, #659): the oldest original op's reverse was appended LAST
+      // reverse ops): the oldest original op's reverse was appended LAST
       // (newSeq 1002), so it pops first, then 1001, then 1000.
       expect(mockedRedoPageOp).toHaveBeenNthCalledWith(1, 'dev1', 1002)
       expect(mockedRedoPageOp).toHaveBeenNthCalledWith(3, 'dev1', 1000)
@@ -423,7 +423,7 @@ describe('useUndoStore', () => {
       expect(summed).toBeLessThanOrEqual(pageState?.redoStack.length ?? 0)
     })
 
-    // #3546 — redo carried the SAME wedge #3353 fixed on the undo path.
+    // Redo carried the SAME wedge #3353 fixed on the undo path.
     // `redo_page_op` rejects non-retryably when the op_log row is gone
     // (`not_found`), when the target is not an undo op / is a replicated
     // audit row (`validation`, #659/#2549), or when the undo op has no
@@ -575,7 +575,7 @@ describe('useUndoStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // #7023 — a press while an undo or redo is in flight runs after it settles
+  // A press while an undo or redo is in flight runs after it settles
   // ---------------------------------------------------------------------------
   describe('presses queued behind an in-flight undo or redo (#7023)', () => {
     const ref = (seq: number) => ({ device_id: 'dev1', seq })
@@ -815,7 +815,7 @@ describe('useUndoStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // #1677 — undo result for a page cleared mid-flight must be DROPPED, not
+  // Undo result for a page cleared mid-flight must be DROPPED, not
   // re-seeded. If clearPage runs during the undoPageGroup await (provider
   // unmounts mid-undo), the success updater must not fabricate a fresh entry
   // and re-grow the pages Map after an explicit clear (#753 memory-growth).
@@ -851,7 +851,7 @@ describe('useUndoStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // #731 — reanchorAfterRemoteOps (undo × sync coherence)
+  // reanchorAfterRemoteOps (undo × sync coherence)
   // ---------------------------------------------------------------------------
   describe('reanchorAfterRemoteOps (#731)', () => {
     it('resets undoDepth and clears redoStack after remote ops land', async () => {
@@ -905,7 +905,7 @@ describe('useUndoStore', () => {
     })
 
     // -------------------------------------------------------------------------
-    // #1692 / #1561 — reanchor / onNewAction interleaving with an IN-FLIGHT
+    // Reanchor / onNewAction interleaving with an IN-FLIGHT
     // undo. Under the single-IPC design the whole group is applied in ONE `set`
     // after the await, so there is no per-op window in which a reanchor can
     // strand an orphan `redoGroupSizes` entry. These tests pin the post-resolve
@@ -1056,7 +1056,7 @@ describe('useUndoStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // #2468 — ref-addressed undo: refs captured from the mutation response at
+  // Ref-addressed undo: refs captured from the mutation response at
   // `onNewAction` time are the undo targets; `undoOp` / `undoOps` submit the
   // EXACT captured refs (killing the #2446 positional race), and the
   // positional `undoPageGroup` path survives only as the documented fallback
@@ -1587,7 +1587,7 @@ describe('useUndoStore', () => {
     })
 
     // -------------------------------------------------------------------------
-    // #2912 — a debounced blur-commit resolving mid-undo must NOT coalesce into
+    // A debounced blur-commit resolving mid-undo must NOT coalesce into
     // the entry the in-flight undo is reverting. Pre-fix `onNewAction` merged it
     // (same coalesceKey) into a NEW `{ refs: [...] }` object; the undo's
     // identity-based `withoutEntry` then missed it, stranding an already-
@@ -1673,7 +1673,7 @@ describe('useUndoStore', () => {
       })
     })
 
-    // #3323 — the coalesce branch had NO size bound on the merged `refs`
+    // The coalesce branch had NO size bound on the merged `refs`
     // array, unlike `MAX_UNDO_STACK`'s bound on entry COUNT (push branch).
     // `sameKeyGroup` is deliberately time-unbounded (a mid-typing debounced
     // commit session can run for minutes), so an unbounded merge could grow
@@ -1715,7 +1715,7 @@ describe('useUndoStore', () => {
       })
     })
 
-    // #3323 — a genuine `Validation` IPC rejection (oversized batch past the
+    // A genuine `Validation` IPC rejection (oversized batch past the
     // backend's `MAX_REVERT_OPS`, a duplicate/already-reversed ref) can never
     // succeed on retry: resubmitting the identical entry fails identically
     // forever. `undoByRefs` must drop that dead entry so Ctrl+Z isn't
@@ -1777,7 +1777,7 @@ describe('useUndoStore', () => {
       })
     })
 
-    // #6051 — an undo the backend refuses because it would revive a page
+    // An undo the backend refuses because it would revive a page
     // title or tag name its space has given away since says so, in the
     // refusal's own words, and keeps its entry: freeing the name makes the
     // same Ctrl+Z succeed. Every other failure keeps the generic copy.
@@ -1871,7 +1871,7 @@ describe('useUndoStore', () => {
       })
     })
 
-    // #3353 — follow-up to #3323: the drop-dead-entry fix only covered a
+    // Follow-up to #3323: the drop-dead-entry fix only covered a
     // `Validation` rejection. `NotFound` (missing op ref past the
     // `op_log_compact` retention window) and `NonReversible` (reverse-move
     // preflight failure) are equally PERMANENT — resubmitting the identical
@@ -1996,7 +1996,7 @@ describe('useUndoStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // undoDeleteOf (#2901, finding 42; #4328)
+  // undoDeleteOf (finding 42; #4328)
   //
   // Moved wholesale from SortableBlock's `undoSwipeDelete`: the swipe-delete
   // toast's Undo is pinned to the delete op it promises to reverse, not a
@@ -2005,7 +2005,7 @@ describe('useUndoStore', () => {
   // delete — a naive depth-0 undo would reverse that edit (or group it with
   // the delete) instead.
   //
-  // #4328 — "pinned" used to mean "at the delete's INDEX in
+  // "pinned" used to mean "at the delete's INDEX in
   // `listPageHistory`", fed into a positional undo depth. The two queries do
   // not admit the same op-log rows (`list_page_history` has no
   // `is_undo = 0` / `is_replicated = 0` filter; the undo queries have both),
@@ -2085,7 +2085,7 @@ describe('useUndoStore', () => {
       expect(page()?.undoDepth).toBe(2)
     })
 
-    // The view going clears the page's stack before the card's last save lands (#7457).
+    // The view going clears the page's stack before the card's last save lands.
     it('with the stack reset under its action, reverts the refs it was given with the entry a later save started', async () => {
       useUndoStore.getState().onNewAction('page1', [ref(5)], 'edit:C', { merge: false })
       useUndoStore.getState().clearPage('page1')
@@ -2159,11 +2159,11 @@ describe('useUndoStore', () => {
 
     beforeEach(() => {
       mockLoad.mockClear()
-      // #5415 — the history scan carries the active space.
+      // The history scan carries the active space.
       useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     })
 
-    // #5415 — no active space: the undo is refused before any IPC.
+    // No active space: the undo is refused before any IPC.
     it('refuses without an active space: no history scan, no undo op', async () => {
       useSpaceStore.setState({ currentSpaceId: null })
 
@@ -2205,7 +2205,7 @@ describe('useUndoStore', () => {
     })
 
     // ------------------------------------------------------------------
-    // #4328 — the case the issue names: ONE prior undo.
+    // The case the issue names: ONE prior undo.
     //
     // `listPageHistory` returns EVERY row (no `is_undo` filter), so the reverse
     // op a prior Ctrl+Z appended sits in the list but not in the undo walk, and
@@ -2263,7 +2263,7 @@ describe('useUndoStore', () => {
       expect(mockLoad).toHaveBeenCalledTimes(1)
     })
 
-    // #4328 — a peer's delete of the same block lands as an append-only AUDIT
+    // A peer's delete of the same block lands as an append-only AUDIT
     // row (`is_replicated = 1`, migration 0099): listed, never applied here,
     // and rejected outright by `undo_op`. Selecting it would make the toast a
     // guaranteed error (and, pre-#4328, shifted the positional index by one).
@@ -2358,7 +2358,7 @@ describe('useUndoStore', () => {
       )
     })
 
-    // #6051 — restoring the swiped block would revive a taken name: the
+    // Restoring the swiped block would revive a taken name: the
     // toast says so instead of "Undo failed".
     it('shows the refusal in its own words when undoOp refuses a taken name', async () => {
       mockedListPageHistory.mockResolvedValue(
@@ -2372,7 +2372,7 @@ describe('useUndoStore', () => {
       expect(mockedToastError).toHaveBeenCalledWith(message)
     })
 
-    // #4328 — the backend's reject rules now land on the exact row the toast
+    // The backend's reject rules now land on the exact row the toast
     // promised (replicated / already-reversed / is-an-undo-op). Nothing is
     // retried and nothing is rolled back: `undoOp` is atomic, so a rejection
     // means nothing was applied.
@@ -2396,7 +2396,7 @@ describe('useUndoStore', () => {
       )
     })
 
-    // #6547 — the batch bar's Undo: the refs one batch delete returned, undone
+    // The batch bar's Undo: the refs one batch delete returned, undone
     // as they are, with no history scan.
     describe('a batch delete', () => {
       const ROOT_A = { device_id: 'dev-1', seq: 6 }

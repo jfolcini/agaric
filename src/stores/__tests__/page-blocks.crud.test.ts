@@ -1,4 +1,4 @@
-// Split from the page-blocks.test.ts monolith (#2929). Concern: block CRUD
+// Split from the page-blocks.test.ts monolith. Concern: block CRUD
 // lifecycle — load, membership-rejection healing, createBelow, edit, remove,
 // appendBlock.
 import type { InvokeArgs } from '@tauri-apps/api/core'
@@ -33,7 +33,7 @@ const mockedInvoke = vi.mocked(invoke)
 
 const TEST_SPACE_ID = 'SPACE_TEST'
 
-// #1258 — `load_page_subtree` now returns `{ blocks, truncated, total }`
+// `load_page_subtree` now returns `{ blocks, truncated, total }`
 // (the `PageSubtree` wrapper) instead of a bare `BlockRow[]`. `load()` reads
 // `.blocks` and surfaces `.truncated`/`.total`. This helper wraps a row array
 // in the un-truncated shape so the many `load()` mocks below keep their
@@ -43,7 +43,7 @@ function subtreeResp(blocks: BlockRow[]): CommandReturns['load_page_subtree'] {
   return { blocks, truncated: false, total: blocks.length }
 }
 
-// #2849 PR2 — `createBelow` now generates the new block's id CLIENT-SIDE (a
+// `createBelow` now generates the new block's id CLIENT-SIDE (a
 // ULID) BEFORE the create IPC, so the row can be spliced in optimistically. Mock
 // the generator deterministically (`CID_1`, `CID_2`, …, reset per test) so tests
 // can address the new block by a stable, predictable id instead of a random
@@ -79,13 +79,13 @@ let mockGlobalBlockState = {
   selectedBlockIds: [] as string[],
 }
 const mockGlobalSetState = vi.fn()
-// #773 — load() clears phantom focus via the store ACTION (setFocused), not
+// Load() clears phantom focus via the store ACTION (setFocused), not
 // raw setState. Mirror the real action's semantics (clearing focus also
 // clears the coupled selection) so state assertions hold after the call.
 const mockSetFocused = vi.fn((blockId: string | null) => {
   mockGlobalBlockState = { focusedBlockId: blockId, selectedBlockIds: [] }
 })
-// #798 — load() prunes remotely-deleted ids from the global selection via the
+// Load() prunes remotely-deleted ids from the global selection via the
 // store ACTION (setSelected). Mirror the real action so post-load assertions
 // can read the pruned selection back off the mock.
 const mockSetSelected = vi.fn((ids: string[]) => {
@@ -102,7 +102,7 @@ vi.mock('@/stores/blocks', () => ({
   },
 }))
 
-// #6533 — whether the focused block's roving editor took a reload's text; no editor by default.
+// Whether the focused block's roving editor took a reload's text; no editor by default.
 const mockTakeReloadedText = vi.fn(
   (_blockId: string, _markdown: string, _baseline: string | null) => false,
 )
@@ -129,10 +129,10 @@ describe('PageBlockStore', () => {
     // strict base first — otherwise one test's handlers (or the real-dispatch
     // route below) would serve the next.
     mockedInvoke.mockImplementation(strictInvokeFallback)
-    // #2849 PR2 — reset the client-ULID counter so each test's first
+    // Reset the client-ULID counter so each test's first
     // `createBelow` mints `CID_1` deterministically.
     resetClientIds()
-    // #2850 — the prefetch map is a module-level singleton; reset it so a
+    // The prefetch map is a module-level singleton; reset it so a
     // prefetch parked by one test can never leak into the next.
     _resetPrefetchPageSubtreeForTest()
   })
@@ -155,7 +155,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().loading).toBe(false)
     })
 
-    // #1258 — when the backend caps the page at PAGE_SUBTREE_MAX_BLOCKS it
+    // When the backend caps the page at PAGE_SUBTREE_MAX_BLOCKS it
     // returns `truncated: true` + the true `total`. The store surfaces this as
     // `truncatedTotal` (the true total) so BlockTree can render a non-blocking
     // "showing the first N of M" notice. A non-truncated load clears it.
@@ -350,7 +350,7 @@ describe('PageBlockStore', () => {
       expect(result.find((b) => b.id === 'A')?.content).toBe('user is typing here')
       // Non-focused block B should be updated from backend
       expect(result.find((b) => b.id === 'B')?.content).toBe('updated B from backend')
-      // #5278 — and the kept copy is recorded, so leaving A reloads it.
+      // And the kept copy is recorded, so leaving A reloads it.
       expect(store.getState().staleFocusedBlock).toEqual({
         id: 'A',
         content: 'user is typing here',
@@ -483,7 +483,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks).toBe(blocksBefore)
     })
 
-    // #2921 — a stuck `loading: true` with no `currentSpaceId` left every
+    // A stuck `loading: true` with no `currentSpaceId` left every
     // BlockTree mounted in that window on a perpetual skeleton (nothing
     // else ever re-invokes `load()` for it). `load()` must clear `loading`
     // even on this early-return path.
@@ -730,7 +730,7 @@ describe('PageBlockStore', () => {
     }
 
     /**
-     * #2810 — a validation rejection that is NOT the space-membership one
+     * A validation rejection that is NOT the space-membership one
      * (e.g. a different coded validation, or an uncoded one). Proves the
      * heal discriminates on the specific `PageNotInSpace` code rather than
      * the generic `kind: 'validation'` — message-regexing was retired in
@@ -1056,7 +1056,7 @@ describe('PageBlockStore', () => {
       const blockB = makeBlock({ id: 'B', position: 1 })
       store.setState({ blocks: [blockA, blockB] })
 
-      // #2849 PR2 — the backend uses the client-supplied id verbatim, so it
+      // The backend uses the client-supplied id verbatim, so it
       // echoes `blockId` back. The new block is addressed by the CLIENT id
       // (`CID_1`), never a server-minted one.
       stubInvoke(mockedInvoke, {
@@ -1084,7 +1084,7 @@ describe('PageBlockStore', () => {
       expect(mockedInvoke).not.toHaveBeenCalled()
     })
 
-    // #5415 — no active space: the create is refused and the provisional
+    // No active space: the create is refused and the provisional
     // row rolled back, instead of a block sent without a space.
     it('returns null and rolls back when there is no active space', async () => {
       useSpaceStore.setState({ currentSpaceId: null })
@@ -1131,7 +1131,7 @@ describe('PageBlockStore', () => {
         'create_block',
         expect.objectContaining({
           parentId: 'PARENT',
-          // #400: index = afterBlock's 0-based sibling slot (0) + 1.
+          // Index = afterBlock's 0-based sibling slot (0) + 1.
           index: 1,
         }),
       )
@@ -1181,7 +1181,7 @@ describe('PageBlockStore', () => {
       )
     })
 
-    // #6559 — Enter focuses the new block before its create answers, and IPC
+    // Enter focuses the new block before its create answers, and IPC
     // calls are not answered in the order they were made: a write naming that
     // block waits for its create.
     it('holds an edit and a create below a block until its create answers', async () => {
@@ -1606,7 +1606,7 @@ describe('PageBlockStore', () => {
       expect(mockGlobalSetState).not.toHaveBeenCalled()
     })
 
-    // #5246 — a chip elsewhere that resolved the block, a child of it, or a
+    // A chip elsewhere that resolved the block, a child of it, or a
     // page the cascade swept must render deleted once the delete commits.
     it('marks the removed subtree and the cascaded pages deleted in the resolve cache', async () => {
       useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })

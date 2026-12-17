@@ -1,5 +1,5 @@
 /**
- * Tests for the built-in Android back-chain steps (#716).
+ * Tests for the built-in Android back-chain steps.
  *
  * overlayBackHandler:
  * - declines when no overlay is open
@@ -10,7 +10,7 @@
  * navigationBackHandler:
  * - page-editor with a page stack → `useTabsStore.goBack()`
  * - page-editor with an empty stack → the SAME exit view `goBack` would use
- *   (#4287: the tab's recorded origin, else `DEFAULT_PAGE_EXIT_VIEW`). This
+ *   (the tab's recorded origin, else `DEFAULT_PAGE_EXIT_VIEW`). This
  *   used to hard-code `journal` while `goBack` hard-coded `pages`.
  * - any non-journal view → return to journal
  * - journal (true root) → declines
@@ -96,7 +96,7 @@ describe('overlayBackHandler', () => {
     // `onKeyDown` Escape handlers (palette action menu, …) would never
     // fire. A real hardware Escape targets the focused element — the
     // synthetic press must reproduce that path. Regression test for the
-    // dead-back-button scenario (#716 review).
+    // dead-back-button scenario.
     const overlay = document.createElement('div')
     overlay.setAttribute('role', 'dialog')
     overlay.setAttribute('data-state', 'open')
@@ -180,7 +180,7 @@ describe('navigationBackHandler', () => {
     expect(useNavigationStore.getState().currentView).toBe('page-editor')
   })
 
-  // #4287 — was `'journal'`, which disagreed with `goBack`'s hard-coded
+  // Was `'journal'`, which disagreed with `goBack`'s hard-coded
   // `'pages'` for the same "leave the editor" intent. Both now resolve through
   // `exitViewForTab`, so the gesture and the in-page Back button agree.
   it('leaves the editor for the shared fallback when the stack is already empty', () => {

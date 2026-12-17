@@ -287,7 +287,7 @@ describe('property: computeDropIndex slot bounds', () => {
         const slot = computeDropIndex(items, proj.parentId, overId, activeId)
 
         // Live siblings: the projected parent's children among the candidate
-        // items, excluding the moved block itself (backend slot basis, #400).
+        // items, excluding the moved block itself (backend slot basis).
         const parentDepth =
           proj.parentId === null
             ? -1

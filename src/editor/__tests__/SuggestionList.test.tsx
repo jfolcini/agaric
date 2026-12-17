@@ -96,7 +96,7 @@ describe('SuggestionList', () => {
     expect(command).toHaveBeenCalledWith(sampleItems[1])
   })
 
-  // #924 f7 — selecting an item must not pull focus out of the editor.
+  // Selecting an item must not pull focus out of the editor.
   // The item button calls preventDefault on pointerdown so the editor's
   // contenteditable keeps the selection, matching the bubble-menu mark
   // buttons; the actual selection then fires on click/mouseup.
@@ -678,7 +678,7 @@ describe('SuggestionList', () => {
 
   // -- Descriptions (the slash menu) -------------------------------------
 
-  // #7040 — a slash command is its name, then what it does, muted; a screen
+  // A slash command is its name, then what it does, muted; a screen
   // reader still hears the one sentence the row used to be.
   it('renders a description muted after the name, read as "name — description"', async () => {
     const command = vi.fn()
@@ -927,13 +927,13 @@ describe('SuggestionList', () => {
     expect(footer).toBeInTheDocument()
     expect(footer).toHaveAttribute('aria-hidden', 'true')
     expect(footer).toHaveTextContent('↑↓ navigate')
-    // D6 (#217): Tab also confirms the highlighted item, so the footer now
+    // D6: Tab also confirms the highlighted item, so the footer now
     // advertises both Enter (↵) and Tab (⇥).
     expect(footer).toHaveTextContent('↵ or ⇥ select')
     expect(footer).toHaveTextContent('Esc to close')
   })
 
-  // -- Keyboard-only on touch (#7040) ------------------------------------------
+  // -- Keyboard-only on touch ------------------------------------------
 
   it('a touch screen with no hardware keyboard shows no key footer and no shortcut chips', () => {
     vi.mocked(useIsTouch).mockReturnValue(true)
@@ -1004,7 +1004,7 @@ describe('SuggestionList', () => {
     afterEach(() => {
       setPlatform(originalPlatform)
     })
-    /** The catalog's `Ctrl` is the platform mod key (#6548). */
+    /** The catalog's `Ctrl` is the platform mod key. */
     const MOD_BY_PLATFORM = [
       ['Linux x86_64', 'Ctrl+', 'Shift+'],
       ['Win32', 'Ctrl+', 'Shift+'],
@@ -1036,7 +1036,7 @@ describe('SuggestionList', () => {
       (platform, mod, shift) => {
         setPlatform(platform)
         const command = vi.fn()
-        // `strikethrough` defaults to Ctrl + Shift + S in the catalog (#211).
+        // `strikethrough` defaults to Ctrl + Shift + S in the catalog.
         render(
           <SuggestionList
             items={[{ id: 'strike', label: 'STRIKE', shortcutId: 'strikethrough' }]}

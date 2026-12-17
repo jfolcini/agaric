@@ -1,5 +1,5 @@
 /**
- * #4868 — undo provenance is `op_log.is_undo`, not an `undo_` / `redo_` /
+ * Undo provenance is `op_log.is_undo`, not an `undo_` / `redo_` /
  * `revert_` op_type prefix.
  *
  * The backend's undo queries state the rule the mock used to break

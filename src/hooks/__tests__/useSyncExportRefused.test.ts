@@ -1,5 +1,5 @@
 /**
- * Tests for useSyncExportRefused (#6523): each `sync:export_refused` report
+ * Tests for useSyncExportRefused: each `sync:export_refused` report
  * replaces the refused spaces in the sync store, so an empty one clears them.
  */
 

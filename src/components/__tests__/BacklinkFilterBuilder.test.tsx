@@ -42,7 +42,7 @@ import { useSpaceStore } from '@/stores/space'
 
 // `AddFilterRow` and the tag picker call `commands.listTagsByPrefix` from `@/lib/bindings`
 // directly (positional `(prefix, limit, scope)`; the hand-written wrapper was
-// retired, #4411) and unwraps the `Result` envelope — resolve the
+// retired) and unwraps the `Result` envelope — resolve the
 // `{ status: 'ok', data }` shape.
 const { mockListTagsByPrefix } = vi.hoisted(() => ({
   mockListTagsByPrefix: vi.fn().mockResolvedValue({ status: 'ok', data: [] }),
@@ -88,7 +88,7 @@ function renderBuilder({ tags, ...overrides }: RenderOptions = {}) {
   return render(<BacklinkFilterBuilder {...props} />)
 }
 
-/** "Add filter" mounts the lazy add-filter row (#5441), so wait for it to load. */
+/** "Add filter" mounts the lazy add-filter row, so wait for it to load. */
 async function openAddFilterRow(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: /Add filter/i }))
   await screen.findByLabelText('Filter category')
@@ -102,7 +102,7 @@ beforeEach(() => {
 })
 
 describe('BacklinkFilterBuilder', () => {
-  // An icon that labels a button sits inside it, not beside it (#7155 R8).
+  // An icon that labels a button sits inside it, not beside it.
   it('draws its funnel inside the Add filter button, with no standalone icon', () => {
     const { container } = renderBuilder()
 
@@ -113,7 +113,7 @@ describe('BacklinkFilterBuilder', () => {
     }
   })
 
-  // #5445 — the hosting reference panels used to list every tag at page open.
+  // The hosting reference panels used to list every tag at page open.
   describe('tag list loads when the add-filter row opens', () => {
     it('is not requested until "Add filter" is clicked, then once for the active space', async () => {
       const user = userEvent.setup()
@@ -300,7 +300,7 @@ describe('BacklinkFilterBuilder', () => {
       ])
     })
 
-    // #2281 item 10 — the backlink Priority vocabulary is the shared
+    // The backlink Priority vocabulary is the shared
     // `PRIORITY_LEVELS` set plus the `none` sentinel, matching the search
     // `priority:` form, so the offered options are 1/2/3/none.
     it('offers the shared priority vocabulary (levels plus `none`)', async () => {
@@ -1181,7 +1181,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #400 — Tag select rendering with actual tags (updated for SearchablePopover)
+  // Tag select rendering with actual tags (updated for SearchablePopover)
   // ====================================================================
 
   describe('tag select with actual tags (#400)', () => {
@@ -1248,7 +1248,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #401 — Enter-to-submit in AddFilterRow
+  // Enter-to-submit in AddFilterRow
   // ====================================================================
 
   describe('Enter-to-submit (#401)', () => {
@@ -1269,7 +1269,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #402 — Escape returning focus to Add filter button
+  // Escape returning focus to Add filter button
   // ====================================================================
 
   describe('Escape returns focus to Add filter button (#402)', () => {
@@ -1293,7 +1293,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #403 — aria-live SR announcement content
+  // Aria-live SR announcement content
   // ====================================================================
 
   describe('aria-live announcement (#403)', () => {
@@ -1330,7 +1330,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #404 — Infinity/NaN rejection in PropertyNum
+  // Infinity/NaN rejection in PropertyNum
   // ====================================================================
 
   describe('Infinity/NaN rejection in PropertyNum (#404)', () => {
@@ -1366,7 +1366,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #393 — Date format validation in CreatedInRange
+  // Date format validation in CreatedInRange
   // ====================================================================
 
   describe('date format validation (#393)', () => {
@@ -1464,7 +1464,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #394 — Property key existence check (defense-in-depth).
+  // Property key existence check (defense-in-depth).
   // When propertyKeys is populated, a <select> dropdown is shown — the user
   // can only pick valid keys, so the error path (unknown key) is unreachable
   // through normal UI interaction.  The validation guards against programmatic
@@ -1511,7 +1511,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #405 — Touch target sizes h-11/44px (#323/#324 fix)
+  // Touch target sizes h-11/44px (#323/#324 fix)
   // ====================================================================
 
   describe('SelectTrigger size="sm" on select elements (#405)', () => {

@@ -1,7 +1,7 @@
 /**
  * Tests for StorageFailureBanner: a command the backend refuses because the
  * disk or the database failed names the cause once, however many commands
- * fail after it (#6554).
+ * fail after it.
  */
 
 import { invoke } from '@tauri-apps/api/core'

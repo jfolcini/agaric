@@ -1,11 +1,11 @@
 /**
- * #3693 — a mock restore walks the UPWARD ancestor chain, not just the
+ * A mock restore walks the UPWARD ancestor chain, not just the
  * downward cohort.
  *
  * #3692 made the mock's downward walk agree with the backend for all three
  * lifecycle reversals. This file covers the other half of the same semantics:
  * `agaric_store::block_descendants::restore_deleted_ancestor_chain`
- * (`src-tauri/agaric-store/src/block_descendants.rs`, #1884), which
+ * (`src-tauri/agaric-store/src/block_descendants.rs`), which
  * `restore_block_inner` (`src-tauri/src/commands/blocks/crud.rs`), the
  * `OpPayload::RestoreBlock` apply arm (`src-tauri/src/commands/history.rs`)
  * and `project_restore_block_to_sql` all run immediately after the cohort

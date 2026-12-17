@@ -1,5 +1,5 @@
 /**
- * #4669 — the mock end of the differential-fuzz lane.
+ * The mock end of the differential-fuzz lane.
  *
  * The Rust lane (`src-tauri/tests/command_integration/conformance_fuzz.rs`)
  * generates an op chain with the materializer proptest generator, renders it as
@@ -19,7 +19,7 @@
  * and `queries` one per read step, as `expected_queries` does. The reads run
  * after the ops and a second space stamp, as the corpus's query leg runs them
  * (`replayFixtureInSpace`), because the Rust runner stamps again after the ops.
- * Each op arrives declaring the refusal the backend recorded for it (#6054), so
+ * Each op arrives declaring the refusal the backend recorded for it, so
  * a mock that refuses differently fails its declaration check and comes back as
  * `ok: false` rather than killing the process; the Rust side reports it as the
  * divergence it is and can shrink it like any other.

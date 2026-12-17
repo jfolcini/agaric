@@ -1,5 +1,5 @@
 /**
- * Tests for the locale registry (#4555) — how a stored language preference
+ * Tests for the locale registry — how a stored language preference
  * becomes the locale the app renders in, how a regional variant layers over
  * its base language, and how catalogs load.
  */

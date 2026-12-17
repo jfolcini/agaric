@@ -1,5 +1,5 @@
 /**
- * geometry (#7214): how tall a card's shape must be to hold its text; where a connector leaves and
+ * geometry: how tall a card's shape must be to hold its text; where a connector leaves and
  * enters its cards, the curve between them and the arrowheads drawn at its ends; how far a point
  * lies from a connector.
  */

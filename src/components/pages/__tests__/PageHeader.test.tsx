@@ -45,7 +45,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
 
-// #2967 — mock `@/lib/clipboard` directly (rather than relying on the
+// Mock `@/lib/clipboard` directly (rather than relying on the
 // global `@tauri-apps/plugin-clipboard-manager` stub in test-setup.ts) so
 // the export tests below can assert on the EXACT copied string, verifying
 // `attachment:<ULID>` refs never reach the clipboard.
@@ -53,7 +53,7 @@ vi.mock('@/lib/clipboard', () => ({
   writeText: vi.fn().mockResolvedValue(undefined),
 }))
 
-// #2969 — mocked so the ordering tests below can observe whether/when it
+// Mocked so the ordering tests below can observe whether/when it
 // fires relative to `export_page_markdown`. Every other test gets a no-op
 // resolved flush (reset in `beforeEach`), matching the real module's
 // behavior when nothing is registered.
@@ -145,7 +145,7 @@ vi.mock('@/lib/announcer', () => ({
 
 // Stub the heavy <EmojiPickerDialog> (virtualized grid) with a minimal shell
 // that exposes a button firing `onSelect`, so the page-title emoji-insert
-// handler can be driven deterministically (#286).
+// handler can be driven deterministically.
 vi.mock('@/components/EmojiPicker', () => ({
   EmojiPickerDialog: ({ open, onSelect }: { open: boolean; onSelect: (char: string) => void }) =>
     open ? (
@@ -177,7 +177,7 @@ beforeEach(() => {
   })
   useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
   useUndoStore.setState({ pages: new Map() })
-  // Phase 2 — seed two spaces so the "Move to space" sub-menu
+  // seed two spaces so the "Move to space" sub-menu
   // (which filters out the current space) has a non-empty target list.
   useSpaceStore.setState({
     currentSpaceId: SEED_IDS.SPACE_PERSONAL,
@@ -196,9 +196,9 @@ beforeEach(() => {
     if (cmd === 'list_property_defs')
       return { items: [], next_cursor: null, has_more: false, total_count: null }
     if (cmd === 'get_page_aliases') return []
-    // #6544 — the star reads the space's bookmarks: none.
+    // The star reads the space's bookmarks: none.
     if (cmd === 'query_by_property') return emptyPage
-    // #4523 — `delete_block` used to fall through to `null` here, which was
+    // `delete_block` used to fall through to `null` here, which was
     // enough while `usePageDeleteAction` discarded the reply. It now READS the
     // reply (`affected_page_ids`, the cascade's page membership), so the stub
     // has to be the real `WithOps<DeleteResponse>` shape. `affected_page_ids`
@@ -219,7 +219,7 @@ function setupTagMock(appliedIds: string[] = ['TAG_1'], aliases: string[] = []) 
     if (cmd === 'list_all_tags_in_space')
       return [tagRow('TAG_1', 'urgent'), tagRow('TAG_2', 'review')]
     if (cmd === 'list_tags_for_block') return appliedIds
-    // #2468 — WithOps<TagResponse>: op_refs carries the appended op ref so
+    // WithOps<TagResponse>: op_refs carries the appended op ref so
     // the hook's ref-addressed undo capture path is exercised.
     if (cmd === 'add_tag') {
       return {
@@ -689,7 +689,7 @@ describe('PageHeader tag management', () => {
     await user.click(screen.getByText(/Create "newtag"/))
 
     await waitFor(() => {
-      // #3081 — onCreateTag threads the active spaceId so the tag is created
+      // onCreateTag threads the active spaceId so the tag is created
       // atomically space-scoped (backend stamps `blocks.space_id` in-tx); no
       // separate best-effort `set_property(space)` follow-up.
       expect(mockedInvoke).toHaveBeenCalledWith('create_block', {
@@ -698,13 +698,13 @@ describe('PageHeader tag management', () => {
         parentId: null,
         index: null,
         scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-        // #2849 PR2 — tag creation supplies no client id; the binding sends null.
+        // Tag creation supplies no client id; the binding sends null.
         blockId: null,
       })
     })
   })
 
-  // #6278 I4 — typing `deep work` offers `Create "deep-work"`, and that is the
+  // Typing `deep work` offers `Create "deep-work"`, and that is the
   // tag created, not one the backend would refuse.
   it('creates the dashed tag for a name typed with a space', async () => {
     const user = userEvent.setup()
@@ -1022,7 +1022,7 @@ describe('PageHeader editing-mode switch (#5691)', () => {
   })
 })
 
-// #5691 — on a touch phone the switch would push the star and the kebab to a second row.
+// On a touch phone the switch would push the star and the kebab to a second row.
 describe('PageHeader editing mode on a phone (#5691)', () => {
   const desktopWidth = window.innerWidth
   const setDevice = (touch: boolean, width: number): void => {
@@ -1300,7 +1300,7 @@ describe('PageHeader alias display', () => {
     expect(editButton.querySelector('[data-testid="plus-icon"]')).toBeNull()
   })
 
-  // #7040 — a chip says what it is by its shape: a tag is tinted, an alias,
+  // A chip says what it is by its shape: a tag is tinted, an alias,
   // a value of the page, is outlined as a property is.
   it('an alias badge and a tag badge are different chips', async () => {
     setupTagMock(['TAG_1'], ['alias-1'])
@@ -1467,7 +1467,7 @@ describe('PageHeader breadcrumb', () => {
   })
 })
 
-// ── Kebab menu (#639) ─────────────────────────────────────────────────────
+// ── Kebab menu ─────────────────────────────────────────────────────
 
 describe('PageHeader kebab menu (#639)', () => {
   it('Open outline opens the outline sheet, and closing it returns focus to the kebab', async () => {
@@ -1701,7 +1701,7 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
     })
   })
 
-  // #7155 R13 — ⋮ › Properties… opens the page's properties whether or not it has any.
+  // ⋮ › Properties… opens the page's properties whether or not it has any.
   it('kebab "Properties…" opens the properties dialog on a page with none, which shows no chip', async () => {
     const user = userEvent.setup()
     setupTagMock(['TAG_1'])
@@ -1717,7 +1717,7 @@ describe('PageHeader kebab menu reorganization (/H12)', () => {
     expect(within(dialog).getByRole('button', { name: 'Add property' })).toBeInTheDocument()
   })
 
-  // #7155 R13 — the collapsible under the tags is gone: a chip ends the tags row.
+  // The collapsible under the tags is gone: a chip ends the tags row.
   it('a page with properties ends its tags row with a "Properties N" chip that opens the dialog', async () => {
     const user = userEvent.setup()
     setupTagMock([])
@@ -2139,7 +2139,7 @@ describe('PageHeader export keyboard shortcut', () => {
   })
 })
 
-// ── Show in graph (#5433) ────────────────────────────────────────
+// ── Show in graph ────────────────────────────────────────
 
 describe('PageHeader show in graph', () => {
   beforeEach(() => {
@@ -2174,7 +2174,7 @@ describe('PageHeader show in graph', () => {
   })
 })
 
-// ── Export rewrites attachment refs before copying (#2967) ────────
+// ── Export rewrites attachment refs before copying ────────
 
 describe('PageHeader export rewrites attachment refs before copying', () => {
   const attId = '01HZX9P3QABCDEF0123456789'
@@ -2244,7 +2244,7 @@ describe('PageHeader export rewrites attachment refs before copying', () => {
   })
 })
 
-// ── Export flushes a pending draft before reading content (#2969) ──
+// ── Export flushes a pending draft before reading content ──
 
 describe('PageHeader export flushes the active draft first (#2969)', () => {
   function mockInvokeForExport(markdown: string) {
@@ -2319,7 +2319,7 @@ describe('PageHeader export flushes the active draft first (#2969)', () => {
   })
 })
 
-// ── Edit as Markdown (#5140) ───────────────────────────────────────
+// ── Edit as Markdown ───────────────────────────────────────
 
 describe('PageHeader Edit as Markdown', () => {
   it('the kebab row calls onEditSource and closes the menu', async () => {
@@ -2522,7 +2522,7 @@ describe('PageHeader  header outlet migration', () => {
   })
 })
 
-// ── Move to space (Phase 2) ──────────────────────────────────────
+// ── Move to space ──────────────────────────────────────
 //
 // The kebab menu learns a new entry that reveals a sub-menu of every
 // space except the current one. Selecting a target previews the move and
@@ -2604,7 +2604,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
     expect(screen.queryByText(/Move to space/i)).not.toBeInTheDocument()
   })
 
-  // #5279 — the current space comes from the space store, not a `space`
+  // The current space comes from the space store, not a `space`
   // property row the backend no longer returns.
   it('sub-menu lists every space except the current one', async () => {
     const user = userEvent.setup()
@@ -2660,7 +2660,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
-  // #2785 — moving the CURRENTLY-VIEWED page used to reload the
+  // Moving the CURRENTLY-VIEWED page used to reload the
   // per-page block store via `pageStore.getState().load()`, which
   // scopes to the OLD (still-current) space. The backend membership
   // check rejects that stale scope, producing a spurious "Failed to
@@ -2708,7 +2708,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
     expect(mockedToastError).not.toHaveBeenCalled()
   })
 
-  // #5248 — the origin space must stop offering the page under `[[` and
+  // The origin space must stop offering the page under `[[` and
   // render its chips to it broken, without waiting for a space switch.
   it('drops the moved page from the origin picker and renders its chips broken', async () => {
     const user = userEvent.setup()
@@ -2762,11 +2762,11 @@ describe('PageHeader Move to space (Phase 2)', () => {
       expect(mockedToastError).toHaveBeenCalledWith(expect.stringMatching(/Failed to move page/i))
     })
     expect(mockedAnnounce).not.toHaveBeenCalled()
-    // #5248 — nothing moved, so its chips stay live.
+    // Nothing moved, so its chips stay live.
     expect(useResolveStore.getState().resolveStatus('PAGE_1')).toBe('active')
   })
 
-  // #6099 — the target space already has a page titled alike.
+  // The target space already has a page titled alike.
   it('names the clash when the target space holds the title', async () => {
     const user = userEvent.setup()
     const taken = "a page titled 'Test' already exists in this space"
@@ -2903,7 +2903,7 @@ describe('PageHeader delete from the page-actions menu', () => {
     expect(useNavigationStore.getState().currentView).toBe('page-editor')
   })
 
-  // #4287 — the reported bug, end to end: "when deleting a page you should be
+  // The reported bug, end to end: "when deleting a page you should be
   // redirected to the previous route you were in". Assert the view the user
   // actually lands on. Before the fix every one of these landed on `pages`,
   // whatever route the page was opened from.
@@ -2958,7 +2958,7 @@ describe('PageHeader delete from the page-actions menu', () => {
   })
 })
 
-// #5287 — the header stays mounted across page navigation, so a change made
+// The header stays mounted across page navigation, so a change made
 // on another page, or by the header's own Undo, has to reach its tag chips.
 // The mock sends no change feed, so `invalidateDomains(['names'])` stands in for
 // the `names` event a tag's rename or delete sends.
@@ -3016,7 +3016,7 @@ describe('PageHeader tag chips against the real tauri-mock (#5287)', () => {
     expect(screen.queryByText('work')).not.toBeInTheDocument()
   })
 
-  // #6755 — a tag and its notes page `Tag/<tag>` are renamed together.
+  // A tag and its notes page `Tag/<tag>` are renamed together.
   it("carries a rename of a tag's notes page to the tag's name everywhere", async () => {
     const user = userEvent.setup()
     useSpaceStore.setState({

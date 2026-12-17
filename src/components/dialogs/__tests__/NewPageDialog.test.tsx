@@ -1,5 +1,5 @@
 /**
- * NewPageDialog (#5637) against the in-memory backend (`tauri-mock`), so
+ * NewPageDialog against the in-memory backend (`tauri-mock`), so
  * every create is asserted by re-querying the space's pages, not by the
  * shape of the IPC call.
  *
@@ -364,7 +364,7 @@ describe('NewPageDialog', () => {
   })
 })
 
-// #5931 — on a phone the dialog is a bottom sheet (`useDialogOrSheet`), with
+// On a phone the dialog is a bottom sheet (`useDialogOrSheet`), with
 // the same form.
 describe('NewPageDialog on a phone', () => {
   const desktopWidth = window.innerWidth

@@ -54,7 +54,7 @@ const PAGES = [
 /**
  * Seed the page list, plus any per-test command handlers.
  *
- * #3225 — a bulk action invalidates the page query, so `list_pages_with_metadata`
+ * A bulk action invalidates the page query, so `list_pages_with_metadata`
  * is fetched AGAIN after the mutation. A test that swapped in its own
  * implementation mid-flight therefore has to keep serving it; it used to be
  * covered by a fallback resolving `undefined`, which `unwrap` reports as a
@@ -86,7 +86,7 @@ function selectCheckbox(id: string): HTMLElement {
 beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
-  // An empty slice, not an absent one: absent is the default journal chip (#5370).
+  // An empty slice, not an absent one: absent is the default journal chip.
   usePageBrowserFiltersStore.setState({ filtersBySpace: { SPACE_TEST: [] }, nextAddId: 0 })
   useSpaceStore.setState({
     currentSpaceId: 'SPACE_TEST',
@@ -178,7 +178,7 @@ describe('PageBrowser multi-select', () => {
     await user.click(selectCheckbox('P1'))
     await user.click(selectCheckbox('P3'))
 
-    // #4480 — `delete_blocks_by_ids` replies with a `BatchDeleteResponse`.
+    // `delete_blocks_by_ids` replies with a `BatchDeleteResponse`.
     mockPageList({
       delete_blocks_by_ids: () => ({
         deleted_count: 2,
@@ -188,7 +188,7 @@ describe('PageBrowser multi-select', () => {
       }),
     })
     await user.click(screen.getByTestId('page-batch-trash-btn'))
-    // #3339 — the batch trash confirms before it cascades.
+    // The batch trash confirms before it cascades.
     await user.click(
       await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
     )

@@ -96,7 +96,7 @@ describe('HistorySheet', () => {
     render(<HistorySheet blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
     const panel = screen.getByTestId('history-panel')
     // SheetBody now stamps `data-slot="sheet-body"` on the ScrollArea root
-    // (#1028/#1029) — that overrides the primitive's default `scroll-area`
+    // — that overrides the primitive's default `scroll-area`
     // slot, so query the body slot to reach the scroll container.
     const scrollRoot = panel.closest('[data-slot="sheet-body"]')
     expect(scrollRoot).not.toBeNull()

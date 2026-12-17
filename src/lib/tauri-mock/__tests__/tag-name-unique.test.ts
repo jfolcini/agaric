@@ -1,5 +1,5 @@
 /**
- * #5281 — the single-block `restore_block` refuses to revive a tag onto a name
+ * The single-block `restore_block` refuses to revive a tag onto a name
  * a live tag of its space holds. Rename and batch restore are pinned by the
  * backend-authored `tag_name_unique_on_rename_and_restore.json` fixture; this
  * command takes a `deleted_at` ref the two stacks mint differently, so no

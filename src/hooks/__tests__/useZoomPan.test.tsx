@@ -1,5 +1,5 @@
 /**
- * Tests for useZoomPan (#5638) — the surface the lightbox and the diagram
+ * Tests for useZoomPan — the surface the lightbox and the diagram
  * viewer share. The lightbox's own suite pins keys, buttons and wheel zoom;
  * these cover what only the diagram viewer uses: a fitted `minZoom`, wheel
  * panning, and the two-finger pinch.

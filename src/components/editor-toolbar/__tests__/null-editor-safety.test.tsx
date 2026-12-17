@@ -1,5 +1,5 @@
 /**
- * Null-editor safety tests (#3056).
+ * Null-editor safety tests.
  *
  * `FormattingToolbar`, `FormatMenu`, and `TurnIntoMenu` each read editor state
  * through a `useEditorState` selector that calls `.isActive()` / `.can()` on

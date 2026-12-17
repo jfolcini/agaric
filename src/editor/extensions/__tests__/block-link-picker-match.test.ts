@@ -1,9 +1,9 @@
 /**
- * #5160 N4 — the `[[text]]` input rule's match over the picker's items, the
+ * The `[[text]]` input rule's match over the picker's items, the
  * editor's half of the one resolution rule the backend applies
  * (`LinkMatches::find` in markdown.rs): the full title under `nameKey`, then
- * an alias, else create; where several pages hold the name, the lowest id
- * (#6278). Before this the rule compared the namespace LEAF, so typing the full
+ * an alias, else create; where several pages hold the name, the lowest id.
+ * Before this the rule compared the namespace LEAF, so typing the full
  * title of an existing `Project/Roadmap` created a twin.
  */
 
@@ -92,7 +92,7 @@ const { pageNameFoldCases, pageTieCases } = JSON.parse(
   ),
 ) as { pageNameFoldCases: PageNameFoldCase[]; pageTieCases: PageTieCase[] }
 
-// #6052, #6278 — the rows `page_name_fold_vectors_pin_which_titles_a_link_names` reads in Rust.
+// The rows `page_name_fold_vectors_pin_which_titles_a_link_names` reads in Rust.
 describe('matchBlockLinkItem folds a page name as the backend does (#6278)', () => {
   it.each(pageNameFoldCases.map((row) => [row.name, row] as const))('%s', (_name, row) => {
     const found = matchBlockLinkItem([page('P1', row.title), create], row.link)
@@ -100,7 +100,7 @@ describe('matchBlockLinkItem folds a page name as the backend does (#6278)', () 
   })
 })
 
-// #6278 — the rows `page_tie_vectors_pin_the_lowest_id_as_the_page_a_shared_name_links`
+// The rows `page_tie_vectors_pin_the_lowest_id_as_the_page_a_shared_name_links`
 // reads in Rust.
 describe('matchBlockLinkItem takes the lowest id of a name pages share (#6278)', () => {
   it.each(pageTieCases.map((row) => [row.name, row] as const))('%s', (_name, row) => {

@@ -1,5 +1,5 @@
 /**
- * CanvasView's selection toolbar (#7214): the selected cards' shape and colour, written as one
+ * CanvasView's selection toolbar: the selected cards' shape and colour, written as one
  * write and one undo step however many are selected and taken back with a toast when refused,
  * and its `⋯` menu, which Shift+F10 or the Menu key opens and whose rows edit a card, open the
  * Blocks view at it where the page offers that, copy a link to it and delete it (its *Connect to…*

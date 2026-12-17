@@ -52,7 +52,7 @@ function stored(): { row: BlockRow; properties: PropertyRow[] } {
 describe('commitInlineProperties (#5160 Phase 4b)', () => {
   beforeEach(() => {
     seedBlocks()
-    // The block is in the active space, whose definitions apply (#5841).
+    // The block is in the active space, whose definitions apply.
     useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
     vi.clearAllMocks()
     vi.mocked(invoke).mockImplementation(async (cmd: string, args?: InvokeArgs) =>
@@ -96,7 +96,7 @@ describe('commitInlineProperties (#5160 Phase 4b)', () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith('Kept as text: due:: soon')
   })
 
-  // #6758 — a datetime key reads a local or zoned time to its canonical UTC
+  // A datetime key reads a local or zoned time to its canonical UTC
   // value; a day alone is no datetime and stays as text.
   it('a value a `datetime` definition reads is stored as UTC, and one it does not stays as text', async () => {
     dispatch('create_property_def', {
@@ -186,7 +186,7 @@ describe('commitInlineProperties (#5160 Phase 4b)', () => {
     expect(keys).not.toContain('estimate')
   })
 
-  // #6741 — under a definition that holds several values the typed line is
+  // Under a definition that holds several values the typed line is
   // the list of its items.
   it('a typed list under a list definition is stored as its items', async () => {
     dispatch('create_property_def', {

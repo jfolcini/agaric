@@ -1,5 +1,5 @@
 /**
- * Tests for the async HTML-paste insertion path (#2033).
+ * Tests for the async HTML-paste insertion path.
  *
  * `convertAndInsert` runs AFTER the handler synchronously claims the paste, via
  * a dynamic `import()` + DOM walk. By the time it resolves the single-block
@@ -9,10 +9,10 @@
  *   (a) a destroyed view is never dispatched against (no throw, no dispatch);
  *   (b) multi-block content threads the paste-time `targetBlockId` so the
  *       receiver can reject a paste whose focus has since moved.
- * They also pin which plain-text pastes `handlePaste` routes to the block path
- * (#5140), spliced into the block at the selection (#5160 D4), the
+ * They also pin which plain-text pastes `handlePaste` routes to the block path,
+ * spliced into the block at the selection, the
  * Ctrl/Cmd+Shift+V plain paste, and the one-line paste read as inline
- * markdown (#5160 N11).
+ * markdown.
  */
 
 import { Editor } from '@tiptap/core'
@@ -44,7 +44,7 @@ vi.mock('@/stores/block-command-bus', () => ({
 // The currently-focused block id is read at runtime from the global block store
 // (`useBlockStore.getState().focusedBlockId`) — the same source convertAndInsert
 // samples SYNCHRONOUSLY at paste time. Drive it per test to model a roving-editor
-// focus handoff DURING the async convert turn (#2454).
+// focus handoff DURING the async convert turn.
 let mockFocusedBlockId: string | null = null
 
 vi.mock('@/stores/blocks', () => ({
@@ -396,7 +396,7 @@ describe('convertAndInsert — precomputed body plumbing (#3277)', () => {
   })
 })
 
-// #5140 / #5160 D4 — with no usable HTML, text of more than one line (or one
+// With no usable HTML, text of more than one line (or one
 // list line where it starts the block, our copy of one block) is pasted as
 // blocks (`paste_blocks` reads it as the Edit as Markdown buffer is read,
 // #6190), not into the editor, where ProseMirror would escape its markers into
@@ -462,7 +462,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(editor.state.doc.textContent).toBe('Hello world')
   })
 
-  // One list line is our own copy of one block (#6190): where it starts the
+  // One list line is our own copy of one block: where it starts the
   // block it is that block, and after text it is the text pasted.
   it.each([
     ['our own copy of one block', '- only one\n'],
@@ -517,7 +517,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
   // `after` ends the LAST pasted block, so it must be the text alone: a
   // `doc.cut` from the caret keeps the heading node, whose serialization
   // repeats the `## ` marker mid-text. The heading's tail and the paragraph
-  // after it are two paragraphs, so a blank line separates them (#5160 D2).
+  // after it are two paragraphs, so a blank line separates them.
   it('splices mid-heading: the anchor keeps its marker, the text after the caret carries none', async () => {
     editor = await buildEditor({
       type: 'doc',
@@ -815,7 +815,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(dispatchBlockCommand).toHaveBeenCalledTimes(1)
   })
 
-  // #6033 — only the block path resolves a page name and writes a foreign
+  // Only the block path resolves a page name and writes a foreign
   // form in Agaric's, so one line holding either goes there, spliced at the
   // caret.
   it.each([

@@ -6,7 +6,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #2927 phase 6 — the hook now calls the generated `commands.getPropertyDef` /
+// The hook now calls the generated `commands.getPropertyDef` /
 // `commands.listBlocks`, so mocking only the hand-written wrapper no longer
 // intercepts. Back the generated surface instead, resolving the same typed-result
 // envelope `unwrap` expects.
@@ -56,7 +56,7 @@ function makePage(id: string, content: string): BlockRow {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // The definitions looked up are the active space's (#5841).
+  // The definitions looked up are the active space's.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // Single-key PK lookup; default mock returns null
   // (no def for the requested key).
@@ -121,7 +121,7 @@ describe('usePropertyDefForEdit', () => {
   })
 
   it('loads ref pages when value_type is ref', async () => {
-    // #2248 — the ref-page fetch requires an active space.
+    // The ref-page fetch requires an active space.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     mockGetPropertyDef.mockResolvedValue({
       key: 'related',
@@ -146,7 +146,7 @@ describe('usePropertyDefForEdit', () => {
       expect(result.current.refPages).toHaveLength(2)
     })
     expect(result.current.selectOptions).toBeNull()
-    // #2248 — the active space is forwarded to `list_blocks` as an active
+    // The active space is forwarded to `list_blocks` as an active
     // SpaceScope, alongside the `ListBlocksRequest` DTO (the real wire shape
     // since #2927 phase 6 removed the wrapper).
     expect(mockListBlocks).toHaveBeenCalledWith(
@@ -167,7 +167,7 @@ describe('usePropertyDefForEdit', () => {
 
   it('looks nothing up with no active space and edits as plain text (#5841)', async () => {
     // Definitions are per space: with none active, nothing but the built-ins
-    // is declared, and `listBlocks` has no cross-space form (#2248).
+    // is declared, and `listBlocks` has no cross-space form.
     useSpaceStore.setState({ currentSpaceId: null })
     mockGetPropertyDef.mockResolvedValue({
       key: 'related',
@@ -206,7 +206,7 @@ describe('usePropertyDefForEdit', () => {
     expect(message).toBe('property def resolution failed')
   })
 
-  // #3275 (review finding 1) — `valueType` used to be written ONLY inside the
+  // `valueType` used to be written ONLY inside the
   // `getPropertyDef().then()`, so switching `editingProp` to a new key left the
   // PREVIOUS key's type exposed until the new lookup landed. A commit in that
   // window ran `Number(<date string>)` and wrote garbage into `value_num`.

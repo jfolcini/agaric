@@ -15,7 +15,7 @@ import { useSpaceStore } from '@/stores/space'
 // spaceId)`; the shim wraps a fulfilment in the `{ status: 'ok', data }`
 // envelope `unwrap` expects.
 const mockedCreate = vi.hoisted(() => vi.fn())
-// #4723, #6527 — the create path asks the backend what the name resolves to
+// The create path asks the backend what the name resolves to
 // first, so an existing title never reaches `createPageInSpace`.
 const mockedResolve = vi.hoisted(() => vi.fn())
 
@@ -66,7 +66,7 @@ describe('usePageCreation', () => {
     expect(result.current.isCreating).toBe(false)
   })
 
-  // #4723 — an existing title resolves to that page on the backend, so the
+  // An existing title resolves to that page on the backend, so the
   // create is skipped and the existing page is returned for the caller to open.
   it('returns the existing page and never calls create when the title already exists', async () => {
     mockedResolve.mockResolvedValue({ title: 'My Page', page_id: 'OLD' })
@@ -77,7 +77,7 @@ describe('usePageCreation', () => {
     expect(created).toEqual({ id: 'OLD', title: 'My Page' })
   })
 
-  // #6278 — another case or a trailing space is the same name: the page opens
+  // Another case or a trailing space is the same name: the page opens
   // under its own title, not the one typed.
   it('returns the page whose title is another spelling of the name, under its title', async () => {
     mockedResolve.mockResolvedValue({ title: 'My Page', page_id: 'OLD' })
@@ -88,7 +88,7 @@ describe('usePageCreation', () => {
     expect(created).toEqual({ id: 'OLD', title: 'My Page' })
   })
 
-  // #6278 — another page's alias refuses the create.
+  // Another page's alias refuses the create.
   it('maps a name another page holds to the duplicate-name message', async () => {
     mockedCreate.mockRejectedValue({
       kind: 'validation',
@@ -102,7 +102,7 @@ describe('usePageCreation', () => {
     expect(result.current.createError).toBe(t('pageBrowser.duplicateName'))
   })
 
-  // #6755 — a page under `Tag/` is its tag's to make.
+  // A page under `Tag/` is its tag's to make.
   it('maps a title under a tag path to the create-the-tag message', async () => {
     mockedCreate.mockRejectedValue({
       kind: 'validation',
@@ -116,7 +116,7 @@ describe('usePageCreation', () => {
     expect(result.current.createError).toBe(t('tags.pageTitleReserved'))
   })
 
-  // #4338 — the bus is the dialog's only route to a warm `[[` picker cache.
+  // The bus is the dialog's only route to a warm `[[` picker cache.
   it("publishes an 'added' event so the picker cache learns the new page", async () => {
     mockedCreate.mockResolvedValue('NEW_ID_0000000000000000009')
     const changes: NameChange[] = []
@@ -158,7 +158,7 @@ describe('usePageCreation', () => {
     )
   })
 
-  // #4782 — a blank name means "New page": the first free `Untitled N`, since
+  // A blank name means "New page": the first free `Untitled N`, since
   // `create_page_in_space` RESOLVES a literal 'Untitled' to the one already there.
   it('names a blank create Untitled, suffixed past an existing Untitled page', async () => {
     mockedResolve.mockResolvedValue({ title: 'Untitled 2', page_id: null })
@@ -191,7 +191,7 @@ describe('usePageCreation', () => {
     expect(result.current.createError).toBe(t('pageBrowser.createFailed', { error: 'Disk gone' }))
   })
 
-  // #7341 — an IPC refusal is an `AppError` object: `String(error)` read
+  // An IPC refusal is an `AppError` object: `String(error)` read
   // "[object Object]".
   it("names an IPC refusal's reason when the create rejects", async () => {
     mockedCreate.mockRejectedValue({

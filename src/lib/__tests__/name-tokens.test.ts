@@ -18,7 +18,7 @@ const { nameKeyCases } = JSON.parse(
   ),
 ) as { nameKeyCases: NameKeyCase[] }
 
-// #6278 — the rows `name_key_matches_the_shared_vectors` reads in Rust.
+// The rows `name_key_matches_the_shared_vectors` reads in Rust.
 describe('nameKey folds a name as the backend does', () => {
   it('reads the shared vectors', () => {
     expect(nameKeyCases.length).toBeGreaterThan(0)
@@ -29,7 +29,7 @@ describe('nameKey folds a name as the backend does', () => {
   })
 })
 
-// #6755 — the rows `tag_of_page_title_reads_the_name_after_the_path_in_any_case`
+// The rows `tag_of_page_title_reads_the_name_after_the_path_in_any_case`
 // pins in Rust (`agaric-core/src/tag_norm.rs`).
 describe("a tag's page title", () => {
   it.each([

@@ -101,7 +101,7 @@ describe('detectAutocompleteAnchor', () => {
     expect(a).toMatchObject({ active: 'state', query: 'TO' })
   })
 
-  // #1682 — negated state:/priority: must carry a distinct anchor kind
+  // Negated state:/priority: must carry a distinct anchor kind
   // (`notState`/`notPriority`) so the negation signal is preserved, rather
   // than collapsing into the positive 'state'/'priority' kinds.
   it('opens on not-state: with notState kind (longer prefix wins)', () => {
@@ -124,7 +124,7 @@ describe('detectAutocompleteAnchor', () => {
     expect(a).toMatchObject({ active: 'priority', query: '1' })
   })
 
-  // #1682 — not-priority: parallels not-state:.
+  // Not-priority: parallels not-state:.
   it('opens on not-priority: with notPriority kind (longer prefix wins)', () => {
     const a = detectAutocompleteAnchor('not-priority:1', 14)
     expect(a).toMatchObject({ active: 'notPriority', query: '1' })
@@ -135,7 +135,7 @@ describe('detectAutocompleteAnchor', () => {
     expect(a).toEqual({ active: 'notPriority', query: '1', anchor: 'not-priority:'.length })
   })
 
-  // #1682 — positive cases must still report the un-negated kind (regression).
+  // Positive cases must still report the un-negated kind (regression).
   it('keeps state: on the positive state kind', () => {
     const a = detectAutocompleteAnchor('state:TO', 8)
     expect(a).toMatchObject({ active: 'state', query: 'TO' })
@@ -337,7 +337,7 @@ describe('applyAutocompleteReplacement', () => {
     expect(applyAutocompleteReplacement('path:', 5, anchor, '"ab"').nextValue).toBe('path:""ab"" ')
   })
 
-  // #2215 — a mid-token apply must replace the WHOLE token, not just the head
+  // A mid-token apply must replace the WHOLE token, not just the head
   // up to the caret (which stranded the tail, e.g. `tag:#urgent gent`).
   it('#2215 — mid-token apply replaces the whole token (no stranded tail)', () => {
     // Caret after `#ur` in `tag:#urgent` (column 7).

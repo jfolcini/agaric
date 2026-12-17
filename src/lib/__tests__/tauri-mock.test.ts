@@ -51,7 +51,7 @@ import {
 /**
  * Helper — call the captured IPC handler as if invoke() were called.
  *
- * #5415 — every command takes its space explicitly, so a call that names no
+ * Every command takes its space explicitly, so a call that names no
  * scope is sent in the seed space every row in this file belongs to, and a
  * search that names none covers all spaces. A command without a `scope` arg
  * ignores the extra key.
@@ -72,7 +72,7 @@ function invoke(cmd: string, args: Record<string, unknown> = {}): unknown {
 /**
  * Read a block that may be TOMBSTONED, straight from the mock's row store.
  *
- * #3928 — `get_block` is ACTIVE-only on both stacks (it delegates to
+ * `get_block` is ACTIVE-only on both stacks (it delegates to
  * `get_active_block_inner`, whose SQL carries `AND deleted_at IS NULL`), so it
  * answers `not_found` for a soft-deleted row and cannot be used to inspect a
  * `deleted_at` stamp; no public read surface serves one (#3264 retired the
@@ -114,7 +114,7 @@ describe('seed data', () => {
     expect(titles).toContain('Projects')
     expect(titles).toContain('Meetings')
     expect(titles).toContain('Meeting Notes Template')
-    // #5057 — the canonical space is an ordinary page block, but not a member
+    // The canonical space is an ordinary page block, but not a member
     // of its own space, so its scoped listing leaves it out.
     expect(titles).not.toContain('Personal')
     // One seed page is the dynamic daily page (YYYY-MM-DD).
@@ -197,7 +197,7 @@ describe('get_block', () => {
       priority: null,
       due_date: null,
       scheduled_date: null,
-      // #3081 — seed pages are stamped with their `blocks.space_id` (the
+      // Seed pages are stamped with their `blocks.space_id` (the
       // backend's sole space-membership source of truth).
       space_id: SEED_IDS.SPACE_PERSONAL,
     })
@@ -220,7 +220,7 @@ describe('get_block', () => {
   })
 
   /**
-   * #3928 — the shipped `get_block` delegates to `get_active_block_inner`
+   * The shipped `get_block` delegates to `get_active_block_inner`
    * (`AND deleted_at IS NULL`), so a soft-deleted block is a `not_found` on the
    * IPC surface, not an apparently-live row with `deleted_at` set. The mock
    * served the tombstone until #3928 because the conformance harness was
@@ -314,7 +314,7 @@ describe('list_blocks with parentId', () => {
     expect(result.items.some((b) => b['content'] === 'new child')).toBe(true)
   })
 
-  // #3870 follow-up — this used to assert the mock INTERSECTS `parentId` and
+  // This used to assert the mock INTERSECTS `parentId` and
   // `blockType` ("no tags under Getting Started" → 0 rows). The backend does
   // neither: `list_blocks_inner` is an if/else chain in which `block_type`
   // outranks the `parent_id` fallthrough, so it answers ALL tag blocks and the
@@ -673,7 +673,7 @@ describe('delete_block', () => {
     expect(result.items).toHaveLength(0)
   })
 
-  // #1775 — single-op cascade. Build Home > A > A1 > A1a and assert a single
+  // Single-op cascade. Build Home > A > A1 > A1a and assert a single
   // delete_block on A tombstones the WHOLE active descendant chain with the
   // SAME `deleted_at` cohort marker, matching the backend's
   // `descendants_cte_active` cascade.
@@ -845,7 +845,7 @@ describe('restore_block cohort cascade', () => {
 
 describe('property commands', () => {
   it('set_property creates a property', () => {
-    // #3079 — use a NON-reserved key: reserved keys (priority/todo_state/…)
+    // Use a NON-reserved key: reserved keys (priority/todo_state/…)
     // now route to a dedicated `blocks` column, never a block_properties row,
     // so a generic property-row test must use a custom key.
     invoke('set_property', {
@@ -899,7 +899,7 @@ describe('property commands', () => {
   })
 
   it('delete_property removes a property', () => {
-    // #3079 — non-reserved key so an actual block_properties row is created
+    // Non-reserved key so an actual block_properties row is created
     // and then removed (reserved keys live on a column, not a property row).
     invoke('set_property', {
       blockId: SEED_IDS.BLOCK_GS_1,
@@ -948,7 +948,7 @@ describe('get_batch_properties', () => {
     })
     invoke('set_property', {
       blockId: SEED_IDS.BLOCK_GS_2,
-      // #3079 — non-reserved key (reserved keys route to a column, not a row).
+      // Non-reserved key (reserved keys route to a column, not a row).
       key: 'category',
       value: {
         value_text: '2',
@@ -963,7 +963,7 @@ describe('get_batch_properties', () => {
     }) as Record<string, Record<string, unknown>[]>
     expect(result[SEED_IDS.BLOCK_GS_1]).toHaveLength(1)
     expect(result[SEED_IDS.BLOCK_GS_2]).toHaveLength(1)
-    // #3872 — a requested block that owns NO properties is OMITTED from the
+    // A requested block that owns NO properties is OMITTED from the
     // map, not bound to `[]`: `get_batch_properties_inner` builds its map from
     // the rows it read (`map.entry(row.block_id)`), so the key never appears.
     // This assertion used to read `toHaveLength(0)`, which passed against the
@@ -978,7 +978,7 @@ describe('get_batch_properties', () => {
   })
 })
 
-// #5279 — the backend keeps a page's space in `blocks.space_id`, so no property
+// The backend keeps a page's space in `blocks.space_id`, so no property
 // read returns a `space` row, not even right after a move.
 describe('property reads after a space move', () => {
   it('return no space row after set_property(space) or move_blocks_to_space', () => {
@@ -1017,7 +1017,7 @@ describe('property reads after a space move', () => {
   })
 })
 
-// #533 — `space` is the `blocks.space_id` column on the backend: `set_property`
+// `space` is the `blocks.space_id` column on the backend: `set_property`
 // writes it behind `validate_space_target_in_tx`'s refusals, and `delete_property`
 // clears it, appending nothing when the block holds none.
 describe('set_property and delete_property on the space key', () => {
@@ -1152,7 +1152,7 @@ describe('redo_page_op', () => {
     ]
 
     // Redo targets the undo's `new_op_ref` (the appended reverse op) — the
-    // same contract as the real backend's `redo_page_op` (#659).
+    // same contract as the real backend's `redo_page_op`.
     const result = invoke('redo_page_op', {
       undoDeviceId: undoResult.new_op_ref.device_id,
       undoSeq: undoResult.new_op_ref.seq,
@@ -1284,7 +1284,7 @@ describe('add_tag + list_tags_for_block', () => {
     expect(tags[0]).toBe(SEED_IDS.TAG_WORK)
   })
 
-  // #3871 follow-up — `tag_query::list_tags_for_block` is `ORDER BY tag_id
+  // `tag_query::list_tags_for_block` is `ORDER BY tag_id
   // LIMIT 1001` + `rows.truncate(1000)`, the SAME `BLOCK_TAG_CAP` insurance the
   // inherited reader applies. The mock capped only the inherited reader while
   // its comment claimed "both readers share the rule"; this pins the direct one.
@@ -1312,7 +1312,7 @@ describe('add_tag + list_tags_for_block', () => {
 })
 
 /**
- * #3871 — `list_inherited_tags_for_block` derives `block_tag_inherited` from
+ * `list_inherited_tags_for_block` derives `block_tag_inherited` from
  * the parent chain. The `query_inherited_tags` conformance fixture pins the
  * backend-authored answer for ONE case (a tagged page, its direct child); these
  * cover the branches of the derivation that fixture never reaches — a
@@ -1535,7 +1535,7 @@ describe('purge_block', () => {
   })
 
   it('purged block is gone from list_blocks', () => {
-    // #3091 — a block must be soft-deleted before it can be purged (the
+    // A block must be soft-deleted before it can be purged (the
     // backend's `purge_block_inner` guard), so tombstone it first.
     invoke('delete_block', { blockId: SEED_IDS.BLOCK_GS_1 })
     invoke('purge_block', { blockId: SEED_IDS.BLOCK_GS_1 })
@@ -1546,11 +1546,11 @@ describe('purge_block', () => {
   })
 
   it('purging a parent cascades: the whole descendant subtree is gone', () => {
-    // #3079 — purge_block mirrors the backend's `purge_block_inner` cascade:
+    // purge_block mirrors the backend's `purge_block_inner` cascade:
     // it BFS-walks the full descendant subtree via `parent_id` and physically
     // deletes every block (no `deleted_at` filter), not just the target. Purge
     // the "Getting Started" page itself and its children must vanish too.
-    // #3091 — soft-delete the page first (delete_block cascades the tombstone
+    // Soft-delete the page first (delete_block cascades the tombstone
     // to the whole active subtree) so the purge guard is satisfied.
     invoke('delete_block', { blockId: SEED_IDS.PAGE_GETTING_STARTED })
     invoke('purge_block', { blockId: SEED_IDS.PAGE_GETTING_STARTED })
@@ -1729,7 +1729,7 @@ describe('list_property_keys', () => {
       },
     })
     const result = invoke('list_property_keys', { scope: PERSONAL }) as string[]
-    // Usage-ranked, `key ASC` on ties (#1424): both hold one row, so
+    // Usage-ranked, `key ASC` on ties: both hold one row, so
     // `category` precedes `status`.
     expect(result).toContain('status')
     expect(result).toContain('category')
@@ -1745,7 +1745,7 @@ describe('list_property_keys', () => {
 })
 
 // ---------------------------------------------------------------------------
-// list_property_values (#1425)
+// list_property_values
 // ---------------------------------------------------------------------------
 
 describe('list_property_values', () => {
@@ -1855,8 +1855,8 @@ describe('undo_page_group edge cases', () => {
     // established rather than assumed: the seed now gives every canonical
     // page one real `op_log` edit (`stampPageLastEdited`, `seed.ts`) so that
     // `MAX(op_log.created_at)` — the only `last_modified_at` source the
-    // engine has — is a real column value rather than a mock-only stamp
-    // (#3884 / #3898). `undo_page_group_inner` answers an empty group, not an
+    // engine has — is a real column value rather than a mock-only stamp.
+    // `undo_page_group_inner` answers an empty group, not an
     // error, when nothing is undoable.
     opLog.length = 0
     expect(
@@ -1910,7 +1910,7 @@ describe('undo_page_group edge cases', () => {
 
 describe('redo_page_op edge cases', () => {
   it('throws when referencing a non-existent op seq', () => {
-    // #2463: message now mirrors `redo_page_op_inner`'s `NotFound` text
+    // Message now mirrors `redo_page_op_inner`'s `NotFound` text
     // (`src-tauri/src/commands/history.rs`) — `op_log (device, seq)`.
     expect(() => invoke('redo_page_op', { undoDeviceId: 'mock-device', undoSeq: 99999 })).toThrow(
       'op_log (mock-device, 99999)',
@@ -1935,7 +1935,7 @@ describe('redo_page_op edge cases', () => {
     const afterUndo = getRow(createdId)
     expect(afterUndo['deleted_at']).not.toBeNull()
 
-    // Redo → block is restored. The ref is the undo's `new_op_ref` (#659).
+    // Redo → block is restored. The ref is the undo's `new_op_ref`.
     invoke('redo_page_op', {
       undoDeviceId: undoResult.new_op_ref.device_id,
       undoSeq: undoResult.new_op_ref.seq,
@@ -2300,7 +2300,7 @@ describe('error injection', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Latency injection (setMockLatency, #6559)
+// Latency injection (setMockLatency)
 // ---------------------------------------------------------------------------
 
 describe('latency injection', () => {
@@ -2549,7 +2549,7 @@ describe('count_backlinks_batch', () => {
     // BLOCK_QN_1 links to PAGE_GETTING_STARTED
     expect(result[SEED_IDS.PAGE_GETTING_STARTED]).toBeGreaterThanOrEqual(1)
     // ABSENT, not zero: the backend builds this map from a `GROUP BY
-    // bl.target_id`, which never emits an empty group (#3830, pinned by
+    // bl.target_id`, which never emits an empty group (pinned by
     // `query_backlinks.json`'s `backlink_counts_per_page`).
     expect(result[SEED_IDS.TAG_IDEA]).toBeUndefined()
   })
@@ -2560,7 +2560,7 @@ describe('count_backlinks_batch', () => {
 // ---------------------------------------------------------------------------
 
 describe('list_backlinks_grouped', () => {
-  // #3264 — `total_count` is the unfiltered base set, `filtered_count` the
+  // `total_count` is the unfiltered base set, `filtered_count` the
   // narrowed one, so "Showing 1 of 5" says 5 and not 1.
   it('keeps total_count unfiltered when a filter narrows the groups', () => {
     for (const word of ['zebra', 'yak']) {
@@ -2579,7 +2579,7 @@ describe('list_backlinks_grouped', () => {
     expect(result.total_count).toBeGreaterThan(result.filtered_count)
   })
 
-  // #3264 — `PropertyText` honours its `CompareOp`; a block without the
+  // `PropertyText` honours its `CompareOp`; a block without the
   // property matches under no operator (the backend's `EXISTS` shape).
   it('applies the PropertyText comparison op instead of always equality', () => {
     const ids: Record<string, string> = {}
@@ -2665,7 +2665,7 @@ describe('list_unlinked_references', () => {
 })
 
 // ---------------------------------------------------------------------------
-// count_unlinked_references (#5422)
+// count_unlinked_references
 // ---------------------------------------------------------------------------
 
 describe('count_unlinked_references', () => {
@@ -2760,10 +2760,10 @@ describe('property definition commands', () => {
   })
 
   it('update_property_def_options throws for non-existent key', () => {
-    // #2463: message now mirrors `update_property_def_options_inner`'s
+    // Message now mirrors `update_property_def_options_inner`'s
     // `NotFound` text (`src-tauri/src/commands/properties.rs`).
     //
-    // #3830: the options array must be VALID here, or this never reaches the
+    // The options array must be VALID here, or this never reaches the
     // lookup. `update_property_def_options_inner` parses `Vec<String>` and
     // rejects an empty one BEFORE it opens the transaction, so the `'[]'` this
     // used to pass is a `validation` refusal on the backend whatever the key
@@ -2803,7 +2803,7 @@ describe('page alias commands', () => {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
     }) as string[]
     // `ORDER BY alias` (NOCASE), as `get_page_aliases_inner` sorts — not the
-    // seed's insertion order (#3830).
+    // seed's insertion order.
     expect(aliases).toEqual(['getting-started', 'gs'])
   })
 
@@ -2818,7 +2818,7 @@ describe('page alias commands', () => {
     expect(aliases).toEqual(['intro', 'welcome'])
   })
 
-  // #5387 — an alias edit is ops, as `write_page_aliases_in_tx` appends them.
+  // An alias edit is ops, as `write_page_aliases_in_tx` appends them.
   it('set_page_aliases removes then adds, as alias ops, and answers their refs', () => {
     const page = SEED_IDS.PAGE_GETTING_STARTED
     const before = opLog.length
@@ -2894,7 +2894,7 @@ describe('page alias commands', () => {
 
 describe('export_page_markdown', () => {
   // Laid out as the page's buffer is, plain blocks as paragraphs, with the
-  // front matter first and the title after it (#6277 E2).
+  // front matter first and the title after it.
   it('returns markdown with page title and child blocks', () => {
     const md = invoke('export_page_markdown', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
@@ -2936,7 +2936,7 @@ describe('export_page_markdown', () => {
   })
 
   // A first block repeating the title is a `+` item, so the file a ZIP writes,
-  // with no title line, still imports it as a block (#6277 E2).
+  // with no title line, still imports it as a block.
   it('round-trips a first block that repeats the title through a ZIP file', () => {
     blocks.set('PLAN_PAGE', makeBlock('PLAN_PAGE', 'page', 'Plan', null, 92))
     blocks.set('PLAN_HEAD', makeBlock('PLAN_HEAD', 'content', '# Plan', 'PLAN_PAGE', 1))
@@ -2955,7 +2955,7 @@ describe('export_page_markdown', () => {
     expect(children).toEqual(['# Plan', 'Intro'])
   })
 
-  // An editor may save the export after a byte order mark (#6277 H1).
+  // An editor may save the export after a byte order mark.
   it('leaves out the title line of an export saved after a BOM', () => {
     blocks.set('BOM_PAGE', makeBlock('BOM_PAGE', 'page', 'Saved', null, 93))
     blocks.set('BOM_BODY', makeBlock('BOM_BODY', 'content', 'Intro', 'BOM_PAGE', 1))
@@ -2991,7 +2991,7 @@ describe('get_page_buffer', () => {
       deleted_at: '2026-04-15T12:00:00Z',
     })
 
-    // A plain child is a `+` item (decision 2, #6277).
+    // A plain child is a `+` item (decision 2).
     expect(source('SRC_PAGE')).toBe('b ^SRC_B\n\na ^SRC_A\n\n  + a1 ^SRC_A1\n')
   })
 
@@ -3035,7 +3035,7 @@ describe('get_block_history', () => {
       ...args,
     }) as HistoryPage
 
-  // #3824 — these two used to assert `items: []` for BOTH a block with ops and
+  // These two used to assert `items: []` for BOTH a block with ops and
   // one without, because the handler was a constant empty page. That is what
   // made them pass either way; the distinction between the two blocks is the
   // whole assertion now.
@@ -3096,7 +3096,7 @@ describe('list_page_history', () => {
   it('returns the empty page shape when the op log is empty', () => {
     // The freshly seeded op log is NOT empty any more: each canonical page
     // carries one real `edit_block` row so its `MAX(op_log.created_at)` is a
-    // genuine `last_modified_at` (#3884 / #3898). Clear it to test what this
+    // genuine `last_modified_at`. Clear it to test what this
     // case is actually about — the zero-row response shape.
     opLog.length = 0
     const result = invoke('list_page_history', {}) as {
@@ -3169,7 +3169,7 @@ describe('delete_peer_ref', () => {
     peerRefs.set('peer-123', { peer_id: 'peer-123', device_name: 'Laptop' })
     invoke('delete_peer_ref', { peerId: 'peer-123' })
     expect(invoke('list_peer_refs')).toEqual([])
-    // #5057 — the durable effect, not the return: the command answers `()`, so
+    // The durable effect, not the return: the command answers `()`, so
     // asserting what it returned proved only that a handler existed. A missing
     // peer is NotFound on all three writers rather than a silent no-op.
     expect(() => invoke('delete_peer_ref', { peerId: 'peer-123' })).toThrow(/peer_refs/)
@@ -3334,7 +3334,7 @@ describe('delete_attachment', () => {
     const after = invoke('list_attachments', { blockId }) as Array<Record<string, unknown>>
     expect(after.map((a) => a['id'])).not.toContain(id)
 
-    // #5057 — the durable effect, not the return. A second delete finds
+    // The durable effect, not the return. A second delete finds
     // nothing, and an unknown id is NotFound rather than a silent success.
     expect(() => invoke('delete_attachment', { attachmentId: id })).toThrow(/attachment/)
   })
@@ -3457,7 +3457,7 @@ describe('import_markdown', () => {
     expect(getRow(result.page_id)['space_id']).toBeNull()
   })
 
-  // #5160 D12: an import adopts an empty page of the file's title, exact or
+  // An import adopts an empty page of the file's title, exact or
   // case-folded, never one matched only by alias (`create_import_page`).
   it('adopts an empty page by its title, never by an alias (matches backend)', () => {
     const emptyPage = (id: string, title: string) => {
@@ -3504,7 +3504,7 @@ describe('import_markdown', () => {
     expect(result['page_title']).toBe('my-notes')
   })
 
-  // #1919: the backend NEVER derives the title from a leading `# heading`
+  // The backend NEVER derives the title from a leading `# heading`
   // (`folder_path_to_namespace_title` uses the filename/folder path only). The
   // mock must match: a `# heading` is ordinary content, the filename is the
   // title, and a null filename falls back to "Imported Page".
@@ -3517,7 +3517,7 @@ describe('import_markdown', () => {
     expect(result['blocks_created']).toBe(2)
   })
 
-  // #5160 S6: a leading `# Title` equal to the derived title is the title, not
+  // A leading `# Title` equal to the derived title is the title, not
   // a block, as the backend's `strip_title_heading` reads it (CRLF and trailing
   // spaces included).
   it('drops a leading `# Title` equal to the derived title (matches backend)', () => {
@@ -3586,7 +3586,7 @@ describe('import_markdown', () => {
     expect(result['page_title']).toBe('Project/Backend/API')
   })
 
-  // #5160 S1: every list marker starts a block (`import::bullet_marker`), and
+  // Every list marker starts a block (`import::bullet_marker`), and
   // the marker is not part of the block's text.
   it('reads `-`, `*`, `+` and `1.` items as blocks (matches backend)', () => {
     const result = invoke('import_markdown', {
@@ -3607,7 +3607,7 @@ describe('import_markdown', () => {
     expect(children).toEqual(['Item one', 'Item two', 'Item three', 'Item four', 'Item five'])
   })
 
-  // #5160 D6: a checkbox after the marker is the block's task state, `[X]`
+  // A checkbox after the marker is the block's task state, `[X]`
   // included; any other bracket stays text.
   it('reads a checkbox after the marker as the todo_state (matches backend)', () => {
     invoke('import_markdown', {
@@ -3662,7 +3662,7 @@ describe('import_markdown', () => {
     expect((result['warnings'] as string[]).length).toBeGreaterThan(0)
   })
 
-  // A value its definition refuses stays text (#5160 D11): `open` and `high`
+  // A value its definition refuses stays text: `open` and `high`
   // are not options of the `status` and `priority` selects, while a priority
   // letter is read as the option it stands for (`import_priority_value`).
   it('counts the inline `key:: value` lines whose values their definitions accept', () => {
@@ -3670,7 +3670,7 @@ describe('import_markdown', () => {
       content:
         'status:: done\nstatus:: open\npriority:: high\npriority:: A\nmood:: open\nplain line',
       filename: 'props.md',
-      // The space's definitions decide (#5841).
+      // The space's definitions decide.
       spaceId: SEED_IDS.SPACE_PERSONAL,
     }) as Record<string, unknown>
     expect(result['properties_set']).toBe(3)
@@ -3734,7 +3734,7 @@ describe('LinkMetadata commands', () => {
     expect(typeof result['fetched_at']).toBe('number')
   })
 
-  // #3830 — `get_link_metadata_inner` is `link_metadata::get_cached`: null for
+  // `get_link_metadata_inner` is `link_metadata::get_cached`: null for
   // an unseen url, the upserted row once `fetch_link_metadata` has seen it.
   it('get_link_metadata answers null for a url no fetch has seen', () => {
     expect(invoke('get_link_metadata', { url: 'https://other.dev' })).toBeNull()
@@ -3859,7 +3859,7 @@ describe('mcp_disconnect_all', () => {
 })
 
 // ---------------------------------------------------------------------------
-// MCP agents (#5667)
+// MCP agents
 // ---------------------------------------------------------------------------
 
 describe('MCP agents', () => {
@@ -3957,8 +3957,8 @@ describe('trash_descendant_counts', () => {
 
 describe('first_child_for_blocks', () => {
   it('returns the first child per parent ordered by (position, id)', () => {
-    // Seed parent + 3 children; the last-created child is inserted at slot 0
-    // (#400), so the helper must surface it (not the insertion-order first).
+    // Seed parent + 3 children; the last-created child is inserted at slot 0,
+    // so the helper must surface it (not the insertion-order first).
     const parent = invoke('create_block', {
       blockType: 'content',
       content: 'parent',
@@ -4129,7 +4129,7 @@ describe('scope-filter parity', () => {
     const blockId = child['id'] as string
     // Written to the row directly: `create_block` refuses a token naming a
     // block of another space, and such a link exists only once one end has
-    // moved space (#5272).
+    // moved space.
     const row = blocks.get(blockId)
     if (row) row['content'] = content
     // Apply task fields if requested.
@@ -4665,7 +4665,7 @@ describe('list_pages_with_metadata — compound filters', () => {
 })
 
 // ---------------------------------------------------------------------------
-// list_pages_with_metadata — sort ordering (#1886)
+// list_pages_with_metadata — sort ordering
 //
 // `compareMetaRows` in the mock is a behavioural reimplementation of the
 // backend's per-sort `ORDER BY` (`src-tauri/src/commands/pages/metadata.rs`).
@@ -4793,7 +4793,7 @@ describe('list_pages_with_metadata — inbound same-page exclusion', () => {
   it('excludes a soft-deleted source — the edge survives, the count does not', () => {
     // `block_links` KEEPS a tombstoned source's row (`DeleteBlock` enqueues no
     // `ReindexBlockLinks`), and `recompute_all_pages_cache_counts` filters it
-    // at count time with `src.deleted_at IS NULL` (#4848). Both halves are
+    // at count time with `src.deleted_at IS NULL`. Both halves are
     // asserted here, because they are what splits the derivation from the
     // count: deleting Quick Notes' only inbound source must drop the count to
     // zero while `deriveLinkEdges` — the mock's `block_links` stand-in, which
@@ -4811,7 +4811,7 @@ describe('list_pages_with_metadata — inbound same-page exclusion', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #5415 — `list_blocks` has no cross-space form: the backend fails to
+// `list_blocks` has no cross-space form: the backend fails to
 // deserialize a global scope, and the mock refuses the same call instead of
 // widening.
 // ---------------------------------------------------------------------------

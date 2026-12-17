@@ -1,5 +1,5 @@
 /**
- * Tests for DonePanel component (#609).
+ * Tests for DonePanel component.
  *
  * Validates:
  *  1. Renders with items showing count header ("Completed 3")
@@ -26,7 +26,7 @@ import { t } from '@/lib/i18n'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
-// #4412 — `queryByProperty` / `batchResolve` retired their hand-written
+// `queryByProperty` / `batchResolve` retired their hand-written
 // wrappers; the panel calls `commands.*` and unwraps the `Result` envelope, so
 // the spies resolve raw data and the mock wraps it in `{ status: 'ok', data }`.
 const { mockedQueryByProperty, mockedBatchResolve } = vi.hoisted(() => ({
@@ -47,7 +47,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
-// perf-review Tier 2 #6 (2026-05-14) — mirror the PageBrowser mock so
+// Mirror the PageBrowser mock so
 // jsdom's zero-height scroll container doesn't collapse the virtual
 // list to zero rows. Returns every row so existing assertions querying
 // by content / role / test-id still see the full list.
@@ -148,7 +148,7 @@ const emptyResponse = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // Isolate the module-level TanStack singleton between tests (#2634): clear
+  // Isolate the module-level TanStack singleton between tests: clear
   // cached pages so each render refetches through the mocked IPC.
   queryClient.clear()
   mockNavigateToPage.mockClear()
@@ -166,7 +166,7 @@ beforeEach(() => {
 const doneHeader = (count: number) => `${t('donePanel.title')} ${count}`
 
 describe('DonePanel', () => {
-  // #5415 — no active space: nothing is listed and nothing is dispatched.
+  // No active space: nothing is listed and nothing is dispatched.
   it('dispatches nothing and renders nothing while there is no active space', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
 
@@ -514,7 +514,7 @@ describe('DonePanel', () => {
     expect(section.querySelector('.done-panel-content')).toBeInTheDocument()
   })
 
-  // #5445 — a TODO toggle elsewhere bumps the property counter; the panel
+  // A TODO toggle elsewhere bumps the property counter; the panel
   // refetches but keeps the user's collapse.
   it('stays collapsed across a block-property change', async () => {
     const user = userEvent.setup()
@@ -881,7 +881,7 @@ describe('DonePanel', () => {
   })
 
   // 21. A late-resolving load-more must NOT graft the previous day's cursor
-  // page onto the new day's list once the date prop has changed (#2210). The
+  // page onto the new day's list once the date prop has changed. The
   // generation guard drops the stale response.
   it('drops a stale load-more response after the date prop changes (#2210)', async () => {
     const user = userEvent.setup()

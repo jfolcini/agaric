@@ -1,5 +1,5 @@
 /**
- * Strict-IPC test helpers (#3225).
+ * Strict-IPC test helpers.
  *
  * ## Why this exists
  *
@@ -108,7 +108,7 @@ export function takeUnstubbedInvokes(): string[] {
   return unique
 }
 
-/** The Pages view's own page-property reads: its bookmarks and its saved views (#6544). */
+/** The Pages view's own page-property reads: its bookmarks and its saved views. */
 function isPagesViewPropertyQuery(args: unknown): boolean {
   const request = (args as { request?: { key?: unknown } } | undefined)?.request
   return request?.key === 'bookmark' || request?.key === 'saved_view'
@@ -127,7 +127,7 @@ function isPagesViewPropertyQuery(args: unknown): boolean {
  * exactly what #3217 was.
  *
  * The Pages view reads the space's bookmarks and saved views
- * (`query_by_property` on the `bookmark` and `saved_view` keys, #6544); it
+ * (`query_by_property` on the `bookmark` and `saved_view` keys); it
  * answers none. A suite that asserts either stubs that query itself.
  *
  * Everything else still goes to {@link strictInvokeFallback}.
@@ -152,7 +152,7 @@ export function pageRowInvokeFallback(command: string, args?: unknown): Promise<
 }
 
 /**
- * #4668 — the command → raw-invoke-return map, derived from the GENERATED
+ * The command → raw-invoke-return map, derived from the GENERATED
  * bindings so it cannot drift from the Rust surface.
  *
  * `commands.foo()` returns `typedError<T, AppError>(__TAURI_INVOKE(...))`, so
@@ -215,8 +215,8 @@ type InvokeHandler = (args: Record<string, unknown>) => unknown
  *  - **Positional theft.** `mockResolvedValueOnce` / `mockRejectedValueOnce`
  *    form a FIFO queue consumed in call order regardless of which command
  *    each call is for, so any speculative prefetch (hover-intent, warm-up)
- *    that fires mid-test steals the slot meant for the command under test
- *    (#3217). Keying on the command name removes the ordering assumption.
+ *    that fires mid-test steals the slot meant for the command under test.
+ * Keying on the command name removes the ordering assumption.
  *  - **Silent fallthrough.** A command with no handler here hits
  *    {@link strictInvokeFallback} and fails the test by name instead of
  *    resolving `undefined`.
@@ -268,7 +268,7 @@ export function mockInvokeCommands(
 /**
  * Install a test's command-keyed `invoke` handlers. Anything the code under
  * test fires that is not listed hits {@link strictInvokeFallback} and fails by
- * name instead of stealing a positional slot (#3217).
+ * name instead of stealing a positional slot.
  *
  * The caller passes its own `vi.mocked(invoke)` for the reason
  * {@link stubPageRowInvoke} spells out: a VALUE import of
@@ -341,7 +341,7 @@ export function deleteResp(blockId: string, opRefs: OpRef[] = []): CommandReturn
 /**
  * A promise the test settles by hand, so one command's response can be parked
  * while the flow's OTHER commands (an interleaved edit, the reconciling load)
- * keep answering — which a positional `…Once` queue cannot model (#3217).
+ * keep answering — which a positional `…Once` queue cannot model.
  */
 export function deferred<T>(): {
   promise: Promise<T>
@@ -363,7 +363,7 @@ export type PageListEnvelope = CommandReturns['list_pages_with_metadata']
 /**
  * The `list_pages_with_metadata` envelope for a set of pages.
  *
- * #4668 — the PageBrowser suites used to hand the command `BlockRow`s. It
+ * The PageBrowser suites used to hand the command `BlockRow`s. It
  * returns `PageWithMetadataRow`, which specta renames to camelCase and which
  * carries four metadata columns (`lastModifiedAt`, `inboundLinkCount`,
  * `childBlockCount`, `flags`) no `BlockRow` has.
@@ -384,7 +384,7 @@ export function pageList(
 /**
  * Install a COMMAND-KEYED `invoke` implementation for one page-row test.
  *
- * #3217 / #3225 — the positional `mockResolvedValueOnce` this replaced was
+ * The positional `mockResolvedValueOnce` this replaced was
  * consumed in call order regardless of command, so any speculative fetch could
  * take the slot meant for the page query, and a re-fetch after the queue
  * drained fell through to a fallback resolving `undefined`.

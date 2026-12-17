@@ -1,5 +1,5 @@
 /**
- * #6033 — the block a typed `[[Page#anchor]]` names: `anchorBlockIn` over a
+ * The block a typed `[[Page#anchor]]` names: `anchorBlockIn` over a
  * page's subtree, and `findAnchorBlock`, which loads it. How a heading's text
  * compares is pinned to Rust by `reference-tokens-conformance.test.ts`.
  */

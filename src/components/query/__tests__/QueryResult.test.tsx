@@ -167,7 +167,7 @@ describe('QueryResult', () => {
     mockedInvoke.mockReturnValue(new Promise(() => {})) // never resolves
     const { container } = render(<QueryResult expression="type:tag expr:project" />)
     expect(screen.getByText('...')).toBeInTheDocument()
-    // Loading renders a rows-shaped LoadingSkeleton, not a bare spinner (#2852).
+    // Loading renders a rows-shaped LoadingSkeleton, not a bare spinner.
     const skeletons = container.querySelectorAll('[data-slot="skeleton"]')
     expect(skeletons.length).toBe(3)
     expect(container.querySelector('[data-slot="spinner"]')).not.toBeInTheDocument()
@@ -505,7 +505,7 @@ describe('QueryResult', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #4737 — the row's page-title span is plain text now (see
+  // The row's page-title span is plain text now (see
   // QueryResultList), so navigation goes through the row's own click/Enter
   // handler (`onNavigate`) rather than a nested `PageLink` widget.
   it('clicking a result row navigates to its page via onNavigate', async () => {
@@ -612,7 +612,7 @@ describe('detectColumns', () => {
     expect(cols.map((c) => c.key)).toEqual([...KNOWN, 'prop:area'])
   })
 
-  // #4555 — the 5 fixed column labels used to be literal English strings
+  // The 5 fixed column labels used to be literal English strings
   // baked into `KNOWN_PROPERTY_KEYS`/`detectColumns`. The English catalog
   // value is byte-equal to the old literal, so overriding the catalog and
   // asserting the override appears is what proves this reads `t()` rather
@@ -772,7 +772,7 @@ describe('QueryResult – table mode', () => {
     expect(within(table).getByText('DONE')).toBeInTheDocument()
   })
 
-  // #4555 — `detectColumns` used to read a module-scope `t` import, whose
+  // `detectColumns` used to read a module-scope `t` import, whose
   // identity NEVER changes, so nothing in the `columns` `useMemo`'s
   // dependency list ([results, customProps]) would ever invalidate on a
   // language change alone — the column headers would freeze at whatever
@@ -1551,7 +1551,7 @@ describe('QueryResult – pagination', () => {
     expect(screen.getByRole('button', { name: /load more/i })).toBeInTheDocument()
   })
 
-  // #1743 — when more pages remain unloaded the header count is the
+  // When more pages remain unloaded the header count is the
   // loaded-so-far count, which is NOT the true total. It must be labelled
   // as partial ("first N loaded") rather than presented as the final count
   // (which would mislead vs. the AdvancedQueryView true total).
@@ -1815,7 +1815,7 @@ describe('QueryResult – expression pills', () => {
     })
   })
 
-  // #1525 — a range filter on the same property key (`due>=X due<=Y`) used to
+  // A range filter on the same property key (`due>=X due<=Y`) used to
   // produce two pills keyed identically (`prop-due`), triggering React's
   // duplicate-key warning and risking mis-reconciliation. Keys now include the
   // array index + operator, so both pills coexist with no warning.
@@ -1844,7 +1844,7 @@ describe('QueryResult – expression pills', () => {
     errorSpy.mockRestore()
   })
 
-  // #1525 — repeated identical tags (`tag:foo tag:foo`) used to collapse to
+  // Repeated identical tags (`tag:foo tag:foo`) used to collapse to
   // identical `tag-foo` keys. Index-qualified keys keep them distinct.
   it('renders distinct pills for repeated identical tags without duplicate-key warnings', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -2101,7 +2101,7 @@ describe('QueryResult – Edit Query button', () => {
         return [{ id: 'P1', title: 'Page', block_type: 'page', deleted: false }]
       }
       if (cmd === 'edit_block') {
-        // #2468 — `edit_block`'s wire response carries the appended op ref(s)
+        // `edit_block`'s wire response carries the appended op ref(s)
         // for ref-addressed undo; a wire-faithful mock exercises the same
         // `onNewAction(pageId, opRefs, coalesceKey)` path production code
         // takes (see useSlashCommandStructural.test.ts's identical fixture).
@@ -2145,14 +2145,14 @@ describe('QueryResult – Edit Query button', () => {
       expect(screen.getByRole('button', { name: 'Edit query' })).toBeInTheDocument()
     })
 
-    // Not mounted until first opened, so its lazy chunk is not fetched (#5441).
+    // Not mounted until first opened, so its lazy chunk is not fetched.
     await act(() => import('@/components/dialogs/QueryBuilderModal'))
     expect(screen.queryByTestId('query-builder-closed')).not.toBeInTheDocument()
     expect(screen.queryByTestId('query-builder-modal')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Edit query' }))
 
-    // Modal should now be open with the initial expression (lazy, #5441)
+    // Modal should now be open with the initial expression (lazy)
     expect(await screen.findByTestId('query-builder-modal')).toBeInTheDocument()
     expect(screen.getByTestId('modal-initial-expression')).toHaveTextContent(
       'type:tag expr:project',
@@ -2205,7 +2205,7 @@ describe('QueryResult – Edit Query button', () => {
     })
   })
 
-  // #2663 — saving from the builder must update the OWNING page store's
+  // Saving from the builder must update the OWNING page store's
   // block content, not just fire the raw IPC. That store is what this
   // widget's `expression` prop is derived from upstream (StaticBlock →
   // StaticQueryBlock), so render inside a real `PageBlockStoreProvider` tree
@@ -2256,7 +2256,7 @@ describe('QueryResult – Edit Query button', () => {
       })
     })
 
-    // #2662 / #2663 — saving from the builder must also reset the undo
+    // Saving from the builder must also reset the undo
     // store's redo stack for the owning page (the exact contract
     // `applyContentEdit`'s `notifyUndo` enforces for slash commands, see
     // useBlockSlashCommands/helpers.ts). Spy on `onNewAction` the same way
@@ -2295,7 +2295,7 @@ describe('QueryResult – Edit Query button', () => {
     })
   })
 
-  // #2663 — `handleBuilderSave` now routes through `pageStore.getState().edit()`
+  // `handleBuilderSave` now routes through `pageStore.getState().edit()`
   // (same call as BlockTree's `handleQuerySave`) instead of a raw `editBlock`
   // IPC call, so a failed write surfaces `edit()`'s own generic
   // 'error.saveFailed' toast ("Failed to save") rather than the

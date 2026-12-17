@@ -12,7 +12,7 @@ import { logger } from '@/lib/logger'
 // Configurable mock for html5-qrcode module
 let mockStartBehavior: 'error' | 'scan' | 'pending' | 'hanging' = 'error'
 let mockScanData = ''
-// #758 item 2: number of decode callbacks fired per scan. The real library
+// Number of decode callbacks fired per scan. The real library
 // keeps decoding frames (fps: 10) while the async stop() settles, so >1
 // simulates the duplicate-decode burst of a single physical scan.
 let mockScanFireCount = 1
@@ -21,7 +21,7 @@ let mockRejection: unknown = new Error('Camera access denied')
 let releaseHangingStart: (() => void) | null = null
 
 const mockStop = vi.fn().mockResolvedValue(undefined)
-// #1615: capture the element id each Html5Qrcode instance is constructed with
+// Capture the element id each Html5Qrcode instance is constructed with
 // so tests can assert it matches the rendered region id and that two mounted
 // scanners get distinct (non-colliding) ids.
 const constructedIds: string[] = []
@@ -106,7 +106,7 @@ beforeEach(() => {
 })
 
 describe('QrScanner', () => {
-  // #5386: choosing to scan is the go-ahead; a second "Scan QR code" press is not.
+  // Choosing to scan is the go-ahead; a second "Scan QR code" press is not.
   it('starts the camera on mount, with no button to press', async () => {
     mockStartBehavior = 'pending'
     render(<QrScanner onScan={vi.fn()} />)
@@ -138,7 +138,7 @@ describe('QrScanner', () => {
 
   it('scanner region has aria-label', () => {
     render(<QrScanner onScan={vi.fn()} />)
-    // #1615: the region id is now per-instance (useId-derived), so query by
+    // The region id is now per-instance (useId-derived), so query by
     // the stable aria-label instead of a hardcoded id.
     const region = screen.getByLabelText('QR code scanner viewport')
     expect(region).toBeTruthy()
@@ -146,7 +146,7 @@ describe('QrScanner', () => {
     expect(region.tagName.toLowerCase()).toBe('section')
   })
 
-  // #1615: the viewport id must be generated per-instance (useId) and the SAME
+  // The viewport id must be generated per-instance (useId) and the SAME
   // value must be handed to the Html5Qrcode constructor, otherwise html5-qrcode
   // (which keys its render target on element id) collides when two scanners are
   // mounted at once.
@@ -182,7 +182,7 @@ describe('QrScanner', () => {
     expect(idA).not.toBe(idB)
   })
 
-  // #1888: the announced error text is routed through t(), never the raw
+  // The announced error text is routed through t(), never the raw
   // browser/library string. The live region is mounted before the error, or a
   // screen reader may not announce it.
   it('fills the already-mounted assertive live region with the translated error (#1888)', async () => {
@@ -275,7 +275,7 @@ describe('QrScanner', () => {
     expect(screen.queryByText('Scanning...')).not.toBeInTheDocument()
   })
 
-  // #758 item 2: the decode callback fires at fps:10 while the async stop()
+  // The decode callback fires at fps:10 while the async stop()
   // settles — without the hasScanned latch onScan fired once per duplicate
   // decode of the same physical QR code.
   it('fires onScan exactly once when the decode callback fires multiple times (#758 item 2)', async () => {
@@ -373,7 +373,7 @@ describe('QrScanner', () => {
   })
 })
 
-// #5386: a camera failure keeps the user on the scanner; the form's own
+// A camera failure keeps the user on the scanner; the form's own
 // "Type passphrase" toggle is the way out.
 describe('QrScanner in the pairing form', () => {
   function PairingForm() {

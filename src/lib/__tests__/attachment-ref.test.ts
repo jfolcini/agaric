@@ -1,5 +1,5 @@
 /**
- * Tests for the inline-image attachment-ref scheme (#1434).
+ * Tests for the inline-image attachment-ref scheme.
  *
  * `attachment:<id>` is the internal `src` an inline image node carries after an
  * image is pasted/dropped and stored as an attachment. The ref must round-trip

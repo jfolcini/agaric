@@ -1,6 +1,6 @@
 /**
  * Tests for the `TagsView` component — extracted from the inline `tags`
- * branch of `ViewDispatcher` (#1649).
+ * branch of `ViewDispatcher`.
  *
  * Pins the composition contract: TagsView renders the tag browser
  * (`TagList`) and forwards its `onTagClick` prop through to it.

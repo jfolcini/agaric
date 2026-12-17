@@ -28,7 +28,7 @@ describe('AggregateSummary', () => {
     expect(screen.getByTestId('advanced-query-aggregate-chip')).toHaveTextContent('Sum: —')
   })
 
-  // #4553 Phase 1 — a sum + a sibling count-over-the-same-Property-target
+  // A sum + a sibling count-over-the-same-Property-target
   // shows the contributing numeric count beside the sum.
   it('shows the contributing count beside a sum over the same Property target', () => {
     const specs: AggregateSpec[] = [

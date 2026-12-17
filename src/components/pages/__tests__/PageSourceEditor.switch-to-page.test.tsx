@@ -1,5 +1,5 @@
 /**
- * PageSourceEditor's link back to page mode (#5691), GitLab's "Switch to rich text editing": a
+ * PageSourceEditor's link back to page mode, GitLab's "Switch to rich text editing": a
  * buffer as loaded switches at once, a changed one is saved first and switches once the save
  * lands. A refusal, a conflict kept editing and an emptied page left alone keep the buffer open,
  * and the next plain Save closes it as Save always does. The saves run against the REAL tauri-mock

@@ -25,7 +25,7 @@ import { logger } from '@/lib/logger'
 import { createPageBlockStore, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
-// #2927 — the hook calls the generated bindings directly, so the seam this
+// The hook calls the generated bindings directly, so the seam this
 // suite stubs is `commands.*` rather than the retired hand-written wrapper.
 // Spreading `actual.commands` keeps every other command real, and stubbing at
 // the envelope level means the production `unwrap` runs for real.

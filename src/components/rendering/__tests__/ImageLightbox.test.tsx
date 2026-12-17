@@ -172,7 +172,7 @@ describe('ImageLightbox', () => {
     expect(onOpenExternal).toHaveBeenCalledTimes(1)
   })
 
-  // #1092: prev/next/open-external buttons use the canonical focus-ring-visible
+  // Prev/next/open-external buttons use the canonical focus-ring-visible
   // utility, not the legacy 2px ring.
   it('#1092: nav + external buttons use focus-ring-visible (no legacy 2px ring)', () => {
     renderLightbox({ onOpenExternal: vi.fn() })
@@ -415,7 +415,7 @@ describe('ImageLightbox', () => {
       )
     })
 
-    // #6895: ZoomControls' binding reaches the tooltip, not only the accessible name.
+    // ZoomControls' binding reaches the tooltip, not only the accessible name.
     it.each([
       ['lightbox-zoom-in', 'Zoom in', '+/='],
       ['lightbox-zoom-out', 'Zoom out', '-'],

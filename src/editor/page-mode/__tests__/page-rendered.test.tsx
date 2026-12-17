@@ -1,5 +1,5 @@
 /**
- * Page mode's query and embed blocks (#5743, #5915): which text block mode
+ * Page mode's query and embed blocks: which text block mode
  * draws as results, the results each block's view draws in its place over the
  * mock backend, and the arrows that step into such a block.
  *

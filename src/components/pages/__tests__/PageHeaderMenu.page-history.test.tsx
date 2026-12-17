@@ -1,5 +1,5 @@
 /**
- * The page menu's *Page history* row (#6535): offered only when the header
+ * The page menu's *Page history* row: offered only when the header
  * passes `onOpenHistory`, and sits with Undo and Redo.
  */
 

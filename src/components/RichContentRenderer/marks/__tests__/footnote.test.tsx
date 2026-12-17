@@ -1,5 +1,5 @@
 /**
- * Footnotes `[^label]` in the static view (#6033): references numbered by the
+ * Footnotes `[^label]` in the static view: references numbered by the
  * order their labels first appear on the page, read once per page from the
  * page store; a definition block's marker; an undefined reference muted, with
  * an explanation a click or tap opens; a click that focuses the definition.

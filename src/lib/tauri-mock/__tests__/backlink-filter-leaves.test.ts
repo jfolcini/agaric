@@ -1,5 +1,5 @@
 /**
- * #6054 D2 — the References panel's `PropertyNum`, `PropertyDate`, `DueDate`
+ * The References panel's `PropertyNum`, `PropertyDate`, `DueDate`
  * and `CreatedInRange` leaves, and their `Not`, on the mock's
  * `list_backlinks_grouped`. The mock once matched every block on these leaves,
  * so a `Not` over one emptied the panel where the backend

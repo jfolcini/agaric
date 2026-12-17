@@ -6,8 +6,7 @@
 // height, so the real `useVirtualizer` collapses the virtual window to zero
 // rows and the rendered list is empty. Tests that assert on row contents
 // (`getAllByRole('option')`, keyboard roving, grouping) need every row laid
-// out. This factory mirrors the long-duplicated per-file mock (counted in
-// #762: copy-pasted across ~14 files) in one place.
+// out. This factory is the per-file mock, in one place.
 //
 // Usage (default — render every row, honest total height):
 //

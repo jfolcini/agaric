@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// #923: the ghost's `paddingLeft` is `calc(var(--indent-width) * N)`. happy-dom's
+// The ghost's `paddingLeft` is `calc(var(--indent-width) * N)`. happy-dom's
 // CSS parser rejects `var()`/`calc()` so the property never lands — pin to jsdom
 // (same rationale as SortableBlockWrapper.test.tsx).
 
@@ -7,14 +7,14 @@
  * Tests for BlockDndOverlay component.
  *
  * Validates:
- *  - Renders the translucent ghost of the dragged row when activeBlock is provided (#923)
+ *  - Renders the translucent ghost of the dragged row when activeBlock is provided
  *  - Ghost shows the dragged block's content text at the projected indent
  *  - Ghost renders rich content, so a [[ULID]] page link is a titled pill and
  *    never a raw ULID, and the chip stays inert inside the aria-hidden ghost
- *    (#4706)
- *  - Ghost stays non-collapsing for an empty block (#4706)
+ *
+ *  - Ghost stays non-collapsing for an empty block
  *  - Subtree drag shows the count badge
- *  - Forwards a drop-settle animation to DragOverlay (not null) (#923)
+ *  - Forwards a drop-settle animation to DragOverlay (not null)
  *  - Renders nothing inside DragOverlay when activeBlock is null
  *  - Renders SR live region when activeId + projected are set
  *  - Does not render SR live region when activeId is null
@@ -26,7 +26,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 // Mock @dnd-kit/core DragOverlay as a transparent wrapper that records the
-// dropAnimation prop so we can assert the ghost gets a settle animation (#923).
+// dropAnimation prop so we can assert the ghost gets a settle animation.
 const dropAnimationCalls: Array<unknown> = []
 vi.mock('@dnd-kit/core', () => ({
   DragOverlay: ({
@@ -82,7 +82,7 @@ describe('BlockDndOverlay', () => {
     expect(screen.getByTestId('sortable-block-overlay')).toHaveTextContent('Hello world')
   })
 
-  // #4706 — the ghost used to print `activeBlock.content` verbatim, so a block
+  // The ghost used to print `activeBlock.content` verbatim, so a block
   // holding a page link dragged as a raw `[[ULID]]` token.
   it('ghost renders a [[ULID]] page link as a resolved pill, not a raw ULID', () => {
     render(

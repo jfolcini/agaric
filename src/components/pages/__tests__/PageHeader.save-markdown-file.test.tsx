@@ -1,8 +1,8 @@
 /**
- * The page kebab's *Save as Markdown file* (#6546): it saves the Markdown
+ * The page kebab's *Save as Markdown file*: it saves the Markdown
  * *Copy as Markdown* copies as `<title>.md` through `saveBlob`: the
  * webview's download, or on macOS and Android a file the backend writes to
- * Downloads. And its *Print…* (#6558), absent on Android.
+ * Downloads. And its *Print…*, absent on Android.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -286,7 +286,7 @@ describe('PageHeader Save as Markdown file', () => {
       __resetPlatformCacheForTests()
     })
 
-    // #6546: Android's save says where the file went, under the name the OS
+    // Android's save says where the file went, under the name the OS
     // gave it, so the header adds no second toast.
     it('saves through the backend and names the file once, as the OS saved it', async () => {
       const calls: unknown[] = []

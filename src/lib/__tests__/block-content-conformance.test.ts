@@ -1,5 +1,5 @@
 /**
- * #5160 — the block editor's reading of `conformance/block-content.vectors.json`,
+ * The block editor's reading of `conformance/block-content.vectors.json`,
  * the stored content whose meaning Rust and the editor must share. The Rust
  * side (`markdown_source_tests.rs`) reads each content through source mode as
  * one block with that content and no properties.
@@ -8,11 +8,11 @@
  * one plain edit: the flush acts only on what the edit added, never on the
  * shape the block was loaded with. And the editor's parse reads each
  * content into the code blocks and thematic breaks Rust's grammar reads there
- * (`rustReads`, which Rust authors), in the same order (#6033). The mock's
+ * (`rustReads`, which Rust authors), in the same order. The mock's
  * search strip indexes each content as Rust does (`fts`, which Rust authors,
  * #6277 B3), with `blockRefTargets` as the blocks a `((ULID))` names.
  *
- * The stored form is the editor's form (#6277 C3): the editor writes back each
+ * The stored form is the editor's form: the editor writes back each
  * row, and each import-corpus block in `corpusBlocks` (which Rust authors), as
  * it was stored, or as its reviewed `editorCanonical` where the editor
  * normalises a source form without losing anything. A `knownLoss` row names

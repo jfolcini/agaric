@@ -1,5 +1,5 @@
 /**
- * #4667 — the `GroupedBacklinkResponse` projection, TS half.
+ * The `GroupedBacklinkResponse` projection, TS half.
  *
  * `list_backlinks_grouped` and `list_unlinked_references` answer under
  * `groups[].blocks`, which neither the paged projection nor `groupTokens`
@@ -200,7 +200,7 @@ describe('runQuerySteps records the grouped backlink payload', () => {
   })
 
   // `blocks.content` is nullable and `cmp_group` sorts a `None` title LAST,
-  // which the mock's key carries as a `null` component (#5098).
+  // which the mock's key carries as a `null` component.
   it('sorts a titleless source page last and pages past it', async () => {
     const NAMELESS = id('NON')
     const C7 = id('C7')

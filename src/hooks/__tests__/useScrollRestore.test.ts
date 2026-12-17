@@ -167,7 +167,7 @@ describe('useScrollRestore', () => {
     expect(container.scrollTop).toBe(150)
   })
 
-  // #754 — the App shell's scroll viewport only mounts after the boot
+  // The App shell's scroll viewport only mounts after the boot
   // gate resolves, so the hook's first render sees `null`. Passing the
   // element as state must re-fire the attach effect once it appears —
   // previously (RefObject signature) the first view never got a scroll

@@ -1,6 +1,6 @@
 /**
  * PageSourceToolbar — the block editor's toolbar and block menu on *Edit as
- * Markdown* (#5160 phase 5), on a Document buffer (#5691). Every IPC goes to
+ * Markdown*, on a Document buffer. Every IPC goes to
  * the REAL tauri-mock: each action is pressed on the toolbar, the buffer's
  * lines are read, and a save is read back from the mock, which writes a
  * Document buffer's list markers, checkboxes and property lines as the
@@ -471,7 +471,7 @@ describe('the block menu', () => {
     await user.click(within(menu).getByRole('menuitem', { name: menuRow(t('contextMenu.indent')) }))
 
     const at = lines(ed).findIndex(([, id]) => id === GS3)
-    // A plain child is a `+` item, its lines at its text's column (decision 2, #6277).
+    // A plain child is a `+` item, its lines at its text's column (decision 2).
     expect(lines(ed).slice(at, at + 2)).toEqual([
       ['  + Create new blocks', GS3],
       ['       by pressing Enter at the end of any block.', null],

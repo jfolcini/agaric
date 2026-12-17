@@ -12,9 +12,9 @@
  *  6. Slot className merges with the default classes.
  *  7. A11y: empty outlet has no violations.
  *  8. On a touch phone the slot inside the scroller serves and the outer one
- *     does not, and a ViewHeader portals into whichever serves (#5927); a
+ *     does not, and a ViewHeader portals into whichever serves; a
  *     narrow mouse window keeps the outer one, and the header stays when the
- *     width crosses `md` either way (#5992).
+ *     width crosses `md` either way.
  */
 
 import { act, render, renderHook } from '@testing-library/react'

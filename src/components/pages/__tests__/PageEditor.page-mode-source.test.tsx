@@ -1,5 +1,5 @@
 /**
- * PageEditor between page mode and Edit as Markdown (#5691), through the real page-mode editor
+ * PageEditor between page mode and Edit as Markdown, through the real page-mode editor
  * over the mock backend: closing the buffer unchanged brings page mode back on the page as saved,
  * and neither that nor coming back from another page puts the caret where page mode first opened.
  */

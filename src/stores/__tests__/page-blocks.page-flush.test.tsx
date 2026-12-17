@@ -1,5 +1,5 @@
 /**
- * `trackPageFlush` (#6953): leaving a page flushes its edited block, and the flush can outlast
+ * `trackPageFlush`: leaving a page flushes its edited block, and the flush can outlast
  * coming back. The reopened page's load reads again once every flush its snapshot may predate
  * has settled.
  */

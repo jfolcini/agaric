@@ -25,7 +25,7 @@ import type { DayEntry } from '@/lib/date-utils'
 import { i18n } from '@/lib/i18n'
 import { registerDateLocale, __unregisterDateLocaleForTests } from '@/lib/i18n/locales'
 
-// #4555 — falsification helper: see the matching comment in
+// Falsification helper: see the matching comment in
 // `src/lib/__tests__/date-utils.test.ts` for why a plain 'xx' tag (rather
 // than a real locale) proves TRACKING of `i18n.language`, not a literal.
 const TEST_LOCALE_TAG = 'xx'
@@ -78,7 +78,7 @@ describe('MonthlyDayCell', () => {
 
   it('shows today highlight as an ink disc', () => {
     const { container } = render(<MonthlyDayCell {...defaultProps} isToday />)
-    // Today is ink, not the brand red, which read as overdue (#7040).
+    // Today is ink, not the brand red, which read as overdue.
     const dateSpan = container.querySelector('.bg-foreground')
     expect(dateSpan).toBeInTheDocument()
     expect(dateSpan).toHaveTextContent('15')
@@ -257,7 +257,7 @@ describe('MonthlyDayCell', () => {
     expect(dots).toHaveLength(0)
   })
 
-  // #1092: use the canonical focus-ring-visible utility, not the legacy 2px ring.
+  // Use the canonical focus-ring-visible utility, not the legacy 2px ring.
   it('#1092: gridcell uses the canonical focus-ring-visible utility (no legacy 2px ring)', () => {
     render(<MonthlyDayCell {...defaultProps} />)
     const cell = screen.getByRole('gridcell')
@@ -273,7 +273,7 @@ describe('MonthlyDayCell', () => {
     expect(cell).toHaveAttribute('aria-label', 'Wednesday, January 15, 2025')
   })
 
-  // #4555 — the `fullDate` half of the aria-label used to call
+  // The `fullDate` half of the aria-label used to call
   // `format(entry.date, 'EEEE, MMMM d, yyyy')` with no `locale:`, so it was
   // always English regardless of `i18n.language`. Pins the tracking
   // behaviour (the label follows the app locale — the same source the UI
@@ -287,7 +287,7 @@ describe('MonthlyDayCell', () => {
     })
   })
 
-  // #1730: dots/badge are aria-hidden and the explicit aria-label overrides
+  // Dots/badge are aria-hidden and the explicit aria-label overrides
   // inner text, so the day's density must be folded into the aria-label for
   // screen-reader users.
   it('#1730: folds agenda + backlink counts into aria-label (pluralized)', () => {
@@ -323,7 +323,7 @@ describe('MonthlyDayCell', () => {
     expect(cell).toHaveAttribute('tabindex', '-1')
   })
 
-  // #2057: the cell itself keeps a >=44px coarse-pointer floor. #7040: the floor
+  // The cell itself keeps a >=44px coarse-pointer floor. #7040: the floor
   // fits the date and its count line, so a week without counts is as tall as the rest.
   it('cell meets the 44px coarse-pointer minimum height', () => {
     render(<MonthlyDayCell {...defaultProps} />)
@@ -331,7 +331,7 @@ describe('MonthlyDayCell', () => {
     expect(cell.className).toContain('coarse:min-h-16')
   })
 
-  // #2057: roving tabindex — MonthlyView passes an explicit tabIndex so only
+  // Roving tabindex — MonthlyView passes an explicit tabIndex so only
   // one in-month cell is a tab stop. The prop overrides the default for
   // in-month cells; adjacent-month cells stay inert (-1) regardless.
   it('honours an explicit roving tabIndex for an in-month cell', () => {

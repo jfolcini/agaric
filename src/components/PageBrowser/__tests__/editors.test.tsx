@@ -1,5 +1,5 @@
 /**
- * #2245 — robustness / a11y branches of the AddFilterPopover facet editors.
+ * Robustness / a11y branches of the AddFilterPopover facet editors.
  *
  * `LinkTargetEditor` (the LinksTo / LinkedFrom page picker) loads the space's
  * pages asynchronously; its three load outcomes — reject, slow-pending, and

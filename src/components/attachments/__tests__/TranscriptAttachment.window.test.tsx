@@ -1,5 +1,5 @@
 /**
- * TranscriptAttachment windowing (#5364): a two-hour meeting's transcript
+ * TranscriptAttachment windowing: a two-hour meeting's transcript
  * mounts only the rows near the view, and every row while find-in-page is
  * open, since find walks the rendered DOM.
  */

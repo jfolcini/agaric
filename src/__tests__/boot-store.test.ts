@@ -32,7 +32,7 @@ describe('useBootStore', () => {
     useSpaceStore.setState({ availableSpaces: [], lastRefreshOutcome: { kind: 'ok' } })
     __resetCalendarPageDatesForTests()
     _resetPrefetchPageSubtreeForTest()
-    // #3225 — `boot()` DOES issue IPC: it awaits the space store's
+    // `boot()` DOES issue IPC: it awaits the space store's
     // `refreshAvailableSpaces()`, which calls `list_spaces`. Until the
     // strict fallback landed, that call fell through to a mock resolving
     // `undefined`, which `unwrap` reports as success — the store logged
@@ -70,7 +70,7 @@ describe('useBootStore', () => {
     expect(useBootStore.getState().error).toBeNull()
   })
 
-  // #5438 — the first journal view's fetches run alongside `list_spaces`
+  // The first journal view's fetches run alongside `list_spaces`
   // for the persisted space, instead of one render after each other.
   describe('journal prefetch (#5438)', () => {
     const space = (id: string): SpaceRow => ({ id, name: id, accent_color: null })

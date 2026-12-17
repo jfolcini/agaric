@@ -130,7 +130,7 @@ describe('AlertDialogContent viewport cap', () => {
 })
 
 // ---------------------------------------------------------------------------
-// AlertDialogBody attribute forwarding (#1029)
+// AlertDialogBody attribute forwarding
 // ---------------------------------------------------------------------------
 
 describe('AlertDialogBody attribute forwarding', () => {

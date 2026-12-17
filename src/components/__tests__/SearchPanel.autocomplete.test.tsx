@@ -323,7 +323,7 @@ describe('SearchPanel autocomplete (Phase 1)', () => {
 describe('SearchPanel autocomplete dynamic sources (Phase 2)', () => {
   it('surfaces tag suggestions from listTagsByPrefix when typing `tag:#`', async () => {
     vi.useFakeTimers()
-    // #4668 — `list_tags_by_prefix` returns `TagCacheRow[]`: no `color`, and
+    // `list_tags_by_prefix` returns `TagCacheRow[]`: no `color`, and
     // `usage_count` / `updated_at` are not optional.
     stubInvoke({
       list_tags_by_prefix: () => [
@@ -336,7 +336,7 @@ describe('SearchPanel autocomplete dynamic sources (Phase 2)', () => {
     const input = getInput()
     input.focus()
 
-    // #775 — make the debounce wait deterministic under full-suite parallel
+    // Make the debounce wait deterministic under full-suite parallel
     // load. The previous shape (`typeFull` outside `act` → advance fake timers
     // → switch to real timers → `findByTestId`) had a race: `typeFull`
     // dispatches the input event but the `useEffect` that ARMS the 150 ms

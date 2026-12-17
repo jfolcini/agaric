@@ -1,5 +1,5 @@
 /**
- * Tests for AutostartRow — error-path coverage (#1270).
+ * Tests for AutostartRow — error-path coverage.
  *
  * The row wraps the `isAutostartEnabled` / `enableAutostart` /
  * `disableAutostart` IPC. Its toggle is optimistic-update +

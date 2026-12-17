@@ -1,5 +1,5 @@
 /**
- * #5160 D2 — a single line break inside a block is a line of the same
+ * A single line break inside a block is a line of the same
  * paragraph, shown as a break; a blank line separates paragraphs.
  *
  * The editor's parser reads a stored `\n` inside a paragraph as a `hardBreak`
@@ -149,7 +149,7 @@ describe('every line of a paragraph is guarded against block dispatch', () => {
     ['# b', 'a\n\\# b'],
     ['> b', 'a\n\\> b'],
     ['---', 'a\n\\---'],
-    // #5160 N12: only the leading `|` would start a table.
+    // Only the leading `|` would start a table.
     ['| b |', 'a\n\\| b |'],
     ['```', 'a\n\\`\\`\\`'],
     ['$$', 'a\n\\$$'],
@@ -161,8 +161,8 @@ describe('every line of a paragraph is guarded against block dispatch', () => {
   })
 
   it('moves an italic opening onto a space off the continuation line start', () => {
-    // `* b*` at a line start is a bullet marker (#4156). A `*` before a space
-    // cannot open (#5160 N9), so the serializer moves it off every line.
+    // `* b*` at a line start is a bullet marker. A `*` before a space
+    // cannot open, so the serializer moves it off every line.
     const d = doc(paragraph(text('a'), hardBreak(), italic(' b')))
     const md = serialize(d)
     expect(md).toBe('a\n *b*')

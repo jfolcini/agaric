@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// #1099: tag pills now render `var(--accent-*)` inline backgrounds. happy-dom's
+// Tag pills now render `var(--accent-*)` inline backgrounds. happy-dom's
 // CSS parser rejects `var(--…)` values (drops them, leaving an empty style),
 // so the accent-token assertions below would see ''. jsdom preserves the raw
 // inline style string. Pinned to jsdom for the same reason as
@@ -68,13 +68,13 @@ function makeTag(id: string, name: string, usageCount = 0): TagCacheRow {
 /**
  * Install a COMMAND-KEYED `invoke` implementation for one test.
  *
- * #3217 / #3225 — the positional `mockResolvedValueOnce` queue this replaced
+ * The positional `mockResolvedValueOnce` queue this replaced
  * was consumed in call order regardless of command, so the tag-list read and
  * the mutation under test were only ever matched up by luck.
  */
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}) {
   mockedInvoke.mockImplementation(
-    // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+    // Opening a page stamps it for the Pages view's "Last opened" sort.
     mockInvokeCommands({
       list_all_tags_in_space: () => [],
       record_page_open: () => null,
@@ -253,7 +253,7 @@ describe('TagList', () => {
   it('creates a tag via the form', async () => {
     const user = userEvent.setup()
     // Initial load — empty.
-    // #4668 — `create_block` returns `WithOps<BlockRow>`; the literal here was
+    // `create_block` returns `WithOps<BlockRow>`; the literal here was
     // a partial row with no `op_refs` envelope.
     stubTags([], {
       create_block: () =>
@@ -278,7 +278,7 @@ describe('TagList', () => {
     // New tag should appear
     expect(await screen.findByText('my-new-tag')).toBeInTheDocument()
 
-    // #3081 — the tag is created ATOMICALLY space-scoped: the active
+    // The tag is created ATOMICALLY space-scoped: the active
     // `currentSpaceId` is threaded through as an ACTIVE scope so the backend
     // stamps `blocks.space_id` in the same transaction. There is NO separate
     // best-effort `set_property(space)` follow-up.
@@ -288,7 +288,7 @@ describe('TagList', () => {
       parentId: null,
       index: null,
       scope: { kind: 'active', space_id: 'SPACE_TEST' },
-      // #2849 PR2 — tag creation supplies no client id; the binding sends null.
+      // Tag creation supplies no client id; the binding sends null.
       blockId: null,
     })
     // No orphaning follow-up: `set_property` is never invoked for the new tag.
@@ -298,7 +298,7 @@ describe('TagList', () => {
     expect(input).toHaveValue('')
   })
 
-  // #5236 — the backend answers an existing name in the space (a case variant
+  // The backend answers an existing name in the space (a case variant
   // too) with THAT tag, not a new one; the list already shows it.
   it('lists a tag once when the create resolves to an existing tag', async () => {
     const user = userEvent.setup()
@@ -386,7 +386,7 @@ describe('TagList', () => {
 
     it('confirming the dialog deletes the tag', async () => {
       const user = userEvent.setup()
-      // #4668 — `delete_block` returns `WithOps<DeleteResponse>`; `deleted_at`
+      // `delete_block` returns `WithOps<DeleteResponse>`; `deleted_at`
       // is epoch ms, not an ISO string, and `affected_page_ids` is required.
       stubTags([makeTag('T1', 'to-delete')], {
         delete_block: () =>
@@ -418,7 +418,7 @@ describe('TagList', () => {
       })
     })
 
-    // #1883 — the delete dialog must be wired through the i18n ConfirmDialog
+    // The delete dialog must be wired through the i18n ConfirmDialog
     // API with the destructive variant so initial focus lands on the safe
     // Cancel button (a reflex Enter dismisses, it does NOT hard-purge the tag).
     it('renders the dialog with translated strings (not hardcoded English) and the destructive variant', async () => {
@@ -505,7 +505,7 @@ describe('TagList', () => {
 
     it('submitting new name calls editBlock', async () => {
       const user = userEvent.setup()
-      // #4668 — `edit_block` returns `WithOps<BlockRow>`.
+      // `edit_block` returns `WithOps<BlockRow>`.
       stubTags([makeTag('T1', 'old-name')], {
         edit_block: () =>
           withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'new-name' })),
@@ -602,7 +602,7 @@ describe('TagList', () => {
       })
     })
 
-    // #7341 — the toast read "Failed to rename tag: [object Object]" for any
+    // The toast read "Failed to rename tag: [object Object]" for any
     // IPC refusal; an uncoded one now says why, without the bridge's prefix.
     it("shows the backend's reason when it refuses the rename uncoded", async () => {
       const user = userEvent.setup()
@@ -649,7 +649,7 @@ describe('TagList', () => {
       expect(mockedInvoke).toHaveBeenCalledTimes(1)
     })
 
-    // #5281 — tag identity is case-folded (`normalize_tag_name`), so a case
+    // Tag identity is case-folded (`normalize_tag_name`), so a case
     // variant of another tag's name is that name.
     it('prevents renaming to a case variant of an existing tag name', async () => {
       const user = userEvent.setup()
@@ -670,7 +670,7 @@ describe('TagList', () => {
       expect(mockedInvoke).toHaveBeenCalledTimes(1)
     })
 
-    // #5281 — the list can be stale; the backend's coded refusal names the
+    // The list can be stale; the backend's coded refusal names the
     // clash instead of the generic failure.
     it('shows the duplicate-name toast when the backend refuses the rename', async () => {
       const user = userEvent.setup()
@@ -701,7 +701,7 @@ describe('TagList', () => {
     })
   })
 
-  // #6755 — a rename whose page would land on another page's title is refused
+  // A rename whose page would land on another page's title is refused
   // coded; the toast names that page as what to resolve.
   it("shows the page-in-the-way toast when the tag's page cannot follow the rename", async () => {
     const user = userEvent.setup()
@@ -729,7 +729,7 @@ describe('TagList', () => {
     expect(mockedToastError).toHaveBeenCalledTimes(1)
   })
 
-  // #6278 I4 — a tag name holding whitespace is refused coded; the toast says
+  // A tag name holding whitespace is refused coded; the toast says
   // to use `-`, not the generic failure.
   describe('a name holding whitespace', () => {
     const refusal = () =>
@@ -979,7 +979,7 @@ describe('TagList', () => {
     })
   })
 
-  // #5366 — a long list mounts only the virtualizer's window. Scrolling the
+  // A long list mounts only the virtualizer's window. Scrolling the
   // window into place on focus is browser behaviour, covered by
   // e2e/tag-list-virtualization.spec.ts.
   describe('virtualized list (#5366)', () => {
@@ -1101,7 +1101,7 @@ describe('TagList', () => {
       const palette = await screen.findByRole('radiogroup', { name: /color palette/i })
       expect(palette).toBeInTheDocument()
 
-      // #1099 — the palette is now the 7 themed --accent-* tokens
+      // The palette is now the 7 themed --accent-* tokens
       // (emerald/blue/violet/amber/rose/slate/orange), not 8 flat sRGB hexes.
       const swatches = within(palette).getAllByRole('radio')
       expect(swatches).toHaveLength(7)
@@ -1109,7 +1109,7 @@ describe('TagList', () => {
 
     it('selecting a color calls setProperty', async () => {
       const user = userEvent.setup()
-      // #4668 — `set_property` returns `WithOps<BlockRow>`.
+      // `set_property` returns `WithOps<BlockRow>`.
       stubTags([makeTag('T1', 'color-tag')], {
         set_property: () =>
           withOps(makeBlockRow({ id: 'T1', block_type: 'tag', content: 'color-tag' })),
@@ -1143,7 +1143,7 @@ describe('TagList', () => {
     })
 
     it('badge paints an accent-token tag through var(--accent-*) (#1099)', async () => {
-      // #1099 — a token-coloured tag renders the themed CSS var, not a flat
+      // A token-coloured tag renders the themed CSS var, not a flat
       // hex, so it re-themes across light/dark/high-contrast.
       localStorage.setItem('tag-colors', JSON.stringify({ T1: 'accent-blue' }))
       stubTags([makeTag('T1', 'blue-tag')])
@@ -1185,7 +1185,7 @@ describe('TagList', () => {
       const user = userEvent.setup()
       // Pre-set color in localStorage
       localStorage.setItem('tag-colors', JSON.stringify({ T1: '#ef4444' }))
-      // #4668 — `delete_property` returns `WithOps<DeletePropertyResponse>`,
+      // `delete_property` returns `WithOps<DeletePropertyResponse>`,
       // not nothing.
       stubTags([makeTag('T1', 'red-tag')], {
         delete_property: () => withOps({ block_id: 'T1', key: 'color' }),
@@ -1230,7 +1230,7 @@ describe('TagList', () => {
       expect(screen.getByRole('button', { name: t('tagList.clearColor') })).toBeDisabled()
     })
 
-    // #1092: color preset swatches use the canonical focus-ring-visible
+    // Color preset swatches use the canonical focus-ring-visible
     // utility, not the legacy 2px ring.
     it('#1092: color preset swatch uses focus-ring-visible (no legacy 2px ring)', async () => {
       const user = userEvent.setup()
@@ -1359,7 +1359,7 @@ describe('TagList', () => {
     expect(await screen.findByPlaceholderText(t('tagList.newTagPlaceholder'))).toBeInTheDocument()
   })
 
-  // #4007 — the `#` picker caches the tag list once per space in a React ref
+  // The `#` picker caches the tag list once per space in a React ref
   // (`tagsListRef` in `useBlockResolve`), so the Tags view can only reach it
   // through the name-change bus. Without these emissions the picker keeps
   // offering a tag under its old name — or offering a purged tag at all —
@@ -1385,7 +1385,7 @@ describe('TagList', () => {
 
         await user.click(screen.getByRole('button', { name: /Save/i }))
 
-        // The 'page' event is `renamePage`'s (#5242); the picker's tag
+        // The 'page' event is `renamePage`'s; the picker's tag
         // cache reads the 'tag' one.
         await waitFor(() =>
           expect(changes).toEqual([
@@ -1410,7 +1410,7 @@ describe('TagList', () => {
       }
     })
 
-    // #4338 — the create was the one mutation this view made silently. A
+    // The create was the one mutation this view made silently. A
     // tag created here stayed missing from a warm `#`-picker cache for the
     // rest of the session, because `searchTags` only re-fetches while its
     // cache is empty.
@@ -1476,7 +1476,7 @@ describe('TagList', () => {
     })
   })
 
-  // #5257 — the Tags view stays mounted across a space switch (each space
+  // The Tags view stays mounted across a space switch (each space
   // remembers its view), and the list used to keep the space it first loaded.
   describe('follows the active space (#5257)', () => {
     function stubSpaces(tagsBySpace: Record<string, TagCacheRow[]>) {
@@ -1583,7 +1583,7 @@ describe('TagList', () => {
     })
   })
 
-  // #5258 — `useSyncEvents` announces a sync or MCP write as `invalidated`.
+  // `useSyncEvents` announces a sync or MCP write as `invalidated`.
   it('reloads when the name caches are invalidated', async () => {
     let rows = [makeTag('T1', 'alpha')]
     stubInvoke({ list_all_tags_in_space: () => rows })
@@ -1597,7 +1597,7 @@ describe('TagList', () => {
     expect(await screen.findByText('synced')).toBeInTheDocument()
   })
 
-  // #5242 — a tag opens as a page, so a tab and the recents strip hold its name.
+  // A tag opens as a page, so a tab and the recents strip hold its name.
   it('renames the tag in its open tab and its recents entry', async () => {
     const user = userEvent.setup()
     useRecentPagesStore.setState({ recentPages: [], recentPagesBySpace: {}, rawKeysMerged: true })

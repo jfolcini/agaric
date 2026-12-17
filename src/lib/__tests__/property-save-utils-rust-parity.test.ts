@@ -1,5 +1,5 @@
 /**
- * #2702 / #5841 — cross-language parity for the built-in property
+ * Cross-language parity for the built-in property
  * definitions.
  *
  * `BUILTIN_PROPERTY_DEFS` in `../property-save-utils` is a hand-maintained

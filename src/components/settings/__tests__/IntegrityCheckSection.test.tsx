@@ -1,5 +1,5 @@
 /**
- * Tests for IntegrityCheckSection (#4886, #5360) — the reconciliation oracle's
+ * Tests for IntegrityCheckSection — the reconciliation oracle's
  * card in Settings › App health.
  *
  * The load-bearing property is that the sweep is O(pages × blocks) and must
@@ -34,7 +34,7 @@ import { t } from '@/lib/i18n'
 vi.mock('@/lib/clipboard', () => ({
   writeText: vi.fn().mockResolvedValue(undefined),
 }))
-// #6545 — a spy that still drops the caches; which caches is `derived-caches.test.ts`.
+// A spy that still drops the caches; which caches is `derived-caches.test.ts`.
 vi.mock('@/hooks/derived-caches', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/derived-caches')>()
   return { ...actual, invalidateDerivedCaches: vi.fn(actual.invalidateDerivedCaches) }
@@ -287,7 +287,7 @@ describe('IntegrityCheckSection', () => {
   })
 })
 
-// #6488 — the report in plain words: two groups, each table by its name and
+// The report in plain words: two groups, each table by its name and
 // problem, one rebuilt-versus-stored pair on the screen and never in the copy,
 // and a Rebuild that replaces the report with the one it leaves.
 const STALE_SEARCH_TEXT = 'Meeting notes with Ana about the budget'

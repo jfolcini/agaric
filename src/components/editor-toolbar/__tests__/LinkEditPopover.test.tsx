@@ -51,7 +51,7 @@ vi.mock('@/components/ui/label', () => ({
 }))
 
 // `useLinkMetadata` calls `commands.fetchLinkMetadata` from `@/lib/bindings`
-// directly (#4411, the links domain). The spy still resolves/rejects with the
+// directly (the links domain). The spy still resolves/rejects with the
 // bare metadata; the shim adds the `{ status: 'ok', data }` envelope `unwrap`
 // expects and lets rejections through untouched.
 const mockFetchLinkMetadata = vi.hoisted(() => vi.fn().mockResolvedValue({}))

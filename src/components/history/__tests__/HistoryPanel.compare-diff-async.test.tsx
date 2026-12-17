@@ -33,7 +33,7 @@ const mockedInvoke = vi.mocked(invoke)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // Isolate the module-level TanStack singleton between tests (#2634).
+  // Isolate the module-level TanStack singleton between tests.
   queryClient.clear()
 })
 

@@ -1,5 +1,5 @@
 /**
- * Tests for *Open a folder of notes* in the mirror's card (#6540): one folder
+ * Tests for *Open a folder of notes* in the mirror's card: one folder
  * picked, its notes imported into a new space through the folder import, the
  * preview, and the adoption. The commands are stubbed over one in-memory
  * folder and vault, so the assertions read what the stubs then hold.

@@ -104,7 +104,7 @@ describe('isNotFound', () => {
   })
 })
 
-// #3353 — undoOp/undoOps revert preflight failure; a PERMANENT class
+// undoOp/undoOps revert preflight failure; a PERMANENT class
 // alongside `validation`/`not_found` (see `isPermanentRevertFailure` in
 // `stores/undo.ts`).
 describe('isNonReversible', () => {

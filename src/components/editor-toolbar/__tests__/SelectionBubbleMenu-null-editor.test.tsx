@@ -157,7 +157,7 @@ describe('#3056 — SelectionBubbleMenu null-editor safety', () => {
   })
 })
 
-// #3061 — a literal `null` `editor` prop, exercising the raw
+// A literal `null` `editor` prop, exercising the raw
 // `editor.view?.dom` dereference in the mount effect (unlike `makeStubEditor`
 // above, whose `{}` stub has a defined-but-view-less `editor` that never hit
 // this line). Before the fix, this threw "Cannot read properties of null

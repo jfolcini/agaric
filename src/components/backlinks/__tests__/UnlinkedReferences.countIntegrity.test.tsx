@@ -43,7 +43,7 @@ import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 const virtualWindow = vi.hoisted(() => ({ size: null as number | null }))
 vi.mock('@tanstack/react-virtual', () => mockReactVirtual({ windowSize: () => virtualWindow.size }))
 
-// `listUnlinkedReferences` retired its hand-written wrapper (#4411) —
+// `listUnlinkedReferences` retired its hand-written wrapper —
 // `useUnlinkedReferences` dispatches `commands.listUnlinkedReferences`, so the
 // spy resolves/rejects with the bare `GroupedBacklinkResponse` and the shim
 // below adds the `{ status: 'ok', data }` envelope `unwrap` expects.
@@ -81,7 +81,7 @@ vi.mock('@/lib/bindings', async () => {
       listTagsByPrefix: mockListTagsByPrefix,
       listUnlinkedReferences: (...args: unknown[]) =>
         mockListUnlinkedReferences(...args).then((data: unknown) => ({ status: 'ok', data })),
-      // #5422 — the collapsed, unfiltered panel asks for the count only: the
+      // The collapsed, unfiltered panel asks for the count only: the
       // list stub's limit-1 answer with no groups, read through its
       // implementation so it records no list call.
       countUnlinkedReferences: async (pageId: unknown, scope: unknown) => {
@@ -155,10 +155,10 @@ function makeResponse(opts: { ids: string[]; total: number; filtered: number }) 
 }
 
 beforeEach(() => {
-  // #5415 — every space-scoped IPC carries the active space.
+  // Every space-scoped IPC carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   vi.clearAllMocks()
-  // The panel fetches once it nears the viewport (#5445); here it is always on screen.
+  // The panel fetches once it nears the viewport; here it is always on screen.
   vi.stubGlobal('IntersectionObserver', EnteringIntersectionObserver)
   virtualWindow.size = null
   queryClient.clear()
@@ -213,7 +213,7 @@ async function expand(user: ReturnType<typeof userEvent.setup>) {
 /** Drive the REAL BacklinkFilterBuilder to apply a BlockType filter. */
 async function applyBlockTypeFilter(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /Add filter/i }))
-  // The add-filter row is lazy (#5441).
+  // The add-filter row is lazy.
   await user.selectOptions(await screen.findByLabelText('Filter category'), 'type')
   await user.selectOptions(screen.getByLabelText('Block type value'), 'page')
   await user.click(screen.getByRole('button', { name: /Apply filter/i }))
@@ -266,7 +266,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
     const user = userEvent.setup()
     let releaseExpanded: ((v: GroupedBacklinkResponse) => void) | undefined
     mockedListUnlinked.mockImplementation(async (_pageId, _filters, _sort, _cursor, limit) => {
-      // The collapsed panel's count (#5422) is this limit-1 answer's counts;
+      // The collapsed panel's count is this limit-1 answer's counts;
       // expanding re-keys the query to the full page.
       if (Number(limit) === 1) return makeResponse({ ids: ['B1'], total: 12, filtered: 12 })
       return new Promise<GroupedBacklinkResponse>((resolve) => {

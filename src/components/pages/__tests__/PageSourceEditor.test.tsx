@@ -1,5 +1,5 @@
 /**
- * PageSourceEditor + PageSourceConflictDialog — Edit as Markdown (#5140, #5160).
+ * PageSourceEditor + PageSourceConflictDialog — Edit as Markdown.
  *
  * The buffer is the real TipTap editor (`PageSourceBuffer`), its lines under
  * their block ids. Keys go through the keyboard; whole edits go through the

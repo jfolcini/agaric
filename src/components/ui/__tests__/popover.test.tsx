@@ -75,7 +75,7 @@ describe('PopoverContent', () => {
     expect(content.closest('[data-slot="popover-content"]')).toBeInTheDocument()
   })
 
-  // #4313 — the cap is Radix's collision-aware available height, with the old
+  // The cap is Radix's collision-aware available height, with the old
   // `100dvh` expression demoted to a fallback for when that var is unset — in
   // practice, jsdom/happy-dom, where nothing ever lays the popper out enough
   // to run the `size()` middleware's `apply`. It's not `avoidCollisions={false}`:
@@ -106,7 +106,7 @@ describe('PopoverContent', () => {
     )
   })
 
-  // #4339 — `collisionPadding` defaults to `EDGE_PADDING_PX` (4px), not
+  // `collisionPadding` defaults to `EDGE_PADDING_PX` (4px), not
   // Radix's own default of `0`. That default is real geometry, not
   // decoration: it feeds `detectOverflow`'s `paddingObject`, which
   // floating-ui's `size()` folds into `maximumClippingHeight` for every

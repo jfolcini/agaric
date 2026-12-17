@@ -34,7 +34,7 @@ const setPropertyResult = withOps(makeBlockRow({ id: 'BLOCK_1' }))
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // The definitions listed are the active space's (#5841).
+  // The definitions listed are the active space's.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
 })
 
@@ -235,8 +235,8 @@ describe('useBlockPropertyIpc.setProperty', () => {
       blockId: 'BLOCK_1',
       key: 'effort',
       // `value_bool` is spelled even though `SetPropertyParams` has no boolean
-      // slot: the five-key contract is enforced by `check-set-property-args`
-      // (#3127), because an omitted key drops whatever was stored.
+      // slot: the five-key contract is enforced by `check-set-property-args`,
+      // because an omitted key drops whatever was stored.
       value: {
         value_text: '3',
         value_num: null,
@@ -291,7 +291,7 @@ describe('useBlockPropertyIpc.setProperty', () => {
   })
 
   it('forwards valueBool, the only field the retired wrapper typed and this hook did not', async () => {
-    // #4412 — `buildInitParams` returns `{ valueBool: false }` for a
+    // `buildInitParams` returns `{ valueBool: false }` for a
     // `value_type: 'boolean'` definition. `SetPropertyParams` never declared
     // the field, so it reached the backend only through the wrapper's own
     // param type; deleting the wrapper dropped it, and `false` arriving as

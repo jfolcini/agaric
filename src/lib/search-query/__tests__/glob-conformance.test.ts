@@ -1,6 +1,6 @@
 /**
  * Cross-impl conformance test for the tauri-mock's Pages `PathGlob` filter
- * re-implementation (#1910).
+ * re-implementation.
  *
  * `pageGlobFilterMatches` (in `../glob-validate`) re-implements the backend's
  * SQLite-`GLOB`-dialect page-path filter in TypeScript. This test drives it
@@ -72,7 +72,7 @@ describe('PathGlob cross-impl conformance', () => {
     })
   }
 
-  // #5370 — the Pages view's default chip excludes this exact pattern, so the
+  // The Pages view's default chip excludes this exact pattern, so the
   // fixture must keep exercising the pattern the app actually sends.
   it('covers the JOURNAL_PAGE_GLOB exclude the Pages view applies by default', () => {
     expect(vectors.scenarios.some((s) => s.pattern === JOURNAL_PAGE_GLOB && s.exclude)).toBe(true)

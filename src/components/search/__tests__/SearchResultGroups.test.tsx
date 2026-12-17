@@ -439,7 +439,7 @@ describe('SearchResultGroups (virtualized)', () => {
     })
   })
 
-  // CR-A11Y (#151) — when roving arrows carry the active row across a group
+  // CR-A11Y — when roving arrows carry the active row across a group
   // boundary, DOM focus must follow onto the newly-active group's listbox so
   // `aria-activedescendant` (which only the owning group carries) is always
   // exposed on the FOCUSED element. Without this the screen reader loses the

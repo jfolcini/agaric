@@ -1,5 +1,5 @@
 /**
- * Tests for the clipboard-HTML → Agaric-Markdown block converter (#1439, MVP).
+ * Tests for the clipboard-HTML → Agaric-Markdown block converter (MVP).
  *
  * Drives the REAL Turndown configuration (`createInlineTurndown`) through the
  * DOM walk (`htmlBodyToOutline`) so the assertions cover the production

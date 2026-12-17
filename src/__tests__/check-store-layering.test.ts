@@ -11,7 +11,7 @@ import { checkLayering, PAGE_BLOCK_STORE_FAMILY } from '../../scripts/check-stor
 /**
  * Pins the mechanical enforcement of docs/architecture/frontend.md's
  * "Dependencies flow one way: page-block stores → global focus, never the
- * reverse" (#2465). `checkLayering` takes a `Map<file, importedStoreFiles>`
+ * reverse". `checkLayering` takes a `Map<file, importedStoreFiles>`
  * so these tests exercise the layering RULE directly, independent of what
  * the real `src/stores/` graph happens to look like today.
  */

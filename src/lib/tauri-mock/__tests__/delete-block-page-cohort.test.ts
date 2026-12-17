@@ -1,5 +1,5 @@
 /**
- * #4523 — the mock's `delete_block` must report `affected_page_ids`.
+ * The mock's `delete_block` must report `affected_page_ids`.
  *
  * The backend cascade walks `parent_id` with NO page-boundary stop
  * (`collect_subtree_ids_unbounded` filters on `deleted_at` and depth, never on
@@ -10,7 +10,7 @@
  *
  * The mock is the backend Playwright runs against, so a mock that reported
  * only the seed would let exactly that bug pass in the in-browser harness —
- * the same trap the batch handler's `affected_page_ids` closes (#4480/#4521).
+ * the same trap the batch handler's `affected_page_ids` closes.
  * Pinned here because nothing else exercises the field through `dispatch`.
  */
 

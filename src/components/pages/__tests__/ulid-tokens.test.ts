@@ -1,5 +1,5 @@
 /**
- * #5686 — the ULID tokens *Edit as Markdown* leaves in its text: what reads as
+ * The ULID tokens *Edit as Markdown* leaves in its text: what reads as
  * one, the hint it shows, how its ids are resolved, and which resolve to
  * nothing before a save.
  */

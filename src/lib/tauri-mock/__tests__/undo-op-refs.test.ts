@@ -1,5 +1,5 @@
 /**
- * #2468 — ref-addressed undo in the mock: `op_refs` capture on the migrated
+ * Ref-addressed undo in the mock: `op_refs` capture on the migrated
  * mutation handlers, plus the `undo_op` / `undo_ops` handlers.
  *
  * Pins:
@@ -7,7 +7,7 @@
  *    `move_block` / `set_property` / `delete_property` / `add_tag` /
  *    `remove_tag`) returns the ref(s) of the op-log row(s) it appended
  *    (`WithOps` wire shape). A `delete_property` of a key the block does not
- *    hold surfaces `op_refs: []` (#5898), exactly like the backend;
+ *    hold surfaces `op_refs: []`, exactly like the backend;
  *  - `undo_op` reverses EXACTLY the referenced op — newer ops landing after
  *    capture cannot shift the target (the #2446 race the migration kills);
  *  - the reject rules mirror `undo_op_inner`: unknown ref → `not_found`;
@@ -290,7 +290,7 @@ describe('#2468 — op_refs capture on migrated mutation handlers', () => {
   })
 
   it('#5057 — undoing a reserved-key delete_property is accepted, as on the backend', () => {
-    // The delete records the `prior` it removes (#6156), which an undo judges it reversible by.
+    // The delete records the `prior` it removes, which an undo judges it reversible by.
     dispatch('set_property', {
       blockId: A,
       key: 'todo_state',
@@ -327,7 +327,7 @@ describe('#2468 — op_refs capture on migrated mutation handlers', () => {
     expect(opLog.length).toBe(opCount + 1)
 
     // Second delete: the property no longer exists. Backend parity
-    // (`delete_property_core`, #5898): nothing is appended and no ref surfaces.
+    // (`delete_property_core`): nothing is appended and no ref surfaces.
     const again = dispatch('delete_property', { blockId: A, key: 'effort' }) as WithOpsResp
     expect(again.op_refs).toEqual([])
     expect(opLog.length).toBe(opCount + 1)

@@ -1,5 +1,5 @@
 /**
- * Page mode's save, the cases the main suite leaves open (#5962): the state it
+ * Page mode's save, the cases the main suite leaves open: the state it
  * starts from, the plans over crafted states, which failure stops it, and the
  * saved state a restore's reread leaves.
  *

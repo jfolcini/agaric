@@ -1,5 +1,5 @@
 /**
- * #5160 — the editor's reading of the name-rule rows in
+ * The editor's reading of the name-rule rows in
  * `conformance/reference-tokens.vectors.json`. The Rust side
  * (`name_rule_vectors_pin_todays_name_pass` in `markdown.rs`) pins which page
  * and tag names the text surfaces' name pass asks for and the content it
@@ -11,7 +11,7 @@
  * two sides disagree (Rust asked for a name the editor does not show as a tag
  * or page, or the reverse) must carry one.
  *
- * The `headingAnchors` rows (#6033), which `heading_anchor_vectors_pin_which_block_an_anchor_names`
+ * The `headingAnchors` rows, which `heading_anchor_vectors_pin_which_block_an_anchor_names`
  * asserts against `anchor_block`, pin which block a typed `[[Page#anchor]]` names.
  */
 

@@ -1,5 +1,5 @@
 /**
- * Tests StreamView — the continuous infinite-scroll journal stream (#1415).
+ * Tests StreamView — the continuous infinite-scroll journal stream.
  *
  * Validates:
  * 1. Renders today first (top-anchored) plus older days in descending order.
@@ -11,7 +11,7 @@
  *    state) and never mount a BlockTree.
  * 5. Loading skeleton on first load; "reached start" footer at the horizon.
  * 6. No a11y violations.
- * 7. Mount window (#2670): StreamView wires a `useDayMountWindow` LRU into
+ * 7. Mount window: StreamView wires a `useDayMountWindow` LRU into
  *    every `DaySection` — scrolling past `STREAM_MOUNT_WINDOW` days keeps
  *    the mounted set bounded (oldest evicted first), a previously-evicted
  *    day remounts when scrolled back to, and a day with focus inside it is
@@ -55,7 +55,7 @@ vi.mock('@/hooks/useJournalBlockCreation', () => ({
 }))
 
 // ── Mock DaySection to a thin probe carrying its props ────────────────
-// Also surfaces the mount-window props StreamView wires in (#2670): an
+// Also surfaces the mount-window props StreamView wires in: an
 // "enter-{dateStr}" button simulates that day's own IntersectionObserver
 // firing (real `DaySection` reports every entry via `onVisible`), and
 // `data-mounted` reflects the `mounted` prop so tests can assert the bound
@@ -65,8 +65,8 @@ vi.mock('@/hooks/useJournalBlockCreation', () => ({
 // guard looks elements up by that id.
 //
 // The probe is `memo`'d exactly like production `DaySection` so the
-// render-count assertions below measure the real shallow-compare behaviour
-// (#3342): a prop object whose identity churns on every mount-set change
+// render-count assertions below measure the real shallow-compare behaviour:
+// a prop object whose identity churns on every mount-set change
 // defeats the bail-out for every day at once.
 const renderCounts = vi.hoisted(() => new Map<string, number>())
 vi.mock('@/components/journal/DaySection', async () => {
@@ -226,7 +226,7 @@ describe('StreamView', () => {
     expect(mockStream.loadOlder).not.toHaveBeenCalled()
   })
 
-  // #4377 — the sentinel observer is registered on `[loading, reachedEnd]`, so
+  // The sentinel observer is registered on `[loading, reachedEnd]`, so
   // it outlives every page-map/in-flight change. Its callback must therefore
   // read the LATEST committed `loadOlder` AND the LATEST `loadingOlder`; a
   // callback frozen at mount would call a dead loader and would keep firing
@@ -288,7 +288,7 @@ describe('StreamView', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // ── Mount window (#2670) ─────────────────────────────────────────────
+  // ── Mount window ─────────────────────────────────────────────
   describe('mount window bound', () => {
     /** `n` consecutive days, most-recent (today) first — mirrors useStreamDates' order. */
     function nDaysBack(n: number): Date[] {
@@ -317,7 +317,7 @@ describe('StreamView', () => {
       )
     }
 
-    // #3342 — StreamView used to hand each DaySection the whole
+    // StreamView used to hand each DaySection the whole
     // `DayMountWindow` object, whose identity is re-minted on every
     // mount-set mutation, so `memo(DaySectionInner)` could never bail and a
     // single day entering the viewport re-rendered every rendered day.

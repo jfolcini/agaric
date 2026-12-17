@@ -277,7 +277,7 @@ describe('getDragDescendants', () => {
     expect(desc).toEqual(new Set())
   })
 
-  // #2041 — the optional precomputed `id → index` overload must return the
+  // The optional precomputed `id → index` overload must return the
   // SAME result as the default findIndex path for every id (including unknown).
   it('with the index-Map overload returns identical results to without it', () => {
     const indexById = buildIndexById(items)
@@ -287,7 +287,7 @@ describe('getDragDescendants', () => {
   })
 })
 
-// ── buildIndexById (#2041) ───────────────────────────────────────────────
+// ── buildIndexById ───────────────────────────────────────────────
 
 describe('buildIndexById', () => {
   it('maps each id to its array index', () => {
@@ -509,7 +509,7 @@ describe('getProjection', () => {
     expect(result.parentId).toBe('GP')
   })
 
-  // #928 — the projection must not offer a depth whose dragged subtree would
+  // The projection must not offer a depth whose dragged subtree would
   // exceed MAX_BLOCK_DEPTH (deepest legal block depth is MAX_BLOCK_DEPTH - 1).
   describe('MAX_BLOCK_DEPTH clamp (#928)', () => {
     // X(d0) first, then a deep chain D0(d0) > D1(d1) > … > D18(d18). Dragging X
@@ -554,7 +554,7 @@ describe('getProjection', () => {
   })
 })
 
-// ── computeDropIndex (#400) ────────────────────────────────────────────────
+// ── computeDropIndex ────────────────────────────────────────────────
 //
 // `computeDropIndex(items, parentId, overId, activeId)` returns the 0-based
 // sibling slot the dragged block should land in among the target parent's
@@ -741,7 +741,7 @@ describe('getProjection sentinel', () => {
   })
 })
 
-// ── getProjection split: simulateProjection + projectDepth (#2200) ─────────
+// ── getProjection split: simulateProjection + projectDepth ─────────
 
 describe('getProjection split equivalence (#2200)', () => {
   const INDENT = 24
@@ -820,7 +820,7 @@ describe('getProjection split equivalence (#2200)', () => {
   })
 })
 
-// ── computeSelectionRoots (#914) ──────────────────────────────────────────
+// ── computeSelectionRoots ──────────────────────────────────────────
 
 describe('computeSelectionRoots', () => {
   it('returns empty array for an empty selection', () => {

@@ -82,7 +82,7 @@ vi.mock('@/components/TrashView', () => ({
 const mockedInvoke = vi.mocked(invoke)
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
-  // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+  // Opening a page stamps it for the Pages view's "Last opened" sort.
   mockedInvoke.mockImplementation(mockInvokeCommands({ record_page_open: () => null, ...handlers }))
 }
 
@@ -134,7 +134,7 @@ describe('ViewDispatcher — routing', () => {
     expect(await screen.findByTestId(testid)).toBeInTheDocument()
   })
 
-  // #5294 — the graph's filters hold one space's tag ids.
+  // The graph's filters hold one space's tag ids.
   it('remounts the graph view when the space changes', async () => {
     useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
     render(<ViewDispatcher {...defaultProps({ currentView: 'graph' })} />)
@@ -160,7 +160,7 @@ describe('ViewDispatcher — routing', () => {
     expect(node).toHaveTextContent('page-editor:Hello')
   })
 
-  // #1723: currentView='page-editor' with a null activePage (an empty tab
+  // currentView='page-editor' with a null activePage (an empty tab
   // list) must render an EmptyState with a CTA, NOT return null (which
   // painted a blank content region).
   it('renders an empty state (not null) for page-editor without an active page', () => {
@@ -185,7 +185,7 @@ describe('ViewDispatcher — routing', () => {
     expect(useNavigationStore.getState().currentView).toBe('journal')
   })
 
-  // #1577: the `default` branch is exhaustive over the `View` union via a
+  // The `default` branch is exhaustive over the `View` union via a
   // `never`-check (a compile error guards against a future missing case),
   // but at runtime an unknown view must still render a recoverable fallback
   // — never `return null`, which silently painted a blank content region.
@@ -222,13 +222,13 @@ describe('ViewDispatcher — routing', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #1685 — fresh-space default render path (integration)
+// Fresh-space default render path (integration)
 // ---------------------------------------------------------------------------
 //
 // The space-switch subscriber (`navigationSlice` in navigation.ts) opens the
 // journal when a user switches into a brand-new space (one with no recorded
 // per-space view), whose tab list is empty too, so App derives
-// activePage=null (#7040). These tests drive the REAL space-switch subscriber
+// activePage=null. These tests drive the REAL space-switch subscriber
 // (via useSpaceStore) and the REAL tabs store, then feed the resulting
 // currentView + derived activePage into the dispatcher to assert the content
 // region renders the journal, not an empty page editor.

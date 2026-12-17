@@ -1,5 +1,5 @@
 /**
- * #3331 — reversing a soft-delete lifecycle op is a COHORT operation.
+ * Reversing a soft-delete lifecycle op is a COHORT operation.
  *
  * The forward `delete_block` handler stamps ONE `deleted_at` marker across the
  * target and its whole active subtree and appends a SINGLE `delete_block` op —

@@ -1,5 +1,5 @@
 /**
- * #2683 — the mock event bus.
+ * The mock event bus.
  *
  * Before this fix, `setupMock()` called `mockIPC(cb)` with no options, so
  * `plugin:event|listen` / `|unlisten` / `|emit` fell through to `dispatch()`'s

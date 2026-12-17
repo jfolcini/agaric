@@ -44,7 +44,7 @@ vi.mock('@/components/RichContentRenderer', () => ({
   renderRichContent: vi.fn((markdown: string) => markdown),
 }))
 
-// #740 — TrashListView is now virtualized via `@tanstack/react-virtual`.
+// TrashListView is now virtualized via `@tanstack/react-virtual`.
 // jsdom gives the scroll container zero height, so the real
 // `useVirtualizer` collapses the window to zero rows and every
 // content/row assertion below would see an empty list. Mock the
@@ -71,7 +71,7 @@ const mockedInvoke = vi.mocked(invoke)
 /**
  * Install a COMMAND-KEYED `invoke` implementation for one test.
  *
- * #4668 — the hand-rolled `mockImplementation` dispatchers this replaced all
+ * The hand-rolled `mockImplementation` dispatchers this replaced all
  * ended in `return undefined`, which `unwrap` reports as a successful empty
  * response for every command the test forgot to model. Anything unlisted here
  * now fails the test by name instead.
@@ -85,7 +85,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers>) {
  * view renders, page 2 (reached only by the cursor walk inside
  * `purgeAllDeletedInSpace` / `restoreAllDeletedInSpace`, never loaded by the
  * view) brings the drain to `MAX_BATCH_BLOCK_IDS + 1` ids, i.e. two chunks.
- * Rendering that many rows is what made these tests cost seconds each (#3885).
+ * Rendering that many rows is what made these tests cost seconds each.
  */
 function listTrashWithUnloadedTail(args: Readonly<Record<string, unknown>>) {
   if (args['cursor'] == null) {
@@ -111,7 +111,7 @@ function listTrashWithUnloadedTail(args: Readonly<Record<string, unknown>>) {
  * Returns the page so callers can reference it.
  */
 function mockListAndResolve(items: ReturnType<typeof makeBlock>[], hasMore = false) {
-  // #4668 — `PageResponse` always carries `total_count`; this literal omitted it.
+  // `PageResponse` always carries `total_count`; this literal omitted it.
   const page = {
     items,
     next_cursor: hasMore ? 'cursor_next' : null,
@@ -149,7 +149,7 @@ describe('TrashView', () => {
     render(<TrashView />)
 
     await waitFor(() => {
-      // #2248 — the IPC carries a canonical `SpaceScope`; the active space
+      // The IPC carries a canonical `SpaceScope`; the active space
       // ULID is wrapped into `{ kind: 'active', space_id }` by `toSpaceScope`.
       expect(mockedInvoke).toHaveBeenCalledWith('list_trash', {
         cursor: null,
@@ -172,7 +172,7 @@ describe('TrashView', () => {
     ).toBeInTheDocument()
   })
 
-  // #2639 — space switching is an in-place store update (no route remount), so
+  // Space switching is an in-place store update (no route remount), so
   // `staleTime: 0` is what makes returning to a previously-visited space re-hit
   // the backend rather than serving its (possibly stale) cached trash.
   it('refetches trash on returning to a previously-visited space (staleTime: 0)', async () => {
@@ -526,7 +526,7 @@ describe('TrashView', () => {
     expect(grid).toHaveAttribute('aria-activedescendant', 'trash-item-B2')
   })
 
-  // #4965 — the shared LoadMoreButton replaced a hand-rolled <Button> that
+  // The shared LoadMoreButton replaced a hand-rolled <Button> that
   // only swapped its label, leaving a screen reader with no busy state.
   it('Load More button reports aria-busy while a page is in flight', async () => {
     const user = userEvent.setup()
@@ -614,7 +614,7 @@ describe('TrashView', () => {
     })
   })
 
-  // #5295 — a block trashed before its page lists as its own row, and its
+  // A block trashed before its page lists as its own row, and its
   // restore brings the page back too (the #1884 ancestor walk). The page's row
   // must leave the list.
   it('restoring a block that brings its page back drops the page row (#5295)', async () => {
@@ -660,7 +660,7 @@ describe('TrashView', () => {
     })
   })
 
-  // #4963 — a restore puts a node and its `[[links]]` back in the graph, so
+  // A restore puts a node and its `[[links]]` back in the graph, so
   // the graph view, the reference panels and the journal badge counts have to
   // refetch. Asserted on a CONTENT block deliberately: links live on ordinary
   // rows, so a bump nested in the page/tag branch above would miss the common
@@ -689,7 +689,7 @@ describe('TrashView', () => {
 
   // ── Error handling ──────────────────────────────────────────────────
 
-  // #3306 — this test used to assert the DEFECT: a failed `list_trash` ended
+  // This test used to assert the DEFECT: a failed `list_trash` ended
   // with `loading === false` and `blocks === []`, which is byte-identical to an
   // empty trash, so the view painted "Nothing in trash. Deleted items will
   // appear here." over the failure. A user could reasonably read that as "my
@@ -710,7 +710,7 @@ describe('TrashView', () => {
       screen.queryByText(/Nothing in trash\. Deleted items will appear here\./),
     ).not.toBeInTheDocument()
 
-    // The card is the failure's one report: no toast beside it (#7040).
+    // The card is the failure's one report: no toast beside it.
     expect(toast.error).not.toHaveBeenCalled()
   })
 
@@ -1041,7 +1041,7 @@ describe('TrashView', () => {
   // collapsed into a single `restore_blocks_by_ids` call.
   it('batch restore fires ONE restore_blocks_by_ids IPC for all selected', async () => {
     const user = userEvent.setup()
-    // #4963 — nothing else in this view bumps the counter, so a reset here
+    // Nothing else in this view bumps the counter, so a reset here
     // makes the assertion at the end of this test the batch restore's alone.
     _resetGraphStructureEventsForTest()
     const blocks = [
@@ -1082,11 +1082,11 @@ describe('TrashView', () => {
       expect(toast.success).toHaveBeenCalledWith('2 blocks restored')
     })
 
-    // #4963 — the restored blocks are graph nodes/edges again.
+    // The restored blocks are graph nodes/edges again.
     await waitFor(() => expect(getGraphStructureKey()).toBe(1))
   })
 
-  // #3860 — `trash.batchRestored` had the same missing-plural defect; pins
+  // `trash.batchRestored` had the same missing-plural defect; pins
   // the singular wording for a 1-item batch restore.
   it('shows singular batch restore toast when exactly 1 item is selected', async () => {
     const user = userEvent.setup()
@@ -1159,7 +1159,7 @@ describe('TrashView', () => {
     })
   })
 
-  // #3860 — `trash.batchPurgeTitle` / `trash.batchPurged` had the same
+  // `trash.batchPurgeTitle` / `trash.batchPurged` had the same
   // missing-plural defect; pins the singular wording (dialog title AND
   // success toast) for a 1-item batch purge.
   it('shows singular batch purge dialog title and toast when exactly 1 item is selected', async () => {
@@ -1452,7 +1452,7 @@ describe('TrashView', () => {
     expect(screen.getByTestId('trash-clear-filter-btn')).toBeInTheDocument()
   })
 
-  // #4965 — the filter is an in-memory pass over the loaded pages, so with a
+  // The filter is an in-memory pass over the loaded pages, so with a
   // page still behind the cursor "no match" must not read as "purged".
   it('no-match names the loaded basis and offers Load more when pages remain', async () => {
     const user = userEvent.setup()
@@ -1725,7 +1725,7 @@ describe('TrashView', () => {
     ).not.toBeInTheDocument()
   })
 
-  // #2544 — Empty Trash must scope to the active space: it must purge
+  // Empty Trash must scope to the active space: it must purge
   // exactly the ids the space-scoped `list_trash` reported (mirroring the
   // per-row / multi-select `purge_blocks_by_ids` path), not some other set.
   it('calls purge_blocks_by_ids with the space-scoped ids on Empty Trash confirmation', async () => {
@@ -1811,7 +1811,7 @@ describe('TrashView', () => {
     )
   })
 
-  // #2544 — a busy trash spans multiple `list_trash` pages beyond what the
+  // A busy trash spans multiple `list_trash` pages beyond what the
   // view has loaded (`hasMore`); Empty Trash must still purge every page's
   // worth of ids for the active space, not just the first loaded page.
   // Empty Trash's own space-scoped drain (`collectAllTrashRootIds`) walks
@@ -1884,7 +1884,7 @@ describe('TrashView', () => {
     })
   })
 
-  // #3860 — `trash.allPurged` interpolated {{count}} with no _one/_other
+  // `trash.allPurged` interpolated {{count}} with no _one/_other
   // plural forms, so N=1 rendered the "_other"-shaped English text verbatim
   // ("Trash emptied (1 items...)"). Pins the singular wording explicitly.
   it('shows singular success toast when empty trash affects exactly 1 item', async () => {
@@ -1939,7 +1939,7 @@ describe('TrashView', () => {
     })
   })
 
-  // #3835 — `purgeAllDeletedInSpace` chunks the purge into
+  // `purgeAllDeletedInSpace` chunks the purge into
   // `MAX_BATCH_BLOCK_IDS`-sized batches, each its OWN committed
   // transaction. A later chunk failing must surface what the earlier,
   // already-committed chunk(s) removed instead of the plain
@@ -1975,7 +1975,7 @@ describe('TrashView', () => {
     expect(purgeCalls).toBe(2)
   })
 
-  // #3860 — `trash.emptyTrashPartial` had the same missing-plural defect as
+  // `trash.emptyTrashPartial` had the same missing-plural defect as
   // `trash.allPurged`; pins the singular wording for a 1-item partial purge.
   // Mirrors the multi-chunk shape of the test above (two
   // `purge_blocks_by_ids` chunks) but has the FIRST (successful) chunk
@@ -2009,7 +2009,7 @@ describe('TrashView', () => {
     expect(purgeCalls).toBe(2)
   })
 
-  // #3860 — the toast is the one channel a screen reader hears (sonner's live
+  // The toast is the one channel a screen reader hears (sonner's live
   // region), so a 1-item partial purge says it once, in the singular.
   it('a 1-item partial purge is voiced once, by the singular toast', async () => {
     const { announce } = await import('@/lib/announcer')
@@ -2058,11 +2058,11 @@ describe('TrashView', () => {
     ).toBeInTheDocument()
   })
 
-  // #2544 — Restore All must scope to the active space: it must restore
+  // Restore All must scope to the active space: it must restore
   // exactly the ids the space-scoped `list_trash` reported.
   it('calls restore_blocks_by_ids with the space-scoped ids on Restore All confirmation', async () => {
     const user = userEvent.setup()
-    // #4963 — see the batch-restore test: the reset makes the counter
+    // See the batch-restore test: the reset makes the counter
     // assertion at the end this restore's alone.
     _resetGraphStructureEventsForTest()
     stubInvoke({
@@ -2096,7 +2096,7 @@ describe('TrashView', () => {
         blockIds: ['B1', 'B2'],
       })
     })
-    // #4963 — everything it brought back is in the graph again.
+    // Everything it brought back is in the graph again.
     await waitFor(() => expect(getGraphStructureKey()).toBe(1))
   })
 
@@ -2150,7 +2150,7 @@ describe('TrashView', () => {
     )
   })
 
-  // #2544 — mirrors the Empty Trash drain test: Restore All must walk every
+  // Mirrors the Empty Trash drain test: Restore All must walk every
   // `list_trash` page for the active space, not just the first loaded page.
   // See the Empty Trash drain test above for why this routes on the
   // `cursor` argument rather than call order.
@@ -2220,7 +2220,7 @@ describe('TrashView', () => {
     })
   })
 
-  // #3860 — `trash.allRestored` had the same missing-plural defect; pins the
+  // `trash.allRestored` had the same missing-plural defect; pins the
   // singular wording for a 1-item restore-all.
   it('shows singular success toast when restore all affects exactly 1 item', async () => {
     const user = userEvent.setup()
@@ -2276,7 +2276,7 @@ describe('TrashView', () => {
     })
   })
 
-  // #4967 follow-up — `restoreAllDeletedInSpace` chunks the drain and each
+  // `restoreAllDeletedInSpace` chunks the drain and each
   // chunk is its own committed transaction, so a later chunk failing leaves the
   // earlier chunk's rows restored. The failure toast is still the right toast,
   // but the chips and the prefetch expiry both have to learn about the rows
@@ -2303,7 +2303,7 @@ describe('TrashView', () => {
       },
       trash_descendant_counts: () => ({}),
     })
-    // #5246 — the committed chunk's chips are back too.
+    // The committed chunk's chips are back too.
     useResolveStore.getState().set('B1', 'item 1', true)
 
     render(<TrashView />)
@@ -2553,7 +2553,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
-  // #1888 — batch restore failure must surface the error (a toast, mirroring
+  // Batch restore failure must surface the error (a toast, mirroring
   // the single-item path) AND keep the selection so the user can retry,
   // rather than silently clearing it.
   it('batch restore failure shows error toast and keeps the selection', async () => {
@@ -2594,7 +2594,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
       expect(cb).toBeChecked()
     }
 
-    // #3838 — and the LISTING is refreshed. The backend now refuses a live
+    // And the LISTING is refreshed. The backend now refuses a live
     // id, so the likeliest cause of this failure is a stale listing (another
     // window restored one of these rows). Without a reload every retry hits
     // the same stale rows and fails identically, which is the shape the
@@ -2607,7 +2607,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     })
   })
 
-  // #1888 — batch purge failure: same contract (error toast, dialog closes,
+  // Batch purge failure: same contract (error toast, dialog closes,
   // selection preserved).
   it('batch purge failure shows error toast and keeps the selection', async () => {
     const { announce } = await import('@/lib/announcer')
@@ -2650,7 +2650,7 @@ describe('TrashView screen reader feedback is the toast alone', () => {
     }
   })
 
-  // #3835 — `purge_blocks_by_ids` (#3832) rejects the whole batch with
+  // `purge_blocks_by_ids` rejects the whole batch with
   // `invalid_operation` when it contains an already-restored (live) id: the
   // listing this selection came from is stale. Unlike the generic failure
   // above, a retry of the same selection would fail identically, so this
@@ -3106,7 +3106,7 @@ describe('TrashView  batch restore threshold tooltip', () => {
   })
 })
 
-// #5246 — a chip whose target the restore brought back (the row itself or a
+// A chip whose target the restore brought back (the row itself or a
 // descendant its cascade restored) goes live.
 describe('TrashView restores — chips', () => {
   /** The row restored, plus a chip-cached child of it the listing never shows. */
@@ -3182,7 +3182,7 @@ describe('TrashView restores — chips', () => {
     expect(useResolveStore.getState().resolveStatus('R1_CHILD')).toBe('deleted')
   })
 
-  // #5281/#6051 — the backend refuses to revive a tag whose name a live tag now
+  // The backend refuses to revive a tag whose name a live tag now
   // holds, and the toast shows the refusal's own words.
   const nameTakenToast = "a tag named 'restorable' already exists in this space"
   const nameTaken = () =>

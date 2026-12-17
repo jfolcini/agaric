@@ -1,5 +1,5 @@
 /**
- * #6758 — the mock's `datetime` value type: a definition of it, its canonical
+ * The mock's `datetime` value type: a definition of it, its canonical
  * UTC value in `value_date`, a type change into and out of it, and the
  * day-only operand that compares a datetime value as the device's local day.
  * The backend's conformance fixture (create, set, read back) pins the first

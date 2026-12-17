@@ -1,10 +1,10 @@
 /**
- * Page mode end to end against the mock backend (#5691): a random run of
+ * Page mode end to end against the mock backend: a random run of
  * typing, Enter, Backspace, Tab, Shift+Tab, a copy pasted, blocks cut and
  * pasted, paragraphs pasted from outside, a `#name`, a task marker or a
  * `key:: value` line typed and the caret moved to another block, a task's
  * state cycled, a priority, a due or scheduled date or a property set or
- * cleared, a `- ` or `1. ` list prefix typed at a block's start (#5743), and
+ * cleared, a `- ` or `1. ` list prefix typed at a block's start, and
  * undo, Enter and Backspace on list blocks among them, each step perhaps
  * followed by a peer's change (an edit, or a block created, moved or deleted) brought in
  * as a reload does, and perhaps by a save whose commands fail before a clean
@@ -31,7 +31,7 @@
  * - each block holds the list style its marker shows (`page-lists.ts`): the
  *   one a prefix gave it, taken out of its text, the one Enter carried on to
  *   the block it made, or none once Enter on it empty or Backspace at its
- *   start left the list, or a task marker's commit made it a task (#6167);
+ *   start left the list, or a task marker's commit made it a task;
  *   and each marker is the one block mode draws for the backend's styles,
  *   numbered over the document's blocks;
  * - an id that survives a step stays on the text it was on: a step that only
@@ -400,7 +400,7 @@ const B2 = blockId(2)
  * block: its first character, the peer's, held the pasted block's id, so the
  * cut text came back under a new one (`restoredIds` in `page-block-ids.ts`).
  * And a task marker typed in a bullet block, or in the bullet block Enter made:
- * the task's commit takes the list style off (#6167), and the page brought in
+ * the task's commit takes the list style off, and the page brought in
  * after it shows none.
  */
 const EXAMPLES: Array<[Row[], Array<Omit<Step, 'refuse'> & { refuse?: boolean }>]> = [
@@ -1115,7 +1115,7 @@ async function commitAndCycle(
     const lines = await commitPageProperties(tagged, unchanged, save, page.api, task.markdown)
     const named = tagsWrittenAsText(lines.markdown ?? '')
     await commitPageTags(tagged, save, page.api, lines.markdown)
-    // A task is a list kind (#6167): a marker committed on a block that was not already a
+    // A task is a list kind: a marker committed on a block that was not already a
     // task takes its list style off. `noStore` has no `blocksById`, so every block reads
     // as one that was not.
     if (task.refs.length > 0) expect(backendListStyles(page).has(tagged)).toBe(false)
@@ -1333,7 +1333,7 @@ describe('page mode against the mock backend', () => {
             )
 
             // A save rebased on a peer's edit leaves both edits in the backend, and the
-            // document takes them at the next reload (#6533).
+            // document takes them at the next reload.
             if (peer?.kind === 'edit') applyRemote(ed.view, save, page.rows(), mintKept)
             expectBackendHoldsDoc(ed, page.live())
             expectPeersKept(ed, page, marks)

@@ -1,6 +1,6 @@
 /**
  * Tests for useRovingTabindex — the shared WAI-ARIA toolbar roving-tabindex
- * hook (#1724).
+ * hook.
  *
  * The hook is DOM-driven (it queries the container's real `<button>`
  * descendants), so it is exercised through a small harness component rather
@@ -28,11 +28,11 @@ function Harness({
   withDisabled?: boolean
   withHiddenSentinel?: boolean
 }): React.ReactElement {
-  // #4406 — destructure before use: reading `containerRef` off the hook
+  // Destructure before use: reading `containerRef` off the hook
   // result during render (`roving.containerRef`) is a ref access as far as
   // `react(refs)` is concerned. Destructuring at the hook call is not an
   // access; the rule is property-aware, not a blanket "syntax-only" ban on
-  // member expressions. Verified directly (#4484), since this claim had no
+  // member expressions. Verified directly, since this claim had no
   // citation or fixture: running `oxlint` against an isolated
   // `const roving = useRovingTabindex()` fixture flags `roving.containerRef`,
   // `roving.onKeyDown`, AND `roving.onFocus` together — which is why the
@@ -43,7 +43,7 @@ function Harness({
   // the next reader can reproduce it rather than take the claim on faith.
   //
   // The destructuring is not inert everywhere — it can un-bail the React
-  // Compiler and enable memoisation (#4469; see SelectionBubbleMenu.tsx for
+  // Compiler and enable memoisation (see SelectionBubbleMenu.tsx for
   // where that changed runtime behaviour). It is inert in this file only
   // because the compiler is disabled under `VITEST` (vite.config.ts), not
   // because the rewrite itself is behaviour-preserving.
@@ -168,8 +168,8 @@ describe('useRovingTabindex', () => {
 
   /**
    * TipTap's `BubbleMenu` binds its handler props as native listeners and passes each
-   * one `Object.create(nativeEvent)`. A browser's `key` getter throws on that object
-   * (#6159); happy-dom's does not, so the harness throws as the browser does.
+   * one `Object.create(nativeEvent)`. A browser's `key` getter throws on that object;
+   * happy-dom's does not, so the harness throws as the browser does.
    */
   function TipTapMenuHarness(): React.ReactElement {
     const { containerRef, onKeyDown } = useRovingTabindex()
@@ -222,7 +222,7 @@ describe('useRovingTabindex', () => {
   })
 
   function ResizableHarness(): React.ReactElement {
-    // #4406 — destructure before use (see Harness above).
+    // Destructure before use (see Harness above).
     const { containerRef } = useRovingTabindex()
     const [count, setCount] = useState(1)
     return (

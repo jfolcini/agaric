@@ -54,13 +54,13 @@ function makeDayEntry(dateStr: string, pageId: string | null = null): DayEntry {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // #5415 — every count IPC carries the active space; tests that exercise
+  // Every count IPC carries the active space; tests that exercise
   // the no-space arm clear it explicitly.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
 })
 
 describe('useBatchCounts', () => {
-  // #5415 — with no active space the hook dispatches nothing: a count sent
+  // With no active space the hook dispatches nothing: a count sent
   // without a space would have to default or widen, and neither is allowed.
   it('dispatches no IPC while no space is active', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
@@ -158,7 +158,7 @@ describe('useBatchCounts', () => {
   })
 
   // The change feed's `properties` domain bumps this counter once the agenda
-  // cache a date write staled is rebuilt (#6567).
+  // cache a date write staled is rebuilt.
   it('refetches the counts when a property event fires', async () => {
     const entries: DayEntry[] = [{ dateStr: '2025-01-06', pageId: null } as DayEntry]
     mockedCountAgendaBatchBySource.mockResolvedValue(ok({ '2025-01-06': {} }))

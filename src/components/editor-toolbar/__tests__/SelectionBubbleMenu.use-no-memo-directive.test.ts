@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-// #4484 — delegate bracket-matching to the repo's sanctioned shared JS/TS
-// scanner (`scripts/lib/js-scanner.mjs`, #3991) instead of hand-rolling a
+// Delegate bracket-matching to the repo's sanctioned shared JS/TS
+// scanner (`scripts/lib/js-scanner.mjs`) instead of hand-rolling a
 // quote/comment/escape-aware state machine locally; see `matchBracket`'s own
 // docstring below. No type declarations exist for this `.mjs` script — same
 // as the existing `src/__tests__/check-bare-icon-buttons.test.ts` and its
@@ -17,7 +17,7 @@ import { findMatchingBracket } from '../../../../scripts/lib/js-scanner.mjs'
  * directive that opts `SelectionBubbleMenu` out of React Compiler
  * memoisation (see the comment above the directive in the component itself
  * — a cached `<BubbleMenu>` element froze the mermaid-in-code-block subtree
- * and broke `e2e/mobile-editor.spec.ts`, #4469) only takes effect as part of
+ * and broke `e2e/mobile-editor.spec.ts`) only takes effect as part of
  * the leading run of string-literal statements (the directive prologue) at
  * the top of the function body. A real statement placed ahead of that run
  * silently deactivates it: the compiler still reports `CompileSuccess`,
@@ -65,7 +65,7 @@ import { findMatchingBracket } from '../../../../scripts/lib/js-scanner.mjs'
  * list (the paren-matching loop) and a string-literal return type
  * (`matchBracket`).
  *
- * A fourth review (#4484) found the two hardened scanners were themselves
+ * A fourth review found the two hardened scanners were themselves
  * the defect generator: `matchBracket` and the parameter-list loop above
  * were near-verbatim duplicates — same quote state machine, same escape
  * handling, same two comment branches — and every one of the last two
@@ -114,7 +114,7 @@ function skipTrivia(src: string, start: number): number {
  * (un)balanced bracket count.
  *
  * A thin return-convention adapter over `findMatchingBracket` from the
- * repo's shared JS/TS scanner (`scripts/lib/js-scanner.mjs`, #3991): that
+ * repo's shared JS/TS scanner (`scripts/lib/js-scanner.mjs`): that
  * function returns the index OF the closing bracket itself, one less than
  * what `findFunctionBodyStart` below needs at both of its call sites, so
  * this just adds one.
@@ -161,8 +161,8 @@ function matchBracket(src: string, openIdx: number): number {
  * null if `functionName` isn't found as a function declaration in `src`.
  *
  * The parameter list is skipped by finding `(`'s match with `matchBracket`
- * (the same helper used below for the return-type group, and — since
- * #4484 — bracket-depth, quote, comment, AND template-literal aware) rather
+ * (the same helper used below for the return-type group, and
+ * bracket-depth, quote, comment, AND template-literal aware) rather
  * than a second hand-rolled loop: a default value, type annotation, or
  * comment containing `(`, `)`, or a quote character can't miscount it.
  *
@@ -180,7 +180,7 @@ function matchBracket(src: string, openIdx: number): number {
  * reads one known file. Revisit if this ever needs to model a
  * generic-wrapped return type.
  *
- * Known limit, deliberately not closed (#4484): a COMPOSITE return type
+ * Known limit, deliberately not closed: a COMPOSITE return type
  * whose first token opens a bracket and then continues past its close —
  * `): { a: X } | null {`, `): [A, B] & C {` — fails differently from the
  * generic-wrapped case just above. `matchBracket` correctly closes the
@@ -193,7 +193,7 @@ function matchBracket(src: string, openIdx: number): number {
  * the wrong text and fails an assertion rather than passing silently), so
  * this is a docstring completeness point, not a defect.
  *
- * Known limit, deliberately not closed (#4484): `parenStart` below assumes
+ * Known limit, deliberately not closed: `parenStart` below assumes
  * the first `(` after the function name opens the parameter list. A type
  * parameter list containing a paren ahead of the real one —
  * `function SelectionBubbleMenu<T extends (x: A) => B>(props)` — makes this
@@ -229,7 +229,7 @@ function findFunctionBodyStart(src: string, functionName: string): number | null
   const parenStart = src.indexOf('(', fnStart + marker.length)
   if (parenStart === -1) return null
 
-  // #4484 — was a second hand-rolled quote/comment-aware paren-depth loop
+  // Was a second hand-rolled quote/comment-aware paren-depth loop
   // here, near-verbatim to `matchBracket` above except for counting only
   // parens. Delegating gives that up for nothing: `findMatchingBracket`
   // counts only the OPENER'S OWN kind — here `(` and `)`, ignoring any
@@ -286,7 +286,7 @@ function findFunctionBodyStart(src: string, functionName: string): number | null
  * prologue, and a name asserting otherwise is the exact misreading this
  * guard exists to correct (#4475 note 4).
  *
- * Known limit, deliberately not closed (#4484): a prologue entry is
+ * Known limit, deliberately not closed: a prologue entry is
  * accepted the moment its raw literal text equals `directiveText`, without
  * confirming the literal is a COMPLETE expression statement — a body
  * opening with `'use no memo' + x` (a real binary expression, not a
@@ -480,7 +480,7 @@ describe(`SelectionBubbleMenu — '${DIRECTIVE}' directive position (#4469, #447
   })
 
   it('fails loud (throws) rather than silently misreading the prologue when the parameter list holds an unterminated string (#4484)', () => {
-    // `matchBracket` delegates to `findMatchingBracket` (#4484), which throws
+    // `matchBracket` delegates to `findMatchingBracket`, which throws
     // `ScanError` on an unterminated string/template literal in the scanned
     // range instead of returning -1 the way the old hand-rolled loop here
     // did. Nothing in this file's other fixtures reaches that path — they are

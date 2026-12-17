@@ -478,7 +478,7 @@ describe('BugReportDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
 
-  // #6652: the success toast waits for the save.
+  // The success toast waits for the save.
   it('Download zip shows the error toast and no success toast when the save fails', async () => {
     downloadBlobMock.mockRejectedValueOnce(new Error('disk full'))
     const user = userEvent.setup()
@@ -559,7 +559,7 @@ describe('BugReportDialog', () => {
     ).not.toBeInTheDocument()
   })
 
-  // #6546 — Android writes the ZIP through its save command, which says where
+  // Android writes the ZIP through its save command, which says where
   // the file went itself.
   describe('on Android (#6546)', () => {
     beforeEach(() => {

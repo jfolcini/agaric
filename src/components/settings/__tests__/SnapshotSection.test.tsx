@@ -1,7 +1,7 @@
 /**
  * Tests for SnapshotSection: the Data tab row that says when the last daily
- * snapshot was taken, on desktop opens the folder holding it (#6554), and
- * restores one at the next launch (#6744).
+ * snapshot was taken, on desktop opens the folder holding it, and
+ * restores one at the next launch.
  */
 
 import { invoke } from '@tauri-apps/api/core'

@@ -4,7 +4,7 @@
  *
  * The counter's first value is the mount (not a change), a later bump
  * invalidates the given prefix exactly once, and a bump while Load more fetches
- * keeps the page it asked for (#6911).
+ * keeps the page it asked for.
  */
 
 import { useInfiniteQuery } from '@tanstack/react-query'

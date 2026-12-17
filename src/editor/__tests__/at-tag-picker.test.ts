@@ -93,7 +93,7 @@ describe('AtTagPicker stale-insertPos guard ()', () => {
 
 // ── Suggestion plugin `command` — insertion behaviour ─────────────
 //
-// #4708: after picking a tag from the @ suggestion popup, the chain inserts
+// After picking a tag from the @ suggestion popup, the chain inserts
 // the chip and NOTHING else — no trailing space for the user to backspace.
 
 describe('AtTagPicker suggestion plugin configuration', () => {
@@ -129,7 +129,7 @@ describe('AtTagPicker suggestion plugin configuration', () => {
     // decides (hash-tag.test.ts pins where that is).
     expect(captured[1]?.['allowedPrefixes']).toBeNull()
     // `@multi word` searches with spaces while a tag name continues them
-    // (#6530, hash-tag.test.ts); `#` ends at one, where the typed tag takes over.
+    // (hash-tag.test.ts); `#` ends at one, where the typed tag takes over.
     expect(captured[0]?.['allowSpaces']).toBe(true)
     expect(captured[0]?.['allow']).toBeTypeOf('function')
     expect(captured[1]?.['allowSpaces']).toBe(false)

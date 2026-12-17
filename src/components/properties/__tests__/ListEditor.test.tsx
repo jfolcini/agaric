@@ -1,5 +1,5 @@
 /**
- * #6741 — a property whose definition holds several values: PropertyRowEditor
+ * A property whose definition holds several values: PropertyRowEditor
  * shows its items as removable chips with an add control of the item type, and
  * writes the whole list (`value_list`), or deletes the property once the last
  * item goes.
@@ -173,7 +173,7 @@ describe('ListEditor', () => {
     await user.type(addInput(), 'beta{Enter}')
     await waitFor(() => expect(writtenList()).toEqual(['alpha', 'beta']))
 
-    // A disabled field loses the focus, and the query table's cell closes on it (#6912).
+    // A disabled field loses the focus, and the query table's cell closes on it.
     expect(addInput()).toBeEnabled()
     expect(addInput()).toHaveFocus()
     finish()
@@ -231,7 +231,7 @@ describe('ListEditor', () => {
     expect(mockedInvoke).not.toHaveBeenCalled()
   })
 
-  // #6758 — each item a canonical UTC value, shown and added in local time.
+  // Each item a canonical UTC value, shown and added in local time.
   it('a datetime list shows its items locally and adds a local date and time as UTC', async () => {
     vi.stubEnv('TZ', 'Europe/Berlin')
     try {
@@ -293,7 +293,8 @@ describe('ListEditor', () => {
       fireEvent.keyDown(time, { key: 'Enter' })
       await waitFor(() => expect(writtenList()).toEqual(['2026-11-14T08:30Z', '2026-11-20T17:05Z']))
 
-      // A disabled or remounted field loses the focus, and the query table's cell closes on it (#6912).
+      // A disabled or remounted field loses the focus, and the query table's cell
+      // closes on it.
       expect(time).toBeEnabled()
       expect(time).toHaveFocus()
       finish()

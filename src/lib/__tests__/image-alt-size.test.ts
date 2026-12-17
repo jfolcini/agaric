@@ -1,5 +1,5 @@
 /**
- * Tests for the `|width` suffix an image alt carries (#4712, Obsidian's
+ * Tests for the `|width` suffix an image alt carries (Obsidian's
  * `![alt|300](url)` convention).
  */
 

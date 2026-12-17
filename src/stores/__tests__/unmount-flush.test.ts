@@ -1,5 +1,5 @@
 /**
- * #5160 D2 — the blur flush acts only on what the edit ADDED. A block loaded
+ * The blur flush acts only on what the edit ADDED. A block loaded
  * with several top-level nodes, an inline `key:: value` line or a leading task
  * marker keeps them after a typo fix; the same shapes typed into the block are
  * split, extracted or folded as before.
@@ -120,7 +120,7 @@ describe('runUnmountFlush classifies the edit against the loaded content (#5160)
   })
 })
 
-// #5448 — the branches whose save lasts until an IPC answers are registered per
+// The branches whose save lasts until an IPC answers are registered per
 // block, so the empty-block cleanup can wait for them.
 describe('settlePendingSaves', () => {
   it('resolves at once for a block with no save in flight', async () => {
@@ -393,7 +393,7 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
   })
 })
 
-// #7457 — the property and task-marker branches write the text the leave
+// The property and task-marker branches write the text the leave
 // produces before their IPCs answer, so a newer save of the block (the user
 // back in it) starts from the reword, not the pre-edit text, and the run it
 // supersedes has already written it.

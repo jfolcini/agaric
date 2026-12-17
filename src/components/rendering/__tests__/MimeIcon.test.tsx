@@ -43,7 +43,7 @@ describe('MimeIcon', () => {
   it('shares the canonical sizing classes used across attachment surfaces', () => {
     const { container } = render(<MimeIcon mimeType="text/plain" />)
     const svg = container.querySelector('svg')
-    // The font-size setting, not em: the chips that host it pin text-xs (#5369).
+    // The font-size setting, not em: the chips that host it pin text-xs.
     expect(svg?.classList.value).toContain('size-[var(--agaric-font-size,1rem)]')
     expect(svg?.classList.value).toContain('shrink-0')
     expect(svg?.classList.value).toContain('text-muted-foreground')

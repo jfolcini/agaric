@@ -76,10 +76,10 @@ vi.mock('@/lib/graph-filters', async (importOriginal) => {
   }
 })
 
-// #1530 / #1818: drive the graph's invalidation signal through the REAL
+// Drive the graph's invalidation signal through the REAL
 // module-level store (`src/lib/block-property-events.ts`) instead of a static
 // mock value. The hook is mocked to a thin `useSyncExternalStore` adapter over
-// that store so a test can (a) bump the key on the mounted instance (#1530) and
+// that store so a test can (a) bump the key on the mounted instance and
 // (b) fire a mutation while GraphView is UNMOUNTED and have the next mount
 // observe it (#1818 — the counter survives unmount because it is module-level).
 // The real store is imported inside the factory because `vi.mock` is hoisted
@@ -97,7 +97,7 @@ vi.mock('@/hooks/useBlockPropertyEvents', async () => {
   }
 })
 
-// #1530: same wiring for the graph-STRUCTURE signal — the one that actually
+// Same wiring for the graph-STRUCTURE signal — the one that actually
 // tracks the graph's axis (page/`[[link]]` create, block insert/delete/move/
 // edit, and applied remote ops). The real module-level store is driven directly
 // by `recordGraphStructureChange` (there is no Tauri listener); the hook is a
@@ -159,7 +159,7 @@ vi.mock('d3-selection', () => ({
     text: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
     call: vi.fn().mockReturnThis(),
-    // #1725 — applyRovingTabindex calls `selection.nodes()`.
+    // applyRovingTabindex calls `selection.nodes()`.
     nodes: vi.fn(() => []),
     append: vi.fn(() => ({
       selectAll: vi.fn().mockReturnThis(),
@@ -177,7 +177,7 @@ vi.mock('d3-selection', () => ({
       datum: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       node: vi.fn().mockReturnValue(null),
-      // #1725 — applyRovingTabindex calls `selection.nodes()`.
+      // applyRovingTabindex calls `selection.nodes()`.
       nodes: vi.fn(() => []),
     })),
     remove: vi.fn().mockReturnThis(),
@@ -240,7 +240,7 @@ class MockWorker {
     this.postMessageCalls.push(data)
 
     // When receiving 'start', immediately respond with 'done' + positions.
-    // #2194: positions ship as a packed Float32Array ([x0,y0,x1,y1,…]) in the
+    // Positions ship as a packed Float32Array ([x0,y0,x1,y1,…]) in the
     // posted node order; the main thread maps index→id from its own ordering.
     if (data.type === 'start') {
       const count = data.nodes.length
@@ -561,7 +561,7 @@ describe('GraphView', () => {
     expect(useTabsStore.getState().navigateToPage).toBe(navigateToPage)
   })
 
-  // #2545: the tag-filter fetch used to fail silently (logger-only), leaving
+  // The tag-filter fetch used to fail silently (logger-only), leaving
   // the dropdown empty with no user feedback. It must now surface a deduped
   // toast like the main graph fetch does.
   it('surfaces a toast when the tag-filter fetch fails (#2545)', async () => {
@@ -583,7 +583,7 @@ describe('GraphView', () => {
     })
   })
 
-  // #5274 — the tag filter offers the ACTIVE space's tags and refetches them on
+  // The tag filter offers the ACTIVE space's tags and refetches them on
   // a space switch: a name used in two spaces is two tags, and the previous
   // space's id would match nothing in the new graph.
   it("offers the new space's tags in the tag filter after a space switch (#5274)", async () => {
@@ -669,7 +669,7 @@ describe('GraphView', () => {
     expect(screen.queryByTestId('graph-view')).not.toBeInTheDocument()
   })
 
-  // #3315 item 4 — the error branch rendered an `EmptyState` with NO `action`,
+  // The error branch rendered an `EmptyState` with NO `action`,
   // and it early-returns above the branch that mounts GraphFilterBar /
   // LocalGraphControl, so a failed load left no on-screen control able to
   // re-trigger the fetch: recovery required an unrelated CRUD op or applied
@@ -938,7 +938,7 @@ describe('GraphView', () => {
       expect(button).toHaveAccessibleName(`${t('graph.zoomReset')} (0)`)
     })
 
-    // #6895: the binding reaches the tooltip too, not only the accessible name.
+    // The binding reaches the tooltip too, not only the accessible name.
     it.each([
       [/Zoom in/, 'graph.zoomIn', '+/='],
       [/Zoom out/, 'graph.zoomOut', '-'],
@@ -1017,7 +1017,7 @@ describe('GraphView', () => {
   // SVG inside the `.graph-view` (relative) ancestor so it fills the full
   // available height regardless of the percentage-height resolution quirk.
   // Class-list regression — do not weaken.
-  // The nodes are `option`s (#5435), so the SVG is their named listbox, not an
+  // The nodes are `option`s, so the SVG is their named listbox, not an
   // opaque `img`.
   it('SVG is the named listbox that owns the nodes', async () => {
     const pagesResponse = {
@@ -1168,7 +1168,7 @@ describe('GraphView', () => {
       dateSpy.mockRestore()
     })
 
-    // #1530: a graph-STRUCTURE mutation — a page/`[[link]]` create, or any
+    // A graph-STRUCTURE mutation — a page/`[[link]]` create, or any
     // block insert/delete/move/edit routed through `page-blocks.ts` — bumps the
     // module-level structure counter (`recordGraphStructureChange`). The graph
     // must refetch (stale-while-revalidate) even though the cache is still fresh
@@ -1240,7 +1240,7 @@ describe('GraphView', () => {
       })
     })
 
-    // #1530: a graph-structure mutation that fires while GraphView is UNMOUNTED
+    // A graph-structure mutation that fires while GraphView is UNMOUNTED
     // must cause the next mount-within-TTL to refetch instead of serving the
     // stale module-level cache entry. This is the structure-axis analogue of the
     // #1818 property-axis unmount test below — the counter is module-level, so it
@@ -1295,7 +1295,7 @@ describe('GraphView', () => {
       })
     })
 
-    // #1530: the property signal is kept as a BACKSTOP — folded into the same
+    // The property signal is kept as a BACKSTOP — folded into the same
     // combined invalidation key — so a block-property command also invalidates
     // the graph cache. (A property may render as a graph-visible attribute; the
     // structure counter is the primary axis, but property changes legitimately
@@ -1342,7 +1342,7 @@ describe('GraphView', () => {
       })
     })
 
-    // #1818: a page/[[link]] created while GraphView is UNMOUNTED must cause the
+    // A page/[[link]] created while GraphView is UNMOUNTED must cause the
     // next mount-within-TTL to refetch instead of serving the stale module-level
     // cache entry. The pre-fix bug: `invalidationKey` was a per-instance
     // `useState(0)` that RESET on every mount, so a mutation that fired during
@@ -2208,9 +2208,9 @@ describe('GraphView', () => {
 // node/edge arrays for the whole session. It is now a small LRU.
 describe('graph cache LRU (#758 item 4)', () => {
   function makeEntry(timestamp: number) {
-    // #1818: entries now also carry the invalidation counter they were fetched
+    // Entries now also carry the invalidation counter they were fetched
     // at; the LRU tests don't exercise invalidation, so a fixed 0 is fine.
-    // #2298: entries also carry the count-then-cap edge stats.
+    // Entries also carry the count-then-cap edge stats.
     return {
       nodes: [],
       edges: [],

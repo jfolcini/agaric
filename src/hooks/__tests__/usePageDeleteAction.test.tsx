@@ -172,7 +172,7 @@ describe('usePageDeleteAction', () => {
     })
   })
 
-  // #5246 — a chip to a page nested under the deleted one renders deleted too,
+  // A chip to a page nested under the deleted one renders deleted too,
   // and goes live again with the Undo that cascade-restores it.
   it('marks the cascaded nested pages deleted, and Undo brings them back', async () => {
     stubInvoke({
@@ -278,7 +278,7 @@ describe('usePageDeleteAction', () => {
     })
   })
 
-  // #6051 — the Undo is refused when a live page of the space has taken the
+  // The Undo is refused when a live page of the space has taken the
   // title since the delete; the toast names the title instead of a bare failure.
   it('an Undo refused for a taken title says which title', async () => {
     const message = "a page titled 'Taken' already exists in this space"
@@ -372,7 +372,7 @@ describe('usePageDeleteAction', () => {
     })
   })
 
-  // #4007 — the `[[` picker's page-name cache (`pagesListRef` in
+  // The `[[` picker's page-name cache (`pagesListRef` in
   // `useBlockResolve`) is a React ref, not a store, so this flow can only
   // reach it through the name-change bus. Without this emission the picker
   // keeps offering a deleted page until the delete's change-feed event. The
@@ -405,7 +405,7 @@ describe('usePageDeleteAction', () => {
     }
   })
 
-  // #4963 — the delete half bumps the graph-structure counter inside
+  // The delete half bumps the graph-structure counter inside
   // `notifyPagesRemoved`, so only the Undo needs its own publisher. Without
   // it the graph and the reference panels go on hiding the page the user
   // just brought back, until their 5-minute TTL.
@@ -436,7 +436,7 @@ describe('usePageDeleteAction', () => {
     await waitFor(() => expect(getGraphStructureKey()).toBe(1))
   })
 
-  // #5243 — hovering the Pages row parks the page's subtree; the delete's
+  // Hovering the Pages row parks the page's subtree; the delete's
   // change-feed event lands only after the cache rebuild, so a recents click
   // in between opened the trashed page from that pre-delete snapshot.
   it('expires a subtree prefetched before the delete', async () => {
@@ -463,7 +463,7 @@ describe('usePageDeleteAction', () => {
   })
 })
 
-// #4523 — the single-page delete's cascade walks `parent_id` with NO
+// The single-page delete's cascade walks `parent_id` with NO
 // page-boundary stop (`collect_subtree_ids_unbounded` filters on `deleted_at`
 // and depth, never on `block_type`), so deleting one page also tombstones its
 // nested PAGE children. Until now `delete_block` replied with no cohort, so
@@ -528,7 +528,7 @@ describe('single delete — cascaded nested pages (#4523)', () => {
   //     wasted synchronous work.
   //   * the seed scoped to anything but the origin space → `spaceId` mismatch.
   //
-  // #4558 — the two cascaded ids are published SPACE-LESSLY (`spaceId: null`)
+  // The two cascaded ids are published SPACE-LESSLY (`spaceId: null`)
   // while the seed keeps `SPACE_A`.
   it('evicts the nested pages the cascade swept, and nothing else', async () => {
     // The user deleted PAGE_ROOT. The cascade also tombstoned its two page
@@ -556,7 +556,7 @@ describe('single delete — cascaded nested pages (#4523)', () => {
   // a replacement: swapping the union for `new Set(affected_page_ids)` would
   // leave the seed in the picker whenever the cohort does not name it. The
   // page cohort never names a tag, which is what the header's delete on a
-  // tag's own page sends (#5287).
+  // tag's own page sends.
   it('still evicts the requested id when the cohort does not name it', async () => {
     stubInvoke({ delete_block: () => deleteReply('TAG_1', []) })
     const { changes, unsubscribe } = recordChanges()
@@ -619,7 +619,7 @@ describe('single delete — cascaded nested pages (#4523)', () => {
   // survives" can never fail on its own. Over-eviction is pinned by the
   // event-count test at the top of this describe, which reddens on
   // `[{kind:'invalidated'}]`. Keep both.
-  // #4558 — the cascaded child in ANOTHER SPACE.
+  // The cascaded child in ANOTHER SPACE.
   it("a cascaded child in another space is evicted from THAT space's [[ cache", async () => {
     function pageRow(id: string, content: string) {
       return {

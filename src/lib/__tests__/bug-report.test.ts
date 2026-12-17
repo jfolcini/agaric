@@ -12,7 +12,7 @@ import {
   truncateDeviceId,
 } from '@/lib/bug-report'
 
-// #609: UUID-shaped, like the real per-device identifier — the issue body
+// UUID-shaped, like the real per-device identifier — the issue body
 // must never embed it in full (the same value is scrubbed to
 // [REDACTED_DEVICE_ID] in the ZIP export; cleartext in a public issue
 // would be inconsistent).
@@ -171,7 +171,7 @@ describe('formatReportFields', () => {
     expect(fields.notes).not.toContain('Diagnostic ZIP')
   })
 
-  // #609: the full device ID must never reach a public issue — only the
+  // The full device ID must never reach a public issue — only the
   // truncated prefix, surfaced in the notes field.
   it('never embeds the full device ID (#609)', () => {
     const fields = formatReportFields({
@@ -264,7 +264,7 @@ describe('formatReportBody', () => {
     expect(body).not.toContain('```')
   })
 
-  // #609: the full device ID is a stable identifier the redaction pipeline
+  // The full device ID is a stable identifier the redaction pipeline
   // scrubs from the ZIP export — it must never appear in cleartext in the
   // prefilled public GitHub issue body.
   it('never embeds the full device ID in the body (#609)', () => {
@@ -278,7 +278,7 @@ describe('formatReportBody', () => {
 })
 
 // --------------------------------------------------------------------------
-// truncateDeviceId (#609)
+// truncateDeviceId
 // --------------------------------------------------------------------------
 
 describe('truncateDeviceId', () => {
@@ -297,7 +297,7 @@ describe('truncateDeviceId', () => {
 })
 
 // --------------------------------------------------------------------------
-// formatRetryQueue (#4854)
+// formatRetryQueue
 // --------------------------------------------------------------------------
 
 describe('formatRetryQueue', () => {
@@ -343,7 +343,7 @@ describe('formatRetryQueue', () => {
 })
 
 // --------------------------------------------------------------------------
-// formatIntegrityReport (#4886)
+// formatIntegrityReport
 // --------------------------------------------------------------------------
 
 const CLEAN_REPORT: ReconciliationReport = {
@@ -396,7 +396,7 @@ describe('formatIntegrityReport', () => {
 })
 
 // --------------------------------------------------------------------------
-// #4886 — the integrity section reaches both the copied body and the FILED
+// The integrity section reaches both the copied body and the FILED
 // issue, and is absent when the user never turned the check on.
 // --------------------------------------------------------------------------
 
@@ -470,7 +470,7 @@ describe('the integrity section in a bug report', () => {
   })
 })
 
-// #6488 — the copy names each group and each table in plain words, and keeps
+// The copy names each group and each table in plain words, and keeps
 // the on-screen samples out: they quote the user's text and the issue is public.
 describe('formatIntegrityReport groups (#6488)', () => {
   const report: ReconciliationReport = {

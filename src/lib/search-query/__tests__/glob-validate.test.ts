@@ -245,7 +245,7 @@ describe('globToRegExp', () => {
     expect(re.test('x')).toBe(false)
   })
 
-  // #3142 — the leading `^` must be *consumed* as the negation marker, not
+  // The leading `^` must be *consumed* as the negation marker, not
   // merely left in place to double as JS's own negation character. The two are
   // byte-identical for `[^abc]`, but they diverge the moment the very next
   // character is `]`: only a consumed `^` lets the `]` be recognised as the

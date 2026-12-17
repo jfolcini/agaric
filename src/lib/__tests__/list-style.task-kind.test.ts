@@ -1,5 +1,5 @@
 /**
- * A task is a third list kind (#5691 D3): what a task shows, and the list
+ * A task is a third list kind: what a task shows, and the list
  * styles cleared when blocks are made tasks.
  */
 

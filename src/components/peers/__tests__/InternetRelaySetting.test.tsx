@@ -1,5 +1,5 @@
 /**
- * Tests for InternetRelaySetting (#4549).
+ * Tests for InternetRelaySetting.
  *
  * The backend is a mocked `commands` pair over an in-memory settings store,
  * so every assertion is on what the store HOLDS after an interaction, never

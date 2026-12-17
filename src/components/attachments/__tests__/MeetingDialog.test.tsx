@@ -1,6 +1,6 @@
 /**
- * MeetingDialog (#5364): the `/meeting` dialog against the tauri mock. The mock
- * leaves `add_meeting` and `revert_ops` to the real backend (#6529), where
+ * MeetingDialog: the `/meeting` dialog against the tauri mock. The mock
+ * leaves `add_meeting` and `revert_ops` to the real backend, where
  * `meeting_add.json` and `e2e/meeting-attachments.spec.ts` pin the meeting, so
  * here a fake answers both and the cases assert what the dialog sends and how
  * it takes the answer.

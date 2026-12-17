@@ -1,5 +1,5 @@
 /**
- * HistoryView scoped to one page (#6535): the page menu writes the navigation
+ * HistoryView scoped to one page: the page menu writes the navigation
  * store's `pendingHistoryPage` handoff before switching to History, and the
  * view lists and restores that page only until the user asks for all pages.
  */

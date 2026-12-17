@@ -1,5 +1,5 @@
 /**
- * Tests for `useBootStore` (#2921).
+ * Tests for `useBootStore`.
  *
  * Before this fix, `boot()` unconditionally set `state: 'ready'` once
  * `refreshAvailableSpaces()` settled — even when it hard-failed (no usable
@@ -46,7 +46,7 @@ vi.mock('@/stores/space', () => ({
       refreshAvailableSpaces: mockRefreshAvailableSpaces,
       lastRefreshOutcome: mockOutcome,
     }),
-    // #5438 — `boot.ts` imports the journal and navigation stores, whose
+    // `boot.ts` imports the journal and navigation stores, whose
     // per-space slices subscribe to the space store at module load.
     subscribe: () => () => {},
   },

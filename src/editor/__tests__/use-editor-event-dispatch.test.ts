@@ -1,5 +1,5 @@
 /**
- * #2244 — direct unit tests for `useEditorEventDispatch` (#1019), the
+ * Direct unit tests for `useEditorEventDispatch`, the
  * late-bound editor-event handler registry BlockTree wires its editor hooks
  * through. Previously this coordination hazard was only exercised transitively
  * via BlockTree; these tests pin its contract directly:
@@ -44,7 +44,7 @@ describe('useEditorEventDispatch', () => {
     // flushRef mirrors the flush thunk (used by useBlockNavigateToLink).
     expect(result.current.flushRef.current()).toBe('flushed')
 
-    // #4552 — the `listStyle` event (ListStyleInputRule → useListStyleSyntax).
+    // The `listStyle` event (ListStyleInputRule → useListStyleSyntax).
     result.current.thunks.listStyle('ordered')
     expect(listStyle).toHaveBeenCalledWith('ordered')
   })

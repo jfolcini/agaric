@@ -1,5 +1,5 @@
 /**
- * Cross-store invariant suite (#2465).
+ * Cross-store invariant suite.
  *
  * `docs/architecture/frontend.md` and `docs/architecture/editor-and-content.md`
  * state two of the store layer's load-bearing rules only as prose:
@@ -17,7 +17,7 @@
  * `useTabsStore` singletons (no store mocking — per `src/stores/__tests__/
  * AGENTS.md` "Global stores" convention) through every action that can touch
  * focus or selection and asserts the invariant holds after each one. Their
- * one IPC call is `navigateToPage`'s page-open stamp (#5371), stubbed below.
+ * one IPC call is `navigateToPage`'s page-open stamp, stubbed below.
  *
  * `blocks.test.ts` already covers each action's own behavior in isolation;
  * this suite is deliberately invariant-shaped — it asserts the CONTRACT
@@ -35,7 +35,7 @@ import { useNavigationStore } from '@/stores/navigation'
 import { useTabsStore } from '@/stores/tabs'
 
 /**
- * #3642 — the store's selection primitives are brand-gated (`@/lib/zoom-scope`):
+ * The store's selection primitives are brand-gated (`@/lib/zoom-scope`):
  * `rangeSelect`/`extendSelection` take the mounted projection's ids,
  * `selectAll` takes Ctrl/Cmd+A's separate page-wide scope. These tests supply
  * plain fixtures rather than running the real `useBlockZoom` /
@@ -59,7 +59,7 @@ function assertModesExclusive(): void {
   }
 }
 
-// Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+// Opening a page stamps it for the Pages view's "Last opened" sort.
 beforeEach(() => {
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
 })

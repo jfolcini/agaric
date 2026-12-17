@@ -1,6 +1,6 @@
 /**
  * Tests for useUnlinkedReferences — the TanStack `useInfiniteQuery`-backed
- * grouped *unlinked*-reference read hook (#2597, surface 2).
+ * grouped *unlinked*-reference read hook (surface 2).
  *
  * Validates parity with the old `UnlinkedReferences.fetchGroups` state machine:
  *  - happy path (first page: groups, totalCount, truncated, has_more)
@@ -26,7 +26,7 @@ import {
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { queryClient } from '@/lib/query-client'
 
-// #3332 — the shared strict `invoke` mock from `src/test-setup.ts` stays in
+// The shared strict `invoke` mock from `src/test-setup.ts` stays in
 // place (no per-file module mock), so an IPC this file does not model fails the
 // test by name instead of resolving `undefined` into a phantom success.
 const mockedInvoke = vi.mocked(invoke)
@@ -104,7 +104,7 @@ describe('useUnlinkedReferences', () => {
 
   // The counter must not move `countIdentity`: a bump invalidates the query but
   // the header keeps the count it knows until the new answer lands, else every
-  // typing burst on the page flashes "No unlinked references" (#3733/#3735).
+  // typing burst on the page flashes "No unlinked references".
   it('keeps the carried count while a structure-triggered refetch is in flight', async () => {
     const resp = {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
@@ -252,7 +252,7 @@ describe('useUnlinkedReferences', () => {
     expect(result.current.groups.map((g) => g.page_id)).toEqual(['P1', 'P2', 'P3'])
     const mergedP1 = result.current.groups.find((g) => g.page_id === 'P1')
     expect(mergedP1?.blocks.map((b) => b.id)).toEqual(['B1', 'B3'])
-    // The prior-render P1 object was not mutated (#1529).
+    // The prior-render P1 object was not mutated.
     expect(priorP1?.blocks).toBe(priorP1Blocks)
     expect(priorP1?.blocks).toHaveLength(1)
     expect(mergedP1).not.toBe(priorP1)
@@ -339,7 +339,7 @@ describe('useUnlinkedReferences', () => {
     expect(result.current.truncated).toBe(false)
   })
 
-  // #3316 item 1 — the hook used to read `total_count` only and drop
+  // The hook used to read `total_count` only and drop
   // `filtered_count`, so the component had no post-filter number to render and
   // passed `filteredCount={totalCount}`: "Showing 40 of 40" above 4 rows.
   it('#3316 item 1: surfaces the backend filtered_count separately from totalCount', async () => {
@@ -366,7 +366,7 @@ describe('useUnlinkedReferences', () => {
     expect(result.current.filteredCount).toBe(4)
   })
 
-  // #3316 item 2 — `UnlinkedReferences` is mounted for every page and starts
+  // `UnlinkedReferences` is mounted for every page and starts
   // collapsed, so the full 20-group page (up to 20 x MAX_BLOCKS_PER_GROUP block
   // rows, fetched + JSON-serialised over IPC) was paid for on every page open
   // for a list nobody had opened. #5422 — a collapsed panel with no filters
@@ -429,7 +429,7 @@ describe('useUnlinkedReferences', () => {
     expect(callsOf('count_unlinked_references')).toHaveLength(1)
   })
 
-  // #3316 item 2 — a filtered panel's header shows the POST-filter count, which
+  // A filtered panel's header shows the POST-filter count, which
   // only the list path computes, so a collapsed panel with filters still asks
   // for one group rather than the count.
   it('#3316 item 2: a collapsed panel with filters requests one group, not the count', async () => {
@@ -657,7 +657,7 @@ describe('useUnlinkedReferences', () => {
   })
 })
 
-// #5415 — the unlinked-reference query carries the active space; with none
+// The unlinked-reference query carries the active space; with none
 // known it resolves to an empty page without dispatching.
 describe('useUnlinkedReferences — no active space', () => {
   it('resolves empty without an IPC', async () => {

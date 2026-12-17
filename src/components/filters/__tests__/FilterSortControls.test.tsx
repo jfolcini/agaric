@@ -77,7 +77,7 @@ const directionButton = (dir: 'ascending' | 'descending') =>
 beforeEach(() => {
   vi.clearAllMocks()
   queryClient.clear()
-  // The property fields are the active space's definitions (#5841).
+  // The property fields are the active space's definitions.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   stubDefs()
 })

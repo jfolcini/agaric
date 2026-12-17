@@ -225,7 +225,7 @@ describe('useListMultiSelect', () => {
     expect(result.current.selected.size).toBe(2)
     expect(result.current.lastClickedId).toBe('b')
 
-    // A filter swap that happens to yield the same row count (#3283).
+    // A filter swap that happens to yield the same row count.
     rerender({
       hookItems: [
         { id: 'w', name: 'Whiskey' },
@@ -365,7 +365,7 @@ describe('useListMultiSelect', () => {
     expect(result.current.lastClickedId).toBe('b')
 
     // 'b' is gone (restored on another device); a batch purge must never carry
-    // it, so the pruned selection is exactly the ids still on screen (#3283).
+    // it, so the pruned selection is exactly the ids still on screen.
     rerender({
       hookItems: [
         { id: 'a', name: 'Alpha' },

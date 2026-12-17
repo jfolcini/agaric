@@ -1,5 +1,5 @@
 /**
- * The highlight colour swatches (#6759), on the roving editor's real schema:
+ * The highlight colour swatches, on the roving editor's real schema:
  * a press colours the selection, and the block saves Obsidian's form.
  */
 

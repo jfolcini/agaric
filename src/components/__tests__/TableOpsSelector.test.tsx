@@ -1,5 +1,5 @@
 /**
- * Tests for TableOpsSelector (#215, #6607) — verifies each insert/delete item
+ * Tests for TableOpsSelector — verifies each insert/delete item
  * runs the matching TipTap table command on the editor and then closes the
  * popover, and that the move and sort items rewrite the caret's table, off
  * where the caret's cell gives them nowhere to go.

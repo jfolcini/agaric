@@ -1,6 +1,6 @@
 /**
- * Tests for AppearanceTab's tooltip-delay (#2851), note-text-size and
- * interface-zoom (#5646) Selects, and the custom CSS stylesheet (#6558).
+ * Tests for AppearanceTab's tooltip-delay, note-text-size and
+ * interface-zoom Selects, and the custom CSS stylesheet.
  *
  * The theme / font-size / motion controls on this tab are already covered
  * end-to-end via `SettingsView.test.tsx`; this file focuses on the rest plus

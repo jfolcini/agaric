@@ -62,7 +62,7 @@ vi.mock('d3-selection', () => ({
     text: vi.fn().mockReturnThis(),
     on: vi.fn().mockReturnThis(),
     call: vi.fn().mockReturnThis(),
-    // #1725 — applyRovingTabindex calls `selection.nodes()`.
+    // applyRovingTabindex calls `selection.nodes()`.
     nodes: vi.fn(() => []),
     append: vi.fn(() => ({
       selectAll: vi.fn().mockReturnThis(),
@@ -85,7 +85,7 @@ vi.mock('d3-selection', () => ({
       datum: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       node: vi.fn().mockReturnValue(null),
-      // #1725 — applyRovingTabindex calls `selection.nodes()`; return a couple
+      // applyRovingTabindex calls `selection.nodes()`; return a couple
       // of fake <g> stand-ins so the roving `.attr('tabindex', fn)` runs.
       nodes: vi.fn(() => [
         { getAttribute: () => null, focus: () => {} },
@@ -440,7 +440,7 @@ describe('useGraphSimulation', () => {
 
     observer.fire()
 
-    // #747: resize must NOT re-post `start` (which strips positions and
+    // Resize must NOT re-post `start` (which strips positions and
     // re-scatters the sim); it posts a `resize` that swaps the centering
     // forces in place, preserving node positions.
     const finalStartCalls = worker.postMessageCalls.filter(
@@ -553,7 +553,7 @@ describe('useGraphSimulation', () => {
       expect(vi.mocked(zoom).mock.calls.length).toBe(zoomCallsAfterMount)
     })
 
-    // #2194: a filter toggle between two NON-empty sets must post an in-place
+    // A filter toggle between two NON-empty sets must post an in-place
     // `update` on the SAME live worker instead of terminating it + spawning a
     // fresh one (which stripped positions → full re-scatter + re-converge).
     it('posts an `update` on the live worker (no terminate + respawn) when nodes change', () => {
@@ -952,9 +952,9 @@ describe('useGraphSimulation', () => {
       )
       const nodeSel = getNodeSelectionMock()
       expect(nodeSel.attr).toHaveBeenCalledWith('role', 'option')
-      // #1725 — explicit accessible name per node (not only the child <title>).
+      // Explicit accessible name per node (not only the child <title>).
       expect(nodeSel.attr).toHaveBeenCalledWith('aria-label', expect.any(Function))
-      // #1725 — tabindex is now set via the roving helper as a value FUNCTION
+      // Tabindex is now set via the roving helper as a value FUNCTION
       // (one node "0", the rest "-1"), never the literal "0" on every node.
       expect(nodeSel.attr).toHaveBeenCalledWith('tabindex', expect.any(Function))
       expect(nodeSel.attr).not.toHaveBeenCalledWith('tabindex', '0')

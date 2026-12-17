@@ -1,5 +1,5 @@
 /**
- * The palette's *Read aloud* commands (#5745): Read page aloud where *Read aloud* can speak, and
+ * The palette's *Read aloud* commands: Read page aloud where *Read aloud* can speak, and
  * Stop reading only while it reads.
  */
 

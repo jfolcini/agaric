@@ -1,5 +1,5 @@
 /**
- * #4159 item 3 — `list_unlinked_references` resolved the search title from ANY
+ * `list_unlinked_references` resolved the search title from ANY
  * block. `eval_unlinked_references` guards the lookup with `block_type = 'page'
  * AND deleted_at IS NULL` (`src-tauri/agaric-store/src/backlink/grouped.rs`) so a
  * conflict-copy page id never drives the search — while leaving the ALIAS half

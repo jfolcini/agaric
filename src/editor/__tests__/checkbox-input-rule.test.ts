@@ -404,7 +404,7 @@ describe('CheckboxInputRule real-editor integration', () => {
   })
 })
 
-// #1494 — when BulletList is registered, its `- ` rule fires on the space
+// When BulletList is registered, its `- ` rule fires on the space
 // after the dash and wraps the line in a bulletList before `- [ ] ` can
 // match. These tests drive the realistic char-by-char typed path (each
 // character a separate input) with BulletList + ListItem present, asserting

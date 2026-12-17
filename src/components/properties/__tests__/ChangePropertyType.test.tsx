@@ -1,5 +1,5 @@
 /**
- * #5841 S3 — changing a property's type from Settings › Properties, against
+ * Changing a property's type from Settings › Properties, against
  * the mock backend: offered on user definitions only, the dialog previews what
  * converts and what doesn't fit and lists the blocks of each, the change
  * acknowledges those counts, a stale acknowledgement previews again, the
@@ -132,7 +132,7 @@ describe('ChangePropertyType', () => {
     ).not.toBeInTheDocument()
   })
 
-  // #6758 — a datetime to date keeps its local day; the preview shows the time it drops.
+  // A datetime to date keeps its local day; the preview shows the time it drops.
   it('previews a datetime to date as its local value and the day it becomes', async () => {
     vi.stubEnv('TZ', 'Europe/Berlin')
     try {
@@ -353,7 +353,7 @@ describe('ChangePropertyType', () => {
     })
   })
 
-  // #6741 D2/D5 — to and from a list. The mock's type change is Lane R's; these
+  // To and from a list. The mock's type change is Lane R's; these
   // pin what the dialog sends, and the backend's answer is canned.
   describe('to and from a list (#6741)', () => {
     const COUNTS: PropertyTypeChangeCounts = { converted: 2, unfit: 0 }

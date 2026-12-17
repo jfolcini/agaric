@@ -69,7 +69,7 @@ function renderOpen(ui: React.ReactElement) {
 beforeEach(() => {
   vi.clearAllMocks()
   __resetCalendarPageDatesForTests()
-  // #5415 — both reads carry the active space, so seed one; the no-space arm
+  // Both reads carry the active space, so seed one; the no-space arm
   // below clears it.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1', availableSpaces: [], isReady: true })
   stubInvoke()
@@ -180,7 +180,7 @@ describe('JournalCalendarDropdown', () => {
   })
 
   it('does NOT claim aria-modal (it is a non-trapping anchored dropdown)', () => {
-    // CR-A11Y (#151): aria-modal="true" would lie to assistive tech, as the
+    // CR-A11Y: aria-modal="true" would lie to assistive tech, as the
     // popover does not trap focus.
     renderOpen(<JournalCalendarDropdown {...defaultProps} />)
     expect(screen.getByRole('dialog', { name: /date picker/i })).not.toHaveAttribute('aria-modal')
@@ -191,7 +191,7 @@ describe('JournalCalendarDropdown', () => {
     expect(screen.getByTestId('mock-calendar')).toBeInTheDocument()
   })
 
-  // #5415 — no active space: no count is requested.
+  // No active space: no count is requested.
   it('fetches nothing while there is no active space', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
     renderOpen(<JournalCalendarDropdown {...defaultProps} />)
@@ -238,7 +238,7 @@ describe('JournalCalendarDropdown', () => {
     expect(screen.getByTestId('mock-calendar').className).not.toContain('opacity-70')
   })
 
-  // #3340 — `highlightedDays` used to arrive as a prop computed by each caller
+  // `highlightedDays` used to arrive as a prop computed by each caller
   // off `currentDate`, which cannot follow the month the user pages to. The
   // dropdown now derives them itself from the DISPLAYED month's range.
   it('derives highlighted days from the journal-page fetch and passes them as modifiers', async () => {

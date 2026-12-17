@@ -153,7 +153,7 @@ describe('PairingQrDisplay', () => {
     expect(srOnly?.textContent).toContain('Session expires in 30 seconds')
   })
 
-  // #758 item 6: the SR-only countdown is routed through t() with i18next
+  // The SR-only countdown is routed through t() with i18next
   // plural keys instead of hardcoded English + manual pluralization.
   it('SR-only countdown text comes from the i18n catalog with plural handling (#758 item 6)', () => {
     const { container, rerender } = render(
@@ -227,7 +227,7 @@ describe('PairingQrDisplay', () => {
       })
     })
 
-    // #7414: what a joiner with no camera pastes instead of scanning.
+    // What a joiner with no camera pastes instead of scanning.
     it('copies the pairing code the QR encodes', async () => {
       const user = userEvent.setup()
       render(<PairingQrDisplay {...defaultProps} />)
@@ -273,7 +273,7 @@ describe('PairingQrDisplay', () => {
   })
 
   it('keeps the visual countdown paragraph aria-hidden', () => {
-    // #3463 (review): the countdown-pause-while-typing feature (#294) was
+    // #3463 (review): the countdown-pause-while-typing feature was
     // removed as dead code — it was only reachable when the countdown
     // (host-only) and the passphrase inputs (joiner-only) could render on
     // the same screen, which the implicit-role split makes impossible. The

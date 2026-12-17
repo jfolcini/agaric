@@ -1,5 +1,5 @@
 /**
- * Tests for TrashRowItem memoization (#1623).
+ * Tests for TrashRowItem memoization.
  *
  * TrashRowItem used to be a plain (non-memoized) export function that called
  * `renderRichContent` → `parse` inline on every render. A selection / focus

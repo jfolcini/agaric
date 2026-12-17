@@ -107,7 +107,7 @@ describe('applyRevertForOp', () => {
     applyRevertForOp(op, blocks)
 
     expect(b['parent_id']).toBe('PARENT_OLD')
-    // #958 — dense 1-based rank, not the raw old_position.
+    // Dense 1-based rank, not the raw old_position.
     expect(b['position']).toBe(1)
     // content untouched
     expect(b['content']).toBe('hello')
@@ -125,12 +125,12 @@ describe('applyRevertForOp', () => {
     applyRevertForOp(op, blocks)
 
     expect(b['parent_id']).toBeNull()
-    // #958 — lone root child collapses to dense rank 1.
+    // Lone root child collapses to dense rank 1.
     expect(b['position']).toBe(1)
   })
 
   // ---------------------------------------------------------------------------
-  // #958 — reverting a reorder must restore the ORDER, not just write a raw
+  // Reverting a reorder must restore the ORDER, not just write a raw
   // position that collides with the sibling now in the old slot. Without the
   // renumber, both blocks share a position and the load order (position ASC,
   // id ASC) breaks → order fails to revert in place.
@@ -215,7 +215,7 @@ describe('applyRevertForOp', () => {
     expect(blocks.size).toBe(1)
   })
 
-  // #7388 — a block with no row was purged, and the backend refuses its ops.
+  // A block with no row was purged, and the backend refuses its ops.
   it('refuses as non_reversible when the target block is missing from the map', () => {
     const op = makeOp('edit_block', { block_id: 'MISSING', from_text: 'old' })
 
@@ -321,7 +321,7 @@ describe('applyRevertForOp', () => {
     expect(properties.get('BLK_PR1')?.get('effort')?.['value_num']).toBe(3)
   })
 
-  // #5057 — `space` is the one column-backed key riding the generic
+  // `space` is the one column-backed key riding the generic
   // `set_property` op: its revert restores `space_id` and writes no row.
   it('reverts set_property(space) by clearing the space_id column', () => {
     const b = makeBlockRow('BLK_SP1', { space_id: 'SPACE_NEW' })

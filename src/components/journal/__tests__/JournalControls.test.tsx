@@ -146,7 +146,7 @@ describe('JournalControls', () => {
     )
   })
 
-  // #6895: the binding is IconButton's `shortcut`, after the name in the tooltip.
+  // The binding is IconButton's `shortcut`, after the name in the tooltip.
   it.each([
     [/previous day/i, 'Previous day', 'Alt+←'],
     [/next day/i, 'Next day', 'Alt+→'],
@@ -174,7 +174,7 @@ describe('JournalControls', () => {
 
     await user.click(screen.getByRole('button', { name: /open calendar picker/i }))
 
-    // The dropdown is lazy (#5441): it mounts once its chunk resolves.
+    // The dropdown is lazy: it mounts once its chunk resolves.
     expect(await screen.findByRole('dialog', { name: /date picker/i })).toBeInTheDocument()
   })
 
@@ -193,7 +193,7 @@ describe('JournalControls', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
   })
 
-  // #3340 — the calendar-highlight fetch moved OUT of this component and into
+  // The calendar-highlight fetch moved OUT of this component and into
   // `JournalCalendarDropdown`, so it runs once when the dropdown opens rather
   // than on mount of the controls.
   it('fetches the page list once when the calendar dropdown opens', async () => {
@@ -214,9 +214,9 @@ describe('JournalControls', () => {
     expect(fetchCalls).toHaveLength(1)
   })
 
-  // #3626 — closing the dropdown UNMOUNTS it (both call sites render it as
+  // Closing the dropdown UNMOUNTS it (both call sites render it as
   // `{calendarOpen && <JournalCalendarDropdown …>}`), which is what keeps its
-  // `displayedMonth` state honest across opens (#3340). The dedupe used to be
+  // `displayedMonth` state honest across opens. The dedupe used to be
   // in-flight only, so that unmount/remount cycle cost a fresh IPC on every
   // reopen. Pin the COUNT: a fix that re-fetched but rendered identical dots
   // would be invisible here otherwise.
@@ -253,7 +253,7 @@ describe('JournalControls', () => {
 
     render(<JournalControls />)
     // Open the dropdown — without this the assertion would be vacuous now
-    // that nothing fetches the page list before it mounts (#3340).
+    // that nothing fetches the page list before it mounts.
     await user.click(screen.getByRole('button', { name: /calendar/i }))
     await screen.findByTestId('mock-calendar')
 
@@ -407,7 +407,7 @@ describe('JournalControls', () => {
     })
   })
 
-  // #2261: roving keyboard navigation across the role="tablist" mode switcher.
+  // Roving keyboard navigation across the role="tablist" mode switcher.
   // WAI-ARIA tabs with MANUAL activation (APG): arrow keys / Home / End move
   // DOM focus ONLY (no mode change → no eager view mount / IPC), and
   // Enter/Space activates the focused tab. Tabs are ordered daily, weekly,

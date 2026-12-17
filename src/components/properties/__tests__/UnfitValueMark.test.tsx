@@ -1,5 +1,5 @@
 /**
- * #6206 — the mark on a value that doesn't fit its key: a button that opens
+ * The mark on a value that doesn't fit its key: a button that opens
  * Settings › Properties on the key's values that don't fit.
  */
 

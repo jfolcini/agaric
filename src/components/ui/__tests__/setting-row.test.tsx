@@ -1,5 +1,5 @@
 /**
- * Tests SettingRow (#5345): the label names the control, the description
+ * Tests SettingRow: the label names the control, the description
  * describes it, and the row still lays out without a control id.
  */
 

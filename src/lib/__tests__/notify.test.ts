@@ -35,7 +35,7 @@ describe('notify.retry', () => {
     expect(msg).toBe('Sync failed')
     expect(opts?.['id']).toBe('retry')
     const action = opts?.['action'] as { label?: string; onClick?: () => void } | undefined
-    // #759: the fallback label routes through the i18n catalog, not a
+    // The fallback label routes through the i18n catalog, not a
     // hardcoded English literal.
     expect(action?.label).toBe(t('action.retry'))
 
@@ -116,7 +116,7 @@ describe('notify dedup (id forwarding)', () => {
   })
 })
 
-// #1987: the notify chokepoint runs structured Error / IPC AppError values
+// The notify chokepoint runs structured Error / IPC AppError values
 // through the debug-aware formatter, so every error toast honours the
 // debug-mode toggle without per-call-site changes. Plain strings are
 // untouched (covered above).
@@ -142,7 +142,7 @@ describe('notify.error debug-mode formatting (#1987)', () => {
   })
 
   it('keeps the (err: <id>) correlation code visible even with debug off', () => {
-    // #2045: sanitized infra failures arrive with wire `kind:"internal"`; the
+    // Sanitized infra failures arrive with wire `kind:"internal"`; the
     // translated sentence keeps the `(err: <id>)` correlation code.
     notify.error({
       kind: 'internal',
@@ -153,7 +153,7 @@ describe('notify.error debug-mode formatting (#1987)', () => {
   })
 })
 
-// #7341 — `notify.error` takes the error or translated copy, never a message
+// `notify.error` takes the error or translated copy, never a message
 // string. The bridge's uncoded validation message keeps the `Validation error: `
 // prefix the mock leaves out; through the formatter both lanes read the same.
 describe('notify.error takes the error, not its message (#7341)', () => {

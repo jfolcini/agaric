@@ -1,5 +1,5 @@
 /**
- * EditModeSwitch (#5691): a page's Blocks | Page switch, and Page disabled
+ * EditModeSwitch: a page's Blocks | Page switch, and Page disabled
  * with an ⓘ giving its reason where page mode cannot show the page.
  */
 

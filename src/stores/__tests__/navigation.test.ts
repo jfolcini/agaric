@@ -19,7 +19,7 @@ import {
 /** Helper to reset the store to a clean initial state. */
 function resetStore() {
   resetTabIdCounter()
-  // Phase 3 — clear the per-space slices alongside the flat fields
+  // clear the per-space slices alongside the flat fields
   // so tab data from a prior test doesn't leak in via the selector fall-
   // Back path. `currentViewBySpace` is now persisted alongside
   // `currentView`; reset both so view state from a prior test doesn't
@@ -46,7 +46,7 @@ function resetStore() {
   useRecentPagesStore.setState({ recentPages: [], recentPagesBySpace: {} })
 }
 
-// Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+// Opening a page stamps it for the Pages view's "Last opened" sort.
 beforeEach(() => {
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
 })
@@ -686,7 +686,7 @@ describe('useNavigationStore', () => {
       expect(useTabsStore.getState().tabs[0]?.label).toBe('New Title')
     })
 
-    // #3322 — the rename is addressed BY PAGE ID, not by stack position. The
+    // The rename is addressed BY PAGE ID, not by stack position. The
     // former `replacePage` overwrote `pageStack[len-1]` of the active tab
     // unconditionally, so a rename fired while another page sat on top (the
     // undo/redo refresh addresses a pageId, not the top slot) rewrote that
@@ -703,7 +703,7 @@ describe('useNavigationStore', () => {
       expect(selectPageStack(useTabsStore.getState())).toEqual([{ pageId: 'OLD_ID', title: 'Old' }])
     })
 
-    // #3322 — a page can be open in more than one tab, and deeper than the top
+    // A page can be open in more than one tab, and deeper than the top
     // of a back-stack. Every entry naming it must pick up the new title.
     it('retitles the page in every tab and at every stack depth', () => {
       useNavigationStore.setState({ currentView: 'page-editor' })
@@ -1365,7 +1365,7 @@ describe('useNavigationStore', () => {
   // integration: multi-step navigation flows
   // ---------------------------------------------------------------------------
   describe('navigation flows', () => {
-    // #4287 — this used to assert `'pages'`, pinning the defect: the stack was
+    // This used to assert `'pages'`, pinning the defect: the stack was
     // opened from JOURNAL (resetStore's default view), yet popping it empty
     // dumped the user on the Pages list. The intermediate pop is unchanged.
     it('navigate → navigate → goBack → goBack returns to the view the stack was opened from', () => {
@@ -1638,7 +1638,7 @@ describe('useNavigationStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // CR-PERSIST (#753) — coercing navigation migrate
+  // CR-PERSIST — coercing navigation migrate
   // ---------------------------------------------------------------------------
   //
   // EVERY persisted blob is coerced field-by-field: version-mismatched
@@ -1759,7 +1759,7 @@ describe('useNavigationStore', () => {
         expect(result.currentViewBySpace).toEqual({ SPACE_A: 'pages' })
       })
 
-      // #5269 — `status` became a Settings tab, so a blob persisted before
+      // `status` became a Settings tab, so a blob persisted before
       // that names a view that no longer exists.
       it('falls back to journal for the retired status view', () => {
         const result = mergeRun({
@@ -1876,7 +1876,7 @@ describe('useNavigationStore', () => {
       recordVisitSpy.mockRestore()
     })
 
-    // #5371 — every completed open also stamps the page for the Pages view's
+    // Every completed open also stamps the page for the Pages view's
     // "Last opened" sort; an aborted one does not.
     it('a completed open stamps the page on both branches, an aborted one does not', () => {
       const stamped = (): unknown[] =>
@@ -2096,7 +2096,7 @@ describe('useNavigationStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // Phase 3 — per-space tab partitioning
+  // per-space tab partitioning
   // ---------------------------------------------------------------------------
   describe(' per-space tabs', () => {
     beforeEach(() => {
@@ -2470,7 +2470,7 @@ describe('useNavigationStore', () => {
       // Switch to fresh space-2.
       useSpaceStore.setState({ currentSpaceId: 'space-2' })
 
-      // A fresh space has no open page, so it lands on its journal (#7040).
+      // A fresh space has no open page, so it lands on its journal.
       expect(useNavigationStore.getState().currentView).toBe('journal')
     })
 

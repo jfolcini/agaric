@@ -1,5 +1,5 @@
 /**
- * Tests for NotificationsTab — the Tasks & reminders tab (#138, reminders
+ * Tests for NotificationsTab — the Tasks & reminders tab (reminders
  * #4554).
  *
  * The backend is a mocked `commands` pair over an in-memory settings store,

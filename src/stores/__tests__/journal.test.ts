@@ -239,7 +239,7 @@ describe('journal persist migrate', () => {
 })
 
 // ---------------------------------------------------------------------------
-// CR-PERSIST (#823) — coercing `merge`. zustand's persist middleware only
+// CR-PERSIST — coercing `merge`. zustand's persist middleware only
 // invokes `migrate` when the stored version DIFFERS from `options.version`.
 // A corrupt blob that still carries the CURRENT `version: 1` (or a
 // non-numeric version) bypasses `migrate` entirely and is handed RAW to the

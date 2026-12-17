@@ -93,7 +93,7 @@ describe('DialogContent viewport cap', () => {
     expect(content?.className).toContain('overflow-hidden')
   })
 
-  // #1010: dialogs sit at the modal radius tier (rounded-xl, 14px) — rounder
+  // Dialogs sit at the modal radius tier (rounded-xl, 14px) — rounder
   // than in-flow cards (rounded-lg) so a modal never reads softer than the
   // card beneath it.
   it('uses the modal radius tier (rounded-xl)', () => {
@@ -147,7 +147,7 @@ describe('DialogContent viewport cap', () => {
 })
 
 // ---------------------------------------------------------------------------
-// DialogBody attribute forwarding (#1028 / #1029)
+// DialogBody attribute forwarding
 // ---------------------------------------------------------------------------
 
 describe('DialogBody attribute forwarding', () => {

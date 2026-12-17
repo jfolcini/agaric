@@ -1,5 +1,5 @@
 /**
- * The icons that the svg-scoped `text-icon` variant class on `el` paints (#5368).
+ * The icons that the svg-scoped `text-icon` variant class on `el` paints.
  *
  * Tailwind does not run under happy-dom, so this turns the arbitrary variant
  * back into the selector Tailwind would emit and lets the DOM's own selector

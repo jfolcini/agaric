@@ -1,6 +1,6 @@
 /**
  * `expandJournalTemplateVariables` — the mock twin of the backend's
- * `expand_journal_template_variables` (#5395). The day-bound forms are pinned
+ * `expand_journal_template_variables`. The day-bound forms are pinned
  * against the backend by `conformance/fixtures/journal_template_day.json`;
  * this covers what that fixture cannot carry, the clock, and the format
  * edges the backend's unit tests pin.

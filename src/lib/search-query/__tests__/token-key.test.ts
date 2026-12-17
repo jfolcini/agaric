@@ -1,5 +1,5 @@
 /**
- * #756 — `tokenKey` must be unique per token within one query.
+ * `tokenKey` must be unique per token within one query.
  *
  * The parser only invalidates duplicate `due:` / `scheduled:` filters;
  * every other kind can legitimately appear twice with the same value

@@ -1,5 +1,5 @@
 /**
- * Tests for DiffDisplay span-parse memoization (#1623).
+ * Tests for DiffDisplay span-parse memoization.
  *
  * Each visible diff span used to call `renderRichContent` → `parse`
  * (recursive-descent markdown parser) inline inside the render's `.map()`.

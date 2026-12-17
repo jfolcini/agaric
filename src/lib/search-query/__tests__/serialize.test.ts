@@ -40,23 +40,23 @@ describe('serialize round-trip', () => {
     'not-prop:archived=true',
     'prop:tag=',
     'state:TODO priority:1 due:today prop:status=blocked hello world',
-    // #152 — prop values with whitespace round-trip via "..." quoting.
+    // Prop values with whitespace round-trip via "..." quoting.
     'prop:status="in progress"',
     'not-prop:owner="Jane Doe"',
     'tag:#urgent prop:status="in progress" leftover',
-    // #718 — path globs with whitespace round-trip via "..." quoting.
+    // Path globs with whitespace round-trip via "..." quoting.
     'path:"Meeting Notes/*"',
     'not-path:"Old Archive/**"',
     'path:"Meeting Notes/*" tag:#urgent leftover',
-    // #718 review — a value that is itself `"`-wrapped after one strip
+    // A value that is itself `"`-wrapped after one strip
     // (`""a""` → value `"a"`) must be re-quoted on serialise, or the next
     // parse strips the literal quotes again and the value mutates.
     'path:""a""',
     'prop:k=""a""',
-    // #3288 — multi-word tag names round-trip via "..." quoting.
+    // Multi-word tag names round-trip via "..." quoting.
     'tag:#"my tag"',
     'tag:#"my tag" tag:#urgent leftover',
-    // #5679 — "Search everything under #tag".
+    // "Search everything under #tag".
     'under:#idea',
     'under:#"my tag" under:#urgent leftover',
     'not-tag:#done',
@@ -129,7 +129,7 @@ describe('serialize round-trip', () => {
     )
   })
 
-  // #6742 — queries in the OR grammar: filters, words, `OR`, `NOT` and
+  // Queries in the OR grammar: filters, words, `OR`, `NOT` and
   // parentheses (glued or apart, balanced or not), so random strings that
   // almost never hold ` OR ` are not the only cover.
   const orPiece = fc.oneof(

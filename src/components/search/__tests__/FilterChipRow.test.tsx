@@ -75,7 +75,7 @@ describe('FilterChipRow', () => {
     expect(pill).not.toHaveAttribute('title')
   })
 
-  // #2262 — invalid chips carry aria-invalid (activating the live
+  // Invalid chips carry aria-invalid (activating the live
   // `aria-invalid:border-destructive` Badge variant), surface the error in the
   // accessible name, and summarize errors in a shared role="alert" region.
   it('sets aria-invalid on the invalid pill only', () => {

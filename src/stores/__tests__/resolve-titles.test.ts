@@ -1,6 +1,6 @@
 /**
  * Tests for `resolveTitles` — cache-first title lookup with one
- * `batch_resolve` for the misses (#5439).
+ * `batch_resolve` for the misses.
  */
 
 import { invoke } from '@tauri-apps/api/core'

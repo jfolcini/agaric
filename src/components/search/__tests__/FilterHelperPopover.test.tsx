@@ -27,7 +27,7 @@ import { logger } from '@/lib/logger'
 import { type FilterToken, parse, serialize, tokenSource } from '@/lib/search-query'
 import { useSpaceStore } from '@/stores/space'
 
-// `listTagsByPrefix` retired its hand-written wrapper (#4411); the popover
+// `listTagsByPrefix` retired its hand-written wrapper; the popover
 // now calls `commands.listTagsByPrefix` directly and unwraps the `Result`
 // envelope, so the mock intercepts THAT and resolves the `{ status: 'ok',
 // data }` shape.
@@ -118,7 +118,7 @@ describe('FilterHelperPopover — i18n', () => {
     // Literal, not t(): pins the label text instead of echoing the catalog.
     expect(trigger).toHaveTextContent(/^Add filter$/)
     expect(trigger).toHaveClass('h-7', 'gap-1', 'text-xs')
-    // One decorative funnel before the label, as on every filter bar (#7165 U3).
+    // One decorative funnel before the label, as on every filter bar.
     const icons = trigger.querySelectorAll('svg')
     expect(icons).toHaveLength(1)
     expect(icons[0]).toHaveClass('lucide-funnel')

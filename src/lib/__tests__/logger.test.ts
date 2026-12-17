@@ -10,7 +10,7 @@ import { setLogBackendSink } from '@/lib/logger-transport'
 
 // ── Backend log sink ─────────────────────────────────────────────────────
 //
-// The logger reaches the backend via the `logger-transport` seam (#761) rather
+// The logger reaches the backend via the `logger-transport` seam rather
 // than importing `tauri.ts` directly. We register this mock as the sink (what
 // `tauri.ts` does in production with its `logFrontend` IPC call) and assert
 // against it exactly as before.

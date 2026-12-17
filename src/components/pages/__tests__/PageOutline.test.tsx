@@ -206,7 +206,7 @@ describe('PageOutline', () => {
     expect(headingBtn).toHaveClass('focus-visible:-outline-offset-3')
   })
 
-  // #5686 — a heading is stored markdown: its links, tags and refs are ids.
+  // A heading is stored markdown: its links, tags and refs are ids.
   describe('rich heading text', () => {
     const PAGE = '01K0000000000000000000PAGE'
     const TAG = '01K00000000000000000000TAG'

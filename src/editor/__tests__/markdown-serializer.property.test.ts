@@ -29,7 +29,7 @@ const NUM_RUNS = 500
 
 /**
  * NO `seed` on any `fc.assert` in this file — a deliberate choice, not an
- * oversight (#4059).
+ * oversight.
  *
  * An unseeded property is a lottery ticket for every unrelated PR unless the
  * property is actually true of the whole generated space. This one is, as far
@@ -49,7 +49,7 @@ const NUM_RUNS = 500
  * all delimiter characters so fast-check explores edge cases with them.
  * `_ | ~ =` were added with #710 — the round-trip corruption family showed
  * the old alphabet couldn't catch underscore/pipe/strike/highlight bugs.
- * `< > u` were added with #898 so `<u>` / `</u>` underline tokens (#211)
+ * `< > u` were added with #898 so `<u>` / `</u>` underline tokens
  * emerge from the single-char alphabet too.
  */
 const INTERESTING_CHARS = 'abcXY 012*`#[\\]()_|~=<>u'
@@ -75,7 +75,7 @@ const arbText: fc.Arbitrary<string> = fc
   .array(
     fc.oneof(
       { weight: 6, arbitrary: fc.constantFrom(...INTERESTING_CHARS.split('')) },
-      // #1333: raised from 1→3 so adversarial multi-char delimiter runs
+      // Raised from 1→3 so adversarial multi-char delimiter runs
       // (`~~`, `==`, `<u>`, `\` chains) are spliced in far more often — the
       // longest-delimiter-run collision cases were previously under-generated.
       { weight: 3, arbitrary: fc.constantFrom(...INTERESTING_TOKENS) },
@@ -281,7 +281,7 @@ const arbMarkdownString: fc.Arbitrary<string> = fc
         '\\|',
         '1. ',
         '2. ',
-        // #898 alphabet extension: underline storage tokens (#211),
+        // #898 alphabet extension: underline storage tokens,
         // multi-char escape / hard-break runs, and the strike/highlight escapes.
         '<u>',
         '</u>',
@@ -290,13 +290,13 @@ const arbMarkdownString: fc.Arbitrary<string> = fc
         '\\~',
         '\\=',
         '\\<',
-        // #5160 N9: `$$` math pairs and the ASCII-punctuation escapes.
+        // `$$` math pairs and the ASCII-punctuation escapes.
         '$$',
         '$',
         '\\(',
         '\\"',
       ),
-      // #898: leading block markers at paragraph start. These reparse into a
+      // Leading block markers at paragraph start. These reparse into a
       // *different block kind* (heading / ordered-list / table) on the first
       // round-trip — exactly the block-production-on-reparse asymmetry behind
       // the #710/#711 family. Generated as a marker + a short clean tail so the
@@ -317,7 +317,7 @@ const arbMarkdownString: fc.Arbitrary<string> = fc
       arbUlid.map((id) => `#[${id}]`),
       arbUlid.map((id) => `[[${id}]]`),
       // Occasionally inject a valid external link, with a title or in `<…>`
-      // form (#5160 N9)
+      // form
       fc.constantFrom(
         '[link](https://example.com)',
         '[text](https://a.com)',
@@ -401,7 +401,7 @@ function normalizeDoc(doc: DocNode): DocNode {
   const paragraphs = doc.content
     .map((p) => {
       if (p.type === 'paragraph') return normalizeParagraphNode(p)
-      // #898: a leading `# ` token now produces headings, whose inline content
+      // A leading `# ` token now produces headings, whose inline content
       // is subject to the same adjacent-same-mark merge as paragraphs — e.g.
       // `# a[t](u)[t](u)` serializes to one merged `[tt](u)` and reparses as a
       // single node. Merge heading children so the fixed-point comparison sees
@@ -417,7 +417,7 @@ function normalizeDoc(doc: DocNode): DocNode {
             item.content
               ? {
                   ...item,
-                  // List-item children may be paragraphs or nested lists (#1513);
+                  // List-item children may be paragraphs or nested lists;
                   // the generator here produces flat (paragraph-only) lists, so
                   // only paragraph children need text-node normalization.
                   content: item.content.map((c) =>
@@ -478,12 +478,12 @@ function paragraphStartsWithAmbiguousSyntax(block: ParagraphNode): boolean {
   if (!block.content) return false
   const firstText = block.content.find((n): n is TextNode => n.type === 'text')
   if (!firstText) return false
-  // #984: a leading run of mark delimiters (`==` highlight, `~~` strike) can form
+  // A leading run of mark delimiters (`==` highlight, `~~` strike) can form
   // a degenerate/empty pair (e.g. `====# a`) that collapses on round-trip, exposing
   // a following block marker (`# a` → heading). Strip such a run first so these
   // reparse-into-a-different-block cases are flagged. (No leading run → unchanged.)
   const lead = firstText.text.replace(/^[=~]+/, '')
-  // #898: leading block markers reparse a *paragraph* into a different block kind
+  // Leading block markers reparse a *paragraph* into a different block kind
   // (heading / fenced code / blockquote / ordered list / table row), so a paragraph
   // carrying one is structurally ambiguous on round-trip and must be excluded from
   // doc→text→doc structural-equality properties. The fixed-point / idempotence
@@ -493,7 +493,7 @@ function paragraphStartsWithAmbiguousSyntax(block: ParagraphNode): boolean {
   if (lead.startsWith('>')) return true
   if (/^\d+\. /.test(lead)) return true
   if (lead.startsWith('|')) return true
-  // #1436: a paragraph whose SERIALIZED form begins with a bullet marker
+  // A paragraph whose SERIALIZED form begins with a bullet marker
   // (`- ` / `* `) reparses as a bulletList. The marker can come either from
   // literal text (`- foo`) OR from an emphasis DELIMITER landing at column 0
   // followed by a space. No opener lands before a space since #5160 N9
@@ -504,7 +504,7 @@ function paragraphStartsWithAmbiguousSyntax(block: ParagraphNode): boolean {
   // `- ` is escaped to `\- ` by the serializer, so a literal-dash paragraph is
   // NOT flagged here — only a genuinely ambiguous delimiter-space case is.)
   if (/^[-*] /.test(serializeParagraphForAmbiguity(block))) return true
-  // #5160 N9: a bold or italic delimiter that could not flank where it sits
+  // A bold or italic delimiter that could not flank where it sits
   // is read back as literal stars, so the serializer moves the mark boundary
   // inward (`fitMarksToFlanking`) — a structural change (a mark boundary
   // moving, a text node splitting) this property's doc-IDENTITY bar does not
@@ -821,7 +821,7 @@ describe('property: structural invariants', () => {
         }
         // Count newlines in the serialized markdown. The paragraphs hold no
         // hardBreak (see arbInlineNode), so every newline is a separator, and
-        // two sibling paragraphs are separated by a blank line (#5160 D2).
+        // two sibling paragraphs are separated by a blank line.
         const newlineCount = (md.match(/\n/g) ?? []).length
         expect(newlineCount).toBe(2 * (d.content.length - 1))
       }),
@@ -870,10 +870,10 @@ describe('property: code block round-trip handles backtick content', () => {
   })
 })
 
-// -- delimiter-collision extremes (#1333) -------------------------------------
+// -- delimiter-collision extremes -------------------------------------
 
 /**
- * #1333: a generator targeting the *adversarial extreme* of mark-delimiter
+ * A generator targeting the *adversarial extreme* of mark-delimiter
  * collisions — a long run of a single delimiter family, then text, then another
  * long run. These tight `~~~~...text...~~~~` / all-backtick / all-tilde /
  * all-underscore / long-`\` patterns are the worst case for the longest-run
@@ -928,10 +928,10 @@ describe('property: delimiter-collision extremes round-trip (#1333)', () => {
   })
 })
 
-// -- hardBreak full-doc integration (#1333) -----------------------------------
+// -- hardBreak full-doc integration -----------------------------------
 
 /**
- * #1333: hardBreak was omitted from arbInlineNode (a `\`+newline token splits a
+ * hardBreak was omitted from arbInlineNode (a `\`+newline token splits a
  * paragraph for naive structural comparison), so it was never fuzzed inside a
  * full document. This generator builds a paragraph that interleaves clean,
  * unambiguous text nodes with hardBreak atoms — the canonical Shift+Enter shape
@@ -1070,7 +1070,7 @@ describe('hasStructuralAmbiguity helpers', () => {
         content: [{ type: 'text', text: 'plain content' }],
       }),
     ).toBe(false)
-    // #898: leading block markers (blockquote `>`, ordered-list `N. `, table
+    // Leading block markers (blockquote `>`, ordered-list `N. `, table
     // `|`) reparse a paragraph into a different block kind — also ambiguous.
     expect(
       paragraphStartsWithAmbiguousSyntax({

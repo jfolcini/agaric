@@ -39,7 +39,7 @@ beforeEach(() => {
   // Only the #5373 suite below runs the text journal template deletion.
   writePreference(PREFERENCES.spaceTextJournalTemplatesDeleted, true)
 
-  // #3225 — the hook's mount effect runs the resolve store's real
+  // The hook's mount effect runs the resolve store's real
   // `preload(spaceId)`, which fetches `list_all_pages_in_space` and
   // `list_all_tags_in_space`. Stub the pair with empty results so the effect
   // completes the way production does instead of taking the "preload failed,
@@ -58,7 +58,7 @@ beforeEach(() => {
     ],
     isReady: true,
   })
-  // #2944 — the title now also reflects the active view/page, so pin
+  // The title now also reflects the active view/page, so pin
   // both to a known baseline ('journal', no open page) for every test
   // that doesn't explicitly exercise that behaviour. `currentViewBySpace`
   // is seeded for both fixture spaces too: switching `currentSpaceId`
@@ -172,7 +172,7 @@ describe('useAppSpaceLifecycle — visual identity', () => {
     })
   })
 
-  // #5442 — boot writes the bare title, then the full one once the spaces
+  // Boot writes the bare title, then the full one once the spaces
   // load. The two IPC writes can finish in either order, so the second must
   // not start until the first has landed.
   it('lands the full title last when the spaces load during the bare-title write', async () => {

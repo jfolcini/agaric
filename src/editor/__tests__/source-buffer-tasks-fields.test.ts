@@ -1,5 +1,5 @@
 /**
- * #6277 D2 — a task line's Tasks fields are read out of its text as its
+ * A task line's Tasks fields are read out of its text as its
  * properties (`parseDocument`, `parsePastedText`), and what writes the line
  * again keeps them where they were typed: the buffer's rewrite of a block,
  * its `key::` line edits, and page mode's paste, which keeps them as text.

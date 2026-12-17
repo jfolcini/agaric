@@ -1,5 +1,5 @@
 /**
- * The same-pageId block-state fan-out (#4550).
+ * The same-pageId block-state fan-out.
  *
  * The registry is ref-counted and tolerates several providers for one pageId,
  * but a slot shares a SLOT, not state: each provider constructs its own store,

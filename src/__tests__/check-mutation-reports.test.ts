@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error — no type declarations for the .mjs script.
 import { analyzeReports } from '../../scripts/check-mutation-reports.mjs'
 
-// #5101 — the `mutants-frontend` lane ran green while its runner executed
+// The `mutants-frontend` lane ran green while its runner executed
 // zero tests per mutant and reported every one survived. The #3330 liveness
 // guard keyed on mutant COUNT, which that failure leaves intact, so the guard
 // now also fails a module that counted mutants and killed none. Per module:

@@ -529,7 +529,7 @@ describe('ExternalLink attachment hrefs (#6032)', () => {
   })
 })
 
-// -- Typed markdown links (#5160 N11) -------------------------------------------
+// -- Typed markdown links -------------------------------------------
 
 /**
  * Type `text` so the input rules see it: everything before the last char is

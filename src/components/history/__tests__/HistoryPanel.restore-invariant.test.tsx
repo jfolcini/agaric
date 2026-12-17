@@ -65,7 +65,7 @@ function setupInvokeRouter(handlers: Record<string, (args: unknown) => unknown>)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // Isolate the module-level TanStack singleton between tests (#2634).
+  // Isolate the module-level TanStack singleton between tests.
   queryClient.clear()
 })
 

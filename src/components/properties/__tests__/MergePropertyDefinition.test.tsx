@@ -1,5 +1,5 @@
 /**
- * #5841 S2 — merging one property key into another from Settings ›
+ * Merging one property key into another from Settings ›
  * Properties, against the mock backend: offered only toward a definition of
  * the same type, the dialog previews what moves and what is dropped, the merge
  * acknowledges those counts, a stale acknowledgement previews again, the

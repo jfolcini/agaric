@@ -1,5 +1,5 @@
 /**
- * Tests for MermaidCodeBlockView — the editor's code-block node view (#1438).
+ * Tests for MermaidCodeBlockView — the editor's code-block node view.
  *
  * Validates:
  *  - language === 'mermaid' renders the diagram (MermaidDiagram) for valid src
@@ -183,7 +183,7 @@ describe('MermaidCodeBlockView (#1438)', () => {
     expect(screen.getByTestId('mermaid-rendered').textContent).toContain('Empty diagram')
   })
 
-  // Finding 45 — with the diagram shown, the ProseMirror-managed source sits
+  // With the diagram shown, the ProseMirror-managed source sits
   // in a display:none <pre>. When the selection is inside the code block
   // (creating one via ```mermaid, or clicking a static mermaid block to focus
   // it), keystrokes route into invisible text: characters are swallowed,

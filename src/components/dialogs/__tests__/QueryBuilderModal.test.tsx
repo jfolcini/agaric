@@ -39,7 +39,7 @@ import { useSpaceStore } from '@/stores/space'
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
 // (see src/__tests__/mocks/ui-select.tsx).
 
-// The dialog swaps to a bottom Sheet via `useDialogOrSheet` (#2665) when
+// The dialog swaps to a bottom Sheet via `useDialogOrSheet` when
 // `useIsMobile()` is true. Mock the hook so each test can pin the
 // viewport-state boolean.
 vi.mock('@/hooks/useIsMobile', () => ({
@@ -60,7 +60,7 @@ describe('QueryBuilderModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    // The known keys are the active space's definitions (#5841).
+    // The known keys are the active space's definitions.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     // The boot preload caches the active space's page titles.
     useResolveStore.setState({
@@ -136,7 +136,7 @@ describe('QueryBuilderModal', () => {
     expect(await screen.findByRole('button', { name: 'Roadmap' })).toBeInTheDocument()
   })
 
-  // #205: roving keyboard navigation across the role="radiogroup" type
+  // Roving keyboard navigation across the role="radiogroup" type
   // selector. WAI-ARIA radiogroup with automatic activation: arrow keys move
   // focus AND select. Radios are ordered tag, property, backlinks.
   describe('roving keyboard navigation (radiogroup)', () => {
@@ -283,7 +283,7 @@ describe('QueryBuilderModal', () => {
     expect(preview).toHaveTextContent('type:tag expr:work table:true')
   })
 
-  // #1093 — the "show as table" toggle is the shared Radix Checkbox primitive,
+  // The "show as table" toggle is the shared Radix Checkbox primitive,
   // not a raw native input. It must expose role=checkbox with an accessible
   // name, and toggle its bound state via onCheckedChange on click.
   describe('show-as-table checkbox (Checkbox primitive)', () => {
@@ -977,7 +977,7 @@ describe('QueryBuilderModal', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #2665 — the dialog mounts under both the desktop Dialog path and the
+  // The dialog mounts under both the desktop Dialog path and the
   // mobile Sheet path via useDialogOrSheet('dialog'). Assert on body
   // content (the query type radios) being visible rather than the
   // Dialog / Sheet DOM specifics so the test stays decoupled from the
@@ -1000,7 +1000,7 @@ describe('QueryBuilderModal', () => {
       expect(screen.getByLabelText(/tag prefix/i)).toBeInTheDocument()
     })
 
-    // #3336 — this modal passes no className at all, so before the primitive
+    // This modal passes no className at all, so before the primitive
     // carried a cap its mobile sheet was `bottom-0 h-auto overflow-hidden`
     // with unbounded height: the header could be pushed off the top of the
     // screen with no reachable scroll region. It gets its anchor and its cap

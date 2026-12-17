@@ -1,5 +1,5 @@
 /**
- * Tests for UnpairConfirmDialog — shared confirmation dialog (#301).
+ * Tests for UnpairConfirmDialog — shared confirmation dialog.
  */
 
 import { render, screen } from '@testing-library/react'

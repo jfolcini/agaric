@@ -1,5 +1,5 @@
 /**
- * #6607: the order "Sort ascending / descending" gives a Markdown table's body rows,
+ * The order "Sort ascending / descending" gives a Markdown table's body rows,
  * from one column's cell texts. Numbers compare as numbers and ISO dates as dates when
  * every non-empty cell is one; anything else is locale-aware text. Empty cells go last in
  * both directions, and ties keep their order.

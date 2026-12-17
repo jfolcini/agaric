@@ -1,5 +1,5 @@
 /**
- * Tests for InfoPopover (#6895): an explanation behind a label that opens on
+ * Tests for InfoPopover: an explanation behind a label that opens on
  * click, tap, Enter or Space, closes on Escape or a press outside, and is named
  * by its label.
  */
@@ -66,7 +66,7 @@ describe('InfoPopover', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  // A trigger stops its click, which Radix does not count as a press outside (#7155 R4).
+  // A trigger stops its click, which Radix does not count as a press outside.
   it('closes the open one when another opens', async () => {
     const user = userEvent.setup()
     render(

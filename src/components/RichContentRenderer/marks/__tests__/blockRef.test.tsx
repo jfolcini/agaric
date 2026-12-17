@@ -1,7 +1,7 @@
 /**
  * Tests for `renderBlockRef` — the `((ULID))` block-ref chip.
  *
- * #4228 — the resolve-store title is normalised ONCE at the seed
+ * The resolve-store title is normalised ONCE at the seed
  * (`normalizeBlockRefTitle`, `@/lib/block-title`), so this renderer no
  * longer derives its own first-line/cap and simply renders the stored
  * value verbatim. These tests pin that: a block whose content begins with
@@ -62,7 +62,7 @@ describe('renderBlockRef — chip label reflects the stored title verbatim', () 
   })
 
   /**
-   * #4551 — `ctx.resolveBlockTitle` is the SAME callback `renderBlockLink`
+   * `ctx.resolveBlockTitle` is the SAME callback `renderBlockLink`
    * (the `[[ULID]]` page-link renderer) is wired with, and every real
    * resolver (`useBacklinkResolution`, `useBlockResolve`) hands back
    * `unresolvedBlockLabel`'s `[[id…]]` shape for an id nothing resolved —
@@ -112,7 +112,7 @@ describe('renderBlockRef — chip label reflects the stored title verbatim', () 
    * the floating tooltip would render the chip's own string back at it: a
    * portal plus a hover/focus state machine per chip, per block, for no extra
    * information. The remaining job — reveal what `max-width` clipped — is the
-   * label's `TruncatedText`, which sets a title only while it is cut (#6895).
+   * label's `TruncatedText`, which sets a title only while it is cut.
    */
   it('shows the title with no hover title and no floating tooltip', async () => {
     const user = userEvent.setup()
@@ -154,12 +154,12 @@ describe('renderBlockRef — chip label reflects the stored title verbatim', () 
 
 describe('renderBlockRef — deleted status', () => {
   it('names the deleted chip by its own visible label plus a hidden marker', () => {
-    // #4228 — before the seed fix, newline-leading content produced an
+    // Before the seed fix, newline-leading content produced an
     // empty chipLabel, so the deleted name degraded to " (deleted)" with no
     // real text before it. The stored title is now non-blank, so the name
     // carries it.
     //
-    // #4551 — and the marker is a visually-hidden CHILD, not an `aria-label`
+    // And the marker is a visually-hidden CHILD, not an `aria-label`
     // override: WCAG 2.5.3 requires the accessible name of a control to
     // contain its visible label, which an override cannot guarantee.
     const title = normalizeBlockRefTitle('\nreal text')

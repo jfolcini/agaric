@@ -86,7 +86,7 @@ describe('formatErrorForDisplay', () => {
     })
 
     it('preserves the (err: <id>) correlation code in both modes', () => {
-      // #2045: sanitized internal failures arrive with wire `kind:"internal"`
+      // Sanitized internal failures arrive with wire `kind:"internal"`
       // and the Rust `Internal error: ` Display prefix.
       const sanitized = {
         kind: 'internal',

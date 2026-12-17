@@ -1,5 +1,5 @@
 /**
- * Coming back to the graph restores it (#5434): unmounting keeps where each
+ * Coming back to the graph restores it: unmounting keeps where each
  * node settled and the zoom transform; the next mount seeds them. Real d3
  * against the DOM, as in `useGraphSimulation.currentPage.test.tsx`. The worker
  * is a recorder whose `start` payload is what the simulation starts from.

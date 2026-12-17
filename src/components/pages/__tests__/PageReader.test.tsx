@@ -1,5 +1,5 @@
 /**
- * PageReader (#6550): a page's blocks from a store of its own, with nothing
+ * PageReader: a page's blocks from a store of its own, with nothing
  * to edit them by.
  */
 

@@ -1,5 +1,5 @@
 /**
- * #4918 — invariant 10's frontend half, after the wrapper layer that used to
+ * Invariant 10's frontend half, after the wrapper layer that used to
  * carry it.
  *
  * A paginated IPC rejects an out-of-range `limit` with `AppError::Validation`,
@@ -38,7 +38,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-// @ts-expect-error -- untyped JS helper, the repo's sanctioned tokenizer (#3991)
+// @ts-expect-error -- untyped JS helper, the repo's sanctioned tokenizer
 import * as scanner from '../../scripts/lib/js-scanner.mjs'
 import { walkFiles } from './helpers/walk-files'
 

@@ -1,5 +1,5 @@
 /**
- * #4667 — `get_backlinks` REJECTS an out-of-range limit on the mock, as on the
+ * `get_backlinks` REJECTS an out-of-range limit on the mock, as on the
  * backend.
  *
  * `get_backlinks_inner` goes through `pagination::PageRequest::new`, which

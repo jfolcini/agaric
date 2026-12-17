@@ -48,7 +48,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
 
 /**
  * A `list_tags_by_prefix` row. The stubs here used to omit `updated_at`,
- * which `TagCacheRow` always carries (#4668).
+ * which `TagCacheRow` always carries.
  */
 function tagRow(
   tagId: string,
@@ -78,7 +78,7 @@ beforeEach(() => {
 })
 
 describe('AgendaFilterBuilder', () => {
-  // An icon that labels a button sits inside it, not beside it (#7155 R8).
+  // An icon that labels a button sits inside it, not beside it.
   it('draws its funnel inside the Add filter button, with no standalone icon', () => {
     const { container } = renderBuilder()
 
@@ -254,7 +254,7 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // Each dimension item shows its description as visible text (#6895)
+  // Each dimension item shows its description as visible text
   // -----------------------------------------------------------------------
   it('shows each dimension description under its label, keeping the label as its name', async () => {
     const user = userEvent.setup()
@@ -369,7 +369,7 @@ describe('AgendaFilterBuilder', () => {
 
     await user.click(screen.getByRole('button', { name: /Apply filter/i }))
 
-    // #757 — added filters carry a frontend-only `_addId` React-key stamp.
+    // Added filters carry a frontend-only `_addId` React-key stamp.
     expect(onFiltersChange).toHaveBeenCalledWith([
       expect.objectContaining({ dimension: 'tag', values: ['work'], _addId: expect.any(Number) }),
     ])
@@ -413,7 +413,7 @@ describe('AgendaFilterBuilder', () => {
     // Apply
     await user.click(screen.getByRole('button', { name: /Apply filter/i }))
 
-    // #757 — added filters carry a frontend-only `_addId` React-key stamp.
+    // Added filters carry a frontend-only `_addId` React-key stamp.
     expect(onFiltersChange).toHaveBeenCalledWith([
       expect.objectContaining({
         dimension: 'status',
@@ -559,7 +559,7 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // Created date dimension shows last-N presets (#642)
+  // Created date dimension shows last-N presets
   // -----------------------------------------------------------------------
   it('selecting Created date dimension shows Last 7/30 days checkboxes', async () => {
     const user = userEvent.setup()
@@ -720,7 +720,7 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #757 — two property filters are a supported state (`property` is exempt
+  // Two property filters are a supported state (`property` is exempt
   // from the AddFilterPopover dimension dedup), but `key={filter.dimension}`
   // produced duplicate React keys: React warned and chip recycling could
   // target the wrong filter after a re-render. Keys now come from the
@@ -785,7 +785,7 @@ describe('AgendaFilterBuilder', () => {
     })
 
     it('keeps the edit popover open while editing an unstamped prop-sourced filter', async () => {
-      // #757 follow-up — handleUpdate must stamp via ensureAddId before
+      // handleUpdate must stamp via ensureAddId before
       // spreading: an unstamped filter (AgendaView's default status filter)
       // replaced by a fresh object would miss the WeakMap, get a new key,
       // and remount the chip — closing the edit popover after every value
@@ -822,7 +822,7 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #1746 — UI affordance for OR-within-dimension subsumption. A valued
+  // UI affordance for OR-within-dimension subsumption. A valued
   // property chip whose key also has a bare is-set chip is inert (the query
   // layer drops it), so it renders greyed/disabled while staying removable.
   // -----------------------------------------------------------------------

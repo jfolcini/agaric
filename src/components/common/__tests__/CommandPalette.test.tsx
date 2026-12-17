@@ -55,12 +55,12 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore'
 
-// #2944 — a palette `go-<view>` command must produce exactly one
+// A palette `go-<view>` command must produce exactly one
 // view-switch announcement via the central `useViewChangeAnnouncer`
 // subscriber, not a bespoke announce call in the palette itself.
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
-// #2942 — `go-to-today` / `export-page-markdown` call
+// `go-to-today` / `export-page-markdown` call
 // through `notify.error`/`notify.success` on their guard/error/success paths.
 vi.mock('@/lib/notify', () => ({
   notify: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -84,7 +84,7 @@ vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
   }
 })
 
-// #2942 — `export-page-markdown` palette command.
+// `export-page-markdown` palette command.
 const mockExportPageMarkdown = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -210,7 +210,7 @@ beforeEach(() => {
   mockedUseIsMobile.mockReturnValue(false)
   localStorage.clear()
   resetStore()
-  // #1149 — recents now live in the zustand store (was `lib/recent-pages`).
+  // Recents now live in the zustand store (was `lib/recent-pages`).
   // Reset its in-memory state per test; `rawKeysMerged: true` skips the
   // raw-key migration during these renders.
   useRecentPagesStore.setState({
@@ -267,7 +267,7 @@ function setPlatform(value: string): void {
   __resetPlatformCacheForTests()
 }
 
-/** The mod key each platform's chips show for the catalog's `Ctrl` (#6548). */
+/** The mod key each platform's chips show for the catalog's `Ctrl`. */
 const MOD_BY_PLATFORM = [
   ['Linux x86_64', 'Ctrl'],
   ['Win32', 'Ctrl'],
@@ -296,7 +296,7 @@ describe('CommandPalette — visibility', () => {
 })
 
 /**
- * #1149 — recents are sourced from the zustand store (active space
+ * Recents are sourced from the zustand store (active space
  * `SPACE_TEST` in this suite), no longer raw `recent_pages:SPACE_TEST`
  * localStorage. Seed the per-space slice and read it back via the store.
  */
@@ -312,7 +312,7 @@ function readRecentPagesStore(): Array<{ id: string }> {
 }
 
 /**
- * The one bookmark list, the `bookmark` page property (#6544), as the backend
+ * The one bookmark list, the `bookmark` page property, as the backend
  * holds it: page id → sidebar number. The palette writes it through
  * `useStarredPages`, as the page header's button and the sidebar section do,
  * so this is what "bookmarked" means here — not a field on the recent entry.
@@ -321,7 +321,7 @@ const held = new Map<string, number>()
 
 describe('CommandPalette — empty state', () => {
   it('shows recent pages when no query is typed', () => {
-    // #1149 — recents come from the store; seed the active SPACE_TEST slice.
+    // Recents come from the store; seed the active SPACE_TEST slice.
     seedRecentPagesStore([
       { pageId: 'PAGE_RECENT', title: 'Recent Project', visitedAt: '2026-05-01T00:00:00Z' },
     ])
@@ -331,8 +331,8 @@ describe('CommandPalette — empty state', () => {
     expect(screen.getByTestId('palette-recents-group')).toBeInTheDocument()
   })
 
-  // #6548 — a first open has no recents; the Navigate commands fill the panel.
-  // #7040 — under the input's placeholder and the mode row's hint, with no third hint between.
+  // A first open has no recents; the Navigate commands fill the panel.
+  // Under the input's placeholder and the mode row's hint, with no third hint between.
   it('lists the Navigate commands, with no hint copy above them, when there are no recents', () => {
     render(<CommandPalette />)
     openPalette()
@@ -359,7 +359,7 @@ describe('CommandPalette — empty state', () => {
     expect(screen.queryByTestId('palette-commands-navigate')).toBeNull()
   })
 
-  // #7040 — the one hint left names every prefix, the [[ link one included.
+  // The one hint left names every prefix, the [[ link one included.
   it("names the [[ link prefix in the mode row's hint", () => {
     render(<CommandPalette />)
     openPalette()
@@ -491,7 +491,7 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     recentRow.setAttribute('aria-selected', 'true')
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: 'Tab' })
     fireEvent.click(await screen.findByTestId('palette-action-copy-page-link'))
-    // #1521 — must be the `[[ULID]]` link form, not the bare ULID (which
+    // Must be the `[[ULID]]` link form, not the bare ULID (which
     // pastes as dead text).
     await waitFor(() => {
       expect(mockedWriteText).toHaveBeenCalledWith('[[PAGE_R]]')
@@ -670,7 +670,7 @@ describe('CommandPalette — partitioned query', () => {
     expect(await screen.findByTestId('palette-page-header-DAY')).toHaveTextContent('11/11/2026')
   })
 
-  // #7040 — a block row carries only its page's id: the title comes from the resolve cache.
+  // A block row carries only its page's id: the title comes from the resolve cache.
   it("titles a page that matched by its blocks alone with the page's title", async () => {
     const navigateToPage = vi.fn()
     useTabsStore.setState({ navigateToPage })
@@ -693,7 +693,7 @@ describe('CommandPalette — partitioned query', () => {
     expect(navigateToPage).toHaveBeenCalledWith('DAY', '2026-11-11')
   })
 
-  // #7040 — with no snippet, a row shows the text its block renders, not the Markdown.
+  // With no snippet, a row shows the text its block renders, not the Markdown.
   it("shows a snippet-less block row as the block's plain text", async () => {
     useResolveStore.setState({ cache: new Map(), version: 0 })
     const linked = '00000000000000000000GARDEN'
@@ -1057,7 +1057,7 @@ describe('CommandPalette — escalation footer', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
-  // #7040 — a touch tablet (not a phone's sheet) with no hardware keyboard.
+  // A touch tablet (not a phone's sheet) with no hardware keyboard.
   it('shows no keys on a touch tablet with no hardware keyboard', async () => {
     touch = true
     _resetHardwareKeyboardLatchForTests()
@@ -1384,7 +1384,7 @@ describe('CommandPalette — commands mode', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
-  // #2942 — one setView-only assertion per newly-added `go-<view>` command,
+  // One setView-only assertion per newly-added `go-<view>` command,
   // mirroring the `go-settings` pattern above (each is a plain
   // `useNavigationStore.getState().setView(...)` + close, so a single
   // representative shape suffices per command).
@@ -1405,7 +1405,7 @@ describe('CommandPalette — commands mode', () => {
     expect(useCommandPaletteStore.getState().open).toBe(false)
   })
 
-  // #5637 — the command opens the New page dialog; the page is made there.
+  // The command opens the New page dialog; the page is made there.
   it('selecting "create-new-page" closes the palette and opens the New page dialog', async () => {
     const opened: string[] = []
     const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
@@ -1532,7 +1532,7 @@ describe('CommandPalette — commands mode', () => {
   })
 })
 
-// #2944 — the palette's `go-<view>` commands funnel through
+// The palette's `go-<view>` commands funnel through
 // `setView`/`currentView` exactly like the sidebar and keyboard-shortcut
 // routes, so mounting the central `useViewChangeAnnouncer` subscriber
 // alongside the palette (mirroring where `App.tsx` actually mounts it)
@@ -1668,7 +1668,7 @@ describe('CommandPalette — commands mode recent commands (Phase 2)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('palette-cmd-go-journal')).toBeInTheDocument()
     })
-    // #2942 — the first visible cmdk-item with no recents is now go-journal
+    // The first visible cmdk-item with no recents is now go-journal
     // (NAV_ITEMS order: journal, pages, tags, …).
     fireEvent.keyDown(screen.getByTestId('command-palette-input'), { key: '1' })
     expect(useNavigationStore.getState().currentView).toBe('journal')
@@ -2219,7 +2219,7 @@ describe('CommandPalette —  regressions', () => {
 })
 
 // ───────────────────────────────────────────────────────────────────
-// #2853 — instant local rendering (decoupled from the debounced IPC)
+// Instant local rendering (decoupled from the debounced IPC)
 // ───────────────────────────────────────────────────────────────────
 
 describe('CommandPalette — instant local rendering (#2853)', () => {
@@ -2362,7 +2362,7 @@ describe('CommandPalette — instant local rendering (#2853)', () => {
   })
 })
 
-// #5691 — Obsidian's quick switcher: a query nothing matches offers to create
+// Obsidian's quick switcher: a query nothing matches offers to create
 // the page, through the New page dialog every new-page entry point opens.
 describe('CommandPalette — Create page when nothing matches', () => {
   async function typeQuery(query: string): Promise<void> {

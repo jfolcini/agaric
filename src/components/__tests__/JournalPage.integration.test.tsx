@@ -38,7 +38,7 @@ import { emptyPage, makeBlock } from '@/__tests__/fixtures'
 // without touching BlockTree itself, so the `autoCreateFirstBlock`
 // effect still runs end-to-end. We do NOT mock `../BlockTree`.
 
-// #2939 — BlockTree consumes the roving editor via the lazy `useLazyRovingEditor`
+// BlockTree consumes the roving editor via the lazy `useLazyRovingEditor`
 // facade; return a stub handle with a null host/surface (no real editor mounts).
 vi.mock('@/components/editor/useLazyRovingEditor', () => ({
   useLazyRovingEditor: () => ({
@@ -248,7 +248,7 @@ describe('JournalPage / BlockTree integration — auto-create race', () => {
     // surviving auto-creator targets the wrong parent.
     expect(createBlockCalls[0]?.[1]).toMatchObject({ parentId: 'DP_NEW' })
 
-    // #5438 — exactly one page; the page map this mount fetched answered
+    // Exactly one page; the page map this mount fetched answered
     // the `get_journal_page_by_date` probe, and the page created this
     // instant was not re-read before its first block was created.
     expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_page_in_space')).toHaveLength(
@@ -307,7 +307,7 @@ describe('JournalPage / BlockTree integration — auto-create race', () => {
   })
 })
 
-// #5358 — the day header's Delete page soft-deleted the page, but the day kept
+// The day header's Delete page soft-deleted the page, but the day kept
 // rendering its blocks until a reload. Driven through the tauri-mock, so the
 // delete cascade and every re-read are its real handlers.
 describe('JournalPage — Delete page empties the day (#5358)', () => {
@@ -337,7 +337,7 @@ describe('JournalPage — Delete page empties the day (#5358)', () => {
     user: ReturnType<typeof userEvent.setup>,
     mode: DayView = 'daily',
   ): Promise<void> {
-    // The day view's delete is in its title row's Page actions menu (#7155 R6);
+    // The day view's delete is in its title row's Page actions menu;
     // the multi-day views keep it on the day's heading.
     const day = within(todaySection())
     if (mode === 'daily') {

@@ -1,5 +1,5 @@
 /**
- * *Read aloud* on Android (#5745): the webview has no `speechSynthesis`, so the controller
+ * *Read aloud* on Android: the webview has no `speechSynthesis`, so the controller
  * speaks through the backend's `TextToSpeech` engine (`speak_text` / `stop_speaking`), and
  * shows only once that engine says it can speak.
  */

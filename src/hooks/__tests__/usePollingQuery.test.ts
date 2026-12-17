@@ -458,7 +458,7 @@ describe('usePollingQuery', () => {
       expect(result.current.data).toBe('first')
 
       // Tab goes to the background — a plain refetch would no-op, but a
-      // user-initiated forced refetch must still run (#1596).
+      // user-initiated forced refetch must still run.
       hiddenValue = true
       await act(async () => {
         await result.current.refetch({ force: true })

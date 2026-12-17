@@ -1,5 +1,5 @@
 /**
- * #6278 I4 — the mock's twin of the tag-name whitespace rule on the paths no
+ * The mock's twin of the tag-name whitespace rule on the paths no
  * fixture can drive: a paste or import creating a tag mints an id the command
  * leg cannot relabel in content (`paste_blocks.json`), and a create resolving
  * an existing spaced tag needs that tag seeded in a live space. The mock's

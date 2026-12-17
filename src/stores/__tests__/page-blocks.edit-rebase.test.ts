@@ -1,5 +1,5 @@
 /**
- * #6533 — an edit from an editor that never showed a peer's edit keeps it.
+ * An edit from an editor that never showed a peer's edit keeps it.
  * The store sends the text the editor started from; the backend (here the
  * tauri mock, pinned to it by `conformance/fixtures/edit_block_rebase.json`)
  * replays the editor's change on the text the block holds.

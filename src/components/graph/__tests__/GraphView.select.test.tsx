@@ -1,5 +1,5 @@
 /**
- * Walking the graph (#5435): a click or Space selects a node, a second click or
+ * Walking the graph: a click or Space selects a node, a second click or
  * Enter opens it, a modifier or middle click opens a background tab, and in local mode
  * the selection re-centres the neighbourhood. Real d3 against the DOM; the
  * worker is a recorder whose `update` payload shows which nodes kept their

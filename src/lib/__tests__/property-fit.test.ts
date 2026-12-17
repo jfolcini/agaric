@@ -1,5 +1,5 @@
 /**
- * #6206 — the TypeScript copy of `unfit_values`' rule against the backend's.
+ * The TypeScript copy of `unfit_values`' rule against the backend's.
  *
  * The rows below are the SAME tables the Rust tests use
  * (`each_type_takes_only_its_own_forms_6206` and
@@ -92,7 +92,7 @@ describe('isUnfit (#6206)', () => {
   })
 })
 
-// #6741 D3 — the same table as the backend's list rows (`property_unfit_cmd_tests.rs`).
+// The same table as the backend's list rows (`property_unfit_cmd_tests.rs`).
 describe('fitsDefinition under a key that holds several values (#6741)', () => {
   const several = (value_type: string, options: string | null = null): FitDefinition => ({
     value_type,

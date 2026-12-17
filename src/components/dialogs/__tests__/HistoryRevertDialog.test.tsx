@@ -1,5 +1,5 @@
 /**
- * Tests for HistoryRevertDialog — error-path coverage (#1270).
+ * Tests for HistoryRevertDialog — error-path coverage.
  *
  * The dialog wraps the batch `revertOps` IPC. On rejection it must
  * surface the failure (a toast via `reportIpcError`) rather than swallow
@@ -124,7 +124,7 @@ describe('HistoryRevertDialog', () => {
     expect(onSuccess).not.toHaveBeenCalled()
   })
 
-  // #6051 — a revert refused because it would revive a taken tag name or
+  // A revert refused because it would revive a taken tag name or
   // page title says so in the backend's own words.
   it('shows the refusal itself when revertOps refuses a taken name', async () => {
     const user = userEvent.setup()
@@ -147,7 +147,7 @@ describe('HistoryRevertDialog', () => {
     })
   })
 
-  // #3882 — `history.revertTitle`/`history.revertDescription` interpolated
+  // `history.revertTitle`/`history.revertDescription` interpolated
   // {{count}} with no _one/_other plural forms, so a 1-entry revert showed
   // "Revert 1 operations?" / "...create 1 new operations that reverse...".
   describe('plural forms (#3882)', () => {

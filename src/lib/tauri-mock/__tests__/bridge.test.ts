@@ -1,5 +1,5 @@
 /**
- * #6529 — the bridge client: what it sends for an `invoke`, a `listen` and an
+ * The bridge client: what it sends for an `invoke`, a `listen` and an
  * `emitMockEvent`, how a reply and a pushed event come back, and that
  * `setupMock` installs it only when a bridge is named.
  *

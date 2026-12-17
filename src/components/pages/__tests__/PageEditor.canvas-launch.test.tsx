@@ -1,5 +1,5 @@
 /**
- * Turning a page into a canvas from the page header (#7214): the menu's checkable Canvas row,
+ * Turning a page into a canvas from the page header: the menu's checkable Canvas row,
  * offered on a page but not on a journal day or a tag; Ctrl+E between the canvas and the outline;
  * and the phone's *Page actions* rows that stand in for the Canvas | Blocks | Page switch.
  * Through the real header, switch and canvas over the mock backend; the block tree is stubbed by

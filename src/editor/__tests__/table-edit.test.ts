@@ -1,5 +1,5 @@
 /**
- * #6607: the table's own row and column edits (move, sort, add at the end) on the
+ * The table's own row and column edits (move, sort, add at the end) on the
  * schema both editors run (`contentExtensions`). Each is one transaction, so one undo
  * takes it back; the header row stays first; the result is the Markdown the block
  * saves, and that Markdown parses back to the same table.

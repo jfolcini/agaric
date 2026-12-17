@@ -1,6 +1,6 @@
 /**
  * The UI review tour: every view, overlay and state the app has, shot on each
- * profile in each theme, for a person to judge (#7040). It asserts nothing; run
+ * profile in each theme, for a person to judge. It asserts nothing; run
  * it through `just ui-review`, which also compares two builds.
  *
  * Extending it:

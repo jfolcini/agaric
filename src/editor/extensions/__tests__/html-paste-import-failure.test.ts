@@ -1,7 +1,7 @@
 /**
- * The HTML paste's converter is a lazy chunk (#750). When its `import()`
+ * The HTML paste's converter is a lazy chunk. When its `import()`
  * rejects, `convertAndInsert` pastes the plain text instead, unless the view
- * was destroyed while the import was in flight (#2033): then nothing may be
+ * was destroyed while the import was in flight: then nothing may be
  * dispatched against it.
  */
 

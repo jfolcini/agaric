@@ -3,7 +3,7 @@
  * moved.
  *
  * `BacklinkRow` is `memo`'d so that the panel re-rendering on every arrow-key /
- * focus change does not rebuild every mounted row's element tree (#2193), and
+ * focus change does not rebuild every mounted row's element tree, and
  * that memo compares `style` by reference — which is why `VirtualizedBlockList`
  * caches one style object per virtual offset (#3732 note 3, pinned by
  * `CollapsibleGroupList.virtualization.test.tsx`).

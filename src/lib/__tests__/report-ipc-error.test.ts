@@ -104,7 +104,7 @@ describe('reportIpcErrorWithReason (#4399)', () => {
     reportIpcErrorWithReason('Mod', 'property.errorCreate', err, mockT, { key: 'year' })
 
     expect(toast.error).toHaveBeenCalledTimes(1)
-    // The reason, without the prefix (#6967).
+    // The reason, without the prefix.
     expect(toast.error).toHaveBeenCalledWith(
       "cannot declare property 'year' as 'number': 1 value(s) already stored under this key " +
         'would be rejected by that type (1 stored as text).',

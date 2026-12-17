@@ -59,7 +59,7 @@ describe('useSyncStore', () => {
     })
 
     it('accepts all valid sync states', () => {
-      // #1076: `discovering` / `pairing` removed — they had no writer.
+      // `discovering` / `pairing` removed — they had no writer.
       const states = ['idle', 'syncing', 'error', 'offline'] as const
       for (const s of states) {
         useSyncStore.getState().setState(s)
@@ -69,7 +69,7 @@ describe('useSyncStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // setWaiting (#6523)
+  // setWaiting
   // ---------------------------------------------------------------------------
   describe('setWaiting', () => {
     it('enters the waiting state for one peer, with no error', () => {
@@ -89,7 +89,7 @@ describe('useSyncStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // setExportRefusedSpaces (#6523)
+  // setExportRefusedSpaces
   // ---------------------------------------------------------------------------
   describe('setExportRefusedSpaces', () => {
     it('replaces the refused spaces, and reset clears them', () => {
@@ -143,7 +143,7 @@ describe('useSyncStore', () => {
       expect(useSyncStore.getState().peers).toEqual([])
     })
 
-    // #6523 — `peer_refs` keeps each device's last sync across a restart.
+    // `peer_refs` keeps each device's last sync across a restart.
     it('takes the latest stored peer sync as the last synced time', () => {
       useSyncStore.getState().setPeers([
         { peerId: 'peer-1', lastSyncedAt: '2025-01-15T00:00:00.000Z', resetCount: 0, name: null },

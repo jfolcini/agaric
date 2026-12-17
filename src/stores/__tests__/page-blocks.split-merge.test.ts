@@ -1,5 +1,5 @@
 /**
- * #6531 — `splitOff` and `mergeInto`: each is one backend command, shown in
+ * `splitOff` and `mergeInto`: each is one backend command, shown in
  * the store at once, one undo entry, and held ahead of later writes to the
  * blocks it changes. The backend here is the tauri mock, pinned to the real
  * one by `conformance/fixtures/split_block.json` and `merge_blocks.json`.

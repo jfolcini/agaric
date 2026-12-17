@@ -191,7 +191,7 @@ describe('platform', () => {
     })
   })
 
-  // Dedup guard (#742, LOW): `isMobilePlatform` must live in ONE place.
+  // Dedup guard (LOW): `isMobilePlatform` must live in ONE place.
   // The three former-duplicate sites must import it from `lib/platform`
   // and must NOT re-declare a local copy.
   describe('isMobilePlatform dedup — single export, three import sites', () => {

@@ -123,7 +123,7 @@ describe('InPageFind — toggles', () => {
     })
   })
 
-  // #7040 S12 — Search's mode toggles, grouped apart from Replace.
+  // Search's mode toggles, grouped apart from Replace.
   it('groups the mode toggles apart from Replace, as Search does', async () => {
     render(<InPageFind />)
     openToolbar('alpha')
@@ -325,7 +325,7 @@ describe('InPageFind — close + a11y', () => {
   })
 })
 
-// #6895: icon-only controls are IconButtons, so a press-and-hold names them on touch, and
+// Icon-only controls are IconButtons, so a press-and-hold names them on touch, and
 // the binding sits in the tooltip after the name.
 describe('InPageFind — icon button tooltips', () => {
   it.each([

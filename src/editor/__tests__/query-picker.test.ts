@@ -27,7 +27,7 @@ vi.mock('@/editor/extensions/picker-plugin', () => ({
 }))
 
 // A distinguishing marker rather than real English strings, so a REGRESSION
-// to a hardcoded literal (review note 4, #4572) fails this file's
+// to a hardcoded literal (review note 4) fails this file's
 // assertions instead of passing vacuously — the real `t()` would resolve
 // 'embed.pickerItem' back to the same 'Insert embed…' text the old hardcoded
 // literal used, which would prove nothing.
@@ -94,7 +94,7 @@ describe('query-picker — `{{` brace affordance', () => {
     setup()
     expect(capturedPickerConfig['char']).toBe('{{')
     expect(capturedPickerConfig['allowedPrefixes']).toBeNull()
-    // #4550 — spaces must survive the match because `{{embed ` has one and an
+    // Spaces must survive the match because `{{embed ` has one and an
     // embed search is free text. The `allow` gate below is what closes the
     // popup for manual `{{query …}}`, not the space.
     expect(capturedPickerConfig['allowSpaces']).toBe(true)

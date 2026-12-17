@@ -1,5 +1,5 @@
 /**
- * #6206 — the values that don't fit a property, from Settings › Properties,
+ * The values that don't fit a property, from Settings › Properties,
  * against the mock backend: the badge counts the live ones, the dialog lists
  * each with its block and why it doesn't fit, Remove acknowledges the counts
  * and its toast's Undo puts the values back, a stale acknowledgement counts
@@ -120,7 +120,7 @@ describe('UnfitPropertyValues', () => {
     expect(button(dialog, 'propertiesView.unfitAddToOptions')).toBeInTheDocument()
   })
 
-  // #6741 D3 — the list shape: a list key holds a list, any other key one value.
+  // The list shape: a list key holds a list, any other key one value.
   describe('the reason a list key or a list value does not fit (#6741)', () => {
     function declare(key: string, def: Record<string, unknown>): void {
       const defs = spacePropertyDefs(PERSONAL.id)

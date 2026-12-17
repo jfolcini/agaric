@@ -1,6 +1,6 @@
 /**
  * Page mode's paste of Markdown text (`page-paste.ts`): the blocks it reads
- * as, as block mode's paste reads them (#6190), at their depths with their
+ * as, as block mode's paste reads them, at their depths with their
  * marks and list styles, and the pastes it leaves to ProseMirror.
  */
 

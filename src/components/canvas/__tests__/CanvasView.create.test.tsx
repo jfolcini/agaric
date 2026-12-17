@@ -1,5 +1,5 @@
 /**
- * CanvasView's new cards (#7214): a double-click on empty canvas, the *Add card* button and `N`
+ * CanvasView's new cards: a double-click on empty canvas, the *Add card* button and `N`
  * each add one card and open the editor in it, the button and `N` at the first free spot from the
  * middle of the view. A card left blank when its edit ends is taken back out of history, so the
  * next undo is the action before it; one given text is one undo entry with the text it was given.

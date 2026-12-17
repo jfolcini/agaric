@@ -203,7 +203,7 @@ function journalEmptyResponse(cmd: string): unknown {
  * Command-keyed `invoke` over the same journal defaults, for the two tests
  * that need one command to stall or reject.
  *
- * #4668 — the positional `mockReturnValueOnce` / `mockRejectedValueOnce` this
+ * The positional `mockReturnValueOnce` / `mockRejectedValueOnce` this
  * replaces applied to whichever command happened to fire first, not to the
  * journal fetch the test names.
  */
@@ -271,7 +271,7 @@ beforeEach(() => {
     availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
     isReady: true,
   })
-  // The page actions read the space's bookmarks (#6544): none, in every
+  // The page actions read the space's bookmarks: none, in every
   // space a test switches to.
   for (const space of ['SPACE_TEST', 'SPACE_PERSONAL', 'SPACE_WORK'])
     seedBookmarks(space, new Map())
@@ -805,7 +805,7 @@ describe('JournalPage', () => {
       const todayStr = formatDate(new Date())
       const dailyPage = makeDailyPage({ id: 'DP1', content: todayStr })
 
-      // #4668 — `create_block` returns `WithOps<BlockRow>`; the positional
+      // `create_block` returns `WithOps<BlockRow>`; the positional
       // literal this replaces was a partial row with no `op_refs` envelope,
       // and it was queued for whichever command happened to fire first.
       stubJournal({
@@ -844,7 +844,7 @@ describe('JournalPage', () => {
           parentId: 'DP1',
           index: null,
           scope: { kind: 'active', space_id: 'SPACE_TEST' },
-          // #2849 PR2 — direct createBlock supplies no client id (null).
+          // Direct createBlock supplies no client id (null).
           blockId: null,
         })
       })
@@ -1072,7 +1072,7 @@ describe('JournalPage', () => {
   it('shows empty state when page listing fails', async () => {
     // The backend is down for the whole journal load: the range listing, the
     // auto-create probe's page creation, the template lookup that runs
-    // alongside it (#5438), and the overdue-task read all fail.
+    // alongside it, and the overdue-task read all fail.
     // The positional `mockRejectedValueOnce` this replaces only covered the
     // first invoke; the rest were answered by the previous test's leaked
     // catch-all implementation (`vi.clearAllMocks()` does not reset one).
@@ -1234,10 +1234,10 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── Date navigation boundaries (#196) ───────────────────────────────
+  // ── Date navigation boundaries ───────────────────────────────
 
   describe('date navigation boundaries', () => {
-    // #757 — getMaxJournalDate() is computed from the wall clock on every
+    // getMaxJournalDate() is computed from the wall clock on every
     // Call. Freeze Date (only Date — describe for why faking
     // all timers deadlocks userEvent/waitFor) so the boundary computed in
     // the test matches the one computed inside JournalControls' render to
@@ -1619,7 +1619,7 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── Agenda date filters (#634) ──────────────────────────────────────
+  // ── Agenda date filters ──────────────────────────────────────
 
   describe('agenda date filters', () => {
     it("dueDate 'Overdue' filter returns blocks with due_date before today", async () => {
@@ -2051,7 +2051,7 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── DonePanel in daily mode (#609) ─────────────────────────────────
+  // ── DonePanel in daily mode ─────────────────────────────────
   describe('DonePanel', () => {
     it('daily mode renders DonePanel with correct date', async () => {
       const todayStr = formatDate(new Date())
@@ -2089,7 +2089,7 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── Count badges in weekly/monthly modes (#605) ─────────────────────
+  // ── Count badges in weekly/monthly modes ─────────────────────
 
   describe('count badges in weekly/monthly modes', () => {
     // Use a fixed Monday so weekly views are deterministic
@@ -2308,7 +2308,7 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── Auto-create today's page (#629) ─────────────────────────────────
+  // ── Auto-create today's page ─────────────────────────────────
 
   describe('auto-create today page (#629)', () => {
     it("auto-creates today's page on mount when no page exists", async () => {
@@ -2427,7 +2427,7 @@ describe('JournalPage', () => {
       )
       expect(inserted).toHaveLength(0)
 
-      // #5438 — exactly one page, and no `get_journal_page_by_date` probe:
+      // Exactly one page, and no `get_journal_page_by_date` probe:
       // the page map this mount fetched already said today had none.
       expect(
         mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_page_in_space'),
@@ -2541,7 +2541,7 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── Keyboard shortcut for new block (#633) ──────────────────────────
+  // ── Keyboard shortcut for new block ──────────────────────────
 
   describe('keyboard shortcut for new block (#633)', () => {
     it('Enter key creates page when empty state is shown in daily mode', async () => {
@@ -3131,7 +3131,7 @@ describe('JournalPage', () => {
         mockEmptyResponses()
       })
 
-      // #6548 — outside the journal the header carries Today alone.
+      // Outside the journal the header carries Today alone.
       it('shows Today alone when not on journal view', () => {
         useNavigationStore.setState({
           currentView: 'pages',

@@ -3,8 +3,8 @@
  *
  * Covers:
  *  1. collectUniquePageIds — dedup, null filtering, order preservation, empty
- *  2. processFilterResult — no truncation (#721), hasMore/cursor pass-through
- *  3. appendUniqueBlocks — load-more dedupe across merged source windows (#721)
+ *  2. processFilterResult — no truncation, hasMore/cursor pass-through
+ *  3. appendUniqueBlocks — load-more dedupe across merged source windows
  */
 
 import { describe, expect, it } from 'vitest'
@@ -81,7 +81,7 @@ describe('processFilterResult', () => {
     expect(outcome.blocks).toEqual([])
   })
 
-  // #721 — the old 200-row slice silently dropped rows the pagination
+  // The old 200-row slice silently dropped rows the pagination
   // cursor had already moved past (merge order dropped scheduled-only
   // and undated blocks preferentially). Every fetch path is now
   // backend-windowed, so processFilterResult must NOT truncate.
@@ -95,9 +95,9 @@ describe('processFilterResult', () => {
     expect(outcome.blocks[249]?.id).toBe('B249')
   })
 
-  // #721 — page IDs must be derived from ALL blocks, not a capped 200-row
+  // Page IDs must be derived from ALL blocks, not a capped 200-row
   // window. `processFilterResult` no longer derives them (AgendaView collects
-  // them from the accumulated `filteredBlocks` instead, #3340), so the
+  // them from the accumulated `filteredBlocks` instead), so the
   // no-capped-window property is asserted on the live function.
   it('#721: collectUniquePageIds sees pages beyond the first 200 blocks', () => {
     const blocks = Array.from({ length: 250 }, (_, i) => {

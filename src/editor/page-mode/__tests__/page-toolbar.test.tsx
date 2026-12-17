@@ -1,5 +1,5 @@
 /**
- * Block mode's toolbar in page mode (#5691, `page-toolbar.tsx`): it renders
+ * Block mode's toolbar in page mode (`page-toolbar.tsx`): it renders
  * without Discard, in the view's toolbar slot, and its block commands reach page mode's own
  * actions through the bus: Turn into on every block the selection touches,
  * the task button setting or clearing TODO, the rest on the caret's block.

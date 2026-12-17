@@ -1,5 +1,5 @@
 /**
- * Tests for GeneralTab (#5629): render, a11y, and its language Select (#4555).
+ * Tests for GeneralTab: render, a11y, and its language Select.
  *
  * The week-start and journal-date-format controls are covered through
  * `SettingsView.test.tsx`, and the launch-on-login row there and in
@@ -47,7 +47,7 @@ describe('GeneralTab', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // #7155 R21 — Templates left the sidebar; Settings is its way in.
+  // Templates left the sidebar; Settings is its way in.
   it('opens the Templates view from its row', async () => {
     const user = userEvent.setup()
     render(<GeneralTab />)
@@ -58,7 +58,7 @@ describe('GeneralTab', () => {
   })
 })
 
-// #4555 — the language control. Asserted through the RE-QUERIED effect (the
+// The language control. Asserted through the RE-QUERIED effect (the
 // strings the tab actually renders, and `documentElement.lang`), not through
 // the call shape of a setter.
 describe('GeneralTab — language', () => {

@@ -1,5 +1,5 @@
 /**
- * Tests for JournalCalendarDropdown month paging (#3340).
+ * Tests for JournalCalendarDropdown month paging.
  *
  * The picker used to be UNCONTROLLED (`defaultMonth={currentDate}`) while
  * react-day-picker's prev/next chevrons were rendered, and every indicator

@@ -1,5 +1,5 @@
 /**
- * #6277 B3 — the mock's `fts_blocks.stripped` stand-in indexes the text the
+ * The mock's `fts_blocks.stripped` stand-in indexes the text the
  * editor shows, as `strip_for_fts_with_maps` does: escapes decoded outside
  * code, code raw, a `((ULID))` as its target's first line. The table is the
  * Rust one (`strip_indexes_the_text_the_editor_shows_6277` in

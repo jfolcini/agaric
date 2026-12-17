@@ -50,7 +50,7 @@ describe('MermaidDiagram', () => {
     document.documentElement.classList.remove('dark')
   })
 
-  // #758 item 1: mermaid.initialize used to run once at module load, freezing
+  // Mermaid.initialize used to run once at module load, freezing
   // the theme to whatever the theme was at startup. It now runs inside the
   // render effect so each render picks up the current theme.
   it('initializes mermaid with the current theme from the theme store (#758 item 1)', async () => {
@@ -75,7 +75,7 @@ describe('MermaidDiagram', () => {
     )
   })
 
-  // #2259: a rendered diagram must re-render with the new theme on a light/dark
+  // A rendered diagram must re-render with the new theme on a light/dark
   // toggle even when the source `code` is unchanged. Previously the render
   // effect depended only on [code, renderId], so a toggle left the SVG frozen
   // to its old theme. The effect now also depends on the theme store's `isDark`.
@@ -123,7 +123,7 @@ describe('MermaidDiagram', () => {
     expect(mockedRender.mock.calls.length).toBeGreaterThan(rendersAfterDark)
   })
 
-  // #5638 — the diagram is painted from the theme's tokens, so a switch that
+  // The diagram is painted from the theme's tokens, so a switch that
   // keeps `isDark` (dark → dracula) must re-render too.
   it('re-renders on a theme change that keeps the same light/dark side (#5638)', async () => {
     mockedRender.mockResolvedValue({
@@ -314,7 +314,7 @@ describe('MermaidDiagram', () => {
     expect(anyOverflowX).toBeNull()
   })
 
-  // #5638 — Expand opens the full-screen viewer with the diagram at its
+  // Expand opens the full-screen viewer with the diagram at its
   // natural size: the inline width:100%/max-width sizing is replaced by the
   // viewBox size.
   it('opens the viewer from Expand with the diagram at natural size (#5638)', async () => {

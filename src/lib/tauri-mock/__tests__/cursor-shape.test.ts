@@ -1,5 +1,5 @@
 /**
- * #3893 — unit tests for the TS half of the conformance cursor-shape
+ * Unit tests for the TS half of the conformance cursor-shape
  * projection.
  *
  * `cursorShape` is a hand-mirrored twin of `shape_of_cursor` in

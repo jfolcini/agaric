@@ -16,7 +16,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #2927 phase 4 — `usePageTemplateMeta` now calls `commands.getProperties` /
+// `usePageTemplateMeta` now calls `commands.getProperties` /
 // `commands.deleteProperty` / `commands.setProperty` from `@/lib/bindings`
 // directly instead of the hand-written wrapper. The same spies back both
 // surfaces so the `vi.mocked(...)` assertions keep working; they resolve
@@ -87,7 +87,7 @@ const fakeSetPropertyResult = { status: 'ok' as const, data: {} }
 beforeEach(() => {
   vi.clearAllMocks()
   mockedGet.mockResolvedValue(makeProps([]))
-  // #2468 — deleteProperty now resolves WithOps<DeletePropertyResponse>.
+  // deleteProperty now resolves WithOps<DeletePropertyResponse>.
   mockedDelete.mockResolvedValue({
     status: 'ok',
     data: { block_id: 'PAGE_1', key: 'template', op_refs: [] },
@@ -220,7 +220,7 @@ describe('usePageTemplateMeta — toggle handlers', () => {
   })
 })
 
-// #5287 — a synced device or an MCP agent can toggle `template` on the open
+// A synced device or an MCP agent can toggle `template` on the open
 // page; the flag must follow, or the next click writes a no-op.
 describe('usePageTemplateMeta — property changes made elsewhere', () => {
   it('re-reads the flags from the backend when a property event lands', async () => {

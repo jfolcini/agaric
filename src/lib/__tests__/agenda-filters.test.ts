@@ -169,7 +169,7 @@ describe('executeAgendaFilters', () => {
       const schedBlock = makeBlock({ id: 'sched-1', scheduled_date: '2025-01-16' })
 
       stubAgenda({
-        // #2277 item 7 — query_by_property params nest under `request`.
+        // query_by_property params nest under `request`.
         query_by_property: (args) => {
           const req = args['request'] as Record<string, unknown>
           if (req['key'] === 'due_date') {
@@ -246,7 +246,7 @@ describe('executeAgendaFilters', () => {
       expect(result.blocks.map((b) => b.id)).toEqual(['due-1', 'undated-1'])
     })
 
-    // #721 — the no-filter branch previously walked every source to
+    // The no-filter branch previously walked every source to
     // exhaustion (paying the full IPC cost) and returned hasMore:false,
     // after which the view sliced to 200 rows and silently dropped the
     // rest with no load-more. It must now fetch ONE window per source
@@ -307,7 +307,7 @@ describe('executeAgendaFilters', () => {
       const calls = mockedInvoke.mock.calls as Array<[string, Record<string, unknown>]>
       expect(calls).toHaveLength(1)
       expect(calls[0]?.[0]).toBe('query_by_property')
-      // #2277 item 7 — query_by_property params now nest under `request`.
+      // query_by_property params now nest under `request`.
       const reqArg = calls[0]?.[1]?.['request'] as Record<string, unknown>
       expect(reqArg?.['key']).toBe('due_date')
       expect(reqArg?.['cursor']).toBe('DUE_CURSOR_2')
@@ -325,7 +325,7 @@ describe('executeAgendaFilters', () => {
       expect(mockedInvoke).not.toHaveBeenCalled()
     })
 
-    // #3881 — the composite cursor is `agenda-unfiltered:<JSON>`; the decoder
+    // The composite cursor is `agenda-unfiltered:<JSON>`; the decoder
     // used to only check that the JSON was AN object, not that its fields
     // were the `string | null | undefined` the pagination call requires. A
     // wrong-typed `due` must reject the whole cursor rather than reach
@@ -613,7 +613,7 @@ describe('executeAgendaFilters', () => {
     })
   })
 
-  // #720 — multi-select values within ONE date dimension previously
+  // Multi-select values within ONE date dimension previously
   // emitted one AND filter per value: Today+Overdue became
   // `due_date = today AND due_date < today` (provably empty) and
   // Today+This-week silently collapsed to Today. Values within a
@@ -891,17 +891,17 @@ describe('executeAgendaFilters', () => {
       expect(propertyFilters).toHaveLength(1)
       expect(propertyFilters[0]).toMatchObject({ key: 'assignee' })
       expect(propertyFilters[0]?.['valueText']).toBeNull()
-      // #4412 — `valueTextIn` is `#[serde(default)]` (`src-tauri/src/commands/queries.rs:44`),
+      // `valueTextIn` is `#[serde(default)]` (`src-tauri/src/commands/queries.rs:44`),
       // so the is-set filter omits it and the backend reads `vec![]`.
       expect(propertyFilters[0]?.['valueTextIn']).toBeUndefined()
     })
 
     it('bare key subsumes MANY valued entries regardless of order (#1746)', async () => {
-      // #1746 guard: an is-set entry sharing a key with one or more valued
+      // An is-set entry sharing a key with one or more valued
       // entries must collapse to a single bare-key filter. Emitting the
       // valued entries as additional same-key PropertyFilters would AND in
       // the id-set composition (queries.rs) and produce a strictly NARROWER
-      // result than the intended OR-within-dimension (#720) — the inverse of
+      // result than the intended OR-within-dimension — the inverse of
       // the desired union. Order of values must not change the outcome.
       await executeAgendaFilters(
         [{ dimension: 'property', values: ['assignee:Alice', 'assignee', 'assignee:Bob'] }],
@@ -913,7 +913,7 @@ describe('executeAgendaFilters', () => {
       expect(propertyFilters).toHaveLength(1)
       expect(propertyFilters[0]).toMatchObject({ key: 'assignee' })
       expect(propertyFilters[0]?.['valueText']).toBeNull()
-      // #4412 — `valueTextIn` is `#[serde(default)]` (`src-tauri/src/commands/queries.rs:44`),
+      // `valueTextIn` is `#[serde(default)]` (`src-tauri/src/commands/queries.rs:44`),
       // so the is-set filter omits it and the backend reads `vec![]`.
       expect(propertyFilters[0]?.['valueTextIn']).toBeUndefined()
     })
@@ -1112,7 +1112,7 @@ describe('executeAgendaFilters', () => {
       expect(filteredCalls()[0]?.['tagFilters']).toEqual({ tagIds: ['TAG_WORK'], mode: 'or' })
     })
 
-    // #5274 — a tag name is unique per space, so `todo` in two spaces is two
+    // A tag name is unique per space, so `todo` in two spaces is two
     // tags. The lookup asks the active space, so the agenda resolves ITS
     // `todo` even when the other space's row would come back first unscoped.
     it("resolves a name shared by two spaces to the active space's tag (#5274)", async () => {
@@ -1191,7 +1191,7 @@ describe('executeAgendaFilters', () => {
       expect(filteredCalls()).toHaveLength(0)
     })
 
-    // #1594 — an unresolved tag dimension must collapse the cross-dimension
+    // An unresolved tag dimension must collapse the cross-dimension
     // AND to empty, EVEN WHEN another dimension survives. Previously the tag
     // payload was silently dropped (returned `undefined`), so this query
     // dispatched a status-ONLY filtered_blocks_query and returned the
@@ -1317,7 +1317,7 @@ describe('executeAgendaFilters', () => {
       expect(propertyFilters[0]).toMatchObject({ key: 'custom_key' })
       // valueText / valueDate / valueDateRange must all be null; `valueTextIn`
       // is `#[serde(default)]` (`src-tauri/src/commands/queries.rs:44`) so it is omitted and
-      // the backend reads `vec![]` (#4412).
+      // the backend reads `vec![]`.
       expect(propertyFilters[0]?.['valueText']).toBeNull()
       expect(propertyFilters[0]?.['valueDate']).toBeNull()
       expect(propertyFilters[0]?.['valueDateRange']).toBeNull()
@@ -1445,7 +1445,7 @@ describe('executeAgendaFilters', () => {
   })
 
   describe('spaceId normalization at the boundary', () => {
-    // #5415 — no active space: nothing is dispatched, not even the tag lookup.
+    // No active space: nothing is dispatched, not even the tag lookup.
     it('returns an empty result without dispatching when spaceId is null', async () => {
       stubAgenda({
         list_tags_by_prefix: (args) =>
@@ -1513,7 +1513,7 @@ describe('loadMoreAgendaFilters', () => {
     expect(result.cursor).toBeNull()
   })
 
-  // #1594 — load-more mirrors executeAgendaFilters: an all-unresolved tag
+  // Load-more mirrors executeAgendaFilters: an all-unresolved tag
   // dimension paired with a surviving status dimension collapses to empty
   // (and never dispatches a status-only IPC that would widen the page).
   it('#1594: status + unresolved tag short-circuits to empty (no widening IPC)', async () => {
@@ -1622,7 +1622,7 @@ describe('loadMoreAgendaFilters', () => {
     expect(filteredCalls()).toHaveLength(0)
   })
 
-  // #720 — page 2 must reuse page 1's `today`, not recompute `new Date()`:
+  // Page 2 must reuse page 1's `today`, not recompute `new Date()`:
   // a load-more after midnight otherwise paginates a DIFFERENT predicate
   // than page 1 (e.g. "Today" shifts a day mid-pagination).
   it('#720: reuses the caller-provided today for date translation (page 2 after midnight)', async () => {
@@ -1694,7 +1694,7 @@ describe('loadMoreAgendaFilters', () => {
     expect(result.blocks.map((b) => b.id)).toEqual(['p2-overdue-todo'])
   })
 
-  // #5415 — no active space: the load-more dispatches nothing.
+  // No active space: the load-more dispatches nothing.
   it('returns an empty page without dispatching when spaceId is null', async () => {
     stubAgenda({
       filtered_blocks_query: () => page([]),

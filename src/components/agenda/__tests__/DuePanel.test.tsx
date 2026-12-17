@@ -1,5 +1,5 @@
 /**
- * Tests for DuePanel component (#600).
+ * Tests for DuePanel component.
  *
  * Validates:
  *  1. The header names the panel, with no counts; today's tabs carry them
@@ -25,7 +25,7 @@ import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { clearProjectedCache } from '@/hooks/useDuePanelData'
 import { t } from '@/lib/i18n'
 
-// #4412 — `listBlocks` / `batchResolve` / `queryByProperty` retired their
+// `listBlocks` / `batchResolve` / `queryByProperty` retired their
 // hand-written wrappers; the hook calls `commands.*` and unwraps the `Result`
 // envelope, so the spies resolve raw data and the mock wraps it.
 const { mockedListBlocks, mockedBatchResolve, mockedQueryByProperty, mockedListProjectedAgenda } =
@@ -41,7 +41,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     ...actual,
     commands: {
       ...actual.commands,
-      // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+      // Opening a page stamps it for the Pages view's "Last opened" sort.
       recordPageOpen: () => Promise.resolve({ status: 'ok', data: null }),
       listBlocks: (...args: unknown[]) =>
         mockedListBlocks(...args).then((data: unknown) => ({ status: 'ok', data })),
@@ -129,7 +129,7 @@ const DATE = '2025-06-15'
 beforeEach(() => {
   vi.clearAllMocks()
   clearProjectedCache()
-  // #2248 — the agenda fetch (`listBlocksForAgenda`) requires an active space
+  // The agenda fetch (`listBlocksForAgenda`) requires an active space
   // and short-circuits to empty otherwise; seed one so `listBlocks` runs.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // Titles a test resolves are written back to the shared cache.
@@ -163,7 +163,7 @@ function findRows(count: number): Promise<HTMLElement[]> {
 }
 
 describe('DuePanel', () => {
-  // #7155 R7 — the header names the panel; the counts are on today's tabs only.
+  // The header names the panel; the counts are on today's tabs only.
   it('names the panel in its header, with no counts', async () => {
     mockedListBlocks.mockResolvedValue({
       items: [makeBlock({ id: 'B1' }), makeBlock({ id: 'B2' }), makeBlock({ id: 'B3' })],
@@ -196,7 +196,7 @@ describe('DuePanel', () => {
     expect(screen.queryByLabelText(t('duePanel.duePanelLabel'))).not.toBeInTheDocument()
   })
 
-  // #7155 R7 — another day's tasks are one flat list, with no state groups.
+  // Another day's tasks are one flat list, with no state groups.
   it("lists another day's tasks flat, with no group headings", async () => {
     mockedListBlocks.mockResolvedValue({
       items: [
@@ -215,7 +215,7 @@ describe('DuePanel', () => {
     expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   })
 
-  // The panel lists open tasks (#7155 D4): DONE is DonePanel's (#5074) and
+  // The panel lists open tasks: DONE is DonePanel's and
   // CANCELLED is closed, both left out in SQL.
   it('lists the open block and leaves the DONE and CANCELLED ones out', async () => {
     seedAgendaListBlocks(mockedListBlocks, 'SPACE_1', [
@@ -231,7 +231,7 @@ describe('DuePanel', () => {
     expect(screen.queryByText('cancelled block')).not.toBeInTheDocument()
   })
 
-  // #5074 — Agenda and Completed must never show the same block, and the
+  // Agenda and Completed must never show the same block, and the
   // exclusion has to happen in SQL rather than after the fetch. `list_blocks`
   // pages at 50: a client-side DONE drop runs AFTER that cap, so a page that
   // is entirely DONE leaves the panel with nothing to render, `DuePanel`
@@ -294,7 +294,7 @@ describe('DuePanel', () => {
     expect(items[3]).toHaveTextContent('no priority')
   })
 
-  // #5841 — a level from before the levels were fixed sorts after the levels.
+  // A level from before the levels were fixed sorts after the levels.
   it('sorts an out-of-range priority after the levels', async () => {
     mockedListBlocks.mockResolvedValue({
       // Listed out-of-range first, so a no-op sort would keep that order.
@@ -403,7 +403,7 @@ describe('DuePanel', () => {
     expect(onNavigate).toHaveBeenCalledWith('PAGE1', 'Source Page', 'BLOCK_1')
   })
 
-  // ─── roving tabindex (#1520) ──────────────────────────────────────────
+  // ─── roving tabindex ──────────────────────────────────────────
   // The doubled keyboard model (one container tab stop PLUS one native tab
   // stop per row) is fixed: rows rove so only the focused row is tabbable,
   // and the keyboard-nav container is no longer a tab stop of its own.
@@ -743,7 +743,7 @@ describe('DuePanel', () => {
       expect(screen.getByText(/Projected task/)).toBeInTheDocument()
     })
 
-    // #7040 — a projected occurrence shows its date as the chip of the date it
+    // A projected occurrence shows its date as the chip of the date it
     // was projected from, after its text, in place of an emoji before it.
     it.each([
       ['due_date', 'due'],
@@ -1115,7 +1115,7 @@ describe('DuePanel', () => {
       expect(screen.getByTestId('projected-entry')).toHaveFocus()
     })
 
-    // #5302 — End focuses the projected entry after a long list and scrolls it into view.
+    // End focuses the projected entry after a long list and scrolls it into view.
     it('End scrolls the projected entry into view after a long list', async () => {
       mockedListBlocks.mockResolvedValue({
         items: Array.from({ length: 30 }, (_, i) =>
@@ -1236,7 +1236,7 @@ describe('DuePanel', () => {
       })
     })
 
-    // #2193 — projected-entry rich content lives in a memoized
+    // Projected-entry rich content lives in a memoized
     // <ProjectedEntryContent> that parses inside a useMemo keyed on content +
     // resolve version. Arrow-key roving focus (which flips `focusedIndex` on
     // DuePanel every keypress) must not re-run renderRichContent for
@@ -1302,7 +1302,7 @@ describe('DuePanel', () => {
       expect(projectedParseCount()).toBe(before)
     })
 
-    // #2200 — projected rows are rendered by a memoized <ProjectedEntryRow>
+    // Projected rows are rendered by a memoized <ProjectedEntryRow>
     // (mirroring the grouped-list <BlockListItem>) so DuePanel re-renders
     // driven by roving focus only re-render the rows whose `isFocused`
     // changed. This guards that the memo's isFocused prop is NOT stale: the
@@ -1375,7 +1375,7 @@ describe('DuePanel', () => {
     })
   })
 
-  // --- Today's tabs (#7155 R7) ---
+  // --- Today's tabs ---
   describe("today's tabs", () => {
     const TODAY = '2026-11-25' // a Wednesday: Friday is this week, next Thursday is later
 

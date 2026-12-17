@@ -1,5 +1,5 @@
 /**
- * Tests for GestureCoachMark — first-run mobile gesture coach-mark (#1422).
+ * Tests for GestureCoachMark — first-run mobile gesture coach-mark.
  *
  * The overlay surfaces Agaric's hidden touch gestures once, on the first
  * mobile/touch launch, then never again. Coverage:
@@ -63,7 +63,7 @@ describe('GestureCoachMark', () => {
 
   it('opens only when the mobile chrome turns on after a desktop-width boot', () => {
     // Boot desktop-width: gate off, nothing renders and (critically) the
-    // open-state must NOT latch true at mount (#1749).
+    // open-state must NOT latch true at mount.
     mockedUseShouldShowMobileChrome.mockReturnValue(false)
     const { rerender } = render(<GestureCoachMark />)
     expect(screen.queryByTestId('gesture-coachmark')).toBeNull()

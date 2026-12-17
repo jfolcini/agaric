@@ -1,6 +1,6 @@
 /**
  * Tests useStreamDates — windowed date list + page map backing the
- * continuous infinite-scroll journal stream (#1415).
+ * continuous infinite-scroll journal stream.
  *
  * Validates:
  * 1. Initial window: today first, descending, STREAM_INITIAL_DAYS long.
@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { formatDate } from '@/lib/date-utils'
 
-// #2927 phase 7 — `useStreamDates` calls `commands.listJournalPagesInRange`
+// `useStreamDates` calls `commands.listJournalPagesInRange`
 // from `@/lib/bindings` directly. The spy sees the real wire arguments
 // `(startDate, endDate, scope)`; the shim wraps a fulfilment in the
 // `{ status: 'ok', data }` envelope `unwrap` expects.
@@ -89,7 +89,7 @@ describe('useStreamDates', () => {
     expect(result.current.pageMap.has('2026-06-19')).toBe(false)
   })
 
-  // #5446 — each growth fetches only the revealed days, not the span from today.
+  // Each growth fetches only the revealed days, not the span from today.
   it('loadOlder fetches only the newly revealed days and merges them', async () => {
     listJournalPagesInRange.mockResolvedValueOnce([{ id: 'p-20', content: '2026-06-20' }])
     const { result } = renderHook(() => useStreamDates())
@@ -132,7 +132,7 @@ describe('useStreamDates', () => {
     ])
   })
 
-  // #5258 — a synced peer or an MCP agent writes a day's entry while the stream is open.
+  // A synced peer or an MCP agent writes a day's entry while the stream is open.
   it('re-fetches the window in place when the calendar page dates are invalidated', async () => {
     const busySeen: boolean[] = []
     const { result } = renderHook(() => {

@@ -1,5 +1,5 @@
 /**
- * The controls gate on a long page (#5691): its observer watches only the
+ * The controls gate on a long page: its observer watches only the
  * waiting blocks within two screens of the viewport, picked again on a scroll
  * or a resize, so the work a frame does for it stays with the screen, not the
  * page's length. jsdom lays nothing out: here each block's box is its place

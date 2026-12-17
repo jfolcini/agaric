@@ -1,5 +1,5 @@
 /**
- * Page mode's gutter (#5691): block mode's chevron in the node view of a block
+ * Page mode's gutter: block mode's chevron in the node view of a block
  * with blocks under it, outside its text and with block mode's labels, which
  * collapses the block; and the editor's one grip, outside its root however
  * many blocks the page has, placed on the block under the pointer and hidden

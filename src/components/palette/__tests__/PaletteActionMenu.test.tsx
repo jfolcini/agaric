@@ -98,7 +98,7 @@ describe('PaletteActionMenu', () => {
     expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
   })
 
-  // The catalog's `Ctrl` is the platform mod key (#6548).
+  // The catalog's `Ctrl` is the platform mod key.
   it.each([
     ['Linux x86_64', 'Ctrl+Enter'],
     ['Win32', 'Ctrl+Enter'],
@@ -238,7 +238,7 @@ describe('PaletteActionMenu', () => {
     expect(props.onClose).not.toHaveBeenCalled()
   })
 
-  // ── Positioning / viewport collision (#1751) ─────────────────────────
+  // ── Positioning / viewport collision ─────────────────────────
   // jsdom does not lay out, so `offsetHeight` is 0 by default — the height
   // collision logic never triggers without help. These tests stub the
   // rendered menu height (via the HTMLElement.offsetHeight prototype) and a

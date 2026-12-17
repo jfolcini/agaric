@@ -1,6 +1,6 @@
 /**
  * Unit tests for the palette prefix-routing pure functions extracted
- * from CommandPalette.tsx (#751). These cover the prefix vocabulary
+ * from CommandPalette.tsx. These cover the prefix vocabulary
  * (`[[`, `>`, `#`, `?`) and the query-stripping semantics that the
  * React body relies on.
  */
@@ -108,7 +108,7 @@ describe('routePrefixToMode', () => {
     // Detection trims leading whitespace (`trimStart`) so the mode is
     // recognised, and the prefix strip runs on the same trimmed input — so a
     // leading space before `>` no longer shifts the slice and leak the `>`
-    // into the mode query (#1554).
+    // into the mode query.
     expect(routePrefixToMode('  >set')).toEqual({ next: 'commands', q: 'set' })
   })
 })

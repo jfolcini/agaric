@@ -1,6 +1,6 @@
 /**
- * The Preview of Edit as Markdown draws a task as page mode and block mode do
- * (#5691 D3): its checkbox and no bullet or number, whatever list style it
+ * The Preview of Edit as Markdown draws a task as page mode and block mode do:
+ * its checkbox and no bullet or number, whatever list style it
  * holds, and a numbered run it sits in starts again after it.
  */
 

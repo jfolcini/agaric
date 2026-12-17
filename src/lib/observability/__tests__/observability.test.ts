@@ -1,5 +1,5 @@
 /**
- * Frontend observability unit tests (#2110, M3b).
+ * Frontend observability unit tests (M3b).
  *
  * Drives the real pipeline end-to-end against a mocked Tauri IPC bridge: an
  * interaction span propagates a `traceparent` into `invoke()` and its finished

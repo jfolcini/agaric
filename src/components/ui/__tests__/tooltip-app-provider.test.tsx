@@ -1,5 +1,5 @@
 /**
- * App-level TooltipProvider tests (#1094).
+ * App-level TooltipProvider tests.
  *
  * The app now mounts a single `<TooltipProvider>` in `src/main.tsx`; the
  * per-surface providers (24 of them) and the IconButton-embedded provider were
@@ -98,7 +98,7 @@ describe('app-level tooltip provider (#1094)', () => {
   })
 
   it('a Tooltip override delayDuration is forwarded to radix Tooltip.Root', () => {
-    // The override-preservation contract (#1094): surfaces with a deliberate
+    // The override-preservation contract: surfaces with a deliberate
     // delay set it on the `<Tooltip>` itself, not on a removed per-surface
     // provider. The `@/components/ui/tooltip` `Tooltip` is a thin
     // `<TooltipPrimitive.Root {...props} />`, so `delayDuration` must reach

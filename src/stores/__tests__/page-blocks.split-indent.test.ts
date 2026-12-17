@@ -1,4 +1,4 @@
-// Split from the page-blocks.test.ts monolith (#2929). Concern: block
+// Split from the page-blocks.test.ts monolith. Concern: block
 // splitting and indent/dedent structural edits.
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
@@ -27,7 +27,7 @@ const mockedInvoke = vi.mocked(invoke)
 
 const TEST_SPACE_ID = 'SPACE_TEST'
 
-// #1258 — `load_page_subtree` now returns `{ blocks, truncated, total }`
+// `load_page_subtree` now returns `{ blocks, truncated, total }`
 // (the `PageSubtree` wrapper) instead of a bare `BlockRow[]`. `load()` reads
 // `.blocks` and surfaces `.truncated`/`.total`. This helper wraps a row array
 // in the un-truncated shape so the many `load()` mocks below keep their
@@ -53,7 +53,7 @@ function echoCreateBlock(args: Record<string, unknown>): CommandReturns['create_
   )
 }
 
-// #2849 PR2 — `createBelow` now generates the new block's id CLIENT-SIDE (a
+// `createBelow` now generates the new block's id CLIENT-SIDE (a
 // ULID) BEFORE the create IPC, so the row can be spliced in optimistically. Mock
 // the generator deterministically (`CID_1`, `CID_2`, …, reset per test) so tests
 // can address the new block by a stable, predictable id instead of a random
@@ -89,13 +89,13 @@ let mockGlobalBlockState = {
   selectedBlockIds: [] as string[],
 }
 const mockGlobalSetState = vi.fn()
-// #773 — load() clears phantom focus via the store ACTION (setFocused), not
+// Load() clears phantom focus via the store ACTION (setFocused), not
 // raw setState. Mirror the real action's semantics (clearing focus also
 // clears the coupled selection) so state assertions hold after the call.
 const mockSetFocused = vi.fn((blockId: string | null) => {
   mockGlobalBlockState = { focusedBlockId: blockId, selectedBlockIds: [] }
 })
-// #798 — load() prunes remotely-deleted ids from the global selection via the
+// Load() prunes remotely-deleted ids from the global selection via the
 // store ACTION (setSelected). Mirror the real action so post-load assertions
 // can read the pruned selection back off the mock.
 const mockSetSelected = vi.fn((ids: string[]) => {
@@ -127,10 +127,10 @@ describe('PageBlockStore', () => {
     // Every test installs its own persistent implementation, so restore the
     // strict base first — otherwise one test's handlers would serve the next.
     mockedInvoke.mockImplementation(strictInvokeFallback)
-    // #2849 PR2 — reset the client-ULID counter so each test's first
+    // Reset the client-ULID counter so each test's first
     // `createBelow` mints `CID_1` deterministically.
     resetClientIds()
-    // #2850 — the prefetch map is a module-level singleton; reset it so a
+    // The prefetch map is a module-level singleton; reset it so a
     // prefetch parked by one test can never leak into the next.
     _resetPrefetchPageSubtreeForTest()
   })
@@ -183,7 +183,7 @@ describe('PageBlockStore', () => {
 
       await store.getState().splitBlock('A', 'a\n\nb\n\nc')
 
-      // #2849 PR2 — the two created blocks carry CLIENT ids (`CID_1`, `CID_2`);
+      // The two created blocks carry CLIENT ids (`CID_1`, `CID_2`);
       // splitBlock chains on those (the store's actual ids), not server ids.
       expect(mockedInvoke).toHaveBeenCalledTimes(3)
       const blocks = store.getState().blocks
@@ -251,17 +251,17 @@ describe('PageBlockStore', () => {
       expect(blocks[1]?.content).toBe('world')
     })
 
-    // #2451 review — splitBlock's resolution gates the blur path's draft
+    // splitBlock's resolution gates the blur path's draft
     // discard (useEditorBlur forwards it to discardDraft, which keeps the
     // draft row only when the outcome is exactly `false`). A void/undefined
     // resolution slipped past that gate and deleted the crash-recovery draft
     // even when the first-line write failed — the same content-loss class as
-    // the edit path (#2407), on the symmetric split path.
+    // the edit path, on the symmetric split path.
     describe('splitBlock outcome (draft-discard gate)', () => {
       it("resolves false when the original's first-line save fails", async () => {
         const block = makeBlock({ id: 'A', position: 0, content: 'original' })
         store.setState({ blocks: [block] })
-        // #5272 — the after-part is created first, then `edit('A', 'line1')`
+        // The after-part is created first, then `edit('A', 'line1')`
         // rejects; edit() swallows it and resolves false (the real store
         // contract), and the created block is deleted again.
         stubInvoke(mockedInvoke, {
@@ -276,7 +276,7 @@ describe('PageBlockStore', () => {
       it('resolves false when a createBelow fails mid-split', async () => {
         const block = makeBlock({ id: 'A', position: 0, content: 'original' })
         store.setState({ blocks: [block] })
-        // #5272 — the create runs BEFORE the original is shortened, so a
+        // The create runs BEFORE the original is shortened, so a
         // failed create leaves nothing to compensate: no `edit_block` at all
         // (#2913's compensating edit is gone with the truncation it undid),
         // and no `load()` fallback either.
@@ -317,7 +317,7 @@ describe('PageBlockStore', () => {
       })
     })
 
-    // #2913 — a failed first create must leave store AND backend on the
+    // A failed first create must leave store AND backend on the
     // pre-split content. #5272 moved the create ahead of the first-line edit,
     // so the backend never held the truncated `plan.first` and the compensating
     // edit (and its `load()` fallback) that re-converged it are gone: the pin is
@@ -339,7 +339,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks.map((b) => b.content)).toEqual(['original'])
     })
 
-    // #5272 — a mid-chain create failure (block 3 of a 3-part split) deletes
+    // A mid-chain create failure (block 3 of a 3-part split) deletes
     // the block(s) already created, since the original — not yet shortened —
     // still holds their text. The old order left the partial split standing;
     // here that would duplicate `line2` below the full original.
@@ -375,7 +375,7 @@ describe('PageBlockStore', () => {
       store.setState({ blocks: [block] })
 
       // First split: createBelow('A','line2') rejects before the original is
-      // touched (#5272), so nothing needs compensating. The SECOND split's
+      // touched, so nothing needs compensating. The SECOND split's
       // create must succeed, so `create_block` fails only on its first call.
       let createCall = 0
       stubInvoke(mockedInvoke, {
@@ -462,7 +462,7 @@ describe('PageBlockStore', () => {
       expect(blocks[0]?.content).toBe('original')
     })
 
-    // #5272 — the backend accepts a `[[link]]` to a block in another space
+    // The backend accepts a `[[link]]` to a block in another space
     // only while a live block of the SAME page already holds that token
     // (`page_holds_token`, `cross_space_validation.rs`). Shortening the
     // original before creating the after-part removed the only holder, so a
@@ -708,7 +708,7 @@ describe('PageBlockStore', () => {
       expect(moved?.parent_id).toBe('A')
       expect(moved?.position).toBe(1)
       expect(moved?.depth).toBe(1)
-      // #400: indent appends as last child → slot = prev sibling's child count
+      // Indent appends as last child → slot = prev sibling's child count
       // (0 here, A has no children).
       expect(mockedInvoke).toHaveBeenCalledWith('move_block', {
         blockId: 'B',
@@ -896,7 +896,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks.map((b) => b.id)).toEqual(['B', 'C', 'A', 'D'])
     })
 
-    // #2200 — indent's splice (`computeIndentedBlocks`) now builds one
+    // Indent's splice (`computeIndentedBlocks`) now builds one
     // id→index map over `remaining` and reuses it for both the
     // prevSibling-descendants skip-loop and the insertion anchor, instead of
     // scanning `remaining` twice for the same id (#2041/#2200, mirrors the
@@ -942,7 +942,7 @@ describe('PageBlockStore', () => {
       expect(moved?.parent_id).toBeNull()
       expect(moved?.position).toBe(1)
       expect(moved?.depth).toBe(0)
-      // #400: dedent slot = parent's sibling slot (0) + 1.
+      // Dedent slot = parent's sibling slot (0) + 1.
       expect(mockedInvoke).toHaveBeenCalledWith('move_block', {
         blockId: 'C',
         newParentId: null,
@@ -998,7 +998,7 @@ describe('PageBlockStore', () => {
 
       await store.getState().dedent('C')
 
-      // #400: P is the only known child of GP → slot 0 → dedent slot 0 + 1 = 1.
+      // P is the only known child of GP → slot 0 → dedent slot 0 + 1 = 1.
       expect(mockedInvoke).toHaveBeenCalledWith('move_block', {
         blockId: 'C',
         newParentId: 'GP',

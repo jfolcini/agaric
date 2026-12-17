@@ -1,5 +1,5 @@
 /**
- * Parity of the two save paths (#5743). The same edit of an empty block, which
+ * Parity of the two save paths. The same edit of an empty block, which
  * the caret then leaves, is saved through block mode's (`runUnmountFlush` over
  * the page store's own actions, as the roving editor's blur runs it) and
  * through page mode's (`savePage`, then `commitPageTyped`, as `PageModeEditor`

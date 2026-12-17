@@ -1,6 +1,6 @@
 /**
  * Tests for usePageBrowserSort — the localStorage-backed sort preference for
- * `PageBrowser`, and the wire `PageSort` each option sends (#5371). That rows
+ * `PageBrowser`, and the wire `PageSort` each option sends. That rows
  * keep the order the server sent is pinned in `PageBrowser.sort.test.tsx`.
  */
 

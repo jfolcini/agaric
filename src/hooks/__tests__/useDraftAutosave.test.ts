@@ -1,7 +1,7 @@
 /**
  * Tests for useDraftAutosave hook.
  *
- * #2938 — the hook is driven by a change SIGNAL (`onContentChange`, called from
+ * The hook is driven by a change SIGNAL (`onContentChange`, called from
  * the editor's `update` event) instead of a per-frame mirrored `liveContent`
  * prop. The block markdown is serialized ON DEMAND from a mock roving-editor
  * handle (`getMarkdown()`) at debounce-fire and flush time; emptiness for the
@@ -130,7 +130,7 @@ afterEach(() => {
 })
 
 describe('useDraftAutosave', () => {
-  // #2938 — the core inversion: typing (many `update` signals) must NOT
+  // The core inversion: typing (many `update` signals) must NOT
   // serialize per event; serialization happens only when the debounce fires.
   it('does NOT serialize per signal — only once when the debounce fires', () => {
     const { ref, state, getSpy } = makeEditor({ markdown: 'a' })
@@ -587,7 +587,7 @@ describe('useDraftAutosave', () => {
       expect(mockedFlushDraft).toHaveBeenCalledWith('BLOCK_1')
     })
 
-    // #5423 — content equal to the committed baseline has nothing to flush;
+    // Content equal to the committed baseline has nothing to flush;
     // flushing would append an `edit_block` with unchanged content.
     it('unchanged content on unmount deletes the draft row instead of saving and flushing', async () => {
       const { ref, state } = makeEditor({ markdown: 'hello', originalMarkdown: 'hello' })
@@ -632,7 +632,7 @@ describe('useDraftAutosave', () => {
       expect(mockedDeleteDraft).toHaveBeenCalledExactlyOnceWith('BLOCK_1')
     })
 
-    // A view's unmount leave (`persistUnmount`) leaves the block first (#7457)
+    // A view's unmount leave (`persistUnmount`) leaves the block first
     // and disposes of the row itself, so the row is not flushed over its save.
     it('an editor already gone from the block flushes no row on unmount', async () => {
       const { ref, state } = makeEditor({ markdown: 'hello', originalMarkdown: 'committed' })
@@ -874,7 +874,7 @@ describe('useDraftAutosave', () => {
     })
   })
 
-  // Finding 3 — the debounced row is the ONLY crash/kill safety net, but a
+  // The debounced row is the ONLY crash/kill safety net, but a
   // trailing debounce can be missing or ~2s stale when the OS backgrounds then
   // kills the webview. Effect C serializes the live editor on demand at that
   // moment.

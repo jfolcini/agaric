@@ -184,7 +184,7 @@ describe('compileQuery — Unicode correctness (#756)', () => {
   // 'i'), guarded by a `beforeAll`. #3800 moved the matcher to `toLowerCase()`,
   // which is locale-independent, so the guard is gone: U+0130 → 'i' + U+0307
   // is now a fixed Unicode fact rather than a property of the host's LC_ALL.
-  // See the `locale-independent case folding (#3800)` describe below, which
+  // See the `locale-independent case folding` describe below, which
   // pins that invariant directly.
 
   it('literal offsets stay aligned after a length-changing case fold (İ)', () => {
@@ -240,7 +240,7 @@ describe('compileQuery — Unicode correctness (#756)', () => {
   })
 
   it('a sigma query finds itself, on either path', () => {
-    // CORRECTION (#4507). This test used to claim it "kills matcher.ts:231:7
+    // CORRECTION. This test used to claim it "kills matcher.ts:231:7
     // [ConditionalExpression → false] and 231:40 [BlockStatement → {}], i.e.
     // 'always take the slow per-code-point path'". It does not, and never did:
     // both mutants were re-spliced at their exact offsets and the whole suite
@@ -258,7 +258,7 @@ describe('compileQuery — Unicode correctness (#756)', () => {
     expect(compiled.matcher('ΑΣ')).toEqual([{ start: 0, end: 2 }])
   })
 
-  // #4507 review — the DEV assertion in `compileQuery` compares the
+  // The DEV assertion in `compileQuery` compares the
   // per-code-point fold against the whole-string fold, and it only evaluates
   // for queries something actually compiles. Left to the rest of the suite,
   // that is a handful of ASCII and a few sigma cases: a host whose Unicode
@@ -331,7 +331,7 @@ describe('compileQuery — Unicode correctness (#756)', () => {
     expect(compiled.matcher(query)).toEqual([{ start: 0, end: query.length }])
   })
 
-  // #4507 — the FAST path's sigma tests. Everything below this comment in the
+  // The FAST path's sigma tests. Everything below this comment in the
   // sigma group forces the slow path with a leading `İ`; these do the opposite
   // and pin the path virtually all real text takes.
   //
@@ -397,7 +397,7 @@ describe('compileQuery — Unicode correctness (#756)', () => {
     // (getting 'ασ') — the two disagreed and the match was silently
     // missed. This needs a leading U+0130 ('İ') to force the slow path at
     // all: under `toLowerCase()` it is the only code point in all of
-    // Unicode whose fold changes length (#3800), which is what selects
+    // Unicode whose fold changes length, which is what selects
     // `scanLiteralFolded` over the fast `indexOf` path.
     const text = 'İstanbul ΑΣ'
     // Precondition: confirm this input really forces the slow path (a
@@ -408,7 +408,7 @@ describe('compileQuery — Unicode correctness (#756)', () => {
     expect(compiled.matcher(text)).toEqual([{ start: 9, end: 11 }])
   })
 
-  // #3812 — the slow path folds BOTH sides through `foldCodePoint`, which
+  // The slow path folds BOTH sides through `foldCodePoint`, which
   // canonicalises the two Greek sigma forms onto one (ς → σ). These two
   // tests are a pair and must be read together: whichever spelling the
   // TEXT uses, and whichever the QUERY implies, the match is found.
@@ -1476,7 +1476,7 @@ describe('runWalker', () => {
 })
 
 /*
- * ─────────────────────── EQUIVALENT-MUTANT LEDGER (#3757) ───────────────────
+ * ─────────────────────── EQUIVALENT-MUTANT LEDGER ───────────────────
  *
  * Mutants of `matcher.ts` that survive by construction: each was spliced in at
  * its exact Stryker offsets and the suite stayed green *because the mutated
@@ -1484,7 +1484,7 @@ describe('runWalker', () => {
  * so the next triage pass does not re-derive them. Format: line:col [mutator]
  * verbatim replacement — argument.
  *
- * ─── READ THE CONSTRUCT, NOT THE LINE NUMBER (#4507) ───
+ * ─── READ THE CONSTRUCT, NOT THE LINE NUMBER ───
  *
  * Every `line:col` below is the number from the mutation report that raised it
  * and is stale the moment anything above it moves. It has now gone stale twice
@@ -1512,8 +1512,8 @@ describe('runWalker', () => {
  * SUB-MUTANT AMBIGUITY. A `line:col` can name more than one mutant when
  * several nodes start at the same offset — section D already documents this for
  * the `&&` chain. `v == null || v.length === 0` is the same shape: col 11 is
- * both the whole `||` and its left operand. All four readings were spliced
- * (#4507); only `v == null` → false survives, which is exactly the section A
+ * both the whole `||` and its left operand. All four readings were spliced;
+ * only `v == null` → false survives, which is exactly the section A
  * claim. The other three die (21, 1 and 21 failing tests respectively), so a
  * bare "520:11 survived" line understates what the suite already catches.
  *
@@ -1570,7 +1570,7 @@ describe('runWalker', () => {
  *    independently-generated sweep; both controls fired — 3,652 and 29
  *    differences respectively — proving the harness had power).
  *
- *    #3757 — lines refreshed (were 301, then 430): the condition is currently
+ *    Lines refreshed (were 301, then 430): the condition is currently
  *    at matcher.ts:615 (verify with `grep -n 'start !== undefined
  *    && end !== undefined' src/lib/in-page-find/matcher.ts`), and the columns
  *    below now match the report that raised them.
@@ -1609,7 +1609,7 @@ describe('runWalker', () => {
  *        the bare trailing surrogate the mutant returns instead is not a word
  *        character either. Both readings classify as "not a word char".
  *
- * F. Triaged 2026-08-17 (#4507). The eight findings the ledger did not already
+ * F. Triaged 2026-08-17. The eight findings the ledger did not already
  *    cover, each spliced at its exact offsets and run against the full suite.
  *
  *    `if (!caseSensitive)` in `compileQuery` [ConditionalExpression]
@@ -1668,7 +1668,7 @@ describe('runWalker', () => {
  *      `→ true` (always fast) stays KILLED (5 tests) — that direction really
  *      does break the İ offset mapping.
  *
- *      ONE BOUNDARY ON "GENUINELY EQUIVALENT", found 2026-09-02 (#3757). The
+ *      ONE BOUNDARY ON "GENUINELY EQUIVALENT", found 2026-09-02. The
  *      sweep varies whole code points, and outside that population the two
  *      paths do diverge: for a QUERY that is an unpaired surrogate,
  *      `compileQuery('\uDE00')` over '😀' returns {1,2} on the fast path —
@@ -1695,7 +1695,7 @@ describe('runWalker', () => {
  *    a test to kill these would mean deliberately breaking the coupling the
  *    assertion exists to detect.
  *
- * G. Triaged 2026-09-02 (#3757). Two clusters #4507 added after the sections
+ * G. Triaged 2026-09-02. Two clusters #4507 added after the sections
  *    above were written, and which no earlier pass had reached.
  *
  *    The `if (import.meta.env.DEV && foldedNeedle !== needle)` assertion beside
@@ -1724,12 +1724,12 @@ describe('runWalker', () => {
  * `codePointBefore`'s `index >= 2` and the whole-word `end >= text.length`
  * ternary were removed in #3809.)
  *
- * RESOLVED (#3800): the three fold sites (`compileQuery`, `scanLiteral`,
+ * RESOLVED: the three fold sites (`compileQuery`, `scanLiteral`,
  * `scanLiteralFolded`) used to call `toLocaleLowerCase()` with no locale, so
  * case-insensitive find silently changed meaning with the user's locale — under
  * tr/az 'i' stopped matching 'I', and under lt the fold grew combining dots so
  * 'ĩ' stopped matching 'Ĩ'. They now use `toLowerCase()`, as VSCode's find
- * widget does. The `locale-independent case folding (#3800)` describe pins the
+ * widget does. The `locale-independent case folding` describe pins the
  * invariant, and the ambient-locale precondition guards those tests needed are
  * gone.
  *

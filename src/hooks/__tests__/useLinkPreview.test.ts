@@ -21,7 +21,7 @@ import { PREFERENCES, writePreference } from '@/lib/preferences'
 
 // ── Mocks ────────────────────────────────────────────────────────────────
 
-// #4411 — `useLinkPreview` calls `commands.getLinkMetadata` /
+// `useLinkPreview` calls `commands.getLinkMetadata` /
 // `commands.fetchLinkMetadata` from `@/lib/bindings` directly. The spies still
 // resolve/reject with the bare metadata; the shims wrap a fulfilment in the
 // `{ status: 'ok', data }` envelope `unwrap` expects and let rejections through

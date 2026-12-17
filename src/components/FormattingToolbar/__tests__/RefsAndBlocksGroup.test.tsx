@@ -181,7 +181,7 @@ describe('RefsAndBlocksGroup popover triggers', () => {
     },
   )
 
-  // #6895 — the icon-only triggers are IconButtons, so a touch press-and-hold
+  // The icon-only triggers are IconButtons, so a touch press-and-hold
   // shows the tooltip; Table ops names itself on its face and has no tooltip.
   it.each([
     ['toolbar.turnInto', 'toolbar.turnIntoTip', renderTurnIntoButton],

@@ -1,5 +1,5 @@
 /**
- * useBlockFindVersion (#6557): find over block text runs again when a mounted
+ * useBlockFindVersion: find over block text runs again when a mounted
  * tree's blocks change, and not while the bar is closed.
  */
 

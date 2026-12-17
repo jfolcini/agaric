@@ -1,5 +1,5 @@
 /**
- * Page mode's attachments (#5743, #5915): what `PageAttachments` holds, and
+ * Page mode's attachments: what `PageAttachments` holds, and
  * what each block's view draws of it over the mock backend: the previews and
  * the badge, an image opened full screen, a file opened, and the reads and
  * writes behind them refused.

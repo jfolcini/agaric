@@ -1,5 +1,5 @@
 /**
- * #5691 — `![[` (Obsidian's embed syntax) opens the `[[` page picker, and the
+ * `![[` (Obsidian's embed syntax) opens the `[[` page picker, and the
  * pick is written as the embed `{{embed [[ULID]]}}`, in both editors: block
  * mode's roving editor (saved through `unmount`) and page mode's document.
  */

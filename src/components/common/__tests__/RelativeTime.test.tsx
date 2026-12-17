@@ -1,5 +1,5 @@
 /**
- * Tests for RelativeTime (#6895): a relative time that swaps in place to the
+ * Tests for RelativeTime: a relative time that swaps in place to the
  * exact date and time on a press, and back, without acting on its row.
  */
 

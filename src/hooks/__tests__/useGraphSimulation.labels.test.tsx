@@ -1,5 +1,5 @@
 /**
- * Labels are chosen where the layout or the zoom comes to rest (#5430): the
+ * Labels are chosen where the layout or the zoom comes to rest: the
  * overlap pass runs when the simulation settles and when a zoom ends, never per
  * tick. Real d3 against the DOM, as in `useGraphSimulation.restore.test.tsx`;
  * the worker is a recorder the test drives, and `visibleLabels` is wrapped in a

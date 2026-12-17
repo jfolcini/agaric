@@ -1,5 +1,5 @@
 /**
- * #286 — `insert-emoji-at-caret` unit tests.
+ * `insert-emoji-at-caret` unit tests.
  *
  * Covers the pure string splice used by the page-title and tag-name surfaces,
  * plus the `<input>` helper that reads/writes a live element's selection.

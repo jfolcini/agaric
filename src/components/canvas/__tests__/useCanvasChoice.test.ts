@@ -1,5 +1,5 @@
 /**
- * useCanvasChoice (#7214): a canvas page shows as a canvas unless this visit chose its outline,
+ * useCanvasChoice: a canvas page shows as a canvas unless this visit chose its outline,
  * and a mode chosen on a page that is no canvas is not such a choice. Over the mock backend.
  */
 

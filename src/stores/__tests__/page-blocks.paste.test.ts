@@ -78,7 +78,7 @@ describe('page-blocks pasteBlocks (#5140 Phase 3b)', () => {
     expect(blocksById.get(childId)?.parent_id).toBe(parentId)
     expect(blocksById.get(secondId)?.parent_id).toBe(PAGE_GETTING_STARTED)
 
-    // Each block's create, then its bullet style (#6190).
+    // Each block's create, then its bullet style.
     expect(returnedRefs).toHaveLength(6)
     const page = useUndoStore.getState().pages.get(PAGE_GETTING_STARTED)
     expect(page?.undoStack).toHaveLength(1)
@@ -115,7 +115,7 @@ describe('page-blocks pasteBlocks (#5140 Phase 3b)', () => {
     const unsubscribe = subscribeToNameChanges((change) => events.push(change))
     stubInvoke(mockedInvoke, {
       paste_blocks: () => {
-        // The user switches space while the paste is in flight (#4391).
+        // The user switches space while the paste is in flight.
         useSpaceStore.setState({ currentSpaceId: OTHER_SPACE })
         return {
           op_refs: [{ device_id: 'dev1', seq: 1 }],

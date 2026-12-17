@@ -1,5 +1,5 @@
 /**
- * Tests for ShowWelcomeTourRow + the onboarding re-entry path (#3308).
+ * Tests for ShowWelcomeTourRow + the onboarding re-entry path.
  *
  * Before this row existed, dismissing the first-run `WelcomeModal` by ANY
  * close path (Get started, click-outside, Escape / Android Back) set

@@ -1,5 +1,5 @@
 /**
- * Tests for useTagResolution (#717).
+ * Tests for useTagResolution.
  *
  * Validates the three resolution states the hook now reports:
  *  - `pending` — true while the space's tag listing is in flight, so the
@@ -11,7 +11,7 @@
  *
  * Also pins: a failed lookup IPC settles as unresolved (conservative —
  * Empty results beat unfiltered ones), the space-switch cache drop still
- * re-resolves, and a tag name change re-resolves unknown names (#5255),
+ * re-resolves, and a tag name change re-resolves unknown names,
  * including one whose lookup is still in flight when the change lands.
  *
  * NOTE: `tagNames` props are module-level constants — the resolve
@@ -93,7 +93,7 @@ describe('useTagResolution', () => {
 
     const { result } = renderHook(() => useTagResolution(WIP, 'SPACE_A'))
 
-    // #717 — in-flight resolution MUST be reported as pending so the
+    // In-flight resolution MUST be reported as pending so the
     // caller holds the search (no transient unfiltered flash).
     expect(result.current.pending).toBe(true)
     expect(result.current.tagIds).toEqual([])
@@ -111,7 +111,7 @@ describe('useTagResolution', () => {
         byName: expect.any(Map),
       })
     })
-    // #6742 — the per-name answer an OR query's tree reads, by lowercased name.
+    // The per-name answer an OR query's tree reads, by lowercased name.
     expect([...result.current.byName]).toEqual([['wip', 'TAG_WIP']])
   })
 
@@ -244,10 +244,10 @@ describe('useTagResolution', () => {
     })
   })
 
-  // #5237 — a name is unique per space, so the lookup is the ACTIVE space's own
+  // A name is unique per space, so the lookup is the ACTIVE space's own
   // listing: the unscoped prefix lookup answered whichever space's `wip` sorted
   // first, and the space-scoped search then matched nothing. One listing
-  // settles every name, case variants (`tag:#Foo tag:#foo`, #2275) included.
+  // settles every name, case variants (`tag:#Foo tag:#foo`) included.
   it('resolves every name from one listing of the active space', async () => {
     mockedListTags.mockResolvedValue([wipTag, makeTag({ tag_id: 'TAG_FOO', name: 'foo' })])
 
@@ -265,7 +265,7 @@ describe('useTagResolution', () => {
     expect(mockedListTags).toHaveBeenCalledWith({ kind: 'active', space_id: 'SPACE_A' })
   })
 
-  // #5255 — the tag a `tag:#typo` search names is created later: by a synced
+  // The tag a `tag:#typo` search names is created later: by a synced
   // peer or an MCP agent (an `invalidated` name change), or by a local surface.
   it.each([
     ['an invalidated name change', () => invalidateNameCaches()],
@@ -293,7 +293,7 @@ describe('useTagResolution', () => {
     })
   })
 
-  // #5255 — a pull invalidates twice: on `sync:complete`, before the tags_cache
+  // A pull invalidates twice: on `sync:complete`, before the tags_cache
   // rebuild commits, and on `blocks:changed`, after it. The first re-lookup can
   // read the pre-rebuild list, so its answer must not stand when the second
   // invalidation lands while it is still in flight.

@@ -1,8 +1,8 @@
 /**
- * Tests for <Kbd>, the one shortcut renderer (#1005, #7040): one keycap per
+ * Tests for <Kbd>, the one shortcut renderer: one keycap per
  * alternative, modifier glyphs on macOS and words elsewhere, arrow glyphs
  * everywhere, and the absolute colour tokens that keep it legible on a
- * selected row (#1004).
+ * selected row.
  */
 
 import { render } from '@testing-library/react'

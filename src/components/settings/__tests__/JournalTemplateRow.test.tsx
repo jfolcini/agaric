@@ -1,5 +1,5 @@
 /**
- * Tests for JournalTemplateRow (#5373), driven against the seeded tauri mock
+ * Tests for JournalTemplateRow, driven against the seeded tauri mock
  * so every write is read back, not inferred from the call.
  *
  * Seed: "Meeting Notes Template" is the space's one template page; no page

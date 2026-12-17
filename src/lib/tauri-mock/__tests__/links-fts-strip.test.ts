@@ -1,6 +1,6 @@
 /**
- * #4022 — the backlink `Contains` filter and unlinked references read the same
- * `fts_blocks` stand-in `search_blocks` does (#3938), not raw `blocks.content`.
+ * The backlink `Contains` filter and unlinked references read the same
+ * `fts_blocks` stand-in `search_blocks` does, not raw `blocks.content`.
  *
  * Both handlers ran `matchesSearchFolded` (`@/lib/fold-for-search`) over raw
  * content. Neither backend query is a `LIKE` scan:
@@ -226,7 +226,7 @@ describe('list_unlinked_references — matches fts_blocks.stripped (#4022)', () 
 })
 
 // ---------------------------------------------------------------------------
-// `list_unlinked_references` — page aliases (#4036 item 1)
+// `list_unlinked_references` — page aliases
 // ---------------------------------------------------------------------------
 
 /**

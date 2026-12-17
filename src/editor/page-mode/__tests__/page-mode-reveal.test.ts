@@ -1,5 +1,5 @@
 /**
- * #5974 — "Show Markdown syntax around the cursor" in page mode's one document
+ * "Show Markdown syntax around the cursor" in page mode's one document
  * of `pageBlock` nodes: the markers of the mark, heading or link the caret is
  * in, drawn as in block mode (`markdown-reveal.test.ts`), and what the page
  * adds. Backspace after a marker at a block's start removes the mark instead

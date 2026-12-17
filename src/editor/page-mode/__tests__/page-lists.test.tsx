@@ -1,5 +1,5 @@
 /**
- * Page mode's lists (#5743, #5915): the styles and markers `PageLists` holds,
+ * Page mode's lists: the styles and markers `PageLists` holds,
  * the list keys and input rules over them, the marker each block's view
  * draws, and, through `PageModeEditor`, a style write the backend refuses.
  *

@@ -27,7 +27,7 @@ import { i18n, t } from '@/lib/i18n'
 import { __unregisterDateLocaleForTests, registerDateLocale } from '@/lib/i18n/locales'
 import { useJournalStore } from '@/stores/journal'
 
-// #4555 — a synthetic tag rather than a real one, so the assertion proves
+// A synthetic tag rather than a real one, so the assertion proves
 // the headers TRACK `i18n.language` rather than matching a locale the code
 // could have hardcoded. Same helper shape as `MonthlyDayCell.test.tsx`.
 const TEST_LOCALE_TAG = 'xx'

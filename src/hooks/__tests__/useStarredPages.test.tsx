@@ -1,6 +1,6 @@
 /**
- * useStarredPages — page bookmarks as the synced `bookmark` page property
- * (#6544), whose number is the page's place in the sidebar list.
+ * useStarredPages — page bookmarks as the synced `bookmark` page property,
+ * whose number is the page's place in the sidebar list.
  *
  * `invoke` is routed through the real tauri-mock `dispatch`, so every
  * assertion re-reads the stored property, not the call that wrote it.

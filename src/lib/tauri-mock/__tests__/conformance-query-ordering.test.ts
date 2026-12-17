@@ -1,5 +1,5 @@
 /**
- * #4670 — the ordering rule of `runQuerySteps`, TS half.
+ * The ordering rule of `runQuerySteps`, TS half.
  *
  * `rows` is compared in the order the command returned it; a step opts out with
  * `"unordered": "<reason>"`. The twin cases live in `conformance_query.rs`'s

@@ -1,6 +1,6 @@
 /**
- * The one failure mode a lazily-loaded catalog has: the chunk doesn't load
- * (#4555). Its own file because `vi.mock` is hoisted per module graph — the
+ * The one failure mode a lazily-loaded catalog has: the chunk doesn't load.
+ * Its own file because `vi.mock` is hoisted per module graph — the
  * Spanish catalog has to be breakable for the whole file, and every other
  * locale suite needs it working.
  *

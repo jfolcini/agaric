@@ -1,5 +1,5 @@
 /**
- * Tests for scrollElementIntoView (#2664) — the shared imperative-scroll
+ * Tests for scrollElementIntoView — the shared imperative-scroll
  * helper that downgrades `behavior: 'smooth'` → `'auto'` when the user prefers
  * reduced motion, so raw smooth calls no longer bypass the OS/CSS preference.
  */

@@ -1,5 +1,5 @@
 /**
- * Page mode's link, table and code-block bubbles (#5691) on a real editor and
+ * Page mode's link, table and code-block bubbles on a real editor and
  * TipTap's real BubbleMenu: each shows for a caret resting in its node and never
  * over a live selection, and each action changes the document (or the clipboard,
  * or opens the link). Persistence through page mode's save is in

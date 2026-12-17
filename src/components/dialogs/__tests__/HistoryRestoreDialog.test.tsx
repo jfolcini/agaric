@@ -1,5 +1,5 @@
 /**
- * Tests for HistoryRestoreDialog — error-path coverage (#1270).
+ * Tests for HistoryRestoreDialog — error-path coverage.
  *
  * The dialog wraps the `restorePageToOp` IPC. On rejection it must
  * surface the failure (a toast via `reportIpcError`) and NOT swallow it
@@ -90,7 +90,7 @@ describe('HistoryRestoreDialog', () => {
     })
   })
 
-  // #3882 — `history.restoreSuccess`/`history.restoreSkipped` interpolated
+  // `history.restoreSuccess`/`history.restoreSkipped` interpolated
   // {{count}} with no _one/_other plural forms, so a 1-op restore showed
   // "1 operations reverted successfully" / "1 non-reversible operations
   // were skipped".
@@ -134,7 +134,7 @@ describe('HistoryRestoreDialog', () => {
     expect(onSuccess).not.toHaveBeenCalled()
   })
 
-  // #6051 — a restore that would revive a taken tag name or page title is
+  // A restore that would revive a taken tag name or page title is
   // refused whole; the toast says why instead of inviting a retry.
   it('shows the refusal itself when restorePageToOp refuses a taken name', async () => {
     const user = userEvent.setup()

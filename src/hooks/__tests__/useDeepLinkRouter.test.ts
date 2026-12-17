@@ -70,7 +70,7 @@ vi.mock('@/stores/tabs', () => ({
   },
 }))
 
-// #4411 — `getBlock` retired its hand-written wrapper; the router calls
+// `getBlock` retired its hand-written wrapper; the router calls
 // `commands.getBlock` and unwraps the `Result` envelope, so the spy
 // resolves/rejects with the bare `BlockRow` and the shim adds the envelope.
 vi.mock('@/lib/bindings', async (importOriginal) => {
@@ -142,7 +142,7 @@ beforeEach(() => {
   mockGetCurrentDeepLink.mockResolvedValue(null)
   // Default: every id resolves to a page block titled '' so legacy
   // `navigateToPage(<id>, '')` expectations hold for the routing tests
-  // that don't care about title resolution (#734).
+  // that don't care about title resolution.
   mockGetBlock.mockImplementation(async (id: string) => makeBlock({ id }))
   localStorage.removeItem(SETTINGS_ACTIVE_TAB_KEY)
   localStorage.removeItem('agaric-custom-css-enabled')
@@ -834,7 +834,7 @@ describe('dispatchLaunchUrl', () => {
 })
 
 // =============================================================================
-// #5415 — a deep link carries no space, so the router resolves the page's own
+// A deep link carries no space, so the router resolves the page's own
 // space and switches to it before navigating.
 // =============================================================================
 

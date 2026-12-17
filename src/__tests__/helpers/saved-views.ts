@@ -1,5 +1,5 @@
 /**
- * Saved views for component suites (#6544): `held` (view page id → its name,
+ * Saved views for component suites: `held` (view page id → its name,
  * payload and Trash stamp) stands in for the view pages the backend holds.
  *
  * `savedViewInvokeHandlers` answers the saved-view query and the delete and

@@ -49,7 +49,7 @@ describe('Badge', () => {
     expect(badge.className).toContain('bg-secondary')
   })
 
-  // #1680: destructive surface uses the semantic --destructive-foreground
+  // Destructive surface uses the semantic --destructive-foreground
   // token (per-theme) rather than a hardcoded text-white literal.
   it('destructive tone uses the destructive-foreground token, not text-white', () => {
     render(<Badge tone="destructive">Danger</Badge>)

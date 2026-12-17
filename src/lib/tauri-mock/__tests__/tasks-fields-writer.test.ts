@@ -1,5 +1,5 @@
 /**
- * #6277 D3 — the mock's Document buffer writes a checkbox task's fields as
+ * The mock's Document buffer writes a checkbox task's fields as
  * Obsidian Tasks signifiers, as `render_block` does: a done task's done date
  * as `✅`, and a rule with a bound as `repeat*::` lines.
  */

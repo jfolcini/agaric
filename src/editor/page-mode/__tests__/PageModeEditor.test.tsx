@@ -1,5 +1,5 @@
 /**
- * PageModeEditor (#5691) over the mock backend: every IPC goes to
+ * PageModeEditor over the mock backend: every IPC goes to
  * `src/lib/tauri-mock`, so what a save wrote is read back from it.
  */
 
@@ -700,7 +700,7 @@ describe('PageModeEditor', () => {
     expect(store.getState().blocks.map((block) => block.content)).toEqual(['first', 'second'])
     const error = vi.spyOn(logger, 'error')
     // A refused edit makes the save read the page again; a sync's reload starts during that read
-    // and lands only once released, as block mode's load does when page mode closes (#6937).
+    // and lands only once released, as block mode's load does when page mode closes.
     let refuse = true
     let loads = 0
     let release: () => void = () => {}
@@ -1098,7 +1098,7 @@ describe('PageModeEditor', () => {
     })
   })
 
-  // #5736 — a ref property's chip opens its target, as a page link's chip does.
+  // A ref property's chip opens its target, as a page link's chip does.
   it('opens a ref property’s chip as block mode does', async () => {
     const other = seedPage(['elsewhere'], 'Other page')
     const { pageId, ids } = seedPage(['task'])
@@ -4778,7 +4778,7 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
     expect(backendText(blockId)).toBe('> [!INFO] second ')
   })
 
-  // As a callout, a heading, a code block or a quote is no list (#5691). These run as they are
+  // As a callout, a heading, a code block or a quote is no list. These run as they are
   // picked, so the style goes at once and is written once the block is saved.
   it.each([
     ['h2', /Heading 2/],

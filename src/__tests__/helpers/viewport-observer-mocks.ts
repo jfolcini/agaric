@@ -1,7 +1,7 @@
 /**
  * Test doubles for driving `useViewportObserver`: an `IntersectionObserver`
  * whose callbacks fire on demand, and an animation-frame queue that runs one
- * frame at a time, so a test can watch hydration spread across frames (#5330)
+ * frame at a time, so a test can watch hydration spread across frames
  * instead of racing the real scheduler.
  *
  * Install both in `beforeEach` with `vi.stubGlobal` and clear them with

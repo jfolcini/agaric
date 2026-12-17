@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-// #3330 — `stryker.modules.mjs` is the mutation lane's only source of truth
+// `stryker.modules.mjs` is the mutation lane's only source of truth
 // for what gets mutated and which tests scope the run, and nothing verified
 // its paths still exist. A moved `src` turns a module into a `| <mod> |
 // _no report_ |` row in the weekly step summary; a test file that was never
@@ -25,7 +25,7 @@ describe('check-stryker-modules.mjs', () => {
     expect(out).toContain('self-test: all assertions passed')
     expect(out).toContain('dangling src path is flagged')
     expect(out).toContain('dangling test path is flagged')
-    // #3350 — the two assertions added when the module set widened. Named
+    // The two assertions added when the module set widened. Named
     // individually rather than trusting the "all assertions passed" line,
     // which stays green if a fixture is deleted.
     expect(out).toContain('a misspelled module key is flagged (#3350)')
@@ -33,7 +33,7 @@ describe('check-stryker-modules.mjs', () => {
   })
 
   it('every enrolled module is reachable by the diff-scoped PR lane', () => {
-    // #3350 — `mutation-pr.yml` only starts when a PR touches a path in its
+    // `mutation-pr.yml` only starts when a PR touches a path in its
     // `on.pull_request.paths` filter, which is a second encoding of the
     // module set. Enrolling a module under a tree that filter does not name
     // makes the lane silently never fire for it: no failing job, no empty

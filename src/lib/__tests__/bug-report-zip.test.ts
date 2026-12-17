@@ -44,7 +44,7 @@ describe('buildReportZip', () => {
     expect(todayContents).toBe('today content\n')
   })
 
-  // #840: with the redact toggle ON, metadata.json's device_id must be
+  // With the redact toggle ON, metadata.json's device_id must be
   // scrubbed to the SAME sentinel the backend writes into logs/*.
   it('scrubs device_id in metadata.json when redact is ON', async () => {
     // The exact token the backend redaction pipeline writes for logs/*
@@ -75,7 +75,7 @@ describe('buildReportZip', () => {
     expect(meta).toEqual({ ...METADATA, device_id: REDACTED_DEVICE_ID })
   })
 
-  // #840: with redact OFF (the default), device_id stays cleartext.
+  // With redact OFF (the default), device_id stays cleartext.
   it('keeps the real device_id in metadata.json when redact is OFF', async () => {
     const blobDefault = await buildReportZip([], METADATA)
     const blobExplicit = await buildReportZip([], METADATA, false)

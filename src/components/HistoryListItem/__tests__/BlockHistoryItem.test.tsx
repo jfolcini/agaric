@@ -114,7 +114,7 @@ describe('BlockHistoryItem (extracted sibling)', () => {
     expect(screen.getByTestId('block-history-row-0')).not.toHaveAttribute('role')
   })
 
-  // #1092: the restorable row uses the canonical focus-ring-visible utility,
+  // The restorable row uses the canonical focus-ring-visible utility,
   // not the legacy 2px ring.
   it('#1092: restorable row uses focus-ring-visible (no legacy 2px ring)', () => {
     renderInList(defaultProps())
@@ -138,7 +138,7 @@ describe('BlockHistoryItem (extracted sibling)', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #1736: when the compared-to-current diff fetch rejects, the row must
+  // When the compared-to-current diff fetch rejects, the row must
   // surface an inline error + retry instead of an empty diff container.
   describe('compared-to-current diff fetch failure (#1736)', () => {
     const mockedDiff = vi.mocked(commands.computeBlockVsCurrentDiff)

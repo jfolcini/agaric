@@ -27,7 +27,7 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// #2969 — mocked so the ordering test below can observe when it fires
+// Mocked so the ordering test below can observe when it fires
 // relative to `export_page_markdown`; every other test gets a no-op
 // resolved flush (reset in `beforeEach`) so existing assertions are
 // unaffected.
@@ -57,7 +57,7 @@ const NO_DEFS = { items: [], next_cursor: null, has_more: false, total_count: nu
  * no generated binding and is not part of `CommandReturns`. It is modelled in
  * the FALLBACK instead — the same place `pageRowInvokeFallback` models
  * `load_page_subtree` — and only when a test passes the bytes it expects back;
- * #2654: `invoke` resolves that command as an ArrayBuffer, never a JSON
+ * `invoke` resolves that command as an ArrayBuffer, never a JSON
  * `number[]`. Every other unstubbed command still fails by name.
  */
 function stubExport(handlers: TypedInvokeHandlers, attachmentBytes?: Uint8Array): void {
@@ -337,7 +337,7 @@ describe('exportGraphAsZip', () => {
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
     const filenames = Object.keys(unzipped.files)
 
-    // The attachment bytes land under assets/<id>/, so they never collide (#6277 G3).
+    // The attachment bytes land under assets/<id>/, so they never collide.
     const assetName = `assets/${attId}/shot.png`
     expect(filenames).toContain(assetName)
     const assetFile = unzipped.file(assetName)
@@ -398,7 +398,7 @@ describe('exportGraphAsZip', () => {
     const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
     const filenames = Object.keys(unzipped.files)
 
-    // The attachment bytes land under assets/<id>/, so they never collide (#6277 G3).
+    // The attachment bytes land under assets/<id>/, so they never collide.
     const assetName = `assets/${attId}/report.pdf`
     expect(filenames).toContain(assetName)
     const assetFile = unzipped.file(assetName)
@@ -736,7 +736,7 @@ describe('exportGraphAsZip', () => {
     expect(md).toBe(`![ok](assets/${goodId}/ok.png)\n\n![bad](attachment:../../etc)`)
   })
 
-  // #2969 — the focused block's pending debounced content commit must be
+  // The focused block's pending debounced content commit must be
   // flushed (and AWAITED) before any page markdown is read, so a just-typed
   // run of keystrokes (most notably via the Ctrl+Shift+E shortcut, which
   // never blurs the editor) isn't silently missing from the export.
@@ -1207,7 +1207,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
           options: '["a","b"]',
           description: 'How far along it is',
         },
-        // #6741 — the flag, written only on a key that holds several values.
+        // The flag, written only on a key that holds several values.
         { key: 'authors', value_type: 'text', options: null, multiple: true },
       ],
       titles: { 'a_b.md': 'a:b' },
@@ -1234,7 +1234,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
     })
   })
 
-  // #7454 — a tag's colour and offered keys are block properties, which no note carries.
+  // A tag's colour and offered keys are block properties, which no note carries.
   it("writes each tag's colour and offered keys, and no tag that has neither", async () => {
     const tag = (tag_id: string, name: string) => ({
       tag_id,
@@ -1319,7 +1319,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
       P6: '---\n# Open\n\n- body\n',
       // No front matter: a title line further in is a heading of the body.
       P7: '- abc\n# Six\n\n- body\n',
-      // The blank line `render_page_markdown` writes after front matter (#6277 A1).
+      // The blank line `render_page_markdown` writes after front matter.
       P8: '---\nstage: b\n---\n\n# Spaced\n\nbody\n',
     }
     stubExport({
@@ -1388,7 +1388,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
     expect(unzipped.file('Work/.agaric/export-report.txt')).toBeNull()
   })
 
-  // #6554 — the space file is what tells a whole-vault pick its spaces.
+  // The space file is what tells a whole-vault pick its spaces.
   it('names every space folder of an all-spaces export in its space file, one with nothing else to carry too', async () => {
     stubExport({
       list_spaces: () => [{ id: 'SPACE_A', name: 'Team/Docs', accent_color: null }],
@@ -1426,7 +1426,7 @@ describe('sanitizeSegment', () => {
     expect(sanitizeSegment('   ')).toBe('Untitled')
   })
 
-  // #2966 — Windows reserved device names, case-insensitive, with or without extension.
+  // Windows reserved device names, case-insensitive, with or without extension.
   it.each([
     ['CON', 'CON_'],
     ['con', 'con_'],
@@ -1453,7 +1453,7 @@ describe('sanitizeSegment', () => {
     expect(sanitizeSegment('COM0')).toBe('COM0')
   })
 
-  // #2966 — trailing dots/spaces, which Windows silently strips on write.
+  // Trailing dots/spaces, which Windows silently strips on write.
   it('trims trailing dots and spaces', () => {
     expect(sanitizeSegment('Notes.')).toBe('Notes')
     expect(sanitizeSegment('Notes ')).toBe('Notes')
@@ -1659,7 +1659,7 @@ describe('resolveAttachmentRefsForCopy (#2967)', () => {
 
 /*
  * ---------------------------------------------------------------------------
- * EQUIVALENT-MUTANT LEDGER — src/lib/export-graph.ts (#3753)
+ * EQUIVALENT-MUTANT LEDGER — src/lib/export-graph.ts
  * ---------------------------------------------------------------------------
  * Mutants below survive the Stryker run and CANNOT be killed: each provably
  * produces output identical to the original for every input. Recorded here so
@@ -1825,7 +1825,7 @@ describe('resolveAttachmentRefsForCopy (#2967)', () => {
  *    `noUncheckedIndexedAccess`, which types `m[3]` as `string | undefined`, and
  *    oxlint's `no-non-null-assertion` rules out the alternative; the
  *    `|| 'attachment'` fallback (554) is kept as explicit intent for the same
- *    reason as line 105 (finding 2). Both mutants are permanently accepted.
+ *    reason as line 105. Both mutants are permanently accepted.
  */
 
 describe('pageMarkdownForCopy', () => {

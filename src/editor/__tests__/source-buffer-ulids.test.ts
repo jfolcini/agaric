@@ -1,5 +1,5 @@
 /**
- * #5686 — ULID tokens in the *Edit as Markdown* buffer: atomic under the arrow
+ * ULID tokens in the *Edit as Markdown* buffer: atomic under the arrow
  * keys, Backspace, Delete, typing, paste and IME composition, and decorated
  * with their target's title. A real TipTap editor with the buffer's
  * extensions; keys go through ProseMirror's `handleKeyDown` and typing through

@@ -107,7 +107,7 @@ describe('useSidebarKeyboard', () => {
     expect(toggle).not.toHaveBeenCalled()
   })
 
-  // #2942 — the command palette's "Toggle sidebar" entry dispatches
+  // The command palette's "Toggle sidebar" entry dispatches
   // TOGGLE_SIDEBAR_EVENT (it can't reach `toggleSidebar()` directly; sidebar
   // open/closed state lives in this provider's local context, not a store).
   it('fires toggle on TOGGLE_SIDEBAR_EVENT', () => {

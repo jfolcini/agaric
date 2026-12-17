@@ -1,6 +1,6 @@
 /**
  * Unit tests for `buildActionMenuActions` extracted from
- * CommandPalette.tsx (#751). The `t` translator is stubbed with an
+ * CommandPalette.tsx. The `t` translator is stubbed with an
  * identity so the test asserts the action-set SHAPE (ids, ordering,
  * pin/unpin branch, hints) independent of i18n catalog text.
  */
@@ -44,7 +44,7 @@ describe('buildActionMenuActions', () => {
       'reveal-in-pages',
       'copy-page-link',
     ])
-    // #1521 — the page copy action is a page-link copy, not a bare ULID.
+    // The page copy action is a page-link copy, not a bare ULID.
     expect(actions.find((a) => a.id === 'copy-page-link')?.label).toBe('palette.actionCopyPageLink')
   })
 
@@ -65,7 +65,7 @@ describe('buildActionMenuActions', () => {
   })
 
   // The hint is a catalog-style chord; `PaletteActionMenu` renders `Ctrl` as
-  // the platform mod key (#6548), so the per-platform output is pinned there.
+  // the platform mod key, so the per-platform output is pinned there.
   it('carries the Enter / Ctrl+Enter hint chords on open / new-tab', () => {
     const [open, newTab] = buildActionMenuActions('page', false, t)
     expect(open?.hint).toBe('↵')

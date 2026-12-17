@@ -1,7 +1,7 @@
 /**
  * Tests for `getAppLocaleTag`/`getDateLocale` — the single resolution point
  * every date format in the app (and every `Intl` call that used to pass
- * `undefined`) reads from (#4555).
+ * `undefined`) reads from.
  *
  * The defect being fixed: two independently-guessed locales in one view
  * (`Intl` followed the OS, `date-fns` was always `en-US`) — and the FIX is
@@ -26,7 +26,7 @@ describe('getAppLocaleTag', () => {
   })
 
   it('returns i18n.language, not navigator.language/languages', async () => {
-    // #4555 — the defect this test would have caught: resolving from
+    // The defect this test would have caught: resolving from
     // `navigator` instead of `i18n.language` produces "en" here even
     // though the app language has changed, because nothing in this test
     // touches `navigator` at all.
@@ -58,7 +58,7 @@ describe('getDateLocale', () => {
   })
 
   it('falls back to enUS for a tag with no registered date-fns locale', async () => {
-    // #4555 — Phase 0 ships English only: DATE_LOCALES holds exactly one
+    // Phase 0 ships English only: DATE_LOCALES holds exactly one
     // entry. Changing i18n.language to anything else must degrade to
     // English dates (matching `fallbackLng: 'en'`), not throw or return
     // undefined.

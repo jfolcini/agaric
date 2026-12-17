@@ -1,6 +1,6 @@
 /**
  * The code highlighter re-highlights only the code blocks a transaction
- * changed (#5691): typing or moving the caret elsewhere neither walks the
+ * changed: typing or moving the caret elsewhere neither walks the
  * document nor runs lowlight, and the colours already drawn follow the text.
  * Both editors get it through `CodeBlockWithShortcut`.
  */

@@ -17,8 +17,8 @@ vi.mock('sonner', () => {
 const mockListPeerRefs = vi.fn()
 const mockFlushAllDrafts = vi.fn()
 
-// `listPeerRefs` / `flushAllDrafts` are now direct `commands.*` calls
-// (#4411); mock the generated binding's OK-envelope shape so the real
+// `listPeerRefs` / `flushAllDrafts` are now direct `commands.*` calls;
+// mock the generated binding's OK-envelope shape so the real
 // `unwrap` at the call site still runs.
 vi.mock('@/lib/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/bindings')>()
@@ -34,7 +34,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
-// `startSync` still has real logic (Channel plumbing, #4413) and lives in
+// `startSync` still has real logic (Channel plumbing) and lives in
 // `@/lib/ipc-helpers`.
 vi.mock('@/lib/ipc-helpers', () => ({
   startSync: vi.fn(),
@@ -53,7 +53,7 @@ import { logger } from '@/lib/logger'
 import { useSyncStore } from '@/stores/sync'
 
 /**
- * #748 — drive a `visibilitychange` event with the given visibility state.
+ * Drive a `visibilitychange` event with the given visibility state.
  * jsdom doesn't flip `document.visibilityState` itself, so we stub the
  * getter before dispatching the event the handler listens for.
  */
@@ -69,7 +69,7 @@ function setVisibility(state: 'visible' | 'hidden'): void {
   document.dispatchEvent(new Event('visibilitychange'))
 }
 
-/** Build a `PeerRef` with sensible defaults for tests (#1076). */
+/** Build a `PeerRef` with sensible defaults for tests. */
 function makePeerRow(overrides: Partial<PeerRef> = {}): PeerRef {
   return {
     peer_id: 'PEER1',
@@ -91,7 +91,7 @@ function makePeerRow(overrides: Partial<PeerRef> = {}): PeerRef {
 
 const mockStartSync = vi.mocked(startSync)
 
-/** A `startSync` whose session completes on the channel it was handed (#6551). */
+/** A `startSync` whose session completes on the channel it was handed. */
 const finishedSession: typeof startSync = async (peerId, onProgress) => {
   onProgress?.({
     kind: 'sync',
@@ -126,11 +126,11 @@ describe('useSyncTrigger', () => {
     })
     mockFlushAllDrafts.mockResolvedValue({ flushed: 0 })
     // Start each test from a known-visible page so visibility transitions
-    // are unambiguous (#748).
+    // are unambiguous.
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
     Object.defineProperty(document, 'hidden', { value: false, configurable: true })
     useSyncStore.getState().reset()
-    // #6870 — the pressed-peer set is module-scoped, so it outlives a test.
+    // The pressed-peer set is module-scoped, so it outlives a test.
     pressedSyncPeers.clear()
   })
 
@@ -177,7 +177,7 @@ describe('useSyncTrigger', () => {
 
     expect(mockListPeerRefs).toHaveBeenCalled()
     // A progress callback streams backend state into the sync store; a
-    // scheduled run leaves the peer's backoff alone (#6523).
+    // scheduled run leaves the peer's backoff alone.
     expect(mockStartSync).toHaveBeenCalledWith('PEER1', expect.any(Function), false)
   })
 
@@ -207,7 +207,7 @@ describe('useSyncTrigger', () => {
     })
 
     // A progress callback streams backend state into the sync store; a
-    // scheduled run leaves the peer's backoff alone (#6523).
+    // scheduled run leaves the peer's backoff alone.
     expect(mockStartSync).toHaveBeenCalledWith('PEER1', expect.any(Function), false)
   })
 
@@ -297,11 +297,11 @@ describe('useSyncTrigger', () => {
     await pending
   })
 
-  // #5739 — a session's terminal `error` on the channel follows the `sync:error`
+  // A session's terminal `error` on the channel follows the `sync:error`
   // event of the same outcome (`ChannelEventSink` sends the event first), which set
   // the store to `error` for a failure and `idle` for a cancel. It must not undo
   // that; it only ends a `syncing` that no event ended, a failure whose report was
-  // suppressed (#4120).
+  // suppressed.
   describe("a session's terminal error", () => {
     const progress = (state: string): SyncProgressUpdate => ({
       kind: 'sync',
@@ -357,7 +357,7 @@ describe('useSyncTrigger', () => {
     })
   })
 
-  // #6551 — `start_sync` resolves once the daemon is woken, before any session
+  // `start_sync` resolves once the daemon is woken, before any session
   // ran: with the peer switched off it still resolves. The answer to a press of
   // Sync is the session's terminal update on the channel it opened.
   describe('a pressed Sync answers with the session it started (#6551)', () => {
@@ -428,7 +428,7 @@ describe('useSyncTrigger', () => {
       expect(toast.error).not.toHaveBeenCalled()
     })
 
-    // #6870 — what lets `useSyncEvents` toast this session's `sync:error`.
+    // What lets `useSyncEvents` toast this session's `sync:error`.
     it('holds the peer as pressed until its session ends (#6870)', async () => {
       const { run, send } = await pressSync()
       expect([...pressedSyncPeers]).toEqual(['PEER_PRESS_123'])
@@ -511,7 +511,7 @@ describe('useSyncTrigger', () => {
       expect(useSyncStore.getState().error).toBe('Connection timed out')
     })
 
-    // #7457 — the daemon is mid-session with the peer: `start_sync` queued nothing
+    // The daemon is mid-session with the peer: `start_sync` queued nothing
     // and opened no channel, so no terminal update will come for this press.
     it('answers a press on a peer already syncing at once, and not as a failure (#7457)', async () => {
       mockListPeerRefs.mockResolvedValue([
@@ -549,7 +549,7 @@ describe('useSyncTrigger', () => {
     })
   })
 
-  // #6551 — the scheduled tick does not wait for its session, so its resolved
+  // The scheduled tick does not wait for its session, so its resolved
   // command says nothing about one: the store is the daemon's events' to write.
   it('leaves the sync state alone when a scheduled tick only queued a session', async () => {
     mockListPeerRefs.mockResolvedValue([makePeerRow()])
@@ -716,7 +716,7 @@ describe('useSyncTrigger', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
-  // #4305 — the same successful run, reached the way the hook itself reaches it
+  // The same successful run, reached the way the hook itself reaches it
   // every 60 s. A tick that succeeded answers a question nobody asked; the
   // sidebar's Sync row and "last synced" already say it happened. Before this,
   // a user with an idle pair got "Sync complete" once a minute, forever, on top
@@ -795,7 +795,7 @@ describe('useSyncTrigger', () => {
     )
   })
 
-  // #6870 — a scheduled tick answers no one; the Sync button shows its failure.
+  // A scheduled tick answers no one; the Sync button shows its failure.
   it('raises no toast when a scheduled tick fails, and answers every press that does', async () => {
     mockListPeerRefs.mockResolvedValue([makePeerRow({ peer_id: 'PEER_DOWN_98765' })])
     mockStartSync.mockRejectedValue(new Error('connection refused'))
@@ -862,7 +862,7 @@ describe('useSyncTrigger', () => {
     })
 
     expect(mockStartSync).toHaveBeenCalledTimes(2)
-    // The click is a press: it dials the peer through its backoff (#6523).
+    // The click is a press: it dials the peer through its backoff.
     expect(mockStartSync).toHaveBeenLastCalledWith('PEER_RETRY_999', expect.any(Function), true)
   })
 
@@ -958,7 +958,7 @@ describe('useSyncTrigger', () => {
     const state = useSyncStore.getState()
     expect(state.state).toBe('error')
     expect(state.error).toBe('Sync failed')
-    // #6870 — a scheduled run's failure is the Sync button's to show.
+    // A scheduled run's failure is the Sync button's to show.
     expect(toast.error).not.toHaveBeenCalled()
   })
 
@@ -1002,7 +1002,7 @@ describe('useSyncTrigger', () => {
     expect(mockStartSync).toHaveBeenCalledTimes(2) // now at ~122s total
   })
 
-  // #6523 — a scheduled call for a peer the backend is backing off from dials
+  // A scheduled call for a peer the backend is backing off from dials
   // nothing and resolves with state `backoff`: the peer is waiting, not failing.
   it('treats a scheduled tick answered with backoff as no failure (#6523)', async () => {
     mockListPeerRefs.mockResolvedValue([makePeerRow({ peer_id: 'PEER_WAITING_1' })])
@@ -1152,11 +1152,11 @@ describe('useSyncTrigger', () => {
 
     expect(mockListPeerRefs).toHaveBeenCalled()
     // A progress callback streams backend state into the sync store; a
-    // scheduled run leaves the peer's backoff alone (#6523).
+    // scheduled run leaves the peer's backoff alone.
     expect(mockStartSync).toHaveBeenCalledWith('PEER1', expect.any(Function), false)
   })
 
-  // #6870 — the Sync button says the network is back; a toast does not.
+  // The Sync button says the network is back; a toast does not.
   it('drops `offline` without a toast when the network comes back', async () => {
     useSyncStore.getState().setState('offline')
     mockListPeerRefs.mockResolvedValue([makePeerRow()])
@@ -1205,7 +1205,7 @@ describe('useSyncTrigger', () => {
       expect(mockedAnnounce.mock.calls).toEqual([['Sync started']])
     })
 
-    // #4305 — and a scheduled tick announces neither, for the same reason it
+    // And a scheduled tick announces neither, for the same reason it
     // raises no toast: a screen-reader user should not hear "Sync started /
     // Sync completed" every minute of an idle session.
     it('announces nothing on a successful scheduled tick (#4305)', async () => {
@@ -1253,7 +1253,7 @@ describe('useSyncTrigger', () => {
     })
   })
 
-  // #1076: the sync store's `peers` slice must reflect the real backend
+  // The sync store's `peers` slice must reflect the real backend
   // peer list (it was permanently `[]` because nothing ever called
   // `setPeers`). StatusPanel's Sync panel and the sidebar dot gate on it.
   describe('store peers reflect backend (#1076)', () => {
@@ -1269,7 +1269,7 @@ describe('useSyncTrigger', () => {
         peerId: 'PEER_MAP',
         lastSyncedAt: '2025-01-15T12:00:00.000Z',
         resetCount: 3,
-        // #5728 — the name the user gave it wins, as everywhere a peer is named.
+        // The name the user gave it wins, as everywhere a peer is named.
         name: 'Desk',
       })
     })
@@ -1280,7 +1280,7 @@ describe('useSyncTrigger', () => {
       ).toBeNull()
     })
 
-    // #4084: a responder-only device never advances `synced_at` (#610 forbids
+    // A responder-only device never advances `synced_at` (#610 forbids
     // the streamer touching it), so the StatusPanel and the sidebar dot showed
     // "never synced" for a peer that was syncing on every tick.
     it('mapPeerRefToInfo falls back to streamed_at for a responder-only peer', () => {
@@ -1335,7 +1335,7 @@ describe('useSyncTrigger', () => {
     })
   })
 
-  // #748: visibilitychange pause/resume — recover background-suspended
+  // Visibilitychange pause/resume — recover background-suspended
   // sync on resume and persist drafts when backgrounded.
   describe('visibilitychange pause/resume (#748)', () => {
     const peers = [makePeerRow({ peer_id: 'PEER1' })]

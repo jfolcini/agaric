@@ -1,5 +1,5 @@
 /**
- * Page mode's keys (#5691): depth with Tab and Shift+Tab, Shift+Tab moving out
+ * Page mode's keys: depth with Tab and Shift+Tab, Shift+Tab moving out
  * as block mode's dedent does, and the keys that keep their meaning inside a
  * block's own list or code block.
  */

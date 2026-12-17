@@ -339,7 +339,7 @@ describe('Breadcrumb', () => {
     })
   })
 
-  // #759 — the overflow popover claims role="menu" / role="menuitem", so it
+  // The overflow popover claims role="menu" / role="menuitem", so it
   // must actually implement the APG menu pattern: focus moves into the menu
   // on open and ArrowDown / ArrowUp / Home / End rove focus across the
   // menuitems (the toolbar's ArrowLeft/ArrowRight handler only queries

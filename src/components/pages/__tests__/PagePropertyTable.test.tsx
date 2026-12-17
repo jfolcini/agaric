@@ -123,12 +123,12 @@ function makeProp(key: string, overrides?: Partial<PropertyRow>): PropertyRow {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // The page is in the active space, whose definitions the table lists (#5841).
+  // The page is in the active space, whose definitions the table lists.
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
 })
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
-  // #6755 — the table reads the page's suggested properties; none here.
+  // The table reads the page's suggested properties; none here.
   mockedInvoke.mockImplementation(
     mockInvokeCommands({ list_suggested_properties: () => [], ...handlers }),
   )
@@ -137,7 +137,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
 /**
  * The `list_property_defs` envelope.
  *
- * #4668 — the stubs this replaced omitted `total_count`, which
+ * The stubs this replaced omitted `total_count`, which
  * `PageResponse<T>` always carries (it is serialised unconditionally, so
  * consumers read it without an existence check).
  */
@@ -181,7 +181,7 @@ function setupMock(props: PropertyRow[] = [], defs: PropertyDefinition[] = []) {
 }
 
 describe('PagePropertyTable rendering', () => {
-  // #7155 R13 — the page header opens it; closed, it shows nothing.
+  // The page header opens it; closed, it shows nothing.
   it('renders nothing while closed', async () => {
     setupMock([makeProp('status', { value_text: 'active' })], [makeDef('status', 'text')])
     render(<PagePropertyTable pageId="PAGE_1" open={false} onOpenChange={noop} />)
@@ -204,7 +204,7 @@ describe('PagePropertyTable rendering', () => {
     ).toHaveValue('active')
   })
 
-  // #6755 — the tags' suggested keys are read when the table opens, not on
+  // The tags' suggested keys are read when the table opens, not on
   // every page open (the #5445 perf spec pins a page open's IPC).
   it("reads the tags' suggested keys once the table opens, and shows them", async () => {
     stubInvoke({
@@ -585,7 +585,7 @@ describe('PagePropertyTable add property flow', () => {
     })
   })
 
-  // #2792 — text/select defs no longer persist an empty `value_text` on add;
+  // Text/select defs no longer persist an empty `value_text` on add;
   // see the "draft rows" describe block below for full coverage against the
   // real tauri-mock. This test only pins that a plain text def renders an
   // editable draft row locally instead of calling `set_property`.
@@ -670,14 +670,14 @@ describe('PagePropertyTable add property flow', () => {
     })
   })
 
-  // #2804 — a brand-new text def created via this flow has no valid empty
+  // A brand-new text def created via this flow has no valid empty
   // initializer (the backend rejects an empty `value_text`), so
   // `handleCreateDef` now routes text/select defs through the same draft-row
-  // path as `handleAddFromDef` (#2792) instead of init-persisting. This test
+  // path as `handleAddFromDef` instead of init-persisting. This test
   // only pins that the def is created and a draft row appears WITHOUT an
   // init `set_property` call; the full draft → non-empty-save round trip
   // (and the empty-draft-dropped case) is covered against the real
-  // tauri-mock in the "create-def flow against the real tauri-mock (#2804)"
+  // tauri-mock in the "create-def flow against the real tauri-mock"
   // describe block below.
   it('"Create definition" flow: creates def then adds a draft row (no empty set_property)', async () => {
     const user = userEvent.setup()
@@ -742,7 +742,7 @@ describe('PagePropertyTable add property flow', () => {
     // …without ever init-persisting an empty `value_text`.
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
-  // #4710 — `url` is text on the wire, so it shares text's "no valid empty
+  // `url` is text on the wire, so it shares text's "no valid empty
   // initializer": the create-def flow must open a draft row, never
   // init-persist `value_text: ''` (which the backend refuses).
   it('"Create definition" flow with the url type adds a draft row (no empty set_property)', async () => {
@@ -954,7 +954,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
 
   it('set_property rejection during handleAddFromDef shows addFailed toast', async () => {
     const user = userEvent.setup()
-    // #2792 — a number def persists immediately on add (buildInitParams gives
+    // A number def persists immediately on add (buildInitParams gives
     // a valid `value_num: 0`), so this exercises the add-time failure path.
     // (text/select defs no longer persist on add — see the draft-row tests.)
     stubInvoke({
@@ -980,7 +980,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
   it('get_properties rejection during handleAddFromDef shows addFailed toast', async () => {
     const user = userEvent.setup()
     let addPhase = false
-    // #2792 — number def (see note above): still init-persists on add. The
+    // Number def (see note above): still init-persists on add. The
     // reload AFTER that write is the one that fails, so `get_properties`
     // keys on the phase the `set_property` handler flips.
     stubInvoke({
@@ -1009,7 +1009,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
     })
   })
 
-  // #4399 — the rejection this renders is now a real one: `create_property_def`
+  // The rejection this renders is now a real one: `create_property_def`
   // refuses to declare a type over a key whose existing values contradict it,
   // and the reason (which key, how many values, what shape) is the whole point.
   //
@@ -1065,7 +1065,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
     expect(mockedToastError).not.toHaveBeenCalledWith(t('property.createDefFailed'))
   })
 
-  // #4399 — the other half: a TRANSPORT failure (a real `Error`, which
+  // The other half: a TRANSPORT failure (a real `Error`, which
   // `typedError` rethrows) is not a message written for a user, so it keeps the
   // localized toast. Without this, "show the reason" could be satisfied by
   // showing every thrown message.
@@ -1140,7 +1140,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
 
   it('set_property rejection during handleCreateDef shows error toast', async () => {
     const user = userEvent.setup()
-    // #2804 — text/select defs no longer init-persist on create (see the
+    // Text/select defs no longer init-persist on create (see the
     // "creates a draft row" tests), so this exercises the init-persist
     // failure path with a number def instead, which still calls
     // `set_property` immediately after creation.
@@ -1154,7 +1154,7 @@ describe('PagePropertyTable error paths (mockRejectedValue)', () => {
             (args['valueType'] as string | undefined) ?? 'number',
           ),
         ),
-      // #4399 — the wire shape a real `set_property` rejection has (an
+      // The wire shape a real `set_property` rejection has (an
       // `AppError` OBJECT, which is what `unwrap` throws), not an `Error`,
       // which `typedError` rethrows and no backend rejection ever produces.
       set_property: () => {
@@ -1535,7 +1535,7 @@ describe('PagePropertyTable task-only property filtering', () => {
     expect(screen.getByText('Notes')).toBeInTheDocument()
   })
 
-  // #5736 — a ref with no target is a row with no value, which the backend
+  // A ref with no target is a row with no value, which the backend
   // refuses (`validate_set_property`): the row is a draft until a page is picked.
   it('clicking a ref definition opens a draft row with its page picker and writes nothing', async () => {
     const user = userEvent.setup()
@@ -1605,14 +1605,14 @@ describe('PagePropertyTable removing the repeat rule against the real tauri-mock
 // ── #2792 — add-from-definition against the REAL tauri-mock ────────────────
 //
 // Every test above stubs `invoke` directly with hand-written command
-// responses, which is exactly why the empty-`value_text` bug (#2792, the
+// responses, which is exactly why the empty-`value_text` bug (the
 // PagePropertyTable sibling of #2656) was latent: the stubs never modeled
 // the backend's `set_property` value validation, so an invalid empty write
 // would have "succeeded" silently. This block instead routes the mocked
 // `invoke` through the real `dispatch()` from `@/lib/tauri-mock/handlers`,
 // whose `assertValidSetPropertyValue` mirrors `op.rs::validate_property_value`
 // and rejects an empty `value_text` (and an out-of-options select value).
-// Follows the draft-row test pattern from `BlockPropertyDrawer.test.tsx` (#2656).
+// Follows the draft-row test pattern from `BlockPropertyDrawer.test.tsx`.
 describe('PagePropertyTable add-from-definition against the real tauri-mock (#2792)', () => {
   const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
 
@@ -1648,7 +1648,8 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
     expect(mockedToastError).not.toHaveBeenCalled()
   })
 
-  // #6741 — a number that holds one value writes 0 when added; a list of numbers has no empty value.
+  // A number that holds one value writes 0 when added; a list of numbers has no
+  // empty value.
   it('adds a number def that holds several values as a draft, writing no value', async () => {
     const user = userEvent.setup()
     await dispatch('create_property_def', {
@@ -1807,7 +1808,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
 // EXISTING def); `handleCreateDef` (defining a brand-new def via the
 // "Create definition" flow, which defaults to type `text`) had the same
 // root cause and is fixed here. Mirrors the "add-from-definition against the
-// real tauri-mock (#2792)" block above: the mocked `invoke` routes through
+// real tauri-mock" block above: the mocked `invoke` routes through
 // the real `dispatch()` so `assertValidSetPropertyValue` enforces the
 // empty-value rule the hand-rolled stubs above never modeled.
 describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)', () => {
@@ -1924,7 +1925,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
     expect(properties.get(PAGE_ID)?.get('newfield')).toBeUndefined()
   })
 
-  // #6741 D5 — a list has no empty value to write, whatever its item type: a
+  // A list has no empty value to write, whatever its item type: a
   // number that holds one value writes 0 at once (`set_property rejection
   // during handleCreateDef` above), a list of numbers opens a draft row.
   it('creates a number def that holds several values and writes no value for it', async () => {
@@ -1952,7 +1953,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
     expect(mockedToastError).not.toHaveBeenCalled()
   })
 
-  // #5449 — the backend refuses a select definition without options.
+  // The backend refuses a select definition without options.
   it('creates a select def only with its options, then saves one of them', async () => {
     const user = userEvent.setup()
     render(<PagePropertyTable pageId={PAGE_ID} open onOpenChange={noop} />)
@@ -1985,7 +1986,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
   })
 })
 
-// #5287 — sync, MCP and undo write page properties without going through this
+// Sync, MCP and undo write page properties without going through this
 // table, so it refetches on `invalidatePropertyCaches()`.
 describe('PagePropertyTable refetch on property changes made elsewhere (#5287)', () => {
   const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
@@ -2052,7 +2053,7 @@ describe('PagePropertyTable refetch on property changes made elsewhere (#5287)',
     expect(screen.getByLabelText(valueLabel('context'))).toBeInTheDocument()
   })
 
-  // #6946 — Settings › Properties, a synced device or MCP edits the definition.
+  // Settings › Properties, a synced device or MCP edits the definition.
   it("offers a select's options added to its definition elsewhere", async () => {
     const SPACE = SEED_IDS.SPACE_PERSONAL
     dispatch('create_property_def', {
@@ -2152,7 +2153,7 @@ describe('PagePropertyTable refetch on property changes made elsewhere (#5287)',
   })
 })
 
-// #5862 — removing a ref draft before a page is picked writes nothing: the page
+// Removing a ref draft before a page is picked writes nothing: the page
 // never held the key, and the undo of a DeleteProperty for it fails, which
 // aborts the page's undo group.
 describe('PagePropertyTable removing a ref draft against the real tauri-mock (#5862)', () => {
@@ -2208,7 +2209,7 @@ describe('PagePropertyTable removing a ref draft against the real tauri-mock (#5
   })
 })
 
-// #5841 S4 — a select option renamed from the page's own options editor
+// A select option renamed from the page's own options editor
 // renames it across the space, and the table reads the page and the
 // definition again, after the rename and after its Undo.
 describe('PagePropertyTable renames a select option (#5841 S4)', () => {
@@ -2359,7 +2360,7 @@ describe('PagePropertyTable renames a select option (#5841 S4)', () => {
   })
 })
 
-// #6206 — a page value that doesn't fit its key is shown and marked in the
+// A page value that doesn't fit its key is shown and marked in the
 // table, and picking one of the options makes it fit.
 describe("PagePropertyTable values that don't fit against the real tauri-mock (#6206)", () => {
   const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES
@@ -2422,7 +2423,7 @@ describe("PagePropertyTable values that don't fit against the real tauri-mock (#
   })
 })
 
-// #5364: `meeting_date` is a built-in the user sets by hand, so the popover
+// `meeting_date` is a built-in the user sets by hand, so the popover
 // offers it, while the app's own built-ins stay out.
 describe('PagePropertyTable offers the user-set built-ins', () => {
   it('lists meeting_date in the add-property popover but not repeat-until', async () => {
@@ -2442,7 +2443,7 @@ describe('PagePropertyTable offers the user-set built-ins', () => {
   })
 })
 
-// #6741 — a key that holds several values is edited as its items in the
+// A key that holds several values is edited as its items in the
 // page's Properties table too, and adding it writes nothing until it has one.
 describe('PagePropertyTable list property against the real tauri-mock', () => {
   const PAGE_ID = SEED_IDS.PAGE_QUICK_NOTES

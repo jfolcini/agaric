@@ -3,10 +3,10 @@
  *
  * Validates:
  *  - Renders the selected space's definitions, the active one by default,
- *    without the internal `is_space` (#5629, #5841)
+ *    without the internal `is_space`
  *  - Search/filter functionality
  *  - Delete with confirmation
- *  - A built-in shows a lock and offers no edit or delete (#5841)
+ *  - A built-in shows a lock and offers no edit or delete
  *  - Has no a11y violations (axe)
  */
 
@@ -34,7 +34,7 @@ import { useSpaceStore } from '@/stores/space'
 const mockedInvoke = vi.mocked(invoke)
 
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
-  // #5841 S0 — the list also loads its usage counts; a test that stubs none shows none.
+  // The list also loads its usage counts; a test that stubs none shows none.
   mockedInvoke.mockImplementation(
     mockInvokeCommands({ count_property_usage: () => [], ...handlers }),
   )
@@ -59,7 +59,7 @@ function makePropDef(
   }
 }
 
-/** A built-in definition as `list_property_defs` returns it (#5841). */
+/** A built-in definition as `list_property_defs` returns it. */
 function makeBuiltinDef(key: string, valueType: string, options: string | null = null) {
   return { ...makePropDef(key, valueType, options), builtin: true }
 }
@@ -68,7 +68,7 @@ function makeBuiltinDef(key: string, valueType: string, options: string | null =
  * `list_property_defs` is cursor-paginated and returns a
  * `PageResponse<PropertyDefinition>` envelope, not a flat array.
  *
- * #4668 — this used to omit `total_count`, a key `PageResponse` always
+ * This used to omit `total_count`, a key `PageResponse` always
  * serialises (`bindings.ts`), so every stub here returned a shape the backend
  * cannot send. Annotating the return type is what makes that a `tsc` failure.
  */
@@ -81,7 +81,7 @@ const WORK = { id: SEED_IDS.SPACE_WORK, name: 'Work', accent_color: null }
 
 type User = ReturnType<typeof userEvent.setup>
 
-/** Open `key`'s property sheet from its row (#7040). */
+/** Open `key`'s property sheet from its row. */
 async function openSheet(user: User, key: string): Promise<HTMLElement> {
   await user.click(
     await screen.findByRole('button', { name: t('propertiesView.editLabel', { key }) }),
@@ -123,7 +123,7 @@ describe('PropertyDefinitionsList', () => {
     expect(screen.getByText('Due')).toBeInTheDocument()
   })
 
-  // #5629 — every space block carries `is_space`, the app's bookkeeping.
+  // Every space block carries `is_space`, the app's bookkeeping.
   it('hides the internal is_space definition', async () => {
     stubDefs(pageOf([makeBuiltinDef('is_space', 'select', '["true"]'), makePropDef('status')]))
 
@@ -239,7 +239,7 @@ describe('PropertyDefinitionsList', () => {
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith('Property definition created')
   })
 
-  // #5449 — the backend refuses a select definition without options.
+  // The backend refuses a select definition without options.
   it('a select definition is created only with its options', async () => {
     const user = userEvent.setup()
     stubDefs(pageOf([]))
@@ -276,7 +276,7 @@ describe('PropertyDefinitionsList', () => {
     })
   })
 
-  // #5736 — a boolean key is declarable here too, not only from a page's Properties table.
+  // A boolean key is declarable here too, not only from a page's Properties table.
   it('creates a boolean definition', async () => {
     const user = userEvent.setup()
     seedBlocks()
@@ -292,7 +292,7 @@ describe('PropertyDefinitionsList', () => {
     })
   })
 
-  // #6741 D5 — a list property is declared with its item type and the flag.
+  // A list property is declared with its item type and the flag.
   it('creates a definition that holds several values, and lists its type as such', async () => {
     const user = userEvent.setup()
     seedBlocks()
@@ -448,7 +448,7 @@ describe('PropertyDefinitionsList', () => {
     expect(screen.queryByText('My Prop')).not.toBeInTheDocument()
   })
 
-  // #4399 — Settings -> Properties is the entry point the issue calls "the
+  // Settings -> Properties is the entry point the issue calls "the
   // direct one": type `year`, pick `number`, done. The backend now refuses
   // when the space already holds `year` values that `number` would reject,
   // and the reason has to reach the user — the offending blocks are anywhere
@@ -514,7 +514,7 @@ describe('PropertyDefinitionsList', () => {
     expect(screen.getByText('To Delete')).toBeInTheDocument()
   })
 
-  // #5449 — a definition a block still uses is refused; the user is told why.
+  // A definition a block still uses is refused; the user is told why.
   it("shows the backend's reason when a definition in use is not deleted", async () => {
     const user = userEvent.setup()
     stubDefs(pageOf([makePropDef('project', 'text')]))
@@ -611,10 +611,10 @@ describe('PropertyDefinitionsList', () => {
     expect(typeSelect).toBeDefined()
     const optionValues = Array.from(typeSelect?.options ?? []).map((o) => o.value)
     expect(optionValues).toContain('ref')
-    // #4710 — a `url` definition is declarable from Settings too, not only
+    // A `url` definition is declarable from Settings too, not only
     // from the page property table's Add-property popover.
     expect(optionValues).toContain('url')
-    // #6758 — and a date-and-time definition.
+    // And a date-and-time definition.
     expect(optionValues).toContain('datetime')
   })
 
@@ -717,7 +717,7 @@ describe('PropertyDefinitionsList', () => {
   })
 
   // Explain WHY the todo_state cycle is fixed via an ⓘ on the todo_state row
-  // only; it opens on a tap, so a phone user can read it (#6895).
+  // only; it opens on a tap, so a phone user can read it.
   describe('todo_state cycle help', () => {
     it('opens the task cycle explanation from the ⓘ on the todo_state row', async () => {
       const user = userEvent.setup()
@@ -1115,7 +1115,7 @@ describe('PropertyDefinitionsList', () => {
   })
 })
 
-// #5841 S1 — every definition write is an op, so each one's toast offers Undo.
+// Every definition write is an op, so each one's toast offers Undo.
 describe('Undo after a definition write', () => {
   /** Press Undo on the success toast that said `message`. */
   function pressToastUndo(message: string): void {

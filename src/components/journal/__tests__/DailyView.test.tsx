@@ -138,7 +138,7 @@ describe('DailyView', () => {
     expect(sections).toHaveLength(1)
   })
 
-  // #5440 — the day it mounts with paints at once; only a day change fades in.
+  // The day it mounts with paints at once; only a day change fades in.
   it('fades in a changed day, not the day it mounts with', () => {
     const { container, rerender } = render(<DailyView entry={ENTRY} onAddBlock={vi.fn()} />)
     expect((container.firstElementChild as HTMLElement).className).not.toContain('animate-in')

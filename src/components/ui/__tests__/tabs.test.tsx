@@ -1,5 +1,5 @@
 /**
- * Tests for the Tabs primitive (Radix Tabs wrapper, #5920).
+ * Tests for the Tabs primitive (Radix Tabs wrapper).
  */
 
 import { render, screen } from '@testing-library/react'

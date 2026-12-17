@@ -1,6 +1,6 @@
 /**
  * Tests for `SearchResultBlockRow` — the single search result row with
- * Snippet highlighting (Phase 1).
+ * Snippet highlighting.
  *
  * Covers the row chrome (focus state, click handler, role=option,
  * loading spinner, badge for page/tag rows) plus the snippet fallback
@@ -18,7 +18,7 @@ import { axe } from 'vitest-axe'
 import { SearchResultBlockRow } from '@/components/search/SearchResultBlockRow'
 import type { SearchBlockRow as SearchBlockRowT } from '@/lib/bindings'
 
-// #828 — the backend `snippet()` highlight sentinels (PUA U+E000 open /
+// The backend `snippet()` highlight sentinels (PUA U+E000 open /
 // U+E001 close) that `SnippetHighlight` parses into `<mark>` nodes.
 const OPEN = '\u{E000}'
 const CLOSE = '\u{E001}'
@@ -68,7 +68,7 @@ describe('SearchResultBlockRow', () => {
     expect(marks[0]?.textContent).toBe('alpha')
   })
 
-  // #1096 — the offset-driven highlight (page-content rows carrying
+  // The offset-driven highlight (page-content rows carrying
   // `match_offsets`) must use the SAME `.search-result-mark` treatment as
   // the FTS `snippet` path (`SnippetHighlight`), so two search-result rows
   // in one listbox read as one colour. It previously rendered a hand-coded

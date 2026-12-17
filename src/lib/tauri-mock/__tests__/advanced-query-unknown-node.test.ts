@@ -1,6 +1,6 @@
 /**
  * An unknown `FilterExpr` node kind is refused, as the backend's serde refuses
- * it (#6149): the mock must not match every row, nor pass the gate, for one.
+ * it: the mock must not match every row, nor pass the gate, for one.
  */
 
 import { describe, expect, it } from 'vitest'

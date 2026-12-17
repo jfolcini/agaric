@@ -192,7 +192,7 @@ describe('AgentAccessTab — rendering', () => {
     expect(screen.getByText('Recent activity')).toBeInTheDocument()
     expect(screen.getByTestId('mcp-socket-path')).toHaveTextContent(SOCKET)
     expect(screen.getByText(/No active connections\./)).toBeInTheDocument()
-    // The per-socket snippets went with the per-socket switches (#5667);
+    // The per-socket snippets went with the per-socket switches;
     // each agent's row carries its own.
     expect(screen.queryByRole('button', { name: /Copy Claude/ })).not.toBeInTheDocument()
   })
@@ -233,7 +233,7 @@ describe('AgentAccessTab — rendering', () => {
   })
 })
 
-// #6980 — an AppImage leaves a hand-copied agaric-mcp on the PATH alone, and says so.
+// An AppImage leaves a hand-copied agaric-mcp on the PATH alone, and says so.
 describe('AgentAccessTab — older agaric-mcp on the PATH', () => {
   const FOREIGN = '/home/test/.local/bin/agaric-mcp'
 
@@ -484,7 +484,7 @@ describe('AgentAccessTab — activity feed', () => {
     const rows = await screen.findAllByTestId('mcp-activity-row')
     // Exact-count assertion per AGENTS.md §Testing Conventions.
     expect(rows).toHaveLength(100)
-    // The newest entry (#100) is at the top.
+    // The newest entry is at the top.
     expect(rows[0]).toHaveTextContent('call #100')
     // The oldest survivor is #1 (call #0 was evicted).
     expect(rows[99]).toHaveTextContent('call #1')

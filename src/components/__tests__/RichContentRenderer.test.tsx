@@ -198,7 +198,7 @@ describe('RichContentRenderer', () => {
     expect(Object.keys(CALLOUT_CONFIG)).toEqual(['info', 'warning', 'tip', 'error', 'note'])
   })
 
-  // #2275 — the parser accepts any `[!\w+]` as a callout type, but only the
+  // The parser accepts any `[!\w+]` as a callout type, but only the
   // five configured types have a `callout.<type>` i18n string. An unknown type
   // must fall back to the `note` label — never render the raw `callout.<type>`
   // key in the header.
@@ -271,7 +271,7 @@ describe('RichContentRenderer', () => {
           cell.classList.contains(c),
         ),
       )
-    // A header with no alignment starts where its column's text does (#7040).
+    // A header with no alignment starts where its column's text does.
     expect(columns('thead th')).toEqual([
       ['text-left'],
       ['text-right'],
@@ -703,7 +703,7 @@ describe('RichContentRenderer', () => {
 
   // -- Inline tokens: hardBreak -----------------------------------------------
 
-  // #5160 D2 — a line break inside a block is shown as a break at rest.
+  // A line break inside a block is shown as a break at rest.
   it('renders hardBreak as a visible line break', () => {
     mockedParse.mockReturnValueOnce({
       type: 'doc',
@@ -1298,7 +1298,7 @@ describe('RichContentRenderer', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #4228 — the first-line/60-char cap moved to the resolve-store SEED
+  // The first-line/60-char cap moved to the resolve-store SEED
   // (`normalizeBlockRefTitle`, `@/lib/block-title`); `renderBlockRef` no
   // longer re-derives or re-caps, it renders whatever `resolveBlockTitle`
   // returns verbatim (production always calls it with an already-seeded,
@@ -1345,7 +1345,7 @@ describe('RichContentRenderer', () => {
     expect(chip.textContent).toContain(REF_BLOCK.slice(0, 8))
   })
 
-  // -- Inline marks: strike / highlight (#211) ---------------------------
+  // -- Inline marks: strike / highlight ---------------------------
   // Previously these rendered as plain text — the static renderer had no
   // strike/highlight branch, so the marks were silently invisible. Now they
   // wrap in <s> / <mark> respectively.
@@ -1380,7 +1380,7 @@ describe('RichContentRenderer', () => {
     const mark = container.querySelector('mark')
     expect(mark).not.toBeNull()
     expect(mark?.textContent).toBe('hl')
-    // #1096 — user-highlight now routes through the themed `--highlight`
+    // User-highlight now routes through the themed `--highlight`
     // amber token (`bg-highlight`) instead of a raw `bg-yellow-*` literal.
     expect(mark?.className).toContain('bg-highlight')
     expect(mark?.className).not.toContain('bg-yellow')
@@ -1634,7 +1634,7 @@ describe('RichContentRenderer', () => {
     expect(container.textContent).toContain('first')
   })
 
-  // -- Inline (preview) mode (#1533) -----------------------------------------
+  // -- Inline (preview) mode -----------------------------------------
   // Preview callers (HistoryItemCore's clamping <span>, DiffDisplay's <p>)
   // wrap the output in an inline element, so block-level nodes are invalid
   // nesting there. inline:true downgrades blocks to inline text only.
@@ -1750,7 +1750,7 @@ describe('RichContentRenderer', () => {
       expect(container.textContent).toContain('const x = 1')
     })
 
-    // #5160 D2: a stored line break is a hardBreak. A <br> breaks a clamped
+    // A stored line break is a hardBreak. A <br> breaks a clamped
     // `truncate` row even under nowrap and hides the second line, so the
     // preview keeps the space the at-rest view turns into a break.
     it('line break: a space, never a <br>', () => {
@@ -1770,7 +1770,7 @@ describe('RichContentRenderer', () => {
     })
   })
 
-  // -- Parse cache (#2272) ----------------------------------------------------
+  // -- Parse cache ----------------------------------------------------
   //
   // `renderRichContent` memoizes the pure `parse(markdown)` step on the markdown
   // string alone (module-level LRU). The render pass consumes resolve callbacks

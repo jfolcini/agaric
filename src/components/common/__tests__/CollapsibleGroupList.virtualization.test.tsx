@@ -1,5 +1,5 @@
 /**
- * #3316 item 3 — `CollapsibleGroupList`'s default block path must WINDOW an
+ * `CollapsibleGroupList`'s default block path must WINDOW an
  * expanded group's rows instead of mounting all of them.
  *
  * The regression: `CollapsibleGroupListInner` mapped over every block of every
@@ -129,8 +129,8 @@ describe('CollapsibleGroupList — #3316 item 3 windowing', () => {
     const { container } = renderList({ virtualizeRows: true, groups: [makeBigGroup('P1')] })
 
     // The `<ul>` is its own scroll container, so the un-mounted rows' height is
-    // reserved by an in-flow `::before` spacer fed by this custom property
-    // (#737). The mock's `getTotalSize` sums ALL rows' estimated sizes.
+    // reserved by an in-flow `::before` spacer fed by this custom property.
+    // The mock's `getTotalSize` sums ALL rows' estimated sizes.
     const list = container.querySelector('ul')
     expect(list?.style.getPropertyValue('--vbl-total-size')).toBe(`${GROUP_SIZE * 36}px`)
   })
@@ -227,9 +227,9 @@ describe('CollapsibleGroupList — #3316 item 3 windowing', () => {
     expect(lastWindowed?.getAttribute('data-is-last')).toBe('false')
   })
 
-  // #3732 item 3 — `BacklinkRow` is `memo`'d so the panel re-rendering on every
-  // arrow-key / focus change does not rebuild every mounted row's element tree
-  // (#2193). A fresh `style` object literal per render made that comparison
+  // `BacklinkRow` is `memo`'d so the panel re-rendering on every
+  // arrow-key / focus change does not rebuild every mounted row's element tree.
+  // A fresh `style` object literal per render made that comparison
   // fail every time, so the memo protected nothing for the mounted window.
   it('hands renderBlock a stable style reference while a row has not moved', () => {
     const seen: Array<Map<string, React.CSSProperties | undefined>> = []

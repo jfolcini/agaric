@@ -2,7 +2,7 @@
  * #5160 Phase 3a — the mock's name pass (`resolveInboundNames`), through the
  * commands that run it: `paste_blocks` and `apply_page_source`. The rule is the
  * backend's (N4): the title under `nameKey`, then an alias, else a new page,
- * and where several pages hold the name, the lowest id (#6278); tags resolve by
+ * and where several pages hold the name, the lowest id; tags resolve by
  * normalised name. Everything is read back through the mock's stores; backend
  * parity for the paste is pinned by `conformance/fixtures/paste_blocks.json`.
  */
@@ -109,7 +109,7 @@ const { pageTieCases } = JSON.parse(
   ),
 ) as { pageTieCases: PageTieCase[] }
 
-// #6278 — the rows `page_tie_vectors_pin_the_lowest_id_as_the_page_a_shared_name_links`
+// The rows `page_tie_vectors_pin_the_lowest_id_as_the_page_a_shared_name_links`
 // reads in Rust.
 describe('paste_blocks links the lowest id of a name pages share (#6278)', () => {
   it.each(pageTieCases.map((row) => [row.name, row] as const))('%s', (_name, row) => {
@@ -125,7 +125,7 @@ describe('paste_blocks links the lowest id of a name pages share (#6278)', () =>
   })
 })
 
-// #6052 — the rows `page_name_fold_vectors_pin_which_titles_a_link_names` reads in Rust.
+// The rows `page_name_fold_vectors_pin_which_titles_a_link_names` reads in Rust.
 describe('paste_blocks folds a page name as the backend does (#6052)', () => {
   it.each(pageNameFoldCases.map((row) => [row.name, row] as const))('%s', (_name, row) => {
     const titled = id('TITLED')

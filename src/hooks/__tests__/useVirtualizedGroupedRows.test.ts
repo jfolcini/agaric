@@ -1,6 +1,6 @@
 /**
  * Tests for useVirtualizedGroupedRows — the shared virtualized grouped-list
- * scaffolding extracted from DuePanel / DonePanel / AgendaResults (#2252).
+ * scaffolding extracted from DuePanel / DonePanel / AgendaResults.
  *
  * Validates:
  *  - Row interleaving: a `group-header` row before each group's `item` rows,
@@ -18,7 +18,7 @@
  *  - `virtualRows` identity survives re-renders with fresh inline accessor
  *    identities (accessors are latched in refs).
  *  - The range extractor keeps the row holding DOM focus mounted after the
- *    window scrolls past it (#5302), and only that list's own focused row.
+ *    window scrolls past it, and only that list's own focused row.
  */
 
 import type { Range } from '@tanstack/react-virtual'

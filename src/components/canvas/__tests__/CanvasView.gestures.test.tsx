@@ -1,5 +1,5 @@
 /**
- * CanvasView's gestures (#7214): selecting cards by click, marquee and key; moving them by drag
+ * CanvasView's gestures: selecting cards by click, marquee and key; moving them by drag
  * and arrow key as one write and one undo step, or back where they were when the gesture is
  * cancelled or its write refused; deleting them; and the rule that keeps a read of the cards'
  * properties from undoing a move. Over the mock backend; the fixtures size the viewport, so the

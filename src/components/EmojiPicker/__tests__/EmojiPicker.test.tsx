@@ -44,7 +44,7 @@ describe('<EmojiPicker>', () => {
   it('renders the categorized grid with group headers', async () => {
     render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
     expect(screen.getByRole('grid', { name: /emoji/i })).toBeInTheDocument()
-    // #2671 — the dataset lazy-loads; wait for the first row to mount before
+    // The dataset lazy-loads; wait for the first row to mount before
     // asserting on header content.
     await screen.findByRole('gridcell', { name: 'grinning' })
     // The first group appears twice: the inline header row and the sticky pin.
@@ -52,7 +52,7 @@ describe('<EmojiPicker>', () => {
     expect(screen.getByText('People & body')).toBeInTheDocument()
   })
 
-  // #4555 — the group header/tab-label/sticky text used to be the raw
+  // The group header/tab-label/sticky text used to be the raw
   // English CLDR string baked directly into JSX (`{row.group}`,
   // `aria-label={group}`). Because the English catalog value is byte-equal
   // to that CLDR string, a test asserting only the English text can't tell
@@ -76,7 +76,7 @@ describe('<EmojiPicker>', () => {
   it('pins the current group as a sticky label, hidden while searching', async () => {
     const user = userEvent.setup()
     render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
-    // #2671 — dataset lazy-loads; findBy awaits it instead of racing.
+    // Dataset lazy-loads; findBy awaits it instead of racing.
     expect(await screen.findByTestId('emoji-sticky-group')).toHaveTextContent('Smileys & emotion')
     await user.type(screen.getByRole('searchbox', { name: /search emoji/i }), 'rocket')
     expect(screen.queryByTestId('emoji-sticky-group')).not.toBeInTheDocument()
@@ -87,7 +87,7 @@ describe('<EmojiPicker>', () => {
     const onSelect = vi.fn()
     render(<EmojiPicker onSelect={onSelect} autoFocusSearch={false} />)
     const grid = screen.getByRole('grid', { name: /emoji/i })
-    // #2671 — wait for the lazy-loaded dataset's first row before querying cells.
+    // Wait for the lazy-loaded dataset's first row before querying cells.
     await within(grid).findByRole('gridcell', { name: 'grinning' })
     const cells = within(grid).getAllByRole('gridcell')
     // Exactly one cell is tabbable (roving tabindex); it's the first emoji.
@@ -153,7 +153,7 @@ describe('<EmojiPicker>', () => {
     render(<EmojiPicker onSelect={onSelect} autoFocusSearch={false} />)
     // rocket lives in the Travel group (far down the full set); search to it.
     await user.type(screen.getByRole('searchbox', { name: /search emoji/i }), 'rocket')
-    // #2671 — findBy awaits the lazy-loaded dataset rather than racing it.
+    // findBy awaits the lazy-loaded dataset rather than racing it.
     await user.click(await screen.findByRole('gridcell', { name: 'rocket' }))
     expect(onSelect).toHaveBeenCalledWith('\u{1F680}')
   })
@@ -183,7 +183,7 @@ describe('<EmojiPicker>', () => {
     const onSelect = vi.fn()
     render(<EmojiPicker onSelect={onSelect} autoFocusSearch={false} />)
     await user.click(screen.getByRole('radio', { name: /^dark$/i }))
-    // #2671 — findBy awaits the lazy-loaded dataset (no search typed here to
+    // findBy awaits the lazy-loaded dataset (no search typed here to
     // give it "free" time, unlike the tests above).
     await user.click(await screen.findByRole('gridcell', { name: 'grinning' }))
     expect(onSelect).toHaveBeenCalledWith('\u{1F600}')
@@ -194,7 +194,7 @@ describe('<EmojiPicker>', () => {
     const onSelect = vi.fn()
     pushEmojiRecent('\u{1F525}')
     render(<EmojiPicker onSelect={onSelect} autoFocusSearch={false} />)
-    // #2545: the frequent strip is a labelled toolbar of plain buttons, not an
+    // The frequent strip is a labelled toolbar of plain buttons, not an
     // orphaned grid row/gridcell (which would violate aria-required-parent).
     const frequentToolbar = screen.getByRole('toolbar', { name: /frequently used emoji/i })
     const cell = within(frequentToolbar).getByRole('button', { name: '\u{1F525}' })
@@ -202,7 +202,7 @@ describe('<EmojiPicker>', () => {
     expect(onSelect).toHaveBeenCalledWith('\u{1F525}')
   })
 
-  // #2545: the frequent toolbar exposes a single tab stop and moves focus with
+  // The frequent toolbar exposes a single tab stop and moves focus with
   // Arrow/Home/End, mirroring the tablist + skin-tone radiogroup.
   it('roves focus across frequent-emoji buttons with arrow keys (single tab stop)', async () => {
     const user = userEvent.setup()
@@ -240,7 +240,7 @@ describe('<EmojiPicker>', () => {
   it('renders a category tab per emoji group and jumps the grid on click', async () => {
     const user = userEvent.setup()
     render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
-    // #2671 — the category strip is derived from the lazy-loaded dataset.
+    // The category strip is derived from the lazy-loaded dataset.
     const tablist = await screen.findByRole('tablist', { name: /emoji categories/i })
     // One tab per CLDR group (9), each with a non-empty accessible name + icon.
     const tabs = within(tablist).getAllByRole('tab')
@@ -250,12 +250,12 @@ describe('<EmojiPicker>', () => {
     await user.click(within(tablist).getByRole('tab', { name: 'Flags' }))
   })
 
-  // #2057: the tablist declares role="tablist" (promising arrow-key roving);
+  // The tablist declares role="tablist" (promising arrow-key roving);
   // it must expose a single tab stop and move focus with Arrow/Home/End.
   it('roves focus across category tabs with arrow keys (single tab stop)', async () => {
     const user = userEvent.setup()
     render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
-    // #2671 — the category strip is derived from the lazy-loaded dataset.
+    // The category strip is derived from the lazy-loaded dataset.
     const tablist = await screen.findByRole('tablist', { name: /emoji categories/i })
     const tabs = within(tablist).getAllByRole('tab')
     // Exactly one tab is tabbable (roving tabindex).
@@ -276,7 +276,7 @@ describe('<EmojiPicker>', () => {
     expect(tabs[0]).toHaveFocus()
   })
 
-  // #2057: the skin-tone radiogroup must rove with Arrow/Home/End and keep a
+  // The skin-tone radiogroup must rove with Arrow/Home/End and keep a
   // single tab stop, mirroring the tablist + emoji grid.
   it('roves focus across skin-tone swatches with arrow keys (single tab stop)', async () => {
     const user = userEvent.setup()
@@ -299,11 +299,11 @@ describe('<EmojiPicker>', () => {
     expect(radios[0]).toHaveFocus()
   })
 
-  // #2057: interactive controls on coarse pointers must hit the 44px floor.
+  // Interactive controls on coarse pointers must hit the 44px floor.
   it('applies coarse-pointer touch-target size classes to tabs, swatches, and emoji cells', async () => {
     pushEmojiRecent('\u{1F525}')
     render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
-    // #2671 — the tablist/grid rows are derived from the lazy-loaded dataset.
+    // The tablist/grid rows are derived from the lazy-loaded dataset.
     await screen.findByRole('gridcell', { name: 'grinning' })
     const tab = within(screen.getByRole('tablist', { name: /emoji categories/i })).getAllByRole(
       'tab',
@@ -325,7 +325,7 @@ describe('<EmojiPicker>', () => {
   it('hides the category strip while searching', async () => {
     const user = userEvent.setup()
     render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
-    // #2671 — findBy awaits the lazy-loaded dataset instead of racing it.
+    // findBy awaits the lazy-loaded dataset instead of racing it.
     expect(await screen.findByRole('tablist', { name: /emoji categories/i })).toBeInTheDocument()
     await user.type(screen.getByRole('searchbox', { name: /search emoji/i }), 'rocket')
     expect(screen.queryByRole('tablist', { name: /emoji categories/i })).not.toBeInTheDocument()
@@ -335,7 +335,7 @@ describe('<EmojiPicker>', () => {
     const user = userEvent.setup()
     render(<EmojiPicker onSelect={vi.fn()} autoFocusSearch={false} />)
     await user.type(screen.getByRole('searchbox', { name: /search emoji/i }), 'zzzzznotanemojizzzz')
-    // #2671 — findBy awaits the lazy-loaded dataset: before it resolves this
+    // findBy awaits the lazy-loaded dataset: before it resolves this
     // renders the loading placeholder, not "no results" (`isLoading` gates
     // `noResults` in the component).
     expect(await screen.findByTestId('emoji-no-results')).toBeInTheDocument()
@@ -356,7 +356,7 @@ describe('<EmojiPicker>', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // #2545: the showFrequent branch only renders when recents exist. The prior
+  // The showFrequent branch only renders when recents exist. The prior
   // axe test rendered with an empty history, so the frequent strip's ARIA was
   // never audited — which is exactly where the orphaned role="row"/"gridcell"
   // (aria-required-parent) violation hid. Seed recents so the branch is covered.

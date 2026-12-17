@@ -1,7 +1,7 @@
 /**
- * Regression tests for the math input-rule code-context guard (#1537).
+ * Regression tests for the math input-rule code-context guard.
  *
- * #1537: typing `$…$` (math_inline) or a whole-line `$$…$$` (math_block) while
+ * Typing `$…$` (math_inline) or a whole-line `$$…$$` (math_block) while
  * inside a code context — the inline `code` mark, or a fenced code block —
  * should stay LITERAL, never convert to a math atom, since the user is writing
  * verbatim source.

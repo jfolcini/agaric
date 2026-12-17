@@ -1,5 +1,5 @@
 /**
- * A query block's search-syntax text (#6628): which text a block is read as,
+ * A query block's search-syntax text: which text a block is read as,
  * and the filter each token compiles to.
  */
 
@@ -725,7 +725,7 @@ describe('filterToQueryText: the text the builder saves', () => {
     expect(leafSet(reopened)).toEqual(leafSet(filter))
   })
 
-  // #6742 — an OR between leaves, and parentheses for an OR inside an AND.
+  // An OR between leaves, and parentheses for an OR inside an AND.
   const asLeaf = (primitive: FilterPrimitive): FilterExpr => ({ type: 'Leaf', primitive })
   const work = asLeaf({ type: 'Tag', tag: TAG_WORK })
   const home = asLeaf({ type: 'Tag', tag: TAG_HOME })
@@ -841,7 +841,7 @@ describe('filterToQueryText: the text the builder saves', () => {
         )
         .map(([type, op, d]) => ({ type, predicate: { type: op, date: d } })),
     )
-    // #6742 — trees of And and Or over those leaves, as the builder's groups nest.
+    // Trees of And and Or over those leaves, as the builder's groups nest.
     const { tree } = fc.letrec<{ tree: FilterExpr }>((tie) => ({
       tree: fc.oneof(
         { depthSize: 'small', withCrossShrink: true },

@@ -1,5 +1,5 @@
 /**
- * CanvasView's connectors (#7214): the side dots a card under the pointer or selected shows, the
+ * CanvasView's connectors: the side dots a card under the pointer or selected shows, the
  * drag from a dot onto another card as one write and one undo step, the drops and cancels that
  * write nothing (a click on a dot and a drop on empty canvas add a card instead:
  * `CanvasView.quick-create.test.tsx`), the connector drawn between the cards and following them,

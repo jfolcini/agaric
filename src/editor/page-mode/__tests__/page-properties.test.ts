@@ -1,5 +1,5 @@
 /**
- * Page mode's block properties (#5743): what the rows draw, and a typed
+ * Page mode's block properties: what the rows draw, and a typed
  * `key:: value` line committed once the caret has left its block.
  *
  * Equivalent mutants, accepted:

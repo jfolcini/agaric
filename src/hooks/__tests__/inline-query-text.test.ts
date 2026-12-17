@@ -1,5 +1,5 @@
 /**
- * A query block written in the search syntax (#6628), run end to end through
+ * A query block written in the search syntax, run end to end through
  * `resolveInlineQuery` over the mock backend's real handlers; and every block
  * read as the older query text, or as a `v2:` payload, sending exactly the
  * requests it sent before the search syntax was accepted. The oracle for that

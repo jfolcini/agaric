@@ -1,5 +1,5 @@
 /**
- * Tests for `src/lib/prefetch-page-subtree.ts` (#2850) — the one-shot
+ * Tests for `src/lib/prefetch-page-subtree.ts` — the one-shot
  * speculative prefetch handoff.
  *
  * Covers the contract the maintainer decision spells out: dedup (a second
@@ -17,7 +17,7 @@ import type { PageSubtree } from '@/lib/bindings'
 import { recordBlockPropertyChange } from '@/lib/block-property-events'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 
-// #2927 phase 7 — `prefetch-page-subtree` calls `commands.loadPageSubtree`
+// `prefetch-page-subtree` calls `commands.loadPageSubtree`
 // from `@/lib/bindings` directly. The spy still resolves/rejects with the
 // bare `PageSubtree`; the shim wraps a fulfilment in the
 // `{ status: 'ok', data }` envelope `unwrap` expects and lets rejections

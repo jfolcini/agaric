@@ -1,5 +1,5 @@
 /**
- * Tests for useToday (#739).
+ * Tests for useToday.
  *
  * The agenda/journal surfaces previously froze "today" in a `[]`-keyed
  * `useMemo(() => getTodayString(), [])`, so a tab left open across local

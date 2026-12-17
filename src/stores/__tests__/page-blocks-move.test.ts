@@ -1,4 +1,4 @@
-// #3799 — direct unit coverage for `page-blocks-move.ts`'s cycle guard
+// Direct unit coverage for `page-blocks-move.ts`'s cycle guard
 // (`wouldCreateMoveCycle`) and its wiring into `reconcileBatchMove`.
 //
 // Unlike the rest of this module's callers (exercised only through the full
@@ -72,7 +72,7 @@ describe('wouldCreateMoveCycle (#3799)', () => {
     expect(wouldCreateMoveCycle(blocks, ['A1'], 'B')).toBe(false)
   })
 
-  // EQUIVALENCE (#4223, moved here from page-blocks.reorder.test.ts) — the
+  // EQUIVALENCE (moved here from page-blocks.reorder.test.ts) — the
   // `if (wantParent == null) return false` guard skipped outright (Stryker's
   // `if (false)` ConditionalExpression mutant at this line): `orderedIds` is
   // always `readonly string[]` and every `FlatBlock.id` is always a

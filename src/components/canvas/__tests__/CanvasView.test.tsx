@@ -1,5 +1,5 @@
 /**
- * CanvasView (#7214): a canvas page's top-level blocks as static cards at their stored places,
+ * CanvasView: a canvas page's top-level blocks as static cards at their stored places,
  * with the empty state, the loading skeleton and the truncation notice. Over the mock backend.
  * The camera (pan, zoom, fit) needs layout the test DOM has none of: `e2e/canvas-render.spec.ts`.
  * The fixtures give the viewport a size, so the board opens fitted with its cards mounted.

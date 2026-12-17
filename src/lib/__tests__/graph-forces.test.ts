@@ -1,5 +1,5 @@
 /**
- * The layout forces both simulation paths share (#5432): charge and collision
+ * The layout forces both simulation paths share: charge and collision
  * weigh each node by its degree. Real d3-force, read back through its accessors.
  */
 

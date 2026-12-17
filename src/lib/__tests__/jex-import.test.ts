@@ -1,5 +1,5 @@
 /**
- * Tests for the frontend-only Joplin `.jex` importer (#2513, part 2).
+ * Tests for the frontend-only Joplin `.jex` importer (part 2).
  *
  * A `.jex` export is a tar archive of `<id>.md` items (notes/folders/resources,
  * each with a trailing `key: value` metadata block) plus `resources/<id>.<ext>`
@@ -13,13 +13,13 @@
  *  - `jexNoteToMarkdown` stamps `source: joplin` frontmatter,
  *  - every resource-naming fallback (mime→extension table, id-named orphan
  *    binaries, collision disambiguation) and the item/tar-header shapes a
- *    hand-written export hits but a well-formed one does not (#4816),
+ *    hand-written export hits but a well-formed one does not,
  *  - where the tar scan starts and stops, the notebook chain a note hangs off,
  *    and the exact bytes `jexNoteToMarkdown` hands the markdown importer,
  *  - how a header's numeric field is padded, and which item kinds a resource's
  *    vault name may come from.
  *
- * ACCEPTED GAPS (#4816), recorded in `mutation-accepted.tsv`. Equivalent:
+ * ACCEPTED GAPS, recorded in `mutation-accepted.tsv`. Equivalent:
  *  - unreachable operands `tsc` demands: `lines[i] ?? ''` (the index is in
  *    bounds) and `c === undefined` (a header block is always 512 bytes);
  *  - `raw === undefined` in `parseJoplinTime`: without it `Date.parse(undefined)`
@@ -1070,7 +1070,7 @@ describe('parseJex notebook hierarchy', () => {
   })
 })
 
-// --- Joplin fidelity (#6032) --------------------------------------------------
+// --- Joplin fidelity --------------------------------------------------
 //
 // What a note carries besides its Markdown body: tags, to-do state, the HTML
 // format, and the reference forms Joplin writes besides `[..](:/id)`. Each

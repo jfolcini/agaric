@@ -1,5 +1,5 @@
 /**
- * Tests for `block-type-convert` (#264) — the shared markdown block-type
+ * Tests for `block-type-convert` — the shared markdown block-type
  * conversion used by both the `/turn` slash command and the context-menu
  * "Turn into" group.
  */
@@ -154,7 +154,7 @@ describe('convertBlockContent', () => {
 
 describe('convertBlockContent — multi-line content is never dropped', () => {
   // Multi-line code blocks are the normal case: Enter inside a fence inserts
-  // newlines (#725), so Turn-into must not truncate to the first line.
+  // newlines, so Turn-into must not truncate to the first line.
   const fencedMulti = '```\nline1\nline2\nline3\n```'
 
   it('preserves every inner line when unwrapping a multi-line code block to a paragraph', () => {

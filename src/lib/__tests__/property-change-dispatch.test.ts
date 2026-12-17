@@ -1,5 +1,5 @@
 /**
- * Tests for `src/lib/property-change-dispatch.ts` (#2507).
+ * Tests for `src/lib/property-change-dispatch.ts`.
  *
  * The dispatcher is the single, module-level subscriber that replaced the
  * three independent `listen('block:properties-changed')` registrations. This

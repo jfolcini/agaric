@@ -1,5 +1,5 @@
 /**
- * The custom CSS token list (#6558) is a compatibility promise: every token in
+ * The custom CSS token list is a compatibility promise: every token in
  * `docs/features/appearance.md`'s versioned list is defined in each of the six
  * themes, and none is declared only in `@theme inline`, whose values Tailwind
  * inlines into its utilities so a user's override never reaches them.

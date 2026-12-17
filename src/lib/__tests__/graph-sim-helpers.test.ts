@@ -911,7 +911,8 @@ describe('revealTransform — pan a focused node into view (#5435)', () => {
   })
 })
 
-// \u2500\u2500 createZoomKeyHandler \u2014 keyboard zoom (graphZoomIn/Out/Reset, #1172) \u2500\u2500\u2500\u2500\u2500\u2500
+// \u2500\u2500 createZoomKeyHandler \u2014 keyboard zoom (graphZoomIn/Out/Reset)
+// \u2500\u2500\u2500\u2500\u2500\u2500
 //
 // Moved the graph zoom chords out of GraphView into rebindable catalog
 // entries (`graphZoomIn = '+ / =', graphZoomOut = '-', graphZoomReset = '0'`).

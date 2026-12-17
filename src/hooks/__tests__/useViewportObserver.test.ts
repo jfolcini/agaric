@@ -57,7 +57,7 @@ function renderHook<T>(
 
 // -- Setup / teardown ---------------------------------------------------------
 
-/** Flip-on is spread across animation frames (#5330); tests run them by hand. */
+/** Flip-on is spread across animation frames; tests run them by hand. */
 let frames: ReturnType<typeof stubAnimationFrames>
 
 beforeEach(() => {
@@ -79,7 +79,7 @@ function makeEl(id: string): HTMLElement {
   return el
 }
 
-/** A row that mounted as a placeholder (past the initial window, #5329). */
+/** A row that mounted as a placeholder (past the initial window). */
 function makePlaceholderEl(id: string): HTMLElement {
   const el = makeEl(id)
   el.dataset['placeholder'] = ''
@@ -114,7 +114,7 @@ describe('useViewportObserver', () => {
     unmount()
   })
 
-  // #5066 — `rootMargin` expands the ROOT's rect and nothing else. With the
+  // `rootMargin` expands the ROOT's rect and nothing else. With the
   // implicit (viewport) root, an intermediate `overflow` ancestor still clips
   // with no margin, so the documented 200px buffer did not exist for the block
   // list inside its `ScrollArea`: a row was virtualized away the instant it
@@ -176,13 +176,13 @@ describe('useViewportObserver', () => {
     scroller.remove()
   })
 
-  // #5066 — the ordering that makes latching the first answer wrong. Radix's
+  // The ordering that makes latching the first answer wrong. Radix's
   // `ScrollArea` viewport renders `overflow-y: hidden` and flips to `scroll` in
   // a passive effect, so a row attaching in that same commit walks past it and
   // finds whatever scroller sits ABOVE. Pinned with two plain divs so the test
   // states the mechanism rather than Radix's internals; the sibling below runs
   // the real component. The `await` between the attaches puts them in
-  // separate commits: rows attaching in ONE commit share a single walk (#5330).
+  // separate commits: rows attaching in ONE commit share a single walk.
   it('re-derives the root when a nearer container becomes scrollable (#5066)', async () => {
     const outer = document.createElement('div')
     outer.style.overflowY = 'auto'
@@ -216,7 +216,7 @@ describe('useViewportObserver', () => {
     outer.remove()
   })
 
-  // #5066 — the sibling above states the mechanism with plain divs; this one
+  // The sibling above states the mechanism with plain divs; this one
   // runs the REAL `ScrollArea`, so the walk is proven against the DOM the app
   // actually renders: Radix puts a `position: relative` Root with no overflow
   // of its own between the viewport and whatever scrolls outside it, and the
@@ -510,7 +510,7 @@ describe('useViewportObserver', () => {
     expect(result.current.getHeight('BLOCK_A')).toBe(77)
 
     // Unmount → stale membership is cleared; the height outlives the row
-    // so a later mount's placeholder starts at it (#5329).
+    // so a later mount's placeholder starts at it.
     act(() => {
       ref(null)
     })
@@ -740,7 +740,7 @@ describe('useViewportObserver', () => {
     })
     expect(result.current.isOffscreen('BLOCK_A')).toBe(true)
 
-    // Come back — applied on the next animation frame (#5330).
+    // Come back — applied on the next animation frame.
     act(() => {
       obs.trigger([
         {
@@ -865,7 +865,7 @@ describe('useViewportObserver', () => {
     // A later, separate batch must schedule again. This pins the scheduled
     // flag reset after the first microtask; leaving it set would suppress all
     // future BlockTree-level notifications. The flip back on lands on the
-    // next animation frame (#5330), so the frame is what bumps the version.
+    // next animation frame, so the frame is what bumps the version.
     act(() => {
       obs.trigger([
         {

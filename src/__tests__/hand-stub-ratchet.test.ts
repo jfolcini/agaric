@@ -1,5 +1,5 @@
 /**
- * #4668 — the hand-stubbed `invoke` ratchet.
+ * The hand-stubbed `invoke` ratchet.
  *
  * Counts test files that hand the INVOKE mock a literal — `.mockResolvedValue(…)`
  * / `.mockRejectedValue(…)` (and the `Once` variants) on `vi.mocked(invoke)` or
@@ -16,7 +16,7 @@
  * PR that migrates one file and adds a hand-stub in another — the arithmetic
  * that hid a regression behind a win. Naming the files also makes the
  * migration auditable in the diff, and it is what the retired
- * `tauri-import-baseline` ratchet (#2927) did for the wrapper layer.
+ * `tauri-import-baseline` ratchet did for the wrapper layer.
  *
  * The match is textual, so the source goes through `js-scanner.mjs`'s
  * `stripComments` first (the sanctioned tokenizer) and the walk is fenced to
@@ -28,7 +28,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-// @ts-expect-error -- untyped JS helper, the repo's sanctioned tokenizer (#3991)
+// @ts-expect-error -- untyped JS helper, the repo's sanctioned tokenizer
 import { stripComments } from '../../scripts/lib/js-scanner.mjs'
 import { walkFiles } from './helpers/walk-files'
 
@@ -63,7 +63,7 @@ const DELIBERATE_EXCEPTIONS: readonly string[] = [
 // to invoke.
 const STUB_CALL = /^\s*\.mock(?:Resolved|Rejected)Value(?:Once)?\s*\(/
 
-// #7458 — a hand-written router: `mockImplementation` given an inline function
+// A hand-written router: `mockImplementation` given an inline function
 // that takes the command (`(cmd) => { if (cmd === 'x') … }`). Its answers are
 // as unchecked as a literal, and its catch-all (`return null`) answers every
 // command it forgot with a value the backend never sends.
@@ -88,7 +88,7 @@ function callsInvokeMock(source: string, call: RegExp): boolean {
 }
 
 /**
- * #7458 — files that still route `invoke` by hand. Shrink-only: migrate a
+ * Files that still route `invoke` by hand. Shrink-only: migrate a
  * file to `mockInvokeCommands` and delete its line; nothing is ever added.
  */
 const ROUTER_BACKLOG: readonly string[] = [

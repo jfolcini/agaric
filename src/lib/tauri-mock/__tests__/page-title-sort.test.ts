@@ -1,7 +1,7 @@
 /**
- * #3939 item 1 — `compareMetaRows`' alphabetical arm ran
+ * `compareMetaRows`' alphabetical arm ran
  * `toLowerCase().localeCompare()`. The backend orders
- * `pages_cache.title_sort_key` (#5371): NFKD, marks stripped, lowercased, then
+ * `pages_cache.title_sort_key`: NFKD, marks stripped, lowercased, then
  * a UTF-8 BYTE memcmp. The reachable fixture is a non-ASCII title.
  */
 

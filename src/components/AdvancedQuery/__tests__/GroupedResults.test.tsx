@@ -1,5 +1,5 @@
 /**
- * GroupedResults header-label resolution (#1447).
+ * GroupedResults header-label resolution.
  *
  * The engine's `QueryGroup.key` is a RAW value: a ULID/block id for Tag/Page
  * dimensions, a display string for State/BlockType/Priority, and the literal

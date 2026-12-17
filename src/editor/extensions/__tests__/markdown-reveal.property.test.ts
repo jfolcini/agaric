@@ -1,5 +1,5 @@
 /**
- * #5689 — the revealed syntax never changes what is saved. One editor reveals
+ * The revealed syntax never changes what is saved. One editor reveals
  * Markdown syntax, the other is the plain WYSIWYG editor. Random headings and
  * paragraphs of nested and adjacent marks, links and bare URLs get the same
  * random caret moves, selections and typing in both. Each edit only the

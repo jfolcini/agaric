@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Split from the PageBrowser.test.tsx monolith (#2929). Concern: text
+// Split from the PageBrowser.test.tsx monolith. Concern: text
 // search/filter, the SearchInput clear button, and compound filter chips.
 
 import { invoke } from '@tauri-apps/api/core'
@@ -28,7 +28,7 @@ import { useSpaceStore } from '@/stores/space'
 type EstimateSizeFn = (...args: never[]) => number
 const capturedEstimateSizes: Array<EstimateSizeFn> = []
 
-// PageBrowser pagination UX (2026-05-14) — `vi.mock` is hoisted to
+// PageBrowser pagination UX — `vi.mock` is hoisted to
 // the top of the file before module-level `const`s, so a mock that
 // references a captured spy has to declare the spy via
 // `vi.hoisted(…)` (which IS hoisted alongside the mocks).
@@ -52,7 +52,7 @@ vi.mock('@tanstack/react-virtual', () =>
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
 // (see src/__tests__/mocks/ui-select.tsx).
 
-// #1149 — recent-pages moved from `lib/recent-pages` to the zustand store.
+// Recent-pages moved from `lib/recent-pages` to the zustand store.
 // Override only the snapshot reader the PageBrowser sort/grouping uses;
 // keep every other store export real (the full PageBrowser render pulls in
 // `useRecentPagesStore`, `QuickAccessBar`, etc.).
@@ -74,17 +74,17 @@ beforeEach(() => {
   vi.clearAllMocks()
   capturedEstimateSizes.length = 0
   scrollToOffsetMock.mockClear()
-  // PageBrowser pagination UX (2026-05-14) — scroll-restoration tests
+  // PageBrowser pagination UX — scroll-restoration tests
   // round-trip values through sessionStorage; isolate each test.
   sessionStorage.clear()
   localStorage.removeItem('page-browser-sort')
   // Compound-filter chips now live in a module-global per-space store that
-  // persists to localStorage (#1750); reset both the in-memory slice and the
+  // persists to localStorage; reset both the in-memory slice and the
   // persisted key so chips added in one test don't leak into the next.
   localStorage.removeItem('agaric:page-browser-filters')
-  // An empty slice, not an absent one: absent is the default journal chip (#5370).
+  // An empty slice, not an absent one: absent is the default journal chip.
   usePageBrowserFiltersStore.setState({ filtersBySpace: { SPACE_TEST: [] }, nextAddId: 0 })
-  // Phase 2 — PageBrowser now gates its render and page query
+  // PageBrowser now gates its render and page query
   // on `useSpaceStore.isReady`. Seed the store so tests exercise the
   // real code path rather than the loading skeleton.
   useSpaceStore.setState({
@@ -620,7 +620,7 @@ describe('PageBrowser', () => {
   })
 })
 
-// #5637 — search or create: a query that names no page offers to create it.
+// Search or create: a query that names no page offers to create it.
 describe('PageBrowser search or create', () => {
   function stubWithPages(aliasMatch: [string, string] | null = null) {
     stubPageRowInvoke(mockedInvoke, {

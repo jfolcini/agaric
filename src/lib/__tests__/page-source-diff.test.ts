@@ -21,7 +21,7 @@ describe('diffBuffers', () => {
     expect(diffBuffers(lines, lines)).toEqual([])
   })
 
-  // #5160 S8 — the page's front matter is a change of its own, not of the
+  // The page's front matter is a change of its own, not of the
   // first block it heads.
   it('reports a change to the front matter apart from the blocks under it', () => {
     const head = (stage: string): Array<[string, null]> => [

@@ -1,5 +1,5 @@
 /**
- * Tests for `view-toolbar` — the view's one formatting toolbar (#6562): the
+ * Tests for `view-toolbar` — the view's one formatting toolbar: the
  * edited block's surface hands its bar to the slot, the bar stays one mounted
  * element while the edit moves to another block, and it goes once no block is
  * edited.

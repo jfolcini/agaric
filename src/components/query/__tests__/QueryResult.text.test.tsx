@@ -1,5 +1,5 @@
 /**
- * QueryResult for a query block in the search syntax (#6628), against the mock
+ * QueryResult for a query block in the search syntax, against the mock
  * backend's seed: the tag `work` is attached to "Ship v2.0 release" (TODO),
  * "Fix login bug" (DOING) and "Weekly standup notes".
  */

@@ -1,5 +1,5 @@
 /**
- * #5445 — the page header's two property consumers (`usePageTemplateMeta`,
+ * The page header's two property consumers (`usePageTemplateMeta`,
  * `PagePropertyTable`) share one `get_properties` fetch per page open, and a
  * `block:properties-changed` event refetches it only when the changed block is
  * the page itself (a TODO toggle on a child block must not).
@@ -83,7 +83,7 @@ beforeEach(() => {
   // The dispatcher's listener only registers inside Tauri.
   ;(window as unknown as { __TAURI_INTERNALS__: object }).__TAURI_INTERNALS__ = {}
   storedRows = []
-  // The page's definitions are the active space's (#5841).
+  // The page's definitions are the active space's.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   mockedInvoke.mockImplementation(
     mockInvokeCommands({

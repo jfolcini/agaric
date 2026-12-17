@@ -1,5 +1,5 @@
 /**
- * The canvas's gesture reducers (#7214): where a drag or a nudge puts cards, how a handle resizes
+ * The canvas's gesture reducers: where a drag or a nudge puts cards, how a handle resizes
  * one, what a marquee spans, what a connect drop adds, what a toolbar's style does to a card and
  * to a connector, what deleting a connector leaves, and where a new card finds a free spot.
  */

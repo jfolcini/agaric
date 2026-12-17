@@ -4,7 +4,7 @@
  * Validates:
  *  - Transition wrapper renders with correct CSS classes
  *  - Wrapper toggles opacity classes when view changes
- *  - The fade-in survives a view change that coalesces with it (#3388)
+ *  - The fade-in survives a view change that coalesces with it
  *  - The 150 ms beat restarts per switch, so it runs from the LAST one
  *  - Re-entering a view inside its own fade window does not re-hide the pane
  *

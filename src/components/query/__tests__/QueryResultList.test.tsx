@@ -161,7 +161,7 @@ describe('QueryResultList', () => {
 
     render(<QueryResultList results={results} pageTitles={pageTitles} />)
 
-    // #4737 — plain text, not a nested `role="link"`: see QueryResultList.tsx.
+    // Plain text, not a nested `role="link"`: see QueryResultList.tsx.
     expect(screen.getByText('My Page')).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
@@ -219,7 +219,7 @@ describe('QueryResultList', () => {
   })
 
   it('has no a11y violations', async () => {
-    // #4737 — `parent_id`/`page_id` set and a matching `pageTitles` entry, so
+    // `parent_id`/`page_id` set and a matching `pageTitles` entry, so
     // the row renders its page-title span. The old fixture set both to
     // `null`, which suppressed that span and hid the `nested-interactive`
     // violation `PageLink`'s `role="link"` produced inside `role="option"`.
@@ -389,7 +389,7 @@ describe('QueryResultList', () => {
 })
 
 /**
- * #4719 — the row used to render `resolveBlockDisplay`'s plain `title`, and
+ * The row used to render `resolveBlockDisplay`'s plain `title`, and
  * that string comes from `truncateContent`, which strips a `[[ULID]]`'s
  * brackets and leaves the ULID. The fallback is the NORMAL path for a
  * cross-page query row, so `follow up on [[01KP36…]]` read as
@@ -406,8 +406,8 @@ describe('QueryResultList — rich row content (#4719)', () => {
     })
 
   // No `pageTitles` entry, so no page-title span in the row: these fixtures
-  // are about the rich-content chip (#4719), and the page-title span is
-  // covered separately (#4737).
+  // are about the rich-content chip, and the page-title span is
+  // covered separately.
   const renderLinkedRow = () =>
     render(
       <QueryResultList

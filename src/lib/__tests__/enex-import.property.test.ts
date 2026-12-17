@@ -1,5 +1,5 @@
 /**
- * Property-based tests for the Evernote `.enex` importer (#2590).
+ * Property-based tests for the Evernote `.enex` importer.
  *
  * `parseEnex` accepts fully untrusted XML (a user's exported vault), so it is a
  * raw-input boundary. The example-based `enex-import.test.ts` pins specific

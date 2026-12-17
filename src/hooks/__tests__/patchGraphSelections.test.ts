@@ -1,5 +1,5 @@
 /**
- * DOM-level tests for `patchGraphSelections` (#758 item 4).
+ * DOM-level tests for `patchGraphSelections`.
  *
  * The patch path re-joins edges/nodes on the persistent `g` group when a
  * filter toggle changes the data. Pre-fix, the edge join ran against the

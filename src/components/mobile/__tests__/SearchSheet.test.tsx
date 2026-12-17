@@ -25,7 +25,7 @@ function makeHost(): HTMLElement {
   return host
 }
 
-// Phase 3 — the all-pages segment mounts the embedded
+// the all-pages segment mounts the embedded
 // CommandPalette, which fires `searchBlocksPartitioned` IPC on every
 // debounced keystroke. Mock both `searchBlocks` (linkMode) and
 // `searchBlocksPartitioned` (default) to keep tests deterministic.
@@ -83,7 +83,7 @@ function resetStores() {
     availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
     isReady: true,
   })
-  // The page actions read the space's bookmarks (#6544): none.
+  // The page actions read the space's bookmarks: none.
   seedBookmarks('SPACE_TEST', new Map())
   useNavigationStore.setState({ currentView: 'pages', selectedBlockId: null })
 }
@@ -155,7 +155,7 @@ describe('SearchSheet', () => {
   })
 
   // ─────────────────────────────────────────────────────────────────
-  // Phase 2 — in-page body wiring
+  // in-page body wiring
   // ─────────────────────────────────────────────────────────────────
 
   it('renders the embedded InPageFind toolbar in the in-page segment when a page is registered', async () => {
@@ -251,7 +251,7 @@ describe('SearchSheet', () => {
   })
 
   // ─────────────────────────────────────────────────────────────────
-  // Phase 3 — all-pages body wiring (embedded CommandPalette)
+  // all-pages body wiring (embedded CommandPalette)
   // ─────────────────────────────────────────────────────────────────
 
   it('renders the embedded CommandPalette in the all-pages segment', async () => {
@@ -530,8 +530,8 @@ describe('SearchSheet', () => {
   })
 
   // ─────────────────────────────────────────────────────────────────
-  // #899 mobile-search polish — scope chip (#136), scope-pin (#135),
-  // pull-to-dismiss (#133)
+  // #899 mobile-search polish — scope chip, scope-pin,
+  // pull-to-dismiss
   // ─────────────────────────────────────────────────────────────────
 
   describe('#135 scope-pin (long-press)', () => {

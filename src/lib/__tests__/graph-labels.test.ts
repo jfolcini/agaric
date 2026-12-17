@@ -1,5 +1,5 @@
 /**
- * Which labels the graph shows (#5430): hubs first and more as the view zooms
+ * Which labels the graph shows: hubs first and more as the view zooms
  * in, the pinned ones always, and never two that overlap on screen.
  */
 

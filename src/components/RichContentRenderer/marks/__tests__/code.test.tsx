@@ -1,10 +1,10 @@
 /**
  * Tests for the code-block renderer:
- *  - highlight size cap (#747 item 3): above `HIGHLIGHT_MAX_LENGTH` we render
+ *  - highlight size cap: above `HIGHLIGHT_MAX_LENGTH` we render
  *    plain text instead of running the O(grammars × length) highlighter.
- *  - highlight node cap (#3558): highlighted output above 3 000 recursive text
+ *  - highlight node cap: highlighted output above 3 000 recursive text
  *    + element HAST nodes stays as complete plain text and caches that result.
- *  - deferred highlighting + output cache (#2271): first paint is plain and
+ *  - deferred highlighting + output cache: first paint is plain and
  *    upgrades post-commit; a cache hit paints highlighted synchronously.
  *
  * Because highlighting is now deferred off the critical path, an uncached block
@@ -135,7 +135,7 @@ describe('renderCodeBlock — highlight size cap (#747 item 3)', () => {
   })
 
   it('still highlights a block right at the cap boundary', async () => {
-    // #3541 — this test used to build its cap-length body out of `// x\n`
+    // This test used to build its cap-length body out of `// x\n`
     // repeated ~6000 times. That is the same LENGTH as the body below (what
     // this character-boundary test gates on) but a wildly different amount of
     // DOWNSTREAM work: ~6000 highlight tokens
@@ -256,7 +256,7 @@ describe('renderCodeBlock — deferred highlighting + output cache (#2271)', () 
   })
 
   it('arms a real timer for the deferred upgrade (idle deferral is not silently inlined)', async () => {
-    // #3557 — the "plain on first paint, then upgrades" assertions above pass
+    // The "plain on first paint, then upgrades" assertions above pass
     // even if `scheduleIdle` is deleted and its callback invoked inline: the
     // dynamic `import('@/lib/lowlight-curated')` promise alone defers past
     // RTL's synchronous `act()`, so those assertions never actually exercise

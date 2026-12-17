@@ -1,5 +1,5 @@
 /**
- * CanvasView and what a card can hold that takes keys of its own (#7214): a field, as an unlocked
+ * CanvasView and what a card can hold that takes keys of its own: a field, as an unlocked
  * embed's row is, and a dialog, as the image and PDF viewers are. The dialog is portalled out of
  * the viewport in the DOM but stays inside it in the React tree, so its keys and presses bubble
  * to the viewport's handlers. Neither may act on the canvas. `StaticBlock` is replaced by a block

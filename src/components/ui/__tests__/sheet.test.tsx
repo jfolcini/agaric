@@ -91,7 +91,7 @@ describe('Sheet a11y', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #3336 — the bottom-sheet shell is the shape the three fixes produce
+  // The bottom-sheet shell is the shape the three fixes produce
   // together: a height-capped container whose SheetBody owns the scroll
   // region and forces the Radix viewport wrapper back to `block`. Drive it
   // with real interaction so the audit runs against a focused, typed-into
@@ -291,7 +291,7 @@ describe('SheetBody', () => {
     expect(ref.current?.getAttribute('data-slot')).toBe('sheet-body')
   })
 
-  // #1028 / #1029 — SheetBody extends ComponentProps<'div'> so a11y / test
+  // SheetBody extends ComponentProps<'div'> so a11y / test
   // attributes reach the scroll container (the body owns the scrollable region).
   it('forwards aria-* / data-* onto the scroll container', () => {
     render(

@@ -1,5 +1,5 @@
 /**
- * Footnotes `[^label]` (#6033): read, written, and numbered per page by the
+ * Footnotes `[^label]`: read, written, and numbered per page by the
  * order their labels are first referenced.
  */
 

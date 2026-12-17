@@ -192,7 +192,7 @@ describe('useFocusedRowEffect', () => {
     expect(rowA.classList.contains('ring-2')).toBe(false)
   })
 
-  // #2293 regression: focusedIndex defaults to 0, so focusedRowId is non-null
+  // focusedIndex defaults to 0, so focusedRowId is non-null
   // from the first render. Mounting a panel must NOT scroll the page or paint
   // the focus ring while the user has never focused the list (this broke
   // touch-drag e2e coordinates repo-wide when LinkedReferences regained its

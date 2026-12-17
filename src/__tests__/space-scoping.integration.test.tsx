@@ -107,7 +107,7 @@ describe(' Phase 4 — space scoping integration', () => {
     expect(listAllPagesArgs['scope']).toEqual({ kind: 'active', space_id: 'SPACE_GRAPH' })
     const listTemplateArgs = lastInvokeArgs('list_template_page_ids_in_space')
     expect(listTemplateArgs['scope']).toEqual({ kind: 'active', space_id: 'SPACE_GRAPH' })
-    // Phase 3: `listPageLinks` takes `scope: SpaceScope`; the
+    // `listPageLinks` takes `scope: SpaceScope`; the
     // wrapper translates `spaceId | null` into `{ kind: 'active', ... }`.
     const listPageLinksArgs = lastInvokeArgs('list_page_links')
     expect(listPageLinksArgs['scope']).toEqual({ kind: 'active', space_id: 'SPACE_GRAPH' })
@@ -133,13 +133,13 @@ describe(' Phase 4 — space scoping integration', () => {
     const templateQuery = mockedInvoke.mock.calls.find((c) => {
       if (c[0] !== 'query_by_property') return false
       const args = c[1] as Record<string, unknown>
-      // #2277 item 7 — query params nest under `request`; `scope` stays separate.
+      // Query params nest under `request`; `scope` stays separate.
       const request = args['request'] as Record<string, unknown> | undefined
       return request?.['key'] === 'template'
     })
     expect(templateQuery).toBeDefined()
     const args = templateQuery?.[1] as Record<string, unknown>
-    // Phase 3: `query_by_property` now takes `scope: SpaceScope`.
+    // `query_by_property` now takes `scope: SpaceScope`.
     expect(args['scope']).toEqual({ kind: 'active', space_id: 'SPACE_TPL' })
   })
 })

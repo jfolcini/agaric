@@ -132,7 +132,7 @@ describe('CompactionCard', () => {
     expect(screen.getByTestId('compaction-oldest-date')).not.toHaveTextContent('N/A')
   })
 
-  // #4555 — `formattedDate` used to call a bare `.toLocaleDateString()`
+  // `formattedDate` used to call a bare `.toLocaleDateString()`
   // (implicit `undefined`, the OS/browser locale). `getAppLocaleTag()`
   // binds it to the same source the UI catalog resolves from instead, so
   // this can never disagree with it. Pins the TRACKING behaviour via a
@@ -235,7 +235,7 @@ describe('CompactionCard', () => {
     expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument()
   })
 
-  // #3882 — `compaction.confirmDescription`/`compaction.success` interpolated
+  // `compaction.confirmDescription`/`compaction.success` interpolated
   // {{count}} with no _one/_other plural forms, so eligible_ops === 1 showed
   // "delete 1 operations older than..." / "Compacted 1 operations".
   it('uses singular wording in the confirm dialog when eligible_ops is 1', async () => {
@@ -495,7 +495,7 @@ describe('CompactionCard', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #6535 — History opens on the operations, not on a red destructive button:
+  // History opens on the operations, not on a red destructive button:
   // the card stays collapsed even when there are ops it could remove.
   describe('collapsed by default', () => {
     it('keeps Compact now hidden after a status with eligible ops loads', async () => {

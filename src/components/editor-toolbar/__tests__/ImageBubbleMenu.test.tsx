@@ -1,5 +1,5 @@
 /**
- * The image bubble (#5691) on a real editor and TipTap's real BubbleMenu: it shows
+ * The image bubble on a real editor and TipTap's real BubbleMenu: it shows
  * for a selected image only, edits the alt text keeping the `|width` suffix, opens
  * the image in the lightbox unless the external-image policy withholds it, and
  * removes the image. The save paths that carry these edits are covered per mode in

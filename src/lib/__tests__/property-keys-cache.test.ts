@@ -10,7 +10,7 @@
  *  (b) in-flight dedupe — two concurrent calls share one IPC,
  *  (c) event invalidation — a `block:properties-changed` with a NEW key
  *      invalidates so the next fetch refetches,
- *  (d) skip-when-no-new-key (#2507) — an event whose changed_keys are all
+ *  (d) skip-when-no-new-key — an event whose changed_keys are all
  *      already in a space's list does NOT invalidate that list (no refetch),
  *  (e) error → `[]` fallback is returned and cached,
  *  (f) each space fetches its own keys, and no active space fetches nothing.

@@ -1,5 +1,5 @@
 /**
- * #3322 — the page-title fan-out.
+ * The page-title fan-out.
  *
  * A page title is denormalised into three stores: the resolve cache
  * (`resolve.ts`, which calls itself the single source of truth), the tab
@@ -26,7 +26,7 @@ import { selectPageStack, useTabsStore } from '@/stores/tabs'
 const SPACE = 'SPACE_TEST'
 const PAGE = 'PAGE_P'
 
-// Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+// Opening a page stamps it for the Pages view's "Last opened" sort.
 beforeEach(() => {
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
 })
@@ -106,7 +106,7 @@ describe('renamePage fan-out', () => {
     expect(state.tabs[0]?.label).toBe('New')
   })
 
-  // #4391 — `spaceId` is `string | null` because "no active space" is a real
+  // `spaceId` is `string | null` because "no active space" is a real
   // state a caller can be in, and `null` skips the name-change-bus notify
   // (there is no space to scope a picker-cache patch to). The three stores
   // this function exists to fan out to are NOT space-scoped, so they must
@@ -164,7 +164,7 @@ describe('renamePage fan-out', () => {
     })
   })
 
-  // #6755 — a tag and its page `Tag/<tag>` are renamed together.
+  // A tag and its page `Tag/<tag>` are renamed together.
   describe('renameTagPagePartner', () => {
     const TAG = 'TAG_BOOK'
 

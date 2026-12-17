@@ -118,7 +118,7 @@ describe('tauri-mock duplicate_block', () => {
     setProp(SRC, 'template', { value_ref: PAGE })
     for (const key of ['created_at', 'completed_at'])
       setProp(SRC, key, { value_date: '2026-01-01' })
-    // #5160 P4 — the rule is copied; one occurrence's bookkeeping is not.
+    // The rule is copied; one occurrence's bookkeeping is not.
     setProp(SRC, 'repeat', { value_text: '+1w' })
     setProp(SRC, 'repeat-until', { value_date: '2026-12-31' })
     for (const key of ['repeat-seq', 'repeat-origin']) setProp(SRC, key, { value_text: '1' })

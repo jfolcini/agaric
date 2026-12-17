@@ -148,7 +148,7 @@ describe('useMcpActivityFeed', () => {
       expect(result.current.entries.map((e) => e.summary)).toEqual(['old-2', 'old-1'])
     })
 
-    // #5394 — Undo reverts every op the call wrote, so the backfill must keep them.
+    // Undo reverts every op the call wrote, so the backfill must keep them.
     it('keeps every op ref of a backfilled multi-op entry', async () => {
       const opRef = { device_id: 'dev-1', seq: 4 }
       const additionalOpRefs = [

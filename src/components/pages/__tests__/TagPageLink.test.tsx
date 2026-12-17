@@ -1,5 +1,5 @@
 /**
- * #6755 — on a page titled `Tag/<tag>`, the link to its tag, against the mock
+ * On a page titled `Tag/<tag>`, the link to its tag, against the mock
  * backend: shown when the space has that tag in any case, and opening it.
  */
 

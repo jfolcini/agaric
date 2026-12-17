@@ -108,7 +108,7 @@ describe('parseDate', () => {
     expect(parseDate('Jan 5')).toBe('2027-01-05')
   })
 
-  // #1565: no-year numeric MM-DD / DD-MM
+  // No-year numeric MM-DD / DD-MM
   it('parses no-year "5/13" as MM-DD (precedence unchanged)', () => {
     // May 13 is after Apr 10 → same year
     expect(parseDate('5/13')).toBe('2026-05-13')
@@ -128,7 +128,7 @@ describe('parseDate', () => {
     expect(parseDate('13/99')).toBeNull()
   })
 
-  // #1565: leap-day default-year guard — Feb 29 in a non-leap current year
+  // Leap-day default-year guard — Feb 29 in a non-leap current year
   // must not overflow to Mar 1; it resolves to the nearest future leap year.
   it('parses no-year "2/29" to nearest future leap year (not Mar 1)', () => {
     // FAKE_NOW = Apr 10, 2026 (non-leap). 2026/2027 non-leap → 2028 leap.
@@ -139,7 +139,7 @@ describe('parseDate', () => {
     expect(parseDate('29/2')).toBe('2028-02-29')
   })
 
-  // #2276: leap-day guard must key off the CHOSEN year, not just the current
+  // Leap-day guard must key off the CHOSEN year, not just the current
   // year. When the current year IS a leap year but Feb 29 has already passed,
   // the candidate rolls to next year (non-leap) — the scan must still fire and
   // land on the next holding year. Regression: previously returned null.
@@ -149,7 +149,7 @@ describe('parseDate', () => {
     expect(parseDate('2/29')).toBe('2032-02-29')
   })
 
-  // #1565: loop-termination guard. Feb 30/31 and Apr 31 pass the (day<=31)
+  // Loop-termination guard. Feb 30/31 and Apr 31 pass the (day<=31)
   // plausibility gate but hold in NO year — the default-year scan must be
   // bounded and fall through to rejection rather than spin forever.
   it('returns null for impossible "2/30" without hanging (Feb has no 30th)', () => {
@@ -164,7 +164,7 @@ describe('parseDate', () => {
     expect(parseDate('4/31')).toBeNull()
   })
 
-  // #1565: non-edge dates keep ordinary default-year semantics (guard must not
+  // Non-edge dates keep ordinary default-year semantics (guard must not
   // hijack them). Mar 15 is before Apr 10 → rolls to next year (unchanged
   // behavior); May 13 is after → stays current year.
   it('rolls a past no-year date "3/15" to next year (unchanged)', () => {
@@ -211,7 +211,7 @@ describe('parseDate', () => {
     expect(parseDate('2026-01-32')).toBeNull()
   })
 
-  // #2029: numeric-overflow inputs must return null, not throw. The
+  // Numeric-overflow inputs must return null, not throw. The
   // relative/natural paths use unbounded parseInt and feed the result to
   // date-fns `format`, which throws RangeError('Invalid time value') on a
   // non-finite Date. parseDate is documented as total (null on unparseable)
@@ -262,7 +262,7 @@ describe('edge cases', () => {
 
   it('month boundary: Jan 31 + 1 month clamps to end of Feb (date-fns addMonths)', () => {
     vi.setSystemTime(new Date('2026-01-31'))
-    // #1254: month arithmetic clamps to the last valid day of the target month
+    // Month arithmetic clamps to the last valid day of the target month
     // (Feb 28 in 2026) instead of overflowing to March, matching date-fns
     // addMonths used by the sibling date-utils module.
     expect(parseDate('+1m')).toBe('2026-02-28')
@@ -296,7 +296,7 @@ describe('edge cases', () => {
     expect(parseDate('2026-02-30')).toBeNull()
   })
 
-  // ---- last/this <weekday>, this week, end of week, next month/year, years (#7456) ----
+  // ---- last/this <weekday>, this week, end of week, next month/year, years ----
   // "Today" is Fri 2026-04-10 unless a test moves it. Weeks are Monday to Sunday: parseDate is a pure
   // string parser with no access to the week-start setting.
   beforeEach(() => {

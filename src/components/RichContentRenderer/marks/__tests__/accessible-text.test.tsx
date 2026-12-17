@@ -1,5 +1,5 @@
 /**
- * #5745 S3 — a chip's accessible text starts with the words it shows, so a
+ * A chip's accessible text starts with the words it shows, so a
  * screen reader reads, and voice control ("click <label>") matches, what the
  * user sees. Anything after those words is a state a sighted user reads from
  * styling, such as "(deleted)". No full ULID ever reaches either text.

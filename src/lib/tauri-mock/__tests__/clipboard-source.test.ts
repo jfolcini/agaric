@@ -1,6 +1,6 @@
 /**
  * #5140 Phase 3b — mock `get_blocks_source` and `paste_blocks`, the clipboard
- * pair, both in the Document dialect (#6190). The copy approximates the
+ * pair, both in the Document dialect. The copy approximates the
  * backend's (no anchors or names); the paste reads text as the backend does,
  * list markers as list styles and a checkbox as the task state, but keeps
  * property lines as text. What is pinned here is the shape the Playwright
@@ -116,7 +116,7 @@ describe('tauri-mock clipboard pair', () => {
       expect(source([CODE], false)).toBe(`${FENCED}\n`)
     })
 
-    // A plain child is a `+` item (decision 2, #6277).
+    // A plain child is a `+` item (decision 2).
     it('renders the content subtree two columns deeper per level, skipping a nested page', () => {
       expect(source([CODE], true)).toBe(`${FENCED}\n\n  + child\n    + grandchild\n`)
     })
@@ -343,7 +343,7 @@ describe('tauri-mock clipboard pair', () => {
       ])
     })
 
-    // #5160 D4 — a paste into the anchor's text.
+    // A paste into the anchor's text.
     it('splices into the anchor: it becomes the first block, whose children follow its own, and the text after the cursor ends the last', () => {
       const resp = dispatch('paste_blocks', {
         anchorBlockId: CODE,
