@@ -15,11 +15,6 @@
     "reason": "No such wrapper exists anywhere in the tree today (checked via `find src -iname render.tsx` and a broader search for a shared TooltipProvider test-render helper). The citation may describe a wrapper that was never built or was removed without a trace; there is no obvious correct target to repoint to."
   },
   {
-    "file": "src/lib/base64url.ts",
-    "ref": "agaric-store/src/query/engine.rs:176",
-    "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
-  },
-  {
     "file": "src/lib/repeat-utils.ts",
     "ref": "src/lib/i18n.ts",
     "reason": "Newly VISIBLE at the #4220 inline-code-span pairing fix, not newly written. The old line-scoped span regex could not pair a backtick span across a newline, so a citation that shares a line with the CLOSE of a multi-line span — or that follows a span too short for the 2-character minimum — was mispaired and never reached the candidate list at all. Pre-existing; not yet fixed."
@@ -37,26 +32,6 @@
   {
     "file": "src/lib/tauri-mock/__tests__/links-fts-strip.test.ts",
     "ref": "agaric-store/src/backlink/grouped.rs:598-645",
-    "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
-  },
-  {
-    "file": "src/lib/tauri-mock/handlers/blocks.ts",
-    "ref": "agaric-store/src/pagination/mod.rs:271-276",
-    "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
-  },
-  {
-    "file": "src/lib/tauri-mock/handlers/links.ts",
-    "ref": "agaric-store/src/backlink/grouped.rs:588-591",
-    "reason": "Newly VISIBLE at the #4220 inline-code-span pairing fix, not newly written. The old line-scoped span regex could not pair a backtick span across a newline, so a citation that shares a line with the CLOSE of a multi-line span — or that follows a span too short for the 2-character minimum — was mispaired and never reached the candidate list at all. Pre-existing; not yet fixed."
-  },
-  {
-    "file": "src/lib/tauri-mock/handlers/links.ts",
-    "ref": "agaric-store/src/backlink/grouped.rs:598-645",
-    "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
-  },
-  {
-    "file": "src/lib/tauri-mock/handlers/links.ts",
-    "ref": "agaric-store/src/backlink/grouped.rs:682-697",
     "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
   }
 ]
