@@ -1003,13 +1003,6 @@ pub fn dispatch_delete_descendants(
 /// exactly equivalent to that `read_block` test and which meters each skip as
 /// an `EngineMissingTarget` SQL-only fallback.
 ///
-/// # Not covered: recovery's third interpreter
-///
-/// `db/recovery/op_log_replay.rs`'s `move_block` arm hand-rolls the same un-sweep and is
-/// deliberately out of scope: it runs before `sqlx::migrate!`, on a raw
-/// executor, with no `LoroState` in scope — there is no engine there to
-/// mirror onto. Recorded at that arm rather than left implicit.
-///
 /// Errors inside `engine_apply` are absorbed (warn + skip), so this helper has
 /// nothing to propagate — the same contract as
 /// [`dispatch_delete_descendants`].

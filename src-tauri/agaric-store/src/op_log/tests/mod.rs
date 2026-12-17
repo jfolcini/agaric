@@ -42,8 +42,7 @@ pub(super) const TEST_DEVICE: &str = "test-device";
 /// applied — a store-local stand-in for the app's `crate::db::init_pool`.
 ///
 /// The app's `init_pool` couples to the app-only `recovery` module
-/// (`ensure_blocks_table_exists` / `recover_derived_state_from_op_log` /
-/// `reproject_blocks_from_engine`), which cannot move down into the store.
+/// (`ensure_blocks_table_exists` / `reproject_blocks_from_engine`), which cannot move down into the store.
 /// The op_log tests never need recovery-derived `blocks` state — only the
 /// migrated schema — so this helper reproduces `init_pool`'s pool shape
 /// minus recovery: `base_connect_options` (WAL journalling + `foreign_keys`)

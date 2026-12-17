@@ -2137,10 +2137,8 @@ pub async fn restore_all_deleted_inner(
     //   1. pages self-reference (`page_id = id`);
     //   2. a single recursive CTE walks parent→child from the page roots,
     //      propagating each page's id down to its non-page descendants.
-    // This mirrors the post-recovery fixpoint in
-    // `recover_blocks_from_op_log` (`db.rs`), collapsed into one recursive
-    // pass (`depth < 100` bounds runaway recursion on corrupted chains;
-    // invariant #9). No `deleted_at` filter is needed — nothing is deleted
+    // One recursive pass (`depth < 100` bounds runaway recursion on
+    // corrupted chains; invariant #9). No `deleted_at` filter is needed — nothing is deleted
     // at this point — and conflict copies, now also alive, are correctly
     // routed to their own page ancestry.
     // Both page_id backfill statements live in the `blocks`-owning engine

@@ -3,8 +3,7 @@ use sqlx::sqlite::SqlitePoolOptions;
 use std::path::Path;
 
 use super::recovery::{
-    engine_reproject_pending, ensure_blocks_table_exists, recover_attachments_from_op_log,
-    recover_derived_state_from_op_log, reproject_blocks_from_engine,
+    engine_reproject_pending, ensure_blocks_table_exists, reproject_blocks_from_engine,
 };
 // The pure pool primitives (`DbPools`, `base_connect_options`, the acquire/begin
 // helpers, the pragma consts, `now_ms` / `next_delete_ms`) live in
@@ -369,11 +368,10 @@ fn prune_old_backups(db_path: &Path, keep: usize) {
 
 /// The boot recovery chain on the write pool, shared by [`init_pools`] and
 /// the [`init_pool`] test fixture so tests boot the way the app does:
-/// recreate a lost `blocks` table, migrate, replay the derived state,
-/// reproject from the engine, restore attachments, clear a leaked sentinel.
+/// recreate a lost `blocks` table, migrate, reproject from the engine, clear
+/// a leaked sentinel.
 async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::AppError> {
-    // Recovery: if a prior crash left blocks missing, recreate it
-    // from op_log so migrations have a target table to rebuild.
+    // A lost `blocks` comes back empty, so the migrations have their table.
     let blocks_recovered = ensure_blocks_table_exists(pool).await?;
 
     // Run migrations on the write pool (needs write access)
@@ -386,45 +384,11 @@ async fn run_boot_recovery(pool: &SqlitePool) -> Result<(), agaric_core::error::
     );
     let started = std::time::Instant::now();
 
-    // Recovery part 2: restore properties and tags that migration 73's
-    // DROP TABLE would have CASCADE-deleted. #616: gated on the positive
-    // corruption signal from `ensure_blocks_table_exists` (this boot's flag
-    // or the persisted pending marker), never on empty-table inference.
-    //
-    // `attachments` is deliberately NOT restored here — see part 4.
-    let attachment_replay_pending =
-        recover_derived_state_from_op_log(pool, blocks_recovered).await?;
-
-    // Engine-first rebuild. The two op-log passes above reconstruct only
-    // locally-authored content (the replay skips the op_log's `is_replicated = 1` audit records),
-    // so on a synced device every remote-authored block/property/tag is missing.
-    // Reproject the SQL primary state authoritatively from the per-space Loro
-    // engine snapshots (`loro_doc_state` — the complete convergent state), on top
-    // of the op-log passes. Gated on the same this-boot block-recovery signal.
-    // Also re-attempt when a PRIOR boot's engine reprojection skipped
-    // some spaces/blocks and armed the retry marker. The `blocks_recovered` gate
-    // is this-boot-only (the `blocks` table is present again on the next boot),
-    // so without the marker check a partial engine recovery would be silently,
-    // permanently lost — remote-authored content invisible in SQL forever.
-    // `attachment_replay_pending` joins the gate. It is true exactly when
-    // the derived recovery fired, which includes the crash-retry case (a prior
-    // boot armed `DERIVED_RECOVERY_PENDING_KEY` and died before finishing) —
-    // and part 4 below needs a COMPLETE `blocks`, peer-authored rows included,
-    // or it drops attachment metadata nothing can rebuild. The pass is
-    // idempotent and no-ops when there are no snapshots.
-    if blocks_recovered || attachment_replay_pending || engine_reproject_pending(pool).await? {
+    // Fill it from the per-space Loro snapshots. The marker also catches a
+    // recovery a crash or a skipped space left unfinished on an earlier boot,
+    // when `blocks` is present again.
+    if blocks_recovered || engine_reproject_pending(pool).await? {
         reproject_blocks_from_engine(pool).await?;
-    }
-
-    // Recovery part 4: restore the `attachments` rows no engine holds
-    // — the ones the engine reprojection above cannot repair, and the
-    // only replay that needs `blocks` to be complete first. Its arms are FK-guarded on the owning
-    // block existing, and a peer-authored block only exists once the engine
-    // reprojection has run, so this must come after it. This pass is also what
-    // retires `DERIVED_RECOVERY_PENDING_KEY`: a crash anywhere earlier in the
-    // sequence leaves the marker armed for the next boot.
-    if attachment_replay_pending {
-        recover_attachments_from_op_log(pool).await?;
     }
 
     // Defense-in-depth — clear any leaked op-log bypass sentinel that

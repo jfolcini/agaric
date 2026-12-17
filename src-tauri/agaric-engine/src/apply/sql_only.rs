@@ -478,17 +478,6 @@ pub(crate) async fn inherited_cohort_before_move(
 /// an explicit move out of a trashed subtree wins over an inherited stamp the
 /// block never carried intrinsically.
 ///
-/// ## The interpreter this does NOT reach
-///
-/// `db/recovery/op_log_replay.rs`'s `move_block` arm hand-rolls the same un-sweep (the third
-/// interpreter of the op), and the mirror deliberately does not extend to
-/// it. That arm runs BEFORE `sqlx::migrate!`, at whatever era
-/// `max_applied_migration` names, on a raw executor — there is no `LoroState`
-/// and no per-space engine in scope at that point, so the mirror has no call
-/// site to live at, and the statements there are era-agnostic by construction
-/// precisely because they never move `deleted_at` through Rust. The residue is
-/// recorded at that arm rather than left implicit.
-///
 /// Three other sites bear on the mechanism and CROSS-REFERENCE here rather
 /// than restating it — keep the argument in one place:
 /// [`crate::loro::projection::reproject_block_deleted_at_from_engine`] (the

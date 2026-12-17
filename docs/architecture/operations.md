@@ -91,19 +91,13 @@ The sections above describe how individual paths *bound* memory; this one consol
 ### Where memory goes
 
 - **Loro engines (per-space, in process).** The CRDT state is a `LoroEngineRegistry` — a process-local `HashMap<SpaceId, LoroEngine>` rebuilt at boot from each space's saved rows (its snapshot and the `loro_doc_delta` rows since) and held resident for the process lifetime (`src-tauri/agaric-engine/src/loro/snapshot.rs`). Because partitioning is per-space, resident Loro memory scales with **total live block state across all open spaces**, and the spike paths below scale with the **largest single space**, not the whole vault.
-- **Op-log recovery.** `recover_blocks_from_op_log` `fetch_all`s the entire `op_log` before replaying (`src-tauri/src/db/recovery/op_log_replay.rs`); the row-source `Vec` fully materialises, so peak RAM there is **O(vault), not O(chunk)**. This is the acknowledged OOM risk (below).
 - **Cache rebuilds.** The streamed rebuilds are bounded by design: they stream rows and batch-INSERT (see "Cache streaming on rebuilds" above), and the projected-agenda rebuild flushes its working buffer every `CHUNK_SIZE` entries (`src-tauri/agaric-store/src/cache/projected_agenda.rs`). The `page_id` rebuild is not streamed: it reads every block's id, parent and `page_id` into memory to diff them (`compute_page_id_diff` in `src-tauri/agaric-store/src/cache/page_id.rs`), so its peak grows with the vault. The rebuilds that compare on the read pool and re-derive under the write lock (`agenda_cache`, `block_tag_refs`, `tags_cache`, `pages_cache`) hold the ids of the rows they found stale, which is every row only when the cache is empty.
 - **FTS index.** `fts_blocks` is a standalone trigram FTS5 table that stores stripped text in a shadow content table *plus* a trigram index (~3×). A per-block cap of `FTS_MAX_INDEXED_BYTES` keeps one pathological pasted multi-MB block from dominating the index on memory-constrained mobile (`src-tauri/agaric-store/src/fts/strip.rs`); it bounds the worst case per block, it is not a measured budget.
 
 ### Dominant scaling factors
 
 1. **Cold start** — materializer boot rehydrates every per-space Loro engine and refreshes caches. Resident memory after boot tracks total live block state.
-2. **Op-log replay** — the worst remaining spike: recovery buffers the full `op_log` row source in memory (above). Sync *transfer* itself is bounded ("Sync streaming over framed pull" above).
-3. **FTS rebuild** — a full reindex re-strips and re-indexes every block; per-block contribution is capped but total work scales with block count.
-
-### Known OOM risks
-
-- **Op-log replay buffers the whole log** (#1624). `recover_blocks_from_op_log` materialises a full row-source `Vec`, and there is no guard on it. Recovery is the rare disaster path by construction; the streaming rewrite is deferred pending Android profiling (#129).
+2. **FTS rebuild** — a full reindex re-strips and re-indexes every block; per-block contribution is capped but total work scales with block count.
 
 ### Loro engine cost (#6563)
 
