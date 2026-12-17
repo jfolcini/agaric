@@ -78,10 +78,10 @@ export function PageOutline({ open, onOpenChange, onCloseAutoFocus }: PageOutlin
   const handleClick = (blockId: string) => {
     // Blocks render `data-block-id={blockId}`; the editable element's own `id`
     // is `editor-${blockId}`, so `getElementById(blockId)` never matched and the
-    // click was a silent no-op (#2211).
+    // click was a silent no-op.
     const el = document.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`)
     // Jump to the top, not a smooth scroll to the center: rows never scrolled
-    // into view are placeholders of estimated height (#5329) that grow as they
+    // into view are placeholders of estimated height that grow as they
     // hydrate, so a smooth scroll lands short by every row it passes, and a
     // centered target is pushed down by the rows above it.
     if (el) scrollElementIntoView(el, { block: 'start' })

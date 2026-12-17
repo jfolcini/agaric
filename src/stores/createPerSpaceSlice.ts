@@ -60,7 +60,7 @@ export interface PerSpaceSliceOptions<State, T> {
    * Whether a real switch also seeds the incoming slice with the value pulled
    * into the mirror; default no, so switching in and straight out writes no
    * empty seed that masks later data. `journal` opts in: its fallback (today,
-   * daily) is a real value (#3322).
+   * daily) is a real value.
    */
   seedOnSwitch?: boolean
 }

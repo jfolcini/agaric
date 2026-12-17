@@ -1,5 +1,5 @@
 /**
- * Minimal type shim for the untyped `turndown-plugin-gfm` package (#1439).
+ * Minimal type shim for the untyped `turndown-plugin-gfm` package.
  *
  * We only consume the `strikethrough` plugin (for `~~strike~~`), passed to
  * `TurndownService.use(...)`. Typing it as a `Plugin` keeps the dynamic import

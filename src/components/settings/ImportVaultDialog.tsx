@@ -1,6 +1,6 @@
 /**
  * ImportVaultDialog — asks before a folder pick of an unzipped *Export all
- * spaces* ZIP restores its spaces (#6554): it lists each space, the existing
+ * spaces* ZIP restores its spaces: it lists each space, the existing
  * ones imported into and the others created, and waits on
  * {@link VaultQuestion.answer}.
  */

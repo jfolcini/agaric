@@ -20,7 +20,7 @@ import { notify } from '@/lib/notify'
 export interface PairingQrDisplayProps {
   qrSvg: string
   passphrase: string
-  /** The text the QR encodes, to paste on a device with no camera (#7414). */
+  /** The text the QR encodes, to paste on a device with no camera. */
   pairingCode: string
   countdownDisplay: string | null
   countdown: number | null

@@ -16,10 +16,10 @@ export type AgendaGroupBy = 'date' | 'priority' | 'state' | 'page' | 'none'
  * Effective date for a block: prefer due_date, then scheduled_date.
  *
  * Returns `null` — NOT a far-future date string — when the block has neither.
- * This used to return `'9999-12-31'`, a calendar-valid ISO date that
- * `set_due_date` accepts, so a block genuinely due that day was
- * indistinguishable from an undated one (#3806). "Undated" now lives in a
- * value that no date can occupy.
+ * A far-future date such as `'9999-12-31'` is calendar-valid and
+ * `set_due_date` accepts it, so a block genuinely due that day would be
+ * indistinguishable from an undated one. "Undated" lives in a value that no
+ * date can occupy.
  *
  * `||`, not `??`: both columns are `string | null`, so the only falsy value
  * besides `null` is `''` — which is not a date and must bucket as "No date",
@@ -35,7 +35,7 @@ function effectiveDate(block: BlockRow): string | null {
 /**
  * Chronological compare of two `YYYY-MM-DD` strings.
  *
- * Lexicographic order == chronological order for that format (#719), so this
+ * Lexicographic order == chronological order for that format, so this
  * is a plain string compare. The one definition is shared by the block-level
  * comparator and the group-order comparator so both are exercised by the same
  * tests instead of each carrying its own untested arm.
@@ -49,7 +49,7 @@ function compareDateStrings(a: string, b: string): number {
  *
  * The composite sort key `[hasDate, date]` evaluated lazily: the "has a date"
  * rank is compared first, and the date strings only when both sides are dated
- * — so no real date can sort as though undated (#3806). Returns 0 for equal
+ * — so no real date can sort as though undated. Returns 0 for equal
  * keys, so callers fall through to their own tiebreaks.
  *
  * Shared by the block comparator and the group-order comparator
@@ -99,15 +99,15 @@ export interface AgendaGroup {
    * `null`/absent for a raw date bucket and for every group produced by
    * the other `groupBy*` functions. Exists so callers can derive a render
    * key that does not collide when a raw date bucket's (possibly
-   * unformatted, #3814) label happens to spell a special label verbatim —
-   * see `getAgendaGroupKey` (#3845).
+   * unformatted) label happens to spell a special label verbatim —
+   * see `getAgendaGroupKey`.
    */
   special?: SpecialLabel | null | undefined
 }
 
 /**
  * Unique, stable identity for a group — the source `getGroupKey` for the
- * `header:${...}` React key built by `useVirtualizedGroupedRows` (#2252).
+ * `header:${...}` React key built by `useVirtualizedGroupedRows`.
  *
  * `label` ALONE is not safe to key on: `groupByDate` can produce two
  * groups that render the identical display label. A raw `due_date` that
@@ -115,9 +115,9 @@ export interface AgendaGroup {
  * null`) — separate data from the real "Today" special bucket (`special:
  * 'Today'`) — but `formatGroupDate` falls back to the raw string for a
  * non-`YYYY-MM-DD` input, so BOTH groups render the heading "Today"
- * (`#3814`'s known, deliberately-unfixed display gap). A label-keyed
+ * (a known, deliberately-unfixed display gap). A label-keyed
  * `header:Today` would collide for the two — duplicate React keys, not
- * just a repeated heading (#3845).
+ * just a repeated heading.
  *
  * Namespacing by `special` before falling back to `label` keeps the two
  * apart: the four fixed `SpecialLabel` values and an arbitrary `label`
@@ -135,11 +135,10 @@ export function getAgendaGroupKey(group: AgendaGroup): string {
 /**
  * Rank half of a `groupByDate` group-order key.
  *
- * A rank is a field no date string can occupy, which is the whole point: the
- * previous encoding expressed these three positions in the DATE field itself
- * (`'0000-00-00'` for Overdue, `'9999-99-99'` for No date), and those are
- * strings a raw `due_date` can equal — so a block dated `'0000-00-00'` tied
- * with the Overdue group (#3790 finding 4).
+ * A rank is a field no date string can occupy, which is the whole point:
+ * encoding these three positions in the DATE field itself (`'0000-00-00'` for
+ * Overdue, `'9999-99-99'` for No date) uses strings a raw `due_date` can
+ * equal, so a block dated `'0000-00-00'` would tie with the Overdue group.
  *
  * Exported for tests, which drive `compareGroupSortKeys` directly rather than
  * relying on the order `groupByDate` happens to insert its buckets in.
@@ -181,7 +180,7 @@ export function compareGroupSortKeys(a: GroupSortKey, b: GroupSortKey): number {
 /**
  * The four fixed non-date buckets `groupByDate` can produce, kept as a
  * distinct type rather than folding into the same `string` space as a raw
- * YYYY-MM-DD key (#3814). This is latent, not live: `validate_date_format`
+ * YYYY-MM-DD key. This is latent, not live: `validate_date_format`
  * rejects a non-ISO string like `'Today'` at every validated write path, so
  * reaching a collision needs a hand-edited database or a sync-protocol bug
  * — the same reachability class as the `effectiveDate` fix above.
@@ -207,7 +206,7 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
   // one, and the two key spaces cannot collide at the type level — unlike a
   // single `Map<string, BlockRow[]>`, where a `due_date` that happened to
   // spell a label (e.g. the literal string "Today") would merge into that
-  // label's group and inherit its semantics (#3814).
+  // label's group and inherit its semantics.
   const specialGroups = new Map<SpecialLabel, BlockRow[]>()
   const dateGroups = new Map<string, BlockRow[]>()
 
@@ -228,7 +227,7 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
     } else if (date === tomorrowStr) {
       pushTo(specialGroups, 'Tomorrow', block)
     } else {
-      // Raw-date keys keep lexicographic order == chronological order (#719)
+      // Raw-date keys keep lexicographic order == chronological order
       // — formatting happens at output time.
       pushTo(dateGroups, date, block)
     }
@@ -239,15 +238,15 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
   // approach emitted Overdue/Today/Tomorrow first, then the raw-date groups —
   // so a past-dated group (e.g. a completed task keyed by its own past
   // YYYY-MM-DD, which is NOT bucketed as Overdue) rendered AFTER Today/Tomorrow
-  // and broke chronological monotonicity (#1524).
+  // and broke chronological monotonicity.
   //
   // The key is a composite `[rank, date]`, not a magic date string (see
   // `GroupSortKey` / `compareGroupSortKeys`): `beforeDates` pins `Overdue`
   // ahead of every real date, `dated` holds the special day groups and the
-  // raw-date keys (which sort by themselves — already chronological, #719),
+  // raw-date keys (which sort by themselves — already chronological),
   // and `afterDates` sinks `No date` last. Labels are formatted only after
   // ordering.
-  // An object literal is safe HERE, where a Map was required before (#3814).
+  // An object literal is safe HERE, where a Map was required before.
   // The old single-map design keyed this by raw `due_date` strings, and
   // `{}['constructor']` / `'constructor' in {}` are truthy through the
   // prototype chain — so a due_date of `'constructor'` would have resolved to
@@ -309,7 +308,7 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
  * which also holds a level from before the levels were fixed. Within each
  * group, blocks are sorted by date ASC then state.
  *
- * The level headers are ink, as priority is (#7040): a red P1 header read as
+ * The level headers are ink, as priority is: a red P1 header read as
  * the Overdue one.
  */
 export function groupByPriority(blocks: BlockRow[]): AgendaGroup[] {
@@ -569,13 +568,12 @@ export function sortAgendaBlocksBy(
  * when it differs from the current year (e.g. "Mon, Jun 15" vs
  * "Mon, Jun 15, 2026" in an en locale).
  *
- * #757 — uses the runtime locale (originally via `toLocaleDateString
- * (undefined, …)`) instead of hardcoded English weekday/month tables, so
+ * Uses the app locale instead of hardcoded English weekday/month tables, so
  * concrete date headers are localized like the special labels
- * (Overdue/Today/…) that go through t(). #4555 — narrowed from the OS/
- * browser locale to `getAppLocaleTag()` (`i18n.language`), the same source
- * the UI catalog and every `date-fns` call resolve from, so this can never
- * disagree with either. Malformed inputs fall back to the raw string.
+ * (Overdue/Today/…) that go through t(). The locale is `getAppLocaleTag()`
+ * (`i18n.language`), not the OS/browser locale: the same source the UI
+ * catalog and every `date-fns` call resolve from, so this can never disagree
+ * with either. Malformed inputs fall back to the raw string.
  */
 function formatGroupDate(dateStr: string): string {
   const parts = dateStr.split('-')

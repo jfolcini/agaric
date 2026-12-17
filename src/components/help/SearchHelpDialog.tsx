@@ -12,7 +12,7 @@
  * syntax) render verbatim as code.
  *
  * On a phone (`usePhoneLayout`) the dialog renders as a
- * bottom Sheet via `useDialogOrSheet('dialog')` (#2665) — search is
+ * bottom Sheet via `useDialogOrSheet('dialog')` — search is
  * reachable from the mobile search panel too. Both paths share the same
  * controlled `open` / `onOpenChange` API.
  */

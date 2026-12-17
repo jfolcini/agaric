@@ -67,7 +67,7 @@ import { getPropertyKeys } from '@/lib/property-keys-cache'
 import type { TodoState } from '@/lib/task-states'
 
 /**
- * #1105 — synthetic category for the "Recent" band the slash menu prepends
+ * Synthetic category for the "Recent" band the slash menu prepends
  * on an empty query. Joins the top recent slash ids against `SLASH_COMMANDS`
  * (skipping stale ids) and re-tags them with this category so
  * `SuggestionList`'s category grouping renders them as their own band above
@@ -171,7 +171,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
     category: 'slashCommand.categories.references',
     icon: Tag,
   },
-  // #211 — mark slash commands. Each toggles its mark at the caret, so
+  // Mark slash commands. Each toggles its mark at the caret, so
   // the text typed next carries it. Wired in `useSlashCommandMarks`.
   // `id: 'code-mark'` is distinct from the `code` code-*block* command above;
   // both surface under a `/code` query and disambiguate by category.
@@ -283,7 +283,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
     icon: Minus,
   },
   {
-    // #264 — "Turn into" parent entry. Typing `/turn` surfaces the
+    // "Turn into" parent entry. Typing `/turn` surfaces the
     // block-type conversion list (TURN_INTO_COMMANDS), which converts the
     // current block's cursor node (paragraph, H1–H3, quote, code, ordered
     // list, callout). Modeled as an inline-expanded family like the
@@ -294,7 +294,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
     icon: Replace,
   },
   {
-    // #976 (item 13) — duplicate the current block + its subtree, inserting the
+    // Duplicate the current block + its subtree, inserting the
     // copy right after the original at the same depth. Fires the SAME
     // `duplicateBlock` store action the context-menu "Duplicate" row and the
     // `Ctrl+Shift+J` keyboard binding use.
@@ -310,7 +310,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
     icon: Search,
   },
   {
-    // #4550 — `{{embed ((ULID))}}`. Sits one line below `/query` and mirrors
+    // `{{embed ((ULID))}}`. Sits one line below `/query` and mirrors
     // it: pick a target, the block's content becomes the token, `StaticBlock`
     // sniffs it on the next static render.
     //
@@ -346,7 +346,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
     icon: Users,
   },
   {
-    // #286 — the browse-grid emoji picker. The inline `:` typeahead (#281)
+    // The browse-grid emoji picker. The inline `:` typeahead
     // handles fast keyboard insertion of a known shortcode; `/emoji` opens
     // the searchable categorized dialog for when you don't know it. Both
     // share the same dataset + Recents store. Opening the dialog is handled
@@ -509,7 +509,7 @@ export const EFFORT_COMMANDS: PickerItem[] = [
     category: 'slashCommand.categories.properties',
     icon: Timer,
   },
-  // #2656 — no `effort-custom`: effort is a fixed-option SELECT (15m…1d), so
+  // No `effort-custom`: effort is a fixed-option SELECT (15m…1d), so
   // the backend rejects any value outside those options. A free-text "Custom…"
   // effort could never persist, so the misleading affordance was removed.
 ]
@@ -623,7 +623,7 @@ export const CALLOUT_COMMANDS: PickerItem[] = [
 ]
 
 /**
- * #264 — "Turn into" block-type conversion options.
+ * "Turn into" block-type conversion options.
  *
  * Single source of truth shared by the `/turn` slash family (surfaced via
  * `searchSlashCommands`) and the "Turn into ▸" group in the block
@@ -667,7 +667,7 @@ export const TURN_INTO_OPTIONS: TurnIntoOption[] = [
  * i18n label key for a "Turn into" target. Block-type tokens are kebab-case
  * (e.g. `numbered-list`), but translation keys follow the camelCase
  * `namespace.name` convention — so we camelCase the dynamic segment. Shared by
- * the block context menu and its i18n test so the two never drift (#986).
+ * the block context menu and its i18n test so the two never drift.
  */
 export function turnIntoTypeKey(blockType: string): string {
   const segment = blockType.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
@@ -708,7 +708,7 @@ export function searchSlashCommands(
   const q = query.toLowerCase()
   const baseResults = q ? matchSorter(SLASH_COMMANDS, q, { keys: ['label'] }) : SLASH_COMMANDS
   if (!q) {
-    // #1105 — empty query: surface a "Recent" band (top-N most-recently-run
+    // Empty query: surface a "Recent" band (top-N most-recently-run
     // commands) above the full catalog so the highest-frequency surface is
     // progressively disclosed instead of dumping all commands flat. The full
     // list still follows below, so everything stays reachable; typing a query
@@ -716,7 +716,7 @@ export function searchSlashCommands(
     const recentBand = recentSlashCommands(recents)
     return recentBand.length > 0 ? [...recentBand, ...baseResults] : baseResults
   }
-  // #264 — `/turn` surfaces the block-type conversion options inline. The
+  // `/turn` surfaces the block-type conversion options inline. The
   // parent `turn` entry lives in SLASH_COMMANDS (baseResults); the expanded
   // `turn-*` options are merged here so typing `/turn` lists every target type.
   // Gate on the `turn` prefix: the option labels embed their target-type name

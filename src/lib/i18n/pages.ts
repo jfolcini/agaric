@@ -100,7 +100,7 @@ export const pages: Record<string, string> = {
   'journal.backlinkCountBadge_other': '{{count}} references, click to view',
 
   // Screen-reader density suffix appended to a monthly day cell's aria-label
-  // when the day has agenda items and/or backlinks (#1730). The decorative
+  // when the day has agenda items and/or backlinks. The decorative
   // dots/badge are aria-hidden, so these counts would otherwise be silent.
   // Translators: Journal Month view: screen-reader suffix after a day cell's full date, e.g.
   // "Monday, June 17, 2026, 2 agenda items, 1 reference". Starts lowercase; joined with commas.
@@ -157,9 +157,9 @@ export const pages: Record<string, string> = {
   // a tag chip's remove (x) button; {{name}} = a tag name.
   'pageHeader.addTag': 'Add tag',
   'pageHeader.removeTag': 'Remove tag {{name}}',
-  // #1423 — inherited (derived) tag chips. The screen-reader text marks the
+  // Inherited (derived) tag chips. The screen-reader text marks the
   // chip as derived (styling alone is not color-only); the explanation points
-  // at the search filter that matches it, `under:` (#4548).
+  // at the search filter that matches it, `under:`.
   // Translators: Inherited tag chip (a tag set on a parent block): its screen-reader text, the
   // explanation shown from an (i) button beside it, and that button's screen-reader label.
   // under:#tag is search syntax: keep it as it is.
@@ -212,7 +212,7 @@ export const pages: Record<string, string> = {
   'templates.search': 'Search templates…',
   'templates.journalIndicator': 'Journal template',
 
-  // #215 — scope badge: every template now carries a scope indicator beside
+  // Scope badge: every template now carries a scope indicator beside
   // its title so a journal template is distinguishable from a regular page
   // template before opening it. Journal templates keep `journalIndicator`;
   // all other templates show `pageIndicator`.
@@ -236,8 +236,8 @@ export const pages: Record<string, string> = {
   'templates.createFailed': 'Failed to create template',
   'templates.titleTaken': 'A page titled "{{name}}" already exists in this space',
 
-  // #215 — dynamic-variable discoverability. These tokens are expanded by `expandTemplateVariables`
-  // when a template is inserted; previously they were documented only in code comments.
+  // Dynamic-variable discoverability. These tokens are expanded by `expandTemplateVariables`
+  // when a template is inserted.
   // Translators: Templates view, bottom row: "Placeholders:" labels a list of tokens like
   // "<% today %>" (keep the colon). The ⓘ beside it ("About placeholders" is its screen-reader
   // label) opens the intro and one "variable" string per token, saying what it is replaced with
@@ -298,7 +298,7 @@ export const pages: Record<string, string> = {
   'pageHeader.appLinkCopied': 'App link copied to clipboard',
   'pageHeader.appLinkCopyFailed': 'Could not copy the app link',
 
-  // #5140 — source mode: the page edited as one markdown buffer.
+  // Source mode: the page edited as one markdown buffer.
   // Translators: "Edit as Markdown" mode, where the whole page is edited as one plain-text Markdown
   // buffer: the PageHeader kebab menu item and page-mode footer link that open it, the text area's
   // aria-label, the tooltip of the grip button in its toolbar, and the help text under the editor
@@ -633,7 +633,7 @@ export const pages: Record<string, string> = {
   // the default filter).
   'pageBrowser.newPage': 'New page',
   'pageBrowser.noPages': 'No pages yet.',
-  // True with or without journal pages: the default chip hides them (#5370).
+  // True with or without journal pages: the default chip hides them.
   'pageBrowser.noPagesOutsideJournal': 'No pages outside the journal yet.',
 
   // Translators: Empty state when the current space has no page open: message, description, and a
@@ -804,7 +804,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.batch.trashed_one': 'Moved {{count}} page to Trash',
   'pageBrowser.batch.trashed_other': 'Moved {{count}} pages to Trash',
   'pageBrowser.batch.trashFailed': 'Failed to trash the selected pages',
-  // #3703 item 3 — Retry on the trash-failure toast re-opens the confirm, which
+  // Retry on the trash-failure toast re-opens the confirm, which
   // needs a selection to confirm. Say so rather than doing nothing silently.
   'pageBrowser.batch.retryNoSelection': 'Nothing selected — select the pages again to retry',
   'pageBrowser.batch.trashConfirmTitle_one': 'Move {{count}} page to Trash?',
@@ -836,7 +836,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.batch.bookmarkSelected': 'Bookmark the selected pages',
   'pageBrowser.batch.removeBookmarkSelected': 'Remove the selected pages from bookmarks',
 
-  // #2003 — bulk set-property picker.
+  // Bulk set-property picker.
   // Translators: Batch toolbar: "Set property" button and its pickers (property, value, date:
   // placeholders and aria-labels). "Set" applies the value; "Clear" is the first option of the
   // value list and removes the value.
@@ -997,7 +997,7 @@ export const pages: Record<string, string> = {
   'pages.tags.empty': 'No more tags',
   'pages.outline.empty': 'No headings found',
 
-  // #6278: `from` and `to` are the one page's titles; `count` the pages renamed.
+  // `from` and `to` are the one page's titles; `count` the pages renamed.
   // Translators: Info toast when the app renamed pages because another page in the same space had
   // the same name (for example after a sync between devices). {{from}} / {{to}} = the old and new
   // title (the new one gets a number, like "Notes (2)"); {{count}} = number of pages renamed.
@@ -1189,7 +1189,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetPriorityDesc': 'Pages set to a priority level.',
   'pageBrowser.filter.lastEditedGroup': 'Last edited',
 
-  // #1280 D2 — advanced-query-only facet group: State / Block type / Due date /
+  // Advanced-query-only facet group: State / Block type / Due date /
   // Scheduled / Created. Gated to the Advanced Query surface (`showAdvancedFacets`).
   // Translators: Add filter popover, Advanced Query only: the "Advanced" section of filters and
   // their descriptions. State = a task state like TODO or DONE; a parent is the block a block is
@@ -1205,7 +1205,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.facetScheduledDesc': 'Blocks whose scheduled date matches.',
   'pageBrowser.filter.facetCreated': 'Created',
   'pageBrowser.filter.facetCreatedDesc': 'Blocks created in a date range.',
-  // #1478 — relational facets (links-to / linked-from / has-parent-matching).
+  // Relational facets (links-to / linked-from / has-parent-matching).
   'pageBrowser.filter.facetLinksTo': 'Links to',
   'pageBrowser.filter.facetLinksToDesc': 'Blocks with an outbound link to a page.',
   'pageBrowser.filter.facetLinkedFrom': 'Linked from',

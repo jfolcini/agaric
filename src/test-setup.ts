@@ -21,7 +21,7 @@ import { queryClient } from '@/lib/query-client'
 
 expect.extend(matchers)
 
-// #4211 — instrument `vi.fn`/`vi.spyOn` BEFORE anything creates a mock, so the
+// Instrument `vi.fn`/`vi.spyOn` BEFORE anything creates a mock, so the
 // once-queue ledger covers the shared `invoke` mock created by the
 // `vi.mock('@tauri-apps/api/core', …)` factory further down. `vi.mock` CALLS
 // are hoisted above this line, but their factories run lazily at the mocked
@@ -29,7 +29,7 @@ expect.extend(matchers)
 // wrapping is in place by then.
 installOnceResidueTracking()
 
-// #3225 — fail the test if it called a Tauri command nobody stubbed.
+// Fail the test if it called a Tauri command nobody stubbed.
 //
 // The strict base implementation of the `invoke` mock (installed further
 // down) already rejects, but a rejection alone is not reliably loud: plenty
@@ -64,7 +64,7 @@ afterEach(() => {
   }
 })
 
-// #4211 — fail a test that consumes a `*Once` value queued (and never used)
+// Fail a test that consumes a `*Once` value queued (and never used)
 // by an EARLIER test, naming the line that queued it.
 //
 // `vi.clearAllMocks()` does not drain the once-queue (see
@@ -149,13 +149,13 @@ afterEach(() => {
   // timer that, firing after the file's environment is torn down, throws
   // `document is not defined` as an unhandled error.
   __resetAnnouncerForTests()
-  // #2596 — the read-path TanStack Query client is a module-level singleton
+  // The read-path TanStack Query client is a module-level singleton
   // shared process-wide (see `src/lib/query-client.ts`), so its cache would
   // otherwise leak across tests: a query cached in one test would resolve
   // instantly (no mocked-IPC call, no `loading` phase) in the next. Cleared
   // after `cleanup()`, never before: a still-mounted observer rebuilds the
   // query it is subscribed to, and the next test with the same key renders
-  // that leftover page instead of its own fetch (#6352).
+  // that leftover page instead of its own fetch.
   queryClient.clear()
 })
 
@@ -340,7 +340,7 @@ class MockChannel<T> {
   }
 }
 //
-// #3225 — the mock's BASE implementation is deliberately strict: a command
+// The mock's BASE implementation is deliberately strict: a command
 // no test stubbed rejects (and is recorded, see the `afterEach` above) rather
 // than resolving `undefined`. `typedError` in the generated bindings turns any
 // resolved value into `{ status: 'ok', data }`, so the old `vi.fn()` default
@@ -359,7 +359,7 @@ vi.mock('@tauri-apps/api/core', async () => {
   return {
     invoke: ignoreUnsetOptions(vi.fn(strictInvokeFallback)),
     Channel: MockChannel,
-    // #716: `useAndroidBackButton` imports `addPluginListener` (Android
+    // `useAndroidBackButton` imports `addPluginListener` (Android
     // back-button plugin event). The hook never calls it under tests (the
     // Android + `__TAURI_INTERNALS__` guards bail first), but the named
     // export must exist on the shared mock or vitest's missing-export
@@ -395,7 +395,7 @@ vi.mock('vitest-axe', async (importOriginal) => {
   }
 })
 
-// Shared tooltip provider for tests (#1094). Production mounts ONE app-level
+// Shared tooltip provider for tests. Production mounts ONE app-level
 // `<TooltipProvider>` in `src/main.tsx`; the per-surface and IconButton-embedded
 // providers were removed. Component tests, however, render individual surfaces
 // (and the IconButton primitive) in isolation via bare `render(...)`, so they no

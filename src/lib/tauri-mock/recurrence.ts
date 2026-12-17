@@ -1,6 +1,6 @@
 /**
  * The backend's recurrence date math, ported so the mock's edge into DONE makes
- * a task's next occurrence as the backend does (#6054 D3). Each function names
+ * a task's next occurrence as the backend does. Each function names
  * its Rust twin, so a change on one side can be found on the other:
  *
  * - `agaric_store::recurrence_math` (`src-tauri/agaric-store/src/recurrence_math.rs`):
@@ -78,7 +78,7 @@ function shiftByMonths(base: Day, months: number): Day | null {
 
 /**
  * `split_count_unit`: split before the last character, or null for fewer than
- * two (#5110). A Rust `char` is a code point, which `.` matches under `u`.
+ * two. A Rust `char` is a code point, which `.` matches under `u`.
  */
 function splitCountUnit(numUnit: string): { count: string; unit: string } | null {
   const split = /^(.+)(.)$/su.exec(numUnit)
@@ -158,7 +158,7 @@ export function splitRepeatRule(
 }
 
 /**
- * `validate_repeat_rule_shape` (#3647), the `repeat` gate `set_property` runs:
+ * `validate_repeat_rule_shape`, the `repeat` gate `set_property` runs:
  * a rule is well formed unless its interval's shift is refused as malformed.
  * An overflow from the probe day is a property of that day, not of the rule.
  */
@@ -206,7 +206,7 @@ export function shiftDate(date: string, rule: string, now: Date): ShiftedDate {
   let current = original
   for (let step = 0; step < PLUS_PLUS_MAX_STEPS; step++) {
     const next = tryShiftDateOnce(current, interval)
-    // #3281: a malformed interval is skipped, as under the other two modes.
+    // A malformed interval is skipped, as under the other two modes.
     if (next === 'interval') return { ok: null }
     if (next === 'overflow') {
       return {

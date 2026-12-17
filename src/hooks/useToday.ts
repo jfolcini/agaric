@@ -1,7 +1,7 @@
 /**
  * useToday — the current local "today" as a YYYY-MM-DD string, kept live.
  *
- * #739 — several agenda/journal surfaces froze today's date in a `[]`-keyed
+ * Several agenda/journal surfaces froze today's date in a `[]`-keyed
  * `useMemo(() => getTodayString(), [])`. When the app is left open across local
  * midnight, those memos kept yesterday's date, so overdue/highlight logic
  * (e.g. "is this block due today?", the today-row highlight) went stale until a

@@ -1,6 +1,6 @@
 /**
- * What keeps a page out of page mode (#5691). Page mode shows everything a
- * block holds (#5743): its text and structure, its task, priority and dates,
+ * What keeps a page out of page mode. Page mode shows everything a
+ * block holds: its text and structure, its task, priority and dates,
  * its properties and attachments (`page-tasks.ts`), its list marker
  * (`page-lists.ts`), and a query's results or an embed (`page-rendered.ts`).
  * A page longer than `PAGE_MODE_BLOCK_CAP` stays in block mode:

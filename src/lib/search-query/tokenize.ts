@@ -31,7 +31,7 @@ export type RawToken =
  * - A `"` mid-word (e.g. `prop:key="value with spaces"`) opens a
  *   phrase that extends across whitespace until a matching `"` at a
  *   token boundary — that lets prefix-glued quoted values survive as a
- *   single word for the classifier to parse (#152). If no matching
+ *   single word for the classifier to parse. If no matching
  *   close exists, the `"` is kept as a literal and the word ends at
  *   the next whitespace (e.g. `say"hello` still tokenises as one word).
  *
@@ -54,7 +54,7 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
   let i = 0
   const n = input.length
 
-  // Dev-only forward-progress guards (#3786): nothing else asserts that the
+  // Dev-only forward-progress guards: nothing else asserts that the
   // cursor strictly advances on every iteration of either `while` loop
   // below. In production code today it always does, but a future
   // regression (e.g. a flipped sign on a `close + 1`) would otherwise spin
@@ -136,7 +136,7 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
       }
       // Unmatched quote — degrade to word.
     }
-    // Word: consume until whitespace. A mid-word `"` (#152) opens an
+    // Word: consume until whitespace. A mid-word `"` opens an
     // embedded phrase that extends through whitespace until a matching
     // `"` at a token boundary, so `prop:key="v with spaces"` survives
     // as a single word.
@@ -167,7 +167,7 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
 }
 
 /**
- * Dev-only forward-progress assertion (#3786). Throws when `cur` fails to
+ * Dev-only forward-progress assertion. Throws when `cur` fails to
  * strictly exceed `prev`, converting a would-be infinite synchronous loop
  * into an immediate, legible failure. Outside dev/test builds `define` folds
  * the condition to `false` and the minifier removes the call sites entirely

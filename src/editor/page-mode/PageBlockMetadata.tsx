@@ -1,5 +1,5 @@
 /**
- * What page mode draws under a block's text (#5743), as block mode draws it:
+ * What page mode draws under a block's text, as block mode draws it:
  * the attachments' previews (`StaticBlockAttachments`), then `BlockMetadataRow`
  * with the attachment badge, whose list (`AttachmentList`) opens under it, and
  * the property editor its chips open (`BlockPropertyEditor`), paired as

@@ -15,10 +15,10 @@ export type AgendaFilterDimension =
   | 'property'
 
 /**
- * #4006 — moved down from `@/components/agenda/AgendaFilterBuilder` (which
+ * Moved down from `@/components/agenda/AgendaFilterBuilder` (which
  * re-exports it unchanged) so `lib/`-tier consumers (`agenda-filters.ts`)
  * can depend on the shape without importing `components/`, which the
- * lib-layering guard (#3121) forbids. Pure data — no React dependency.
+ * lib-layering guard forbids. Pure data — no React dependency.
  */
 export interface AgendaFilter {
   dimension: AgendaFilterDimension

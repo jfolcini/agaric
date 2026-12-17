@@ -1,6 +1,6 @@
 /**
  * useStarredPages — the active space's bookmarks, the synced `bookmark` page
- * property (`src/lib/starred-pages.ts`, #6544).
+ * property (`src/lib/starred-pages.ts`).
  *
  * "Starred" is the identifier only; every surface that renders this calls it
  * a bookmark.

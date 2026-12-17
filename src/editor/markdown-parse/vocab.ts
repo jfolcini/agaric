@@ -47,7 +47,7 @@ export const MAX_LINK_SCAN = 10_000
  * the quote line — so what group 3 fails to capture is not merely unmatched, it
  * is DELETED.
  *
- * That makes this the one production where the `.` → `[^\n]` rule of #4051 is
+ * That makes this the one production where the `.` → `[^\n]` rule below is
  * destructive rather than inert. Every other line production is anchored `$`,
  * so a `.` that cannot cross a CR just fails to match and the line falls
  * through to a paragraph intact; this one is unanchored at the end, so `.`
@@ -56,10 +56,10 @@ export const MAX_LINK_SCAN = 10_000
  * same reason: `\s` includes CR, so it would swallow a CR sitting directly
  * after `]` instead of leaving it as content.
  *
- * The `(?!\()` refuses ONE follower (#4072). A link whose visible text begins
+ * The `(?!\()` refuses ONE follower. A link whose visible text begins
  * with `!` serializes to `[!a](https://example.com)` — character-for-character
  * a callout marker with a destination glued to it — so leading a blockquote it
- * used to be read as a callout named `a`, upper-casing the label and letting
+ * would be read as a callout named `a`, upper-casing the label and letting
  * `serializeBlockquote` re-emit it as `[!A] (https://example.com)`: a space
  * that both drifts the bytes and breaks the link. The two productions differ
  * exactly here — a callout's `]` is followed by end of line, whitespace, or its
@@ -87,7 +87,7 @@ export const MAX_PARSE_DEPTH = 10
  * (`LIST_NEST_INDENT`, two spaces) per level, so such a sublist arrives at the
  * recursive parse still carrying two residual spaces. Without the tolerance it
  * would degrade to literal paragraph text (`  - child`) instead of a real
- * sub-list (#4019).
+ * sub-list.
  *
  * Our OWN output never uses it — every marker is emitted at column 0 of its
  * nesting level — and the serializer escapes a leading list marker after ANY
@@ -100,7 +100,7 @@ export const MAX_PARSE_DEPTH = 10
  * dedent because the escape is strictly wider than the tolerance. Widening the
  * tolerance here is safe; NARROWING `markdown-serialize.ts`'s
  * leading-block-marker escapes to match it would reopen exactly the
- * serialize→parse→serialize drift #4019 closed.
+ * serialize→parse→serialize drift.
  *
  * The boundary this constant names — 3 spaces still a marker, 4 no longer one
  * — is pinned behaviourally for all three marker kinds (bullet, ordered, task)
@@ -120,7 +120,7 @@ export const MAX_MARKER_INDENT = 3
 export const MARKER_INDENT_SRC = ` {0,${MAX_MARKER_INDENT}}`
 
 /**
- * GFM task list item (#1435): `- [ ] `, `- [x] `, `- [/] `, `- [-] ` (either
+ * GFM task list item: `- [ ] `, `- [x] `, `- [/] `, `- [-] ` (either
  * `-` or `*` marker). Parses to a SINGLE paragraph carrying `attrs.todoState`
  * so the checkbox state round-trips with the block's `todo_state`. Markers map
  * to the app's fixed cycle:
@@ -138,7 +138,7 @@ export const MARKER_INDENT_SRC = ` {0,${MAX_MARKER_INDENT}}`
 // (see MAX_MARKER_INDENT); the indentation is not part of the task text.
 // The text is matched with `[^\n]` rather than `.` because JavaScript's `.`
 // excludes CR (and U+2028/9): a `.`-matched production is silently unmatchable
-// on a line carrying one, which is the bug class behind #4051. Lines never
+// on a line carrying one. Lines never
 // contain `\n` (see `splitLines` in `./parser`), so the two are otherwise the
 // same match.
 export const TASK_ITEM_RE = new RegExp(`^${MARKER_INDENT_SRC}[-*] \\[([ xX/-])\\](?: ([^\\n]*))?$`)
@@ -149,7 +149,7 @@ export const TASK_ITEM_RE = new RegExp(`^${MARKER_INDENT_SRC}[-*] \\[([ xX/-])\\
  * Mirrors {@link parseOrderedList}. Two carve-outs preserve existing
  * behaviour:
  *  - A GFM task line (`- [ ] ` / `- [x] ` / `- [/] ` / `- [-] `, either `-`
- *    or `*` marker) is a task (#1435) handled by `parseTask` and must stay out
+ *    or `*` marker) is a task handled by `parseTask` and must stay out
  *    of the list — `BULLET_TASK_RE` excludes it so it falls through.
  *  - `---`, `***` (and longer runs) is a horizontal rule, handled by
  *    `parseHorizontalRule` which runs BEFORE this production in dispatch, so
@@ -183,7 +183,7 @@ export function remaining(s: Scanner): number {
 }
 
 /**
- * `[[ULID]]`, or `[[ULID|label]]` (#5160 D9): the label runs to the first `]`,
+ * `[[ULID]]`, or `[[ULID|label]]`: the label runs to the first `]`,
  * which must close the token, and holds no newline; an empty one is no label.
  */
 function tryConsumeBlockLink(s: Scanner): BlockLinkNode | null {
@@ -303,7 +303,7 @@ export function probeExternalLink(s: Scanner): LinkMatch | null {
 }
 
 /**
- * Unescape an image alt label (#1434): decode the `\[`, `\]` and `\\` escapes
+ * Unescape an image alt label: decode the `\[`, `\]` and `\\` escapes
  * that `escapeImageAlt` emits, mirroring it exactly so an alt containing `[`,
  * `]` or `\` round-trips. Other backslash sequences are left verbatim (the
  * serializer only ever emits these three).
@@ -377,7 +377,7 @@ export interface InlineState {
   italicOpenPos: number
   strikeOpenPos: number
   highlightOpenPos: number
-  /** The open highlight's delimiter: `==`, or `==` and its colour emoji (#6759). */
+  /** The open highlight's delimiter: `==`, or `==` and its colour emoji. */
   highlightOpenDelim: string
   highlightColor: HighlightColor | null
   underlineOpenPos: number
@@ -449,7 +449,7 @@ export function flushBuf(st: InlineState, marks: readonly PMMark[]): void {
 
 /**
  * Length of the trailing backslash run of a line. An ODD run means the last
- * backslash is a hard-break marker (#710-5): `escapeText` doubles every
+ * backslash is a hard-break marker: `escapeText` doubles every
  * literal backslash, so serializer output only ends a line with an odd run
  * when `serializeInlineChild` emitted the `\` + newline hardBreak token.
  */

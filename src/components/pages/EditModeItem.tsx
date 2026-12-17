@@ -1,8 +1,8 @@
 /**
- * The *Page actions* row that switches the page's editing mode (#5691),
+ * The *Page actions* row that switches the page's editing mode,
  * naming the mode the page is not in; a blocked page's row says why and does
  * nothing (`PageHeaderMenu`, and the journal day's menu in `DayPageEditor`).
- * On a canvas page's canvas (#7214) it names the outline in `mode` instead,
+ * On a canvas page's canvas it names the outline in `mode` instead,
  * where Ctrl+E goes.
  */
 

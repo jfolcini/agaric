@@ -35,7 +35,7 @@ export const LEGACY_SPACE_KEY = '__legacy__'
 /**
  * On Android the web view runs while the backend's setup is still registering
  * its state, so on a slow start (a fresh install or an upgrade running
- * migrations) the first command is refused with this message (#6778). Setup
+ * migrations) the first command is refused with this message. Setup
  * finishes on its own. Retried here, not in `boot()`: a device with a saved
  * space records the refusal as soft, and boot never saw it.
  */
@@ -55,8 +55,8 @@ async function listSpacesOnceBackendStarted(): Promise<SpaceRow[]> {
 }
 
 /**
- * Outcome of the last `refreshAvailableSpaces()`, which never rejects
- * (#2921). A hard failure (no prior snapshot to keep using) is recorded here
+ * Outcome of the last `refreshAvailableSpaces()`, which never rejects.
+ * A hard failure (no prior snapshot to keep using) is recorded here
  * for `boot()` to show BootGate's retry screen; a soft one, with a snapshot,
  * reports `ok` and only toasts.
  */
@@ -153,7 +153,7 @@ export const useSpaceStore = create<SpaceState>()(
               })
               return
             }
-            // Every sync tick refreshes (#5283); an unchanged list keeps its
+            // Every sync tick refreshes; an unchanged list keeps its
             // identity so subscribers don't re-render for nothing.
             const prev = get().availableSpaces
             const spaces = sameSpaces(prev, raw) ? prev : raw
@@ -191,7 +191,7 @@ export const useSpaceStore = create<SpaceState>()(
           } catch (err) {
             // `isReady` flips either way so gated views do not hang. A hard
             // failure (no snapshot to keep using) is recorded for `boot()`, so
-            // it shows the retry screen instead of an empty app (#2921).
+            // it shows the retry screen instead of an empty app.
             logger.warn(LOG_MODULE, 'failed to load spaces', undefined, err)
             const { availableSpaces, currentSpaceId } = get()
             const hasUsableSnapshot = availableSpaces.length > 0 || currentSpaceId !== null

@@ -26,7 +26,7 @@ export function CollapsiblePanelHeader({
       onClick={onToggle}
       data-testid={testId}
       // `className` LAST: tailwind-merge is last-wins, so caller overrides have
-      // to follow the base or they are silently dropped (#4713).
+      // to follow the base or they are silently dropped.
       className={cn(
         // `collapsible-panel-header`: an outline column hangs its padding (`outline-column`).
         'collapsible-panel-header flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-2',

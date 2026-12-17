@@ -3,11 +3,10 @@
  * `[[name]]` and `#tag` tokens `scanNameTokens` finds are resolved in one
  * space and written as ids, creating the pages and tags no name there matches.
  * Mirrors `resolve_inbound_page_links` / `resolve_tag_names` in
- * `src-tauri/src/commands/pages/markdown_import_links.rs` (#5160 N4):
+ * `src-tauri/src/commands/pages/markdown_import_links.rs`:
  *
  *   - a page is the title under `nameKey`, else the alias under it, else
- *     created; where several pages hold the name, the lowest id does
- *     (#6278);
+ *     created; where several pages hold the name, the lowest id does;
  *   - a `[[Page#anchor]]` token is the page titled `Page#anchor` when one
  *     exists, else its page; the block anchors the backend resolves to
  *     `((ULID))` refs are not modelled;
@@ -19,7 +18,7 @@
  *   - a tag is the smallest-id tag of the same normalised name, else created.
  *
  * Created pages come first, in name order, a page under `Tag/` after the tag
- * it brings (#6755), then tags, each with the `create_block` and
+ * it brings, then tags, each with the `create_block` and
  * `set_property` (space) ops the backend appends.
  */
 
@@ -66,7 +65,7 @@ function livePages(spaceId: string): Row[] {
     .toSorted((a, b) => compareUtf8Bytes(a['id'] as string, b['id'] as string))
 }
 
-/** The lowest of `ids`, the one that holds a name several pages share (#6278). */
+/** The lowest of `ids`, the one that holds a name several pages share. */
 const lowest = (ids: string[]): string | null => ids.toSorted(compareUtf8Bytes)[0] ?? null
 
 /** `LinkMatches::find`'s title arm: the lowest id of the pages whose `nameKey` is `name`'s. */
@@ -113,7 +112,7 @@ function readLinkBody(token: PageToken, pages: readonly Row[]): LinkReading {
 
 /**
  * The page a file titled `title` imports into (`import_target`): the page of
- * that title under `nameKey`, the lowest id where several share it (#6278),
+ * that title under `nameKey`, the lowest id where several share it,
  * never one matched by alias, and whether it has a live child.
  */
 export function findPageTitled(
@@ -136,7 +135,7 @@ export function findEmptyPageTitled(title: string, spaceId: string): string | nu
 
 /**
  * The block a text value under a `ref` definition names for a block of
- * `spaceId` (#5160 D11), as `read_typed_ref` reads it: `[[Title]]` less its
+ * `spaceId`, as `read_typed_ref` reads it: `[[Title]]` less its
  * brackets, or the value, is a live block id in the space, else a page title
  * by `LinkMatches::find`. No match is refused.
  */
@@ -207,7 +206,7 @@ function pageRef(id: string, label: string | undefined): string {
 
 /**
  * Each of `names` as the tag of `spaceId` its normalised name names (the
- * smallest id wins), else the tag of its dashed name (#6278 I4), created
+ * smallest id wins), else the tag of its dashed name, created
  * where there is none. Returns the ids, the tags created in creation order,
  * and a warning per name respelled. Mock twin of `resolve_tag_names` and
  * `inbound_tag_spelling` (`markdown.rs`).
@@ -247,7 +246,7 @@ export function resolveTagNames(
 }
 
 /**
- * `import_tag_page_naming` (#6755): the tag a page an import makes titled
+ * `import_tag_page_naming`: the tag a page an import makes titled
  * `title` brings and the title the page takes, a name holding whitespace
  * dashed; null off the path, for `Tag/` alone, and for a spaced name whose
  * tag or title the space already holds, which keeps its title.
@@ -271,7 +270,7 @@ export function importTagPageNaming(
 }
 
 /**
- * `import_tag_page_title` (#6755): the title a page an import makes under
+ * `import_tag_page_title`: the title a page an import makes under
  * `Tag/` takes ({@link importTagPageNaming}), its tag resolved or made first,
  * a respelled title named in a warning.
  */

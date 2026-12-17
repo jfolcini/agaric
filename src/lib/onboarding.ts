@@ -1,5 +1,5 @@
 /**
- * Onboarding-completion flag helpers (#754).
+ * Onboarding-completion flag helpers.
  *
  * The `agaric-onboarding-done` localStorage key marks that the first-run
  * `WelcomeModal` was dismissed. Reads/writes live here — outside the

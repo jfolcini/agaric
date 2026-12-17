@@ -1,5 +1,5 @@
 /**
- * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them, by
+ * useCanvasGestures — what the pointer and the keys do to a canvas's cards: select them, by
  * a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
  * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), delete them, open
  * one for editing, by a double-click or a key, and add one, by a double-click on empty canvas or a

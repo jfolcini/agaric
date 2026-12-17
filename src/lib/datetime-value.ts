@@ -1,5 +1,5 @@
 /**
- * The `datetime` property value (#6758): an instant stored in UTC as the
+ * The `datetime` property value: an instant stored in UTC as the
  * fixed-width canonical string `YYYY-MM-DDTHH:MMZ` (minutes, no seconds) in
  * `value_date`, shown and edited in the device's time zone. The backend's
  * reader follows the same rules as {@link parseDatetimeInput}; keep them

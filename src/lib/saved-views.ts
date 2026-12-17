@@ -1,6 +1,6 @@
 /**
  * Saved views — each one a page in its space carrying the internal
- * `saved_view` property (#6544), so views sync between devices and a deleted
+ * `saved_view` property, so views sync between devices and a deleted
  * one waits in the Trash.
  *
  * The page title is the view's name. The property's `value_text` is `v1:`
@@ -143,7 +143,7 @@ async function nameRefused(spaceId: string, exceptId: string | null, name: strin
 
 /**
  * Callers check that `name` is free first: `create_page_in_space` resolves a
- * title a page already holds to that page (#4723), and stamping it would hide
+ * title a page already holds to that page, and stamping it would hide
  * it from every list. A page that lands by sync between that check and this
  * call is not caught; closing that needs the command to say whether it created.
  */

@@ -1,6 +1,6 @@
 /**
  * StorageFailureBanner — says why commands are failing when the cause is the
- * disk or the database (#6554): full, read-only or damaged. One row per cause,
+ * disk or the database: full, read-only or damaged. One row per cause,
  * from the first failed command until it is dismissed, however many commands
  * fail after it; each action still reports its own failure.
  */

@@ -14,7 +14,7 @@
  * Android has no Tauri updater plugin: it updates by installing a newer APK
  * from the releases page. There the same once-a-day check asks the backend
  * whether the newest release is newer than this build
- * (`commands.checkLatestRelease`, #6546) and, when it is, raises the toast
+ * (`commands.checkLatestRelease`) and, when it is, raises the toast
  * with one action that opens the releases page. Nothing is downloaded. Any
  * other mobile platform checks nothing.
  *
@@ -88,7 +88,7 @@ function writeLastCheckIso(iso: string): void {
   writePreference(PREFERENCES.lastUpdateCheck, iso)
 }
 
-// ── Update-status store (#3076) ─────────────────────────────────────────────
+// ── Update-status store ─────────────────────────────────────────────
 //
 // A tiny module-level external store holding the LAST update-check outcome so
 // the Settings → Help card always shows state (up-to-date / available / error /
@@ -377,7 +377,7 @@ async function runUpdateCheckInner(silentOnNoUpdate: boolean): Promise<void> {
   }
 }
 
-// ── Android (#6546) ──────────────────────────────────────────────────────────
+// ── Android ──────────────────────────────────────────────────────────
 
 let inFlightAndroidCheck: Promise<void> | null = null
 

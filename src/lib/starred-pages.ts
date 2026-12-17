@@ -1,5 +1,5 @@
 /**
- * Page bookmarks — a `bookmark` property on the page (#6544).
+ * Page bookmarks — a `bookmark` property on the page.
  *
  * A page is bookmarked while it carries the key, and the property's number is
  * its place in the sidebar list, so one synced property carries both the
@@ -47,9 +47,9 @@ function invalidateBookmarks(): void {
 
 // The signal for writes no event names: a sync, an MCP write, an import, an
 // undo (all through `invalidateDerivedCaches`) and a restore from the trash
-// (through the change feed's `names` domain), which brings back a bookmarked page the list left out while it was trashed
-// (#5293). Subscribed here, not per hook, so a list no surface shows (the
-// phone's closed sidebar) is still re-read when it next mounts.
+// (through the change feed's `names` domain), which brings back a bookmarked page
+// the list left out while it was trashed. Subscribed here, not per hook, so a
+// list no surface shows (the phone's closed sidebar) is still re-read when it next mounts.
 subscribeToNameChanges((change) => {
   if (change.kind === 'invalidated') invalidateBookmarks()
 })

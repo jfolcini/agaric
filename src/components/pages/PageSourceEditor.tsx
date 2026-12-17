@@ -1,5 +1,5 @@
 /**
- * PageSourceEditor — the page edited as one markdown buffer (#5140, #5160).
+ * PageSourceEditor — the page edited as one markdown buffer.
  *
  * Replaces the block tree while open. The text is `PageSourceBuffer`, loaded
  * lazily, whose lines carry their block ids beside the text. Save writes the
@@ -9,7 +9,7 @@
  * folded in. A saved buffer leaves a report (`notifyPageSourceSaved`). Cancel
  * and Escape ask first when the buffer is not the page as loaded. Unsaved text
  * survives leaving the page as a localStorage draft, cleared by Save or Cancel.
- * Page, beside them, goes to page mode instead of closing (#5691): at once for a
+ * Page, beside them, goes to page mode instead of closing: at once for a
  * buffer as loaded, after the save for a changed one, which a refusal, a
  * conflict or an unconfirmed emptying keeps here as Save's would.
  *
@@ -197,7 +197,7 @@ export function PageSourceEditor({
   const [typedLines, setTypedLines] = useState<SourceLines | null>(null)
   // The text the diff is of once typing pauses; before that, the text the buffer opened with.
   const [diffedText, setDiffedText] = useState<string | null>(null)
-  // A draft an earlier version stored, which this one cannot open (#5160 D-f, #5691).
+  // A draft an earlier version stored, which this one cannot open (#5160 D-f).
   const [legacyDraft, setLegacyDraft] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -223,7 +223,7 @@ export function PageSourceEditor({
     let cancelled = false
     const load = async () => {
       try {
-        // No `flushActiveDraft()` (#2969): entering source mode cleared focus, so
+        // No `flushActiveDraft()`: entering source mode cleared focus, so
         // no block is left to flush. The kebab's blur committed it, and a commit
         // landing after this read makes the save stale: the conflict dialog.
         const buffer = unwrap(await commands.getPageBuffer(pageId))
@@ -349,7 +349,7 @@ export function PageSourceEditor({
     if (!pageModeBlocked) save('page')
   }
 
-  // A warning, not a refusal: the save goes ahead (#5686).
+  // A warning, not a refusal: the save goes ahead.
   const warnUnresolvedTokens = async (text: string): Promise<void> => {
     const unresolved = await findUnresolvedUlidTokens(text)
     if (unresolved.length === 0) return

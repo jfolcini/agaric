@@ -30,7 +30,7 @@ export function configKeyToTipTap(configKey: string): string {
 }
 
 /**
- * #789 — Build a TipTap `addKeyboardShortcuts` entry map for a shortcut id,
+ * Build a TipTap `addKeyboardShortcuts` entry map for a shortcut id,
  * expanding ` / ` alternatives into one keymap entry PER alternative so a
  * rebinding like `Ctrl + E / Ctrl + Shift + E` fires on either chord.
  *

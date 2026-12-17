@@ -1,6 +1,6 @@
 /**
  * useStreamDates — windowed date list + page map for the continuous
- * infinite-scroll journal stream (#1415, Logseq-style).
+ * infinite-scroll journal stream (Logseq-style).
  *
  * The stream renders a single chronological column of daily date pages,
  * today anchored at the top, older days appended below as the user scrolls
@@ -112,7 +112,7 @@ export function useStreamDates(): UseStreamDatesResult {
   // Distinguish the first fetch (full-screen skeleton) from a grow fetch
   // (older-batch spinner) without re-running the effect on the flag.
   const firstFetchRef = useRef(true)
-  // #5258 — a sync or MCP write can add a day's page; the calendar
+  // A sync or MCP write can add a day's page; the calendar
   // invalidation re-fetches the window in place, with neither spinner.
   const epoch = useCalendarPageDatesEpoch()
   const fetchedWindowRef = useRef<string | null>(null)

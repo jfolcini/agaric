@@ -1,6 +1,6 @@
 /**
  * usePageMode — whether `PageEditor`, or the journal's `DayPageEditor`, shows a
- * page in page mode (#5691), and its Blocks | Page switch (on a phone, the page
+ * page in page mode, and its Blocks | Page switch (on a phone, the page
  * header's or the day's *Page actions* item). Pages open as the device's *Edit pages as* setting
  * says (`PREFERENCES.editMode`); the switch changes the mode of the page on
  * screen only. A page over page mode's cap (`page-mode-fit.ts`)
@@ -220,7 +220,7 @@ export function usePageMode(pageId: string): PageModeState {
 
 /**
  * The `togglePageMode` shortcut and the palette's command flip `mode`, a blocked Page included, so
- * `onChange` can say why. On a canvas page (`canvas`, #7214) they go between the canvas and the
+ * `onChange` can say why. On a canvas page (`canvas`) they go between the canvas and the
  * outline in `mode` instead. The page mounts it, not its switch, which a phone shows in a menu.
  */
 export function useEditModeShortcut(

@@ -1,5 +1,5 @@
 /**
- * useScreenWakeLock — hold a screen wake lock for as long as a flag is true (#3852).
+ * useScreenWakeLock — hold a screen wake lock for as long as a flag is true.
  *
  * ## Why pairing needs this
  *

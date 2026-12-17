@@ -41,7 +41,7 @@ interface CyclePriorityButtonProps {
   t: (key: string) => string
   currentPriority: string | null | undefined
   onAfterOverflowAction: () => void
-  /** What a press does: the focused block's cycle, or *Edit as Markdown*'s (#5160). */
+  /** What a press does: the focused block's cycle, or *Edit as Markdown*'s. */
   onCycle?: () => void
 }
 
@@ -52,7 +52,7 @@ interface CyclePriorityButtonProps {
  * priority" state rather than a disabled-looking bare "P".
  */
 function priorityDot(currentPriority: string | null | undefined): React.ReactElement {
-  // The ink scale at dot size: solid, half, faint (#7040). The P2 and P3 chip fills
+  // The ink scale at dot size: solid, half, faint. The P2 and P3 chip fills
   // are tints that vanish at dot size.
   if (currentPriority === '1') return <span className="h-2 w-2 rounded-full bg-priority-urgent" />
   if (currentPriority === '2')

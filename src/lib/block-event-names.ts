@@ -5,7 +5,7 @@
  *
  * Kept in a leaf module (it imports nothing from `block-events` or
  * `block-command-bus`) so the bus can reference the `BLOCK_EVENTS` *type* and
- * `block-events` can use the *value* without forming an import cycle (#1250).
+ * `block-events` can use the *value* without forming an import cycle.
  * `block-events.ts` re-exports `BLOCK_EVENTS` so existing
  * `import { BLOCK_EVENTS } from '@/lib/block-events'` call sites keep working.
  */
@@ -16,7 +16,7 @@ export const BLOCK_EVENTS = {
   TOGGLE_TODO_STATE: 'toggle-todo-state',
   OPEN_BLOCK_PROPERTIES: 'open-block-properties',
   OPEN_QUERY_BUILDER: 'open-query-builder',
-  // #281 — toolbar emoji button: opens the browse-grid emoji picker dialog for
+  // Toolbar emoji button: opens the browse-grid emoji picker dialog for
   // the focused block (same dialog the `/emoji` slash command opens).
   OPEN_EMOJI_PICKER: 'open-emoji-picker',
   CYCLE_PRIORITY: 'cycle-priority',
@@ -25,14 +25,14 @@ export const BLOCK_EVENTS = {
   SET_PRIORITY_3: 'set-priority-3',
   INSERT_DIVIDER: 'insert-divider',
   INSERT_CALLOUT: 'insert-callout',
-  // #1960 — Turn-into menu: convert the focused block's type. `detail.type` is
+  // Turn-into menu: convert the focused block's type. `detail.type` is
   // a BlockTypeToken; the handler runs `convertBlockContent` + `applyContentEdit`.
   TURN_INTO_BLOCK: 'turn-into-block',
-  // #1439 / #5140 — a paste the editor hands to the block path: converted
+  // A paste the editor hands to the block path: converted
   // pasted text or clipboard HTML written as Document text (`kind: 'text'`).
   // The focused BlockTree materializes it via `pasteBlocks(focusedBlockId, input)`.
   PASTE_BLOCKS: 'paste-blocks',
-  // #6156 — the editor's undo took back a change that cleared the focused
+  // The editor's undo took back a change that cleared the focused
   // block's list style: `detail.style` is the style to write back.
   RESTORE_LIST_STYLE: 'restore-list-style',
 } as const

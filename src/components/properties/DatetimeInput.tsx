@@ -1,5 +1,5 @@
 /**
- * DatetimeInput — the editor of a `datetime` value (#6758): the date input
+ * DatetimeInput — the editor of a `datetime` value: the date input
  * the date editors use (natural language, with its preview) and a native
  * time input, both in the device's time zone. Once both read, leaving either
  * or pressing Enter commits the canonical UTC value (`localPartsToDatetime`)
@@ -23,7 +23,7 @@ export interface DatetimeInputProps {
   ariaLabel: string
   /** A promise resolving `true` clears both fields, for the next value. */
   onCommit: (canonical: string) => void | Promise<boolean>
-  /** A write is running: the fields turn read-only, not disabled, so they keep the focus (#6912). */
+  /** A write is running: the fields turn read-only, not disabled, so they keep the focus. */
   busy?: boolean | undefined
 }
 

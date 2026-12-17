@@ -1,6 +1,6 @@
 /**
  * UnfitValueMark — the mark beside a property value that doesn't fit its
- * key's definition (#6206). It opens Settings › Properties on the dialog
+ * key's definition. It opens Settings › Properties on the dialog
  * listing the key's values that don't fit (`UnfitPropertyValues`), through
  * the navigation store's `pendingPropertyReview`.
  */
@@ -28,7 +28,7 @@ export function UnfitValueMark({ propKey, value }: UnfitValueMarkProps): React.R
       className="text-alert-warning-foreground"
       tooltip={label}
       ariaLabel={label}
-      // #1498: a press must not blur the block's editor.
+      // A press must not blur the block's editor.
       onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => {
         // `StaticBlock.handleOuterClick` focuses the block on any bubbled click.

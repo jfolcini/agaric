@@ -1,6 +1,5 @@
 /**
- * useBlockRefPeek — activation state machine for the block-reference peek
- * (#4551).
+ * useBlockRefPeek — activation state machine for the block-reference peek.
  *
  * ONE delegated host per page container, never one listener per chip: a page
  * renders as many `((ULID))` chips as the author typed, and #4228 deleted the
@@ -24,7 +23,7 @@
  *    of a mouse.
  *
  * On a touch phone (`longPressSheet`) a long press on a `((ref))` chip opens
- * the peek as a bottom sheet (#6746), with the block row's hold and drift
+ * the peek as a bottom sheet, with the block row's hold and drift
  * (`touch-press.ts`); the row's own long press and drag stand
  * aside for a chip there (`isOnBlockRefChip`). A tap still navigates: only a
  * press that opened the sheet keeps its release from reaching the chip.
@@ -422,7 +421,7 @@ export function useBlockRefPeek(
     // The app's `closeOverlays` shortcut (Escape, rebindable) fires exactly
     // when a keyboard-opened peek holds focus — outside any input — and
     // `preventDefault`s the key, which `handleKeyDown` honours. The broadcast
-    // is therefore the only dismiss signal that peek is sure to see (#5086);
+    // is therefore the only dismiss signal that peek is sure to see;
     // it is the protocol the shortcuts sheet and the welcome modal already
     // close on. Order against the keydown listeners does not matter: whichever
     // fires second finds `chipRef` already null.

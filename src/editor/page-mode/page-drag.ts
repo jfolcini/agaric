@@ -1,5 +1,5 @@
 /**
- * Page mode's drag (#5691): the grip (`PageGrip`, on the block under the
+ * Page mode's drag: the grip (`PageGrip`, on the block under the
  * pointer) drags its block with the blocks under it, as block mode's does.
  * Pointer events, as block mode's pointer sensor: a press becomes a drag only
  * past `MOUSE_DRAG_ACTIVATION_DISTANCE`, so a click on the grip still opens its

@@ -2,7 +2,7 @@
  * usePageBrowserSort — owns the `sort-by` preference for `PageBrowser`
  * (localStorage-backed via `useLocalStoragePreference`).
  *
- * Every option is a server sort (#5371): `list_pages_with_metadata` orders all
+ * Every option is a server sort: `list_pages_with_metadata` orders all
  * pages in the space behind a keyset cursor, and the rows render in the order
  * they arrive. Nothing is re-sorted client-side.
  */

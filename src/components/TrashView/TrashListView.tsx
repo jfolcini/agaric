@@ -6,9 +6,9 @@
  * filtered block. Extracted from TrashView.tsx so the
  * orchestrator only composes the filter bar / toolbar / list / dialogs.
  * It also owns the shared `LoadMoreButton`, so the no-match state and the
- * loaded list never show two copies of it (#4965).
+ * loaded list never show two copies of it.
  *
- * Virtualized (#740): each `TrashRowItem` runs a heavy
+ * Virtualized: each `TrashRowItem` runs a heavy
  * `renderRichContent` parse plus two `TooltipProvider`s, so rendering
  * hundreds of trashed rows with a plain `.map()` janked — especially on
  * Android. The list now windows through `@tanstack/react-virtual`, the
@@ -52,7 +52,7 @@ interface TrashListViewProps {
   filteredBlocks: BlockRow[]
   loading: boolean
   /**
-   * #3306 — translated message when the trash load SETTLED IN FAILURE.
+   * Translated message when the trash load SETTLED IN FAILURE.
    * Without it, `list_trash` failing painted "Trash is empty", which a user
    * can reasonably read as "my deleted items were purged".
    */
@@ -114,7 +114,7 @@ export function TrashListView({
 
   const estimateSize = useCallback(() => ESTIMATED_ROW_HEIGHT, [])
 
-  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, and `TrashRowItem` is not `memo`, so the `VirtualItem` fields and once-bound `measureElement` it receives are re-read every render (#4409)
+  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, and `TrashRowItem` is not `memo`, so the `VirtualItem` fields and once-bound `measureElement` it receives are re-read every render
   const virtualizer = useVirtualizer({
     count: filteredBlocks.length,
     getScrollElement: () => scrollParentRef.current,
@@ -154,7 +154,7 @@ export function TrashListView({
           <EmptyState
             icon={Search}
             // Name the basis when the filter only saw the loaded pages, so
-            // "no match" doesn't read as "purged" (#4965).
+            // "no match" doesn't read as "purged".
             message={
               hasMore
                 ? t('trash.noMatchLoadedMessage', { count: blocks.length })

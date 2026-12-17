@@ -32,7 +32,7 @@ export type AutocompleteAnchor =
   // State: / priority: value autocomplete.
   | { active: 'state'; query: string; anchor: number }
   | { active: 'priority'; query: string; anchor: number }
-  // #1682 — negated state:/priority: get distinct kinds so the anchor
+  // Negated state:/priority: get distinct kinds so the anchor
   // carries the negation signal (symmetry with not-path: → pathExclude),
   // rather than collapsing into the positive 'state'/'priority' kinds.
   // The value vocabulary is shared (consumers route both to the same
@@ -72,7 +72,7 @@ export function detectAutocompleteAnchor(input: string, caret: number): Autocomp
     if (isWhitespace(ch)) break
     start--
   }
-  // A group's `(` glued to the token (#6742).
+  // A group's `(` glued to the token.
   while (start < c && input[start] === '(') start++
   const slice = input.slice(start, c)
 
@@ -245,7 +245,7 @@ function isInsideQuote(input: string, caret: number): boolean {
 
 /**
  * Column at which the whitespace/quote-delimited token containing `caret`
- * ends (#2215).
+ * ends.
  *
  * `detectAutocompleteAnchor` derives the active token by scanning *back* to the
  * previous whitespace, but the caret may sit mid-token. To replace the whole
@@ -274,7 +274,7 @@ function tokenEndForCaret(input: string, caret: number): number {
  * inserted in place of the token-relative value portion; a trailing
  * space is appended so the user can immediately type the next token.
  *
- * #718 / #3288 — a `path:` / `not-path:` / `tag:` replacement is quoted via the
+ * A `path:` / `not-path:` / `tag:` replacement is quoted via the
  * serialiser's shared `quoteValueIfNeeded` (whitespace, a `"`-surrounded
  * value, or a `"` that would stay unclosed), so picking a spaced glob from the path-history
  * popover yields a query that re-parses to one chip instead of
@@ -293,7 +293,7 @@ export function applyAutocompleteReplacement(
   const value = quoted ? quoteValueIfNeeded(replacement) : replacement
   const c = Math.max(0, Math.min(caret, input.length))
   const before = input.slice(0, anchor.anchor)
-  // #2215 — extend the replaced region forward from the caret to the end of the
+  // Extend the replaced region forward from the caret to the end of the
   // token so a mid-token apply (`tag:#urgent` with the caret after `#ur`)
   // replaces the whole token instead of leaving its tail (`… gent`) behind.
   const after = input.slice(tokenEndForCaret(input, c))

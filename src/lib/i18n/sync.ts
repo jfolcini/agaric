@@ -27,7 +27,7 @@ export const sync: Record<string, string> = {
   // Translators: Errors in the banner of the Pair device dialog; {{message}} = the reason, often a
   // technical English message, or mutationTimedOut (inserted as {{message}}, so lowercase, no final
   // period).
-  // #3715 — a queued pairing mutation that never answered (wedged daemon,
+  // A queued pairing mutation that never answered (wedged daemon,
   // stuck mDNS stack). Interpolated into `pairing.startFailed` /
   // `pairing.pairFailed` by the dialog's existing error banner, so it reads as
   // the tail of a sentence rather than as a standalone one.
@@ -41,10 +41,10 @@ export const sync: Record<string, string> = {
   // #3463 (review): `confirm_pairing` arms a local proof only — it does not
   // validate the passphrase against the peer, so this device cannot claim
   // the pairing succeeded. Deliberately not "Device paired successfully".
-  // #3469: this text now labels the inline WAITING state (not a toast) —
+  // This text now labels the inline WAITING state (not a toast) —
   // the dialog stays open until the outcome is actually known.
   'pairing.awaitingPeerMessage': 'Waiting for the other device…',
-  // #3469 — supporting copy under the waiting-state title: the one thing the
+  // Supporting copy under the waiting-state title: the one thing the
   // user can do while waiting, as the dial needs both ends running.
   'pairing.waitingDescription': 'Keep Agaric open on both devices until they connect.',
 
@@ -68,7 +68,7 @@ export const sync: Record<string, string> = {
     'Internet fallback is on. Turn it on on the other device too, restart Agaric on both, then pair again.',
 
   // Translators: Toast once the other device has confirmed the pairing.
-  // #3469 — fired only once the peer actually appears in peer_refs
+  // Fired only once the peer actually appears in peer_refs
   // (TOFU-pin on first authenticated connection). This is the one place
   // allowed to claim success, because it is the first moment this device
   // actually knows the passphrase matched.
@@ -76,15 +76,15 @@ export const sync: Record<string, string> = {
 
   // Translators: Errors shown in the banner of the Pair device dialog. "Passphrase" / "code" = the
   // four words that link the two devices.
-  // #3469 — the responder's wire-level rejection ("pairing passphrase proof
+  // The responder's wire-level rejection ("pairing passphrase proof
   // required") surfaced back into the dialog that caused it, with a path
   // back to retype (the entry form re-renders once this error is set).
   'pairing.proofRejectedError': 'The passphrase did not match. Check it and try again.',
-  // #3504 — the host this device scanned refused the dial: its pairing window
+  // The host this device scanned refused the dial: its pairing window
   // is closed, so only a new code from it can succeed.
   'pairing.hostStoppedPairingError':
     "The other device isn't pairing any more: its code expired or its pairing screen was closed. Open pairing on it again and use the new code.",
-  // #3469 — the pending-marker TTL elapsed with no peer pinned and no
+  // The pending-marker TTL elapsed with no peer pinned and no
   // rejection seen. #3952 — this path cannot tell which cause it was, so it
   // names each rather than asserting one. VPN, firewall and guest network are
   // the blocks that drop the dial while everything else looks fine. The device
@@ -118,7 +118,7 @@ export const sync: Record<string, string> = {
 
   // Translators: Link-style buttons of the Pair device dialog: switch to typing the code shown on
   // the other device, or back to showing this device's code.
-  // #3463 — the dialog opens directly on the host path (this device's own
+  // The dialog opens directly on the host path (this device's own
   // code); these two strings label the affordance that switches roles.
   // Choosing "have a code" is what declares the joiner role, replacing the
   // old upfront chooser question.
@@ -228,7 +228,7 @@ export const sync: Record<string, string> = {
   // Translators: Warning in Settings › Sync & devices. "Automatic discovery" = finding your devices
   // on the local network; {{reason}} = a technical error text, often in English.
   // Shown once mDNS init has failed. It points at the QR because the v2 payload
-  // carries the peer's endpoint_id and ip:port (#4037), so a first-ever pair
+  // carries the peer's endpoint_id and ip:port, so a first-ever pair
   // needs no multicast.
   //
   // Two reasons this stays hedged rather than reassuring:
@@ -260,11 +260,11 @@ export const sync: Record<string, string> = {
 
   // Translators: On/off switch in Settings › Sync & devices: label and description; n0, iroh and
   // Agaric are names, keep them. Then the toasts when the setting cannot be loaded or saved.
-  // #4549 — the opt-in internet fallback. The description carries the whole
+  // The opt-in internet fallback. The description carries the whole
   // cost of the choice, because the setting IS that choice: what the relay
   // can and cannot see, that both devices need it, and that it takes effect
   // at the next launch (the endpoint binds once per daemon; there is no
-  // restart command), whose server it is and that it is opt-in (#6564). The
+  // restart command), whose server it is and that it is opt-in. The
   // word "relay" is deliberately absent — "connection server" says what it
   // does to someone who has never heard of one.
   'device.internetRelayLabel': 'Local network, with an internet fallback',
@@ -298,7 +298,7 @@ export const sync: Record<string, string> = {
   // = numbers of sync messages. Sending / Receiving: {{filesDone}} of {{filesTotal}} = file counts,
   // {{bytesDone}} of {{bytesTotal}} = sizes such as "1.2 MB". BarLabel: screen-reader label of the
   // progress bar; {{name}} = the device name.
-  // `ops_*` count sync messages, one per space, not changes (#4305).
+  // `ops_*` count sync messages, one per space, not changes.
   'device.syncProgressOps': 'Syncing: {{sent}} messages sent, {{received}} received',
   'device.syncProgressSending':
     'Sending attachments: {{filesDone}} of {{filesTotal}} files, {{bytesDone}} of {{bytesTotal}}',
@@ -324,7 +324,7 @@ export const sync: Record<string, string> = {
 
   // Translators: Shown on a device's row when that device unpaired from this one: chip (short),
   // explanation, and since when; {{time}} = how long ago, e.g. "3 days ago".
-  // #4297 — the other device unpaired, and unpairing sends nothing over the
+  // The other device unpaired, and unpairing sends nothing over the
   // wire, so the only evidence is that every dial we make is now refused.
   // These three replace the `device.lastSyncedAt` line on such a row: that
   // relative time keeps counting from the last *successful* session, so a
@@ -378,8 +378,8 @@ export const sync: Record<string, string> = {
   // Translators: Sync errors: shown after "Sync failed: " in a toast, and alone in the sync status
   // card of Settings › Sync & devices. {{peer}} = the other device's name; the "Unnamed" variants
   // are used when it has none. "Agaric" = the app's name.
-  // #5728 — the peer runs another engine format (`SyncErrorCode`); updating the
-  // older device fixes it, and `peer_is_older` says which one that is (#6523).
+  // The peer runs another engine format (`SyncErrorCode`); updating the
+  // older device fixes it, and `peer_is_older` says which one that is.
   // The unnamed form is for a peer this device has no name for.
   'sync.versionMismatchUpdatePeer':
     '{{peer}} runs an older version of Agaric. Update Agaric on {{peer}}, then sync again.',
@@ -392,7 +392,7 @@ export const sync: Record<string, string> = {
 
   // Translators: Sync errors (as above): the other device did not answer when the sync started;
   // {{peer}} = its name.
-  // #6523 — a peer that synced before ended the session without answering;
+  // A peer that synced before ended the session without answering;
   // an older build ends a version mismatch that way, and so does a peer on the
   // same version that drops out, so the sentence only suggests the check.
   'sync.handshakeUnanswered':
@@ -403,13 +403,13 @@ export const sync: Record<string, string> = {
   // Translators: Status line in the tooltip of the Sidebar's Sync button and in the sync status
   // card when a paired device cannot be reached; {{peer}} = its name, {{time}} = how long ago, e.g.
   // "5 min ago".
-  // #6523 — a paired device that is away: no announcement, no answer.
+  // A paired device that is away: no announcement, no answer.
   'sync.waitingForPeer': 'Waiting for {{peer}}, last synced {{time}}',
   'sync.waitingForPeerNeverSynced': 'Waiting for {{peer}}',
 
   // Translators: Sync error (as above): the two devices cannot merge; {{peer}} = the other device's
   // name. "Set Agaric up fresh" = start the app again with an empty database.
-  // #6523 — the peer holds more of this device's own changes than this device
+  // The peer holds more of this device's own changes than this device
   // does (an older database was restored here), which no sync can merge.
   'sync.ownHistoryFork':
     '{{peer}} holds changes this device made and no longer has, as after restoring an older backup here, so the two cannot merge. Export the notes from this device, set Agaric up fresh on it, pair it again, then import them.',
@@ -419,7 +419,7 @@ export const sync: Record<string, string> = {
   // Translators: Sync error (as above): the two devices cannot merge, shown on the device that
   // was not restored; {{peer}} = the other device's name. "Set Agaric up fresh" = start the app
   // again with an empty database.
-  // #7065 — the other side of sync.ownHistoryFork: this device holds changes the
+  // The other side of sync.ownHistoryFork: this device holds changes the
   // peer made and lost, so the recovery is done on the peer.
   'sync.peerHistoryFork':
     'This device holds changes {{peer}} made and no longer has, as after restoring an older backup on {{peer}}, so the two cannot merge. Export the notes from {{peer}}, set Agaric up fresh on it, pair it again, then import them.',
@@ -443,7 +443,7 @@ export const sync: Record<string, string> = {
   // such as "12 KB"). Then the error when the check fails, the Retry button and its screen-reader
   // label ({{space}} = a space name, a separate workspace of notes), the toast after Retry with its
   // "Restart now" button (restarts the app), and the toast when Retry fails.
-  // #6057 — deltas the boot replay gave up on (`loro_sync_quarantine`). The
+  // Deltas the boot replay gave up on (`loro_sync_quarantine`). The
   // bytes are kept, so the copy says "not applied", never "lost".
   'sync.quarantineTitle_one': '{{count}} sync change could not be applied',
   'sync.quarantineTitle_other': '{{count}} sync changes could not be applied',

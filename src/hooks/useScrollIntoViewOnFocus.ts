@@ -4,7 +4,7 @@
  * caret whenever the window resizes under it.
  *
  * On Android the on-screen keyboard opening is such a resize: it shrinks the
- * layout viewport (`MainActivity.kt`, #6790), and Chromium leaves the focused
+ * layout viewport (`MainActivity.kt`), and Chromium leaves the focused
  * text where it was, under the keyboard (`e2e/phone-keyboard-pan.spec.ts`).
  * The editor's own scroll puts the caret above the toolbar pinned there.
  */

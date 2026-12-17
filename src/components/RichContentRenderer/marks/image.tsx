@@ -8,11 +8,11 @@ import type { ImageNode } from '@/editor/types'
 import { parseImageAlt } from '@/lib/image-alt-size'
 
 /**
- * Static (read-only) render of a markdown `![alt](url)` image (#1434, #1492).
+ * Static (read-only) render of a markdown `![alt](url)` image.
  *
  * Delegates to the shared `CollapsibleImage`, which wraps `GatedImage` in the
  * #4711 collapse toggle and applies the external-image load policy + per-host
- * allowlist (#1492): external `http(s)` images are withheld (placeholder, no
+ * allowlist: external `http(s)` images are withheld (placeholder, no
  * network) until the policy/allowlist permits them; local / `data:` / `blob:` /
  * `asset:` / same-origin images load directly and keep the #1434 broken-image
  * fallback on load error.
@@ -31,13 +31,13 @@ import { parseImageAlt } from '@/lib/image-alt-size'
  * search result or a drag overlay showing a chip the reader cannot open, in a
  * place whose whole job is to preview the content.
  *
- * Both surfaces draw the image at the width its alt's `|width` suffix carries
- * (#4712), and show the alt without it.
+ * Both surfaces draw the image at the width its alt's `|width` suffix carries,
+ * and show the alt without it.
  */
 export function renderImage(node: ImageNode, key: string, ctx: RenderContext): React.ReactElement {
   const { text, width } = parseImageAlt(node.attrs.alt)
-  // A linked image (`[![alt](src)](href)`, a README badge) opens its link
-  // (#6342), and has no fold toggle: a click on it is the link's.
+  // A linked image (`[![alt](src)](href)`, a README badge) opens its link,
+  // and has no fold toggle: a click on it is the link's.
   const link = node.marks?.[0]
   if (link) {
     return (

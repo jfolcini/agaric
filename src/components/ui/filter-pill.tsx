@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { cn } from '@/lib/utils'
 
-// No `title`: a native title never shows on a tap (#6895). An explanation goes in an ⓘ beside
+// No `title`: a native title never shows on a tap. An explanation goes in an ⓘ beside
 // the pill; a long label is already a `TruncatedText`.
 export interface FilterPillProps extends Omit<
   React.ComponentProps<typeof Badge>,

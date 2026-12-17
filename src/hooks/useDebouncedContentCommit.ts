@@ -1,12 +1,12 @@
 /**
- * useDebouncedContentCommit — #2600
+ * useDebouncedContentCommit
  *
  * Commit the focused block's content to the op log on a short IDLE DEBOUNCE
  * (in addition to blur), so concurrent edits to *different regions* of the
  * same block interleave through the `LoroText` char-CRDT and merge — instead
  * of the whole in-session window collapsing to the documented block-granularity
- * "later blur wins" boundary. The gap #2600 closes is commit CADENCE, not
- * engine capability: the engine already applies each `edit_block` op as a
+ * "later blur wins" boundary. The point is commit CADENCE, not engine
+ * capability: the engine already applies each `edit_block` op as a
  * character-level diff-splice.
  *
  * The commit dispatches the SAME `edit(blockId, markdown)` store action blur
@@ -19,7 +19,7 @@
  * on `content`; only a reload re-feeds a clean editor, `takeReloadedText`), so
  * this commit re-renders the wrapper but leaves the
  * ProseMirror document and caret untouched. And it fires from a timer, NOT
- * synchronously inside a ProseMirror `dispatch`, so it cannot trip the #1489
+ * synchronously inside a ProseMirror `dispatch`, so it cannot trip the
  * "setState inside dispatch → DOMObserver → dispatch" re-render loop.
  *
  * ## No double-commit
@@ -50,7 +50,7 @@
  * The trailing debounce collapses a typing burst into at most one op per idle
  * pause; the backend diff-splice keeps each op's payload minimal.
  *
- * ## Export flush (#2969)
+ * ## Export flush
  *
  * While focused, this hook registers its commit as an awaitable "flush now"
  * callback in `active-draft-flush.ts` — the minimal bridge that lets export
@@ -80,7 +80,7 @@ export function useDebouncedContentCommit(params: {
   edit: (blockId: string, content: string, options?: { baseText?: string }) => Promise<boolean>
 }): {
   /**
-   * #2938 — (re)arm the trailing content-commit debounce. Called from the
+   * (re)arm the trailing content-commit debounce. Called from the
    * editor's `update` change signal (via EditableBlock) on every keystroke.
    * Cheap: it only resets a timer — no serialize, no React state. The commit
    * re-reads the authoritative markdown from the live editor at fire time.
@@ -98,7 +98,7 @@ export function useDebouncedContentCommit(params: {
   })
 
   // Extracted so both the debounce timer AND the export "flush now" bridge
-  // (#2969) share exactly one commit implementation.
+  // share exactly one commit implementation.
   const commitNow = useCallback(async (): Promise<void> => {
     const re = rovingEditorRef.current
     // Stale-fire guard: the active block may have switched between schedule
@@ -108,8 +108,8 @@ export function useDebouncedContentCommit(params: {
     if (md === null) return
     // Nothing new since the last commit (or since mount) — skip.
     if (md === re.storedMarkdown) return
-    // Defer to the blur flush for all of its classifications (#2675 inline
-    // `key:: value` lines, #4957 multi-block content, a leading GFM task
+    // Defer to the blur flush for all of its classifications (inline
+    // `key:: value` lines, multi-block content, a leading GFM task
     // marker, and a `#name` still text, which the flush makes a tag once it is
     // no longer being typed). Those branches (`runUnmountFlush`) only run when blur's
     // `unmount()` reports a delta; committing here would rebase the baseline
@@ -117,7 +117,7 @@ export function useDebouncedContentCommit(params: {
     // blurring would get a null delta at flush and the content would silently
     // stay literal with nothing written. Skipping keeps the baseline unrebased
     // — blur re-commits through the classifying flush path. The decision is
-    // the flush's own, against the same baseline (#5160 D2): several
+    // the flush's own, against the same baseline: several
     // paragraphs, a `key:: value` line or a task marker the block was LOADED
     // with is plain text to both, so only an edit that INTRODUCED one pauses
     // the mid-typing CRDT commits. A `#name` held as text is a tag whether the
@@ -145,7 +145,7 @@ export function useDebouncedContentCommit(params: {
     void commitNow()
   }, CONTENT_COMMIT_DEBOUNCE_MS)
 
-  // #2938 — the change signal arms the trailing debounce imperatively (no
+  // The change signal arms the trailing debounce imperatively (no
   // React state, no per-keystroke serialize). The value passed to `schedule`
   // is unused: `commitNow` re-reads the authoritative markdown from the live
   // editor at fire time. `debounced.schedule` resets the timer internally, so
@@ -164,7 +164,7 @@ export function useDebouncedContentCommit(params: {
       debounced.cancel()
       return
     }
-    // #2969 — expose "flush this block's pending debounced commit right now"
+    // Expose "flush this block's pending debounced commit right now"
     // to export entry points outside the editor's component subtree. Cancel
     // the pending timer first so a stale trailing tick can't race the
     // immediate commit and re-send stale content afterward.

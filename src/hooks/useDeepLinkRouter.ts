@@ -10,10 +10,10 @@
  *     with `{ id: <canonical uppercase ULID> }`.
  *   - `agaric://settings/<tab>` → emits `deeplink:open-settings`
  *     with `{ tab: <tab name> }`. The tab `safe-mode` turns the custom CSS
- *     off and opens Appearance (#6558), the way back from a stylesheet that
+ *     off and opens Appearance, the way back from a stylesheet that
  *     hides the app.
  *   - `agaric://capture?text=<text>` → emits `deeplink:capture` with a
- *     `CapturePayload` (#6555). `useAppDialogs` listens for it, since it owns
+ *     `CapturePayload`. `useAppDialogs` listens for it, since it owns
  *     the Quick Capture dialog; `handleCapturePayload` here applies it.
  *
  * The Rust router validates ULIDs (uppercase Crockford base32) and
@@ -109,7 +109,7 @@ function isCapturePayload(p: unknown): p is CapturePayload {
 }
 
 /**
- * #734 — upper bound on the parent-chain walk when resolving a block's
+ * Upper bound on the parent-chain walk when resolving a block's
  * containing page. Real trees are a handful of levels deep; the cap only
  * exists so a corrupt / cyclic `parent_id` chain can't loop the router
  * forever.
@@ -117,7 +117,7 @@ function isCapturePayload(p: unknown): p is CapturePayload {
 const MAX_ANCESTOR_HOPS = 100
 
 /**
- * #5415 — the space `pageId` lives in, or `null` when no listed space holds
+ * The space `pageId` lives in, or `null` when no listed space holds
  * it (space-less row, or the IPC failed). A link carries no space, so each
  * known space is asked with its own active scope; `batchResolve` returns the
  * id only from the space that owns it.
@@ -170,10 +170,10 @@ async function safeNavigateToPage(
  * Apply a `deeplink:navigate-to-block` / `deeplink:navigate-to-page` event.
  *
  * The row's `block_type` decides, not the link's kind: a link from an agent
- * or a hand edit can carry the wrong one (#5899).
+ * or a hand edit can carry the wrong one.
  *
  *   - A `page` or `tag` row opens as itself, with its title so the journal
- *     redirect and the tab label work like every in-app navigation (#734).
+ *     redirect and the tab label work like every in-app navigation.
  *   - A `content` row opens its containing page, found through the
  *     denormalized `blocks.page_id` column, or for rows without one
  *     (orphaned subtrees, legacy data) by walking `parent_id` to the nearest
@@ -181,7 +181,7 @@ async function safeNavigateToPage(
  *     editor scrolls to and highlights it, as in-app `[[ULID]]` links do.
  *
  * A content block is never opened as a page: `PageEditor` would find it
- * childless and seed an empty child under it on every visit (#5899). So a
+ * childless and seed an empty child under it on every visit. So a
  * target that cannot be read, or a chain that ends without a page, navigates
  * nowhere and shows the same "Link target not found" toast as an in-app link
  * to a missing block. `get_block` is not space-scoped, so a failed
@@ -225,7 +225,7 @@ export async function handleNavigatePayload(payload: unknown, eventName: string)
   }
 }
 
-/** `agaric://settings/safe-mode`: the custom CSS off, then Appearance (#6558). */
+/** `agaric://settings/safe-mode`: the custom CSS off, then Appearance. */
 const SAFE_MODE_SETTINGS_TAB = 'safe-mode'
 
 /** Apply a `deeplink:open-settings` event. */
@@ -247,7 +247,7 @@ export function handleOpenSettingsPayload(payload: unknown): void {
   // logged and swallowed by writePreference.
   writePreference(PREFERENCES.settingsActiveTab, tab)
   try {
-    // #734 — ALSO write the store handoff slot SettingsView subscribes to
+    // ALSO write the store handoff slot SettingsView subscribes to
     // while mounted. The localStorage write above only matters on a fresh
     // mount; when Settings is already the current view (or the panel
     // mounts with a stale `?settings=` URL param that outranks

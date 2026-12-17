@@ -74,7 +74,7 @@ function escapeRegExp(s: string): string {
 /**
  * Build a case-insensitive, Unicode-aware "whole word/run" matcher for `term`.
  *
- * #3313 — the unanchored `new RegExp(escapeRegExp(term), 'i')` this replaces
+ * The unanchored `new RegExp(escapeRegExp(term), 'i')` this replaces
  * matched ANY substring occurrence, so a page titled `Note` corrupted
  * `Notebook shopping list` into `[[pageId]]book shopping list`. The
  * lookarounds require a non-letter/non-digit/non-underscore/non-combining-mark
@@ -103,14 +103,14 @@ function buildBoundaryRegex(term: string): RegExp {
 }
 
 /**
- * A stored `[[ULID]]` or `[[ULID|label]]` token (#5160 D9), or a table cell's
+ * A stored `[[ULID]]` or `[[ULID|label]]` token, or a table cell's
  * `[[ULID\|label]]`.
  */
 const STORED_LINK_RE = /\[\[[0-9A-Z]{26}(?:\\?\|[^\]\n]*)?\]\]/g
 
 /**
  * The first whole-word mention of `term` in `content` that is not inside a
- * stored link: a title inside another link's label (#5160 D9) is FTS text, so
+ * stored link: a title inside another link's label is FTS text, so
  * the block surfaces here, but splicing `[[id]]` into that label breaks the
  * token.
  */
@@ -150,7 +150,7 @@ export function UnlinkedReferences({
   // not on expand.
   const [filterBuilderTouched, setFilterBuilderTouched] = useState(false)
   // The page whose panel has neared the viewport. The count is fetched only
-  // then, so a page open does not pay for a panel below the fold (#5445).
+  // then, so a page open does not pay for a panel below the fold.
   const [countRequestedFor, setCountRequestedFor] = useState<string | null>(null)
   const countRequested = countRequestedFor === pageId
   // The page whose count has landed. Until it has, the panel cannot know
@@ -159,8 +159,8 @@ export function UnlinkedReferences({
   const [settledFor, setSettledFor] = useState<string | null>(null)
 
   // Page-scoped panel state, reset by a render-phase adjust rather than an
-  // effect, whose late commit fired the 20-group fetch `collapsed` gates
-  // (#3316 item 2, #4407). Comparing the PREVIOUS pageId forgets; storing the
+  // effect, whose late commit would fire the 20-group fetch `collapsed` gates.
+  // Comparing the PREVIOUS pageId forgets; storing the
   // current one would remember, and A → B → A would reopen the panel.
   const [panelForPage, setPanelForPage] = useState(pageId)
   if (panelForPage !== pageId) {
@@ -168,7 +168,7 @@ export function UnlinkedReferences({
     setCollapsed(true)
   }
 
-  // #2597 — the hand-rolled `fetchGroups` cursor state machine is now a
+  // The hand-rolled `fetchGroups` cursor state machine is now a
   // TanStack `useInfiniteQuery` (see `useUnlinkedReferences`). TanStack owns the
   // page list, cursor, loading and error state; this is a read-only surface whose
   // refresh axis is the graph-structure counter (see the hook).
@@ -184,8 +184,8 @@ export function UnlinkedReferences({
     isError,
     refetch,
     queryKeyPrefix,
-    // #3316 item 2 — `collapsed` gates the fetch: while the panel is shut it
-    // asks for the count only (#5422; one group when filters are set), which is
+    // `collapsed` gates the fetch: while the panel is shut it
+    // asks for the count only (one group when filters are set), which is
     // all the header needs. Expanding re-keys the query and pulls the full page.
   } = useUnlinkedReferences({
     pageId,
@@ -197,11 +197,9 @@ export function UnlinkedReferences({
   })
 
   // Resolve the `[[ULID]]` / `((ULID))` / `#[ULID]` tokens INSIDE the matched
-  // block content. The rows used to print `block.content` verbatim, so a
-  // mention that also carried a link showed the raw 26-character id — an
-  // `itis` mention reading `Spoke with [[01KP6N…]]` instead of the person's
-  // name. The linked-references panel has always resolved these; this panel
-  // reads from the same shared store, so the two now agree.
+  // block content, so a mention that also carries a link shows the person's
+  // name rather than the raw 26-character id. This panel reads from the same
+  // shared store as the linked-references panel, so the two agree.
   const { resolveBlockTitle, resolveBlockStatus, resolveTagName } = useBacklinkResolution(groups)
 
   // Bug 2 — pre-warm the resolve cache for source-page IDs. Without this,
@@ -214,7 +212,7 @@ export function UnlinkedReferences({
   // (initial or load-more) changes the merged group list, mirroring the old
   // per-fetch `batchSet` in `fetchGroups`.
   useEffect(() => {
-    // #4239 — these are PAGE ids, so they share the resolve store's
+    // These are PAGE ids, so they share the resolve store's
     // `${spaceId}::${ulid}` key space with `preload`'s page half and with the
     // `[[ULID]]` seeders. Route through the shared gate so a blank or
     // whitespace-only source-page title lands as the same "Untitled"
@@ -234,8 +232,8 @@ export function UnlinkedReferences({
   }, [groups])
 
   // A failed fetch is reported once: the open panel shows its alert, so only
-  // the shut panel's count fetch, which has nowhere to show one, toasts
-  // (#7040). The `{ id }` coalesces repeats. The `logger.error` lives in the
+  // the shut panel's count fetch, which has nowhere to show one, toasts.
+  // The `{ id }` coalesces repeats. The `logger.error` lives in the
   // hook's queryFn.
   useEffect(() => {
     if (isError && collapsed) {
@@ -250,9 +248,9 @@ export function UnlinkedReferences({
     () => JSON.stringify([currentSpaceId, pageId, filters, sort]),
     [currentSpaceId, pageId, filters, sort],
   )
-  // Query-scoped, same adjust as `collapsed` above: an effect cleared these a
-  // commit after the new query's groups had rendered under the old query's
-  // overrides (#4407).
+  // Query-scoped, same adjust as `collapsed` above: an effect would clear these
+  // a commit after the new query's groups had rendered under the old query's
+  // overrides.
   const [overridesForIdentity, setOverridesForIdentity] = useState(queryIdentity)
   if (overridesForIdentity !== queryIdentity) {
     setOverridesForIdentity(queryIdentity)
@@ -262,7 +260,7 @@ export function UnlinkedReferences({
   const handleLinkIt = useCallback(
     async (blockId: string, content: string) => {
       // Aliases read live at the click: a stale set fails "Link it" on
-      // alias-only rows (#5249).
+      // alias-only rows.
       let aliases: string[]
       try {
         aliases = unwrap(await commands.getPageAliases(pageId)) ?? []
@@ -296,10 +294,10 @@ export function UnlinkedReferences({
         // Reachable when the backend FTS5 match succeeds on a token the
         // regex literal-matcher can't see (e.g. trigram-tokenized CJK
         // aliases, or aliases added between the search and the click) —
-        // OR (#3313) when `term` only occurs as a substring of a larger
+        // OR when `term` only occurs as a substring of a larger
         // word/run (no `\p{L}\p{N}_` boundary on both sides), which is
         // exactly the corrupting-splice case `buildBoundaryRegex` now
-        // refuses to rewrite, or (#5160 D9) only inside another link's
+        // refuses to rewrite, or only inside another link's
         // label. CJK titles have no script-based word
         // boundary, so a CJK substring match lands here too — that is
         // intentional; do not special-case it. Reuse the existing toast
@@ -314,9 +312,8 @@ export function UnlinkedReferences({
       }
       try {
         unwrap(await commands.editBlock(blockId, newContent, null))
-        // Optimistic removal. `groups`/`totalCount` are now derived from the
-        // query cache, so the old `setGroups(...)` + `setTotalCount(prev-1)` is
-        // reproduced by rewriting the cached pages in place: strip the linked
+        // Optimistic removal. `groups`/`totalCount` are derived from the query
+        // cache, so rewrite the cached pages in place: strip the linked
         // block from every group, drop groups that become empty, and decrement
         // the count by exactly one. That makes the row disappear immediately;
         // the edit's change-feed event then invalidates this panel (and Linked
@@ -332,7 +329,7 @@ export function UnlinkedReferences({
             const pageGroups = Array.isArray(page.groups) ? page.groups : []
             // Fresh group objects, dropping the linked block; groups that become
             // empty are removed. `forEach`/`push` (not `.map(...spread)`) keeps
-            // the objects fresh — #1529 — without tripping `no-map-spread`.
+            // the objects fresh without tripping `no-map-spread`.
             const nextGroups: BacklinkGroup[] = []
             for (const g of pageGroups) {
               const blocks = g.blocks.filter((b) => b.id !== blockId)
@@ -340,14 +337,9 @@ export function UnlinkedReferences({
             }
             // `totalCount`/`filteredCount` both derive from the LAST page (see
             // `useUnlinkedReferences`), so decrement there so the counts drop by
-            // exactly one — matching the old `setTotalCount(prev => prev - 1)`.
-            //
-            // Note 1 (#3733): `filtered_count` used to be left alone here, so
-            // with a filter active the "Showing {filtered} of {total}" line
-            // kept counting the row this update had just removed — "Showing 4
-            // of 39" above 3 rows, until the next refetch healed it. That is
-            // the same "the number contradicts the rows" defect #3316 item 1
-            // set out to fix, in a state it did not cover. The clamp is
+            // exactly one. `filtered_count` drops too, or with a filter active
+            // the "Showing {filtered} of {total}" line would keep counting the
+            // row this update had just removed until the next refetch. The clamp is
             // belt-and-braces: a double-click can only ever remove a row once
             // (the second call finds no matching block), but a count must never
             // render negative.
@@ -363,13 +355,12 @@ export function UnlinkedReferences({
           })
           return { ...old, pages }
         }
-        // #3738 note 8 — apply the decrement to EVERY limit variant of this
+        // Apply the decrement to EVERY limit variant of this
         // panel's query, not just the currently-keyed one. `queryKeyPrefix` is
         // the key minus `groupLimit`, and `setQueriesData` prefix-matches, so
         // the collapsed (limit-1) entry is updated alongside the expanded
-        // (limit-20) one. Linking a mention while expanded used to leave the
-        // collapsed entry holding the pre-link count, so collapsing the panel
-        // re-keyed onto it and the header ticked 39 → 40 until the refetch
+        // (limit-20) one; otherwise collapsing the panel would re-key onto a
+        // pre-link count and the header would tick back up until the refetch
         // landed.
         queryClient.setQueriesData<InfiniteData<GroupedBacklinkResponse>>(
           { queryKey: queryKeyPrefix },
@@ -398,10 +389,8 @@ export function UnlinkedReferences({
     const map = new Map<string, string>()
     // Defensive narrowing: some App-level tests resolve
     // `listUnlinkedReferences` with a stubbed response where `groups` is not an
-    // array. Before this guard, the `for..of` below threw inside render and
-    // React printed a four-line "above error occurred in <UnlinkedReferences>"
-    // banner per affected test. Falling back to an empty array keeps stderr
-    // clean while still exercising the error-boundary path.
+    // array; the `for..of` below would throw inside render. Falling back to an
+    // empty array keeps stderr clean while still exercising the error-boundary path.
     const safeGroups = Array.isArray(groups) ? groups : []
     for (const g of safeGroups) {
       if (g.page_title) map.set(g.page_id, g.page_title)
@@ -548,11 +537,11 @@ export function UnlinkedReferences({
                 <Spinner /> {t('unlinkedRefs.loading')}
               </output>
             }
-            // #3738 note 1 — a FAILED fetch reaches the same "no items, not
-            // loading" branch as a genuinely empty result, and since #3735 the
-            // header keeps the carried count across the re-key, so a failed
-            // expand read "12 unlinked references" directly above "No unlinked
-            // references found." Keeping the panel is the deliberate choice
+            // A FAILED fetch reaches the same "no items, not loading" branch as
+            // a genuinely empty result, and the header keeps the carried count
+            // across the re-key, so a failed expand would read "12 unlinked
+            // references" directly above "No unlinked references found."
+            // Keeping the panel is the deliberate choice
             // (making it vanish under the click that expanded it is worse), so
             // the body has to be honest instead: say the load failed and offer
             // the retry, rather than assert an emptiness nobody measured.
@@ -572,7 +561,7 @@ export function UnlinkedReferences({
                   tabIndex={0}
                   onKeyDown={handleContainerKeyDown}
                   aria-label={t('unlinkedRefs.listLabel')}
-                  // #2263 — expose the roving keyboard position to AT. Rows here
+                  // Expose the roving keyboard position to AT. Rows here
                   // contain interactive controls (block button + "Link it"), so
                   // the listbox/option model is out (nested-interactive); use
                   // the APG composite alternative: aria-activedescendant on the
@@ -592,7 +581,7 @@ export function UnlinkedReferences({
                     headerClassName={cn('unlinked-references-group-header', GROUP_HEADER_CLASS)}
                     listClassName={cn('unlinked-references-blocks', GROUP_LIST_CLASS)}
                     listAriaLabel={(title) => t('unlinkedRefs.mentionsFrom', { title })}
-                    // #3316 item 3 — window each expanded group's rows. This
+                    // Window each expanded group's rows. This
                     // panel default-expands EVERY group, so without windowing a
                     // hub page committed 20 groups x up to
                     // `MAX_BLOCKS_PER_GROUP` (200) rows in one synchronous
@@ -607,7 +596,7 @@ export function UnlinkedReferences({
                         style={virtualRow?.style}
                         data-index={virtualRow?.index}
                         data-backlink-item={block.id}
-                        // #2263 — roving position exposed to AT (container hosts
+                        // Roving position exposed to AT (container hosts
                         // aria-activedescendant → this row's id).
                         aria-current={block.id === focusedBlockId ? true : undefined}
                         className={cn(

@@ -1,19 +1,14 @@
 /**
  * Tauri mock — the SINGLE owner of the `[[ULID]]` / `((ULID))` link-token scan.
  *
- * #3332. The mock has no materialized `block_links` table, so every
- * link-serving surface derives edges live by scanning block content. That scan
- * was written out eight times (once in `deriveLinkEdges`, six times inline in
- * `handlers/links.ts`, once in the conformance snapshot builder), which made
- * the arrangement silently one-directional: change the backend's link
- * semantics, update the helper and the snapshot copy, and the Rust/TS
- * `page_links` snapshots still agree while all six backlink/graph handlers keep
- * serving the OLD semantics to every Playwright spec. Nothing failed. The
- * inverse was equally silent — a fix in one copy never reached the other five.
+ * The mock has no materialized `block_links` table, so every link-serving
+ * surface derives edges live by scanning block content. One scan, here, keeps
+ * the backlink/graph handlers and the conformance snapshot builder on the same
+ * semantics; a copy per surface would let a fix reach one and not the others.
  *
  * The token grammar mirrors `fakeId()` in `seed.ts` and the backend's
- * `[[<26-char Crockford base32>]]` reference form (#762), with the optional
- * `|label` of #5160 D9 (`linkTokenRe` captures it as group 2), or `\|label` as
+ * `[[<26-char Crockford base32>]]` reference form, with the optional
+ * `|label` (`linkTokenRe` captures it as group 2), or `\|label` as
  * a table cell escapes it.
  *
  * TWO token regexes live here, mirroring the backend's split
@@ -32,11 +27,8 @@
  *     `contentLinksTo` / `deriveLinkEdges` use this one: they model
  *     `block_links`, which the real `reindex_block_links_conn`
  *     (`cache/block_links.rs`) populates from `ULID_LINK_RE`, both
- *     delimiters. Before this widening a `((ULID))` block ref was invisible
- *     to every backlink/graph handler in the mock (`get_backlinks`,
- *     `list_backlinks_grouped`, `count_backlinks_batch`, `list_page_links`),
- *     so the path #4551 fixed in the app could not be exercised end-to-end
- *     under Playwright — see `link-scan-parity.test.ts`.
+ *     delimiters, so a `((ULID))` block ref is visible to every
+ *     backlink/graph handler in the mock — see `link-scan-parity.test.ts`.
  *
  * This module is a LEAF: it holds no mock state, so the state-free conformance
  * snapshot builder and the stateful handlers can both consume it.
@@ -148,7 +140,7 @@ export type KeptLinkKinds = ReadonlyMap<string, ReadonlyMap<string, MockLinkKind
 
 /**
  * The kind `source`'s edge to `targetId` holds. The reindex writes the kind
- * only for a target its INSERT keeps (#4551), so an edge kept to a target it
+ * only for a target its INSERT keeps, so an edge kept to a target it
  * can no longer link (trashed, or of another space) keeps the kind it was
  * written with: `kept` holds those whose content now spells the token the
  * other way.
@@ -180,7 +172,7 @@ export function edgeKind(
  * it at read time instead — `get_backlinks`' `b.deleted_at IS NULL` join, and
  * `pageLinkStats` (`handlers/shared.ts`) for the counts. Skipping it here made
  * the snapshot leg of any fixture that soft-deletes a linking block red on a
- * divergence of the mock's own making (#4848).
+ * divergence of the mock's own making.
  *
  * Deliberately UNSCOPED, as the `block_links` table is: the `SpaceScope`
  * filter the link-serving handlers apply is the caller's business (see

@@ -15,7 +15,7 @@
  * Invalidation follows the existing `block:properties-changed` convention
  * emitted by the materializer, fanned out through the single module-level
  * dispatcher (`property-change-dispatch.ts`). The key cache uses the
- * skip-when-no-new-key strategy (#2507) per space: a space's cached value is
+ * skip-when-no-new-key strategy per space: a space's cached value is
  * its DISTINCT-key list, so a write only changes it when it introduces a key
  * that list lacks — otherwise that space's refetch is skipped.
  */
@@ -115,7 +115,7 @@ let unregisterTarget: (() => void) | null = null
 /**
  * Lazily register the materializer-event fan-out target. Process-lifetime —
  * once registered it stays for the rest of the session. The registered
- * callback implements the skip-when-no-new-key strategy (#2507) per space: it
+ * callback implements the skip-when-no-new-key strategy per space: it
  * invalidates each cached space whose key list lacks a `changed_keys` entry
  * (every space when the payload is missing). The event names no space, so a
  * key new to one space cannot hide behind another space that already has it.

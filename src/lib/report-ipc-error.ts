@@ -38,7 +38,7 @@ export function reportIpcError(
  * `database` / `io` / `internal` kinds are replaced with a correlation id).
  * Both go through `formatErrorForDisplay`: a coded one renders as its translated
  * sentence, an uncoded one as its message without the `Validation error: ` prefix
- * the wire keeps (#6967).
+ * the wire keeps.
  * Every other kind is either not actionable by the user, already
  * correlation-id'd, or a storage failure `StorageFailureBanner` names once, so
  * those keep the localized generic toast.

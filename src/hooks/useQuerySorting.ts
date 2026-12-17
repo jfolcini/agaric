@@ -37,7 +37,7 @@ export function useQuerySorting(options: UseQuerySortingOptions): UseQuerySortin
 
   const sortedResults = useMemo(() => {
     if (!sortKey) return results
-    // Perf (#2041): Schwartzian transform — precompute each row's sort key ONCE
+    // Perf: Schwartzian transform — precompute each row's sort key ONCE
     // (`columnValue` was evaluated twice per comparison, O(n log n) times) and
     // sort the decorated tuples. `toSorted` is already non-mutating, so the
     // prior defensive `[...results]` spread before it is dropped.

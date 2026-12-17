@@ -1,8 +1,8 @@
 /**
- * QuarantinedSyncCard — the sync deltas the boot replay gave up on (#6057).
+ * QuarantinedSyncCard — the sync deltas the boot replay gave up on.
  *
  * A delta that stays unapplied across `QUARANTINE_AFTER_BOOTS` restarts is moved,
- * bytes intact, into `loro_sync_quarantine` (#3226). Without this card that move
+ * bytes intact, into `loro_sync_quarantine`. Without this card that move
  * reached only the log while every sync indicator said "synced".
  *
  * Rendered first in Settings › Sync & devices, outside `SyncStatusCard`: that

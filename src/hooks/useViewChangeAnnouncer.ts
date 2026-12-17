@@ -1,6 +1,6 @@
 /**
  * useViewChangeAnnouncer — single screen-reader announcement for every
- * `currentView` switch (#2944).
+ * `currentView` switch.
  *
  * Before this hook, only the `focusSearch` keyboard-shortcut route
  * (`useAppKeyboardShortcuts.ts`'s `tryFocusSearch`) announced its
@@ -44,8 +44,7 @@ export function useViewChangeAnnouncer(): void {
   // re-trigger an announcement (the effect's only real dependency is the
   // view itself). `useEffectEvent` is the platform mechanism for exactly
   // that: non-reactive, always the latest committed `t`, and — unlike the
-  // latest-value ref mirror it replaced — not a ref write during render
-  // (#4377).
+  // latest-value ref mirror it replaced — not a ref write during render.
   const announceView = useEffectEvent((labelKey: string) => {
     announce(t('announce.navigatedTo', { view: t(labelKey) }))
   })

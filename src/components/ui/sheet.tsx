@@ -25,7 +25,7 @@ import { cn } from '@/lib/utils'
 //
 // A closed sheet takes no taps: until it unmounts it can still sit where it
 // was open (a busy main thread starts its exit late, and it springs back once
-// the exit ends), and a row there took the tap meant for the view below (#6347).
+// the exit ends), and a row there took the tap meant for the view below.
 const SHEET_CONTENT_BASE =
   'fixed z-50 flex flex-col overflow-hidden gap-4 bg-popover text-popover-foreground outline-none p-(--pane-gutter) shadow-(--shadow-overlay) transition ease-in-out data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:duration-moderate data-[state=open]:animate-in data-[state=open]:duration-moderate'
 
@@ -97,7 +97,7 @@ function changeOpenBottomSheets(delta: number): void {
 /**
  * Whether a bottom sheet is open. Not while one plays its exit: its scrim takes
  * no taps then, and a toast raised over the header would take the tap meant
- * for it (#7393).
+ * for it.
  */
 function useBottomSheetOpen(): boolean {
   return useSyncExternalStore(subscribeBottomSheets, () => openBottomSheets > 0)
@@ -118,7 +118,7 @@ function BottomSheetMark(): null {
 /**
  * No grab handle on a bottom sheet: the scrim, Escape, Back and the close
  * button close it, and a bar that only some gestures used was chrome the
- * maintainer does not want (#7040).
+ * maintainer does not want.
  */
 const SheetContent = ({
   ref,
@@ -148,7 +148,7 @@ const SheetContent = ({
         // A tall bottom sheet stops at the phone header's edge
         // (`--phone-header-h`) rather than slicing through the view title. With the
         // keyboard up both edges move with the layout viewport, which on
-        // Android ends at the keyboard's top (`MainActivity.kt`, #6790).
+        // Android ends at the keyboard's top (`MainActivity.kt`).
         // Square: it spans the screen edge to edge (docs/UX.md).
         side === 'bottom' &&
           'inset-x-0 bottom-0 h-auto max-h-[calc(100dvh-var(--phone-header-h)-var(--safe-area-top))] border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',

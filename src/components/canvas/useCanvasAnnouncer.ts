@@ -1,5 +1,5 @@
 /**
- * useCanvasAnnouncer — what a screen reader hears of a canvas (#7214), through the app's live
+ * useCanvasAnnouncer — what a screen reader hears of a canvas, through the app's live
  * region (`announce`): a change of the selection, of cards or of a connector, and a move, a resize,
  * a delete or a connector added from the card menu once it is saved. A gesture is heard when it
  * ends, never per frame, and a selection that did not change is not heard at all.

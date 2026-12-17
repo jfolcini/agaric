@@ -1,5 +1,5 @@
 /**
- * useSyncExportRefused — keeps the sync store's refused spaces current (#6523).
+ * useSyncExportRefused — keeps the sync store's refused spaces current.
  *
  * The backend refuses to send a space's changes while its engine and SQL
  * disagree about a deleted block, and reports the refused spaces on every

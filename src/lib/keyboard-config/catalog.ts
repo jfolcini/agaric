@@ -28,7 +28,7 @@ export interface ShortcutBinding {
    * listSelection). The matching listener co-fires with the always-on
    * `GLOBAL_LISTENER_CATEGORIES` listeners on the same keystroke, so
    * `findConflicts` must include these entries in its cross-category pass
-   * (#1592) — otherwise a rebind onto a chord they already use (notably
+   * — otherwise a rebind onto a chord they already use (notably
    * Escape, shared with `closeOverlays`) goes unflagged. Omit (default) for
    * focus-scoped bindings (e.g. the suggestion-popup keymap, editor chords)
    * that physically cannot collide with a document-level listener.
@@ -37,7 +37,7 @@ export interface ShortcutBinding {
 }
 
 export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
-  // Navigation — documentation-only (#724): positional editor keys
+  // Navigation — documentation-only: positional editor keys
   // (arrows/Enter/Backspace gated on cursor position) handled by the
   // KEY_RULES table in `editor/use-block-keyboard.ts`, not the matcher.
   {
@@ -168,7 +168,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.editing',
     description: 'keyboard.moveBlockDown',
   },
-  // #6607 — in a table cell, the caret's row or column (`TableMoveKeys`).
+  // In a table cell, the caret's row or column (`TableMoveKeys`).
   {
     id: 'moveTableRowUp',
     keys: 'Alt + Shift + Arrow Up',
@@ -209,7 +209,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
 
   // Block Tree
   {
-    // D1 (#217): zoom IN to the focused block. Zoom-out has Escape
+    // D1: zoom IN to the focused block. Zoom-out has Escape
     // (`zoomOut` below); zoom-in was previously context-menu-only. `Alt + .`
     // is layout-stable (Alt does not mutate `KeyboardEvent.key`, unlike
     // `Shift + .` → `>`), free, and pairs mnemonically with the Ctrl+.
@@ -227,7 +227,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.blockTree',
     description: 'keyboard.zoomOut',
     condition: 'keyboard.condition.whenZoomed',
-    // #1592 — dispatched by BlockTree's document-level keydown listener
+    // Dispatched by BlockTree's document-level keydown listener
     // (`useBlockTreeKeyboardShortcuts` `handleZoomOutEscape`); fires with no
     // block focused, so it races the always-on Escape listeners cross-category.
     documentLevel: true,
@@ -245,7 +245,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.openPropertiesDrawer',
   },
   {
-    // #976 (item 15) — open the block-specific history drawer from a focused
+    // Open the block-specific history drawer from a focused
     // block, mirroring the `openPropertiesDrawer` discoverability path. The
     // palette's `go-history` opens the GLOBAL history view; this is the
     // per-block drawer. `Ctrl + Shift + H` is taken by `highlight`, so this
@@ -256,7 +256,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.openBlockHistory',
   },
   {
-    // #976 (item 13) — duplicate the focused block + its subtree from the
+    // Duplicate the focused block + its subtree from the
     // keyboard, mirroring the context-menu "Duplicate" row and the
     // `/duplicate` slash command. The natural `Ctrl + Shift + D` mnemonic is
     // already taken by `openDatePicker`, and `Ctrl + D` is the browser
@@ -268,7 +268,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.duplicateBlock',
   },
   {
-    // #976 (item 14) — open the "Turn into" type picker for the focused block,
+    // Open the "Turn into" type picker for the focused block,
     // as the context-menu submenu and the `/turn` slash command do.
     // `Ctrl + Shift + T` belongs to `reopenClosedTab`, as in browsers and Obsidian.
     id: 'turnIntoBlock',
@@ -276,7 +276,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.blockTree',
     description: 'keyboard.turnIntoBlock',
   },
-  // #2679 — these used to default to the bare `Ctrl + 1`-`Ctrl + 6` digit
+  // These used to default to the bare `Ctrl + 1`-`Ctrl + 6` digit
   // chords, which collided with `switchSpace1`-`switchSpace6` below: since
   // the heading handler (`useBlockTreeKeyboardShortcuts`) fires whenever a
   // block is focused — exactly when a user reaching for "switch to space N"
@@ -320,7 +320,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.heading6',
   },
 
-  // Pickers — documentation-only (#724): suggestion-plugin trigger
+  // Pickers — documentation-only: suggestion-plugin trigger
   // CHARACTERS compiled into the TipTap extensions, not keyboard chords.
   {
     id: 'tagPicker',
@@ -400,9 +400,9 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     rebindable: false,
   },
   {
-    // #922 — keyboard range-select. Documentation-only: the Shift+Arrow
+    // Keyboard range-select. Documentation-only: the Shift+Arrow
     // trigger is hardcoded in `useBlockTreeKeyboardShortcuts` (block-select
-    // mode) and, at a block's edge, in `use-block-keyboard.ts` (#6537), NOT
+    // mode) and, at a block's edge, in `use-block-keyboard.ts`, NOT
     // routed through matchesShortcutBinding, like the positional Enter/Backspace
     // navigation rules.
     id: 'extendSelectionDown',
@@ -413,7 +413,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     rebindable: false,
   },
   {
-    // #922 — see `extendSelectionDown`. Documentation-only mirror upward.
+    // See `extendSelectionDown`. Documentation-only mirror upward.
     id: 'extendSelectionUp',
     keys: 'Shift + Arrow Up',
     category: 'keyboard.category.blockSelection',
@@ -422,7 +422,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     rebindable: false,
   },
   {
-    // #5734 — move the block-select cursor without changing the selection, as
+    // Move the block-select cursor without changing the selection, as
     // Ctrl+Arrow does in a multi-select list (WAI-ARIA APG, Windows list views).
     id: 'blockCursorDown',
     keys: 'Ctrl + Arrow Down',
@@ -438,7 +438,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.notEditing',
   },
   {
-    // #6537 — the keyboard way into a block. Documentation-only: hardcoded in
+    // The keyboard way into a block. Documentation-only: hardcoded in
     // `useBlockTreeKeyboardShortcuts`, like the positional Enter rules.
     id: 'editCursorBlock',
     keys: 'Enter / F2',
@@ -448,7 +448,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     rebindable: false,
   },
   {
-    // #1733 / #5734 — adds or removes the cursor block, the keyboard counterpart
+    // Adds or removes the cursor block, the keyboard counterpart
     // to Ctrl+Click; inside a block's editor it leaves the block selected with
     // the cursor on it (`use-block-keyboard.ts`). Default Ctrl+Space avoids the
     // bare-Space collision with text input / scroll.
@@ -470,12 +470,12 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.blockSelection',
     description: 'keyboard.clearSelection',
     condition: 'keyboard.condition.withSelection',
-    // #1592 — `useBlockTreeKeyboardShortcuts` installs a document-level keydown
+    // `useBlockTreeKeyboardShortcuts` installs a document-level keydown
     // that fires only when NO block is focused (`!focusedBlockId`); it sees the
     // same Escape as the always-on listeners, so include it cross-category.
     documentLevel: true,
   },
-  // #913 — block cut/copy/paste as indented-markdown subtrees. Gated on a
+  // Block cut/copy/paste as indented-markdown subtrees. Gated on a
   // block selection with NO editor focused (otherwise the browser owns the
   // native text copy/cut/paste), so they never collide with in-editor Ctrl+C/
   // X/V despite sharing the conventional chords.
@@ -501,7 +501,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.withSelection',
   },
 
-  // Undo/Redo — on the open page, or in the journal the day last worked in (#6541)
+  // Undo/Redo — on the open page, or in the journal the day last worked in
   {
     id: 'undoLastPageOp',
     keys: 'Ctrl + Z',
@@ -513,7 +513,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     // `Ctrl + Shift + Z` is the Linux/Windows redo convention; both
     // alternatives were always honoured by the handler — listing both
     // keeps the catalog truthful now that the handler routes through
-    // `matchesShortcutBinding` (#724).
+    // `matchesShortcutBinding`.
     id: 'redoLastUndoneOp',
     keys: 'Ctrl + Y / Ctrl + Shift + Z',
     category: 'keyboard.category.undoRedo',
@@ -541,7 +541,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.listSelection',
     description: 'keyboard.listClearSelection',
     condition: 'keyboard.condition.hasSelection',
-    // #1592 — list views (`useTrashListShortcuts`/`useListMultiSelect`) install
+    // List views (`useTrashListShortcuts`/`useListMultiSelect`) install
     // a document-level keydown that fires whenever a selection exists and focus
     // isn't in an input; it co-fires with the always-on Escape listeners.
     documentLevel: true,
@@ -682,7 +682,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + B',
     category: 'keyboard.category.global',
     description: 'keyboard.toggleSidebar',
-    // #1576 — the window-level handler (`use-sidebar-keyboard.ts`) bails out
+    // The window-level handler (`use-sidebar-keyboard.ts`) bails out
     // while the user is editing in an input/textarea/contenteditable, exactly
     // because TipTap maps Ctrl+B to Bold. Modelling that guard as the
     // `outsideEditor` condition makes it disjoint from the editor-scoped `bold`
@@ -708,7 +708,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Escape',
     category: 'keyboard.category.global',
     description: 'keyboard.closeOverlays',
-    // #1592 — model the runtime guard explicitly. The window-level handler
+    // Model the runtime guard explicitly. The window-level handler
     // (`useAppKeyboardShortcuts` `handleCloseOverlays`) only acts when an
     // overlay/editing surface is open and bails while typing in a field. That
     // precondition is disjoint from the other document-level Escape listeners
@@ -749,7 +749,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.paletteEmptyQuery',
     rebindable: false,
   },
-  // Interface zoom (#5646). `Ctrl + +` covers the numpad plus and Shift+=.
+  // Interface zoom. `Ctrl + +` covers the numpad plus and Shift+=.
   {
     id: 'interfaceZoomIn',
     keys: 'Ctrl + = / Ctrl + +',
@@ -941,7 +941,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.inPageEditor',
   },
   {
-    // #5691 — the Blocks | Page switch of a page or the journal's day; `Ctrl + E` as in Obsidian.
+    // The Blocks | Page switch of a page or the journal's day; `Ctrl + E` as in Obsidian.
     id: 'togglePageMode',
     keys: 'Ctrl + E / Ctrl + Shift + M',
     category: 'keyboard.category.pageEditor',
@@ -1068,14 +1068,14 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   },
 
   // Editor Formatting
-  // #1576 — Bold (Ctrl+B) and Italic (Ctrl+I) are TipTap StarterKit defaults
+  // Bold (Ctrl+B) and Italic (Ctrl+I) are TipTap StarterKit defaults
   // (the `Bold`/`Italic` extensions in `use-roving-editor.ts`). Their keymaps
   // live inside the ProseMirror extensions, NOT routed through
   // `matchesShortcutBinding`/`getShortcutKeys`, so they are documentation-only
   // (`rebindable: false`) like `insertLineBreak`. Before this entry existed
   // they were invisible to `findConflicts`, so Settings advertised Ctrl+B /
   // Ctrl+I as "free" even though TipTap already owns them. They are flagged
-  // `documentLevel` so the cross-category pass (#1592) reserves the chord
+  // `documentLevel` so the cross-category pass reserves the chord
   // against an always-on listener rebound onto it (e.g. a global wildcard
   // dropped onto Ctrl+B): the editor keymap fires on the bubbling keydown the
   // window-level listeners also see. `toggleSidebar` itself carries the
@@ -1107,7 +1107,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.inlineCode',
   },
   {
-    // #211 — rebound from the low-mnemonic `Ctrl+Shift+X` to `Ctrl+Shift+S`.
+    // Rebound from the low-mnemonic `Ctrl+Shift+X` to `Ctrl+Shift+S`.
     id: 'strikethrough',
     keys: 'Ctrl + Shift + S',
     category: 'keyboard.category.editorFormatting',
@@ -1120,7 +1120,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.highlight',
   },
   {
-    // #211 — underline mark. Ctrl+U is the near-universal underline combo.
+    // Underline mark. Ctrl+U is the near-universal underline combo.
     id: 'underline',
     keys: 'Ctrl + U',
     category: 'keyboard.category.editorFormatting',
@@ -1169,7 +1169,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
 
   // Spaces — `Alt + 1`…`Alt + 9` jump to the Nth space in the alphabetical
   // `availableSpaces` order; `Ctrl + 1`…`Ctrl + 9` select tabs, as in Obsidian.
-  // Not `Ctrl + Alt + N`: `heading1`-`heading6` own it (#2679).
+  // Not `Ctrl + Alt + N`: `heading1`-`heading6` own it.
   {
     id: 'switchSpace1',
     keys: 'Alt + 1',

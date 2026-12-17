@@ -1,5 +1,5 @@
 /**
- * Skin-tone (Fitzpatrick) support for the emoji set (#286).
+ * Skin-tone (Fitzpatrick) support for the emoji set.
  *
  * A subset of emoji — hands / body / person glyphs — accept one of the five
  * Fitzpatrick skin-tone modifiers (U+1F3FB–U+1F3FF). Appending a modifier to a
@@ -15,7 +15,7 @@
  * correctly (ZWJ sequences are excluded). Membership ignores the variation
  * selector so a caller's `🖐️`/`🖐` and `👍️`/`👍` forms all resolve.
  *
- * #2671 — the dataset is now lazy-loaded (see `emoji-data.ts`), so this
+ * The dataset is now lazy-loaded (see `emoji-data.ts`), so this
  * module no longer imports it directly (that would just re-introduce the
  * eager ~150 KB payload one hop away). `computeTonableBases` is a pure
  * function the caller runs once against whatever `EmojiEntry[]` it already

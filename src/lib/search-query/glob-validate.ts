@@ -11,7 +11,7 @@
  *   - nested `{` → `InvalidGlob: brace nesting not supported`
  *   - escape characters (`\{`, `\}`, `\[`, `\]`) → `InvalidGlob: escapes not supported`
  *
- * #2251 — the `InvalidGlob: ` label on these messages is chip **display
+ * The `InvalidGlob: ` label on these messages is chip **display
  * copy** built from the shared `ValidationCode` constant; nothing parses it
  * back out. Backend rejections carry the code as a structured field instead.
  *
@@ -27,7 +27,7 @@ export interface GlobValidationError {
   message: string
 }
 
-/** Build an `InvalidGlob: <reason>` error from the shared code (#1061). */
+/** Build an `InvalidGlob: <reason>` error from the shared code. */
 function globError(reason: string): GlobValidationError {
   return { message: prefixed(ValidationCode.InvalidGlob, reason) }
 }
@@ -209,7 +209,7 @@ const UTF8 = new TextEncoder()
  *
  * Throws an {@link Error} whose message carries the shared `InvalidGlob: `
  * display label on a malformed pattern (the backend rejects the same inputs
- * with an `InvalidGlob`-coded `AppError::Validation`, #2251). An
+ * with an `InvalidGlob`-coded `AppError::Validation`). An
  * all-whitespace input yields `[]` (the caller treats that as "no
  * constraint").
  */

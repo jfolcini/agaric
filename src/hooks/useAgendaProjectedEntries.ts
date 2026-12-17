@@ -1,6 +1,6 @@
 /**
  * useAgendaProjectedEntries — the projected occurrences of repeating tasks that
- * Agenda mode lists under its filters (#5735): `list_projected_agenda` over the
+ * Agenda mode lists under its filters: `list_projected_agenda` over the
  * range `planAgendaProjection` draws from the filters, kept to the
  * occurrences that plan accepts.
  */
@@ -53,7 +53,7 @@ export function useAgendaProjectedEntries(filters: AgendaFilter[]): AgendaProjec
       {
         queryKey,
         queryFn: async ({ pageParam }): Promise<PageResponse<ActiveProjectedAgendaEntry>> => {
-          // #5415 — no active space, or filters that leave nothing to project.
+          // No active space, or filters that leave nothing to project.
           if (plan === null || currentSpaceId == null) {
             return { items: [], next_cursor: null, has_more: false, total_count: null }
           }

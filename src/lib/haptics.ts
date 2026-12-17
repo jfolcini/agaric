@@ -7,7 +7,7 @@
  * API is missing so call sites never have to guard — a desktop session
  * and a jsdom test both silently do nothing.
  *
- * #137 — fired on a handful of mobile-search interactions (scope pin,
+ * Fired on a handful of mobile-search interactions (scope pin,
  * voice-input start, sheet pull-to-dismiss). Kept intentionally small:
  * one named-pattern vocabulary so every consumer speaks the same
  * language and the feel stays consistent.

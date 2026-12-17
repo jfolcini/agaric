@@ -1,5 +1,5 @@
 /**
- * Notion's Markdown export as the Markdown a folder import reads (#6032).
+ * Notion's Markdown export as the Markdown a folder import reads.
  *
  * Notion names every page file and folder `Title <32-hex id>`, links pages by
  * those names, opens a page with its title as `# Title`, writes a database

@@ -74,7 +74,7 @@ function projectStatic(values: readonly string[], query: string): AutocompleteIt
 }
 
 /**
- * #1425 — merge the `select` definition's options (preferred, so the canonical
+ * Merge the `select` definition's options (preferred, so the canonical
  * vocabulary leads) with the live usage-ranked values, de-duplicated, then
  * prefix-filter by the typed query. Select options come first; usage-ranked
  * values follow in backend order.
@@ -120,7 +120,7 @@ export function useAutocompleteSources(
   )
   const propKeys = propKeysData ?? EMPTY
 
-  // #1425 — property-VALUE suggestions for the value side of
+  // Property-VALUE suggestions for the value side of
   // `prop:key=value`. The candidate list is the union of (a) the live
   // usage-ranked `value_text` values from the backend (key- and space-scoped
   // query, invalidated on `block:properties-changed`) and (b) for a `select`-typed
@@ -138,7 +138,7 @@ export function useAutocompleteSources(
   // on first propValue activation; a `null` entry records "fetched, not a
   // select / no options" so we don't refetch.
   const [selectOptions, setSelectOptions] = useState<Record<string, string[] | null>>({})
-  // #1634 — mirror `selectOptions` into a ref so the lazy-fetch effect can
+  // Mirror `selectOptions` into a ref so the lazy-fetch effect can
   // read the "already resolved for this key?" guard WITHOUT listing
   // `selectOptions` in its deps. Otherwise any key's resolution changes the
   // object identity and needlessly re-runs the effect for the active key,
@@ -171,7 +171,7 @@ export function useAutocompleteSources(
     ensurePropertyKeysInvalidationListener()
   }, [active])
 
-  // ── PropValue lazy resolve (#1425) ────────────────────────────────
+  // ── PropValue lazy resolve ────────────────────────────────
   // On propValue activation: (1) register the values invalidation listener
   // (the fetch is driven by the `useQuery` above), and (2) one-shot resolve
   // the key's definition so a `select` type can seed its options. Keyed on
@@ -180,7 +180,7 @@ export function useAutocompleteSources(
     if (active !== 'propValue' || propValueKey == null || propValueKey === '') return
     ensurePropertyValuesInvalidationListener()
     // Resolve the definition once per key, in the space whose definitions
-    // apply (#5841). `undefined` in the map means "not yet fetched"; we record
+    // apply. `undefined` in the map means "not yet fetched"; we record
     // `string[]` for select options or `null` otherwise so the fetch never
     // repeats for the same key.
     if (spaceId != null && selectOptionsRef.current[propValueKey] === undefined) {
@@ -271,7 +271,7 @@ export function useAutocompleteSources(
   }
 
   switch (anchor.active) {
-    // #1682 — negated kinds (`notState`/`notPriority`) share the positive
+    // Negated kinds (`notState`/`notPriority`) share the positive
     // value vocabulary; they carry a distinct anchor kind only so the
     // negation signal is preserved should negated-chip UX ever diverge.
     case 'state':

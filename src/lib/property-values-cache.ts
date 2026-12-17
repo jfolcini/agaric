@@ -4,7 +4,7 @@
  * `key` takes on the live blocks of one space, keyed on the key and that
  * `spaceId`. No active space means no values and no IPC.
  *
- * #1425: powers the property-VALUE autocomplete (the value side of a
+ * Powers the property-VALUE autocomplete (the value side of a
  * `prop:key=value` editor). #2596 (pilot proof-point 1): the hand-rolled
  * module-level cache (Map / in-flight dedup / subscriber set / epoch
  * race-guard) is gone — TanStack Query's module-level `queryClient`
@@ -13,7 +13,7 @@
  *
  * Invalidation follows the `block:properties-changed` convention, fanned out
  * through the single module-level dispatcher (`property-change-dispatch.ts`).
- * The value cache uses PER-CHANGED-KEY eviction (#2507): the cache is keyed on
+ * The value cache uses PER-CHANGED-KEY eviction: the cache is keyed on
  * the property *key* first, and a write's `changed_keys` are exactly the keys
  * that went stale — so a change to `project` evicts `project`'s value list in
  * every space (the event names no space), never `effort`'s.
@@ -94,7 +94,7 @@ let unregisterTarget: (() => void) | null = null
 /**
  * Lazily register the materializer-event fan-out target. Process-lifetime —
  * once registered it stays for the rest of the session. The registered
- * callback evicts only the changed keys, in every space (#2507); a
+ * callback evicts only the changed keys, in every space; a
  * payload-less event falls back to a blanket clear.
  */
 export function ensurePropertyValuesInvalidationListener(): void {

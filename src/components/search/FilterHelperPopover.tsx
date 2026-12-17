@@ -51,7 +51,7 @@ import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 /**
- * #718 — a path glob cannot contain a literal `"` (mirrors
+ * A path glob cannot contain a literal `"` (mirrors
  * SearchPropertyFilterForm's #152 value rule). The serialiser quotes globs with
  * whitespace, but the DSL has no escape syntax for `"` inside the
  * quotes, so a glob carrying its own quote characters would not survive
@@ -220,7 +220,7 @@ export function FilterHelperPopover({
   }
 
   function submitPathFilter() {
-    // #718 — the serialiser wraps a glob containing whitespace in
+    // The serialiser wraps a glob containing whitespace in
     // `"..."` and the recogniser strips the quotes on parse, so values
     // like `Meeting Notes/*` round-trip. A literal `"` inside the glob
     // is rejected (mirrors SearchPropertyFilterForm's #152 rule): the DSL has no

@@ -4,7 +4,7 @@
  * Extracted from `src/stores/page-blocks.ts` per these are
  * referentially-transparent helpers (no IPC, no Zustand state) that
  * operate on flat-tree arrays: the store's `FlatBlock[]`, and page mode's
- * blocks (#5691), so Tab and Shift+Tab mean the same in both. Keep new pure
+ * blocks, so Tab and Shift+Tab mean the same in both. Keep new pure
  * tree helpers here rather than back in the store factory.
  */
 
@@ -143,7 +143,7 @@ export function computeIndentedBlocks<T extends TreeItem>(
 }
 
 /**
- * #928 — whether indenting `blockId` under `prevSibling` would push its
+ * Whether indenting `blockId` under `prevSibling` would push its
  * deepest descendant past `MAX_BLOCK_DEPTH`: after the indent it sits at
  * `prevSibling.depth + 1`, and its subtree's height carries the rest. Checked
  * up front rather than left to the backend's rejection.
@@ -168,7 +168,7 @@ export function indentTooDeep<T extends TreeItem>(
 
 /**
  * Pure computation of the flat-tree state that results from dedenting
- * `blockId` out of `parentId` (#400): it and its descendants move up a level,
+ * `blockId` out of `parentId`: it and its descendants move up a level,
  * re-parented to `newParentId`, and land right AFTER the parent's remaining
  * subtree, so the siblings that followed it stay under the parent.
  */
@@ -192,7 +192,7 @@ export function computeDedentedBlocks<T extends TreeItem>(
   const remaining = blocks.filter((b) => !movedSet.has(b.id))
   // `remaining` is scanned twice for the parent's slot below
   // (getDragDescendants + the insertion anchor). Build the id→index map
-  // once so both become O(1) lookups (#2041/#2200).
+  // once so both become O(1) lookups.
   const remainingIndex = buildIndexById(remaining)
   const parentDescendants = getDragDescendants(remaining, parentId, remainingIndex)
   let insertAt = (remainingIndex.get(parentId) ?? -1) + 1

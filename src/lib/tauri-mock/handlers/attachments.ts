@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- Attachment CRUD.
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
+ * Split out of the former monolithic `handlers.ts`. Every handler
  * body below is UNCHANGED from the original -- only relocated. Shared
  * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
  * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
@@ -19,8 +19,7 @@ import { attachmentBytes, attachments, blocks, fakeId, pushOp } from '@/lib/taur
 /**
  * The backend's `ORDER BY created_at, id` (`list_attachments_inner` and the
  * per-block lists of `list_attachments_batch_inner`). The mock answered in
- * `attachments` insertion order until `query_attachments.json` pinned the sort
- * (#3830).
+ * `attachments` insertion order until `query_attachments.json` pinned the sort.
  */
 function byCreatedAtThenId(a: Record<string, unknown>, b: Record<string, unknown>): number {
   const ca = a['created_at'] as number
@@ -32,7 +31,7 @@ function byCreatedAtThenId(a: Record<string, unknown>, b: Record<string, unknown
 }
 
 /**
- * `validate_attachment_filename` (#2989): a filename is a NAME, not a path.
+ * `validate_attachment_filename`: a filename is a NAME, not a path.
  * Trimmed first, then refused when empty, over the byte cap, carrying a path
  * separator or a control character, or consisting solely of dots — each of
  * which would let a rename address something outside the attachment directory.
@@ -123,7 +122,7 @@ export const attachmentsHandlers = {
   // Bytes-over-IPC add. Stores the raw bytes so `read_attachment`
   // can round-trip them; fs_path is backend-generated under attachments/.
   //
-  // #5057 — the handler used to store the row and nothing else: no validation
+  // The handler used to store the row and nothing else: no validation
   // of any kind, and no op. `validate_new_attachment` refuses a disallowed MIME
   // type and every bad filename `rename_attachment` already refuses here, and
   // `persist_attachment` refuses a block that is missing or tombstoned — in
@@ -171,18 +170,18 @@ export const attachmentsHandlers = {
   },
 
   // NOTE: `read_attachment` is NOT here — it returns a raw-byte
-  // `tauri::ipc::Response` (#2654), so tauri-specta emits no binding for it and
+  // `tauri::ipc::Response`, so tauri-specta emits no binding for it and
   // it cannot live under the `satisfies TypedHandlers` contract (which is keyed
   // off `typeof commands`). Its handler lives in `RAW_RESPONSE_HANDLERS` below.
 
-  // #1490 — metadata-only read used by the graph export to resolve an inline
+  // Metadata-only read used by the graph export to resolve an inline
   // `attachment:<id>` ref to a portable `assets/<filename>` path.
   read_attachment_meta: (args) => {
     const a = args as Record<string, unknown>
     const id = a['attachmentId'] as string
     const row = attachments.get(id)
     // `read_attachment_meta_inner` REFUSES a miss with `NotFound`; the mock
-    // answered `null` until `query_attachments.json` pinned the refusal (#3830).
+    // answered `null` until `query_attachments.json` pinned the refusal.
     if (!row) throw notFoundRejection(`attachment '${id}'`)
     return row
   },
@@ -194,7 +193,7 @@ export const attachmentsHandlers = {
     if (!row) throw notFoundRejection(`attachment '${id}'`)
     attachments.delete(id)
     // The op records what was removed so a peer can reclaim the bytes; the
-    // BYTES themselves are left to the GC pass (#1993), which is why
+    // BYTES themselves are left to the GC pass, which is why
     // `delete_attachment_inner` takes its app-data dir as `_app_data_dir`.
     // The mock used to drop them here, so an undone delete restored a row
     // whose `read_attachment` answered an empty buffer where the backend

@@ -52,7 +52,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
 
   // Day-of-week headers.
   //
-  // #4555 — `getDateLocale()` used to be called INSIDE this memo, whose
+  // `getDateLocale()` used to be called INSIDE this memo, whose
   // deps were `[weekStartsOn]`. It resolves off `i18n.language`, which the
   // dependency array could not see, so a language switch left the English
   // weekday row sitting over a Spanish month. Resolving it during render
@@ -78,7 +78,7 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
     return result
   }, [entries])
 
-  // #2057: roving tabindex over the calendar grid. The grid declares
+  // Roving tabindex over the calendar grid. The grid declares
   // role="grid", which promises arrow-key roving focus — but every in-month
   // cell used to be a tab stop with only Enter/Space, so the advertised arrows
   // did nothing and keyboard users tabbed through 30+ cells. We now keep a

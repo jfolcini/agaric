@@ -1,6 +1,6 @@
 /**
  * useRescheduleDragSource — context flag marking block rows as native
- * HTML5 drag sources for cross-day rescheduling (#2770).
+ * HTML5 drag sources for cross-day rescheduling.
  *
  * WeeklyView renders each day's blocks through the SAME shared row
  * component the daily journal view and the main page editor use
@@ -9,7 +9,7 @@
  * (the grip handle in `BlockGutterControls`). Native HTML5 drag
  * (`draggable` + `dragstart`/`dragover`/`drop`) is a SEPARATE, browser-level
  * drag system from dnd-kit's synthetic pointer one — `RescheduleDropZone`
- * (#2708) already relies on native drag/drop to accept an
+ * already relies on native drag/drop to accept an
  * `application/x-block-reschedule` payload dropped onto a day, but nothing
  * in the shipped app ever SET that payload from a row a user could actually
  * reach (agenda's `BlockListItem` sets it, but agenda panels never co-render

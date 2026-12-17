@@ -135,7 +135,7 @@ export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
       action: () => editor.chain().focus().toggleCode().run(),
     },
     {
-      // #2995 — strike is excluded from the mark set inside inline `code` /
+      // Strike is excluded from the mark set inside inline `code` /
       // `codeBlock` (schema exclusion), so toggling it there is a silent
       // no-op. Gate on `can()` rather than hardcoding codeBlock/code checks:
       // it covers both contexts and stays correct if schema exclusions
@@ -156,7 +156,7 @@ export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
       action: () => editor.chain().focus().toggleHighlight().run(),
     },
     {
-      // #211 — underline. Takes the bubble menu to 7 marks + Link,
+      // Underline. Takes the bubble menu to 7 marks + Link,
       // within the ≤8-button calm-UI ceiling the issue adopts.
       icon: Underline,
       label: 'toolbar.underline',
@@ -250,12 +250,12 @@ export function createRefsAndBlocks(editor: Editor): ToolbarButtonConfig[] {
       },
     },
     {
-      // #215 — embed a live query block. Opens the visual query builder for
+      // Embed a live query block. Opens the visual query builder for
       // the focused block (one click), the mouse-first twin of the `/query`
       // slash command and the `{{` picker. Distinct ListFilter icon (not the
       // search magnifier) to signal "embedded query view", not find-in-notes.
       // Long-tail insert: low priority so it overflows before high-frequency
-      // structure buttons under width pressure (#217).
+      // structure buttons under width pressure.
       icon: ListFilter,
       label: 'toolbar.insertQuery',
       tip: 'toolbar.queryTip',
@@ -263,7 +263,7 @@ export function createRefsAndBlocks(editor: Editor): ToolbarButtonConfig[] {
       action: () => dispatchBlockCommand('OPEN_QUERY_BUILDER'),
     },
     {
-      // #281 — open the browse-grid emoji picker (the mouse-first twin of the
+      // Open the browse-grid emoji picker (the mouse-first twin of the
       // `:` typeahead and the `/emoji` slash command). Routes through the
       // focus-keyed block bus so the dialog targets the focused block and
       // inserts at its caret. Long-tail insert: low priority so it overflows
@@ -285,7 +285,7 @@ export function createRefsAndBlocks(editor: Editor): ToolbarButtonConfig[] {
 export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
   return [
     {
-      // #5160 D2 — a line break inside the block, the Shift+Enter action for
+      // A line break inside the block, the Shift+Enter action for
       // virtual keyboards, which have no Shift+Enter. High priority so it
       // survives the overflow collapse at phone width, where it is the only
       // way to type one.
@@ -299,7 +299,7 @@ export function createStructureButtons(editor: Editor): ToolbarButtonConfig[] {
 }
 
 /**
- * Indent and Outdent, on touch only (#6532): a phone's keyboard has no Tab, and
+ * Indent and Outdent, on touch only: a phone's keyboard has no Tab, and
  * indenting is an outliner's most frequent structural action. Ranked just below
  * the TODO toggle (80), so a bar with room for only some of them keeps TODO.
  */
@@ -328,7 +328,7 @@ export function createIndentButtons(
 /**
  * The Date menu's rows (`renderDateMenu`): one toolbar button for the three. The
  * menu ranks as its rows do. Each row has a slash twin (`/date`, `/due`,
- * `/scheduled`), so it is long-tail on the bar (#265): the TODO toggle (80) and
+ * `/scheduled`), so it is long-tail on the bar: the TODO toggle (80) and
  * priority cycle (75) outlast it.
  */
 export function createDateButtons(): ToolbarButtonConfig[] {
@@ -381,7 +381,7 @@ export function createTaskButtons(): ToolbarButtonConfig[] {
 }
 
 /**
- * Undo and Redo never leave the bar with a fine pointer. On touch (#6532) they
+ * Undo and Redo never leave the bar with a fine pointer. On touch they
  * give way to the TODO toggle, the page link and the tag (60), and to Indent and
  * Outdent: the bar holds a handful of 44 px buttons, and More still has them.
  */

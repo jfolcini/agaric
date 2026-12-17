@@ -8,7 +8,7 @@
  * backend's daily-rolling log file via the registered backend sink (see
  * `logger-transport.ts`). `tauri.ts` registers its `logFrontend` IPC call as
  * that sink at init; the indirection keeps this module from importing
- * `tauri.ts` (which imports the logger), breaking the old import cycle (#761).
+ * `tauri.ts` (which imports the logger), breaking the old import cycle.
  * Includes JS stack traces and optional cause chains for debugging.
  *
  * Format: [ISO-timestamp] [LEVEL] [module] message {optional JSON data}

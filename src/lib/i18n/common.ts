@@ -25,7 +25,7 @@ export const common: Record<string, string> = {
   'boot.copiedLabel': 'Copied!',
 
   // Translators: warning toast at startup that stays until the user closes it.
-  // #1255: boot op-log replay failure — the materialized view may be
+  // Boot op-log replay failure — the materialized view may be
   // stale/incomplete. Surfaced as a persistent warning so the user knows
   // before layering more edits on top (nothing is lost — the op log is
   // canonical — but a restart usually re-runs recovery cleanly).
@@ -34,7 +34,7 @@ export const common: Record<string, string> = {
 
   // Translators: warning toast at startup that stays until closed, with a "Review" button that
   // opens Settings › Sync & devices; {{count}} = number of changes received from another device.
-  // #6057: shown only on the boot that moved inbound sync deltas to quarantine.
+  // Shown only on the boot that moved inbound sync deltas to quarantine.
   'boot.syncQuarantinedBody_one':
     '{{count}} change from another device could not be applied. It has been kept, not lost.',
   'boot.syncQuarantinedBody_other':
@@ -42,7 +42,7 @@ export const common: Record<string, string> = {
 
   // Translators: error message on the BootGate startup-error screen, under "Failed to start".
   // A space is a separate set of pages, such as "Personal" or "Work".
-  // #2921 — generic fallback shown on the BootGate error screen when
+  // Generic fallback shown on the BootGate error screen when
   // `refreshAvailableSpaces()` hard-fails during boot (no prior snapshot)
   // and the caught value carries no readable message of its own.
   'boot.spacesLoadFailed': 'Could not load your spaces. Check your connection and try again.',
@@ -106,7 +106,7 @@ export const common: Record<string, string> = {
 
   // Translators: Sidebar "Bookmarks" section, listing the pages the user bookmarked: its heading
   // and the hint shown while it is empty.
-  // #4713 — the sidebar Bookmarks section over the one bookmark list.
+  // The sidebar Bookmarks section over the one bookmark list.
   'bookmarks.title': 'Bookmarks',
   'bookmarks.emptyHint': 'Bookmark a page to keep it here.',
   // Translators: screen-reader label of a bookmark's remove button; {{title}} = the page title.
@@ -227,7 +227,7 @@ export const common: Record<string, string> = {
 
   // Translators: Announcer (spoken) after switching views; {{view}} = a view name such as
   // "Search" or "Pages" (the sidebar.* names).
-  // #2944 — single announcement for every `currentView` switch (palette
+  // Single announcement for every `currentView` switch (palette
   // `go-<view>` commands, sidebar clicks, keyboard shortcuts), replacing
   // the one-off `announce.searchOpened` that only the `focusSearch`
   // shortcut used. `{{view}}` is the localized nav-item label (e.g.
@@ -236,7 +236,7 @@ export const common: Record<string, string> = {
 
   // Translators: Announcer (spoken) after the "repeat last command" shortcut re-runs the last
   // command-palette command, and after Escape closes every open popup and dialog.
-  // RunLastCommand global shortcut announcement.
+  // runLastCommand global shortcut announcement.
   'announce.ranLastCommand': 'Re-ran last command',
   'announce.overlaysClosed': 'Overlays closed',
 
@@ -255,7 +255,7 @@ export const common: Record<string, string> = {
   'announce.blockMovedDown': 'Block moved down',
 
   // Translators: Announcer (spoken) when moving, indenting or outdenting a block failed.
-  // R6 (#405): announced when a move/indent fails so assistive tech does not
+  // R6: announced when a move/indent fails so assistive tech does not
   // report a phantom success. Paired with the toast in the store action.
   'announce.moveFailed': 'Move failed',
 
@@ -278,7 +278,7 @@ export const common: Record<string, string> = {
 
   // Translators: Announcer (spoken) in the PairingDialog as pairing goes on or fails; the
   // passphrase is the words the user enters on both devices to confirm.
-  // #3469 — waiting-state transitions, announced once per transition (not
+  // Waiting-state transitions, announced once per transition (not
   // per tick) so screen-reader users learn the outcome without being spammed.
   'announce.pairingWaiting': 'Waiting for the other device to confirm pairing',
   'announce.pairingProofRejected': 'Pairing passphrase did not match',
@@ -373,7 +373,7 @@ export const common: Record<string, string> = {
 
   // Translators: block context menu items that copy a reference (a link other blocks can embed) to
   // this block or to its page, and the toasts after copying.
-  // #1445 — copy a Roam-style reference to this block (`((ULID))`) or its
+  // Copy a Roam-style reference to this block (`((ULID))`) or its
   // containing page (`[[ULID]]`) to the clipboard for pasting elsewhere.
   'contextMenu.copyBlockRef': 'Copy block reference',
   'contextMenu.copyPageRef': 'Copy page reference',
@@ -435,13 +435,13 @@ export const common: Record<string, string> = {
 
   // Translators: sort direction, inserted as {{direction}} in backlink.sortDirectionLabel ("Sorted
   // {{direction}}, click to reverse"), so lowercase.
-  // #2232 — direction tokens interpolated into translated sort aria-labels.
+  // Direction tokens interpolated into translated sort aria-labels.
   'common.ascending': 'ascending',
   'common.descending': 'descending',
 
   // Translators: screen-reader label of a loading placeholder (grey shapes shown while content
   // loads).
-  // #2232 — default label for the shared LoadingSkeleton busy region.
+  // Default label for the shared LoadingSkeleton busy region.
   'common.loading': 'Loading',
 
   // Translators: skip link, visible only when a keyboard user tabs to it at the top of the window.
@@ -584,7 +584,7 @@ export const common: Record<string, string> = {
 
   // Translators: dialog shown once on phones and tablets to teach touch gestures: title, intro,
   // close button, then three rows, each a title and a description.
-  // #1422 — mobile touch-gesture discoverability: the first-run coach-mark
+  // Mobile touch-gesture discoverability: the first-run coach-mark
   // overlay (`gestures.coachmark.*` chrome + `gestures.*.title/desc` rows).
   'gestures.coachmark.title': 'Touch gestures',
   'gestures.coachmark.description':
@@ -610,45 +610,45 @@ export const common: Record<string, string> = {
   // Translators: Settings › Data, Import card: one button per source, also the screen-reader label
   // of its file picker. Keep product names (Obsidian, Evernote, Joplin) and file extensions.
   'data.importButton': 'Choose files',
-  // #1927 — second affordance: a folder pick so a whole folder/vault can be
+  // Second affordance: a folder pick so a whole folder/vault can be
   // imported (folder hierarchy → page namespace).
   'data.importFolderButton': 'Import folder',
-  // #2510 — dedicated, discoverable Obsidian-vault affordance. Drives the
+  // Dedicated, discoverable Obsidian-vault affordance. Drives the
   // SAME folder pick + import pipeline as `importFolderButton`
-  // (wikilinks, tags, embeds, frontmatter, folders, and — since #2510 item 1 —
-  // `^block-id` anchors all resolve on import); the separate, explicitly-named
+  // (wikilinks, tags, embeds, frontmatter, folders, and `^block-id` anchors
+  // all resolve on import); the separate, explicitly-named
   // button makes Obsidian support discoverable rather than hidden behind the
   // generic "Import folder" label.
   'data.importObsidianButton': 'Import Obsidian vault',
-  // #1282 — third affordance: import Evernote `.enex` exports. Each note in
+  // Third affordance: import Evernote `.enex` exports. Each note in
   // the file becomes its own page (ENML → Markdown, frontend-only).
   'data.importEnexButton': 'Import Evernote (.enex)',
   // Translators: error toast; {{name}} = the picked file's name.
-  // #1282 — a `.enex` file whose XML could not be parsed.
+  // A `.enex` file whose XML could not be parsed.
   'data.importEnexParseFailed': 'Could not read {{name}}: not a valid Evernote export.',
-  // #2513 (part 2) — fourth affordance: import Joplin `.jex` archives. Each note
+  // Fourth affordance: import Joplin `.jex` archives. Each note
   // in the archive becomes its own page (Markdown, frontend-only).
   'data.importJexButton': 'Import Joplin (.jex)',
   // Translators: error toast; {{name}} = the picked file's name.
-  // #2513 (part 2) — a `.jex` archive whose tar could not be read / had no notes.
+  // A `.jex` archive whose tar could not be read / had no notes.
   'data.importJexParseFailed': 'Could not read {{name}}: not a valid Joplin export.',
 
   // Translators: warnings listed in the import result panel; {{count}} = number of links, items,
   // files, queries or tables concerned.
-  // #6032 — Evernote note links whose text names no note of their file.
+  // Evernote note links whose text names no note of their file.
   'data.importEnexNoteLinks_one':
     '{{count}} Evernote note link stays an Evernote link: its text names no note in its file.',
   'data.importEnexNoteLinks_other':
     '{{count}} Evernote note links stay Evernote links: their text names no note in their file.',
-  // #2513 (part 2) — items skipped during a `.jex` import (encrypted or
+  // Items skipped during a `.jex` import (encrypted or
   // unreadable metadata), surfaced as a soft warning in the result panel.
   'data.importJexSkipped_one': 'Skipped {{count}} unreadable or encrypted item.',
   'data.importJexSkipped_other': 'Skipped {{count}} unreadable or encrypted items.',
   // A folder pick's file that is neither a note nor an image or PDF a note may
-  // embed (#6032).
+  // embed.
   'data.importFolderSkipped_one': 'Skipped {{count}} file that is not a note, an image or a PDF.',
   'data.importFolderSkipped_other': 'Skipped {{count}} files that are not notes, images or PDFs.',
-  // #6754 — a Logseq `{{query}}` with no query-block equivalent stays as a code block.
+  // A Logseq `{{query}}` with no query-block equivalent stays as a code block.
   'data.importLogseqQueriesKept_one':
     '{{count}} Logseq query has no equivalent here and was kept as a code block to rebuild.',
   'data.importLogseqQueriesKept_other':
@@ -661,7 +661,7 @@ export const common: Record<string, string> = {
 
   // Translators: Settings › Data, Import card: button that imports a bibliography (list of cited
   // references); keep ".bib/.json".
-  // #1454 — fifth affordance: import a BibTeX (`.bib`) or CSL-JSON
+  // Fifth affordance: import a BibTeX (`.bib`) or CSL-JSON
   // (`.json`) bibliography. One reference page per entry.
   'data.importBibliographyButton': 'Import bibliography (.bib/.json)',
 
@@ -676,32 +676,32 @@ export const common: Record<string, string> = {
 
   // Translators: toasts after a bibliography import: success ({{count}} = pages created, one per
   // reference; {{skipped}} = entries skipped) or errors ({{name}} = the file name).
-  // #1454 — success toast + result-panel summary. `count` drives the plural
+  // Success toast + result-panel summary. `count` drives the plural
   // (pages created); `skipped` is the entries the backend skipped.
   'data.importBibliographyResult_one': 'Imported {{count}} reference page ({{skipped}} skipped)',
   'data.importBibliographyResult_other': 'Imported {{count}} reference pages ({{skipped}} skipped)',
-  // #1454 — picked a file whose extension maps to no bibliography format.
+  // Picked a file whose extension maps to no bibliography format.
   'data.importBibliographyUnsupported':
     'Cannot import {{name}}: only .bib and .json bibliography files are supported.',
-  // #1454 — picked file has no content to import.
+  // Picked file has no content to import.
   'data.importBibliographyEmpty': 'Cannot import {{name}}: the file is empty.',
 
   // Translators: button shown while an import runs, and the message after the user stopped it;
   // {{count}} = files imported before it stopped.
-  // #1927 — Cancel a long-running multi-file/vault import between files.
+  // Cancel a long-running multi-file/vault import between files.
   'data.importCancelButton': 'Cancel',
-  // #1927 — partial result after the user cancels a multi-file import.
+  // Partial result after the user cancels a multi-file import.
   'data.importCancelled_one': 'Import cancelled — {{count}} file imported.',
   'data.importCancelled_other': 'Import cancelled — {{count}} files imported.',
 
   // Translators: line under the import buttons; {{name}} = the space (set of pages) that receives
   // the imported pages.
-  // #1927 — show the target space near the controls so the destination
+  // Show the target space near the controls so the destination
   // is never silent.
   'data.importTargetSpace': 'Importing into: {{name}}',
 
   // Translators: button on the success toast and in the result panel that opens the imported page.
-  // #1927 — post-import navigation action (success toast + result panel).
+  // Post-import navigation action (success toast + result panel).
   'data.importViewAction': 'View',
 
   // Translators: Settings › Data, import in progress: the import button's label while it runs, a
@@ -720,7 +720,7 @@ export const common: Record<string, string> = {
   // (or Evernote notes) imported.
   'data.importedMessage_one': 'Imported {{totalBlocks}} blocks from {{count}} file',
   'data.importedMessage_other': 'Imported {{totalBlocks}} blocks from {{count}} files',
-  // #2513 — Evernote `.enex` aggregate success toast. Each unit is a NOTE (one
+  // Evernote `.enex` aggregate success toast. Each unit is a NOTE (one
   // page per note), so label it "note(s)" rather than the file-worded string.
   'data.importedNotesMessage_one': 'Imported {{totalBlocks}} blocks from {{count}} note',
   'data.importedNotesMessage_other': 'Imported {{totalBlocks}} blocks from {{count}} notes',
@@ -739,14 +739,14 @@ export const common: Record<string, string> = {
   // Multi-file placeholder title used in place of a single page_title.
   'data.importResultFilesTitle_one': '{{count}} file',
   'data.importResultFilesTitle_other': '{{count}} files',
-  // #2513 — multi-note placeholder title for the Evernote `.enex` result panel.
+  // Multi-note placeholder title for the Evernote `.enex` result panel.
   'data.importResultNotesTitle_one': '{{count}} note',
   'data.importResultNotesTitle_other': '{{count}} notes',
 
   // Translators: import outcome (toasts and result panel): nothing imported, nothing changed, files
   // that failed, warnings; {{count}} = files or warnings, {{name}} = a file name, {{reason}} = the
   // error message.
-  // Failure / warning surfacing (#1928).
+  // Failure / warning surfacing.
   'data.importNoContent': 'No content was imported.',
   'data.importUpToDate': 'Already up to date',
   'data.importAllFailed_one': 'All {{count}} file failed to import.',
@@ -756,7 +756,7 @@ export const common: Record<string, string> = {
   'data.importWarningsHeading_one': '{{count}} warning',
   'data.importWarningsHeading_other': '{{count}} warnings',
   'data.importFailedFile': 'Failed to import {{name}}',
-  // #1935 — surface WHY a file failed (Validation errors carry real
+  // Surface WHY a file failed (Validation errors carry real
   // text; internal errors are already sanitized backend-side).
   'data.importFailedFileDetail': 'Failed to import {{name}}: {{reason}}',
 
@@ -766,7 +766,7 @@ export const common: Record<string, string> = {
 
   // Translators: warnings in the import result panel when an Agaric export's settings could not be
   // restored; keep ".agaric/space.json". {{key}} = a property name, {{reason}} = the error message.
-  // #6277 decision 8 — an export's `.agaric/space.json` restores the space's
+  // An export's `.agaric/space.json` restores the space's
   // property definitions and the titles its file names cannot spell.
   'data.importSpaceFileFailed': 'The export’s .agaric/space.json could not be restored: {{reason}}',
   'data.importPropertyDefFailed': 'The property “{{key}}” could not be restored: {{reason}}',
@@ -774,7 +774,7 @@ export const common: Record<string, string> = {
 
   // Translators: appended to the import summary after ", " (so lowercase); {{count}} = existing
   // pages the import updated / that were already identical to their file.
-  // #6277 decision 7 — a file whose title names an existing page merges into it.
+  // A file whose title names an existing page merges into it.
   'data.importResultUpdated_one': '{{count}} existing page updated',
   'data.importResultUpdated_other': '{{count}} existing pages updated',
   'data.importResultUpToDate_one': '{{count}} existing page already up to date',
@@ -791,12 +791,12 @@ export const common: Record<string, string> = {
   'data.importMergeConfirm': 'Update and import',
   // Translators: line heading each space's list of pages when several spaces are restored;
   // {{name}} = a space name.
-  // #6554 — which space's pages the question is about, in a restore of several.
+  // Which space's pages the question is about, in a restore of several.
   'data.importMergeSpace': 'In the space {{name}}:',
 
   // Translators: ConfirmDialog when the picked folder is an "Export all spaces" backup, which
   // restores every space; {{count}} = number of spaces. List rows: {{name}} = a space name.
-  // #6554 — a folder pick of an unzipped Export all spaces ZIP restores each space.
+  // A folder pick of an unzipped Export all spaces ZIP restores each space.
   'data.importVaultTitle_one': 'Restore {{count}} space?',
   'data.importVaultTitle_other': 'Restore {{count}} spaces?',
   'data.importVaultDescription':
@@ -819,7 +819,7 @@ export const common: Record<string, string> = {
 
   // Translators: screen-reader names of the two import progress bars (files; blocks of the current
   // file).
-  // Accessible names for the two progress bars (#1929).
+  // Accessible names for the two progress bars.
   'data.importFileProgressLabel': 'File import progress',
   'data.importBlockProgressLabel': 'Block import progress',
 
@@ -835,7 +835,7 @@ export const common: Record<string, string> = {
   'data.exportFailed': 'Export failed',
 
   // Translators: warning toast; {{detail}} = the skipped-item parts below, joined with "; ".
-  // #2965 — partial-export warning: some pages/attachments were skipped but
+  // Partial-export warning: some pages/attachments were skipped but
   // the ZIP (with an `.agaric/export-report.txt` ledger) still downloaded.
   'data.exportPartial': 'Export finished with some items skipped: {{detail}}',
   'data.exportSkippedPages_one': '{{count}} page skipped',
@@ -845,7 +845,7 @@ export const common: Record<string, string> = {
 
   // Translators: Settings › Data, Export card, "All spaces" row: description, button, button label
   // while running, and toasts ({{count}} = number of spaces exported).
-  // #2964 — whole-vault "Export all spaces" action: every space's pages in
+  // Whole-vault "Export all spaces" action: every space's pages in
   // one ZIP, one top-level folder per space. Separate from the
   // `data.export*` keys above, which only ever cover the active space.
   'data.exportAllSpacesDesc': 'Download every space as a single ZIP, with one folder per space.',
@@ -856,13 +856,13 @@ export const common: Record<string, string> = {
   'data.exportAllSpacesFailed': 'Export failed',
 
   // Translators: Android success toast after saving a file; {{fileName}} = the saved file's name.
-  // #6546 — Android's file save: every export, attachment and report lands in Downloads.
+  // Android's file save: every export, attachment and report lands in Downloads.
   'data.savedToDownloads': 'Saved {{fileName}} to Downloads',
 
   // Translators: Settings › Data, "Daily snapshot" row (an automatic daily backup copy of the
   // database): label, description, status line ({{time}} = a localized date and time), and the
   // "Open folder" button with its error toast.
-  // #6554 — the daily snapshot row: when the last copy of the database was
+  // The daily snapshot row: when the last copy of the database was
   // taken, and on desktop the folder that holds the copies.
   'data.snapshotLabel': 'Daily snapshot',
   'data.snapshotDesc':
@@ -888,7 +888,7 @@ export const common: Record<string, string> = {
   // a folder the user picks): title, description, the folder row and its buttons. The "Not on this
   // device yet" text replaces the card on phones. "Undo on that page" is the page's own Undo (its
   // menu or Ctrl+Z there). The 90 days are TOMBSTONE_RETENTION_DAYS in src-tauri/src/maintenance.rs.
-  // #5363 — the Markdown mirror: one `.md` file per page in a folder this
+  // The Markdown mirror: one `.md` file per page in a folder this
   // device writes to. A file edited elsewhere is read back into its page.
   'data.mirrorTitle': 'Markdown mirror',
   'data.mirrorDesc':
@@ -899,7 +899,7 @@ export const common: Record<string, string> = {
   'data.mirrorOff': 'Off. No folder chosen.',
   'data.mirrorChooseButton': 'Choose folder…',
   'data.mirrorTurnOffButton': 'Turn off',
-  // Translators: Markdown mirror: "Open a folder of notes" (#6540) keeps an existing folder of
+  // Translators: Markdown mirror: "Open a folder of notes" keeps an existing folder of
   // Markdown notes (an Obsidian vault) where it is: its notes are imported into a new space named
   // after the folder, then the folder becomes that space's mirror folder. A dialog shows first
   // how the files would change; {{name}} = the folder's name, {{current}}/{{total}} = files
@@ -1032,7 +1032,7 @@ export const common: Record<string, string> = {
   // Translators: Settings › App health, "Integrity check" card (checks that the data the app
   // derives from the notes still matches them): title, description, Run button and its label while
   // running, screen-reader name of the result area, and an error toast.
-  // #4886 — the reconciliation oracle, in Settings › App health (#5360). It
+  // The reconciliation oracle, in Settings › App health. It
   // rebuilds every derived table (page counts, links, tags, the agenda) from
   // your notes and reports the rows that disagree. The sweep reads the whole
   // vault, so it only ever runs when the user presses Run.
@@ -1076,7 +1076,7 @@ export const common: Record<string, string> = {
   // Translators: parts of the integrity check summary line, joined with a space.
   // {{count}} = rows (blocks checked, in the last part); {{table}} = a lowercase table name from
   // integrity.tableInline.*; {{tables}} = a number of tables; {{date}} = a date written 2026-06-17.
-  // #6488 — the report in plain words. A divergence outside `engine.*` is a
+  // The report in plain words. A divergence outside `engine.*` is a
   // cache the app derives from your notes and can rebuild; an `engine.*` one
   // is the database disagreeing with the sync engine, which no rebuild fixes.
   'integrity.summaryRebuildableOneTable_one':
@@ -1320,13 +1320,13 @@ export const common: Record<string, string> = {
 
   // Translators: phone search sheet: long-pressing a tab makes it the default. Screen-reader hint,
   // toasts ({{scope}} = "This page" or "All pages"), and the pin icon's screen-reader label.
-  // #135 — long-press a scope to pin it as the default; aria hint + toasts.
+  // Long-press a scope to pin it as the default; aria hint + toasts.
   'searchSheet.scopePinHint': 'Long-press a scope to pin it as your default',
   'searchSheet.scopePinnedBadge': 'Pinned default',
 
   // Translators: phone search sheet, list of recent search terms: heading, a Clear button that
   // empties the list (verb), and each row's screen-reader label ({{term}} = the search text).
-  // #131 — recent searches empty-state list.
+  // Recent searches empty-state list.
   'searchSheet.recentSearchesTitle': 'Recent searches',
   'searchSheet.recentSearchesClear': 'Clear',
   'searchSheet.recentSearchRunLabel': 'Search again for “{{term}}”',
@@ -1334,7 +1334,7 @@ export const common: Record<string, string> = {
   // Translators: drag-and-drop messages spoken by the screen reader while reordering blocks,
   // bookmarks, tabs or board cards; {{block}} = the dragged item's text, {{target}} = the item
   // under it. "block" replaces that text when a block is empty (inserted mid-sentence: lowercase).
-  // #2943 — dnd-kit screen-reader announcements for block drag-and-drop.
+  // Dnd-kit screen-reader announcements for block drag-and-drop.
   // `DndContext`'s `accessibility` prop wires these in place of dnd-kit's
   // default announcements, which read the raw block ULID. `{{block}}` /
   // `{{target}}` resolve to the dragged/over block's trimmed content, or

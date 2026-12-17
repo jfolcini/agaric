@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- Block CRUD, listing, move/restore/purge.
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
+ * Split out of the former monolithic `handlers.ts`. Every handler
  * body below is UNCHANGED from the original -- only relocated. Shared
  * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
  * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
@@ -86,7 +86,7 @@ import {
 } from '@/lib/tauri-mock/space-move'
 import { MAX_BLOCK_DEPTH } from '@/lib/tree-utils'
 
-// #3091 — depth at which the backend refuses to purge a subtree. The recursive
+// Depth at which the backend refuses to purge a subtree. The recursive
 // purge CTE (`descendants_cte_purge!()`) caps at `depth < 100`, and
 // `cascade_depth_saturated` flags `MAX(depth) >= 99` as the (conservative)
 // saturation boundary — a subtree whose deepest descendant sits at depth ≥ 99
@@ -97,7 +97,7 @@ import { MAX_BLOCK_DEPTH } from '@/lib/tree-utils'
 const PURGE_DEPTH_SATURATION = 99
 
 /**
- * #3091 — physically erase a resolved purge cohort (a set of block ids) plus
+ * Physically erase a resolved purge cohort (a set of block ids) plus
  * EVERY satellite row the backend removes for that subtree. Mirrors the union of
  * the backend's explicit cascade list (`agaric-engine`
  * `purge_block_sql_cascade`) and FK `ON DELETE CASCADE`s
@@ -107,16 +107,14 @@ const PURGE_DEPTH_SATURATION = 99
  *   - `block_tags`: `block_id IN cohort OR tag_id IN cohort` — a purged block
  *     USED AS a tag on a surviving block leaves a dangling ref that FK-cascades.
  *   - `block_tag_refs`: `source_id IN cohort OR tag_id IN cohort` — both FK
- *     columns CASCADE; the mock previously left this table entirely untouched.
+ *     columns CASCADE.
  *   - `attachments` + their raw bytes — `attachments` is keyed by
- *     attachment_id, so the old `attachments.delete(blockId)` was a silent
- *     no-op that leaked every row and its bytes; delete rows whose `block_id`
+ *     attachment_id, so `attachments.delete(blockId)` would be a silent
+ *     no-op that leaks every row and its bytes; delete rows whose `block_id`
  *     is in the cohort instead.
  *   - `page_aliases` (page_id side).
  *   - `block_drafts` (block_id side, migration 0038; the backend pins it in
- *     `hard_delete_block_cascades_to_block_drafts`). Invisible until #5057
- *     gave the mock a real drafts store — before that `list_drafts` was
- *     hardcoded to `[]`, so a leaked row had nothing to leak into.
+ *     `hard_delete_block_cascades_to_block_drafts`).
  */
 /**
  * Every block a purge physically destroys, seeded from one or more roots, plus
@@ -153,7 +151,7 @@ function collectPurgeCohort(rootIds: readonly string[]): {
 /**
  * A `purge_block` payload, as `purge_op_payload` builds it before the rows go:
  * the root, its space, the blocks purged with it in id order, and the page the
- * root sat on. History places the purged blocks' ops by it (#7343, #7394). A
+ * root sat on. History places the purged blocks' ops by it. A
  * field with nothing to say is omitted, as the backend omits it: a purged page
  * sat on no page but itself.
  */
@@ -182,7 +180,7 @@ function purgeCohortAndSatellites(cohort: Iterable<string>): void {
     keptLinkKinds.delete(id)
     pageAliases.delete(id)
     blockDrafts.delete(id)
-    // #5841 — a purged space's property definitions go with it.
+    // A purged space's property definitions go with it.
     propertyDefs.delete(id)
   }
   // tag_id side: a purged block used AS a tag on a SURVIVING block leaves a
@@ -204,7 +202,7 @@ function purgeCohortAndSatellites(cohort: Iterable<string>): void {
 }
 
 // ---------------------------------------------------------------------------
-// #3870 — `list_blocks` pagination (a keyset PER DISPATCH BRANCH)
+// `list_blocks` pagination (a keyset PER DISPATCH BRANCH)
 // ---------------------------------------------------------------------------
 //
 // `list_blocks_inner` (`commands/blocks/queries.rs`) is an if/else CHAIN, not a
@@ -238,7 +236,7 @@ function purgeCohortAndSatellites(cohort: Iterable<string>): void {
  * its OWN opaque cursor), only against other mock positions, and no mock
  * position comes near it.
  *
- * Still true after #3893 made the cursor SHAPE cross-stack-comparable: the
+ * Still true with the cursor SHAPE cross-stack-comparable: the
  * shape records which slots a cursor populates, never the values in them. A
  * sentinel-valued `position` slot is present on both stacks; that the two
  * sentinels are different integers is exactly the kind of incomparable value a
@@ -276,7 +274,7 @@ export type SortKey = readonly (string | number | null)[]
 
 /** Lexicographic compare of two {@link SortKey}s, component by component. Each
  *  position holds the same column on both sides, so the types line up. Strings
- *  compare as SQLite's `BINARY` collation does, by UTF-8 bytes (#5098): the
+ *  compare as SQLite's `BINARY` collation does, by UTF-8 bytes: the
  *  backend's `cmp_group` is a Rust `str` compare, and JS `<` ranks an astral
  *  title BEFORE a `U+E000`-`U+FFFF` one where the bytes rank it after. */
 function compareSortKeys(x: SortKey, y: SortKey): number {
@@ -330,7 +328,8 @@ export function idKey(row: Record<string, unknown>): SortKey {
 /**
  * Validate a `list_blocks` limit exactly as `list_blocks_inner` does: absent
  * falls to {@link DEFAULT_PAGE_SIZE}, anything outside `[1, 100]` is a loud
- * `Validation` error rather than a silent clamp (the whole point of the strict bound is that an over-large ask FAILS instead of
+ * `Validation` error rather than a silent clamp (the whole point of the strict
+ * bound is that an over-large ask FAILS instead of
  * being truncated with no signal, so a mock that accepted it would train callers
  * on a contract the backend rejects).
  */
@@ -363,7 +362,7 @@ function listBlocksLimit(raw: unknown): number {
  * them at once: `Cursor::for_history_full` puts `created_at` in `deleted_at`,
  * `seq` in `seq` and `device_id` in `id` — the "composite overload" the
  * `Cursor` doc block names, and the reason the struct has never grown a field
- * per query. `list_block_history` shares that keyset since #4964.
+ * per query. `list_block_history` shares that keyset.
  */
 type CursorSlot = 'position' | 'deleted_at' | 'seq'
 
@@ -374,20 +373,19 @@ const BLOCKS_CURSOR_VERSION = 1
  * The mock's page cursor: the {@link SortKey} of the last row on the page it
  * was minted for, written in the backend's own `Cursor` shape.
  *
- * ## Why not a mock-local blob (#3893)
+ * ## Why not a mock-local blob
  *
- * This used to be `btoa(JSON.stringify({ key, version }))` — a positional
- * `key` tuple, in the STANDARD base64 alphabet — justified on the grounds that
- * neither stack ever decodes the other's cursor, so only the PAGE the cursor
- * lands on has to match. That reasoning is what made the divergence invisible
- * rather than what made it acceptable: the conformance harness could not
- * compare any cursor property cross-stack at all, so "the pages match" was the
- * only claim anything checked, and the shape was free to drift.
+ * A mock-local blob (say `btoa(JSON.stringify({ key, version }))`) would be
+ * justified only on the grounds that neither stack ever decodes the other's
+ * cursor, so only the PAGE the cursor lands on has to match. That reasoning
+ * makes divergence invisible rather than acceptable: the conformance harness
+ * could not compare any cursor property cross-stack, so the shape would be free
+ * to drift.
  *
- * It is now the backend's shape: `URL_SAFE_NO_PAD` base64 of
+ * It is the backend's shape: `URL_SAFE_NO_PAD` base64 of
  * `{ id, ...<slots>, version }`, matching `Cursor::encode`. Same reasoning
- * that made `run_advanced_query`'s cursor byte-faithful to `QueryCursor` in
- * #3888 — and the standard alphabet was a live defect on its own terms, since
+ * that makes `run_advanced_query`'s cursor byte-faithful to `QueryCursor` —
+ * and the standard alphabet would be a defect on its own terms, since
  * a `+` or `/` in a cursor is not URL-safe where the backend guarantees it is.
  *
  * The branch's keyset is still what keeps the cursor honest: an `ORDER BY id`
@@ -420,13 +418,13 @@ function slotSentinel(slot: CursorSlot): number | null {
  * Decode a cursor minted by {@link encodeBlocksCursor} back into the branch's
  * {@link SortKey}; a malformed one is a `Validation` error, as `Cursor::decode`
  * is on the backend. The base64 itself is held to the backend's alphabet: see
- * {@link isBase64UrlNoPad} (#3942 review note 5) for why a standard-alphabet
+ * {@link isBase64UrlNoPad} for why a standard-alphabet
  * or padded token — which `atob` would tolerate — is rejected here too,
  * rather than accepted where `URL_SAFE_NO_PAD.decode` refuses it.
  *
  * A cursor minted on one keyset and replayed on another is NOT rejected — it
  * is reinterpreted, exactly as `Cursor::decode` reinterprets it. `Cursor` has
- * no `deny_unknown_fields` (#3942 review note 4), so a payload naming a slot
+ * no `deny_unknown_fields`, so a payload naming a slot
  * this branch never reads is accepted and the extra slot is ignored (a slot
  * absent from `slots` below). And a payload MISSING a slot this branch reads is
  * also accepted, not refused: `position_keyset_binds`
@@ -436,8 +434,8 @@ function slotSentinel(slot: CursorSlot): number | null {
  * all `unwrap_or` a missing slot to a SENTINEL rather than reject the cursor, so
  * the query pages from that sentinel key instead of refusing the request.
  * Rejecting a missing slot here made the mock STRICTER than production in the
- * opposite direction from the one this harness exists to close (#3942 review
- * note 3). The `deleted_at` slot carries a different column on each branch
+ * opposite direction from the one this harness exists to close. The `deleted_at`
+ * slot carries a different column on each branch
  * that reads it, so one sentinel can only match one of them, and it matches
  * the grouped-backlink reader — the only branch either stack MINTS a cursor
  * without the slot from, where `Cursor::for_group(_, None)` means a titleless
@@ -604,7 +602,7 @@ function duplicateSubtree(rootId: string): Record<string, unknown>[] {
  * Create a copy of `src` under `parentId` at the 0-based live `slot`, then
  * write its carried properties: `listStyle`, the four columns, then every other
  * key in byte order. A task carries no `listStyle`: the backend copies through
- * a Document buffer, where a task has none (#5691 D3). Each appended op's ref
+ * a Document buffer, where a task has none. Each appended op's ref
  * lands in `opRefs`. The backend's `created_at` / `completed_at` writes are left
  * out: the conformance digest (`RawOp::canonicalize`) and properties query drop
  * both keys.
@@ -658,7 +656,7 @@ function duplicateRow(
     row[column] = src[column]
     record(pushOp('set_property', { block_id: id, key: column, from_value: null }))
   }
-  // A task's line writes its Tasks signifiers before its `key::` lines (#6277 D3).
+  // A task's line writes its Tasks signifiers before its `key::` lines.
   const todo = src['todo_state']
   const task = taskLineOf(
     src,
@@ -674,7 +672,7 @@ function duplicateRow(
   const customKeys = [...srcProps.keys()]
     // The reserved keys the backend's buffer render leaves out: they
     // describe the original (its space, timestamps, one occurrence of its
-    // recurrence, template). The rule itself is copied (#5160 P4).
+    // recurrence, template). The rule itself is copied.
     .filter((key) => key !== LIST_STYLE_KEY && !INLINE_PROPERTY_RESERVED_KEYS.has(key))
     .filter((key) => !task.keys.has(key))
     .toSorted(compareUtf8Bytes)
@@ -689,14 +687,14 @@ function duplicateRow(
 interface PlannedPaste {
   content: string
   depth: number
-  /** The list style a pasted item's marker gives (#6190): `-` and `*` a bullet, `N.` numbered. */
+  /** The list style a pasted item's marker gives: `-` and `*` a bullet, `N.` numbered. */
   listStyle?: 'bullet' | 'ordered'
   /** Read from a checkbox after the marker (`- [ ] `), the block's `todo_state` (#5160 D6). */
   todoState?: TodoState
 }
 
 /**
- * Clipboard text as `import::read_pasted_text` reads it (#6190), in the
+ * Clipboard text as `import::read_pasted_text` reads it, in the
  * Document dialect, as the blocks the mock plans, and the reader's warnings.
  * The backend stores a block's `key:: value` lines as properties, through
  * their definitions; the mock models none of that and keeps them as text
@@ -835,8 +833,8 @@ function pasteRow(
 }
 
 /**
- * #5281 — refuse naming `tagId` `name` when another live tag of its space holds
- * that name under `nameKey` (#6278). Mock twin of `reject_duplicate_tag_name`
+ * Refuse naming `tagId` `name` when another live tag of its space holds
+ * that name under `nameKey`. Mock twin of `reject_duplicate_tag_name`
  * (`src-tauri/src/commands/blocks/crud.rs`).
  */
 function rejectDuplicateTagName(tagId: string, name: string): void {
@@ -856,7 +854,7 @@ function rejectDuplicateTagName(tagId: string, name: string): void {
 }
 
 /**
- * #6278 I4 — refuse a new tag name holding whitespace. Mock twin of
+ * Refuse a new tag name holding whitespace. Mock twin of
  * `reject_spaced_tag_name` (`src-tauri/src/commands/blocks/crud.rs`).
  */
 function rejectSpacedTagName(name: string): void {
@@ -869,7 +867,7 @@ function rejectSpacedTagName(name: string): void {
 }
 
 /**
- * #6755 — what renaming the page or tag `block` from `from` to `toText` takes
+ * What renaming the page or tag `block` from `from` to `toText` takes
  * along. Mock twin of `tag_path_rename` (`src-tauri/src/commands/tag_pages.rs`):
  * a tag and its page are renamed together, so this answers the other one and
  * the name it moves to. A page is refused a title under `Tag/` unless it is a
@@ -943,8 +941,8 @@ function writeEdit(b: Record<string, unknown>, toText: string): MockOpLogEntry {
 }
 
 /**
- * #4723 — refuse titling `page` `title` when another live page of its space
- * holds that name, as its title or an alias (#6278). Mock twin of
+ * Refuse titling `page` `title` when another live page of its space
+ * holds that name, as its title or an alias. Mock twin of
  * `reject_duplicate_page_title` (`src-tauri/src/commands/blocks/crud.rs`); the
  * page itself is not its own clash.
  */
@@ -967,7 +965,7 @@ function rejectDuplicateName(b: Record<string, unknown>): void {
 }
 
 /**
- * #5281/#6051 — run `restore`, then refuse it, undoing every row it revived,
+ * Run `restore`, then refuse it, undoing every row it revived,
  * when it brought a page or tag back under a name another live page or tag of
  * its space holds. Mock twin of `reject_taken_names`, which runs after the
  * backend's writes inside the transaction its refusal rolls back.
@@ -1077,7 +1075,7 @@ function writeBatchTypedProperties(
 }
 
 /**
- * #6544 — the live saved views of the space `spaceId` (none when it is no
+ * The live saved views of the space `spaceId` (none when it is no
  * space), in id order: a delete of the space takes them with it
  * (`saved_views_of_space_in_tx`).
  */
@@ -1096,7 +1094,7 @@ function savedViewsOfSpace(spaceId: string): string[] {
 }
 
 /**
- * `validate_parent_in_tx`: the parent is a live block. #4725 — the tag view is
+ * `validate_parent_in_tx`: the parent is a live block. The tag view is
  * read-only; `create_block_in_tx` rejects a tag parent. Then
  * `validate_content_refs_in_space`, against the parent's space: a page
  * resolves its space through itself, so it is skipped, as there.
@@ -1125,13 +1123,13 @@ function assertCreateParent(
  * The row a `create_block` of a tag or page resolves to instead of creating
  * one, or `undefined` to create.
  *
- * #5236 — a live tag already named `content` in the space is the answer: its
+ * A live tag already named `content` in the space is the answer: its
  * own row back, nothing created, no op appended. The match is the name key
- * (`create_tag_in_space_inner`, #6278), smallest id first, so a case variant or
+ * (`create_tag_in_space_inner`), smallest id first, so a case variant or
  * a padded spelling resolves too. A new tag name with a space is refused.
  *
  * A page goes through `create_page_in_space_inner`, which resolves a title
- * already held in the space (`nameKey`, #4723, #6278) to that page's own row,
+ * already held in the space (`nameKey`, #4723) to that page's own row,
  * creating nothing and appending no op, and refuses another page's alias
  * (`createPageInSpace`).
  */
@@ -1159,7 +1157,7 @@ function existingNamedBlock(
   if (blockType === 'page' && typeof content === 'string') {
     const holder = pageNameHolder(content, spaceId)
     if (holder?.by === 'alias') throw pageNameRefusal(holder, content)
-    // #6755 — a new page under `Tag/` is its tag's to make (`create_tag_page`).
+    // A new page under `Tag/` is its tag's to make (`create_tag_page`).
     if (holder === null && tagOfPageTitle(content) !== null) throw reservedTagPageTitle(content)
     return holder ? blocks.get(holder.id) : undefined
   }
@@ -1167,7 +1165,7 @@ function existingNamedBlock(
 }
 
 /**
- * #763 — a block's `page_id` is the ROOT page of the parent chain, not the
+ * A block's `page_id` is the ROOT page of the parent chain, not the
  * immediate parent: a page is its own, a page parent's child takes the parent,
  * and a content parent's child takes the parent's own `page_id`.
  */
@@ -1200,7 +1198,7 @@ function validateMove(blockId: string, newParentId: string | null): void {
   if (!parent || parent['deleted_at'] != null) {
     throw notFoundRejection(`parent block '${newParentId}'`)
   }
-  // #4725 — the tag view is read-only.
+  // The tag view is read-only.
   if (parent['block_type'] === 'tag') {
     throw validationRejection(
       `cannot move a block under tag '${newParentId}': the tag view is read-only`,
@@ -1229,7 +1227,7 @@ function validateMove(blockId: string, newParentId: string | null): void {
 }
 
 export const blocksHandlers = {
-  // #3870 — mirrors `list_blocks_inner`'s DISPATCH CHAIN, not a conjunction of
+  // Mirrors `list_blocks_inner`'s DISPATCH CHAIN, not a conjunction of
   // filters: exactly one branch runs, and each brings its own `ORDER BY` and
   // therefore its own keyset (see the header block above). Branch precedence is
   // the backend's `if / else if` order.
@@ -1239,11 +1237,11 @@ export const blocksHandlers = {
   // block_type, tag_id, agenda_date, agenda_date_start+end may be set`). The
   // mock still answers such a request, from the highest-precedence branch — so
   // it is permissive where the backend is strict, and a caller that sends two
-  // filters gets rows here and an error in production. Filed as #3878; the
-  // fix is a `filter_count > 1` guard ahead of the chain.
+  // filters gets rows here and an error in production (#3878); the fix is a
+  // `filter_count > 1` guard ahead of the chain.
   list_blocks: (args) => {
     const a = args as Record<string, unknown>
-    // #2277 item 7 — every list_blocks query param now nests under the
+    // Every list_blocks query param now nests under the
     // single `request` DTO (the agenda knobs flatten in as `date` /
     // `dateRange` / `source`); `scope` stays a separate top-level arg.
     const req = (a['request'] as Record<string, unknown>) ?? a
@@ -1253,7 +1251,7 @@ export const blocksHandlers = {
     const active = [...blocks.values()].filter((b) => !(b['deleted_at'] as string | null))
     const source = (req['source'] as string | null) ?? null
 
-    // #5074 — `exclude_todo_states` is a predicate on `pagination::list_agenda`
+    // `exclude_todo_states` is a predicate on `pagination::list_agenda`
     // ALONE; `list_blocks_inner` rejects it on every other branch rather than
     // dropping it, because a filter the caller believes is applied but is not
     // answers the wrong SET. Checked AHEAD of the dispatch chain, where the
@@ -1333,7 +1331,7 @@ export const blocksHandlers = {
       // SAME predicates as the row fetch, independent of the page.
       //
       // `list_by_type` and `count_blocks_by_type` leave a saved view out of
-      // both the rows and the count (#6544).
+      // both the rows and the count.
       const items = active.filter(
         (b) => b['block_type'] === blockType && ownerSpaceOf(b) === spaceId && !isSavedViewPage(b),
       )
@@ -1362,7 +1360,7 @@ export const blocksHandlers = {
   // a tombstone is a root when it has no parent or its parent was deleted in a
   // DIFFERENT cohort (`NOT EXISTS (parent p WHERE p.deleted_at = b.deleted_at)`),
   // so a cascade lists once, under its root, while a child deleted on its own
-  // before its parent keeps its own row (#3818). Ordered `deleted_at DESC, id
+  // before its parent keeps its own row. Ordered `deleted_at DESC, id
   // ASC` on a `{deleted_at, id}` keyset.
   list_trash: (args) => {
     const a = (args ?? {}) as Record<string, unknown>
@@ -1390,7 +1388,7 @@ export const blocksHandlers = {
   create_block: (args) => {
     const a = args as Record<string, unknown>
     const blockType = a['blockType'] as string
-    // #2849 PR2 — honor a client-supplied ULID verbatim, else mint one. A
+    // Honor a client-supplied ULID verbatim, else mint one. A
     // colliding id is refused below, as `resolve_block_id_in_tx` refuses it.
     const clientId = a['blockId'] as string | null | undefined
     const id = clientId ?? fakeId()
@@ -1430,7 +1428,7 @@ export const blocksHandlers = {
       content: (a['content'] as string) ?? null,
       parent_id: parentId,
       page_id: createPageId,
-      // #400: position is the dense 1-based rank assigned by the renumber pass.
+      // Position is the dense 1-based rank assigned by the renumber pass.
       position: 0,
       deleted_at: null,
       todo_state: null,
@@ -1448,7 +1446,7 @@ export const blocksHandlers = {
     const rootRank = scopedRoot ? spaceRootGroup(spaceId).length + 1 : null
     blocks.set(id, row)
     if (rootRank === null) {
-      // #400: `index` is a 0-based sibling slot; null appends (#5155: at the
+      // `index` is a 0-based sibling slot; null appends (at the
       // parent's live-child count). Insert at the slot and renumber the sibling
       // group to dense 1-based positions.
       const rawIndex = a['index'] as number | null | undefined
@@ -1470,7 +1468,7 @@ export const blocksHandlers = {
     if (blockType === 'page' || blockType === 'tag') {
       pushOp('set_property', { block_id: id, key: 'space', from_value: null })
     }
-    // #2468 — `WithOps<BlockRow>`: echo the appended op's ref so FE tests
+    // `WithOps<BlockRow>`: echo the appended op's ref so FE tests
     // exercise undo-ref capture. Spread copy: the stored block row must not
     // grow an `op_refs` field (list_blocks & co. return the stored rows).
     return { ...row, op_refs: [{ device_id: op.device_id, seq: op.seq }] }
@@ -1483,7 +1481,7 @@ export const blocksHandlers = {
   // transaction; the mock has no rollback, so every refusal it models is
   // checked before the first write. Returns the created BlockRows in
   // INPUT ORDER so callers can map template-line index → block id, plus
-  // one op ref per appended op in append order (#5140).
+  // one op ref per appended op in append order.
   create_blocks_batch: (args) => {
     const a = args as Record<string, unknown>
     const specs = (a['specs'] as Array<Record<string, unknown>>) ?? []
@@ -1512,7 +1510,7 @@ export const blocksHandlers = {
       const parentId = batchParentId(spec, out)
       const specPosition = spec['position'] as number | undefined
       const blockType = spec['blockType'] as string
-      // #763 — root-page `page_id` resolution (see `create_block` above): use
+      // Root-page `page_id` resolution (see `create_block` above): use
       // the parent's own `page_id`, not the immediate parent id.
       const batchParent = parentId != null ? blocks.get(parentId) : null
       const batchPageId =
@@ -1529,7 +1527,7 @@ export const blocksHandlers = {
         content: (spec['content'] as string) ?? null,
         parent_id: parentId,
         page_id: batchPageId,
-        // #5057 — assigned by the renumber pass below, exactly as the
+        // Assigned by the renumber pass below, exactly as the
         // single-block `create_block` does.
         position: 0,
         deleted_at: null,
@@ -1540,12 +1538,12 @@ export const blocksHandlers = {
       }
       blocks.set(id, row)
       indexLinks(row, new Map())
-      // #400 / #5057 — a spec's `position` is the 1-BASED wire rank, so it
+      // A spec's `position` is the 1-BASED wire rank, so it
       // converts to the 0-based slot this helper takes; absent, the spec
-      // appends. The batch used to assign `siblings.length` directly and never
-      // renumber, which is the 0-based slot read as if it were the rank: every
-      // appended block landed one short of the backend's position, and the
-      // sibling group was left un-renumbered for the next writer to inherit.
+      // appends. Assigning `siblings.length` directly without renumbering would
+      // read the 0-based slot as if it were the rank: every appended block would
+      // land one short of the backend's position, and the sibling group would be
+      // left un-renumbered for the next writer to inherit.
       insertAtSlotAndRenumber(
         parentId,
         id,
@@ -1565,7 +1563,7 @@ export const blocksHandlers = {
       // the properties map).
       const props = (spec['properties'] as Record<string, string> | undefined) ?? {}
       for (const [key, value] of Object.entries(props)) {
-        // #3091 — reserved keys landing on the block row are still subject to
+        // Reserved keys landing on the block row are still subject to
         // the backend's reserved-value validation (todo_state/priority
         // membership, non-empty dates); mirror it here so a bad create-time
         // property fails rather than writing a raw value to the column.
@@ -1639,17 +1637,17 @@ export const blocksHandlers = {
     return { blocks: out, op_refs: opRefs }
   },
 
-  // Paste clipboard text (an HTML paste's too, written as Document text, #6277 E5)
+  // Paste clipboard text (an HTML paste's too, written as Document text)
   // right after the anchor: the k-th top-level block at the anchor's slot + 1 + k, deeper ones
   // under the block the outline nests them in. Returns the created rows in document order. With a
-  // `splice` (#5160 D4) the anchor becomes the first block (`before` + its content, one
+  // `splice` the anchor becomes the first block (`before` + its content, one
   // `edit_block`), the first block's children follow the anchor's own, `after` ends the last block
   // or follows a code block as its own (`joinSplice`), and the anchor is returned first.
-  // `[[Title]]` / `#tag` names resolve in the anchor's space through `resolveInboundNames` (#5160
-  // N4), the created pages and tags reported ahead of the content rows as the backend does; with no
-  // space every name stays text. Text reads as the backend reads it (`plannedFromText`, #6190): a
+  // `[[Title]]` / `#tag` names resolve in the anchor's space through `resolveInboundNames`,
+  // the created pages and tags reported ahead of the content rows as the backend does; with no
+  // space every name stays text. Text reads as the backend reads it (`plannedFromText`): a
   // list marker is the row's `listStyle` (`-` and `*` a bullet, `N.` numbered, `+` none), and a
-  // checkbox after it its `todo_state` (#5160 D6); after text the first block's marker and checkbox
+  // checkbox after it its `todo_state`; after text the first block's marker and checkbox
   // are written back as text, as the backend's `pasted_as_text` does. The backend also reads
   // property lines (keeping a value a definition refuses as text, named in the reply's `warnings`),
   // stamps a task, and refuses an over-deep or oversized paste; the mock models none of that, so
@@ -1743,7 +1741,7 @@ export const blocksHandlers = {
       a['baseText'] as string | null | undefined,
       a['toText'] as string,
     )
-    // #6755 — `tag_path_rename`, then the block's own write, then its partner's.
+    // `tag_path_rename`, then the block's own write, then its partner's.
     const partner = tagPathRename(b, oldContent ?? '', toText)
     const op = writeEdit(b, toText)
     const opRefs = [{ device_id: op.device_id, seq: op.seq }]
@@ -1756,11 +1754,11 @@ export const blocksHandlers = {
       }
       opRefs.push({ device_id: partnerOp.device_id, seq: partnerOp.seq })
     }
-    // #2468 — `WithOps<BlockRow>` (spread copy — see create_block).
+    // `WithOps<BlockRow>` (spread copy — see create_block).
     return { ...b, op_refs: opRefs }
   }),
 
-  // #1775 — single-op soft-delete cascade, mirroring the backend's
+  // Single-op soft-delete cascade, mirroring the backend's
   // `project_delete_block_to_sql` / `descendants_cte_active`. Tombstone the
   // target AND its whole ACTIVE descendant subtree, stamping the SAME
   // `deleted_at` cohort marker on every block actually tombstoned. The
@@ -1775,7 +1773,7 @@ export const blocksHandlers = {
   // `snapshot_delete_block_response` fixture proves: a lone block delete
   // returns `descendants_affected: 1`.)
   //
-  // #3331 — the walk itself now lives in `@/lib/tauri-mock/cohort` so the
+  // The walk itself now lives in `@/lib/tauri-mock/cohort` so the
   // undo/revert paths reverse a delete through the SAME cohort definition
   // instead of clearing the target row alone.
   delete_block: (args) => {
@@ -1787,7 +1785,7 @@ export const blocksHandlers = {
     if (target['deleted_at'] != null) {
       throw invalidOperationRejection(`block '${blockId}' is already deleted`)
     }
-    // #6544 — a space's saved views go first, each its own delete.
+    // A space's saved views go first, each its own delete.
     const swept = savedViewsOfSpace(blockId).map((viewId) => {
       const viewCohort = deleteCohort(blocks, viewId, nextCohortMarker())
       return { cohort: viewCohort, op: pushOp('delete_block', { block_id: viewId }) }
@@ -1796,7 +1794,7 @@ export const blocksHandlers = {
     // The response lists the seed's own cohort, then each swept view's.
     const cohort = [...deleteCohort(blocks, blockId, now), ...swept.flatMap((view) => view.cohort)]
     const op = pushOp('delete_block', { block_id: blockId })
-    // #4523 — the PAGE members of the cohort the walk just tombstoned. The
+    // The PAGE members of the cohort the walk just tombstoned. The
     // walk does NOT stop at a nested page, exactly as the backend cascade does
     // not (`collect_subtree_ids_unbounded` filters on `deleted_at` and depth,
     // never on `block_type`), so a deleted page's nested pages are in here
@@ -1804,7 +1802,7 @@ export const blocksHandlers = {
     // `[[` picker's stale-cache bug pass in the mock backend — the same trap
     // the batch handler's list closes below.
     const affectedPageIds = cohort.filter((id) => blocks.get(id)?.['block_type'] === 'page')
-    // #2468 — `WithOps<DeleteResponse>`.
+    // `WithOps<DeleteResponse>`.
     return {
       block_id: blockId,
       deleted_at: now,
@@ -1841,7 +1839,7 @@ export const blocksHandlers = {
     // BFS from every root, soft-delete every reachable descendant whose
     // `deleted_at` is currently NULL.
     //
-    // #4480 — the walk does NOT stop at a nested page, exactly as the backend
+    // The walk does NOT stop at a nested page, exactly as the backend
     // cascade does not (`collect_subtree_ids_unbounded` filters on
     // `deleted_at` and depth, never on `block_type`). The PAGE members of the
     // cohort are collected as they are tombstoned so the reply can carry
@@ -1873,7 +1871,7 @@ export const blocksHandlers = {
       const { device_id, seq } = pushOp('delete_block', { block_id: root })
       return { device_id, seq }
     })
-    // #4480 — `WithOps<BatchDeleteResponse>`, not a bare count.
+    // `WithOps<BatchDeleteResponse>`, not a bare count.
     return {
       deleted_count: count,
       affected_page_ids: affectedPageIds,
@@ -1882,7 +1880,7 @@ export const blocksHandlers = {
     }
   },
 
-  // #1775 — single-op cohort restore, mirroring the backend's
+  // Single-op cohort restore, mirroring the backend's
   // `project_restore_block_to_sql` / `descendants_cte_cohort`. Restore the
   // target AND only the descendants that share the target's `deleted_at`
   // cohort marker (`deleted_at_ref`), reached via a CONTIGUOUS same-cohort
@@ -1892,7 +1890,7 @@ export const blocksHandlers = {
   // nested subtree) — leaving that descendant deleted, exactly like the SQL
   // cohort CTE. `restored_count` is the number of blocks actually restored.
   //
-  // #3331 — the walk itself now lives in `@/lib/tauri-mock/cohort`, shared with
+  // The walk itself now lives in `@/lib/tauri-mock/cohort`, shared with
   // the undo/revert reversal of a `delete_block`.
   restore_block: (args) => {
     const a = args as Record<string, unknown>
@@ -1914,7 +1912,7 @@ export const blocksHandlers = {
     }
   },
 
-  // #3079 — physically erase the ENTIRE subtree, mirroring the backend's
+  // Physically erase the ENTIRE subtree, mirroring the backend's
   // `purge_block_inner` → `descendants_cte_purge!()` + `purge_subtree_tables`.
   // The purge CTE has NO `deleted_at` filter, so it sweeps every descendant —
   // active OR tombstoned — and physically deletes each block PLUS its
@@ -1925,7 +1923,7 @@ export const blocksHandlers = {
   purge_block: (args) => {
     const a = args as Record<string, unknown>
     const rootId = a['blockId'] as string
-    // #3091 — soft-delete guard, mirroring `purge_block_inner`
+    // Soft-delete guard, mirroring `purge_block_inner`
     // (`crud.rs`): a missing block is `NotFound`, and a LIVE (not
     // soft-deleted) block is rejected with `InvalidOperation` rather than
     // purged silently. The FE only ever purges from Trash, but the mock must
@@ -1936,7 +1934,7 @@ export const blocksHandlers = {
       throw invalidOperationRejection(`block '${rootId}' must be soft-deleted before purging`)
     }
     const { cohort, maxDepth } = collectPurgeCohort([rootId])
-    // #3091 — depth-cap guard, mirroring the backend purge's `MAX(depth) >= 99`
+    // Depth-cap guard, mirroring the backend purge's `MAX(depth) >= 99`
     // check: refuse a subtree so deep the backend cascade would saturate the
     // depth-100 cap and strand descendants. Same `validation` kind + message
     // text as the backend.
@@ -2002,17 +2000,14 @@ export const blocksHandlers = {
   purge_blocks_by_ids: (args) => {
     const a = args as Record<string, unknown>
     const ids = (a['blockIds'] as string[]) ?? []
-    // #3091 — collect the actually-soft-deleted ids, then run the SAME full
+    // Collect the actually-soft-deleted ids, then run the SAME full
     // satellite cleanup as `purge_block` (uniform across all three purge
-    // handlers — block_tags tag_id side, block_tag_refs, attachment bytes
-    // were all leaked by the old per-id cleanup shape).
+    // handlers — block_tags tag_id side, block_tag_refs, attachment bytes).
     //
-    // #3819 — a LIVE id is rejected with `InvalidOperation` and NOTHING is
+    // A LIVE id is rejected with `InvalidOperation` and NOTHING is
     // purged, mirroring both `purge_blocks_by_ids_inner` and this file's own
-    // `purge_block` handler. The backend used to seed its physical cascade
-    // from the raw input list and hard-delete the live block's whole subtree
-    // with no op; the mock must enforce the refusal or a stray live-id batch
-    // purge passes in tests. Missing ids stay skipped (nothing to destroy).
+    // `purge_block` handler; the mock must enforce the refusal or a stray
+    // live-id batch purge passes in tests. Missing ids stay skipped (nothing to destroy).
     if (ids.length === 0) throw validationRejection('block_ids list cannot be empty')
     const roots: string[] = []
     for (const id of ids) {
@@ -2041,7 +2036,7 @@ export const blocksHandlers = {
   },
 
   /**
-   * #3928 — ACTIVE-only, mirroring the shipped command.
+   * ACTIVE-only, mirroring the shipped command.
    *
    * `#[tauri::command] get_block` delegates to `get_active_block_inner`
    * (`commands/blocks/queries.rs`), whose SQL is
@@ -2051,9 +2046,8 @@ export const blocksHandlers = {
    * purge / undo, snapshot recovery) and is explicitly documented as forbidden
    * to public read surfaces.
    *
-   * This handler served the tombstone until #3928, matching the conformance
-   * harness — which was calling the permissive reader — rather than matching
-   * production.
+   * It must not serve the tombstone, which would match a permissive reader
+   * rather than production.
    */
   get_block: (args) => {
     const a = args as Record<string, unknown>
@@ -2088,7 +2082,7 @@ export const blocksHandlers = {
     validateMove(blockId, newParentId)
     const b = blocks.get(blockId) as Record<string, unknown>
     const oldParentId = (b['parent_id'] as string | null) ?? null
-    // #958 — record `old_position` as the block's 1-based DENSE RANK among its
+    // Record `old_position` as the block's 1-based DENSE RANK among its
     // current siblings, NOT its raw stored `position`. The seed stores some
     // positions 0-based (seed.ts `makeBlock(..., 0|1)`) while every renumber
     // (`insertAtSlotAndRenumber`/`renumberSiblings`) and `new_position` are
@@ -2100,7 +2094,7 @@ export const blocksHandlers = {
     // re-inserted at slot 0 = unchanged. Ranking among live siblings makes
     // `old_position` the true 1-based slot the undo must restore to.
     //
-    // #4669: LIVE-only, and not the tombstone-inclusive group the forward
+    // LIVE-only, and not the tombstone-inclusive group the forward
     // densification uses. `old_position` is consumed by the REVERSE path, which
     // resolves it against `WHERE deleted_at IS NULL` and clamps it to that
     // group's length (`apply_reverse_in_tx`, `src-tauri/src/commands/history.rs`).
@@ -2119,7 +2113,7 @@ export const blocksHandlers = {
         return (x['id'] as string).localeCompare(y['id'] as string)
       })
     const oldPosition = oldSiblings.findIndex((s) => s['id'] === blockId) + 1
-    // #400: `newIndex` is a 0-based insertion slot among the target parent's
+    // `newIndex` is a 0-based insertion slot among the target parent's
     // OTHER children. Set the new parent, place the block at the slot, and
     // renumber BOTH the old and new sibling groups to dense 1-based positions
     // (matches the backend's `LoroTree::mov_to` + dense-rank materialization).
@@ -2137,8 +2131,8 @@ export const blocksHandlers = {
     } else {
       b['page_id'] = null
     }
-    // #957 — refresh the moved subtree's descendants to the new page root
-    // (mirrors the Rust backend's #664 descendant `page_id` refresh).
+    // Refresh the moved subtree's descendants to the new page root
+    // (mirrors the Rust backend's descendant `page_id` refresh).
     refreshDescendantPageIds(blockId)
     insertAtSlotAndRenumber(newParentId, blockId, newIndex)
     // Renumber the old sibling group too (the vacated slot collapses). Skip
@@ -2152,7 +2146,7 @@ export const blocksHandlers = {
       old_parent_id: oldParentId,
       old_position: oldPosition,
     })
-    // #2468 — `WithOps<MoveResponse>`. Its `new_position` is the backend's
+    // `WithOps<MoveResponse>`. Its `new_position` is the backend's
     // provisional rank, `newIndex + 1` (`index_to_provisional_position`), not
     // the dense rank the block lands on.
     return {
@@ -2163,15 +2157,15 @@ export const blocksHandlers = {
     }
   },
 
-  // #2274 — batched multi-select drag reparent/reorder. Contiguous-run semantics
-  // (Refs #914 / Closes #2305): the ordered `blockIds` land as ONE contiguous run
+  // Batched multi-select drag reparent/reorder. Contiguous-run semantics:
+  // the ordered `blockIds` land as ONE contiguous run
   // among `newParentId`'s NON-selected children, at base position `newIndex`
   // (0-based, counted over the non-selected siblings) — a remove-then-splice,
   // matching the Rust backend's engine ground truth. Emits one `move_block` op
   // per block (wire format unchanged) and returns one MoveResponse per moved root
-  // in input order plus one op ref per op (#5140). Throws (rolling the whole
+  // in input order plus one op ref per op. Throws (rolling the whole
   // batch back, mock-side) on an empty list or a missing block. Semantic parity with `move_blocks_batch_inner`
-  // (#2463) — keep this splice in lockstep with the backend loop.
+  // — keep this splice in lockstep with the backend loop.
   move_blocks_batch: (args) => {
     const a = args as Record<string, unknown>
     const blockIds = (a['blockIds'] as string[]) ?? []
@@ -2272,7 +2266,7 @@ export const blocksHandlers = {
   // #81 / bulk move N blocks to a space via the canonical
   // set_property(space) op. Lenient skip of missing / deleted; returns count moved.
   // All-or-nothing, as the backend's one transaction: a refusal after the
-  // writes below (#6099) puts every row and op back.
+  // writes below puts every row and op back.
   move_blocks_to_space: allOrNothing((args) => {
     const a = args as Record<string, unknown>
     const inputIds = (a['blockIds'] as string[]) ?? []
@@ -2288,7 +2282,7 @@ export const blocksHandlers = {
         `space_id '${spaceId}' does not refer to a live space block (is_space = 'true')`,
       )
     }
-    // #5841 S0.6 — the drops land before the `space` ops, as on the backend.
+    // The drops land before the `space` ops, as on the backend.
     dropAcknowledgedLosses(inputIds, spaceId, a['acknowledgedLoss'])
     let count = 0
     // Root arrivals, re-ranked in ONE pass after the loop (`rankArrivals`).
@@ -2297,7 +2291,7 @@ export const blocksHandlers = {
       const b = blocks.get(blockId)
       if (!b || b['deleted_at']) continue
       rejectNonSpaceHolder(b)
-      // The prior membership, so a revert restores THAT space (#5057 review).
+      // The prior membership, so a revert restores THAT space.
       const fromSpace = (b['space_id'] as string | null | undefined) ?? null
       const fromValue =
         fromSpace === null
@@ -2321,7 +2315,7 @@ export const blocksHandlers = {
       })
       count++
     }
-    // #6099 — after the writes, as `reject_taken_names` runs, so two names this
+    // After the writes, as `reject_taken_names` runs, so two names this
     // move brings into the space see each other.
     for (const blockId of inputIds) {
       const b = blocks.get(blockId)
@@ -2331,7 +2325,7 @@ export const blocksHandlers = {
     return count
   }),
 
-  // #5841 S0.6 — what a cross-space move would drop (`space-move.ts`).
+  // What a cross-space move would drop (`space-move.ts`).
   preview_space_move: (args) => {
     const a = args as Record<string, unknown>
     return spaceMoveLosses((a['blockIds'] as string[]) ?? [], a['targetSpaceId'] as string)
@@ -2374,7 +2368,7 @@ export const blocksHandlers = {
   // Mirrors `pagination::trash_descendant_counts`: seeded only from a
   // tombstoned root, following edges that share the root's `deleted_at`, so a
   // count is the root's own cascade COHORT; zero-count roots are omitted. All
-  // three were divergences (#3830, `trash_descendant_cohort_counts`).
+  // three were divergences (`trash_descendant_cohort_counts`).
   trash_descendant_counts: (args) => {
     const a = args as Record<string, unknown>
     const rootIds = (a['rootIds'] as string[]) ?? []
@@ -2450,7 +2444,7 @@ export const blocksHandlers = {
   //
   // Appends a content block to today's daily page in the requested space,
   // creating the day first when it is missing — born with the space's
-  // journal template, as `createPageInSpace` mirrors (#5395) — and returns
+  // journal template, as `createPageInSpace` mirrors — and returns
   // the new BlockRow.
   // ---------------------------------------------------------------------------
 

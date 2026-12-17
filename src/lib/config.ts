@@ -10,10 +10,10 @@
  *   "https://github.com/jfolcini/agaric/releases/..."
  */
 
-/** Where an Android install gets the newest APK; the phone has no updater (#6538). */
+/** Where an Android install gets the newest APK; the phone has no updater. */
 export const RELEASES_URL = 'https://github.com/jfolcini/agaric/releases/latest'
 
-/** The custom CSS help and its versioned token list (#6558). */
+/** The custom CSS help and its versioned token list. */
 export const CUSTOM_CSS_DOCS_URL =
   'https://github.com/jfolcini/agaric/blob/main/docs/features/appearance.md#custom-css'
 

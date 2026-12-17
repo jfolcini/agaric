@@ -1,5 +1,5 @@
 /**
- * Replace across pages from the search view (#6608).
+ * Replace across pages from the search view.
  *
  * The search box's text is the literal text to find, with the case and
  * whole-word toggles. Search only supplies the candidates: the text goes to it
@@ -67,7 +67,7 @@ export function findTextOf(freeText: string): string {
  * The search query whose results hold every block showing `find`, or `null`
  * when there is nothing to find. A phrase cannot hold a quote, so the text
  * goes as the phrases around its quotes; search matches a phrase under three
- * characters by substring (#6752).
+ * characters by substring.
  */
 export function candidateQuery(find: string): string | null {
   const phrases = find.split('"').filter((part) => part.trim() !== '')

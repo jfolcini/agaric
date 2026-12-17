@@ -1,5 +1,5 @@
 /**
- * The mock's stand-in for the backend's change feed (#6545): once a command
+ * The mock's stand-in for the backend's change feed: once a command
  * that can write notes has answered, one `blocks:changed` naming every domain,
  * as the backend sends after a burst of local commits once their background
  * rebuilds have run. Commands answered within one task share one event.

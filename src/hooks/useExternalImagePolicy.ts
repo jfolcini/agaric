@@ -1,6 +1,6 @@
 /**
  * useExternalImagePolicy / useExternalImageAllowlist — localStorage-backed
- * preferences for the external-image load policy + per-host allowlist (#1492).
+ * preferences for the external-image load policy + per-host allowlist.
  *
  * Mirrors `useJournalDateFormat` / `useWeekStart`: a `useSyncExternalStore`
  * snapshot over a single localStorage key plus a non-hook getter

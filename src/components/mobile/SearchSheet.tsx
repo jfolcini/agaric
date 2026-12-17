@@ -65,7 +65,7 @@ export function SearchSheet(): React.ReactElement | null {
   // overlay `CommandPalette` uses for its Dialog wrapper).
   const actionMenuOpenRef = useRef(false)
 
-  // #135 — the currently-pinned default scope (localStorage), used to
+  // The currently-pinned default scope (localStorage), used to
   // badge the matching segment and to toggle on long-press. Tracked in
   // component state so the badge updates immediately after a pin without
   // a remount. Seeded from storage on first render.
@@ -75,7 +75,7 @@ export function SearchSheet(): React.ReactElement | null {
 
   useSearchSheetBridge(open, mode)
 
-  // #135 — long-press a scope segment to pin/unpin it as the default.
+  // Long-press a scope segment to pin/unpin it as the default.
   // Toggling: long-pressing the already-pinned scope clears the pin.
   const pinScope = (scope: SearchSheetMode) => {
     haptic('tick')

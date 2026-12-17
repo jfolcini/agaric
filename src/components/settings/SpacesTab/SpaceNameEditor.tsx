@@ -5,7 +5,7 @@
  * `name` state; commits via `editBlock` on blur or Enter. Escape
  * reverts the draft to the canonical `space.name` and blurs.
  *
- * Draft-resync policy (#1674): this editor re-syncs its draft from the
+ * Draft-resync policy: this editor re-syncs its draft from the
  * canonical `spaceName` prop when that prop changes (e.g. an external
  * rename, or `refreshAvailableSpaces` returning server truth) — UNLESS
  * the input is currently focused, i.e. the user has an in-flight edit.
@@ -58,8 +58,8 @@ export function SpaceNameEditor({
 
   // Re-sync local state when the upstream `spaceName` changes — for
   // instance after the user renames it elsewhere or refreshAvailableSpaces
-  // returns server truth that differs from optimistic state. Guarded
-  // (#1674): skip while the input is focused so a parent refresh that
+  // returns server truth that differs from optimistic state. Guarded:
+  // skip while the input is focused so a parent refresh that
   // lands mid-type does not clobber the unsaved draft.
   useEffect(() => {
     if (isFocusedRef.current) return

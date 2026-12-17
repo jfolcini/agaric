@@ -1,5 +1,5 @@
 /**
- * Backend log transport seam (#761).
+ * Backend log transport seam.
  *
  * Leaf module that decouples `logger.ts` from `tauri.ts`. The logger fires
  * warn/error entries at whatever sink is registered here; `tauri.ts` registers
@@ -11,7 +11,7 @@
  * browser/test contexts where the Tauri IPC bridge is absent) backend logging
  * is silently skipped, exactly matching the prior fire-and-forget fallback.
  *
- * Constraint (#868): there is a lazy-sink seam here — any `logger.warn`/
+ * Constraint: there is a lazy-sink seam here — any `logger.warn`/
  * `logger.error` fired at module-init time *before* `tauri.ts` registers its
  * sink is silently dropped by this default no-op. No such early call exists
  * today; this note is a guard-rail for future code that might log during

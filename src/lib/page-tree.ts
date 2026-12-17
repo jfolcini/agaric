@@ -12,7 +12,7 @@ export interface PageTreeNode {
   fullPath: string // full page name (e.g., "work/project-alpha")
   pageId?: string // only set for leaf pages that exist
   /**
-   * #4709 — unique React key / DOM-id fragment for this node.
+   * Unique React key / DOM-id fragment for this node.
    *
    * `fullPath` used to be the key (`key={child.fullPath}`,
    * `id={`page-row-${node.fullPath}`}`), which is only unique while page
@@ -26,7 +26,7 @@ export interface PageTreeNode {
    */
   nodeKey?: string
   /**
-   * #4709 — set on EVERY node of a duplicate-title group, the first one
+   * Set on EVERY node of a duplicate-title group, the first one
    * included, so the UI can render a disambiguating cue on all of them
    * rather than making the second copy look like the odd one out.
    */
@@ -70,7 +70,7 @@ export function buildPageTree(
         if (node.pageId === undefined) {
           node.pageId = page.id
         } else {
-          // #4709 — title collision. This used to be a bare
+          // Title collision. This used to be a bare
           // `node.pageId = page.id`, i.e. last-writer-wins: the second
           // page with a given title took over the first one's node and
           // the first became unreachable (41 of 286 live pages on the

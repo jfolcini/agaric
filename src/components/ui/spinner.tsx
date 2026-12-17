@@ -5,7 +5,7 @@
  * always applies `animate-spin`. Four sizes map to the four variants
  * found across the codebase (h-3.5, h-4, h-5, h-6).
  *
- * Accessibility (#1753): a bare spinning <svg> carries no semantics, so by
+ * Accessibility: a bare spinning <svg> carries no semantics, so by
  * default the Spinner is `aria-hidden` — appropriate when a caller already
  * provides its own loading text/label (the common case). For a standalone
  * loading indicator, pass `label` to opt into an announced status: the SVG

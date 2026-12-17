@@ -18,10 +18,10 @@
  * `JournalCalendarDropdown`. The previous "all journal pages in the
  * space" shape paid for off-screen results that no caller looked at.
  *
- * #3626: the dedupe is no longer in-flight-ONLY. `JournalCalendarDropdown`
+ * The dedupe is no longer in-flight-ONLY. `JournalCalendarDropdown`
  * is conditionally mounted (`{calendarOpen && <JournalCalendarDropdown …>}`)
  * so that closing it unmounts the subscriber — which is load-bearing for
- * month-state correctness (#3340) and must stay that way. With only an
+ * month-state correctness and must stay that way. With only an
  * in-flight map, every reopen was a fresh IPC round trip and a fresh blank →
  * repaint of the `hasContent` dots. The settled result is now retained per
  * range, merged on local page creation, dropped on page delete/restore, and
@@ -72,7 +72,7 @@ export interface UseCalendarPageDatesResult {
   /** True until the initial fetch settles. */
   loading: boolean
   /**
-   * #5438 — true when `pageMap` is the result of a round trip no earlier
+   * True when `pageMap` is the result of a round trip no earlier
    * subscriber took: this mount's own fetch, or the boot prefetch. A map
    * served from the cache a previous mount filled may predate a journal page
    * created by another route (see {@link PAGE_DATES_TTL_MS}), so a caller
@@ -100,7 +100,7 @@ export function useCalendarPageDates(
   const { t } = useTranslation()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const rangeKey = `${currentSpaceId}|${startDate}|${endDate}`
-  // #5438 — a range the boot prefetch (or an earlier mount) already settled
+  // A range the boot prefetch (or an earlier mount) already settled
   // renders on the first frame instead of behind the loading skeleton.
   const [seed] = useState(() =>
     currentSpaceId == null ? null : settledEntry(makeKey(currentSpaceId, startDate, endDate)),
@@ -172,7 +172,7 @@ export function useCalendarPageDates(
 
   const addPage = useCallback(
     (dateStr: string, pageId: string) => {
-      // #3626 — also merge into the module-level range cache, so a page this
+      // Also merge into the module-level range cache, so a page this
       // app just created is reflected the next time the dropdown opens
       // instead of being masked by a cached pre-creation snapshot.
       if (currentSpaceId != null) mergeIntoCache(currentSpaceId, dateStr, pageId)

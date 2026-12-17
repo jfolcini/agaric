@@ -32,7 +32,7 @@ export interface UsePropertyDefForEditReturn {
    * flight. A lookup that MISSES resolves to `'text'`, not `null`; `null`
    * means "unknown yet", never "no definition".
    *
-   * #3275 — this is what lets `BlockPropertyEditor` route inline chip edits
+   * This is what lets `BlockPropertyEditor` route inline chip edits
    * through `buildPropertyParams` instead of hard-coding `value_text` and
    * nulling every other typed column.
    *
@@ -68,7 +68,7 @@ export function usePropertyDefForEdit(
   const [isRefProp, setIsRefProp] = useState(false)
   const [refPages, setRefPages] = useState<BlockRow[]>([])
   const [refSearch, setRefSearch] = useState('')
-  // #3275 (review finding 1) — the resolved type is stored WITH the key it was
+  // The resolved type is stored WITH the key it was
   // resolved for. Storing a bare `valueType` string let a key switch expose the
   // previous property's type for the whole duration of the new lookup, and a
   // commit landing in that window wrote the value into the wrong typed column.
@@ -100,7 +100,7 @@ export function usePropertyDefForEdit(
     // the response describes).
     const spaceId = currentSpaceId
     if (spaceId === null) {
-      // Definitions are per space (#5841): with no active space nothing is
+      // Definitions are per space: with no active space nothing is
       // declared but the built-ins, which a chip never edits, so the chip is
       // plain text.
       setSelectOptions(null)
@@ -146,7 +146,7 @@ export function usePropertyDefForEdit(
         } else if (def?.value_type === 'ref') {
           setIsRefProp(true)
           setSelectOptions(null)
-          // `listBlocks` lists one space (#2248): the space the definition is in.
+          // `listBlocks` lists one space: the space the definition is in.
           commands
             .listBlocks(
               {

@@ -3,7 +3,7 @@
  *
  * The store is preloaded with every page and tag title in the active space, so
  * the journal's side panels find their breadcrumb titles there and skip the
- * `batchResolve` round each used to send at boot (#5439). Only ids the store
+ * `batchResolve` round at boot. Only ids the store
  * has not resolved in `spaceId` go to the backend, and those rows are written
  * back so the next caller hits.
  */

@@ -61,10 +61,10 @@ export interface GraphCache {
   nodes: GraphNode[]
   edges: GraphEdge[]
   timestamp: number
-  // #1818 / #1530: the combined mutation counter at the time this entry was
+  // The combined mutation counter at the time this entry was
   // fetched. It folds two module-level signals: the block-PROPERTY counter
-  // (#1818, `block:properties-changed`) and the graph-STRUCTURE counter (#1530,
-  // bumped on local block/link/page CRUD via `page-blocks.ts` and on
+  // (`block:properties-changed`) and the graph-STRUCTURE counter
+  // (bumped on local block/link/page CRUD via `page-blocks.ts` and on
   // `sync:complete`). The structure counter is the one that actually tracks the
   // graph's axis (nodes = pages, edges = `[[links]]`): page creation, a text
   // edit that adds/removes a `[[link]]`, and block insert/delete/move all bump
@@ -90,7 +90,7 @@ export interface GraphCache {
  * distinct tag-filter combination the user tries, so without a bound it
  * grows for the whole session (each entry holds full node/edge arrays).
  * A handful of entries covers realistic back-and-forth filter toggling;
- * older combinations are cheap to refetch (#758 item 4).
+ * older combinations are cheap to refetch.
  *
  * @internal exported for tests.
  */
@@ -100,7 +100,7 @@ const graphCacheMap = new Map<string, GraphCache>()
 
 /**
  * Per space, for this session only: a new session lays the graph out from
- * scratch (#5434).
+ * scratch.
  */
 const graphLayoutMap = new Map<string, GraphLayout>()
 
@@ -197,9 +197,9 @@ function GraphShell({ children }: { children: React.ReactNode }): React.ReactEle
 
 export function GraphView(): React.ReactElement {
   const { t } = useTranslation()
-  // #1530: combine TWO module-level mutation signals into one effective
-  // invalidation key. The block-PROPERTY counter (#1818) fires only on property
-  // commands; the graph-STRUCTURE counter (#1530) fires on the mutations that
+  // Combine TWO module-level mutation signals into one effective
+  // invalidation key. The block-PROPERTY counter fires only on property
+  // commands; the graph-STRUCTURE counter fires on the mutations that
   // actually change the page-link graph — local block/link/page CRUD (via
   // `page-blocks.ts`) and applied remote ops (`sync:complete`). Summing them
   // keeps the existing property-driven invalidation as a backstop while adding
@@ -212,7 +212,7 @@ export function GraphView(): React.ReactElement {
   const openInBackgroundTab = useOpenInBackgroundTab()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const svgRef = useRef<SVGSVGElement>(null)
-  // #1530: remember the last combined `invalidationKey` applied to a fetch so a
+  // Remember the last combined `invalidationKey` applied to a fetch so a
   // graph-structure mutation (page/`[[link]]` create, block edit/insert/delete/
   // move) — or a property change — can force a stale-while-revalidate refetch
   // (bypass the fresh-cache early-exit) without changing the cache key, TTL, or
@@ -220,7 +220,7 @@ export function GraphView(): React.ReactElement {
   const lastInvalidationRef = useRef(invalidationKey)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<UiCopy | null>(null)
-  // #3315 item 4 — the error branch rendered an `EmptyState` with no `action`,
+  // The error branch rendered an `EmptyState` with no `action`,
   // and it early-returns ABOVE the branch that mounts GraphFilterBar /
   // LocalGraphControl, so a failed fetch left the user with no on-screen
   // control able to re-trigger it: recovery depended on an unrelated CRUD op or
@@ -233,18 +233,18 @@ export function GraphView(): React.ReactElement {
   const lastRetryRef = useRef(0)
   const [nodes, setNodes] = useState<GraphNode[]>([])
   const [edges, setEdges] = useState<GraphEdge[]>([])
-  // #2298 — true edge count + cap-fired flag from the latest fetch (or the
+  // True edge count + cap-fired flag from the latest fetch (or the
   // cache entry being served); drives the "showing N of M links" notice.
   const [edgesTotal, setEdgesTotal] = useState(0)
   const [edgesTruncated, setEdgesTruncated] = useState(false)
   const [tags, setTags] = useState<Array<{ tag_id: string; name: string }>>([])
-  // What a space with no stored graph filters shows (#5370); `GraphFilterBar`
+  // What a space with no stored graph filters shows; `GraphFilterBar`
   // replaces it with the stored list, even an empty one.
   const [filters, setFilters] = useState<GraphFilter[]>([{ type: 'excludeJournal', value: true }])
 
-  // Local-graph mode (#1429): when active, the graph is filtered to the
+  // Local-graph mode: when active, the graph is filtered to the
   // `localHops`-neighborhood of the page open in the active tab. Mode and depth
-  // persist per space (#5433), so the graph reopens as it was left; before a
+  // persist per space, so the graph reopens as it was left; before a
   // space is known there is nothing to read or keep.
   const [storedLocal] = useState(() =>
     currentSpaceId == null
@@ -256,7 +256,7 @@ export function GraphView(): React.ReactElement {
 
   // The "current page" = the top of the active tab's page stack. `null` when
   // the active tab has no page open (e.g. a view tab), which disables the
-  // focus toggle. Its node carries the graph's one accent (#5429).
+  // focus toggle. Its node carries the graph's one accent.
   const pageStack = useTabsStore(selectPageStack)
   const seedEntry = pageStack.length > 0 ? pageStack.at(-1) : null
   const seedPageId = seedEntry?.pageId ?? null
@@ -313,7 +313,7 @@ export function GraphView(): React.ReactElement {
       .catch((err) => {
         if (cancelled) return
         logger.error('GraphView', 'Failed to load tags', undefined, err)
-        // #2545: don't fail silently. A logger-only catch left the tag-filter
+        // Don't fail silently. A logger-only catch left the tag-filter
         // dropdown empty with zero user feedback (the user concludes they have
         // no tags). Surface it like the main graph fetch does, deduped by id
         // so a remount can't stack duplicate toasts.
@@ -337,7 +337,7 @@ export function GraphView(): React.ReactElement {
 
     const graphCache = getGraphCacheEntry(tagCacheKey)
 
-    // #1530: a graph-structure mutation (e.g. creating a page or a [[link]], or
+    // A graph-structure mutation (e.g. creating a page or a [[link]], or
     // an applied remote sync batch) — or a block-property change — bumps the
     // combined `invalidationKey`. When it changed since the last fetch, force a
     // refetch — but keep serving the cached nodes/edges immediately
@@ -346,7 +346,7 @@ export function GraphView(): React.ReactElement {
     const mutated = invalidationKey !== lastInvalidationRef.current
     lastInvalidationRef.current = invalidationKey
 
-    // #3315 item 4: an explicit Retry must bypass the fresh-cache early-exit
+    // An explicit Retry must bypass the fresh-cache early-exit
     // below, exactly as a mutation does — otherwise the button would be a no-op
     // whenever a stale-but-fresh-enough cache entry exists for this tag key.
     const retried = retryNonce !== lastRetryRef.current
@@ -360,7 +360,7 @@ export function GraphView(): React.ReactElement {
       setEdgesTruncated(graphCache.edgesTruncated)
       setLoading(false)
 
-      // #1818: the cache entry also records the invalidation counter it was
+      // The cache entry also records the invalidation counter it was
       // fetched at. If a mutation fired since then — including while this
       // GraphView was unmounted, which the per-instance `mutated` flag above
       // CANNOT detect because `lastInvalidationRef` re-initializes to the
@@ -387,7 +387,7 @@ export function GraphView(): React.ReactElement {
           nodes: result.nodes,
           edges: result.edges,
           timestamp: Date.now(),
-          // #1818: stamp the entry with the invalidation counter it was fetched
+          // Stamp the entry with the invalidation counter it was fetched
           // at so a later mount can detect a mutation that occurred since (incl.
           // during unmount) and refetch even within the TTL.
           invalidationKey,
@@ -412,13 +412,13 @@ export function GraphView(): React.ReactElement {
     return () => {
       cancelled = true
     }
-    // #1530: the combined `invalidationKey` (property + structure counters) is a
+    // The combined `invalidationKey` (property + structure counters) is a
     // real dependency — the `mutated` check above reads it to bypass the
     // fresh-cache early-exit so graph-structure mutations (and property changes)
     // refetch the graph (stale-while-revalidate).
   }, [t, tagCacheKey, tagFilterIds, currentSpaceId, invalidationKey, retryNonce])
 
-  // #3315 item 4 — re-run the fetch effect from the error EmptyState's action
+  // Re-run the fetch effect from the error EmptyState's action
   // slot. `setLoading(true)` swaps the error screen for the skeleton
   // immediately so the click has visible feedback even on a slow fan-out; the
   // effect clears `error` itself on entry.
@@ -437,7 +437,7 @@ export function GraphView(): React.ReactElement {
   // Tag filter is pass-through here because tag_ids is not populated on nodes
   // — the tag dimension is enforced by the server-side fetch above. A journal
   // page open in a tab still seeds local mode: the default journal filter would
-  // drop the seed, and local mode would fall back to the whole graph (#5370).
+  // drop the seed, and local mode would fall back to the whole graph.
   const filteredNodes = useMemo(() => {
     const kept = applyGraphFilters(nodes, filters)
     const seed = nodes.find((n) => n.id === localSeedId)
@@ -455,7 +455,7 @@ export function GraphView(): React.ReactElement {
     })
   }, [edges, filteredNodes, nodes.length])
 
-  // Local-graph layer (#1429): when focus mode is active and a page is open,
+  // Local-graph layer: when focus mode is active and a page is open,
   // narrow the (already filter-applied) graph to the seed's N-hop neighborhood.
   // Reuses the same node/edge shapes so the renderer is untouched. A seed the
   // filters hide leaves nothing to show, and the overlay below says so.
@@ -471,12 +471,12 @@ export function GraphView(): React.ReactElement {
   // A tag opens in the page editor too, but the graph's nodes are pages only.
   const seedIsTag = tags.some((tag) => tag.tag_id === localSeedId)
 
-  // #1752: when the active tab loses its page (seed becomes `null`), clear
+  // When the active tab loses its page (seed becomes `null`), clear
   // local-graph mode in state. Otherwise the boolean lingers as `true` —
   // visually inert while there's no seed, but silently reactivating the
   // moment a page reopens. Resetting forces a deliberate re-entry instead.
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- clears local-graph mode when the active tab loses its seed page (#1752), so the flag cannot silently reactivate when a page reopens; see #4407
+    // oxlint-disable-next-line react/set-state-in-effect -- clears local-graph mode when the active tab loses its seed page, so the flag cannot silently reactivate when a page reopens; see #4407
     if (seedPageId === null && localMode) setLocalMode(false)
   }, [seedPageId, localMode])
 

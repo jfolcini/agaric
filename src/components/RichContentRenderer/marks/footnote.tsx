@@ -7,7 +7,7 @@ import { i18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 /**
- * A footnote reference `[^label]` (#6033): its number on the page, which
+ * A footnote reference `[^label]`: its number on the page, which
  * focuses the label's definition when clicked, or, muted, a reference whose
  * label nothing on the page defines, which says so on a click, tap or Enter
  * where the content is interactive. With no page to number it (`ctx.footnotes`

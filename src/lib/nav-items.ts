@@ -3,9 +3,9 @@
  * label. A data manifest (icon component *references* + labels/ids) rather
  * than a component, so it lives in `lib/` where the `hooks/` consumers
  * (`useAppSpaceLifecycle`, `useViewChangeAnnouncer`) can read it without
- * importing `components/` (lib-layering guard, #3121).
+ * importing `components/` (lib-layering guard).
  *
- * #5269 — the sidebar lists the daily surfaces (`SIDEBAR_NAV_ITEMS`) and, at
+ * The sidebar lists the daily surfaces (`SIDEBAR_NAV_ITEMS`) and, at
  * the foot of its list, the views a day needs less often
  * (`SIDEBAR_LOWER_NAV_ITEMS`, #7155 R21) above its footer's Sync and
  * Settings. The other views are opened from the Pages header or a row in

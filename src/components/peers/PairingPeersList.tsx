@@ -58,7 +58,7 @@ export function PairingPeersList({
         <ScrollArea className="max-h-48">
           <div className="space-y-2">
             {sortedPeers.map((peer) => {
-              // #4084: the later of synced_at / streamed_at. A device that
+              // The later of synced_at / streamed_at. A device that
               // only ever succeeds as RESPONDER never advances synced_at
               // (#610 forbids it) and would otherwise read "never synced"
               // while syncing fine.

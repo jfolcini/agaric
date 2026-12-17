@@ -124,7 +124,7 @@ const TranscriptRow = memo(
 )
 
 /**
- * A recording's `.transcript.md` (#5410), collapsed until opened. Each
+ * A recording's `.transcript.md`, collapsed until opened. Each
  * timestamped paragraph (format: `transcript.ts`) gets a button that seeks the
  * block's player, and the segment under the playhead is marked current while
  * the transcript is open. A transcript with no timestamps renders as a
@@ -244,7 +244,7 @@ function TranscriptRows({
   }, [])
 
   const windowed = scroller !== null && !findOpen
-  // oxlint-disable-next-line react/incompatible-library -- as in VirtualizedBlockList (#4409): only numbers and the constructor-bound `measureElement` reach the memoised rows.
+  // oxlint-disable-next-line react/incompatible-library -- as in VirtualizedBlockList: only numbers and the constructor-bound `measureElement` reach the memoised rows.
   const virtualizer = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scroller ?? null,

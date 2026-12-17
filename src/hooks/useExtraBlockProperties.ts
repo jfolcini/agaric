@@ -4,7 +4,7 @@
  * `scheduled_date`) for the row UI from the shared
  * `BatchPropertiesProvider` (see `useBatchPropertyRows`).
  *
- * #2288: this hook USED to fire its own page-wide `getBatchProperties`
+ * This hook USED to fire its own page-wide `getBatchProperties`
  * IPC over the windowed block ids — the exact same batch the
  * `BatchPropertiesProvider` already issues for image-property and
  * dependency-indicator consumers. That double-batched the identical
@@ -48,7 +48,7 @@ const BUILTIN_PROPERTY_KEYS: ReadonlySet<string> = new Set([
   'priority',
   'due_date',
   'scheduled_date',
-  // #3000 — listStyle renders as the block's list marker, not a property chip;
+  // listStyle renders as the block's list marker, not a property chip;
   // exclude it here so a bullet/ordered block doesn't also show a redundant
   // `listStyle: bullet` row in the property-chip UI.
   LIST_STYLE_KEY,
@@ -57,7 +57,7 @@ const BUILTIN_PROPERTY_KEYS: ReadonlySet<string> = new Set([
 /**
  * A property as the row's chip draws it. `value` is the text, date or number;
  * for a `ref`, the target's block id; for a `boolean`, `'true'` or `'false'`;
- * for a `list` (#6741), its `items` joined by `, `. `kind` is the slot the
+ * for a `list`, its `items` joined by `, `. `kind` is the slot the
  * value is stored in; none is text.
  */
 export interface InlineProperty {
@@ -151,7 +151,7 @@ export function useExtraBlockProperties(blocks: ReadonlyArray<{ id: string }>): 
       // Block not present in the batch yet — initial fetch still pending,
       // or the id hasn't entered the provider's window (`undefined`). A
       // block the provider HAS fetched and confirmed has no properties
-      // reads as `[]` (#2701) and falls through to `next[id] = []` below —
+      // reads as `[]` and falls through to `next[id] = []` below —
       // behaviorally equivalent to omitting the key for every downstream
       // consumer (both render zero rows).
       if (rows == null) continue

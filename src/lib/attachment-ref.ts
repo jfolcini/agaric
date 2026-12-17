@@ -1,5 +1,5 @@
 /**
- * Attachment-ref scheme for inline images (#1434).
+ * Attachment-ref scheme for inline images.
  *
  * When an image is pasted / dropped into a block its bytes are stored as an
  * attachment (the backend is the sole writer; see `addAttachmentWithBytes`) and
@@ -20,7 +20,7 @@
  *
  * `attachment:` is deliberately a custom scheme (not `asset:`/`tauri:`) so the
  * resolution is explicit and testable, and so the external-image privacy policy
- * (#1492) treats it as a trusted local src that never needs the network.
+ * treats it as a trusted local src that never needs the network.
  */
 
 /** The scheme prefix that marks an internal attachment reference. */

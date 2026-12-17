@@ -1,5 +1,5 @@
 /**
- * An inline image's display width, carried in its alt text (#4712).
+ * An inline image's display width, carried in its alt text.
  *
  * Obsidian's convention: `![alt|300](url)` is 300 px wide, and Obsidian also
  * writes `![alt|300x200](url)`, whose height we ignore so the aspect ratio

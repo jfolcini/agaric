@@ -10,7 +10,7 @@
  *   optional prefill payload from `FeatureErrorBoundary`.
  * `quickCaptureOpen` + `quickCapturePrefill` — quick-capture dialog opened via
  *   the OS global hotkey registered in App.tsx, or by an
- *   `agaric://capture?text=…` link holding its text (#6555).
+ *   `agaric://capture?text=…` link holding its text.
  * `showNoPeersDialog` — sync-with-no-peers warning gate.
  * `shortcutsOpen` — keyboard-shortcuts reference sheet.
  * `newPageTitle` — the New page dialog's pre-filled title; `null` = closed.
@@ -18,8 +18,8 @@
  *
  * Also installs the global `showShortcuts` keydown listener (default `?`)
  * that opens the shortcuts sheet — moved here from `KeyboardShortcuts`
- * because App.tsx gate-mounts that lazy component on `shortcutsOpen`
- * (#754), and an unmounted sheet can't open itself — plus the two
+ * because App.tsx gate-mounts that lazy component on `shortcutsOpen`,
+ * and an unmounted sheet can't open itself — plus the two
  * custom-event listeners that drive these dialogs:
  * - `BUG_REPORT_EVENT` (window) — opens the bug-report dialog with the
  *   captured error message + stack pre-filled. Dispatched from
@@ -58,7 +58,7 @@ import {
   SHOW_SHORTCUTS_EVENT,
 } from '@/lib/overlay-events'
 
-/** Text an `agaric://capture` link hands the dialog (#6555); a new object per link. */
+/** Text an `agaric://capture` link hands the dialog; a new object per link. */
 export interface QuickCapturePrefill {
   text: string
 }
@@ -115,11 +115,11 @@ export function useAppDialogs(): UseAppDialogsReturn {
   }, [])
 
   // ── Global `showShortcuts` listener (default `?`) ───────────────────
-  // #754 — App.tsx now gate-mounts the lazy `KeyboardShortcuts` sheet on
+  // App.tsx now gate-mounts the lazy `KeyboardShortcuts` sheet on
   // `shortcutsOpen` so its chunk stays off the boot path. The sheet used
   // to own this listener, but a gated component can't open itself — the
   // always-mounted dialog-state owner listens instead. Routed through
-  // `matchesShortcutBinding` (#724) so a Settings rebind is honoured;
+  // `matchesShortcutBinding` so a Settings rebind is honoured;
   // skipped while typing in an input / textarea / contenteditable, same
   // as the sheet's original listener.
   useEffect(() => {
@@ -137,7 +137,7 @@ export function useAppDialogs(): UseAppDialogsReturn {
     return () => document.removeEventListener('keydown', handleShowShortcuts)
   }, [])
 
-  // ── Global `show-shortcuts` event listener (#922) ───────────────────
+  // ── Global `show-shortcuts` event listener ───────────────────
   // The `?` keydown handler above deliberately ignores `?` while an editor
   // is focused (so a literal `?` types during outlining), which left the
   // cheatsheet unreachable mid-outline. The command palette's "Keyboard

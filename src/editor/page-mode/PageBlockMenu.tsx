@@ -3,7 +3,7 @@
  * under a right click in page mode, on the grip's block when the grip is
  * clicked (`page-gutter.ts`), on the caret's block from the touch toolbar's
  * button (`page-toolbar.tsx`), on a block whose focused chevron takes the menu
- * key or Shift+F10, or else on the caret's block on those keys (#5972). The
+ * key or Shift+F10, or else on the caret's block on those keys. The
  * rows that change structure edit the document
  * (`page-block-actions.ts`) and the save writes them; Collapse is the block's
  * chevron (`page-collapse.ts`); the rest go through the commands block mode's

@@ -1,5 +1,5 @@
 /**
- * ImageBubbleMenu — the actions on a selected inline image, in block and page mode (#5691).
+ * ImageBubbleMenu — the actions on a selected inline image, in block and page mode.
  *
  * Shown while an `image` node is selected (a click on it, or an arrow onto it); TipTap
  * places it against the node's DOM. Every change is a transaction on the editor, so it
@@ -11,7 +11,7 @@
  *   writes is kept (`formatImageAlt`).
  * - Open shows the image full screen in the lightbox, as a click on an image
  *   attachment does, with the same words. A web image the external-image policy
- *   withholds (#1492) has no Open: opening it would load it past the policy.
+ *   withholds has no Open: opening it would load it past the policy.
  * - Remove deletes the node.
  *
  * Edit as Markdown has no counterpart: there the image is its `![alt|width](src)`

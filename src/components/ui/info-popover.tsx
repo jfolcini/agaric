@@ -5,7 +5,7 @@
  * it is for a supplementary label (an icon's name, a shortcut) that the
  * control's accessible name already carries. Anything the user needs to read
  * goes here instead: it opens on tap, click, Enter and Space, and closes on
- * Escape or a press outside (#6895).
+ * Escape or a press outside.
  *
  * Two triggers:
  * - `label`: the label text itself, with a dotted underline (App health's

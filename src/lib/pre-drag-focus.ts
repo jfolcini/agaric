@@ -1,6 +1,6 @@
 /**
  * pre-drag-focus — module-level capture of the block that was focused at the
- * instant a drag handle was pressed (#966).
+ * instant a drag handle was pressed.
  *
  * Why this exists
  * ---------------

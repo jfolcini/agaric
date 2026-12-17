@@ -157,8 +157,8 @@ function TreePageRow({
     <div
       key={virtualRow.key}
       // Stable id so the grid container's `aria-activedescendant`
-      // can point at this row when keyboard nav lands on it. #4709 —
-      // keyed off `nodeKey ?? fullPath`, since duplicate-title sibling
+      // can point at this row when keyboard nav lands on it, keyed off
+      // `nodeKey ?? fullPath`, since duplicate-title sibling
       // nodes share a `fullPath` and two rows answering to one DOM id
       // make `aria-activedescendant` ambiguous. `PageBrowser.tsx` builds
       // the same string; keep the two in step.

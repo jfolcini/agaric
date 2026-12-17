@@ -1,5 +1,5 @@
 /**
- * Page mode's keys (#5691). Enter in a block's own paragraph or heading splits
+ * Page mode's keys. Enter in a block's own paragraph or heading splits
  * the block; Backspace at its start joins it to the block before, and
  * Delete at its end joins the next one's, both past the blocks a collapsed
  * block hides, which they leave alone. Tab and Shift+Tab move a block and the
@@ -199,7 +199,7 @@ export const indentBlocks = indentIds((state) => selectedRoots(state, treeRows(s
 
 /**
  * Each of the blocks `pick` names, with the blocks under it, moves out to just
- * after its parent's blocks, as block mode's `dedent` does (#400): the blocks
+ * after its parent's blocks, as block mode's `dedent` does: the blocks
  * that followed it under the parent stay there, but for the siblings a
  * collapsed heading hides, which go with it (`withSections`). Last first, so a run of
  * siblings keeps its order.

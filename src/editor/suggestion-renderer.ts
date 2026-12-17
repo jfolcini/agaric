@@ -31,7 +31,7 @@ import { logger } from '@/lib/logger'
 import { detectTouch } from '@/lib/touch'
 
 /**
- * #1102 — WCAG editable-combobox wiring.
+ * WCAG editable-combobox wiring.
  *
  * The picker listbox is portaled to `document.body` and never holds focus;
  * focus stays in the ProseMirror contenteditable. So the combobox semantics
@@ -55,7 +55,7 @@ function openCombobox(dom: HTMLElement, listboxId: string): void {
 }
 
 /**
- * #1102 — keep `aria-activedescendant` on the focused contenteditable in sync
+ * Keep `aria-activedescendant` on the focused contenteditable in sync
  * with the highlighted option as arrow navigation moves it. Removing the
  * attribute when there is no active option avoids pointing at a stale id.
  */
@@ -65,7 +65,7 @@ function setActiveDescendant(dom: HTMLElement, id: string | null): void {
 }
 
 /**
- * #1102 — tear down the combobox semantics and restore the contenteditable's
+ * Tear down the combobox semantics and restore the contenteditable's
  * resting multiline `role="textbox"` (the value set in `use-roving-editor.ts`
  * `EDITOR_PROPS` and `PageSourceBuffer`). Called on every exit path (onExit,
  * Escape, outside click).
@@ -203,7 +203,7 @@ export function createSuggestionRenderer(
   }
 
   /**
-   * #1102 — restore the contenteditable's resting `role="textbox"` and drop the
+   * Restore the contenteditable's resting `role="textbox"` and drop the
    * combobox attrs. Guards against a destroyed/absent view so it is safe to call
    * from any teardown path. Idempotent.
    */
@@ -226,7 +226,7 @@ export function createSuggestionRenderer(
   }
 
   /**
-   * #727 — deactivate the Suggestion plugin by dispatching its `{ exit: true }`
+   * Deactivate the Suggestion plugin by dispatching its `{ exit: true }`
    * meta, the same signal the mount/unmount cleanup layers and the outside-click
    * handler use. Without it the plugin stays ACTIVE after the renderer/popup are
    * torn down: continued typing keeps extending the query against a null
@@ -306,7 +306,7 @@ export function createSuggestionRenderer(
         popup = null
       }
 
-      // #1102 — promote the focused contenteditable to a combobox and point its
+      // Promote the focused contenteditable to a combobox and point its
       // `aria-controls` at the (stable-id) listbox the React renderer mounts.
       // `onActiveDescendantChange` mirrors the highlighted option id back onto
       // the contenteditable so the active row is announced as arrows move it.
@@ -401,7 +401,7 @@ export function createSuggestionRenderer(
     onKeyDown({ event }: SuggestionKeyDownProps) {
       const closeKey = getShortcutKeys('suggestionClose').toLowerCase()
       if (event.key.toLowerCase() === closeKey) {
-        // #727 — deactivate the plugin FIRST. Previously this path destroyed the
+        // Deactivate the plugin FIRST. Previously this path destroyed the
         // renderer + popup but never dispatched `{ exit: true }`, so the
         // Suggestion plugin stayed ACTIVE: continued typing extended the query
         // against a null renderer (the `onUpdate` desync warn). Mirror the

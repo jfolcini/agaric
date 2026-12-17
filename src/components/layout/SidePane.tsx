@@ -1,5 +1,5 @@
 /**
- * SidePane — one page, read-only, to the right of the view (#6550).
+ * SidePane — one page, read-only, to the right of the view.
  *
  * Desktop only. Everything a pane owns is its own here: its scroller, its
  * error boundary and its page store (`PageReader`), so nothing in it reads

@@ -1,6 +1,5 @@
 /**
- * useTooltipDelay — the app's single global tooltip hover-open latency knob
- * (#2851).
+ * useTooltipDelay — the app's single global tooltip hover-open latency knob.
  *
  * Perceived hover responsiveness is governed by the *delay before a tooltip
  * opens*, a separate axis from animation duration (`useMotionPreference` /
@@ -20,7 +19,7 @@
  * `agaric-tooltip-delay`), the same machinery behind motion / theme /
  * font-size.
  *
- * Every tooltip inherits this delay: no surface sets its own (#6895).
+ * Every tooltip inherits this delay: no surface sets its own.
  */
 
 import { useCallback } from 'react'

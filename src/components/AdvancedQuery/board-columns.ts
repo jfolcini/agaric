@@ -1,5 +1,5 @@
 /**
- * The columns of a query board (#6542): one per value the group key can take,
+ * The columns of a query board: one per value the group key can take,
  * each with the filter leaf that selects its cards.
  *
  * A board exists for task state and for a `select` property that holds one
@@ -78,7 +78,7 @@ export function boardColumns(
   if (key?.type === 'State') return stateColumns()
   if (key?.type !== 'Property') return null
   const def = defs?.get(key.key)
-  // A select that holds several values (#6741) has none: its card would sit in two columns.
+  // A select that holds several values has none: its card would sit in two columns.
   if (def?.value_type !== 'select' || def.multiple === true) return null
   return selectColumns(key.key, parseSelectOptions(def))
 }

@@ -25,8 +25,8 @@ import { logger } from '@/lib/logger'
 
 /**
  * (Re)configure mermaid for the current app theme before each render, so a
- * theme switch re-renders with the new colours (#758 item 1, #2259). The
- * colours come from the design tokens (#5638); when they cannot be resolved
+ * theme switch re-renders with the new colours (#758 item 1). The
+ * colours come from the design tokens; when they cannot be resolved
  * the stock light or dark theme is the fallback.
  */
 function initializeMermaid(isDark: boolean): void {
@@ -107,7 +107,7 @@ export interface MermaidDiagramProps {
 export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElement {
   const { t } = useTranslation()
   // Subscribe to the app's canonical theme source so any theme change re-runs
-  // the render effect below (#2259, #5638). `useTheme`'s own effect applies the
+  // the render effect below. `useTheme`'s own effect applies the
   // documentElement theme classes first, so the tokens read at render time are
   // the new theme's. `isDark` also distinguishes the two sides of 'auto'.
   const { theme, isDark } = useTheme()

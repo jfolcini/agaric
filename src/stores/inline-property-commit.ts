@@ -1,11 +1,11 @@
 /**
  * The async "commit `key:: value` lines, then strip" save flow shared by every
- * unmount-save path (#2675): `useBlockFlush`, `useEditorBlur` and
+ * unmount-save path: `useBlockFlush`, `useEditorBlur` and
  * EditableBlock's `persistUnmount`. The `::` flow must behave the same on all
  * of them, so each calls this instead of a raw `edit()` when the content
  * carries property lines. The checkbox fold and typed tags live here too.
  *
- * `flushSeqByBlock` is a per-block sequence token (#1591): every save bumps it,
+ * `flushSeqByBlock` is a per-block sequence token: every save bumps it,
  * and an async run re-reads it after its awaits and bails before `edit()` if a
  * newer save took over, so a late save never clobbers a newer one. Module-level
  * because the save paths live in different components; ULID keys cannot
@@ -58,8 +58,8 @@ export interface PageBlockStoreLike {
 const flushSeqByBlock = new Map<string, number>()
 
 /**
- * The key a typed `key:: value` line names, and its definition in `spaceId`
- * (#5160): the definition spelled so, else the one definition the key folds to
+ * The key a typed `key:: value` line names, and its definition in `spaceId`:
+ * the definition spelled so, else the one definition the key folds to
  * (`foldPropertyKey`), built-ins included. Two that fold alike are never
  * guessed between, and a key nothing folds to is custom; both stay as typed.
  * `listDefs` is asked only when no definition is spelled so. Mirrors
@@ -116,7 +116,7 @@ export async function commitInlineProperties(opts: {
   const opRefs: OpRef[] = []
   const keptAsText: string[] = []
   // The repeat-rule help for a malformed `repeat::` rule, preferred over the
-  // generic toast because it says what to fix in the line left on screen (#3647).
+  // generic toast because it says what to fix in the line left on screen.
   let repeatReason: UiCopy | null = null
   // The block is on a page of the active space, whose definitions apply.
   const spaceId = useSpaceStore.getState().currentSpaceId
@@ -184,14 +184,14 @@ export async function commitInlineProperties(opts: {
 /**
  * Fold a leading checkbox marker (`- [ ] `, `- [x] `, `- [/] `, `- [-] `) into
  * `set_todo_state`, then save the marker-stripped content, so every
- * unmount-save path folds it alike (#3278).
+ * unmount-save path folds it alike.
  *
  * The state write is awaited first: a rejected one must neither lose the task
  * (marker stripped, state never set) nor show a box the backend never recorded.
  * On success it adopts the echo, writes it into `pageStore`, strips the marker
  * and records one undo entry; a block not already a task loses its list style
- * first, as a task is a list kind exclusive with bulleted and numbered (#5691),
- * and both writes share the entry (#6156). DONE on a repeating task reloads
+ * first, as a task is a list kind exclusive with bulleted and numbered,
+ * and both writes share the entry. DONE on a repeating task reloads
  * the page. On failure the raw content, marker intact, is saved so the box
  * stays re-parseable. Superseded runs and the `false` result behave as in
  * `commitInlineProperties`.
@@ -219,7 +219,7 @@ export async function commitCheckboxState(opts: {
       blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, todo_state: settledState } : b)),
     }))
     const outcome = edit(blockId, cleanContent)
-    // The edit's undo entry joins this one: state and style revert together (#6156).
+    // The edit's undo entry joins this one: state and style revert together.
     if (rootParentId) {
       useUndoStore.getState().onNewAction(rootParentId, [...echo.op_refs, ...cleared])
     }
@@ -276,7 +276,7 @@ async function saved(outcome: Promise<boolean> | void, blockId: string): Promise
 
 /**
  * The id of each of `names` in `spaceId`, keyed lowercased: the existing tag of
- * that name in any case, else the create's answer for its dashed name (#6278).
+ * that name in any case, else the create's answer for its dashed name.
  * A name whose lookup or create fails is missing. Stops creating once
  * `current` says a newer save took over.
  */

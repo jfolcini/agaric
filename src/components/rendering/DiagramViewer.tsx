@@ -1,6 +1,6 @@
 /**
  * DiagramViewer — the Expand button and full-screen zoomable view for a
- * rendered diagram or display equation (#5638).
+ * rendered diagram or display equation.
  *
  * `children` is the content at its natural size. The view opens fitted to the
  * screen (never enlarged past 100%), on the app's own surface so a
@@ -144,7 +144,7 @@ export function DiagramViewer({
         data-editor-portal=""
         className="h-dvh max-h-none w-screen max-w-none gap-0 rounded-none border-0 bg-background p-0 text-foreground sm:max-w-none"
         // Focus the dialog, not its first button: an IconButton's tooltip opens
-        // on focus and would swallow Escape (as in ImageLightbox, #1104).
+        // on focus and would swallow Escape (as in ImageLightbox).
         onOpenAutoFocus={(e) => {
           e.preventDefault()
           if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus()

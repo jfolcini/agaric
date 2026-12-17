@@ -24,7 +24,7 @@ export const settings: Record<string, string> = {
 
   // Translators: Settings › About: row that reopens the first-run welcome window (title,
   // description, button).
-  // #3308 — re-entry into the first-run welcome tour.
+  // Re-entry into the first-run welcome tour.
   'settings.showWelcomeTour.title': 'Show the welcome tour again',
   'settings.showWelcomeTour.description':
     'Re-open the first-run welcome window, including the option to create the sample pages.',
@@ -77,7 +77,7 @@ export const settings: Record<string, string> = {
   // the screen-reader label of each domain chip's remove button ({{host}} = a domain like
   // "example.com"). "Load" in the description is the button shown on a blocked image; use the
   // same word.
-  // #1492 — external-image load policy (privacy-first default: Click).
+  // External-image load policy (privacy-first default: Click).
   'settings.editor.externalImageLabel': 'External images',
   'settings.editor.externalImageHelp':
     'Loading an image from another website tells that site you opened the page. Choosing Load on a blocked image remembers its domain for next time. Local, pasted, and attachment images are never affected.',
@@ -100,7 +100,7 @@ export const settings: Record<string, string> = {
 
   // Translators: Settings › Data: row that opens the History view (the list of past edits, with
   // revert): label, description, button.
-  // #5361 — a way into the History view, which stays a full page; a row in
+  // A way into the History view, which stays a full page; a row in
   // Data since #5629.
   'settings.history.label': 'Browse and revert changes',
   'settings.history.description': 'See past changes to your notes and undo the ones you want.',
@@ -108,12 +108,12 @@ export const settings: Record<string, string> = {
 
   // Translators: Settings tab name (side rail; keep short): the integrity check and the status
   // of background tasks.
-  // #5360 — the `status` id stays for `?settings=status`, deep links and `go-status`.
+  // The `status` id stays for `?settings=status`, deep links and `go-status`.
   'settings.tabStatus': 'App health',
 
   // Translators: Settings › General: Language dropdown: label, description, and its "System"
   // option (follow the device language). The other options are language names, not here.
-  // #4555 — UI language. `System` follows the device language list; the
+  // UI language. `System` follows the device language list; the
   // other options name each language in itself (`LOCALES` in `locales.ts`),
   // so they are not catalog keys.
   'settings.languageLabel': 'Language',
@@ -544,7 +544,7 @@ export const settings: Record<string, string> = {
 
   // Translators: Group headings in the Settings side rail (and in the phone's list of
   // sections), each above several tabs.
-  // #1108 — grouped tab navigation. Shallow sections lower the altitude of
+  // Grouped tab navigation. Shallow sections lower the altitude of
   // experimental/niche tabs so they no longer sit as flat peers of the core
   // ones (and remove the horizontal-overflow wheel workaround).
   'settings.groupWorkspace': 'Workspace',

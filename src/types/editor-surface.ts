@@ -1,5 +1,5 @@
 /**
- * Shared type-only surface for the lazy-loaded TipTap editor (#2939, #4006).
+ * Shared type-only surface for the lazy-loaded TipTap editor.
  *
  * `EditorSurfaceProps`/`EditorSurfaceComponent` describe the shape of the
  * component published on `EditorSurfaceContext` once the editor-runtime
@@ -7,7 +7,7 @@
  * itself in `@/components/editor/editor-surface-context`) so that
  * `useLazyRovingEditor` — a `hooks/`-tier module — can depend on the type
  * without importing from `components/`, which the lib-layering guard
- * (#3121/#4006) forbids. `src/types/` is out of that guard's scope by
+ * forbids. `src/types/` is out of that guard's scope by
  * design: it is erased at compile time, so importing it never inverts a
  * runtime dependency.
  */

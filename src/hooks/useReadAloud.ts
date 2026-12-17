@@ -1,5 +1,5 @@
 /**
- * *Read aloud*'s app side (#5745): what each entry point reads, and the hooks that show it.
+ * *Read aloud*'s app side: what each entry point reads, and the hooks that show it.
  * The reading itself is `@/lib/speech/read-aloud`; the words are `spokenUtterances`.
  *
  * - A block reads with its descendants, a block selection with the selected blocks', in tree

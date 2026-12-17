@@ -56,7 +56,7 @@ export interface SearchFilterParams {
 }
 
 /**
- * The bundle for a query with an OR tree (#6742): the tree as one
+ * The bundle for a query with an OR tree: the tree as one
  * `filterExpr`, each tag as `byName` resolved it. A name no tag holds is an
  * empty `Or`, matching nothing in its own branch only, as the sentinel does for
  * a flat query.
@@ -97,7 +97,7 @@ export function astFilterParams(
   // review #2258), so it carried no runtime payoff and was removed. The
   // `astFilterParams canonical-adapter parity` suite still pins the emitted
   // byte shape against the direct mapping.
-  // #717 — `useTagResolution` yields exactly one settled entry per input
+  // `useTagResolution` yields exactly one settled entry per input
   // name, an id or a group of the tags nested under it, so fewer of them than
   // names means at least one name is definitively unresolved (callers hold the search while resolution is pending).
   // Project the matches-nothing sentinel instead of dropping the filter.

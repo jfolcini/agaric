@@ -1,20 +1,19 @@
 /**
  * useMirrorIngestEvents — a page file edited outside Agaric and read back
- * into its page by the Markdown mirror (#5363) lands on that page's undo
+ * into its page by the Markdown mirror lands on that page's undo
  * stack, so Undo on that page reverts it, and a save that kept something
  * other than as written says so: one toast, naming a single file and counting
- * several, so an autosaving editor or a folder synced in at once updates it
- * (#6870).
+ * several, so an autosaving editor or a folder synced in at once updates it.
  *
  * A page the folder trashed, renamed or created is said the same way, in a
- * notice of its own (#6887): one page is named, several are counted by what
+ * notice of its own: one page is named, several are counted by what
  * happened to them, and one trashed offers to open the Trash, where it is
  * restored, and keeps the notice up until closed: the folder changes while the
  * user works in another app. Its Undo sits on that page's own stack, which a
  * trashed page no longer shows.
  *
  * A mirror that stops reading back because many files of a space changed at
- * once says so too (#6964), naming the spaces, in a notice that stays until
+ * once says so too, naming the spaces, in a notice that stays until
  * closed and opens Settings › Data, where the files wait to be read in; it
  * closes once the hold ends, however it ended.
  */

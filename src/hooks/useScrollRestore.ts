@@ -14,7 +14,7 @@ const RESTORE_FRAMES = 180
  * when the scroll viewport mounts late — the App shell's viewport only
  * attaches after the boot gate resolves, and a ref's `.current` mutation
  * never re-fires an effect, which previously left the very first view
- * without a scroll listener until the first navigation (#754).
+ * without a scroll listener until the first navigation.
  *
  * Respects `prefers-reduced-motion` automatically — the global CSS rule
  * in `index.css` sets `scroll-behavior: auto` when reduced motion is

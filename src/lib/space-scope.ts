@@ -1,7 +1,7 @@
 import type { SearchScope, SpaceScope } from '@/lib/bindings'
 
 /**
- * The one way the frontend builds a `SpaceScope` (#5415): every IPC carries
+ * The one way the frontend builds a `SpaceScope`: every IPC carries
  * exactly the active space. There is no `null → global` mapping — a caller
  * that has no active space short-circuits (empty result, disabled query,
  * refused action) instead of dispatching, the way `stores/page-blocks.ts`

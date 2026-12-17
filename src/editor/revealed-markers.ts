@@ -1,12 +1,12 @@
 /**
- * The Markdown markers MarkdownReveal (`extensions/markdown-reveal.ts`, #5689)
+ * The Markdown markers MarkdownReveal (`extensions/markdown-reveal.ts`)
  * draws for an editor state: the delimiters of bold, italic, strikethrough,
  * highlight, code and external links, and a heading's `#` run; the syntax drawn
  * around a page, tag or block-ref chip (`revealedChipMarkers`); a quote's or
  * callout's `>` run, inline math's `$` and a footnote reference's `[^` `]`
  * (`revealedConstructMarkers`); and a code block's fences and display math's
  * `$$` (`revealedBlockSyntax`). Kept free of ProseMirror
- * values so `useBlockKeyboard`, on the cold-start path (#2939), can ask whether
+ * values so `useBlockKeyboard`, on the cold-start path, can ask whether
  * a marker, or a link (`linkAtCaret`), sits beside the caret without loading the editor chunk.
  */
 
@@ -119,7 +119,7 @@ function childrenAt($pos: ResolvedPos): Array<{ index: number; start: number }> 
   return out
 }
 
-/** A link the serializer writes as its bare URL (#1441): it has no syntax to reveal. */
+/** A link the serializer writes as its bare URL: it has no syntax to reveal. */
 function isBareLink(state: EditorState, run: MarkRun): boolean {
   for (let i = run.first; i <= run.last; i++) {
     const child = run.parent.child(i)
@@ -210,7 +210,7 @@ function delimiters(state: EditorState, run: MarkRun): { open: string; close: st
   const name = run.mark.type.name as RevealedMark
   if (name === 'code') return inlineCodeDelimiters(state.doc.textBetween(run.from, run.to))
   if (name === 'link') return { open: '[', close: `](${String(run.mark.attrs['href'])})` }
-  // A coloured highlight's opener carries its colour's emoji (#6759).
+  // A coloured highlight's opener carries its colour's emoji.
   const color = name === 'highlight' ? asHighlightColor(run.mark.attrs['color']) : null
   const open = OPEN_DELIMITER[name] + (color ? highlightColorEmoji(color) : '')
   return { open, close: CLOSE_DELIMITER[name] }

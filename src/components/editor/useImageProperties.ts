@@ -39,7 +39,7 @@ export function useImageProperties(blockId: string, hasImageAttachments: boolean
   const [imageAlignment, setImageAlignment] = useState<ImageAlignment>(DEFAULT_IMAGE_ALIGNMENT)
   const [imageCaption, setImageCaption] = useState('')
 
-  // Image_width / image_alignment / image_caption come from the
+  // image_width / image_alignment / image_caption come from the
   // page-wide `BatchPropertiesProvider` mounted at the BlockTree level
   // (mirrors the `useBatchAttachments` path), so a gallery /
   // journal week/month view does not fire one `getBatchProperties([blockId])`

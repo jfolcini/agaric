@@ -82,7 +82,7 @@ export function usePropertySave({
             err,
           )
         }
-        // #3647 — a malformed `repeat` rule is now rejected by the backend at
+        // A malformed `repeat` rule is now rejected by the backend at
         // the point of entry, and the rejection says which rules are valid.
         // Show that: collapsing it into the generic
         // "Failed to save property" toast would put the user back where they

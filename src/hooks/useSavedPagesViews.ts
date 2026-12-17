@@ -1,6 +1,6 @@
 /**
  * useSavedPagesViews — the active space's Pages-view saved views (#2003
- * piece 1), view pages that sync (#6544), and the one the live
+ * piece 1), view pages that sync, and the one the live
  * `{ sort, filters }` tuple matches.
  */
 import { useCallback, useMemo } from 'react'

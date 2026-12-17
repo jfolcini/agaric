@@ -1,6 +1,6 @@
 /**
- * EditModeSwitch — the Blocks | Page switch (#5691): the page on screen edited
- * one block at a time or as one document. A canvas page (#7214) has Canvas
+ * EditModeSwitch — the Blocks | Page switch: the page on screen edited
+ * one block at a time or as one document. A canvas page has Canvas
  * first, the view it opens in. Page's tooltip names
  * its shortcut; where page mode cannot show the page yet, Page is
  * `aria-disabled`, an ⓘ beside the switch saying why, and choosing it does

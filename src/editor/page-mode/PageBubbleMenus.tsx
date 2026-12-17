@@ -1,5 +1,5 @@
 /**
- * Page mode's bubble menus (#5691): the actions on what the caret rests in, as
+ * Page mode's bubble menus: the actions on what the caret rests in, as
  * GitLab's editor shows them. Each needs an empty selection, so none stacks with
  * `SelectionBubbleMenu`, which needs a non-empty one; the image's bubble needs the
  * image selected as a node, which neither of those is.

@@ -5,7 +5,7 @@
  * Standardises the "feature page" landmark: every top-level view carries a
  * real `<header>` + `<h1>` in its content, with its actions on the title row,
  * so the title sits in the same place on every view and screen readers land
- * on it via heading navigation (S3, #7040). The desktop top bar shows no
+ * on it via heading navigation (S3). The desktop top bar shows no
  * label; the page editor's title is its own (`PageTitleEditor`).
  * `ViewHeader`-portaled views (PageBrowser, HistoryView, SearchPanel) render
  * it inside the portal with `md:mt-3`, which tops the outlet's padding up to

@@ -60,12 +60,12 @@ import { useUndoStore } from '@/stores/undo'
 /**
  * Record a successful local write: push the undo entry (by the command's
  * `opRefs`) and bump the graph-structure signal, since any block write,
- * an edit included, can add or remove a `[[link]]` edge (#1530).
+ * an edit included, can add or remove a `[[link]]` edge.
  *
  * `undoable: false` keeps the graph bump but skips undo entirely, entry and
  * redo invalidation both: housekeeping the user did not ask for (the
- * leaked-empty-block cleanup) must not take their next Ctrl+Z or Ctrl+Y
- * (#4729). `merge: false` starts an entry of its own (a paste; see
+ * leaked-empty-block cleanup) must not take their next Ctrl+Z or Ctrl+Y.
+ * `merge: false` starts an entry of its own (a paste; see
  * `onNewAction`).
  */
 export function notifyUndoNewAction(
@@ -86,7 +86,7 @@ export function notifyUndoNewAction(
 
 /**
  * A paste's `[[Title]]` or `#tag` naming nothing yet creates that page or tag,
- * listed ahead of the pasted content (#1484, #4338). Seed the resolve cache so
+ * listed ahead of the pasted content. Seed the resolve cache so
  * its chip shows the name at once, and tell the pickers in `spaceId`, so the
  * next `[[` offers the page instead of "Create new page".
  */
@@ -102,8 +102,8 @@ function announceCreatedNames(rows: readonly BlockRow[], spaceId: string | null)
 }
 
 /**
- * The block's 0-based slot among its same-parent siblings, in flat-tree order
- * (#400). Movers send slots and the backend assigns the dense rank, so the
+ * The block's 0-based slot among its same-parent siblings, in flat-tree order.
+ * Movers send slots and the backend assigns the dense rank, so the
  * frontend does no `position` arithmetic.
  */
 function siblingSlot(blocks: FlatBlock[], block: FlatBlock): number {
@@ -194,7 +194,7 @@ export function createReducers({
   /**
    * Take the text the backend wrote for `blockId` when it is not the text
    * sent (a stale editor's edit is rebased), unless a newer edit already
-   * replaced what this call wrote (#753).
+   * replaced what this call wrote.
    */
   function adoptWrittenText(blockId: string, sent: string, written: string | null): void {
     if (typeof written !== 'string' || written === sent) return
@@ -214,7 +214,7 @@ export function createReducers({
    * A list block whose text no longer opens with a paragraph leaves the list
    * (`showsListMarker`), once the text is saved; sync, undo and restore go
    * through `load()` and clear nothing. Resolves the clear's refs, for the
-   * undo entry of the write that changed the text (#6156). A failure must not
+   * undo entry of the write that changed the text. A failure must not
    * roll back saved text, so it is logged and resolves none.
    */
   async function leaveListIfTextDid(
@@ -278,10 +278,10 @@ export function createReducers({
       try {
         // The slot is the anchor's + 1 or under it, so the anchor's own create must land first.
         if (anchorCreate) await anchorCreate
-        // No active space: refuse through the rollback below (#5415).
+        // No active space: refuse through the rollback below.
         const spaceId = useSpaceStore.getState().currentSpaceId
         if (spaceId == null) throw new Error('No active space; cannot create block')
-        // A transient pool_busy blip must not lose the block (#730).
+        // A transient pool_busy blip must not lose the block.
         const result = await retryOnPoolBusy(() =>
           commands
             .createBlock(
@@ -324,18 +324,18 @@ export function createReducers({
       try {
         // Copy only the edited slot and key: rows memo on block object identity,
         // and a whole-array walk or Map rebuild per keystroke fans out to every
-        // mounted row (#2200).
+        // mounted row.
         set((state) => withFields(state, blockId, { content }))
         const held = heldBlocks.get(blockId)
         if (held) await held
-        // Retry pool_busy before rolling back text the user can see (#730).
+        // Retry pool_busy before rolling back text the user can see.
         const resp = await retryOnPoolBusy(() =>
           commands.editBlock(blockId, content, base).then(unwrap),
         )
         adoptWrittenText(blockId, content, resp?.content)
         const cleared = await leaveListIfTextDid(blockId, previousContent, content)
         const opRefs = cleared.length > 0 ? [...resp.op_refs, ...cleared] : resp.op_refs
-        // One undo entry per block's typing session (#2600). A `merge: false`
+        // One undo entry per block's typing session. A `merge: false`
         // edit gets no key, so the typing after it does not join it either;
         // an `undoGroup` key joins edits of several blocks.
         const coalesceKey = undoGroup ?? (merge ? `edit:${blockId}` : undefined)
@@ -343,7 +343,7 @@ export function createReducers({
         return true
       } catch (err) {
         // Roll back only if the live text is still what this edit wrote; a
-        // newer edit must not be clobbered (#824).
+        // newer edit must not be clobbered.
         if (previousContent !== undefined) {
           set((state) => {
             const cur = state.blocksById.get(blockId)
@@ -383,7 +383,7 @@ export function createReducers({
       const held = heldBlocks.get(blockId)
       if (held) await held
       const { rootParentId } = get()
-      // Default: a user-initiated delete (#4729).
+      // Default: a user-initiated delete.
       const undoable = options?.undoable ?? true
 
       // Remove the block and its descendants before the IPC, snapshotting for
@@ -410,7 +410,7 @@ export function createReducers({
         const resp = await retryOnPoolBusy(() => commands.deleteBlock(blockId).then(unwrap))
         // A racing load() whose snapshot predated the delete may have restored
         // the block: remove it again, recomputing descendants from current
-        // state (#2543).
+        // state.
         set((state) => {
           if (!state.blocksById.has(blockId)) return {}
           const descendants = getDragDescendants(state.blocks, blockId)
@@ -420,7 +420,7 @@ export function createReducers({
             blocksById: cloneBlocksByIdWithout(state.blocksById, [blockId, ...descendants]),
           }
         })
-        // Chips pointing into the removed subtree render deleted (#5246).
+        // Chips pointing into the removed subtree render deleted.
         useResolveStore.getState().markDeleted(spaceId, [...removedIds, ...resp.affected_page_ids])
         // Callers manage focus after remove() resolves.
         notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { undoable })
@@ -477,14 +477,14 @@ export function createReducers({
         const blocks = state.blocks.filter((b) => !removed.has(b.id))
         return { blocks, blocksById: cloneBlocksByIdWithout(state.blocksById, removed) }
       })
-      // Chips pointing into the removed subtrees render deleted (#5246).
+      // Chips pointing into the removed subtrees render deleted.
       useResolveStore.getState().markDeleted(spaceId, [...removed, ...result.affectedPageIds])
       return result
     },
 
     // Resolves `true` only when the plan fully committed (a noop included).
     // The blur path's draft discard keeps the crash-recovery draft on `false`,
-    // so a failed write must never resolve `true` (#2451).
+    // so a failed write must never resolve `true`.
     splitBlock: async (blockId: string, markdown: string): Promise<boolean> => {
       // A re-entrant duplicate persisted nothing; `false` is the safe answer.
       if (splitInProgress.has(blockId)) return false
@@ -497,8 +497,8 @@ export function createReducers({
         }
         // Create the after-parts before shortening the original: a `[[link]]`
         // to another space is accepted only while a live block of this page
-        // holds it (#5272). Any failure deletes what was created and leaves the
-        // original whole, reporting `false` so the draft survives (#2913).
+        // holds it. Any failure deletes what was created and leaves the
+        // original whole, reporting `false` so the draft survives.
         const createdIds: string[] = []
         let lastId = blockId
         for (const content of plan.rest) {
@@ -590,14 +590,14 @@ export function createReducers({
         )
         settle()
         adoptWrittenText(intoId, mergedText, resp.block.content)
-        // Chips pointing at the merged-away block render deleted (#5246).
+        // Chips pointing at the merged-away block render deleted.
         useResolveStore.getState().markDeleted(spaceId, [blockId])
         notifyUndoNewAction(state.rootParentId, [
           ...resp.op_refs,
           ...(await leaveListIfTextDid(intoId, previousContent, mergedText)),
         ])
         // The backend moved a child this store had not loaded, or a load whose
-        // snapshot predated the merge brought the block back (#2543).
+        // snapshot predated the merge brought the block back.
         const movedIds = resp.moves.map((move) => move.block_id)
         if (movedIds.join() !== merged.childIds.join() || get().blocksById.has(blockId)) {
           await get().load()
@@ -630,13 +630,13 @@ export function createReducers({
 
         // `newIndex` is a slot among the block's other siblings, `siblingSlot`
         // counts self; at the block's own slot the two agree, so equality means
-        // a no-op (#928).
+        // a no-op.
         const currentSlot = siblingSlot(blocks, block)
         if (newIndex === currentSlot) return { skip: undefined }
 
         return {
           // A same-parent reorder splices locally before the IPC, without a
-          // load() (#404); the rank heals on resolve.
+          // load(); the rank heals on resolve.
           splice: (state) => {
             const cur = state.blocks
             const curBlock = cur.find((b) => b.id === blockId) as FlatBlock
@@ -644,7 +644,7 @@ export function createReducers({
             const movedSet = new Set([blockId, ...descendants])
             const movedItems = cur.filter((b) => movedSet.has(b.id))
             const remaining = cur.filter((b) => !movedSet.has(b.id))
-            // One id-to-index map for the repeated anchor lookups (#2041).
+            // One id-to-index map for the repeated anchor lookups.
             const remainingIndex = buildIndexById(remaining)
 
             // The flat index of the `newIndex`-th sibling, or past the last
@@ -696,7 +696,7 @@ export function createReducers({
     moveToParent: (blockId: string, newParentId: string | null, newIndex: number) =>
       optimisticWrite<MoveAnswer, void>(blockId, ({ rootParentId, blocks }) => {
         // Splice optimistically only when the block is loaded and the target is
-        // root or a loaded block outside the moved subtree (#2900); a caller can
+        // root or a loaded block outside the moved subtree; a caller can
         // still ask for its own subtree. Otherwise move, then reload.
         const block = blocks.find((b) => b.id === blockId)
         const descendants = block ? getDragDescendants(blocks, blockId) : null
@@ -810,7 +810,7 @@ export function createReducers({
       if (ordered.length === 0) return false
 
       try {
-        // One IPC lands the run at consecutive slots in one transaction (#2274).
+        // One IPC lands the run at consecutive slots in one transaction.
         const resp = await retryOnPoolBusy(() =>
           commands.moveBlocksBatch(ordered, newParentId, newIndex).then(unwrap),
         )
@@ -839,7 +839,7 @@ export function createReducers({
 
     indent: (blockId: string) =>
       optimisticWrite<MoveAnswer, boolean>(blockId, ({ blocks, rootParentId }) => {
-        // One id-to-index map for both lookups (#2041).
+        // One id-to-index map for both lookups.
         const blocksIndex = buildIndexById(blocks)
         const idx = blocksIndex.get(blockId) ?? -1
         if (idx <= 0) return { skip: false }
@@ -847,10 +847,10 @@ export function createReducers({
         const prevSibling = findPrevSiblingAt(blocks, idx)
         if (!block || !prevSibling) return { skip: false }
 
-        // Refuse, not just IPC-reject, an indent past `MAX_BLOCK_DEPTH` (#928).
+        // Refuse, not just IPC-reject, an indent past `MAX_BLOCK_DEPTH`.
         if (indentTooDeep(blocks, blockId, prevSibling, blocksIndex)) {
           // A toast, so sighted users see why Tab did nothing; deduped across
-          // key repeat (#976).
+          // key repeat.
           notify.error(i18n.t('error.maxNestingReached'), { id: 'max-nesting-reached' })
           return { skip: false }
         }
@@ -940,7 +940,7 @@ export function createReducers({
           return false
         }
 
-        // A first child pops out to just before its parent (#922); a first
+        // A first child pops out to just before its parent; a first
         // child at root has nowhere to go.
         if (sibIndex === 0) {
           if (parentId == null) return { skip: false }
@@ -1013,7 +1013,7 @@ export function createReducers({
           return false
         }
 
-        // A last child pops out to just after its parent (#922); a last child
+        // A last child pops out to just after its parent; a last child
         // at root has nowhere to go.
         if (sibIndex >= siblings.length - 1) {
           if (parentId == null) return { skip: false }
@@ -1083,7 +1083,7 @@ export function createReducers({
     ) => {
       const { blocksById, rootParentId } = get()
       if (!blocksById.has(anchorBlockId)) return []
-      // The pickers hear of created names in the space the paste was made in (#4391).
+      // The pickers hear of created names in the space the paste was made in.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {
         const resp = await retryOnPoolBusy(() =>
@@ -1091,7 +1091,7 @@ export function createReducers({
         )
         notifyUndoNewAction(rootParentId, resp.op_refs, undefined, { merge: false })
         announceCreatedNames(resp.blocks, spaceId)
-        // A property line the paste kept as text, named (#5160).
+        // A property line the paste kept as text, named.
         if (resp.warnings.length > 0) {
           notify.warning(i18n.t('blockTree.pasteKeptAsText'), {
             description: resp.warnings.join('\n'),
@@ -1134,7 +1134,7 @@ export function createReducers({
     ): Promise<PageSourceReport> => {
       const { rootParentId } = get()
       if (rootParentId == null) throw new Error('applyPageSource needs a page')
-      // As in `pasteBlocks` (#4391).
+      // As in `pasteBlocks`.
       const spaceId = useSpaceStore.getState().currentSpaceId
       const resp = await retryOnPoolBusy(() =>
         commands.applyPageSource(rootParentId, source, baseSource, merge, lineIds).then(unwrap),

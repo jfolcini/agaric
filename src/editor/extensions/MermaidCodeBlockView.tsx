@@ -1,5 +1,5 @@
 /**
- * MermaidCodeBlockView — React node view for the editor's code blocks (#1438).
+ * MermaidCodeBlockView — React node view for the editor's code blocks.
  *
  * The editor models a Mermaid diagram as a regular `codeBlock` whose
  * `language` attr is `'mermaid'` (so it parses from / serializes to a
@@ -45,7 +45,7 @@ export function MermaidCodeBlockView(props: NodeViewProps): React.ReactElement {
   // Default to the rendered diagram; the user toggles to raw source to edit.
   const [showSource, setShowSource] = useState(false)
 
-  // Finding 45 — while the diagram is shown, the ProseMirror-managed source
+  // While the diagram is shown, the ProseMirror-managed source
   // sits in a display:none <pre>. A selection inside the node (typing
   // ```mermaid with the caret in the block, or clicking a static mermaid
   // block to focus it) would route keystrokes into that invisible text:

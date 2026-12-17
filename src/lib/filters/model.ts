@@ -19,7 +19,7 @@
  * `FilterPredicate` is the surface-agnostic vocabulary those wires can project
  * onto so a filter can be recognised regardless of the wire shape it maps to.
  *
- * ## Current scope (#2258)
+ * ## Current scope
  *
  * Only the **Graph** surface consumes this model at runtime today: it
  * canonicalises its `GraphFilter[]` and stores the result (the graph

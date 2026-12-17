@@ -1,5 +1,5 @@
 /**
- * TipTap extension: `image` node (#1434).
+ * TipTap extension: `image` node.
  *
  * An atomic INLINE node for a markdown `![alt](url)` image. `attrs.src` holds
  * the image URL and `attrs.alt` the alt text. Rendered via a React node view
@@ -26,7 +26,7 @@ import { ImageNodeView } from '@/editor/extensions/ImageNodeView'
  * (e.g. `javascript:`, `ftp:`) is rejected so the input rule won't mint a node
  * for a hostile/garbage src — symmetric with how the link rule gates on
  * `isValidHttpUrl`. `attachment:` is the internal ref for a pasted/dropped image
- * stored as an attachment (#1434); it resolves to the attachment's bytes at
+ * stored as an attachment; it resolves to the attachment's bytes at
  * render time and is always a trusted local src.
  */
 const SAFE_IMAGE_SCHEMES = ['data:', 'blob:', 'asset:', 'tauri:', 'attachment:']
@@ -79,7 +79,7 @@ export const Image = Node.create({
         parseHTML: (el) => el.getAttribute('alt') ?? '',
         renderHTML: (attrs) => ({ alt: attrs['alt'] as string }),
       },
-      // `![alt](url "title")`: kept so an edit writes it back (#6530).
+      // `![alt](url "title")`: kept so an edit writes it back.
       title: {
         default: null,
         parseHTML: (el) => el.getAttribute('title'),
@@ -122,7 +122,7 @@ export const Image = Node.create({
         handler: ({ state, range, match }) => {
           const alt = match[1] ?? ''
           const src = match[2] ?? ''
-          // Gate src like the link rule gates on `isValidHttpUrl` (#1587): an
+          // Gate src like the link rule gates on `isValidHttpUrl`: an
           // invalid/garbage/hostile-scheme src no-ops the rule, leaving the
           // literal `![alt](src)` text instead of minting an image node whose
           // src flows unvalidated into `<img src>`.

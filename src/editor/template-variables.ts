@@ -1,5 +1,5 @@
 /**
- * Dynamic template-variable substitution for `/template` insertion (#1442).
+ * Dynamic template-variable substitution for `/template` insertion.
  *
  * Templates are deep-copied verbatim today; this module turns the copied
  * block text into a *dynamic* expansion pass that runs at insertion time.
@@ -96,7 +96,7 @@ function resolveToken(rawName: string, now: Date, ctx: TemplateVariableContext):
     const fmt = name.slice(colonIdx + 1).trim()
     if (head === 'date' && fmt.length > 0) {
       try {
-        // #4555 — a user FORMAT string (`{{date:MMMM d, yyyy}}`) can carry
+        // A user FORMAT string (`{{date:MMMM d, yyyy}}`) can carry
         // textual month/weekday tokens, so it must resolve through the same
         // single locale point as every other date-fns call.
         return format(now, toDateFnsPattern(fmt), { locale: getDateLocale() })

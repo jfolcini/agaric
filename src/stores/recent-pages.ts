@@ -1,7 +1,7 @@
 /**
  * Recent-pages store: the MRU behind the "Recently visited" strip,
  * SearchPanel, CommandPalette and the PageBrowser sort and grouping, the one
- * source of truth for recent pages (#1149). Visits come from the tabs store's
+ * source of truth for recent pages. Visits come from the tabs store's
  * `navigateToPage`; a revisit moves the entry to the front with the new title.
  *
  * Visits are partitioned by space (`recentPagesBySpace`, `__legacy__` for no
@@ -62,7 +62,7 @@ interface RecentPagesState {
   addRecentPage: (id: string, title: string) => void
   /**
    * Retitle the active space's entry for `pageId` in place, keeping its
-   * position (#3322). The entry is persisted, and a click on it re-stamps its
+   * position. The entry is persisted, and a click on it re-stamps its
    * title onto the tab, so a stale one would outlive restarts. Prefer
    * `renamePage` in `@/stores/page-rename`.
    */
@@ -119,8 +119,8 @@ export function toRecentPage(ref: PageRef): RecentPage {
 
 /**
  * Merge the raw `recent_pages:<spaceId>` keys of the removed
- * `lib/recent-pages.ts` into `recentPagesBySpace` without losing either list
- * (#1149): the store's order wins for shared ids, raw-only ids follow, the
+ * `lib/recent-pages.ts` into `recentPagesBySpace` without losing either list:
+ * the store's order wins for shared ids, raw-only ids follow, the
  * newer `visitedAt` is kept, and the unscoped key goes to `__legacy__`. The raw
  * keys are removed afterwards; `rawKeysMerged` guards a second run.
  */
@@ -358,7 +358,7 @@ function rescuePinnedAsBookmarks(persisted: unknown): boolean {
 let pinnedRescueNeedsPersist = false
 
 /**
- * Coerce a whole persisted blob field by field (#1578). Both `migrate` and
+ * Coerce a whole persisted blob field by field. Both `migrate` and
  * `merge` call it: zustand runs `migrate` only on a version mismatch, so a
  * corrupt blob with the current version reaches `merge` raw. Idempotent. A v0
  * blob with only `recentPages` carries it into the `__legacy__` slot.
@@ -469,7 +469,7 @@ export const useRecentPagesStore = create<RecentPagesState>()(
         rawKeysMerged: state.rawKeysMerged,
       }),
       // Both coerce: zustand calls `migrate` only on a version mismatch and
-      // hands a same-version blob straight to `merge` (#1578).
+      // hands a same-version blob straight to `merge`.
       migrate: (persisted: unknown, _version: number) => {
         pinnedRescueNeedsPersist = rescuePinnedAsBookmarks(persisted) || pinnedRescueNeedsPersist
         return coercePersistedRecentPages(persisted)
@@ -478,7 +478,7 @@ export const useRecentPagesStore = create<RecentPagesState>()(
         pinnedRescueNeedsPersist = rescuePinnedAsBookmarks(persisted) || pinnedRescueNeedsPersist
         return { ...current, ...coercePersistedRecentPages(persisted) }
       },
-      // Merge the raw keys once after rehydrate (#1149).
+      // Merge the raw keys once after rehydrate.
       onRehydrateStorage: () => (state) => {
         // Force one write after a rescue, before the raw-key early return,
         // which those same devices take: it persists the coerced rows without

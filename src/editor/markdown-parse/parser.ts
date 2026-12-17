@@ -87,11 +87,9 @@ import { isAllowedUrl } from '@/lib/url-validation'
 
 /**
  * Parse a link's display text into INLINE nodes. Display text is inline-only
- * content, but it used to be parsed through the shared `parse()` — so text
- * that happens to look like a BLOCK production (`[>](url)`, `[# x](url)`, …)
- * came back as a blockquote/heading whose block children were then blindly
- * cast to inline nodes, corrupting the doc (the link silently vanished or its
- * marker text was eaten on the next serialize). Parse with `parseLine`
+ * content; parsed through the shared `parse()`, text that happens to look like
+ * a BLOCK production (`[>](url)`, `[# x](url)`, …) would come back as a
+ * blockquote/heading whose block children cannot be inline nodes. Parse with `parseLine`
  * directly so block productions can never fire, keeping the `parse()` depth
  * cap (nested-link display text) by falling back to the callers' literal
  * plain-text path (`undefined`) once the cap is exceeded.
@@ -121,7 +119,7 @@ function consumeExternalLink(
   s.pos = match.endPos
   const href = linkDestination(match.url)
 
-  // #2209 — a disallowed scheme (`javascript:`/`file:`/`data:`/…) must never
+  // A disallowed scheme (`javascript:`/`file:`/`data:`/…) must never
   // enter stored content as a live link mark: markdown import and peer sync are
   // untrusted sinks that bypass the input-time `validate` guard. Drop the link
   // mark at parse time and keep the visible display text as plain (outer-marked)
@@ -169,14 +167,14 @@ function consumeExternalLink(
   // Apply outer marks + link mark to all text nodes. Strip any link mark the
   // inner parse produced (a bare URL in the display text autolinks during the
   // recursive parse) — a link cannot nest a link in the schema, so the OUTER
-  // link wins and the autolink is discarded (#1441).
+  // link wins and the autolink is discarded.
   return innerContent.map((node: InlineNode): InlineNode => {
     if (node.type === 'text') {
       const existing = (node.marks ?? []).filter((m) => m.type !== 'link') as PMMark[]
       const marks = [...outerMarks, ...existing, linkMark]
       return { type: 'text', text: node.text, marks }
     }
-    // An image is the one atom a link wraps (`[![alt](src)](href)`, #6342).
+    // An image is the one atom a link wraps (`[![alt](src)](href)`).
     if (node.type === 'image') return { type: 'image', attrs: node.attrs, marks: [linkMark] }
     // tag_ref, block_link, hardBreak — can't apply marks to atom nodes
     return node
@@ -187,7 +185,7 @@ function consumeExternalLink(
 
 /**
  * Fenced code block. CommonMark variable-length fence, as Rust's `fence_run`
- * reads one (#6033): opening fence is a run of 3+ backticks or 3+ tildes
+ * reads one: opening fence is a run of 3+ backticks or 3+ tildes
  * optionally followed by an info string (the language). A backtick fence's
  * info string may not contain backticks (CommonMark §4.5); a tilde fence's
  * may. The closing fence is a line containing only a run of the opening
@@ -219,7 +217,7 @@ export function parseCodeBlock(lines: readonly string[], i: number): BlockParseR
 }
 
 /**
- * Block (display) math (#1437): a `$$`-fenced block, rendered via KaTeX in
+ * Block (display) math: a `$$`-fenced block, rendered via KaTeX in
  * display mode. Two accepted forms (both round-trip; the serializer emits the
  * multi-line form):
  *
@@ -333,7 +331,7 @@ export function parseHeading(
   if (!headingMatch) return null
   const level = headingMatch[1]?.length as number
   // A hardBreak inside a heading serializes as an odd trailing backslash run
-  // with the continuation on the next line (#710-5). Consume those
+  // with the continuation on the next line. Consume those
   // continuations into the heading's inline content — mirroring parseParagraph
   // and collectListItem — so Shift+Enter inside a heading round-trips as ONE
   // heading instead of splitting the block and leaving a literal stray `\`.
@@ -348,18 +346,18 @@ export function parseHeading(
 
 /**
  * Table: consecutive lines starting with `|`. Row 0 is the header and row 1 is
- * the GFM delimiter row — both POSITIONAL, per `buildTableRows` (#3274): the
+ * the GFM delimiter row — both POSITIONAL, per `buildTableRows`: the
  * run is collected from `i`, so index 0 is always the header, and index 1 is
  * the only position GFM allows a delimiter row in. Whether the row AT index 1
  * is really a delimiter (rather than a dash-only first data row of foreign
- * markdown that never had one) is decided by `isSeparatorRow` (#4003).
+ * markdown that never had one) is decided by `isSeparatorRow`.
  *
  * A run collected this way may span TWO OR MORE sibling tables typed (or
  * pasted) with no blank line between them — nothing here looks ahead for a
  * second header/delimiter pair, so such a run is built as ONE table whose
  * absorbed header reads as data and whose absorbed delimiter reads as a
- * literal `---` data row (the canonical merge, #3274/#4008). `splitTableRuns`
- * (#4012 item 1) partitions the run back into its tables in the one case
+ * literal `---` data row (the canonical merge). `splitTableRuns`
+ * partitions the run back into its tables in the one case
  * where that merge is DECIDABLY wrong — where the absorbed delimiter cannot
  * be a legal data row of the table it would otherwise join. Everywhere else
  * the run stays whole; `splitTableRuns` documents why the two readings are
@@ -391,7 +389,7 @@ export function parseTable(
 /**
  * A row shape `serializeTable`'s own separator takes: `---` in every
  * populated cell — 3 OR MORE dashes, with the column's alignment colons
- * (`:---`, `---:`, `:---:`, #6277), no shorter form. Deliberately narrower
+ * (`:---`, `---:`, `:---:`), no shorter form. Deliberately narrower
  * than `DELIMITER_CELL` / `isSeparatorRow`'s full GFM delimiter grammar (`-`,
  * `--`, `:-` all qualify there): a genuine data cell can legally hold `--` or
  * `:-` and nothing escapes it on serialize, so treating those shapes as a
@@ -422,10 +420,9 @@ function looksLikeAbsorbedTableSeparator(cells: readonly string[]): boolean {
 
 /**
  * Partition one run of consecutive `|`-lines (as collected by `parseTable`)
- * into the table(s) it actually represents (#4012 item 1) — but ONLY where
+ * into the table(s) it actually represents — but ONLY where
  * the two-table reading is the UNIQUE well-formed one. Every other run is
- * returned whole, as a single group: the common case, and the only one
- * `buildTableRows` ever saw before this split existed.
+ * returned whole, as a single group: the common case.
  *
  * WHY THE BAR IS THAT HIGH. A dash-only row past the run's own header pair is
  * not, by itself, evidence of a second table. On a RECTANGULAR run the two
@@ -446,7 +443,7 @@ function looksLikeAbsorbedTableSeparator(cells: readonly string[]): boolean {
  * import, paste and every reparse of a stored block). Splitting on the shape
  * alone therefore DELETES the `---` row — it becomes table 2's delimiter —
  * and promotes a data row to a header, in a table that is valid GFM: the
- * exact silent data loss #3274/#4003 exist to prevent.
+ * exact silent data loss the positional delimiter rule exists to prevent.
  *
  * WHAT IS DECIDABLE: a width disagreement. If the absorbed delimiter row —
  * and the row before it, its own header — have a cell count DIFFERENT from
@@ -463,19 +460,18 @@ function looksLikeAbsorbedTableSeparator(cells: readonly string[]): boolean {
  *    normalization pinned in `markdown-roundtrip-fidelity.test.ts`. Ugly, but
  *    it keeps every row the author wrote, which the alternative does not.
  *
- *    That is the DECIDED end state for this shape, not a question still open
- *    on #4012 item 1. Both alternatives are worse, and neither is a matter of
- *    taste: splitting anyway is the guess ruled out two paragraphs above (it
- *    corrupts a valid GFM table that merely uses `---` as a placeholder), and
- *    merging while DROPPING the absorbed row is the silent data loss #3274
- *    exists to prevent. It is also not a table-specific wart. It is the same
- *    rule that makes two sibling blockquotes reparse as ONE blockquote with
- *    two paragraphs, and a callout absorb the plain quote written under it —
- *    both pinned beside it in that same suite. Sibling blocks of one kind,
- *    written with no blank line between them, come back as one block; the
- *    only thing that would change this case is changing how the SERIALIZER
- *    separates sibling blocks in general, which is a different decision about
- *    every one of those shapes and not a parser heuristic at all.
+ *    That is the DECIDED end state for this shape. Both alternatives are worse,
+ *    and neither is a matter of taste: splitting anyway is the guess ruled out
+ *    two paragraphs above (it corrupts a valid GFM table that merely uses `---`
+ *    as a placeholder), and merging while DROPPING the absorbed row is silent
+ *    data loss. It is also not a table-specific wart. It is the same rule that
+ *    makes two sibling blockquotes reparse as ONE blockquote with two paragraphs,
+ *    and a callout absorb the plain quote written under it — both pinned beside
+ *    it in that same suite. Sibling blocks of one kind, written with no blank
+ *    line between them, come back as one block; the only thing that would change
+ *    this case is changing how the SERIALIZER separates sibling blocks in
+ *    general, which is a different decision about every one of those shapes and
+ *    not a parser heuristic at all.
  *  - the scan starts at `k = 3`, never 2. An absorbed table's delimiter is
  *    index 1 OF ITS OWN table, so the earliest one can sit in a run is index
  *    3 (`header, delimiter, header, delimiter`). At `k = 2` the split point
@@ -510,9 +506,8 @@ function splitTableRuns(tableLines: readonly string[]): string[][] {
 }
 
 /**
- * Split a table row on UNESCAPED `|` separators only (#710-3). The previous
- * `.split('|')` ran before the `\|` unescape, so an escaped pipe inside a
- * cell (`a\|b`) was treated as a column boundary. Backslash pairs (`\x`) are
+ * Split a table row on UNESCAPED `|` separators only, so an escaped pipe
+ * inside a cell (`a\|b`) is not a column boundary. Backslash pairs (`\x`) are
  * copied verbatim so `\\` (escaped backslash) never shields a real separator.
  */
 function splitRowOnUnescapedPipes(line: string): string[] {
@@ -541,7 +536,7 @@ function splitRowOnUnescapedPipes(line: string): string[] {
  * colons on either side. `---` (what `serializeTable` emits), `--`, `-`, `:-`,
  * `-:` and `:---:` all qualify. Requiring a dash in every cell that carries
  * ANY text is what keeps a row of EMPTY cells (`|  |`, serialized from an
- * empty-cell table row) classified as data (#3274): it has no dash cell at all.
+ * empty-cell table row) classified as data: it has no dash cell at all.
  */
 const DELIMITER_CELL = /^:?-+:?$/
 
@@ -573,13 +568,13 @@ function rowCells(tableLine: string): string[] {
  * `cells` is that row's `rowCells`, passed in so the classification and the
  * built row are literally the same split.
  *
- * #3274 made this test POSITIONAL — only index 1 can ever be a separator —
- * which is sound for markdown we produced ourselves, because `serializeTable`
+ * The test is POSITIONAL — only index 1 can ever be a separator — which is
+ * sound for markdown we produced ourselves, because `serializeTable`
  * always synthesizes `[header, separator, …dataRows]` and never derives the
  * separator from row content. FOREIGN markdown carries no such guarantee:
  * a table that never had a delimiter row at all, whose FIRST data row happens
- * to be dash-only (`| Name | Value |` / `| - | - |`), had that row read as the
- * separator and silently dropped (#4003).
+ * to be dash-only (`| Name | Value |` / `| - | - |`), would have that row read
+ * as the separator and silently dropped.
  *
  * The question is what separates "a delimiter row the author WROTE" from "a
  * data row that happens to be dashes", and the answer is the SHAPE of the
@@ -602,7 +597,7 @@ function rowCells(tableLine: string): string[] {
  *     (`AMBIGUOUS_DELIMITER_CELL`) with NO rows following it. Only there do
  *     both readings stay plausible: `-` is the usual placeholder for an empty
  *     cell, and reading it as the delimiter would leave a header with no data
- *     at all. We prefer the user's content over the empty table (#4003).
+ *     at all. We prefer the user's content over the empty table.
  *     One colon, or one second dash, anywhere in the row settles it as a
  *     delimiter; and once data rows FOLLOW, row 0 is demonstrably a header for
  *     something and even `| - | - |` is the delimiter.
@@ -610,10 +605,10 @@ function rowCells(tableLine: string): string[] {
  * Two rejected discriminators, since both look plausible:
  *
  *   - CANONICAL-ness (`-{3,}` per cell, exactly our serializer's output) —
- *     what this function used to AND with `hasFollowingRows`. It misreads
- *     legal input in BOTH directions: `| -- | -- |` became a junk `--` data
- *     row, and a mixed `| --- | - |` was kept whole as data because `.every`
- *     needed every cell canonical. Dash count is an artifact of who typed the
+ *     combined with `hasFollowingRows`, it misreads legal input in BOTH
+ *     directions: `| -- | -- |` becomes a junk `--` data row, and a mixed
+ *     `| --- | - |` is kept whole as data because not every cell is canonical.
+ *     Dash count is an artifact of who typed the
  *     row, not evidence of what it means.
  *   - CELL-COUNT agreement with the header. GFM does require it, but it is
  *     near-worthless HERE: a dash-only data row is rectangular with its header
@@ -629,7 +624,7 @@ function isSeparatorRow(cells: readonly string[], hasFollowingRows: boolean): bo
   return !written.every((cell) => AMBIGUOUS_DELIMITER_CELL.test(cell))
 }
 
-/** The column alignment a delimiter cell writes (#6277): `:--` left, `--:` right, `:-:` center. */
+/** The column alignment a delimiter cell writes: `:--` left, `--:` right, `:-:` center. */
 function delimiterAlign(cell: string): TableCellAlign | null {
   const left = cell.startsWith(':')
   const right = cell.endsWith(':')
@@ -647,8 +642,8 @@ function buildTableRows(tableLines: readonly string[], depth: number): TableRowN
   // immediately after the header (index 1) can ever be a separator. The
   // previous code applied the dash/colon heuristic to EVERY row, so a
   // legitimate DATA row made entirely of dashes/colons (`| - | - |`)
-  // anywhere else in the table was silently swallowed on reparse (#3274).
-  // At index 1 the row is disambiguated by `isSeparatorRow` (#4003).
+  // anywhere else in the table was silently swallowed on reparse.
+  // At index 1 the row is disambiguated by `isSeparatorRow`.
   const delimiter = cellRows[1]
   const hasDelimiter = delimiter !== undefined && isSeparatorRow(delimiter, cellRows.length > 2)
   const aligns = hasDelimiter ? delimiter.map(delimiterAlign) : []
@@ -684,7 +679,7 @@ function buildTableCell(
 
 /**
  * Horizontal rule: 3+ `-`, `*` or `_` on their own line, as Rust's
- * `is_thematic_break` reads one (#6033). Anchored at column 0, as headings are.
+ * `is_thematic_break` reads one. Anchored at column 0, as headings are.
  */
 export function parseHorizontalRule(lines: readonly string[], i: number): BlockParseResult | null {
   if (!isThematicBreak(lines[i] as string)) return null
@@ -708,7 +703,7 @@ const ORDERED_ITEM_RE = new RegExp(`^${MARKER_INDENT_SRC}(\\d+)\\. ([^\\n]*)$`)
  * place a line's indentation is kept as stored TEXT — every other production is
  * anchored at column 0 or captures its content after a marker, and a fenced
  * code block's content never reaches the dispatcher at all, so its tabs are
- * untouched (#4052 requires exactly that). On a nested line the indentation is
+ * untouched. On a nested line the indentation is
  * structure and goes to {@link stripLeadingIndent} instead.
  *
  * The rule this draws: leading whitespace is INDENTATION and is stored in
@@ -746,7 +741,7 @@ function stripLeadingIndent(line: string): string {
  * then reads as a real sublist. Everything from the first non-whitespace char
  * on is copied verbatim, so a tab that is not spent on structure — one inside
  * inline text, or inside fenced code content — is never rewritten. That is what
- * keeps the expansion out of the interior of code blocks (#4052) without the
+ * keeps the expansion out of the interior of code blocks without the
  * dedent needing to know where a fence is.
  *
  * APPROXIMATION, stated precisely. Tab stops are counted from the start of the
@@ -781,7 +776,7 @@ function dedentColumns(line: string, columns: number): string {
  * between successive lines. Each non-final line carries an odd trailing
  * backslash run as its hard-break marker, which is stripped before inline
  * parsing — mirroring `parseParagraph` so list-item and top-level paragraphs
- * round-trip identically (#1885).
+ * round-trip identically.
  */
 function parseHardBreakLines(textLines: readonly string[], depth: number): InlineNode[] {
   const inlineNodes: InlineNode[] = []
@@ -799,7 +794,7 @@ function parseHardBreakLines(textLines: readonly string[], depth: number): Inlin
 /**
  * Consume hard-break continuation lines into a block's single paragraph: while
  * the current last text line ends in an odd trailing backslash run (the
- * serializer's hardBreak token, #710-5), the next line belongs to the SAME
+ * serializer's hardBreak token), the next line belongs to the SAME
  * paragraph. Shared by `parseHeading`, `parseTask` and `collectListItem` so
  * every single-paragraph block production honours the same continuation rule
  * as `parseParagraph`. Returns the paragraph's text lines and the index just
@@ -822,7 +817,7 @@ function collectHardBreakContinuations(
 /**
  * Collect the lines belonging to one list item that begins at `lines[start]`:
  * the marker line, any hard-break continuation lines (each preceding line
- * ending in an odd trailing backslash run — #1885), plus all subsequent lines
+ * ending in an odd trailing backslash run), plus all subsequent lines
  * indented by at least one whole nesting level. Returns the item's paragraph lines (the marker
  * text followed by its continuations), the dedented nested lines, and the index
  * just past the item. `markerRe` must capture the item text in group 1 for
@@ -859,25 +854,25 @@ function collectListItem(
   // this item's nested content but the next sibling block, whose own text
   // merely starts with a space (`- x` followed by a paragraph ` a`); absorbing
   // it re-parented the paragraph into the item and re-emitted it at the full
-  // nest indent, so serialize→parse→serialize drifted one space → two (#4019).
+  // nest indent, so serialize→parse→serialize drifted one space → two.
   while (j < lines.length && leadingIndent(lines[j] as string) >= contentColumn) {
     nestedRaw.push(lines[j] as string)
     j++
   }
   // Dedent by EXACTLY the content column — the exact inverse of the
   // serializer's `indentLines` — so the recursive parse sees this item's own
-  // content at column 0 (#1513); deeper levels are stripped by the recursion,
+  // content at column 0; deeper levels are stripped by the recursion,
   // one per level. Dedenting by the block's minimum indent instead (the old
   // rule) is not an inverse: it also ate indentation that is the nested block's
   // own LEADING WHITESPACE — a nested paragraph `  a` emitted at `    a` came
-  // back as `a` and re-serialized at `  a`, drifting on every pass (#4019).
+  // back as `a` and re-serialized at `  a`, drifting on every pass.
   // This is the CommonMark "content column = marker width" rule
   // (docs/architecture/list-ergonomics.md § Markdown round-trip): indentation
   // beyond one content column belongs to the content, not to the structure —
   // and where that residue is itself a marker (a 4-space-nested import leaves
   // `  - child`), the marker-indent tolerance still reads it as a sub-list.
   // What that residue means on a PARAGRAPH line is `parseParagraph`'s
-  // `indentIsStructure` (#4050).
+  // `indentIsStructure`.
   const nested = nestedRaw.map((line) => dedentColumns(line, contentColumn))
   return { textLines, nested, next: j }
 }
@@ -899,8 +894,8 @@ export function parseOrderedList(
   }
   const consumed = j - i
   if (items.length === 0) return { blocks: [], consumed }
-  // The first number is kept, so a list starting at 5 is written back from 5
-  // (#6530); later numbers are counted on from it.
+  // The first number is kept, so a list starting at 5 is written back from 5;
+  // later numbers are counted on from it.
   const start = Number((lines[i] as string).match(ORDERED_ITEM_RE)?.[1])
   const block: OrderedListNode =
     Number.isSafeInteger(start) && start !== 1
@@ -939,7 +934,7 @@ export function parseTask(
   const todoState = taskStateFromMarker(match[1] as string)
   if (!todoState) return null
   // A hardBreak inside the task's paragraph serializes as an odd trailing
-  // backslash run (#710-5). Consume the continuation lines — mirroring
+  // backslash run. Consume the continuation lines — mirroring
   // parseParagraph — so Shift+Enter inside a task neither splits the block nor
   // drops the continuation out of todo scope.
   const { textLines, next } = collectHardBreakContinuations(
@@ -979,11 +974,11 @@ export function parseBulletList(
  * Build a list item from its marker text and any nested (dedented) lines. The
  * leading paragraph is always present; nested lines are recursively parsed and
  * ALL resulting block children are appended. Beyond `bulletList`/`orderedList`
- * (the `Tab`/`sinkListItem` nesting, #1513) a list item can hold a `codeBlock`,
+ * (the `Tab`/`sinkListItem` nesting) a list item can hold a `codeBlock`,
  * `heading`, `blockquote`, `table`, `math_block` or `horizontalRule` — the
  * TipTap `ListItem` schema is `paragraph block*`. Keeping every nested block
  * (instead of only lists) is what makes an indented code fence / heading inside
- * an item round-trip through serialize→parse instead of being dropped (#2213).
+ * an item round-trip through serialize→parse instead of being dropped.
  */
 function buildListItem(itemTextLines: string[], nested: string[], depth: number): ListItemNode {
   // A task paragraph as the item's LEADING paragraph serializes as the item
@@ -1013,17 +1008,17 @@ function buildListItem(itemTextLines: string[], nested: string[], depth: number)
  * Fallback production: paragraph. Always matches.
  *
  * A line whose trailing backslash run is odd ends with the legacy hard-break
- * marker (#710-5) — the following line is part of the SAME paragraph, joined
+ * marker — the following line is part of the SAME paragraph, joined
  * by a `hardBreak` node, whatever its shape. A trailing backslash on the LAST
  * line stays literal (CommonMark: a backslash at end of input is not a hard
- * break). A plain line directly after this paragraph is ALSO a line of it
- * (#5160 D2): `parseDocument` joins it with a `hardBreak`, so this production
+ * break). A plain line directly after this paragraph is ALSO a line of it:
+ * `parseDocument` joins it with a `hardBreak`, so this production
  * only has to consume the marker form.
  *
  * `indentIsStructure` marks the lines of a list item's nested content, which
  * `collectListItem` has already dedented by the item's content column: there,
  * leftover indentation is the foreign document's and is dropped rather than
- * stored (#4050). Safe because the serializer defuses a nested paragraph's own
+ * stored. Safe because the serializer defuses a nested paragraph's own
  * leading whitespace with a `\` escape (`serializeBlockSequence`), so what
  * survives to here can only be indentation.
  */
@@ -1075,7 +1070,7 @@ function matchBlockProduction(
 
 /**
  * A plain paragraph — no task marker — whose next line, when it is not a blank
- * and starts no other block, is a line of it (#5160 D2).
+ * and starts no other block, is a line of it.
  */
 function isOpenParagraph(node: BlockLevelNode | undefined): node is ParagraphNode {
   return node?.type === 'paragraph' && node.attrs?.todoState === undefined
@@ -1090,7 +1085,7 @@ function joinParagraphs(open: ParagraphNode, next: ParagraphNode): ParagraphNode
 }
 
 /**
- * Split a document into lines, consuming CRLF endings (#4051).
+ * Split a document into lines, consuming CRLF endings.
  *
  * This is the ONE place line endings are normalized, and it is deliberately
  * part of the split rather than a `replace` over the source: a CR is consumed
@@ -1144,7 +1139,7 @@ export function parse(markdown: string, depth = 0): DocNode {
  * nested there re-enters through {@link parse}, where its own content's leading
  * whitespace is text again.
  *
- * Lines and blocks (#5160 D2, what Rust reads too): a single line break
+ * Lines and blocks (what Rust reads too): a single line break
  * inside a paragraph is a line of that paragraph, joined by a `hardBreak`,
  * and a blank line separates two paragraphs. Only the exactly-empty line is
  * blank — a whitespace-only line is text, so stored whitespace survives the
@@ -1227,11 +1222,11 @@ function parseDocument(markdown: string, depth: number, indentIsStructure: boole
  * taken raw (no escapes, no nested marks). When the content begins AND ends
  * with a space and is not all spaces, one space is stripped from each side —
  * the serializer pads with those spaces when the content starts/ends with a
- * backtick or space (#710-2: `` `a`b` `` used to reparse corrupted; it now
- * serializes as ``` ``a`b`` ``` and round-trips).
+ * backtick or space (`` `a`b` `` serializes as ``` ``a`b`` ``` and
+ * round-trips).
  *
  * A run with no matching closer makes the rest of the line literal text
- * (preserving the old unclosed-backtick revert semantics).
+ * (the unclosed-backtick revert semantics).
  */
 export function scanCodeSpan(st: InlineState): boolean {
   const s = st.scanner
@@ -1271,7 +1266,7 @@ export function scanCodeSpan(st: InlineState): boolean {
 
 /**
  * Inline math written `$$…$$` mid-line, as pandoc, Obsidian and LLM output
- * write it (#5160 N9): the opener pairs with the next `$$` on the line and the
+ * write it: the opener pairs with the next `$$` on the line and the
  * trimmed text between is the LaTeX, which the serializer stores as `$…$`. A
  * `$$` with no closing `$$`, or only whitespace inside, is literal. A line of
  * only `$$ … $$` never gets here: it is a math block.
@@ -1296,7 +1291,7 @@ function scanDollarPairMath(st: InlineState): boolean {
 }
 
 /**
- * Inline math (#1437): a `$…$` span whose content is raw LaTeX, rendered via
+ * Inline math: a `$…$` span whose content is raw LaTeX, rendered via
  * KaTeX. Follows the common CommonMark-math (pandoc / remark-math) inline rule
  * so a currency amount is NOT mistaken for math:
  *
@@ -1368,7 +1363,7 @@ export function scanEscape(st: InlineState): boolean {
 }
 
 /**
- * Any ASCII punctuation, as in CommonMark §2.4 (#5160 N9), so a foreign `\(`
+ * Any ASCII punctuation, as in CommonMark §2.4, so a foreign `\(`
  * decodes instead of keeping a backslash the next save doubles. Safe for our
  * own output, which doubles every literal backslash.
  *
@@ -1376,8 +1371,8 @@ export function scanEscape(st: InlineState): boolean {
  *
  *  - a digit, for the seam between a math atom and the digit text after it:
  *    `$x$5` reads as currency, `$x$\5` keeps the math;
- *  - a space or a tab, for a paragraph line whose text starts with whitespace
- *    (#4071/#4076): `\ ` puts a character at column 0, so the whitespace is
+ *  - a space or a tab, for a paragraph line whose text starts with whitespace:
+ * `\ ` puts a character at column 0, so the whitespace is
  *    content rather than list indentation. Decoded whitespace is storable, so
  *    the serializer must re-emit the escape wherever it decodes
  *    (`serializeBlockSequence`, whose tab arm exists because `\<tab>` does).
@@ -1396,7 +1391,7 @@ export function scanTokenRef(st: InlineState): boolean {
 }
 
 /**
- * Image (#1434): `![alt](url)`. The leading `!` is the discriminator that sets
+ * Image: `![alt](url)`. The leading `!` is the discriminator that sets
  * an image apart from a `[text](url)` link — the `!` MUST be immediately
  * followed by `[`, and the `[…](…)` that follows must form a valid link shape
  * (balanced `]` then `(…)`). The alt text is taken raw (an opaque string; it is
@@ -1449,7 +1444,7 @@ export function scanExternalLinkToken(st: InlineState): boolean {
 }
 
 /**
- * Footnote reference (#6033): `[^label]`, the label one or more characters
+ * Footnote reference: `[^label]`, the label one or more characters
  * other than whitespace, `[`, `]` and `\`: a `[` or a trailing `\` would pair the
  * reference's bracket with a later `]` as a link's text, so the reference would
  * not read back as written. Runs after `scanExternalLinkToken`, so
@@ -1481,7 +1476,7 @@ function pushAutolink(st: InlineState, url: string): void {
 /**
  * Autolink bare `http(s)://…` URLs and `<scheme://…>` angle-bracket autolinks
  * in text runs into link marks (text === href), so importing/pasting Markdown
- * that contains a raw URL produces the SAME link mark as `[text](url)` (#1441).
+ * that contains a raw URL produces the SAME link mark as `[text](url)`.
  *
  * `[text](url)` and escaped brackets are handled by earlier scanners, so a URL
  * already inside link syntax is consumed before this scanner ever sees it — it
@@ -1525,7 +1520,7 @@ export function scanAutolink(st: InlineState): boolean {
  * emitted as literal — e.g. the 2nd `_` of `a__b__c`). Thin wrapper over the
  * shared `underscoreRunFlank`. `*`, `~` and `=` runs use `mayToggle`.
  *
- * The serializer does NOT use this rule (#4049): it escapes one text node at a
+ * The serializer does NOT use this rule: it escapes one text node at a
  * time and cannot see the line, so it uses the coarser, dedent-invariant
  * `underscoreNeedsEscape` from the same module — which escapes a superset of
  * what this accepts, so the two halves still cannot drift apart into a leaked
@@ -1552,7 +1547,7 @@ function delimiterRunFlank(s: Scanner): { canOpen: boolean; canClose: boolean } 
 
 /**
  * Whether the delimiter at the cursor may toggle a mark that is `open` now:
- * close it, or open it (#5160 N9). One that may not is literal text, so
+ * close it, or open it. One that may not is literal text, so
  * `5 * 3 = 15 and 2 * 4 = 8` stays prose.
  */
 function mayToggle(s: Scanner, open: boolean): boolean {
@@ -1625,7 +1620,7 @@ export function scanStrike(st: InlineState): boolean {
 }
 
 /**
- * Highlight toggle: `==`. An opener may carry a colour emoji (#6759,
+ * Highlight toggle: `==`. An opener may carry a colour emoji (as in
  * Obsidian's `==🔴text==`), which is part of the delimiter: the run flanks as
  * if it were absent, so `a ==🔴b==` and `==🔴b==c` open as `==b==` would.
  */
@@ -1656,7 +1651,7 @@ export function scanHighlight(st: InlineState): boolean {
 
 /**
  * Underline: paired HTML tags `<u>` … `</u>` (there is no idiomatic Markdown
- * underline delimiter — #211). Unlike the toggle marks, open and close
+ * underline delimiter). Unlike the toggle marks, open and close
  * are distinct tokens, so we only open when not already inside and only close
  * when inside; a stray `<u>`/`</u>` falls through to literal text via
  * `scanPlain` and is reverted at end-of-line by `revertUnclosedMarks`.
@@ -1815,7 +1810,7 @@ function flushRemainingBuf(st: InlineState): void {
 /**
  * Parse a single line of inline content into InlineNode[]: marks, links,
  * images, math and ref tokens, never a block production. A one-line paste
- * reads its line with it (#5160 N11).
+ * reads its line with it.
  *
  * `depth` is threaded through so that recursive `parse()` calls inside
  * external-link display text (`consumeExternalLink`) increment the cap.

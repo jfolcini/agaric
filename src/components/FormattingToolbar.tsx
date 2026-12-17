@@ -8,7 +8,7 @@
  * New line and Insert table (`buildToolbarItems`; on touch New line stays on the
  * bar, with Indent and Outdent beside it). The mark toggles
  * + External Link live in `SelectionBubbleMenu` (Layer A); the leading
- * "Format" popover (#1958) re-exposes those same mark toggles so they can be
+ * "Format" popover re-exposes those same mark toggles so they can be
  * applied at the caret with no selection (and on touch, where the bubble is
  * suppressed).
  *
@@ -116,7 +116,7 @@ export function FormattingToolbar({
 
   const state = useEditorState({
     editor,
-    // #3056 — `ctx.editor` can be momentarily null during mount/teardown (the
+    // `ctx.editor` can be momentarily null during mount/teardown (the
     // editor instance is torn down while this toolbar is still mounted), even
     // though the `editor` prop is typed non-null. Guard before touching
     // `.isActive()`/`.can()` and fall back to inert defaults.
@@ -139,7 +139,7 @@ export function FormattingToolbar({
           : '',
         blockquote: ctx.editor.isActive('blockquote'),
         headingLevel: getHeadingLevel(ctx.editor),
-        // #215 — drives the contextual table-ops trigger's presence.
+        // Drives the contextual table-ops trigger's presence.
         isInsideTable: ctx.editor.isActive('table'),
         canUndo: ctx.editor.can().undo(),
         canRedo: ctx.editor.can().redo(),

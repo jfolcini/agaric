@@ -1,5 +1,5 @@
 /**
- * LocalSyncAddress — where this device's sync endpoint listens (#6526).
+ * LocalSyncAddress — where this device's sync endpoint listens.
  *
  * The address a paired device's manual `host:port` field takes when the two do
  * not find each other over mDNS. Read on mount from the daemon's bound

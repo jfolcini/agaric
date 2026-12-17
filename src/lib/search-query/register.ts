@@ -23,7 +23,7 @@ import { isTodoState } from '@/lib/task-states'
 let registered = false
 
 /**
- * #2276 — validate a `state:` / `priority:` value against the shared
+ * Validate a `state:` / `priority:` value against the shared
  * vocabulary. An out-of-vocabulary value (`state:BOGUS`, `priority:banana`)
  * must surface as an `invalid` chip rather than a false-valid green one that
  * projects a never-matching value to the IPC wire — mirroring how `due:` /
@@ -49,8 +49,7 @@ function isKnownPriority(value: string): boolean {
  * recogniser family — four token prefixes that share one shape: reject an
  * empty value, reject an out-of-vocabulary value, otherwise emit a
  * `{ kind, value, span }` token. Single-sourced here so the empty-value
- * contract and the `unknown <noun>` message can only be edited in one place
- * (previously four near-identical 10-line blocks that drifted independently).
+ * contract and the `unknown <noun>` message can only be edited in one place.
  *
  * `prefix` is the full token prefix including the trailing `:` (e.g.
  * `state:`), so it reconstructs both the `source` (`${prefix}${value}`) and
@@ -85,7 +84,7 @@ function simpleValueRecogniser<K extends 'state' | 'notState' | 'priority' | 'no
 }
 
 /**
- * #152 / #718 — strip one surrounding `"..."` pair from a filter value.
+ * Strip one surrounding `"..."` pair from a filter value.
  * The tokeniser keeps a mid-word quoted phrase as part of the word
  * (e.g. `path:"Meeting Notes/*"` reaches the recogniser as a single
  * token), so the recogniser only needs to peel the quotes. Both quotes
@@ -129,17 +128,17 @@ export function ensureRegistered(): void {
   // tag: — bare ALU/Unicode tag name, optional leading `#`. The
   // tag-name itself preserves Unicode (the plan calls this out
   // explicitly: `tag:#日本語`, `tag:#📌` must round-trip).
-  // #3288 — `tag:#"my tag"` peels the quotes like path:/prop: do, so a
-  // multi-word tag (one named before #6278 I4) round-trips.
+  // `tag:#"my tag"` peels the quotes like path:/prop: do, so a
+  // multi-word tag round-trips.
   registerTokenPrefix('tag:', (value, span) => parseTagToken(value, span, 'tag'))
   // under: — the same value as tag:, matched attached, inline or inherited
-  // (#5679, "Search everything under #tag").
+  // ("Search everything under #tag").
   registerTokenPrefix('under:', (value, span) => parseTagToken(value, span, 'under'))
   // not-tag: — excludes the blocks tag: with the same value keeps.
   registerTokenPrefix('not-tag:', (value, span) => parseTagToken(value, span, 'notTag'))
 
-  // path: — page-name glob include. #718 — `path:"glob with spaces"`
-  // strips the surrounding quotes (mirrors prop:'s #152 rule), so page
+  // path: — page-name glob include. `path:"glob with spaces"`
+  // strips the surrounding quotes (as prop: does), so page
   // titles containing whitespace round-trip through serialise/parse.
   registerTokenPrefix('path:', (value, span) => {
     const glob = stripSurroundingQuotes(value)
@@ -163,7 +162,7 @@ export function ensureRegistered(): void {
     return { kind: 'pathInclude', value: glob, span }
   })
 
-  // not-path: — page-name glob exclude. #718 — quoted form accepted,
+  // not-path: — page-name glob exclude. Quoted form accepted,
   // same as path:.
   registerTokenPrefix('not-path:', (value, span) => {
     const glob = stripSurroundingQuotes(value)
@@ -235,7 +234,7 @@ export function ensureRegistered(): void {
  * Validation is strict: an unknown bucket keyword or an unparseable
  * date yields an `invalid` chip whose error text carries the shared
  * `InvalidDateFilter: ` display label (mirrors `InvalidGlob` / `InvalidRegex`;
- * display copy only since #2251 — IPC errors carry a structured code).
+ * display copy only — IPC errors carry a structured code).
  */
 function parseDateToken(
   value: string,
@@ -368,7 +367,7 @@ function parsePropToken(
       span,
     }
   }
-  // #152 — `prop:key="value with spaces"`: strip the surrounding
+  // `prop:key="value with spaces"`: strip the surrounding
   // quotes (shared helper; see `stripSurroundingQuotes`).
   propValue = stripSurroundingQuotes(propValue)
   return { kind, key, value: propValue, span }

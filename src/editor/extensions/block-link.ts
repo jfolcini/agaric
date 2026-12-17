@@ -11,7 +11,7 @@
  * Uses a NodeView (addNodeView) so we can attach a click handler that
  * navigates. A broken link (`resolveStatus` says `'deleted'`) renders the
  * static renderer's `BrokenBlockLink` through `ReactRenderer` instead: a tap
- * explains it, and its Remove button removes it (#6895). renderHTML is kept
+ * explains it, and its Remove button removes it. renderHTML is kept
  * for copy-paste / serialization.
  *
  * A page dragged in from a list (`page-drag.ts`) lands as a link where it is
@@ -72,7 +72,7 @@ declare module '@tiptap/core' {
       /**
        * Set the selected chip's label: trimmed, without `]` (the stored token
        * would read as text), and dropped when empty or equal to the target's
-       * title (#5160 D9). False when no chip is selected.
+       * title. False when no chip is selected.
        */
       setBlockLinkLabel: (label: string) => ReturnType
     }
@@ -133,7 +133,7 @@ export const BlockLink = Node.create<BlockLinkOptions>({
     return ({ node, editor, getPos }) => {
       const dom = document.createElement('span')
       dom.setAttribute('contenteditable', 'false')
-      // Its own direction, so its title does not decide the block's (#7040).
+      // Its own direction, so its title does not decide the block's.
       dom.dir = 'auto'
       let currentId = node.attrs['id'] as string
       const isBroken = (id: string) => options.resolveStatus?.(id) === 'deleted'
@@ -173,9 +173,9 @@ export const BlockLink = Node.create<BlockLinkOptions>({
         brokenChip?.destroy()
         brokenChip = null
         const title = options.resolveTitle(blockId)
-        // A label stands in for the title (#5160 D9), which the tooltip
+        // A label stands in for the title, which the tooltip
         // then keeps reachable: shortened text, the native title's second
-        // sanctioned case; a chip showing its full title carries none (#6895).
+        // sanctioned case; a chip showing its full title carries none.
         dom.textContent = label ?? title
         dom.className = 'block-link-chip cursor-pointer'
         dom.setAttribute('data-type', 'block-link')

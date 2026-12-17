@@ -18,7 +18,7 @@ interface PropertyChipProps {
   className?: string
   onClick?: (() => void) | undefined
   onKeyClick?: (() => void) | undefined
-  /** The value doesn't fit its key's definition (#6206): the chip carries a mark. */
+  /** The value doesn't fit its key's definition: the chip carries a mark. */
   unfit?: boolean | undefined
 }
 
@@ -46,11 +46,11 @@ interface PropertyChipProps {
  * stays the edit trigger, so a URL property is still editable from the chip.
  *
  * A value that doesn't fit: the caller, which holds the space's definitions,
- * passes `unfit` (#6206). The chip then wears the warning tone, its group
+ * passes `unfit`. The chip then wears the warning tone, its group
  * name says the value doesn't fit, and an `UnfitValueMark` after the value
  * opens the key's values that don't fit in Settings.
  *
- * Chrome: Badge's `property` tone via `badgeVariants()` (#1678, #7040): an
+ * Chrome: Badge's `property` tone via `badgeVariants()`: an
  * outline around `key: value`, no fill, so a property never reads as a tag;
  * the tighter gap is the chip's own.
  */
@@ -72,7 +72,7 @@ export function PropertyChip({
   const icon = Icon && (
     <Icon className="size-[calc(var(--agaric-font-size,1rem)*0.625)] shrink-0 coarse:size-[calc(var(--agaric-font-size,1rem)*0.75)]" />
   )
-  // The key is set apart from the value by weight: a fade (`opacity-60`) fails AA contrast (#5743).
+  // The key is set apart from the value by weight: a fade (`opacity-60`) fails AA contrast.
   const keyLabel = onKeyClick ? (
     <button
       type="button"
@@ -81,7 +81,7 @@ export function PropertyChip({
         'focus-ring-visible',
         Icon && 'inline-flex items-center gap-0.5',
       )}
-      // #1498: the chip lives outside the contenteditable, so a plain press
+      // The chip lives outside the contenteditable, so a plain press
       // would blur the block's editor and end the edit. preventDefault on
       // mousedown keeps the editor focused, so the edit-key flow opens with the
       // caret where it was.
@@ -108,7 +108,7 @@ export function PropertyChip({
         'property-chip-value cursor-pointer hover:underline rounded-sm touch-hit-area',
         'focus-ring-visible',
       )}
-      // #1498: keep the editor focused through the click, so the value-edit
+      // Keep the editor focused through the click, so the value-edit
       // flow opens with the caret where it was (see the key-label note above).
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
@@ -127,7 +127,7 @@ export function PropertyChip({
       variant="ghost"
       tooltip={openLinkLabel}
       ariaLabel={openLinkLabel}
-      // #1498: keep editor focus on click (see the key-label note above).
+      // Keep editor focus on click (see the key-label note above).
       onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => {
         // `StaticBlock.handleOuterClick` focuses the block on any bubbled

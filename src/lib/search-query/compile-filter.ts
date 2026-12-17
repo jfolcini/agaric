@@ -1,6 +1,6 @@
 /**
  * Compile parsed search syntax to the `FilterExpr` the engines run: one AND
- * run's conditions as search adds them, and an OR tree of them (#6742). Shared
+ * run's conditions as search adds them, and an OR tree of them. Shared
  * by a query block's text (`query-text.ts`) and the search box's `filter_expr`,
  * and kept free of the editor's imports, which would follow the search box
  * into the entry chunk.

@@ -1,4 +1,4 @@
-/** The file-name suffixes of a recording's transcript and summary (#5364), read in any case. */
+/** The file-name suffixes of a recording's transcript and summary, read in any case. */
 const RECORDING_SUFFIXES = { transcript: '.transcript.md', summary: '.summary.md' } as const
 
 interface NamedAttachment {

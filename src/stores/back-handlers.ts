@@ -1,5 +1,5 @@
 /**
- * Built-in Android back-chain steps (#716): overlay-close and in-app
+ * Built-in Android back-chain steps: overlay-close and in-app
  * navigation. Registered by `useAndroidBackButton` at
  * `BACK_PRIORITY_OVERLAY` / `BACK_PRIORITY_NAVIGATION`; the middle band
  * (`BACK_PRIORITY_ZOOM`) is registered dynamically by `useBlockZoom`
@@ -52,7 +52,7 @@ export function overlayBackHandler(): boolean {
  * gesture and the ← button agree. With no history (a fresh launch) it
  * collapses toward the start destination: in the page editor, pop the tab's
  * stack (`goBack`), or with an empty stack go to `exitViewForTab`, the rule
- * `goBack` uses (#4287); from any other view go to `journal`; on `journal`,
+ * `goBack` uses; from any other view go to `journal`; on `journal`,
  * decline so the app exits. A fallback step replaces its history entry rather
  * than pushing one, and the exit view is never the editor, so the chain ends.
  */

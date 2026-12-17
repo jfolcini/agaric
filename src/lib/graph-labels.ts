@@ -1,5 +1,5 @@
 /**
- * Which node labels the graph shows (#5430). The pinned labels show first,
+ * Which node labels the graph shows. The pinned labels show first,
  * whatever they cover; then the rest, hubs first, each while its node is big
  * enough on screen and its label clears every label already placed.
  *

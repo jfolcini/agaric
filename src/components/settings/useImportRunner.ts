@@ -1,6 +1,6 @@
 /**
  * useImportRunner — the shared import-runner state machine extracted from
- * `DataTab.tsx` (#2898 / #2932).
+ * `DataTab.tsx`.
  *
  * The `.md`/folder/vault, Evernote `.enex`, and Joplin `.jex` importers all
  * ran the SAME bookkeeping — progress counters, the `cancelRef` abort flag,
@@ -38,7 +38,7 @@ export interface FailedFile {
   /** Source filename (basename) that threw and produced no page. */
   name: string
   /**
-   * User-facing reason extracted from the thrown error (#1935). Empty
+   * User-facing reason extracted from the thrown error. Empty
    * string when no reason could be derived, in which case the list falls
    * back to the reason-less `data.importFailedFile` label.
    */
@@ -48,14 +48,14 @@ export interface FailedFile {
 /**
  * Aggregated outcome of a (possibly multi-file) import run, rendered by the
  * result panel. Unlike the backend `ImportResult` (one page), this carries
- * hard `failures` separately from soft `warnings` (#1928) so the UI can show
+ * hard `failures` separately from soft `warnings` so the UI can show
  * distinct, actionable messaging for files that did not import at all.
  */
 export interface ImportRunResult {
   /** Page title (single file) or null for the multi-file placeholder. */
   pageTitle: string | null
   /**
-   * #2513 — whether the import unit is a NOTE (Evernote `.enex`, one page per
+   * Whether the import unit is a NOTE (Evernote `.enex`, one page per
    * note) rather than a FILE (`.md`/folder). Drives the "N notes" vs "N files"
    * wording in the multi-unit result-panel title.
    */
@@ -75,7 +75,7 @@ export interface ImportRunResult {
   /** Files that threw and produced no page, with their failure reason. */
   failures: FailedFile[]
   /**
-   * #1927 — the last successfully-imported page's title, so the result
+   * The last successfully-imported page's title, so the result
    * panel / success toast can offer a "View" action that navigates to it.
    * `null` when nothing imported.
    */
@@ -121,7 +121,7 @@ export type RunOptions = {
     })
   | {
       /**
-       * Several spaces' units in one run, one result for all of them (#6554);
+       * Several spaces' units in one run, one result for all of them;
        * the run offers no page to view, as it has no one space.
        */
       groups: RunGroup[]
@@ -216,7 +216,7 @@ function runGroups(opts: RunOptions): RunGroup[] {
 
 export function useImportRunner(): UseImportRunner {
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
-  // #1927 — abort flag checked between files so a large vault import can
+  // Abort flag checked between files so a large vault import can
   // be stopped. A ref (not state) so the running loop reads the latest
   // value without re-subscribing/re-rendering each tick.
   const cancelRef = useRef(false)
@@ -233,7 +233,7 @@ export function useImportRunner(): UseImportRunner {
   // imported in the current run (secondary progress line).
   const [blocksProcessed, setBlocksProcessed] = useState(0)
   const [bytesProcessed, setBytesProcessed] = useState(0)
-  // #128 — per-block progress streamed from the backend over a Channel for
+  // Per-block progress streamed from the backend over a Channel for
   // the file currently being imported. Reset at the start of each file.
   const [currentFileBlocksDone, setCurrentFileBlocksDone] = useState(0)
   const [currentFileBlocksTotal, setCurrentFileBlocksTotal] = useState(0)
@@ -274,7 +274,7 @@ export function useImportRunner(): UseImportRunner {
     [confirmMerges],
   )
 
-  // #1927 — navigate to a just-imported page. The run result keeps only the
+  // Navigate to a just-imported page. The run result keeps only the
   // page title (`navTitle`), so resolve the title→id through
   // `resolvePageTitle`, scoped to the target space, then reuse the app's
   // `navigateToPage` action. No-op if no page holds the title (e.g. the page
@@ -301,7 +301,7 @@ export function useImportRunner(): UseImportRunner {
     setImportResult(null)
     setBlocksProcessed(0)
     setBytesProcessed(0)
-    // #1927 — clear any stale abort flag from a previous run before the
+    // Clear any stale abort flag from a previous run before the
     // loop starts so the Cancel button only affects THIS import.
     cancelRef.current = false
   }, [])
@@ -331,7 +331,7 @@ export function useImportRunner(): UseImportRunner {
       const imported: { unit: ImportUnit; pageId: string }[] = []
       let fileIndex = 0
       let lastTitle = ''
-      // #1927 — true once the user hits Cancel mid-loop, or declines the merges.
+      // True once the user hits Cancel mid-loop, or declines the merges.
       let cancelled = false
       try {
         cancelled = !(await confirmAllMerges(groups))
@@ -353,7 +353,7 @@ export function useImportRunner(): UseImportRunner {
         const anchors: ImportAnchor[] = []
         const deferred: string[] = []
         for (const unit of units) {
-          // #1927 — check the abort flag BETWEEN units. The currently in-flight
+          // Check the abort flag BETWEEN units. The currently in-flight
           // `importMarkdown` (if any) still completes, but no further units are
           // started; we report how many imported.
           if (cancelled || cancelRef.current) {
@@ -363,7 +363,7 @@ export function useImportRunner(): UseImportRunner {
           fileIndex += 1
           setCurrentFileIndex(fileIndex)
           setCurrentFileName(unit.name)
-          // #128 — reset per-block progress for the new file.
+          // Reset per-block progress for the new file.
           setCurrentFileBlocksDone(0)
           setCurrentFileBlocksTotal(0)
           try {
@@ -374,7 +374,7 @@ export function useImportRunner(): UseImportRunner {
               spaceId,
               dialect,
               (update) => {
-                // #128 — drive the intra-file block bar from the streamed
+                // Drive the intra-file block bar from the streamed
                 // events. `complete` arrives after the backend commits; we
                 // leave the bar full and let the file-loop advance.
                 switch (update.kind) {
@@ -407,7 +407,7 @@ export function useImportRunner(): UseImportRunner {
               notifyUndoNewAction(result.page_id, result.merged)
             }
             // Collapse is this device's layout, so the blocks a Logseq page
-            // folded are folded here (#5160 D14).
+            // folded are folded here.
             if (result.collapsed.length > 0) {
               writePreference(PREFERENCES.blockCollapse, result.collapsed, result.page_id)
             }
@@ -422,7 +422,7 @@ export function useImportRunner(): UseImportRunner {
             for (const file of vaultFiles ?? []) attached.add(file.path)
             lastTitle = result.page_title
           } catch (err) {
-            // #1935 — a whole-unit import failure is a real ERROR (not a
+            // A whole-unit import failure is a real ERROR (not a
             // recoverable warning), and the message MUST be per-unit distinct:
             // the logger's rate-limiter keys on `module:message` (logger.ts),
             // so a constant message would suppress every failure after the 5th
@@ -448,11 +448,11 @@ export function useImportRunner(): UseImportRunner {
 
         finalWarnings.push(...(groupFinalWarnings?.(attached) ?? []))
 
-        // #5258, #6049 — an imported page, journal day, link or property must not
+        // An imported page, journal day, link or property must not
         // hide behind a cache filled before the import.
         if (importedPageIds.size > 0) {
           invalidateDerivedCaches()
-          // #5740 — and an imported `#tag` chip reads its name only from the
+          // And an imported `#tag` chip reads its name only from the
           // resolve store, which a sync refills the same way.
           void useResolveStore.getState().preload(spaceId, true, importedPageIds)
         }
@@ -460,7 +460,7 @@ export function useImportRunner(): UseImportRunner {
 
       allWarnings.unshift(...finalWarnings)
 
-      // #1927 — the title to navigate to after a successful import. We resolve
+      // The title to navigate to after a successful import. We resolve
       // it to a page id lazily in the View action, so the toast/panel only need
       // the title.
       const navTitle =

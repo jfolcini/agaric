@@ -22,9 +22,9 @@
  *    changes as well as space changes. `setWindowTitle` no-ops
  *    outside Tauri (vitest jsdom).
  * 4. Once the spaces load, delete their retired text journal
- *    templates (#5373), move this device's localStorage bookmarks
+ *    templates, move this device's localStorage bookmarks
  *    into the `bookmark` page property, then its localStorage saved
- *    views into view pages (#6544) — once per session, and done for
+ *    views into view pages — once per session, and done for
  *    good once the device records it (each retries on the next boot
  *    if it fails).
  *
@@ -111,7 +111,7 @@ export function useAppSpaceLifecycle(): void {
     // Each title write starts once the previous one has landed. Two writes
     // issued together (the bare title, then the full one as the spaces
     // load) otherwise reach the window in either order, and the last to
-    // land wins (#5442).
+    // land wins.
     const writeTitle = (title: string): void => {
       lastTitleWrite.current = lastTitleWrite.current.then(() => setWindowTitle(title))
     }

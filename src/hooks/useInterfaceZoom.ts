@@ -1,5 +1,5 @@
 /**
- * useInterfaceZoom — the device's interface zoom (#5646), applied as the
+ * useInterfaceZoom — the device's interface zoom, applied as the
  * webview's page zoom so the whole app scales and reflows, chrome included.
  * Note text size (`useFontSize`) scales on top of it.
  *

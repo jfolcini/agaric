@@ -1,5 +1,5 @@
 /**
- * sceneFrom — what a canvas page draws (#7214): a card for each direct child of the page, in
+ * sceneFrom — what a canvas page draws: a card for each direct child of the page, in
  * sibling order (which is paint order), at its stored `canvas_rect`, in its `canvas_shape` and
  * `canvas_color`. A card without a valid rect waits in a grid right of the placed ones until the
  * user moves it; nothing is written for it.

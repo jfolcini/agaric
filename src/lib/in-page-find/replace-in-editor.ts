@@ -1,5 +1,5 @@
 /**
- * In-page replace in page mode (#6608). Page mode shows the page as one
+ * In-page replace in page mode. Page mode shows the page as one
  * ProseMirror document, which find walks as DOM text (`matcher.ts`), so a
  * replace edits that document in one transaction: page mode saves it as it
  * saves typing, and one undo in the editor takes it back.

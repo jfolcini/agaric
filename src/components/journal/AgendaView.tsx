@@ -31,7 +31,7 @@ import { notify } from '@/lib/notify'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
 
-// #5441 — lazy: only agenda mode renders this view, so the filter builder and its
+// Lazy: only agenda mode renders this view, so the filter builder and its
 // value pickers stay off the boot path of every other journal mode.
 const AgendaFilterBuilder = lazy(() =>
   import('@/components/agenda/AgendaFilterBuilder').then((m) => ({
@@ -45,7 +45,7 @@ interface AgendaViewProps {
 
 // Default agenda filter — active task states (TODO + DOING) so the agenda
 // opens (and "Clear filters" returns) to actionable items only, with DONE
-// Hidden (#1744). A fresh array per build keeps the React state
+// Hidden. A fresh array per build keeps the React state
 // reference stable while never sharing a mutable instance across renders.
 const makeDefaultAgendaFilters = (): AgendaFilter[] => [
   { dimension: 'status', values: ['TODO', 'DOING'] },
@@ -55,7 +55,7 @@ const makeDefaultAgendaFilters = (): AgendaFilter[] => [
 // "Clear filters" affordance and the empty-state copy ("No matches" +
 // Clear vs. "No tasks"): a user sitting on the untouched default with no
 // results should see "No tasks", not be offered a Clear that does nothing
-// new (#1744).
+// new.
 const isNonDefaultAgendaFilters = (filters: AgendaFilter[]): boolean => {
   const def = makeDefaultAgendaFilters()
   if (filters.length !== def.length) return true
@@ -79,21 +79,21 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   const [agendaFilters, setAgendaFilters] = useState<AgendaFilter[]>(makeDefaultAgendaFilters)
   const [filteredBlocks, setFilteredBlocks] = useState<BlockRow[]>([])
   const [agendaLoading, setAgendaLoading] = useState(false)
-  // #1345 — the initial-query failure used to be swallowed (logged + empty
+  // The initial-query failure used to be swallowed (logged + empty
   // results), so a backend failure looked identical to a genuinely empty
   // agenda. Track the error so AgendaResults can render a distinct,
   // retryable error card instead of the benign "No tasks found" state.
   const [agendaError, setAgendaError] = useState(false)
   const [agendaHasMore, setAgendaHasMore] = useState(false)
   const [agendaCursor, setAgendaCursor] = useState<string | null>(null)
-  // #720 — the `today` page 1's date-preset translation used. Threaded
+  // The `today` page 1's date-preset translation used. Threaded
   // back into loadMoreAgendaFilters so a page fetched after midnight
   // continues page 1's predicate instead of recomputing a new one.
   const [agendaToday, setAgendaToday] = useState<Date | undefined>(undefined)
   const [agendaPageTitles, setAgendaPageTitles] = useState<Map<string, string>>(new Map())
   // Counter to force re-fetch after inline date edits
   const [refreshKey, setRefreshKey] = useState(0)
-  // #5256 — and after a task changes anywhere else, a synced peer included.
+  // And after a task changes anywhere else, a synced peer included.
   const { invalidationKey } = useBlockPropertyEvents()
   const projected = useAgendaProjectedEntries(agendaFilters)
 
@@ -126,7 +126,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
         setAgendaToday(result.today)
         setAgendaLoading(false)
         // Page-title resolution deliberately does NOT live here — see the
-        // dedicated effect below (#3340).
+        // dedicated effect below.
       } catch (err) {
         logger.warn(
           'AgendaView',
@@ -147,7 +147,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     }
   }, [agendaFilters, refreshKey, invalidationKey, currentSpaceId])
 
-  // ── Page-title resolution (#3340) ──────────────────────────────────
+  // ── Page-title resolution ──────────────────────────────────
   // Keyed on `filteredBlocks` and the projected entries' pages, NOT on the
   // initial-query identity. Title resolution used to live inside the fetch
   // effect above, whose deps (`agendaFilters` / `refreshKey` /
@@ -194,11 +194,10 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
    * - Active filters → page 1 came from `filteredBlocksQuery`; page 2
    *   must continue that AND-intersection by routing back through the
    *   same IPC with the same filter payload AND the same `today`
-   *   reference date (#720). Done via `loadMoreAgendaFilters`.
+   *   reference date. Done via `loadMoreAgendaFilters`.
    * - No filters → page 1 came from the merged due/scheduled/undated
    *   window in `executeAgendaFilters`; the cursor is the composite
-   *   `agenda-unfiltered:` cursor consumed by `loadMoreUnfilteredAgenda`
-   *   (#721).
+   *   `agenda-unfiltered:` cursor consumed by `loadMoreUnfilteredAgenda`.
    */
   const loadMoreAgenda = useCallback(
     async function loadMoreAgenda() {
@@ -214,7 +213,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
         setAgendaCursor(result.cursor)
       } catch (err) {
         logger.warn('AgendaView', 'Failed to load more agenda items', undefined, err)
-        // #1345 — a load-more failure used to silently return the button to
+        // A load-more failure used to silently return the button to
         // idle with no feedback or retry path. Surface a retryable toast so
         // the user can re-attempt the same page fetch.
         notify.retry(t('agenda.loadMoreFailed'), () => void loadMoreAgenda())
@@ -224,7 +223,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
     [agendaCursor, agendaFilters, currentSpaceId, agendaToday],
   )
 
-  // #1345 — re-run the initial filter query after a failure. Reuses the
+  // Re-run the initial filter query after a failure. Reuses the
   // `refreshKey` bump (which also re-triggers the fetch effect) so the
   // error card's Retry action and inline date-edit refreshes share one
   // path.

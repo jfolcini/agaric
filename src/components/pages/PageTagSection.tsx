@@ -97,7 +97,7 @@ export function PageTagSection({
     <div className="flex flex-wrap items-center gap-1.5">
       {appliedTags.map((tag) =>
         tag.inherited ? (
-          // #1423 — inherited (derived) tag chip. Distinguished from a
+          // Inherited (derived) tag chip. Distinguished from a
           // direct chip by an outlined (not solid) tone, reduced opacity,
           // italic name, and a propagation icon — not color alone. The
           // chip is NOT directly removable (the tag lives on an ancestor);
@@ -132,7 +132,7 @@ export function PageTagSection({
         onOpenChange={(open) => {
           // Keep the tag picker open while the emoji dialog has focus — the
           // dialog is a logical child of this picker even though it portals
-          // out, so an outside-interaction close would be jarring (#286).
+          // out, so an outside-interaction close would be jarring.
           if (!open && emojiPickerOpen) return
           onTagPickerChange(open)
         }}

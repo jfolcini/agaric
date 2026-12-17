@@ -35,7 +35,7 @@ export function PageLink({
   children,
 }: PageLinkProps): React.ReactElement {
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
-  // #2850 — hover/focus intent: warm this page's block subtree a beat
+  // Hover/focus intent: warm this page's block subtree a beat
   // before the click actually lands. `schedule` debounces internally, and
   // `cancel` on leave/blur drops a hover that never dwelled long enough.
   const prefetchIntent = usePagePrefetchIntent()

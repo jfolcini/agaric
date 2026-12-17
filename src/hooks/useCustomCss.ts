@@ -1,5 +1,5 @@
 /**
- * useCustomCss — the user stylesheet and its off switch (#6558).
+ * useCustomCss — the user stylesheet and its off switch.
  *
  * The stylesheet goes into one `<style>` element at the end of `<head>`, after
  * the app's own, so a rule there wins a tie. The switch is read first: while it

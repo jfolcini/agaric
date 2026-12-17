@@ -1,5 +1,5 @@
 /**
- * W3C trace-context id helpers for the frontend tracer (#2110, M3b).
+ * W3C trace-context id helpers for the frontend tracer (M3b).
  *
  * The backend join key is the **trace id** (32 lowercase hex chars) and the
  * **span id** (16 lowercase hex chars), exactly as `FrontendSpan` requires and

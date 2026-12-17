@@ -1,7 +1,7 @@
 /**
  * Palette result ranking — merge the two FTS partitions into capped,
- * 4-band-ordered palette groups. Extracted from CommandPalette.tsx
- * (#751); migrated verbatim so the visual contract stays
+ * 4-band-ordered palette groups. Extracted from CommandPalette.tsx;
+ * migrated verbatim so the visual contract stays
  * stable across the rewrite. Re-exported from CommandPalette.tsx for
  * the existing test import path.
  */

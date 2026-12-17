@@ -260,7 +260,7 @@ export function AddFilterRow({
   const [tags, setTags] = useState<Array<{ id: string; name: string }>>([])
   const formRef = useRef<FilterFormHandle | null>(null)
 
-  // Loaded when the row opens, not with the panel that hosts it (#5445).
+  // Loaded when the row opens, not with the panel that hosts it.
   useEffect(() => {
     if (currentSpaceId == null) return
     let cancelled = false

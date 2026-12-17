@@ -1,5 +1,5 @@
 /**
- * Frontend observability public API (#2110, M3b).
+ * Frontend observability public API (M3b).
  *
  * The only surface the rest of the app imports. Two guarantees shape it:
  *
@@ -49,7 +49,7 @@ export async function initFrontendObservability(opts?: { enabled?: boolean }): P
   const enabled = opts?.enabled ?? resolveEnabled()
   if (!enabled) return
 
-  // #2275 — do NOT flip `initialized` until the whole pipeline is registered.
+  // Do NOT flip `initialized` until the whole pipeline is registered.
   // A transient dynamic-import failure (chunk-load) or a throwing patch install
   // must leave `initialized` false so a subsequent call can retry; flipping it
   // up-front pinned a failed init as "done" and foreclosed recovery for the
@@ -152,7 +152,7 @@ export async function flushFrontendSpans(): Promise<void> {
 }
 
 /**
- * Set the trace head-sampling ratio app-wide (#2110, M5) — the single
+ * Set the trace head-sampling ratio app-wide — the single
  * sampling↔full-tracing toggle. Applies the ratio to the frontend tracer
  * locally AND drives the backend's runtime sampler via the `set_trace_sampling`
  * command, so one call switches both halves (`1` = trace everything, `0.1` =

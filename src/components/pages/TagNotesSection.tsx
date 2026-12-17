@@ -1,5 +1,5 @@
 /**
- * TagNotesSection — the notes written on a tag, on the tag's own page (#6755).
+ * TagNotesSection — the notes written on a tag, on the tag's own page.
  *
  * A tag is paired with the page titled `Tag/<tag>` of its space, by that title
  * alone. Its blocks are edited here as that page's: one `BlockTree` over the

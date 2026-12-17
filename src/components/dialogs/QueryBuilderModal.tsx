@@ -7,7 +7,7 @@
  * payload otherwise.
  *
  * On a phone (`usePhoneLayout`) the dialog renders as a
- * bottom Sheet via `useDialogOrSheet('dialog')` (#2665) — reachable from
+ * bottom Sheet via `useDialogOrSheet('dialog')` — reachable from
  * the `/query` slash command on mobile too. Both paths share the same
  * controlled `open` / `onOpenChange` API.
  */
@@ -174,7 +174,7 @@ export function QueryBuilderModal({
   // ---- Load known property definitions for datalist autocomplete + validation ----
   // `listPropertyDefs` is paginated; the modal is single-page-by-design —
   // datalist suggestions only need the first page worth of keys. The active
-  // space's definitions (#5841).
+  // space's definitions.
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   useEffect(() => {
     if (!open || spaceId === null) return
@@ -296,7 +296,7 @@ export function QueryBuilderModal({
     backlinkTarget,
     showAsTable,
   ])
-  // #6544 — the builder edits the filter; a table's column list rides along.
+  // The builder edits the filter; a table's column list rides along.
   const expression = useMemo(() => {
     const named = initialExpression ? readQueryColumns(initialExpression) : null
     return filterExpression && showAsTable

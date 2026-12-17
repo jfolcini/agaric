@@ -86,7 +86,7 @@ export function useReorderSensors() {
   return useSensors(usePointerDragSensor(), useSensor(KeyboardSensor, KEYBOARD_SENSOR_OPTIONS))
 }
 
-/** Announcements naming items by `titleOf`: dnd-kit's default reads the id, a ULID (#2943). */
+/** Announcements naming items by `titleOf`: dnd-kit's default reads the id, a ULID. */
 export function reorderAccessibility(
   t: TFunction,
   titleOf: (id: UniqueIdentifier, data: Data | undefined) => string,

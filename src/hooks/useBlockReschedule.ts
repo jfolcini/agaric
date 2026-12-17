@@ -56,7 +56,7 @@ export interface UseBlockRescheduleReturn {
 }
 
 // Date chips read the native date column from the page store, and no
-// `block:properties-changed` target writes native columns back into it (#5288).
+// `block:properties-changed` target writes native columns back into it.
 function patchOwningPageStores(blockId: string, field: RescheduleField, date: string): void {
   forEachPageStore((_pageId, store) => {
     if (!storeOwnsBlock(store, blockId)) return

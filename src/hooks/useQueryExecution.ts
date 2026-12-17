@@ -242,7 +242,7 @@ export async function fetchRichInlineQuery(
 }
 
 /**
- * Execute a query block written in the search syntax (#6628): compiled to the
+ * Execute a query block written in the search syntax: compiled to the
  * engine's filter and full-text term (`compileQueryText`) and run like a `v2:`
  * payload. A token
  * the block cannot run is a validation error naming each one and its column,
@@ -268,8 +268,8 @@ export async function fetchTextInlineQuery(
 }
 
 /**
- * Resolve which execution path an inline query uses and run it (#1951 P2):
- * structured `v2:` payloads and search-syntax text (#6628) run through the
+ * Resolve which execution path an inline query uses and run it:
+ * structured `v2:` payloads and search-syntax text run through the
  * rich `run_advanced_query` engine; the older query text is translated to it
  * where faithfully expressible, and anything the translator refuses keeps the
  * original legacy per-type dispatch. Exported for the legacy↔rich equivalence
@@ -332,7 +332,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
 
   // A tick, an edit or a peer's write elsewhere changes what the query matches
-  // while its block stays mounted (#5298). Both refresh axes invalidate this
+  // while its block stays mounted. Both refresh axes invalidate this
   // prefix rather than joining the key; see `useInvalidateOnCounter`.
   const invalidationPrefix = useMemo(
     () => ['queryExecution', currentSpaceId, expression],
@@ -362,9 +362,9 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
   } = useInfiniteQuery(
     {
       queryKey: ['queryExecution', currentSpaceId, expression],
-      // Resolve the execution path (#1951 P2):
+      // Resolve the execution path:
       //   1. A structured (`v2:`) payload runs through the rich engine.
-      //   2. Search-syntax text (#6628) is compiled and runs there too.
+      //   2. Search-syntax text is compiled and runs there too.
       //   3. A legacy text query is translated to a `FilterExpr` and ALSO run
       //      through the rich engine when faithfully expressible.
       //   4. Anything the translator refuses (a backlinks query without a
@@ -372,7 +372,7 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
       //      original legacy dispatch.
       // Page-title resolution is folded IN so each page carries its own titles.
       queryFn: async ({ pageParam }): Promise<QueryPage> => {
-        // #5415 — no active space: nothing runs.
+        // No active space: nothing runs.
         if (currentSpaceId == null) return { ...EMPTY_FETCH_RESULT, titles: new Map() }
         try {
           const result = await resolveInlineQuery(

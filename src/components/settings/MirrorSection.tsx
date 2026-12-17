@@ -1,5 +1,5 @@
 /**
- * MirrorSection — the Markdown mirror card of the Data settings tab (#5363).
+ * MirrorSection — the Markdown mirror card of the Data settings tab.
  *
  * The mirror is device-local and off by default: choosing a folder makes the
  * backend write every page into it as a `.md` file. Picking and setting are

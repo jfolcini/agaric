@@ -1,5 +1,5 @@
 /**
- * TableHandles — the controls on a table the caret is in (#6607), in block mode's
+ * TableHandles — the controls on a table the caret is in, in block mode's
  * roving editor and page mode's document alike.
  *
  * - A handle on the caret's row (on the table's left edge) and one on its column (on
@@ -54,7 +54,7 @@ interface Layout {
   table: DOMRect
   row: DOMRect
   cell: DOMRect
-  /** The table runs right to left (#7040): its start is its right edge. */
+  /** The table runs right to left: its start is its right edge. */
   rtl: boolean
 }
 
@@ -125,7 +125,7 @@ function dropAt(
             height: 0,
           }
         : {
-            // After is further left in a right-to-left table (#7040).
+            // After is further left in a right-to-left table.
             left: after !== rtl ? box.right : box.left,
             top: tableBox.top,
             width: 0,

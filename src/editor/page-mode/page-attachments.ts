@@ -1,5 +1,5 @@
 /**
- * Page mode's attachments (#5743). A block's attachments are the attachment
+ * Page mode's attachments. A block's attachments are the attachment
  * commands', not the document's, as its properties are (`page-properties.ts`):
  * page mode reads them with the page (`readPageFit`) and again each time it
  * brings the page in, and each block's row draws them as block mode does

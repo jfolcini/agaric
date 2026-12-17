@@ -3,14 +3,14 @@
  *
  * Stores a JSON object under the `tag-colors` localStorage key. A tag chip or
  * badge paints the tag's synced `color` property (`useResolveStore.tagColors`)
- * and falls back to this map only when the property is absent (#6544).
+ * and falls back to this map only when the property is absent.
  */
 
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { accentVar } from '@/lib/space-accent'
 
 /**
- * Preset color palette (#1099): each `value` is a themed `--accent-*` token
+ * Preset color palette: each `value` is a themed `--accent-*` token
  * (`index.css`), resolved at render time through `accentVar()`, so tag colours
  * re-theme across light, dark and `prefers-contrast: more` like the
  * SpaceAccentBadge does. `value` is what lands in localStorage; legacy hex
@@ -30,7 +30,7 @@ export const TAG_COLOR_PRESETS = [
 const ACCENT_TOKENS: ReadonlySet<string> = new Set(TAG_COLOR_PRESETS.map((p) => p.value))
 
 /**
- * One-time migration map (#1099): the 8 legacy flat-sRGB presets that used
+ * One-time migration map: the 8 legacy flat-sRGB presets that used
  * to be persisted, mapped to their nearest themed accent token by hue.
  * Applied lazily on read by `migrateTagColors` so existing tags re-theme
  * without a destructive recolor — the hue is preserved, only the fidelity
@@ -53,7 +53,7 @@ export function isAccentToken(value: string): boolean {
 }
 
 /**
- * One-time migration (#1099): rewrite any legacy flat-sRGB preset values to
+ * One-time migration: rewrite any legacy flat-sRGB preset values to
  * their nearest themed accent token. Pure — takes the raw stored map and
  * returns `{ colors, changed }` where `changed` flags whether at least one
  * value was rewritten (so callers can decide whether to persist back).
@@ -121,7 +121,7 @@ export function clearTagColor(tagId: string): void {
 }
 
 /**
- * Resolve a stored tag color value to a CSS colour (#1099).
+ * Resolve a stored tag color value to a CSS colour.
  *
  * - An accent token (e.g. `'accent-rose'`) → `var(--accent-rose, …)` via
  *   `accentVar`, so the pill auto-rethemes (light/dark/high-contrast).

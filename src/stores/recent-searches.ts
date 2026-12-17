@@ -1,6 +1,6 @@
 /**
- * Recent search terms, per space, for the mobile search sheet's empty state
- * (#131), where tapping one re-runs it. Most recent first, capped at
+ * Recent search terms, per space, for the mobile search sheet's empty state,
+ * where tapping one re-runs it. Most recent first, capped at
  * `MAX_RECENT_SEARCHES`, trimmed, deduplicated case-insensitively (the latest
  * casing wins). Storage failures degrade to no history.
  */

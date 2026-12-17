@@ -7,7 +7,7 @@ import { truncateContent } from '@/lib/text-utils'
  * Detects the `[[ULID...]]` cache-miss fallback a `resolveBlockTitle` can
  * hand back for an id it has no real title for.
  *
- * Since #4238 there is exactly ONE producer of this shape, and it is a
+ * There is exactly ONE producer of this shape, and it is a
  * DISPLAY label derived from `ResolveEntry.resolved` (`@/stores/resolve`)
  * rather than a string any writer stores as a row's title:
  * `unresolvedBlockLabel` (`@/lib/block-title`), returned by
@@ -19,15 +19,11 @@ import { truncateContent } from '@/lib/text-utils'
  * `fetchAndCacheLinks` unreturned-target placeholder. The two are deliberately
  * indistinguishable here: both mean "the backend never handed us this row".
  *
- * Before #4238 there was a second producer, and it is why this pattern was
- * fragile: `useBacklinkResolution` STORED this shape as the title of a
- * resolved-but-BLANK row, purely so that this test would keep firing for it.
- * The title was therefore answering two questions at once, and blank was the
- * input on which they disagreed — that row is resolved, it just has no name.
- * It now stores "Untitled" like its three sibling writers, and reaches the
- * fallback below through {@link isSyntheticTitle}'s placeholder arm instead.
- * Keep this pattern in step with `unresolvedBlockLabel`'s shape (both are
- * anchored on its 8-of-26-character id prefix); nothing else may emit it.
+ * A resolved-but-BLANK row is stored as "Untitled", not this shape, and
+ * reaches the fallback below through {@link isSyntheticTitle}'s placeholder
+ * arm: that row is resolved, it just has no name. Keep this pattern in step with
+ * `unresolvedBlockLabel`'s shape (both are anchored on its 8-of-26-character id
+ * prefix); nothing else may emit it.
  */
 const CACHE_MISS_FALLBACK_PATTERN = /^\[\[[0-9A-Z]{1,12}\.{3}\]\]$/
 
@@ -35,24 +31,19 @@ const CACHE_MISS_FALLBACK_PATTERN = /^\[\[[0-9A-Z]{1,12}\.{3}\]\]$/
  * Whether `resolved` is a SYNTHETIC label — a stand-in the resolver produced
  * because it had no real title — rather than a block's actual text.
  *
- * #4239 — this used to test only {@link CACHE_MISS_FALLBACK_PATTERN}, which
- * was complete while the seeders stored raw content. Since #4228 moved
- * normalisation to the seed, `normalizeBlockRefTitle` also SUBSTITUTES the
- * "Untitled" placeholder — for blank content, and (deliberately, because a
- * chip shows one line) for content whose FIRST line is blank, i.e. anything
- * starting with `"\n"`. Those rows resolve to a real cache hit carrying a
- * placeholder, so the cache-miss test no longer recognised them and a query
- * row that used to show the block's own text showed "Untitled" instead.
- *
- * That is a genuine cross-surface consequence of the seed move, and it is
- * NOT acceptable here: a query row is not a chip. It has its own 80-char
+ * Besides {@link CACHE_MISS_FALLBACK_PATTERN}, `normalizeBlockRefTitle`
+ * SUBSTITUTES the "Untitled" placeholder at the seed — for blank content, and
+ * (deliberately, because a chip shows one line) for content whose FIRST line
+ * is blank, i.e. anything starting with `"\n"`. Those rows resolve to a real
+ * cache hit carrying a placeholder, and showing it is NOT acceptable here: a
+ * query row is not a chip. It has its own 80-char
  * budget, no one-line constraint, and its whole job is to show enough of the
  * block to identify it — showing "Untitled" for a block with real text on
  * line 2 loses the only information the row carries. The chip still shows
  * "Untitled" for the same block, which is correct FOR A CHIP; the two
  * surfaces are allowed to differ because they read the same stored title
- * with different budgets. Treating the placeholder as synthetic restores the
- * the content-derived row for both shapes without a second normaliser.
+ * with different budgets. Treating the placeholder as synthetic keeps the
+ * content-derived row for both shapes without a second normaliser.
  *
  * A page genuinely TITLED "Untitled" is unaffected: its content fallback
  * truncates to the same word.
@@ -86,13 +77,12 @@ const INLINE_REF_PATTERN =
  * Replace each inline reference in `content` with the title its target
  * resolves to, for the PLAIN-TEXT name (see {@link resolveBlockDisplay}).
  *
- * #4719 — without this the row's accessible name carries the raw ULID that
- * the rendered chips no longer show: `truncateContent` strips a `[[…]]`'s
- * brackets and leaves the id, so `follow up on [[01KP36…]]` names the row
+ * Without this the row's accessible name carries the raw ULID that the
+ * rendered chips do not show: `truncateContent` strips a `[[…]]`'s brackets
+ * and leaves the id, so `follow up on [[01KP36…]]` would name the row
  * "follow up on 01KP36KDG2ABCDEFGHJKMNPQRS" while the visible row reads
- * "follow up on Quarterly Plan". That is the reported bug moved into the
- * accessible name rather than fixed, and it breaks WCAG 2.5.3 (the visible
- * label is not contained in the name).
+ * "follow up on Quarterly Plan", which breaks WCAG 2.5.3 (the visible label is
+ * not contained in the name).
  *
  * `resolveRefTitle` is the resolver the CHIPS render from — both components
  * pass `useRichContentCallbacks().resolveBlockTitle` (see
@@ -117,7 +107,7 @@ function resolveInlineRefs(
     (match: string, link?: string, label?: string, ref?: string, tag?: string): string => {
       const id = link ?? ref ?? tag
       if (id === undefined || !ULID_RE.test(id)) return match
-      // A labelled link shows its label (#5160 D9), so the name carries it too.
+      // A labelled link shows its label, so the name carries it too.
       if (label) return label
       return resolveRefTitle(id) || match
     },
@@ -141,17 +131,12 @@ function resolveInlineRefs(
  * # The 80-char budget applies to the FALLBACK, not to a cache hit
  *
  * `truncateContent(…, 80)` bounds the fallback. A cache HIT is rendered
- * verbatim, and since #4228 a stored title is already capped at 60 (57 +
- * ellipsis, first line only) — so a resolved content block renders at most
- * 60 here, not 80. That is a real narrowing for rows whose target happened
- * to be seeded: before #4228 `useBacklinkResolution` stored raw content, so
- * such a row rendered the full 80.
+ * verbatim, and a stored title is already capped at 60 (57 + ellipsis, first
+ * line only) — so a resolved content block renders at most 60 here, not 80.
  *
- * It is the cost of the store having ONE title rather than one per surface,
- * which is what #4228 bought. A row that wants more than the stored title
- * would have to re-read the block — a different design, and still an open
- * trade-off: #4238 settled who OWNS the title (and moved the cache-miss
- * signal off it), not how wide it is. Stated here because the budget in the
+ * It is the cost of the store having ONE title rather than one per surface. A
+ * row that wants more than the stored title would have to re-read the block —
+ * a different design. Stated here because the budget in the
  * line below is otherwise read as the row's, and it is not.
  *
  * # A null-content page or tag renders the empty marker HERE only
@@ -164,7 +149,7 @@ function resolveInlineRefs(
  *
  * # `title` is a PLAIN string; `displayMarkdown` is what the row renders
  *
- * #4719 — on the fallback arm the row must render the block's content as
+ * On the fallback arm the row must render the block's content as
  * rich content (a `[[ULID]]` is a titled chip, a leading `- ` or `# ` is
  * downgraded by `inline`), not as the bracket-stripped plain text `title`
  * carries. But `title` is still needed as a string: it is the row's

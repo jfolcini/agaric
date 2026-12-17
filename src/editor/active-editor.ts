@@ -40,7 +40,7 @@ let activeRoving: RovingText | null = null
  * Publish the single roving editor instance (or clear it with `null`), with
  * the roving handle it belongs to; page mode's editor has none.
  *
- * #1064 — reject a destroyed editor outright: a teardown that races the
+ * Reject a destroyed editor outright: a teardown that races the
  * focus-event publish must never seed the registry with a dead handle.
  */
 export function setActiveEditor(editor: Editor | null, roving: RovingText | null = null): void {
@@ -51,7 +51,7 @@ export function setActiveEditor(editor: Editor | null, roving: RovingText | null
 /**
  * The live roving editor, or `null` when none is mounted/focused.
  *
- * #1064 — liveness chokepoint: any teardown that does not route through
+ * Liveness chokepoint: any teardown that does not route through
  * BlockTree's guarded unmount clear (an exception-driven tree swap, or an
  * `editor.destroy()` that races the focus-event publish) can leave a
  * destroyed `Editor` cached here. We never hand a dead handle to consumers:
@@ -60,7 +60,7 @@ export function setActiveEditor(editor: Editor | null, roving: RovingText | null
  * catch. We use `Editor.isDestroyed`, not `editor.view.isDestroyed`: in
  * TipTap v3 `editor.view` is a Proxy stub once destroyed whose `isDestroyed`
  * reports `false`, missing the `editor.destroy()`-before-cleanup case this
- * bug is about (#1017). `Editor.isDestroyed` returns `editorView?.isDestroyed
+ * bug is about. `Editor.isDestroyed` returns `editorView?.isDestroyed
  * ?? true`, covering both a destroyed view and a fully destroyed editor.
  */
 export function getActiveEditor(): Editor | null {
@@ -71,7 +71,7 @@ export function getActiveEditor(): Editor | null {
 }
 
 /**
- * #6533 — the text a clean roving editor on `blockId` is based on, or null when
+ * The text a clean roving editor on `blockId` is based on, or null when
  * it holds uncommitted text, is mid-composition, or is not on the block. A
  * reload reads this when it STARTS: a snapshot that began before a local
  * commit landed is older than the editor, and only an editor still on the same
@@ -85,7 +85,7 @@ export function reloadBaseline(blockId: string): string | null {
 }
 
 /**
- * #6533 — give a reload's text for `blockId` to the roving editor mounted on
+ * Give a reload's text for `blockId` to the roving editor mounted on
  * it, when nothing typed there is uncommitted and the editor is still on the
  * `baseline` the reload started from (`reloadBaseline`): the document is
  * replaced out of undo history, the selection is kept where it still fits, and

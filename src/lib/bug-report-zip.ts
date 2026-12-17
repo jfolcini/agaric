@@ -11,7 +11,7 @@ import JSZip from 'jszip'
 import type { BugReport, LogFileEntry } from '@/lib/bindings'
 
 /**
- * #840: the exact sentinel the backend redaction pipeline writes in place of
+ * The exact sentinel the backend redaction pipeline writes in place of
  * the device ID inside `logs/*` (see `bug_report.rs` —
  * `replacements.push("[REDACTED_DEVICE_ID]")`). Reused here verbatim so the
  * ZIP gets consistent treatment: when the redact toggle is ON, `metadata.json`
@@ -30,7 +30,7 @@ const REDACTED_DEVICE_ID = '[REDACTED_DEVICE_ID]'
  * `metadata.json` so triage can see the app version (and, when redaction is
  * off, the device ID) even when the user chose not to include logs.
  *
- * #840: when `redact` is ON the `device_id` field of `metadata.json` is
+ * When `redact` is ON the `device_id` field of `metadata.json` is
  * scrubbed to [`REDACTED_DEVICE_ID`] — the same sentinel the backend uses for
  * `logs/*` — so the whole archive is treated consistently. Previously this
  * field was left in cleartext "so triage can see the device ID", which leaked

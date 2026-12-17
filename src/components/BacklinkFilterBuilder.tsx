@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import type { BacklinkFilter, BacklinkSort } from '@/lib/bindings'
 import { notify } from '@/lib/notify'
 
-// #5441 — lazy: the add-filter row (its category forms and cmdk) only renders after
+// Lazy: the add-filter row (its category forms and cmdk) only renders after
 // "Add filter" is clicked, so it loads then instead of with every references panel.
 const AddFilterRow = lazy(() =>
   import('@/components/backlink-filter/AddFilterRow').then((m) => ({ default: m.AddFilterRow })),

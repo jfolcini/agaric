@@ -1,7 +1,7 @@
 /**
  * Pages-view saved views (#2003 piece 1): the `{ sort, filters }` tuple a view
  * captures, whether the live tuple matches one, and the tag chips a space can
- * use. The views themselves are pages (`src/lib/saved-views.ts`, #6544).
+ * use. The views themselves are pages (`src/lib/saved-views.ts`).
  */
 
 import { unwrap } from '@/lib/app-error'
@@ -47,9 +47,9 @@ export function findMatchingSavedPagesView(
 }
 
 /**
- * #5294 — a tag chip holds a tag id, which matches nothing in another space.
+ * A tag chip holds a tag id, which matches nothing in another space.
  * Applying a view drops those, and so does copying the old device-wide views
- * into each space (#6544).
+ * into each space.
  */
 export async function dropOtherSpacesTagChips(
   filters: FilterPrimitive[],

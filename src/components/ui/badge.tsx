@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
  * Axes:
  *  - `tone`:  visual intent (`default | secondary | destructive | outline |
  *             ghost | link | priority | status`), and what a chip is, said by
- *             its shape (#7040): `tag` is a tint, `property` an outline around
+ *             its shape: `tag` is a tint, `property` an outline around
  *             `key: value`, `metadata` plain muted text (a type label, a count).
  *  - `size`:  `xs | sm | compact | default | lg` — `default` matches the
  *             original `text-xs` pill, `sm` is the dense `PriorityBadge` md

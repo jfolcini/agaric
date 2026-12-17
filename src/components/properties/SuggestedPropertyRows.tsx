@@ -1,5 +1,5 @@
 /**
- * SuggestedPropertyRows — the keys a block's tags offer it (#6755), each an
+ * SuggestedPropertyRows — the keys a block's tags offer it, each an
  * empty row with the editor of its definition and the tag it came from
  * ("from #book"). A key with no definition in the space is a text row.
  *

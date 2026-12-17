@@ -40,7 +40,7 @@ export async function setWindowTitle(title: string): Promise<void> {
 let webviewApi: Promise<typeof import('@tauri-apps/api/webview')> | undefined
 
 /**
- * Set the webview's page zoom, where `1` is 100% (#5646). Page zoom reflows the
+ * Set the webview's page zoom, where `1` is 100%. Page zoom reflows the
  * layout to the narrower width, as a browser's Ctrl+= does. Desktop only: Tauri
  * registers `set_webview_zoom` behind `#[cfg(desktop)]`, so mobile never calls it.
  * A failure is logged; the zoom just stays where it was.

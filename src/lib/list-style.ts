@@ -1,5 +1,5 @@
 /**
- * List-ness as a block attribute (#3000).
+ * List-ness as a block attribute.
  *
  * A block's list style is stored as a generic `block_properties` row under the
  * key {@link LIST_STYLE_KEY} with a `value_text` of `'bullet'` or `'ordered'`.
@@ -75,7 +75,7 @@ const viewers = new Set<ListStyleViewer>()
 /**
  * Each mounted property batch (`BatchPropertiesProvider`) takes a style here
  * as it is asked for, so the marker and the keyboard read it before the write
- * answers (#7457). Returns the unsubscribe.
+ * answers. Returns the unsubscribe.
  */
 export function onListStyleShown(viewer: ListStyleViewer): () => void {
   viewers.add(viewer)
@@ -98,8 +98,8 @@ export function showListStyle(blockId: string, style: ListStyle): SettleShownLis
  * Set a block's list style. Writing `'none'` clears the property (delete)
  * rather than storing a sentinel, keeping the "absent = none" invariant.
  * The style shows at once (`showListStyle`) and goes back if the write fails.
- * Resolves the refs of the ops it appended, for the caller's undo entry
- * (#6156): a kind change and the style it takes off are one undo step.
+ * Resolves the refs of the ops it appended, for the caller's undo entry:
+ * a kind change and the style it takes off are one undo step.
  */
 export async function setListStyle(blockId: string, style: ListStyle): Promise<OpRef[]> {
   const settle = showListStyle(blockId, style)
@@ -134,8 +134,8 @@ export async function clearListStyle(blockId: string): Promise<OpRef[]> {
  * does (#5691 D3: a task is a third list kind, exclusive with bulleted and
  * numbered). One read finds them, as no command deletes a property on many
  * blocks. Call it once the task state is written, so a refused write clears
- * nothing. Resolves the refs of the clears, for the caller's undo entry
- * (#6156); a failure is logged and told, and resolves those made before it.
+ * nothing. Resolves the refs of the clears, for the caller's undo entry;
+ * a failure is logged and told, and resolves those made before it.
  */
 export async function clearListStyles(ids: readonly string[]): Promise<OpRef[]> {
   const refs: OpRef[] = []
@@ -153,7 +153,7 @@ export async function clearListStyles(ids: readonly string[]): Promise<OpRef[]> 
 }
 
 /**
- * The list style a block shows (#5691 D3): a block holding a task state shows
+ * The list style a block shows: a block holding a task state shows
  * its checkbox and no bullet or number, whatever `listStyle` it stores. It is
  * numbered as a plain block is (`computeListOrdinals`): a task between two
  * numbered blocks ends their run, and the next one starts again at `1.`.

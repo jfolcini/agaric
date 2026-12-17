@@ -1,5 +1,5 @@
 /**
- * Page mode's query and embed blocks (#5743). Block mode draws a block whose
+ * Page mode's query and embed blocks. Block mode draws a block whose
  * text is a `{{query …}}` or an `{{embed …}}` as the query's results or the
  * embedded block (`StaticBlock`), and shows the text only while the block is
  * edited. Page mode draws the same `StaticBlock` in the block's node view,

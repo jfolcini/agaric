@@ -1,5 +1,5 @@
 /**
- * The colours a highlight can carry (#6759), in Obsidian's form: a colour
+ * The colours a highlight can carry, in Obsidian's form: a colour
  * emoji right after the opening `==` (`==🔴text==`, Obsidian help, *Basic
  * formatting syntax*). With no emoji a highlight takes the theme's default
  * colour. Each colour draws from its `--highlight-<id>` token pair; `fill` is

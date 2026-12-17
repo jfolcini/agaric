@@ -1,5 +1,5 @@
 /**
- * #286 — insert a native emoji into the live roving editor at the caret.
+ * Insert a native emoji into the live roving editor at the caret.
  *
  * Shared by the `/emoji` slash command (BlockTree) and any future emoji
  * surface that targets the block editor. Routes through the active-editor
@@ -18,7 +18,7 @@ import { logger } from '@/lib/logger'
 
 export function insertEmojiIntoActiveEditor(char: string): boolean {
   if (char.length === 0) return false
-  // #1064 — `getActiveEditor()` is the liveness chokepoint (it nulls a
+  // `getActiveEditor()` is the liveness chokepoint (it nulls a
   // destroyed handle), so a dead registry entry reads as "no active editor"
   // and degrades cleanly here. The `isDestroyed` short-circuit is cheap
   // belt-and-suspenders against a destroy that races this call. Either way we

@@ -1,5 +1,5 @@
 /**
- * Tauri mock — the stateful half of the link model (#6054): which link tokens
+ * Tauri mock — the stateful half of the link model: which link tokens
  * hold a `block_links` edge, over the mock's own stores. The token grammar and
  * the edge rule are the state-free `link-scan.ts`; this module applies them to
  * `blocks` and keeps `unresolvedLinks` (`block_links_unresolved`), the tokens
@@ -97,7 +97,7 @@ export function linkedTargets(source: Record<string, unknown>): Map<string, Mock
 
 /**
  * `reindex_block_links_conn` for `source`, after its content was written or
- * it was restored (#6054). A token the INSERT declines (`linkable`) gets no
+ * it was restored. A token the INSERT declines (`linkable`) gets no
  * edge and is owed one, unless the source held that edge before (`linked`):
  * neither a tombstone nor a space move takes away an edge that already exists,
  * and such an edge keeps the kind it held, as the INSERT's upsert is what

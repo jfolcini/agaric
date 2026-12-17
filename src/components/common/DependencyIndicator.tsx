@@ -57,7 +57,7 @@ export function DependencyIndicator({
   // cache yet" (initial fetch still pending or block missing from
   // batch). Empty array means "fetched, no properties".
   const providerProps = batchProperties?.get(blockId)
-  // #5415 — the blocker's title resolves in the active space; subscribing
+  // The blocker's title resolves in the active space; subscribing
   // (rather than reading the store inside the effect) re-runs the lookup once
   // the space hydrates.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
@@ -106,7 +106,7 @@ export function DependencyIndicator({
         setHasBlockedBy(true)
 
         // Try to resolve the title of the blocking task. Scoped to the active
-        // space (#5415): a blocker left in another space by "Move to space"
+        // space: a blocker left in another space by "Move to space"
         // keeps the generic text, as a cross-space link renders broken.
         // With no space known the text stays generic too.
         if (currentSpaceId == null) return

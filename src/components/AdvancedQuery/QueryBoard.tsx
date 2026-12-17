@@ -1,5 +1,5 @@
 /**
- * QueryBoard — an advanced query's results as a board (#6542): one column per
+ * QueryBoard — an advanced query's results as a board: one column per
  * value of the group key (`boardColumns`).
  *
  * Each column runs the query's own filter AND-ed with its value through

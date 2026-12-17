@@ -7,7 +7,7 @@
  *    If an exact-match page exists, links to it. Otherwise creates it.
  *
  * Both resolve to ULID, never writing [[title]] to storage. A `|label` after
- * the name is stored on the link (#5160 D9) unless it is the page's own title,
+ * the name is stored on the link unless it is the page's own title,
  * and a `#anchor` names the page titled with the whole text when one exists,
  * else the page before the `#`: typing `[[Page#Heading]]` never creates
  * `Page#Heading`. A page titled with the text up to a later `|`, or with
@@ -15,14 +15,13 @@
  *
  * Typed as `![[` (Obsidian's embed syntax) in an otherwise empty paragraph,
  * the same popup writes the pick as the embed `{{embed [[ULID]]}}` rather
- * than as a link, and so does a whole `![[text]]` typed there (#6033).
+ * than as a link, and so does a whole `![[text]]` typed there.
  *
  * An anchor kept when the page before its `#` is linked, typed whole or picked,
  * names a block of that page through `findAnchor`: `[[Page#Heading]]` and
  * `[[Page#^ULID]]` store the block ref `((ULID))`, or the embed
  * `{{embed ((ULID))}}`, and so does `[[#Heading]]` for the editor's own page.
- * An anchor that names no block links the page, and `[[#Heading]]` stays text
- * (#6033).
+ * An anchor that names no block links the page, and `[[#Heading]]` stays text.
  */
 
 import { type Content, type Editor, Extension, InputRule } from '@tiptap/core'
@@ -51,7 +50,7 @@ export interface BlockLinkPickerOptions {
   onCreate?: ((label: string) => Promise<string>) | undefined
   /**
    * The block an `anchor` (a heading's text or `^ULID`) names on page
-   * `pageId`, or on the editor's own page when `pageId` is undefined (#6033).
+   * `pageId`, or on the editor's own page when `pageId` is undefined.
    * Without it an anchor is dropped and the page is linked.
    */
   findAnchor?:
@@ -68,11 +67,11 @@ declare module '@tiptap/core' {
 }
 
 /**
- * The page `[[text]]` names among `items`, by the one rule the backend applies
- * (#5160 N4): the title whose `nameKey` (trimmed, case-insensitive, NFC) is
+ * The page `[[text]]` names among `items`, by the one rule the backend applies:
+ * the title whose `nameKey` (trimmed, case-insensitive, NFC) is
  * `text`'s, else the alias whose `aliasText` keys so, else `undefined`, which
- * creates the page; where several pages hold the name, the lowest id does
- * (#6278), however `text` is spelled. Titles are compared whole, namespace
+ * creates the page; where several pages hold the name, the lowest id does,
+ * however `text` is spelled. Titles are compared whole, namespace
  * included (`item.title`), so typing an existing namespaced title creates no
  * twin; prefix-only alias hits (`[[my]]` for alias `my-alias`) never resolve.
  */
@@ -129,7 +128,7 @@ function anchorOf(name: string): string | undefined {
   return name.slice(name.indexOf('#') + 1) || undefined
 }
 
-/** The anchor of an anchor-only `[[#anchor]]` body, which names no page (#6033). */
+/** The anchor of an anchor-only `[[#anchor]]` body, which names no page. */
 function ownPageAnchor(body: string): string | undefined {
   const pipe = body.indexOf('|')
   const name = (pipe < 0 ? body : body.slice(0, pipe)).trim()
@@ -161,7 +160,7 @@ export function pickedLinkLabel(item: PickerItem, body: string): string | undefi
 }
 
 /**
- * The anchor a picked `item` keeps from the typed `body` (#6033): that of the
+ * The anchor a picked `item` keeps from the typed `body`: that of the
  * first reading naming the item by the name before its anchor, not whole.
  */
 function pickedLinkAnchor(item: PickerItem, body: string): string | undefined {
@@ -184,7 +183,7 @@ export function blockLinkNode(
     : { type: 'block_link', attrs: { id } }
 }
 
-/** The ref of block `id`, `((id))`, or its embed `{{embed ((id))}}` (#6033). */
+/** The ref of block `id`, `((id))`, or its embed `{{embed ((id))}}`. */
 function blockRefContent(id: string, embed: boolean): Content {
   const ref = { type: 'block_ref', attrs: { id } }
   return embed
@@ -320,7 +319,7 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
     const editor = this.editor
     return [
       // Match [[text]] — auto-resolve to a block link on typing the closing ]]
-      // — unless a `#` makes it the tag `#[[text]]` (#5160 N7). A `!` before
+      // — unless a `#` makes it the tag `#[[text]]`. A `!` before
       // it is matched too, to make the link an embed where `embedsAt` holds.
       new InputRule({
         find: /(?<!#)!?\[\[([^\]]+)\]\]$/,
@@ -403,7 +402,7 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
         char: '[[',
         allowedPrefixes: null,
         allowSpaces: true,
-        // `#[[` starts a tag, not a page link (#5160 N7).
+        // `#[[` starts a tag, not a page link.
         allow: ({ state, range }) => state.doc.textBetween(range.from - 1, range.from) !== '#',
         editor: this.editor,
         // The popup searches the base name: a `|label` or `#anchor` typed after

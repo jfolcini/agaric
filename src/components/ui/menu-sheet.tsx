@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 /**
  * MenuSheet — a phone's form of a long action menu: a bottom sheet holding
  * the menu's rows, in thumb reach, instead of a dropdown that covers most of
- * the screen (#5931). The caller renders its own `role="menu"` list as the
+ * the screen. The caller renders its own `role="menu"` list as the
  * children, so the desktop dropdown and this sheet share every row.
  *
  * No close button: the overlay, Escape and the back gesture dismiss it, as
@@ -36,7 +36,7 @@ export function MenuSheet({
   // A closing sheet keeps the rows it showed while open. The row a user picks
   // can change what the menu renders (Edit as Markdown drops the edit-mode
   // rows), and a sheet that re-laid out while sliding away moved another row
-  // under the finger still on the screen (#6347).
+  // under the finger still on the screen.
   const [rowsWhileOpen, setRowsWhileOpen] = useState(children)
   if (open && rowsWhileOpen !== children) setRowsWhileOpen(children)
   return (

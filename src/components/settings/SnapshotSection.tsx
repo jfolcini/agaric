@@ -1,7 +1,7 @@
 /**
- * SnapshotSection — the daily snapshot row of the Data settings tab (#6554):
+ * SnapshotSection — the daily snapshot row of the Data settings tab:
  * when the last one was taken, on desktop the folder that holds them, and
- * *Restore…* (#6744), which names a snapshot for the backend to put in place
+ * *Restore…*, which names a snapshot for the backend to put in place
  * of the notes when the app starts again, and restarts it.
  */
 

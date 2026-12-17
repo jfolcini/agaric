@@ -1,6 +1,6 @@
 /**
  * PageSourceChanges — what the *Edit as Markdown* buffer changed in the page's
- * markdown, a line at a time (#5160): each hunk's removed lines, then its
+ * markdown, a line at a time: each hunk's removed lines, then its
  * added ones, with the words that changed in a removed line and the added line
  * paired with it marked, between up to `CONTEXT` unchanged lines either side.
  * A `−` or `+` gutter and a screen-reader label carry what the colour does.

@@ -17,7 +17,7 @@ import type {
 /**
  * Whether landing the moved run under `wantParent` would make a moved block
  * its own ancestor: `wantParent` is one of them or, in the pre-move tree, a
- * descendant of one (#3799). The presence check after the rebuild would catch
+ * descendant of one. The presence check after the rebuild would catch
  * the same cases; this rejects before the work, and keeps the guarantee from
  * resting on `buildFlatTree` dropping unreachable cycles.
  */
@@ -34,8 +34,8 @@ export function wouldCreateMoveCycle(
 }
 
 /**
- * Reconcile the flat tree after `move_blocks_batch` without a full `load()`
- * (#2274). The run lands contiguous, in destination order, at `newIndex` among
+ * Reconcile the flat tree after `move_blocks_batch` without a full `load()`.
+ * The run lands contiguous, in destination order, at `newIndex` among
  * the target parent's other children (remove, then splice), matching the
  * backend: [A,B,C,D] moving [A,C] to 2 gives B,D,A,C.
  *
@@ -43,7 +43,7 @@ export function wouldCreateMoveCycle(
  * only the destination: the optimistic same-parent movers keep array order
  * authoritative but heal only the moved block's `position`, so other groups can
  * hold stale or out-of-order integers that `buildFlatTree`'s position sort
- * would scramble (#3320). The renumbering is frontend state only; the IPC has
+ * would scramble. The renumbering is frontend state only; the IPC has
  * already gone.
  *
  * Returns `null`, asking for a `load()`, when the backend echoed another parent
@@ -97,7 +97,7 @@ export function reconcileBatchMove(
 
   // Dense-renumber every other group, vacated sources included, by final parent
   // in rendered order, so stale positions from earlier movers cannot scramble a
-  // group this move did not touch (#3320).
+  // group this move did not touch.
   const remainingByParent = new Map<string | null, string[]>()
   for (const b of blocks) {
     if (posOf.has(b.id)) continue
@@ -188,7 +188,7 @@ export function mergedTree(
 
 /**
  * Apply an optimistic splice synchronously, before the caller's `move_block`
- * IPC (#2849). The moved block keeps its stored `position` (array order is
+ * IPC. The moved block keeps its stored `position` (array order is
  * authoritative); `touchedIds` names the objects the splice re-allocated, empty
  * for a same-parent swap.
  *

@@ -4,7 +4,7 @@
  *
  * The global CSS forces `scroll-behavior: auto` under reduced motion, but a
  * JS `scrollIntoView({ behavior: 'smooth' })` option overrides that CSS — so a
- * raw smooth call still animates for users who asked for no motion (#2664).
+ * raw smooth call still animates for users who asked for no motion.
  * This helper downgrades `'smooth'` → `'auto'` whenever `shouldReduceMotion()`
  * says so, giving imperative scroll sites a single safe entry point.
  *

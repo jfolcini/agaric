@@ -1,5 +1,5 @@
 /**
- * Tauri mock handlers -- search and query, as a thin stub (#6529).
+ * Tauri mock handlers -- search and query, as a thin stub.
  *
  * The specs that test what search and the query engine return run on the real
  * backend (the bridge), so the mock answers only what the UI needs to work:
@@ -42,7 +42,7 @@ function holdsText(b: Row, query: string): boolean {
 /**
  * The spaces `SearchFilter.scope` names, or `null` for `all_spaces`. The
  * backend's `SearchScope` deserializer refuses an omitted scope and an empty
- * `spaces` list (#5415).
+ * `spaces` list.
  */
 function readSearchScope(filter: Row): string[] | null {
   const scope = filter['scope'] as { kind?: string; space_ids?: string[] } | undefined

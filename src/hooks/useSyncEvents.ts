@@ -46,7 +46,7 @@ type SyncError = Extract<SyncEvent, { type: 'error' }>
  * Peers whose sync the user pressed and is waiting on: `useSyncTrigger` holds a
  * peer here for the length of its pressed session. Only a press is answered
  * with a toast; background sync's outcome is the Sync button's dot, icon and
- * description (#6870).
+ * description.
  */
 export const pressedSyncPeers = new Set<string>()
 
@@ -68,7 +68,7 @@ function codedSyncErrorKeys(payload: SyncError): [named: string, unnamed: string
 }
 
 /**
- * #5728 — the sentence for a coded sync error, naming the peer when this
+ * The sentence for a coded sync error, naming the peer when this
  * device knows its name; `null` for an uncoded error, which shows `message`.
  */
 export function codedSyncErrorMessage(payload: SyncError): string | null {
@@ -92,7 +92,7 @@ export function codedSyncErrorMessage(payload: SyncError): string | null {
  *
  * `reanchorUndo: false` keeps each page's undo and redo, for a write that
  * shifts no page's op-log positions: a sync session's (a peer's replicated
- * ops, #6541), or a local write whose op belongs to no page (a space's option
+ * ops), or a local write whose op belongs to no page (a space's option
  * rename).
  */
 export function reloadChangedPageStores(
@@ -225,12 +225,12 @@ export function useSyncEvents(): void {
     EVENT_SYNC_ERROR,
     (event) => {
       try {
-        // #5739 — the user asked for this: the session ends, nothing failed.
+        // The user asked for this: the session ends, nothing failed.
         if (event.payload.code === 'cancelled') {
           useSyncStore.getState().setState('idle')
           return
         }
-        // #6523 — the other device is away; the status says so, quietly.
+        // The other device is away; the status says so, quietly.
         if (event.payload.code === 'peer_away') {
           useSyncStore.getState().setWaiting(event.payload.remote_device_id)
           return
@@ -252,11 +252,11 @@ export function useSyncEvents(): void {
           logger.debug('useSyncEvents', 'suppressed a pairing-window rejection toast', { message })
           return
         }
-        // #6870 — a background session's failure is the Sync button's to show.
+        // A background session's failure is the Sync button's to show.
         if (!pressedSyncPeers.has(event.payload.remote_device_id)) return
-        // #6538 — Android does not update itself; a version mismatch there
+        // Android does not update itself; a version mismatch there
         // is fixed by installing the newest APK, so the toast says where,
-        // unless the other device is the one to update (#6523).
+        // unless the other device is the one to update.
         const releasesAction =
           event.payload.code === 'engine_format_mismatch' &&
           event.payload.peer_is_older !== true &&

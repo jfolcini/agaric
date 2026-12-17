@@ -1,5 +1,5 @@
 /**
- * Shared graph-view data types (#761).
+ * Shared graph-view data types.
  *
  * `GraphNode`/`GraphEdge` were previously declared in
  * `@/components/graph/GraphView.helpers`, which forced `lib/graph-sim-helpers.ts` to
@@ -58,7 +58,7 @@ export interface GraphFetchResult {
   /**
    * True when the backend `PAGE_LINKS_EDGE_CAP` fired and the fetched
    * edge set is partial — the UI surfaces a non-blocking
-   * "showing N of M links" notice (#2298).
+   * "showing N of M links" notice.
    */
   edgesTruncated: boolean
 }

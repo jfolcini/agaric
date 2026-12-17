@@ -45,10 +45,10 @@ export interface QueryResultTableProps {
   /** Per-block custom-property values (blockId → key → display value), used to
    * fill custom-property columns. Defaults to empty. */
   customProps?: Map<string, Map<string, string>> | undefined
-  /** Per-block property rows as stored, which a custom-property cell edits (#6743). */
+  /** Per-block property rows as stored, which a custom-property cell edits. */
   propertyRows?: Record<string, PropertyRow[]> | undefined
   /**
-   * #3315 item 3 — `true` when more pages of the result set remain unloaded.
+   * `true` when more pages of the result set remain unloaded.
    * The sort is client-side over `results` (see `useQuerySorting`, which has no
    * pagination notion), so while this is set a header click does NOT sort the
    * column: it sorts the loaded prefix. Reflected in each header's accessible
@@ -96,7 +96,7 @@ export function QueryResultTable({
   const { t } = useTranslation()
   // A cell edits through its key's definition, so none does until they are read.
   const defs = useSpacePropertyDefs()
-  // #4719 — see `QueryResultList`: the cell's accessible name substitutes
+  // See `QueryResultList`: the cell's accessible name substitutes
   // inline references through the CHIP's resolver, so a caller that renders
   // this table without the optional `resolveBlockTitle` prop still names the
   // cell after what the cell shows.

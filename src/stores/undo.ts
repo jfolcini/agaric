@@ -1,7 +1,7 @@
 /**
  * Undo store — session-scoped, per-page undo/redo.
  *
- * Undo is ref-addressed (#2468): mutating commands return the `OpRef`s they
+ * Undo is ref-addressed: mutating commands return the `OpRef`s they
  * appended, the call site passes them to `onNewAction`, and Ctrl+Z reverts
  * those exact refs through `undoOp` / `undoOps`, so ops landing between
  * capture and undo (sync, a debounced flush, another pane) cannot shift the
@@ -40,7 +40,7 @@ export const MAX_REDO_STACK = 100
 export const MAX_UNDO_STACK = 100
 
 /**
- * Cap on the refs one coalesced entry may accumulate (#3323). Same-key
+ * Cap on the refs one coalesced entry may accumulate. Same-key
  * coalescing is time-unbounded, and the whole entry reverts in one `undoOps`
  * call, which the backend rejects above `MAX_REVERT_OPS`
  * (`src-tauri/src/commands/history.rs`), wedging Ctrl+Z on that page. Past
@@ -92,7 +92,7 @@ interface PageUndoState {
   undoStack: UndoStackEntry[]
   /**
    * Each entry is an undo's `new_op_ref` (the reverse op), which
-   * `redo_page_op` reverses; it refuses the original forward op (#659).
+   * `redo_page_op` reverses; it refuses the original forward op.
    */
   redoStack: OpRef[]
   /**
@@ -139,7 +139,7 @@ interface UndoStore {
   ) => void
 
   /**
-   * Take back an action the user abandoned (a canvas card left blank, #7214) out of history:
+   * Take back an action the user abandoned (a canvas card left blank) out of history:
    * revert every entry keyed `coalesceKey`, wherever it is on the stack, and the `refs` no entry
    * holds (the stack was reset under it, as the view going does), in one call. No toast and no
    * redo, so neither Ctrl+Z nor Ctrl+Y brings the action back; `undoDepth` counts the reverted
@@ -153,7 +153,7 @@ interface UndoStore {
 
   /**
    * Reset a page's undo state after a write outside its editor appended local
-   * ops to it (#731, #6541): an MCP write, a mirror ingest, a post-sync
+   * ops to it: an MCP write, a mirror ingest, a post-sync
    * placement or repair. Those ops shift the positional fallback's numbering,
    * so this resets fully. A sync session's own ops are a peer's, which that
    * numbering leaves out, so a sync keeps the stacks. No-op for a page with no
@@ -162,7 +162,7 @@ interface UndoStore {
   reanchorAfterRemoteOps: (pageId: string) => void
 
   /**
-   * Toast Undo for a swipe or batch delete (#2901), by ref rather than the top
+   * Toast Undo for a swipe or batch delete, by ref rather than the top
    * of the stack: tapping the toast blurs a dirty editor, whose flush lands an
    * `edit_block` above the delete. A swipe passes the block's id, and its
    * newest local `delete_block` op is found in recent page history. A batch
@@ -213,8 +213,8 @@ function setPageState(
 }
 
 /**
- * Whether an undo or redo `result` is another page's op (#6971): the half of a
- * tag and page rename (#6755) that renamed the other one, which `pageId`'s
+ * Whether an undo or redo `result` is another page's op: the half of a
+ * tag and page rename that renamed the other one, which `pageId`'s
  * positional depth does not count.
  */
 function isOtherPagesHalf(result: UndoResult, pageId: string): boolean {
@@ -223,11 +223,11 @@ function isOtherPagesHalf(result: UndoResult, pageId: string): boolean {
 
 /**
  * Fold a batch undo response into redo bookkeeping. Pushes each reverse op's
- * `new_op_ref` (never `reversed_op`: `redo_page_op` rejects forward ops, #659),
+ * `new_op_ref` (never `reversed_op`: `redo_page_op` rejects forward ops),
  * so the oldest op's reverse ends up on top, the order redo replays. Advances
  * `undoDepth` by the page's own ops and records the group size, clamped to what
  * the redo stack backs so `sum(redoGroupSizes) <= redoStack.length` survives a
- * mid-flight reset (#1561).
+ * mid-flight reset.
  */
 function applyUndoResults(
   current: PageUndoState,
@@ -260,11 +260,11 @@ function withoutEntry(undoStack: UndoStackEntry[], entry: UndoStackEntry): UndoS
 
 /**
  * Whether a revert or replay failure repeats identically on retry, so the
- * caller drops the entry instead of wedging Ctrl+Z on it (#3353): `validation`
+ * caller drops the entry instead of wedging Ctrl+Z on it: `validation`
  * (oversized batch, duplicate or already-reversed ref, not an undo op,
  * replicated op), `not_found` (op compacted away), `non_reversible`.
  *
- * A taken page or tag name (`DuplicatePageTitle`, #6051) keeps its entry: its
+ * A taken page or tag name (`DuplicatePageTitle`) keeps its entry: its
  * toast names the holder, and the same Ctrl+Z works once that is renamed. A
  * taken alias (`DuplicatePageAlias`) is dropped: its toast is generic, so a
  * kept entry would fail blind. Some `non_reversible` moves are only temporarily impossible (prior parent in
@@ -293,7 +293,7 @@ function historyEntryBlockId(payload: string): string | null {
   return typeof blockId === 'string' ? blockId : null
 }
 
-/** `reason`: a taken-name refusal's own words (#6051), shown in place of the generic copy. */
+/** `reason`: a taken-name refusal's own words, shown in place of the generic copy. */
 function notifySwipeUndoFailed(reason: UiCopy | null = null): void {
   notify.error(reason ?? t('undo.undoFailedMessage'))
 }
@@ -302,7 +302,7 @@ function notifySwipeUndoFailed(reason: UiCopy | null = null): void {
  * The entry each page's in-flight `undo()` is reverting. `undo()` removes it
  * by identity, so `onNewAction` must not coalesce into it: the merged
  * replacement would keep the already-reversed refs, and every later Ctrl+Z
- * would fail on them (#2912). The store's queue orders undos against redos,
+ * would fail on them. The store's queue orders undos against redos,
  * not against new edits, so an edit can still land mid-flight.
  */
 const undoInProgressEntry = new Map<string, UndoStackEntry>()
@@ -319,7 +319,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
   >()
 
   /**
-   * Run a page's undo or redo once the one pressed before it settles (#7023).
+   * Run a page's undo or redo once the one pressed before it settles.
    * - Undo and redo share one queue, in press order: each run reads the stacks
    *   the previous one left, so N presses take N steps.
    * - A press still queued when its page is cleared (left) is dropped. The
@@ -395,7 +395,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
 
     try {
       const result = unwrap(await commands.redoPageOp(opRef.device_id, opRef.seq))
-      // Another page's half of a rename was never counted (#6971).
+      // Another page's half of a rename was never counted.
       if (isOtherPagesHalf(result, pageId)) {
         set((state) => ({
           pages: setPageState(state.pages, pageId, (current) =>
@@ -407,11 +407,11 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       return { status: 'ok', result }
     } catch (err) {
       logger.error('UndoStore', 'redo operation failed', { pageId }, err)
-      // A redo can revive a taken name too (#6051); that refusal says why.
+      // A redo can revive a taken name too; that refusal says why.
       const reason = takenNameReason(err)
       if (reason !== null) notify.warning(reason)
       // A permanent rejection drops the ref, or every later Ctrl+Shift+Z
-      // reissues the same doomed IPC (#3546). A taken name is kept: the same
+      // reissues the same doomed IPC. A taken name is kept: the same
       // redo succeeds once the name is free.
       const retain = !isPermanentRevertFailure(err)
       // The redo did not happen, so `undoDepth` is restored either way; only
@@ -445,7 +445,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       results = await revertNewestFirst(refs)
     } catch (err) {
       logger.error('UndoStore', 'undo_op failed', { pageId, refCount: refs.length }, err)
-      // An undo reviving a taken name says which name (#6051).
+      // An undo reviving a taken name says which name.
       notify.warning(takenNameReason(err) ?? t('undo.batchUnavailable'))
       // A permanent failure would wedge Ctrl+Z on this entry; drop it.
       if (isPermanentRevertFailure(err)) {
@@ -471,7 +471,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
 
     // Pop the entry by identity and fold the response into redo state. A
     // `clearPage` mid-flight leaves `current` undefined: drop the result
-    // rather than re-seed (#753).
+    // rather than re-seed.
     set((state) => ({
       pages: setPageState(state.pages, pageId, (current) => {
         if (!current) return current
@@ -540,7 +540,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       ),
     )
     // Newest first. A peer's delete arrives as a replicated audit row that
-    // `undo_op` rejects (#4328); the local row beneath it is the swipe's.
+    // `undo_op` rejects; the local row beneath it is the swipe's.
     const entry = history.items.find(
       (item) =>
         item.op_type === 'delete_block' &&
@@ -607,7 +607,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           if (top) undoInProgressEntry.set(pageId, top)
 
           // Ensure the entry exists before the await, so a `clearPage` landing
-          // mid-flight shows as `current` undefined on the success path (#753).
+          // mid-flight shows as `current` undefined on the success path.
           set((s) => ({
             pages: setPageState(s.pages, pageId, (current) => current ?? emptyPageState()),
           }))
@@ -636,7 +636,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         const newUndoRefs: OpRef[] = []
 
         // Refs dropped as permanent left `redoStack` unreplayed, so they come
-        // off the group's residual size too (#3546).
+        // off the group's residual size too.
         let droppedCount = 0
 
         for (let i = 0; i < groupSize; i++) {

@@ -64,13 +64,13 @@ let lastTickEmit = Number.NEGATIVE_INFINITY
 /**
  * Minimum interval (ms) between emitted `tick` posts — roughly one animation
  * frame at 60Hz. Workers lack a reliable `requestAnimationFrame`, so we gate
- * tick emission on a timestamp delta instead (#2273). The `done`/settle post
+ * tick emission on a timestamp delta instead. The `done`/settle post
  * bypasses this so the converged layout is always sent exactly.
  */
 export const TICK_THROTTLE_MS = 16
 
 /**
- * Pure throttle decision for tick emission (#2273): emit only when at least
+ * Pure throttle decision for tick emission: emit only when at least
  * `minIntervalMs` has elapsed since the last emit. Exported so the throttle
  * gate can be unit-tested with explicit timestamps independent of the wall
  * clock. `-Infinity` as `lastEmit` (the session-reset sentinel) always emits.
@@ -81,7 +81,7 @@ export function shouldEmitTick(now: number, lastEmit: number, minIntervalMs: num
 
 /**
  * Pack the current `simNodes` positions into a fresh `Float32Array`
- * (`[x0,y0,x1,y1,…]`) in `simNodes` order (#2194). A fresh buffer is
+ * (`[x0,y0,x1,y1,…]`) in `simNodes` order. A fresh buffer is
  * allocated per call because the caller transfers ownership to the main
  * thread — a transferred buffer is detached and cannot be reused. The win is
  * the zero-copy transfer plus the elimination of the per-node `{id,x,y}`
@@ -119,7 +119,7 @@ function postPositions(type: 'tick' | 'done'): void {
  * Build a fresh `SimNode` from a payload node, carrying any known
  * `x`/`y`/`vx`/`vy` so persisting nodes drift rather than re-scatter. Position
  * fields are only set when present: a brand-new node (no prior position)
- * leaves them `undefined` so d3 seeds it on the next tick (#2194).
+ * leaves them `undefined` so d3 seeds it on the next tick.
  */
 function toSimNode(n: WorkerNode): SimNode {
   const node: SimNode = { id: n.id, label: n.label, degree: n.degree }
@@ -160,7 +160,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
 
         const { nodes, edges, width, height } = msg
 
-        // #2273: fresh session → the first tick posts immediately (not throttled).
+        // Fresh session → the first tick posts immediately (not throttled).
         lastTickEmit = Number.NEGATIVE_INFINITY
 
         simNodes = nodes.map((n) => toSimNode(n))
@@ -173,7 +173,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         }).alpha(startAlpha(simNodes, msg.keptSettled))
 
         simulation.on('tick', () => {
-          // #2273: throttle tick emission to ~one per animation-frame interval.
+          // Throttle tick emission to ~one per animation-frame interval.
           // Workers have no reliable rAF, so gate on a `performance.now()` delta.
           // The main thread already coalesces to one rAF/frame, so posting (and
           // structured-transferring a fresh buffer) on every one of the ~300
@@ -185,7 +185,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         })
 
         simulation.on('end', () => {
-          // #2273: the final settled layout ALWAYS posts, bypassing the throttle,
+          // The final settled layout ALWAYS posts, bypassing the throttle,
           // so convergence is exact even when the preceding tick was throttled.
           postPositions('done')
         })
@@ -197,7 +197,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
       }
 
       case 'update': {
-        // #2194: swap the node/edge set on the EXISTING simulation instead of
+        // Swap the node/edge set on the EXISTING simulation instead of
         // tearing the worker down and re-posting `start` (a new simulation
         // on every filter toggle). Mirrors the `resize` philosophy: mutate the live sim
         // in place, then nudge alpha so the layout DRIFTS to the new topology.
@@ -208,7 +208,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         // filter simply drop out of the rebuilt array.
         if (!simulation) break
 
-        // #2273: new topology → let its first drift tick post immediately.
+        // New topology → let its first drift tick post immediately.
         lastTickEmit = Number.NEGATIVE_INFINITY
 
         simNodes = msg.nodes.map((n) => toSimNode(n))
@@ -236,7 +236,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
       }
 
       case 'resize': {
-        // #747 item 1: update centering/bounds forces in place WITHOUT
+        // Update centering/bounds forces in place WITHOUT
         // re-seeding positions. Re-posting `start` would rebuild the sim on
         // every container resize. Mirror the main-thread
         // `applyResizeForces` path: swap center/x/y, then nudge alpha so the
@@ -295,7 +295,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
       }
     }
   } catch (err) {
-    // #1614: post a single structured error message back so the main thread
+    // Post a single structured error message back so the main thread
     // gets a richer signal than "unknown failure". We deliberately do NOT
     // re-throw: re-throwing surfaced at the worker boundary as a global `error`
     // event, which posted a SECOND `{type:'error'}` message and fanned one
@@ -311,7 +311,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
   }
 })
 
-// #1614: belt-and-braces global handlers for failures that escape the
+// Belt-and-braces global handlers for failures that escape the
 // dispatcher try/catch (e.g., unhandled rejections from a future async path).
 // Normal handler failures are reported by the catch above and never reach
 // here, so a single handler failure yields exactly one structured error post.

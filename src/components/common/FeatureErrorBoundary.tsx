@@ -15,7 +15,7 @@ interface FeatureErrorBoundaryProps {
    */
   name: string
   /**
-   * i18n key for the user-facing section label in the fallback UI (#1700).
+   * i18n key for the user-facing section label in the fallback UI.
    * When provided, the displayed section name is `t(nameKey)`; otherwise the
    * raw `name` is shown. A class component can't use the `useTranslation`
    * hook, so we resolve the key through the standalone `i18n.t` here.

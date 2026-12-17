@@ -1,5 +1,5 @@
 /**
- * useCanvasChoice — whether `PageEditor` shows a page as a canvas (#7214). A page whose `canvas`
+ * useCanvasChoice — whether `PageEditor` shows a page as a canvas. A page whose `canvas`
  * marker is set opens as one; the switch's Blocks or Page shows its outline until the page is
  * left, and changes nothing stored. Nothing of the canvas itself is imported here: `PageEditor`
  * loads that through `CanvasSlot`.

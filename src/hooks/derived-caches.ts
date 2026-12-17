@@ -35,7 +35,7 @@ function invalidateBlockQueries(): void {
 }
 
 /**
- * The caches each change domain can stale (#6545), for the change feed's
+ * The caches each change domain can stale, for the change feed's
  * `blocks:changed`, which names the domains of the local commits it covers.
  * The Pages list is in every domain an op can carry: a row shows its page's
  * own task fields and the time of the newest op on any block of the page.

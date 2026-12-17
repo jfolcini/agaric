@@ -6,12 +6,12 @@
  * address info, the running session's progress, and action buttons (rename, sync,
  * cancel the running session, unpair).
  *
- * #4298: "device name" is now a precedence, not a column — the user's local
+ * "device name" is now a precedence, not a column — the user's local
  * override, then the name the peer advertised over the wire, then the truncated
  * id. It is resolved once through `peerDisplayName` so the heading and every
  * aria-label in this card name the same device the same way.
  *
- * #4297: a peer that has unpaired US takes the place of the last-synced time
+ * A peer that has unpaired US takes the place of the last-synced time
  * with a destructive "pairing lost" state, because that timestamp counts from
  * the last session that succeeded and would otherwise render a permanently
  * dead pairing as a healthy one.
@@ -69,23 +69,23 @@ export function PeerListItem({
   const [addrInput, setAddrInput] = useState('')
   // The backend refused the last save; cleared by the next edit.
   const [addrSaveFailed, setAddrSaveFailed] = useState(false)
-  // #5739 — a session with this peer is running (its dial, op sync or file
+  // A session with this peer is running (its dial, op sync or file
   // exchange), so the row offers to cancel it.
   const sessionRunning = useSyncStore((s) => s.peerProgress[peer.peer_id] != null)
   const [cancelling, setCancelling] = useState(false)
   const syncNowRef = useRef<HTMLButtonElement>(null)
 
-  // #4084 — see the comment at the render site.
+  // See the comment at the render site.
   const lastActivityAt = lastSyncActivityAt(peer)
 
-  // #4298 — what to call this device: the user's override, then the name the
+  // What to call this device: the user's override, then the name the
   // peer supplied over the wire, then its truncated id. Resolved once so the
   // heading, the rename label and the address-edit label cannot disagree.
   const displayName = peerDisplayName(peer)
   const renameLabel = t('device.renameDeviceLabel', { name: displayName })
   const editAddressLabel = t('device.editAddressLabel', { name: displayName })
 
-  // #4297 — non-null means this peer has told us, on the wire, that it holds
+  // Non-null means this peer has told us, on the wire, that it holds
   // no pairing with this device: it was unpaired from the other end and this
   // side was never notified. See the render site.
   const unpairedByPeerAt = peer.unpaired_by_peer_at_ms

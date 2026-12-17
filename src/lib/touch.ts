@@ -1,8 +1,8 @@
 /**
- * Whether the app lays itself out for touch: the platform decides (#7040 M7).
+ * Whether the app lays itself out for touch: the platform decides.
  *
  * - The Tauri app on desktop (Linux, Windows, macOS) is never touch. WebKitGTK
- *   reports `(pointer: coarse)` for a plain mouse on some machines (#1236), so
+ *   reports `(pointer: coarse)` for a plain mouse on some machines, so
  *   the media query cannot be trusted there.
  * - The Tauri app on Android is always touch.
  * - A plain browser (`npm run dev`, the Playwright lanes) reads the device: a

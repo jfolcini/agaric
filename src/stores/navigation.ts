@@ -36,7 +36,7 @@ export type NavLocation =
       tabId: string
       pageId: string
       title: string
-      /** The block the page is zoomed into, absent at the page root (#7455). */
+      /** The block the page is zoomed into, absent at the page root. */
       zoomedBlockId?: string | undefined
     }
   | { kind: 'view'; view: Exclude<View, 'journal' | 'page-editor'> }
@@ -71,18 +71,18 @@ interface NavigationStore {
   pendingPageBrowserFilter: string | null
   /**
    * Handoff slot for the Settings tab, written by the deep-link router and the
-   * welcome modal before switching to `'settings'` (#734). `SettingsView`
+   * welcome modal before switching to `'settings'`. `SettingsView`
    * subscribes while mounted, so it lands even when Settings is already shown.
    */
   pendingSettingsTab: string | null
   /**
    * Handoff slot: the property key whose unfit values Settings › Properties
-   * opens, consumed by `UnfitPropertyValues` (#6206).
+   * opens, consumed by `UnfitPropertyValues`.
    */
   pendingPropertyReview: string | null
   /**
    * Handoff slot: the page the page menu's *Page history* opens, consumed by
-   * `HistoryView` (#6535).
+   * `HistoryView`.
    */
   pendingHistoryPage: HistoryPageScope | null
   /**
@@ -99,11 +99,11 @@ interface NavigationStore {
   clearSelection: () => void
   /** Write or clear the pending Pages-view filter handoff slot. */
   setPendingPageBrowserFilter: (q: string | null) => void
-  /** Write or clear the pending Settings-tab handoff slot (#734). */
+  /** Write or clear the pending Settings-tab handoff slot. */
   setPendingSettingsTab: (tab: string | null) => void
-  /** Write or clear the pending property-review handoff slot (#6206). */
+  /** Write or clear the pending property-review handoff slot. */
   setPendingPropertyReview: (key: string | null) => void
-  /** Write or clear the pending page-history handoff slot (#6535). */
+  /** Write or clear the pending page-history handoff slot. */
   setPendingHistoryPage: (page: HistoryPageScope | null) => void
   /** Replace a space's Back / Forward history. Written only by `@/stores/navigation-history`. */
   setNavHistory: (spaceKey: string, history: NavHistory) => void
@@ -153,7 +153,7 @@ function coerceViewBySpace(raw: unknown): Record<string, View> {
 }
 
 /**
- * Coerce a whole persisted blob field by field (#753). Both `migrate` and
+ * Coerce a whole persisted blob field by field. Both `migrate` and
  * `merge` call it: zustand runs `migrate` only on a version mismatch, so a
  * corrupt blob with the current version reaches `merge` raw. Idempotent.
  * `selectedBlockId` always comes back `null`.
@@ -193,7 +193,7 @@ export function selectCurrentViewForSpace(state: NavigationState, spaceId: strin
 
 /**
  * Per-space slice of the view. A switch to a never-visited space, which has no
- * open page, opens its journal on today (#7040), but the first `__legacy__` →
+ * open page, opens its journal on today, but the first `__legacy__` →
  * real space hydration is the space store waking up, not a switch, and keeps
  * the current view.
  */
@@ -265,7 +265,7 @@ export const useNavigationStore = create<NavigationStore>()(
         // Older blobs carried tab fields, now in `useTabsStore`; coercion drops
         // them. zustand calls `migrate` only on a version mismatch.
         coercePersistedNavigation(persisted, version) as NavigationState,
-      // A same-version blob skips `migrate`, so coerce here too (#753).
+      // A same-version blob skips `migrate`, so coerce here too.
       merge: (persisted, current) => ({
         ...current,
         ...coercePersistedNavigation(persisted, 3),

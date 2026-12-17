@@ -4,7 +4,7 @@
  * non-null `currentSpaceId` on first mount instead of fetching empty and
  * refetching. That refresh never rejects; a hard failure (no snapshot to keep
  * using) is read from `lastRefreshOutcome` and shows BootGate's retry screen
- * instead of an app whose every page load no-ops (#2921).
+ * instead of an app whose every page load no-ops.
  */
 
 import { create } from 'zustand'
@@ -24,7 +24,7 @@ type BootState = 'booting' | 'ready' | 'error'
 
 /**
  * Start the first journal view's fetches alongside `list_spaces` instead of a
- * render later (#5438): the month's page map, then today's subtree. The
+ * render later: the month's page map, then today's subtree. The
  * persisted space id is only a hint; if the app lands elsewhere the prefetch
  * goes unread. `useCalendarPageDates` and `load()` consume it.
  */
@@ -51,8 +51,8 @@ function prefetchBootJournal(): void {
 }
 
 /**
- * The boot milestone `scripts/measure-boot.mjs` reads from the Rust log
- * (#5419). Production drops `logger.info`, so it goes to the backend sink.
+ * The boot milestone `scripts/measure-boot.mjs` reads from the Rust log.
+ * Production drops `logger.info`, so it goes to the backend sink.
  */
 function logBootResolved(outcome: 'ready' | 'error'): void {
   const sink = getLogBackendSink()

@@ -28,7 +28,7 @@ import { TASK_STATES } from '@/lib/task-states'
  *  Declared HERE rather than in `useBlockPropertyIpc`, which consumes it: the
  *  tier ratchet runs lib < hooks, so the hook can import this and not the
  *  reverse. One declaration either way — a hand-synced copy is what dropped
- *  `valueBool` on the way to the backend (#4412). */
+ *  `valueBool` on the way to the backend. */
 export interface SetPropertyParams {
   blockId: string
   key: string
@@ -51,7 +51,7 @@ export interface BuiltinPropertyDef {
 }
 
 /**
- * The built-in property definitions (#5841), which nothing can create, edit
+ * The built-in property definitions, which nothing can create, edit
  * or delete. Mirrors `BUILTIN_PROPERTY_DEFS` in
  * `src-tauri/agaric-store/src/op.rs`, pinned by
  * `property-save-utils-rust-parity.test.ts`.
@@ -84,7 +84,7 @@ export const NON_DELETABLE_PROPERTIES: ReadonlySet<string> = new Set(
 
 /**
  * The built-ins the app manages itself, which the add-property pickers, the
- * sort picker and query columns leave out. `meeting_date` (#5364) is the one
+ * sort picker and query columns leave out. `meeting_date` is the one
  * built-in a user sets by hand, so those surfaces offer it like their own keys.
  */
 export const APP_MANAGED_BUILTIN_KEYS: ReadonlySet<string> = new Set(
@@ -155,8 +155,8 @@ const DRAFT_ROW_VALUE_TYPES: ReadonlySet<string> = new Set(['text', 'select', 'u
 
 /**
  * Whether adding a property of `def` opens a local draft row instead of
- * init-persisting a placeholder (#2656, #2792, #2804): a type with no valid
- * empty value, or a definition that holds several values (#6741), whose
+ * init-persisting a placeholder: a type with no valid
+ * empty value, or a definition that holds several values, whose
  * empty list is no value either. A ref's draft writes once its picker picks
  * a page, a list's once its first item is added.
  */
@@ -166,7 +166,7 @@ export function opensDraftRow(def: Pick<PropertyDefinition, 'value_type' | 'mult
 
 /**
  * The `property_definitions` row a KEY RENAME should carry over to the new
- * key, or `null` when there is nothing safe to carry (#4010).
+ * key, or `null` when there is nothing safe to carry.
  *
  * `set_property` never inserts a definition row, so renaming `estimate` →
  * `effortPoints` left the new key undeclared: `getPropertyDef` missed, the
@@ -195,7 +195,7 @@ export function carriedRenameDefinition(
   oldRow: PropertyRow,
 ): { valueType: string; options: string | null; multiple?: true } | null {
   if (!oldDef || !DEFINABLE_VALUE_TYPES.has(oldDef.value_type)) return null
-  // #6741 — a list is taken only by a definition that holds several values,
+  // A list is taken only by a definition that holds several values,
   // and such a definition takes nothing else.
   if ((oldDef.multiple === true) !== (oldRow.value_list != null)) return null
   if (oldRow.value_list != null) return carriedListDefinition(oldDef, oldRow.value_list)
@@ -281,8 +281,7 @@ function selectOptionsOf(options: string | null): unknown[] | null {
 }
 
 /**
- * Whether a KEY RENAME may create a `property_definitions` row for `newKey`
- * (#4041 review notes 3 + 4).
+ * Whether a KEY RENAME may create a `property_definitions` row for `newKey`.
  *
  * The declaration has to be written BEFORE the value — the engine validates
  * the payload shape against it (`validate_property_value` step 4) — so
@@ -307,21 +306,21 @@ function selectOptionsOf(options: string | null): unknown[] | null {
  * could be taken back, established BEFORE anything is written.
  *
  * - Builtin (`NON_DELETABLE_PROPERTIES`) and column-backed keys —
- *   `create_property_def` refuses a built-in key outright (#5841), and a
+ *   `create_property_def` refuses a built-in key outright, and a
  *   column-backed key's shape is fixed by the `blocks` column.
  * - A key that is ALREADY declared in `spaceId` — `create_property_def` is
  *   INSERT OR IGNORE, so nothing would be created anyway, and the existing row is the
  *   user's, never this rename's to withdraw.
  * - A key a live block of `spaceId` already holds a value for, of any type:
- *   `query_by_property` with only `key` set. Definitions are per space
- *   (#5841), so a key another space uses is no reason to decline.
+ *   `query_by_property` with only `key` set. Definitions are per space,
+ * so a key another space uses is no reason to decline.
  *
  * Skipping the copy costs only what #4010 added: the renamed key stays
  * undeclared, exactly as before that fix, and the VALUE still carries over
  * untouched. The probe does not see blocks in the Trash; that remainder is
  * what the caller's compensating delete is for.
  *
- * #4399 — since `create_property_def` grew an in-use probe of its own, this
+ * Since `create_property_def` grew an in-use probe of its own, this
  * is no longer the only thing between a rename and a declaration over
  * someone else's values. The backend probe runs inside the insert's
  * `BEGIN IMMEDIATE`, so it closes both gaps this one has by construction:
@@ -473,7 +472,7 @@ export async function handleSaveProperty(
 }
 
 /**
- * Write `items` as `key`'s list value on `blockId` (#6741), or delete the
+ * Write `items` as `key`'s list value on `blockId`, or delete the
  * property when no item is left: an empty list is no value. Resolves the ops
  * the write appended.
  */
@@ -510,7 +509,7 @@ export async function handleDeleteProperty(
   onRefresh()
 }
 
-/** Every property definition of `spaceId` (#5841), page by page. */
+/** Every property definition of `spaceId`, page by page. */
 export async function listAllPropertyDefs(spaceId: string): Promise<PropertyDefinition[]> {
   const defs: PropertyDefinition[] = []
   let cursor: string | null = null

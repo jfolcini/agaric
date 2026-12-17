@@ -2,7 +2,7 @@
  * useGraphStructureEvents — subscribe to the module-level graph-structure
  * mutation counter (`src/lib/graph-structure-events.ts`).
  *
- * #1530: the counter increments whenever a mutation changes the page-link graph
+ * The counter increments whenever a mutation changes the page-link graph
  * topology — a local block/link/page CRUD op (via `page-blocks.ts`) or an
  * applied remote sync batch (`sync:complete`). `GraphView` reads it as a
  * dependency to invalidate its (spaceId, tagIds)-keyed cache and refetch

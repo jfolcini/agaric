@@ -1,5 +1,5 @@
 /**
- * The edits a table's own handles make (#6607), for block mode's roving editor and
+ * The edits a table's own handles make, for block mode's roving editor and
  * page mode's document alike: move the caret's row or column, sort the body rows by
  * the caret's column, and add a row or column at the end. Insert and delete are
  * TipTap's table commands, run as `TableOpsSelector` runs them.
@@ -183,7 +183,7 @@ export const TableMoveKeys = Extension.create({
             else if (matchesShortcutBinding(event, 'moveTableRowDown')) {
               moveTableRowTo(editor, at.row + 1)
             } else if (matchesShortcutBinding(event, 'moveTableColumnLeft')) {
-              // Left is towards the end in a right-to-left table (#7040).
+              // Left is towards the end in a right-to-left table.
               moveTableColumnTo(editor, at.col + (rtl() ? 1 : -1))
             } else if (matchesShortcutBinding(event, 'moveTableColumnRight')) {
               moveTableColumnTo(editor, at.col + (rtl() ? -1 : 1))

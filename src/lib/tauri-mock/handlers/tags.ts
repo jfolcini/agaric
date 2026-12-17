@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- Tag attach/detach and tag queries.
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
+ * Split out of the former monolithic `handlers.ts`. Every handler
  * body below is UNCHANGED from the original -- only relocated. Shared
  * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
  * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
@@ -32,7 +32,7 @@ import { importTagPageTitle } from '@/lib/tauri-mock/names'
 import { blockTags, blocks, properties, pushOp } from '@/lib/tauri-mock/seed'
 
 // ---------------------------------------------------------------------------
-// #3871 — tag inheritance (`block_tag_inherited`)
+// Tag inheritance (`block_tag_inherited`)
 // ---------------------------------------------------------------------------
 
 /** Backend `MAX_TAGS_PREFIX` (`tag_query::query`): the validated prefix-scan page. */
@@ -49,14 +49,14 @@ interface TagCacheRow {
  * What `tags_cache` holds, in `ORDER BY name` — SQLite's BINARY collation, so
  * a plain code-unit compare (`Zed` before `apple`). One row per live tag block
  * with content (`DESIRED_TAGS_SQL`); `usage_count` is the number of LIVE
- * holders. The name slot is `UNIQUE (space_id, name)` (migration 0121, #5237),
+ * holders. The name slot is `UNIQUE (space_id, name)` (migration 0121),
  * so the same name in two spaces is two rows. A holder is a live block of the
  * tag's space carrying it attached or inline (`refInclusiveTags`), and not a
  * template page or a block on one: the tag's page leaves those out, and the
- * count is the badge on its list (#6659). The backend
+ * count is the badge on its list. The backend
  * also de-duplicates the cache by normalized name within a space; no fixture
  * seeds two tags of one space that share a fold (`create_block` resolves to the
- * existing one, #5236), so that is not modelled here.
+ * existing one), so that is not modelled here.
  */
 function tagCacheRows(): TagCacheRow[] {
   const usage = new Map<string, number>()
@@ -85,7 +85,7 @@ function tagCacheRows(): TagCacheRow[] {
 }
 
 /**
- * Faithful twin of `tag_query::eval_tag_query` (#3827). A block holds a tag
+ * Faithful twin of `tag_query::eval_tag_query`. A block holds a tag
  * through `block_tags`, through a content ref (`block_tag_refs`, which the
  * mock does not populate) and, with `includeInherited`, through
  * `block_tag_inherited`. `Prefix` resolves through `tags_cache`, i.e. only
@@ -194,7 +194,7 @@ function blockSpaceOf(b: Record<string, unknown>): string | null {
 }
 
 export const tagsHandlers = {
-  // #2468 — the refusals `add_tag_in_tx` raises, in its order.
+  // The refusals `add_tag_in_tx` raises, in its order.
   add_tag: (args) => {
     const a = args as Record<string, unknown>
     const blockId = a['blockId'] as string
@@ -310,8 +310,8 @@ export const tagsHandlers = {
       .slice(0, effectiveLimit)
     if (prefix !== '') {
       // The exact match keeps `toLowerCase`: the backend falls back from the
-      // ASCII-only NOCASE index to `normalize_tag_name`'s full-Unicode fold
-      // (#1990), so a non-ASCII case-variant resolves here too.
+      // ASCII-only NOCASE index to `normalize_tag_name`'s full-Unicode fold,
+      // so a non-ASCII case-variant resolves here too.
       const folded = prefix.toLowerCase()
       // `cache` is in BINARY name order, so the first fold-equal row is the
       // one `exact_match_nocase`'s `ORDER BY name LIMIT 1` picks.
@@ -337,7 +337,7 @@ export const tagsHandlers = {
     return tagCacheRows().filter((r) => blocks.get(r.tag_id)?.['space_id'] === spaceId)
   },
 
-  // #3873 — `ORDER BY tag_id`, not insertion order. `blockTags` is a `Set`, so
+  // `ORDER BY tag_id`, not insertion order. `blockTags` is a `Set`, so
   // spreading it yields the order the `add_tag` ops ran, where the backend
   // (`tag_query::list_tags_for_block`) sorts. Tag ids are ULIDs (uppercase
   // base32), so a plain lexical sort matches SQLite's BINARY collation.
@@ -354,7 +354,7 @@ export const tagsHandlers = {
     return [...tagSet].toSorted().slice(0, BLOCK_TAG_CAP)
   },
 
-  // #1423 / #3871 — inherited (DERIVED) tag ids, computed from the parent
+  // Inherited (DERIVED) tag ids, computed from the parent
   // chain by {@link inheritedTagIds}. Returns ONLY inherited tags: a direct tag
   // the block itself holds is `list_tags_for_block`'s answer, not this one
   // (the #1423 disjointness contract) — but a tag held BOTH directly and by an
@@ -369,7 +369,7 @@ export const tagsHandlers = {
     return inheritedTagIds(a['blockId'] as string)
   },
 
-  // #6755 — `create_tag_page_inner`: the page titled `Tag/<name>` of the live
+  // `create_tag_page_inner`: the page titled `Tag/<name>` of the live
   // tag's space, the one already holding that title or a new one.
   create_tag_page: (args) => {
     const tagId = (args as Record<string, unknown>)['tagId'] as string
@@ -388,7 +388,7 @@ export const tagsHandlers = {
     return { ...blocks.get(pageId) } as BlockRow
   },
 
-  // #6755 — `create_tag_page_titled_inner`: the page a `[[Tag/x]]` link names,
+  // `create_tag_page_titled_inner`: the page a `[[Tag/x]]` link names,
   // its tag found or made first and a spaced name dashed, as an import names
   // them (`importTagPageTitle`). A title naming no tag is refused.
   create_tag_page_titled: (args) => {

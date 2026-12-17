@@ -1,5 +1,5 @@
 /**
- * useCanvasToggle — the page header menu's *Canvas* row (#7214), which turns a page into a canvas
+ * useCanvasToggle — the page header menu's *Canvas* row, which turns a page into a canvas
  * and back, each as one `set_canvas_properties` call and so one undo step. Turning it on writes
  * the marker and a `canvas_rect` for every top-level block without a valid one, where the canvas
  * draws it unplaced (`sceneFrom`'s grid), so the cards stay put when the canvas opens. Turning it

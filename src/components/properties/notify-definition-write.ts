@@ -1,5 +1,5 @@
 /**
- * The toast after a property definition write (#5841). Each write is an op,
+ * The toast after a property definition write. Each write is an op,
  * so the toast offers Undo; a write that appended no op (a create the space
  * already declared) offers none.
  */

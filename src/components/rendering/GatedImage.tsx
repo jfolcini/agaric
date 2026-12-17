@@ -1,6 +1,6 @@
 /**
  * GatedImage — privacy-gated image render shared by the editor node view and the
- * static (at-rest) renderer (#1492).
+ * static (at-rest) renderer.
  *
  * External `http(s)` images are only fetched when the external-image policy +
  * per-host allowlist permit it (see `lib/external-image-policy`). When NOT
@@ -15,7 +15,7 @@
  * Local / `data:` / `blob:` / `asset:` / same-origin srcs are never gated and
  * render the real `<img>` directly, preserving the #1434 broken-image fallback.
  *
- * An `attachment:<id>` ref (#1434, pasted/dropped inline image) is resolved here
+ * An `attachment:<id>` ref (pasted/dropped inline image) is resolved here
  * to the attachment's shared object URL (`useAttachmentObjectUrl`), a local
  * `blob:` src that loads directly (never gated, never networked). A remount, as
  * on every focus and blur of the block, shows the URL it already has at once.
@@ -48,14 +48,14 @@ export interface GatedImageProps {
   src: string
   /** The alt text, already stripped of its `|width` suffix (`parseImageAlt`). */
   alt: string
-  /** Display width in px (#4712); `null` keeps the natural size. */
+  /** Display width in px; `null` keeps the natural size. */
   width?: number | null
   /** Extra classes for the real `<img>` (node view vs. static differ slightly). */
   imgClassName?: string
-  /** Drawn on the real `<img>`'s corner — never on a placeholder (#4712). */
+  /** Drawn on the real `<img>`'s corner — never on a placeholder. */
   resizeHandle?: React.ReactNode
   /**
-   * Wraps the image in the link it sits in (`[![alt](src)](href)`, #6342).
+   * Wraps the image in the link it sits in (`[![alt](src)](href)`).
    * While the image is withheld, only its alt is the link, so the link keeps
    * the alt as its name and the Load button stays outside it.
    */
@@ -76,7 +76,7 @@ export function GatedImage({
   const { allowlist, addHost } = useExternalImageAllowlist()
   const [failed, setFailed] = useState(false)
 
-  // Resolve an `attachment:<id>` ref (#1434) to an object URL. For any other src
+  // Resolve an `attachment:<id>` ref to an object URL. For any other src
   // this is inert (`resolvedUrl === null`, `attachmentError === false`). The ref
   // carries no mime type: the browser sniffs a raster image from an untyped blob.
   const isAttachment = isAttachmentRef(src)
@@ -96,7 +96,7 @@ export function GatedImage({
         style={width === null ? undefined : { width }}
         data-testid="image-rendered"
         // Defer offscreen fetches + decode off the main thread to cut layout
-        // shift on image-heavy trees (#1642).
+        // shift on image-heavy trees.
         loading="lazy"
         decoding="async"
         // #1434 broken-image fallback (alt/URL placeholder) on load error.
@@ -112,7 +112,7 @@ export function GatedImage({
     )
   }
 
-  // Broken-image fallback (#1434) once the real <img> errors out, or the
+  // Broken-image fallback once the real <img> errors out, or the
   // attachment bytes failed to load.
   if (failed || (isAttachment && attachmentError)) {
     return linked(<BrokenImage alt={alt} src={src} />)

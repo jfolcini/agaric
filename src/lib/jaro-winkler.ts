@@ -104,7 +104,7 @@ export function jaroWinkler(a: string, b: string): number {
   if (aLow === bLow) return 1
   const j = jaro(aLow, bLow)
   // Common prefix length capped at WINKLER_PREFIX_MAX, counted in code
-  // points (not UTF-16 units) so astral chars contribute one unit (#1564).
+  // points (not UTF-16 units) so astral chars contribute one unit.
   const aCp = Array.from(aLow)
   const bCp = Array.from(bLow)
   let p = 0

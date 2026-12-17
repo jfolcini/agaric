@@ -1,5 +1,5 @@
 /**
- * commit — how a canvas gesture reaches the backend (#7214). A gesture snapshots the records it
+ * commit — how a canvas gesture reaches the backend. A gesture snapshots the records it
  * may change and changes them in the `CanvasStore` alone; when it ends, what differs from the
  * snapshot goes out as one `set_canvas_properties` call, so one gesture is one transaction and
  * one undo step. A cancelled gesture puts the snapshot back and sends nothing; a refused write

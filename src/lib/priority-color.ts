@@ -2,7 +2,7 @@
  * Badge color class for a given priority level (theme-aware).
  *
  * The three levels get distinct semantic tokens (urgent / high / normal). A
- * level from before the levels were fixed (#5841) gets the neutral muted
+ * level from before the levels were fixed gets the neutral muted
  * tokens, so it never reads as one of the three.
  *
  * `null` → empty string so callers can spread without conditionals.

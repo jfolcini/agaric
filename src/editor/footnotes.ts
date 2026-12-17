@@ -1,5 +1,5 @@
 /**
- * Footnotes (#6033), numbered per page. A reference is `[^label]` inline; a
+ * Footnotes, numbered per page. A reference is `[^label]` inline; a
  * block whose text starts `[^label]: ` defines the label. References show 1, 2,
  * 3 in the order their labels are first referenced on the page, a definition
  * its label's number; the stored text keeps the label as written.

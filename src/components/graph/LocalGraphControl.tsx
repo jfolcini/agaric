@@ -1,5 +1,5 @@
 /**
- * LocalGraphControl — "focus on this page" toggle + hop-depth selector (#1429).
+ * LocalGraphControl — "focus on this page" toggle + hop-depth selector.
  *
  * Additive control surfaced in the GraphView header. When the active tab has a
  * page open, a toggle enters **local-graph mode**: the graph is filtered to the

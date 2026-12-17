@@ -1,6 +1,6 @@
 /**
  * useBacklinkGroups — grouped, paginated backlink reads backed by TanStack
- * `useInfiniteQuery` (#2597, following the #2596 pilot).
+ * `useInfiniteQuery` (following the #2596 pilot).
  *
  * Extracts the hand-rolled `fetchGroups` cursor state machine that previously
  * lived in `LinkedReferences` (manual `useState` for groups/loading/nextCursor/
@@ -45,7 +45,7 @@ export const EMPTY_GROUPED_RESPONSE: GroupedBacklinkResponse = {
 export interface UseBacklinkGroupsParams {
   /**
    * The block backlinks point AT. A page id at the page root; while a block
-   * is zoomed, that block's id (#4551) — `list_backlinks_grouped` is
+   * is zoomed, that block's id — `list_backlinks_grouped` is
    * target-agnostic, so the same query serves both.
    */
   targetId: string
@@ -56,8 +56,8 @@ export interface UseBacklinkGroupsParams {
   kind: LinkKind | null
   /**
    * Monotonic counter from `useBlockPropertyEvents`. A refresh axis, not part of
-   * what is queried, so it invalidates the key prefix instead of joining the key
-   * (#4962): in the key, a TODO ticked on any other page dropped the panel to a
+   * what is queried, so it invalidates the key prefix instead of joining the key:
+   * in the key, a TODO ticked on any other page dropped the panel to a
    * skeleton and lost every Load-more page.
    */
   invalidationKey: number
@@ -67,7 +67,7 @@ export interface UseBacklinkGroupsResult {
   groups: BacklinkGroup[]
   totalCount: number
   /**
-   * #3316 item 1 — the POST-filter `COUNT(DISTINCT bl.source_id)` the backend
+   * The POST-filter `COUNT(DISTINCT bl.source_id)` the backend
    * already returns next to `total_count`. It equals `totalCount` when no
    * filter is active (the backend reuses the pre-filter count in that case),
    * so "Showing N of M backlinks" only diverges once a filter narrows the set.
@@ -86,7 +86,7 @@ export interface UseBacklinkGroupsResult {
   isFetchingMore: boolean
   loadMore: () => void
   isError: boolean
-  /** Re-run the current query. Drives the panel's error-state Retry (#4962). */
+  /** Re-run the current query. Drives the panel's error-state Retry. */
   refetch: () => void
 }
 
@@ -109,7 +109,7 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
         // arrays/objects directly is fine.
         queryKey: ['backlinkGroups', spaceId, targetId, filters, sort, kind],
         queryFn: async ({ pageParam }): Promise<GroupedBacklinkResponse> => {
-          // #5415 — no active space: nothing to list, never dispatch.
+          // No active space: nothing to list, never dispatch.
           if (spaceId == null) return EMPTY_GROUPED_RESPONSE
           try {
             return unwrap(
@@ -142,8 +142,7 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
   // and appending `blocks` for a repeated `page_id`. `Map.set` on an existing
   // key does NOT change iteration order, so `Array.from(map.values())` keeps the
   // first-appearance order. A fresh `{ ...existing, blocks: [...] }` object is
-  // constructed on merge — the prior page's group object is never mutated
-  // (#1529).
+  // constructed on merge — the prior page's group object is never mutated.
   const groups = useMemo<BacklinkGroup[]>(() => {
     const pages = data?.pages
     if (!pages || pages.length === 0) return []
@@ -165,7 +164,7 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
   // backend returns `total_count: 0` on non-first pages by design, so read it
   // from the FIRST page only.
   const totalCount = data?.pages[0]?.total_count ?? 0
-  // #3316 item 1: same first-page rule as `totalCount` above — the backend
+  // Same first-page rule as `totalCount` above — the backend
   // zeroes BOTH counts on non-first pages.
   const filteredCount = data?.pages[0]?.filtered_count ?? 0
 

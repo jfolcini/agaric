@@ -1,5 +1,5 @@
 /**
- * In-page replace (#6608): rewrite a block's stored Markdown for matches find
+ * In-page replace: rewrite a block's stored Markdown for matches find
  * counted over the text the block renders (`block-text.ts`).
  *
  * The block is parsed to its document, the matches are replaced in its text

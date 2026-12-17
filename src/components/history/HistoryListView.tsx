@@ -68,7 +68,7 @@ export function HistoryListView({
     prevLengthRef.current = entries.length
   }, [entries.length, t])
 
-  // ── Virtualization (perf-review Tier 2 #6, 2026-05-14) ─────────────
+  // ── Virtualization ─────────────
   // The outer `listRef` (provided by the parent) doubles as the
   // virtualizer's scroll element.
   // HistoryListItem renders an op-summary row plus an optional inline
@@ -77,7 +77,7 @@ export function HistoryListView({
   // `measureElement` corrects to actual height after first paint, so
   // expanded rows do not push subsequent rows out of view.
   const estimateSize = useCallback(() => 64, [])
-  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component; the memoized `HistoryListItem` gets only the once-bound `measureElement` and a `style` literal rebuilt every render, so its compare never keeps a stale offset (#4409)
+  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component; the memoized `HistoryListItem` gets only the once-bound `measureElement` and a `style` literal rebuilt every render, so its compare never keeps a stale offset
   const virtualizer = useVirtualizer({
     count: entries.length,
     getScrollElement: () => listRef.current,

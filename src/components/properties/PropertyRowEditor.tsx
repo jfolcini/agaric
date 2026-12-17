@@ -5,7 +5,7 @@
  * inline editing. For select properties, includes a popover to manage the
  * set of allowed options (add / remove / save). For ref properties, includes
  * a page picker popover to search and select a linked page. A definition that
- * holds several values (#6741) gets the list editor (`ListEditor`) instead.
+ * holds several values gets the list editor (`ListEditor`) instead.
  *
  * The shared state (`localValue`, the date hook, the select-options popover
  * state, the ref-picker state, and the various callbacks) lives in
@@ -52,7 +52,7 @@ export interface PropertyRowEditorProps {
   onDefUpdated?: (updatedDef: PropertyDefinition) => void
   /**
    * Called after the editor wrote the value itself, with the ops: a ref's page
-   * picked, or a list's items (#6741) added or removed.
+   * picked, or a list's items added or removed.
    */
   onRefSaved?: () => void
   /**
@@ -62,7 +62,7 @@ export interface PropertyRowEditorProps {
    */
   onCreateNewPage?: ((title: string) => void | Promise<void>) | undefined
   /**
-   * #2792 — see `UsePropertyRowEditorArgs.forceSaveOnBlur`. Set by callers
+   * See `UsePropertyRowEditorArgs.forceSaveOnBlur`. Set by callers
    * rendering a not-yet-persisted draft row (e.g. `PagePropertyTable`'s
    * text/select add-from-definition draft) so blurring an untouched draft
    * still fires `onSave('')` and the caller can drop it locally instead of
@@ -145,7 +145,7 @@ export function PropertyRowEditor({
 /**
  * The definition a row's list editor works under: the row's own when it holds
  * several values, and for a list under an undeclared key a list of text, as
- * an imported list's items are (#6741). `null` for a row edited as one value.
+ * an imported list's items are. `null` for a row edited as one value.
  */
 export function listDefinition(
   prop: PropertyRow,

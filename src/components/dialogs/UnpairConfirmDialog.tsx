@@ -1,5 +1,5 @@
 /**
- * UnpairConfirmDialog — shared confirmation dialog for unpairing a device (#301).
+ * UnpairConfirmDialog — shared confirmation dialog for unpairing a device.
  *
  * Used by both PairingDialog and DeviceManagement to avoid duplication.
  */

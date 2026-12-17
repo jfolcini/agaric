@@ -1,7 +1,7 @@
 /**
  * What a folder of notes imports as: the folder import's units for a picked
  * folder, from the browser's folder pick or from a folder the desktop app
- * reads to adopt in place (#6540).
+ * reads to adopt in place.
  */
 
 import type { RunGroup } from '@/components/settings/useImportRunner'
@@ -16,7 +16,7 @@ import {
 } from '@/lib/vault-import'
 
 /**
- * #1925 — only a folder/vault pick (`webkitdirectory`) carries sibling assets:
+ * Only a folder/vault pick (`webkitdirectory`) carries sibling assets:
  * the browser populates `webkitRelativePath` for folder picks and leaves it
  * empty for the plain `.md` multi-file pick. A single-file (non-folder) import
  * has no siblings — documented limitation — so it ships no `vaultFiles`.
@@ -30,7 +30,7 @@ function isFolderPick(files: readonly VaultEntry[]): boolean {
 /**
  * What a folder or file pick imports into `spaceId`. An export's definitions
  * exist before its first note imports (#6277 decision 8), and a file that is
- * no note and no attachment is said, not dropped (#6032).
+ * no note and no attachment is said, not dropped.
  */
 export async function folderGroup(files: VaultEntry[], spaceId: string): Promise<RunGroup> {
   // A folder pick's whole FileList is indexed, so each note's referenced

@@ -1,5 +1,5 @@
 /**
- * Block command bus: focus-keyed dispatch of per-block editor commands (#1250).
+ * Block command bus: focus-keyed dispatch of per-block editor commands.
  * Each `BlockTree` registers its handlers once under its page store, and
  * `dispatchBlockCommand` runs only the handler of the one tree whose store owns
  * the global `focusedBlockId` (`storeOwnsBlock`), instead of every tree in a
@@ -29,7 +29,7 @@ interface Registration {
 /** Mounted BlockTrees keyed by page store, so a tree re-registering replaces its entry. */
 const registry = new Map<StoreApi<PageBlockState>, Registration>()
 
-/** Subscribers to registry membership (a BlockTree mounting or unmounting), not to block data (#4550). */
+/** Subscribers to registry membership (a BlockTree mounting or unmounting), not to block data. */
 const membershipListeners = new Set<() => void>()
 
 function notifyMembershipChanged(): void {
@@ -45,7 +45,7 @@ export function subscribeBlockCommandTargets(onChange: () => void): () => void {
 }
 
 /**
- * Whether some mounted `BlockTree` renders `blockId` (#4550). An unlocked embed
+ * Whether some mounted `BlockTree` renders `blockId`. An unlocked embed
  * renders the host tree's editable row for its focused block, so unlocking one
  * a tree already renders would put two `EditableBlock`s, two editor surfaces,
  * on one id: invariant 4. That happens with an embed of a block on its own page
@@ -59,7 +59,7 @@ export function blockIsRenderedByAMountedTree(blockId: string): boolean {
   return false
 }
 
-/** The page store of every mounted `BlockTree`: what in-page find searches (#6557). */
+/** The page store of every mounted `BlockTree`: what in-page find searches. */
 export function mountedTreeStores(): StoreApi<PageBlockState>[] {
   return [...registry.keys()]
 }
@@ -111,7 +111,7 @@ interface FocusedTarget {
 const focusedTargets = new Set<FocusedTarget>()
 
 /**
- * Register a surface that has no global `focusedBlockId` (#5691: page mode's
+ * Register a surface that has no global `focusedBlockId` (page mode's
  * one editor for the whole page). While `focused` names a block, every command
  * goes to this surface, ahead of the trees; a command it has no handler for
  * does nothing. Returns the cleanup.

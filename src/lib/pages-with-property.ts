@@ -1,7 +1,7 @@
 /**
  * The live pages of one space that carry a property key, each with its title
  * and that property's row: how bookmarks (`starred-pages.ts`) and saved views
- * (`saved-views.ts`) read their page property back (#6544). In the backend's
+ * (`saved-views.ts`) read their page property back. In the backend's
  * id order.
  */
 

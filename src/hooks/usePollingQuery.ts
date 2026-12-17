@@ -34,7 +34,7 @@ interface UsePollingQueryResult<T> {
   /**
    * Manually re-run the query. By default this respects `document.hidden`
    * the same way the polling loop does — calls made while the page is hidden
-   * are a no-op (#1596).
+   * are a no-op.
    *
    * Pass `{ force: true }` for an explicit, user-initiated refetch that must
    * run regardless of visibility (e.g. a "Refresh" button). The automatic
@@ -71,7 +71,7 @@ export function usePollingQuery<T>(
       // `typeof` so the hook still works in non-browser test environments
       // that might not expose `document`.
       //
-      // #1596: an explicit, user-initiated `refetch({ force: true })` bypasses
+      // An explicit, user-initiated `refetch({ force: true })` bypasses
       // this guard so a "Refresh" action isn't a silent no-op while hidden.
       // The automatic polling/interval path never forces, so background tabs
       // stay quiet as before.

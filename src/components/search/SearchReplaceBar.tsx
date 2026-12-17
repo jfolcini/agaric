@@ -1,5 +1,5 @@
 /**
- * SearchReplaceBar — the replace row of the search view (#6608): the
+ * SearchReplaceBar — the replace row of the search view: the
  * replacement text, what a replace would touch, and the button that asks
  * before writing. The preview and the run are `useSearchReplace`'s.
  */

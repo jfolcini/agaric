@@ -1,5 +1,5 @@
 /**
- * The row order a Markdown table's "Sort ascending / descending" writes (#6607). A
+ * The row order a Markdown table's "Sort ascending / descending" writes. A
  * table has nowhere to store a sort, so the sort is this one-time order of its body
  * rows, read from one column's cell texts.
  */

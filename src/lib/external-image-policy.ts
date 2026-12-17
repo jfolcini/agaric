@@ -1,7 +1,7 @@
 /**
- * External-image load policy + per-domain allowlist (#1492).
+ * External-image load policy + per-domain allowlist.
  *
- * Follow-up to the inline image node (#1434). The Tauri CSP `img-src` is
+ * Follow-up to the inline image node. The Tauri CSP `img-src` is
  * widened to permit `https:`, which moves the privacy guarantee from
  * CSP-enforced to APP-ENFORCED: a node/static view must withhold the real
  * `src` from the DOM until policy/allowlist permits it (no `<img src>` = no

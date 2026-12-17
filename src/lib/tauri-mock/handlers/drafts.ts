@@ -69,7 +69,7 @@ function isSuperseded(draft: MockDraftRow): boolean {
  * it appends no op.
  *
  * The backend also REFUSES a draft over `MAX_CONTENT_LENGTH` from `flush_draft`
- * while `flush_all_drafts` skips it (#3262). That asymmetry is not modelled: no
+ * while `flush_all_drafts` skips it. That asymmetry is not modelled: no
  * frontend path stages a draft near 256 KiB, no fixture can express one without
  * a quarter-megabyte op arg, and the mock enforces no content bound anywhere
  * else — so it would be parity code nothing could redden.

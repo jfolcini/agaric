@@ -69,7 +69,7 @@ export function clearRichContentParseCache(): void {
 
 /**
  * `node` without `link`: its label stays as plain text, since the label is this
- * block's own text and the title is the target's (#5736).
+ * block's own text and the title is the target's.
  */
 function withoutLink<T extends object>(node: T, link: BlockLinkNode): T {
   if (!('content' in node) || !Array.isArray(node.content)) return node
@@ -100,12 +100,12 @@ export function renderRichContent(
     resolveTagStatus?: ((id: string) => 'active' | 'deleted') | undefined
     interactive?: boolean | undefined
     /**
-     * #4551 — the block this content is being rendered *about*. A chip naming
+     * The block this content is being rendered *about*. A chip naming
      * it gets the `.ref-chip-anchor` highlight. See `RenderContext`.
      */
     anchorRefId?: string | undefined
     /**
-     * Preview/inline-only mode (#1533). When true, block-level nodes are
+     * Preview/inline-only mode. When true, block-level nodes are
      * downgraded to inline text (no <h*>, <ol>/<ul>, <table>, <pre>,
      * <blockquote> or <div>) so the result is safe to place inside an inline
      * wrapper such as a clamping <span> (HistoryItemCore) or a <p>
@@ -118,7 +118,7 @@ export function renderRichContent(
      * this the content without that link, as the editor would serialize it.
      */
     onRemoveBrokenLink?: ((contentWithoutLink: string) => void) | undefined
-    /** The numbering of the page the content is on (#6033); unset, a footnote shows its label. */
+    /** The numbering of the page the content is on; unset, a footnote shows its label. */
     footnotes?: FootnoteNumbering | undefined
     /**
      * A Markdown file read as a document (a recording's summary): each paragraph in its own

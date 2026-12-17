@@ -5,7 +5,7 @@ import { renderMermaidBlock } from '@/components/RichContentRenderer/marks/merma
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { CodeBlockNode } from '@/editor/types'
 
-// #2939 — `curatedLowlight` bundles highlight.js grammars (~51 kB chunk). It is
+// `curatedLowlight` bundles highlight.js grammars (~51 kB chunk). It is
 // imported DYNAMICALLY inside the idle-time highlight upgrade below, not
 // statically, so the grammars stay off the cold-start path. First paint already
 // renders plain text and upgrades to highlighted output post-commit, so folding
@@ -83,7 +83,7 @@ function exceedsHighlightNodeCap(children: readonly HastChildNode[]): boolean {
 }
 
 /**
- * Highlighting cap (#747 item 3). `highlightAuto` scans the source across every
+ * Highlighting cap. `highlightAuto` scans the source across every
  * registered grammar with backtracking regexes — O(grammars × length) work — so
  * a pasted multi-hundred-KB log would stall the render thread. Above this cap we
  * render the code as plain text (no highlighting) — still fully readable, just
@@ -93,14 +93,14 @@ export const HIGHLIGHT_MAX_LENGTH = 30_000
 
 /**
  * Maximum number of text + element HAST nodes committed for one highlighted
- * block (#3558). The character cap bounds grammar work; this separate output
+ * block. The character cap bounds grammar work; this separate output
  * cap bounds the synchronous HAST-to-React conversion and React commit. Above
  * it, the complete source remains visible as plain text.
  */
 export const HIGHLIGHT_MAX_NODES = 3_000
 
 // ============================================================================
-// Highlight-output cache + deferred highlighting (#2271)
+// Highlight-output cache + deferred highlighting
 // ============================================================================
 //
 // `lowlight.highlight` / `highlightAuto` and committing their token trees are
@@ -125,7 +125,7 @@ export const HIGHLIGHT_MAX_NODES = 3_000
 const HIGHLIGHT_CACHE_MAX = 300
 
 /**
- * Byte ceiling for the highlight cache (#2289). The entry cap alone
+ * Byte ceiling for the highlight cache. The entry cap alone
  * (`HIGHLIGHT_CACHE_MAX`) bounds the *count* of entries but not their *size*:
  * each entry may hold the HAST tree for a code block up to
  * `HIGHLIGHT_MAX_LENGTH` (30 000) chars and `HIGHLIGHT_MAX_NODES` nodes, so 300
@@ -285,7 +285,7 @@ interface HighlightedCodeProps {
 }
 
 /**
- * Syntax-highlighted code content (#2271). A component (not a plain helper) so
+ * Syntax-highlighted code content. A component (not a plain helper) so
  * hooks are legal: a synchronous cache hit paints its final form immediately;
  * a miss paints plain text and upgrades after commit.
  */
@@ -319,7 +319,7 @@ function HighlightedCode({ code, language, keyPrefix }: HighlightedCodeProps): R
     let cancelled = false
     const cancel = scheduleIdle(() => {
       if (cancelled) return
-      // #2939 — load the highlight.js grammars lazily (off the cold-start path)
+      // Load the highlight.js grammars lazily (off the cold-start path)
       // as part of this deferred upgrade. On import failure fall back to
       // known-plain so we don't re-schedule every render.
       void import('@/lib/lowlight-curated')
@@ -353,7 +353,7 @@ export function renderCodeBlock(block: CodeBlockNode, key: string): React.ReactE
   const language = block.attrs?.language ?? ''
   if (language === 'mermaid') return renderMermaidBlock(code, key)
   return (
-    // Its root writes `dir="ltr"`, which keeps code left to right in a right-to-left block (#7040).
+    // Its root writes `dir="ltr"`, which keeps code left to right in a right-to-left block.
     <ScrollArea key={key} className="bg-muted rounded-md text-block-sm font-mono">
       <pre className="px-3 py-2">
         <code className={language ? `language-${language} hljs` : 'hljs'}>

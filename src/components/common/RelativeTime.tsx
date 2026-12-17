@@ -2,7 +2,7 @@
  * RelativeTime — "3h ago" that swaps in place to the exact date and time.
  *
  * The exact time used to sit in a hover tooltip on an unfocusable span, so
- * phone and keyboard users only ever saw "3h ago" (#6895). This is a small
+ * phone and keyboard users only ever saw "3h ago". This is a small
  * button: a tap, click, Enter or Space swaps it to the exact date and time,
  * and again back. The swap is announced, since the button's name is its text.
  *

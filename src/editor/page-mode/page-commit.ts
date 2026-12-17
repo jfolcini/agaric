@@ -1,5 +1,5 @@
 /**
- * The commits page mode runs for a block the caret has left (#5743), in block
+ * The commits page mode runs for a block the caret has left, in block
  * mode's order.
  */
 

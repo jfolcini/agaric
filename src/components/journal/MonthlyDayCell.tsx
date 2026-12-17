@@ -21,7 +21,7 @@ interface MonthlyDayCellProps {
   backlinkCount: number
   onNavigateToDate: (dateStr: string) => void
   /**
-   * Roving tabindex (#2057): MonthlyView drives a single tab stop across the
+   * Roving tabindex: MonthlyView drives a single tab stop across the
    * grid. When provided, this overrides the default ("0 for the current month,
    * -1 for adjacent") so only the one roving cell is tabbable. Adjacent-month
    * cells are inert and always stay -1.
@@ -49,7 +49,7 @@ export function MonthlyDayCell({
   const totalCount = agendaCount + backlinkCount
   const fullDate = format(entry.date, 'EEEE, MMMM d, yyyy', { locale: getDateLocale() })
 
-  // #1730: the decorative dots and total-count badge are aria-hidden, and the
+  // The decorative dots and total-count badge are aria-hidden, and the
   // explicit aria-label below overrides any inner text, so a screen-reader user
   // gets no indication of a day's density. Surface the counts in the label.
   const countParts: string[] = []
@@ -73,7 +73,7 @@ export function MonthlyDayCell({
     }
   }
 
-  // Roving tabindex (#2057): the grid passes an explicit `tabIndex` so exactly
+  // Roving tabindex: the grid passes an explicit `tabIndex` so exactly
   // one in-month cell is a tab stop. Adjacent-month cells are inert (never a
   // tab stop). When no `tabIndex` is supplied (e.g. a standalone render) fall
   // back to the historical "0 for current month, -1 for adjacent" behaviour.
@@ -100,7 +100,7 @@ export function MonthlyDayCell({
       <span
         className={cn(
           // The whole cell is the tap target, so the marker needs no 44 px size of
-          // its own; at 44 px it overflowed a phone-width cell (#5925).
+          // its own; at 44 px it overflowed a phone-width cell.
           'inline-flex items-center justify-center text-sm font-medium size-7 rounded-full',
           isToday && 'bg-foreground text-background font-semibold',
         )}

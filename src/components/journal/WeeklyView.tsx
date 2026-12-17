@@ -38,7 +38,7 @@ export function WeeklyView({
   const { agendaCountsBySource, backlinkCounts } = useBatchCounts(entries)
 
   return (
-    // #2770 — WeeklyView's own per-day block rows are the ONLY reachable
+    // WeeklyView's own per-day block rows are the ONLY reachable
     // source for the reschedule-by-drag gesture: `RescheduleDropZone` below
     // has accepted the `application/x-block-reschedule` payload since #2708,
     // but nothing in the shipped app ever SET that payload from a row a user

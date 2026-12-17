@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- Diagnostics, logging, recovery, and draft bookkeeping.
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
+ * Split out of the former monolithic `handlers.ts`. Every handler
  * body below is UNCHANGED from the original -- only relocated. Shared
  * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
  * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
@@ -13,7 +13,7 @@ import type { MirrorStatus } from '@/lib/bindings'
 import { type TypedHandlers, needsRealBackend, returnNull } from '@/lib/tauri-mock/handlers/shared'
 import { appSettings, blocks } from '@/lib/tauri-mock/seed'
 
-/** The `app_settings` key the backend keeps this device's mirror folder under (#5363). */
+/** The `app_settings` key the backend keeps this device's mirror folder under. */
 const MIRROR_FOLDER_KEY = 'mirror.folder'
 /** The `app_settings` key holding `'false'` while outside changes are not read back. */
 const MIRROR_READ_BACK_KEY = 'mirror.read_back'
@@ -73,7 +73,7 @@ export const systemHandlers = {
   // until the frontend producer + its own e2e coverage land.
   ingest_otel_spans: () => null,
 
-  // #2110 M5 — runtime sampling↔full-tracing toggle. Sets a process-global ratio
+  // Runtime sampling↔full-tracing toggle. Sets a process-global ratio
   // on the real backend; in the mock it is a no-op that returns `Ok(())` (`null`).
   set_trace_sampling: () => null,
 
@@ -94,13 +94,13 @@ export const systemHandlers = {
     descendant_fanout_dropped: 0,
   }),
 
-  // #2974 — the mock is a copy no package manager or store installed, so the
+  // The mock is a copy no package manager or store installed, so the
   // boot-time update check proceeds, unless a spec sets
   // `localStorage['__mockSelfUpdateDisabled']` to answer as a store copy would.
   self_update_disabled: () =>
     globalThis.localStorage?.getItem('__mockSelfUpdateDisabled') === 'true',
 
-  // Android's check for a newer release (#6546): none, unless a spec with an Android user
+  // Android's check for a newer release: none, unless a spec with an Android user
   // agent names one in `localStorage['__mockNewerRelease']`.
   check_latest_release: () => globalThis.localStorage?.getItem('__mockNewerRelease') ?? null,
 
@@ -108,7 +108,7 @@ export const systemHandlers = {
   // Properties & tags queries
   // ---------------------------------------------------------------------------
 
-  // #1255 — boot-recovery status. The mock represents a clean dev boot, so
+  // Boot-recovery status. The mock represents a clean dev boot, so
   // replay never fails: always report a healthy (non-degraded) status.
   get_recovery_status: () => ({
     degraded: false,
@@ -122,7 +122,7 @@ export const systemHandlers = {
 
   log_frontend: returnNull,
 
-  // Read aloud (#5745): the Chromium mock stands in for Linux, which has no engine. A spec
+  // Read aloud: the Chromium mock stands in for Linux, which has no engine. A spec
   // stands in for macOS or Windows with `localStorage['__mockSpeechStatus'] = 'Webview'`, and
   // for Android, whose backend speaks, with `'Native'`; the mock engine ends each utterance at
   // once and records its text in `__mockSpokenText`.
@@ -151,7 +151,7 @@ export const systemHandlers = {
     arch: 'mock',
     device_id: 'mock-device-id',
     recent_errors: [],
-    // #4854 — an empty summary, not `null`. The mock has no materializer and
+    // An empty summary, not `null`. The mock has no materializer and
     // so no `materializer_retry_queue`, but a backend vault with nothing
     // queued answers exactly this, and `null` means "the read failed" — a
     // different claim the mock has no grounds to make.
@@ -160,7 +160,7 @@ export const systemHandlers = {
 
   read_logs_for_report: () => [],
 
-  // #4886 — the reconciliation oracle. The backend rebuilds every derived
+  // The reconciliation oracle. The backend rebuilds every derived
   // artefact (pages_cache, fts_blocks, page_link_cache, agenda_cache, …) from
   // base tables and diffs it against the maintained state. The mock keeps no
   // derived tables at all — every read recomputes from `blocks` — so there is
@@ -169,11 +169,11 @@ export const systemHandlers = {
   // its base tables answers exactly this. `today` is the local calendar date
   // the backend pins the projected-agenda rebuild to (`chrono::Local`).
   compute_reconciliation_report: cleanReport,
-  // #6488 — the mock holds no derived cache to fall behind, so a rebuild has
+  // The mock holds no derived cache to fall behind, so a rebuild has
   // nothing to rewrite and leaves the same clean report.
   rebuild_derived_state: cleanReport,
 
-  // #6652, #6546 — the macOS and Android file save. The mock has no disk: a spec reads what
+  // The macOS and Android file save. The mock has no disk: a spec reads what
   // was saved from `__mockSavedFiles`, and the name comes back unchanged, as when it is free.
   save_to_downloads: (args) => {
     const { fileName, bytes } = args as Record<string, unknown>
@@ -182,7 +182,7 @@ export const systemHandlers = {
     return String(fileName)
   },
 
-  // #5363 — the Markdown mirror. The mock has no disk: the folder is only the
+  // The Markdown mirror. The mock has no disk: the folder is only the
   // `app_settings` rows, so nothing is validated, written, ever diverges or
   // is pending.
   pick_mirror_folder: () => MOCK_MIRROR_FOLDER,
@@ -197,8 +197,8 @@ export const systemHandlers = {
     } else appSettings.delete(MIRROR_FOLDER_KEY)
     return mirrorStatus()
   },
-  // #7457 — opening a folder of notes (#6540) and the desktop folder import
-  // (#7201) read a real folder: they answer on the real backend only, where
+  // Opening a folder of notes and the desktop folder import
+  // read a real folder: they answer on the real backend only, where
   // the bridge's `mirror-adopt.spec.ts` and `import-formats.spec.ts` pin them.
   preview_mirror_adoption: () => {
     throw needsRealBackend('preview_mirror_adoption')
@@ -233,9 +233,9 @@ export const systemHandlers = {
   },
   get_mirror_status: mirrorStatus,
 
-  // #6554 — the daily snapshot row. The mock has no disk, so the last
-  // snapshot is a fixed time, the folder opens nowhere, and a restore
-  // (#6744), which the backend runs at its next launch, changes nothing.
+  // The daily snapshot row. The mock has no disk, so the last
+  // snapshot is a fixed time, the folder opens nowhere, and a restore,
+  // which the backend runs at its next launch, changes nothing.
   get_last_snapshot_ms: () => MOCK_LAST_SNAPSHOT_MS,
   open_data_folder: () => null,
   list_daily_snapshots: () => [{ day: '2026-03-14', taken_ms: MOCK_LAST_SNAPSHOT_MS }],

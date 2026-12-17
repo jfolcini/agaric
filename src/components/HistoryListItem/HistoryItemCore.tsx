@@ -55,14 +55,13 @@ const PREVIEW_CLASS = 'history-item-preview text-block-sm line-clamp-2'
 // ---------------------------------------------------------------------------
 
 /**
- * True for the three attachment op types (#4277/#4335), the two alias op
- * types (#5387) and the definition op (#5841). Their `getPayloadRawContent`
+ * True for the three attachment op types, the two alias op
+ * types and the definition op. Their `getPayloadRawContent`
  * value is a filename, a filename transition, an alias or a property key, not
  * editor content, so it is rendered as plain text
  * (like a property payload's `formatPropertyName(key)`), not run through
  * `renderRichContent` — a filename such as `#budget.png` or `[[notes]].pdf`
- * would otherwise render as a clickable tag/link chip instead of literal text
- * (#4335 review item 5).
+ * would otherwise render as a clickable tag/link chip instead of literal text.
  */
 function isPlainTextOpType(opType: string): boolean {
   return (
@@ -107,7 +106,7 @@ function opBadgeClasses(opType: string): string {
   ) {
     return 'bg-op-tag text-op-tag-foreground'
   }
-  // #4277 — `rename_attachment` reaches the History list for the first
+  // `rename_attachment` reaches the History list for the first
   // time now that `list_page_history` admits it, so it needs a tone of its
   // own; without one it fell through to the generic `bg-secondary`.
   // `delete_attachment` deliberately does NOT land here: the
@@ -142,7 +141,7 @@ export function opIcon(opType: string): LucideIcon {
     opType === 'rewrite_properties'
   )
     return Settings
-  // #4277 — all three attachment ops share the paperclip so the family is
+  // All three attachment ops share the paperclip so the family is
   // recognisable in a mixed list; the badge text carries the verb. Listed
   // before the `startsWith('delete')` branch so `delete_attachment` keeps
   // the paperclip rather than the generic trash can.
@@ -162,8 +161,8 @@ export function opIcon(opType: string): LucideIcon {
 
 export interface HistoryItemCoreProps {
   entry: HistoryEntry
-  /** When omitted, the diff-toggle button is hidden (Part B —
-   *  `BlockHistoryItem` drives expansion from the row click instead). */
+  /** When omitted, the diff-toggle button is hidden (`BlockHistoryItem`
+   *  drives expansion from the row click instead). */
   isExpanded?: boolean
   isLoadingDiff?: boolean
   onToggleDiff?: (entry: HistoryEntry) => void
@@ -201,7 +200,7 @@ export function HistoryItemCore({
     propPayload?.key === 'space' ? s.availableSpaces.find((sp) => sp.id === refId)?.name : null,
   )
 
-  // #1623 — memoize the recursive-descent parse of the content preview so a
+  // Memoize the recursive-descent parse of the content preview so a
   // parent re-render (selection/focus churn in the history list) doesn't
   // re-run `renderRichContent` → `parse` on every render. The parse depends
   // only on `rawContent` + the resolve callbacks (stable identities from
@@ -224,7 +223,7 @@ export function HistoryItemCore({
             interactive: true,
             // Preview lives inside an inline, clamping <span>; inline mode
             // keeps block nodes (headings, lists, tables…) from producing
-            // invalid block-in-span nesting that also defeats line-clamp (#1533).
+            // invalid block-in-span nesting that also defeats line-clamp.
             inline: true,
             onTagClick,
             resolveBlockTitle,

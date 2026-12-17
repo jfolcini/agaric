@@ -1,11 +1,11 @@
 /**
- * Computed ordered-list numbering (#3000).
+ * Computed ordered-list numbering.
  *
  * Ordered-list numbers are never stored — they are derived from a block's
  * position among consecutive same-depth, same-parent `ordered` siblings and
  * recomputed whenever the visible tree changes (reorder / insert / style
  * toggle). An ordered list inside one block's text keeps its own start number
- * instead (`serializeOrderedList`, #6530). See `docs/architecture/list-ergonomics.md`.
+ * instead (`serializeOrderedList`). See `docs/architecture/list-ergonomics.md`.
  */
 
 import type { ListStyle } from '@/lib/list-style'

@@ -1,7 +1,7 @@
 /**
- * Page mode's tasks (#5743): a block's task state, priority, dates,
- * properties and attachments are the block commands', not the document's
- * (#5691). The page store holds the first three, as it does for block mode,
+ * Page mode's tasks: a block's task state, priority, dates,
+ * properties and attachments are the block commands', not the document's.
+ * The page store holds the first three, as it does for block mode,
  * and page mode reads the properties and attachments with the page
  * (`page-properties.ts`, `page-attachments.ts`). Each block's node view draws
  * block mode's own controls from them beside the editable text: the checkbox
@@ -121,7 +121,7 @@ export interface PageTaskSource extends PageTaskActions {
   propertiesOf: (id: string) => InlineProperty[]
   /** Block `id`'s attachments. */
   attachmentsOf: (id: string) => AttachmentRow[]
-  /** How many blocks reference block `id` (#6746). */
+  /** How many blocks reference block `id`. */
   refCountOf: (id: string) => number
   /** Show block `id`'s references, as its reference count does in block mode: zoomed there. */
   openReferences: (id: string) => void
@@ -306,7 +306,7 @@ class Control<P extends BlockInlineControlsProps | PageBlockMetadataProps | Stat
     this.editor = editor
     this.element.contentEditable = 'false'
     this.element.className = className
-    // Left to right, and its words left out of the block's direction (#7040).
+    // Left to right, and its words left out of the block's direction.
     this.element.dir = 'ltr'
   }
 
@@ -398,7 +398,7 @@ class PageBlockView implements NodeView {
     // The chevron shows on hovering the block, as block mode's row (`COLLAPSE_TOGGLE_HIDDEN_AT_REST`).
     this.dom.classList.add('group')
     // The block's text and its list marker run and mirror in the direction of
-    // the text's first strong letter; the controls carry their own (#7040).
+    // the text's first strong letter; the controls carry their own.
     this.dom.dir = 'auto'
     this.contentDOM.className = 'page-block-content'
     this.dom.append(this.contentDOM)

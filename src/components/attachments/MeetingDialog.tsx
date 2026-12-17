@@ -1,5 +1,5 @@
 /**
- * MeetingDialog — the `/meeting` dialog (#5364).
+ * MeetingDialog — the `/meeting` dialog.
  *
  * Makes a meeting page through `add_meeting`: the title and date, a template
  * of the space, and the recording's audio, transcript and summary, each

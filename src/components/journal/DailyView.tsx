@@ -27,7 +27,7 @@ export function DailyView({
   templatePreview,
 }: DailyViewProps): React.ReactElement {
   // The day the view mounts with replaces the loading skeleton and paints at
-  // once, so boot does not ramp the journal up from transparent (#5440).
+  // once, so boot does not ramp the journal up from transparent.
   // Every day navigated to after that fades in.
   const [mountDay, setMountDay] = useState<string | null>(entry.dateStr)
   if (mountDay !== null && entry.dateStr !== mountDay) setMountDay(null)

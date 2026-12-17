@@ -1,7 +1,6 @@
 /**
  * The rejection strings a device puts on the wire when it turns a sync
- * connection away, re-declared on this side of the process boundary (#3492,
- * #3504).
+ * connection away, re-declared on this side of the process boundary.
  *
  * The originals are `PAIRING_PROOF_REQUIRED_MESSAGE` and
  * `PEER_NOT_PAIRED_MESSAGE` in
@@ -23,7 +22,7 @@
  *     that then blames an expired one, and the not-paired message when the
  *     host the joiner scanned sends it;
  *   * `useSyncEvents` uses [`isPairingWindowRejection`] to keep either message
- *     out of the red "Sync failed" toast (#3505).
+ *     out of the red "Sync failed" toast.
  *
  * A hook reaching into a dialog component for a string would drag the dialog's
  * whole component tree into the hook's module graph, so the shared value lives
@@ -31,10 +30,10 @@
  */
 
 /**
- * The `#855` proof gate's refusal: a device offered a pairing proof that did
+ * The passphrase-proof gate's refusal: a device offered a pairing proof that did
  * not match the one in this device's own marker.
  *
- * Since #3491 both devices raise it — the one that dialled receives it over the
+ * Both devices raise it — the one that dialled receives it over the
  * wire, and the one that *detected* it raises the identical string on its own
  * event sink — so a single matcher handles both origins and the UI cannot tell
  * them apart. That is the point; see `Rejection::user_facing_message` in
@@ -48,7 +47,7 @@ export const PAIRING_PROOF_REQUIRED_MESSAGE = 'pairing passphrase proof required
  *
  * The ordinary answer to every stranger's probe on a healthy LAN — and also
  * what a joiner gets back from a host whose own window has already lapsed
- * (#3504: the host arms at dialog-open and the joiner at confirm-time, so the
+ * (the host arms at dialog-open and the joiner at confirm-time, so the
  * joiner's window outlives the host's by however long the user spent walking
  * over and typing).
  */
@@ -58,7 +57,7 @@ export const PEER_NOT_PAIRED_MESSAGE = 'peer not paired with this device'
  * Is `message` a refusal that belongs to a pairing handshake rather than to a
  * failed sync?
  *
- * # What this is for, and what it is deliberately NOT for (#3504, #3505)
+ * # What this is for, and what it is deliberately NOT for
  *
  * It gates *noise suppression* only — see `useSyncEvents`. It must not be read
  * as "the pairing failed", and the asymmetry between the two constants above is
@@ -67,15 +66,14 @@ export const PEER_NOT_PAIRED_MESSAGE = 'peer not paired with this device'
  *   * `PAIRING_PROOF_REQUIRED_MESSAGE` is safe to treat as a terminal pairing
  *     failure, and `PairingDialog` does. Producing it requires the peer to hold
  *     an open pairing window of its own, which is rare enough to be evidence.
- *   * `PEER_NOT_PAIRED_MESSAGE` is **not**, and #3504's suggestion that the
- *     joiner "treat any terminal rejection as terminal" would be a regression
- *     if taken literally. While a pairing window is open the daemon dials every
- *     discovered *unpaired* peer (it cannot know which one is the host — that
- *     is what the passphrase is for), so on any LAN with a third device this is
- *     the reply that device gives. Pairing a third device into an existing pair
- *     — the common case, not an edge case — would then report "the other device
- *     is no longer pairing" while the real host was still answering correctly.
- *     So `PairingDialog` acts on it only when the refusal's `remote_device_id`
+ *   * `PEER_NOT_PAIRED_MESSAGE` is **not**: treating every terminal rejection
+ *     as terminal would be a regression. While a pairing window is open the
+ *     daemon dials every discovered *unpaired* peer (it cannot know which one is
+ *     the host — that is what the passphrase is for), so on any LAN with a third
+ *     device this is the reply that device gives. Pairing a third device into an
+ *     existing pair — the common case, not an edge case — would then report "the
+ *     other device is no longer pairing" while the real host was still
+ *     answering correctly. So `PairingDialog` acts on it only when the refusal's `remote_device_id`
  *     is the host a scanned QR named, which no third device can be.
  *
  * Suppressing the toast for both is safe in a way that acting on both is not: a

@@ -1,5 +1,5 @@
 /**
- * TableOpsSelector — the table row/column operations as a menu (#215, #6607).
+ * TableOpsSelector — the table row/column operations as a menu.
  *
  * The toolbar's table button (shown only when the selection is inside a table
  * cell) and page mode's table bubble show every operation; the table's own row

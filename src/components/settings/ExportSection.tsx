@@ -2,7 +2,7 @@
  * ExportSection — the Export card of the Data settings tab, extracted from
  * `DataTab.tsx`. Two independent actions: the single active-space "Export this space"
  * (`exportGraphAsZip`) and the whole-vault "Export All Spaces"
- * (`exportAllSpacesAsZip`, #2964), each with its own loading flag so they
+ * (`exportAllSpacesAsZip`), each with its own loading flag so they
  * run/report independently.
  */
 
@@ -27,7 +27,7 @@ export function ExportSection(): React.ReactElement {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
   const [exporting, setExporting] = useState(false)
-  // #2964 — separate loading flag for the whole-vault "Export all spaces"
+  // Separate loading flag for the whole-vault "Export all spaces"
   // action so it can run/report independently of the single active-space
   // "Export this space" button above (each disables only itself, mirroring how
   // the two actions are otherwise fully independent).
@@ -46,7 +46,7 @@ export function ExportSection(): React.ReactElement {
       const sanitizedSpaceName = sanitizeSpaceNameForFilename(activeSpace?.name ?? '')
       const spacePart = sanitizedSpaceName.length > 0 ? `${sanitizedSpaceName}-` : ''
       await saveBlob(blob, `agaric-export-${spacePart}${date}.zip`)
-      // #2965 — `exportGraphAsZip` no longer silently swallows per-page /
+      // `exportGraphAsZip` no longer silently swallows per-page /
       // per-attachment failures behind an unconditional success: surface a
       // warning (with a details ledger already written into the ZIP as
       // `.agaric/export-report.txt`) whenever anything was dropped, and keep the
@@ -72,7 +72,7 @@ export function ExportSection(): React.ReactElement {
     setExporting(false)
   }, [t, currentSpaceId, availableSpaces])
 
-  // #2964 — whole-vault export: every space's pages, one top-level ZIP
+  // Whole-vault export: every space's pages, one top-level ZIP
   // folder per space (`exportAllSpacesAsZip` handles the folder-naming +
   // collision disambiguation). Mirrors `handleExportAll`'s loading/toast
   // shape so the two actions read as siblings, not divergent patterns.
@@ -82,7 +82,7 @@ export function ExportSection(): React.ReactElement {
       const { blob, spaceCount, skippedPages, skippedAttachments } = await exportAllSpacesAsZip()
       // A vault with zero spaces has nothing to export — surface that
       // explicitly rather than silently downloading an empty ZIP with no
-      // signal (#2964). NOTE: this must NOT `return` early — an early
+      // signal. NOTE: this must NOT `return` early — an early
       // return here would skip the `setExportingAllSpaces(false)` below
       // (it's not in a `finally`), permanently stranding the button
       // disabled/showing its loading label after every zero-space export.

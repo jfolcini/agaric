@@ -1,5 +1,5 @@
 /**
- * MoveUnfitValues -- the Move step of the "don't fit" review (#6206). A key's
+ * MoveUnfitValues -- the Move step of the "don't fit" review. A key's
  * values that don't fit it, the Trash's included, move to another of the
  * space's keys on the same blocks, where they fit read under that key's type
  * (a number becomes its text under a text key), in one op the toast can undo.

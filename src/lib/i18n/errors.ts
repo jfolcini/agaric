@@ -25,13 +25,13 @@ export const errors: Record<string, string> = {
 
   // Translators: Toasts (brief pop-up messages) when an action on a page or a block fails.
   // A "block" is one bullet/paragraph of the outliner; a "space" is a separate notebook.
-  // #2921 — soft-failure toast when a background `refreshAvailableSpaces()`
+  // Soft-failure toast when a background `refreshAvailableSpaces()`
   // rejects but a usable prior snapshot exists (so the app stays on the
   // previously-loaded spaces instead of freezing).
   'error.spacesLoadFailed': 'Failed to refresh spaces',
   'error.saveFailed': 'Failed to save',
   'error.createBlockFailed': 'Failed to create block',
-  // #3276 — shown when a navigation jump (link click, search result) targets
+  // Shown when a navigation jump (link click, search result) targets
   // a block that never mounts (e.g. still hidden under a collapse/mount-cap
   // reveal that didn't resolve in time), so the user gets a visible signal
   // instead of a silent no-op that looks like a broken link.
@@ -45,7 +45,7 @@ export const errors: Record<string, string> = {
 
   // Translators: Red banner across the top of the window explaining why changes stop saving.
   // "Settings › Data" names the Data tab of Settings; keep it matching that tab's label.
-  // #6554 — why commands are failing, shown once in StorageFailureBanner.
+  // Why commands are failing, shown once in StorageFailureBanner.
   'storage.full':
     'The disk is full, so changes are not being saved. Free up some space, then try again.',
   'storage.readOnly':
@@ -62,7 +62,7 @@ export const errors: Record<string, string> = {
   // "Quick access" = the strip of recent pages; "Search sheet" = the phone search panel;
   // "Gesture coach-mark" = a one-time hint teaching a swipe gesture; "Quick capture button" =
   // the floating "+" button; "Notifications" = the pop-up messages (toasts).
-  // #1700: localized section names for FeatureErrorBoundary fallbacks. View
+  // Localized section names for FeatureErrorBoundary fallbacks. View
   // sections reuse the `sidebar.*` labels; the App-shell boundaries below have
   // no sidebar entry, so they get dedicated `errorBoundary.section.*` keys.
   'errorBoundary.section.pageEditor': 'Page editor',
@@ -88,12 +88,12 @@ export const errors: Record<string, string> = {
 
   // Translators: Info toasts when a tab or a recent-pages entry points to a page that is no
   // longer here: moved to another space (a separate notebook), or deleted to the trash.
-  // #2802 — soft notice for a stale old-space reference (tab stack /
+  // Soft notice for a stale old-space reference (tab stack /
   // recent-pages entry) to a page that was moved to another space. The
   // backend rejects the space-scoped load with `validation`; this copy
   // replaces the raw `error.loadBlocksFailed` toast for that case.
   'error.pageNotInCurrentSpace': 'This page was moved to another space',
-  // #5243 — the same heal for a stale reference to a page in the trash.
+  // The same heal for a stale reference to a page in the trash.
   'error.pageInTrash': 'This page is in the trash',
 
   // Translators: Toasts (brief pop-up messages) when editing or moving blocks fails.
@@ -112,7 +112,7 @@ export const errors: Record<string, string> = {
 
   // Translators: Warning toast when your preferences cannot be saved in the app's local browser
   // storage (usually because it is full).
-  // #2925 — surfaced by `safePersistStorage` when a Zustand store's
+  // Surfaced by `safePersistStorage` when a Zustand store's
   // localStorage write fails (typically QuotaExceededError). Deduped to a
   // single toast per burst, since the write path can't say which store
   // action triggered it.

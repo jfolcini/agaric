@@ -1,10 +1,10 @@
 /**
- * SpacesTab — Settings › Spaces (#5362): the space this device opens in on
+ * SpacesTab — Settings › Spaces: the space this device opens in on
  * launch, one row per space (rename, delete, accent colour), and the create
  * form.
  *
  * SettingsView mounts a tab only while it is active, so each visit probes
- * every space's emptiness afresh (#5284).
+ * every space's emptiness afresh.
  *
  * `useSpaceStore.refreshAvailableSpaces()` is the single refresh seam after
  * every mutation, so the SpaceSwitcher re-renders within a tick.
@@ -237,7 +237,7 @@ export function SpacesTab(): React.ReactElement {
   // `mountedRef` prevents post-unmount setState on the async
   // probes. A result is dropped only on unmount: a space list change
   // mid-flight must not drop it, or the id stays marked fetched and its
-  // row never gets a value (#5284). The `listBlocks` emptiness probe is
+  // row never gets a value. The `listBlocks` emptiness probe is
   // per-space because no batched `list_blocks` shape exists yet.
   const mountedRef = useRef(true)
   useEffect(() => {

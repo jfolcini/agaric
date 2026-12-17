@@ -1,5 +1,5 @@
 /**
- * `split_block` and `merge_blocks` (#6531): each runs the handlers of the ops
+ * `split_block` and `merge_blocks`: each runs the handlers of the ops
  * the backend appends in its one transaction, all or nothing.
  *
  * Twin of `src-tauri/src/commands/blocks/split_merge.rs`.

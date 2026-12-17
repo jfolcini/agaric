@@ -27,7 +27,7 @@ export const DEAD_ZONE_PX = 20
 const MAX_TREE_DEPTH = 1000
 
 /**
- * Maximum nesting depth the backend permits for a block subtree (#928). Mirrors
+ * Maximum nesting depth the backend permits for a block subtree. Mirrors
  * the Rust `MAX_BLOCK_DEPTH` in `src-tauri/agaric-store/src/block_descendants.rs`
  * (pinned by the `move_block` depth-limit tests in `src-tauri/tests/commands/block_cmd_tests.rs`).
  * Depth is 0-based here (root-level blocks are depth 0), so the deepest legal
@@ -146,7 +146,7 @@ export function countTasksAtOrAbove<T extends Pick<TreeItem, 'id' | 'depth'>>(
  * are all consecutive items at index > i with depth > d (until we hit an
  * item at depth <= d).
  *
- * `indexById` (perf, #2041) — an optional precomputed `id → index` map over
+ * `indexById` (perf) — an optional precomputed `id → index` map over
  * `items`. When supplied, the active block's start index is read in O(1)
  * instead of an O(n) `findIndex` scan. Callers that invoke this once per root
  * over the same `items` (e.g. block copy / serialize over R roots) should build
@@ -178,7 +178,7 @@ export function getDragDescendants(
  * Build an `id → index` map over a flattened-tree array, for callers that look
  * up many blocks' positions in the same `items` (e.g. {@link getDragDescendants}
  * invoked once per selection root). Built once, it turns each per-root O(n)
- * `findIndex` into an O(1) Map lookup (#2041). Last-write-wins on duplicate ids,
+ * `findIndex` into an O(1) Map lookup. Last-write-wins on duplicate ids,
  * matching `findIndex` (which returns the FIRST match) only when ids are unique —
  * which they are in a well-formed flat tree.
  */
@@ -188,14 +188,14 @@ export function buildIndexById(items: readonly TreeItem[]): Map<string, number> 
   return index
 }
 
-// ── Selection roots (multi-select drag, #914) ────────────────────────────
+// ── Selection roots (multi-select drag) ────────────────────────────
 
 /**
  * Given the flat tree and a set of selected block ids, return the ordered list
  * of selection "roots" — selected blocks that are NOT a descendant of any
  * OTHER selected block.
  *
- * Multi-select drag (#914) moves the whole selection as one gesture. A selected
+ * Multi-select drag moves the whole selection as one gesture. A selected
  * block that already lives inside another selected block's subtree must NOT move
  * independently — it travels inside its ancestor's subtree. Computing the
  * minimal set of roots (and dropping nested selected descendants) keeps the move
@@ -286,8 +286,8 @@ export function selectionRuns(
  * Where the sibling run `run` goes over `items`, as the store's one-block
  * movers take one block: indent under the sibling before it, after its
  * children; dedent to just after its parent; up and down past the sibling
- * next to it and the siblings its fold hides (`hidden`, #7040), or out of the
- * parent at its first or last child (#922). Null where it has nowhere to go,
+ * next to it and the siblings its fold hides (`hidden`), or out of the
+ * parent at its first or last child. Null where it has nowhere to go,
  * as a top-level block has no parent the page holds.
  */
 export function planRunMove(
@@ -399,7 +399,7 @@ export type ProjectionSim =
  * @param rootParentId The parent_id of root-level items (null for top-level).
  * @param subtreeHeight Height of the dragged subtree (max descendant depth −
  *   active depth), so the projection never offers a depth whose descendants would
- *   exceed MAX_BLOCK_DEPTH and be rejected by the backend (#928). 0 for a leaf.
+ *   exceed MAX_BLOCK_DEPTH and be rejected by the backend. 0 for a leaf.
  */
 export function simulateProjection(
   items: readonly FlatBlock[],
@@ -537,7 +537,7 @@ export function projectDepth(
 
   // Max depth: can be a child of the previous item (previous.depth + 1),
   // clamped so the dragged subtree's deepest descendant stays within
-  // MAX_BLOCK_DEPTH (#928).
+  // MAX_BLOCK_DEPTH.
   const maxDepth = Math.min(previousItem ? previousItem.depth + 1 : 0, depthCeiling)
 
   // Min depth: must be at least the depth of the next item (to maintain tree structure)
@@ -546,7 +546,7 @@ export function projectDepth(
   let depth = projectedDepth
   if (depth > maxDepth) depth = maxDepth
   if (depth < minDepth) depth = minDepth
-  // #928 — the depth ceiling is authoritative. `minDepth` (the next item's
+  // The depth ceiling is authoritative. `minDepth` (the next item's
   // depth) can exceed it when a tall subtree is dropped directly above a deep
   // row; letting minDepth win would offer a drop the backend always rejects
   // (the dragged subtree's bottom would pass MAX_BLOCK_DEPTH). The shallower
@@ -619,8 +619,8 @@ export function getProjection(
  *
  * Given the flat tree, the projected parent, and the drop target, compute the
  * **0-based sibling slot** to pass to
- * `commands.moveBlock(blockId, newParentId, newIndex)`
- * (#400). The slot is an insertion index among the target parent's children
+ * `commands.moveBlock(blockId, newParentId, newIndex)`.
+ * The slot is an insertion index among the target parent's children
  * **excluding the active block** — matching the backend's `LoroTree::mov_to`
  * semantics. The backend derives the convergent fractional key from this slot,
  * so there are no colliding integers and no non-positive positions.

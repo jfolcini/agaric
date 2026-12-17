@@ -19,7 +19,7 @@
  * the user clicks the manual button (which also re-surfaces the install toast
  * when an update exists). Mobile builds replace the button with one that opens
  * the releases page, since the Tauri updater plugin is desktop-only, and show
- * the status only when Android's daily check found a newer release (#6546).
+ * the status only when Android's daily check found a newer release.
  * A copy a package manager or store installed (on Android, Google Play) has no
  * updater (`useSelfUpdateDisabled`), so the row drops the button and the status
  * and says where its updates come from instead; until that answer arrives the

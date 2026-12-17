@@ -26,7 +26,7 @@ export function useRefTitle(targetId: string | null): string | null {
 }
 
 /**
- * The titles of a ref list's targets (#6741), each as {@link useRefTitle}
+ * The titles of a ref list's targets, each as {@link useRefTitle}
  * reads it, joined by `, `. A target the cache lacks is asked for the same way.
  */
 export function useRefTitles(targetIds: readonly string[]): string {

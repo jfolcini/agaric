@@ -1,5 +1,5 @@
 /**
- * EdgeLabels — the connectors' labels (#7214): each an opaque chip at its connector's midpoint, in
+ * EdgeLabels — the connectors' labels: each an opaque chip at its connector's midpoint, in
  * the world over the cards, and the field that edits one, opened by a double-click on the
  * connector or its toolbar's Label. Zoomed far out the chips hide; an open field stays, never
  * smaller on screen than at 100 %. Enter or a blur writes the trimmed label into the connector's

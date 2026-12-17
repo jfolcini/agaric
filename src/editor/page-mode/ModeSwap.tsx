@@ -1,5 +1,5 @@
 /**
- * ModeSwap — hands a page over from block mode's tree to page mode (#5691) with no frame showing
+ * ModeSwap — hands a page over from block mode's tree to page mode with no frame showing
  * neither, for `PageEditor` and `DayPageEditor`. No TipTap here: page mode's `PageModeSlot` loads it.
  */
 

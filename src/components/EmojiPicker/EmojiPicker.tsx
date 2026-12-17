@@ -1,10 +1,10 @@
 /**
- * <EmojiPicker> — browse-grid emoji dialog (#286).
+ * <EmojiPicker> — browse-grid emoji dialog.
  *
  * A search input, a pinned Recents row, and a categorized, virtualized grid of
  * native Unicode emoji that calls `onSelect(char)` when one is chosen. This is
- * the *browse/discover* surface that complements the inline `:` typeahead
- * (#281); both read the same curated dataset (`src/editor/emoji-data.ts`) and
+ * the *browse/discover* surface that complements the inline `:` typeahead;
+ * both read the same curated dataset (`src/editor/emoji-data.ts`) and
  * share the Recents store (`useEmojiRecents`).
  *
  * - **Search** filters by shortcode + aliases via the shared `searchEmoji`
@@ -22,7 +22,7 @@
  * Rendering surface (dialog vs. mobile bottom-sheet) is the caller's concern —
  * see `EmojiPickerDialog`. This component is the picker body only.
  *
- * #2671 — the ~1900-entry dataset is lazy-loaded (`loadEmojiDataset()`) rather
+ * The ~1900-entry dataset is lazy-loaded (`loadEmojiDataset()`) rather
  * than statically imported, so it's fetched/processed on first open of this
  * component instead of unconditionally at editor first-paint. The dataset
  * resolves virtually instantly in practice (it's a same-bundle dynamic
@@ -30,7 +30,7 @@
  * this renders a brief "Loading emoji…" placeholder rather than blocking; the
  * search box, skin-tone swatches, and Recents strip (none of which need the
  * dataset) still mount immediately. If that import rejects, the grid shows a
- * failure message with a Retry that re-runs the load (#4628).
+ * failure message with a Retry that re-runs the load.
  */
 
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -80,7 +80,7 @@ const SKIN_TONE_KEY = 'emoji_skin_tone'
 const COLUMNS = 8
 /** 7 touch cells (44px, no gap) fit a 360px phone sheet's 312px content; 8 do not. */
 const TOUCH_COLUMNS = 7
-// #2057: emoji cells grow to the 44px touch floor (`--touch-target`),
+// Emoji cells grow to the 44px touch floor (`--touch-target`),
 // so the virtualizer reserves >=44px per row. `measureElement` corrects the
 // real height per row after mount; this is the pre-measure estimate. On fine
 // pointers the cell is 36px — overestimating the row height here is harmless
@@ -111,7 +111,7 @@ const GROUP_ICONS: Readonly<Record<string, LucideIcon>> = {
 }
 
 /**
- * #4555 — i18n key per CLDR group, keyed the same way as `GROUP_ICONS` (the
+ * I18n key per CLDR group, keyed the same way as `GROUP_ICONS` (the
  * exact English group names `EMOJI_GROUPS` emits). `bucket.group` itself
  * stays the raw English string throughout this file — it is the identity
  * used to look up icons and drive the category-jump index — only the
@@ -147,7 +147,7 @@ function groupLabel(t: (key: string) => string, group: string): string {
  * single unlabeled section (the match order is the relevance order, so group
  * headers would only add noise).
  *
- * `dataset` is `null` before `loadEmojiDataset()` resolves (#2671) — callers
+ * `dataset` is `null` before `loadEmojiDataset()` resolves — callers
  * render the loading placeholder in that window instead of an empty grid, so
  * this returns no rows rather than guessing.
  */
@@ -201,7 +201,7 @@ export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: Emo
     source: 'EmojiPicker',
   })
 
-  // #2671 — the dataset lazy-loads on mount rather than shipping in the
+  // The dataset lazy-loads on mount rather than shipping in the
   // editor's first-paint bundle. `loadEmojiDataset()` memoizes internally, so
   // remounting this component (e.g. reopening the dialog) after the first
   // load resolves this effect near-instantly from the cached promise.
@@ -215,8 +215,8 @@ export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: Emo
         if (!isStale?.()) setDataset(d)
       })
       .catch((err: unknown) => {
-        // A failed dynamic import used to leave the grid on its loading
-        // placeholder forever (#4628); surface it as a retryable error.
+        // A failed dynamic import would leave the grid on its loading
+        // placeholder forever; surface it as a retryable error.
         logger.error('EmojiPicker', 'Failed to load emoji dataset', undefined, err)
         if (!isStale?.()) setLoadFailed(true)
       })
@@ -235,14 +235,12 @@ export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: Emo
   )
 
   const scrollRef = useRef<HTMLDivElement>(null)
-  // #2057: roving tabindex + Arrow/Home/End for the category tablist. The
-  // tablist declares role="tablist" (promising arrow-key roving) but used to
-  // make every tab its own tab stop with no key handlers. Reuse the same
+  // Roving tabindex + Arrow/Home/End for the category tablist. The
+  // tablist declares role="tablist", which promises arrow-key roving. Reuse the same
   // toolbar-pattern hook the rest of the app uses for 1D roving sets.
   const categoryRoving = useRovingTabindex()
-  // #2545: the "Frequently used" strip used to carry orphaned role="row"/
-  // role="gridcell" outside any role="grid" ancestor (aria-required-parent
-  // violation) and gave each cell its own tab stop. Model it as a labelled
+  // The "Frequently used" strip sits outside any role="grid", so row/gridcell
+  // roles there would violate aria-required-parent. Model it as a labelled
   // toolbar of plain buttons with a single roving tab stop, mirroring
   // SkinToneSelector and the category tablist.
   const frequentRoving = useRovingTabindex()
@@ -269,7 +267,7 @@ export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: Emo
     return out
   }, [rows, isSearching])
 
-  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, its virtualizer reads stay in this render body, and `measureElement` (bound once when the Virtualizer is built) goes onto a plain `<div ref>`, so no memoized consumer can hold a stale value (#4409)
+  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, its virtualizer reads stay in this render body, and `measureElement` (bound once when the Virtualizer is built) goes onto a plain `<div ref>`, so no memoized consumer can hold a stale value
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -637,7 +635,7 @@ interface SkinToneSelectorProps {
   value: SkinToneId
   onChange: (tone: SkinToneId) => void
   /**
-   * Tonable-base set (#2671 — derived from the lazily-loaded dataset). Empty
+   * Tonable-base set (derived from the lazily-loaded dataset). Empty
    * (all swatches render the untoned sample) until `<EmojiPicker>`'s dataset
    * load resolves.
    */
@@ -652,30 +650,25 @@ interface SkinToneSelectorProps {
 function SkinToneSelector({ value, onChange, tonable }: SkinToneSelectorProps) {
   const { t } = useTranslation()
   const sample = '\u{1F44D}' // thumbsup — supports skin tone
-  // #2057: roving tabindex + Arrow/Home/End for the radiogroup. The container
-  // declared role="radiogroup" but every swatch was its own tab stop with no
-  // key handlers; reuse the shared toolbar-pattern hook (same as the category
+  // Roving tabindex + Arrow/Home/End for the radiogroup (role="radiogroup"
+  // promises it); reuse the shared toolbar-pattern hook (same as the category
   // tablist) so Tab lands once and arrows move between swatches.
-  // #4406 — destructure before use: reading `containerRef` off the hook
+  // Destructure before use: reading `containerRef` off the hook
   // result during render (`roving.containerRef`) is a ref access as far as
   // `react(refs)` is concerned, and once `roving` is tainted every later read
-  // of it is flagged too — which is why the handler props drew findings here
-  // as well. Destructuring at the hook call is not an access. The rule is
-  // property-aware, not a blanket ban on member expressions: a component that
-  // reads only `roving.onKeyDown` draws no finding at all.
+  // of it is flagged too, the handler props included. Destructuring at the hook
+  // call is not an access. The rule is property-aware, not a blanket ban on
+  // member expressions: a component that reads only `roving.onKeyDown` draws no
+  // finding at all.
   //
   // Binding to local identifiers is the fix, and it is NOT inert: it
-  // also un-bails the React Compiler, which then memoises this component
-  // (#4469 — `react/refs` ports the compiler's own validation, so the
-  // violation was keeping this function unoptimised). Verified by compiling
-  // the file: the fixed form emits a `_c(...)` cache the pre-fix form did
-  // not. Safe here because nothing the cache is keyed on can go
+  // also lets the React Compiler memoise this component (`react/refs` ports
+  // the compiler's own validation). Safe here because nothing the cache is keyed on can go
   // stale: the key set is `value`, `onChange`, the i18n `t`, and `tonable` —
   // the only object among them, and `<EmojiPicker>` rebuilds it with a
   // `useMemo` over the loaded dataset, so its identity tracks its contents.
   // Contrast SelectionBubbleMenu, where a TipTap `Editor` in the key set —
-  // a stable identity that mutates internally — froze the subtree and the
-  // identical edit had to be reverted.
+  // a stable identity that mutates internally — would freeze the subtree.
   const { containerRef, onKeyDown: rovingOnKeyDown, onFocus: rovingOnFocus } = useRovingTabindex()
   return (
     <div

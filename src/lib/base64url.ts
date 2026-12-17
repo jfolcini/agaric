@@ -2,7 +2,7 @@
  * UTF-8 ⇄ unpadded base64url (`A–Z a–z 0–9 - _`, no `=` padding) — the exact
  * alphabet Rust's `base64::engine::general_purpose::URL_SAFE_NO_PAD` produces.
  *
- * Extracted from `inline-query-spec.ts` (#3863) because a SECOND consumer now
+ * Extracted from `inline-query-spec.ts` because a SECOND consumer now
  * needs the identical codec: the tauri mock's `run_advanced_query` keyset
  * cursor must byte-match the engine's `QueryCursor::encode`
  * (`agaric-store/src/query/engine.rs`), which is
@@ -62,7 +62,7 @@ export function utf8ToBase64Url(s: string): string {
  * engine's side and a cursor with such bytes cannot be minted by any of this
  * module's callers, so the residual divergence is unreachable except by a
  * hand-built cursor whose payload would then have to also be valid UTF-8 and
- * valid JSON to reach a keyset at all (#3942 review note 6a).
+ * valid JSON to reach a keyset at all.
  */
 export const BASE64URL_NO_PAD = /^[A-Za-z0-9_-]*$/
 

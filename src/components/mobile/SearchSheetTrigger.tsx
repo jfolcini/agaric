@@ -34,7 +34,7 @@ export function SearchSheetTrigger(): React.ReactElement | null {
       aria-label={t('searchSheet.openButton')}
       data-testid="search-sheet-trigger"
       onClick={() => {
-        // #135 — a pinned scope overrides the context-aware default.
+        // A pinned scope overrides the context-aware default.
         // The user explicitly chose a preferred scope via long-press;
         // honour it regardless of the current view.
         const pinned = getPinnedSearchScope()

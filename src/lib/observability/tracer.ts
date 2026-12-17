@@ -1,5 +1,5 @@
 /**
- * A minimal custom OpenTelemetry SDK for the frontend (#2110, M3b).
+ * A minimal custom OpenTelemetry SDK for the frontend (M3b).
  *
  * The maintainer chose **`@opentelemetry/api` + a custom IPC exporter** over the
  * full `@opentelemetry/sdk-trace-web` (bundle size + WebKit portability — the

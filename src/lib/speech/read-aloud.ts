@@ -1,5 +1,5 @@
 /**
- * *Read aloud*'s one active reading (#5745): a queue of utterances spoken one at a time, the
+ * *Read aloud*'s one active reading: a queue of utterances spoken one at a time, the
  * block being spoken, and whether *Read aloud* can speak here at all. Rows, menus and the palette
  * read it through `useSyncExternalStore`.
  *

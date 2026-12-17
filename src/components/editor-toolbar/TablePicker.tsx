@@ -1,5 +1,5 @@
 /**
- * TablePicker — grid picker for inserting an N×M table (#215b), hosted by the
+ * TablePicker — grid picker for inserting an N×M table, hosted by the
  * toolbar's Insert-table popover and by the `/table` slash command
  * (`BlockTablePicker`).
  *

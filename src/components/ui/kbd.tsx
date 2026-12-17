@@ -1,5 +1,5 @@
 /**
- * Kbd — the one way a keyboard shortcut is drawn (#1005, #7040).
+ * Kbd — the one way a keyboard shortcut is drawn.
  *
  * Takes a shortcut in the catalog's format (`keyboard-config/catalog.ts`):
  * tokens joined by ` + ` (`Ctrl + Shift + Arrow Up`), alternatives by ` / `.
@@ -8,7 +8,7 @@
  * are words joined by `+` (`Ctrl+Shift+↑`). Arrow keys are glyphs everywhere.
  *
  * The keycap carries its own background and foreground (`bg-background
- * text-foreground border-border`, #1004) so it stays legible on a selected
+ * text-foreground border-border`) so it stays legible on a selected
  * row whose own colour is `bg-accent text-accent-foreground`.
  *
  * `size`: `sm` for rows (pickers, the palette), `md` for the help and
@@ -81,7 +81,7 @@ export function Kbd({ keys, size, tone, className, ...props }: KbdProps): React.
   return (
     <span className={cn('inline-flex flex-wrap items-center gap-1', className)} {...props}>
       {alternatives.map((alternative, i) => (
-        // oxlint-disable-next-line react/no-array-index-key -- alternatives are positional and never reordered, and one can repeat (#1562)
+        // oxlint-disable-next-line react/no-array-index-key -- alternatives are positional and never reordered, and one can repeat
         <Fragment key={i}>
           {i > 0 && <span className="font-normal text-muted-foreground">/</span>}
           <kbd className={kbdVariants({ size, tone })}>{alternative}</kbd>

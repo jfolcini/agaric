@@ -43,7 +43,7 @@ export function PageTreeItem({
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(true) // namespaces start expanded
   // On a touch phone a page row carries no bin, as a top-level `PageRow` carries none there:
-  // a page is deleted from its own ⋮ menu (#7040 P5).
+  // a page is deleted from its own ⋮ menu.
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
   const touchPhone = isTouch && phoneLayout
@@ -118,7 +118,7 @@ export function PageTreeItem({
         {isExpanded &&
           node.children.map((child) => (
             <PageTreeItem
-              // #4709 — `fullPath` is shared by duplicate-title siblings,
+              // `fullPath` is shared by duplicate-title siblings,
               // so it is not a usable React key; `nodeKey` is set on
               // exactly those nodes.
               key={child.nodeKey ?? child.fullPath}
@@ -175,7 +175,7 @@ export function PageTreeItem({
       {isExpanded &&
         node.children.map((child) => (
           <PageTreeItem
-            // #4709 — same as the namespace branch above: `fullPath` is
+            // Same as the namespace branch above: `fullPath` is
             // shared by duplicate-title siblings, `nodeKey` is not.
             key={child.nodeKey ?? child.fullPath}
             node={child}

@@ -1,7 +1,7 @@
 /**
  * Whether an editing toolbar is pinned to the bottom of the screen (touch,
  * `ToolbarFrame`). The quick-capture button steps aside while one is, since
- * both claim the bottom edge (#5932). A count, because a toolbar can mount
+ * both claim the bottom edge. A count, because a toolbar can mount
  * before the one it replaces unmounts.
  */
 

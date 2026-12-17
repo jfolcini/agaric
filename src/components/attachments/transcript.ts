@@ -1,5 +1,5 @@
 /**
- * The transcript format a `.transcript.md` attachment is read in (#5410): a
+ * The transcript format a `.transcript.md` attachment is read in: a
  * paragraph that starts with `[h:mm:ss]` or `[mm:ss]` (hours one or more
  * digits, minutes and seconds two digits below 60), then a space or the end of
  * the paragraph, is a segment starting at that time. Any other paragraph, or a

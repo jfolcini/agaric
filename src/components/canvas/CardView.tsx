@@ -1,5 +1,5 @@
 /**
- * CardView — one card of a canvas (#7214): a top-level block of the page at its place, in its
+ * CardView — one card of a canvas: a top-level block of the page at its place, in its
  * shape and colour, drawn static, or hosting the canvas's roving editor while its text is edited.
  * It subscribes to its own record and to whether it is selected, so a card that moves or is picked
  * re-renders alone. The card is at least its rect's height and grows to show all its text, as it
@@ -214,7 +214,7 @@ function CardViewInner({
         id={cardElementId(id)}
         aria-label={nameOf(line)}
         aria-selected={selected}
-        // #1349: a span, not `aria-description`, which screen readers take unevenly.
+        // A span, not `aria-description`, which screen readers take unevenly.
         aria-describedby={descriptionId}
         data-testid="canvas-card"
         data-card-id={id}

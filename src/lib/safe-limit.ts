@@ -181,7 +181,7 @@ export function listProjectedAgendaLimit(n: number): SafeLimit {
 
 /**
  * The page size the descendants tree pages with: `list_pages_with_metadata`'s
- * own cap, not the wider {@link PAGINATION_MAX} (#4805).
+ * own cap, not the wider {@link PAGINATION_MAX}.
  */
 export const LIST_PAGES_WITH_METADATA_LIMIT: SafeLimit = safeLimit(
   LIST_PAGES_WITH_METADATA_MAX,

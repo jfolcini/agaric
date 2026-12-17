@@ -1,7 +1,7 @@
 /**
  * TaggedItemsSection — the pages and the blocks a tag is on, shown on the
  * tag's own page, which every tag click (Tags view, tag chips) opens and which
- * holds no blocks of its own (#4725).
+ * holds no blocks of its own.
  *
  * Only direct tags count: the tag attached to the row itself or written in it
  * as `#tag` (`TagOrRef`, the union the Tags list counts). A block under a

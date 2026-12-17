@@ -1,14 +1,14 @@
 /**
- * Page mode's collapse (#5691): a collapsed block hides the deeper blocks that
+ * Page mode's collapse: a collapsed block hides the deeper blocks that
  * follow it, as block mode's tree hides its children, and a collapsed heading
- * its section too (`section-fold.ts`, #7040). Which blocks are
+ * its section too (`section-fold.ts`). Which blocks are
  * collapsed is block mode's own layout, per page and device
  * (`loadCollapsedIds`, `saveCollapsedIds`), so both modes show the same; it is
  * no part of the document, so no save and no undo touches it.
  *
  * The caret's block is never hidden: a collapsed block above it shows what it
  * hides until the caret leaves, without that being saved, as block mode shows
- * the block it focuses (#4002). A split of a collapsed block (Enter, a paste
+ * the block it focuses. A split of a collapsed block (Enter, a paste
  * of blocks) puts the blocks it makes after what the collapsed block hides
  * (`keepHidden`), as block mode's new blocks go after its children; a split of
  * a collapsed heading expands it instead, so the new block opens its section.
@@ -170,7 +170,7 @@ export function foldAt(state: EditorState, index: number): Fold | null {
 
 /**
  * The index just past what a drag of the block at `index` of `doc` carries: the
- * blocks under it, and a collapsed heading's section (#7040).
+ * blocks under it, and a collapsed heading's section.
  */
 export function carriedEnd(state: EditorState, index: number, doc: PMNode = state.doc): number {
   return carriedEndOf(outlineOf(doc), index, isCollapsed(state, idOf(doc.child(index))))

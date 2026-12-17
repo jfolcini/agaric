@@ -113,7 +113,7 @@ const SelectContent = ({
       position={position}
       // Radix refocuses the trigger one timer after the list unmounts. A click
       // that lands first has moved focus on, and taking it back closes the
-      // popover that click opened (#6729).
+      // popover that click opened.
       onCloseAutoFocus={(event) => {
         onCloseAutoFocus?.(event)
         keepFocusThatMovedOn(event)

@@ -2,7 +2,7 @@
  * SavedViews — #1460 saved-views picker for the advanced-query surface.
  *
  * Lists the active space's saved queries, view pages that sync
- * (`src/lib/saved-views.ts`, #6544). Load parses the view's spec and hydrates
+ * (`src/lib/saved-views.ts`). Load parses the view's spec and hydrates
  * the builder store; rename retitles the view page, and delete moves it to
  * the Trash.
  */

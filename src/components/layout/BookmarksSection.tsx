@@ -1,7 +1,7 @@
 /**
- * BookmarksSection — the sidebar's collapsible Bookmarks list (#4713).
+ * BookmarksSection — the sidebar's collapsible Bookmarks list.
  *
- * There is ONE bookmark list, the `bookmark` page property (#6544), and this
+ * There is ONE bookmark list, the `bookmark` page property, and this
  * is the sidebar view over it. The page header, the Pages browser rows and its batch
  * toolbar write the same list, so a page bookmarked anywhere appears here.
  * (It used to be a second list — a `pinned` flag on recent pages, writable
@@ -11,11 +11,11 @@
  * Titles come from the app-wide resolve cache rather than from the bookmark
  * list, so a rename shows at once. A bookmark the cache has never held — a
  * page created or synced in since the last preload — is resolved on demand,
- * space-scoped, rather than dropped (#5075).
+ * space-scoped, rather than dropped.
  *
  * Bookmarks and their order sync between devices. The list shows the stored
  * order, and dragging a row (or Space, arrows, Space) rewrites the moved
- * page's number (#5359). This is the only surface that shows that order; the
+ * page's number. This is the only surface that shows that order; the
  * Pages browser's Bookmarks group follows its own sort.
  *
  * The disclosure state is a per-client view preference, so it lives in the
@@ -161,7 +161,7 @@ export function BookmarksSection(): ReactElement {
    * been looked up. `preload` scans on boot, on a space switch and on
    * `sync:complete` only, so a page bookmarked in the session it was created
    * in — or synced in from another device — is in neither list, and dropping
-   * it left the section claiming the user had no bookmarks at all (#5075).
+   * it left the section claiming the user had no bookmarks at all.
    */
   const { bookmarks, pendingKey } = useMemo(() => {
     const resolve = useResolveStore.getState()
@@ -170,7 +170,7 @@ export function BookmarksSection(): ReactElement {
     for (const id of starredIds) {
       if (resolve.isResolved(id)) {
         // A trashed page stays starred (a restore lists it again) but is not
-        // listed: every click on it would only toast "in the trash" (#5293).
+        // listed: every click on it would only toast "in the trash".
         if (resolve.resolveStatus(id) === 'active') {
           resolved.push({ pageId: id, title: resolve.resolveTitle(id) })
         }
@@ -178,7 +178,7 @@ export function BookmarksSection(): ReactElement {
     }
     // A string, not the array: the effect below re-runs on identity, and this
     // memo recomputes on every `resolveVersion` bump — a page-picker keystroke
-    // (#753) included. A fresh array each time would cancel an in-flight
+    // included. A fresh array each time would cancel an in-flight
     // lookup and re-issue it per keystroke. ULIDs carry no spaces.
     return { bookmarks: resolved, pendingKey: pending.join(' ') }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `resolveVersion` IS the dependency; the store is read imperatively so the memo does not re-run per unrelated cache write

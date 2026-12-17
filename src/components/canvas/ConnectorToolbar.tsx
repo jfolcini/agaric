@@ -1,6 +1,6 @@
 /**
  * ConnectorToolbar — the selected connector's line, arrowheads and colour, its Label, which opens
- * its label field (`EdgeLabels`), and its Delete (#7214), in the floating box the card toolbar
+ * its label field (`EdgeLabels`), and its Delete, in the floating box the card toolbar
  * uses (`SelectionToolbar`'s `Frame`), over the connector's two cards as over a selection of
  * them, so it covers neither card. A pick is one write to the connector's key on its source card
  * and one undo step (`commit.ts`), keeping every member of the stored value it does not change

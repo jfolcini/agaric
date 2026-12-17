@@ -1,6 +1,6 @@
 /**
  * inline-property-parse — pure parser for inline `key:: value` property lines
- * typed directly into a block (#2675).
+ * typed directly into a block.
  *
  * The `::` property picker inserts `key:: ` inline text; before this module
  * nothing ever parsed the typed value back OUT of the block at save time, so
@@ -41,7 +41,7 @@
  *     property lines, mirroring the importer's `line_is_code` guard.
  *   - HARD BREAKS: block content arrives SERIALIZED (see
  *     `markdown-serialize.ts`), where a Shift+Enter hard break is a bare
- *     newline (#5160 D2), or — next to an empty line, and in content stored
+ *     newline, or — next to an empty line, and in content stored
  *     before D2 — a trailing `\` before the newline, while a LITERAL
  *     backslash is escaped to `\\`. A non-final line ending in an odd
  *     trailing-backslash run therefore ends in the break marker, never value
@@ -60,11 +60,11 @@ import { readFiniteNumber, splitListItems } from '@/lib/property-list'
 
 /**
  * Keys the parser never treats as inline properties. Mirrors
- * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs`
- * (#1568): keys the exporter manages and keys only the app writes, such as
+ * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs`:
+ * keys the exporter manages and keys only the app writes, such as
  * `space`, the space a page belongs to.
  *
- * DRIFT WARNING (#3797) — this key set is duplicated in FOUR places and
+ * DRIFT WARNING — this key set is duplicated in FOUR places and
  * nothing checks them against each other. Change one, change all four:
  *   1. here — `INLINE_PROPERTY_RESERVED_KEYS` (TypeScript);
  *   2. `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs`;
@@ -89,7 +89,7 @@ export const INLINE_PROPERTY_RESERVED_KEYS: ReadonlySet<string> = new Set([
 
 /**
  * A property key as every surface matches it against the reserved keys and
- * the property definitions (#5160 D13): ASCII case folded and `-` read as
+ * the property definitions: ASCII case folded and `-` read as
  * `_`, so `Due-Date` is `due_date`. No aliases: `due` is not `due_date`.
  * Mirrors `fold_property_key` in `src-tauri/agaric-engine/src/import/properties.rs` for
  * a valid key ({@link isInlinePropertyKey}), the only kind any caller has.
@@ -167,7 +167,7 @@ export function parseInlineProperties(content: string): InlinePropertyLine[] {
     const sepIndex = trimmed.search(/::[ \t]/)
     if (sepIndex === -1) continue
     const key = trimmed.slice(0, sepIndex).trim()
-    // `value` is structurally non-empty and needs no emptiness guard (#3797):
+    // `value` is structurally non-empty and needs no emptiness guard:
     // `trimmed` is fully right-trimmed, so its last character is never
     // whitespace, so the matched separator's trailing space or tab can never
     // BE that last character — the slice below therefore always keeps at least
@@ -224,7 +224,7 @@ export interface InlineSetPropertyParams {
   valueNum?: number
   valueDate?: string
   valueBool?: boolean
-  /** A list's items (#6741); a ref list's are the names as typed, which `set_property` resolves. */
+  /** A list's items; a ref list's are the names as typed, which `set_property` resolves. */
   valueList?: PropertyList
 }
 
@@ -246,15 +246,15 @@ export interface InlineSetPropertyParams {
  *     literal,
  *   - `datetime` → `valueDate`, the canonical UTC value `parseDatetimeInput`
  *     reads (a zone-less time is the device's); a day alone or anything else
- *     returns `null` — line stays literal (#6758),
+ *     returns `null` — line stays literal,
  *   - `boolean` → only the exact strings `true` / `false` are accepted;
  *     anything else returns `null`. DIVERGENCE from the drawer, which maps
  *     any non-'true' string to `false` — fine for a checkbox UI, silent data
  *     mangling for free-typed text,
  *   - `ref` → `valueText`, which the backend reads as a block id, `[[Title]]`
- *     or a page title in the block's space (#5160 D11) and refuses when it
+ *     or a page title in the block's space and refuses when it
  *     names no one block (the line stays literal),
- *   - a definition that holds several values (#6741) → `valueList`, the
+ *   - a definition that holds several values → `valueList`, the
  *     value's items (`splitListItems`), each read as one value of the item
  *     type is above; one that cannot be, or no item at all, refuses the line.
  *

@@ -8,7 +8,7 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
 
 /**
- * The number of trashed items in the active space, 0 with none active (#2248).
+ * The number of trashed items in the active space, 0 with none active.
  * Recounted when a change drops the `structure` domain's caches: a delete,
  * restore or purge, wherever it happens.
  */

@@ -5,7 +5,7 @@
  * `BulletList` / `OrderedList` (`use-roving-editor.ts`) keep their stock
  * `- ` / `1. ` input rules ENABLED — deliberately. Disabling them would also
  * remove the transient single-item list that `CheckboxInputRule`'s unwrap
- * rules (#1494) rely on to recover a typed `- [ ] ` / `- [x] ` checkbox: that
+ * rules rely on to recover a typed `- [ ] ` / `- [x] ` checkbox: that
  * rule fires on the space after `[ ] `/`[x] ` and detects "a single, empty
  * list item was just created", replacing it with an empty paragraph and
  * firing `onCheckbox`. Removing the stock rules would leave nothing for it to
@@ -68,7 +68,7 @@ export const ListStyleInputRule = Extension.create<ListStyleInputRuleOptions>({
           const listItem = $from.node(-1)
           const list = $from.node(-2)
           const listDepth = $from.depth - 2
-          // A list inside a quote is not the block's list style (#6530).
+          // A list inside a quote is not the block's list style.
           if (listDepth !== 1) return null
           if (listItem?.type.name !== 'listItem') return null
           if (list?.type.name !== listTypeName || list.childCount !== 1) return null

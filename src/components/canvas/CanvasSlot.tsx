@@ -1,5 +1,5 @@
 /**
- * CanvasSlot — where `PageEditor` shows a canvas page (#7214): the canvas view, loaded on first
+ * CanvasSlot — where `PageEditor` shows a canvas page: the canvas view, loaded on first
  * use so it and d3 stay out of the bundle of a page that is not one.
  */
 

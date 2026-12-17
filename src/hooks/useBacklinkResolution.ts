@@ -1,10 +1,10 @@
 /**
  * useBacklinkResolution -- resolve [[ULID]] and #[ULID] tokens in backlink content.
  *
- * #2635 — real title/status resolution is DELEGATED to the shared
+ * Real title/status resolution is DELEGATED to the shared
  * `useResolveStore` (the single app-wide `[[ULID]]`/`#[ULID]` title cache).
- * This hook no longer owns a private resolved-title Map (nor its TTL/LRU); it
- * keeps ONLY the backlink-specific bookkeeping local:
+ * This hook owns no private resolved-title Map (nor a TTL/LRU); it keeps
+ * ONLY the backlink-specific bookkeeping local:
  *
  *   - `attemptedRef` — a `Set` of "attempted-but-unresolved" ids: link TARGETS
  *     the backend did not return (foreign-space / soft-deleted). These render
@@ -12,7 +12,7 @@
  *     app-wide cache is never polluted with backlink-only deleted placeholders.
  *   - `forceReresolveRef` — a latch set by `clearCache()` so the next resolve
  *     pass re-fetches the current content ids even when they are already cached
- *     in the store. This preserves #2628: a renamed linked target RE-resolves
+ *     in the store, so a renamed linked target RE-resolves
  *     (its fresh title is written back to the store) instead of serving the
  *     stale cached entry.
  */
@@ -35,13 +35,10 @@ export interface UseBacklinkResolutionResult {
   clearCache: () => void
 }
 
-// #4551 — matches BOTH `[[ULID]]` page-link and `((ULID))` block-ref tokens
+// Matches BOTH `[[ULID]]` page-link and `((ULID))` block-ref tokens
 // in one pass, mirroring the backend's own `ULID_LINK_RE`
-// (`src-tauri/agaric-store/src/cache/mod.rs`). Before this widening, a
-// `((ULID))` reference in backlink content was invisible to this hook, so a
-// block whose only outbound reference was a `((`-inserted block ref never
-// resolved here even though `fetchAndCacheLinks` (the block-tree scanner)
-// already covered it — the two scanners drifting on token shape.
+// (`src-tauri/agaric-store/src/cache/mod.rs`) and `fetchAndCacheLinks` (the
+// block-tree scanner), so the scanners agree on token shape.
 const ULID_RE = /(?:\[\[|\(\()([0-9A-Z]{26})(?:\\?\|[^\]\n]*)?(?:\]\]|\)\))/g
 const TAG_RE = /#\[([0-9A-Z]{26})\]/g
 
@@ -93,32 +90,20 @@ function collectContentIds(groups: BacklinkGroup[]): Set<string> {
  *     segment as the page name — and the `title=` attribute that exists to
  *     keep the full path available would carry a truncated one.
  *
- * #4239 — both arms are now {@link resolveStoreTitle}, the ONE place that
- * `block_type` test lives, so this writer cannot drift from its siblings
- * again. That also fixes a narrower divergence the old spelling had: a
- * WHITESPACE-ONLY page title passed `r.title.length > 0` and was stored raw
- * (`'   '`), where every other writer's trimmed-empty test made it
- * "Untitled". It is now "Untitled" here too.
+ * Both arms are {@link resolveStoreTitle}, the ONE place that `block_type`
+ * test lives, so this writer cannot drift from its siblings (a
+ * WHITESPACE-ONLY page title is "Untitled" here too).
  *
- * ## The blank cells, closed (#4238)
+ * ## The blank cells
  *
- * Until #4238 this function had a `r.title !== null && r.title.length > 0`
- * guard in front of the gate: a `null`/`''` title kept the `[[id…]]`
- * broken-link shape (or `#<id>...` for a tag) instead of the "Untitled"
- * placeholder its three siblings write. That was not sloppiness — the shape
- * was the cache-miss SIGNAL `resolveBlockDisplay`
- * (`@/lib/query-result-utils`) pattern-matches, so normalising it here alone
- * would have made a nameless row look resolved there.
- *
- * The signal now lives on `ResolveEntry.resolved` (`@/stores/resolve`)
- * instead of on the title's bytes, so the guard is gone and this writer is
- * unconditionally on the gate — which is what makes "the title has one
- * owner" true with no exception clause. The row IS resolved (the backend
- * returned it), it is simply blank, and blank has one rendering everywhere:
- * "Untitled". A target the backend did NOT return is still a miss, and still
- * reads as one — see `resolveBlockTitle` / `resolveTagName` below, which take
- * that verdict from `isResolved`, and `fetchAndCacheLinks`, which is the one
- * writer that records it.
+ * This writer is unconditionally on the gate, blank included: the cache-miss
+ * signal lives on `ResolveEntry.resolved` (`@/stores/resolve`), not on the
+ * title's bytes. The row IS resolved (the backend returned it), it is simply
+ * blank, and blank has one rendering everywhere: "Untitled". A target the
+ * backend did NOT return is still a miss, and still reads as one — see
+ * `resolveBlockTitle` / `resolveTagName` below, which take that verdict from
+ * `isResolved`, and `fetchAndCacheLinks`, which is the one writer that
+ * records it.
  */
 function storeTitle(r: ResolvedBlock): string {
   return resolveStoreTitle(r.block_type, r.title)
@@ -126,8 +111,7 @@ function storeTitle(r: ResolvedBlock): string {
 
 export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResolutionResult {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  // Re-render when the shared store lands new resolutions (replaces the old
-  // private `resolveVersion` counter).
+  // Re-render when the shared store lands new resolutions.
   const storeVersion = useResolveStore((s) => s.version)
   // Bumped after a batchResolve settles so the memoised resolver callbacks
   // recompute even when the store itself did not change — e.g. every requested
@@ -138,12 +122,12 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
   // Backlink-LOCAL "attempted-but-unresolved" ids, composite-keyed by space
   // (`keyFor`) so two spaces don't share broken-link state. These are link
   // TARGETS the backend did not return — the broken-link UX. Kept local so the
-  // app-wide store is never polluted with backlink-only deleted placeholders
-  // (#2635), mirroring `attemptedBreadcrumbIdsRef` in useSearchResults.
+  // app-wide store is never polluted with backlink-only deleted placeholders,
+  // mirroring `attemptedBreadcrumbIdsRef` in useSearchResults.
   const attemptedRef = useRef<Set<string>>(new Set<string>())
   // Latch set by `clearCache()`: forces the next resolve pass to re-fetch the
   // current content ids even when already cached in the store, so a renamed
-  // target re-resolves (#2628) instead of serving the stale store entry.
+  // target re-resolves instead of serving the stale store entry.
   const forceReresolveRef = useRef(false)
 
   // Resolve [[ULID]] and #[ULID] tokens in block content against the store.
@@ -161,13 +145,13 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
       force ? true : !store.has(id) && !attemptedRef.current.has(keyFor(currentSpaceId, id)),
     )
     if (idsToResolve.length === 0) return
-    // #5415 — fail closed until the space store hydrates: an unverifiable
+    // Fail closed until the space store hydrates: an unverifiable
     // target must not be trusted (mirrors use-block-link-resolve.ts).
     if (currentSpaceId == null) return
 
     let cancelled = false
 
-    // #2543 — scope resolution to the CURRENT space; foreign-space targets
+    // Scope resolution to the CURRENT space; foreign-space targets
     // fall into the broken-link UX via the attempted-unresolved set below.
     commands
       .batchResolve(idsToResolve, requireActiveScope(currentSpaceId))
@@ -208,7 +192,7 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
   const resolveBlockTitle = useCallback(
     (id: string): string => {
       const store = useResolveStore.getState()
-      // #4238 — `isResolved`, not `has`: an entry can be PRESENT and stand for
+      // `isResolved`, not `has`: an entry can be PRESENT and stand for
       // "the backend returned nothing" (`fetchAndCacheLinks`' unreturned-target
       // placeholder). `has` is the right probe for "do I need to re-fetch",
       // which is why the effect above still uses it; it is the wrong one for
@@ -238,9 +222,8 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
   const resolveTagName = useCallback(
     (id: string): string => {
       const store = useResolveStore.getState()
-      // See `resolveBlockTitle` — same verdict, tag-shaped label. Reading the
-      // flag rather than `has` also fixes a shape bug this had: an unresolved
-      // entry used to fall through to `resolveTitle`, which hands back the
+      // See `resolveBlockTitle` — same verdict, tag-shaped label. An unresolved
+      // entry must not fall through to `resolveTitle`, which hands back the
       // BLOCK-shaped `[[id…]]`, on a surface that renders `#tag` chips.
       return store.isResolved(id) ? store.resolveTitle(id) : unresolvedTagLabel(id)
     },
@@ -249,11 +232,10 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
   )
 
   const clearCache = useCallback(() => {
-    // #2635 — do NOT clear the shared store (that would nuke every other
+    // Do NOT clear the shared store (that would nuke every other
     // consumer's cache). Clear only the backlink-local attempted set and latch
     // a forced re-resolve so the current content ids are re-fetched against the
-    // store — preserving #2628 (a renamed linked target re-resolves rather than
-    // staying stale) without a private TTL.
+    // store, so a renamed linked target re-resolves rather than staying stale.
     attemptedRef.current.clear()
     forceReresolveRef.current = true
     setLocalVersion((v) => v + 1)

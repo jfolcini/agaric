@@ -99,7 +99,7 @@ export function useHistoryKeyboardNav({
       }
 
       // `histRevertSelected` (Enter by default) — confirm revert (only when
-      // at least one row is selected). Routed through the matcher (#724).
+      // at least one row is selected). Routed through the matcher.
       if (matchesShortcutBinding(e, 'histRevertSelected') && hasSelection) {
         e.preventDefault()
         onConfirmRevert()

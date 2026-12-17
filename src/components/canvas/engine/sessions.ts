@@ -1,5 +1,5 @@
 /**
- * sessions — what a canvas gesture makes of the cards it began with (#7214), as pure functions:
+ * sessions — what a canvas gesture makes of the cards it began with, as pure functions:
  * a drag and a nudge move them, a handle resizes one, a marquee picks them, a modified click
  * toggles one, a connect drop joins two, a toolbar restyles them or a connector, and a delete
  * drops a connector.

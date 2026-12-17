@@ -1,5 +1,5 @@
 /**
- * AgentList — the MCP agents on this device (#5667): each one's mode, spaces
+ * AgentList — the MCP agents on this device: each one's mode, spaces
  * and last use, its two config snippets, and Revoke. Shown whether or not
  * agent access is on, since agents are set up before a client connects.
  */

@@ -1,7 +1,7 @@
 /**
  * `aria-setsize` / `aria-posinset` for a depth-annotated flat outline.
  *
- * Extracted from `BlockListRenderer`'s inline memo (#4550) so the host list
+ * Extracted from `BlockListRenderer`'s inline memo so the host list
  * and an embedded subtree compute these the SAME way. That matters more than
  * de-duplication: an embed's rows must be announced relative to the HOST
  * tree, and "relative to the host tree" is only meaningful if both sides run

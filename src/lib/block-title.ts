@@ -1,13 +1,12 @@
 /**
  * The resolve-store title — one owner, one shape.
  *
- * #4228 — the shared resolve store (`@/stores/resolve`) holds ONE
+ * The shared resolve store (`@/stores/resolve`) holds ONE
  * `{ title, deleted }` per `${spaceId}::${ulid}`, and `set` / `batchSet`
  * diff on the title's BYTES. So every writer that can reach the same id has
  * to compute the same string, or the last writer wins, `version` bumps, and
  * every version-subscribed consumer re-renders — for a value that did not
- * really change. Three successive reviews of #4239 each found one more
- * writer that had drifted, so the enumeration is pinned by a test
+ * really change. The enumeration of writers is pinned by a test
  * (`resolve-store-title-seed-parity.test.ts`, which reads this source tree
  * and fails on an unregistered writer).
  *
@@ -38,8 +37,7 @@
  * Seed writers — title comes from a FETCHED row, so the gate applies. They
  * are listed in `DECLARED_WRITERS`
  * (`resolve-store-title-seed-parity.test.ts`), which is checked against the
- * source tree. A second copy here read as pinned and was not, and drifted
- * twice (#4550, #5075) before it was deleted.
+ * source tree.
  *
  * Echo writers — the title is a value the caller just WROTE to the backend
  * (create / rename / delete), not a value it read back, so there is nothing
@@ -52,24 +50,15 @@
  * content, so it stays an untranslated literal to match what `preload` reads
  * back).
  *
- * ## The blank cells, and where the cache-miss signal lives now (#4238)
+ * ## The blank cells, and where the cache-miss signal lives
  *
- * Until #4238 one seed writer was an exception: `useBacklinkResolution`
- * wrote `[[<id>...]]` (or `#<id>...` for a tag) instead of "Untitled" for a
- * row the backend RETURNED with a `null`/empty title. That was not sloppiness
- * — the `[[id…]]` shape was a SIGNAL. `resolveBlockDisplay`
- * (`@/lib/query-result-utils.ts`) pattern-matches it as "nothing real is
- * cached", so normalising that one writer would have made a nameless row look
- * resolved. The title was doing two jobs — *what to show the user* and
- * *whether this row is resolved* — and the two disagree for exactly one
- * input: a row that resolved successfully and is genuinely blank. One string
- * cannot say both.
- *
- * So the second job moved off the string. `ResolveEntry` (`@/stores/resolve`)
- * now carries a `resolved` boolean alongside `deleted`, and the title is
- * PURELY presentational: every seed writer normalises unconditionally,
- * blank included, so all four writers that can reach a `content` id
- * (`searchBlockRefs`, `fetchAndCacheLinks`, `handleNavigate`, the
+ * The title is PURELY presentational. Whether a row is resolved is a separate
+ * `resolved` boolean on `ResolveEntry` (`@/stores/resolve`), alongside
+ * `deleted`, because one string cannot say both *what to show the user* and
+ * *whether this row is resolved*: the two disagree for a row that resolved
+ * successfully and is genuinely blank. Every seed writer normalises
+ * unconditionally, blank included, so all four writers that can reach a
+ * `content` id (`searchBlockRefs`, `fetchAndCacheLinks`, `handleNavigate`, the
  * `useBacklinkResolution` seed) produce byte-identical bytes for the same row.
  *
  * `resolved: false` is written by exactly one place — `fetchAndCacheLinks`'
@@ -77,7 +66,7 @@
  * (foreign-space or genuinely unknown). {@link unresolvedBlockLabel} /
  * {@link unresolvedTagLabel} are what a surface shows for such an id, and the
  * store's `resolveTitle` derives them from the FLAG rather than from whatever
- * string is sitting in `title` — so a stored title can never again be mistaken
+ * string is sitting in `title` — so a stored title can never be mistaken
  * for a resolution verdict.
  *
  * Why not reuse `deleted`? Because `deleted: true` is a legitimate state for a
@@ -90,16 +79,13 @@
 import { t as translate } from '@/lib/i18n'
 
 /**
- * The cap `renderBlockRef` used to enforce locally before #4228 (and the
- * length the two `.slice(0, 60)` seeders already agreed on independently).
- * Kept as the shared constant so the seed and any future consumer stay in
- * sync by construction instead of by two functions carrying the same
- * magic number.
+ * The stored title's cap, shared so the seed and every consumer stay in sync
+ * by construction.
  */
 const TITLE_MAX_LEN = 60
 
 /**
- * #4153/#4190 — shared "what does the user see for this title"
+ * Shared "what does the user see for this title"
  * normalisation: a `null` or whitespace-only value (untrimmed content can
  * still hold real text around the whitespace, e.g. `'  foo  '`, so this is
  * a TRIMMED-empty test, not `=== ''`) becomes the localized "Untitled"
@@ -113,13 +99,13 @@ export function untitledOr(title: string | null): string {
  * First line of `content`, Untitled-substituted if that first line is
  * blank or `content` is null. Content starting with `"\n"` — a real block
  * with real text on its second line — has an EMPTY first line, so this
- * (deliberately, per the #4228 issue and the `((` picker row it already
- * matches) resolves to "Untitled", not to the second line's text: a chip
- * shows one line, and there's no non-blank candidate on that line.
+ * (deliberately, matching the `((` picker row) resolves to "Untitled", not to the
+ * second line's text: a chip shows one line, and there's no non-blank candidate
+ * on that line.
  */
 export function blockFirstLineOr(content: string | null): string {
   // Split on \n and strip a trailing \r: CRLF content would otherwise leave
-  // the carriage return on the stored title, and since #4228 that title is
+  // the carriage return on the stored title, and that title is
   // PERSISTED and read by every consumer — including the aria-label a screen
   // reader announces — rather than feeding one picker label.
   return untitledOr(content?.split('\n')[0]?.replace(/\r$/, '') ?? null)
@@ -133,8 +119,7 @@ export function blockFirstLineOr(content: string | null): string {
  * surrogate is not valid Unicode, serialises to U+FFFD (`EF BF BD`), and
  * shows the user a literal replacement box at the end of the title.
  *
- * Before #4228 this only ever existed transiently, recomputed per render
- * inside `renderBlockRef`. Now the capped string is what gets STORED, so
+ * The capped string is what gets STORED, so
  * one bad cut is persisted and re-read by every consumer of the title —
  * the chip, its hover tooltip, the deleted `aria-label`, `BlockZoomBar`'s
  * breadcrumb, `resolveBlockDisplay`'s query-result row. Drop the orphan.
@@ -202,15 +187,13 @@ const UNRESOLVED_ID_CHARS = 8
  * absent from the resolve cache entirely, or present with `resolved: false`
  * (the `fetchAndCacheLinks` unreturned-target placeholder).
  *
- * #4238 — this is a DISPLAY label derived from the entry's `resolved` flag,
+ * This is a DISPLAY label derived from the entry's `resolved` flag,
  * not a value any seed writer stores as a row's title. That inversion is the
- * whole point: before #4238 the same string was persisted as the title of a
- * resolved-but-blank row, which is what made "is this resolved" unanswerable
- * without guessing at bytes. Six copies of the `slice(0, 8)` literal used to
- * be spelled out across the store, the two block-tree resolve hooks and the
- * backlink hook; they are this function now, so a change of shape reaches
- * every surface at once (and `resolveBlockDisplay`'s pattern, which must keep
- * matching it, is documented against this).
+ * whole point: persisted as a title, the same string would make "is this
+ * resolved" unanswerable without guessing at bytes. It is spelled out once,
+ * here, so a change of shape reaches every surface at once (and
+ * `resolveBlockDisplay`'s pattern, which must keep matching it, is documented
+ * against this).
  */
 export function unresolvedBlockLabel(id: string): string {
   return `[[${id.slice(0, UNRESOLVED_ID_CHARS)}...]]`
@@ -223,7 +206,7 @@ export function unresolvedTagLabel(id: string): string {
 
 /**
  * {@link unresolvedBlockLabel}'s BLOCK-REF-shaped sibling, for a `((ULID))`
- * target (#4551). `unresolvedBlockLabel` is `[[id…]]`-shaped — correct for a
+ * target. `unresolvedBlockLabel` is `[[id…]]`-shaped — correct for a
  * broken `[[ULID]]` PAGE link, wrong for a broken `((ULID))` BLOCK
  * reference, which `renderBlockRef` (`@/components/RichContentRenderer/
  * marks/blockRef`) shows via this shape instead so a broken chip says what

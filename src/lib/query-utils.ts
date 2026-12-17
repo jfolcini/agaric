@@ -103,7 +103,7 @@ export function parseQueryExpression(expr: string): {
           })
         } else {
           // Malformed shorthand (empty/non-\w key, or an operator with no
-          // value after it) — don't silently drop the token (#3795). Fall
+          // value after it) — don't silently drop the token. Fall
           // through to the same "unrecognised token" handling every other
           // prefix already gets below, so the raw text survives into
           // `params` instead of vanishing with no filter, no param, and no

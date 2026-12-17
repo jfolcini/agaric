@@ -10,7 +10,7 @@ export const block: Record<string, string> = {
   // Translators: Spoken names of the task states, read by the screen reader after a task changes
   // state (inserted as {{state}} in announce.taskState, "Task state: {{state}}"). The keywords
   // TODO, DOING, DONE and CANCELLED written in notes stay in English; these are their meanings.
-  // #4555 — task-state display labels for screen-reader announcements
+  // Task-state display labels for screen-reader announcements
   // (`announce.taskState` in common.ts). The stored/serialized state
   // TOKENS (`TodoState` in task-states.ts: 'TODO'/'DOING'/'DONE'/
   // 'CANCELLED') are never translated — only these display labels are.
@@ -22,7 +22,7 @@ export const block: Record<string, string> = {
   // Translators: Read aloud (the text-to-speech feature): words it speaks in place of things it
   // cannot read, mid-sentence, so lower case. "missing page/tag/block" = a link whose target no
   // longer exists; "embedded block" = a block shown inside another; "query" = a live result list.
-  // #5745 — what Read aloud says in place of what it cannot read (`spoken-text.ts`).
+  // What Read aloud says in place of what it cannot read (`spoken-text.ts`).
   'readAloud.missingPage': 'missing page',
   'readAloud.missingTag': 'missing tag',
   'readAloud.missingBlock': 'missing block',
@@ -35,7 +35,7 @@ export const block: Record<string, string> = {
   // Translators: Read aloud (text-to-speech): items in a block's right-click menu (whole block,
   // the selected blocks, the selected text), then toasts (brief pop-up messages): "Reading
   // aloud…" with a Stop button while speaking, and the messages when it cannot read.
-  // #5745 — Read aloud's controls and what it tells you (`read-aloud.ts`, `useReadAloud.ts`).
+  // Read aloud's controls and what it tells you (`read-aloud.ts`, `useReadAloud.ts`).
   'readAloud.read': 'Read aloud',
   'readAloud.readSelected': 'Read selected blocks aloud',
   'readAloud.readSelection': 'Read selection aloud',
@@ -61,7 +61,7 @@ export const block: Record<string, string> = {
   // Shift are keys), the delete button revealed by swiping a block left on phones, and the arrow
   // that hides or shows a block's child blocks (label and tooltip; keep "Ctrl+." as written).
   // "Block history" = the list of earlier versions of a block.
-  // B1 (#217): hover-revealed multi-select checkbox affordance.
+  // B1: hover-revealed multi-select checkbox affordance.
   'block.selectBlock': 'Select block',
   'block.selectTip': 'Select — Ctrl+Click to multi-select, Shift+Click for range',
   'block.delete': 'Delete block',
@@ -73,7 +73,7 @@ export const block: Record<string, string> = {
 
   // Translators: Not displayed: a key-name value that browsers read for screen readers. Keep it
   // exactly as is, in English.
-  // D4 (#217): aria-keyshortcuts token form of the `collapseExpand` catalog
+  // D4: aria-keyshortcuts token form of the `collapseExpand` catalog
   // binding (Ctrl + .) so assistive tech announces the shortcut — tooltips
   // never fire on touch and the visible "(Ctrl+.)" tip is sighted-only. The
   // key token is the UI-Events `key` value ("."), matching `toAriaKeyshortcuts`
@@ -83,11 +83,11 @@ export const block: Record<string, string> = {
   // Translators: Phones: swiping a block right moves it one level deeper (indent), a short swipe
   // left moves it one level out (outdent). "Block indented/outdented" are screen-reader
   // announcements; "Indent"/"Outdent" are short labels shown behind the block during the swipe.
-  // #927 f4: swipe-to-indent / swipe-to-outdent gestures on touch. Surfaced as
+  // Swipe-to-indent / swipe-to-outdent gestures on touch. Surfaced as
   // aria descriptions so assistive tech announces the available gestures.
   'block.swipe.indented': 'Block indented',
   'block.swipe.outdented': 'Block outdented',
-  // #1748/#1732: labels for the non-destructive structural-swipe backdrops, so
+  // Labels for the non-destructive structural-swipe backdrops, so
   // the indent (right) and outdent (short-left) gestures get a cue that matches
   // their action instead of the destructive delete backdrop (or no cue at all).
   'block.swipe.indentHint': 'Indent',
@@ -270,7 +270,7 @@ export const block: Record<string, string> = {
   // whose changes do not reach other devices; {{spaces}} = space names separated by commas,
   // {{count}} = how many. In the hint, the quoted “…” section title, "Settings › Sync &
   // devices" and "Help" name other parts of the app: keep them matching those labels.
-  // #6523 — a space whose changes are held back from other devices.
+  // A space whose changes are held back from other devices.
   'status.exportRefusedMessage_one':
     'Changes in the space {{spaces}} are not reaching your other devices: its sync data and its database disagree about a deleted block.',
   'status.exportRefusedMessage_other':
@@ -304,7 +304,7 @@ export const block: Record<string, string> = {
   'blockTree.updateFailedMessage': '{{failCount}} of {{totalCount}} failed to update',
   'blockTree.setStateMessage': 'Set {{successCount}} block(s) to {{state}}',
   'blockTree.deleteFailedMessage': '{{failCount}} of {{totalCount}} failed to delete',
-  // The toast carries its own Undo action (#6547); Ctrl+Z does not reach it in the journal.
+  // The toast carries its own Undo action; Ctrl+Z does not reach it in the journal.
   'blockTree.deletedMessageUndo_one': 'Deleted {{count}} block',
   'blockTree.deletedMessageUndo_other': 'Deleted {{count}} blocks',
 
@@ -387,13 +387,13 @@ export const block: Record<string, string> = {
 
   // Translators: Notice at the top of a very large page; {{shown}} = blocks shown, {{total}} = all
   // blocks of the page.
-  // #1258 — page-subtree truncation notice. The backend caps a page at
+  // Page-subtree truncation notice. The backend caps a page at
   // PAGE_SUBTREE_MAX_BLOCKS; before this, the excess was dropped silently.
   'blockTree.truncatedNotice':
     'Showing the first {{shown}} blocks of {{total}} — this page is very large. Some blocks are not displayed; consider splitting it into smaller pages.',
 
   // Translators: Button at the end of a long page that shows the next blocks; {{count}} = blocks.
-  // #2467 — mount-envelope boundary row (BlockListRenderer). Rows beyond the
+  // Mount-envelope boundary row (BlockListRenderer). Rows beyond the
   // FE mount cap (`useBlockMountLimit`) are not mounted at all; this button
   // reveals (mounts) the next batch. Distinct from `blockTree.truncatedNotice`,
   // which reports the BACKEND's `load_page_subtree` cap — this one reports
@@ -403,7 +403,7 @@ export const block: Record<string, string> = {
 
   // Translators: Screen-reader announcement while dragging a block; {{depth}} = the indent level
   // it would drop at (a number), {{count}} = blocks moved (the block with its children).
-  // #1727 — SR-only drag announcement for the DnD overlay (BlockDndOverlay).
+  // SR-only drag announcement for the DnD overlay (BlockDndOverlay).
   // `movingSubtree` is pluralised on `count` (blocks being dragged); `moving`
   // covers the single-block case.
   'blockTree.dnd.moving': 'Moving to depth {{depth}}',

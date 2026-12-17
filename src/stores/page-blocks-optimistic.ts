@@ -1,9 +1,9 @@
 /**
  * `PageBlockState.optimisticWrite`: the one path for a write that shows a
  * block's new state before its command answers. Rules it carries, each broken
- * by a hand-written writer before: the per-block queue (#774, #2922), the
- * snapshot read inside the queued run, the hold on loads (#6972), and the
- * rollback that spares a newer write (#824, #2922).
+ * by a hand-written writer before: the per-block queue, the
+ * snapshot read inside the queued run, the hold on loads, and the
+ * rollback that spares a newer write.
  */
 
 import type { StoreApi } from 'zustand'

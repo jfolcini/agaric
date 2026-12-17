@@ -1,6 +1,6 @@
 /**
  * Block mode's formatting toolbar (`FormattingToolbar`) for page mode's
- * document (#5691), in the view's toolbar slot (`useViewToolbar`) where block
+ * document, in the view's toolbar slot (`useViewToolbar`) where block
  * mode's shows, while the document is edited (`PageModeEditor`). Its editor
  * commands (the marks, links, refs, tags, the table, a line break, undo) act on page mode's
  * editor as they act on the roving one. Its block commands go through the

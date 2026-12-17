@@ -10,7 +10,7 @@
  * from `seed.ts` directly) reads/writes the exact same in-memory maps/arrays.
  * There is no per-domain duplication of shared mutable state.
  *
- * Split out of the former monolithic `handlers.ts` (#2931) verbatim — no
+ * Split out of the former monolithic `handlers.ts` verbatim — no
  * behavior changed, only relocated. See `handlers.ts` for the barrel that
  * recombines the per-domain handler maps into the single `HANDLERS_TYPED`
  * command surface.
@@ -68,17 +68,17 @@ export function appErrorRejection(err: AppError): Error & AppError {
   return Object.assign(new Error(err.message), err)
 }
 
-/** Shorthand for a mock `not_found` rejection — mirrors `AppError::NotFound` (#2463 kind-parity rule). */
+/** Shorthand for a mock `not_found` rejection — mirrors `AppError::NotFound`. */
 export function notFoundRejection(message: string): Error & AppError {
   return appErrorRejection({ kind: 'not_found', message })
 }
 
-/** Shorthand for a mock uncoded `validation` rejection — mirrors `AppError::validation(...)` (#2463 kind-parity rule). */
+/** Shorthand for a mock uncoded `validation` rejection — mirrors `AppError::validation(...)`. */
 export function validationRejection(message: string): Error & AppError {
   return appErrorRejection({ kind: 'validation', message })
 }
 
-/** #6529 — the refusal of a command the mock does not model: it answers on the
+/** The refusal of a command the mock does not model: it answers on the
  *  real backend only, and `npm run dev` says so rather than approximating it. */
 export function needsRealBackend(command: string): Error & AppError {
   return validationRejection(
@@ -89,7 +89,7 @@ export function needsRealBackend(command: string): Error & AppError {
 /**
  * The space id a command's `scope: SpaceScope` arg names. The backend fails
  * to deserialize anything but `{ kind: 'active', space_id }`, an omitted scope
- * included (#5415), so the mock refuses the same calls.
+ * included, so the mock refuses the same calls.
  */
 export function readActiveSpaceScope(cmd: string, args: Record<string, unknown>): string {
   const scope = args['scope'] as { kind?: string; space_id?: string } | undefined
@@ -117,7 +117,7 @@ export function findLivePageByTitle(content: string | null, spaceId: string | nu
  *
  * Two rules the backend applies and a plain `siblings.length` does not.
  * Positions are DENSE and 1-BASED (`insertAtSlotAndRenumber`), and a
- * SOFT-DELETED sibling keeps its slot (#4669, #419), so tombstones count.
+ * SOFT-DELETED sibling keeps its slot, so tombstones count.
  *
  * At the ROOT the group is also per SPACE ({@link spaceRootGroup}), not the
  * whole `parent_id = NULL` set. That is why a new space comes out at 1 and the
@@ -136,7 +136,7 @@ export function nextDenseRank(parentId: string | null, spaceId: string | null): 
   return siblings + 1
 }
 
-/** Mock twin of `reserved_tag_page_title` (`src-tauri/src/commands/spaces.rs`, #6755). */
+/** Mock twin of `reserved_tag_page_title` (`src-tauri/src/commands/spaces.rs`). */
 export function reservedTagPageTitle(title: string): Error {
   return appErrorRejection({
     kind: 'validation',
@@ -148,12 +148,12 @@ export function reservedTagPageTitle(title: string): Error {
 /**
  * Mirror of `create_page_in_space_inner`: a page in `spaceId` titled
  * `content`, its `space` stamped in the same step. An existing title under
- * `nameKey` resolves to that page (#4723, #6278); another page's alias is
+ * `nameKey` resolves to that page; another page's alias is
  * refused. A date title names a journal day, so the page is born
- * with the space's journal template ({@link copyJournalTemplateBlocks},
- * #5395), as the backend does for the journal view, Quick Capture and the MCP
+ * with the space's journal template ({@link copyJournalTemplateBlocks}),
+ * as the backend does for the journal view, Quick Capture and the MCP
  * `journal_for_date` tool alike. A new page under `Tag/` is refused unless its
- * tag makes it (`byTag`, #6755). Returns the page id.
+ * tag makes it (`byTag`). Returns the page id.
  */
 export function createPageInSpace(
   parentId: string | null,
@@ -191,7 +191,7 @@ export function createPageInSpace(
     block_type: 'page',
     position,
   })
-  // #5057 — the backend sets the page's space through `set_property` inside
+  // The backend sets the page's space through `set_property` inside
   // the SAME transaction, so its op log carries two ops, not one. The mock
   // appended only the `create_block` until a conformance fixture compared
   // the two digests.
@@ -215,8 +215,8 @@ export function assertValidDateFormat(s: string): void {
 }
 
 /**
- * A `value_date` under `key`: a datetime key's is its canonical UTC value
- * (#6758), any other declared key's a calendar day, and an undeclared key's
+ * A `value_date` under `key`: a datetime key's is its canonical UTC value,
+ * any other declared key's a calendar day, and an undeclared key's
  * either.
  */
 export function assertValidDateValue(spaceId: string | null, key: string, s: string): void {
@@ -241,7 +241,7 @@ function isJournalDayTitle(title: string): boolean {
 }
 
 /**
- * #5395 — mirror of `apply_journal_template_in_tx`: the live page of `spaceId`
+ * Mirror of `apply_journal_template_in_tx`: the live page of `spaceId`
  * flagged `journal-template = true` with the smallest id is the template, and
  * its content blocks are copied under the day page `dayPageId`, nesting
  * included, each with its variables expanded against `date`. DELIBERATE
@@ -478,14 +478,14 @@ function quoteLiteral(text: string): string {
   return text.length === 0 ? '' : `'${text.replaceAll("'", "''")}'`
 }
 
-/** Shorthand for a mock `invalid_operation` rejection — mirrors `AppError::InvalidOperation(...)` (#2463 kind-parity rule). */
+/** Shorthand for a mock `invalid_operation` rejection — mirrors `AppError::InvalidOperation(...)`. */
 export function invalidOperationRejection(message: string): Error & AppError {
   return appErrorRejection({ kind: 'invalid_operation', message })
 }
 
 /**
  * The definition of `key` in `spaceId` as the backend's `property_declaration`
- * reads it: the built-in (#5841), marked `builtin`, else the space's row. With
+ * reads it: the built-in, marked `builtin`, else the space's row. With
  * no space, only a built-in.
  */
 export function propertyDefinition(
@@ -507,13 +507,13 @@ export function propertyDefinition(
 }
 
 /**
- * #3091 — mirror the backend's reserved-key value VALIDATION (NOT
+ * Mirror the backend's reserved-key value VALIDATION (NOT
  * normalization: `validate_property_value` in `agaric-engine/block_ops.rs` and
  * `validate_set_property` in `agaric-store/op.rs` only validate — they never
  * rewrite casing or reformat dates, so the mock must not either). Throws a
  * `validation` rejection when:
- *   1. a `todo_state` or `priority` value is outside its built-in options
- *      (#5841), matched CASE-SENSITIVELY — a lowercase `done` is REJECTED,
+ *   1. a `todo_state` or `priority` value is outside its built-in options,
+ * matched CASE-SENSITIVELY — a lowercase `done` is REJECTED,
  *      never silently upper-cased;
  *   2. a reserved DATE key (`due_date` / `scheduled_date`), `todo_state` or
  *      `priority` carries an empty/whitespace-only value
@@ -546,13 +546,13 @@ export function assertValidReservedPropertyValue(
 }
 
 /**
- * #2656 — mirror the real backend's `set_property` value validation
+ * Mirror the real backend's `set_property` value validation
  * (`op.rs::validate_property_value` + the select-membership check in
  * `block_ops.rs`). Throws a `validation` rejection when:
  *   1. `value_text` is `Some` but trims to empty — text/select properties can
  *      never be created "empty" (`op.rs` → `set_property.value_text.empty`);
  *   2. a select-typed key carries a `value_text` outside its seeded options;
- *   3. #3647 — `repeat` carries a rule the recurrence grammar does not accept.
+ *   3. `repeat` carries a rule the recurrence grammar does not accept.
  * Keeps the mock honest so the empty-`value_text` picker/slash bug fails in
  * tests instead of passing silently.
  */
@@ -565,7 +565,7 @@ export function assertValidSetPropertyValue(
     throw validationRejection('set_property.value_text.empty')
   }
   if (valueText === null) return
-  // #3647 — mirrors `set_property_inner`'s entry-point gate. The rejection
+  // Mirrors `set_property_inner`'s entry-point gate. The rejection
   // carries the `InvalidRepeatRule` code because the frontend branches on it
   // (`invalidRepeatRuleMessage`) to show the rule help instead of a generic
   // toast; an uncoded rejection here would let that branch rot untested.
@@ -595,11 +595,11 @@ export function assertValidSetPropertyValue(
 }
 
 /**
- * #6741 — `validate_list_items` (`op.rs`), then `validate_list_value`
+ * `validate_list_items` (`op.rs`), then `validate_list_value`
  * (`block_ops.rs`): a list has an item, none of them blank; a definition that
  * holds a list takes one, and so does an undeclared key the app does not keep
  * for itself; and each item is held to the definition's type as a single
- * value is. A tag's `tag_properties` (#6755) takes a list of keys a user can
+ * value is. A tag's `tag_properties` takes a list of keys a user can
  * set: neither a built-in nor one the app keeps for itself.
  */
 export function assertValidListValue(
@@ -641,7 +641,7 @@ export function assertValidListValue(
   }
 }
 
-/** `validate_tag_properties` (`block_ops.rs`, #6755): each item a key a user can set. */
+/** `validate_tag_properties` (`block_ops.rs`): each item a key a user can set. */
 function assertTagPropertiesList(list: readonly unknown[]): void {
   for (const item of list) {
     const fits =
@@ -714,10 +714,10 @@ export function refInclusiveTags(blockId: string): Set<string> {
 const TAG_REF_RE = /#\[([0-9A-Z]{26})\]/g
 
 /**
- * `validate_content_refs_in_space` (#6054): refuse a write of `content` into a
+ * `validate_content_refs_in_space`: refuse a write of `content` into a
  * block of `sourceSpace` that names a live block of another space by a
  * `[[…]]`, `((…))` or `#[…]` token, unless a live block on the page of
- * `onPageOf` already holds that token (#5272). A source or a target in no
+ * `onPageOf` already holds that token. A source or a target in no
  * space is tolerated.
  */
 export function rejectCrossSpaceTokens(
@@ -751,7 +751,7 @@ function pageHoldsToken(member: string, token: string): boolean {
 
 export type Handler = (args: unknown) => unknown
 
-// #1775 — distinct soft-delete cohort markers. The backend keys restore on a
+// Distinct soft-delete cohort markers. The backend keys restore on a
 // delete op's `created_at` (epoch-ms); two ops in the same ms can collide on
 // the raw clock value, but total ordering (and thus cohort identity) is
 // established by the composite `(created_at, seq)` key. We mirror that here by
@@ -763,7 +763,7 @@ export type Handler = (args: unknown) => unknown
 // callers — only that distinct cohorts get distinct markers, which the cohort
 // restore walk depends on to leave an independently-deleted descendant deleted.
 //
-// #3331 — the minting function and the two cohort walks it feeds now live in
+// The minting function and the two cohort walks it feeds now live in
 // the state-free leaf module `@/lib/tauri-mock/cohort`, because `revert.ts`
 // needs them too and this module imports `revert.ts` (importing back would
 // close a cycle). Re-exported here so the domain handler modules keep their
@@ -794,7 +794,7 @@ export const returnUndefined: Handler = () => undefined
 // `plugin:clipboard-manager|write_text` / `read_text` IPCs — NOT navigator.
 // Persisting the text here (instead of a `write_text` no-op + unhandled
 // `read_text`) lets e2e drive the genuine copy→paste pipeline through the
-// production clipboard lib. (#976 finding 1 testability.)
+// production clipboard lib.
 let mockClipboardText = ''
 export const clipboardWriteText: Handler = (args) => {
   mockClipboardText = ((args as Record<string, unknown>)['text'] as string | undefined) ?? ''
@@ -803,7 +803,7 @@ export const clipboardWriteText: Handler = (args) => {
 export const clipboardReadText: Handler = () => mockClipboardText
 // Not annotated `: Handler` — the precise inferred return type (a full page
 // envelope) must flow through so the `satisfies TypedHandlers` contract on
-// HANDLERS can verify it for page-returning commands (#2241). It remains
+// HANDLERS can verify it for page-returning commands. It remains
 // assignable to `Handler` where used for other commands.
 export const returnEmptyPage = () => ({
   items: [],
@@ -812,7 +812,7 @@ export const returnEmptyPage = () => ({
   total_count: null,
 })
 
-// #3332 — the `[[ULID]]` scan and the edge derivation it feeds now live in the
+// The `[[ULID]]` scan and the edge derivation it feeds now live in the
 // state-free leaf module `@/lib/tauri-mock/link-scan`, so the conformance
 // snapshot builder can assert on the SAME derivation the handlers run instead
 // of re-declaring the regex. Re-exported here so the domain handler modules
@@ -883,7 +883,7 @@ export function inSpaceScope(b: Record<string, unknown>, spaceId: string): boole
  * both call sites, so a tombstoned source can never reach the `hasOutbound`
  * term anyway. It has to be
  * applied here rather than in `deriveLinkEdges`, which mirrors the `block_links`
- * TABLE — and the table keeps a tombstoned source's row (#4848).
+ * TABLE — and the table keeps a tombstoned source's row.
  */
 export function pageLinkStats(
   pageId: string,
@@ -925,7 +925,7 @@ export interface PageMetaRow {
   flags: { hasTags: boolean; hasTodo: boolean; hasScheduled: boolean; hasDue: boolean }
 }
 
-/** A {@link PageMetaRow} plus the two keys only the Pages sorts read (#5371). */
+/** A {@link PageMetaRow} plus the two keys only the Pages sorts read. */
 export interface PageSortRow extends PageMetaRow {
   /** `pages_cache.title_sort_key` — see {@link titleSortKey}. */
   titleSortKey: string
@@ -975,14 +975,11 @@ const MAX_INHERITED_ANCESTOR_DISTANCE = 101
  *
  * The relation implemented here is `rebuild_all`'s — the backend's own
  * ground-truth definition of what the cache should contain. The backend used
- * to be INTERNALLY inconsistent about one case, so this mock had to pick a
- * side: for a block holding a tag both directly and by inheritance,
- * `rebuild_all` kept the inherited row while the incremental maintainers
- * excluded it. #3876 settled that on the KEEP semantics implemented here and
- * converged `recompute_subtree_inheritance` (move/restore) onto it; #3923 did
- * the same for `remove_inherited_tag` (RemoveTag). So a fixture exercising
- * "direct + inherited, then move/remove" now agrees on both stacks, and a
- * divergence there is a real bug rather than a known backend disagreement.
+ * to be consistent about one case: a block holding a tag both directly and by
+ * inheritance keeps the inherited row, in `rebuild_all`,
+ * `recompute_subtree_inheritance` (move/restore) and `remove_inherited_tag`
+ * (RemoveTag) alike, as here. So a fixture exercising "direct + inherited, then
+ * move/remove" agrees on both stacks, and a divergence there is a real bug.
  *
  *   `(B, T)` is inherited iff some STRICT ancestor `A` of `B` holds `T`
  *   directly in `block_tags`, where `A`, `B` and every block between them is
@@ -1019,10 +1016,9 @@ export function inheritedTagIds(blockId: string): string[] {
     // mirrored: reproducing it would mean walking a cycle 101 times to stay
     // bug-compatible with a bound that exists purely to stop the recursion.
     //
-    // Recorded because this guard has already eaten one falsification attempt
-    // during the #3871 work: a cycle was introduced to try to make the derived
-    // walk disagree with the cache, the guard swallowed it, the walk returned
-    // `[]`, and the test PASSED — reading as protection when it was silence. A
+    // This guard can eat a falsification attempt: a cycle introduced to make the
+    // derived walk disagree with the cache is swallowed, the walk returns `[]`,
+    // and the test PASSES — reading as protection when it is silence. A
     // conformance fixture cannot restore the check either: the fixture seed
     // inserts through the engine, which will not accept a cycle.
     if (seen.has(cursor)) break
@@ -1036,7 +1032,7 @@ export function inheritedTagIds(blockId: string): string[] {
   }
 
   // `ORDER BY tag_id` + the shared `BLOCK_TAG_CAP` truncation, exactly as
-  // `list_tags_for_block` (#3873) — the backend applies the identical
+  // `list_tags_for_block` — the backend applies the identical
   // `ORDER BY tag_id LIMIT 1001` + `truncate(1000)` to both readers, so both
   // mock readers apply it too.
   return [...out].toSorted().slice(0, BLOCK_TAG_CAP)
@@ -1084,7 +1080,7 @@ type MetaRowMatcher = (r: PageMetaRow, f: Record<string, unknown>) => boolean
  * `in_or_null(column, values, is_null, exclude)`
  * (src-tauri/agaric-store/src/filters/primitive.rs). INCLUDE: row matches if its
  * value is in `values` OR (is_null AND value IS NULL). EXCLUDE: the shape
- * depends on `is_null` (#2019). `is_null == false` KEEPS NULL rows ("not in the
+ * depends on `is_null`. `is_null == false` KEEPS NULL rows ("not in the
  * excluded set"), OR-joined: `col IS NULL OR col NOT IN (values)`.
  * `is_null == true` means "exclude the listed values AND the NULL bucket",
  * AND-joined: `col IS NOT NULL AND col NOT IN (values)`. OR-joining both parts
@@ -1127,7 +1123,7 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
   LinksTo: (r, f) => linksTo({ id: r.id, content: r.content }, f['target'] as string),
   Priority: (r, f) => inOrNullMatches(r.priority, f),
   PathGlob: (r, f) => {
-    // SQLite-`GLOB` dialect parity (#1910): brace expansion, `[class]`
+    // SQLite-`GLOB` dialect parity: brace expansion, `[class]`
     // ranges, validation and ASCII-only folding — see `pageGlobFilterMatches`.
     // On the title of the row's page (`page_id IN (SELECT … pages_cache)`), which
     // for a page row is its own. A page absent from the cache is in no set.
@@ -1381,7 +1377,7 @@ export function assertQueryFilterLeaves(expr: Record<string, unknown>): void {
 /**
  * Map a wire `PropertyValue` (`{ type, value }`) to the `block_properties`
  * column it compares against plus its comparand, mirroring the backend's
- * `property_value_column` 4-way mapping (D26 / #1280):
+ * `property_value_column` 4-way mapping:
  *   - `Text` → `value_text`, `Ref` → `value_ref` (string comparands),
  *   - `Num`  → `value_num` (numeric), `Date` → `value_date` (ISO string).
  */
@@ -1410,7 +1406,7 @@ export function propertyValueColumn(
 }
 
 /**
- * #6758 — a day-only operand against a datetime value is the device's local
+ * A day-only operand against a datetime value is the device's local
  * day, `[start, nextStart)` in UTC: the bounds, or null for any other pair.
  */
 function localDayBounds(held: string | number, wanted: string | number): [string, string] | null {
@@ -1423,8 +1419,8 @@ function localDayBounds(held: string | number, wanted: string | number): [string
 }
 
 /**
- * `held <op> wanted` by the backend's per-row day rule (`LocalDay::test`,
- * #6906): a datetime against a day-only operand compares with the local day's
+ * `held <op> wanted` by the backend's per-row day rule (`LocalDay::test`): a
+ * datetime against a day-only operand compares with the local day's
  * bounds. `op` is `eq`/`neq`/`lt`/`lte`/`gt`/`gte` in any case; null for any
  * other pair, which compares as it is.
  */
@@ -1498,7 +1494,7 @@ export function compareProperty(op: string, a: string | number, b: string | numb
 export type StoredProp = Record<string, unknown> | null
 
 /**
- * The items of `prop`'s list (#6741) a comparand compares: the number items
+ * The items of `prop`'s list a comparand compares: the number items
  * for a `Num` comparand (`numeric`), else the string items (`Text`, `Ref`,
  * `Date`), as the scalar path compares only its own column. Empty for no list.
  */
@@ -1596,9 +1592,9 @@ export function columnBackedValue(
  * (`property_value_column`). The wire shape is the nested
  * `predicate: PropertyPredicate` (invalid op/value combos are
  * unrepresentable): `Exists` / `NotExists`, `Eq` / `Ne`, the `Lt`/`Gt`/`Lte`/
- * `Gte` ordered compares (#1280), and `Contains`/`StartsWith` LIKE matches
- * (#1913). A column-backed key reads its column instead, as text whatever the
- * operand's type (`compile_column_property`, #6051).
+ * `Gte` ordered compares, and `Contains`/`StartsWith` LIKE matches.
+ * A column-backed key reads its column instead, as text whatever the
+ * operand's type (`compile_column_property`).
  */
 export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): boolean {
   const key = f['key'] as string
@@ -1765,7 +1761,7 @@ export function sortDiscriminator(sort: string): number {
  * string key rides in `deleted_at`, the i64 key in `seq`.
  *
  * Goes through `utf8ToBase64Url` (`@/lib/base64url`) rather than a bare
- * `btoa` (#3863, #3888): under `alphabetical` the `deleted_at` slot carries a title key,
+ * `btoa`: under `alphabetical` the `deleted_at` slot carries a title key,
  * user text. The backend's `Cursor::encode` is
  * `URL_SAFE_NO_PAD.encode(json.as_bytes())`, the UTF-8 bytes of the JSON;
  * `btoa` maps each code unit to a byte, so it throws on `—` (U+2014) and emits
@@ -1820,16 +1816,10 @@ let lastEditedIndex: {
  * op-log activity. Read through {@link blockLastEditedAt}, which adds the
  * engine's creation-time floor.
  *
- * It used to compete with
- * `pageLastModifiedAt`, which layered a mock-only `pageLastModified` seeded
- * stamp on top: `run_advanced_query`'s sort getter was moved off that
- * fallback in #3863 and its `LastEdited` filter in #3888, leaving
- * `list_pages_with_metadata`'s `RecentlyModified` sort (#3884) and
- * `LastEdited` filter (#3898) as the last two consumers — one root cause, two
- * symptoms. Both are closed by seeding REAL `op_log` rows instead
- * (`stampPageLastEdited`, `seed.ts`) and deleting the fallback and its map
- * outright, so there is no longer any code path by which a page's
- * last-edited value can come from anywhere but this scan and the ULID floor.
+ * Fixtures that need a page's last-edited value seed REAL `op_log` rows
+ * (`stampPageLastEdited`, `seed.ts`), so there is no code path by which a
+ * page's last-edited value can come from anywhere but this scan and the ULID
+ * floor.
  */
 function rawOpLogLastEditedAt(blockId: string): string | null {
   const first = opLog[0]
@@ -1859,7 +1849,7 @@ function rawOpLogLastEditedAt(blockId: string): string | null {
 }
 
 /**
- * #5371 — page id → the newest op on any block now on that page, the page's
+ * Page id → the newest op on any block now on that page, the page's
  * own included: the op half of the engine's `pages_cache.last_edited_ms`,
  * whose creation-time floor {@link blockLastEditedAt} adds. The engine only
  * ever raises that column, so a block that moved away or was purged keeps the
@@ -1884,7 +1874,7 @@ const ULID_TIME_PREFIX = /^[0-7][0-9A-HJKMNP-TV-Z]{9}/
 /**
  * The engine's `last_edited_ms_sql` (`agaric-store/src/filters/primitive.rs`):
  * the newest op, else the creation time in the block's ULID, because
- * compaction deletes ops older than 90 days (#5286). `null` for a non-ULID
+ * compaction deletes ops older than 90 days. `null` for a non-ULID
  * id with no op. A ULID time of 0 is also `null`: the engine's epoch `0` is
  * this mock's `null` (see `cursorValueFor`).
  */
@@ -1932,7 +1922,7 @@ export function sortOpLogNewestFirst<T extends { created_at: string; seq: number
  * Assemble one `PageMetaRow` from a block + its (already-filtered) descendants.
  *
  * Despite the name, `b` need not be a `block_type: 'page'` row: `run_advanced_query`
- * (#3821) calls this for every live block so its `FilterExpr` interpreter can
+ * calls this for every live block so its `FilterExpr` interpreter can
  * evaluate primitives (incl. `BlockType`) against the row.
  * `blockType` therefore always mirrors the source block's real `block_type` —
  * hardcoding `'page'` here made the `BlockType` filter a no-op (every row
@@ -1964,7 +1954,7 @@ export function buildPageMetaRow(
     // id with no op; `lastEditedMatches` / `compareMetaRows` apply the
     // engine's epoch-sentinel rule to that null themselves. The seeded
     // fixtures get comparable ISO timestamps by carrying real op-log rows
-    // (`stampPageLastEdited`, `seed.ts`), not by a fallback (#3884/#3898).
+    // (`stampPageLastEdited`, `seed.ts`), not by a fallback.
     lastModifiedAt: blockLastEditedAt(pageId),
     inboundLinkCount: inbound,
     childBlockCount: descendants.length,
@@ -2023,14 +2013,14 @@ export function comparePositionThenId(
 }
 
 /**
- * #400 — assign dense 1-based `position` to every child of `parentId`, in
+ * Assign dense 1-based `position` to every child of `parentId`, in
  * their current sort order, so the mock mirrors the backend's dense-rank
  * semantics (`position ASC, id ASC`, no gaps, no collisions).
  *
- * #4669: a soft-deleted child is INCLUDED and keeps its slot, because that is
+ * A soft-deleted child is INCLUDED and keeps its slot, because that is
  * what `reproject_dense_positions` does — its own test says so: "assigns dense
  * 1-based ranks for the whole ordered sibling group ... including a
- * soft-deleted tombstone that keeps its slot" (#419). Filtering tombstones out
+ * soft-deleted tombstone that keeps its slot". Filtering tombstones out
  * here did not merely drift from the backend, it produced DUPLICATE positions:
  * create → delete → create left the tombstone at 1 (never renumbered) and gave
  * the new block 1 as well. Found by the differential-fuzz lane, which is the
@@ -2046,13 +2036,13 @@ export function renumberSiblings(parentId: string | null): void {
 }
 
 /**
- * #400 — place `blockId` at the 0-based `slot` among `parentId`'s OTHER
+ * Place `blockId` at the 0-based `slot` among `parentId`'s OTHER
  * children, then renumber the whole group to dense 1-based positions. `slot`
  * is clamped to `[0, otherCount]`; a value >= otherCount (e.g.
  * `Number.MAX_SAFE_INTEGER` for "append") lands the block last.
  *
- * #4669: "other children" includes SOFT-DELETED ones, because the backend
- * ranks the whole sibling group and a tombstone keeps its slot (#419). Counting
+ * "other children" includes SOFT-DELETED ones, because the backend
+ * ranks the whole sibling group and a tombstone keeps its slot. Counting
  * only live siblings made the slot mean something different on each side:
  * create at index 0 → delete → create at index 1 put the new block at position
  * 1 in the mock (slot 1 clamped to 0, the tombstone being invisible) and at
@@ -2073,7 +2063,7 @@ export function insertAtSlotAndRenumber(
   others.sort(comparePositionThenId)
   // `slot` is a LIVE-sibling slot, and resolving it is a SEPARATE question from
   // how the group is then densified. The backend's `LoroEngine::live_tree_slot`
-  // (#400) walks the whole ordered group — tombstones included — and stops at
+  // walks the whole ordered group — tombstones included — and stops at
   // the tree index where this block becomes the `slot`-th LIVE child; only the
   // densification below ranks tombstones. Resolving the slot against the
   // tombstone-inclusive list instead places the block one slot early for every
@@ -2099,11 +2089,11 @@ export function insertAtSlotAndRenumber(
 }
 
 /**
- * #5155 — the slot a bare append under `parentId` resolves to: the parent's
+ * The slot a bare append under `parentId` resolves to: the parent's
  * live-child count, not counting the row being placed. The backend records it
  * in the create op, which lands the block before a trailing tombstone
- * (`live_tree_slot`) and gives the undo of a move written before #6046 its slot
- * to restore. A top-level append keeps the end-of-group sentinel, because the
+ * (`live_tree_slot`) and gives the undo of a move its slot to restore. A top-level
+ * append keeps the end-of-group sentinel, because the
  * backend leaves its `index` unset.
  */
 export function appendSlot(parentId: string | null, blockId: string): number {
@@ -2118,9 +2108,9 @@ export function appendSlot(parentId: string | null, blockId: string): number {
 }
 
 /**
- * #957 — after a cross-parent move, the moved block's `page_id` is recomputed
+ * After a cross-parent move, the moved block's `page_id` is recomputed
  * from its new parent (the page root, or `null` when orphaned). The Rust
- * backend (#664) ALSO refreshes every transitive descendant's `page_id` so the
+ * backend ALSO refreshes every transitive descendant's `page_id` so the
  * whole subtree carries the new page root. Mirror that here: walk descendants
  * via `parent_id` chains over the `blocks` map and set each one's `page_id` to
  * the moved block's (already-updated) `page_id`. Without this, a moved subtree's
@@ -2184,7 +2174,7 @@ export function fbqTagFilterMatches(
   return mode === 'and' ? allIds.every((tid) => tags.has(tid)) : allIds.some((tid) => tags.has(tid))
 }
 
-// ─── Compile-time contract linkage to the generated bindings (#2241) ─────────
+// ─── Compile-time contract linkage to the generated bindings ─────────
 //
 // `commands` in `bindings.ts` is the auto-generated tauri-specta surface: each
 // key is a camelCase wrapper whose body calls `__TAURI_INVOKE("snake_name", …)`
@@ -2264,9 +2254,9 @@ export type TypedHandlers = {
   ) => ReturnContract<CommandData<K>> | Promise<ReturnContract<CommandData<K>>>
 }
 
-// ─── #2468 — ref-addressed undo core (`undo_op` / `undo_ops`) ────────────────
+// ─── Ref-addressed undo core (`undo_op` / `undo_ops`) ────────────────────────
 //
-// The FE undo store now addresses undo targets by the exact `OpRef` each
+// The FE undo store addresses undo targets by the exact `OpRef` each
 // mutating command returned (`WithOps.op_refs`) instead of a positional depth.
 // These helpers resolve + validate a ref against the in-memory `opLog`
 // (mirroring `undo_op_inner`'s reject rules) and delegate the actual state
@@ -2277,12 +2267,12 @@ export const MOCK_LOCAL_DEVICE = 'mock-device'
 
 /**
  * Did `(block_id, key)` hold a value immediately BEFORE this op? A `prior` the
- * op recorded answers, as it does for `reverse_set_property` (#6014), and a
+ * op recorded answers, as it does for `reverse_set_property`, and a
  * `from_value` says yes. Otherwise mirror `find_prior_property`: scan the op log backwards for
  * the nearest earlier `set_property` / `delete_property` on the same pair — a
  * set left a value, a delete left none, and nothing at all left none.
  *
- * #5057 — a null `from_value` cannot say no: `setReservedColumnProperty`
+ * A null `from_value` cannot say no: `setReservedColumnProperty`
  * (`handlers/properties.ts`) writes `from_value: null` unconditionally — by
  * design, to keep the revert a no-op against the properties map. Trusting it
  * would make every reserved-key write look priorless.
@@ -2317,8 +2307,8 @@ function hasPriorPropertyValue(op: MockOpLogEntry): boolean {
 
 /**
  * The `op_log.block_id` an op's payload names, as `OpPayload::block_id()`
- * reads it: an alias op names its page as `page_id` (#5387), a definition op
- * its space as `space_id` (#5841).
+ * reads it: an alias op names its page as `page_id`, a definition op
+ * its space as `space_id`.
  */
 export function payloadBlockId(payload: Record<string, unknown>): unknown {
   return payload['block_id'] ?? payload['page_id'] ?? payload['space_id']
@@ -2326,10 +2316,10 @@ export function payloadBlockId(payload: Record<string, unknown>): unknown {
 
 /**
  * Reverse op_type stamped on the appended reverse op. Mirrors the per-type
- * mapping for the block-row ops, extended to the property/tag ops the #2468
- * migration makes undoable by ref.
+ * mapping for the block-row ops, extended to the property/tag ops that are
+ * undoable by ref.
  *
- * #5057 — takes the OP, not just its type, because `set_property` is the one
+ * Takes the OP, not just its type, because `set_property` is the one
  * case the type alone cannot decide: `reverse_set_property` answers
  * `DeleteProperty` when the key had no prior value and `SetProperty` (back to
  * that prior) when it did. A static table always said `set_property`, so
@@ -2370,7 +2360,7 @@ export function reverseOpTypeFor(op: MockOpLogEntry): string {
     case 'remove_page_alias': {
       return 'add_page_alias'
     }
-    // #5057 — the attachment add/delete pair reverses into each other, which
+    // The attachment add/delete pair reverses into each other, which
     // is what makes an undone add redoable. Without these arms both fell to
     // `default:` and each reverse row claimed to be a second op of its own
     // type, so a REDO of an undone add deleted the row it was re-adding.
@@ -2433,7 +2423,7 @@ function syntheticDeleteAttachment(addPayload: Record<string, unknown>): Record<
 /**
  * The forward payload of a `set_property` or `delete_property` op's reverse.
  *
- * Over the `prior` the backend records (#6014), as `reverse_set_property` and
+ * Over the `prior` the backend records, as `reverse_set_property` and
  * `reverse_delete_property` build it: a set back to a held prior, else a
  * delete, carrying the value it undoes as its own `prior` so reverting it (a
  * redo) applies that value again.
@@ -2456,7 +2446,7 @@ function propertyReversePayload(
 }
 
 /**
- * The reverse of a definition op, a rename or a merge (#5841), or null for any
+ * The reverse of a definition op, a rename or a merge, or null for any
  * other op. A definition op swaps what it set and what it replaced.
  */
 function definitionOpReversePayload(
@@ -2470,7 +2460,7 @@ function definitionOpReversePayload(
 }
 
 /**
- * #5841 — a property op's payload under the key its value lives under now
+ * A property op's payload under the key its value lives under now
  * (S2), with a recorded prior's text as its option is named now (S4).
  */
 function forwardedPropertyPayload(
@@ -2489,10 +2479,9 @@ function forwardedPropertyPayload(
 }
 
 /**
- * #4870 — the FORWARD payload of {@link reverseOpTypeFor}`(target)`:
+ * The FORWARD payload of {@link reverseOpTypeFor}`(target)`:
  * what the backend's reverse row carries, in place of the bookkeeping stash
- * (`{ reversed }` / `{ re_applied }`) the mock used to write.
- * The stash rides along on top of it — `redo_page_op` and
+ * (`{ reversed }` / `{ re_applied }`). The stash rides along on top of it — `redo_page_op` and
  * {@link timesReversedNet} look it up, and payload is not compared cross-stack.
  *
  * A genuine payload is what makes a reverse row behave like the op it claims
@@ -2519,7 +2508,7 @@ export function reversePayloadFor(target: MockOpLogEntry): Record<string, unknow
       return { block_id: blockId, from_text: p['to_text'], to_text: p['from_text'] }
     }
     case 'move_block': {
-      // #6046 — where the block sits as the reverse runs, not where `target`
+      // Where the block sits as the reverse runs, not where `target`
       // put it, as `with_recorded_prior_in_tx` records the backend's: undoing
       // the reverse (a redo, or the undo of a redo) puts the block back there.
       const live = livePlacement(blockId as string)
@@ -2531,7 +2520,7 @@ export function reversePayloadFor(target: MockOpLogEntry): Record<string, unknow
         new_position: p['old_position'],
       }
     }
-    // #6978 — over a block already deleted, the reverse `delete_block` stamps no row, so the
+    // Over a block already deleted, the reverse `delete_block` stamps no row, so the
     // backend's restore that reverses it (`deleted_at_ref` = that op's time) finds no cohort.
     case 'create_block':
     case 'restore_block': {
@@ -2550,7 +2539,7 @@ export function reversePayloadFor(target: MockOpLogEntry): Record<string, unknow
     case 'delete_property': {
       return propertyReversePayload(target.op_type, forwardedPropertyPayload(target, p))
     }
-    // #5057 — the symmetric swap `reverse_rename_attachment` computes. Without
+    // The symmetric swap `reverse_rename_attachment` computes. Without
     // it this fell to `default:`, which reads `block_id` — absent on an
     // attachment payload — so the appended reverse row carried no
     // `attachment_id` and no filenames, and REDO became a silent no-op: the
@@ -2593,7 +2582,7 @@ export function reversePayloadFor(target: MockOpLogEntry): Record<string, unknow
  */
 export function timesReversedNet(target: MockOpLogEntry): number {
   let net = 0
-  // #4868 — the provenance is `is_undo` plus the payload stash, not an op_type
+  // The provenance is `is_undo` plus the payload stash, not an op_type
   // prefix.
   for (const o of opLog) {
     const payload = JSON.parse(o.payload) as {
@@ -2617,7 +2606,7 @@ export function timesReversedNet(target: MockOpLogEntry): number {
 
 /**
  * Resolve an `OpRef` to the EFFECTIVE op to revert, enforcing `undo_op`'s
- * reject rules (#2463 error-shape parity — mirror `undo_op_inner`):
+ * reject rules (error-shape parity — mirror `undo_op_inner`):
  *   - unknown ref                     → `not_found`;
  *   - foreign / replicated op         → `validation` (only ops this device
  *     authored are undoable — a test models a replicated op by pushing a
@@ -2638,7 +2627,7 @@ export function resolveUndoTarget(opRef: { device_id: string; seq: number }): Mo
         'refusing to undo a foreign op',
     )
   }
-  // #4868 — `is_undo`, not an op_type prefix: a reverse op carries the plain
+  // `is_undo`, not an op_type prefix: a reverse op carries the plain
   // type of the op it reverses.
   if (entry.is_undo) {
     throw validationRejection(
@@ -2662,7 +2651,7 @@ export function resolveUndoTarget(opRef: { device_id: string; seq: number }): Mo
 }
 
 /**
- * Mock twin of `with_tag_path_partners` (#6755): `entries` with the other half
+ * Mock twin of `with_tag_path_partners`: `entries` with the other half
  * of each tag and page rename among them, the adjacent `edit_block` of a tag
  * and of the page titled with its path, newest first.
  */
@@ -2685,7 +2674,7 @@ function tagPathPartnerOf(entry: MockOpLogEntry): MockOpLogEntry | undefined {
 }
 
 /**
- * `UndoResult.paired_rename_of` (#6971): the tag or page `entry` renamed when
+ * `UndoResult.paired_rename_of`: the tag or page `entry` renamed when
  * it is one half of a tag and page rename, spread into a result.
  */
 export function pairedRenameOf(entry: MockOpLogEntry): { paired_rename_of?: string } {
@@ -2712,8 +2701,8 @@ function isTagPathPair(a: MockOpLogEntry, b: MockOpLogEntry): boolean {
 
 /**
  * Apply the reverse of a validated target via the shared reversal core and
- * append the reverse op: the GENUINE reverse type flagged `is_undo` (#4868),
- * carrying a genuine reverse payload (#4870) with the `{ reversed }` stash
+ * append the reverse op: the GENUINE reverse type flagged `is_undo`,
+ * carrying a genuine reverse payload with the `{ reversed }` stash
  * `redo_page_op` looks up riding along.
  */
 export function applyUndoForTarget(effective: MockOpLogEntry): Record<string, unknown> {
@@ -2743,8 +2732,8 @@ const PAGINATION_DEFAULT_PAGE_SIZE = 50
 
 /**
  * `pagination::PageRequest::new` REJECTS a limit outside `[1, MAX_PAGE_SIZE]` —
- * it does not clamp. Accepting one here is the #4805 shape: the mock answers
- * where the backend errors, so the estate stays green over a call every real
+ * it does not clamp. Accepting one here would be the drift shape: the mock answers
+ * where the backend errors, so the estate would stay green over a call every real
  * user sees fail. Shared by every handler that goes through `PageRequest`.
  *
  * The range test is spelled as an ACCEPT (`(1..=MAX_PAGE_SIZE).contains`,
@@ -2763,7 +2752,7 @@ const PAGINATION_DEFAULT_PAGE_SIZE = 50
  * this mock to be in parity WITH. So the `validation` kind thrown here is
  * the mock's own choice, not a mirrored one: it is the cheapest way to keep
  * a fractional bound out of `slice`, and it diverges from the backend in
- * kind as well as text. #2463's kind-parity rule is about refusals the
+ * kind as well as text. The kind-parity rule is about refusals the
  * backend expresses as an `AppError`; this is the documented exception, and
  * the exception is why the test asserts only that it refuses.
  *
@@ -2796,7 +2785,7 @@ export interface TaskLine {
 const PLAIN_LINE: TaskLine = { keys: new Set(), write: (content) => content }
 
 /**
- * `TaskLine::of` (#6277 D3): a checkbox task's fields as Tasks signifiers at
+ * `TaskLine::of`: a checkbox task's fields as Tasks signifiers at
  * the end of its first line, a rule with a bound staying `repeat*::` lines;
  * any other block's text as it is.
  */

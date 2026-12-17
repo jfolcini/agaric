@@ -1,5 +1,5 @@
 /**
- * ReplacePreviewRow — one block of the replace-across-pages preview (#6608):
+ * ReplacePreviewRow — one block of the replace-across-pages preview:
  * what the replace would change in it, and whether it is ticked.
  *
  * The row is the `role="option"` of a multi-select listbox, so the tick is

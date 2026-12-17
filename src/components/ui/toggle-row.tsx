@@ -1,5 +1,5 @@
 /**
- * ToggleRow — a {@link SettingRow} whose control is a `Switch` (#1653, #5345).
+ * ToggleRow — a {@link SettingRow} whose control is a `Switch`.
  *
  * The `id` is the Switch's id, so the row's `Label htmlFor` names it and its
  * description describes it. The label is also the Switch's `aria-label`.

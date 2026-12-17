@@ -135,7 +135,7 @@ export const toolbar: Record<string, string> = {
 
   // Translators: "Table" button of the FormattingToolbar, shown only while the cursor is in a
   // table, and the menu it opens (rows, columns, delete the table).
-  // #215 — table row/column operations. The trigger only appears when the
+  // Table row/column operations. The trigger only appears when the
   // selection is inside a table cell.
   'toolbar.tableOps': 'Table',
   'toolbar.tableInsertRowAbove': 'Insert row above',
@@ -148,7 +148,7 @@ export const toolbar: Record<string, string> = {
 
   // Translators: Small grip handles at the start of a table row and on top of a table column:
   // their screen-reader labels, tooltips and menu items, plus the "+" buttons at the table's end.
-  // #6607 — the table's own handles, and the moves and sorts they share with the menu.
+  // The table's own handles, and the moves and sorts they share with the menu.
   'toolbar.tableRowActions': 'Row actions',
   'toolbar.tableColumnActions': 'Column actions',
   'toolbar.tableRowHandleTip': 'Row actions; drag to move the row',
@@ -165,7 +165,7 @@ export const toolbar: Record<string, string> = {
   // Translators: FormattingToolbar button that opens a grid for picking a new table's size.
   // "Drag to size" is the caption under the grid until a size is hovered (then it shows
   // "3 × 4"); {{rows}}/{{cols}} = number of rows/columns, the screen-reader label of each cell.
-  // #215b — the toolbar table insert grid-picker.
+  // The toolbar table insert grid-picker.
   'toolbar.insertTable': 'Insert table',
   'toolbar.insertTableTip': 'Insert table (/table)',
   'toolbar.tableInsertHint': 'Drag to size',
@@ -173,13 +173,13 @@ export const toolbar: Record<string, string> = {
 
   // Translators: FormattingToolbar button that starts a new line inside the same block (for
   // phone keyboards, which have no Shift+Enter); label and tooltip.
-  // #5160 D2 — a line break inside the block (Shift+Enter, for virtual keyboards).
+  // A line break inside the block (Shift+Enter, for virtual keyboards).
   'toolbar.newLine': 'New line',
   'toolbar.newLineTip': 'New line',
 
   // Translators: FormattingToolbar buttons on phones: move the block one level deeper (Indent)
   // or one level out (Outdent) in the outline; labels and tooltips.
-  // #6532 — Indent and Outdent on a phone's bar, where the keyboard has no Tab.
+  // Indent and Outdent on a phone's bar, where the keyboard has no Tab.
   'toolbar.indent': 'Indent',
   'toolbar.indentTip': 'Indent block',
   'toolbar.outdent': 'Outdent',
@@ -187,7 +187,7 @@ export const toolbar: Record<string, string> = {
 
   // Translators: The highlight-colour picker of the selection bubble and the Format menu.
   // "Highlight colour" is the button that opens it and the name of its row of swatches; each other
-  // string names one swatch, the default highlight or a coloured one (#6759).
+  // string names one swatch, the default highlight or a coloured one.
   'toolbar.highlightColor': 'Highlight colour',
   'toolbar.highlightDefault': 'Default highlight',
   'toolbar.highlight.red': 'Red highlight',

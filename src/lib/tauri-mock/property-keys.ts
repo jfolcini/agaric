@@ -1,5 +1,5 @@
 /**
- * Tauri mock — renaming and merging a property key (#5841 S2) and renaming a
+ * Tauri mock — renaming and merging a property key and renaming a
  * select option (S4). Mirrors `src-tauri/src/commands/property_keys.rs` and
  * `property_options.rs` (the commands and their refusals),
  * `reverse/property_ops.rs` (their reverses and `forward_property_key`) and
@@ -32,7 +32,7 @@ type ValueFields = Row
 export interface DefState {
   value_type: string
   options: string | null
-  /** Set only on a definition that holds a list (#6741). */
+  /** Set only on a definition that holds a list. */
   multiple?: true
   /** Set only on a definition the user described. */
   description?: string
@@ -129,7 +129,7 @@ export function parsePropertyDefOptions(options: string): string[] {
 /**
  * Mock twin of `validate_property_def_shape` (`commands/properties.rs`). The
  * mock used to accept every key, every value_type and every options blob, so a
- * conformance op could not tell a refusal from a write (#3830).
+ * conformance op could not tell a refusal from a write.
  */
 export function validatePropertyDefShape(
   key: string,
@@ -231,7 +231,7 @@ function fieldsOf(row: Row): ValueFields {
   }
 }
 
-/** `value_list` as a row, an op and the wire carry it: left out when the value is no list (#6741). */
+/** `value_list` as a row, an op and the wire carry it: left out when the value is no list. */
 export function listField(row: Row): { value_list?: unknown } {
   return row['value_list'] == null ? {} : { value_list: row['value_list'] }
 }
@@ -490,8 +490,8 @@ function strColumnFor(valueType: unknown): string {
  * under `valueType`. A string is read as the type reads it (`coerce`) and
  * takes the type's slot; under no type, or text, it is `value_text`, the
  * engine's own kind of it, as a rewrite's payload records it; and one the type
- * does not take stays in `value_text` (#6206). A list is `value_list` under
- * any type (#6741).
+ * does not take stays in `value_text`. A list is `value_list` under
+ * any type.
  */
 export function fieldsUnder(value: Held, valueType: unknown): ValueFields {
   const fields: ValueFields = Object.fromEntries(VALUE_SLOTS.map((slot) => [slot, null]))
@@ -557,7 +557,7 @@ function reprojectKey(spaceId: string, key: string): void {
 /**
  * Whether a key's other strings move on a change from `from` to `to`: its
  * slot changed, or it is `date` ↔ `datetime`, which share `value_date` but
- * read it differently (#6758), so a day under datetime goes to `value_text`.
+ * read it differently, so a day under datetime goes to `value_text`.
  */
 function slotOrReadingChanged(from: unknown, to: unknown): boolean {
   if (strColumnFor(from) !== strColumnFor(to)) return true

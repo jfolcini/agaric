@@ -67,7 +67,7 @@ export interface UseGraphSimulationArgs {
   /** The page open in the active tab; its node takes the accent unless another is selected. */
   currentPageId: string | null
   selectedPageId: string | null
-  /** Where the graph's layout is kept while it is unmounted (#5434). */
+  /** Where the graph's layout is kept while it is unmounted. */
   layout: GraphLayoutStore
 }
 
@@ -105,7 +105,7 @@ interface PersistentSimState {
    * Whether `handle` is a LIVE simulation (worker/main-thread) vs a torn-down
    * no-op placeholder. The empty-filter branch cleans the sim up and installs
    * a no-op handle; a later non-empty filter must then RESPAWN (cold start)
-   * rather than post an `update` to a dead handle (#2194). While a live sim is
+   * rather than post an `update` to a dead handle. While a live sim is
    * present, filter toggles post an in-place `update` instead of respawning.
    */
   simActive: boolean
@@ -152,13 +152,13 @@ export function useGraphSimulation({
   }, [fitNodesToView])
 
   // Labels are chosen again where the layout or the zoom comes to rest, never
-  // per tick or per zoom frame (#5430).
+  // per tick or per zoom frame.
   const placeLabels = useCallback(() => {
     stateRef.current?.rendered.highlight.placeLabels()
   }, [])
 
   // A first layout is fitted once it settles; a kept one comes back with the
-  // viewport it was left with, which the fit must not override (#5434). The
+  // viewport it was left with, which the fit must not override. The
   // fit's zoom end chooses the labels, so none flash in at the pre-fit zoom.
   const fitOnSettleRef = useRef(false)
   const onSettled = useCallback(
@@ -263,7 +263,7 @@ export function useGraphSimulation({
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
         // Leaving the view hides the canvas first; re-centring on its zero
-        // size would move the layout the graph is about to keep (#5434).
+        // size would move the layout the graph is about to keep.
         if (svg.clientWidth === 0 || svg.clientHeight === 0) return
         stateRef.current?.handle.onResize(svg.clientWidth, svg.clientHeight)
       })
@@ -300,7 +300,7 @@ export function useGraphSimulation({
   // Runs on filter changes (any `nodes`/`edges` identity flip without
   // a simulation-kind change). Patches the persistent `g` selection
   // via d3's data-join keyed by node id, then swaps the LIVE
-  // simulation's node/edge set in place via `handle.onUpdate` (#2194)
+  // simulation's node/edge set in place via `handle.onUpdate`
   // instead of tearing it down and respawning. The same `g` element
   // survives so zoom + ResizeObserver stay attached and the SVG does
   // not repaint from scratch — only the diffed nodes/edges enter/exit,
@@ -410,7 +410,7 @@ export function useGraphSimulation({
       onSettled,
     }
 
-    // #2194: if a simulation is already LIVE, swap its node/edge set in place
+    // If a simulation is already LIVE, swap its node/edge set in place
     // via `onUpdate` — the worker keeps running and its layout DRIFTS to the
     // new topology (carried x/y/vx/vy preserve persisting nodes) instead of
     // being terminated and respawned (which stripped positions to {id,label}
@@ -446,7 +446,7 @@ export function useGraphSimulation({
 
     // No cleanup return — disposal of `state.handle` happens in the
     // setup effect's cleanup (on unmount or simulation-kind change).
-    // Filter toggles now post an in-place `update` (#2194) rather than
+    // Filter toggles now post an in-place `update` rather than
     // tearing the handle down, so the live worker/sim persists across
     // toggles; only a cold-start branch spawns a fresh handle.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- workerFailed/runWorker are consumed via closure but intentionally NOT listed: when they flip, the setup effect re-fires and rebuilds everything, so the patch effect must not also fire on those changes.

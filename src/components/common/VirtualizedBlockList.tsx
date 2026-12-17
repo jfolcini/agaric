@@ -1,6 +1,6 @@
 /**
  * VirtualizedBlockList — one expanded group's block `<ul>`, windowed with
- * `@tanstack/react-virtual` (#3316 item 3).
+ * `@tanstack/react-virtual`.
  *
  * Why this exists: `CollapsibleGroupList`'s default path mapped over EVERY
  * block of EVERY expanded group with no virtualizer and no cap, and both
@@ -15,7 +15,7 @@
  * for search results, minus the listbox/`aria-activedescendant` machinery: the
  * reference panels put `aria-activedescendant` on the OUTER `role="group"`
  * container (rows carry interactive controls, so the listbox/option model is
- * out — see the #2263 comments in the panels), and the roving focus ring is
+ * out — see the comments in the panels), and the roving focus ring is
  * applied by `useFocusedRowEffect` via a DOM query on `data-backlink-item`.
  *
  * The load-bearing consequence of windowing is therefore: **the focused row
@@ -61,7 +61,7 @@ const OVERSCAN = 8
  * Height cap for one group's scroll viewport. Reuses the search listbox's
  * expression verbatim (`VirtualizedResultListbox.tsx`): `max(…, 12rem)`
  * floors the viewport-derived cap. This does NOT guard against the Android
- * soft keyboard — per #4313, Android (edge-to-edge / targetSdk 36) shrinks
+ * soft keyboard — Android (edge-to-edge / targetSdk 36) shrinks
  * only the VISUAL viewport when the IME opens, so `100dvh` (and therefore
  * `100dvh - 320px`) is unaffected by the keyboard. The floor instead
  * protects against a genuinely SHORT viewport (a landscape phone, a small
@@ -116,7 +116,7 @@ export interface VirtualRowContext {
    * Whether this row is the last of the WHOLE group (`index === blocks.length -
    * 1`), not merely the last one currently mounted.
    *
-   * #3732/#3733 note 4: the panels' rows carry `border-b last:border-b-0`, and
+   * The panels' rows carry `border-b last:border-b-0`, and
    * under windowing the CSS `:last-child` matches the last row of the *window*.
    * The divider therefore disappears from a row in the middle of the list and
    * the gap migrates as the user scrolls. Callers on the windowed path must
@@ -160,9 +160,9 @@ export function VirtualizedBlockList<B extends { id: string }>({
 }: VirtualizedBlockListProps<B>): React.ReactElement {
   const scrollRef = useRef<HTMLUListElement>(null)
 
-  // #3732 note 3 — `BacklinkRow` is `memo`'d precisely so the panel
+  // `BacklinkRow` is `memo`'d precisely so the panel
   // re-rendering on every arrow-key / focus change does not rebuild every
-  // mounted row's element tree (#2193). A fresh `style` object literal per
+  // mounted row's element tree. A fresh `style` object literal per
   // render makes that memo compare unequal every single time, so the
   // optimization was silently lost for exactly the rows that are mounted.
   // The style is a pure function of the row's `start` offset, so caching by
@@ -171,10 +171,10 @@ export function VirtualizedBlockList<B extends { id: string }>({
   // itself capped at `MAX_BLOCKS_PER_GROUP`); re-measuring can churn it past
   // that, so the cache evicts.
   //
-  // #3738 note 3 — the eviction is LRU by ACCESS, not a wholesale `clear()`.
-  // `clear()` dropped entries for rows that had ALREADY been served earlier in
-  // the same render pass, so the very next render handed every one of them a
-  // fresh object and `BacklinkRow`'s `memo` missed for the whole window — not
+  // The eviction is LRU by ACCESS, not a wholesale `clear()`. `clear()` would
+  // drop entries for rows that had ALREADY been served earlier in the same
+  // render pass, so the very next render would hand every one of them a fresh
+  // object and `BacklinkRow`'s `memo` would miss for the whole window — not
   // just for the rows whose offsets were actually churning. Insertion order is
   // no good either: `Map.set` on an existing key does not reorder, so the
   // oldest-inserted key is typically a row still on screen (offset 0 is
@@ -216,7 +216,7 @@ export function VirtualizedBlockList<B extends { id: string }>({
     [rowCount],
   )
 
-  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, and only the numeric `row.start` (through the pure `styleForOffset` cache) and the once-bound `measureElement` reach a child (#4409)
+  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, and only the numeric `row.start` (through the pure `styleForOffset` cache) and the once-bound `measureElement` reach a child
   const virtualizer = useVirtualizer({
     count: blocks.length,
     getScrollElement: () => scrollRef.current,
@@ -257,7 +257,7 @@ export function VirtualizedBlockList<B extends { id: string }>({
   // The anchor is spliced into the SAME keyed array as the windowed rows, in
   // index order — it is deliberately not a second child slot of the `<ul>`.
   //
-  // #3733 note 3: React scopes reconciliation keys to the child slot they were
+  // React scopes reconciliation keys to the child slot they were
   // produced in (`.0:$B29` inside the mapped array vs `.$B29` for a standalone
   // second child). With the anchor in its own slot, the moment `scrollToIndex`
   // lands and the window catches up to it, the row's key moves slots: React
@@ -291,7 +291,7 @@ export function VirtualizedBlockList<B extends { id: string }>({
   return (
     <ul
       ref={scrollRef}
-      // #737 (same fix as the search listbox): the `<ul>` IS the scroll
+      // Same as the search listbox: the `<ul>` IS the scroll
       // container, and an element cannot overflow itself with its own `height`
       // declaration — so an in-flow `::before` spacer reserves the full
       // `totalSize` while only the window mounts, keeping `scrollHeight ==
@@ -318,11 +318,10 @@ export function VirtualizedBlockList<B extends { id: string }>({
           // which point this prop flips to `measureElement` on the same,
           // surviving DOM node.
           //
-          // #3738 note 4 — this is NOT a guarantee that an anchored row goes
-          // unmeasured, and the comment used to imply it was. That held while
-          // a row leaving the window unmounted; since the anchor shares the
-          // rows array (see the key-stability comment above) the same `<li>`
-          // now survives the window→anchor direction, and the ref swap calls
+          // This is NOT a guarantee that an anchored row goes unmeasured.
+          // Since the anchor shares the rows array (see the key-stability
+          // comment above) the same `<li>` survives the window→anchor
+          // direction, and the ref swap calls
           // `measureElement(null)`, which in virtual-core 3.17.x prunes only
           // DISCONNECTED nodes from `elementsCache` — this one is still in the
           // document, so its ResizeObserver registration outlives the swap and

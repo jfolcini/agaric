@@ -1,12 +1,11 @@
 /**
- * Native -> web hand-over of text another Android app shared into Agaric
- * (#6555).
+ * Native -> web hand-over of text another Android app shared into Agaric.
  *
  * `MainActivity` keeps the text of a `text/plain` `ACTION_SEND` intent and
  * exposes it through `AgaricShareBridge`, an object bound to the webview with
  * `addJavascriptInterface` as `AgaricThemeBridge` is. The web layer pulls it:
  * the activity cannot push it into the document, because an intent that starts
- * the app arrives before the document has loaded (#4301).
+ * the app arrives before the document has loaded.
  */
 
 import { logger } from '@/lib/logger'

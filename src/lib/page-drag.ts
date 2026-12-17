@@ -1,5 +1,5 @@
 /**
- * A page carried by a native drag (#5691): a recent page drags it
+ * A page carried by a native drag: a recent page drags it
  * (`NewTabTarget`'s `dragsPage`), and the editor takes it as a `[[link]]` where
  * it is dropped. Its plain text is that link as stored, so Edit as Markdown,
  * or an app outside, reads it as the link.

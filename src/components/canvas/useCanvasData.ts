@@ -1,5 +1,5 @@
 /**
- * useCanvasData — feeds a canvas view's `CanvasStore` (#7214). The page block store owns which
+ * useCanvasData — feeds a canvas view's `CanvasStore`. The page block store owns which
  * blocks exist, their order and text; `block_properties` owns where each card sits. This reads
  * both, builds the scene and reconciles the store with it.
  *

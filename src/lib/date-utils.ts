@@ -18,7 +18,7 @@ export const MIN_JOURNAL_DATE = new Date(2020, 0, 1)
 /**
  * Latest navigable journal date (1 year from today).
  *
- * #757 — a function instead of a module-load constant: frozen at import
+ * A function instead of a module-load constant: frozen at import
  * time, the navigable horizon silently shrank over long-running sessions
  * (after a month the app only allowed navigation 11 months ahead).
  * Callers re-evaluate per render. (#739's useToday work tracks the
@@ -36,13 +36,13 @@ export function formatDate(d: Date): string {
 /**
  * One formatter per locale for `formatDateDisplay`: `toLocaleDateString`
  * builds a new `Intl.DateTimeFormat` on every call, and the journal's first
- * render formats the day several times (#5440).
+ * render formats the day several times.
  */
 const dateDisplayFormatters = new Map<string, Intl.DateTimeFormat>()
 
 /** Format a Date as a readable string (e.g., "Mon, Jan 15 2025").
  *
- * #4555 — uses `getAppLocaleTag()` (`i18n.language`, the same source the
+ * Uses `getAppLocaleTag()` (`i18n.language`, the same source the
  * UI catalog and every `date-fns` call resolve from), not an implicit
  * `undefined`/OS-locale guess, so this can never disagree with either.
  * Pass a concrete locale string only when deterministic output is required
@@ -65,7 +65,7 @@ export function formatDateDisplay(d: Date): string {
 
 /**
  * Format a canonical ISO journal page title (`yyyy-MM-dd`) for DISPLAY only,
- * using the supplied date-fns format token string (#1448).
+ * using the supplied date-fns format token string.
  *
  * DISPLAY-ONLY CONTRACT — the `isoContent` argument is the journal page's
  * stored content, which is also its structural identity (exact-match lookup,
@@ -117,7 +117,7 @@ export function formatJournalTitle(isoContent: string, fmt: string): string {
   if (fmt === 'locale') return formatDateDisplay(date)
 
   try {
-    // #4555 — every preset but 'locale' carries textual tokens (MMMM/EEE/…),
+    // Every preset but 'locale' carries textual tokens (MMMM/EEE/…),
     // so it must resolve through the same single locale point as the rest of
     // the app's date-fns calls, not the library default (en-US).
     return format(date, fmt, { locale: getDateLocale() })
@@ -155,7 +155,7 @@ export function formatWeekRange(d: Date): string {
  * Locale-aware short month name ("Jan" in `en`, "ene" in `es`), for compact
  * date display.
  *
- * #4555 — replaces a hardcoded English `MONTH_SHORT` array (mirrors the
+ * Replaces a hardcoded English `MONTH_SHORT` array (mirrors the
  * #757 precedent in `agenda-sort.ts`'s `formatGroupDate`: no hardcoded
  * English weekday/month tables — resolve through the app's date locale
  * instead). `monthIndex1` is 1-12; out-of-range values are clamped to 1
@@ -265,7 +265,7 @@ export function getCalendarMonthRange(date: Date): { startDate: string; endDate:
  * Color classes for a YYYY-MM-DD due-date string.
  *
  * Past → alert-error (overdue), today → the due-date amber, apart from the
- * ink P2 chip beside it (#7040), future → neutral, like the scheduled chip:
+ * ink P2 chip beside it, future → neutral, like the scheduled chip:
  * only overdue and today carry a hue. `secondary`, not `muted`: muted text
  * on `--muted` is under 4.5:1.
  * Used by the inline due-date chip in `BlockInlineControls` and the agenda

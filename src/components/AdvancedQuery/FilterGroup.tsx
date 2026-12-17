@@ -1,5 +1,5 @@
 /**
- * FilterGroup — the recursive nested-boolean filter builder (#1280 D3).
+ * FilterGroup — the recursive nested-boolean filter builder.
  *
  * Renders one `BuilderGroupNode` from the advanced-query store: an And/Or
  * combinator toggle ("All" / "Any"), a NOT toggle, its ordered children (filter
@@ -135,7 +135,7 @@ function LeafChip({
   onToggleNegate: (path: BuilderPath) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  // #1478 / #3339 — tag and link chips store an id; the label shows the title it
+  // Tag and link chips store an id; the label shows the title it
   // resolves to. Selected as a string, so the pill follows a title that changes
   // or arrives after it mounts.
   const label = useResolveStore((s) => builderLeafLabel(node.primitive, t, s.resolveTitle))

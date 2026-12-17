@@ -1,5 +1,5 @@
 /**
- * Page mode's id rules (#5691): the source buffer's (`token-ids.ts`), for
+ * Page mode's id rules: the source buffer's (`token-ids.ts`), for
  * blocks rather than lines. A block's first token is the first character of
  * its first textblock or, empty, that textblock's end; its last, the last
  * character of its last textblock, or its last leaf.

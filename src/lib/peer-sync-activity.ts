@@ -3,7 +3,7 @@ import { peerName } from '@/lib/peer-display-name'
 
 /**
  * The last time anything synced between us and a peer, in backend epoch-ms,
- * or `null` when nothing ever has (#4084).
+ * or `null` when nothing ever has.
  *
  * # Why this is not just `peer.synced_at`
  *
@@ -33,7 +33,7 @@ export function lastSyncActivityAt(peer: PeerRef): number | null {
 }
 
 /**
- * #1673: Total-order comparator for a rendered peer list.
+ * Total-order comparator for a rendered peer list.
  *
  * Sort intent: named devices first (alphabetical by name), then unnamed
  * devices ordered by most-recently-synced first. Every branch returns a
@@ -49,7 +49,7 @@ export function lastSyncActivityAt(peer: PeerRef): number | null {
  *  3. last sync activity desc (never => -Infinity, sorts last)
  *  4. peer_id, localeCompare (stable, deterministic final tiebreak)
  *
- * #4084: key 3 is [`lastSyncActivityAt`] — `MAX(synced_at, streamed_at)` —
+ * Key 3 is [`lastSyncActivityAt`] — `MAX(synced_at, streamed_at)` —
  * not `synced_at`. A device that only ever succeeds as RESPONDER never
  * advances `synced_at` (#610 forbids the streamer touching it), so sorting on
  * `synced_at` alone buried an actively-syncing peer at the bottom of the list
@@ -74,7 +74,7 @@ export function lastSyncActivityAt(peer: PeerRef): number | null {
  * offline `.sqlx` caches for no behavioural gain.
  */
 export function comparePeers(a: PeerRef, b: PeerRef): number {
-  // #4298: "has a name" is the DISPLAY precedence, not the `device_name`
+  // "has a name" is the DISPLAY precedence, not the `device_name`
   // column. A peer that told us its hostname is a named device — it renders as
   // "javier-thinkpad", not as hex — so sorting it with the anonymous rows would
   // put a legible name at the bottom of the list under the UUIDs. Sorting on

@@ -1,6 +1,6 @@
 /**
  * HasParentMatchingEditor — the nested mini-builder for the `HasParentMatching`
- * relational leaf (#1478).
+ * relational leaf.
  *
  * The `HasParentMatching` primitive's value is itself a nested `FilterExpr`
  * (the predicate the block's PARENT row must satisfy). Rather than invent a
@@ -115,7 +115,7 @@ export function HasParentMatchingEditor({
     onApply(builderTreeToFilterExpr(tree))
   }, [tree, onApply])
 
-  // #4406 — `renderBuilder` (the recursive render-prop below) is invoked
+  // `renderBuilder` (the recursive render-prop below) is invoked
   // synchronously during THIS render and receives `handleAddLeaf`/
   // `handleAddGroup`, callbacks that mutate `nextId` (a ref). oxlint's
   // react(refs) rule can't see through the render-prop boundary to prove

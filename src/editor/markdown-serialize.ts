@@ -59,7 +59,7 @@ import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
 
 /**
  * Whether a literal `$` at index `i` in `s` would open an inline-math span on
- * the next parse (#1437) — i.e. the following char is a non-space, non-digit
+ * the next parse — i.e. the following char is a non-space, non-digit
  * (a digit is currency like `$5`, which the parser leaves literal). Such a `$`
  * is escaped to `\$` so it survives the round-trip as text, never math.
  */
@@ -72,8 +72,8 @@ function dollarOpensMath(s: string, i: number): boolean {
  * Single-char escapes whose verdict is context-free: the char is always
  * rewritten to `\<char>` regardless of neighbours. `*`/`` ` `` are mark and
  * code delimiters, `[`/`]` open and close link labels, and `\` itself doubles.
- * `~`, `=` and `|` are escaped only where they would parse (#5160 N12), and `^`
- * where it would pair (#6033): see `delimiterRunNeedsEscape`,
+ * `~`, `=` and `|` are escaped only where they would parse, and `^`
+ * where it would pair: see `delimiterRunNeedsEscape`,
  * `escapeLeadingBlockMarker` and `escapeCellPipes`.
  */
 const ALWAYS_ESCAPE: Record<string, string> = {
@@ -86,10 +86,10 @@ const ALWAYS_ESCAPE: Record<string, string> = {
 
 /**
  * Defuse a bare `http(s)://…` URL inside PLAIN (unlinked) text so it does not
- * re-autolink on the next parse (#1441). Returns the escaped slice + the index
+ * re-autolink on the next parse. Returns the escaped slice + the index
  * to resume from when `s[i]` opens such a URL at a left boundary, else `null`.
  * We escape the scheme colon (`https\://…`): `\:` round-trips to `:`, but
- * `https\:/` no longer matches the `://` autolink trigger. Only fires at a left
+ * `https\:/` does not match the `://` autolink trigger. Only fires at a left
  * boundary (start of node or non-word char before), mirroring the parser's
  * autolink left-flank rule, so we never touch an intraword `http`.
  */
@@ -110,19 +110,19 @@ function escapeBareUrl(s: string, i: number): { text: string; next: number } | n
  */
 function escapeContextChar(s: string, i: number): string | null {
   const ch = s[i] as string
-  // `$` is the inline-math delimiter (#1437). Escape a literal `$` exactly when
+  // `$` is the inline-math delimiter. Escape a literal `$` exactly when
   // the parser's inline-math OPEN rule could fire — next char is non-space,
   // non-digit (a digit means currency like `$5`, left literal). `\$` round-trips
   // back to `$`, so this is lossless and stops `$x … $` re-parsing as math.
   if (ch === '$') return dollarOpensMath(s, i) ? '\\$' : null
   // `_` is an emphasis delimiter (GFM) — escape every run that is not INTRAWORD
-  // (#710-1, #4049), so `_foo_` survives the round-trip while `snake_case` stays
+  // so `_foo_` survives the round-trip while `snake_case` stays
   // readable. Deliberately coarser than the parser's flanking rule, and
   // invariant under the dedents/trims/coalescing the round trip performs: see
   // `underscoreNeedsEscape`. Inserted escapes never flip the verdict — every
   // escapable char is punctuation, like `\`.
   if (ch === '_') return underscoreNeedsEscape(s, i) ? '\\_' : null
-  // `<u>` / `</u>` are the underline storage tokens (#211) — escape the
+  // `<u>` / `</u>` are the underline storage tokens — escape the
   // leading `<` so literal angle-bracket text round-trips as text instead of
   // re-parsing into an underline mark.
   if (ch === '<' && (s.slice(i + 1, i + 3) === 'u>' || s.slice(i + 1, i + 4) === '/u>')) {
@@ -136,7 +136,7 @@ function escapeContextChar(s: string, i: number): string | null {
   // mirroring the `#`+`[` tag_ref guard above; `[[ULID]]` text is already
   // covered by ALWAYS_ESCAPE's `[`.
   if (ch === '(' && opensBlockRefToken(s, i)) return '\\('
-  // `!` before `[` is the image discriminator (#1434): `![…](…)` parses as an
+  // `!` before `[` is the image discriminator: `![…](…)` parses as an
   // image, so a LITERAL `!` preceding a `[` must be escaped or it turns `!` +
   // a literal `[…]` into an image on reparse. (`\!` decodes back to `!`, so the
   // escape is lossless; an interior `!` NOT before `[` stays readable.) The
@@ -157,11 +157,11 @@ function opensBlockRefToken(s: string, i: number): boolean {
 
 /**
  * Whether the `~`/`=`/`^` run `s[start, end)` would parse as a strike or
- * highlight delimiter (#5160 N12): it joins the same char just outside the
+ * highlight delimiter: it joins the same char just outside the
  * text, or it is two or more that could flank. Any `~~~` is escaped too, since
  * the parser and the import read one at a line start as a code fence. A `^^`
- * is Logseq's highlight, which paste and Edit as Markdown write as `==`
- * (#6033), so a literal one must not pair there. `x = 5`, `a == b` and `x^2`
+ * is Logseq's highlight, which paste and Edit as Markdown write as `==`,
+ * so a literal one must not pair there. `x = 5`, `a == b` and `x^2`
  * stay bare.
  */
 function delimiterRunNeedsEscape(
@@ -259,7 +259,7 @@ function markTransition(from: ReadonlySet<string>, to: ReadonlySet<string>): Del
   return [...closes, ...opens]
 }
 
-/** A coloured highlight's entry in a mark set names its colour (#6759): `highlight:red`. */
+/** A coloured highlight's entry in a mark set names its colour: `highlight:red`. */
 const COLOR_SEPARATOR = ':'
 
 /** `mark`'s entry in `set`: the mark itself, a coloured highlight's entry, or null. */
@@ -311,8 +311,8 @@ function stripLinkMark(node: InlineNode): InlineNode {
 /**
  * Raw concatenated text of a link span (link mark already stripped) when it is
  * made up entirely of plain text nodes carrying NO other marks — else `null`.
- * Used to decide whether a `text === href` link can be emitted as a bare URL
- * (#1441), comparing against the unescaped href.
+ * Used to decide whether a `text === href` link can be emitted as a bare URL,
+ * comparing against the unescaped href.
  */
 function linkSpanPlainText(nodes: readonly InlineNode[]): string | null {
   let out = ''
@@ -327,7 +327,7 @@ function linkSpanPlainText(nodes: readonly InlineNode[]): string | null {
 /**
  * A link group whose visible text is exactly its href, as one plain text
  * node, and which the importer would re-autolink in full: it can be written
- * as the bare URL (#1441). We compare the raw text, not the escaped one, which
+ * as the bare URL. We compare the raw text, not the escaped one, which
  * defuses the URL.
  */
 function isBareUrlGroup(group: NodeGroup): boolean {
@@ -373,10 +373,9 @@ function groupByLink(content: readonly InlineNode[]): NodeGroup[] {
  * paren neither opens nor closes the link URL. Literal backslashes are
  * doubled so `unescapeUrl` can decode unambiguously.
  *
- * #710-6: the previous implementation percent-encoded an unbalanced `)` as
- * `%29`, and `unescapeUrl` decoded EVERY `%29` — corrupting URLs in which the
- * user literally typed `%29`. Backslash escaping is invertible without
- * touching user-typed percent sequences.
+ * Backslash escaping, not percent-encoding `)` as `%29`: decoding every `%29`
+ * would corrupt URLs in which the user literally typed `%29`, and backslash
+ * escaping is invertible without touching user-typed percent sequences.
  */
 function escapeUrl(url: string): string {
   // Pass 1: find the unbalanced parens (unmatched `)` and unclosed `(`).
@@ -416,7 +415,7 @@ function linkTitleText(title: string): string {
  * A link or image destination the parser reads back as `url`
  * (`linkDestination`). The bare form would drop a title-like tail
  * (`https://x.com "t"`), edge whitespace or one layer of `<…>`, so such a URL
- * is written in `<…>` form instead (#5160 N9).
+ * is written in `<…>` form instead.
  */
 function linkDestinationText(url: string): string {
   const escaped = escapeUrl(url)
@@ -424,7 +423,7 @@ function linkDestinationText(url: string): string {
 }
 
 /**
- * Escape the alt text of an `![alt](url)` image (#1434). The alt is an opaque
+ * Escape the alt text of an `![alt](url)` image. The alt is an opaque
  * string (not parsed for marks on the way back in), so only the chars that
  * would break the `![…]` label shape on reparse are escaped: a literal `\` is
  * doubled (so it does not consume the next char as an escape on parse), a
@@ -463,7 +462,7 @@ function serializeInlineAtom(token: string, activeMarks: Set<string>): string {
 
 /**
  * Wrap inline-code content in a backtick run that cannot collide with
- * backticks inside the content (#710-2). CommonMark: pick a delimiter run
+ * backticks inside the content. CommonMark: pick a delimiter run
  * one longer than the longest backtick run in the content, and pad with a
  * single space when the content starts/ends with a backtick (or with a
  * space, which the parser would otherwise strip).
@@ -567,7 +566,7 @@ function charAfterText(nodes: readonly InlineNode[], i: number, after: string): 
   return emitCloseAll(marks)[0] ?? after
 }
 
-// -- Flanking (#5160 N9) ------------------------------------------------------
+// -- Flanking ------------------------------------------------------
 
 /** One char of a node run's emission that a delimiter run can see: a delimiter, or the edge char of a text or an atom. */
 interface Cell {
@@ -666,7 +665,7 @@ function moveBoundaryInward(
 
 /**
  * Move each emphasis mark boundary inward until the delimiter run it emits
- * can be read back (#5160 N9). The parser toggles a mark only through a run
+ * can be read back. The parser toggles a mark only through a run
  * that flanks the right way, so `** a**` or `a**(b)**c` would come back as
  * literal stars; the mark instead loses the char at its edge until its run
  * reads: ` **a**`, `a(**b**)c`. A span left with nothing the delimiter can
@@ -774,7 +773,7 @@ function serializeInlineChild(
   if (child.type === 'footnote_ref') {
     return serializeInlineAtom(`[^${child.attrs.label}]`, activeMarks)
   }
-  // Inline math (#1437): emit the LaTeX wrapped in `$…$`, sanitized so the
+  // Inline math: emit the LaTeX wrapped in `$…$`, sanitized so the
   // emitted token always re-parses as the same math span (edge whitespace,
   // interior `$` and a dangling `\` would otherwise truncate or degrade the
   // node — see sanitizeInlineMathLatex). Whitespace-only LaTeX has no
@@ -784,11 +783,11 @@ function serializeInlineChild(
     const latex = sanitizeInlineMathLatex(child.attrs.latex)
     return serializeInlineAtom(latex === '' ? '' : `$${latex}$`, activeMarks)
   }
-  // Image (#1434): emit `![alt](url)`. The alt is escaped for the chars that
+  // Image: emit `![alt](url)`. The alt is escaped for the chars that
   // could break the `![…](…)` shape on reparse (`\` and `]`); the URL is written
   // as a link's is (`linkDestinationText`). An image is an atom and never
   // carries text marks, so it serializes as an atom; its link mark was
-  // written by `serializeParagraph`'s link grouping (#6342).
+  // written by `serializeParagraph`'s link grouping.
   if (child.type === 'image') {
     const alt = escapeImageAlt(child.attrs.alt)
     const title = child.attrs.title ? linkTitleText(child.attrs.title) : ''
@@ -797,9 +796,9 @@ function serializeInlineChild(
       activeMarks,
     )
   }
-  // A line break inside the paragraph (#5160 D2). Emitted as a bare newline
+  // A line break inside the paragraph. Emitted as a bare newline
   // here; `finishParagraphLine` decides per line whether it stays bare or
-  // takes the legacy `\` + newline marker (#710-5).
+  // takes the legacy `\` + newline marker.
   if (child.type === 'hardBreak') return serializeInlineAtom('\n', activeMarks)
   const unknown = child as { type: string }
   onUnknownNode?.(unknown.type)
@@ -815,7 +814,7 @@ function markKey(node: TextNode): string {
 }
 
 /**
- * Merge adjacent text nodes carrying the same marks (#4731). `escapeText`
+ * Merge adjacent text nodes carrying the same marks. `escapeText`
  * decides per NODE, so an intraword `_` the parser happened to leave at a node
  * boundary looks edge-adjacent and gets escaped: the same rendered run then
  * serializes differently depending on where the split fell, and the fixpoint
@@ -874,7 +873,7 @@ function serializeInlineNodes(
           charAfterText(nodes, i, after),
         )
       : serializeInlineChild(child, activeMarks, onUnknownNode)
-    // Cross-node seam guards (#1434 image discriminator, #1437 `$` seams):
+    // Cross-node seam guards (the image discriminator, `$` seams):
     // `escapeText` decides per NODE, so meaning-changing char pairs that only
     // exist across the join are defused here — see joinInlinePieces.
     result = joinInlinePieces(result, piece, prevTail)
@@ -895,10 +894,10 @@ function serializeInlineNodes(
  *    (escaping it would destroy the math) but is invalidated by an immediately
  *    following digit (the parser's currency closer rule);
  *  - `'url'`  — it is a bare-URL autolink emission whose trailing chars belong
- *    to the href; gluing is handled by the #2385 revalidation loop, never by
+ *    to the href; gluing is handled by the autolink revalidation loop, never by
  *    escaping into the href;
  *  - `'footnote'` — it ends with a footnote reference, which a following `(`
- *    would turn into a link's text on reparse (#6033);
+ *    would turn into a link's text on reparse;
  *  - `'text'` — anything else: a trailing unescaped `$` is a literal dollar.
  */
 type SeamTail = 'text' | 'math' | 'url' | 'footnote'
@@ -914,16 +913,16 @@ const SEAM_TAIL: Partial<Record<InlineNode['type'], SeamTail>> = {
  * meaning on reparse:
  *
  *  - a literal `!` + a `[`-leading piece would reparse as an `![…](…)` image
- *    (#1434) — the `!` is escaped;
+ * — the `!` is escaped;
  *  - a literal trailing `$` (unescaped because it was node-final, where
  *    `dollarOpensMath` cannot see the neighbour) + a piece whose first char
  *    satisfies the math OPEN rule would let a later `$` on the assembled line
- *    close a bogus math span (#1437) — the `$` is escaped;
+ *    close a bogus math span — the `$` is escaped;
  *  - a math atom's closing `$` + a digit-leading piece would un-math the atom
  *    on reparse (currency closer rule) — the digit is escaped instead (`\5`
  *    decodes back to `5`);
  *  - a footnote reference + a `(`-leading piece would reparse as a link whose
- *    text is the reference's `^label` (#6033) — the `(` is escaped.
+ *    text is the reference's `^label` — the `(` is escaped.
  *
  * A `!`/`$` already part of an escape (odd backslash run before it) is left
  * untouched.
@@ -1002,7 +1001,7 @@ type LineStart = 'block' | 'behind-marker' | 'inline'
  * Groups consecutive nodes by link mark, wrapping linked spans in [text](url).
  */
 /**
- * GFM task-list markers for each `todo_state` (#1435). TODO/DONE are standard
+ * GFM task-list markers for each `todo_state`. TODO/DONE are standard
  * GFM (`[ ]`/`[x]`); DOING/CANCELLED reuse the Obsidian-Tasks extension
  * markers (`[/]`/`[-]`) so the full TODO→DOING→DONE→CANCELLED cycle survives
  * a markdown round-trip without polluting the task text with keywords.
@@ -1027,7 +1026,7 @@ function serializeParagraph(
   // `behind-marker`.
   const dispatched = lineStart === 'block' && taskPrefix === ''
 
-  // #2385: a bare-URL autolink emission is only unambiguous when re-scanning
+  // A bare-URL autolink emission is only unambiguous when re-scanning
   // it in its final surroundings consumes exactly the href again. When the
   // NEXT emitted text begins with URL-body characters (`)`, `#`, `[`, …),
   // `scanBareUrl` glues it into the href on reparse — e.g. a bare
@@ -1055,7 +1054,7 @@ function serializeParagraph(
     const bareEmits: Array<{ index: number; start: number; href: string }> = []
     for (const [index, group] of groups.entries()) {
       if (group.href !== null) {
-        // Lossless round-trip for autolinks (#1441): a link whose RAW visible
+        // Lossless round-trip for autolinks: a link whose RAW visible
         // text is exactly its href and which the importer would re-autolink in
         // full is emitted as the bare URL, so an imported `https://x.com`
         // survives round-tripping instead of bloating to `[url](url)`.
@@ -1067,7 +1066,7 @@ function serializeParagraph(
           // Serialize inner content with link marks stripped, then wrap
           const inner = serializeInlineNodes(group.nodes.map(stripLinkMark), onUnknownNode)
           // A link group leads with `[`, so a literal `!` ending the previous
-          // group would reparse as an image (#1434), and a trailing literal `$`
+          // group would reparse as an image, and a trailing literal `$`
           // could close a bogus math span across the seam — defuse both.
           const title = group.title === null ? '' : linkTitleText(group.title)
           const link = `[${inner}](${linkDestinationText(group.href)}${title})`
@@ -1099,7 +1098,7 @@ function serializeParagraph(
     .split('\n')
     .map((line, k, lines) => finishParagraphLine(line, k, lines, dispatched, lineStart))
     .join('\n')
-  // The task prefix (#1435) is prepended AFTER block-marker escaping so the
+  // The task prefix is prepended AFTER block-marker escaping so the
   // leading-`-` escape only sees the user text, never our own `- [ ] ` marker.
   // Content that serializes to NOTHING (e.g. a whitespace-only math atom) gets
   // the same canonical `- [ ]` (no trailing space) as the empty-content case,
@@ -1111,12 +1110,12 @@ function serializeParagraph(
 /**
  * One line of a paragraph as emitted: its leading block marker escaped where
  * the block parser would read the line, and its hard break spelled so the
- * parser reads it back as one (#5160 D2).
+ * parser reads it back as one.
  *
  * A DISPATCHED paragraph (see `serializeParagraph`'s `dispatched`) is read by
  * the paragraph production, which takes a plain following line as its own, so
  * a hard break is a bare newline there and EVERY line gets the marker escape.
- * Two exceptions keep the legacy `\` + newline marker (#710-5), which the
+ * Two exceptions keep the legacy `\` + newline marker, which the
  * parser still reads: a break next to an EMPTY line, because an empty line is
  * the blank-line block separator; and every break in a heading, task or
  * list-item paragraph, whose single-line productions absorb only marker
@@ -1140,13 +1139,12 @@ function finishParagraphLine(
 
 /**
  * A paragraph line whose text begins with a leading BLOCK marker would re-parse
- * as that other block kind, breaking serialize→parse→serialize idempotence
- * (#711): the first serialize emits the marker verbatim, the reparse turns
+ * as that other block kind, breaking serialize→parse→serialize idempotence:
+ * the first serialize emits the marker verbatim, the reparse turns
  * the paragraph into a heading / ordered list / bullet list, and the second
  * serialize then escapes the marker — a byte drift. Escape the marker on the
  * way out so the text stays a paragraph. The parser accepts `\#`, `\.` and
- * `\-`, `\>` as literal escapes (`-` was made escapable for #1436, `>` for
- * the blockquote gap). `escapeText` already escapes every literal `*` (so a
+ * `\-`, `\>` as literal escapes. `escapeText` already escapes every literal `*` (so a
  * `* ` bullet marker can never lead a paragraph). Heading, ordered list,
  * bullet list (`- `), blockquote (`> ` or a bare `>`), the all-dashes
  * horizontal rule (`---`, trailing whitespace allowed) and the `|` table gate
@@ -1168,7 +1166,7 @@ function finishParagraphLine(
  *
  * A leading `*` from an OPENED italic mark (rather than literal text) never
  * reaches here followed by a space: an opener before whitespace cannot flank,
- * so `fitMarksToFlanking` has already moved it past the space (#4156).
+ * so `fitMarksToFlanking` has already moved it past the space.
  */
 function escapeLeadingBlockMarker(line: string): string {
   // Horizontal rule (`isThematicBreak`): only a dash run reaches here, a `*`
@@ -1183,7 +1181,7 @@ function escapeLeadingBlockMarker(line: string): string {
       .replace(/^( *)- /, '$1\\- ')
       // Blockquote: `> ` or a bare `>`. `\>` round-trips to `>` (parser change).
       .replace(/^>( |$)/, '\\>$1')
-      // Table: a line starting with `|` is a table row (#5160 N12).
+      // Table: a line starting with `|` is a table row.
       .replace(/^\|/, '\\|')
   )
 }
@@ -1230,7 +1228,7 @@ function serializeCodeBlock(node: CodeBlockNode): string {
 }
 
 /**
- * Block (display) math (#1437): emit the LaTeX as a `$$`-fenced block. The
+ * Block (display) math: emit the LaTeX as a `$$`-fenced block. The
  * multi-line form (`$$` / body / `$$`) is canonical and round-trips through
  * `parseMathBlock`. The LaTeX body is emitted verbatim (it is raw math source).
  */
@@ -1245,7 +1243,7 @@ function serializeBlockquote(node: BlockquoteNode, onUnknownNode?: (type: string
     return prefix ? `> ${prefix}` : '> '
   }
   // Recursively serialize each child block (via the shared block dispatch so
-  // the grammar is enumerated in one place, #2219), then prefix every line
+  // the grammar is enumerated in one place), then prefix every line
   // with "> ".
   const inner = joinBlocks(node.content, serializeBlockSequence(node.content, onUnknownNode))
   const lines = inner.split('\n')
@@ -1260,7 +1258,7 @@ function serializeBlockquote(node: BlockquoteNode, onUnknownNode?: (type: string
  * Escape any `|` in a serialized cell that is not already escaped, scanning
  * escape-aware (`\x` pairs are copied verbatim). A `|` would end the cell
  * wherever it sits in the row, in plain text, inline code or a link URL alike
- * (#710-4); outside a table it is escaped only at a line start (#5160 N12).
+ * outside a table it is escaped only at a line start.
  */
 function escapeCellPipes(text: string): string {
   let out = ''
@@ -1293,17 +1291,17 @@ function degradeCellHardBreaks(p: ParagraphNode): ParagraphNode {
 
 /**
  * Drop the whitespace at one EDGE of a cell's inline sequence, at the node
- * level (#4072).
+ * level.
  *
  * `parseTable` trims every cell, so that whitespace has no representation to
  * survive into and the emitted string is trimmed anyway (see serializeTable).
  * Doing it here instead of only on the string is what keeps the two halves
  * honest: `serializeParagraph` escapes a leading BLOCK marker only when the
  * marker is genuinely first, so a degraded hardBreak sitting in front of a `>`
- * or `#` used to talk it out of the escape — and the string trim then removed
- * the very space that had justified the decision, emitting a bare marker whose
- * reparse (plain text now, with no space in front) re-serializes ESCAPED. One
- * pass wrote `| > |`, the next `| \> |`.
+ * or `#` would talk it out of the escape — and the string trim would then
+ * remove the very space that had justified the decision, emitting a bare marker
+ * whose reparse (plain text, with no space in front) re-serializes ESCAPED: one
+ * pass would write `| > |`, the next `| \> |`.
  *
  * Only UNMARKED text nodes are trimmed. Whitespace inside a mark's delimiters
  * (`` `  x  ` ``, `** a**`) is content, not a cell edge: it is not at the edge
@@ -1330,7 +1328,7 @@ function trimCellEdge(nodes: readonly InlineNode[], edge: 'start' | 'end'): Inli
 /**
  * A cell paragraph with its marks fitted (`fitMarksToFlanking`) before the
  * edge trim, so whitespace moved out of a mark at the cell edge is trimmed
- * before any escape decision sees it (#4072).
+ * before any escape decision sees it.
  */
 function fitCellParagraph(p: ParagraphNode): ParagraphNode {
   if (!p.content) return p
@@ -1369,7 +1367,7 @@ function serializeTable(node: TableNode, onUnknownNode?: (type: string) => void)
     if (row.content) {
       for (const cell of row.content) {
         // A markdown table cell is single-line, but Enter inside a table
-        // (#725) can leave multiple paragraphs in a PM cell — serialize all
+        // can leave multiple paragraphs in a PM cell — serialize all
         // of them (joined with a space) instead of silently dropping
         // everything after the first.
         // Trim surrounding whitespace from the serialized cell BEFORE pipe-
@@ -1378,7 +1376,7 @@ function serializeTable(node: TableNode, onUnknownNode?: (type: string) => void)
         // (e.g. paragraph text ending in `"2. "`) would serialize to
         // `...2.  |`, re-parse to the trimmed `...2.`, and re-serialize to
         // `...2. |` — a one-space drift that breaks serialize→parse→serialize
-        // idempotence (#711). Trimming here makes the emitted cell already the
+        // idempotence. Trimming here makes the emitted cell already the
         // parser-canonical form, so the round-trip is a fixed point. (Interior
         // whitespace is untouched; only the cell boundaries are normalized,
         // matching the parser.)
@@ -1393,7 +1391,7 @@ function serializeTable(node: TableNode, onUnknownNode?: (type: string) => void)
         // rather than a space that is about to be deleted. The `.trim()` below
         // stays as the finisher for whitespace produced downstream of those
         // decisions (an emptied paragraph's `join(' ')` seam), which is why it
-        // can no longer contradict them.
+        // cannot contradict them.
         const text =
           cell.content && cell.content.length > 0
             ? escapeCellPipes(
@@ -1426,7 +1424,7 @@ function serializeTable(node: TableNode, onUnknownNode?: (type: string) => void)
 // Nested lists (created by `Tab`/`sinkListItem`) are indented by
 // `LIST_NEST_INDENT` per level. The parser recognizes a nested block by that
 // same width and dedents by whole multiples of it, so indented lists round-trip
-// without loss (#1513, #4019) — hence the constant's canonical home in
+// without loss — hence the constant's canonical home in
 // `markdown-common`, shared by both halves.
 
 /** Prefix every line of `text` with `indent`. */
@@ -1443,15 +1441,14 @@ function indentLines(text: string, indent: string): string {
  * The item's marker (e.g. `- ` or `3. `) is supplied by the caller and prefixed
  * to the first line; every subsequent block is indented one level so the parser
  * reads it back as nested content belonging to this item (round-trips via
- * `collectListItem`'s indent-preserving rule; #1513, #2213).
+ * `collectListItem`'s indent-preserving rule).
  *
  * The TipTap `ListItem` schema is `paragraph block*`, so a list item can hold a
  * `codeBlock`, `heading`, `blockquote`, `table`, `math_block` or
- * `horizontalRule` in addition to the leading paragraph and nested lists
- * (#2213). Each child is routed through the shared {@link serializeBlockNode}
- * dispatch so none of those block kinds are silently dropped (which previously
- * lost code fences and `#` heading prefixes when a code block / heading was
- * toggled inside a list item).
+ * `horizontalRule` in addition to the leading paragraph and nested lists.
+ * Each child is routed through the shared {@link serializeBlockNode}
+ * dispatch so none of those block kinds are silently dropped (a code fence or
+ * a `#` heading prefix toggled inside a list item would be lost).
  */
 function serializeListItem(
   item: ListItemNode,
@@ -1461,7 +1458,7 @@ function serializeListItem(
   const children = item.content ?? []
   // The item's children are a block SEQUENCE like any other, so a paragraph
   // following a nested list inside the item needs the same leading-indent
-  // defusing (#4071/#4076) — the recursive parse of the item's nested lines
+  // defusing — the recursive parse of the item's nested lines
   // sees exactly these strings, dedented back to column 0.
   const [lead = '', ...rest] = serializeBlockSequence(children, onUnknownNode, true)
   if (children.length <= 1) return `${marker}${lead}`
@@ -1499,20 +1496,19 @@ function serializeHorizontalRule(_node: HorizontalRuleNode): string {
   return '---'
 }
 
-// -- Shared block dispatch (#2219) --------------------------------------------
+// -- Shared block dispatch --------------------------------------------
 
 /**
  * The single authoritative block-node → serializer table. Every block-level
  * call site — the top-level {@link serialize}, {@link serializeBlockquote}'s
  * child loop, and each list item ({@link serializeListItem}) — routes through
  * {@link serializeBlockNode}, which reads this table, so the locked block
- * grammar is enumerated in exactly one place instead of the four parallel
- * hand-maintained switches that previously had to stay in lockstep.
+ * grammar is enumerated in exactly one place.
  *
  * The mapped type keyed by `BlockLevelNode['type']` is exhaustive at compile
  * time: adding a new block node type to the `BlockLevelNode` union turns this
  * object literal into a `tsc` error (missing property) until a handler is
- * supplied — so a new block kind can no longer compile while being silently
+ * supplied — so a new block kind cannot compile while being silently
  * dropped by a switch that forgot it.
  */
 type BlockSerializerTable = {
@@ -1538,9 +1534,7 @@ const BLOCK_SERIALIZERS: BlockSerializerTable = {
  * Serialize one block-level node through the shared {@link BLOCK_SERIALIZERS}
  * table. A node whose runtime `type` falls outside the compiled taxonomy is
  * reported via `onUnknownNode` and dropped (empty string) — the same fallback
- * the top-level `serialize` always used, now applied uniformly at every block
- * call site (previously blockquote and list-item children dropped an unknown
- * type silently; #2219).
+ * the top-level `serialize` uses, applied uniformly at every block call site.
  */
 function serializeBlockNode(node: BlockLevelNode, onUnknownNode?: (type: string) => void): string {
   const handler = BLOCK_SERIALIZERS[node.type] as
@@ -1556,7 +1550,7 @@ function serializeBlockNode(node: BlockLevelNode, onUnknownNode?: (type: string)
 /**
  * Serialize a SEQUENCE of sibling blocks — the doc's children, a blockquote's
  * children, or a list item's children — defusing the one way a sibling can be
- * swallowed by its predecessor on reparse (#4071, #4076).
+ * swallowed by its predecessor on reparse.
  *
  * The hazard. A paragraph is the only block whose stored text can BEGIN with
  * whitespace, and it is emitted verbatim; but indentation is also how a list
@@ -1565,9 +1559,9 @@ function serializeBlockNode(node: BlockLevelNode, onUnknownNode?: (type: string)
  * following a list, whose own text starts with one whole {@link
  * LIST_NEST_INDENT} of whitespace, re-parses as that list's nested content:
  * it is re-parented into the last item, dedented, and re-dispatched — which
- * merges the list with whatever ordered list followed (renumbering it, #4071)
+ * merges the list with whatever ordered list followed (renumbering it)
  * and can re-read the dedented text as a different block kind entirely (a
- * blockquote, #4076).
+ * blockquote).
  *
  * Why it survives one pass and bites on the next — the reason both issues were
  * reported as "converges only on the SECOND serialize". On the way IN, the
@@ -1595,16 +1589,16 @@ function serializeBlockNode(node: BlockLevelNode, onUnknownNode?: (type: string)
  *     following indented line (a heading, table, quote, fence or paragraph in
  *     that position ends the run, so a paragraph after one of those keeps its
  *     plain form), and less than one whole level is not nested content either
- *     (#4019 pins `- x` + a paragraph ` a` as siblings, one space intact).
+ *     (`- x` + a paragraph ` a` stay siblings, one space intact).
  *  2. TAB EXPANSION, wherever the paragraph sits. A line's leading whitespace
  *     run is rewritten by the parser as the COLUMNS it occupies
- *     (`dedentColumns`, #4052), so a run containing a tab NEVER survives
+ *     (`dedentColumns`), so a run containing a tab NEVER survives
  *     verbatim — with or without a list in front of it. This one needs no
  *     predecessor and no threshold.
  *  3. THE ITEM DEDENT, for a list item's non-leading child. Such a child is
  *     emitted indented (`serializeListItem`) and dedented back out by
  *     `collectListItem`, which leaves any excess as indentation the parser
- *     drops rather than stores (#4050). Per line like hazard 2, and with no
+ *     drops rather than stores. Per line like hazard 2, and with no
  *     threshold at all: one space is already lost.
  *
  * Hazard 2 is per LINE, not per block: a paragraph holding a `hardBreak` emits
@@ -1637,7 +1631,7 @@ function serializeBlockSequence(
         : serializeBlockNode(node, onUnknownNode)
     if (node.type !== 'paragraph') return serialized
     const prev = nodes[idx - 1]
-    // Hazard 3, DEDENT (#4050): a list item's non-leading child is emitted
+    // Hazard 3, DEDENT: a list item's non-leading child is emitted
     // indented (`serializeListItem`), and the parser drops whatever indentation
     // such a paragraph line still carries once the item dedent has run — so
     // EVERY line of it, not just the first, has to say that its own leading
@@ -1678,7 +1672,7 @@ function isPlainParagraph(node: BlockLevelNode | undefined): boolean {
 }
 
 /**
- * Join sibling blocks the way the parser separates them (#5160 D2): a blank
+ * Join sibling blocks the way the parser separates them: a blank
  * line between two plain paragraphs, which a bare newline would read back as
  * ONE paragraph with a hard break, and a bare newline everywhere else, where
  * the second block's first line interrupts the first (a task's `- [ ] ` marker

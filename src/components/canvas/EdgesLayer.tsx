@@ -1,5 +1,5 @@
 /**
- * EdgesLayer — a canvas's connectors (#7214): one SVG in the world, under the cards, with a path
+ * EdgesLayer — a canvas's connectors: one SVG in the world, under the cards, with a path
  * for each connector between two cards of the scene and one for its arrowheads.
  *
  * React renders which connectors there are and how each looks; where each runs is written to the

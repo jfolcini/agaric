@@ -38,7 +38,7 @@ const HIGHLIGHT_CURRENT = 'find-match-current'
  * module docstring for why these don't live in `src/index.css`). Every match
  * takes the search match's soft yellow pair (`--status-pending`, as Search's
  * `.search-result-mark`), not the hover fill, and the current match the same
- * pair inverted (#7040); neither is the user highlight (`--highlight`). The
+ * pair inverted; neither is the user highlight (`--highlight`). The
  * current-match pseudo wins on overlap because it's registered after the
  * all-matches highlight and carries the heavier (underlined) style. `::highlight()`
  * paints over text without inserting boxes, so there's no reflow as the

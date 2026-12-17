@@ -56,7 +56,7 @@ function augmentBlocksUpdate<T extends Partial<PageBlockState> | PageBlockState 
 }
 
 /**
- * Whether this tree's store holds `blockId` (#713). The journal views mount
+ * Whether this tree's store holds `blockId`. The journal views mount
  * one tree, and one copy of each document listener, per day, all sharing the
  * global `focusedBlockId`; a non-owning tree must act on nothing and call no
  * `preventDefault()`, or the trees race conflicting IPCs.
@@ -70,7 +70,7 @@ export function storeOwnsBlock(
 
 /**
  * Register a `document` listener whose handler runs only when `store` owns
- * `blockId` ({@link storeOwnsBlock}), so the #713 gate cannot be forgotten at
+ * `blockId` ({@link storeOwnsBlock}), so the ownership gate cannot be forgotten at
  * a call site. `blockId` is captured at registration and reaches `handler`
  * narrowed to `string`. Returns the cleanup; return it from a `useEffect`.
  */
@@ -92,12 +92,12 @@ export function addOwnedBlockListener<K extends keyof DocumentEventMap>(
 /**
  * Clear the task state of those of `ids` that hold one, as making them
  * bulleted or numbered does: a task is a third list kind, exclusive with
- * both (#5691). Call it once the list style is written, so a refused write
+ * both. Call it once the list style is written, so a refused write
  * clears nothing. Resolves whether it cleared them all; a failure is logged
  * and told.
  *
  * The clear joins the list style's undo entry by the op refs the batch
- * returns, so one Ctrl+Z gives back the task with the style (#6156).
+ * returns, so one Ctrl+Z gives back the task with the style.
  */
 export async function clearTaskStates(
   pageStore: StoreApi<PageBlockState>,
@@ -127,9 +127,9 @@ export async function clearTaskStates(
  * (`not_found`): a stale tab or recents reference was followed. Show a soft
  * notice and heal: drop it from recents and from every tab (`removePages`;
  * popping only the active tab would land on another tab holding the same
- * page, #5753), and mark it gone in the resolve store, so a chip to it
+ * page), and mark it gone in the resolve store, so a chip to it
  * renders broken and a side pane showing it closes. Keyed on the structured
- * code, so another validation error never reroutes here (#2810). Returns
+ * code, so another validation error never reroutes here. Returns
  * whether `err` was such a reference.
  */
 function healStalePageReference(err: unknown, spaceId: string, pageId: string): boolean {
@@ -153,7 +153,7 @@ function healStalePageReference(err: unknown, spaceId: string, pageId: string): 
 }
 
 /**
- * Unmount flushes still writing, by page (#6953). A flush can outlast leaving
+ * Unmount flushes still writing, by page. A flush can outlast leaving
  * the page and coming back, and the reopened page's load, on a reader
  * connection, can read before its write commits.
  */
@@ -197,13 +197,13 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
 
   /**
    * Blocks a create, split or merge in flight has changed, each with a promise
-   * that settles when the command answers (#6559, #6531). The editor moves on
+   * that settles when the command answers. The editor moves on
    * at once and IPC answers arrive out of order, so a write naming such a
    * block, and a load whose snapshot would predate the command, wait for it.
    */
   const heldBlocks = new Map<string, Promise<void>>()
   /**
-   * Optimistic writes in flight that only loads wait for (#6972): a snapshot
+   * Optimistic writes in flight that only loads wait for: a snapshot
    * read before such a write commits would put the old value back.
    */
   const heldLoads = new Set<Promise<void>>()
@@ -251,7 +251,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
   }
 
   /**
-   * Load generation (#753): two overlapping `load()`s for the same page (a
+   * Load generation: two overlapping `load()`s for the same page (a
    * sync reload racing the mount load) must not let the staler snapshot win.
    * Each load claims a generation and discards its result if a newer one began.
    */
@@ -273,8 +273,8 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
 
     load: async () => {
       // No active space yet: fail closed rather than send an empty space id,
-      // which the backend might one day read as a wildcard. Clear `loading`
-      // (#2921): with zero spaces nothing else would call `load()` again, and
+      // which the backend might one day read as a wildcard. Clear `loading`:
+      // with zero spaces nothing else would call `load()` again, and
       // the tree would sit on its skeleton forever.
       const spaceId = useSpaceStore.getState().currentSpaceId
       if (spaceId == null) {
@@ -286,23 +286,23 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
       // A block created but not yet in the backend would be missing from the
       // snapshot, and read as deleted: its row dropped, the focus on it cleared.
       // A second Enter can start another create while this waits.
-      // Likewise an optimistic write, which the snapshot would revert (#6972).
+      // Likewise an optimistic write, which the snapshot would revert.
       for (let held = pendingHolds(); held; held = pendingHolds()) await held
       const holdsAtStart = holdsTaken
       const afterUnseenFlushes = reloadAfterUnseenFlushes(rootParentId)
       const generation = ++loadGeneration
-      // What the focused editor was based on as this load started (#6533).
+      // What the focused editor was based on as this load started.
       const startFocusedId = useBlockStore.getState().focusedBlockId
       const startBaseline = startFocusedId ? reloadBaseline(startFocusedId) : null
       set({ loading: true })
       try {
         const start = performance.now()
-        // Index as of load start (#773): the snapshot can only miss blocks that
+        // Index as of load start: the snapshot can only miss blocks that
         // existed before the await, so absence proves remote deletion only for
         // those. A block created and focused mid-flight is in neither.
         const preLoadBlocksById = get().blocksById
         // Serve a parked hover/focus prefetch only on the first load
-        // (`generation === 1`, #2850). Every later `load()` is a reload fired
+        // (`generation === 1`). Every later `load()` is a reload fired
         // to show new state (sync, undo, a move), and a prefetch parked for the
         // open page would hand it the pre-mutation snapshot.
         const subtree = await traceInteraction(
@@ -315,17 +315,17 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
         )
         const allBlocks = subtree.blocks
         if (get().rootParentId !== rootParentId) return
-        // A newer load started; it owns the store, `loading` included (#753).
+        // A newer load started; it owns the store, `loading` included.
         if (generation !== loadGeneration) return
         // A create, split or merge began while the snapshot was on its way, so
         // it may predate the command: applied, it would drop the block Enter
-        // just made, and the focus with its editor (#6814). Read again after it.
+        // just made, and the focus with its editor. Read again after it.
         if (holdsTaken !== holdsAtStart) return await get().load()
         // An unmount flush was writing while the snapshot was read: read again
         // once it has landed, without waiting here, as it may itself load.
         afterUnseenFlushes(() => get().load())
         // Reuse the held object for every unchanged row, so a reload that
-        // changed one block does not memo-miss every mounted row (#3321).
+        // changed one block does not memo-miss every mounted row.
         let newBlocks = reuseUnchangedBlocks(
           buildFlatTree(allBlocks, rootParentId),
           get().blocksById,
@@ -333,7 +333,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
 
         // The focused block takes the reloaded text when its editor holds
         // nothing uncommitted, the editor with it; otherwise it keeps the text
-        // the editor started from, so store and editor stay one text (#6533).
+        // the editor started from, so store and editor stay one text.
         const focusedBlockId = useBlockStore.getState().focusedBlockId
         let staleFocusedBlock: PageBlockState['staleFocusedBlock'] = null
         if (focusedBlockId) {
@@ -355,8 +355,8 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
                 )
               }
             } else if (preLoadBlocksById.has(focusedBlockId)) {
-              // Here at load start, gone from the snapshot: a remote delete
-              // (#773). Clear focus, or every tree fail-closes on the phantom
+              // Here at load start, gone from the snapshot: a remote delete.
+              // Clear focus, or every tree fail-closes on the phantom
               // id and block chords go dead. Blocks created mid-load, or
               // removed optimistically before it, never reach this branch.
               useBlockStore.getState().setFocused(null)
@@ -365,7 +365,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
         }
 
         // Prune remotely deleted ids from the selection by the same load-start
-        // rule (#798): ids this store never held, or created mid-load, stay.
+        // rule: ids this store never held, or created mid-load, stay.
         const survivingIds = new Set(newBlocks.map((b) => b.id))
         const { selectedBlockIds, setSelected } = useBlockStore.getState()
         if (selectedBlockIds.length > 0) {
@@ -376,7 +376,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
         }
 
         // The page exceeded `PAGE_SUBTREE_MAX_BLOCKS`; `total` is the true
-        // count for BlockTree's notice (#1258). `null` clears a prior signal.
+        // count for BlockTree's notice. `null` clears a prior signal.
         const truncatedTotal = subtree.truncated ? subtree.total : null
         set({
           blocks: newBlocks,
@@ -393,7 +393,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
         })
       } catch (err) {
         if (get().rootParentId !== rootParentId) return
-        // A stale failed load must not stomp the newer load's `loading` (#753).
+        // A stale failed load must not stomp the newer load's `loading`.
         if (generation !== loadGeneration) return
         set({ loading: false })
         if (healStalePageReference(err, spaceId, rootParentId)) return
@@ -437,7 +437,7 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
 }
 
 /**
- * Registry of per-page stores (#1075). `getPageStore(pageId)` returns the very
+ * Registry of per-page stores. `getPageStore(pageId)` returns the very
  * instance the provider gives its context, so a reload from outside the tree
  * (sync, undo) reloads what the editor renders.
  *
@@ -453,7 +453,7 @@ interface PageBlockRegistrySlot {
   refCount: number
   /**
    * Every mounted provider's store for this pageId, oldest first, so an
-   * out-of-order unmount can re-point `store` at a survivor (#1560).
+   * out-of-order unmount can re-point `store` at a survivor.
    */
   liveStores: StoreApi<PageBlockState>[]
   /**
@@ -473,7 +473,7 @@ const mirroringPages = new Set<string>()
 
 /**
  * Fan a store's block state out to the other providers mounted for the same
- * pageId (#4550). Each provider builds its own store, so without this an
+ * pageId. Each provider builds its own store, so without this an
  * `{{embed}}` of a page open in a tab kept rendering pre-edit content. Slots
  * with one store (the journal views' day pages) bail at once. `loading` is
  * never mirrored, so a mounting embed cannot flash a skeleton over the source.
@@ -542,7 +542,7 @@ function registerPageStore(pageId: string, store: StoreApi<PageBlockState>): voi
 
 /**
  * Release one reference from the provider's cleanup. Out-of-order unmounts
- * drop exactly `store` and re-point the slot at a live one (#1560); the last
+ * drop exactly `store` and re-point the slot at a live one; the last
  * reference deletes the slot and the page's session undo state.
  */
 function unregisterPageStore(pageId: string, store: StoreApi<PageBlockState>): void {
@@ -563,7 +563,7 @@ function unregisterPageStore(pageId: string, store: StoreApi<PageBlockState>): v
   }
   pageBlockSlots.delete(pageId)
   // Journal day pages have no navigation-away clear, so without this every
-  // visited day kept its undo state for the session (#753).
+  // visited day kept its undo state for the session.
   useUndoStore.getState().clearPage(pageId)
 }
 
@@ -583,7 +583,7 @@ export function forEachPageStore(
 }
 
 /**
- * Every mounted pageId with all its live stores (#4550). An out-of-band reload
+ * Every mounted pageId with all its live stores. An out-of-band reload
  * must reach each one, or a page open in a tab and embedded elsewhere keeps a
  * stale copy; the per-page shape lets a caller run a page-scoped side effect
  * (`reanchorAfterRemoteOps`) once.
@@ -607,7 +607,7 @@ export function PageBlockStoreProvider({
   // React's lazy-ref-init idiom, re-initialised when `pageId` changes; the
   // state-adjustment-during-render alternative adds a discarded render to
   // every page mount. oxlint's react(refs) rule has no case for it, so each
-  // read carries its own disable (#4406).
+  // read carries its own disable.
   const storeRef = useRef<{ store: StoreApi<PageBlockState>; pageId: string } | null>(null)
   // oxlint-disable-next-line react/refs -- React's documented lazy-ref-init idiom (`if (!ref.current) ref.current = new Thing()`), widened to re-init when `pageId` changes; see the note above and #4406
   if (!storeRef.current || storeRef.current.pageId !== pageId) {
@@ -616,13 +616,13 @@ export function PageBlockStoreProvider({
 
   const store = storeRef.current.store
 
-  // Register on effect timing (#1075); `store` changes only with `pageId`, so
+  // Register on effect timing; `store` changes only with `pageId`, so
   // the dep adds no runs.
   useEffect(() => {
     registerPageStore(pageId, store)
     return () => {
       unregisterPageStore(pageId, store)
-      // A reading of this page ends with it, as on leaving it: views mount one at a time (#5745).
+      // A reading of this page ends with it, as on leaving it: views mount one at a time.
       stopReading(store)
     }
     // oxlint-disable-next-line react/refs -- `store` is the lazily-initialised `storeRef.current.store` above, so the dep array inherits that render read; the value is stable for a given `pageId`; see #4406
@@ -640,7 +640,7 @@ export function usePageBlockStore<T>(selector: (state: PageBlockState) => T): T 
 }
 
 /**
- * Fallback for `usePageBlockStoreOptional` outside a provider (#1445): the hook
+ * Fallback for `usePageBlockStoreOptional` outside a provider: the hook
  * stays unconditional and selectors see an empty page.
  */
 const emptyPageBlockStore = createPageBlockStore('')

@@ -20,7 +20,7 @@ function stopTouchPropagation(e: React.TouchEvent): void {
 }
 
 /**
- * A recording as one card (#5364): its player, then its summary open, then its
+ * A recording as one card: its player, then its summary open, then its
  * transcript closed, each section under a divider. A section whose file cannot
  * be read shows `fallback` for that file, so it stays downloadable.
  */

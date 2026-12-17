@@ -1,5 +1,5 @@
 /**
- * The `/voice` recorder behind one interface, on two routes (#5730):
+ * The `/voice` recorder behind one interface, on two routes:
  * `MediaRecorder` wherever it records one of `RECORDING_TYPES`, and elsewhere
  * (WebKitGTK) Web Audio capture → WebCodecs `AudioEncoder('opus')` →
  * `OggOpusWriter`.

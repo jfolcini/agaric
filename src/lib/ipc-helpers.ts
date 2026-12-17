@@ -1,5 +1,5 @@
 /**
- * The permanent floor under the generated `@/lib/bindings` surface (#2927).
+ * The permanent floor under the generated `@/lib/bindings` surface.
  *
  * `bindings.ts` is the IPC surface and the destination for every call site;
  * the hand-written wrapper layer that used to sit on top of it is gone. These
@@ -114,7 +114,7 @@ export function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise
  * in `src-tauri/agaric-store/src/pagination/mod.rs`, enforced by
  * `ensure_batch_within_cap`); a longer list is refused with
  * `AppError::Validation`. Callers that can hold more ids send them in chunks
- * of this size. Exported (#3885) so tests size their fixtures off it
+ * of this size. Exported so tests size their fixtures off it
  * (`MAX_BATCH_BLOCK_IDS + 1`) instead of a magic literal.
  */
 export const MAX_BATCH_BLOCK_IDS = 5000
@@ -143,7 +143,7 @@ async function collectAllTrashRootIds(spaceId: string): Promise<string[]> {
 /**
  * Restore every soft-deleted block in `spaceId`.
  *
- * #2544 — there is deliberately no unscoped "restore everything" IPC: it
+ * There is deliberately no unscoped "restore everything" IPC: it
  * would resurrect trashed blocks across EVERY space, not just the one the
  * Trash view displays (and the one its confirmation dialog counted). So
  * this drains the already space-scoped `list_trash` cursor chain for
@@ -190,7 +190,7 @@ export async function restoreAllDeletedInSpace(spaceId: string): Promise<BulkTra
  * the partial-commit shape and the count a caller needs are identical (the name
  * predates the restore drain adopting it).
  *
- * #3835 — each chunk is its own backend IMMEDIATE
+ * Each chunk is its own backend IMMEDIATE
  * transaction, so any chunk before the failing one has ALREADY committed:
  * a plain rethrow of the chunk's error discarded that count, so a
  * partially-completed "empty trash" surfaced to the caller as a pure
@@ -231,12 +231,12 @@ export class PartialPurgeError extends Error {
 /**
  * Permanently purge every soft-deleted block in `spaceId`. Irreversible.
  *
- * #2544 — mirrors {@link restoreAllDeletedInSpace}'s rationale: an
+ * Mirrors {@link restoreAllDeletedInSpace}'s rationale: an
  * unscoped "purge everything" IPC would destroy trash in every space, not
  * just the active one shown (and confirmed) by the Trash view's "Empty
  * trash" dialog. Scoped here the same way, via `purge_blocks_by_ids`.
  *
- * #3835 — a chunk failing part-way through (e.g. `InvalidOperation` from a
+ * A chunk failing part-way through (e.g. `InvalidOperation` from a
  * concurrently-restored id, or any other backend rejection) throws
  * {@link PartialPurgeError} instead of the bare chunk error, carrying
  * whatever `affectedCount` the EARLIER, already-committed chunks purged, so
@@ -272,7 +272,7 @@ export async function purgeAllDeletedInSpace(spaceId: string): Promise<BulkTrash
  * bootstrapped (no active space) so this never receives an empty
  * string.
  *
- * `onProgress` (#128) — optional. When
+ * `onProgress` — optional. When
  * supplied, the backend streams per-block progress over a
  * `Channel<ImportProgressUpdate>`: one `started` event, one `progress`
  * per block, then one `complete` after the import transaction commits.
@@ -281,13 +281,13 @@ export async function purgeAllDeletedInSpace(spaceId: string): Promise<BulkTrash
  * The channel is always created (mirroring `startSync`) even when no
  * callback is passed; events are simply discarded.
  *
- * `vaultNotes` (#5740) — on a folder pick, the `.md` paths a `[[Name]]` in
+ * `vaultNotes` — on a folder pick, the `.md` paths a `[[Name]]` in
  * this file may name, which the backend writes as those notes' titles.
  *
- * `dialect` (#6277 E1) — `LogseqOrg` for a Logseq graph's file or an `.org`
+ * `dialect` — `LogseqOrg` for a Logseq graph's file or an `.org`
  * file, `Markdown` for everything else.
  *
- * `runPages` (#6277 G5) — the pages earlier files of the same run created or
+ * `runPages` — the pages earlier files of the same run created or
  * merged into: a file of one of their titles becomes a new page `Title (2)`
  * rather than merging into it.
  */
@@ -328,7 +328,7 @@ export async function importMarkdown(
 /**
  * Start a sync session with a known peer. `userInitiated` is a press on Sync:
  * it dials a peer the backend is backing off from, where a scheduled call
- * resolves with state `backoff` and dials nothing (#6523).
+ * resolves with state `backoff` and dials nothing.
  */
 export async function startSync(
   peerId: string,
@@ -348,7 +348,7 @@ export async function startSync(
 /**
  * Read an attachment's raw bytes by ID.
  *
- * #2654: the `read_attachment` Tauri command returns a raw-byte
+ * The `read_attachment` Tauri command returns a raw-byte
  * `tauri::ipc::Response`, so `invoke` resolves an `ArrayBuffer` with zero JSON
  * encoding — no multi-MB `number[]` parse on the main thread. Because a
  * raw-response command cannot carry a `specta::Type`, it has no generated
@@ -367,7 +367,7 @@ export async function readAttachment(attachmentId: string): Promise<Uint8Array> 
 
 /** Create a new block. Returns the created block with its generated ID.
  *
- * `spaceId` is the active space (#5415): a page or root tag is stamped into
+ * `spaceId` is the active space: a page or root tag is stamped into
  * it atomically on the backend; for page creation prefer the explicit
  * `commands.createPageInSpace` IPC, which makes the invariant readable at
  * the callsite. A caller with no active space refuses the create instead
@@ -381,7 +381,7 @@ export async function createBlock(params: {
   index?: number | undefined
   spaceId: string
   /**
-   * #2849 PR2 — optional client-generated ULID for optimistic create. When
+   * Optional client-generated ULID for optimistic create. When
    * supplied it MUST be a well-formed ULID (see `newBlockId`): the backend uses
    * it verbatim and rejects a malformed or already-existing id. Omit to let the
    * backend mint a server id (all legacy callers).

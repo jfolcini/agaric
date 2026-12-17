@@ -1,8 +1,8 @@
 /**
- * Edit as Markdown's Document dialect (#5691), as the Rust grammar reads it
+ * Edit as Markdown's Document dialect, as the Rust grammar reads it
  * (`import::parse_document_text` and `parse_document_outline`, the
  * `ParseMode::Document` branches of `Scan` in `agaric-engine/src/import/block_lines.rs`),
- * and as a paste reads it (`import::parse_pasted_text`, #6190), and the
+ * and as a paste reads it (`import::parse_pasted_text`), and the
  * escapes its writer shares with that reading. It follows the grammar
  * and defines none: `conformance/document-lines.vectors.json`, which Rust
  * authors, pins it.
@@ -261,7 +261,7 @@ export interface DocumentBlock {
   /** The state its checkbox gives; a task has no list style. */
   todoState: TodoState | null
   /**
-   * The Tasks fields its task line ends with (#6277 D2), then its `key:: value`
+   * The Tasks fields its task line ends with, then its `key:: value`
    * lines in order, the value read; an empty one clears the key.
    */
   properties: Array<[key: string, value: string]>
@@ -274,7 +274,7 @@ export interface DocumentBlock {
 export interface DocumentReading {
   blocks: DocumentBlock[]
   /**
-   * Tasks signifiers kept as text, counted (#6277 D2), then one per fence a
+   * Tasks signifiers kept as text, counted, then one per fence a
    * line carrying an id ended, or, for a paste, the front matter it
    * dropped.
    */
@@ -344,7 +344,7 @@ const ESCAPED_SIGNIFIER = /\\(?=[📅⏳✅🔁🔺⏫🔼🔽⏬🛫➕❌🆔�
  * `split_task_fields`: the Tasks fields at the end of a task's first line,
  * before an optional ` ^anchor`, read out of it, with the one space before
  * the first; a signifier read as none stays, counted. A signifier after a `\`
- * is text, and the `\` goes (#6277 D3). With none read, the line is kept as
+ * is text, and the `\` goes. With none read, the line is kept as
  * written, less those escapes.
  */
 export function splitTaskFields(
@@ -687,7 +687,7 @@ class Scan {
   }
 
   /**
-   * The Tasks fields each task line ends with (#6277 D2), as the Rust scan reads
+   * The Tasks fields each task line ends with, as the Rust scan reads
    * them at the line. Read here once the anchors are, which reads alike but for
    * a `^word` the fields leave last, which Rust then reads as the anchor.
    */
@@ -768,7 +768,7 @@ export function parseDocument(
 
 /**
  * `text` pasted from outside, read into blocks as `import::parse_pasted_text`
- * reads it (#6190): as a Document buffer, but with no page properties, a
+ * reads it: as a Document buffer, but with no page properties, a
  * `key::` with no value kept as text, a fence ended by a line left of the list
  * item holding it, and a trailing `^word` that is no block id kept in the text,
  * a space before it. So `- x` and `* x` are bulleted blocks, `1. x` a numbered
@@ -781,7 +781,7 @@ export function parsePastedText(text: string): DocumentBlock[] {
 /**
  * `import::read_pasted_text`: {@link parsePastedText} with the warnings of
  * what it read lossily. A front matter block at byte 0, which a page copy
- * opens with, is no block, with one warning (#6277 E4).
+ * opens with, is no block, with one warning.
  */
 export function readPastedText(text: string): DocumentReading {
   const normalized = readerText(text)
@@ -878,7 +878,7 @@ export class DocumentLayout {
    * task, `- [ ] `, whatever its list marker, and another state leaves it
    * none. A plain block is bare at the top, but a `+` item under any block,
    * where an indented bare line would continue a list block and read as
-   * code to other tools past four columns (decision 2, #6277), and where
+   * code to other tools past four columns (decision 2), and where
    * `opensMisread`, a first block an import would misread bare: one opening
    * the buffer with `---`, which would open front matter, or a file with `# `,
    * which a file import takes for the page's title. A bare parent's children

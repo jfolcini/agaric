@@ -89,11 +89,11 @@ export function collectResolveIds(blocks: BlockRow[]): string[] {
 
 /**
  * The day's agenda rows: every source (due, scheduled, a date property), open
- * or without a state. DONE (#5074, `DonePanel` owns it) and CANCELLED leave in
+ * or without a state. DONE (`DonePanel` owns it) and CANCELLED leave in
  * SQL, not by a client-side drop after the 50-row page cap, which would strand
- * every page behind one that is all closed (#738).
+ * every page behind one that is all closed.
  *
- * #2248 — `listBlocks` requires an active space; with none, resolve to an
+ * `listBlocks` requires an active space; with none, resolve to an
  * empty page rather than throw in `requireActiveScope`.
  */
 function listBlocksForAgenda(
@@ -224,7 +224,7 @@ export function useDuePanelData({
   useLayoutEffect(() => {
     blocksRef.current = blocks
   })
-  // #1531 — request token guarding `fetchBlocks` (loadMore) against a
+  // Request token guarding `fetchBlocks` (loadMore) against a
   // response for a date or space the panel has since left.
   const requestIdRef = useRef(0)
   const [projectedEntries, setProjectedEntries] = useState<ActiveProjectedAgendaEntry[]>([])
@@ -338,7 +338,7 @@ export function useDuePanelData({
   // Cache key includes the active space so two
   // spaces don't share entries.
   useEffect(() => {
-    // #5415 — no active space: nothing to project, never dispatch.
+    // No active space: nothing to project, never dispatch.
     if (currentSpaceId == null) return
     let stale = false
     const cacheKey = `${currentSpaceId}|${date}`

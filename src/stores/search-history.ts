@@ -65,7 +65,7 @@ export function coerceBySpace(raw: unknown): Record<string, string[]> {
 }
 
 /**
- * Coerce a whole persisted blob field by field (#1609). Both `migrate` and
+ * Coerce a whole persisted blob field by field. Both `migrate` and
  * `merge` call it: zustand runs `migrate` only on a version mismatch, so a
  * corrupt blob with the current version reaches `merge` raw. Idempotent.
  */
@@ -124,7 +124,7 @@ export const useSearchHistoryStore = create<SearchHistoryState>()(
         bySpace: state.bySpace,
         historyEnabled: state.historyEnabled,
       }),
-      // Both coerce (#1609): zustand calls `migrate` only on a version mismatch
+      // Both coerce: zustand calls `migrate` only on a version mismatch
       // and hands a same-version blob straight to `merge`. A version bump
       // without a real migration here would wipe every history.
       migrate: (persisted, _version) => coercePersistedSearchHistory(persisted),

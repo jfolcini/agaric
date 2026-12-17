@@ -1,6 +1,6 @@
 /**
  * ZoomControls — the on-screen zoom cluster for a `useZoomPan` surface
- * (#1104, #5638) and the canvas (#7214). Each button's accessible name and
+ * and the canvas. Each button's accessible name and
  * tooltip carry its keyboard binding; the surfaces share the graph's `+/-/0`
  * bindings, so they reuse the `graphZoom*` shortcut ids.
  */

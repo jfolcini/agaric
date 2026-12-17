@@ -1,5 +1,5 @@
 /**
- * A query block's text in the search box's syntax (#6628).
+ * A query block's text in the search box's syntax.
  *
  * After `{{query ` a block holds a structured `v2:` payload
  * (`inline-query-spec.ts`), the older query text (`parseQueryExpression`), or

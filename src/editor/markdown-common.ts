@@ -70,8 +70,8 @@ function unescapeUrl(url: string): string {
 const LINK_TITLE_RE = /^(.*?)[ \t]+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\))$/
 
 /**
- * The URL a link or image destination, as written between its parens, names
- * (#5160 N9): edge whitespace and a title are dropped (`linkTitle` reads it),
+ * The URL a link or image destination, as written between its parens, names:
+ * edge whitespace and a title are dropped (`linkTitle` reads it),
  * `<…>` brackets are removed and the escapes decoded. The serializer writes an
  * href this would misread in `<…>` form (`linkDestinationText`).
  */
@@ -84,7 +84,7 @@ export function linkDestination(raw: string): string {
 
 /**
  * The title a link or image destination carries after its URL, its escapes
- * decoded (#6530), or `undefined` when it has none. `linkTitleText` writes it
+ * decoded, or `undefined` when it has none. `linkTitleText` writes it
  * back.
  */
 export function linkTitle(raw: string): string | undefined {
@@ -101,7 +101,7 @@ export function linkTitle(raw: string): string | undefined {
 export const ULID_RE = /^[0-9A-Z]{26}$/
 
 /**
- * The stored text of a page link: `[[ULID]]`, or `[[ULID|label]]` (#5160 D9).
+ * The stored text of a page link: `[[ULID]]`, or `[[ULID|label]]`.
  * Shared so the serializer and the parser's plain-text revert write one form.
  */
 export function blockLinkToken(id: string, label?: string): string {
@@ -109,7 +109,7 @@ export function blockLinkToken(id: string, label?: string): string {
 }
 
 /**
- * `text` with each stored `[[ULID|label]]` read as its label (#5160 D9). A table
+ * `text` with each stored `[[ULID|label]]` read as its label. A table
  * cell escapes every pipe, so its `[[ULID\|label]]` reads the `\|` of its label
  * as `|`; a label elsewhere is written as typed.
  */
@@ -121,7 +121,7 @@ export function readLinkLabels(text: string): string {
 }
 
 /**
- * A link label as it can be stored (#5160 D9): without `]`, which would end the
+ * A link label as it can be stored: without `]`, which would end the
  * token and turn it into text for every reader, and trimmed; empty is none.
  */
 export function storableLinkLabel(label: string | undefined): string | undefined {
@@ -129,7 +129,7 @@ export function storableLinkLabel(label: string | undefined): string | undefined
 }
 
 /**
- * Indentation of ONE list-nesting level (#1513). Shared because the two halves
+ * Indentation of ONE list-nesting level. Shared because the two halves
  * must agree exactly: the serializer prefixes every non-leading child of a list
  * item with it, and the parser recognizes a nested block by it and dedents by
  * exactly ONE level of it per recursion step. Two spaces is the `- ` marker
@@ -146,14 +146,14 @@ export function storableLinkLabel(label: string | undefined): string | undefined
  *
  * The width is also the THRESHOLD: a line indented by less than one whole level
  * is NOT nested content, it is a sibling block whose own text happens to start
- * with a space (#4019). Treating any non-zero indent as nesting re-parented
+ * with a space. Treating any non-zero indent as nesting re-parented
  * such a paragraph into the preceding item and re-emitted it at this width, so
  * serialize→parse→serialize drifted from one space to two.
  */
 export const LIST_NEST_INDENT = '  '
 
 /**
- * A GFM delimiter cell for a column aligned `align` (#6277); an unaligned
+ * A GFM delimiter cell for a column aligned `align`; an unaligned
  * column keeps the bare `---` every table was written with before.
  */
 export function tableDelimiterCell(align: TableCellAlign | null | undefined): string {
@@ -176,7 +176,7 @@ export const TAB_STOP = 4
  * marker at its list's level) has indent 0; nested content lines emitted by the
  * serializer are indented by one whole {@link LIST_NEST_INDENT} per level.
  *
- * Counting COLUMNS rather than characters is the whole of the tab fix (#4052):
+ * Counting COLUMNS rather than characters is the whole of the tab fix:
  * a tab-nested sublist (`- parent` / `\t- child`, the default in several
  * outliners) has indent 0 under a character count, so `collectListItem` never
  * saw the child as nested content and it degraded to a sibling paragraph.
@@ -190,7 +190,7 @@ export const TAB_STOP = 4
  * `dedentColumns`, which spends part of the tab on the item's content column
  * and leaves the residue inside that tolerance.
  *
- * SHARED because the serializer needs the identical rule (#4071/#4076): it has
+ * SHARED because the serializer needs the identical rule: it has
  * to know whether the leading whitespace it is about to emit for a paragraph
  * would come back as this many columns of list-continuation INDENTATION. Two
  * copies of a column rule that must agree exactly is the drift these fixes are
@@ -259,7 +259,7 @@ function underscoreRunEdges(
  * word char on both sides. `snake_case` and `a__b__c` stay readable; everything
  * else gets `\_`.
  *
- * Why not `underscoreRunFlank` (#4049). The serializer escapes per NODE, but
+ * Why not `underscoreRunFlank`. The serializer escapes per NODE, but
  * the parser decides per LINE, and the round trip moves text between the two:
  *
  *  - `collectListItem` absorbs a two-space-indented sibling paragraph into the
@@ -313,7 +313,7 @@ export function underscoreNeedsEscape(src: string, pos: number): boolean {
   return !(beforeWord && afterWord)
 }
 
-// -- Bare-URL autolink (#1441) ------------------------------------------------
+// -- Bare-URL autolink ------------------------------------------------
 
 /**
  * Schemes recognized for bare-URL autolinking on import/paste. Kept to the
@@ -407,7 +407,7 @@ export function scanBareUrl(src: string, pos: number): number {
  * True when `url` is exactly a bare-autolinkable URL — i.e. `scanBareUrl`
  * consumes the whole string with no trailing trim. The serializer uses this to
  * decide whether a link whose text === href can be emitted as a bare URL
- * (lossless, GFM) rather than `[url](url)` (#1441).
+ * (lossless, GFM) rather than `[url](url)`.
  */
 export function isAutolinkableUrl(url: string): boolean {
   return scanBareUrl(url, 0) === url.length

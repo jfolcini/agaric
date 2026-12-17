@@ -1,5 +1,5 @@
 /**
- * BlockRefPeek — the floating preview a `((ULID))` chip opens (#4551).
+ * BlockRefPeek — the floating preview a `((ULID))` chip opens.
  *
  * The chip is a title and nothing else (`docs/features/tags-and-links.md`),
  * capped to one 60-char line at the resolve-store seed. The peek is what
@@ -16,7 +16,7 @@
  *   1. `batchResolve` is the space/liveness GATE, exactly as
  *      `use-block-navigate-to-link` and `use-embed-target` use it. `getBlock`
  *      carries a soft-delete predicate and nothing else, so it happily returns
- *      a row from another space (#3306); rendering that row's content here
+ *      a row from another space; rendering that row's content here
  *      would be the loudest possible version of the leak that fix closed.
  *   2. `getBlock(refId)` — the content the chip does not show, plus `page_id`.
  *   3. `getBlock(page_id)` — the breadcrumb's page title. ONE hop, not the
@@ -197,7 +197,7 @@ export function BlockRefPeek({ container }: BlockRefPeekProps): React.ReactEleme
   const { t } = useTranslation()
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
-  // A touch phone: a long press opens the peek as a bottom sheet (#6746).
+  // A touch phone: a long press opens the peek as a bottom sheet.
   const onPhone = isTouch && phoneLayout
   const {
     refId,
@@ -241,7 +241,7 @@ export function BlockRefPeek({ container }: BlockRefPeekProps): React.ReactEleme
     const peek = peekRef.current
     if (!anchorRect || !peek) return
     const virtualEl = { getBoundingClientRect: () => anchorRect }
-    // Same stale-placement guard as `LinkPreviewTooltip` (#2275): two peeks
+    // Same stale-placement guard as `LinkPreviewTooltip`: two peeks
     // opened in quick succession leave two promises in flight.
     let cancelled = false
     computePosition(virtualEl, peek, {

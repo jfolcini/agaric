@@ -1,5 +1,5 @@
 /**
- * useAdoptFolder — *Open a folder of notes* (#6540): one folder pick, its
+ * useAdoptFolder — *Open a folder of notes*: one folder pick, its
  * notes imported into a new space named after it by the folder import, which
  * reads each file from disk as it goes, then a preview of what the mirror
  * would write, and on the user's word the folder adopted in place as that

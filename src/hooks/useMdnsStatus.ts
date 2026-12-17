@@ -1,5 +1,5 @@
 /**
- * useMdnsStatus — surface mDNS peer-discovery unavailability (#2506).
+ * useMdnsStatus — surface mDNS peer-discovery unavailability.
  *
  * The sync daemon emits `SyncEvent::MdnsDisabled` when mDNS initialization
  * fails (sandboxed platforms, missing multicast permissions, etc.). With mDNS

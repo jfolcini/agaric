@@ -7,7 +7,7 @@
  * rapid changes (150ms) and exposes a monotonic counter that triggers
  * useEffect re-runs in consumer components.
  *
- * #1818: the invalidation counter and its Tauri listener now live at MODULE
+ * The invalidation counter and its Tauri listener now live at MODULE
  * scope (`src/lib/block-property-events.ts`, the same pattern as
  * `src/lib/property-keys-cache.ts`). The previous implementation kept the
  * counter in a per-component `useState(0)`, which RESET to 0 on every mount
@@ -46,7 +46,7 @@ export interface UseBlockPropertyEventsReturn {
  * Tauri event regardless of whether any component is mounted. Consumers read
  * it as a dependency to trigger refetches. Because the counter is module-level
  * it survives unmount/remount, so a mutation that occurs while a consumer is
- * unmounted is still reflected on the next mount (#1818).
+ * unmounted is still reflected on the next mount.
  */
 export function useBlockPropertyEvents(): UseBlockPropertyEventsReturn {
   // Lazily register the process-lifetime Tauri listener. Idempotent — safe to
@@ -78,12 +78,12 @@ export interface UseScopedBlockPropertyEventsOptions {
 }
 
 /**
- * #2905 — per-consumer scoped variant of {@link useBlockPropertyEvents}.
+ * Per-consumer scoped variant of {@link useBlockPropertyEvents}.
  *
  * `useBlockPropertyEvents` exposes ONE module-global counter shared by every
  * consumer, so a `block:properties-changed` event for a single block bumps
  * every mounted consumer regardless of whether it owns that block. That is
- * correct (and load-bearing, #1818) for consumers that want a blanket "some
+ * correct (and load-bearing) for consumers that want a blanket "some
  * property somewhere changed" signal (GraphView's link cache, search, agenda,
  * ...). It is wasteful for `BlockTree`: journal week/month views mount 7+
  * trees at once, each backed by its own `BatchPropertiesProvider`, and the
@@ -109,7 +109,7 @@ export function useScopedBlockPropertyEvents(
   // Non-reactive view of `ownsBlock` so the registration effect keeps its
   // empty dep array while `target` still consults the latest predicate.
   // `useEffectEvent` replaces the latest-value ref mirror this used to carry
-  // (#4377) — `target` only ever runs while the registration below is live,
+  // — `target` only ever runs while the registration below is live,
   // so the effect-event call rule holds.
   const ownsBlock = useEffectEvent((blockId: string) => options.ownsBlock(blockId))
 

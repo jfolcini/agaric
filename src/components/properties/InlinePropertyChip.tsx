@@ -15,21 +15,21 @@ interface InlinePropertyChipProps {
   onNavigate?: ((id: string) => void) | undefined
   /** Open the block's property drawer, where a boolean is a checkbox. */
   onShowProperties?: ((blockId: string) => void) | undefined
-  /** The value doesn't fit its key's definition (#6206). */
+  /** The value doesn't fit its key's definition. */
   unfit?: boolean | undefined
   /** A list's items are refs (its key is declared `ref`), shown by their targets' titles. */
   refItems?: boolean | undefined
-  /** Draws the chip with no control, as an embedded row does (#6747). */
+  /** Draws the chip with no control, as an embedded row does. */
   readOnly?: boolean | undefined
 }
 
 /**
  * One property chip of a block's metadata row. Its key renames the key. A
  * text, date or number value opens the chip editor, a datetime shown as its
- * local date and time (#6758); a ref shows its target's
+ * local date and time; a ref shows its target's
  * title as the resolve cache holds it now, so a rename shows at once, and opens
  * the target; a boolean says its state in words and opens the property drawer;
- * a list (#6741) shows its items joined, a ref list its targets' titles, and
+ * a list shows its items joined, a ref list its targets' titles, and
  * opens the drawer, where its items are edited. Any of them carries a mark when
  * its value doesn't fit its key (`unfit`).
  */

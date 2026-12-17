@@ -1,5 +1,5 @@
 /**
- * useConnectSession — drawing a connector by dragging a card's side dot (#7214). While the button
+ * useConnectSession — drawing a connector by dragging a card's side dot. While the button
  * is down a preview runs from the dot to the pointer, and over another card it snaps to the side
  * facing the source, the card marked as the target; the preview is written to the DOM, so a frame
  * renders nothing in React. Dropping on that card stores a default connector on the source, as

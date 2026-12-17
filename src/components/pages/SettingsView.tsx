@@ -1,12 +1,12 @@
 /**
  * SettingsView -- tabbed settings panel.
  *
- * The rail is `TAB_GROUPS` (#1108): four labelled groups in a vertical tablist.
+ * The rail is `TAB_GROUPS`: four labelled groups in a vertical tablist.
  * A phone (`usePhoneLayout`) opens on the same groups as a list of sections
- * instead and drills into one, with Back to the list in the view header (#7040).
+ * instead and drills into one, with Back to the list in the view header.
  * Each tab's body lives in its own component; this view owns the active tab
  * (`?settings=<id>`, the deep-link handoff slot, localStorage) and the integrity
- * result that Help's Report a bug carries (#5360).
+ * result that Help's Report a bug carries.
  */
 
 import { ArrowLeft, ChevronRight } from 'lucide-react'
@@ -107,7 +107,7 @@ const TAB_IDS: readonly string[] = TAB_GROUPS.flatMap((group) => group.tabs)
 /**
  * The tabs this device can use. No Keyboard tab where no keyboard has shown
  * itself (`useKeyboardHints`); no Agent access on a phone or tablet, where no
- * other app can reach the agent socket (#6520). A group left empty goes too.
+ * other app can reach the agent socket. A group left empty goes too.
  */
 function hiddenTabs(keyboardHints: boolean): ReadonlySet<SettingsTab> {
   const hidden = new Set<SettingsTab>()
@@ -124,7 +124,7 @@ function visibleTabGroups(hidden: ReadonlySet<SettingsTab>): readonly TabGroup[]
   })).filter((group) => group.tabs.length > 0)
 }
 
-/** The Edit history tab became a row in Data (#5629), so its old links land there. */
+/** The Edit history tab became a row in Data, so its old links land there. */
 const RETIRED_HISTORY_TAB = 'history'
 
 /** A tab id from a URL, localStorage or a deep link, or `null` if no tab has it. */
@@ -176,7 +176,7 @@ export function SettingsView(): React.ReactElement {
   const tabGroups = visibleTabGroups(hidden)
   const activeTab = hidden.has(chosenTab) ? 'general' : chosenTab
   // Held here, not in the App health tab that runs it, so Help's Report a bug
-  // can carry the latest result (#5360).
+  // can carry the latest result.
   const integrity = useReconciliationReport('SettingsView')
   // Where focus goes once a drill in or out has rendered: the list or the section
   // that replaced the focused row or Back button is a new subtree.
@@ -208,7 +208,7 @@ export function SettingsView(): React.ReactElement {
     }, BACK_PRIORITY_ZOOM)
   }, [phoneLayout, listOpen, activeTab])
 
-  // #734 — consume the pending-tab handoff slot. The deep-link router and
+  // Consume the pending-tab handoff slot. The deep-link router and
   // the welcome modal's actions write it before flipping the view to
   // `'settings'`; subscribing (rather than reading once in the useState
   // initializer like localStorage / the URL param) means an

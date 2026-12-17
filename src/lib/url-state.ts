@@ -21,12 +21,12 @@ import { PREFERENCES } from '@/lib/preferences'
 const SETTINGS_PARAM = 'settings'
 
 /**
- * Canonical localStorage key for the Settings panel's active tab (#754).
+ * Canonical localStorage key for the Settings panel's active tab.
  * `SettingsView.readActiveTab()` reads it on mount (after the URL param
  * above); the deep-link router and the KeyboardShortcuts sheet's
  * "Customize" footer write it before flipping `currentView` to
  * `'settings'` so the panel lands on the requested tab on first render.
- * Sourced from `PREFERENCES.settingsActiveTab` (#2466) — the single source
+ * Sourced from `PREFERENCES.settingsActiveTab` — the single source
  * of truth for the literal key string.
  */
 export const SETTINGS_ACTIVE_TAB_KEY = PREFERENCES.settingsActiveTab.key

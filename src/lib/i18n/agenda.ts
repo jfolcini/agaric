@@ -58,7 +58,7 @@ export const agenda: Record<string, string> = {
 
   // Translators: Agenda tab of the Journal: notice above the task list while only part of the
   // tasks has been loaded ("load more" refers to the "Load more" button at the bottom).
-  // #3291 — shown while `hasMore` is true: sorting AND grouping both run
+  // Shown while `hasMore` is true: sorting AND grouping both run
   // client-side over the fetched window only, so neither the visible order nor
   // the per-group header counts describe the whole agenda. Naming grouping is
   // not padding: the shipped default is `groupBy: 'page'`

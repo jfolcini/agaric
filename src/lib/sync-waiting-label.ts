@@ -10,7 +10,7 @@ interface WaitedPeer {
 }
 
 /**
- * #6523 — the sync `waiting` state's line: "Waiting for <device>, last synced
+ * The sync `waiting` state's line: "Waiting for <device>, last synced
  * <time>". Built at render time from the paired-device list, so the relative
  * time ages with `now`.
  */

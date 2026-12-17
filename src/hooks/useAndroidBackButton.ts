@@ -1,6 +1,6 @@
 /**
  * useAndroidBackButton — bridge the Android system back button/gesture
- * into the in-app back-chain (#716).
+ * into the in-app back-chain.
  *
  * Mechanism: Tauri 2's built-in Android `AppPlugin`
  * (`tauri-2.x/mobile/android/src/main/java/app/tauri/AppPlugin.kt`)

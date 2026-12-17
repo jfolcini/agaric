@@ -1,7 +1,7 @@
 /**
  * `formatErrorForDisplay` — the single place that turns an arbitrary
  * caught value into the string shown on a user-facing error surface
- * (toast or inline banner), honouring the debug-mode toggle (#1987).
+ * (toast or inline banner), honouring the debug-mode toggle.
  *
  * Behaviour:
  * - **Translated copy passes through untouched**: a caller's `t('…')` renders
@@ -42,7 +42,7 @@ export const VALIDATION_CODE_KEYS: Record<ValidationCode, string | null> = {
   PageNotInSpace: 'error.pageNotInCurrentSpace',
   InvalidRepeatRule: 'errorCode.invalidRepeatRule',
   // Only the English message names the clashing title, which a batch move,
-  // restore or revert needs (#6051, #6099); translating it needs the title
+  // restore or revert needs; translating it needs the title
   // as structured data from the backend.
   DuplicatePageTitle: null,
   DuplicatePageAlias: 'pageHeader.aliasTaken',
@@ -141,7 +141,7 @@ function formatError(err: unknown, opts: FormatErrorOptions): string {
   let kind: string | undefined
   let message: string
   if (isAppError(err)) {
-    // #2251 — coded validation errors carry a structured sub-kind; in debug
+    // Coded validation errors carry a structured sub-kind; in debug
     // mode surface it alongside the kind (`code: validation/InvalidRegex`).
     kind = err.code != null ? `${err.kind}/${err.code}` : err.kind
     message = err.message

@@ -1,5 +1,5 @@
 /**
- * #286 — insert a native emoji at the caret in plain-text surfaces.
+ * Insert a native emoji at the caret in plain-text surfaces.
  *
  * Unlike `editor/insert-emoji.ts` (which routes through the roving TipTap
  * editor's `insertContent` command), the page-title contentEditable and the

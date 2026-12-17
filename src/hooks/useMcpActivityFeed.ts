@@ -10,8 +10,8 @@
  * before the initial status fetch resolves — matching the original
  * inline behaviour.
  *
- * #2506 — mount-time backfill. `get_mcp_recent_activity` reads back the
- * shared `McpActivityRing` (#695) so a late subscriber sees tool calls
+ * Mount-time backfill. `get_mcp_recent_activity` reads back the
+ * shared `McpActivityRing` so a late subscriber sees tool calls
  * that fired before this hook's `mcp:activity` listener registered — the
  * common case, since the Agent Access settings tab mounts rarely and
  * briefly. Backfill entries are merged with whatever the live listener
@@ -140,7 +140,7 @@ export function useMcpActivityFeed(): UseMcpActivityFeedResult {
     },
   )
 
-  // #2506 — mount-time backfill. Runs once: seeds the feed from the
+  // Mount-time backfill. Runs once: seeds the feed from the
   // shared ring so pre-mount tool calls show up even though the settings
   // tab (and therefore this hook) mounts well after they fired. Merged
   // with whatever the live listener above accumulated in the meantime.

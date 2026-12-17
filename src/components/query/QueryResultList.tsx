@@ -66,7 +66,7 @@ export function QueryResultList({
   density = 'default',
 }: QueryResultListProps): React.ReactElement {
   const { t } = useTranslation()
-  // #4719 — the CHIP's resolver, not the optional `resolveBlockTitle` prop:
+  // The CHIP's resolver, not the optional `resolveBlockTitle` prop:
   // `AdvancedQueryView` / `GroupedResults` render this list without that prop
   // while their rows still resolve chips. See `resolveBlockDisplay`.
   const resolveRefTitle = useRefTitleResolver()
@@ -158,7 +158,7 @@ export function QueryResultList({
               )}
             </span>
             {pageTitle && block.parent_id && (
-              // #4737 — plain text, not `PageLink`: a `role="option"` may
+              // Plain text, not `PageLink`: a `role="option"` may
               // not contain a focusable widget (axe `nested-interactive`),
               // and `PageLink`'s link role was never reachable from this
               // listbox's roving `tabIndex={-1}` rows anyway. The row's own

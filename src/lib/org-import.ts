@@ -1,5 +1,5 @@
 /**
- * An Org file (`.org`) as the Markdown the import reads (#6032), per the
+ * An Org file (`.org`) as the Markdown the import reads, per the
  * maintainer's decision of 2026-10-22 on a basic Org import.
  *
  * Each headline becomes a bullet nested by its stars, its text kept whole: the
@@ -11,7 +11,7 @@
  * `*` line in them is no headline; tables and other text come in as written.
  * A `# comment` line, which Org itself never shows, and `CLOSED:` stamps go.
  *
- * The file's own vocabulary (#6032 N7): a keyword its `#+TODO` lines declare
+ * The file's own vocabulary: a keyword its `#+TODO` lines declare
  * opens a headline as a task, `#+FILETAGS` are the page's tags and a
  * headline's `:tags:` its block's.
  */

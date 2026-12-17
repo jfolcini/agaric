@@ -1,5 +1,5 @@
 /**
- * Page mode's lists (#5743). A block's list style is its `listStyle`
+ * Page mode's lists. A block's list style is its `listStyle`
  * property (`src/lib/list-style.ts`), as in block mode, not the document's:
  * page mode reads it with the page's properties (`readPageFit`) and again each
  * time it brings the page in. Each block's node view draws block mode's marker
@@ -7,7 +7,7 @@
  * counted as block mode counts it (`computeListOrdinals`): its place in the
  * run of numbered siblings it is in.
  *
- * The keys are block mode's (#4552): `- ` or `1. ` typed at the start of a
+ * The keys are block mode's: `- ` or `1. ` typed at the start of a
  * block, then a character, makes it a bullet or numbered block and takes the
  * prefix out of the text; a `[` after the `- ` waits, so `- [ ] ` stays a task
  * marker. Enter on a list block gives the block it makes the same style, and
@@ -17,14 +17,14 @@
  * style shows at once and is written through block mode's command after the
  * save, so a new block exists first (`setStyle`, `PageModeEditor`).
  *
- * A task is a list kind too (#5691 D3): a block holding a task state shows its
+ * A task is a list kind too: a block holding a task state shows its
  * checkbox and no marker, whatever style it stores, and is numbered and keyed
  * as a plain block (`shownStyleOf`). The blocks under it start past its
  * checkbox, as its text does (`tasksOf`).
  *
  * Ctrl+Z here is the editor's history, which gives back text only. A style a
  * block's leaving its list took off comes back with the undo of that change
- * (#6156, `leave`, `undone`), and one an undo took off with the redo of that
+ * (`leave`, `undone`), and one an undo took off with the redo of that
  * undo (`leaveByUndo`): no other change brings it back.
  */
 
@@ -199,7 +199,7 @@ export class PageLists {
    * in the change an undo took back, or in the undo a redo took back, so it
    * shows a marker now where it showed none and stores no style. A block made a
    * task since gets none: a task shows no marker, and a style written would take
-   * its task state off (#5691 D3). The depth names that change, but not alone,
+   * its task state off. The depth names that change, but not alone,
    * as the history renumbers its events once it drops the oldest. What it was
    * due to give back is forgotten.
    */

@@ -4,10 +4,10 @@ import { getAppLocaleTag } from '@/lib/date-locale'
  * Format a timestamp for display as an absolute date/time.
  *
  * For relative ("2 hours ago") strings use `formatRelativeTime` from
- * `format-relative-time.ts` — it is i18n-aware (#745). This function only
+ * `format-relative-time.ts` — it is i18n-aware. This function only
  * produces absolute, locale-formatted output.
  *
- * #4555 — this used to pass `undefined` as the `toLocaleDateString` locale,
+ * This used to pass `undefined` as the `toLocaleDateString` locale,
  * which resolves the OS/browser locale. That disagreed with `date-fns`
  * call sites (always `en-US`) AND, independent of that mismatch, could
  * disagree with the i18next UI catalog itself: a non-English-OS user would

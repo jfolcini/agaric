@@ -1,5 +1,5 @@
 /**
- * ULID tokens in the *Edit as Markdown* buffer (#5686): `[[ULID]]`, `[[ULID|label]]`,
+ * ULID tokens in the *Edit as Markdown* buffer: `[[ULID]]`, `[[ULID|label]]`,
  * `#[ULID]`, `((ULID))` and a `key:: ULID` value (`@/components/pages/ulid-tokens`).
  *
  * - **A title hint.** Each token is decorated with its target's title, which

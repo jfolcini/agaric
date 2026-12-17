@@ -4,9 +4,9 @@
  *
  * Named for its role (an editable field for one property) to disambiguate from
  * the generated wire type `PropertyRow` (lib/tauri) and the typed dispatcher
- * `PropertyRowEditor` (see #2257).
+ * `PropertyRowEditor`.
  *
- * Extracted from `BlockPropertyDrawer` (#761) into its own leaf component so
+ * Extracted from `BlockPropertyDrawer` into its own leaf component so
  * that both `BlockPropertyDrawer` and `BuiltinDateFields` can import it without
  * forming an import cycle (previously `BuiltinDateFields` imported this field
  * back from `BlockPropertyDrawer`, which imported `BuiltinDateFields`).
@@ -52,7 +52,7 @@ export interface PropertyFieldProps {
   onRemove?: (() => void) | null | undefined
   /** Accessible label for the remove button. */
   removeAriaLabel?: string
-  /** The value doesn't fit its key's definition (#6206): the field carries a mark. */
+  /** The value doesn't fit its key's definition: the field carries a mark. */
   unfit?: boolean | undefined
 }
 

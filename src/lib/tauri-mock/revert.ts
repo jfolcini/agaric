@@ -64,20 +64,20 @@ export function priorIsHeld(prior: Record<string, unknown>): boolean {
 }
 
 /**
- * #958 — assign dense 1-based `position` to every LIVE child of `parentId`, in
+ * Assign dense 1-based `position` to every LIVE child of `parentId`, in
  * `position ASC, id ASC` order: reverting a move must collapse the moved block
  * AND the sibling group it rejoins back to dense ranks, otherwise the restored
  * raw `old_position` collides with the sibling now occupying that slot and the
  * `position ASC, id ASC` load ordering breaks (order/depth fails to revert in
- * place — #958).
+ * place).
  *
- * #4669 — this looks like a twin of `renumberSiblings` in
+ * This looks like a twin of `renumberSiblings` in
  * `handlers/shared.ts`, which ranks tombstones too, and it deliberately is not.
  * They mirror two DIFFERENT backend paths, and the backend disagrees with
  * itself here on purpose:
  *
  *   * forward apply (`handlers/shared.ts`) → `reproject_dense_positions`, which
- *     ranks the whole ordered group, tombstone included (#419).
+ *     ranks the whole ordered group, tombstone included.
  *   * reverse apply (here) → `apply_reverse_in_tx`'s MoveBlock arm, whose
  *     target group is `WHERE parent_id IS ? AND deleted_at IS NULL`, densified
  *     by `reproject_live_sibling_group` — "tombstoned siblings are excluded:
@@ -104,7 +104,7 @@ function renumberSiblingsIn(blocks: Blocks, parentId: string | null): void {
 }
 
 /**
- * #957/#4669 — the `refreshDescendantPageIds` walk, over the caller-supplied
+ * The `refreshDescendantPageIds` walk, over the caller-supplied
  * `blocks` map. A moved subtree's descendants must carry the restored page
  * root, exactly as on the forward path.
  */
@@ -129,7 +129,7 @@ function refreshDescendantPageIdsIn(blocks: Blocks, rootBlockId: string): void {
 }
 
 /**
- * #958 — place `blockId` at the 0-based `slot` among `parentId`'s OTHER live
+ * Place `blockId` at the 0-based `slot` among `parentId`'s OTHER live
  * children, then collapse the whole group to dense 1-based positions. Mirrors
  * `insertAtSlotAndRenumber` in `handlers.ts`. Restoring a move's raw
  * `old_position` directly collides with the sibling now in that slot; giving
@@ -144,7 +144,7 @@ function insertAtSlotIn(
 ): void {
   const moved = blocks.get(blockId)
   if (!moved) return
-  // #4669: live-only, for the reason on `renumberSiblingsIn` above — the
+  // Live-only, for the reason on `renumberSiblingsIn` above — the
   // reverse-apply path clamps the slot to the LIVE group's length.
   const others = [...blocks.values()].filter(
     (b) =>
@@ -202,7 +202,7 @@ function revertBlockRowField(
       return true
     }
     // A key the row holds as a column, set or deleted with the `prior` the
-    // backend records (#6014): the column takes that value back.
+    // backend records: the column takes that value back.
     case 'set_property':
     case 'delete_property': {
       const prior = payload['prior'] as Record<string, unknown> | undefined
@@ -213,13 +213,13 @@ function revertBlockRowField(
     }
     // NOTE: `move_block` is intentionally handled in `applyRevertForOp`
     // (it needs the whole `blocks` map to renumber both sibling groups) and
-    // is therefore NOT a case here. See the #958 fix.
+    // is therefore NOT a case here.
     //
     // NOTE: the three SOFT-DELETE lifecycle reverts — `create_block`,
     // `delete_block` and `restore_block` — are likewise handled in
     // `applyRevertForOp`: every one of them is a COHORT operation on the
-    // backend and needs the whole `blocks` map to walk the subtree. See the
-    // #3331 fix and `revertLifecycleCohort` below.
+    // backend and needs the whole `blocks` map to walk the subtree. See
+    // `revertLifecycleCohort` below.
     case 'set_priority': {
       b['priority'] = (payload['from_level'] as string | null) ?? null
       return true
@@ -255,14 +255,14 @@ function revertPropertyMap(
   const key = payload['key'] as string
   const fromValue = payload['from_value'] as Record<string, unknown> | null | undefined
 
-  // #6099 — the revert of a move is a move, refused as the move is when its
+  // The revert of a move is a move, refused as the move is when its
   // name is taken where it lands. A trashed block holds no name.
   if (key === 'space' && b && !b['deleted_at']) {
     const lands = (fromValue?.['value_ref'] as string | null | undefined) ?? null
     rejectTakenNames(blocks, b, lands)
   }
 
-  // #5057 — `space` is the `blocks.space_id` column, not a property row. The
+  // `space` is the `blocks.space_id` column, not a property row. The
   // four other column-backed keys ride dedicated op types that
   // `revertBlockRowField` restores; `space` rides the generic one.
   if (key === 'space') {
@@ -279,7 +279,7 @@ function revertPropertyMap(
     if (opType === 'set_property') properties.get(blockId)?.delete(key)
     return true
   }
-  // The prior typed value, under the key's type now (#5841 S3).
+  // The prior typed value, under the key's type now.
   const restored = fitToDeclaredType(blockId, key, fromValue)
   if (!properties.has(blockId)) properties.set(blockId, new Map())
   properties.get(blockId)?.set(key, rowOf(key, restored))
@@ -316,7 +316,7 @@ function revertTagSet(
 // ---------------------------------------------------------------------------
 
 /**
- * #5387 — `add_page_alias` and `remove_page_alias` reverse into each other
+ * `add_page_alias` and `remove_page_alias` reverse into each other
  * (`reverse/alias_ops.rs`). The apply arms in `apply_reverse_in_tx` refuse a
  * page that is no longer live, and a re-add of an alias another page holds now.
  * Any other op type is left alone.
@@ -348,7 +348,7 @@ function revertPageAlias(
   const heldElsewhere = [...pageAliases].some(
     ([owner, held]) => owner !== pageId && held.some((h) => foldAsciiUppercase(h) === folded),
   )
-  // #6278 — or another live page of the space holds it as a title or alias.
+  // Or another live page of the space holds it as a title or alias.
   if (heldElsewhere || (spaceId !== null && pageNameHolder(alias, spaceId, pageId))) {
     const message = `alias '${alias}' is already used by another page`
     throw Object.assign(new Error(message), {
@@ -361,7 +361,7 @@ function revertPageAlias(
 }
 
 /**
- * #5841 — put the definition a `set_property_def` op replaced back: its
+ * Put the definition a `set_property_def` op replaced back: its
  * `prior`, or no definition when it had none. A row that survives keeps its
  * `created_at`, as the backend's upsert does.
  */
@@ -383,7 +383,7 @@ function revertPropertyDef(opType: string, payload: Record<string, unknown>): vo
 // ---------------------------------------------------------------------------
 
 /**
- * #3331 — reverse a soft-delete lifecycle op the way the backend does: as a
+ * Reverse a soft-delete lifecycle op the way the backend does: as a
  * COHORT operation, not a single-row edit.
  *
  * `src-tauri/agaric-engine/src/reverse/block_ops.rs` reverses these three op types into
@@ -397,12 +397,11 @@ function revertPropertyDef(opType: string, payload: Record<string, unknown>): vo
  *                       `DescendantWalkFilter::Active`.
  *   * `restore_block` → `DeleteBlock`, same active cascade.
  *
- * Before this fix all three cleared/stamped `deleted_at` on the target row
- * alone. Because the forward `delete_block` handler emits ONE op for the whole
- * cascade (matching the backend's single-op cascade), there were no
- * per-descendant ops for a caller's revert loop to walk either — so undoing a
- * subtree delete left every child stranded in Trash under a live parent, and
- * every spec written against that flow pinned the wrong post-condition.
+ * Clearing/stamping `deleted_at` on the target row alone would be wrong:
+ * the forward `delete_block` handler emits ONE op for the whole cascade
+ * (matching the backend's single-op cascade), so there are no per-descendant
+ * ops for a caller's revert loop to walk, and undoing a subtree delete would
+ * leave every child stranded in Trash under a live parent.
  *
  * Returns `true` when `opType` was a lifecycle op (handled, cohort walked or
  * legitimately empty), `false` to let the caller fall through.
@@ -434,10 +433,10 @@ function revertLifecycleCohort(
 }
 
 /**
- * #6051 — refuse a revert that would name page or tag `b` `name` in `spaceId`
+ * Refuse a revert that would name page or tag `b` `name` in `spaceId`
  * (its own space unless a move's revert takes it elsewhere) while another live
- * page or tag there holds that name under `nameKey`, a page's by title or alias
- * (#6278), as a rename is refused. Mock twin of `reject_duplicate_name`
+ * page or tag there holds that name under `nameKey`, a page's by title or alias,
+ * as a rename is refused. Mock twin of `reject_duplicate_name`
  * (`src-tauri/src/commands/blocks/crud.rs`).
  */
 function rejectTakenName(
@@ -512,7 +511,7 @@ function restoreRefusingTakenNames(blocks: Blocks, blockId: string): void {
 }
 
 /**
- * Mirrors `AppError::NonReversible` (#2463 kind-parity rule). Spelled out here
+ * Mirrors `AppError::NonReversible`. Spelled out here
  * rather than built from `appErrorRejection`, which lives in
  * `handlers/shared.ts` — that module imports this one.
  */
@@ -529,7 +528,7 @@ function nonReversibleRejection(opType: string): Error & AppError {
  * DELETE payload, which captured them live — the two fields a repoint or a
  * rename can have moved since the add.
  *
- * #5057 — the op row (`reversePayloadFor`, `handlers/shared.ts`) and the
+ * The op row (`reversePayloadFor`, `handlers/shared.ts`) and the
  * attachment row ({@link revertDeleteAttachment}) are rebuilt from the same two
  * sources, so they read them once, here: the adoption living twice is the drift
  * `adopt_delete_time_state` exists to prevent on the Rust side. It sits in this
@@ -583,9 +582,9 @@ function revertDeleteAttachment(payload: Record<string, unknown>, state: RevertS
 
 /**
  * The reverses of ops that carry no `block_id`, handled before the block-row
- * lookup in {@link applyRevertForOp}: the three attachment reverses (#5057,
- * agaric-engine `reverse/attachment_ops.rs`), and a rename or a merge, which
- * names its space (#5841 S2).
+ * lookup in {@link applyRevertForOp}: the three attachment reverses
+ * (agaric-engine `reverse/attachment_ops.rs`), and a rename or a merge, which
+ * names its space.
  */
 const BLOCKLESS_REVERTS: Partial<
   Record<
@@ -597,8 +596,8 @@ const BLOCKLESS_REVERTS: Partial<
     const row = state.attachments?.get(payload['attachment_id'] as string)
     if (row) row['filename'] = payload['old_filename']
   },
-  // The BYTES stay: a real `delete_attachment` leaves them for the GC pass
-  // (#1993), and so must the synthetic one this mints.
+  // The BYTES stay: a real `delete_attachment` leaves them for the GC pass,
+  // and so must the synthetic one this mints.
   add_attachment: (payload, state) => {
     state.attachments?.delete(payload['attachment_id'] as string)
   },
@@ -615,7 +614,7 @@ const BLOCKLESS_REVERTS: Partial<
 }
 
 /**
- * #5841 S2 — a value's undo lands under the key the value lives under now, and
+ * A value's undo lands under the key the value lives under now, and
  * (S4) as its option is named now.
  */
 function forwardValueKey(target: MockOpLogEntry, payload: Record<string, unknown>): void {
@@ -645,7 +644,7 @@ export function applyRevertForOp(
 ): void {
   const payload = JSON.parse(target.payload) as Record<string, unknown>
 
-  // #7388 — a purged block's row never comes back, so its ops are refused as
+  // A purged block's row never comes back, so its ops are refused as
   // `compute_reverses_newest_first` refuses them. A definition op names its
   // space and an attachment rename or delete only its attachment, so they pass.
   const targetId = (payload['block_id'] ?? payload['page_id']) as string | undefined
@@ -662,7 +661,7 @@ export function applyRevertForOp(
 
   const b = blocks.get(blockId)
 
-  // #958 — move reverts need the whole `blocks` map to renumber sibling groups
+  // Move reverts need the whole `blocks` map to renumber sibling groups
   // (see `renumberSiblingsIn`). Restore the old parent + raw old position, then
   // collapse both the source and destination groups back to dense ranks so the
   // `position ASC, id ASC` load order reverts in place (no reopen needed).
@@ -673,7 +672,7 @@ export function applyRevertForOp(
       // `old_position` is a 1-based dense rank → 0-based slot is `- 1`.
       const oldSlot = ((payload['old_position'] as number) ?? 1) - 1
       b['parent_id'] = oldParentId
-      // #4669 — restore `page_id` from the restored parent, and re-stamp the
+      // Restore `page_id` from the restored parent, and re-stamp the
       // subtree. The backend's reverse-apply MoveBlock arm calls
       // `rederive_page_and_space_ids` for exactly this
       // (`src-tauri/src/commands/history.rs`). Without it a
@@ -695,7 +694,7 @@ export function applyRevertForOp(
     return
   }
 
-  // #3331 — soft-delete lifecycle reverts are cohort walks over the whole
+  // Soft-delete lifecycle reverts are cohort walks over the whole
   // `blocks` map, so they run BEFORE (and independently of) the single-row
   // helper. They deliberately do not require `b`: the walks resolve the seed
   // themselves and no-op on a missing row, exactly as before.

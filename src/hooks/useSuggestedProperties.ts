@@ -1,6 +1,6 @@
 /**
  * useSuggestedProperties — the keys a block is offered because a tag it
- * carries directly lists them (#6755), each once with the tag it came from.
+ * carries directly lists them, each once with the tag it came from.
  *
  * Read on every mount (`staleTime: 0`): a tag's list can change on its own
  * page while this block's surface is closed. A failed read offers nothing.

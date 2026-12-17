@@ -38,7 +38,7 @@ export function renderBlockRef(
   ctx: RenderContext,
 ): React.ReactElement {
   const refId = node.attrs.id
-  // #4228 — the resolve store already holds the normalised, display-ready
+  // The resolve store already holds the normalised, display-ready
   // title (first line, capped, Untitled-substituted — see
   // `normalizeBlockRefTitle` in `@/lib/block-title`), applied once at every
   // seed call site. Render it verbatim: no per-renderer split/cap here to
@@ -49,7 +49,7 @@ export function renderBlockRef(
   // runs the identical by-value substitution below, so a broken ref reads
   // `(( id… ))` whether it is clicked into or not.
   const resolved = ctx.resolveBlockTitle?.(refId)
-  // #4551 — `ctx.resolveBlockTitle` is the SAME callback `renderBlockLink`
+  // `ctx.resolveBlockTitle` is the SAME callback `renderBlockLink`
   // uses for `[[ULID]]` page links, so an unresolved id comes back either as
   // `undefined` or as `unresolvedBlockLabel`'s `[[id…]]` PAGE-link shape,
   // depending on which resolver is wired — never on whether a resolver is
@@ -107,7 +107,7 @@ export function renderBlockRef(
       )}
       data-testid="block-ref-chip"
       dir="auto"
-      // #4551 — the same identity pair the TipTap NodeView already sets
+      // The same identity pair the TipTap NodeView already sets
       // (`@/editor/extensions/block-ref.ts`), so ONE delegated selector,
       // `[data-type="block-ref"][data-id]`, reaches the peek host from both
       // the editor and here. Kind is already in the class name, so there is

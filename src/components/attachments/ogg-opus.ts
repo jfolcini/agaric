@@ -1,6 +1,6 @@
 /**
  * An Ogg Opus file writer (RFC 7845) for the `/voice` recorder on webviews
- * whose `MediaRecorder` cannot record (WebKitGTK, #5730): `AudioEncoder`
+ * whose `MediaRecorder` cannot record (WebKitGTK): `AudioEncoder`
  * hands over raw Opus packets, and this wraps them in Ogg pages.
  *
  * Pages are written as packets arrive, so `byteLength` is the size of the file

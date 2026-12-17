@@ -1,5 +1,5 @@
 /**
- * What page mode's block menu does to the document (#5972): each structural
+ * What page mode's block menu does to the document: each structural
  * row of block mode's menu, as a command on the blocks it names by id, not on
  * the selection; what a drop of a block's grip does (`page-drag.ts`); and
  * block mode's chords for the Move and Duplicate rows (`PageBlockKeys`). The
@@ -53,7 +53,7 @@ function shallower(range: readonly TreeItem[], parentId: string | null): TreeIte
  * The page as block mode's `moveUp` or `moveDown` leaves it: the block at
  * `index` and what it carries (to `end`, `moveStep`) go before the block at
  * `to`, and with no sibling that way a first or last child leaves its parent for
- * the place before or after it (#922). Null where the block stays.
+ * the place before or after it. Null where the block stays.
  */
 function movedRows(
   rows: readonly TreeItem[],

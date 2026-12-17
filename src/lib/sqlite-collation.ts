@@ -28,7 +28,7 @@ export function foldAsciiUppercase(s: string): string {
   return s.replace(/[A-Z]/g, (c) => c.toLowerCase())
 }
 
-// #4057 — JS `<` on strings compares UTF-16 CODE UNITS; SQLite's default
+// JS `<` on strings compares UTF-16 CODE UNITS; SQLite's default
 // BINARY collation compares UTF-8 BYTES. The two agree everywhere EXCEPT when
 // a supplementary-plane character (U+10000+, encoded in UTF-16 as a surrogate
 // pair whose leading unit is 0xD800-0xDBFF) is compared against a BMP

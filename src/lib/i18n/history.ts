@@ -200,7 +200,7 @@ export const history: Record<string, string> = {
   'trash.allPurged_one': 'Trash emptied ({{count}} item permanently deleted)',
   'trash.allPurged_other': 'Trash emptied ({{count}} items permanently deleted)',
   'trash.emptyTrashFailed': 'Failed to empty trash',
-  // #3835 — surfaces PARTIAL progress from `PartialPurgeError`: earlier
+  // Surfaces PARTIAL progress from `PartialPurgeError`: earlier
   // chunks already committed before a later chunk failed, so this is
   // deliberately distinct copy from `emptyTrashFailed` (which implies
   // nothing happened).
@@ -237,7 +237,7 @@ export const history: Record<string, string> = {
   'trash.batchPurged_other': '{{count}} blocks permanently deleted',
   'trash.batchRestoreFailed': 'Failed to restore selected blocks',
   'trash.batchPurgeFailed': 'Failed to purge selected blocks',
-  // #3835 — `purge_blocks_by_ids` rejected the batch because the trash
+  // `purge_blocks_by_ids` rejected the batch because the trash
   // listing this selection came from is stale (a restore landed elsewhere
   // between the listing render and this purge). Distinct from the generic
   // `batchPurgeFailed` above: a retry with the same selection fails
@@ -273,7 +273,7 @@ export const history: Record<string, string> = {
   'trash.showingCount': 'Showing {{filtered}} of {{total}} deleted items',
   'trash.noMatchMessage': 'No matching deleted items',
   // The filter runs in memory over the loaded pages only, so with more pages
-  // behind "Load more" a no-match can just mean "not on this page" (#4965).
+  // behind "Load more" a no-match can just mean "not on this page".
   'trash.noMatchLoadedMessage_one': 'No matching deleted items ({{count}} loaded, more available)',
   'trash.noMatchLoadedMessage_other':
     'No matching deleted items ({{count}} loaded, more available)',
@@ -287,14 +287,14 @@ export const history: Record<string, string> = {
   // Translators: Brief pop-up messages (toasts) after undo (Ctrl+Z) or redo (Ctrl+Y) of page
   // changes, outside text editing. journalNoDayMessage: shown in the Journal before any day's block
   // was edited. batchUnavailable: an undo of several changes at once failed.
-  // #6541 — the journal's Ctrl+Z / Ctrl+Y act on the day last worked in; this
+  // The journal's Ctrl+Z / Ctrl+Y act on the day last worked in; this
   // says so when no day was worked in yet.
   'undo.journalNoDayMessage': "Click a day's block first — undo works on the day you last edited",
   'undo.undoneMessage': 'Undone',
   'undo.undoFailedMessage': 'Undo failed',
   'undo.redoneMessage': 'Redone',
   'undo.redoFailedMessage': 'Redo failed',
-  // #2190 — the grouped undo is a single atomic IPC; when it fails, NOTHING
+  // The grouped undo is a single atomic IPC; when it fails, NOTHING
   // was undone (the pre-2190 string claimed a single-op fallback that no
   // longer exists).
   'undo.batchUnavailable': 'Undo failed; nothing was undone.',
@@ -312,7 +312,7 @@ export const history: Record<string, string> = {
   'undo.op.removeTag': 'Undid tag',
   'undo.op.addAttachment': 'Undid attachment',
   'undo.op.deleteAttachment': 'Undid attachment',
-  // #4277 — reached via `undo.op.${snakeToCamel(reversed_op_type)}` in
+  // Reached via `undo.op.${snakeToCamel(reversed_op_type)}` in
   // `useUndoShortcuts.performPageUndo`; without it the rename fell back to
   // the generic "Undone".
   'undo.op.renameAttachment': 'Undid attachment rename',
@@ -464,7 +464,7 @@ export const history: Record<string, string> = {
   // Translators: Rows of that card. Only the text before the ":" is shown, as the row label; the
   // number or date appears separately, so keep exactly one colon and put the label before it.
   // {{count}} and {{date}} are never displayed. "Eligible for cleanup" = old enough to be removed.
-  // #3882 — `compaction.totalOps`/`compaction.eligibleOps` interpolate
+  // `compaction.totalOps`/`compaction.eligibleOps` interpolate
   // {{count}} but CompactionCard.tsx only ever consumes the label text
   // before the ":" (`.split(':')[0]`) — the actual number is rendered
   // separately in a <dd>. The interpolated value never reaches the screen,

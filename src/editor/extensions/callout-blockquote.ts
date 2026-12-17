@@ -1,5 +1,5 @@
 /**
- * TipTap extension: Blockquote that carries a `calloutType` attribute (#258).
+ * TipTap extension: Blockquote that carries a `calloutType` attribute.
  *
  * The app stores callouts as `> [!TYPE] …` markdown. The parser
  * (`markdown-parse/parser.ts` → `extractCallout`) sets `attrs.calloutType` on the

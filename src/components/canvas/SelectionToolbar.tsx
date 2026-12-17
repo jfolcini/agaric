@@ -1,6 +1,6 @@
 /**
  * SelectionToolbar — the selected cards' shape and colour, and a `⋯` menu of what else is done to
- * them (#7214), and the floating box it shares with a selected connector's (`ConnectorToolbar`).
+ * them, and the floating box it shares with a selected connector's (`ConnectorToolbar`).
  * It floats over the canvas in screen space, above the box of the cards it is for and clear of
  * their connect dots, placed by direct style writes as the store changes, so a pan renders
  * nothing. It is invisible while a drag pans the canvas, a zoom animates or a card is dragged (the

@@ -8,11 +8,11 @@ import { TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
  *
  * Extracted from `sidebar.tsx`. Binds the rebindable `toggleSidebar`
  * shortcut (`Cmd+B` / `Ctrl+B` by default — routed through
- * `matchesShortcutBinding`, #724) to `toggleSidebar()` at the `window`
+ * `matchesShortcutBinding`) to `toggleSidebar()` at the `window`
  * level, but bails out when the user is editing in an input/textarea or
  * any contenteditable surface (TipTap maps Ctrl+B to Bold).
  *
- * #2942 — also listens for `TOGGLE_SIDEBAR_EVENT`, the editor-agnostic
+ * Also listens for `TOGGLE_SIDEBAR_EVENT`, the editor-agnostic
  * signal the command palette's "Toggle sidebar" entry dispatches
  * (`palette-commands.ts` is a plain module outside the React tree and
  * can't reach `toggleSidebar()` — sidebar open/closed state lives in this

@@ -76,7 +76,7 @@ export interface HistoryListItemProps {
   onToggleDiff: (entry: HistoryEntry) => void
   onRestoreToHere: (entry: HistoryEntry) => void
   /**
-   * Optional inline `style` (perf-review Tier 2 #6, 2026-05-14) —
+   * Optional inline `style` —
    * `@tanstack/react-virtual` consumers in `HistoryListView` apply
    * `position: absolute` + `transform: translateY(...)` so each
    * virtualized row keeps its single `<div role="row">` element without

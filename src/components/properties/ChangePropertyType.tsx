@@ -1,13 +1,13 @@
 /**
- * ChangePropertyType -- "Change type…" on a user property definition (#5841).
+ * ChangePropertyType -- "Change type…" on a user property definition.
  * `change_property_type` converts each value the space's blocks hold under
  * the key, Trash included, and keeps the ones the new type cannot hold as
- * text (#6206), in one op the toast can undo. The dialog shows
+ * text, in one op the toast can undo. The dialog shows
  * `preview_property_type_change`'s counts and the blocks behind each first,
  * and the change sends the counts back as its acknowledgement. When the
  * backend refuses that (the values changed since), the dialog previews again
  * and asks again, as `MergePropertyDefinition` does. "Holds several values"
- * turns the key into a list or back (#6741); a change from one value to a
+ * turns the key into a list or back; a change from one value to a
  * list asks where to split each value, and one from a list to text how to
  * join each list.
  */

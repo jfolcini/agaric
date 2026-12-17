@@ -1,11 +1,11 @@
 /**
- * Tauri mock — changing a property key's type (#5841 S3). Mirrors
+ * Tauri mock — changing a property key's type. Mirrors
  * `src-tauri/src/commands/property_types.rs` (the preview, the value list and
  * the change, with their refusals) and the undo of an earlier value into a key
  * retyped since (`fit_reverse_to_declared_type`, `commands/history.rs`); what
  * a value becomes under a type is `coerce.ts`. A value the new type does not
- * take is unfit: kept as it is, not written (#6206). A change may also make
- * the key hold a list, or stop it holding one (#6741).
+ * take is unfit: kept as it is, not written. A change may also make
+ * the key hold a list, or stop it holding one.
  *
  * The commands read the space's `block_properties` rows, Trash included, as
  * the backend does. `revert.ts` imports this module, so like `property-keys.ts`
@@ -58,7 +58,7 @@ export interface TypeTarget {
 }
 
 /**
- * #6758 — what a datetime becomes under another type: its local day under
+ * What a datetime becomes under another type: its local day under
  * `date`, its local time with its offset under text and url (as Markdown
  * writes it); under any other type, what `coerce` makes of it.
  */
@@ -312,7 +312,7 @@ function admitsShape(fields: Row, valueType: string): boolean {
  * `fit_reverse_to_declared_type`: an undo that puts `fields` back under
  * `blockId`'s `key` puts them in the slot the key's type now uses, converted;
  * a value the type does not take goes back in the slot of its own kind, a
- * string as text (#6206). A list goes back as it was: no type converts one.
+ * string as text. A list goes back as it was: no type converts one.
  */
 export function fitToDeclaredType(blockId: string, key: string, fields: Row): Row {
   const b = blocks.get(blockId)

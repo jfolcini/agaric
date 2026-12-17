@@ -1,6 +1,6 @@
 /**
  * useDayMountWindow — bounds the set of journal days StreamView keeps
- * mounted, LRU-style (#2670).
+ * mounted, LRU-style.
  *
  * ## Problem
  * `StreamView` renders every loaded day through `DaySection` with
@@ -40,7 +40,7 @@
  * than evict a focused day; it settles back down once focus moves on and a
  * later `markVisible` call retries the eviction.
  *
- * ## Scope note (#2580)
+ * ## Scope note
  * This bounds *day-level* mounting for StreamView only. It does not touch
  * `useBlockMountLimit` (row-level mount ceiling within one page) or
  * `useViewportObserver`/`useViewportWindow` (row-level virtualization within

@@ -1,7 +1,7 @@
 /**
  * Locale registry — everything that is per-locale DATA: which languages
  * exist, how the stored language preference resolves to one of them, and
- * each one's `date-fns` `Locale` (#4555).
+ * each one's `date-fns` `Locale`.
  *
  * Deliberately a leaf: it imports no other app module. Three modules need
  * it — `src/lib/preferences.ts` to validate the stored `agaric-language`

@@ -1,6 +1,6 @@
 /**
  * InternetFallbackOffer — the pairing dialog's way past two devices that share
- * no network (#7414).
+ * no network.
  *
  * A scanned QR names the host's key, and with the internet fallback on at both
  * ends the joiner's dial reaches the host through the relay even when no LAN

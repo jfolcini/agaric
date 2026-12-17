@@ -66,7 +66,7 @@ function RowShortcut({ label }: { label: string }): React.ReactElement | null {
  *   unless the press showed the button's name:
  *   an `IconButton` held past the long-press delay opens its tooltip, which
  *   Radix marks on the trigger (`data-state="…-open"`), and that release does
- *   nothing, so learning a name never applies it (#6895). A control with no
+ *   nothing, so learning a name never applies it. A control with no
  *   name to show acts however long the press. A press the browser takes for a
  *   scroll is cancelled and does nothing.
  * - The `click` fallback acts only for keyboard-generated clicks (Enter/Space
@@ -75,7 +75,7 @@ function RowShortcut({ label }: { label: string }): React.ReactElement | null {
  *
  * A finger acts on the release's click rather than the release itself: acting
  * on the release put the action's result (Block actions' sheet, Delete at its
- * foot) under the finger before that click landed, which then hit it (#7040).
+ * foot) under the finger before that click landed, which then hit it.
  */
 /** Buttons a finger has lifted from, waiting for that release's click. */
 const fingerLifted = new WeakSet<HTMLButtonElement>()

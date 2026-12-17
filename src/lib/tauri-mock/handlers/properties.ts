@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- Block properties, property defs, and task columns (todo/priority/dates).
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
+ * Split out of the former monolithic `handlers.ts`. Every handler
  * body below is UNCHANGED from the original -- only relocated. Shared
  * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
  * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
@@ -106,7 +106,7 @@ const REMINDERS_CHANNEL_NAME_KEY = 'reminders.channel_name'
 const REMINDERS_DUE_TODAY_KEY = 'reminders.due_today'
 
 /**
- * #3079 — reserved column-backed property keys and the block-row value channel
+ * Reserved column-backed property keys and the block-row value channel
  * each one projects into. Mirrors the backend `reserved_key_blocks_column` /
  * `project_set_property_to_sql`: these keys are the single source of truth on
  * the block ROW, never a `block_properties` row.
@@ -205,7 +205,7 @@ function writeCreatedAtTransition(
 }
 
 /**
- * The `completed_at` half: present iff `todo_state = 'DONE'` (#5074). Stamped
+ * The `completed_at` half: present iff `todo_state = 'DONE'`. Stamped
  * today on an edge into DONE; cleared on an edge out of it, or when a block
  * stops being a task, and only when the block holds one.
  */
@@ -239,7 +239,7 @@ function setReservedColumnProperty(
   valueDate: string | null,
 ): Record<string, unknown> | null {
   const channelValue = channel === 'value_text' ? valueText : valueDate
-  // #3091 — reserved keys carry their own value contract the backend VALIDATES
+  // Reserved keys carry their own value contract the backend VALIDATES
   // (never normalizes): todo_state membership (case-sensitive) and non-empty
   // dates. Enforce it here so an invalid reserved value (e.g. a lowercase
   // `done`) fails instead of landing raw on the column.
@@ -251,7 +251,7 @@ function setReservedColumnProperty(
 }
 
 /**
- * #533 — `space` is the `blocks.space_id` column, never a `block_properties`
+ * `space` is the `blocks.space_id` column, never a `block_properties`
  * row (migration 0088). `validate_space_target_in_tx`: only a page or a
  * top-level tag holds it, and it names a live space. Returns the
  * `WithOps<BlockRow>` response.
@@ -424,7 +424,7 @@ function liveBlock(blockId: string): Record<string, unknown> {
   return b
 }
 
-/** The item types whose list items the value typeahead offers (#6741). */
+/** The item types whose list items the value typeahead offers. */
 const LIST_VALUE_TYPES_OFFERED: ReadonlySet<string | undefined> = new Set([
   'text',
   'select',
@@ -474,7 +474,7 @@ function holderSpaceOf(blockId: string): string | null {
 }
 
 /**
- * #6741 — a list is taken by a definition that holds one, which takes nothing
+ * A list is taken by a definition that holds one, which takes nothing
  * else, and by an undeclared key. Returns the list with its ref items resolved.
  */
 function checkedListValue(
@@ -506,7 +506,7 @@ function checkedListValue(
   return list
 }
 
-/** Writes a `block_properties` row; the block row echoed with its `op_refs` (#2468, `WithOps<BlockRow>`). */
+/** Writes a `block_properties` row; the block row echoed with its `op_refs` (`WithOps<BlockRow>`). */
 function writeTypedPropertyRow(
   blockId: string,
   key: string,
@@ -525,7 +525,7 @@ function writeTypedPropertyRow(
 }
 
 /**
- * #6755 — the tag page's set (`tagged_rows`, `commands/tag_properties.rs`):
+ * The tag page's set (`tagged_rows`, `commands/tag_properties.rs`):
  * live pages and content blocks of the tag's space carrying it (or, with
  * `includeNested`, a tag named under it) attached or inline, neither under a
  * template page nor a saved view.
@@ -651,7 +651,7 @@ const CANVAS_CARD_KEYS: ReadonlySet<string> = new Set(
 )
 
 export const propertiesHandlers = {
-  // Mirrors `pagination::query_by_property` (#3827). One `block_properties`
+  // Mirrors `pagination::query_by_property`. One `block_properties`
   // (or native-column) row per block; the comparison operator applies to
   // whichever of `valueText` / `valueDate` is given, `neq` also matches a
   // NULL value, `valueDateRange` is `>= from AND < to`, `valueTextIn` is set
@@ -695,10 +695,10 @@ export const propertiesHandlers = {
     }
     const rowKind = ROW_FIELD_KEYS[key]
     // SQL `a <op> b` on TEXT: NULL never compares true, except that the
-    // non-reserved `neq` predicate is written `IS NULL OR !=` (#384). Only
+    // non-reserved `neq` predicate is written `IS NULL OR !=`. Only
     // the non-reserved path reaches this with a NULL: the reserved one
     // returns on a NULL column first.
-    // A property's date may be a datetime, which a day reads as the local day (#6906).
+    // A property's date may be a datetime, which a day reads as the local day.
     const compare = (actual: string | null, wanted: string | null, dated = false): boolean => {
       if (wanted === null) return true
       if (actual === null) return operator === 'neq'
@@ -778,9 +778,9 @@ export const propertiesHandlers = {
     const blockId = a['blockId'] as string
     const key = a['key'] as string
     const v = readSetPropertyValues(a['value'] as Record<string, unknown> | undefined)
-    // #2656 — mirror the real backend's op-log value validation so contract
+    // Mirror the real backend's op-log value validation so contract
     // drift fails e2e/unit instead of storing an invalid value silently. The
-    // block's space's definitions apply (#5841).
+    // block's space's definitions apply.
     const defSpace = definitionSpaceOf(blockId)
     assertValidSetPropertyValue(defSpace, key, v.valueText)
     // `validate_set_property`: one value, or none to clear a reserved column.
@@ -803,7 +803,7 @@ export const propertiesHandlers = {
     if (target['deleted_at'] != null) {
       throw validationRejection(`block '${blockId}' has been soft-deleted`)
     }
-    // #5160 D11 — `read_typed_ref`: text under a `ref` definition is the block
+    // `read_typed_ref`: text under a `ref` definition is the block
     // it names in the block's space.
     if (
       v.valueText !== null &&
@@ -813,7 +813,7 @@ export const propertiesHandlers = {
       v.valueRef = resolveRefValue(v.valueText, holderSpaceOf(blockId))
       v.valueText = null
     }
-    // #3079 — reserved column-backed keys (todo_state/priority/due_date/
+    // Reserved column-backed keys (todo_state/priority/due_date/
     // scheduled_date) are the single source of truth on the block ROW, not
     // block_properties. Route them to the same-named block column and DO NOT
     // add a block_properties row (see `setReservedColumnProperty`). Leaving
@@ -821,10 +821,10 @@ export const propertiesHandlers = {
     // on the column, once as a spurious row the backend never writes.
     const reservedChannel = RESERVED_PROPERTY_COLUMN[key]
     if (reservedChannel !== undefined) {
-      // #3091 — reserved-value validation runs inside setReservedColumnProperty.
+      // Reserved-value validation runs inside setReservedColumnProperty.
       const write = () =>
         setReservedColumnProperty(blockId, key, reservedChannel, v.valueText, v.valueDate)
-      // #5394 — `set_property_inner` routes `todo_state` through `set_todo_state_in_tx`.
+      // `set_property_inner` routes `todo_state` through `set_todo_state_in_tx`.
       const row =
         key === 'todo_state' ? writeTodoState(blockId, v.valueText, write).result : write()
       return propertiesChanged([blockId], [key], row)
@@ -847,7 +847,7 @@ export const propertiesHandlers = {
     if (b['deleted_at'] != null) {
       throw validationRejection(`block '${blockId}' has been soft-deleted`)
     }
-    // #3079 — reserved column-backed keys clear the block COLUMN (backend
+    // Reserved column-backed keys clear the block COLUMN (backend
     // routes the delete through `reserved_key_blocks_column` → clears
     // `blocks.<col>`), NOT a block_properties row (which never holds a
     // reserved key). The old handler only touched the properties map, so a
@@ -855,18 +855,18 @@ export const propertiesHandlers = {
     const channel = RESERVED_PROPERTY_COLUMN[key]
     if (channel !== undefined) {
       const fromValue = (b[key] as string | null | undefined) ?? null
-      // #5898 — a key the block does not hold appends nothing.
+      // A key the block does not hold appends nothing.
       if (fromValue === null)
         return propertiesChanged([blockId], [], { block_id: blockId, key, op_refs: [] })
       const start = opLog.length
       b[key] = null
-      // `prior` as `held_property_value` records it, which the undo restores (#6156).
+      // `prior` as `held_property_value` records it, which the undo restores.
       pushOp('delete_property', {
         block_id: blockId,
         key,
         prior: valueFieldsOf({ [channel]: fromValue }),
       })
-      // #5378 — `delete_property_core` clears the task stamps with the state.
+      // `delete_property_core` clears the task stamps with the state.
       if (key === 'todo_state') writeTaskStampTransitions(blockId, fromValue, null)
       // Every op appended, as `capture_op_refs` takes them: undone by these refs, the stamps come back too.
       return propertiesChanged([blockId], [key], {
@@ -892,7 +892,7 @@ export const propertiesHandlers = {
         op_refs: [{ device_id: op.device_id, seq: op.seq }],
       })
     }
-    // #2468 — echoes `(block_id, key)` plus `op_refs`
+    // Echoes `(block_id, key)` plus `op_refs`
     // (`WithOps<DeletePropertyResponse>`). #5898 — like `delete_property_core`,
     // a key the block does not hold appends nothing.
     const deleted = properties.get(blockId)?.has(key) ? [key] : []
@@ -918,7 +918,7 @@ export const propertiesHandlers = {
     return properties.get(blockId)?.get(key) ?? null
   },
 
-  // #3872 — the map is keyed off the ROWS READ, not off the REQUEST:
+  // The map is keyed off the ROWS READ, not off the REQUEST:
   // `get_batch_properties_inner` builds it with `map.entry(row.block_id)`, so a
   // requested block that owns no properties is ABSENT from the response rather
   // than present bound to `[]`. Callers that treat a missing key as "unknown,
@@ -940,8 +940,8 @@ export const propertiesHandlers = {
   // Undo / redo
   // ---------------------------------------------------------------------------
 
-  // #1424 — `GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over the live
-  // blocks of the scope's space, less a canvas's connector keys (#7214).
+  // `GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over the live
+  // blocks of the scope's space, less a canvas's connector keys.
   list_property_keys: (args) => {
     const spaceId = readActiveSpaceScope('list_property_keys', args as Record<string, unknown>)
     const counts = new Map<string, number>()
@@ -957,10 +957,10 @@ export const propertiesHandlers = {
       .map(([key]) => key)
   },
 
-  // #1425 — distinct text values for a key on the live blocks of the scope's
+  // Distinct text values for a key on the live blocks of the scope's
   // space, usage-ranked (most-used first), `value ASC` tiebreaker. Mirrors the
   // backend `list_property_values`, surfacing the `value_text` channel and, from a
-  // list (#6741) whose key the holder's space declares text, select or url, or
+  // list whose key the holder's space declares text, select or url, or
   // does not declare, each string item, counted with them, once per block
   // however often the list repeats it; never ref ids, dates or numbers.
   list_property_values: (args) => {
@@ -1009,7 +1009,7 @@ export const propertiesHandlers = {
       })
     })
     // Every op appended, as `capture_op_refs` takes them: the stamps' and the next occurrence's
-    // among them (#6156).
+    // among them.
     return propertiesChanged([blockId], ['todo_state'], {
       ...b,
       ...(repeatNeedsDate && { repeat_needs_date: true }),
@@ -1047,7 +1047,7 @@ export const propertiesHandlers = {
       writeTaskStampTransitions(id, fromState, newState)
       updated++
     }
-    // Every op appended, as `capture_op_refs` takes them: the stamps' among them (#6156).
+    // Every op appended, as `capture_op_refs` takes them: the stamps' among them.
     return propertiesChanged(inputIds, ['todo_state'], {
       updated,
       op_refs: opLog.slice(start).map(({ device_id, seq }) => ({ device_id, seq })),
@@ -1082,7 +1082,7 @@ export const propertiesHandlers = {
     if (!column) {
       throw validationRejection(`property key '${key}' is not settable in batch`)
     }
-    // #3091 — same reserved-value validation the single `set_property` applies
+    // Same reserved-value validation the single `set_property` applies
     // (backend validates once for the whole batch: todo_state/priority
     // membership, non-empty dates). A `null` value is a clear and passes.
     assertValidReservedPropertyValue(key, column, value)
@@ -1159,11 +1159,11 @@ export const propertiesHandlers = {
   count_agenda_batch_by_source: (args) => {
     const a = args as Record<string, unknown>
     const dates = a['dates'] as string[]
-    // #3830 — `count_agenda_batch_by_source_inner` runs `validate_date_format`
+    // `count_agenda_batch_by_source_inner` runs `validate_date_format`
     // over every date before it queries, so a malformed date REFUSES rather
     // than answering an empty map. Only the SHAPE is mirrored here: the
     // backend then hands the string to chrono, which also rejects a
-    // calendar-invalid date (2026-02-30) this regex accepts.
+    // calendar-invalid date this regex accepts.
     for (const d of dates) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
         throw validationRejection(`expected YYYY-MM-DD format with calendar-valid date, got '${d}'`)
@@ -1178,7 +1178,7 @@ export const propertiesHandlers = {
       for (const b of blocks.values()) {
         if (b['deleted_at'] as string | null) continue
         if (ownerSpaceOf(b) !== spaceId) continue
-        // #3830 — ONE source per (date, block): `agenda_cache`'s PK is
+        // ONE source per (date, block): `agenda_cache`'s PK is
         // `(date, block_id)` and `column:due_date` outranks `column:scheduled_date`
         // in `DESIRED_AGENDA_SQL`. Only those two column sources are modelled
         // here. `DESIRED_AGENDA_SQL` also derives `property:<key>` (from any
@@ -1211,14 +1211,14 @@ export const propertiesHandlers = {
     const multiple = a['multiple'] === true
     const description = normalizedDescription(a['description'])
     validatePropertyDefShape(key, valueType, options)
-    // `validate_property_def_state` (#6741).
+    // `validate_property_def_state`.
     if (multiple && valueType === 'boolean') {
       throw validationRejection(`property '${key}' cannot hold a list of booleans`)
     }
     // INSERT OR IGNORE (`create_property_def_inner`): the space's existing
     // declaration wins untouched, so re-asserting a key under a different
     // value_type answers with the FIRST one rather than overwriting it.
-    // Nothing is written, so no op is appended (#5841).
+    // Nothing is written, so no op is appended.
     const existing = propertyDefinition(spaceId, key)
     if (existing) return { ...existing, op_refs: [] }
     const def = {
@@ -1241,8 +1241,8 @@ export const propertiesHandlers = {
     return {
       // Paginated; the mock returns every def in one page (the
       // mock fixtures stay small enough that pagination is irrelevant).
-      // `key ASC` is the backend's ORDER BY (#3830), over the built-ins
-      // (#5841) and the space's rows together; insertion order was the mock's
+      // `key ASC` is the backend's ORDER BY, over the built-ins
+      // and the space's rows together; insertion order was the mock's
       // own, and the two differ as soon as defs are declared out of
       // alphabetical order.
       items: [
@@ -1335,14 +1335,14 @@ export const propertiesHandlers = {
     return { ...def, builtin: false, op_refs: [op] }
   },
 
-  // #5841 S2 — `commands/property_keys.rs`; the logic is in `property-keys.ts`,
+  // `commands/property_keys.rs`; the logic is in `property-keys.ts`,
   // which the undo of either op shares.
   rename_property_key: (args) => {
     const a = args as Record<string, unknown>
     return renamePropertyKey(a['spaceId'] as string, a['oldKey'] as string, a['newKey'] as string)
   },
 
-  // #5841 S4 — `commands/property_options.rs`; the logic is in `property-keys.ts`.
+  // `commands/property_options.rs`; the logic is in `property-keys.ts`.
   rename_property_option: (args) => {
     const a = args as Record<string, unknown>
     return renamePropertyOption(
@@ -1372,7 +1372,7 @@ export const propertiesHandlers = {
     )
   },
 
-  // #5841 S3 — `commands/property_types.rs`; the logic is in
+  // `commands/property_types.rs`; the logic is in
   // `property-type-change.ts`.
   preview_property_type_change: (args) => {
     const a = args as Record<string, unknown>
@@ -1404,7 +1404,7 @@ export const propertiesHandlers = {
   // `count_property_usage_inner`: per key of the space's vocabulary (its own
   // definitions and the built-ins but `space` and `is_space`), the LIVE blocks
   // of the space holding a value, the column-backed keys read off the block
-  // row, and its values that don't fit it (#6206). Key-ordered.
+  // row, and its values that don't fit it. Key-ordered.
   count_property_usage: (args) => {
     const spaceId = (args as Record<string, unknown>)['spaceId'] as string
     // The backend's `spaces` registry: a block flagged `is_space`, or a space a
@@ -1434,7 +1434,7 @@ export const propertiesHandlers = {
       .map((key) => Object.assign({ key, count: held(key) }, unfitCounts(spaceId, key)))
   },
 
-  // #6206 — `commands/property_unfit.rs`; the logic is in `property-unfit.ts`.
+  // `commands/property_unfit.rs`; the logic is in `property-unfit.ts`.
   list_unfit_property_values: (args) => {
     const a = args as Record<string, unknown>
     const limit = pageRequestLimit(a['limit'])
@@ -1492,7 +1492,7 @@ export const propertiesHandlers = {
     )
   },
 
-  // #6755 — `commands/tag_properties.rs`.
+  // `commands/tag_properties.rs`.
   list_suggested_properties: (args) =>
     suggestedProperties((args as Record<string, unknown>)['blockId'] as string),
 
@@ -1529,7 +1529,7 @@ export const propertiesHandlers = {
     return { ...counts, op_refs: opRefs }
   },
 
-  // #7214 — mirror of `set_canvas_properties_inner`: the marker on a page,
+  // Mirror of `set_canvas_properties_inner`: the marker on a page,
   // every other canvas key on a content block, as text; `null` removes a key
   // the block holds. A gone or trashed block is skipped, and one refused write
   // fails the whole call.
@@ -1594,10 +1594,10 @@ export const propertiesHandlers = {
     return undefined
   },
 
-  // Mirrors `reminders::get_settings` / `set_settings` (#4554): device-local
+  // Mirrors `reminders::get_settings` / `set_settings`: device-local
   // preferences in `app_settings`, defaults off / 09:00, `HH:MM` validated.
   // Read through the `appSettings` rows rather than a module-local struct so
-  // a fixture's `seed.app_settings` section reaches it (#3830).
+  // a fixture's `seed.app_settings` section reaches it.
   get_reminder_settings: () => ({
     enabled: appSettings.get(REMINDERS_ENABLED_KEY) === '1',
     time: appSettings.get(REMINDERS_TIME_KEY) ?? '09:00',

@@ -1,5 +1,5 @@
 /**
- * GestureCoachMark — one-time, first-run mobile coach-mark overlay (#1422).
+ * GestureCoachMark — one-time, first-run mobile coach-mark overlay.
  *
  * Agaric ships rich touch UX (swipe-to-delete/indent #927, long-press
  * context menu #926, quick-capture FAB) that is
@@ -49,7 +49,7 @@ export function GestureCoachMark(): React.ReactElement | null {
   // genuinely active. Seeding open-state directly from the persisted
   // flag at mount latched `open=true` even on a desktop-width boot,
   // so a later resize to mobile mid-session popped the coach-mark on
-  // every render — not just on a true first mobile launch (#1749).
+  // every render — not just on a true first mobile launch.
   const [open, setOpen] = useState(false)
 
   // Open exactly once, the first time the mobile chrome turns on and

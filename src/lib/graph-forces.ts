@@ -1,5 +1,5 @@
 /**
- * Shared d3-force tuning for the graph layout (#2225).
+ * Shared d3-force tuning for the graph layout.
  *
  * The worker (`src/workers/graph-worker.ts`) and the main-thread fallback
  * (`src/lib/graph-sim-helpers.ts`) run the SAME d3-force simulation — one off
@@ -71,7 +71,7 @@ export const REDUCED_MOTION_TICK_LIMIT = 300
 
 /**
  * Alpha a fresh simulation starts at. Nodes that arrive with positions are a
- * kept layout coming back (#5434): one that had stopped, with nothing new in
+ * kept layout coming back: one that had stopped, with nothing new in
  * it (`keptSettled`), starts at rest; otherwise it starts warm, so it appears
  * settled and only new nodes drift in. With no positions, d3's full-strength
  * start lays it out.
@@ -99,7 +99,7 @@ export interface GraphForceDimensions {
 
 /**
  * Node radius from its link count: area tracks degree, so `r` grows with
- * √degree, from 3 for an unlinked page up to 12 (#5429).
+ * √degree, from 3 for an unlinked page up to 12.
  */
 export function nodeRadius(degree: number): number {
   return Math.min(
@@ -111,7 +111,7 @@ export function nodeRadius(degree: number): number {
 /**
  * The x/y pull toward the centre. Along the canvas's shorter side it is
  * stronger by the square of the aspect ratio, so a phone's tall canvas gets a
- * tall layout instead of a round one with empty bands above and below (#7040).
+ * tall layout instead of a round one with empty bands above and below.
  * Capped at 1, d3's upper bound: past it each tick overshoots the centre, and
  * on a long thin canvas the layout is flung off to infinity.
  */
@@ -127,7 +127,7 @@ function gravityForces<N extends ForceNode>({ width, height }: GraphForceDimensi
 /**
  * Configure the full set of layout forces on `sim` (link, charge, centre,
  * collide, x/y gravity) using the shared tuning constants. Charge and
- * collision read each node's `degree`, so both paths must carry it (#5432).
+ * collision read each node's `degree`, so both paths must carry it.
  * Returns `sim` so it can be chained onto a fresh `forceSimulation(...)`.
  *
  * `edges` is bound to the link force with an id accessor, so string

@@ -14,7 +14,7 @@ export interface WorkerEdgeInput {
 
 /**
  * Start a fresh simulation. Nodes that carry a position are a kept layout
- * coming back (#5434); `keptSettled` says it had stopped moving with nothing new
+ * coming back; `keptSettled` says it had stopped moving with nothing new
  * in it (`startAlpha`). Under `reducedMotion` this and every later `update` or
  * `resize` is laid out at once and posted as one `done`, as the main-thread
  * path does.
@@ -34,7 +34,7 @@ export interface WorkerStopMessage {
 }
 
 /**
- * Update the live simulation's node/edge set IN PLACE (#2194) instead of
+ * Update the live simulation's node/edge set IN PLACE instead of
  * tearing the worker down and re-posting `start`. Mirrors the `resize`
  * philosophy: swap `simulation.nodes(newNodes)` + the link force's
  * `forceLink.links(newEdges)`, then nudge alpha so the existing layout
@@ -57,7 +57,7 @@ export interface WorkerUpdateMessage {
 
 /**
  * A node in a `start` or `update` payload, with its degree for the layout
- * forces (#5432) and its last-known simulation state so a node that already
+ * forces and its last-known simulation state so a node that already
  * has a place keeps it. All position fields are optional — omit them for a
  * brand-new node so d3 seeds it.
  */
@@ -81,7 +81,7 @@ export interface WorkerDragMessage {
 
 /**
  * Resize the simulation's centering/bounds forces to new canvas dimensions
- * WITHOUT re-seeding node positions (#747 item 1). Mirrors the main-thread
+ * WITHOUT re-seeding node positions. Mirrors the main-thread
  * `applyResizeForces` path: swaps `center`/`x`/`y` in place and nudges alpha
  * so the existing layout re-settles around the new center instead of
  * re-scattering from scratch (which is what re-posting `start` would do).
@@ -108,7 +108,7 @@ export interface NodePosition {
 }
 
 /**
- * Positions are shipped as a packed `Float32Array` transferable (#2194):
+ * Positions are shipped as a packed `Float32Array` transferable:
  * `[x0, y0, x1, y1, …]` in the worker's current `simNodes` order. The buffer
  * is posted as a transferable (`postMessage(msg, [buf.buffer])`) so the
  * ~300 per-tick posts hand off ownership zero-copy instead of structure-

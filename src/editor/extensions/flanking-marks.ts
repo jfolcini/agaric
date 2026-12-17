@@ -1,7 +1,7 @@
 /**
  * The typed and pasted markdown shortcuts of a mark extension (`*word*`,
  * `__word__`, `~~word~~`, `==word==`, …) held to the flanking rule the parser
- * reads those delimiters with (#5160 N9), so typing `5 * 3 = 15 and 2 *` stays
+ * reads those delimiters with, so typing `5 * 3 = 15 and 2 *` stays
  * text and a typed `un*break*able` formats, as each would read back once
  * stored.
  */

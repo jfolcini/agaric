@@ -1,8 +1,8 @@
 /**
  * EditorTab — editor behaviour settings.
  *
- * Hosts *Edit pages as* (#5691: blocks or one page per document) and the
- * inline `:` emoji-picker toggle (#130). The preference
+ * Hosts *Edit pages as* (blocks or one page per document) and the
+ * inline `:` emoji-picker toggle. The preference
  * is stored in localStorage under `EMOJI_PICKER_ENABLED_KEY` and read live by
  * the editor's emoji extension, so toggling it takes effect on the next
  * keystroke without remounting the editor.
@@ -39,7 +39,7 @@ export function EditorTab(): React.ReactElement {
     TAB_INDENTS_BLOCKS_KEY,
     true,
   )
-  // #1492 — external-image load policy + the managed per-host allowlist.
+  // External-image load policy + the managed per-host allowlist.
   const { policy, setPolicy } = useExternalImagePolicy()
   const [linkPreviewFetch, setLinkPreviewFetch] = usePreference(PREFERENCES.linkPreviewHoverFetch)
   const [revealMarkdown, setRevealMarkdown] = usePreference(PREFERENCES.revealMarkdownSyntax)

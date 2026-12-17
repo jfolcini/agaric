@@ -1,5 +1,5 @@
 /**
- * ToggleGroup — the segmented control for a one-of-N choice (#5921), on Radix
+ * ToggleGroup — the segmented control for a one-of-N choice, on Radix
  * `react-toggle-group` with `type="single"`: a `radiogroup` of `radio`s.
  *
  * The selected segment is `bg-secondary text-foreground` inside a

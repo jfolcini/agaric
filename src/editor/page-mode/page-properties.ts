@@ -1,5 +1,5 @@
 /**
- * Page mode's block properties (#5743). A block's properties are the property
+ * Page mode's block properties. A block's properties are the property
  * commands', not the document's, as its task is (`page-tasks.ts`): page mode
  * reads them with the page (`readPageFit`) and again each time it brings the
  * page in, and each block's row draws them as block mode's does: the property
