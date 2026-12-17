@@ -201,7 +201,7 @@ ASCII passthrough is free (`len_utf16 == 1`, `byte == utf16_index`). CJK (3 byte
 
 ### Regex composition
 
-`compose_literal_pattern` (non-regex path) escapes user input via `regex::escape` so a user typing `a.b*c` searches for the literal `a.b*c`, not the regex `a<any>b<repeat>c`. The regex-mode path takes the user's input verbatim. Whole-word toggles wrap the pattern in `(?-u:\b)` — the **ASCII** word boundary, so CJK runs don't match (no ASCII word chars inside CJK).
+`compose_literal_pattern` (non-regex path) escapes user input via `regex::escape` so a user typing `a.b*c` searches for the literal `a.b*c`, not the regex `a<any>b<repeat>c`. The regex-mode path takes the user's input verbatim. Whole word wraps the pattern in `\b{start-half}` / `\b{end-half}`: no Unicode word character on either side, the rule find in page applies (`matcher.ts` `isWholeWord`).
 
 ### Regex-mode SQL path
 
@@ -231,7 +231,7 @@ The `state:`, `priority:`, `due:`, `scheduled:`, `prop:` token family maps to `S
 
 ### Date filter resolution
 
-`due:today` / `due:this-week` etc. are resolved against `chrono::Local::now().date_naive()` inside `fts::metadata_filter::prepare_metadata`. The SQL only ever sees concrete date bounds. Week starts on **Monday** (matches the agenda view's convention). Test-injected `today` is threaded through `prepare_metadata_with_today` so date-clock churn doesn't flake snapshot tests.
+`due:today` / `due:this-week` etc. are resolved against `chrono::Local::now().date_naive()` inside `fts::metadata_filter::prepare_metadata`. The SQL only ever sees concrete date bounds. `this-week` / `next-week` start on Monday, or on Sunday when `SearchFilter.week_starts_on_sunday` is set: the app sends its week-start setting (`getWeekStartDay`) on every search, and the frontend's own resolution for an `OR` query's tree and for query blocks (`resolve-date.ts`) reads the same setting. MCP `search` cannot read it and always uses Monday. Test-injected `today` is threaded through `prepare_metadata_with_today` so date-clock churn doesn't flake snapshot tests.
 
 Bucket vocabulary is locked at: `today`, `yesterday`, `overdue`, `this-week`, `this-month`, `next-week`, `older`, `none`. Unknown buckets or unparseable dates surface as `AppError::validation_coded(ValidationCode::InvalidDateFilter, …)`; the frontend keys on the structured `code` (`ValidationCode.InvalidDateFilter`).
 
@@ -241,9 +241,9 @@ A literal `none` value (case-insensitive) in `state_filter` / `priority_filter` 
 
 ### Property column mapping
 
-`prop:KEY=VALUE` matches across the four user-facing typed columns (`value_text`, `value_num`, `value_date`, `value_ref`) with type coercion at SQL bind time. The composer in `fts::metadata_filter::append_property_match` emits a four-way `OR` with `NULL`-bound branches for variants that don't parse — so `prop:priority=1` binds `value_num = 1.0` and `NULL` for the other three, while `prop:status=draft` binds `value_text = 'draft'` and `NULL` for the rest. The `exactly_one_value` CHECK on `block_properties` (migration `0062`) ensures at most one branch can ever fire per row. `value_bool` is internal (not user-typed) and remains out of scope.
+`prop:KEY=VALUE` matches one typed column, chosen from the value as typed (`fts::filter_builder::infer_property_value`): a finite number compares `value_num`, an ISO `YYYY-MM-DD` date `value_date`, anything else `value_text`; a list property matches when any of its items equals the value. `value_ref` is never compared, so a ULID-shaped value is text. The filter compiles through `SearchProjection::compile_has_property`, which delegates to the Pages view's SQL. `not-prop:KEY=VALUE` is that clause's `NOT EXISTS`, so a block without the key matches it; an empty value tests whether the key exists. A `prop:` on a `datetime` property matches the local day (#6758).
 
-Property keys are case-sensitive (`block_properties` PK is `(block_id, key)` with no `COLLATE NOCASE`). ULID values matched against `value_ref` are normalised to uppercase at bind time per Agaric's storage convention.
+Property keys are case-sensitive (`block_properties` PK is `(block_id, key)` with no `COLLATE NOCASE`).
 
 ### Excluded states / priorities
 

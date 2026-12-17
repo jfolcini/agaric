@@ -707,9 +707,36 @@ describe('searchBlocks', () => {
         excludedStateFilter: [],
         excludedPriorityFilter: [],
         tagsMatchInlineAndInherited: false,
+        weekStartsOnSunday: false,
       },
     })
     expect(result).toEqual(emptyPage)
+  })
+
+  it('sends the week-start setting, so a week bucket starts on the agenda’s day', async () => {
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        search_blocks: () => emptyPage,
+        search_blocks_partitioned: () => ({ pages: emptyPage, blocks: emptyPage }),
+      }),
+    )
+    localStorage.setItem('week-start-preference', '0')
+    try {
+      await searchBlocks({ query: 'hello', spaceId: 'TEST_SPACE_01' })
+      await searchBlocksPartitioned({
+        query: 'hello',
+        pageLimit: searchBlocksLimit(5),
+        blockLimit: searchBlocksLimit(5),
+        spaceId: 'TEST_SPACE_01',
+      })
+    } finally {
+      localStorage.removeItem('week-start-preference')
+    }
+    const sent = mockedInvoke.mock.calls.map(
+      ([, args]) =>
+        (args as { filter: { weekStartsOnSunday?: boolean } }).filter.weekStartsOnSunday,
+    )
+    expect(sent).toEqual([true, true])
   })
 
   it('passes all optional parameters through into the filter struct', async () => {
@@ -771,6 +798,7 @@ describe('searchBlocks', () => {
         excludedStateFilter: [],
         excludedPriorityFilter: [],
         tagsMatchInlineAndInherited: false,
+        weekStartsOnSunday: false,
       },
     })
     expect(result).toEqual(pageResp)
@@ -813,6 +841,7 @@ describe('searchBlocks', () => {
         excludedStateFilter: [],
         excludedPriorityFilter: [],
         tagsMatchInlineAndInherited: true,
+        weekStartsOnSunday: false,
       },
     })
   })

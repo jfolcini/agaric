@@ -574,7 +574,7 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.phrase': 'Frase entre comillas — se pasa tal cual a FTS5.',
   'search.help.filter.cell.boolean': 'Operadores booleanos (en mayúsculas) — se pasan a FTS5.',
   'search.help.filter.datePredicates':
-    '<strong>Predicados de fecha</strong>: las palabras clave de rango son <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono> y <mono>none</mono>. Las semanas empiezan el lunes.',
+    '<strong>Predicados de fecha</strong>: las palabras clave de rango son <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono> y <mono>none</mono>. Las semanas empiezan el día definido en el ajuste de inicio de semana.',
   'search.help.filter.propertyFilters':
     '<strong>Filtros de propiedad</strong>: <mono>prop:KEY=VALUE</mono> coincide con un valor de propiedad guardado; un valor vacío (<mono>prop:KEY=</mono>) solo comprueba que exista la clave. Las claves de propiedad <strong>distinguen mayúsculas y minúsculas</strong>.',
   'search.help.filter.globs':
@@ -597,7 +597,7 @@ export const references: Record<string, string> = {
   'search.help.toggles.notes.caseSensitive':
     'Fuerza una pasada posterior a FTS — tiene un coste aunque los demás modos estén desactivados.',
   'search.help.toggles.notes.wholeWord':
-    'Límite de palabra solo ASCII. El contenido CJK no coincide.',
+    'Ninguna letra de cualquier escritura, dígito ni guion bajo puede tocar la coincidencia: caf no coincide con café.',
   'search.help.toggles.notes.regex':
     'Omite el índice FTS — el resto del texto libre se convierte en un patrón de regex de Rust; los filtros estructurales (tag:, path:, …) se siguen aplicando.',
   'search.help.regex.intro':

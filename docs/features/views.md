@@ -42,7 +42,7 @@ Reachable via the sidebar Search icon or `Ctrl+Shift+F` (this is the find-across
   **Alias resolution** surfaces a page's title from a typed alias.
 - **Per-space history**: with the input empty, `↑` / `↓` recall the last 20 submitted queries (most-recent first), partitioned per space; `Delete` removes the recalled query from the history.
 - **In-app help**: the `?` button in the toolbar opens a reference dialog (filter syntax, toggles, regex, boolean operators, tips).
-- **CJK note**: full-text search does not currently tokenise CJK languages with word-boundary intelligence — substring matches still work, but the whole-word toggle does not match CJK.
+- **CJK note**: full-text search does not currently tokenise CJK languages with word-boundary intelligence — substring matches still work, but whole word counts every CJK character as a letter, so it matches a CJK term only where a space or punctuation sets it apart.
 - **Cursor pagination**: *Load more* fetches the next page.
   **Click a result** to navigate; the block scrolls into view and focuses.
 - **Mobile**: touch devices reach search through a single Sheet (magnifying-glass, top-right) with *In this page* / *Across all pages* segments; the across-pages segment can escalate into this full find-across-pages view.
