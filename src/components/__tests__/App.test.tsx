@@ -27,7 +27,7 @@ import { useIsTouch } from '@/hooks/useIsTouch'
 import { announce } from '@/lib/announcer'
 import type { BugReport } from '@/lib/bindings'
 import { markGestureCoachMarkSeen } from '@/lib/gesture-coachmark'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import type { NameChange } from '@/lib/name-change-bus'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
@@ -107,6 +107,21 @@ vi.mock('@/components/pages/PagePropertyTable', () => ({
 vi.mock('@/components/common/CommandPalette', () => ({
   CommandPalette: () => <div data-testid="command-palette-stub" />,
 }))
+// Wraps the real ViewDispatcher to capture the `onPageSelect` App hands it, so a test can
+// open a page the way a view does when it has no title for it.
+const { viewHandlers } = vi.hoisted(() => ({
+  viewHandlers: { onPageSelect: null as null | ((pageId: string, title?: string) => void) },
+}))
+vi.mock('@/components/pages/ViewDispatcher', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/pages/ViewDispatcher')>()
+  return {
+    ...actual,
+    ViewDispatcher: (props: React.ComponentProps<typeof actual.ViewDispatcher>) => {
+      viewHandlers.onPageSelect = props.onPageSelect
+      return <actual.ViewDispatcher {...props} />
+    },
+  }
+})
 vi.mock('@/components/query/InPageFind', () => ({
   InPageFind: () => <div data-testid="in-page-find-stub" />,
 }))
@@ -2665,6 +2680,28 @@ describe('App', () => {
       // header-label testid being absent (journal branch omits it).
       expect(screen.queryByTestId('header-label')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('App — opening a page with no known title', () => {
+  it('stores the localized Untitled label, not an English literal, in the tab', async () => {
+    // A distinct string stands in for another locale's label.
+    const english = t('tabs.untitled')
+    i18n.addResource('en', 'translation', 'tabs.untitled', 'Sin nombre')
+    try {
+      render(<App />)
+      await waitFor(() => expect(viewHandlers.onPageSelect).not.toBeNull())
+
+      act(() => viewHandlers.onPageSelect?.('P_NO_TITLE_000000000000'))
+
+      await waitFor(() => {
+        expect(selectPageStack(useTabsStore.getState())).toContainEqual(
+          expect.objectContaining({ pageId: 'P_NO_TITLE_000000000000', title: 'Sin nombre' }),
+        )
+      })
+    } finally {
+      i18n.addResource('en', 'translation', 'tabs.untitled', english)
+    }
   })
 })
 

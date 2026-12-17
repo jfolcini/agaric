@@ -14,6 +14,10 @@ const STUBBED = [
   ...Object.keys(COMMANDS_BACKEND_ONLY),
   'compute_edit_diff',
   'compute_block_vs_current_diff',
+  'list_adoption_folder',
+  'read_adoption_file',
+  'preview_mirror_adoption',
+  'adopt_mirror_folder',
 ]
 
 describe('commands the mock leaves to the real backend (#6529)', () => {

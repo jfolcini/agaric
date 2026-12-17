@@ -34,6 +34,7 @@ import { useTagColors } from '@/hooks/useTagColors'
 import { isConflict, isValidation, unwrap, validationCode } from '@/lib/app-error'
 import type { TagCacheRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { untitledOr } from '@/lib/block-title'
 import { createBlock } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import {
@@ -81,7 +82,7 @@ function tagRows(tags: readonly TagCacheRow[]): TagRow[] {
   }
   walk(
     buildPageTree(
-      tags.map((tag) => ({ id: tag.tag_id, content: tag.name || 'Unnamed' })),
+      tags.map((tag) => ({ id: tag.tag_id, content: untitledOr(tag.name) })),
       // A tag filter nests names folding ASCII case (`TAG_AND_NESTED_IDS_SQL`), and so does the tree.
       foldAsciiUppercase,
     ),
@@ -393,6 +394,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                   )
                 }
                 const color = tagColors[tag.tag_id]
+                const tagName = untitledOr(tag.name)
                 return (
                   <ListItem key={virtualRow.key} {...rowProps}>
                     {indent}
@@ -400,8 +402,8 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                     <button
                       type="button"
                       className="touch-hit-area cursor-pointer rounded-sm border-none bg-transparent p-0 focus-ring-visible"
-                      onClick={() => onTagClick?.(tag.tag_id, tag.name || 'Unnamed')}
-                      data-testid={`tag-item-${tag.name || 'Unnamed'}`}
+                      onClick={() => onTagClick?.(tag.tag_id, tagName)}
+                      data-testid={`tag-item-${tagName}`}
                       // The name sits inside the badge's TruncatedText, past what the lint can see.
                       aria-label={`${label} ${tag.usage_count}`}
                     >
@@ -469,9 +471,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                       size="icon-xs"
                       aria-label={t('tagList.renameTagLabel')}
                       className="shrink-0 hover-reveal touch-target text-muted-foreground hover:text-foreground active:text-foreground active:scale-95"
-                      onClick={() =>
-                        setRenameTarget({ id: tag.tag_id, name: tag.name || 'Unnamed' })
-                      }
+                      onClick={() => setRenameTarget({ id: tag.tag_id, name: tagName })}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
@@ -480,9 +480,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                       size="icon-xs"
                       aria-label={t('tagList.deleteTagLabel')}
                       className="shrink-0 hover-reveal touch-target text-muted-foreground hover:text-destructive active:text-destructive active:scale-95"
-                      onClick={() =>
-                        setDeleteTarget({ id: tag.tag_id, name: tag.name || 'Unnamed' })
-                      }
+                      onClick={() => setDeleteTarget({ id: tag.tag_id, name: tagName })}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>

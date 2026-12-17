@@ -1,0 +1,15 @@
+# Session 4841 — the pre-push verifier reads the CI change classifier
+
+From the 2026-12-16 architecture review (#7457, CI-DX-3 and CI-DX-4). `scripts/verify-ci-equivalent.sh` kept its own copy of `scripts/classify-changes.sh`'s path rules (`CI_PATH_RE`, `FE_PATH_RE`, `HOOK_OWNER_TS_RE` and a fail-closed matcher) and a self-test "divergence ratchet" to hold the two together; #7380 and #7397 were drift fixes between them. CI's `lint` already took its SKIP from the classifier's flags through `--print-skip`, so only the local side could drift.
+
+**What shipped.** `change_categories` pipes the range's paths into `classify-changes.sh --stdin` and maps `docs`, `frontend`, `backend` and `ci` onto Phase A's SKIP and the test phases, so a push skips exactly the hooks its PR's `lint` skips. Phases D2 (doc-tests, `RS_LIB_RE`) and F (`agaric-mcp`, `MCP_PATH_RE`) keep their own patterns: CI has no category for either. A classifier that fails or omits a flag runs every category; an empty change set runs none, as before. `--print-categories` prints the mapping for a path list on stdin. The duplicated regexes, the divergence ratchet and its tracked-tree scan are deleted, and the MCP gate's cases moved to `scripts/verify-ci-equivalent.test.mjs` (node:test, run by `lint`). The rest of the bash self-test (probe dirs, dev.db gap, caller SKIP, push range) is untouched.
+
+**Phase selection, before and after.** A throwaway harness ran both versions' classification over 32 path sets. Identical for docs-only, Rust library, Rust test, migration, Cargo manifest, e2e spec, workflow, MCP, frontend, npm manifest, tooling script, hook-owner scripts, conformance, the mock, stryker configs and a mixed set. The differences all follow CI's classifier:
+- Guards whose hook the old copy skipped now run it: `check-test-file-naming.sh` (frontend) and `check-unsafe-allowlist.sh` (backend).
+- `src-tauri/gen/android/` runs the CI hooks; `LICENSE` runs the docs hooks.
+- Markdown under `src/` or `.claude/` is docs only.
+- `src-tauri/` non-Rust paths (`tauri.conf.json`, `.sqlx/`, snapshots) are backend instead of every category.
+- `_validate.yml`, `.github/actions/`, the coverage and bundle scripts and the query files `conformance-coverage.test.ts` parses gain frontend and/or backend; their e2e and nextest selectors pick nothing for those paths.
+- An unrecognised path (`rust-toolchain.toml`, `.gitignore`) no longer runs Phase D2; it still runs every other phase.
+
+**Ran.** `node --test scripts/verify-ci-equivalent.test.mjs`: 6 pass, and each of six mutations of `change_categories` reddened the test predicted. `bash scripts/verify-ci-equivalent.sh --self-test` passes (81 checks, from 123: the 42 removed are the classifier copies' and the MCP cases now in node:test). `npx vitest run src/__tests__/classify-changes.test.ts`: 210 pass. `npm run typecheck` clean. prek over the changed files, pre-commit stage (shellcheck included) and manual stage, all pass. The verifier body on a real one-commit range classified it and reached Phase A, where prek stopped on the unstaged `prek.toml`.

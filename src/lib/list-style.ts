@@ -50,28 +50,83 @@ export function listStyleFromRows(rows: readonly PropertyRow[] | undefined): Lis
   return asListStyle(row?.value_text)
 }
 
-/**
- * Set a block's list style. Writing `'none'` clears the property (delete)
- * rather than storing a sentinel, keeping the "absent = none" invariant.
- * Resolves the refs of the ops it appended, for the caller's undo entry
- * (#6156): a kind change and the style it takes off are one undo step.
- */
-export async function setListStyle(blockId: string, style: ListStyle): Promise<OpRef[]> {
-  if (style === 'none') return clearListStyle(blockId)
-  return unwrap(
-    await commands.setProperty(blockId, LIST_STYLE_KEY, {
+/** `rows` with their `listStyle` row replaced by `style`'s (none for `'none'`). */
+export function withListStyle(rows: readonly PropertyRow[], style: ListStyle): PropertyRow[] {
+  const rest = rows.filter((r) => r.key !== LIST_STYLE_KEY)
+  if (style === 'none') return rest
+  return [
+    ...rest,
+    {
+      key: LIST_STYLE_KEY,
       value_text: style,
       value_num: null,
       value_date: null,
       value_ref: null,
       value_bool: null,
-    }),
-  ).op_refs
+    },
+  ]
+}
+
+/** Told `false` when the write it stands for was refused, `true` when it landed. */
+export type SettleShownListStyle = (written: boolean) => void
+type ListStyleViewer = (blockId: string, style: ListStyle) => SettleShownListStyle
+const viewers = new Set<ListStyleViewer>()
+
+/**
+ * Each mounted property batch (`BatchPropertiesProvider`) takes a style here
+ * as it is asked for, so the marker and the keyboard read it before the write
+ * answers (#7457). Returns the unsubscribe.
+ */
+export function onListStyleShown(viewer: ListStyleViewer): () => void {
+  viewers.add(viewer)
+  return () => viewers.delete(viewer)
+}
+
+/**
+ * Show `style` on `blockId` at once, for a write the caller makes; settle it
+ * with whether the write landed, which puts back the style shown before on
+ * `false`.
+ */
+export function showListStyle(blockId: string, style: ListStyle): SettleShownListStyle {
+  const settles = [...viewers].map((viewer) => viewer(blockId, style))
+  return (written) => {
+    for (const settle of settles) settle(written)
+  }
+}
+
+/**
+ * Set a block's list style. Writing `'none'` clears the property (delete)
+ * rather than storing a sentinel, keeping the "absent = none" invariant.
+ * The style shows at once (`showListStyle`) and goes back if the write fails.
+ * Resolves the refs of the ops it appended, for the caller's undo entry
+ * (#6156): a kind change and the style it takes off are one undo step.
+ */
+export async function setListStyle(blockId: string, style: ListStyle): Promise<OpRef[]> {
+  const settle = showListStyle(blockId, style)
+  try {
+    const refs =
+      style === 'none'
+        ? unwrap(await commands.deleteProperty(blockId, LIST_STYLE_KEY)).op_refs
+        : unwrap(
+            await commands.setProperty(blockId, LIST_STYLE_KEY, {
+              value_text: style,
+              value_num: null,
+              value_date: null,
+              value_ref: null,
+              value_bool: null,
+            }),
+          ).op_refs
+    settle(true)
+    return refs
+  } catch (err) {
+    settle(false)
+    throw err
+  }
 }
 
 /** Clear a block's list style (equivalent to `setListStyle(id, 'none')`). */
 export async function clearListStyle(blockId: string): Promise<OpRef[]> {
-  return unwrap(await commands.deleteProperty(blockId, LIST_STYLE_KEY)).op_refs
+  return setListStyle(blockId, 'none')
 }
 
 /**

@@ -1327,7 +1327,7 @@ mod cohort_cascade_drift_guard {
     }
 
     /// Recursively collect `(rel_path, contents)` for every `*.rs` under
-    /// `dir`. Mirrors the established walk in `space_filter_canonical`.
+    /// `dir`.
     fn collect_rs_files(
         dir: &std::path::Path,
         src_root: &std::path::Path,

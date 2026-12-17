@@ -96,7 +96,12 @@ describe('HasTagFilterForm — IPC error path (#1270)', () => {
 
     // The `.catch` logged the failure — the rejection was handled, not thrown.
     await waitFor(() => {
-      expect(warnSpy).toHaveBeenCalledWith('Tag search failed', expect.any(Error))
+      expect(warnSpy).toHaveBeenCalledWith(
+        'HasTagFilterForm',
+        'Tag search failed',
+        undefined,
+        expect.any(Error),
+      )
     })
 
     // Loading settled to false via `.finally` (spinner gone) and, with no

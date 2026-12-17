@@ -1,11 +1,12 @@
 //! Async recurrence flow: when a task transitions to DONE, read its repeat
 //! properties, evaluate end conditions, and create the next sibling occurrence.
 
-use sqlx::SqlitePool;
-
+#[cfg(test)]
 use crate::materializer::Materializer;
 #[cfg(test)]
 use agaric_store::pagination::NULL_POSITION_SENTINEL;
+#[cfg(test)]
+use sqlx::SqlitePool;
 
 /// Handle recurrence when a task transitions to DONE.
 ///
@@ -36,7 +37,7 @@ use agaric_store::pagination::NULL_POSITION_SENTINEL;
 /// dispatched materializer tasks. Validation failures (e.g. a corrupt
 /// `repeat-until` value that can't round-trip through
 /// `set_property_in_tx`) surface to the caller instead of being hidden.
-#[allow(dead_code)] // production path now uses handle_recurrence_in_tx.
+#[cfg(test)] // production path uses `handle_recurrence_in_tx`.
 pub(crate) async fn handle_recurrence(
     pool: &SqlitePool,
     device_id: &str,

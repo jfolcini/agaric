@@ -160,10 +160,7 @@ const CURSOR_PART_SEP: char = '\u{1f}';
 // `blocks.space_id` column, so the read filter is the trivial equality
 // above — the former `b.page_id IN (SELECT bp.block_id FROM
 // block_properties bp WHERE bp.key = 'space' AND bp.value_ref = ?N)`
-// sub-select no longer exists. The canonical text lives in
-// [`crate::space_filter_canonical::SPACE_FILTER_CANONICAL`], and the
-// `space_filter_production_sites_match_canonical` test guards every inlined
-// copy against drift.
+// sub-select no longer exists.
 //
 // `sqlx::query_as!` / `sqlx::query!` require a string literal and do
 // *not* accept `concat!()`, so the fragment is inlined at each compile-
@@ -215,43 +212,15 @@ pub fn index_to_provisional_position(index: i64) -> i64 {
 // cursor-binding destructure, and (the response-assembly sites) the identical
 // has_more / next_cursor / truncate logic.
 //
-// Like the space filter (see [`crate::space_filter_canonical`]), the SQL
-// fragment itself MUST stay inlined: `sqlx::query_as!` requires a string
-// literal directly and does not accept `concat!()`, so it cannot be composed
-// from a `const &str`. Drift between the inlined copies is therefore caught by
-// a parity walk ([`POSITION_KEYSET_CANONICAL`] + the
-// `position_keyset_production_sites_match_canonical` test in `tests`) rather
-// than by sharing the string.
+// Like the space filter, the SQL fragment itself MUST stay inlined:
+// `sqlx::query_as!` requires a string literal directly and does not accept
+// `concat!()`, so it cannot be composed from a `const &str`.
 //
 // The *Rust* glue around the macro — cursor binds and page-response assembly
 // — is genuinely shared via [`position_keyset_binds`] and
 // [`split_position_keyset_page`] so the has_more / next_cursor / cursor-format
 // logic has exactly one implementation across the sites that previously
 // hand-rolled it.
-
-/// Canonical inline form of the `(COALESCE(position, sentinel), id)` keyset
-/// **WHERE** condition, with `?N` standing in for the bind index (which varies
-/// per site: `?7` in `list_children`, `?6` in `get_page_inner` / `markdown`).
-/// After whitespace + bind-index normalisation (see `tests::normalize_keyset`)
-/// every production occurrence equals this string exactly.
-///
-/// Guarded separately from [`POSITION_KEYSET_ORDER_CANONICAL`] because the two
-/// fragments are *not* contiguous at every site — `list_children` interposes
-/// the space filter between the keyset condition and the ORDER BY.
-///
-/// Keep in sync with every inlined copy — drift is flagged by
-/// `pagination_app_tests::position_keyset_drift` in the app crate. Because
-/// `sqlx::query_as!` needs a string literal, this is a drift sentinel;
-/// production code keeps the SQL inlined at each callsite. It is a plain
-/// `pub const` (not `#[cfg(test)]`-gated) so the relocated cross-crate drift
-/// walk in the app crate can read it as the single source of truth (#2621).
-pub const POSITION_KEYSET_WHERE_CANONICAL: &str =
-    "(?N IS NULL OR ( COALESCE(position, ?N) > ?N OR (COALESCE(position, ?N) = ?N AND id > ?N)))";
-
-/// Canonical inline form of the `(COALESCE(position, sentinel), id)` keyset
-/// **ORDER BY**. See [`POSITION_KEYSET_WHERE_CANONICAL`] for the WHERE half and
-/// the rationale for keeping it an always-compiled drift sentinel.
-pub const POSITION_KEYSET_ORDER_CANONICAL: &str = "ORDER BY COALESCE(position, ?N) ASC, id ASC";
 
 /// Destructure a position-keyset cursor into the `(flag, position, id)` bind
 /// triple shared by every `(COALESCE(position, sentinel), id)` query.

@@ -147,10 +147,6 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
         // flips) and pushes the marker into the real handle. No buffering here.
         live()?.updateListMarker(style, ordinal)
       },
-      listMarker() {
-        // No live editor, so nothing was ever pushed and nothing is shown.
-        return live()?.listMarker() ?? { style: 'none', ordinal: undefined }
-      },
       unmount() {
         const handle = live()
         if (handle) return handle.unmount()

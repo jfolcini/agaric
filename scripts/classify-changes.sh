@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The one change classifier: which CI lanes a change set must run. Read by
 # `_validate.yml`'s `detect-changes` (and, through its outputs, `ci.yml`'s two
-# bundle jobs) and `e2e-tauri-weekly.yml`'s relevance check.
+# bundle jobs), `e2e-tauri-weekly.yml`'s relevance check, and the pre-push
+# `verify-ci-equivalent.sh`, which reads `docs`, `frontend`, `backend` and `ci`.
 #
 # Usage:
 #   classify-changes.sh           classify the GitHub event's diff (env below)
@@ -213,11 +214,6 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # vitest test for another script means adding that script here too. A script
 # that no suite executes is linted by `lint`'s oxlint/oxfmt, which the shared
 # SKIP list keeps on whenever `ci` is present.
-# `scripts/verify-ci-equivalent.sh` keeps the same `ci` set (`CI_PATH_RE`;
-# its self-test ratchets the two against each other) but leaves the
-# coverage/bundle scripts and their baselines as `ci` alone: no local phase
-# runs either coverage gate or the bundle budget, so there is no suite to
-# route them to.
 # The root `justfile` is a façade nothing in CI runs, and `.editorconfig` and
 # `.vscode/` are read only by editors and by oxfmt, which `lint` runs whenever
 # `ci` is set.

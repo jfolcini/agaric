@@ -236,9 +236,6 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
     'derived tables the mock keeps no copy of',
 
   // ── Import (#5071) ──
-  import_bibliography:
-    'decided in #5071: one markdown and bibliography grammar, in Rust; the mock importer is ' +
-    'a deliberate approximation, so its fixture pins the backend alone',
   link_import_anchors:
     'decided in #5071: it links the references only the real import leaves, so its fixture ' +
     'pins the backend alone',
@@ -679,9 +676,8 @@ const PINNING_BLOCKED_MUTATING: ReadonlySet<string> = new Set([
   // Returns the integrity report, which carries `today` (#6488).
   'rebuild_derived_state',
   // Not an input problem but a decision (#5071): the import grammar has one
-  // implementation, in Rust, and the mock's importers approximate it, so their
-  // fixtures pin the backend alone.
-  'import_bibliography',
+  // implementation, in Rust, and the folder import's last step links what only
+  // the real import leaves, so its fixture pins the backend alone.
   'link_import_anchors',
   // Not an input problem but an observation one, and permanent for a different
   // reason than its neighbours: its only durable write is the `pending_pairing`
