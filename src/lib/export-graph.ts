@@ -3,12 +3,12 @@ import JSZip from 'jszip'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { ATTACHMENT_REF_SCHEME, parseAttachmentRef } from '@/lib/attachment-ref'
-import { commands } from '@/lib/bindings'
-import { readAttachment } from '@/lib/ipc-helpers'
+import { commands, type PropertyRow } from '@/lib/bindings'
+import { MAX_BATCH_BLOCK_IDS, readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
 import { requireActiveScope } from '@/lib/space-scope'
-import { SPACE_FILE_PATH, type SpaceFile, pathTitle } from '@/lib/vault-import'
+import { SPACE_FILE_PATH, type SpaceFile, type SpaceTag, pathTitle } from '@/lib/vault-import'
 
 /**
  * Characters that are illegal in a path SEGMENT on common filesystems
@@ -387,18 +387,49 @@ async function exportSpacePagesIntoZip(
       if (typeof description === 'string') def.description = description
       return def
     })
+  const tags = await spaceTags(spaceId)
   // A folder import tells an all-spaces export's folders for spaces by their
   // named space files (#6554).
-  if (spaceName !== undefined || propertyDefinitions.length > 0 || Object.keys(titles).length > 0) {
+  if (
+    spaceName !== undefined ||
+    propertyDefinitions.length > 0 ||
+    Object.keys(titles).length > 0 ||
+    tags.length > 0
+  ) {
     const space: SpaceFile = {
       ...(spaceName === undefined ? {} : { name: spaceName }),
       propertyDefinitions,
       titles,
+      ...(tags.length > 0 ? { tags } : {}),
     }
     zip.file(`${pathPrefix}${SPACE_FILE_PATH}`, JSON.stringify(space, null, 2))
   }
 
   return { exportedPages, skippedPageEntries, skippedAttachmentEntries }
+}
+
+/**
+ * Each tag of `spaceId` with a colour or offered keys (#7454): a note names a
+ * tag only by `#name`, so these would not come back from the notes.
+ */
+async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
+  const tags = unwrap(await commands.listAllTagsInSpace(requireActiveScope(spaceId)))
+  const props: Record<string, PropertyRow[]> = {}
+  for (let i = 0; i < tags.length; i += MAX_BATCH_BLOCK_IDS) {
+    const chunk = tags.slice(i, i + MAX_BATCH_BLOCK_IDS).map((tag) => tag.tag_id)
+    Object.assign(props, unwrap(await commands.getBatchProperties(chunk)))
+  }
+  return tags.flatMap(({ tag_id, name }) => {
+    const rows = props[tag_id] ?? []
+    const color = rows.find((row) => row.key === 'color')?.value_text
+    const properties = rows
+      .find((row) => row.key === 'tag_properties')
+      ?.value_list?.filter((key): key is string => typeof key === 'string')
+    const tag: SpaceTag = { name }
+    if (typeof color === 'string' && color.length > 0) tag.color = color
+    if (properties !== undefined && properties.length > 0) tag.properties = properties
+    return tag.color === undefined && tag.properties === undefined ? [] : [tag]
+  })
 }
 
 /**

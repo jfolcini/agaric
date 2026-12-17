@@ -1346,6 +1346,93 @@ test.describe(
       ).toEqual(['number', 'date'])
     })
 
+    // #7454 — a note names a tag only by `#name`, so its colour and offered keys travel in the space file.
+    test("an export restores each tag's colour and the keys it offers its blocks", async ({
+      page,
+    }) => {
+      const key = 'rstagkey'
+      await ipc(page, 'create_property_def', {
+        spaceId: PERSONAL,
+        key,
+        valueType: 'text',
+        options: null,
+      })
+      const makeTag = async (name: string) =>
+        (
+          await ipc<{ id: string }>(page, 'create_block', {
+            blockType: 'tag',
+            content: name,
+            parentId: null,
+            index: null,
+            scope: { kind: 'active', space_id: PERSONAL },
+            blockId: null,
+          })
+        ).id
+      const offering = await makeTag('rs-offering')
+      await setValue(page, offering, 'color', { value_text: 'accent-blue' })
+      await setValue(page, offering, 'tag_properties', { value_list: [key] })
+      // A tag no note names comes back from the space file alone.
+      const unused = await makeTag('rs-unused')
+      await setValue(page, unused, 'color', { value_text: '#ff8800' })
+      await createPage(page, PERSONAL, 'rs-tagged', `rs-tagged-body #[${offering}]`)
+      const tagNames = async (spaceId: string) =>
+        (
+          await ipc<{ tag_id: string; name: string }[]>(page, 'list_all_tags_in_space', {
+            scope: { kind: 'active', space_id: spaceId },
+          })
+        ).filter((tag) => tag.name.startsWith('rs-'))
+      await expect
+        .poll(async () => (await tagNames(PERSONAL)).map((tag) => tag.name).toSorted())
+        .toEqual(['rs-offering', 'rs-unused'])
+      const files = await exportSpaceZip(page)
+      const notes = Object.keys(files).filter((name) => name.endsWith('.md')).length
+
+      await switchToEmptyWork(page)
+      await importFolder(
+        page,
+        'import-folder-input',
+        'tag-export',
+        files,
+        `Imported “${notes} files”`,
+      )
+
+      await expect
+        .poll(async () => (await tagNames(WORK)).map((tag) => tag.name).toSorted())
+        .toEqual(['rs-offering', 'rs-unused'])
+      const settings: Record<string, { color: string | null | undefined; offers: unknown }> = {}
+      for (const { tag_id, name } of await tagNames(WORK)) {
+        const rows = await propertiesOf(page, tag_id)
+        settings[name] = {
+          color: rows.find((row) => row.key === 'color')?.value_text,
+          offers: (
+            rows.find((row) => row.key === 'tag_properties') as { value_list?: unknown } | undefined
+          )?.value_list,
+        }
+      }
+      expect(settings).toEqual({
+        'rs-offering': { color: 'accent-blue', offers: [key] },
+        'rs-unused': { color: '#ff8800', offers: undefined },
+      })
+      // The imported note's block, tagged with the restored tag, is offered its key.
+      const restoredPage = await pageIdTitled(page, 'rs-tagged', WORK)
+      const { blocks } = await ipc<{ blocks: { id: string; content: string | null }[] }>(
+        page,
+        'load_page_subtree',
+        { rootBlockId: restoredPage, scope: { kind: 'active', space_id: WORK } },
+      )
+      const tagged = blocks.find((block) => block.content?.startsWith('rs-tagged-body'))
+      // The inline tag's reference is a background derivation.
+      await expect
+        .poll(async () =>
+          (
+            await ipc<{ key: string; tag_name: string }[]>(page, 'list_suggested_properties', {
+              blockId: tagged?.id,
+            })
+          ).map(({ key: k, tag_name }) => `${k} ${tag_name}`),
+        )
+        .toEqual([`${key} rs-offering`])
+    })
+
     test('a whole-vault export recreates each space with its typed definition and page, and a second pick duplicates none', async ({
       page,
     }) => {
