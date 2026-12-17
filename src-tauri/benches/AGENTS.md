@@ -60,7 +60,7 @@ Seeders use raw `sqlx::query(...)` and must match the live schema:
 
 - **`op_log.created_at` is `INTEGER` epoch-ms** (migration 0079) — bind an `i64`, not an RFC-3339 string; the STRICT table rejects TEXT.
 - **Reserved property keys** `('todo_state','priority','due_date','scheduled_date','space')` are `blocks` columns; migration 0088's `key_not_reserved` CHECK rejects them in `block_properties`. Use a free-form key or set the column.
-- **Space membership is `blocks.space_id`** (0086) with a `spaces` registry FK (0089): insert the owner block, `INSERT OR IGNORE INTO spaces (id) VALUES (?)`, then set `space_id`. Never seed a `'space'` property row. Canonical filter: `(?N IS NULL OR b.space_id = ?N)` (`src-tauri/agaric-store/src/space_filter_canonical.rs`).
+- **Space membership is `blocks.space_id`** (0086) with a `spaces` registry FK (0089): insert the owner block, `INSERT OR IGNORE INTO spaces (id) VALUES (?)`, then set `space_id`. Never seed a `'space'` property row. Canonical filter: `(?N IS NULL OR b.space_id = ?N)`.
 - **Every `'page'` block needs `page_id = id`** (0073 CHECK). `INSERT OR IGNORE` silently drops a violating page row, which surfaces later as an FK error.
 - **Ids passed to commands must be valid ULIDs** — 26 chars Crockford base32, no `I/L/O/U`. `SpaceId::from_trusted` skips validation; a command path does not.
 - **`op_log.block_id`** must be set on rows feeding revert/undo — `find_prior_text` filters on the column, not on `json_extract(payload)`.
