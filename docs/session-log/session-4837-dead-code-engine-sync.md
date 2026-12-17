@@ -1,4 +1,4 @@
-# Session 4816 — Dead code in the engine and sync crates
+# Session 4837 — Dead code in the engine and sync crates
 
 Set out to delete the engine and sync dead code from the #7457 architecture review (BE-ENGINE-5, BE-SYNC-2, -7, -8, -11, -12).
 
