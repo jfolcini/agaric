@@ -106,7 +106,7 @@ export interface UseBlockZoomReturn {
  *   pass it would silently render a pane with every collapsed subtree open.
  * @param onZoomChange #4551 — reports every zoom transition (the new zoom
  *   root's id, or `null` at the page root) so a caller outside the tree can
- *   retarget on it; `PageEditor` points the linked-references panel at the
+ *   retarget on it; a journal day points its linked-references panel at the
  *   zoomed block. Held in a ref and deliberately absent from the effect's
  *   deps, for the reason `BlockTree`'s `onRevealSettled` is: an un-memoized
  *   parent callback would otherwise re-fire the report on every parent render.

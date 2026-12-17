@@ -24,6 +24,7 @@ import { __resetBackHandlersForTests, runBackChain } from '@/lib/back-chain'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { useNavigationStore } from '@/stores/navigation'
 import { LEGACY_SPACE_KEY, useSpaceStore } from '@/stores/space'
+import { useTabsStore } from '@/stores/tabs'
 
 vi.mock('@/lib/tree-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/tree-utils')>()
@@ -358,6 +359,49 @@ describe('useBlockZoom', () => {
       })
       expect(handled).toBe(true)
       expect(result.current.zoomedBlockId).toBe('B')
+    })
+
+    it('replaces the history entry it zooms out of, instead of pushing one', async () => {
+      useTabsStore.setState({
+        tabs: [
+          { id: '0', pageStack: [{ pageId: 'P', title: 'P', zoomedBlockId: 'C' }], label: 'P' },
+        ],
+        activeTabIndex: 0,
+        tabsBySpace: {},
+        activeTabIndexBySpace: {},
+      })
+      // A fresh launch on the zoomed tab: its entry is the whole history.
+      useNavigationStore.setState({
+        currentView: 'page-editor',
+        navHistoryBySpace: {
+          [LEGACY_SPACE_KEY]: {
+            entries: [{ kind: 'page', tabId: '0', pageId: 'P', title: 'P', zoomedBlockId: 'C' }],
+            index: 0,
+          },
+        },
+      })
+      await Promise.resolve()
+      const { result } = renderHook(() => {
+        const zoomedBlockId = useTabsStore(
+          (s) => s.tabs[s.activeTabIndex]?.pageStack.at(-1)?.zoomedBlockId ?? null,
+        )
+        return useBlockZoom(allBlocks, allBlocks, NO_COLLAPSE, undefined, {
+          zoomedBlockId,
+          setZoomedBlockId: (id) => useTabsStore.getState().setZoom('P', id),
+        })
+      })
+
+      act(() => {
+        runBackChain()
+      })
+      await Promise.resolve()
+
+      expect(result.current.zoomedBlockId).toBe('B')
+      const history = useNavigationStore.getState().navHistoryBySpace[LEGACY_SPACE_KEY]
+      expect(history?.index).toBe(0)
+      expect(history?.entries).toEqual([
+        { kind: 'page', tabId: '0', pageId: 'P', title: 'P', zoomedBlockId: 'B' },
+      ])
     })
   })
 

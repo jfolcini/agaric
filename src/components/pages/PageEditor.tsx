@@ -113,11 +113,14 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   // so the navigation history records each zoom as a step and a restored or
   // reopened tab opens zoomed. Read for this page only: navigating away
   // changes `pageId` in place, and the references panel (#4551) must not stay
-  // pointed at the block zoomed on the page just left.
-  const zoomedBlockId = useTabsStore((s) => {
+  // pointed at the block zoomed on the page just left. A held zoom on a block
+  // the page does not have (deleted since; Forward, a reopened tab, a restart)
+  // counts as none, left on the entry rather than cleared while blocks load.
+  const heldZoomId = useTabsStore((s) => {
     const top = selectPageStack(s).at(-1)
     return top?.pageId === pageId ? (top.zoomedBlockId ?? null) : null
   })
+  const zoomedBlockId = heldZoomId !== null && blocksById.has(heldZoomId) ? heldZoomId : null
   const setZoomedBlockId = useCallback(
     (blockId: string | null) => {
       useTabsStore.getState().setZoom(pageId, blockId)

@@ -70,10 +70,13 @@ test.describe('Zoom in the navigation history @editor @pages', () => {
     await forward.click()
     await expectZoomedInto(page, parentId)
 
-    // A second tab on the same page opens at the page root; the first keeps its zoom.
+    // A second tab opens at the page root; the first keeps its zoom, also when
+    // the second shows another page and switching back changes the page shown.
     await page.keyboard.press('Control+t')
     await expect(tabs).toHaveCount(2)
     await expect(zoomTrail(page)).toHaveCount(0)
+    await openPage(page, 'Quick Notes')
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Quick Notes')
     await tabs.nth(0).click()
     await expectZoomedInto(page, parentId)
 

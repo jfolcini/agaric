@@ -32,8 +32,8 @@ let capturedOnRevealSettled: ((blockId: string, found: boolean) => void) | undef
 // PageEditor asks BlockTree for a fresh report rather than depending on
 // `setFocused` having changed something.
 let capturedRevealNonce: number | undefined
-// #4551 — the zoom report PageEditor lifts out of BlockTree to retarget the
-// linked-references panel.
+// #7455 — the zoom PageEditor keeps on the tab and hands BlockTree; the same
+// value retargets the linked-references panel (#4551).
 let capturedHeldZoom: HeldZoom | undefined
 vi.mock('@/components/editor/BlockTree', () => ({
   BlockTree: (props: {
@@ -367,8 +367,8 @@ describe('PageEditor', () => {
   })
 
   // #4551 — the retarget, at the wiring layer the e2e spec exercises
-  // end-to-end: BlockTree reports the zoom, PageEditor points the panel at the
-  // zoomed block, and zooming back out restores the page.
+  // end-to-end: the tree zooms through the held zoom, PageEditor points the
+  // panel at the zoomed block, and zooming back out restores the page.
   /** The active tab showing `pageId`, as the page editor is opened on it. */
   function openTab(pageId: string): void {
     useTabsStore.setState({
@@ -377,9 +377,19 @@ describe('PageEditor', () => {
     })
   }
 
+  /** The page's loaded blocks, so a zoom into one of them takes effect. */
+  function loadBlocks(pageId: string, ids: string[]): void {
+    act(() => {
+      getPageStore(pageId)?.setState({
+        blocks: ids.map((id, position) => makeBlock({ id, parent_id: pageId, position })),
+      })
+    })
+  }
+
   it('retargets LinkedReferences at the zoomed block and back', () => {
     openTab('PAGE_123')
     render(<PageEditor pageId="PAGE_123" title="Test" />)
+    loadBlocks('PAGE_123', ['BLOCK_9'])
     expect(capturedLinkedRefsPageId).toBe('PAGE_123')
 
     act(() => {
@@ -398,6 +408,7 @@ describe('PageEditor', () => {
   it('keeps the zoom on the tab, and opens zoomed from it', () => {
     openTab('PAGE_123')
     render(<PageEditor pageId="PAGE_123" title="Test" />)
+    loadBlocks('PAGE_123', ['BLOCK_9'])
 
     act(() => {
       capturedHeldZoom?.setZoomedBlockId('BLOCK_9')
@@ -406,12 +417,33 @@ describe('PageEditor', () => {
     expect(capturedHeldZoom?.zoomedBlockId).toBe('BLOCK_9')
   })
 
+  // A tab can hold a zoom on a block deleted since (Forward to it, a reopened
+  // tab, a restart): the page opens at its root, with nothing pointed at it.
+  it('opens at the page root when the held zoom is on a block the page no longer has', () => {
+    useTabsStore.setState({
+      tabs: [
+        {
+          id: '0',
+          pageStack: [{ pageId: 'PAGE_123', title: 'Test', zoomedBlockId: 'GONE' }],
+          label: 'Test',
+        },
+      ],
+      activeTabIndex: 0,
+    })
+    render(<PageEditor pageId="PAGE_123" title="Test" />)
+    loadBlocks('PAGE_123', ['BLOCK_1'])
+
+    expect(capturedHeldZoom?.zoomedBlockId).toBeNull()
+    expect(capturedLinkedRefsPageId).toBe('PAGE_123')
+  })
+
   // #4945 review note — navigating away WHILE zoomed. Nothing ordered the zoom
   // reset against the `pageId` change, so the panel could stay pointed at the
   // old page's block on the new page.
   it('retargets LinkedReferences at the new page when pageId changes while zoomed', () => {
     openTab('PAGE_A')
     const { rerender } = render(<PageEditor pageId="PAGE_A" title="Page A" />)
+    loadBlocks('PAGE_A', ['BLOCK_9'])
 
     act(() => {
       capturedHeldZoom?.setZoomedBlockId('BLOCK_9')

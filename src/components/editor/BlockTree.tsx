@@ -240,10 +240,11 @@ interface BlockTreeProps {
   revealNonce?: number | undefined
   /**
    * #4551 — reports every zoom transition of this tree: the new zoom root's
-   * block id, or `null` at the page root. Lets a caller OUTSIDE the tree
-   * retarget on the active zoom — `PageEditor` points the linked-references
-   * panel at the zoomed block. Held in a ref inside `useBlockZoom` for the
-   * same reason `onRevealSettled` is, so an un-memoized callback is safe.
+   * block id, or `null` at the page root. A journal day retargets its
+   * linked-references panel on it; `PageEditor`, whose zoom is held
+   * (`heldZoom`), only drops its `zoomOnMount` once the tree has zoomed.
+   * Held in a ref inside `useBlockZoom` for the same reason `onRevealSettled`
+   * is, so an un-memoized callback is safe.
    */
   onZoomChange?: ((id: string | null) => void) | undefined
   /**
