@@ -1,13 +1,7 @@
-//! QUIC transport for peer sync, built on iroh (#78, plan #3464).
+//! QUIC transport for peer sync, built on iroh.
 //!
-//! # Why this exists
-//!
-//! This module replaced the hand-rolled WebSocket-over-mTLS stack (`sync_net`,
-//! `sync_cert`, `sync_daemon::wire`), which the cutover then deleted.
-//! The decision, the measurements behind it, and the rejected alternatives live on
-//! #78 and in the architecture plan #3464. In short: iroh retires roughly three
-//! times as much code as plain `quinn` would, because `quinn` supplies QUIC
-//! transport only and leaves identity, discovery and bulk transfer to us.
+//! iroh supplies identity, address lookup and bulk transfer that plain `quinn` would
+//! leave to us.
 //!
 //! # LAN-only is a posture, not a default
 //!
@@ -27,19 +21,15 @@
 pub mod endpoint;
 
 /// [`SyncMessage`](crate::sync_protocol::SyncMessage) framing over a QUIC bi-stream.
-/// The QUIC counterpart of `sync_daemon::wire`, and a fraction of its size — see the
-/// module docs for why the chunking layer does not come along.
 pub mod session;
 
 /// Bulk byte transfer (attachment files) over a QUIC bi-stream.
-/// The replacement for `SyncConnection`'s `send_binary_streaming` family — see the
-/// module docs for why the chunk loop does not come along and why the receive cap
-/// belongs to the caller.
+/// See the module docs for why there is no chunk loop and why the receive cap belongs
+/// to the caller.
 pub mod bulk;
 
 /// Driving a [`SyncOrchestrator`](crate::sync_protocol::SyncOrchestrator) to a terminal
-/// state over a bi-stream. One loop for both roles — see the module docs for why the
-/// old transport needed two.
+/// state over a bi-stream. One loop for both roles.
 pub mod driver;
 
 /// The endpoint service: owns the LAN-only endpoint, admits inbound peers under a
@@ -51,7 +41,7 @@ pub mod service;
 ///
 /// A connected-UDP-socket route probe — no packets, two syscalls — that
 /// distinguishes "the peer is asleep" from "a tunnel is swallowing the LAN", the
-/// two states that produce byte-identical dial timeouts today (#4299).
+/// two states that produce byte-identical dial timeouts.
 pub mod egress_probe;
 
 /// This device's long-lived iroh secret key, and its persistence.
@@ -64,8 +54,7 @@ pub mod identity;
 /// A live QUIC bi-stream between two loopback endpoints, for tests.
 ///
 /// Gated rather than `#[cfg(test)]` so the app crate's own sync tests — which live
-/// across a crate boundary — can build on it, the same way they built on
-/// `sync_net::test_connection_pair`.
+/// across a crate boundary — can build on it.
 #[cfg(any(test, feature = "test-util"))]
 pub mod test_support;
 

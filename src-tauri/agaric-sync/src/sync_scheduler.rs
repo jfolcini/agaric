@@ -575,54 +575,30 @@ pub const MAX_REMEMBERED_REPORTS: usize = 8;
 /// stays there — every further failure schedules another retry roughly
 /// 60s out (±10% jitter).
 pub(crate) const MAX_BACKOFF: Duration = Duration::from_secs(60);
-/// Cap on how many peers the backoff map retains at once (#4231).
+/// Cap on how many peers the backoff map retains at once.
 ///
 /// The map's key set is not chosen by the user: entries are created from
 /// mDNS-announced device ids, and are removed only by
 /// [`SyncScheduler::clear_peer_backoff`] (that one peer) and
 /// [`SyncScheduler::clear_backoff`] (all peers). A peer that fails *forever*
-/// therefore never leaves, so on a busy or hostile LAN the map grows with the
-/// number of announcers rather than with anything the local device did — and
-/// since #4201 each entry can hold up to [`MAX_REMEMBERED_REPORTS`] short
-/// strings rather than one.
+/// therefore never leaves, so on a busy LAN the map grows with the number of
+/// announcers rather than with anything the local device did, and each entry can
+/// hold up to [`MAX_REMEMBERED_REPORTS`] short strings.
 ///
-/// 64 is a ceiling, not a working set: a household vault pairs single digits
-/// of devices, so the cap is roughly an order of magnitude above anything
-/// legitimate and is expected never to bind in production. It exists so the
-/// growth is *bounded* — see [`evict_for_new_peer`] for why exceeding it costs
-/// at most one premature retry.
+/// 64 is a ceiling, not a working set: a household vault pairs single digits of
+/// devices, so the cap is expected never to bind in production. See
+/// [`evict_for_new_peer`] for why exceeding it costs at most one premature retry.
 ///
-/// # The cost is attacker-influenceable, not merely incidental (#4385)
+/// Membership is the primary eviction key: a `peer_refs` member is considered only
+/// after every unpaired announcer in the map has been exhausted, so unknown ids can
+/// never displace a real peer's hint. What remains is the pairing window, where a
+/// genuine first-ever partner has no `peer_refs` row and is indistinguishable from
+/// an unknown announcer; see [`PeerMembership`] for why that is benign (the map is
+/// cleared at each pairing act, and retrying sooner is the desired behaviour while a
+/// user is pairing).
 ///
-/// Since the key set comes from mDNS announcements, *anyone on the LAN* can
-/// keep the map at the cap by announcing more than 64 device ids. Every new
-/// announcer then evicts an entry.
-///
-/// Under #4231's pure `min(next_retry_at)` order that was a treadmill against
-/// a REAL peer, and the ordering argument for it is worth keeping because it
-/// is easy to get backwards. It did not start immediately: a legitimate peer
-/// sitting on an accumulated `now + 60s` sorts *behind* the flooders' own
-/// fresh `now + 2s` entries, which are evicted first. (`next_retry_at` is an
-/// absolute `Instant`, so that ordering is against freshly-stamped entries: a
-/// saturated peer within ~2s of its due time does sort earliest and is evicted
-/// first — which costs nothing, since it was about to fire anyway.) But once
-/// that peer had lost its hint ONCE, its re-created stamp was a bottom-rung
-/// `now + 2s`, which now sorted EARLIEST — so from then on it could be evicted
-/// about as fast as it was re-created, and was retried on the pre-backoff
-/// cadence rather than on its accumulated wait.
-///
-/// #4385 closes that by making membership the primary eviction key: a
-/// `peer_refs` member is considered only after every unpaired announcer in the
-/// map has been exhausted, so 64 unknown ids can no longer displace a real
-/// peer's hint at all. What remains — and is deliberately left — is the
-/// pairing window, where a genuine first-ever partner has no `peer_refs` row
-/// and is therefore indistinguishable from a flooder; see [`PeerMembership`]
-/// for why that residue is benign (the map is cleared at each pairing act, and
-/// retrying sooner is the desired behaviour while a user is pairing).
-///
-/// The consequence of an eviction is unchanged and still bounded: the
-/// "noisier, never quieter" direction [`evict_for_new_peer`] documents, and
-/// exactly what this code did before #4231.
+/// An eviction costs a retry on the "noisier, never quieter" side that
+/// [`evict_for_new_peer`] documents.
 const MAX_BACKOFF_PEERS: usize = 64;
 const DEFAULT_DEBOUNCE: Duration = Duration::from_millis(250);
 /// Longer than the editor's idle commit, so the commits of someone typing keep
@@ -734,12 +710,10 @@ impl SyncScheduler {
 
     /// Request cancellation of the currently-active sync session(s).
     ///
-    /// #2537: the shared `cancel` flag used to be latched unconditionally.
-    /// With no session running, *nothing* ever reset it — the only resetter
-    /// was the initiator-side `CancelGuard`, armed only after an outbound
-    /// connection established — so a stray cancel poisoned every subsequent
-    /// inbound session ("sync cancelled") until an outbound session burned
-    /// itself (recorded as a failure, inflating backoff) just to clear it.
+    /// #2537: a cancel with no session running would never be reset (the only
+    /// resetter is the initiator-side `CancelGuard`, armed after an outbound
+    /// connection establishes), so a stray cancel would poison every subsequent
+    /// inbound session ("sync cancelled").
     ///
     /// This method targets live sessions only: the flag is stored **iff** a
     /// session is active (per [`Self::begin_session_activity`]); otherwise
@@ -1310,17 +1284,11 @@ impl SyncScheduler {
     /// overdue for a resync (`synced_at` is `None` or older than
     /// `resync_interval`).
     ///
-    /// This used to take `&[(String, Option<String>)]`, which
-    /// forced Branch C of the daemon loop to clone every paired peer's
-    /// `peer_id` and `synced_at` on every 30 s tick just to build the
-    /// tuple form. Borrowing the rows directly avoids that round-trip;
-    /// we still allocate one `String` per overdue peer in the result
-    /// (the daemon needs an owned id), but no per-tick clone of
-    /// up-to-date peers.
+    /// Borrows the rows directly, so up-to-date peers cost no per-tick clone; one
+    /// `String` is allocated per overdue peer (the daemon needs an owned id).
     pub fn peers_due_for_resync(&self, peers: &[PeerRef]) -> Vec<String> {
-        // #109 Phase 2: `synced_at` is now epoch-ms, so the staleness check is
-        // plain integer subtraction against the current instant (was an
-        // RFC 3339 parse + `chrono::Duration` diff).
+        // `synced_at` is epoch-ms, so the staleness check is plain integer
+        // subtraction against the current instant.
         let now_ms = agaric_store::db::now_ms();
         let interval_ms = i64::try_from(self.resync_interval.as_millis()).unwrap_or(i64::MAX);
 
@@ -2315,8 +2283,8 @@ mod tests {
 
     #[test]
     fn peers_due_for_resync_epoch_zero_is_overdue() {
-        // #109 Phase 2: `synced_at` is now epoch-ms, so there is no
-        // "unparseable" case; the analogous edge is an ancient timestamp.
+        // `synced_at` is epoch-ms, so there is no "unparseable" case; the
+        // analogous edge is an ancient timestamp.
         // Epoch 0 (1970) is far older than any resync interval → overdue.
         let sched = SyncScheduler::with_intervals(Duration::from_secs(3), Duration::from_secs(60));
         let peers = vec![pr("PEER_OLD", Some(0))];

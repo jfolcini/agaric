@@ -302,12 +302,11 @@ const PAIRING_PROOF_DOMAIN: &[u8] = b"agaric-pairing-proof-v1";
 /// to its own stored value before it TOFU-pins an unpaired device
 /// ([`crate::sync_daemon::server`]).
 ///
-/// This closes the #855 CN-spoof window: a self-signed `CN=agaric-{victim}`
-/// cert can be minted by anyone, but an attacker that does not know the
-/// out-of-band passphrase cannot produce this value, so the responder never
-/// pins its cert as the victim device. The proof travels only over the
-/// confidential mTLS channel; a full man-in-the-middle relay is out of the
-/// paired-device threat model (AGENTS.md §"Threat Model").
+/// Anyone can generate a keypair and dial, but an endpoint that does not know the
+/// out-of-band passphrase cannot produce this value, so the responder never pins
+/// it (#855). The proof travels only over the QUIC-encrypted stream; a full
+/// man-in-the-middle relay is out of the paired-device threat model (AGENTS.md
+/// §"Threat Model").
 ///
 /// It is a domain-separated blake3 of the passphrase (not the raw passphrase),
 /// so the value persisted in the pending-pairing marker is not the passphrase
@@ -334,9 +333,8 @@ impl PairingSession {
     ///
     /// `local_device_id` / `remote_device_id` are kept on the signature
     /// for API symmetry with other pairing-related constructors but are
-    /// unused — the pairing exchange relies on the underlying mTLS +
-    /// cert-pin layer for confidentiality, so no per-session key is
-    /// derived.
+    /// unused — the pairing exchange relies on the QUIC transport for
+    /// confidentiality, so no per-session key is derived.
     pub fn new(_local_device_id: &str, _remote_device_id: &str) -> Self {
         Self {
             passphrase: generate_passphrase(),
@@ -473,7 +471,7 @@ pub async fn start_pairing_armed(
     let session = PairingSession::new(device_id, "");
     // #855: store the passphrase proof in the pending-pairing marker so the
     // responder can require the joiner to prove knowledge of the passphrase
-    // before we TOFU-pin it (closes the CN-spoof window).
+    // before we TOFU-pin it.
     peer_refs::set_pending_pairing(pool, &pairing_proof(&session.passphrase)).await?;
     // #3547: the wake below is a SINGLE wake, and it is what Branch B turns into
     // the dial a first-ever pair depends on. Backoff standing against a peer
@@ -622,11 +620,9 @@ pub async fn confirm_pairing(
     // passphrase and an endpoint, never a device id, and mDNS + TOFU establish
     // the real peer on the first authenticated connection. So we set a persistent pending-pairing marker
     // that wakes the dormant daemon to *accept* that first connection, instead
-    // of writing a junk empty-string `peer_refs` row (which used to be the only
-    // thing tripping `should_start_active`, but showed as a blank ghost peer and
-    // lingered forever). `_remote_device_id` is consequently always `""` from
-    // the FE; the old branch that pre-created a NULL-`cert_hash` `peer_ref` for
-    // a supplied device id was the CN-spoof pinning surface removed by #855.
+    // of writing a junk empty-string `peer_refs` row (which would show as a blank
+    // ghost peer and linger forever). `_remote_device_id` is consequently always
+    // `""` from the FE.
     //
     // #855/#3463: the marker carries `pairing_proof` of the TYPED passphrase, so
     // this device and the host end up holding the same proof — each can then

@@ -1,15 +1,12 @@
-//! A live QUIC bi-stream between two loopback endpoints, for tests (#78, plan #3464).
+//! A live QUIC bi-stream between two loopback endpoints, for tests.
 //!
-//! # Why this replaces `sync_net::test_connection_pair`, and why it is not in-memory
+//! # Why it is not in-memory
 //!
-//! The old helper handed back two `SyncConnection`s over an in-memory duplex. Nothing
-//! equivalent exists here, and inventing one would defeat the point: `session`, `bulk`
-//! and `driver` are written against a *byte stream with no message boundaries*, and
-//! every property this port had to re-supply by hand — the length prefix, the exact
+//! `session`, `bulk` and `driver` are written against a *byte stream with no message
+//! boundaries*, and every property they supply by hand — the length prefix, the exact
 //! byte count, the fact that a zero-byte payload has no wire representation — is
 //! invisible to a fake that preserves message boundaries. Two real loopback endpoints
-//! cost about 70 ms of handshake (measured in the #3462 spike) and test the thing that
-//! actually ships.
+//! cost about 70 ms of handshake and test the thing that actually ships.
 //!
 //! # The one-byte handshake, and why the stream is still clean
 //!

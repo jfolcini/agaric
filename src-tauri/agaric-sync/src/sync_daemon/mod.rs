@@ -1,20 +1,20 @@
 //! Auto-sync daemon — background orchestrator for peer discovery,
 //! connection, and sync sessions.
 //!
-//! Ties together mDNS discovery (#383), the sync protocol orchestrator,
-//! and the scheduler's exponential backoff (#278).  The daemon runs as
+//! Ties together mDNS discovery, the sync protocol orchestrator,
+//! and the scheduler's exponential backoff.  The daemon runs as
 //! a single `tokio::spawn` task for the lifetime of the application.
 //!
 //! Supports **both** initiator and responder modes:
 //! - **Initiator:** discovers peers via mDNS, connects outbound, sends
 //!   HeadExchange first, and receives ops from the responder.
-//! - **Responder (#615):** accepts inbound QUIC connections on the sync
+//! - **Responder:** accepts inbound QUIC connections on the sync
 //!   ALPN, receives the initiator's HeadExchange, computes and sends
 //!   missing ops, and completes the session.  Per-peer mutual exclusion
 //!   prevents concurrent sync sessions with the same device.
 
 mod discovery;
-// Which local interface the sync endpoint binds (#3853). Its own module because the
+// Which local interface the sync endpoint binds. Its own module because the
 // selection is a *policy* with a table of cases, and the policy has to be a pure
 // function over synthetic interface lists or no test of it can be reproducible.
 pub(crate) mod lan_interface;
@@ -26,19 +26,17 @@ pub mod snapshot_transfer;
 // app is not suspended, so the discovery crate's UDP multicast sockets receive
 // packets. The module carries
 // its own `#![cfg(any(target_os = "android", test))]`, so it is empty on a
-// non-test host build but still compiles (and is tested) under `cargo test` —
-// that is how the "no Android context" degrade path of #3847 is covered
-// without a device.
+// non-test host build but still compiles (and is tested) under `cargo test`, which
+// covers the "no Android context" degrade path without a device.
 pub(crate) mod android_multicast;
-// The app's `Suspended` / `Resumed` handler releases and retakes the lock (#6526).
+// The app's `Suspended` / `Resumed` handler releases and retakes the lock.
 #[cfg(target_os = "android")]
 pub use android_multicast::{app_resumed, app_suspended};
 
-// #3852: report Android's per-uid background firewall to the user instead of
-// spinning. Unlike `android_multicast` this module compiles on every target —
-// its reporting rule is a pure function with no JNI in it, and only the
-// registration call is `cfg(target_os = "android")` — so the rule that decides
-// what the pairing UI is told is tested on the host, on every platform.
+// Reports Android's per-uid background firewall to the user instead of spinning.
+// Unlike `android_multicast` this module compiles on every target: its reporting
+// rule is a pure function with no JNI in it, and only the registration call is
+// `cfg(target_os = "android")`, so the rule is tested on the host.
 pub mod android_network_block;
 
 use std::sync::Arc;
@@ -57,7 +55,6 @@ use agaric_core::error::AppError;
 use agaric_store::peer_refs;
 use iroh::SecretKey;
 
-// Re-export submodule items
 pub use discovery::{
     DiscoveredPeers, build_fallback_peer, peers_for_change_round, process_discovery_event,
     resolve_peer_address, should_attempt_sync_with_discovered_peer,
@@ -67,58 +64,38 @@ pub use session_supervisor::{
     SyncDaemonContext, SyncSessionContext, run_sequential_sync_round, run_sync_session,
     try_sync_with_peer,
 };
-// #2696 — boot-time cleanup of orphaned `snapshot-recv-*.tmp` files,
-// called from the app `setup` hook before the daemon accepts connections.
+// Boot-time cleanup of orphaned `snapshot-recv-*.tmp` files, called from the app
+// `setup` hook before the daemon accepts connections.
 pub use snapshot_transfer::sweep_orphaned_snapshot_temps;
 
 // ---------------------------------------------------------------------------
 // The per-peer lock key, for both roles
 // ---------------------------------------------------------------------------
 
-/// The key both sync roles take the per-peer lock under (#3511, #3529).
+/// The key both sync roles take the per-peer lock under.
 ///
-/// # Why this is a function and not two literals
-///
-/// The per-peer lock is *mutual exclusion across roles*: an inbound and an outbound session
-/// with the same physical peer must not overlap. That property is a statement about two call
-/// sites agreeing on a spelling, so it can only be held by one of them — a lock whose
-/// key is derived independently on each side is not a lock, it is two locks that
-/// usually happen to collide. [`server::handle_incoming_sync`] and
+/// The per-peer lock is *mutual exclusion across roles*: an inbound and an outbound
+/// session with the same physical peer must not overlap. That holds only if both call
+/// sites agree on a spelling, so [`server::handle_incoming_sync`] and
 /// [`session_supervisor::try_sync_with_peer`] both call this and nothing else.
 ///
 /// # Why the [`EndpointId`](iroh::EndpointId) and not the `device_id`
 ///
-/// The key has to be available to both roles at the moment each takes the lock, and
-/// `device_id` is not:
+/// The responder can only learn the `device_id` from the peer's `HeadExchange`, and
+/// only if the peer advertised a head; a fresh joiner with an empty `op_log` advertises
+/// none, which is exactly the pairing window in which both ends arm a dial and are most
+/// likely to contend. The `EndpointId` comes from the QUIC/TLS 1.3 handshake before any
+/// application byte on the responder, and the initiator must have it to dial at all.
+/// No wire field is involved, in either direction.
 ///
-/// * the initiator has it from `peer_refs` / the mDNS announcement, always;
-/// * the responder can only learn it from the peer's `HeadExchange`, and only if the
-///   peer advertised a head — a fresh joiner with an empty `op_log` advertises none,
-///   which is exactly the pairing window in which both ends arm a dial and are
-///   therefore most likely to contend.
-///
-/// So the responder used to fall back to the endpoint id when the frame named no
-/// device, the initiator always used the device id, and during the pairing window the
-/// two disagreed: the per-peer lock was open in the one window it most needed to be shut. The old
-/// stack did not have that gap because the TLS certificate CN handed the responder a
-/// device id unconditionally; QUIC authenticates a key, not a name.
-///
-/// The `EndpointId` has none of that shape. The responder gets it from the QUIC/TLS 1.3
-/// handshake before any application byte, and the initiator must have it to dial at
-/// all (the mDNS instance name *is* the key, so "we discovered a peer" and "we can
-/// attempt a session" stay the same statement). No wire field is involved, in either
-/// direction.
-///
-/// # The trade-off, stated
+/// # The trade-off
 ///
 /// An `EndpointId` is 1:1 with an *install*: a reinstall mints a new key
 /// (`transport::identity`) while `device_id` may persist. Keying here therefore admits
-/// one concurrent session per install rather than per device id. That is not a
-/// regression — `device_id` has the mirror problem (a duplicated install shares one) —
-/// and it is confined to the lock. `device_id` remains the durable identity that
-/// `op_log` frontiers, `peer_refs` rows and the UI are keyed on: `device_id` answers
-/// "whose data is this?", `EndpointId` answers "who am I talking to right now?", and
-/// the lock is the second question (#3529).
+/// one concurrent session per install rather than per device id, which is confined to
+/// the lock. `device_id` remains the durable identity (`op_log` frontiers, `peer_refs`
+/// rows, the UI): it answers "whose data is this?", `EndpointId` answers "who am I
+/// talking to right now?", and the lock is the second question.
 pub fn peer_lock_key(endpoint_id: iroh::EndpointId) -> String {
     endpoint_id.to_string()
 }
@@ -126,35 +103,23 @@ pub fn peer_lock_key(endpoint_id: iroh::EndpointId) -> String {
 /// [`peer_lock_key`], reached from the *stored* spelling of an `EndpointId` —
 /// `agaric_store::peer_refs::PeerRef::endpoint_id`, 64 lowercase hex chars.
 ///
-/// The command layer holds that column as a `String`, never as an
-/// [`EndpointId`](iroh::EndpointId): it reads `peer_refs`, it does not run a QUIC
-/// handshake or parse an mDNS announcement. So it cannot call [`peer_lock_key`]
-/// directly, and the obvious workaround — noticing that the function body is
-/// `to_string()` and passing the stored text to `try_lock_peer` as-is — is exactly the
-/// failure [`peer_lock_key`]'s docs describe: a second, independent derivation of the
-/// key that agrees today because two authors wrote the same expression, and stops
-/// agreeing the day one of them changes (#3550).
-///
-/// Parsing back into the type and delegating costs one ed25519 point decompression per
-/// `start_sync` press and buys the property that there is still exactly one place the
-/// spelling is decided. The round trip is lossless for every value the write path
-/// actually produces: `peer_refs` writes `EndpointId`'s `Display`, which is
-/// `HEXLOWER` over the 32 raw bytes of a key that by construction decompressed
-/// successfully, so `parse` → `to_string()` is the identity there.
+/// The command layer holds that column as a `String`. Passing the stored text to
+/// `try_lock_peer` as-is would be a second, independent derivation of the key that
+/// agrees only while both spell it the same way; parsing back into the type and
+/// delegating keeps exactly one place that decides the spelling. The round trip is
+/// lossless for every value the write path produces: `peer_refs` writes
+/// `EndpointId`'s `Display`, so `parse` → `to_string()` is the identity there.
 ///
 /// # Errors
 ///
 /// [`AppError::Validation`] if `endpoint_id` is not a parseable `EndpointId`.
 ///
-/// Note that this is **strictly stronger than the storage layer's own validation**, and
-/// deliberately so. `peer_refs::validate_endpoint_id` and migration `0107`'s column
-/// CHECK both test only *spelling* — 64 lowercase hex characters — while parsing here
-/// additionally decompresses the ed25519 point. Those are not the same predicate:
-/// roughly half of all 64-hex strings are not valid curve points
-/// (`deadbeef…deadbeef` is one), so a row that both validators admit can still fail
-/// here. The write paths only ever store a real key's `Display`, so this is a corrupt
-/// row rather than a user error, and it is surfaced rather than treated as "no key" —
-/// the latter would silently reinstate the unprobeable state this helper exists to end.
+/// This is **stricter than the storage layer's own validation**:
+/// `peer_refs::validate_endpoint_id` and migration `0107`'s column CHECK test only
+/// *spelling* (64 lowercase hex characters), while parsing here also decompresses the
+/// ed25519 point, and roughly half of all 64-hex strings are not valid points. A row
+/// that fails here is corrupt rather than a user error, and it is surfaced rather than
+/// treated as "no key", which would silently make the peer unprobeable.
 pub fn peer_lock_key_from_stored(endpoint_id: &str) -> Result<String, AppError> {
     let parsed: iroh::EndpointId = endpoint_id.parse().map_err(|e| {
         AppError::validation(format!(
@@ -172,39 +137,19 @@ pub fn peer_lock_key_from_stored(endpoint_id: &str) -> Result<String, AppError> 
 /// dormant waiter (or never entered one) and is about to call
 /// `session_supervisor::daemon_loop`.
 ///
-/// Not "is inside `daemon_loop`", and the difference is load-bearing for every
-/// caller: on the paired-at-startup path `SyncDaemon::start_seeded` flips the
-/// flag synchronously, *before* `tokio::spawn`, so `true` can be read before
-/// the daemon task has been polled at all — and it stays `true` while
-/// `daemon_loop` retries a QUIC bind that fails, without ever reaching its
-/// `select!`. The flag states which BRANCH was taken; nothing here observes
-/// the loop itself. There is deliberately no observable for that: the claim
-/// worth testing is the branch, and a caller that needs the loop to be running
-/// has to establish it some other way (see
-/// `dormant_daemon_unaffected_when_last_peer_removed`, which does not need to).
+/// Not "is inside `daemon_loop`": on the paired-at-startup path
+/// `SyncDaemon::start_seeded` flips the flag synchronously, *before* `tokio::spawn`,
+/// so `true` can be read before the daemon task has been polled at all, and it stays
+/// `true` while `daemon_loop` retries a QUIC bind that fails. The flag states which
+/// BRANCH was taken; a caller that needs the loop running has to establish that some
+/// other way.
 ///
-/// # Why this exists (#3533, and the vacuity #3852 flagged)
+/// Tests need it because the dormant `select!` has a `shutdown_notify` branch that
+/// returns immediately, so a waiter that never transitioned would pass a test that
+/// only asserts `shutdown()` completes.
 ///
-/// The dormant waiter's transition was, until now, unobservable from outside
-/// the task: `dormant_daemon_wakes_on_pair_notification` inserted a peer,
-/// notified the scheduler, slept, and then asserted only that `shutdown()`
-/// completed. The dormant `select!` has a `shutdown_notify` branch that
-/// returns immediately, so a waiter that **never** transitioned satisfied that
-/// assertion just as well as one that did — the test could not fail for the
-/// reason it named. The same gap made the sleep a gamble rather than a
-/// barrier: nothing in the test was actually waiting for the wake.
-///
-/// A `watch` channel rather than an `AtomicBool` because the interesting
-/// operation is *awaiting* the transition, and `watch` is awaitable without a
-/// polling loop — a poll-and-sleep observer would only move the race it was
-/// added to remove. The sender is `Arc`-shared with the [`SyncDaemon`] handle,
-/// so a late subscriber still sees a transition that already happened (which a
-/// bare `Notify` would have dropped).
-///
-/// It is `false` while the daemon sits in the dormant waiter, and `true` from
-/// the moment it commits to `daemon_loop` — on the dormant→active path *and*
-/// on the paired-at-startup path, which calls `daemon_loop` directly. It is
-/// never reset: an active daemon that later shuts down still reads `true`.
+/// It is `false` while the daemon sits in the dormant waiter, and `true` from the
+/// moment it commits to `daemon_loop`. It is never reset.
 #[derive(Clone)]
 pub struct DaemonActivation(Arc<tokio::sync::watch::Sender<bool>>);
 
@@ -232,35 +177,21 @@ impl DaemonActivation {
     }
 
     /// Resolve once the daemon has committed to the active path, returning
-    /// `true`. Not a barrier for `daemon_loop` having been entered — see
-    /// [`DaemonActivation`].
-    ///
-    /// Resolves immediately if the transition already happened.
+    /// `true`; immediately if the transition already happened. Not a barrier for
+    /// `daemon_loop` having been entered — see [`DaemonActivation`].
     ///
     /// # Callers MUST impose a deadline
     ///
-    /// Wrap this in [`tokio::time::timeout`]. It does not impose one because
-    /// the deadline that matters is the caller's claim (e.g. "the *notify*
-    /// wake, not the 30 s poll, made this happen") — but the omission is not
-    /// merely untidy: **an unwrapped call against a daemon that dies without
-    /// activating hangs forever rather than returning `false`.** The `false`
-    /// path needs the watch channel to close, and the sender is owned by the
-    /// [`SyncDaemon`] handle, not by the daemon task, so a shut-down-while-
-    /// dormant daemon leaves the channel open with the handle still in scope.
-    /// The `false` return is therefore a defence against a *dropped* handle,
-    /// not against a dead daemon; only the caller's timeout covers that, and a
-    /// test that hangs is worse than one that fails.
+    /// Wrap this in [`tokio::time::timeout`]: **an unwrapped call against a daemon
+    /// that dies without activating hangs forever rather than returning `false`.** The
+    /// sender is owned by the [`SyncDaemon`] handle, not by the daemon task, so a
+    /// shut-down-while-dormant daemon leaves the channel open. The `false` return
+    /// covers only a *dropped* handle.
     ///
     /// Returns `false` only if the watch channel closed without the daemon
-    /// activating — reported rather than swallowed so a closed channel can
-    /// never be mistaken for an activation.
-    ///
-    /// `#[must_use]` for that last reason (#4031): the whole point of returning
-    /// `false` rather than swallowing it is that the caller act on it, and
+    /// activating. It is `#[must_use]` because
     /// `daemon.activation.wait_until_active().await;` as a statement reads as a
-    /// barrier while being satisfied by a closed channel. [`is_active`] was
-    /// already `#[must_use]`; the awaitable one — the one whose `false` arm the
-    /// paragraph above exists to warn about — was not.
+    /// barrier while being satisfied by a closed channel.
     ///
     /// The guard for that is this example, which must keep failing to compile:
     ///
@@ -279,12 +210,6 @@ impl DaemonActivation {
     ///     activation.wait_until_active().await;
     /// }
     /// ```
-    ///
-    /// Removing the `#[must_use]` below makes that example compile, which makes
-    /// this doctest fail — the falsification is the deletion of the attribute
-    /// it guards.
-    ///
-    /// [`is_active`]: Self::is_active
     #[must_use = "a `false` return means the channel closed WITHOUT the daemon activating; \
                   discarding it turns this await into a barrier that anything satisfies"]
     pub async fn wait_until_active(&self) -> bool {
@@ -352,8 +277,7 @@ impl SyncDaemon {
         // No real peers yet — activate iff a pairing is awaiting
         // its first peer connection. `confirm_pairing` sets this marker so the
         // dormant daemon wakes to accept that first inbound connection (the
-        // TOFU path then writes the real peer row). Replaces the old junk
-        // empty-string `peer_refs` row that used to force activation here.
+        // TOFU path then writes the real peer row).
         peer_refs::is_pending_pairing(pool).await
     }
 

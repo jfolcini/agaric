@@ -31,13 +31,10 @@ pub const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(150);
 // `transport::bulk`), and frame bodies and raw Loro bytes in
 // `transport::session`.
 //
-// Under the retired WebSocket transport this *was* the binary frame size, sized
-// to sit well under that transport's 10 MB per-message cap. Under QUIC there is
-// no such frame: `transport::bulk` copies a byte stream through a fixed buffer
-// of this size (`BULK_COPY_BYTES`), and `transport::session` reads through one,
-// so the number now sets peak copy-buffer heap and the cadence of `on_progress`
-// ticks. It is kept at the old value so progress reporting lands where users
-// have seen it land, and nothing caps it — raising it costs heap per in-flight
+// There is no wire frame of this size: `transport::bulk` copies a byte stream
+// through a fixed buffer of this size (`BULK_COPY_BYTES`), and `transport::session`
+// reads through one, so the number sets peak copy-buffer heap and the cadence of
+// `on_progress` ticks. Nothing caps it — raising it costs heap per in-flight
 // transfer, not correctness.
 pub const BINARY_FRAME_CHUNK_SIZE: usize = 5_000_000;
 

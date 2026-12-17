@@ -1,11 +1,7 @@
 //! The LAN-only iroh endpoint, and the guard that keeps it LAN-only.
 //!
-//! The configuration below was derived by reading iroh 1.0.3's source and then
-//! verified by forcing each assertion red. It began life in a throwaway spike crate
-//! whose guard was *not* build-enforced, because nothing in CI compiled it; the
-//! findings behind it are recorded on #78 and in plan #3464. Living here, inside a
-//! workspace member, the guard runs under `cargo nextest run --workspace` — which is
-//! the whole point of moving it.
+//! The guard runs under `cargo nextest run --workspace`, so an iroh bump that
+//! re-enables relay or address-lookup publishing fails the build.
 //!
 //! `lan_with_relay_with_host_addrs` (#4549) is the one opt-in departure: the same
 //! confined endpoint with iroh's relay transport enabled against a single pinned
@@ -604,22 +600,15 @@ pub fn is_publicly_routable(addr: &SocketAddr) -> bool {
 mod tests {
     //! The offline guard.
     //!
-    //! # Every guard is paired with a control, because the first draft was not
+    //! # Every guard is paired with a control
     //!
-    //! In the spike this file started with four assertions that all passed
-    //! immediately, two of which could not have failed:
-    //!
-    //! - Asserting `addr.relay_urls()` was empty held for the full `presets::N0`
-    //!   configuration too, because no relay resolves while DNS is refused. The
-    //!   assertion was true for a reason unrelated to the LAN-only config.
-    //! - Asserting no public address was published held because no developer machine
-    //!   or CI runner *has* a public address to publish. It would hold identically on
-    //!   a fully internet-facing endpoint.
-    //!
-    //! Both were rewritten onto the resolver record, and each is now paired with a
-    //! control asserting the opposite. A green control proves the observation path
-    //! can see the forbidden behaviour; if it goes red while the guard stays green,
-    //! the guard result cannot be trusted.
+    //! Two tempting assertions are vacuous: `addr.relay_urls()` is empty for the full
+    //! `presets::N0` configuration too, because no relay resolves while DNS is refused,
+    //! and "no public address published" holds on any machine without a public address.
+    //! The guards therefore assert on the resolver record, each paired with a control
+    //! asserting the opposite. A green control proves the observation path can see the
+    //! forbidden behaviour; if it goes red while the guard stays green, the guard result
+    //! cannot be trusted.
     //!
     //! # These tests do not touch the network
     //!

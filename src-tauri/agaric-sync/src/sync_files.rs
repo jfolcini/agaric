@@ -4,7 +4,7 @@
 //! both peers may have `AddAttachment` ops pointing to `fs_path` values that
 //! don't exist locally.  This module provides the file transfer phase that
 //! sends the actual attachment bytes over the session's already-open iroh
-//! QUIC bi-stream (#3464): framed
+//! QUIC bi-stream: framed
 //! [`SyncMessage`](crate::sync_protocol::SyncMessage)s via
 //! [`crate::transport::session`], attachment payloads via
 //! [`crate::transport::bulk`].
@@ -21,10 +21,8 @@
 //! A file's bytes are one uninterrupted run on the stream — there is no
 //! chunking layer, because a QUIC stream has no message boundary and no
 //! length ceiling to chunk around, and its flow-control window supplies the
-//! backpressure the old 5 MB frame loop was hand-rolling. A zero-byte
-//! attachment therefore puts **zero bytes** on the wire; under the old
-//! transport it was one empty frame. Integrity is still verified via blake3
-//! hash, unchanged.
+//! backpressure. A zero-byte attachment therefore puts **zero bytes** on the
+//! wire. Integrity is verified via blake3 hash.
 //!
 //! Both halves of the bi-stream are borrowed, never opened, finished or
 //! closed here: the file phase runs inside a session that continues with
@@ -52,9 +50,9 @@ use crate::transport::session::{
 use agaric_core::attachment_path::AttachmentFsPath;
 use agaric_core::error::AppError;
 
-// There is no chunk size here any more. The copy granularity now lives inside
-// `transport::bulk` as `BULK_COPY_BYTES` — a progress/memory knob, not a wire
-// property, so nothing in this module has to agree with a peer about it.
+// The copy granularity lives inside `transport::bulk` as `BULK_COPY_BYTES`, a
+// progress/memory knob, not a wire property, so nothing in this module has to
+// agree with a peer about it.
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1374,8 +1372,7 @@ async fn resolve_offer_metadata(
 /// Receive the peer's `FileRequest`, or `None` when this round has nothing to
 /// send.
 ///
-/// Bounded explicitly: the old transport wrapped every receive in its own
-/// `RECV_TIMEOUT`, and QUIC supplies no such clock — a peer that opened the
+/// Bounded explicitly: QUIC supplies no receive clock, so a peer that opened the
 /// stream and then went silent would hang this phase forever.
 async fn recv_file_request(
     send: &mut SendStream,
@@ -1567,20 +1564,14 @@ pub async fn receive_request_and_send_files(
 
         // Pass-2: re-open the file and copy it onto the stream as one
         // uninterrupted run of bytes. Peak Rust-heap is one
-        // `transport::bulk::BULK_COPY_BYTES` buffer regardless of file
-        // size — replaces the old `Vec<u8>`-of-the-whole-file pattern
-        // that OOMed on large attachments. An empty payload now puts
-        // ZERO bytes on the wire: the old transport's single empty
-        // sentinel frame has no counterpart under QUIC, and the
-        // receiver's drain is matched to that (see
-        // `consume_binary_data`).
+        // `transport::bulk::BULK_COPY_BYTES` buffer regardless of file size. An
+        // empty payload puts ZERO bytes on the wire, and the receiver's drain is
+        // matched to that (see `consume_binary_data`).
         let file =
             reopen_offered_attachment(app_data_dir, &fs_path, attachment_id, size_bytes).await?;
         // Per-copy-buffer progress: capture the running bytes-shipped
         // tally for this file so the UI sees movement mid-transfer on
-        // attachments larger than one buffer. The tick cadence is
-        // unchanged from the old per-frame one — `BULK_COPY_BYTES` is
-        // `BINARY_FRAME_CHUNK_SIZE` precisely so it stays that way. The
+        // attachments larger than one buffer. The
         // `bytes_total` tally above is the denominator across the whole
         // `sending` phase; we add `bytes_so_far_in_file` to the per-file
         // base.
@@ -1642,10 +1633,6 @@ pub async fn receive_request_and_send_files(
 /// reports when this pinning is removed, not an estimate. On a lossy link (a QUIC PTO on
 /// WiFi is routinely 200–500 ms) it is every cycle, reported only as a non-fatal warning.
 ///
-/// This loop was correct under the old transport, where `WebSocketStream::next()` kept
-/// partial-frame state in the *stream object* and the future held nothing worth losing.
-/// The property did not survive the port, and nothing in the type system says so.
-///
 /// So one future is created here and held across every tick: the timeout bounds the
 /// *waiting*, not the read. Re-arming is by construction — the future is a local of this
 /// function, so it is dropped only once it has produced a complete frame (or failed),
@@ -1687,15 +1674,10 @@ async fn recv_message_polling_cancel(
                     );
                     return Ok(None);
                 }
-                // Not cancelled — but the wait is not unbounded. `RECV_TIMEOUT` is what
-                // replaces the bound the old transport supplied for free:
-                // `conn.recv_json()` was itself wrapped in
-                // `SyncConnection::RECV_TIMEOUT`, so a peer that neither sends nor
-                // cancels used to fail after 180 s; QUIC has no such clock, and without
-                // a deadline here the poll loop would spin against a silent peer
-                // forever, holding the session open. Same value, restated scope:
-                // OLD = 180 s per WebSocket frame, NEW = 180 s per awaited
-                // `SyncMessage`, re-armed per call.
+                // Not cancelled — but the wait is not unbounded. QUIC has no receive
+                // clock, and without a deadline here the poll loop would spin against
+                // a silent peer forever, holding the session open. `RECV_TIMEOUT`
+                // applies per awaited `SyncMessage`, re-armed per call.
                 if tokio::time::Instant::now() >= wait_deadline {
                     return Err(AppError::InvalidOperation(format!(
                         "[sync_files] peer sent no file-transfer message for {}s",
@@ -1921,10 +1903,8 @@ async fn decline_offer_after_writer_error(
 /// cross-checked against. It is the tightest bound available (tighter than any
 /// constant: it is exactly this file's length) and it is already the authority
 /// for this transfer, so a peer that lies about `total_size` is refused by
-/// `recv_bulk` before the first read rather than after the first byte. The old
-/// WebSocket receive had no explicit cap at all — it leaned on the per-frame
-/// `MAX_MSG_SIZE`, which a QUIC stream does not have, so the caller must name its
-/// own bound and this is it.
+/// `recv_bulk` before the first read rather than after the first byte. A QUIC stream
+/// has no per-frame cap, so the caller must name its own bound and this is it.
 async fn stream_offer_to_writer(
     recv: &mut RecvStream,
     writer: &mut TempAttachmentWriter,
@@ -2207,16 +2187,11 @@ pub async fn request_and_receive_files(
 /// from a real receive is where the bytes land. Keeping the function is
 /// purely for the call sites, which read better naming what they do.
 ///
-/// # Why the zero-byte special case is gone
+/// # Why there is no zero-byte special case
 ///
-/// The old body drained one frame when `size_bytes == 0`, because
-/// `SyncConnection::send_binary_chunked` delivered an empty payload as a
-/// single empty *frame* and the receiver's per-frame loop needed something
-/// to terminate on. Under QUIC there are no frames and
-/// [`send_bulk`](crate::transport::bulk::send_bulk) puts **zero bytes** on
-/// the wire for an empty payload. Draining a frame that does not exist would
-/// consume the next message's length prefix and desync the stream for the
-/// rest of the session, so the case is deleted rather than translated:
+/// [`send_bulk`](crate::transport::bulk::send_bulk) puts **zero bytes** on the wire
+/// for an empty payload. Draining a frame that does not exist would consume the next
+/// message's length prefix and desync the stream for the rest of the session, so
 /// `recv_bulk` with `total_size == 0` correctly reads nothing at all.
 ///
 /// # The cap

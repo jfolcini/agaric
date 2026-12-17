@@ -1,16 +1,12 @@
-//! The device's long-lived iroh secret key (#78, plan #3464).
+//! The device's long-lived iroh secret key.
 //!
 //! # Why this module has to exist at all
 //!
 //! [`lan_only`] does not set a secret key, so
-//! `Endpoint::bind` mints a fresh one on every call. For the slices that built
-//! `transport` that was invisible and harmless — every test binds, dials itself and
-//! throws both endpoints away.
-//!
-//! It stops being harmless the moment an `EndpointId` becomes a *stored* identity.
-//! `peer_refs.endpoint_id` is the pinned-identity column that replaces `cert_hash`, and
-//! the responder's unpaired-device gate resolves an inbound peer by looking that column up. A key
-//! regenerated at boot would mean:
+//! `Endpoint::bind` mints a fresh one on every call. That is harmless for a test but
+//! not for a *stored* identity: `peer_refs.endpoint_id` is the pinned-identity column,
+//! and the responder's unpaired-device gate resolves an inbound peer by looking that
+//! column up. A key regenerated at boot would mean:
 //!
 //! * every paired peer becomes unrecognised after a restart — the lookup misses, the gate
 //!   rejects, and sync stops until the user re-pairs;
@@ -18,19 +14,13 @@
 //! * `bind_endpoint_id` would rewrite the column on every boot, so a pin that is
 //!   rewritten unconditionally pins nothing.
 //!
-//! The requirement is not new — it is the one every pinned-identity scheme has. The
-//! retired mTLS stack met it one layer down, by persisting the TLS keypair on first run
-//! and reloading it thereafter so `cert_hash` stayed stable across restarts. Nothing
-//! about that reasoning was specific to TLS: whatever the peer pins, the local side has
-//! to keep. This module is that guarantee restated for the thing that now carries
-//! identity.
+//! Whatever the peer pins, the local side has to keep; this module is that guarantee.
 //!
 //! # Format, and why it is its own file
 //!
 //! 32 raw ed25519 secret bytes, hex-encoded, one line, mode `0o600`. Deliberately its
 //! own file rather than a field inside some larger transport artefact: the identity
-//! outlives any single transport — the previous one's key material was deleted whole
-//! with it — so it must not be stored inside one.
+//! outlives any single transport, so it must not be stored inside one.
 //!
 //! Hex rather than raw bytes so a truncated or partially-written file is *detectable*
 //! (wrong length, or a non-hex byte) instead of silently decoding to a different,

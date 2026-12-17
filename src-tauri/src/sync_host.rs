@@ -1,4 +1,4 @@
-//! App-side glue between `materializer` and `agaric_sync` (#4502): the
+//! App-side glue between `materializer` and `agaric_sync`: the
 //! sync-side half of `StatusInfo`, read by the `get_status` command. The
 //! `ApplyHost` impl for the engine's `Materializer` lives in
 //! `agaric_sync::apply_host`, next to the trait.
@@ -9,8 +9,8 @@ use agaric_sync::sync_scheduler::SyncScheduler;
 use crate::materializer::SyncStatus;
 
 /// The sync layer's contribution to `StatusInfo`: the scheduler's per-peer
-/// failure counts plus the process-global snapshot-fallback (#1319) and
-/// audit-ingest (#3726, #3727) aggregates.
+/// failure counts plus the process-global snapshot-fallback and
+/// audit-ingest aggregates.
 pub fn sync_status(scheduler: &SyncScheduler) -> SyncStatus {
     SyncStatus {
         peer_failure_counts: scheduler.failure_counts(),

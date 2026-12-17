@@ -14,9 +14,9 @@
 //!   two concurrent sessions with the same peer, in either role. The key
 //!   is [`super::peer_lock_key`]'s, shared with the responder, because
 //!   "no two overlapping sessions" is a property of the two roles
-//!   agreeing on a spelling (#3511).
-//! * **Connection setup** — multi-address connect with TOFU cert
-//!   pinning and address persistence to `peer_refs`.
+//!   agreeing on a spelling.
+//! * **Connection setup** — dial with TOFU endpoint-id pinning and address
+//!   persistence to `peer_refs`.
 //! * **Snapshot catch-up orchestration** — when the per-session state
 //!   machine reaches [`SyncState::ResetRequired`], this layer hands
 //!   control to [`super::snapshot_transfer`] for a snapshot-driven
@@ -94,13 +94,11 @@ use super::snapshot_transfer;
 /// tick later, so a healthy peer's real period is
 /// `(resync_interval, resync_interval + RESYNC_TICK]`.
 ///
-/// #4120 note 1: it is a named constant rather than a literal in the
-/// `tokio::time::interval` call because a second site depends on it —
+/// It is a named constant because a second site depends on it:
 /// [`peer_pulled_from_us_recently`]'s freshness window must stay strictly
 /// wider than that period, or the suppressed toast returns intermittently on a
-/// pair that is working. That site now `debug_assert!`s the invariant against
-/// this constant, so moving either number trips a test rather than a user's
-/// toast.
+/// pair that is working. That site `debug_assert!`s the invariant against
+/// this constant.
 const RESYNC_TICK: std::time::Duration = std::time::Duration::from_secs(30);
 
 // ---------------------------------------------------------------------------
@@ -112,11 +110,7 @@ const RESYNC_TICK: std::time::Duration = std::time::Duration::from_secs(30);
 ///
 /// This is the owned counterpart of [`SyncSessionContext`] (which holds
 /// borrowed references for the per-session hot path) plus the `lifecycle`
-/// hooks. Bundling these eight values keeps the startup call sites in
-/// lockstep — the previous 8-arg positional signature was suppressed by
-/// `#[allow(clippy::too_many_arguments)]` on five functions and carried the
-/// same drift risk the session layer already eliminated with
-/// `SyncSessionContext`.
+/// hooks. Bundling the values keeps the startup call sites in lockstep.
 ///
 /// `shutdown_notify` is deliberately *not* part of this bundle: it is minted
 /// per spawn (each `start*` entry point creates its own `Notify` and keeps a
@@ -125,19 +119,16 @@ const RESYNC_TICK: std::time::Duration = std::time::Duration::from_secs(30);
 pub struct SyncDaemonContext {
     pub pool: SqlitePool,
     pub device_id: String,
-    // #2621 (agaric-sync inversion): `Arc<dyn ApplyHost>`, not the concrete
-    // `Materializer`, so this sync-layer context depends DOWN on the trait.
-    // Production wraps the real coordinator (`Arc::new(materializer)`); the
-    // field name is kept for call-site stability.
+    // `Arc<dyn ApplyHost>`, not the concrete `Materializer`, so this sync-layer
+    // context depends DOWN on the trait. Production wraps the real coordinator
+    // (`Arc::new(materializer)`).
     pub materializer: Arc<dyn ApplyHost>,
     pub scheduler: Arc<SyncScheduler>,
     /// This device's long-lived iroh identity, loaded from disk by
     /// [`get_or_create_endpoint_secret`](crate::transport::identity::get_or_create_endpoint_secret).
     ///
-    /// Replaces `cert: SyncCert`. Not a rename: the certificate proved a *claim* the app
-    /// layer then had to check, while this key **is** the identity a peer pins in
-    /// `peer_refs.endpoint_id`. It must be the same key across restarts or every paired
-    /// peer stops recognising this device.
+    /// This key **is** the identity a peer pins in `peer_refs.endpoint_id`. It must be
+    /// the same key across restarts or every paired peer stops recognising this device.
     pub endpoint_secret: SecretKey,
     pub event_sink: Arc<dyn SyncEventSink>,
     pub cancel: Arc<AtomicBool>,
@@ -473,10 +464,9 @@ async fn run_change_round(
     );
     let mut join_set = tokio::task::JoinSet::new();
     for peer in round {
-        // Each spawned task owns clones of the shared state.
-        // `Materializer`, `SqlitePool`, and `SyncCert` clone
-        // cheaply (Arc-backed); `Vec<PeerRef>` clones once
-        // per peer per round but the list is small.
+        // Each spawned task owns clones of the shared state. The handles are
+        // Arc-backed; `Vec<PeerRef>` clones once per peer per round but the list is
+        // small.
         let pool = ctx.pool.clone();
         let device_id = ctx.device_id.to_owned();
         let materializer = ctx.materializer.clone();
@@ -548,21 +538,19 @@ pub(super) async fn run_resync_round(
     let discovered: &DiscoveredPeers = discovered;
 
     let refs = list_peer_refs_or_empty(ctx.pool, "periodic_resync").await;
-    // Pass `&refs` directly; the scheduler projects
-    // `peer_id` / `synced_at` itself, so we no longer
-    // clone every paired peer's id+timestamp on every
-    // 30 s tick.
+    // The scheduler projects `peer_id` / `synced_at` itself, so pass `&refs` directly.
     let due = ctx.scheduler.peers_due_for_resync(&refs);
     let refs_by_id: std::collections::HashMap<&str, &peer_refs::PeerRef> =
         refs.iter().map(|r| (r.peer_id.as_str(), r)).collect();
-    // KNOWN: sequential inline awaits; shutdown may be delayed
-    // by up to HANDSHAKE_TIMEOUT per due peer. See `run_change_round`'s
-    // JoinSet refactor for the concurrent alternative (#490 M3).
+    // KNOWN: peers sync one after another, each session awaited inline. A session
+    // runs the whole of `run_sync_session`, including snapshot catch-up and attachment
+    // transfer, which are bounded only by per-read idle timeouts, not wall-clock; so
+    // later peers and the rest of the daemon loop wait for it. `run_change_round`
+    // dispatches concurrently through a `JoinSet`.
     //
-    // Run_sequential_sync_round iterates peers in order
-    // and breaks as soon as any peer reports cancellation, so a
-    // "stop this round" cancel is honoured for every subsequent
-    // peer, not just the one currently syncing.
+    // `run_sequential_sync_round` breaks as soon as any peer reports cancellation, so
+    // a "stop this round" cancel is honoured for every subsequent peer, not just the
+    // one currently syncing.
     let cancelled = run_sequential_sync_round(&due, |pid| {
         // Rebind environment borrows as shared references so
         // the async block can capture them without moving the
@@ -688,15 +676,16 @@ async fn run_select_loop(
                     event, ctx.device_id, discovered, &refs, pairing_pending,
                 ) {
                     tracing::info!(peer_id = %peer.device_id, "discovered new peer via mDNS");
-                    // KNOWN: the sync session is awaited inline; a slow peer
-                    // (bounded by HANDSHAKE_TIMEOUT) blocks the select loop
-                    // for this round. `run_change_round`'s JoinSet pattern shows
-                    // the spawned alternative; refactoring Branch A is tracked
-                    // in #490 M3.
+                    // KNOWN: the session is awaited inline, and it is not bounded by
+                    // HANDSHAKE_TIMEOUT: `run_sync_session` also runs snapshot catch-up
+                    // and attachment transfer, bounded only by per-read idle timeouts.
+                    // Branch B (local-edit rounds) and the other arms of this select
+                    // wait until it returns. `run_change_round`'s `JoinSet` is the
+                    // spawned alternative; the per-peer lock already makes concurrent
+                    // dispatch safe.
                     //
-                    // Branch A is single-shot (one peer per discovery
-                    // event), so the bool return is informational only — no
-                    // for-loop to break out of. Discard explicitly.
+                    // Branch A is single-shot (one peer per discovery event), so the
+                    // bool return is informational only. Discard explicitly.
                     // Branch A only fires on a live mDNS resolve, so the
                     // stamp `process_discovery_event` just wrote is this
                     // peer's — read it back rather than assuming "now", so
@@ -1984,17 +1973,11 @@ async fn connect_to_peer(
     // per-peer lock and a slot in the round's `JoinSet`.
     //
     // The value is `sync_constants::CONNECT_TIMEOUT`'s (carried on the scheduler so a
-    // test whose peer never answers can shorten it) and its **scope is re-derived,
-    // not inherited**. It used to bound one `connect_async_tls_with_config` — TCP
-    // connect plus TLS handshake plus WebSocket upgrade against *one* address — with
-    // `try_connect_each_address` paying it again per candidate, so N dead addresses cost
-    // N budgets. Here it bounds the whole dial, because iroh races every candidate path
-    // itself: one budget covers all of them. Same number, strictly narrower scope, and
-    // the multi-homed case it was worst for (WiFi plus Ethernet, one path dead) now
-    // costs one budget rather than two.
+    // test whose peer never answers can shorten it). It bounds the whole dial, because
+    // iroh races every candidate path itself: one budget covers all of them.
     //
-    // #5739: raced against a user cancel, so a peer that never answers costs the user
-    // a press of Cancel rather than the whole budget. Nothing local is in flight yet.
+    // Raced against a user cancel, so a peer that never answers costs the user a press
+    // of Cancel rather than the whole budget. Nothing local is in flight yet.
     let dial = ctx
         .endpoint
         .connect(dial_addr(ctx, peer, endpoint_id), SYNC_ALPN);
@@ -2523,18 +2506,16 @@ pub async fn try_sync_with_peer(
         return false;
     };
 
-    // 4. The pinned-identity check, which replaces the cert-hash pin.
+    // 4. The pinned-identity check.
     //
     //    If we have already bound a key to this peer and the announcement carries a
-    //    different one, refuse. Under the old stack this was a hash compared against a
-    //    separately-claimed identity; here the key *is* the identity, so a mismatch is
-    //    not "wrong certificate for the right device" but "a different device using
-    //    this device's name" — an mDNS TXT record is a claim like any other.
+    //    different one, refuse: the key *is* the identity, so a mismatch is "a
+    //    different device using this device's name" — an mDNS TXT record is a claim
+    //    like any other.
     //
     //    An unbound peer falls through to `record_session_success`, which binds on
-    //    success. After an upgrade that is the path by which every migrated pair
-    //    re-acquires a binding, since `0107` could not backfill a key from a
-    //    certificate hash.
+    //    success. That is the path by which every pair migrated before `0107` acquires
+    //    a binding, since the migration could not backfill a key.
     let announced_key = endpoint_id.to_string();
     let pinned = peer_refs
         .iter()

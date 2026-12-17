@@ -1,21 +1,11 @@
-//! Bulk byte transfer over an already-open iroh QUIC bi-stream (#78, plan #3464).
+//! Bulk byte transfer over an already-open iroh QUIC bi-stream.
 //!
-//! # What this replaces, and what disappears with it
+//! # No chunking layer
 //!
-//! `SyncConnection::{send,receive}_binary_streaming[_with_progress]` moved
-//! attachments and compressed snapshots across the WebSocket transport by cutting
-//! the payload into `BINARY_FRAME_CHUNK_SIZE` binary frames, counting frames on
-//! the way in, and reassembling. Two of that API's four parameters — `chunk_size`
-//! on the send side, the per-frame accounting on both — exist only because a
-//! WebSocket carries *messages* and `SyncConnection` caps a message at 10 MB. A
-//! file larger than the cap had to be split, so the receiver had to be told how
-//! the split worked.
-//!
-//! A QUIC stream has no message boundary and no length ceiling. It is a
-//! reliable, ordered, flow-controlled byte stream, and the flow-control window
-//! is exactly the backpressure the chunk loop was hand-rolling. So the chunking
-//! layer does not come along: [`send_bulk`] writes the payload as one
-//! uninterrupted run of bytes and [`recv_bulk`] reads it as one.
+//! A QUIC stream has no message boundary and no length ceiling. It is a reliable,
+//! ordered, flow-controlled byte stream, and the flow-control window is the
+//! backpressure. [`send_bulk`] writes the payload as one uninterrupted run of bytes
+//! and [`recv_bulk`] reads it as one.
 //!
 //! # The copy buffer is a progress knob, not a frame size
 //!
@@ -28,19 +18,15 @@
 //! buffer regardless of `total_size`, which is what lets a multi-gigabyte
 //! attachment move without a multi-gigabyte `Vec<u8>`.
 //!
-//! And it sets the granularity of `on_progress`. Its value is
-//! [`BINARY_FRAME_CHUNK_SIZE`](crate::sync_constants::BINARY_FRAME_CHUNK_SIZE)
-//! deliberately: under the old transport the UI
-//! ticked once per 5 MB frame, so reusing the constant keeps the shipped tick
-//! cadence rather than inventing a new one. Widening it later is a UI-smoothness
-//! decision that costs memory; it is not a protocol change and needs no
-//! agreement from the peer.
+//! And it sets the granularity of `on_progress`, at
+//! [`BINARY_FRAME_CHUNK_SIZE`](crate::sync_constants::BINARY_FRAME_CHUNK_SIZE).
+//! Widening it is a UI-smoothness decision that costs memory; it is not a protocol
+//! change and needs no agreement from the peer.
 //!
 //! # `recv_bulk` bounds before it trusts
 //!
-//! `total_size` is a number the peer said. The threat model is the user's own
-//! paired devices, so "attacker" means "corruption or version skew" — but a
-//! wrong number must not become a resource commitment, which is the same
+//! `total_size` is a number the peer said, and a wrong one (corruption or version
+//! skew) must not become a resource commitment, which is the same
 //! discipline [`session`] applies to an oversized length
 //! prefix.
 //! [`recv_bulk`] therefore rejects `total_size > max_size` **before** it reads or
@@ -65,26 +51,18 @@
 //! never requested, never copied, and left in the stream for the session to
 //! choke on as the protocol violation they are.
 //!
-//! # The zero-byte payload loses its wire representation
+//! # The zero-byte payload
 //!
-//! The old API sent one empty binary frame for `total_size == 0`, purely so the
-//! receiver's per-frame loop had something to terminate on. With no frames there
-//! is nothing to send: an empty payload puts **zero bytes** on the wire. The
-//! `on_progress(0)` tick is kept, because callers use it to paint a 0 % state.
-//! Note for the cutover: this is not a difference two peers can straddle. It is
-//! moot while both ends of a transfer are either WebSocket or QUIC — the
-//! transport is chosen per connection, and a peer speaking the old transport
-//! never reaches this code. But it means the two paths are not interchangeable
-//! *within* one session, so a bulk phase must not be moved across transports
-//! independently of the framed messages around it.
+//! An empty payload puts **zero bytes** on the wire. The `on_progress(0)` tick is
+//! kept, because callers use it to paint a 0 % state.
 //!
 //! # It does not open, finish, or close the stream
 //!
 //! Both functions borrow a stream the session already opened and leave it open.
 //! The bulk payload is a phase *inside* a session that continues with framed
 //! [`SyncMessage`](crate::sync_protocol::SyncMessage)s on the same bi-stream, so
-//! finishing here would end the session; opening a second stream would change
-//! protocol sequencing, which this slice deliberately does not touch.
+//! finishing here would end the session, and opening a second stream would change
+//! protocol sequencing.
 
 use std::time::Duration;
 
@@ -98,35 +76,20 @@ use crate::sync_constants::BINARY_FRAME_CHUNK_SIZE;
 /// Size of the fixed copy buffer, and therefore the granularity of the
 /// `on_progress` callback.
 ///
-/// Not a frame size — see the module docs. It is [`BINARY_FRAME_CHUNK_SIZE`] so
-/// that progress ticks land at the same cadence they did under the WebSocket
-/// transport, where this constant *was* the frame size.
+/// Not a frame size; see the module docs. It is [`BINARY_FRAME_CHUNK_SIZE`] so
+/// progress ticks keep their cadence.
 pub const BULK_COPY_BYTES: usize = BINARY_FRAME_CHUNK_SIZE;
 
 /// Longest this side waits for the peer to deliver *some* bytes mid-transfer.
 ///
-/// # Why a bound exists here at all
+/// QUIC has no built-in receive bound: `RecvStream::read` on a peer that sent one byte
+/// and then vanished never resolves, so a multi-gigabyte attachment transfer would hang
+/// forever holding a responder permit and a per-peer lock.
 ///
-/// The old bulk receive looped over `SyncConnection::recv_binary()`, and every one of
-/// those calls was wrapped in `RECV_TIMEOUT`. Nothing at the call sites said so, which
-/// is exactly why it is the kind of guarantee a transport swap drops silently: there is
-/// no timeout in the old `sync_files` or `snapshot_transfer` code to port, because the
-/// transport supplied it. Under QUIC, `RecvStream::read` on a peer that sent one byte
-/// and then vanished never resolves — a multi-gigabyte attachment transfer becomes a
-/// task that hangs forever holding a responder permit and a per-peer lock.
-///
-/// # Scope, re-derived rather than inherited
-///
-/// This is an **idle** bound, not a transfer bound, and that is the old scope stated
-/// precisely. `RECV_TIMEOUT` bounded one `BINARY_FRAME_CHUNK_SIZE` chunk, so a slow but
-/// delivering peer never tripped it however long the whole file took. Applying the same
-/// number to a whole transfer would be the #3481 mistake in its original direction —
-/// same value, silently wider scope — and would cap attachments at whatever fits in
-/// 180 s. So it is reset on every completed read: it bounds *silence*, and a peer
-/// making any progress at all resets it.
-///
-/// The value is `SyncConnection::RECV_TIMEOUT`'s, restated for the same reason
-/// `driver` restates it: the number moves with the responsibility, not the name.
+/// This is an **idle** bound, not a transfer bound. It is reset on every completed
+/// read, so a slow but delivering peer never trips it however long the whole file
+/// takes; applying the same number to a whole transfer would cap attachments at
+/// whatever fits in 180 s.
 pub const BULK_IDLE_TIMEOUT: Duration = Duration::from_secs(180);
 
 fn bulk_err(msg: impl Into<String>) -> AppError {
@@ -328,7 +291,7 @@ fn as_u64(n: usize) -> u64 {
 /// Stream exactly `total_size` bytes from `reader` onto an already-open
 /// bi-stream, invoking `on_progress` with the cumulative byte count.
 ///
-/// `total_size` is the caller's contract, as it was under the old transport: it
+/// `total_size` is the caller's contract: it
 /// must match the reader's true length (`metadata().len()` for a
 /// [`tokio::fs::File`]). A reader that ends early is an error, because the peer
 /// has already been told how many bytes to expect and cannot be told otherwise
@@ -808,8 +771,7 @@ mod tests {
     ///
     /// The marker read inside [`round_trip`] is what makes this more than a
     /// tautology: it fails if either side writes or consumes a zero-length
-    /// sentinel, which is exactly what the old transport did and what the
-    /// cutover drops.
+    /// sentinel.
     ///
     /// Falsified by having `send_bulk` write an empty frame's worth of sentinel
     /// (`send.write_all(b"\0")`) on the zero path: "the copy left the stream
@@ -1122,10 +1084,6 @@ mod tests {
     /// already covered above. A peer that is merely gone leaves the stream open, and
     /// `RecvStream::read` on it returns `Pending` for eternity: there is no error to
     /// surface, no EOF, and nothing a cooperating test peer will do on request.
-    ///
-    /// The old transport hid this — every `recv_binary()` sat inside `RECV_TIMEOUT` —
-    /// so there is no timeout at the `sync_files` call sites to port, which is exactly
-    /// why it is the kind of bound that goes missing across a transport swap.
     ///
     /// Forced red by dropping the `tokio::time::timeout` wrapper in `copy_exact`: the
     /// test then hangs to nextest's own hard timeout instead of failing here, which is

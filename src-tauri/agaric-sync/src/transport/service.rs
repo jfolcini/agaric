@@ -1,5 +1,5 @@
 //! The endpoint service: owns the LAN-only iroh endpoint, admits inbound peers, and
-//! hands out accepted sessions (#78, plan #3464 slice 2).
+//! hands out accepted sessions.
 //!
 //! # What this owns, and what it deliberately does not
 //!
@@ -20,12 +20,10 @@
 //!
 //! The cap is
 //! [`MAX_CONCURRENT_RESPONDER_SESSIONS`](crate::sync_constants::MAX_CONCURRENT_RESPONDER_SESSIONS)
-//! (16), carried unchanged from the
-//! WebSocket accept loop this replaces (`sync_net::websocket`, #1581). Its sizing
+//! . Its sizing
 //! rationale is not about connections at all — it is about what those connections
-//! contend for: "16 leaves generous headroom over any realistic paired-device count
-//! **and over the 6-connection DB pool** (2 writers + 4 readers) those sessions
-//! ultimately draw on".
+//! contend for: headroom over any realistic paired-device count **and over the
+//! DB pool** those sessions ultimately draw on.
 //!
 //! That is why the over-capacity connection is **refused** rather than queued, and why
 //! [`Semaphore::try_acquire_owned`](tokio::sync::Semaphore::try_acquire_owned) rather
@@ -33,9 +31,7 @@
 //! load-bearing choice here. Queueing would look kinder and be worse: a cap sized
 //! against a downstream pool exists to keep contention bounded, and a waiter parked on
 //! that cap is a session that has already been admitted in every sense except the one
-//! the number was chosen for. The old loop said the same thing in TCP terms — at
-//! capacity "we drop `tcp_stream` (closing the connection) and move on, so excess peers
-//! cannot force a handshake or a long-lived session task".
+//! the number was chosen for.
 //!
 //! `Incoming::refuse` answers with a CONNECTION_CLOSE before the handshake runs, so
 //! the peer learns immediately that it was turned away. That is what makes the refusal
@@ -47,9 +43,8 @@
 //! Connection's implicit close". So no test can tell the two apart, and the explicit
 //! call earns its place by saying what happens rather than by changing it.
 //!
-//! **The permit is acquired before the handshake**, exactly where the old loop put it
-//! ("a permit is acquired *before* the TLS handshake … without spending handshake
-//! CPU/FDs"), and it lives in the returned [`InboundSession`]. So the slot is released
+//! **The permit is acquired before the handshake**, so a refusal spends no handshake
+//! CPU, and it lives in the returned [`InboundSession`]. So the slot is released
 //! when the caller drops the session — on the success path, on the error path, and on a
 //! panic unwinding through the caller, without any of them having to say so.
 //!
@@ -59,17 +54,14 @@
 //! [`Connection::remote_id`](iroh::endpoint::Connection::remote_id) — the
 //! [`EndpointId`](iroh::EndpointId) in the
 //! peer's TLS certificate, established by the QUIC handshake before a single
-//! application byte moves. This is plan #3464's D3, and it is the reason
-//! [`driver`] needs only one session loop where the old stack
-//! needed two: the responder no longer has to read `HeadExchange` to find out who it is
-//! talking to.
+//! application byte moves. That is why [`driver`] needs only one session loop: the
+//! responder does not have to read `HeadExchange` to find out who it is talking to.
 //!
-//! Mapping that [`EndpointId`](iroh::EndpointId) onto an Agaric `DeviceId` is a later
-//! slice and
+//! Mapping that [`EndpointId`](iroh::EndpointId) onto an Agaric `DeviceId` is
 //! deliberately absent here. An identity this module invented would be an identity the
 //! transport did not authenticate.
 //!
-//! # Connection setup is bounded, and it is no longer serialized
+//! # Connection setup is bounded, and not serialized
 //!
 //! Setup is two waits with two legitimate durations:
 //! `CONNECTION_SETUP_TIMEOUT` for
@@ -131,28 +123,15 @@ pub const SYNC_ALPN: &[u8] = b"agaric/sync/0";
 ///
 /// Without it the cap this module exists to enforce is defeated by one peer. The permit
 /// is taken before the handshake, so a peer that opens a connection and then stalls
-/// mid-handshake holds a slot for as long as the stall lasts. The old stack described
-/// the same failure in TLS terms: "16 such stalls wedge every responder slot".
+/// mid-handshake holds a slot for as long as the stall lasts.
 ///
-/// **Its scope is now one peer's handshake, not the accept loop's.** Since #3485 the
-/// wait happens inside [`AdmittedConnection::establish`], which the caller spawns, so
-/// this bounds how long *that peer* holds *its* slot. Before the split the same number
-/// also bounded how long every peer queued behind it waited to be admitted at all —
-/// a second, unstated scope, and the one that made 16 slots reachable only in theory.
+/// The wait happens inside [`AdmittedConnection::establish`], which the caller spawns,
+/// so this bounds how long *that peer* holds *its* slot and delays no one else's
+/// admission.
 ///
-/// # Why the number is restated here rather than imported
-///
-/// The value is the old stack's `TLS_HANDSHAKE_TIMEOUT`, whose sizing rationale
-/// describes this situation exactly — a handshake between two LAN devices completes in
-/// well under a second; 10 s is generous headroom for a slow/loaded device or a brief
-/// network hiccup while still failing a genuinely stalled peer fast enough to keep the
-/// 16-slot pool flowing.
-///
-/// But its documented *scope* was `TlsAcceptor::accept` plus the WebSocket upgrade,
-/// machinery this port deleted. Carrying the constant forward would have left an orphan
-/// whose only consumer is this bound, and tuning it for the TLS story it was named after
-/// would silently retune QUIC connection setup — so it went with the transport and the
-/// number is stated here. Same reasoning as `driver`'s `CLOSE_WAIT`: the number moves with the responsibility, not with the name.
+/// A handshake between two LAN devices completes in well under a second; 10 s is
+/// generous headroom for a slow or loaded device or a brief network hiccup, while still
+/// failing a genuinely stalled peer fast enough to keep the slot pool flowing.
 const CONNECTION_SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Wall-clock budget for the peer's *first frame*, which is what makes `accept_bi`
@@ -160,43 +139,20 @@ const CONNECTION_SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 ///
 /// # Why this is not [`CONNECTION_SETUP_TIMEOUT`]
 ///
-/// It was, and that was wrong. A locally-opened QUIC stream is invisible to the peer
-/// until something is sent on it — this module's own `dial` test helper has to write a
-/// byte for exactly that reason — so `accept_bi` does not resolve when the initiator
-/// *opens* its stream, it resolves when the initiator *speaks*. And the initiator's
-/// first message is produced by `orch.start()`, which reads the local heads, collects
-/// the Loro version vectors, and looks up the pending pairing proof. That is database
-/// work on a device that may hold a large vault.
+/// A locally-opened QUIC stream is invisible to the peer until something is sent on it
+/// — this module's own `dial` test helper has to write a byte for exactly that reason —
+/// so `accept_bi` does not resolve when the initiator *opens* its stream, it resolves
+/// when the initiator *speaks*. And the initiator's first message is produced by
+/// `orch.start()`, which reads the local heads, collects the Loro version vectors, and
+/// looks up the pending pairing proof. That is database work on a device that may hold
+/// a large vault.
 ///
 /// So this window covers peer-side application work, and the handshake window does not.
-/// Budgeting them together at 10 s silently tightened the first-message budget from the
-/// **180 s** the old stack gave it — `SyncConnection::RECV_TIMEOUT`, which bounded the
-/// responder's first `recv` — down to a handshake's budget. `TLS_HANDSHAKE_TIMEOUT`
-/// covered TLS plus the WebSocket upgrade, neither of which required the initiator to
-/// touch the database, so it was never the right analogy for this half.
+/// The value is `RECV_TIMEOUT`'s: the budget a first message has to have.
 ///
-/// The value is therefore `RECV_TIMEOUT`'s, restated because it is the budget a first
-/// message has always had, and it should not move because the transport underneath it
-/// changed.
-///
-/// This is the same defect as #3481 in the opposite direction — there a constant kept
-/// its value while its scope *widened*; here one was applied to a scope it never
-/// covered. Both come of carrying a number across a transport swap by its name rather
-/// than by what it bounds.
-///
-/// # What this does not weaken
-///
-/// The slot is still released on elapse, and a stalled peer is still bounded. What it
-/// costs is that a peer stalled *after* the handshake now holds its slot for up to
-/// 180 s rather than 10 s — which is precisely what the old responder did, so it is not
-/// a regression this port introduces.
-///
-/// **The scope that made this expensive is gone.** When the wait ran in the accept loop
-/// it was charged to every peer behind it, so raising 10 s to 180 s multiplied the queue
-/// stall by 18. Since #3485 it runs in [`AdmittedConnection::establish`], off the accept
-/// loop, so it bounds one peer's hold on one slot and nothing else — which is what the
-/// per-connection spawn was the real fix for, rather than under-budgeting a wait that
-/// legitimately needs the time.
+/// A peer stalled *after* the handshake therefore holds its slot for up to this long.
+/// That is affordable because the wait runs in [`AdmittedConnection::establish`], off
+/// the accept loop, so it bounds one peer's hold on one slot and nothing else.
 const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(180);
 
 /// A bound LAN-only endpoint plus the admission control in front of it.
@@ -256,9 +212,9 @@ pub struct SyncService {
 /// enforced; it would simply stop measuring anything, and nothing would fail.
 ///
 /// With the impl, that line does not compile (E0509), so the streams cannot be
-/// separated from the permit that paid for them. This is the difference the cutover
-/// asked for between a permit released *because callers remember to hold the session*
-/// and one released because there is no way not to.
+/// separated from the permit that paid for them. That is the difference between a
+/// permit released *because callers remember to hold the session* and one released
+/// because there is no way not to.
 ///
 /// The guard for that is this example, which must keep failing to compile. It needs no
 /// [`SyncService`] and no network — naming the type is enough, which is why it can be a
@@ -385,7 +341,7 @@ impl AdmittedConnection {
             }
         };
 
-        // From the peer's TLS certificate, established by the handshake above.
+        // The key in the peer's TLS certificate, established by the handshake above.
         let remote = conn.remote_id();
 
         match tokio::time::timeout(first_frame_timeout, conn.accept_bi()).await {
@@ -685,8 +641,7 @@ mod tests {
     use super::*;
     use crate::transport::endpoint::{RecordingResolver, lan_only};
 
-    /// Hang detector, not a performance bound — a LAN handshake was measured at 0.07 s
-    /// in the #3462 spike.
+    /// Hang detector, not a performance bound.
     const TEST_TIMEOUT: Duration = Duration::from_secs(30);
 
     /// How long the endpoint is given to phone home before the LAN-only guard concludes
@@ -712,11 +667,11 @@ mod tests {
     /// announcing that the accept loop was parked on the stalled peer — a confidently
     /// wrong diagnosis, which is worse than a plain failure.
     ///
-    /// So it is sized against the measurement, not against convenience: a LAN handshake
-    /// was measured at **0.07 s** in the #3462 spike, and 1 s is ~14x that. The
-    /// production [`CONNECTION_SETUP_TIMEOUT`] is 10 s, or ~143x the same measurement;
-    /// this trades some of that margin for a test that costs ~1 s instead of ~10 s, and
-    /// keeps enough that the healthy peer is not the thing under time pressure.
+    /// So it is sized against a measured loopback handshake (well under 0.1 s), not
+    /// against convenience: it trades some of the production
+    /// [`CONNECTION_SETUP_TIMEOUT`]'s margin for a test that costs ~1 s instead of
+    /// ~10 s, and keeps enough that the healthy peer is not the thing under time
+    /// pressure.
     const TEST_SETUP_TIMEOUT: Duration = Duration::from_secs(1);
 
     /// How long a well-behaved peer gets to be admitted past a stalled one.
@@ -873,7 +828,7 @@ mod tests {
 
     /// [`InboundSession::remote`] must be the dialling endpoint's own id.
     ///
-    /// This is plan #3464's D3 in one assertion. The failure it catches is not
+    /// The failure it catches is not
     /// "no id" — it is a *plausible* id: our own, the connection's local id, or
     /// something later read out of a `HeadExchange`. Comparing against the peer's
     /// `Endpoint::id()`, obtained before the dial, is what makes those distinguishable.
@@ -1245,19 +1200,10 @@ mod tests {
         );
     }
 
-    /// Each setup bound must be the value the old transport gave *that phase*.
-    ///
-    /// Asserted as literals rather than as equality with the old constants, for the
-    /// reason `driver`'s own limits test gives about `CLOSE_WAIT`: their documented
-    /// scopes are WebSocket machinery this port deletes, so a tune made for *their*
-    /// story would otherwise silently retune QUIC setup with every test still green.
-    ///
-    /// The pairing is the point. The first review of this module asserted only the
-    /// handshake bound, against `HANDSHAKE_TIMEOUT`, on the rationale that the two
-    /// "cover disjoint phases" — and that rationale was wrong, because one budget was
-    /// covering both the handshake *and* the wait for a first frame that requires
-    /// peer-side database work. Pinning them separately is what makes the two phases
-    /// visibly two.
+    /// Each setup bound is pinned as a literal, so a tune made for another constant
+    /// cannot silently retune QUIC setup with every test still green. Pinning the
+    /// handshake bound and the first-frame bound separately is what keeps the two
+    /// phases visibly two.
     #[test]
     fn each_setup_bound_is_the_value_carried_from_the_old_transport() {
         assert_eq!(

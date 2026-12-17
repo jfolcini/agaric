@@ -1,33 +1,23 @@
 //! Which local interface the sync endpoint binds, and why (#3853).
 //!
-//! ## The bug this module replaces
-//!
-//! `lan_bind_target` used to walk `if_addrs::get_if_addrs()` and return the
-//! **first** interface whose address satisfied `Ipv4Addr::is_private()`. Two
-//! independent defects fell out of that single loop, both measured on the
-//! maintainer's hardware:
+//! ## What a naive bind gets wrong
 //!
 //! * **`is_private()` is not "the LAN".** RFC 1918 is `10/8`, `172.16/12`,
-//!   `192.168/16` and nothing else. A LAN numbered `192.160.160.0/24` — which
-//!   *looks* private and is not — was skipped on both devices, so each fell
-//!   through to something unrelated. On a host with no RFC 1918 interface at
-//!   all the loop fell all the way to loopback and sync was silently dead.
+//!   `192.168/16` and nothing else. A LAN numbered `192.160.160.0/24` *looks*
+//!   private and is not, so a loop keyed on `is_private()` skips it and falls
+//!   through to something unrelated, or to loopback with sync silently dead.
 //! * **First match is not the right match.** `docker0`, `lxdbr0`, `incusbr0`,
 //!   `veth*`, `br-<hash>`, WireGuard / Tailscale tunnels and VM bridges are all
-//!   equally "private" and commonly enumerate before the real NIC. The
-//!   maintainer's desktop bound `192.168.32.1` (a bridge) while its LAN address
-//!   was `192.160.160.80`, then advertised the bridge over mDNS.
+//!   equally "private" and commonly enumerate before the real NIC.
 //!
-//! Both defects are invisible at runtime: the bind succeeds, mDNS announces,
-//! the daemon logs "started", and the two UIs spin until the session TTL.
+//! Both are invisible at runtime: the bind succeeds, mDNS announces, the daemon
+//! logs "started", and the two UIs spin until the session TTL.
 //!
 //! ## The policy
 //!
 //! [`decide`] is a **pure function** over a list of candidate interfaces plus an
 //! optional "which address does the default route leave from" hint. It never
-//! touches the OS, so the whole policy is table-testable — the previous code had
-//! no test that could have caught either defect, because any test of it would
-//! have had to assert something about the host's real interfaces.
+//! touches the OS, so the whole policy is table-testable.
 //!
 //! Candidates are first **rejected outright** for reasons that make an address
 //! unusable as a LAN bind at all (see [`Verdict`]), then the survivors are ranked:
@@ -66,7 +56,8 @@
 //! cellular link it is sharing, and that promotion was reverted (see the note on
 //! [`VIRTUAL_NAME_PREFIXES`]) because it regressed the isolated-LAN case — the one these
 //! docs call the interesting one. A real fix for the hotspot case needs a soft-AP ranking
-//! key between the route tiebreak and the index, not a class change; see #4108. Note that
+//! key between the route tiebreak and the index, not a class change; that is a known
+//! limitation, not planned (#4108, closed). Note that
 //! the cellular rank does **not** supply it: it moves the carrier link *up*, so `ap0` and
 //! a modem are still not ordered the way that case wants.
 //!
@@ -369,7 +360,7 @@ fn is_contiguous_netmask(netmask: Ipv4Addr) -> bool {
 /// The real fix needs a soft-AP ranking key that sits *between* the route tiebreak and
 /// the index — narrow enough to prefer `ap0` over a same-class carrier link without ever
 /// outranking a joined LAN — which is a ranking change, not a name-list edit, and is not
-/// made here. Tracked at #4108.
+/// made; the limitation is known and not planned (#4108, closed).
 ///
 /// Vendors also name the soft-AP `wlan1`, `swlan0` or `softap0`; none of those are on
 /// this list, so they are already treated as physical and unaffected by any of this.
@@ -418,18 +409,16 @@ fn has_virtual_name(name: &str) -> bool {
 /// [`LinkKind::Cellular`] — strictly below a physically-named NIC, strictly *above* a
 /// bridge or a tunnel. It therefore loses to any Wi-Fi or wired NIC, which is the right
 /// answer even on such an APN, and still beats `docker0`/`virbr0`/a VPN, which is what it
-/// did before this list existed. An earlier revision of this list gave it the same rank
-/// as a bridge, which on the corporate-APN device — no Wi-Fi, no Ethernet, one up bridge
-/// — left ifindex to choose between the only link with a peer on it and a link with
-/// none.
+/// did before this list existed. Giving it the same rank as a bridge would, on a
+/// corporate-APN device (no Wi-Fi, no Ethernet, one up bridge), leave ifindex to choose
+/// between the only link with a peer on it and a link with none.
 ///
-/// This was introduced alongside an attempt to have a phone acting as a hotspot rank its
-/// soft-AP interface **above** the cellular link it is sharing, by promoting `ap0` to the
-/// physical rank (see the note on [`VIRTUAL_NAME_PREFIXES`]). That promotion was reverted
-/// — it regressed the isolated-LAN case — and `ap0` therefore stays [`LinkKind::Virtual`],
-/// which a cellular link now outranks. So the hotspot-vs-carrier case this was meant to
-/// fix is not merely unfixed, it is ordered the wrong way round; it is tracked, still
-/// open, at #4108.
+/// Promoting `ap0` to the physical rank, so a phone acting as a hotspot prefers its
+/// soft-AP over the cellular link it is sharing, was tried and reverted (see the note
+/// on [`VIRTUAL_NAME_PREFIXES`]) because it regressed the isolated-LAN case. `ap0`
+/// therefore stays [`LinkKind::Virtual`], which a cellular link now outranks. So the hotspot-vs-carrier case this was meant to
+/// fix is not merely unfixed, it is ordered the wrong way round; a known limitation,
+/// not planned (#4108, closed).
 ///
 /// This list stays regardless, because it earns its keep independently: it is the same
 /// treatment the module docs give the VPN case — the default route deliberately pointing
@@ -589,10 +578,9 @@ pub(crate) enum Verdict {
     /// Rankable and in the winning class, but the winner carried the default route and
     /// this candidate did not.
     ///
-    /// Split from [`Self::PassedOverEnumerationOrder`] in #3869. One variant used to cover
-    /// both, reporting "does not carry the default route" even when `route_hint` was
-    /// `None` and *nothing* carried it — an audit line stating a cause that did not apply,
-    /// in exactly the isolated-LAN case the module argues is the interesting one.
+    /// Distinct from [`Self::PassedOverEnumerationOrder`] so the audit line never says
+    /// "does not carry the default route" when `route_hint` was `None` and *nothing*
+    /// carried it, as in the isolated-LAN case.
     PassedOverDefaultRoute,
     /// Rankable and in the winning class, and the default route did not separate the two:
     /// the winner was simply enumerated first.
@@ -767,9 +755,9 @@ fn class(candidate: &LanInterface) -> Class {
 /// Severity the caller should log the decision at.
 ///
 /// Split out from the `tracing` call so a test can assert "this fires a WARN" without a
-/// subscriber. The loopback fallback used to be a single WARN nobody read; a decision
-/// that passed something over is now equally loud, because #3853's desktop *did* find a
-/// candidate — so the old warning never fired and nothing looked wrong.
+/// subscriber. A decision that passed something over is as loud as the loopback
+/// fallback, because a host that *did* find a candidate would otherwise show nothing
+/// wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Level {
     Info,
@@ -829,20 +817,15 @@ impl BindDecision {
     /// # Why the bind must not enumerate the host a second time (#3869)
     ///
     /// `lan_only` refuses a publicly-routable bind address unless the host actually holds
-    /// it, and it used to answer "does the host hold it" with its own `getifaddrs(3)`
-    /// sweep — a second one, taken after this decision had already been made from the
-    /// first. Two sweeps are not merely one syscall too many: an address that goes away
-    /// between them (DHCP lease expiring, Wi-Fi roaming, a hotspot toggled) makes the
-    /// second sweep disagree with the first, `lan_only` return `BindAddressNotPrivate`,
-    /// and `daemon_loop` fail outright — where a genuinely address-less host would have
-    /// come up on the loopback fallback and said so. The narrow failure was strictly
-    /// louder than the total one.
+    /// it. A second `getifaddrs(3)` sweep for that question can disagree with the sweep
+    /// that made this decision (DHCP lease expiring, Wi-Fi roaming, a hotspot toggled),
+    /// making `lan_only` return `BindAddressNotPrivate` and `daemon_loop` fail outright,
+    /// where a genuinely address-less host would have come up on the loopback fallback.
     ///
     /// Threading this list into the bind closes the window by construction: the chosen
     /// address is one of the entries in [`Self::verdicts`], so the gate is answered from
-    /// the same enumeration that chose it and the daemon's bind can no longer be refused
-    /// for locality at all. The gate keeps its meaning for every other caller of
-    /// `lan_only`, which supplies a bind address this module never picked.
+    /// the same enumeration that chose it. The gate keeps its meaning for every other
+    /// caller of `lan_only`, which supplies a bind address this module never picked.
     ///
     /// Derived from `verdicts` rather than stored alongside it, so the two cannot drift:
     /// `verdicts` holds every enumerated address — rejected ones included, since loopback
@@ -1325,8 +1308,7 @@ mod tests {
     /// each, against an ordinary NIC that must beat all of them with no route hint.
     ///
     /// A table rather than one composite case so a single missing prefix names itself in
-    /// the failure. `lxd`/`incusbr` are the two the first draft of this module missed on
-    /// the reporting hardware; the rest are the same class of thing on other platforms.
+    /// the failure.
     #[test]
     fn every_virtual_name_prefix_loses_to_a_physical_nic() {
         for name in [
@@ -1764,12 +1746,10 @@ mod tests {
 
     /// A same-class loser must name the rule that *actually* decided (#3869).
     ///
-    /// One verdict used to cover both cases and always read "does not carry the default
-    /// route" — including when `route_hint` was `None`, where nothing carried it and
-    /// enumeration order decided. That is an audit line stating a cause that did not
-    /// apply, in exactly the isolated-LAN case (`desktop_shape_with_no_default_route…`)
-    /// the module argues is the interesting one, and it sends the reader to a routing
-    /// table that has no answer in it.
+    /// A verdict reading "does not carry the default route" when `route_hint` was `None`
+    /// would state a cause that did not apply (nothing carried it; enumeration order
+    /// decided), in exactly the isolated-LAN case (`desktop_shape_with_no_default_route…`),
+    /// and send the reader to a routing table that has no answer in it.
     ///
     /// Three cases because a `route_hint.is_some()` test would pass the first two and
     /// still be wrong: a probe can answer with an address that is not in contention.
@@ -1859,9 +1839,9 @@ mod tests {
             duplicated.passed_over()
         );
 
-        // 5. …and the *text* of that verdict must be true in every one of those shapes.
-        //    It used to read "no default route separated them", which reads as "there is
-        //    no default route" — false in cases 3 and 4, where there is one and it simply
+        // 5. …and the *text* of that verdict must be true in every one of those shapes:
+        //    "no default route separated them" would read as "there is no default
+        //    route", which is false in cases 3 and 4, where there is one and it simply
         //    did not single the winner out. Case 3 is not hypothetical: it is the measured
         //    Pixel 8, where the probe answers with an `rmnet*` /32 that `rejection` has
         //    already filed as `HostRoute`, so the line fires while a default route exists.
@@ -1904,7 +1884,7 @@ mod tests {
     /// promotion was reverted (see the note on `VIRTUAL_NAME_PREFIXES`): it regressed
     /// the isolated-LAN case, so `ap0` stays `LinkKind::Virtual` — which a carrier link
     /// now outranks — and this test is **not** about that scenario. The original
-    /// hotspot-vs-carrier request stays open, tracked at #4108.
+    /// hotspot-vs-carrier request is a known limitation, not planned (#4108, closed).
     ///
     /// What `CELLULAR_NAME_PREFIXES` fixes on its own, independent of `ap0`'s rank, is
     /// this: a laptop LTE/WWAN modem — unlike Android's `rmnet*`, which hands out a
@@ -1947,7 +1927,7 @@ mod tests {
     /// item 1 request itself (a tethering phone preferring its own hotspot over the
     /// carrier it is sharing); that needs a soft-AP ranking key between the route
     /// tiebreak and the index, and a verdict naming it, which is a ranking change and
-    /// not made here. Tracked at #4108.
+    /// not made; the limitation is known and not planned (#4108, closed).
     #[test]
     fn a_hotspot_does_not_outrank_the_lan_the_device_actually_joined() {
         let candidates = vec![
@@ -2532,13 +2512,12 @@ mod tests {
 
     /// The race, and the reason this is threaded at all (#3869).
     ///
-    /// `select_bind_target` enumerates the host to choose an address; `lan_only` used to
-    /// enumerate it *again* to decide whether that address may be claimed. Between the
-    /// two sweeps an address can go away — a DHCP lease expiring, Wi-Fi roaming, a
-    /// hotspot switched off — and the second sweep then refuses a bind the first sweep
-    /// had just chosen. That refusal fails the bring-up, where a host with genuinely no
-    /// LAN would have come up on the loopback fallback and said so: the narrow failure
-    /// was strictly louder than the total one.
+    /// `select_bind_target` enumerates the host to choose an address; a second
+    /// enumeration inside `lan_only` could disagree with it, because an address can go
+    /// away between the sweeps (a DHCP lease expiring, Wi-Fi roaming, a hotspot switched
+    /// off). The second sweep would then refuse a bind the first had just chosen,
+    /// failing the bring-up where a host with genuinely no LAN would have come up on the
+    /// loopback fallback.
     ///
     /// The two calls below are the two sweeps. The second argument is the only difference
     /// between them, and it is the difference between a bound endpoint and a failed bring-up.
@@ -2581,9 +2560,9 @@ mod tests {
              the host holds it can only answer yes",
         );
 
-        // A second sweep that no longer sees the address: the window that used to exist
-        // between `select_bind_target` and the bind. Same bind, same prefix, and the
-        // daemon dies.
+        // A second sweep that no longer sees the address: the window between
+        // `select_bind_target` and the bind. Same bind, same prefix, and the daemon
+        // dies.
         let err = lan_only_with_host_addrs(
             decision.bind,
             decision.prefix_len,

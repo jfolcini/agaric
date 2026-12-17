@@ -1,80 +1,50 @@
-//! The responder half of a sync session, over QUIC (#78, plan #3464).
+//! The responder half of a sync session, over QUIC.
 //!
-//! # What the port deleted, and what it must not have
+//! # Identity is not authorization
 //!
-//! `handle_incoming_sync_inner` used to be 540 lines, and most of what made it long was
-//! one thing: **identity arrived after the connection did.** The old TLS acceptor took
-//! anonymous clients and the certificates were self-signed, so `CN=agaric-{victim}`
-//! could be minted by anyone. The CN was a *claim*, and everything guarding it —
-//! `verify_peer_cert`, `CertVerifyResult`, the cert hash pin, #800's missing-cert
-//! rejection, the CN-vs-heads check — was app-layer compensation for that.
-//!
-//! [`EndpointId`](iroh::EndpointId) is not a claim. It is an ed25519 public key
-//! authenticated by the
-//! TLS 1.3 handshake inside QUIC, before a single application byte moves, and
-//! [`InboundSession::remote`] is that key. So all of the above is gone, and the
-//! impersonation it defended against is now cryptographically impossible rather than
-//! app-layer-gated.
-//!
-//! # Identity is not authorization, and that is the whole reason this file still exists
-//!
-//! QUIC answers *which key is this*. It does not answer *may this key sync my vault*.
-//! Anyone can generate a keypair and dial. Every one of the following therefore stays,
-//! and the reason each survives is that none of them was ever about proving the peer's
-//! identity:
+//! [`EndpointId`](iroh::EndpointId) is an ed25519 public key authenticated by the TLS
+//! 1.3 handshake inside QUIC, before a single application byte moves, and
+//! [`InboundSession::remote`] is that key. QUIC answers *which key is this*. It does not
+//! answer *may this key sync my vault*: anyone can generate a keypair and dial. So the
+//! following live here:
 //!
 //! * **The unpaired-device gate.** A key with no `peer_refs` row is a stranger, however
 //!   well authenticated.
-//! * **#855**, the pairing-passphrase proof. Its comment used to say "CN-spoof guard",
-//!   which makes it read like part of the cert defence — the single most likely mistake
-//!   in this port. Without it the pairing window would admit *and bind* any endpoint
-//!   that connected during it. What changed is the proof's job, not its necessity: from
-//!   "defend against a spoofed identity being pinned as the victim" to "authorize a
-//!   genuine but unknown identity". Narrower, still required.
+//! * **#855**, the pairing-passphrase proof. Without it the pairing window would admit
+//!   *and bind* any endpoint that connected during it.
 //! * **The per-peer lock**, so an inbound session cannot run concurrently with an
 //!   outbound one to the same device.
 //! * **#2537**, cancel ownership: rejection paths leave `owns == false` so a pending
 //!   user cancel is preserved for its real target.
 //! * **#1519**, the pending-pairing bridge. A first connection still arrives before any
-//!   `peer_refs` row exists; the row is now keyed by `endpoint_id`.
+//!   `peer_refs` row exists; the row is keyed by `endpoint_id`.
 //!
 //! # Authorization runs before dispatch, but not before the first receive
 //!
-//! The design note this port was written from claimed #3324's bug class becomes
-//! *unrepresentable* because authorization can run before the first `recv`. That is
-//! true for a **paired** peer — the handshake names the key and the key resolves a row —
-//! and false for one in the pairing window, because the #855 proof rides *inside*
-//! `HeadExchange`. There is nothing to authorize against until that frame arrives.
+//! For a **paired** peer the handshake names the key and the key resolves a row. For one
+//! in the pairing window the #855 proof rides *inside* `HeadExchange`, so there is
+//! nothing to authorize against until that frame arrives.
 //!
-//! So the order here is `recv` → authorize → dispatch, and only the first two are
-//! reordered relative to the old stack. What makes the bug class unrepresentable rather
-//! than merely guarded is that the third step is not this function's to skip:
-//! [`Role::Responder`] carries the opening frame, so [`run_session`] cannot dispatch a
-//! frame it was not handed, and the only way to hand it one is to have received it here —
-//! where the authorization is.
+//! So the order here is `recv` → authorize → dispatch. What makes #3324's bug class (an
+//! unauthenticated frame reaching the orchestrator) unrepresentable rather than merely
+//! guarded is that the third step is not this function's to skip: [`Role::Responder`]
+//! carries the opening frame, so [`run_session`] cannot dispatch a frame it was not
+//! handed, and the only way to hand it one is to have received it here, where the
+//! authorization is.
 //!
-//! # The identity a migrated install does not have yet
+//! # A key not yet bound
 //!
-//! `peer_refs.endpoint_id` replaces `cert_hash`, and migration `0107` adds it nullable
-//! with no backfill, because there is nothing to backfill *from*: a certificate hash
-//! does not yield an ed25519 key. So immediately after an upgrade every existing pair
-//! has a row with no key bound, and this function — which resolves an inbound peer *by*
-//! that key — cannot recognise any of them.
+//! `peer_refs.endpoint_id` is nullable (migration `0107`) and was not backfilled,
+//! because a certificate hash does not yield an ed25519 key. A pair whose row has no key
+//! bound is not recognised by this function, which resolves an inbound peer *by* that
+//! key, and it rejects the session.
 //!
-//! The bootstrap is the initiator's, not this one's: `try_sync_with_peer` matches an
-//! mDNS-announced `device_id` against an existing `peer_refs` row and binds the
-//! announced key on success. Both devices run both roles and both dial on the resync
-//! tick, so a migrated pair re-binds in each direction within one tick and inbound
-//! sessions start being recognised. Until then this side rejects them, which is the
-//! correct answer to "a key I have never seen".
-//!
-//! That transition is a one-time re-TOFU over the LAN, and it is worth naming plainly:
-//! for the length of that window, an mDNS announcement claiming a paired device's
-//! `device_id` could be bound instead of the real one. It is the same trust-on-first-use
-//! the old stack performed on the very first connection, moved to the upgrade, and it
-//! sits inside the stated threat model (AGENTS.md §"Threat Model": the user's own paired
-//! devices on a trusted LAN, not an adversarial peer). It is not a property this port
-//! *improves*, and it is not one the plan named.
+//! The bootstrap is the initiator's: `try_sync_with_peer` matches an mDNS-announced
+//! `device_id` against an existing `peer_refs` row and binds the announced key on
+//! success. Both devices run both roles and both dial on the resync tick, so such a pair
+//! binds in each direction within one tick. For that window an mDNS announcement
+//! claiming a paired device's `device_id` could be bound instead of the real one: a
+//! trust-on-first-use inside the stated threat model (AGENTS.md § Threat Model).
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -90,17 +60,13 @@ use crate::transport::session::{RECV_TIMEOUT, recv_sync_message_within, send_syn
 use agaric_core::error::AppError;
 use agaric_store::peer_refs;
 
-/// #2539 (item 1): bound a single `SyncOrchestrator::handle_message` dispatch
-/// by [`HANDSHAKE_TIMEOUT`], mapping the elapsed case to the same
-/// `InvalidOperation` error every session loop has always produced.
+/// Bound a single `SyncOrchestrator::handle_message` dispatch by
+/// [`HANDSHAKE_TIMEOUT`], mapping the elapsed case to an `InvalidOperation` error.
 ///
-/// Both session loops now run inside [`run_session`], which applies this bound itself
-/// via [`SessionLimits::dispatch`] — so this helper's remaining consumers are the
-/// direct unit tests that pin the timeout and error shape. It is kept rather than
-/// inlined because that pinning is the only thing that would notice the two drifting
-/// apart, and `HANDSHAKE_TIMEOUT` is the one inherited constant whose *scope* genuinely
-/// did not change across the transport swap: it wraps `orch.handle_message`, which is
-/// database and engine work, and not any I/O.
+/// Both session loops run inside [`run_session`], which applies this bound itself via
+/// [`SessionLimits::dispatch`], so the remaining consumers are the unit tests that pin
+/// the timeout and error shape. The bound wraps `orch.handle_message`, which is
+/// database and engine work, not I/O.
 pub async fn dispatch_with_handshake_timeout<T>(
     fut: impl std::future::Future<Output = Result<T, AppError>>,
 ) -> Result<T, AppError> {
@@ -793,14 +759,11 @@ async fn bind_peer_to_key(
     settled_remote_id: &str,
     heads_ambiguous: bool,
 ) -> bool {
-    // #800's surviving guarantee; see `peer_is_bound_to_another_key` for what it holds
-    // and why a failed read denies rather than assumes.
-    //
-    // The old stack refused this because the cert CN was checked against the pinned
-    // hash (#800). Here the check is simpler and stronger: a peer whose row
-    // already names a different key is not re-bound, whatever it claims. Re-pairing a
-    // device that legitimately changed keys goes through `delete_peer_ref` first, which
-    // is a deliberate act rather than a side effect of one session.
+    // See `peer_is_bound_to_another_key` for what this holds and why a failed read
+    // denies rather than assumes. A peer whose row already names a different key is
+    // not re-bound, whatever it claims. Re-pairing a device that legitimately changed
+    // keys goes through `delete_peer_ref` first, which is a deliberate act rather than
+    // a side effect of one session.
     let already_bound_elsewhere = peer_is_bound_to_another_key(
         peer_refs::list_peer_refs(ctx.pool).await,
         settled_remote_id,
@@ -1007,11 +970,9 @@ async fn record_advertised_name(
 
 /// Receive and screen the opening frame.
 ///
-/// Bounded explicitly. The old transport applied `SyncConnection::RECV_TIMEOUT` to
-/// every receive, so there is no timeout at this call site to port — which is
-/// exactly why it is the kind of bound a transport swap drops in silence. The
-/// service's `FIRST_FRAME_TIMEOUT` bounds `accept_bi`, which resolves when the peer
-/// *starts* speaking; this bounds it finishing.
+/// Bounded explicitly, because QUIC supplies no receive timeout. The service's
+/// `FIRST_FRAME_TIMEOUT` bounds `accept_bi`, which resolves when the peer *starts*
+/// speaking; this bounds it finishing.
 ///
 /// `Ok(None)` means the frame was not a `HeadExchange` and the rejection has been
 /// sent. The frame itself comes back alongside its parts because the driver takes
@@ -1036,19 +997,12 @@ async fn recv_opening(
                 .as_deref()
                 .and_then(crate::sync_protocol::accept_stated_device_id),
         },
-        // Under the old stack this was #3324's fix and it was an *authorization*
-        // gate: a non-`HeadExchange` first message fell through to the
-        // orchestrator with no per-peer lock and no identity check, and a single
-        // `ResetRequired` frame reached `try_offer_loro_snapshot_catchup`, which
-        // exports every registered space's full `LoroDoc`.
-        //
-        // It is no longer load-bearing for that, twice over: nothing dispatches
-        // anything until the checks below have run, and the driver cannot
-        // dispatch a frame this function did not hand it. It is kept because it
-        // is still load-bearing for something else — the #855 proof rides inside
-        // `HeadExchange`, so a peer that opens with any other variant has no way
-        // to present one, and admitting it during the pairing window would be
-        // #3324 wearing different clothes.
+        // Nothing dispatches until the checks below have run, and the driver cannot
+        // dispatch a frame this function did not hand it. The rejection is still
+        // load-bearing: the #855 proof rides inside `HeadExchange`, so a peer that
+        // opens with any other variant has no way to present one, and admitting it
+        // during the pairing window would reopen #3324 (a single `ResetRequired`
+        // frame reaching a full-vault Loro export).
         other => {
             // Log the variant name only (`variant_name`, the convention in
             // `session_state_machine::handle_message`) — never the payload.
