@@ -26,7 +26,7 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, renderHook, waitFor } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { createRef, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockLoggerWarn = vi.fn()
@@ -39,10 +39,12 @@ vi.mock('@/lib/logger', () => ({
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import {
   BatchPropertiesProvider,
+  type BatchPropertiesPeek,
   useBatchPropertyRows,
   useBatchPropertyRowsLoading,
 } from '@/hooks/useBatchPropertyRows'
 import type { PropertyRow } from '@/lib/bindings'
+import { listStyleFromRows, showListStyle } from '@/lib/list-style'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -762,6 +764,82 @@ describe('useBatchPropertyRows', () => {
       rerender(['A', 'B'], 'k|S2')
       await waitFor(() => expect(held).toHaveLength(3))
       expect(held.map((c) => c.ids)).toEqual([['A', 'B'], ['A'], ['B']])
+    })
+  })
+
+  // #7457 — a list style shows before its write answers.
+  describe('a shown list style', () => {
+    function renderPeeked(blockIds: string[]) {
+      const ref = createRef<BatchPropertiesPeek>()
+      const observed: Array<BatchPropertiesValue | null> = []
+      const tree = (key: string) => (
+        <BatchPropertiesProvider ref={ref} blockIds={blockIds} invalidationKey={key}>
+          <Probe onResult={(v) => observed.push(v)} />
+        </BatchPropertiesProvider>
+      )
+      const { rerender } = render(tree('k1'))
+      return {
+        peek: (id: string) => ref.current?.peek(id),
+        styleOf: (id: string) => listStyleFromRows(ref.current?.peek(id)),
+        renderedStyleOf: (id: string) => listStyleFromRows(observed.at(-1)?.get(id)),
+        invalidate: (key: string) => rerender(tree(key)),
+      }
+    }
+    const styled = (style: string) => makeRow({ key: 'listStyle', value_text: style })
+
+    it('is read at once and rendered, beside the block’s other rows', async () => {
+      const effort = makeRow()
+      stubInvoke({ get_batch_properties: () => ({ B1: [effort] }) })
+      const { peek, styleOf, renderedStyleOf } = renderPeeked(['B1'])
+      await waitFor(() => expect(peek('B1')).toEqual([effort]))
+
+      act(() => {
+        showListStyle('B1', 'bullet')
+        expect(styleOf('B1')).toBe('bullet')
+      })
+      expect(renderedStyleOf('B1')).toBe('bullet')
+      expect(peek('B1')).toEqual([effort, styled('bullet')])
+    })
+
+    it('a refused write puts back the style shown before', async () => {
+      stubInvoke({ get_batch_properties: () => ({ B1: [styled('ordered')] }) })
+      const { styleOf, renderedStyleOf } = renderPeeked(['B1'])
+      await waitFor(() => expect(styleOf('B1')).toBe('ordered'))
+
+      act(() => {
+        showListStyle('B1', 'none')(false)
+      })
+      expect(styleOf('B1')).toBe('ordered')
+      expect(renderedStyleOf('B1')).toBe('ordered')
+    })
+
+    it('holds over a fetch that answers before the write settles, and not after', async () => {
+      const held: Array<(rows: Record<string, PropertyRow[]>) => void> = []
+      stubInvoke({
+        get_batch_properties: () =>
+          new Promise<Record<string, PropertyRow[]>>((resolve) => {
+            held.push(resolve)
+          }),
+      })
+      const { styleOf, invalidate } = renderPeeked(['B1'])
+      await waitFor(() => expect(held).toHaveLength(1))
+
+      let settle: (written: boolean) => void = () => undefined
+      act(() => {
+        settle = showListStyle('B1', 'bullet')
+      })
+      await act(async () => {
+        held[0]?.({ B1: [] })
+      })
+      expect(styleOf('B1')).toBe('bullet')
+
+      act(() => settle(true))
+      invalidate('k2')
+      await waitFor(() => expect(held).toHaveLength(2))
+      await act(async () => {
+        held[1]?.({ B1: [] })
+      })
+      expect(styleOf('B1')).toBe('none')
     })
   })
 })

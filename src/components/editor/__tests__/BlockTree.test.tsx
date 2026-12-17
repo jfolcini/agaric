@@ -20,7 +20,6 @@ import type { StoreApi } from 'zustand'
 import { releaseActiveEmbed, setActiveEmbed } from '@/components/editor/embed/active-embed'
 import type { PickerItem } from '@/editor/SuggestionList'
 import { t } from '@/lib/i18n'
-import type { ListStyle } from '@/lib/list-style'
 import { PREFERENCES, removePreference } from '@/lib/preferences'
 import { RECENT_SLASH_CATEGORY } from '@/lib/slash-commands'
 import { dispatchBlockCommand } from '@/stores/block-command-bus'
@@ -85,11 +84,6 @@ const mockMount = vi.fn()
 const mockUnmount = vi.fn(() => mockUnmountReturn)
 const mockGetMarkdown = vi.fn(() => mockGetMarkdownReturn)
 const mockSplitAtCaret = vi.fn(() => mockSplitAtCaretReturn)
-/** #4552: the roving handle reports the focused block's list marker. */
-const mockListMarker = vi.fn((): { style: ListStyle; ordinal: number | undefined } => ({
-  style: 'none',
-  ordinal: undefined,
-}))
 
 // #2939 — BlockTree now consumes the roving editor via `useLazyRovingEditor`
 // (which lazily loads the real editor and returns a drop-in handle facade plus a
@@ -121,7 +115,6 @@ vi.mock('@/components/editor/useLazyRovingEditor', () => ({
         originalMarkdown: '',
         getMarkdown: mockGetMarkdown,
         splitAtCaret: mockSplitAtCaret,
-        listMarker: mockListMarker,
         activeBlockId: mockActiveBlockId,
       },
       editorHost: null,
