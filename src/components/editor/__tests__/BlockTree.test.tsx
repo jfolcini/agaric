@@ -5568,9 +5568,10 @@ describe('BlockTree leaked-empty-block cleanup', () => {
   })
 
   // #5448 — Escape on a new block whose only text is a `key:: value` line
-  // takes the property branch of the flush, which writes the stripped (or
-  // kept) text only after `set_property` answers; the cleanup used to see a
-  // blank block with no property in that window and delete it.
+  // takes the property branch of the flush, which stores the property (or
+  // writes the refused line back) only after `set_property` answers; the
+  // cleanup used to see a blank block with no property in that window and
+  // delete it.
   describe('a new block holding only a `key:: value` line, left with Escape (#5448)', () => {
     function arrange(answer: 'accept' | 'refuse') {
       const answered = deferred<undefined>()
