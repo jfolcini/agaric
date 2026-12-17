@@ -92,7 +92,7 @@ function check(choice: string) {
 }
 
 async function pickErrand(popover: Locator): Promise<void> {
-  await popover.getByRole('combobox', { name: 'Tag name', exact: true }).fill('errand')
+  await popover.getByRole('combobox', { name: 'Search tags...', exact: true }).fill('errand')
   await popover.getByRole('option', { name: /^errand/ }).click()
 }
 

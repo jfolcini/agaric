@@ -284,10 +284,9 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
 // exposes an "Add filter" button (backlink.addFilterLabel = "Add filter",
 // BacklinkFilterBuilder.tsx lines 202-211). It reveals AddFilterRow, whose
 // category Select offers "Has tag" (AddFilterRow.tsx line 251), mounting
-// HasTagFilterForm. That form's trigger
-// (data-testid="tag-search-popover", HasTagFilterForm.tsx line 87) opens a
-// Radix popover wrapping a cmdk Command list of seed tags; selecting one fires
-// handleSelect → close (lines 75-78).
+// HasTagFilterForm. That form's trigger (data-testid="tag-search-popover")
+// opens a Radix popover around the shared TagSearchList, a cmdk list of the
+// seed tags; selecting one closes the popover.
 
 test.describe('HasTagFilterForm tag picker (#1171 surface 5) @pages @search', () => {
   test('Has tag filter → tag picker opens → select a tag → Escape closes', async ({ page }) => {
@@ -308,7 +307,7 @@ test.describe('HasTagFilterForm tag picker (#1171 surface 5) @pages @search', ()
     await page.getByRole('option', { name: 'Has tag' }).click()
 
     // HasTagFilterForm mounts its trigger button (data-testid
-    // "tag-search-popover", HasTagFilterForm.tsx lines 82-90).
+    // "tag-search-popover").
     const tagTrigger = page.getByTestId('tag-search-popover')
     await expect(tagTrigger).toBeVisible()
     await tagTrigger.click()
@@ -319,9 +318,7 @@ test.describe('HasTagFilterForm tag picker (#1171 surface 5) @pages @search', ()
     await expect(popover).toBeVisible()
     await expect(popover.getByPlaceholder('Search tags...')).toBeVisible()
 
-    // Select a tag (cmdk CommandItem rows render the tag name). Selecting fires
-    // handleSelect → setTagSearchOpen(false): the popover closes and the
-    // trigger relabels to the chosen tag.
+    // Selecting a tag closes the popover and relabels the trigger.
     await popover.getByRole('option', { name: 'work' }).click()
     await expect(activePopover(page)).toHaveCount(0)
     await expect(page.getByTestId('tag-search-popover')).toHaveText('work')

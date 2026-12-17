@@ -16,8 +16,7 @@
  * popover *content* in place rather than opening a nested popover.
  * Avoids Radix focus-trap issues.
  *
- * The tag picker is an ARIA combobox/listbox mirroring
- * `TagValuePicker`: the input owns `role="combobox"` +
+ * The tag picker is an ARIA combobox/listbox: the input owns `role="combobox"` +
  * `aria-activedescendant`, and the `<ul>` is a `role="listbox"` of
  * `role="option"` rows with ArrowUp/Down/Enter/Escape navigation.
  *
@@ -157,8 +156,6 @@ export function FilterHelperPopover({
         setActiveIndex(-1)
       } catch (err) {
         if (seq !== requestSeq.current) return
-        // Matches the fire-and-forget IPC-failure logging used by the other
-        // `listTagsByPrefix` callers (TagValuePicker, HasTagFilterForm).
         logger.warn('FilterHelperPopover', 'failed to search tags', { prefix: q }, err)
         setTagSuggestions([])
         setActiveIndex(-1)

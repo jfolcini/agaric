@@ -677,8 +677,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.linkPickPage': 'Escolha uma página…',
   'pageBrowser.filter.linkSearchPages': 'Pesquisar páginas',
   'pageBrowser.filter.linkNoPages': 'Nenhuma página correspondente',
-  'pageBrowser.filter.tagSearchPlaceholder': 'Pesquisar etiquetas',
-  'pageBrowser.filter.tagNoTags': 'Nenhuma etiqueta correspondente',
   'pageBrowser.filter.hasParentMatchingLabel': 'Critério do pai',
   'pageBrowser.filter.hasParentMatchingHint': 'Monte o filtro que o bloco pai deve satisfazer.',
   'pageBrowser.filter.hasParentMatchingEmpty':
