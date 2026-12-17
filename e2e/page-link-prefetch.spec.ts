@@ -6,6 +6,7 @@
  * The mock's feed names every domain, so only the real backend can show this.
  */
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   getInvokeCalls,
@@ -16,7 +17,7 @@ import {
   waitForBoot,
 } from './helpers'
 
-const PROJECTS = '00000000000000000000PAGE04'
+const PROJECTS = SEED_IDS.PAGE_PROJECTS
 const TASK = 'Water the ferns'
 
 test.beforeEach(async ({ page }) => {

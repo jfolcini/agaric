@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   expect,
@@ -67,7 +68,7 @@ test('Group: Page heads each page’s tasks, kept across views, and a later page
   await seedSearchBlocks(page, [
     { content: 'Plan the offsite', todo: 'TODO', due: 2 },
     // The seeded Meetings page.
-    { content: 'Call the plumber', todo: 'TODO', due: 1, parentId: '00000000000000000000PAGE05' },
+    { content: 'Call the plumber', todo: 'TODO', due: 1, parentId: SEED_IDS.PAGE_MEETINGS },
   ])
   await refetchDuePanel(page)
 

@@ -38,7 +38,7 @@ import {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const GS_1 = '0000000000000000000B10CK01'
+const GS_1 = SEED_IDS.BLOCK_GS_1
 
 /** The block's stored properties as `key → value_text`, read from the mock backend. */
 async function storedProperties(page: Page, blockId: string): Promise<Record<string, unknown>> {

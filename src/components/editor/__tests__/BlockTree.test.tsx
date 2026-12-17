@@ -4175,7 +4175,11 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
   // `false` on a write failure, so `handleTurnInto`'s `if (!ok) return` guard
   // must skip the remount + `load()` it would otherwise perform on success.
   it('Turn into does not remount or reload when the write fails', async () => {
-    stubBlockTree({ edit_block: () => Promise.reject(new Error('backend rejected the write')) })
+    stubBlockTree({
+      edit_block: () => Promise.reject(new Error('backend rejected the write')),
+      // The tree's unmount leave keeps the failed text as a draft.
+      save_draft: () => null,
+    })
 
     pageStore.setState({ blocks: [makeBlock({ id: 'b1', content: 'hello' })], loading: false })
     useBlockStore.setState({ focusedBlockId: 'b1' })

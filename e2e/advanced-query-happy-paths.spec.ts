@@ -8,6 +8,7 @@
  */
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { openQueryForm } from './domain'
 import {
   activePopover,
@@ -19,7 +20,7 @@ import {
   waitForBoot,
 } from './helpers'
 
-const TAG_WORK = '000000000000000000000TAG01'
+const TAG_WORK = SEED_IDS.TAG_WORK
 
 test.beforeEach(async ({ page }) => {
   await waitForBoot(page)

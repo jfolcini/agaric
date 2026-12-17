@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { attachFile, expect, openPage, test, waitForBoot } from './helpers'
 
 /**
@@ -8,7 +9,7 @@ import { attachFile, expect, openPage, test, waitForBoot } from './helpers'
  * Seed data (tauri-mock): BLOCK_GS_1, the first child of "Getting Started".
  */
 
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 /** A valid PDF of `pages` pages, page N reading "Page N". */
 function pdfOfPages(pages: number): Buffer {

@@ -140,10 +140,10 @@ interface UndoStore {
 
   /**
    * Take back an action the user abandoned (a canvas card left blank, #7214) out of history:
-   * revert every entry keyed `coalesceKey`, wherever it is on the stack, in one call, or `refs`
-   * when none is (the stack was reset under it). No toast and no redo, so neither Ctrl+Z nor
-   * Ctrl+Y brings the action back; `undoDepth` counts the reverted ops, so a positional Ctrl+Z
-   * skips them.
+   * revert every entry keyed `coalesceKey`, wherever it is on the stack, and the `refs` no entry
+   * holds (the stack was reset under it, as the view going does), in one call. No toast and no
+   * redo, so neither Ctrl+Z nor Ctrl+Y brings the action back; `undoDepth` counts the reverted
+   * ops, so a positional Ctrl+Z skips them.
    * Resolves whether the revert went through.
    */
   discard: (pageId: string, coalesceKey: string, refs: readonly OpRef[]) => Promise<boolean>
@@ -699,9 +699,11 @@ export const useUndoStore = create<UndoStore>((set, get) => {
         const newest = entries[0]
         if (newest) undoInProgressEntry.set(pageId, newest)
         try {
-          const results = await revertNewestFirst(
-            newest ? entries.toReversed().flatMap((e) => e.refs ?? []) : refs,
+          const held = entries.toReversed().flatMap((e) => e.refs ?? [])
+          const lost = refs.filter(
+            (r) => !held.some((h) => h.device_id === r.device_id && h.seq === r.seq),
           )
+          const results = await revertNewestFirst([...lost, ...held])
           set((state) => ({
             pages: setPageState(state.pages, pageId, (current) =>
               current

@@ -8,10 +8,11 @@
  * back.
  */
 
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { blurEditors, expect, ipc, test, waitForBoot } from './helpers'
+import { openInPageMode, openPageByTitle } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -44,30 +45,6 @@ async function seedRows(
     ids.push(row.id)
   }
   return { pageId, ids }
-}
-
-async function openViaPalette(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Escape')
-  // Escape leaves page mode's editor for the box around it; a Ctrl+K in the editor is its link's.
-  await expect
-    .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, EDITOR))
-    .toBe(false)
-  await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
-  await input.fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-}
-
-function modeSwitch(page: Page, name: 'Blocks' | 'Page'): Locator {
-  return page.getByRole('radiogroup', { name: 'Editing mode' }).getByRole('radio', { name })
-}
-
-async function openInPageMode(page: Page, title: string, count: number): Promise<void> {
-  await openViaPalette(page, title)
-  await modeSwitch(page, 'Page').click()
-  await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(count)
 }
 
 /** Put the cursor at the end of block `index`'s text, and focus the document. */
@@ -163,7 +140,7 @@ test.describe('page mode’s paste reads names as block mode’s does (#6033) @e
     await pasteFromOutside(page, 'see [[Fresh page]]')
 
     await expect(page.locator(`${EDITOR} [data-testid="block-link-chip"]`)).toHaveText('Fresh page')
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, 2)
     const [id] = await pagesTitled(page, 'Fresh page')
     expect(await storedTexts(page, pageId)).toEqual([`Hello see [[${id}]]`, 'next'])
@@ -188,7 +165,7 @@ test.describe('page mode’s paste reads names as block mode’s does (#6033) @e
     const [other] = await pagesTitled(page, 'Other page')
     const stored = [`Hello see [[${fresh}]]`, `and [[${other}|other]]!`, 'next']
     await expect.poll(() => storedTexts(page, pageId)).toEqual(stored)
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, 3)
     expect(await storedTexts(page, pageId)).toEqual(stored)
   })
@@ -205,7 +182,7 @@ test.describe('page mode’s paste reads names as block mode’s does (#6033) @e
     await page.keyboard.press('Control+z')
 
     await expect(page.getByLabel('Notifications alt+T').getByText(/Und(one|id)/)).toBeVisible()
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, 2)
     expect(await storedTexts(page, pageId)).toEqual(['Hello ', 'next'])
     expect(await pagesTitled(page, 'Fresh page')).toEqual([])
@@ -224,7 +201,7 @@ test.describe('page mode’s paste reads names as block mode’s does (#6033) @e
     await expect(page.locator(`${EDITOR} [data-page-block]`).nth(1)).toHaveText(
       'nextsee [[Fresh page]]',
     )
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, 2)
     expect(await storedTexts(page, pageId)).toEqual(['Hello ', 'nextsee \\[\\[Fresh page\\]\\]'])
     expect(await pagesTitled(page, 'Fresh page')).toEqual([])

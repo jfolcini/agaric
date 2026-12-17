@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   clearInvokeCalls,
   expect,
@@ -18,8 +19,8 @@ import {
  * or an out-of-band one announced by `sync:complete`.
  */
 
-const QUICK_NOTES = '00000000000000000000PAGE02'
-const BLOCK_QN_1 = '0000000000000000000B10CK08'
+const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
+const BLOCK_QN_1 = SEED_IDS.BLOCK_QN_1
 
 interface MockWindow extends Window {
   __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown) => Promise<unknown> }

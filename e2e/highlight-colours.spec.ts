@@ -1,8 +1,8 @@
-import type { Page } from '@playwright/test'
-
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlock,
+  ipc,
   openPage,
   reopenPage,
   saveBlock,
@@ -21,19 +21,7 @@ import {
  * Started holds GS_1.
  */
 
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
-
-function ipc<T>(page: Page, cmd: string, args: Record<string, unknown>): Promise<T> {
-  return page.evaluate(
-    ({ c, a }) =>
-      (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__.invoke(c, a),
-    { c: cmd, a: args },
-  ) as Promise<T>
-}
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 test.describe('highlight colours @editor @markdown', () => {
   test.beforeEach(async ({ page }) => {

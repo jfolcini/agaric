@@ -21,8 +21,8 @@ import {
  */
 
 const PAGE = 'Getting Started'
-const PAGE_ID = '00000000000000000000PAGE01'
-const TEMPLATE_ID = '00000000000000000000PAGE06'
+const PAGE_ID = SEED_IDS.PAGE_GETTING_STARTED
+const TEMPLATE_ID = SEED_IDS.PAGE_TMPL_MEETING
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 
 interface Row {

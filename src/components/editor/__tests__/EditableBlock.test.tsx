@@ -229,7 +229,8 @@ function makeRovingEditor(
   return {
     // #2938 — a non-empty editor by default (`isEmpty: false`) so a fired update
     // signal arms the draft debounce; tests that exercise emptiness override it.
-    editor: 'editor' in overrides ? overrides.editor : { fake: true, isEmpty: false },
+    editor:
+      'editor' in overrides ? overrides.editor : { fake: true, isEmpty: false, state: { doc: {} } },
     mount: overrides.mount ?? vi.fn(),
     updateListMarker: vi.fn(),
     listMarker: vi.fn(() => ({ style: 'none' as const, ordinal: undefined })),

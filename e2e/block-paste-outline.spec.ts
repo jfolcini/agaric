@@ -7,6 +7,7 @@ import {
   focusBlockById,
   ipc,
   openPage,
+  pasteText,
   readClipboard,
   reopenPage,
   selectedCheckboxes,
@@ -57,10 +58,10 @@ function rowsWithText(page: import('@playwright/test').Page, token: string) {
   return page.locator('[data-testid="sortable-block"]').filter({ hasText: token })
 }
 
-const PAGE_ID = '00000000000000000000PAGE01'
-const GS1 = '0000000000000000000B10CK01'
-const GS3 = '0000000000000000000B10CK03'
-const GS5 = '0000000000000000000B10CK05'
+const PAGE_ID = SEED_IDS.PAGE_GETTING_STARTED
+const GS1 = SEED_IDS.BLOCK_GS_1
+const GS3 = SEED_IDS.BLOCK_GS_3
+const GS5 = SEED_IDS.BLOCK_GS_5
 const FENCED = '```\nfirst line\nsecond line\n```'
 const CHILD_TEXT = 'a child that travels with its parent'
 
@@ -85,17 +86,6 @@ async function childrenOf(page: import('@playwright/test').Page, parentId: strin
     scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
   })
   return resp.items
-}
-
-/** Dispatch a native paste of `text/plain` onto the live editor. */
-async function pasteText(editor: import('@playwright/test').Locator, text: string) {
-  await editor.evaluate((el, value) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', value)
-    el.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
-  }, text)
 }
 
 /** Ctrl+Click a block's static surface (by id) to toggle it into the selection. */
@@ -459,8 +449,8 @@ test.describe('Copy/paste through the Markdown grammar (#5140 Phase 3b) @editor 
   test('a page copy pastes as one title heading and its blocks, its front matter no block (#6277 E4)', async ({
     page,
   }) => {
-    const QUICK_NOTES = '00000000000000000000PAGE02'
-    const QN1 = '0000000000000000000B10CK08'
+    const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
+    const QN1 = SEED_IDS.BLOCK_QN_1
     await ipc(page, 'set_page_aliases', { pageId: PAGE_ID, aliases: ['GS alias'] })
     await openPage(page, PAGE)
     await page.getByRole('button', { name: 'Page actions' }).click()

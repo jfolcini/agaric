@@ -2085,6 +2085,19 @@ describe('useUndoStore', () => {
       expect(page()?.undoDepth).toBe(2)
     })
 
+    // The view going clears the page's stack before the card's last save lands (#7457).
+    it('with the stack reset under its action, reverts the refs it was given with the entry a later save started', async () => {
+      useUndoStore.getState().onNewAction('page1', [ref(5)], 'edit:C', { merge: false })
+      useUndoStore.getState().clearPage('page1')
+      useUndoStore.getState().onNewAction('page1', [ref(6)], 'edit:C')
+      mockedUndoOps.mockResolvedValueOnce(ok(makeGroup(6, 2)))
+
+      expect(await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])).toBe(true)
+
+      expect(mockedUndoOps).toHaveBeenCalledWith([ref(6), ref(5)])
+      expect(page()?.undoStack).toEqual([])
+    })
+
     it('reverts and removes the entry of its key from below the top, where another card left it', async () => {
       const before = recordCardOverAction()
       const created = page()?.undoStack[0]

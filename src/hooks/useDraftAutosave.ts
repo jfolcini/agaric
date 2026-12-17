@@ -87,6 +87,10 @@ export function useDraftAutosave(
     (): string | undefined => rovingEditorRef.current?.storedMarkdown,
     [rovingEditorRef],
   )
+  const readActiveBlockId = useCallback(
+    (): string | null | undefined => rovingEditorRef.current?.activeBlockId,
+    [rovingEditorRef],
+  )
   const isEditorEmpty = useCallback(
     (): boolean => rovingEditorRef.current?.editor?.isEmpty ?? true,
     [rovingEditorRef],
@@ -376,6 +380,9 @@ export function useDraftAutosave(
       // content for that block (and `readLive()` returning '' also short-circuits
       // the save below).
       const isUnmountWhileFocused = blockIdRef.current === blockId
+      // The view's unmount leave (`persistUnmount`) already left the block,
+      // and it disposes of the row once its save settles.
+      if (isUnmountWhileFocused && readActiveBlockId() !== blockId) return
       const latest = isUnmountWhileFocused ? readLive() : ''
       // Unchanged since the last durable commit: flushing would append an
       // `edit_block` with unchanged content. Drop the row instead, since a

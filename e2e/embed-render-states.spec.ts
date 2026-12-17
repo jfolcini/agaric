@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   deleteBlockViaContextMenu,
   expect,
+  ipc,
   navigateToView,
   openPage,
   reopenPage,
@@ -26,27 +27,15 @@ import {
  * holds MTG_1 and MTG_2.
  */
 
-const PAGE_MEETINGS = '00000000000000000000PAGE05'
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
-const BLOCK_GS_3 = '0000000000000000000B10CK03'
-const BLOCK_GS_5 = '0000000000000000000B10CK05'
-const BLOCK_QN_2 = '0000000000000000000B10CK09'
-const BLOCK_MTG_1 = '0000000000000000000B10CK17'
-const BLOCK_MTG_2 = '0000000000000000000B10CK18'
+const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
+const BLOCK_GS_3 = SEED_IDS.BLOCK_GS_3
+const BLOCK_GS_5 = SEED_IDS.BLOCK_GS_5
+const BLOCK_QN_2 = SEED_IDS.BLOCK_QN_2
+const BLOCK_MTG_1 = SEED_IDS.BLOCK_MTG_1
+const BLOCK_MTG_2 = SEED_IDS.BLOCK_MTG_2
 const GS_1_TEXT = 'Welcome to Agaric! This is your personal knowledge base.'
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
-
-function ipc<T>(page: Page, cmd: string, args: Record<string, unknown>): Promise<T> {
-  return page.evaluate(
-    ({ c, a }) =>
-      (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__.invoke(c, a),
-    { c: cmd, a: args },
-  ) as Promise<T>
-}
 
 async function setContent(page: Page, blockId: string, toText: string): Promise<void> {
   await ipc(page, 'edit_block', { blockId, toText })

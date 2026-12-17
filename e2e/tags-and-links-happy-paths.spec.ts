@@ -15,8 +15,8 @@ import { expect, ipc, openPage, seedSearchBlocks, test, waitForBoot } from './he
  */
 
 /** `SEED_IDS` in `src/lib/tauri-mock/seed.ts`. */
-const GETTING_STARTED = '00000000000000000000PAGE01'
-const GS1 = '0000000000000000000B10CK01'
+const GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
+const GS1 = SEED_IDS.BLOCK_GS_1
 
 async function createTag(page: Page, name: string): Promise<string> {
   const { id } = await ipc<{ id: string }>(page, 'create_block', {

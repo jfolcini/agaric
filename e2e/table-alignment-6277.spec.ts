@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
@@ -16,7 +17,7 @@ import {
  */
 
 const PAGE = 'Getting Started'
-const GS1 = '0000000000000000000B10CK01'
+const GS1 = SEED_IDS.BLOCK_GS_1
 const DELIMITER = '| :--- | ---: | :---: | --- |'
 const TABLE = `| Item | Qty | Note | Code |\n${DELIMITER}\n| tae | 2 | hot | x |`
 

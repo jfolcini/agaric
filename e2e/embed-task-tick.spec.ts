@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test'
-
-import { expect, navigateToView, openPage, test, waitForBoot } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { expect, ipc, navigateToView, openPage, test, waitForBoot } from './helpers'
 
 /**
  * An embedded task is ticked where it is embedded (#6747): its row draws the
@@ -13,20 +12,8 @@ import { expect, navigateToView, openPage, test, waitForBoot } from './helpers'
  * Quick Notes holds QN_2, the host row.
  */
 
-const BLOCK_GS_3 = '0000000000000000000B10CK03'
-const BLOCK_QN_2 = '0000000000000000000B10CK09'
-
-function ipc<T>(page: Page, cmd: string, args: Record<string, unknown>): Promise<T> {
-  return page.evaluate(
-    ({ c, a }) =>
-      (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__.invoke(c, a),
-    { c: cmd, a: args },
-  ) as Promise<T>
-}
+const BLOCK_GS_3 = SEED_IDS.BLOCK_GS_3
+const BLOCK_QN_2 = SEED_IDS.BLOCK_QN_2
 
 test.describe('embedded task rows @editor', () => {
   test.beforeEach(async ({ page }) => {

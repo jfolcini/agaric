@@ -1,5 +1,6 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   attachFile,
   expect,
@@ -52,7 +53,7 @@ test.describe('Block lists on a phone (#5928) @editor @journal @mobile', () => {
     // "Update dependencies" gets an attachment, its only chip.
     await attachFile(
       page,
-      '0000000000000000000B10CK15',
+      SEED_IDS.BLOCK_PROJ_3,
       'notes.pdf',
       'application/pdf',
       new Uint8Array(100),

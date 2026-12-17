@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   expect,
@@ -20,7 +21,7 @@ import {
  * Started" carries a `work` chip.
  */
 
-const GS_4 = '0000000000000000000B10CK04'
+const GS_4 = SEED_IDS.BLOCK_GS_4
 const TEAL = '#1e8a7a'
 
 /** The colour `tagColorStyle` paints a chip or badge in. */
