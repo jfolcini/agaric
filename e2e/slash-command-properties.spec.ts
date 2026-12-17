@@ -220,7 +220,7 @@ async function ruleKeys(page: Page, blockId: string): Promise<string[]> {
     .toSorted()
 }
 
-/** A TODO on Getting Started repeating under `rule`, each key's `set_property` value. */
+/** A dated TODO on Getting Started repeating under `rule`, each key's `set_property` value. */
 async function seedRepeatingTask(page: Page, content: string, rule: Record<string, object>) {
   const { id } = await ipc<{ id: string }>(page, 'create_block', {
     blockType: 'content',
@@ -231,6 +231,8 @@ async function seedRepeatingTask(page: Page, content: string, rule: Record<strin
     blockId: null,
   })
   await ipc(page, 'set_todo_state', { blockId: id, state: 'TODO' })
+  // A repeat with no due or scheduled date makes no next occurrence.
+  await ipc(page, 'set_due_date', { blockId: id, date: '2026-10-20' })
   for (const [key, value] of Object.entries(rule)) {
     await ipc(page, 'set_property', { blockId: id, key, value })
   }

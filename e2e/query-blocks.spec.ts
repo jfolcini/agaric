@@ -95,6 +95,33 @@ test.describe('Query block creation @editor @search', () => {
     await expect(firstBlock.locator('[data-testid="query-result"]')).toBeVisible({ timeout: 5000 })
   })
 
+  test('the builder picks a backlink target by page title', async ({ page }) => {
+    await focusBlock(page)
+    await typeSlashCommand(page, 'query')
+    await page.keyboard.press('Enter')
+
+    await page.getByRole('radio', { name: 'Backlinks' }).click()
+    const target = page.getByRole('group', { name: 'Target page' })
+    await target.getByRole('textbox', { name: 'Search pages' }).fill('Getting')
+    await target.getByRole('button', { name: 'Getting Started' }).click()
+    await expect(page.getByTestId('readable-preview')).toHaveText(
+      'Blocks that link to Getting Started',
+    )
+    await page.getByRole('button', { name: 'Insert query' }).click()
+
+    // The block stores the page's id: the one block linking to Getting Started
+    // sits on Quick Notes, and it is still listed after leaving the page.
+    await reopenPage(page, 'Getting Started')
+    const queryResult = page
+      .locator('[data-testid="sortable-block"]')
+      .first()
+      .locator('[data-testid="query-result"]')
+    await expect(queryResult).toContainText('1 result', { timeout: 5000 })
+    await expect(queryResult.locator('[data-testid="query-result-item"]')).toContainText(
+      'These notes complement the',
+    )
+  })
+
   test('/query block renders QueryResult after save', async ({ page }) => {
     await focusBlock(page)
 

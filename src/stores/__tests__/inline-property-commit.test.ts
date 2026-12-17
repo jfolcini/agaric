@@ -157,6 +157,16 @@ describe('commitInlineProperties (#5160 Phase 4b)', () => {
     expect(stored().properties.find((p) => p.key === 'repeat')?.value_text).toBe('+1w')
   })
 
+  it('a typed DONE on an undated repeating task says the repeat needs a date', async () => {
+    const edit = await commit('task\nrepeat:: +1w\ntodo_state:: DONE')
+
+    expect(edit).toHaveBeenCalledExactlyOnceWith(BLOCK, 'task')
+    expect(stored().row.todo_state).toBe('DONE')
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
+      'No next occurrence: the repeat needs a due or scheduled date.',
+    )
+  })
+
   it('a value that cannot be stored stays as text, and one toast names it (D11)', async () => {
     dispatch('create_property_def', {
       spaceId: SEED_IDS.SPACE_PERSONAL,

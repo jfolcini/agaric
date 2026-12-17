@@ -100,7 +100,7 @@ function hasPropertySummary(
   /**
    * #4553 review — the same page/block-id resolver `pageFilterSummary` already
    * threads to the relational chips. A `Ref`-valued property operand is a ULID,
-   * so without this the user picks "Roadmap" in `PropertyRefValueInput` and the
+   * so without this the user picks "Roadmap" in `PageRefInput` and the
    * chip reads `owner = 01ARZ…`.
    */
   refResolver?: (id: string) => string,

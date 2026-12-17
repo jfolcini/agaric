@@ -191,9 +191,10 @@ pub use properties::{
     list_property_values_inner, seed_default_property_defs_in_tx, set_due_date, set_due_date_inner,
     set_priority, set_priority_inner, set_property, set_property_batch, set_property_batch_inner,
     set_property_def_description, set_property_def_description_inner, set_property_inner,
-    set_property_list_inner, set_scheduled_date, set_scheduled_date_inner, set_todo_state,
-    set_todo_state_batch, set_todo_state_batch_inner, set_todo_state_inner,
-    update_property_def_options, update_property_def_options_inner,
+    set_property_list_inner, set_property_reporting_inner, set_scheduled_date,
+    set_scheduled_date_inner, set_todo_state, set_todo_state_batch, set_todo_state_batch_inner,
+    set_todo_state_inner, set_todo_state_reporting_inner, update_property_def_options,
+    update_property_def_options_inner,
 };
 pub use property_keys::{
     PropertyMergeCounts, merge_property_key, merge_property_key_inner, preview_property_merge,
@@ -649,6 +650,26 @@ pub struct CreatedBlocks {
 pub struct MovedBlocks {
     /// One row per moved root, in input order.
     pub moves: Vec<MoveResponse>,
+}
+
+/// Reply of [`set_todo_state`]: the block, and whether completing it made no
+/// next occurrence because its `repeat` has no due or scheduled date to shift.
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct TodoStateSet {
+    #[serde(flatten)]
+    pub block: BlockRow,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub repeat_needs_date: bool,
+}
+
+/// A write that completed no repeat.
+impl From<BlockRow> for TodoStateSet {
+    fn from(block: BlockRow) -> Self {
+        Self {
+            block,
+            repeat_needs_date: false,
+        }
+    }
 }
 
 /// Reply of [`set_todo_state_batch`]; same envelope as [`CreatedBlocks`], for

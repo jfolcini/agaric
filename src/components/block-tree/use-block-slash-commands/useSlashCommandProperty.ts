@@ -32,7 +32,7 @@ import { blobToBase64, guessMimeType, isAttachmentAllowed } from '@/lib/file-uti
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { formatRepeatLabel, reloadIfRepeating } from '@/lib/repeat-utils'
+import { formatRepeatLabel, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
 
 /**
  * A task is a list kind (#5691 D3): a block the command makes a task loses its
@@ -45,7 +45,7 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
     await flushActiveDraft()
     const wasTask =
       (ctx.pageStore.getState().blocksById.get(ctx.blockId)?.todo_state ?? null) !== null
-    let refs = unwrap(await commands.setTodoState(ctx.blockId, state)).op_refs
+    let refs = (await setTodoState(ctx.blockId, state)).op_refs
     ctx.pageStore.setState((s) => ({
       blocks: s.blocks.map((b) => (b.id === ctx.blockId ? { ...b, todo_state: state } : b)),
     }))

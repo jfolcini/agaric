@@ -23,7 +23,7 @@ import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PRIORITY_CYCLE } from '@/lib/priority-levels'
-import { reloadIfRepeating } from '@/lib/repeat-utils'
+import { reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
 import { nextTaskState, TASK_STATE_LABEL_KEYS, type TodoState } from '@/lib/task-states'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
@@ -176,7 +176,7 @@ export function useBlockProperties(
         const nextState = next(current)
         return {
           patch: { todo_state: nextState },
-          send: async () => unwrap(await commands.setTodoState(blockId, nextState)).op_refs,
+          send: async () => (await setTodoState(blockId, nextState)).op_refs,
           failed: () => {
             notify.error(i18n.t('blockTree.setTaskStateFailed'))
           },

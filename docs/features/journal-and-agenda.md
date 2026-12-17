@@ -140,6 +140,7 @@ Press Enter to apply, Escape to cancel.
 
 Repeating tasks are configured via properties (see [properties.md](properties.md) → Repeat properties).
 Marking a repeating task DONE auto-rolls it to the next occurrence according to the rule; the previous occurrence stays as a completed entry in the Done Panel and the History view.
+A repeating task with neither a due nor a scheduled date makes no next occurrence, and a toast says so.
 
 ## Inline tasks in the editor
 
