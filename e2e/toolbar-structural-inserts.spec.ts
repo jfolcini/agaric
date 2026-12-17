@@ -54,8 +54,10 @@ test.describe('Structural transforms via Turn into (#253, #1960) @editor', () =>
 
     // #4552 slice 2 — the entry writes the `listStyle` block property; the
     // content edit it still performs strips markers rather than adding one,
-    // so the block's text stays bare (no `1. ` prefix, no in-block <ol>).
-    await expect(editor).toHaveText('first item')
+    // so the block's text stays bare (no `1. ` prefix, no in-block <ol>). The
+    // editor draws the marker as a decoration at once, beside the bare text.
+    await expect(editor.locator('.list-marker')).toHaveText('1.')
+    await expect(editor).toHaveText('1.first item')
     await expect(editor.locator('ol, ul, li')).toHaveCount(0)
 
     await saveBlock(page, 'Escape')
@@ -84,7 +86,8 @@ test.describe('Structural transforms via Turn into (#253, #1960) @editor', () =>
 
     // #4552 slice 2 — as above: the property carries list-ness, the text
     // keeps no `- ` prefix and the block grows no in-block <ul>.
-    await expect(editor).toHaveText('a bullet')
+    await expect(editor.locator('.list-marker')).toHaveText('•')
+    await expect(editor).toHaveText('•a bullet')
     await expect(editor.locator('ol, ul, li')).toHaveCount(0)
 
     await saveBlock(page, 'Escape')
