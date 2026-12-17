@@ -488,7 +488,7 @@ pub(crate) async fn inherited_cohort_before_move(
 ///
 /// ## The interpreter this does NOT reach
 ///
-/// `db/recovery.rs`'s `move_block` arm hand-rolls the same un-sweep (the third
+/// `db/recovery/op_log_replay.rs`'s `move_block` arm hand-rolls the same un-sweep (the third
 /// interpreter of the op, #2894) and #4390 deliberately does not extend the
 /// mirror to it. That arm runs BEFORE `sqlx::migrate!`, at whatever era
 /// `max_applied_migration` names, on a raw executor — there is no `LoroState`

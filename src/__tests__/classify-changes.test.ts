@@ -984,7 +984,7 @@ describe('classify-changes.sh', () => {
     'src-tauri/src/main.rs',
     'src-tauri/src/app_paths.rs',
     'src-tauri/src/main_thread.rs',
-    'src-tauri/src/db/recovery.rs',
+    'src-tauri/src/db/recovery/engine.rs',
     'src-tauri/src/db/snapshot_restore.rs',
     'src-tauri/src/db/daily_snapshot.rs',
     'src-tauri/src/commands/recovery.rs',

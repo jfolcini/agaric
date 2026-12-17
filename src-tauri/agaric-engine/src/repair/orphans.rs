@@ -1,6 +1,6 @@
 //! Repair 1 (#4728) — re-home orphaned content under an `Unreachable` page.
 //!
-//! The recovery orphan cleanup (`db/recovery.rs`) NULLs the `parent_id` of a
+//! The recovery orphan cleanup (`db/recovery/op_log_replay.rs`) NULLs the `parent_id` of a
 //! block whose parent row is missing, which promotes a damaged block to a
 //! live top-level row: no page, no parent, in the FTS index, on no view. A
 //! measured vault carried 225 of them, two of them unfinished todos.
