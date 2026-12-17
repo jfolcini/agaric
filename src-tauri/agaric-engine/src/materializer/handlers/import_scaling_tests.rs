@@ -22,8 +22,8 @@
 //! guards.
 //! For why that read is sound under `cargo nextest run` and NOT under
 //! concurrent plain `cargo test` — see `crate::loro::shared`'s module
-//! docs (the
-//! canonical statement, #3983); this file does not restate the mechanism.
+//! docs (the canonical statement, #3983); this file does not restate the
+//! mechanism.
 //! (The engine state is not a concern — #2249 deleted the process-global
 //! `OnceLock` registry; `LoroState` is an ordinary per-instance value now.)
 
