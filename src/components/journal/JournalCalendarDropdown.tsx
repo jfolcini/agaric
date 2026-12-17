@@ -1,11 +1,11 @@
 import { startOfWeek } from 'date-fns'
 import type React from 'react'
-import { type ButtonHTMLAttributes, useEffect, useMemo, useRef, useState } from 'react'
+import { type ButtonHTMLAttributes, useEffect, useMemo, useState } from 'react'
 import type { CalendarDay, Modifiers } from 'react-day-picker'
 import { useTranslation } from 'react-i18next'
 
 import { Calendar, type CalendarPicker } from '@/components/ui/calendar'
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { PopoverContent } from '@/components/ui/popover'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useCalendarPageDates } from '@/hooks/useCalendarPageDates'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -104,23 +104,19 @@ export interface JournalCalendarDropdownProps {
   currentDate: Date
   onSelectDate: (day: Date) => void
   onSelectWeek: (dates: Date[]) => void
-  onClose: () => void
 }
 
+/** The journal's date picker: the content of the `Popover` its opener (`JournalControls`) owns. */
 export function JournalCalendarDropdown({
   currentDate,
   onSelectDate,
   onSelectWeek,
-  onClose,
 }: JournalCalendarDropdownProps): React.ReactElement {
   const { t } = useTranslation()
   const { weekStartsOn } = useWeekStart()
   const phoneLayout = usePhoneLayout()
   const { invalidationKey } = useBlockPropertyEvents()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  const calRef = useRef<HTMLDivElement>(null)
-  const [flipAbove, setFlipAbove] = useState(false)
-  const [shiftLeft, setShiftLeft] = useState(0)
   const [agendaBySource, setAgendaBySource] = useState<Record<string, Record<string, number>>>({})
   const [agendaLoading, setAgendaLoading] = useState(true)
   // #3340 — the picker's month is CONTROLLED. It used to be uncontrolled
@@ -183,52 +179,13 @@ export function JournalCalendarDropdown({
     [agendaBySource],
   )
 
-  // Restore focus to the element that opened the dropdown (the trigger button)
-  // when it unmounts via ANY dismiss path — Escape, backdrop click, or
-  // date/week select (all unmount this component). Without this, focus
-  // falls to <body> and keyboard/SR users are stranded after each date jump
-  // (WCAG 2.4.3 Focus Order). Mirrors TemplatePicker; no focus trap is added,
-  // preserving the intentional non-modal design (CR-A11Y, #151, #1101).
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    return () => {
-      previouslyFocused?.focus?.()
-    }
-  }, [])
-
-  // Escape key closes the calendar; the bottom sheet closes itself on Escape.
-  useEffect(() => {
-    if (phoneLayout) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose, phoneLayout])
-
-  // Check if calendar overflows viewport and flip above / shift horizontally
-  useEffect(() => {
-    const el = calRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-
-    // Use visualViewport for accurate height (handles virtual keyboard)
-    const vh = window.visualViewport?.height ?? window.innerHeight
-
-    if (rect.bottom > vh - 8) {
-      setFlipAbove(true)
-    }
-    // Prevent horizontal overflow on narrow viewports
-    if (rect.left < 8) {
-      setShiftLeft(8 - rect.left)
-    }
-  }, [])
-
-  const content = (
-    <>
+  return (
+    <PopoverContent
+      align="end"
+      className="w-auto p-2"
+      aria-busy={loading}
+      aria-label={t('journal.datePickerLabel')}
+    >
       <Calendar
         mode="single"
         selected={currentDate}
@@ -281,53 +238,6 @@ export function JournalCalendarDropdown({
           {t('journal.legendProperty')}
         </li>
       </ul>
-    </>
-  )
-
-  // A phone is narrower than the anchored panel (#5925): it opens as a bottom
-  // sheet instead, edge to edge so the 44 px day cells still fit.
-  if (phoneLayout) {
-    return (
-      <Sheet open onOpenChange={(open) => !open && onClose()}>
-        <SheetContent
-          side="bottom"
-          className="px-2"
-          aria-busy={loading}
-          aria-describedby={undefined}
-        >
-          <SheetHeader className="px-2">
-            <SheetTitle>{t('journal.datePickerLabel')}</SheetTitle>
-          </SheetHeader>
-          {content}
-        </SheetContent>
-      </Sheet>
-    )
-  }
-
-  return (
-    <>
-      <div role="presentation" className="fixed inset-0 z-40" onClick={onClose} />
-      <div
-        ref={calRef}
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- anchored non-modal dropdown; a native <dialog> brings the top-layer/modal show() semantics this intentionally avoids (see comment below)
-        role="dialog"
-        // Intentionally NOT aria-modal: this is a lightweight anchored dropdown.
-        // It does not trap focus or auto-focus on open, so claiming modality
-        // would mislead assistive tech (CR-A11Y, #151). The backdrop is only a
-        // click-to-dismiss helper, not a true modal barrier.
-        aria-busy={loading}
-        aria-label={t('journal.datePickerLabel')}
-        className={cn(
-          'absolute right-0 z-50 rounded-md border bg-popover p-2 shadow-(--shadow-floating) animate-in fade-in-0 zoom-in-95',
-          flipAbove
-            ? 'bottom-full mb-1 origin-bottom-right slide-in-from-bottom-2'
-            : 'top-full mt-1 origin-top-right slide-in-from-top-2',
-        )}
-        // `translate`, not `transform`: the entry keyframes own `transform`.
-        style={shiftLeft > 0 ? { translate: `${shiftLeft}px 0` } : undefined}
-      >
-        {content}
-      </div>
-    </>
+    </PopoverContent>
   )
 }
