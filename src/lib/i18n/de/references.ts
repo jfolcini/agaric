@@ -575,7 +575,7 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.boolean':
     'Boolesche Operatoren (großgeschrieben) — werden an FTS5 übergeben.',
   'search.help.filter.datePredicates':
-    '<strong>Datumsprädikate</strong>: Die Zeitraum-Schlüsselwörter sind <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Wochen beginnen am Montag.',
+    '<strong>Datumsprädikate</strong>: Die Zeitraum-Schlüsselwörter sind <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Wochen beginnen an dem Tag, der in der Einstellung zum Wochenstart festgelegt ist.',
   'search.help.filter.propertyFilters':
     '<strong>Eigenschaftsfilter</strong>: <mono>prop:KEY=VALUE</mono> findet einen gespeicherten Eigenschaftswert; ein leerer Wert (<mono>prop:KEY=</mono>) prüft nur, ob der Schlüssel vorhanden ist. Bei Eigenschaftsschlüsseln wird <strong>Groß- und Kleinschreibung unterschieden</strong>.',
   'search.help.filter.globs':

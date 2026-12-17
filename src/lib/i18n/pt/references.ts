@@ -569,7 +569,7 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.phrase': 'Frase entre aspas — passada literalmente ao FTS5.',
   'search.help.filter.cell.boolean': 'Operadores booleanos (em maiúsculas) — passados ao FTS5.',
   'search.help.filter.datePredicates':
-    '<strong>Predicados de data</strong>: as palavras-chave de intervalo são <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. As semanas começam na segunda-feira.',
+    '<strong>Predicados de data</strong>: as palavras-chave de intervalo são <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. As semanas começam no dia definido nas configurações de início da semana.',
   'search.help.filter.propertyFilters':
     '<strong>Filtros de propriedade</strong>: <mono>prop:KEY=VALUE</mono> corresponde a um valor de propriedade armazenado; um valor vazio (<mono>prop:KEY=</mono>) verifica apenas a presença da chave. As chaves de propriedade <strong>diferenciam maiúsculas de minúsculas</strong>.',
   'search.help.filter.globs':

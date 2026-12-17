@@ -578,7 +578,7 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.phrase': 'Expression entre guillemets — transmise telle quelle à FTS5.',
   'search.help.filter.cell.boolean': 'Opérateurs booléens (en majuscules) — transmis à FTS5.',
   'search.help.filter.datePredicates':
-    '<strong>Prédicats de date</strong>\u00A0: les mots-clés de plage sont <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Les semaines commencent le lundi.',
+    '<strong>Prédicats de date</strong>\u00A0: les mots-clés de plage sont <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Les semaines commencent le jour défini dans Réglages › Premier jour de la semaine.',
   'search.help.filter.propertyFilters':
     '<strong>Filtres de propriété</strong>\u00A0: <mono>prop:KEY=VALUE</mono> correspond à une valeur de propriété enregistrée\u00A0; une valeur vide (<mono>prop:KEY=</mono>) correspond à la seule présence de la clé. Les clés de propriété sont <strong>sensibles à la casse</strong>.',
   'search.help.filter.globs':

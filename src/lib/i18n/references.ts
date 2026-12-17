@@ -1147,7 +1147,7 @@ export const references: Record<string, string> = {
   // Translators: Filter syntax notes. Keep <mono>/<strong> tags; words inside <mono> are syntax. In
   // globs, {{brace}} = "{a,b}".
   'search.help.filter.datePredicates':
-    '<strong>Date predicates</strong>: bucket keywords are <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Weeks start on Monday.',
+    '<strong>Date predicates</strong>: bucket keywords are <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Weeks start on the day set in Settings › Week starts on.',
   'search.help.filter.propertyFilters':
     '<strong>Property filters</strong>: <mono>prop:KEY=VALUE</mono> matches a stored property value; an empty value (<mono>prop:KEY=</mono>) matches key-presence only. Property keys are <strong>case-sensitive</strong>.',
   'search.help.filter.globs':
