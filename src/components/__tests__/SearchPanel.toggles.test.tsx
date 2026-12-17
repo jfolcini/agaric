@@ -229,7 +229,7 @@ describe('SearchPanel toggles', () => {
     expect(screen.getByTestId('search-toggle-whole-word')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  // #3881 — the default `useLocalStoragePreference` parse is a bare `as
+  // The default `useLocalStoragePreference` parse is a bare `as
   // SearchToggleState` cast; a persisted value with a wrong-typed field
   // (e.g. from a hand-edited devtools value, or a future schema change)
   // would otherwise flow straight through as if it were valid. `SearchPanel`
@@ -400,7 +400,7 @@ describe('SearchPanel match-offset rendering', () => {
 describe('SearchPanel invalid-regex announcement', () => {
   it('does not double-announce: the status live region stays silent on an invalid regex', async () => {
     // The backend rejects an unparseable pattern with a structured
-    // `InvalidRegex`-coded validation error (#2251); SearchPanel surfaces
+    // `InvalidRegex`-coded validation error; SearchPanel surfaces
     // the specific message inline in the header. The generic "Search
     // failed" status branch must NOT also fire (that would double-announce
     // to screen readers).

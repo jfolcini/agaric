@@ -12,7 +12,7 @@
  * version of this fix mounted the link button + `LinkEditPopover` HERE, but
  * that regressed `FormattingToolbar.test.tsx`'s pre-existing, deliberate
  * contract ("External Link still lives ONLY in the selection bubble — not in
- * the Format popover or the toolbar", #1958). The gap is closed in
+ * the Format popover or the toolbar"). The gap is closed in
  * `SelectionBubbleMenu`'s `shouldShow` instead (see
  * `SelectionBubbleMenu.test.tsx`'s "#3276 f3" describe block) — FormatMenu
  * stays mark-toggles-only.
@@ -121,7 +121,7 @@ describe('FormatMenu', () => {
     }
   })
 
-  // #6895 — IconButtons, so a touch press-and-hold shows the name; the
+  // IconButtons, so a touch press-and-hold shows the name; the
   // shortcut follows it, from the keyboard catalog (Bold's too).
   it.each([
     ['toolbar.bold', 'Ctrl+B'],
@@ -137,7 +137,7 @@ describe('FormatMenu', () => {
     expect(tip.querySelector('kbd')).toHaveTextContent(keys)
   })
 
-  // #3276 f3 — the touch-reachable link affordance lives in
+  // The touch-reachable link affordance lives in
   // SelectionBubbleMenu instead; FormatMenu must never expose it, matching
   // FormattingToolbar.test.tsx's contract.
   it('has no a11y violations', async () => {
@@ -163,7 +163,7 @@ describe('FormatMenu', () => {
     )
   })
 
-  // #2995 — strike is excluded from the mark set inside inline `code` /
+  // Strike is excluded from the mark set inside inline `code` /
   // `codeBlock`; the toggle greys out there instead of acting as a no-op.
   it('disables only strikethrough when canStrike is false', () => {
     mockEditorState.canStrike = false

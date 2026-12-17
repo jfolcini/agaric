@@ -258,7 +258,7 @@ describe('useBlockNavigation', () => {
       expect(a.onClick).not.toBe(b.onClick)
     })
 
-    // #4442 review — the cached closures capture the whole `block` while the
+    // The cached closures capture the whole `block` while the
     // cache used to be keyed on `block.id` alone, so a row whose `page_id`
     // had changed kept navigating to the OLD page. The window is real: in
     // AgendaResults the `pageTitles` map (whose identity is what otherwise

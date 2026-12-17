@@ -1,5 +1,5 @@
 /**
- * #2003 — mock `set_property_batch` handler behavior.
+ * Mock `set_property_batch` handler behavior.
  *
  * Mirrors the backend `set_property_batch`: an ALLOWLISTED reserved property
  * (`todo_state` / `priority` / `due_date` / `scheduled_date`) set/cleared on

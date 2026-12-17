@@ -49,7 +49,7 @@ beforeEach(async () => {
   await Promise.resolve()
 })
 
-// Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+// Opening a page stamps it for the Pages view's "Last opened" sort.
 beforeEach(() => {
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
 })
@@ -75,7 +75,7 @@ describe('HistoryNavButtons', () => {
     )
   })
 
-  // #6895: the binding is IconButton's `shortcut`, after the name in the tooltip.
+  // The binding is IconButton's `shortcut`, after the name in the tooltip.
   it.each([
     ['Back', 'Ctrl+Alt+←'],
     ['Forward', 'Ctrl+Alt+→'],

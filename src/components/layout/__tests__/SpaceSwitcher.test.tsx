@@ -147,7 +147,7 @@ describe('SpaceSwitcher', () => {
     expect(useSpaceStore.getState().currentSpaceId).toBe(WORK.id)
   })
 
-  // "Manage spaces…" lands on Settings › Spaces (#5362) instead of
+  // "Manage spaces…" lands on Settings › Spaces instead of
   // switching space.
   it('opens Settings on the Spaces tab when Manage spaces is selected', async () => {
     const user = userEvent.setup()
@@ -254,7 +254,7 @@ describe('SpaceSwitcher', () => {
     expect(chips[1]?.textContent).toBe('Alt+2')
   })
 
-  // #7040 — one renderer: macOS draws the modifier as its glyph.
+  // One renderer: macOS draws the modifier as its glyph.
   it('draws the hint chip with the Option glyph on macOS', () => {
     const originalPlatform = navigator.platform
     Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })

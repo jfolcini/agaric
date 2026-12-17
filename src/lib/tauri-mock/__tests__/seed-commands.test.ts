@@ -1,5 +1,5 @@
 /**
- * #6529 — `seedCommands`: sent to a vault holding only its space, the commands
+ * `seedCommands`: sent to a vault holding only its space, the commands
  * leave what `seedBlocks` leaves. The vault here is the mock's own, emptied.
  */
 

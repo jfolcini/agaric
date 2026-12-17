@@ -1,5 +1,5 @@
 /**
- * #774 — last-interacted BlockTree registry unit tests.
+ * Last-interacted BlockTree registry unit tests.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'

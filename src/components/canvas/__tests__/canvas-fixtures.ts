@@ -1,4 +1,4 @@
-/** Canvas pages in the mock backend, for the canvas suites (#7214). */
+/** Canvas pages in the mock backend, for the canvas suites. */
 
 import { invoke } from '@tauri-apps/api/core'
 import { vi } from 'vitest'

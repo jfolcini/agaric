@@ -4,7 +4,7 @@
  * Validates:
  *  - Each size variant renders correctly
  *  - On a coarse pointer every text size paints one height with a 44 px hit
- *    area, and every icon size a 44 px box (#759, #7040)
+ *    area, and every icon size a 44 px box
  *  - a11y compliance via axe audit
  */
 
@@ -115,9 +115,9 @@ describe('Button', () => {
     expect(btn.className).not.toContain('coarse:size-9')
   })
 
-  // -- active-press scale (#1012) ---------------------------------------------
+  // -- active-press scale ---------------------------------------------
 
-  // #1012: the press-compress scale lives once in the cva base; icon
+  // The press-compress scale lives once in the cva base; icon
   // variants no longer re-declare it.
   it('applies active:scale-[0.97] from the base on every size', () => {
     for (const size of ['default', 'sm', 'icon', 'icon-sm'] as const) {
@@ -155,7 +155,7 @@ describe('Button', () => {
     expect(xs.className).toContain(`coarse:${iconRule}4`)
   })
 
-  // -- palette icons (#5368) ---------------------------------------------------
+  // -- palette icons ---------------------------------------------------
 
   it('paints ghost and outline icons with text-icon', () => {
     for (const variant of ['ghost', 'outline'] as const) {
@@ -225,7 +225,7 @@ describe('Button', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // -- children (#1030) -------------------------------------------------------
+  // -- children -------------------------------------------------------
 
   it('renders text children', () => {
     render(<Button>Save</Button>)
@@ -268,7 +268,7 @@ describe('Button', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #1680: destructive surface uses the semantic --destructive-foreground
+  // Destructive surface uses the semantic --destructive-foreground
   // token (per-theme) rather than a hardcoded text-white literal.
   it('destructive variant uses the destructive-foreground token, not text-white', () => {
     render(<Button variant="destructive">Delete</Button>)

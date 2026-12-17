@@ -1,5 +1,5 @@
 /**
- * WCAG AA contrast regression guard for theme OKLCH tokens (#744).
+ * WCAG AA contrast regression guard for theme OKLCH tokens.
  *
  * Several theme color tokens in `src/index.css` are used as body text on a
  * paired background (e.g. a Button label `--primary-foreground` on `--primary`,
@@ -146,7 +146,7 @@ describe('theme OKLCH contrast (WCAG AA)', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Live-CSS guard (#1684).
+// Live-CSS guard.
 //
 // The PAIRS table above mirrors token values by hand, so a tweak in
 // `src/index.css` can silently drift below AA while this suite stays green.
@@ -264,7 +264,7 @@ const DOCUMENTED_GUARANTEES: ReadonlyArray<{
     documented: 12.06,
   },
   {
-    // index.css .theme-solarized-dark: 0.69 "clears 4.5:1 on every surface it sits on" (#6160)
+    // index.css .theme-solarized-dark: 0.69 "clears 4.5:1 on every surface it sits on"
     name: 'Solarized Dark — --muted-foreground on --popover ≈5.4:1',
     selector: '.theme-solarized-dark',
     fg: 'muted-foreground',
@@ -273,7 +273,7 @@ const DOCUMENTED_GUARANTEES: ReadonlyArray<{
     documented: 5.39,
   },
   {
-    // index.css .theme-one-dark-pro: 0.73 "clears 4.5:1 on every surface it sits on" (#6160)
+    // index.css .theme-one-dark-pro: 0.73 "clears 4.5:1 on every surface it sits on"
     name: 'One Dark Pro — --muted-foreground on --popover ≈5.1:1',
     selector: '.theme-one-dark-pro',
     fg: 'muted-foreground',
@@ -294,7 +294,7 @@ const DOCUMENTED_GUARANTEES: ReadonlyArray<{
 
 describe('documented CSS contrast guarantees hold in src/index.css (#1684)', () => {
   it('the parser locates a known token and theme block', () => {
-    // --background in :root is warm stone (#5332); a smoke test that the
+    // --background in :root is warm stone; a smoke test that the
     // brace-matching slice + token regex agree with the live stylesheet.
     expect(readOklch(themeBlock(':root'), 'background')).toEqual([0.99, 0.004, 70])
   })
@@ -314,7 +314,7 @@ describe('documented CSS contrast guarantees hold in src/index.css (#1684)', () 
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Focus ring, chips, hover surfaces and graph nodes in every theme (#5332, #5429).
+// Focus ring, chips, hover surfaces and graph nodes in every theme.
 //
 // Each token resolves through the cascade the page sees: a `prefers-contrast:
 // more` override first (a `*` rule sets the token on every element below the
@@ -373,7 +373,7 @@ function resolveDeclaration(theme: Theme, highContrast: boolean, token: string):
 
 const THEME_PAIRS = [
   { pair: 'focus ring on the page', fg: 'ring', bg: 'background', min: NON_TEXT },
-  // --brand is inherited from :root / .dark by every theme (#5332).
+  // --brand is inherited from :root / .dark by every theme.
   { pair: 'brand mark label (FAB)', fg: 'brand-foreground', bg: 'brand', min: AA_NORMAL },
   // Every theme: Button and Badge paint the fill opaque in dark themes too.
   {
@@ -385,7 +385,7 @@ const THEME_PAIRS = [
   { pair: 'P1 chip', fg: 'priority-urgent-foreground', bg: 'priority-urgent', min: AA_NORMAL },
   { pair: 'P2 chip', fg: 'priority-high-foreground', bg: 'priority-high', min: AA_NORMAL },
   { pair: 'P3 chip', fg: 'priority-normal-foreground', bg: 'priority-normal', min: AA_NORMAL },
-  // Also every scheduled date: colour is for urgency (#7040).
+  // Also every scheduled date: colour is for urgency.
   { pair: 'future due chip', fg: 'secondary-foreground', bg: 'secondary', min: AA_NORMAL },
   { pair: 'today due chip', fg: 'date-due-foreground', bg: 'date-due', min: AA_NORMAL },
   {
@@ -395,7 +395,7 @@ const THEME_PAIRS = [
     min: AA_NORMAL,
   },
   { pair: 'overdue due chip', fg: 'alert-error-foreground', bg: 'alert-error', min: AA_NORMAL },
-  // The Due panel's Overdue heading is text on the page, not a card (#7040).
+  // The Due panel's Overdue heading is text on the page, not a card.
   {
     pair: 'overdue heading',
     fg: 'alert-error-foreground',
@@ -403,17 +403,17 @@ const THEME_PAIRS = [
     min: AA_NORMAL,
   },
   { pair: 'hover / selected surface', fg: 'accent-foreground', bg: 'accent', min: AA_NORMAL },
-  // Graph nodes are the buttons you pick out; the accent marks the current page (#5429).
+  // Graph nodes are the buttons you pick out; the accent marks the current page.
   { pair: 'graph node', fg: 'graph-node', bg: 'background', min: NON_TEXT },
   { pair: 'graph current-page accent', fg: 'graph-accent', bg: 'background', min: NON_TEXT },
-  // Journal pages are a kind of their own (#7040).
+  // Journal pages are a kind of their own.
   { pair: 'graph journal node', fg: 'graph-journal', bg: 'background', min: NON_TEXT },
-  // The selected tab's bar, on the document tab bar and every tab strip (#5924).
+  // The selected tab's bar, on the document tab bar and every tab strip.
   { pair: 'selected tab bar', fg: 'tab-indicator', bg: 'background', min: NON_TEXT },
-  // Query builder and Pair device put a tab strip on a dialog (#5920).
+  // Query builder and Pair device put a tab strip on a dialog.
   { pair: 'selected tab bar in a dialog', fg: 'tab-indicator', bg: 'popover', min: NON_TEXT },
   // The checked ToggleGroup segment: its outline against the track and the
-  // unchecked segments, and against its own fill (#5921).
+  // unchecked segments, and against its own fill.
   {
     pair: 'checked segment outline on the track',
     fg: 'foreground',
@@ -421,7 +421,7 @@ const THEME_PAIRS = [
     min: NON_TEXT,
   },
   { pair: 'checked segment outline on its fill', fg: 'foreground', bg: 'secondary', min: NON_TEXT },
-  // Unchecked labels are muted, so the track stays --background (#5921).
+  // Unchecked labels are muted, so the track stays --background.
   {
     pair: 'unchecked segment label on the track',
     fg: 'muted-foreground',
@@ -435,13 +435,13 @@ const THEME_PAIRS = [
     min: AA_NORMAL,
   },
   // Muted text on the surfaces it sits on, and the tokens `.hljs-*` paint a code
-  // block's comments, keywords, built-ins, names and sections with on `bg-muted` (#6160).
+  // block's comments, keywords, built-ins, names and sections with on `bg-muted`.
   { pair: 'muted text / code comment', fg: 'muted-foreground', bg: 'muted', min: AA_NORMAL },
   { pair: 'muted text on hover', fg: 'muted-foreground', bg: 'accent', min: AA_NORMAL },
   { pair: 'muted text on secondary', fg: 'muted-foreground', bg: 'secondary', min: AA_NORMAL },
-  // `Badge`'s `metadata` tone: a type label or a count in a list's card (#7040).
+  // `Badge`'s `metadata` tone: a type label or a count in a list's card.
   { pair: 'type label on a list card', fg: 'muted-foreground', bg: 'card', min: AA_NORMAL },
-  // A callout's label and icon on its tinted fill (#7040).
+  // A callout's label and icon on its tinted fill.
   { pair: 'callout info label', fg: 'alert-info-foreground', bg: 'alert-info', min: AA_NORMAL },
   {
     pair: 'callout warning label',
@@ -456,9 +456,9 @@ const THEME_PAIRS = [
   { pair: 'code built-in', fg: 'alert-warning-foreground', bg: 'muted', min: AA_NORMAL },
   { pair: 'code name / quote', fg: 'alert-tip-foreground', bg: 'muted', min: AA_NORMAL },
   { pair: 'code section', fg: 'alert-info-foreground', bg: 'muted', min: AA_NORMAL },
-  // The check glyph on a completed task's filled box (#6528).
+  // The check glyph on a completed task's filled box.
   { pair: 'DONE check mark', fg: 'task-done-foreground', bg: 'task-done', min: NON_TEXT },
-  // The sync dot on the phone header's drawer button (#6528, #6870).
+  // The sync dot on the phone header's drawer button.
   { pair: 'sync dot, idle', fg: 'sync-idle', bg: 'background', min: NON_TEXT },
   { pair: 'sync dot, syncing', fg: 'sync-active', bg: 'background', min: NON_TEXT },
 ] as const
@@ -490,7 +490,7 @@ describe('focus ring, chips, hover surfaces and graph nodes clear WCAG in every 
   })
 
   it('index.css paints the ring opaque, which the ring ratios assume', () => {
-    // A `ring-ring/50` composites toward the page: 2.6:1 in light (#5332).
+    // A `ring-ring/50` composites toward the page: 2.6:1 in light.
     expect(CSS_SOURCE).not.toMatch(/ring-ring\/\d/)
   })
 
@@ -505,9 +505,9 @@ describe('focus ring, chips, hover surfaces and graph nodes clear WCAG in every 
 
 // ─────────────────────────────────────────────────────────────────────────
 // Two class spellings the app source never uses. A focus ring at an alpha
-// composites toward the page and fails 3:1 (#5332, #7143): `focus-ring-visible`
+// composites toward the page and fails 3:1: `focus-ring-visible`
 // paints it opaque. `[@media(pointer:coarse)]` matches a mouse the desktop app
-// reports as coarse (#7153): `coarse:` follows the platform's touch signal.
+// reports as coarse: `coarse:` follows the platform's touch signal.
 // ─────────────────────────────────────────────────────────────────────────
 
 const SRC_ROOT = resolve(process.cwd(), 'src')
@@ -542,7 +542,7 @@ describe('the app source spells no banned class', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Priority is its own scale (#7040): solid P1, tinted P2, neutral P3, all in
+// Priority is its own scale: solid P1, tinted P2, neutral P3, all in
 // ink, so no level shares a hue with overdue and destructive (red), due today
 // (amber), in progress and focus (blue) or the search match (yellow).
 // ─────────────────────────────────────────────────────────────────────────
@@ -572,7 +572,7 @@ describe('priority is an ink scale apart from every status hue (#7040)', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Colour roles stay apart in every theme (#7040).
+// Colour roles stay apart in every theme.
 //
 // A role is the tokens that paint it (a chip's fill and text); its signature
 // is the more chromatic of them, where its hue lives. Two roles that the user
@@ -661,7 +661,7 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
     const huedA = chromaA > NO_HUE
     const huedB = chromaB > NO_HUE
     if (!huedA && !huedB && (a === 'focus ring' || b === 'focus ring')) {
-      // An ink ring (the default themes, #7155) is told from a neutral chip by
+      // An ink ring (the default themes) is told from a neutral chip by
       // lightness, as brand is from destructive.
       const [lightA] = signature(theme, highContrast, a)
       const [lightB] = signature(theme, highContrast, b)
@@ -688,7 +688,7 @@ describe('colour roles stay distinguishable in every theme (#7040)', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Crimson, link and muted text in the default themes (#5332).
+// Crimson, link and muted text in the default themes.
 //
 // Only Light and Dark: the alternate themes keep their own --destructive and
 // --muted-foreground. The destructive label is pinned in every theme above.
@@ -726,7 +726,7 @@ describe('crimson, link and muted text clears WCAG AA in the default themes (#53
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Icons (#5368).
+// Icons.
 //
 // The alternate themes tint the icons in ghost / outline buttons and sidebar
 // nav rows from their palette, so each tint must clear 3:1 on every fill those
@@ -762,7 +762,7 @@ describe('icons clear 3:1 on their fills in every theme (#5368)', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Form-field outlines under "more contrast" (#6528).
+// Form-field outlines under "more contrast".
 //
 // The default outline is a deliberate hairline; a user who asks the OS for
 // more contrast must be able to see where an input or select begins.
@@ -783,7 +783,7 @@ describe('form-field outlines clear 3:1 under more contrast in every theme (#652
 
 // ─────────────────────────────────────────────────────────────────────────
 // Every `--x-foreground` on its `--x`, and the cross pairs no naming rule
-// reaches (#6528).
+// reaches.
 //
 // The generator reads the token names out of the theme blocks, so a new
 // `-foreground` token is measured in every theme without a new row. A pair
@@ -833,7 +833,7 @@ describe('every foreground token clears WCAG on its background in every theme (#
     const generated = GENERATED_PAIRS.map(({ fg }) => fg)
     expect(generated).toContain('op-tag-foreground')
     expect(generated).toContain('primary-foreground')
-    // Each highlight colour (#6759) is measured in every theme.
+    // Each highlight colour is measured in every theme.
     for (const color of HIGHLIGHT_COLORS) {
       expect(generated).toContain(`highlight-${color.id}-foreground`)
     }
@@ -851,7 +851,7 @@ describe('every foreground token clears WCAG on its background in every theme (#
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-// Canvas cards in a colour (#7214).
+// Canvas cards in a colour.
 //
 // `CardView` tints a coloured card's surface with its accent, `color-mix(in
 // oklab, accent 20%, --card)` in a light theme and 9% in a dark one, and draws

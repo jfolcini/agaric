@@ -27,7 +27,7 @@ import { toggleCodeBlockSafely } from '@/editor/toggle-code-block-safely'
  * and ordering a single `toggleCodeBlockSafely` call produced.
  *
  * `childCount` models `editor.state.doc.childCount` — the re-anchor guard
- * (finding 46) only applies `focus('end')` on single-node docs.
+ * only applies `focus('end')` on single-node docs.
  */
 function makeMockEditor(childCount = 1) {
   const calls: Array<{ method: string; args: unknown[] }> = []
@@ -134,7 +134,7 @@ describe('toggleCodeBlockSafely', () => {
     expect(calls.filter((c) => c.method === 'run')).toHaveLength(1)
   })
 
-  // Finding 46 — `focus('end')` is doc-absolute, so it is only sound when the
+  // `focus('end')` is doc-absolute, so it is only sound when the
   // doc holds a single top-level node (doc-end ≡ end-of-toggled-node). A
   // roving doc can transiently hold several paragraphs (plain-text paste with
   // blank lines, split on blur): re-anchoring there yanks the caret out of

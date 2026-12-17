@@ -181,7 +181,7 @@ describe('useAppDialogs — CLOSE_ALL_OVERLAYS_EVENT', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 4a. SHOW_SHORTCUTS_EVENT listener (#922)
+// 4a. SHOW_SHORTCUTS_EVENT listener
 // ---------------------------------------------------------------------------
 
 describe('useAppDialogs — SHOW_SHORTCUTS_EVENT (#922)', () => {
@@ -213,7 +213,7 @@ describe('useAppDialogs — SHOW_SHORTCUTS_EVENT (#922)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 4a'. OPEN_NEW_PAGE_DIALOG_EVENT listener (#5637)
+// 4a'. OPEN_NEW_PAGE_DIALOG_EVENT listener
 // ---------------------------------------------------------------------------
 
 describe('useAppDialogs — openNewPageDialog (#5637)', () => {
@@ -236,7 +236,7 @@ describe('useAppDialogs — openNewPageDialog (#5637)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// 4b. Global `showShortcuts` keydown listener (#754)
+// 4b. Global `showShortcuts` keydown listener
 // ---------------------------------------------------------------------------
 
 describe('useAppDialogs — showShortcuts keydown listener (#754)', () => {

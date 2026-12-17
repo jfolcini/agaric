@@ -1,5 +1,5 @@
 /**
- * Cross-test `*Once` leak guard (#4211, following #4040 and #3217).
+ * Cross-test `*Once` leak guard (following #4040 and #3217).
  *
  * ## The hazard
  *

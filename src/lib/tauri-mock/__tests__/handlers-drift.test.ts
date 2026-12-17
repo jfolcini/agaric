@@ -23,7 +23,7 @@ vi.mock('@/lib/logger', () => ({
 /**
  * Commands handled by the mock with NO entry in `bindings.ts`, by design. A
  * raw-byte command returns a `tauri::ipc::Response` (an ArrayBuffer on the
- * wire, #2654), which cannot carry a `specta::Type`, so tauri-specta emits no
+ * wire), which cannot carry a `specta::Type`, so tauri-specta emits no
  * binding for it; the frontend calls it through the hand-written
  * `readAttachment` wrapper's raw `invoke`. Browser preview and e2e need the
  * bytes, so each must stay handled.

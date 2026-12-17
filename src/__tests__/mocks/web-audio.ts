@@ -1,4 +1,4 @@
-// Fakes for the `/voice` recorder's Web Audio + WebCodecs route (#5730):
+// Fakes for the `/voice` recorder's Web Audio + WebCodecs route:
 // happy-dom has no `AudioContext`, `AudioWorkletNode`, `AudioEncoder` or
 // `AudioData`. A test drives them by hand: `FakeAudioWorkletNode.feed` is the
 // microphone, `FakeAudioEncoder.emit` and `fail` are the encoder's callbacks.

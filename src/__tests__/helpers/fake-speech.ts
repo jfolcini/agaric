@@ -1,5 +1,5 @@
 /**
- * A fake `speechSynthesis` for *Read aloud* tests (#5745). The test DOM has none, which is also
+ * A fake `speechSynthesis` for *Read aloud* tests. The test DOM has none, which is also
  * what keeps *Read aloud* hidden, and asking no IPC, in every other suite.
  *
  * `speak` records the utterance and speaks nothing; the test ends it with `endCurrent()` or fails

@@ -330,7 +330,7 @@ describe('mdFilesToUnits', () => {
     expect(unit?.source).toBe('note.md')
 
     const loaded = await unit?.load()
-    // #1446 — the path below the picked folder drives the namespace mapping;
+    // The path below the picked folder drives the namespace mapping;
     // the folder's own name is no part of the title (#6277 decision 8).
     expect(loaded?.path).toBe('note.md')
     expect(loaded?.vaultFiles).toHaveLength(1)
@@ -358,7 +358,7 @@ describe('mdFilesToUnits', () => {
     expect(loaded?.vaultFiles).toBeNull()
   })
 
-  // #5740 — every non-Markdown file of a folder pick used to become a page
+  // Every non-Markdown file of a folder pick used to become a page
   // holding its bytes as text; it is an attachment only.
   it('makes a page of each Markdown file only, any case of `.md`, while an image still ships', async () => {
     const note = folderFile(['- ![[pic.png]]'], 'note.md', 'Vault/note.md')
@@ -373,7 +373,7 @@ describe('mdFilesToUnits', () => {
     expect(loaded?.vaultFiles).toEqual([{ path: 'pic.png', bytes: 'Bw==' }])
   })
 
-  // #5740 — the backend writes a `[[Name]]` naming a note of the pick with
+  // The backend writes a `[[Name]]` naming a note of the pick with
   // that note's title, so each file ships the paths of the notes its links
   // and embeds may name, every note of a shared name included, and none when
   // there are none: a folder's note always ships them, which tells the
@@ -479,7 +479,7 @@ describe('mdFilesToUnits', () => {
     expect(await dialects(mdFilesToUnits(graph, null, false))).toEqual(['LogseqOrg', 'LogseqOrg'])
   })
 
-  // #6754 — a Logseq simple query is a query block, or stays visible and counted.
+  // A Logseq simple query is a query block, or stays visible and counted.
   it('imports a translatable Logseq query as a query block that parses whole, and counts one it keeps', async () => {
     const page = [
       '- {{query (and (task TODO DOING) (or [[work]] [[home]]) (not (priority C)))}}',
@@ -551,7 +551,7 @@ async function loadAll(files: File[]): Promise<Array<{ path: string; content: st
   )
 }
 
-// #6032 — a folder pick dropped every note that was not `.md`, saying nothing.
+// A folder pick dropped every note that was not `.md`, saying nothing.
 // #6277 decision 8 — an unzipped export folder-picked back in.
 describe('restoring an export', () => {
   it('titles a note its space file lists by the recorded title, which its links then name', async () => {
@@ -631,7 +631,7 @@ describe('restoring an export', () => {
   })
 })
 
-// #6554 — a pick of the whole unzipped *Export all spaces* ZIP restores each space.
+// A pick of the whole unzipped *Export all spaces* ZIP restores each space.
 describe('vaultRestoreSpaces', () => {
   const named = (name: string) =>
     JSON.stringify({ name, propertyDefinitions: [], titles: {} } satisfies SpaceFile)
@@ -696,7 +696,7 @@ describe('vaultRestoreSpaces', () => {
     ])
   })
 
-  // #7201 — the desktop app's folder pick reads each file from disk on demand.
+  // The desktop app's folder pick reads each file from disk on demand.
   it('moves a file read from disk below the picked folder with its reader kept', async () => {
     const onDisk = (path: string, text: string): VaultEntry => ({
       name: path.slice(path.lastIndexOf('/') + 1),
@@ -856,7 +856,7 @@ describe('restoring a space file', () => {
     ])
   })
 
-  // #6741 — a key that holds several values comes back holding several; one
+  // A key that holds several values comes back holding several; one
   // written before the flag, without it, holds one.
   it('restores whether each definition holds several values', async () => {
     const stored: PropertyDefinition[] = []
@@ -999,7 +999,7 @@ describe('restoring a space file', () => {
     )
   })
 
-  // #7454 — a tag's colour and offered keys come back on the tag of its name.
+  // A tag's colour and offered keys come back on the tag of its name.
   describe('tags', () => {
     type Props = Map<string, { value_text: string | null; value_list: PropertyList | null }>
 
@@ -1781,7 +1781,7 @@ describe('Logseq graph (#6033)', () => {
     ])
   })
 
-  // #6755 — a page the graph makes a tag is that tag's page.
+  // A page the graph makes a tag is that tag's page.
   it("imports a page the graph makes a tag as the tag's page, and its links name that page", async () => {
     const files = [
       folderFile(['{:file/name-format :triple-lowbar}'], 'config.edn', 'Graph/logseq/config.edn'),
@@ -1858,7 +1858,7 @@ describe('Logseq graph (#6033)', () => {
     expect((await unit?.load())?.path).toBe('page.md')
   })
 
-  // #6755 — an Org page of a graph is titled by its `#+TITLE`, read only as
+  // An Org page of a graph is titled by its `#+TITLE`, read only as
   // it converts, so a tag page is a Markdown page: the Org one keeps its title.
   it('keeps the title of an Org page the graph makes a tag, and its links', async () => {
     const files = [

@@ -819,7 +819,7 @@ describe('parse — tab-indented lists (#4052)', () => {
 
   it('a doubly-tab-indented line stays continuation content, not a sub-list', () => {
     // 8 columns; one content column of dedent leaves ≥ 4, past the tolerance —
-    // and what it leaves is indentation, dropped rather than stored (#4050).
+    // and what it leaves is indentation, dropped rather than stored.
     expect(parse('- p\n\t\t- deep')).toEqual(
       doc(bulletList(listItem(paragraph(text('p')), paragraph(text('- deep'))))),
     )

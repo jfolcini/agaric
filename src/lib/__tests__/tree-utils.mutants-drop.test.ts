@@ -47,7 +47,7 @@ describe('computeDropIndex mutants (#3142)', () => {
   // an `overId` absent from `items` is absent from `without` too — so either
   // way `overIdxInWithout` is -1 and control takes the "unknown target"
   // branch above; the `>` comparison is never reached with the two indices
-  // equal. Confirmed empirically, not just by argument (#3765): a canary
+  // equal. Confirmed empirically, not just by argument: a canary
   // returning early on `overIdxInItems === activeIndex` fires 4 679 times
   // when spliced just before the `overIdxInWithout < 0` test, and zero times
   // at this line.
@@ -156,7 +156,7 @@ describe('computeDropIndex mutants (#3142)', () => {
 })
 
 describe('SENTINEL_ID preconditions (#3794)', () => {
-  // Issue #3793 (finding 3) removed the dedicated `overId === SENTINEL_ID`
+  // Issue #3793 removed the dedicated `overId === SENTINEL_ID`
   // branch: the sentinel never appears in `without` (it isn't a real block
   // id), so it always falls into the generic "unknown target → append"
   // path, which computes the identical `insertAt = without.length`. That
@@ -175,7 +175,7 @@ describe('SENTINEL_ID preconditions (#3794)', () => {
   //    uppercase and never collide. The uppercasing half of that is now
   //    pinned Rust-side by
   //    `sentinel_id_does_not_survive_untrusted_ingest_verbatim_3794`
-  //    (src-tauri/agaric-core/src/ulid/tests.rs, #3794); the
+  //    (src-tauri/agaric-core/src/ulid/tests.rs); the
   //    locally-generated-ULID half is still unasserted — it holds by
   //    construction, not by a fixture.
   // 2. A peer-supplied id that COLLIDES with SENTINEL_ID after normalization
@@ -192,7 +192,7 @@ describe('SENTINEL_ID preconditions (#3794)', () => {
   // to preserve peer bytes verbatim — cannot be asserted from here, and is
   // pinned on the Rust side by
   // `sentinel_id_does_not_survive_untrusted_ingest_verbatim_3794`
-  // (src-tauri/agaric-core/src/ulid/tests.rs, #3794). The two tests are a
+  // (src-tauri/agaric-core/src/ulid/tests.rs). The two tests are a
   // pair; neither is sufficient alone.
   it('SENTINEL_ID is lowercase, so uppercased peer ids cannot collide', () => {
     expect(SENTINEL_ID).toBe(SENTINEL_ID.toLowerCase())
@@ -205,13 +205,13 @@ describe('SENTINEL_ID preconditions (#3794)', () => {
  *
  * - The `overId === SENTINEL_ID` branch [ConditionalExpression] equivalence
  *   (previously tree-utils.ts:528, always-false direction): the branch
- *   itself is gone (finding 3) — the sentinel now falls through to the same
+ *   itself is gone — the sentinel now falls through to the same
  *   "unknown target → append" code the equivalence argument described, so
  *   there is no separate mutant to be equivalent about.
  *
  * - The `i < insertAt && i < without.length` second bound
  *   [ConditionalExpression] equivalence (previously tree-utils.ts:548): the
- *   clause itself is gone (finding 2) — the loop is now just `i < insertAt`.
+ *   clause itself is gone — the loop is now just `i < insertAt`.
  *
  * Confirmed by the `tree-utils` mutation re-run: neither mutant exists in
  * the regenerated mutant population any more (fewer total mutants), and the

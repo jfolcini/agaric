@@ -1,5 +1,5 @@
 /**
- * #6755 — "Set on tagged blocks" against the mock backend: a write the
+ * "Set on tagged blocks" against the mock backend: a write the
  * backend refuses after the preview says so and changes nothing, and counts
  * that changed before the confirm are asked again in the same dialog.
  * The happy path runs through `TagPropertiesSection.test.tsx`.

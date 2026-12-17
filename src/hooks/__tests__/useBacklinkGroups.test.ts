@@ -1,6 +1,6 @@
 /**
  * Tests for useBacklinkGroups — the TanStack `useInfiniteQuery`-backed grouped
- * backlink read hook (#2597).
+ * backlink read hook.
  *
  * Validates parity with the old `LinkedReferences.fetchGroups` state machine:
  *  - happy path (first page: groups, totalCount, has_more)
@@ -21,7 +21,7 @@ import { deferred, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { useBacklinkGroups, type UseBacklinkGroupsParams } from '@/hooks/useBacklinkGroups'
 import { queryClient } from '@/lib/query-client'
 
-// #3332 — no per-file `vi.mock('@tauri-apps/api/core', …)`. That replaced the
+// No per-file `vi.mock('@tauri-apps/api/core', …)`. That replaced the
 // module wholesale, so `strictInvokeFallback` never installed and any IPC this
 // file did not model resolved `undefined` → `{ status: 'ok' }` → SUCCESS. The
 // shared strict mock from `src/test-setup.ts` stays in place; stubs below are
@@ -151,7 +151,7 @@ describe('useBacklinkGroups', () => {
     expect(result.current.groups.map((g) => g.page_id)).toEqual(['P1', 'P2', 'P3'])
     const mergedP1 = result.current.groups.find((g) => g.page_id === 'P1')
     expect(mergedP1?.blocks.map((b) => b.id)).toEqual(['B1', 'B3'])
-    // The prior-render P1 object was not mutated (#1529).
+    // The prior-render P1 object was not mutated.
     expect(priorP1?.blocks).toBe(priorP1Blocks)
     expect(priorP1?.blocks).toHaveLength(1)
     expect(mergedP1).not.toBe(priorP1)
@@ -224,7 +224,7 @@ describe('useBacklinkGroups', () => {
     })
   })
 
-  // #4962 — the test above asserts only that a second IPC fires, which was
+  // The test above asserts only that a second IPC fires, which was
   // just as true when the counter sat in the query key. This pins the
   // difference: the refetch happens IN PLACE, so a TODO ticked on some other
   // page no longer drops the panel to a skeleton and loses its Load-more pages.
@@ -344,7 +344,7 @@ describe('useBacklinkGroups', () => {
     })
   })
 
-  // #3316 item 1 — the hook read `total_count` only and dropped the backend's
+  // The hook read `total_count` only and dropped the backend's
   // `filtered_count`, so `LinkedReferences` had nothing to pass but
   // `filteredCount={totalCount}` and the "Showing N of M backlinks" line could
   // never show two different numbers. Both counts are first-page-only: the
@@ -400,7 +400,7 @@ describe('useBacklinkGroups', () => {
   })
 })
 
-// #5415 — the grouped-backlink query carries the active space; with none
+// The grouped-backlink query carries the active space; with none
 // known it resolves to an empty page without dispatching.
 describe('useBacklinkGroups — no active space', () => {
   it('resolves empty without an IPC', async () => {

@@ -1,5 +1,5 @@
 /**
- * Tests for UnlinkedReferences component (#577, #578, #579).
+ * Tests for UnlinkedReferences component.
  *
  * Validates:
  *  1. Renders collapsed by default
@@ -27,7 +27,7 @@ import {
 } from '@/__tests__/helpers/viewport-observer-mocks'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 
-// #3316 item 3 — the reference panels now window each expanded group's rows
+// The reference panels now window each expanded group's rows
 // through `@tanstack/react-virtual`. jsdom gives the group's scroll container
 // zero height, so the real virtualizer collapses the window to zero rows and
 // every row assertion below would find nothing. The shared mock lays out all
@@ -42,14 +42,14 @@ import { t } from '@/lib/i18n'
 // `usePropertyKeysCache` resolves through `propertyKeysQueryFn`
 // (`@/lib/property-keys-cache`), which calls `commands.listPropertyKeys` from
 // `@/lib/bindings` and unwraps the `Result` envelope. `listPropertyKeys` no
-// longer exists as a hand-written wrapper (dead, #4410) — the hoisted mock
+// longer exists as a hand-written wrapper (dead) — the hoisted mock
 // below backs the `commands.*` surface only, and is used directly (not via
 // `vi.mocked(...)` on a wrapper import) for the assertion further down.
-// `listTagsByPrefix` retired its hand-written wrapper too (#4411) — the
+// `listTagsByPrefix` retired its hand-written wrapper too — the
 // component now calls `commands.listTagsByPrefix` directly and unwraps the
 // `Result` envelope, so its mock backs the `commands.*` surface and resolves
 // the `{ status: 'ok', data }` shape. Same for `listUnlinkedReferences`
-// (#4411, the links domain): `useUnlinkedReferences` now dispatches
+// (the links domain): `useUnlinkedReferences` now dispatches
 // `commands.listUnlinkedReferences`, so its spy resolves/rejects with the bare
 // `GroupedBacklinkResponse` and the shim adds the envelope.
 const {
@@ -223,7 +223,7 @@ beforeEach(() => {
   // between tests so each case fetches its own keys.
   _resetPropertyKeysCacheForTest()
   mockedListUnlinked.mockResolvedValue(emptyResponse)
-  // #5422 — the collapsed, unfiltered panel asks for the count only, which the
+  // The collapsed, unfiltered panel asks for the count only, which the
   // backend answers as the list path's counts with no groups. Derived from the
   // list stub's implementation, called directly so it records no list call.
   mockedCountUnlinked.mockImplementation(async (pageId: unknown, scope: unknown) => {
@@ -250,13 +250,13 @@ beforeEach(() => {
     due_date: null,
     scheduled_date: null,
     page_id: null,
-    // #2468 — editBlock resolves WithOps<BlockRow>.
+    // editBlock resolves WithOps<BlockRow>.
     op_refs: [],
   })
   mockedListPropertyKeys.mockResolvedValue({ status: 'ok', data: [] } as never)
   // Legacy tests don't care about aliases — default to none.
   mockedGetPageAliases.mockResolvedValue([])
-  // #5415 — every space-scoped IPC carries the active space.
+  // Every space-scoped IPC carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
 })
 
@@ -292,7 +292,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    // Wait for the collapsed panel's count-only fetch (#5422)
+    // Wait for the collapsed panel's count-only fetch
     await waitFor(() => {
       expect(mockedCountUnlinked).toHaveBeenCalledWith('PAGE1', {
         kind: 'active',
@@ -310,7 +310,7 @@ describe('UnlinkedReferences', () => {
     expect(document.querySelector('.unlinked-references-content')).not.toBeInTheDocument()
   })
 
-  // #5439 — the keys feed only the filter builder, which renders while the panel
+  // The keys feed only the filter builder, which renders while the panel
   // is open, so a page open with the panel collapsed must not list them.
   it('lists property keys only once the panel is expanded', async () => {
     const user = userEvent.setup()
@@ -443,7 +443,7 @@ describe('UnlinkedReferences', () => {
     expect(await screen.findByTestId('page-link-P1')).toHaveTextContent('Source Page')
   })
 
-  // #2263 — roving keyboard focus exposed to AT: container aria-activedescendant
+  // Roving keyboard focus exposed to AT: container aria-activedescendant
   // + row aria-current track arrow movement; row ids stable + unique.
   it('exposes roving focus via aria-activedescendant + aria-current (#2263)', async () => {
     const user = userEvent.setup()
@@ -577,7 +577,7 @@ describe('UnlinkedReferences', () => {
     expect(screen.getByText('second block content')).toBeInTheDocument()
   })
 
-  // #3316 item 3 — this panel default-expands EVERY group, so before windowing
+  // This panel default-expands EVERY group, so before windowing
   // a hub page committed 20 groups x up to MAX_BLOCKS_PER_GROUP (200) rows in
   // one synchronous render, directly above the page editor. The rows must now
   // flow through the shared windowed list; the contract is visible on each row
@@ -640,7 +640,7 @@ describe('UnlinkedReferences', () => {
     expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'I mention [[PAGE1]] here', null)
   })
 
-  // 6b. "Link it" accessible name announces the mention content, not a ULID (#2281)
+  // 6b. "Link it" accessible name announces the mention content, not a ULID
   it('"Link it" aria-label carries the mention content excerpt', async () => {
     const user = userEvent.setup()
     const resp = {
@@ -733,7 +733,7 @@ describe('UnlinkedReferences', () => {
     expect(mockedEditBlock).toHaveBeenCalledWith('B1', 'I mention [[PAGE1]] in lowercase', null)
   })
 
-  // #5160 D9 — a link's label is FTS text, so a block whose label holds the
+  // A link's label is FTS text, so a block whose label holds the
   // title surfaces here; "Link it" must not splice `[[id]]` into that token.
   it('"Link it" leaves a mention inside another link\'s label alone (#5160 D9)', async () => {
     const user = userEvent.setup()
@@ -839,7 +839,7 @@ describe('UnlinkedReferences', () => {
       filtered_count: 2,
       truncated: false,
     }
-    // #3316 item 2: key the stub on the CURSOR, not on the call count. A
+    // Key the stub on the CURSOR, not on the call count. A
     // collapsed panel now issues its own cheap counts-only fetch (limit 1), and
     // expanding re-keys the query, so "page 1" is no longer literally the first
     // call.
@@ -901,7 +901,7 @@ describe('UnlinkedReferences', () => {
       filtered_count: 2,
       truncated: false,
     }
-    // #3316 item 2: cursor-keyed, not call-count-keyed — see the load-more test.
+    // Cursor-keyed, not call-count-keyed — see the load-more test.
     mockedListUnlinked.mockImplementation(async (_pageId, _filters, _sort, cursor) =>
       cursor == null ? page1 : page2,
     )
@@ -1101,7 +1101,7 @@ describe('UnlinkedReferences', () => {
     expect(screen.getByText('visible block')).toBeInTheDocument()
   })
 
-  // #4407 — the per-group collapse overrides are cleared when the query
+  // The per-group collapse overrides are cleared when the query
   // identity changes, so a group the user collapsed on one page does not come
   // back collapsed on the next. Groups default to expanded, so the override is
   // the only thing that can hide `P1` here, and the same `P1` appears in both
@@ -1708,7 +1708,7 @@ describe('UnlinkedReferences', () => {
   // The four cases below pin: alias-only match rewrites, title takes
   // priority when both present, the no-match guard surfaces a toast and
   // skips the optimistic removal, and aliases are read for the clicked
-  // page at the click, never at page open (#5445).
+  // page at the click, never at page open.
 
   it('"Link it" rewrites an alias-only mention into [[pageId]]', async () => {
     const user = userEvent.setup()
@@ -2049,7 +2049,7 @@ describe('UnlinkedReferences', () => {
   })
 })
 
-// #5249 — the panel went stale after a rename or a new alias, so "Link it" on
+// The panel went stale after a rename or a new alias, so "Link it" on
 // a row it then showed (or would have shown) failed. The fakes read the title
 // and aliases live, as `eval_unlinked_references` and `get_page_aliases` do.
 // `recordGraphStructureChange` stands in for the write's change-feed event
@@ -2137,7 +2137,7 @@ describe('UnlinkedReferences — title and alias writes (#5249)', () => {
   })
 })
 
-// #5445 — the panel sits below the page, so its count is fetched only once the
+// The panel sits below the page, so its count is fetched only once the
 // panel nears the viewport, never at page open.
 describe('UnlinkedReferences — count waits for the viewport (#5445)', () => {
   const SCOPE = { kind: 'active', space_id: 'SPACE_1' }

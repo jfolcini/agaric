@@ -610,7 +610,7 @@ describe('PageHeaderMenu delete button danger zone', () => {
     expect(deleteButton?.className).not.toContain('hover:bg-accent')
   })
 
-  // A half-alpha ring falls under the 3:1 non-text minimum (#5332).
+  // A half-alpha ring falls under the 3:1 non-text minimum.
   it('keeps the opaque focus ring, with no half-alpha ring colour over it', () => {
     renderMenu({ kebabOpen: true })
 
@@ -620,7 +620,7 @@ describe('PageHeaderMenu delete button danger zone', () => {
   })
 })
 
-// #5931 — on a phone the rows open as a bottom sheet instead of a dropdown.
+// On a phone the rows open as a bottom sheet instead of a dropdown.
 describe('PageHeaderMenu on a phone', () => {
   const desktopWidth = window.innerWidth
   beforeEach(() => {

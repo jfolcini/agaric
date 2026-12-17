@@ -25,7 +25,7 @@ import { computeDropIndex, type FlatBlock, getProjection, SENTINEL_ID } from '@/
 
 const INDENT = 24
 
-// ── Faithful backend model (#400) ─────────────────────────────────────────
+// ── Faithful backend model ─────────────────────────────────────────
 
 /**
  * Apply `move_block` as the new Rust backend does: set the block's parent,
@@ -266,7 +266,7 @@ describe('drop pipeline — sentinel (drop after last)', () => {
 // ───────────────────────────────────────────────────────────────────────────
 
 // ───────────────────────────────────────────────────────────────────────────
-// Zoomed view (#712)
+// Zoomed view
 // ───────────────────────────────────────────────────────────────────────────
 
 /**
@@ -435,7 +435,7 @@ describe('drop pipeline — zoomed view (#712)', () => {
     // helper's output, (b) push that output through the same projection +
     // slot math as the EJECTION CASE and land on the identical reorder.
     const rows = reflatten(zoomFixture())
-    // Third arg: the effective collapsed set (#4038). Nothing is collapsed in
+    // Third arg: the effective collapsed set. Nothing is collapsed in
     // this fixture, so the pane's own collapse filter is a pass-through.
     const { result } = renderHook(() => useBlockZoom(rows, rows, new Set<string>()))
     act(() => result.current.zoomIn('Z'))

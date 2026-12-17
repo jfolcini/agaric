@@ -226,7 +226,7 @@ describe('N9 E20: link titles and `<…>` destinations', () => {
     expect(inline(md)).toEqual([linked('t', href)])
   })
 
-  // #6530: the title is kept, so the first edit of an imported block writes it back.
+  // The title is kept, so the first edit of an imported block writes it back.
   it.each([
     ['[t](https://x.com "title")', 'https://x.com', 'title'],
     ["[t](https://x.com 'title')", 'https://x.com', 'title'],

@@ -135,7 +135,7 @@ describe('tag-colors', () => {
     })
   })
 
-  // #1099 — presets re-keyed onto the themed --accent-* token palette
+  // Presets re-keyed onto the themed --accent-* token palette
   describe('TAG_COLOR_PRESETS (accent-token palette, #1099)', () => {
     it('every preset value is an accent-* token, never a raw sRGB hex', () => {
       for (const preset of TAG_COLOR_PRESETS) {

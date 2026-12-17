@@ -1,5 +1,5 @@
 /**
- * The *Read aloud* controller (#5745): one reading at a time, spoken through a fake
+ * The *Read aloud* controller: one reading at a time, spoken through a fake
  * `speechSynthesis`, with its toast, announcements and the backend's support answer.
  */
 

@@ -189,7 +189,7 @@ describe('useQuerySorting', () => {
     expect(result.current.sortedResults.map((b) => b.id)).toEqual(['B', 'A'])
   })
 
-  // #6741 — a list sorts by its first item; one holding only a longer first
+  // A list sorts by its first item; one holding only a longer first
   // item's prefix ties with it rather than sorting before it, as its joined
   // text would.
   it('sorts a list column by its first item, a block without it last', () => {
@@ -214,7 +214,7 @@ describe('useQuerySorting', () => {
     expect(result.current.sortedResults.map((b) => b.id)).toEqual(['A', 'B', 'C'])
   })
 
-  // #2041 — the Schwartzian-transform rewrite must keep the sort STABLE: rows
+  // The Schwartzian-transform rewrite must keep the sort STABLE: rows
   // with equal sort keys preserve their original relative order.
   it('is stable for rows with equal sort keys', () => {
     const results = [

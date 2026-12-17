@@ -1,4 +1,4 @@
-// Split from the page-blocks.test.ts monolith (#2929). Concern: undo store
+// Split from the page-blocks.test.ts monolith. Concern: undo store
 // integration, the ref-counted page-store registry, and clearPage on
 // provider unmount.
 import { invoke } from '@tauri-apps/api/core'
@@ -35,7 +35,7 @@ const mockedInvoke = vi.mocked(invoke)
 
 const TEST_SPACE_ID = 'SPACE_TEST'
 
-// #1258 — `load_page_subtree` now returns `{ blocks, truncated, total }`
+// `load_page_subtree` now returns `{ blocks, truncated, total }`
 // (the `PageSubtree` wrapper) instead of a bare `BlockRow[]`. `load()` reads
 // `.blocks` and surfaces `.truncated`/`.total`. This helper wraps a row array
 // in the un-truncated shape so the many `load()` mocks below keep their
@@ -45,7 +45,7 @@ function subtreeResp(blocks: BlockRow[]): CommandReturns['load_page_subtree'] {
   return { blocks, truncated: false, total: blocks.length }
 }
 
-// #2849 PR2 — `createBelow` now generates the new block's id CLIENT-SIDE (a
+// `createBelow` now generates the new block's id CLIENT-SIDE (a
 // ULID) BEFORE the create IPC, so the row can be spliced in optimistically. Mock
 // the generator deterministically (`CID_1`, `CID_2`, …, reset per test) so tests
 // can address the new block by a stable, predictable id instead of a random
@@ -81,13 +81,13 @@ let mockGlobalBlockState = {
   selectedBlockIds: [] as string[],
 }
 const mockGlobalSetState = vi.fn()
-// #773 — load() clears phantom focus via the store ACTION (setFocused), not
+// Load() clears phantom focus via the store ACTION (setFocused), not
 // raw setState. Mirror the real action's semantics (clearing focus also
 // clears the coupled selection) so state assertions hold after the call.
 const mockSetFocused = vi.fn((blockId: string | null) => {
   mockGlobalBlockState = { focusedBlockId: blockId, selectedBlockIds: [] }
 })
-// #798 — load() prunes remotely-deleted ids from the global selection via the
+// Load() prunes remotely-deleted ids from the global selection via the
 // store ACTION (setSelected). Mirror the real action so post-load assertions
 // can read the pruned selection back off the mock.
 const mockSetSelected = vi.fn((ids: string[]) => {
@@ -119,10 +119,10 @@ describe('PageBlockStore', () => {
     // Every test installs its own persistent implementation, so restore the
     // strict base first — otherwise one test's handlers would serve the next.
     mockedInvoke.mockImplementation(strictInvokeFallback)
-    // #2849 PR2 — reset the client-ULID counter so each test's first
+    // Reset the client-ULID counter so each test's first
     // `createBelow` mints `CID_1` deterministically.
     resetClientIds()
-    // #2850 — the prefetch map is a module-level singleton; reset it so a
+    // The prefetch map is a module-level singleton; reset it so a
     // prefetch parked by one test can never leak into the next.
     _resetPrefetchPageSubtreeForTest()
   })
@@ -203,7 +203,7 @@ describe('PageBlockStore', () => {
     })
 
     // -------------------------------------------------------------------------
-    // #4729 — HOUSEKEEPING deletes must not occupy the user's undo stack.
+    // HOUSEKEEPING deletes must not occupy the user's undo stack.
     //
     // The leaked-empty-block cleanup fires on focus-leave and deletes a block
     // the user never asked it to. Routing that through the normal
@@ -280,7 +280,7 @@ describe('PageBlockStore', () => {
     })
 
     // -------------------------------------------------------------------------
-    // #2468 — ref-addressed undo: every migrated mutation threads the
+    // Ref-addressed undo: every migrated mutation threads the
     // response's `op_refs` (the exact op-log refs the command appended) into
     // the undo notification, so Ctrl+Z submits captured refs instead of a
     // positional depth. The two batch commands joined in #5140; the durable
@@ -314,7 +314,7 @@ describe('PageBlockStore', () => {
 
         await store.getState().edit('A', 'new')
 
-        // #2600 — edit threads a per-block coalesce key (`edit:<blockId>`) so a
+        // Edit threads a per-block coalesce key (`edit:<blockId>`) so a
         // block's debounced mid-typing commits + its blur commit fold into one
         // undo entry.
         expect(mockOnNewAction).toHaveBeenCalledWith('PAGE_1', REFS, 'edit:A')

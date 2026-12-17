@@ -51,7 +51,7 @@ afterEach(() => {
     onNewAction: originalOnNewAction,
     pages: new Map(),
   })
-  // #1518 — reset the space store so a race test's `currentSpaceId` doesn't
+  // Reset the space store so a race test's `currentSpaceId` doesn't
   // leak into the next test.
   useSpaceStore.setState({ currentSpaceId: null })
 })
@@ -74,9 +74,9 @@ beforeEach(() => {
 
 describe('useBlockTags allTags', () => {
   it('loads every tag in the space on mount (#5244)', async () => {
-    // #5244 — more than the 50 rows `listBlocks`' default page returned.
+    // More than the 50 rows `listBlocks`' default page returned.
     const rows = Array.from({ length: 60 }, (_, i) => tagRow(`TAG_${i}`, `tag-${i}`))
-    // #2248 — an active space is required; seed one so the mount fetch fires.
+    // An active space is required; seed one so the mount fetch fires.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     stubInvoke({
       list_inherited_tags_for_block: () => [],
@@ -165,7 +165,7 @@ describe('useBlockTags appliedTagIds', () => {
     })
   })
 
-  // #1423 — direct (`block_tags`) and inherited (`block_tag_inherited`)
+  // Direct (`block_tags`) and inherited (`block_tag_inherited`)
   // tags are fetched in parallel; a tag present in BOTH must surface as
   // direct only (direct wins, since a direct tag is removable) and never
   // be duplicated into the inherited set.
@@ -209,7 +209,7 @@ describe('useBlockTags appliedTagIds', () => {
     })
 
     expect(result.current.appliedTagIds.size).toBe(0)
-    // #1423 — inherited set resets too.
+    // Inherited set resets too.
     expect(result.current.inheritedTagIds.size).toBe(0)
     // Neither tag-listing IPC should fire when blockId is null.
     const tagCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_tags_for_block')
@@ -374,7 +374,7 @@ describe('useBlockTags handleAddTag', () => {
       await result.current.handleAddTag('TAG_1')
     })
 
-    // #2468 — the captured op ref(s) are forwarded for ref-addressed undo.
+    // The captured op ref(s) are forwarded for ref-addressed undo.
     expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 7 }])
   })
 
@@ -566,7 +566,7 @@ describe('useBlockTags handleRemoveTag', () => {
       await result.current.handleRemoveTag('TAG_1')
     })
 
-    // #2468 — the captured op ref(s) are forwarded for ref-addressed undo.
+    // The captured op ref(s) are forwarded for ref-addressed undo.
     expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 8 }])
   })
 
@@ -603,7 +603,7 @@ describe('useBlockTags handleRemoveTag', () => {
 // ---------------------------------------------------------------------------
 
 describe('useBlockTags handleCreateTag', () => {
-  // #5415 — a tag is created in the active space; the no-space arm is pinned below.
+  // A tag is created in the active space; the no-space arm is pinned below.
   beforeEach(() => {
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   })
@@ -667,7 +667,7 @@ describe('useBlockTags handleCreateTag', () => {
       parentId: null,
       index: null,
       scope: { kind: 'active', space_id: 'SPACE_1' },
-      // #2849 PR2 — tag creation supplies no client id; the binding sends null.
+      // Tag creation supplies no client id; the binding sends null.
       blockId: null,
     })
 
@@ -718,7 +718,7 @@ describe('useBlockTags handleCreateTag', () => {
       parentId: null,
       index: null,
       scope: { kind: 'active', space_id: 'SPACE_1' },
-      // #2849 PR2 — tag creation supplies no client id; the binding sends null.
+      // Tag creation supplies no client id; the binding sends null.
       blockId: null,
     })
   })
@@ -773,7 +773,7 @@ describe('useBlockTags handleCreateTag', () => {
       parentId: null,
       index: null,
       scope: { kind: 'active', space_id: 'SPACE_1' },
-      // #2849 PR2 — tag creation supplies no client id; the binding sends null.
+      // Tag creation supplies no client id; the binding sends null.
       blockId: null,
     })
 
@@ -845,7 +845,7 @@ describe('useBlockTags handleCreateTag', () => {
     expect(mockedToastError).toHaveBeenCalledWith('Failed to create tag')
   })
 
-  // #6278 I4 — a new tag name holds no whitespace: the picker's Create row
+  // A new tag name holds no whitespace: the picker's Create row
   // names `deep-work`, and that is the tag created and applied.
   it('creates and applies the dashed name for a name holding whitespace', async () => {
     const createdBlock = makeBlock({
@@ -1020,7 +1020,7 @@ describe('useBlockTags loading state', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #1518 — staleness guards: a slow, older IPC response must never clobber the
+// Staleness guards: a slow, older IPC response must never clobber the
 // state for the newer block / space once the id has switched.
 // ---------------------------------------------------------------------------
 
@@ -1165,7 +1165,7 @@ describe('useBlockTags staleness guards (#1518)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #5244 — `useSyncEvents` announces a sync or MCP write as an `invalidated`
+// `useSyncEvents` announces a sync or MCP write as an `invalidated`
 // name change.
 // ---------------------------------------------------------------------------
 
@@ -1208,7 +1208,7 @@ describe('useBlockTags out-of-band refresh', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #5236 — a header-created tag reaches the `#` picker caches, and a create the
+// A header-created tag reaches the `#` picker caches, and a create the
 // backend answers with an EXISTING tag neither duplicates it nor re-adds it.
 // ---------------------------------------------------------------------------
 

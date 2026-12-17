@@ -1,5 +1,5 @@
 /**
- * The switch between page mode and Edit as Markdown (#5691), as GitLab's "Switch to plain text
+ * The switch between page mode and Edit as Markdown, as GitLab's "Switch to plain text
  * editing" and back: page mode's footer opens the buffer once its text is saved, and the buffer's
  * link opens page mode on the page as it is now, the header read again and the focus not sent to
  * the kebab. The journal's day page has no Markdown mode, so no link. Through the real page-mode

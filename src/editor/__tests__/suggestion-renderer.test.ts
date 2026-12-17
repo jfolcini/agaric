@@ -629,7 +629,7 @@ describe('outside-click dismissal', () => {
     expect(document.querySelector('.suggestion-popup')).toBeNull()
   })
 
-  // #727 — the closeKey (Escape) path previously destroyed the renderer + popup
+  // The closeKey (Escape) path previously destroyed the renderer + popup
   // but NEVER dispatched the plugin's `{ exit: true }` meta the way the
   // outside-click path does. The Suggestion plugin therefore stayed ACTIVE:
   // continued typing extended the query against a null renderer (the onUpdate
@@ -893,7 +893,7 @@ describe('outside-click deferred registration', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #1102 — WCAG editable-combobox wiring on the FOCUSED contenteditable.
+// WCAG editable-combobox wiring on the FOCUSED contenteditable.
 // ---------------------------------------------------------------------------
 describe('editable-combobox ARIA wiring (#1102)', () => {
   /**

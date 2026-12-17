@@ -1,5 +1,5 @@
 /**
- * Tests for `runWorkerSimulation`'s rAF tick-coalescing (#747 item 2) and its
+ * Tests for `runWorkerSimulation`'s rAF tick-coalescing and its
  * `resize` message dispatch (#747 item 1, main-thread side).
  *
  * The worker posts a full position array on EVERY tick (~300 ticks); applying
@@ -52,7 +52,7 @@ class FakeWorker {
   }
 }
 
-// #2194: positions ship as a packed Float32Array ([x0,y0,x1,y1,…]) in node
+// Positions ship as a packed Float32Array ([x0,y0,x1,y1,…]) in node
 // order + a `count`. Helper to build a tick/done message from {id,x,y}[] in
 // the SAME order the main thread expects (ctx.simNodes order → makeCtx uses
 // ['a','b']).

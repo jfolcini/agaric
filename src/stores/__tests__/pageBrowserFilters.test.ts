@@ -89,7 +89,7 @@ describe('pageBrowserFilters store', () => {
     expect(filtersFor(null)).toMatchObject([journalChip, orphan])
   })
 
-  // #5370 — a space with nothing stored hides journal pages by default.
+  // A space with nothing stored hides journal pages by default.
   describe('default journal chip', () => {
     it('is what a space with no stored slice reads, as a stable reference', () => {
       const first = filtersFor(SPACE_FRESH)
@@ -167,7 +167,7 @@ describe('pageBrowserFilters store', () => {
     })
   })
 
-  // #1750 — the chip set persists to localStorage so it has the same lifetime
+  // The chip set persists to localStorage so it has the same lifetime
   // as the graph view's filters (both surfaces own a durable filter set);
   // backlinks deliberately stay page-scoped and are NOT covered here.
   describe('persistence (#1750)', () => {
@@ -216,7 +216,7 @@ describe('pageBrowserFilters store', () => {
       expect(filtersFor(SPACE_A)[1]).toMatchObject({ type: 'Tag', tag: 'X', _addId: 8 })
     })
 
-    // #3323 — `migrate`/`merge` must coerce a corrupt or malformed blob
+    // `migrate`/`merge` must coerce a corrupt or malformed blob
     // instead of throwing it straight into store state (mirrors
     // `search-history.test.ts`'s coercion coverage). Reached through the
     // same public seam zustand uses on rehydrate.

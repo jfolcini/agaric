@@ -106,7 +106,7 @@ describe('TabBar', () => {
 
       const tab = screen.getByRole('tab', { name: /Plan/ })
       expect(within(tab).getByText('Plan')).toHaveAttribute('data-slot', 'truncated-text')
-      // The leaf is shortened, so the full path stays on hover; a full title has none (#6895).
+      // The leaf is shortened, so the full path stays on hover; a full title has none.
       expect(within(tab).getByText('Plan')).toHaveAttribute('title', 'Work/Plan')
       expect(
         within(screen.getByRole('tab', { name: /Project/ })).getByText('Project'),
@@ -222,7 +222,7 @@ describe('TabBar', () => {
       expect(useTabsStore.getState().tabs[0]?.label).toBe('Page 1')
     })
 
-    // #1172 — the `closeTabOnFocus` binding is `Delete / Backspace`. The Delete
+    // The `closeTabOnFocus` binding is `Delete / Backspace`. The Delete
     // alternative is covered above; this pins the Backspace alternative so the
     // catalog's second key never silently rots.
     it('pressing Backspace key on a tab closes it (closeTabOnFocus alternative)', () => {
@@ -726,7 +726,7 @@ describe('TabBar', () => {
     })
 
     // The tab covers the strip's hairline with the page background, and its
-    // one border is the square-cornered top bar (#5924).
+    // one border is the square-cornered top bar.
     const ATTACHED = ['bg-background', '-mb-px', 'border-t-2', 'border-t-tab-indicator']
 
     it('active tab is attached to the content with ink text while currentView === "page-editor"', () => {
@@ -765,7 +765,7 @@ describe('TabBar', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // Tab switcher (#5993)
+  // Tab switcher
   // ---------------------------------------------------------------------------
   describe('tab switcher', () => {
     function setupTabs(labels: string[], activeTabIndex = 0) {

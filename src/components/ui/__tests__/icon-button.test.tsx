@@ -1,5 +1,5 @@
 /**
- * Tests for IconButton's `shortcut` (#6895): the tooltip shows the name and the
+ * Tests for IconButton's `shortcut`: the tooltip shows the name and the
  * shortcut on a device with a keyboard, and the name alone on a touch-only
  * device, whose press-and-hold is the only way to see it.
  */

@@ -1,5 +1,5 @@
 /**
- * #3332 — the `[[ULID]]` link scan has ONE owner.
+ * The `[[ULID]]` link scan has ONE owner.
  *
  * The mock has no materialized `block_links` table, so every link-serving
  * surface derives edges live from block content. That scan used to be written
@@ -109,7 +109,7 @@ describe('#3332 — the [[ULID]] link scan has a single owner', () => {
     /**
      * Source block ids the shared derivation says link to `targetId`, minus the
      * tombstoned ones. `deriveLinkEdges` mirrors the `block_links` TABLE, which
-     * KEEPS a soft-deleted source's row (#4848); every backlink reader — here
+     * KEEPS a soft-deleted source's row; every backlink reader — here
      * and in the backend — drops it at read time (`b.deleted_at IS NULL`), so
      * the oracle the handlers are compared against applies that filter too.
      */
@@ -150,7 +150,7 @@ describe('#3332 — the [[ULID]] link scan has a single owner', () => {
       expect(res[PAGE_B]).toBe(expectedSources(PAGE_B).length)
     })
 
-    // #4551 — a `((ULID))` block-ref token must derive a backlink edge exactly
+    // A `((ULID))` block-ref token must derive a backlink edge exactly
     // like a `[[ULID]]` page-link token: the real `block_links` reindexer
     // (`reindex_block_links_conn`) scans BOTH delimiters via `ULID_LINK_RE`.
     // Before widening `scanLinkTargets`/`contentLinksTo` to match, the mock's
@@ -183,7 +183,7 @@ describe('#3332 — the [[ULID]] link scan has a single owner', () => {
     })
   })
 
-  // #4551 — `block_links.kind` (migration 0119): one rule in three places
+  // `block_links.kind` (migration 0119): one rule in three places
   // (the migration's `instr()` backfill, Rust `classify_link_kind`, and this
   // mock), pinned here shape by shape and end to end through `deriveLinkEdges`.
   describe('classifyLinkKind mirrors migration 0119', () => {

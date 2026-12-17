@@ -4,7 +4,7 @@
  * One nav element holding the recents scroller (the former destinations
  * cluster was removed in #83 — it duplicated the left sidebar). Coverage:
  *  - Render gate: with recents it renders, except on a touch phone and
- *    while the tab bar is up (more than one tab; S4, #7040); no recents → null.
+ *    while the tab bar is up (more than one tab; S4); no recents → null.
  *  - Currently-open page excluded from recents; nothing renders on Settings.
  * Recents zone preserves all behaviour.
  *  - Roving tabindex over the recents (wrap, horizontal-only).
@@ -107,7 +107,7 @@ describe('QuickAccessBar', () => {
       expect(screen.getByTestId('quick-access-bar')).toBeInTheDocument()
     })
 
-    // S4 (#7040): the palette's recents are the way back to a page on a phone.
+    // S4: the palette's recents are the way back to a page on a phone.
     it('returns null on a touch phone even with recents', () => {
       mockedUseIsTouch.mockReturnValue(true)
       mockedUseIsMobile.mockReturnValue(true)
@@ -140,7 +140,7 @@ describe('QuickAccessBar', () => {
       expect(screen.queryByTestId('quick-access-bar')).toBeNull()
     })
 
-    // #5993: no page opens from inside Settings; on any other view it shows.
+    // No page opens from inside Settings; on any other view it shows.
     it.each([
       ['settings', false],
       ['journal', true],

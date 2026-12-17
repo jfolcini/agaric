@@ -6,7 +6,7 @@
  *   - Increments when property change event fires
  *   - Debounces rapid consecutive events (150ms)
  *
- * #1818: the counter + listener now live at module scope
+ * The counter + listener now live at module scope
  * (`src/lib/block-property-events.ts`), so the hook is a thin
  * `useSyncExternalStore` adapter. Module state is reset between tests via
  * `_resetBlockPropertyEventsForTest`, and the listener only registers inside
@@ -127,7 +127,7 @@ describe('useBlockPropertyEvents', () => {
     expect(result.current.invalidationKey).toBe(2)
   })
 
-  // #1818: the counter is module-level, so a mutation event that fires while
+  // The counter is module-level, so a mutation event that fires while
   // NO component is mounted is still observed — the next mount reads the bumped
   // key rather than a per-instance 0. This is the property that lets a
   // module-level consumer cache (e.g. GraphView's graphCacheMap) detect a
@@ -160,7 +160,7 @@ describe('useBlockPropertyEvents', () => {
 describe('useScopedBlockPropertyEvents', () => {
   // #2905 registers the fan-out target ONCE (empty dep array) so an `ownsBlock`
   // that changes identity on every render does not re-register the listener.
-  // #4377 — that indirection used to be a latest-value ref mirror written
+  // That indirection used to be a latest-value ref mirror written
   // during render and is now a `useEffectEvent`. Either way the contract is the
   // same and is what this test pins: the registered target must consult the
   // ownership predicate from the LATEST commit, not the one captured when the

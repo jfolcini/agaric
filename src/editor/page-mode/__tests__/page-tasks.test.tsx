@@ -1,5 +1,5 @@
 /**
- * Page mode's node view and task keys (#5743, #5915), driven without
+ * Page mode's node view and task keys, driven without
  * `PageModeEditor`: what each block draws from the page store beside its text,
  * what its controls and keys ask for, and a typed task marker's commit. The
  * controls' commands are `PageModeEditor`'s and are tested there; here the
@@ -388,7 +388,7 @@ describe('the metadata row', () => {
     expect(tasks.navigate).toHaveBeenCalledWith(B)
   })
 
-  // #6746 — the reference count, as block mode draws it, opening the block's references.
+  // The reference count, as block mode draws it, opening the block's references.
   it('draws a referenced block’s count, none on another, and opens its references', async () => {
     const tasks = new FakeTasks()
     tasks.refCounts.set(A, 2)

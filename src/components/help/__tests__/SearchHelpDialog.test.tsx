@@ -13,7 +13,7 @@ import { SearchHelpDialog } from '@/components/help/SearchHelpDialog'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { t } from '@/lib/i18n'
 
-// The dialog swaps to a bottom Sheet via `useDialogOrSheet` (#2665) when
+// The dialog swaps to a bottom Sheet via `useDialogOrSheet` when
 // `useIsMobile()` is true. Mock the hook so each test can pin the
 // viewport-state boolean.
 vi.mock('@/hooks/useIsMobile', () => ({
@@ -63,7 +63,7 @@ describe('SearchHelpDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #2665 — the dialog mounts under both the desktop Dialog path and the
+  // The dialog mounts under both the desktop Dialog path and the
   // mobile Sheet path via useDialogOrSheet('dialog'). Assert on body
   // content (the title + a section heading) being visible rather than the
   // Dialog / Sheet DOM specifics so the test stays decoupled from the

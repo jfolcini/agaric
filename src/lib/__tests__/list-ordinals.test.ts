@@ -1,5 +1,5 @@
 /**
- * Tests for `list-ordinals` (#3000) — computed ordered-list numbering.
+ * Tests for `list-ordinals` — computed ordered-list numbering.
  */
 
 import { describe, expect, it } from 'vitest'

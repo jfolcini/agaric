@@ -11,7 +11,7 @@
  *  (b) in-flight dedupe — two concurrent calls share one IPC,
  *  (c) event invalidation — a `block:properties-changed` naming the cached key
  *      invalidates so the next fetch refetches,
- *  (d) per-changed-key eviction (#2507) — a change to one key evicts ONLY that
+ *  (d) per-changed-key eviction — a change to one key evicts ONLY that
  *      key's entry, leaving other keys cached,
  *  (e) error → `[]` fallback is returned and cached,
  *  (f) each space fetches its own values, and no active space fetches nothing.

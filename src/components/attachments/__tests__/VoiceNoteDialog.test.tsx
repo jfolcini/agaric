@@ -1,7 +1,7 @@
 /**
- * VoiceNoteDialog (#5364): the `/voice` recorder.
+ * VoiceNoteDialog: the `/voice` recorder.
  *
- * `getUserMedia`, `MediaRecorder` and the Web Audio + WebCodecs route (#5730)
+ * `getUserMedia`, `MediaRecorder` and the Web Audio + WebCodecs route
  * are faked — none exists under happy-dom — while the save goes through the
  * in-memory backend, so the attachment is asserted by re-querying
  * `list_attachments` / `read_attachment`.

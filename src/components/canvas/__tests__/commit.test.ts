@@ -1,5 +1,5 @@
 /**
- * commit (#7214): a canvas gesture's snapshot, its diff into writes, and the write itself: one
+ * commit: a canvas gesture's snapshot, its diff into writes, and the write itself: one
  * undo step, or the cards put back where the gesture found them. Over the mock backend.
  */
 

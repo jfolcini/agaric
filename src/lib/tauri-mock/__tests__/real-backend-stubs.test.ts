@@ -1,5 +1,5 @@
 /**
- * #6529 — the commands the mock leaves to the real backend refuse with a
+ * The commands the mock leaves to the real backend refuse with a
  * validation error naming themselves, so `npm run dev` says why the action did
  * nothing. Every command whose conformance ops are waived on the mock is one of
  * them, so a waiver cannot outlive its stub.

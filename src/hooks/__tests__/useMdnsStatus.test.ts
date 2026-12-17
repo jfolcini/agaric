@@ -1,5 +1,5 @@
 /**
- * Tests for useMdnsStatus (#2506).
+ * Tests for useMdnsStatus.
  *
  * Mirrors useRecoveryStatus.test.ts's shape: a live-event path and a
  * mount-time backfill path that covers the daemon-starts-before-webview-

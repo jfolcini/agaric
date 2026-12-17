@@ -1,6 +1,6 @@
 /**
- * Unit tests for `mergeAndRankGroups` extracted from CommandPalette.tsx
- * (#751). The component-level CommandPalette.test.tsx already exercises
+ * Unit tests for `mergeAndRankGroups` extracted from CommandPalette.tsx.
+ * The component-level CommandPalette.test.tsx already exercises
  * caps + surplus through the rendered DOM; these tests pin the pure
  * merge/rank/cap/score behaviour directly so a regression surfaces here
  * without a full React render.
@@ -75,7 +75,7 @@ describe('mergeAndRankGroups', () => {
     expect(out[0]?.pageTitle).toBe('Untitled')
   })
 
-  // #7040 — a block row names only its page; the caller knows the page's title.
+  // A block row names only its page; the caller knows the page's title.
   it("titles a content-only group from the caller's page titles", () => {
     const out = mergeAndRankGroups([], [blockRow('B1', 'orphan', 'P9')], 'orphan', {
       P9: '2026-11-25',

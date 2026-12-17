@@ -439,7 +439,7 @@ describe('getPropertyPayload', () => {
     expect(getPropertyPayload(entry)).toEqual({ key: 'due_date', value: '2026-04-15' })
   })
 
-  // #7040 — the payload holds typed slots, never a `value`, so every set read as its key alone.
+  // The payload holds typed slots, never a `value`, so every set read as its key alone.
   it.each([
     ['text', { value_text: 'draft' }, 'draft'],
     ['number', { value_num: 3 }, '3'],
@@ -456,7 +456,7 @@ describe('getPropertyPayload', () => {
     expect(getPropertyPayload(entry)).toEqual({ key: 'space', ref: 'SPACE_WORK' })
   })
 
-  // #6741 — a list op's value is its items joined.
+  // A list op's value is its items joined.
   it('shows a list value as its items joined', () => {
     const entry = makeEntry(
       JSON.stringify({ key: 'stages', value_text: null, value_list: ['a', 'b, c', 3] }),

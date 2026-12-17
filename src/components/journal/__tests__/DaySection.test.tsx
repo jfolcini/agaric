@@ -113,7 +113,7 @@ vi.mock('@/components/editor/AddBlockButton', () => ({
 }))
 
 // ── Wrap PageBlockStoreProvider: marked here, the real store inside ──
-// Daily mode's `DayPageEditor` reads the page's store for page mode (#5691).
+// Daily mode's `DayPageEditor` reads the page's store for page mode.
 vi.mock('@/stores/page-blocks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/stores/page-blocks')>()
   return {
@@ -132,7 +132,7 @@ vi.mock('@/stores/page-blocks', async (importOriginal) => {
   }
 })
 
-// ── Mock page mode's slot (#5691): the editor itself is tested on its own ──
+// ── Mock page mode's slot: the editor itself is tested on its own ──
 vi.mock('@/editor/page-mode/PageModeSlot', () => ({
   PageModeSlot: ({ pageId }: { pageId: string }) => (
     <div data-testid="page-mode" data-page-id={pageId} />
@@ -200,7 +200,7 @@ beforeEach(() => {
     availableSpaces: [{ id: 'SPACE_A', name: 'A', accent_color: null }],
     isReady: true,
   })
-  // The page actions read the space's bookmarks (#6544): none.
+  // The page actions read the space's bookmarks: none.
   seedBookmarks('SPACE_A', new Map())
 })
 
@@ -310,7 +310,7 @@ describe('DaySection', () => {
     expect(tree).toHaveAttribute('data-auto-create', 'false')
   })
 
-  // #5691 — with the setting on Page, only the daily view's day opens in page mode.
+  // With the setting on Page, only the daily view's day opens in page mode.
   describe('page mode', () => {
     beforeEach(() => writePreference(PREFERENCES.editMode, 'page'))
     afterEach(() => removePreference(PREFERENCES.editMode))
@@ -359,7 +359,7 @@ describe('DaySection', () => {
     expect(hint.className).toContain('text-muted-foreground')
   })
 
-  // 9. An empty day in a multi-day view is one row: the heading plus "+" (#5928)
+  // 9. An empty day in a multi-day view is one row: the heading plus "+"
   it('renders an empty compact day as its heading row with an add-block button', () => {
     const entry = makeDayEntry({ pageId: null, displayDate: 'Sun, Jun 15, 2025' })
 
@@ -425,7 +425,7 @@ describe('DaySection', () => {
     expect(screen.getByTestId('done-panel')).toHaveAttribute('data-date', '2025-06-15')
   })
 
-  // #6746 — a block's reference count zooms it, where its references list.
+  // A block's reference count zooms it, where its references list.
   it("retargets the daily view's linked references onto the zoomed block", async () => {
     const user = userEvent.setup()
     render(<DaySection entry={makeDayEntry({ pageId: 'PAGE_1' })} mode="daily" onAddBlock={noop} />)
@@ -517,7 +517,7 @@ describe('DaySection', () => {
     expect(scheduledBadge).toHaveTextContent(/Scheduled/)
   })
 
-  // #7040 — a due or scheduled count is that date's own chip; a date
+  // A due or scheduled count is that date's own chip; a date
   // property's count is not one of the two kinds.
   it('draws a due and a scheduled count as their date chips, a property count as neither', () => {
     const entry = makeDayEntry({ dateStr: '2025-06-15', displayDate: 'Sun, Jun 15, 2025' })
@@ -546,7 +546,7 @@ describe('DaySection', () => {
     expect(property).toHaveTextContent('4 Deadline')
   })
 
-  // #3882 — `journal.agendaCountBadge` interpolated {{count}} with no
+  // `journal.agendaCountBadge` interpolated {{count}} with no
   // _one/_other plural forms, so a count of 1 showed "1 Due items, click to
   // view".
   it('uses singular wording in the agenda count badge accessible name for 1 item', () => {
@@ -584,7 +584,7 @@ describe('DaySection', () => {
     expect(refBadge).toHaveTextContent(/refs/)
   })
 
-  // #3882 — `journal.backlinkCountBadge` interpolated {{count}} with no
+  // `journal.backlinkCountBadge` interpolated {{count}} with no
   // _one/_other plural forms, so a count of 1 showed "1 references, click to
   // view".
   it('uses singular wording in the backlink count badge accessible name for 1 reference', () => {
@@ -846,7 +846,7 @@ describe('DaySection', () => {
       expect(screen.getByRole('button', { name: /delete page/i })).toBeInTheDocument()
     })
 
-    // #7155 R6 — the daily title row carries the bookmark; the delete is in its menu.
+    // The daily title row carries the bookmark; the delete is in its menu.
     it('puts the daily-mode bookmark on the title row and the delete in its Page actions menu', async () => {
       const user = userEvent.setup()
       const entry = makeDayEntry({
@@ -1148,7 +1148,7 @@ describe('DaySection', () => {
       expect(screen.getByTestId('block-tree')).toHaveAttribute('data-auto-create', 'true')
     })
 
-    // #4407 — the no-`IntersectionObserver` fallback is a `useState`
+    // The no-`IntersectionObserver` fallback is a `useState`
     // initializer, not an effect write. Reddens if the initializer stops
     // opening the gate: with no observer nothing else can ever flip it, so
     // the day stays on the placeholder and BlockTree never mounts.
@@ -1162,7 +1162,7 @@ describe('DaySection', () => {
       expect(screen.queryByTestId('day-section-lazy-placeholder')).not.toBeInTheDocument()
     })
 
-    // ── mounted/onVisible: externally-controlled path (StreamView, #2670) ─
+    // ── mounted/onVisible: externally-controlled path (StreamView) ─
     describe('mounted/onVisible (externally-controlled path, #2670)', () => {
       /** A controllable stand-in for the caller's mount-window plumbing. */
       function makeMountWindow(initialMounted: boolean): {
@@ -1325,7 +1325,7 @@ describe('DaySection', () => {
         expect(mw.markVisible).not.toHaveBeenCalled()
       })
 
-      // #4377 — the observer is registered once per `hasEntered` phase, so the
+      // The observer is registered once per `hasEntered` phase, so the
       // callback it closes over must dispatch to the LATEST committed
       // `onVisible`, not the one that happened to be current at mount. A
       // mount-frozen callback would report entry to the caller's previous

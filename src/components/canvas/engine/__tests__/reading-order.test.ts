@@ -1,5 +1,5 @@
 /**
- * The canvas's reading order (#7214): rows top to bottom, left to right within a row, whatever
+ * The canvas's reading order: rows top to bottom, left to right within a row, whatever
  * order the cards come in; and the card Tab or Shift+Tab selects from what is selected.
  */
 

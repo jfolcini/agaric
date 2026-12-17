@@ -4,7 +4,7 @@
  * Validates:
  *  - displayName is set on all exported components
  *  - ref forwarding for simple HTML sub-components
- *  - mobile Sheet's sr-only title/description come from the i18n catalog (#759)
+ *  - mobile Sheet's sr-only title/description come from the i18n catalog
  */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -422,7 +422,7 @@ describe('Sidebar a11y', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #5368 — nav row icons take the theme's icon color
+// Nav row icons take the theme's icon color
 // ---------------------------------------------------------------------------
 
 describe('SidebarMenuButton icons', () => {
@@ -469,7 +469,7 @@ describe('SidebarMenuButton icons', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #759 — mobile Sheet sr-only header strings route through t()
+// Mobile Sheet sr-only header strings route through t()
 // ---------------------------------------------------------------------------
 
 describe('#759 mobile Sheet a11y description', () => {

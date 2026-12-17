@@ -12,10 +12,10 @@
  *   attachment (addAttachmentWithBytes), deletes the original, and notifies
  * - Save moves the owning block's `attachment:` links to the copy before the
  *   original goes, and keeps the original when the block's text cannot be read
- *   or that edit is refused (#6629)
+ *   or that edit is refused
  * - Save forgets the original's cached image URL with the original
  * - Save adds a child block per new highlight pointing at the copy, and points
- *   the older highlight blocks at it before the original goes (#6629)
+ *   the older highlight blocks at it before the original goes
  * - `initialPage` opens the reader on that page
  * - Closes the dialog on close button click
  * - axe() accessibility audit
@@ -310,7 +310,7 @@ describe('PdfViewerDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  // ─── Annotation toolbar (#1452) ──────────────────────────────────────────
+  // ─── Annotation toolbar ──────────────────────────────────────────
   describe('annotation toolbar', () => {
     it('is hidden when blockId / attachmentId are absent (view-only)', async () => {
       render(<PdfViewerDialog open onOpenChange={vi.fn()} fileUrl="blob:t" filename="test.pdf" />)

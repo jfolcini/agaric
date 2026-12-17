@@ -1,5 +1,5 @@
 /**
- * #3833 item 1 — `stampMockSpace` must be the MIRROR of the Rust harness's
+ * `stampMockSpace` must be the MIRROR of the Rust harness's
  * `assign_all_to_test_space` (`src-tauri/tests/command_integration/common.rs`),
  * not merely its rough equivalent.
  *

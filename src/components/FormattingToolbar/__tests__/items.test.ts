@@ -1,5 +1,5 @@
 /**
- * The bar's slots under width pressure (#6532): which buttons `computeOverflow`
+ * The bar's slots under width pressure: which buttons `computeOverflow`
  * keeps on the formatting toolbar as it narrows, with the priorities the
  * config and `buildToolbarItems` give them. On a phone the bar is a few
  * 44 px buttons wide, and what stays on it is what a thumb reaches without

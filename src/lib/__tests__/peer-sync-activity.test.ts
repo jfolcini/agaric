@@ -1,5 +1,5 @@
 /**
- * Tests for `lastSyncActivityAt` (#4084).
+ * Tests for `lastSyncActivityAt`.
  *
  * The fold is three lines, and every one of them encodes a case the old
  * `peer.synced_at` read got wrong for a responder-only device.

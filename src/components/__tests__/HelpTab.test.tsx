@@ -3,9 +3,9 @@
  *
  * Validates:
  *  - Report-a-bug button renders + fires onReportBugClick
- *  - Debug mode and the welcome tour follow it and persist (#5629)
+ *  - Debug mode and the welcome tour follow it and persist
  *  - Updates card renders on desktop with the "Check for updates now" button
- *  - Updates card on mobile says updates are manual and opens the releases page (#6538)
+ *  - Updates card on mobile says updates are manual and opens the releases page
  *  - Updates card on a package-managed desktop copy says where updates come from, with no button
  *  - axe(container) audit clean on both UAs
  */
@@ -85,7 +85,7 @@ describe('HelpTab', () => {
     expect(onReportBugClick).toHaveBeenCalledOnce()
   })
 
-  // #5629 — Debug mode and the welcome tour moved here from General, under
+  // Debug mode and the welcome tour moved here from General, under
   // Report a bug and above Updates.
   it('orders Report a bug, Debug mode, the welcome tour, then Updates', () => {
     render(<HelpTab onReportBugClick={vi.fn()} />)
@@ -165,7 +165,7 @@ describe('HelpTab', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
-  // #5345 — each action sits in one setting row with the title and description it acts on.
+  // Each action sits in one setting row with the title and description it acts on.
   it('pairs each button with its title and description in a setting row', () => {
     render(<HelpTab onReportBugClick={vi.fn()} />)
 
@@ -181,7 +181,7 @@ describe('HelpTab', () => {
     expect(updateRow).toHaveTextContent(t('help.updateDescription'))
   })
 
-  // #6538 — Android has no store and no updater: the row says so and offers the releases page.
+  // Android has no store and no updater: the row says so and offers the releases page.
   it('on Android says the truth about updates and opens the releases page', async () => {
     setUserAgent(ANDROID_UA)
     const user = userEvent.setup()
@@ -201,7 +201,7 @@ describe('HelpTab', () => {
     )
   })
 
-  // #6546 — Android's daily check found a newer release: the row names it.
+  // Android's daily check found a newer release: the row names it.
   it('on Android names a newer release beside the releases button, and nothing otherwise', () => {
     setUserAgent(ANDROID_UA)
     mockUseUpdateStatus.mockReturnValue({ status: 'available', availableVersion: '0.24.0' })
@@ -303,7 +303,7 @@ describe('HelpTab', () => {
     )
   })
 
-  // #3076 — the Updates card renders the persisted status for every state so
+  // The Updates card renders the persisted status for every state so
   // the control is never a bare, stateless button.
   describe('persistent update status (#3076)', () => {
     it('renders "Up to date (v…)" with a relative last-checked time', () => {

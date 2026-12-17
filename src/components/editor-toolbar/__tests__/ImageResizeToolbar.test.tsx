@@ -6,7 +6,7 @@ import { axe } from 'vitest-axe'
 
 import { t } from '@/lib/i18n'
 
-// #2927 phase 4 — `ImageResizeToolbar` now calls `commands.setProperty`
+// `ImageResizeToolbar` now calls `commands.setProperty`
 // from `@/lib/bindings` directly instead of the hand-written wrapper.
 const mockedSetProperty = vi.fn().mockResolvedValue({ status: 'ok', data: {} })
 vi.mock('@/lib/bindings', async (importOriginal) => {
@@ -111,7 +111,7 @@ describe('ImageResizeToolbar', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('imageResize.saveFailed'))
   })
 
-  // Per-preset coverage (#1170): each width preset (25/50/75/100), when
+  // Per-preset coverage: each width preset (25/50/75/100), when
   // clicked, must fire onWidthChange AND persist image_width with that exact
   // value — not just the 25/50 representatives the older tests exercised.
   it.each([...IMAGE_WIDTH_PRESETS])(
@@ -228,7 +228,7 @@ describe('ImageResizeToolbar', () => {
     })
   })
 
-  // Per-alignment coverage (#1170): each alignment (left/center/right), when
+  // Per-alignment coverage: each alignment (left/center/right), when
   // clicked, must fire onAlignmentChange AND persist image_alignment with that
   // exact value — the older test only exercised `left`.
   it.each([...IMAGE_ALIGNMENTS])(

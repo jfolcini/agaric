@@ -1,5 +1,5 @@
 /**
- * #760 — plugin-command rejection semantics for the tauri-mock dispatcher.
+ * Plugin-command rejection semantics for the tauri-mock dispatcher.
  *
  * The real Tauri runtime REJECTS an invoke against an unregistered plugin
  * ("plugin <name> not found"). Before #760 the mock returned `null` for

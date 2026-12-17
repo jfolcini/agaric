@@ -137,7 +137,7 @@ describe('finding 8: hardBreak inside a task paragraph', () => {
 
 describe('finding 9: cross-node `$` seam', () => {
   it('literal `$` at a text-node edge before a marked node never becomes math', () => {
-    // The bold starts on a letter: `**` before a space cannot open (#5160 N9),
+    // The bold starts on a letter: `**` before a space cannot open,
     // so a leading space would move out of the mark and away from the seam.
     const d = doc(paragraph(text('Prices: 5$'), bold('or 10$')))
     const md = serialize(d)
@@ -225,7 +225,7 @@ describe('finding 11: literal ((ULID)) text vs live block_ref', () => {
   })
 })
 
-// #4550 — the embed token's inner `((ULID))` rides finding 11's escape rule,
+// The embed token's inner `((ULID))` rides finding 11's escape rule,
 // and lands on the WRONG side of it if the picker ever writes plain text.
 describe('#4550: the {{embed ((ULID))}} token', () => {
   it('serializes bare and reparses identically when the inner ref is a NODE', () => {
@@ -265,7 +265,7 @@ describe('finding 12: adjacent sibling blockquotes/tables merge (pinned canonica
   // do — but only where the split is decidable (see the width-change case
   // below); a rectangular run keeps the merge pinned here, because the two
   // readings of one are provably indistinguishable.
-  // #5160 D2: the merged quote's two lines are one paragraph with a hard
+  // The merged quote's two lines are one paragraph with a hard
   // break, since a single quoted line break is a line of the same paragraph.
   it('two sibling blockquotes normalize to ONE blockquote with one two-line paragraph, stably', () => {
     const d = doc(
@@ -414,7 +414,7 @@ describe('finding 12: adjacent sibling blockquotes/tables merge (pinned canonica
     expect(serialize(parse(md))).toBe(md)
   })
 
-  // #6277: the second table's delimiter carries its alignment (`:---`), and
+  // The second table's delimiter carries its alignment (`:---`), and
   // the width change still splits it off rather than merging a ragged table.
   it('a width change splits off a second table whose delimiter is aligned', () => {
     const d = doc(
@@ -874,7 +874,7 @@ describe('#4156: an emphasis span wrapping only whitespace', () => {
     ['*\\ |*', ' *|*'],
     ['*\\ *`', '\\* \\*\\`'],
     ['_\\ *](x)](x)-_', ' *\\*\\](x)\\](x)-*'],
-    // #5160 D2: the leading blank line is an empty paragraph, and the
+    // The leading blank line is an empty paragraph, and the
     // serializer separates it from the next paragraph with a blank line.
     ['\n*\\ *', '\n\n\\* \\*'],
   ])('sibling shape %j converges on the FIRST pass', (input, expected) => {
@@ -919,7 +919,7 @@ describe('#4156: an emphasis span wrapping only whitespace', () => {
   })
 
   /**
-   * …and a leading inline ATOM that serializes to nothing (#4195): a
+   * …and a leading inline ATOM that serializes to nothing: a
    * whitespace-only `math_inline`, or a node of an unrecognized type, which
    * `serializeInlineChild` drops. Either is invisible at the line start.
    */
@@ -1060,7 +1060,7 @@ describe('#4156: an emphasis span wrapping only whitespace', () => {
   })
 
   /**
-   * #4221: zero-length nodes in front of the space-leading italic. An empty
+   * Zero-length nodes in front of the space-leading italic. An empty
    * text node holds nothing but the delimiters it would emit, so the
    * serializer drops it, and an atom that emits nothing no longer closes the
    * marks around it; every shape below stores the one fitted span. The old

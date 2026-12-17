@@ -1,5 +1,5 @@
 /**
- * Tests for useQuickCaptureShortcut (#754).
+ * Tests for useQuickCaptureShortcut.
  *
  * The hook owns the quick-capture chord: lazy-init from
  * localStorage, storage-event rebinds, and — the #754 fix — a sequenced

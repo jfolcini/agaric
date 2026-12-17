@@ -1,5 +1,5 @@
 /**
- * Tests for GraphView local-graph mode (#1429).
+ * Tests for GraphView local-graph mode.
  *
  * Validates the "focus on this page" toggle:
  *  - The toggle renders and is disabled when no page is open.
@@ -266,7 +266,7 @@ describe('GraphView local-graph mode (#1429)', () => {
     expect(mockedInvoke.mock.calls.length).toBe(callsBefore)
   })
 
-  // #5433 — the page's "Show in graph" action persists the mode and switches
+  // The page's "Show in graph" action persists the mode and switches
   // view; GraphView must mount straight into the page's neighborhood.
   it('opens in local mode on the open page after Show in graph', async () => {
     useNavigationStore.setState({ currentView: 'page-editor' })

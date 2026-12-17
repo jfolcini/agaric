@@ -4,12 +4,12 @@
  * Coverage:
  *   1. All 6 `SortOption` items are reachable via the sort select.
  *   2. `axe(container)` reports no a11y violations.
- *   3. The view buttons (#5269) open Tags and Advanced query; Graph,
- *      Templates and Trash live in the app sidebar (#7040 D2).
- *   4. Search first (#5637): the title row holds the title alone, the row
- *      under it search, sort, saved views and New page (#7155 R3); search is
+ *   3. The view buttons open Tags and Advanced query; Graph,
+ *      Templates and Trash live in the app sidebar.
+ *   4. Search first: the title row holds the title alone, the row
+ *      under it search, sort, saved views and New page; search is
  *      the primary focus only with a fine pointer.
- *   5. Phone (#5927): one row of search, sort, a ⋮ menu holding saved views
+ *   5. Phone: one row of search, sort, a ⋮ menu holding saved views
  *      and the view buttons, and New page.
  *
  * Radix Select is globally mocked to a native `<select>` tree in
@@ -168,7 +168,7 @@ describe('PageBrowserHeader', () => {
     })
   })
 
-  // ── search first (#5637) ──────────────────────────────
+  // ── search first ──────────────────────────────
   describe('search first', () => {
     it('the title row holds the title alone (#7155 R3)', () => {
       const { container } = render(<PageBrowserHeader {...makeProps()} />)
@@ -299,7 +299,7 @@ describe('PageBrowserHeader', () => {
     })
   })
 
-  // ── view buttons (#5269) ──────────────────────────────
+  // ── view buttons ──────────────────────────────
   describe('view buttons', () => {
     const VIEW_BUTTONS = [
       ['sidebar.tags', 'tags'],
@@ -319,7 +319,7 @@ describe('PageBrowserHeader', () => {
       expect(useNavigationStore.getState().currentView).toBe(view)
     })
 
-    // #7040 D2 — they moved to the app sidebar's lower group.
+    // They moved to the app sidebar's lower group.
     it('has no Graph, Templates or Trash button', () => {
       render(<PageBrowserHeader {...makeProps()} />)
       for (const labelKey of ['sidebar.graph', 'sidebar.templates', 'sidebar.trash']) {
@@ -328,7 +328,7 @@ describe('PageBrowserHeader', () => {
     })
   })
 
-  // ── phone (#5927) ──────────────────────────────────────
+  // ── phone ──────────────────────────────────────
   describe('on a phone', () => {
     const MENU_VIEWS = [
       ['sidebar.tags', 'tags'],

@@ -1,5 +1,5 @@
 /**
- * CanvasView's resize (#7214): the handles a single selected card shows, a handle drag and
+ * CanvasView's resize: the handles a single selected card shows, a handle drag and
  * Alt+Shift+Arrow as one write and one undo step, and the card back at its size when the gesture
  * is cancelled or its write refused. Over the mock backend; the fixtures size the viewport, so a
  * small board opens at 100 % and a screen pixel is a world pixel. The test DOM measures no text,

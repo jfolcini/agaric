@@ -1,5 +1,5 @@
 /**
- * Eviction policy of the shared read-path client (#6539). Keys carry typed
+ * Eviction policy of the shared read-path client. Keys carry typed
  * text (a query, a search, a filter set), so an entry nothing observes is
  * collected; the two property lists, keyed by space and property key, stay
  * for the session. Every read is a local IPC call, so the browser's online

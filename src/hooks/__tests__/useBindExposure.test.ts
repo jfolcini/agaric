@@ -1,5 +1,5 @@
 /**
- * Tests for useBindExposure (#3864): the live event, the mount-time backfill, and
+ * Tests for useBindExposure: the live event, the mount-time backfill, and
  * the clear on an endpoint rebind.
  */
 

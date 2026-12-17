@@ -1,6 +1,6 @@
 /**
- * Tests for useSyncLocalTextKept (#6561): one toast that stays until dismissed
- * names a single kept page, counts several, and opens the Trash (#6870).
+ * Tests for useSyncLocalTextKept: one toast that stays until dismissed
+ * names a single kept page, counts several, and opens the Trash.
  */
 
 import { renderHook, waitFor } from '@testing-library/react'

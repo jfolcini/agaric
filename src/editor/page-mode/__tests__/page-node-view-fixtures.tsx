@@ -1,5 +1,5 @@
 /**
- * Page mode's node view without `PageModeEditor` (#5915): a real editor over
+ * Page mode's node view without `PageModeEditor`: a real editor over
  * page mode's extensions, mounted in `EditorContent` so its controls render,
  * fed by `FakeTasks`, an in-memory page store that redraws as the store does.
  * Also the mock backend's page seeding and `PageModeEditor`'s mount, for the

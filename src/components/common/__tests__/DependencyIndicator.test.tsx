@@ -22,9 +22,9 @@ const mockGetProperties = vi.fn()
 const mockGetBatchProperties = vi.fn()
 const mockBatchResolve = vi.fn()
 
-// #2927 phase 4 — `useBatchPropertyRows` (via `BatchPropertiesProvider`) calls
+// `useBatchPropertyRows` (via `BatchPropertiesProvider`) calls
 // `commands.getBatchProperties` from `@/lib/bindings` directly.
-// #2927 phase 6 — `DependencyIndicator` itself is now off the hand-written
+// `DependencyIndicator` itself is now off the hand-written
 // wrapper too: its legacy fallback fetch is `commands.getProperties` and its
 // title lookup is `commands.batchResolve`. All three spies therefore live on
 // the bindings surface, wrapped in the `{status:'ok', data}` envelope that
@@ -76,7 +76,7 @@ describe('DependencyIndicator', () => {
     mockGetProperties.mockResolvedValue([])
     mockGetBatchProperties.mockResolvedValue({})
     mockBatchResolve.mockResolvedValue([])
-    // #5415 — the blocker's title is resolved in the active space.
+    // The blocker's title is resolved in the active space.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   })
 

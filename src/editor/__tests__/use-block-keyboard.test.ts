@@ -28,7 +28,7 @@ import {
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 
-// #2939 — in production the editor-runtime chunk registers the ProseMirror
+// In production the editor-runtime chunk registers the ProseMirror
 // boundary probe on load (so `use-block-keyboard` stays TipTap-free on the
 // cold-start path). These tests drive REAL ProseMirror docs, so register the
 // same probe here; otherwise `isAtDocStart/isAtDocEnd` fall back to the numeric
@@ -227,7 +227,7 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
-  // #910 — Shift+Arrow at a block boundary must EXTEND the selection (defer to
+  // Shift+Arrow at a block boundary must EXTEND the selection (defer to
   // ProseMirror) instead of navigating to the adjacent block and dropping it.
   describe('Shift+Arrow at a boundary does not navigate (#910)', () => {
     it('Shift+ArrowUp at start does NOT focus the previous block', () => {
@@ -275,7 +275,7 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
-  // #921 — word/line-wise modifiers (Ctrl/Alt+Arrow, Cmd+Arrow) at a boundary
+  // Word/line-wise modifiers (Ctrl/Alt+Arrow, Cmd+Arrow) at a boundary
   // must defer to native caret motion, not jump to the adjacent block.
   describe('Ctrl/Meta/Alt+Arrow at a boundary does not navigate (#921)', () => {
     it('Ctrl+ArrowRight at end does NOT focus the next block', () => {
@@ -371,7 +371,7 @@ describe('handleBlockKeyDown', () => {
       expect(cbs._calls['onDedent']).toBe(1)
     })
 
-    // #912 — Tab / Shift+Tab are now the primary outliner indent/dedent keys.
+    // Tab / Shift+Tab are now the primary outliner indent/dedent keys.
     it('Tab calls onIndent WITHOUT flushing first', () => {
       const editor = makeEditor({})
       const cbs = makeCallbacks()
@@ -492,7 +492,7 @@ describe('handleBlockKeyDown', () => {
       expect(cbs._calls['onEnterSave']).toBe(1)
     })
 
-    // #1172 — `insertLineBreak` (Shift+Enter). The block key handler must NOT
+    // `insertLineBreak` (Shift+Enter). The block key handler must NOT
     // claim Shift+Enter: it deliberately falls through (no preventDefault, no
     // onEnterSave) so TipTap's HardBreak extension keymap (`Shift-Enter` →
     // setHardBreak) inserts a soft line break instead of splitting the block.
@@ -524,7 +524,7 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
-  // #1172 — `openBlockHistory` (#976 item 15, default Ctrl/Cmd+Shift+Y) and
+  // `openBlockHistory` (#976 item 15, default Ctrl/Cmd+Shift+Y) and
   // `openPropertiesDrawer` (Ctrl/Cmd+Shift+P). These chord rules route through
   // `matchesShortcutBinding` against the default catalog, so the test exercises
   // the real key→action path end to end.
@@ -652,7 +652,7 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
-  // #5734 — Ctrl+Space in the editor leaves the block the way Escape does, which
+  // Ctrl+Space in the editor leaves the block the way Escape does, which
   // selects it and puts the block-select cursor on it.
   describe('Ctrl+Space (toggleBlockSelectionKbd)', () => {
     afterEach(() => {
@@ -1211,7 +1211,7 @@ describe('useBlockKeyboard — IME / composition guard', () => {
   })
 })
 
-// #912 — accessibility opt-out: when "Tab indents blocks" is OFF, Tab must pass
+// Accessibility opt-out: when "Tab indents blocks" is OFF, Tab must pass
 // through for focus navigation instead of indenting (no keyboard trap).
 describe('useBlockKeyboard — Tab-indent accessibility opt-out', () => {
   function setup() {
@@ -1392,7 +1392,7 @@ describe('useBlockKeyboard — keys typed into a control inside a node view', ()
   })
 })
 
-// #915 — `beforeinput` fallback so Android Gboard (keyCode 229) can still
+// `beforeinput` fallback so Android Gboard (keyCode 229) can still
 // create/delete/merge blocks even when `handleKeyDown` bails.
 describe('useBlockKeyboard — beforeinput fallback (#915)', () => {
   function setup(
@@ -1511,7 +1511,7 @@ describe('useBlockKeyboard — beforeinput fallback (#915)', () => {
     cleanup()
   })
 
-  // #925 f1 — the Gboard (Android) path: a Backspace/Enter arrives as a keydown
+  // The Gboard (Android) path: a Backspace/Enter arrives as a keydown
   // with `keyCode === 229` (the IME sentinel). `handleKeyDown` must BAIL on that
   // keydown (no callback, no preventDefault) so it is the FOLLOWING `beforeinput`
   // — which carries a reliable semantic `inputType` — that drives the structural
@@ -1766,7 +1766,7 @@ describe('#725 — node-type guards (code block / table)', () => {
     })
   })
 
-  // #3276 — Tab / Shift+Tab inside a table must advance/retreat cells via
+  // Tab / Shift+Tab inside a table must advance/retreat cells via
   // ProseMirror's own `goToNextCell`/`goToPreviousCell` keymap instead of
   // indenting/dedenting the whole block, mirroring the Enter-inside-a-table
   // guard directly above.

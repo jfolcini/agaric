@@ -11,7 +11,7 @@
  *  - Reset all with confirmation dialog
  *  - Conflict warning displayed
  *  - Empty binding rejected
- *  - The system-wide quick-capture row leads the tab and persists its chord (#5629)
+ *  - The system-wide quick-capture row leads the tab and persists its chord
  *  - axe a11y audit
  */
 
@@ -79,7 +79,7 @@ const MOCK_SHORTCUTS: (ShortcutBinding & { isCustom: boolean })[] = [
     isCustom: true,
   },
   {
-    // #724 — documentation-only entry: hardcoded at the consumption site,
+    // Documentation-only entry: hardcoded at the consumption site,
     // so the tab must NOT offer an edit affordance for it.
     id: 'tagPicker',
     keys: '@',
@@ -390,7 +390,7 @@ describe('KeyboardTab', () => {
     expect(ancestor).not.toBeNull()
   })
 
-  // #5345 — a row reads like a setting: what the shortcut does, then its keys, then the
+  // A row reads like a setting: what the shortcut does, then its keys, then the
   // actions. The keys column stays a direct child of the row (e2e locates rows by it).
   it('orders each row as action name, keys, then actions', () => {
     render(<KeyboardTab />)
@@ -600,7 +600,7 @@ describe('KeyboardTab', () => {
   })
 })
 
-// #5629 — the system-wide quick-capture chord moved here from General.
+// The system-wide quick-capture chord moved here from General.
 describe('KeyboardTab — quick capture shortcut', () => {
   it('is the first row, before the first shortcut category', () => {
     render(<KeyboardTab />)

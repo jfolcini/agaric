@@ -7,7 +7,7 @@ import {
   type EmojiEntry,
 } from '@/editor/emoji-data'
 
-// #2671 — the dataset is lazy-loaded via a memoized dynamic `import()` rather
+// The dataset is lazy-loaded via a memoized dynamic `import()` rather
 // than a static top-level import. Every read goes through one of the async
 // accessors below (or a resolved `EmojiDataset` fetched once per test file).
 async function allEmoji(): Promise<readonly EmojiEntry[]> {
@@ -120,7 +120,7 @@ describe('emoji-data', () => {
     })
   })
 
-  // #2671 — the dataset is fetched via a dynamic `import()` on first use and
+  // The dataset is fetched via a dynamic `import()` on first use and
   // memoized, NOT statically imported at module scope. These tests pin that
   // contract directly (isolated module registry per test so the module-level
   // `datasetPromise` cache doesn't leak across them).
@@ -164,7 +164,7 @@ describe('emoji-data', () => {
       expect(a.flat[0]?.name).toBe('fixture_emoji')
     })
 
-    // #4628 — the memo used to keep the REJECTED promise, so a failed chunk
+    // The memo used to keep the REJECTED promise, so a failed chunk
     // load was permanent: every later call (a retry, a reopened picker)
     // replayed the same error and the grid could never recover.
     it('loadEmojiDataset clears the memo on rejection, so the next call re-imports', async () => {

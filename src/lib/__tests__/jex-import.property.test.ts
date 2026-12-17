@@ -1,5 +1,5 @@
 /**
- * Property-based tests for the Joplin `.jex` importer (#2590).
+ * Property-based tests for the Joplin `.jex` importer.
  *
  * `parseJex` accepts fully untrusted bytes (a user's exported archive), driven
  * through a hand-rolled USTAR tar reader — a raw-input boundary. The

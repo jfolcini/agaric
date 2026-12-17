@@ -1,12 +1,12 @@
 /**
- * Tests for `useSpaceStore` (Phase 1).
+ * Tests for `useSpaceStore`.
  *
  * Covers:
  *  - Fresh-state defaults
  *  - `refreshAvailableSpaces` happy path
  *  - IPC error path — logs warn, flips `isReady`, leaves `availableSpaces`
  *  - Stale `currentSpaceId` reconciliation on rehydrate
- *  - The device's default space on launch and as a fallback (#5362)
+ *  - The device's default space on launch and as a fallback
  *  - `setCurrentSpace` updates state + persists via middleware
  */
 
@@ -18,7 +18,7 @@ import { logger } from '@/lib/logger'
 import { PREFERENCES, readPreference, writePreference } from '@/lib/preferences'
 import { useSpaceStore } from '@/stores/space'
 
-// #2927 phase 7 — `useSpaceStore` calls `commands.listSpaces()` from
+// `useSpaceStore` calls `commands.listSpaces()` from
 // `@/lib/bindings` directly (the hand-written wrapper is gone). The spy
 // resolves the bare `SpaceRow[]`; the binding shim below wraps it in the
 // `{ status: 'ok', data }` envelope `unwrap` expects, so a
@@ -131,7 +131,7 @@ describe('useSpaceStore', () => {
       )
     })
 
-    // #2921 — hard-vs-soft failure classification.
+    // Hard-vs-soft failure classification.
     describe('#2921 hard vs soft failure', () => {
       it('SOFT: a usable prior snapshot (availableSpaces) survives — stays ready and fires a deduped toast once', async () => {
         useSpaceStore.setState({ availableSpaces: [PERSONAL], currentSpaceId: PERSONAL.id })
@@ -193,7 +193,7 @@ describe('useSpaceStore', () => {
       })
     })
 
-    // #6778 — on Android the web view runs while the backend is still
+    // On Android the web view runs while the backend is still
     // registering its state, and the first command is refused.
     describe('a backend still starting (Android)', () => {
       const notManaged =

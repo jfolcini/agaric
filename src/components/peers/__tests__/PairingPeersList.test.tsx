@@ -86,7 +86,7 @@ describe('PairingPeersList', () => {
     expect(screen.getByText('peer-def-098...')).toBeInTheDocument()
   })
 
-  // #4298 — the pairing dialog's peer list must resolve a name the same way
+  // The pairing dialog's peer list must resolve a name the same way
   // the device list does (device_name, then remote_device_name, then a
   // truncated id) instead of rendering the id unconditionally.
   it('shows the device name instead of the truncated id when one is set (#4298)', () => {
@@ -100,7 +100,7 @@ describe('PairingPeersList', () => {
     expect(screen.getByText('Pixel 8')).toBeInTheDocument()
     expect(screen.getByText('Wire Hostname')).toBeInTheDocument()
     // The name takes over the HEADING; the id moves to the subtitle rather
-    // than leaving the row (#4298 review) — see the shared-name test below for
+    // than leaving the row — see the shared-name test below for
     // why removing it entirely was a regression.
     expect(screen.getByText('peer-abc-123...')).toBeInTheDocument()
     expect(screen.getByText('peer-def-098...')).toBeInTheDocument()
@@ -204,7 +204,7 @@ describe('PairingPeersList', () => {
     expect(screen.queryByText(/reset/)).not.toBeInTheDocument()
   })
 
-  // #2058: reset-count badge uses the i18next plural key (device.resetCount,
+  // Reset-count badge uses the i18next plural key (device.resetCount,
   // _one/_other), not hand-rolled `!== 1 ? 's' : ''` pluralization.
   it('shows singular "reset" for count of 1 via the device.resetCount _one form', () => {
     const peerWithOneReset = [
@@ -266,7 +266,7 @@ describe('PairingPeersList', () => {
 })
 
 /**
- * #4084 — the pairing dialog's peer list uses the same
+ * The pairing dialog's peer list uses the same
  * `MAX(synced_at, streamed_at)` reading as the device list, so the two never
  * disagree about whether a responder-only peer has ever synced.
  */

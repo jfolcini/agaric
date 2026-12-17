@@ -37,7 +37,7 @@ function run(blob: unknown): PersistedTabs {
   return migrate?.(blob, 0) as PersistedTabs
 }
 
-// Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+// Opening a page stamps it for the Pages view's "Last opened" sort.
 beforeEach(() => {
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
 })
@@ -102,7 +102,7 @@ describe('tabs persist migrate', () => {
     expect(run({ activeTabIndex: 1.5 }).activeTabIndex).toBe(0)
     expect(run({ activeTabIndex: 'x' }).activeTabIndex).toBe(0)
     // An in-range integer is preserved. Index 2 needs a 3-tab list to stay in
-    // range — against the default single tab it would clamp to 0 (#1608).
+    // range — against the default single tab it would clamp to 0.
     const tabs = [
       { id: '1', pageStack: [], label: '' },
       { id: '2', pageStack: [], label: '' },
@@ -159,7 +159,7 @@ describe('tabs persist migrate', () => {
 })
 
 // ---------------------------------------------------------------------------
-// CR-PERSIST (#823) — coercing `merge`. zustand's persist middleware only
+// CR-PERSIST — coercing `merge`. zustand's persist middleware only
 // invokes `migrate` when the stored version DIFFERS from `options.version`.
 // A corrupt blob that still carries the CURRENT `version: 1` (or a
 // non-numeric version) bypasses `migrate` entirely and is handed RAW to the
@@ -270,7 +270,7 @@ describe('tabs persist merge (#823 — same-version blobs bypass migrate)', () =
 })
 
 // ---------------------------------------------------------------------------
-// #754 — pageStack depth cap. `navigateToPage` appends one entry per HOP, so
+// pageStack depth cap. `navigateToPage` appends one entry per HOP, so
 // a long browsing session grows the stack (and the persisted blob) without
 // bound. The cap drops the OLDEST entry.
 // ---------------------------------------------------------------------------
@@ -323,7 +323,7 @@ describe('pageStack depth cap (#754)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #1608 — out-of-range activeTabIndex clamp. `coerceIndex` only checks
+// Out-of-range activeTabIndex clamp. `coerceIndex` only checks
 // integer && `>= 0`, so a corrupt blob could persist an index PAST the end of
 // `tabs`. `navigateToPage` reads `tabs[activeTabIndex]`, gets `undefined`, and
 // silently bails — every page click becomes a no-op until a tab action

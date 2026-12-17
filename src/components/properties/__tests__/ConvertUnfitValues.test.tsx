@@ -1,5 +1,5 @@
 /**
- * #6206 — Convert, the step of the "don't fit" review that replaces each
+ * Convert, the step of the "don't fit" review that replaces each
  * distinct value by one the user types, against the mock backend: each value
  * once with its counts, an input that matches the key's type, only the
  * values given a replacement sent with the counts shown, the toast's Undo,
@@ -168,7 +168,7 @@ describe('ConvertUnfitValues', () => {
     expect(picker).toHaveDisplayValue(t('propertiesView.convertLeave'))
   })
 
-  // #6741 D3 — a list key's replacement is its items, typed as `a, b`.
+  // A list key's replacement is its items, typed as `a, b`.
   it.each([
     ['number', null, { value_num: 3 }, '3'],
     ['date', null, { value_date: '2026-01-05' }, '2026-01-05'],
@@ -350,7 +350,7 @@ describe('ConvertUnfitValues', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  // #6758 — a datetime key's replacement is a local date and time, sent as its canonical UTC value.
+  // A datetime key's replacement is a local date and time, sent as its canonical UTC value.
   it('converts a local date and time to a datetime', async () => {
     vi.stubEnv('TZ', 'Europe/Berlin')
     try {
@@ -388,7 +388,7 @@ describe('ConvertUnfitValues', () => {
     }
   })
 
-  // #6758 — a datetime key's day values (a date key changed to datetime) get one
+  // A datetime key's day values (a date key changed to datetime) get one
   // time for all: each day at that local time, sent as one convert, one Undo.
   describe('set all days to one time', () => {
     /** Berlin is UTC+1 in November; a worker that ignores `TZ` (Stryker's threads) skips. */

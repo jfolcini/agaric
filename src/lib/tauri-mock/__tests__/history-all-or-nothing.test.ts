@@ -1,5 +1,5 @@
 /**
- * #6051 — a batch of reverses runs in one backend transaction, so one refused
+ * A batch of reverses runs in one backend transaction, so one refused
  * part-way (a revive onto a name a live page holds) leaves every row and op the
  * earlier ones touched as it was. The fixture `undo_revives_no_taken_name` pins
  * `undo_ops`; this pins both batch handlers, every store a reverse writes, and

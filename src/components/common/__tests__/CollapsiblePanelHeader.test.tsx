@@ -169,7 +169,7 @@ describe('CollapsiblePanelHeader', () => {
     expect(button).not.toHaveAttribute('aria-label')
   })
 
-  // #4713 — `cn()` is last-wins, so a caller override must follow the base or
+  // `cn()` is last-wins, so a caller override must follow the base or
   // it is silently dropped: a nested group header once passed `py-1` and
   // never got it.
   it('lets a caller override a conflicting base utility', () => {

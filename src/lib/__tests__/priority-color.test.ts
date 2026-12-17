@@ -1,7 +1,7 @@
 /**
  * Tests for priorityColor — the three levels map to urgent / high / normal,
  * `null` to no classes, and a level from before the levels were fixed
- * (#5841) to the neutral muted tokens.
+ * to the neutral muted tokens.
  */
 
 import { describe, expect, it } from 'vitest'

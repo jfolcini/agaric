@@ -65,7 +65,7 @@ describe('property: parseDate safety', () => {
   })
 
   it('parseDate result is always null or a valid YYYY-MM-DD string', () => {
-    // #1272: this property was conditionally vacuous — every assertion lives
+    // This property was conditionally vacuous — every assertion lives
     // behind `if (result !== null)`, so an always-null regression would pass
     // green. Track via a closure that the non-null branch actually fired and
     // assert it afterward so a "parser stopped parsing" regression FAILS

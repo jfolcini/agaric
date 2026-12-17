@@ -1,5 +1,5 @@
 /**
- * Page mode's continuous save (#5691): what reaches the block commands, in
+ * Page mode's continuous save: what reaches the block commands, in
  * what order, and what the backend holds after it (`FakeBackend`, which
  * refuses what the real commands refuse).
  */

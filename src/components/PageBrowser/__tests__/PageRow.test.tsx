@@ -24,7 +24,7 @@ vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
 type RequiredProps = React.ComponentProps<typeof PageRow>
 
 /**
- * #2850 — no-op `ViewportObserver` stub. `PageRow` reads it only to
+ * No-op `ViewportObserver` stub. `PageRow` reads it only to
  * drive the mobile/no-hover prefetch fallback (per-id `subscribe` +
  * `isOffscreen` via `useSyncExternalStore`, and `createObserveRef` merged
  * into the row's ref); none of that is under test here, so every member
@@ -99,7 +99,7 @@ describe('PageRow', () => {
     expect(container.querySelector('#page-row-abc')).not.toBeNull()
   })
 
-  // #5992 — SVG icons, not text glyphs a system may draw as colour emoji.
+  // SVG icons, not text glyphs a system may draw as colour emoji.
   it('shows the link and block counts with an SVG icon each when counts > 0', () => {
     const { container } = render(
       <PageRow {...baseProps({ inboundLinkCount: 5, childBlockCount: 12 })} />,
@@ -136,7 +136,7 @@ describe('PageRow', () => {
     expect(flags[0]?.getAttribute('data-page-flag')).toBe('todos')
   })
 
-  // #7040 D2 — the title starts at the row's content edge: the checkbox and
+  // The title starts at the row's content edge: the checkbox and
   // the bookmark sit after it, with delete, and no page icon leads it.
   it('starts the row with the title, its checkbox and bookmark after it', () => {
     const { container } = render(<PageRow {...baseProps()} />)

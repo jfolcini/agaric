@@ -101,7 +101,7 @@ export function paragraph(...nodes: InlineNode[]): ParagraphNode {
   return { type: 'paragraph', content: nodes }
 }
 
-/** A task paragraph carrying a GFM checkbox `todoState` (#1435). */
+/** A task paragraph carrying a GFM checkbox `todoState`. */
 export function task(todoState: TodoState, ...nodes: InlineNode[]): ParagraphNode {
   if (nodes.length === 0) return { type: 'paragraph', attrs: { todoState } }
   return { type: 'paragraph', attrs: { todoState }, content: nodes }

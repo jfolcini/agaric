@@ -1,5 +1,5 @@
 /**
- * What *Read aloud*'s page entry point reads (#5745), and that a reading ends with the page it
+ * What *Read aloud*'s page entry point reads, and that a reading ends with the page it
  * reads: leaving the page unmounts it (views mount one at a time; `e2e/read-aloud.spec.ts`).
  */
 

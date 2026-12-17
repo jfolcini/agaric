@@ -1,5 +1,5 @@
 /**
- * Tests for the integrity report's grouping and plain-words names (#6488).
+ * Tests for the integrity report's grouping and plain-words names.
  */
 
 import { describe, expect, it } from 'vitest'

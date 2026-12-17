@@ -12,10 +12,10 @@
  *  8. Filter changes trigger re-fetch (via AgendaFilterBuilder callback)
  *  9. Clear filters resets to empty filter array
  * 10. Load more routes through loadMoreAgendaFilters (active filters) /
- *     loadMoreUnfilteredAgenda (no filters, #721)
+ *     loadMoreUnfilteredAgenda (no filters)
  * 11. Sort/group controls pass through to AgendaResults
  * 12. A11y audit passes (axe)
- * 13. A block-property change re-runs the query (#5256)
+ * 13. A block-property change re-runs the query
  */
 
 import { act, render, screen, waitFor } from '@testing-library/react'
@@ -24,7 +24,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 // ── Mock agenda-filters ─────────────────────────────────────────────
-// The pure range helpers stay real: the projection plan reads them (#5735).
+// The pure range helpers stay real: the projection plan reads them.
 vi.mock('@/lib/agenda-filters', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/agenda-filters')>()),
   executeAgendaFilters: vi.fn(),
@@ -32,7 +32,7 @@ vi.mock('@/lib/agenda-filters', async (importOriginal) => ({
   loadMoreUnfilteredAgenda: vi.fn(),
 }))
 
-// #2927 phase 5 — AgendaView now calls the generated `commands.batchResolve`,
+// AgendaView now calls the generated `commands.batchResolve`,
 // so mocking only the hand-written wrapper no longer intercepts it. Back the
 // generated surface instead, resolving the same typed-result envelope
 // `unwrap` expects. #4412 — `queryByProperty` retired its wrapper too, so it is
@@ -154,7 +154,7 @@ vi.mock('@/components/agenda/AgendaResults', () => ({
   },
 }))
 
-// ── Mock notify (load-more retry surface, #1345) ────────────────────
+// ── Mock notify (load-more retry surface) ────────────────────
 vi.mock('@/lib/notify', () => ({
   notify: {
     retry: vi.fn(),
@@ -192,7 +192,7 @@ const makeBlock = (overrides: Parameters<typeof _makeBlock>[0] = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // #5415 — page-title resolution carries the active space.
+  // Page-title resolution carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   filterChangeRef.current = null
   clearFiltersRef.current = null
@@ -512,7 +512,7 @@ describe('AgendaView', () => {
     expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-has-navigate', 'false')
   })
 
-  // #5256 — a task ticked elsewhere, by a synced peer or by an MCP agent.
+  // A task ticked elsewhere, by a synced peer or by an MCP agent.
   it('re-runs the agenda query when the block-property counter moves', async () => {
     mockedExecuteAgendaFilters.mockResolvedValue({
       blocks: [makeBlock({ id: 'B1' }), makeBlock({ id: 'B2' })],
@@ -555,7 +555,7 @@ describe('AgendaView', () => {
 
     expect(mockedExecuteAgendaFilters).toHaveBeenCalledTimes(1)
     // Agenda now opens with a TODO+DOING status filter by default.
-    // Phase 4 — `executeAgendaFilters` now takes `spaceId` as
+    // `executeAgendaFilters` now takes `spaceId` as
     // its second positional arg (the seeded space).
     expect(mockedExecuteAgendaFilters).toHaveBeenCalledWith(
       [{ dimension: 'status', values: ['TODO', 'DOING'] }],
@@ -576,7 +576,7 @@ describe('AgendaView', () => {
     })
 
     expect(mockedExecuteAgendaFilters).toHaveBeenCalledTimes(2)
-    // Phase 4 — `executeAgendaFilters` now takes `spaceId` as
+    // `executeAgendaFilters` now takes `spaceId` as
     // its second positional arg (the seeded space).
     expect(mockedExecuteAgendaFilters).toHaveBeenLastCalledWith(
       [{ dimension: 'status', values: ['TODO'] }],
@@ -661,9 +661,9 @@ describe('AgendaView', () => {
 
     // The fetch after clear must re-run with the default TODO+DOING filter
     // (DONE excluded), NOT an empty array (which would route to the
-    // completed-inclusive unfiltered superset, #1744).
+    // completed-inclusive unfiltered superset).
     //
-    // #3447 — the `agendaFilters` state update (which drives the
+    // The `agendaFilters` state update (which drives the
     // `data-has-active-filters`/`data-filter-count` attributes above) commits
     // synchronously with render, but the `useEffect` that actually invokes
     // `executeAgendaFilters` is a passive effect that can still be pending
@@ -690,7 +690,7 @@ describe('AgendaView', () => {
   // saved filter payload + cursor, NOT query_by_property (whose keyset
   // namespace is incompatible with the filtered_blocks_query cursor).
   it('load more routes through loadMoreAgendaFilters when filters are active', async () => {
-    // #720 — page 1 reports the `today` its date translation used; the
+    // Page 1 reports the `today` its date translation used; the
     // view must thread it into every load-more of the same run.
     const page1Today = new Date('2025-03-15T12:00:00')
     mockedExecuteAgendaFilters.mockResolvedValue({
@@ -717,7 +717,7 @@ describe('AgendaView', () => {
 
     await waitFor(() => {
       // Default agenda filters (TODO + DOING) are forwarded so the backend
-      // continues the AND-intersection, along with page 1's `today` (#720).
+      // continues the AND-intersection, along with page 1's `today`.
       expect(mockedLoadMoreAgendaFilters).toHaveBeenCalledWith(
         [{ dimension: 'status', values: ['TODO', 'DOING'] }],
         'cursor_page2',
@@ -737,7 +737,7 @@ describe('AgendaView', () => {
 
   // 10b. Load more — no filters routes through loadMoreUnfilteredAgenda,
   // which resumes the merged due/scheduled/undated windows from the
-  // composite cursor minted by executeAgendaFilters (#721).
+  // composite cursor minted by executeAgendaFilters.
   it('load more routes through loadMoreUnfilteredAgenda when no filters are active', async () => {
     // First mount with the default TODO+DOING filter, then have the user
     // remove every filter chip (builder emits []) so the unfiltered branch
@@ -837,7 +837,7 @@ describe('AgendaView', () => {
 
     // One default filter pill should be present on first render.
     expect(screen.getByTestId('agenda-filter-builder')).toHaveAttribute('data-filter-count', '1')
-    // #1744 — the untouched default is NOT considered "actively filtered":
+    // The untouched default is NOT considered "actively filtered":
     // an empty default agenda should show "No tasks", not "No matches" +
     // a Clear that would reset to the very same default.
     expect(screen.getByTestId('agenda-results')).toHaveAttribute('data-has-active-filters', 'false')

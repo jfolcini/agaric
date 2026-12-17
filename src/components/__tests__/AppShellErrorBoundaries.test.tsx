@@ -1,5 +1,5 @@
 /**
- * #735 — feature error boundaries around the App-shell chrome.
+ * Feature error boundaries around the App-shell chrome.
  *
  * TabBar, QuickAccessBar, the overlay surfaces (palette, find, search
  * sheet), the five shell dialogs, and the Toaster previously rendered

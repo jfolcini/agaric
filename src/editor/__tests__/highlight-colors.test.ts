@@ -1,5 +1,5 @@
 /**
- * A coloured highlight is stored in Obsidian's form (#6759): a colour emoji
+ * A coloured highlight is stored in Obsidian's form: a colour emoji
  * right after the opening `==`, as `==🔴text==`. The parser reads the emoji as
  * the mark's colour and the serializer writes it back.
  */

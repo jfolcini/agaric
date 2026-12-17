@@ -1,5 +1,5 @@
 /**
- * #5160 N9: the typed and pasted `*`, `_`, `**`, `__`, `~~` and `==` shortcuts
+ * The typed and pasted `*`, `_`, `**`, `__`, `~~` and `==` shortcuts
  * format only what the parser would read back as formatted, by the same
  * flanking rule, so `5 * 3 = 15 and 2 *` stays text as it is typed.
  */

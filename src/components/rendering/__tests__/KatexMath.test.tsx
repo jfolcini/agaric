@@ -1,5 +1,5 @@
 /**
- * Tests for the KatexMath component (#1437).
+ * Tests for the KatexMath component.
  *
  * Validates:
  *  - renders KaTeX HTML output for valid LaTeX (inline + display mode)
@@ -47,7 +47,7 @@ describe('KatexMath (#1437)', () => {
     expect(el.tagName).toBe('DIV')
   })
 
-  // #5638 — KaTeX keeps a display equation on one line, so the wrapper must
+  // KaTeX keeps a display equation on one line, so the wrapper must
   // scroll horizontally or a wide equation is clipped on a phone.
   it('puts display math inside a horizontal ScrollArea viewport', () => {
     mockedRender.mockReturnValue('<span class="katex katex-display">x</span>')
@@ -77,7 +77,7 @@ describe('KatexMath (#1437)', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // #5638 — the viewer is opt-in: the editor node view renders math inside a
+  // The viewer is opt-in: the editor node view renders math inside a
   // button, where a nested Expand button would be invalid.
   it('offers Expand only for expandable display math', () => {
     mockedRender.mockReturnValue('<span class="katex">x</span>')

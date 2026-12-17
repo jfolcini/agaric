@@ -1,5 +1,5 @@
 /**
- * Bookmarks for component suites (#6544): `held` (page id → sidebar number)
+ * Bookmarks for component suites: `held` (page id → sidebar number)
  * stands in for the `bookmark` property the backend holds.
  *
  * `seedBookmarks` puts the list straight into the bookmark query, so a

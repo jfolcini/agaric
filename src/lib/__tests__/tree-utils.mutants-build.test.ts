@@ -7,7 +7,7 @@
  *   - tree-utils.ts:193 [ConditionalExpression] selected.size === 0 early return
  *   - tree-utils.ts:199 [ArrayDeclaration]      const ancestorStack: string[] = []
  *
- * #3765 — the two `computeSelectionRoots` line citations above were off by
+ * The two `computeSelectionRoots` line citations above were off by
  * -7 (this file said 186/192; the actual current lines, re-verified against
  * the live `STRYKER_MODULE=tree-utils` run and by grepping the literal
  * expressions, are 193/199) — an earlier edit elsewhere in `tree-utils.ts`
@@ -177,7 +177,7 @@ describe('computeSelectionRoots', () => {
  * `selected.has(...)`, so it can change the result only if the caller selects
  * Stryker's own placeholder string.
  *
- * UNREPRODUCED (#4223): the 885 205-input figure above is from an ad-hoc
+ * UNREPRODUCED: the 885 205-input figure above is from an ad-hoc
  * local run with no committed harness or artifact, so a
  * future reader cannot re-derive this exact count. The equivalence verdict
  * does not depend on it — the structural argument two paragraphs up (every

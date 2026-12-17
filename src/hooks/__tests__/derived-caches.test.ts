@@ -1,6 +1,6 @@
 /**
- * `invalidateDerivedCaches` drops every derived cache (#6049), and
- * `invalidateDomains` the ones a change domain names (#6545). Each cache is
+ * `invalidateDerivedCaches` drops every derived cache, and
+ * `invalidateDomains` the ones a change domain names. Each cache is
  * read back here; the callers' own tests assert they go through these
  * functions, so a cache added to them reaches sync, MCP, import and undo at once.
  */

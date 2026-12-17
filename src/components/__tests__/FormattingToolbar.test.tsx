@@ -30,7 +30,7 @@ import type { ToolbarButtonConfig } from '@/components/FormattingToolbar/toolbar
 import { t } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
 
-// #2222: `dispatchBlockCommand` no longer broadcasts a legacy document
+// `dispatchBlockCommand` no longer broadcasts a legacy document
 // CustomEvent (the broadcast had zero production listeners; the focus-keyed
 // command bus is the only delivery path). These tests observe producer
 // dispatches as document events, so shim the bus back onto `document`: the
@@ -62,7 +62,7 @@ const mockEditorState = {
   isInsideTable: false,
   canUndo: false,
   canRedo: false,
-  // #2995 — mirrors `editor.can().toggleStrike()` for the Format popover's
+  // Mirrors `editor.can().toggleStrike()` for the Format popover's
   // mark toggles; false inside inline `code` / `codeBlock` where the strike
   // mark is schema-excluded.
   canStrike: true,
@@ -72,7 +72,7 @@ vi.mock('@tiptap/react', () => ({
   useEditorState: () => mockEditorState,
 }))
 
-// #925 f3 — control coarse-pointer (touch) detection so the desktop suite stays
+// Control coarse-pointer (touch) detection so the desktop suite stays
 // on the inline layout and the touch test exercises the viewport-pinned path.
 let mockIsTouch = false
 vi.mock('@/hooks/useIsTouch', () => ({
@@ -262,7 +262,7 @@ describe('FormattingToolbar', () => {
     it('renders the always-visible buttons; standalone block buttons are replaced by Turn into', () => {
       render(<FormattingToolbar editor={makeEditor()} />)
 
-      // Present: Format + Turn into (#1960) lead the toolbar, then refs,
+      // Present: Format + Turn into lead the toolbar, then refs,
       // metadata, and history.
       for (const key of [
         'toolbar.format',
@@ -281,7 +281,7 @@ describe('FormattingToolbar', () => {
         expect(screen.getByRole('button', { name: t(key) })).toBeInTheDocument()
       }
 
-      // #1960 — the standalone block buttons were REPLACED by the Turn into
+      // The standalone block buttons were REPLACED by the Turn into
       // menu, so they no longer exist as toolbar buttons. (Their transforms
       // live inside the Turn into popover as menuitemradio entries, not buttons.)
       for (const key of [
@@ -324,7 +324,7 @@ describe('FormattingToolbar', () => {
 
     it('exposes the mark toggles via the Format popover, not as inline buttons', () => {
       render(<FormattingToolbar editor={makeEditor()} />)
-      // #1958 — the mark toggles live inside the Format popover (and the
+      // The mark toggles live inside the Format popover (and the
       // selection bubble), never as inline toolbar buttons. The Popover mock
       // always renders its content, so the toggles are in the DOM — but scoped
       // to the Format group, not the toolbar surface itself.
@@ -352,7 +352,7 @@ describe('FormattingToolbar', () => {
       expect(screen.queryByRole('button', { name: t('toolbar.link') })).toBeNull()
     })
 
-    // #2995 — strike is excluded from the mark set inside inline `code` /
+    // Strike is excluded from the mark set inside inline `code` /
     // `codeBlock`, so the Format popover's toggle must grey out there
     // instead of rendering as an available-but-inert control.
     it('disables strikethrough in the Format popover when canStrike is false (code context)', () => {
@@ -453,7 +453,7 @@ describe('FormattingToolbar', () => {
       expect(mockRun).toHaveBeenCalled() // no-args by contract
     })
 
-    // #5160 D2 — the Shift+Enter action for virtual keyboards: a hard break
+    // The Shift+Enter action for virtual keyboards: a hard break
     // at the caret, from a button that keeps the editor focused.
     it('inserts a hard break at the caret on pointerdown of New line', async () => {
       const { container } = render(<FormattingToolbar editor={makeEditor()} />)
@@ -466,7 +466,7 @@ describe('FormattingToolbar', () => {
     })
   })
 
-  // ── Turn into menu (#1960) ───────────────────────────────────────────
+  // ── Turn into menu ───────────────────────────────────────────
 
   describe('turn into menu', () => {
     it('renders the Turn into button', () => {
@@ -566,7 +566,7 @@ describe('FormattingToolbar', () => {
       render(<FormattingToolbar editor={makeEditor()} />)
       const btn = screen.getByRole('button', { name: t('toolbar.cyclePriority') })
       expect(btn.textContent).toBe('P')
-      // #217 — unset renders a hollow outline dot (interactive "no priority"
+      // Unset renders a hollow outline dot (interactive "no priority"
       // affordance), NOT a colored priority dot and NOT nothing.
       const dot = btn.querySelector('.rounded-full')
       expect(dot).not.toBeNull()
@@ -715,7 +715,7 @@ describe('FormattingToolbar', () => {
     })
   })
 
-  // #6895 — an IconButton, so a touch press-and-hold shows its name.
+  // An IconButton, so a touch press-and-hold shows its name.
   it('the block-menu button is an IconButton with its tooltip', () => {
     render(<FormattingToolbar editor={makeEditor()} blockMenu={{ open: false, onOpen: vi.fn() }} />)
     const btn = screen.getByRole('button', { name: t('contextMenu.blockActions') })
@@ -911,7 +911,7 @@ describe('FormattingToolbar', () => {
       }
     })
 
-    // #6895 — an IconButton, so a touch press-and-hold shows its name.
+    // An IconButton, so a touch press-and-hold shows its name.
     it('the More trigger is an IconButton with its tooltip', async () => {
       const restore = withTightLayout(120)
       try {
@@ -1028,7 +1028,7 @@ describe('FormattingToolbar', () => {
     })
   })
 
-  // ── Table ops (#215) — contextual trigger ──────────────────────────────
+  // ── Table ops — contextual trigger ──────────────────────────────
   describe('table operations trigger', () => {
     it('is absent when the selection is not inside a table', () => {
       render(<FormattingToolbar editor={makeEditor()} />)

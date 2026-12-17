@@ -110,7 +110,7 @@ describe('SLASH_COMMANDS catalog', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  // #264 — "Turn into" parent slash entry.
+  // "Turn into" parent slash entry.
   it('registers the /turn parent command in the structure group', () => {
     const turn = SLASH_COMMANDS.find((c) => c.id === 'turn')
     expect(turn).toBeDefined()
@@ -118,7 +118,7 @@ describe('SLASH_COMMANDS catalog', () => {
     expect(turn?.icon).toBeDefined()
   })
 
-  // #976 (item 13) — the `/duplicate` slash entry (`duplicate_block`, #5140).
+  // The `/duplicate` slash entry (`duplicate_block`).
   it('registers the /duplicate command in the structure group', () => {
     const dup = SLASH_COMMANDS.find((c) => c.id === 'duplicate')
     expect(dup).toBeDefined()
@@ -168,7 +168,7 @@ describe('TURN_INTO commands (#264)', () => {
     expect(ids).not.toContain('turn-paragraph')
   })
 
-  // #264 regression — the option labels embed their target-type name
+  // The option labels embed their target-type name
   // ("TURN INTO Heading 1"), so a type-name query like `/heading`, `/quote`, or
   // `/code` must NOT pull in the turn-* duplicates alongside the canonical type
   // commands (which would also break strict-mode `hasText` locators in e2e).
@@ -181,7 +181,7 @@ describe('TURN_INTO commands (#264)', () => {
   )
 })
 
-// #1106 — the flat 17-item "Repeat" group conflated three orthogonal concepts
+// The flat 17-item "Repeat" group conflated three orthogonal concepts
 // (cadence / completion-anchoring / end-conditions). The fix splits the single
 // `slashCommand.categories.repeat` label into three sub-category keys so
 // SuggestionList (which groups + draws a divider per `item.category`) renders

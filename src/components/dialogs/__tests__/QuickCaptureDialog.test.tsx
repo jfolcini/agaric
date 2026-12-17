@@ -4,7 +4,7 @@
  *  - Renders Title + textarea + Capture / Cancel buttons.
  *  - Submitting via Capture button calls `quick_capture_block` and closes.
  *  - A capture reloads the open journal page and bumps the graph / calendar
- *    signals; a failed one reloads nothing (#5291).
+ *    signals; a failed one reloads nothing.
  *  - Submitting via Cmd / Ctrl + Enter mirrors button submit.
  *  - Cancel button closes without invoking the IPC.
  *  - Empty / whitespace-only submissions are blocked (button disabled).
@@ -329,7 +329,7 @@ describe('QuickCaptureDialog', () => {
       expect(screen.getByPlaceholderText(t('quickCapture.placeholder'))).toBeInTheDocument()
     })
 
-    // #6520 — opened from the floating button, a phone has no key combination to press.
+    // Opened from the floating button, a phone has no key combination to press.
     it('names no key on a touch phone', () => {
       mockedUseIsMobile.mockReturnValue(true)
       mockedUseKeyboardHints.mockReturnValue(false)
@@ -341,7 +341,7 @@ describe('QuickCaptureDialog', () => {
       expect(sheet.querySelector('kbd')).toBeNull()
     })
 
-    // #7040 — the description named "this key combination" and showed none.
+    // The description named "this key combination" and showed none.
     it('names the key combination that opens it, as the user set it', () => {
       localStorage.setItem(QUICK_CAPTURE_SHORTCUT_STORAGE_KEY, 'CommandOrControl+Shift+Space')
       try {
@@ -375,7 +375,7 @@ describe('QuickCaptureDialog', () => {
   })
 })
 
-// #6555 — an `agaric://capture?text=…` link opens the dialog holding its text.
+// An `agaric://capture?text=…` link opens the dialog holding its text.
 describe('QuickCaptureDialog — text from a capture link', () => {
   const LINK_TEXT = 'Read later #reading\n[[Inbox]] https://example.com'
 

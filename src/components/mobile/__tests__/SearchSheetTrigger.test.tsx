@@ -1,7 +1,7 @@
 /**
  * SearchSheetTrigger — the mobile header search button.
  *
- * #135 — verifies the pinned-scope override: a pinned default scope
+ * Verifies the pinned-scope override: a pinned default scope
  * wins over the context-aware `defaultModeForView` default.
  */
 

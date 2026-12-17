@@ -157,7 +157,7 @@ describe('astFilterParams', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Emitted-shape parity (#1646 / #2258).
+// Emitted-shape parity.
 //
 // `astFilterParams` emits its IPC bundle directly from the parsed
 // `AstFilterProjection`. #2258 removed a no-op round-trip through the canonical
@@ -235,7 +235,7 @@ describe('astFilterParams canonical-adapter parity (#1646)', () => {
       tagIds: [],
     },
     {
-      // #1647 — `state:none` / `not-state:none` keep the literal `'none'` value
+      // `state:none` / `not-state:none` keep the literal `'none'` value
       // string; the backend `todo_state IS NULL` sentinel path is preserved.
       name: 'state:none + not-state:none',
       projection: {

@@ -281,7 +281,7 @@ describe('useQueryExecution', () => {
     expect(result.current.error).toBe('Network error')
   })
 
-  // #7341 — a backend refusal is an `AppError` object, not an `Error`; a
+  // A backend refusal is an `AppError` object, not an `Error`; a
   // validation one says why, through `formatErrorForDisplay`.
   it("shows a validation refusal's reason without the bridge's prefix", async () => {
     stubInvoke({
@@ -362,7 +362,7 @@ describe('useQueryExecution', () => {
     expect(result.current.results).toHaveLength(0)
   })
 
-  // #4555 — these error strings used to be hardcoded English literals. The
+  // These error strings used to be hardcoded English literals. The
   // English catalog value is byte-equal to the old literal, so the two
   // tests above can't tell "reads the catalog" from "hardcoded literal" —
   // overriding the catalog and asserting the override appears proves the
@@ -531,7 +531,7 @@ describe('fetchPropertyQuery', () => {
     expect(result.hasMore).toBe(false)
     expect(mockedInvoke).toHaveBeenCalledWith(
       'query_by_property',
-      // #2277 item 7 — query params nest under `request`.
+      // Query params nest under `request`.
       expect.objectContaining({
         request: expect.objectContaining({ key: 'priority', valueText: '1' }),
       }),
@@ -826,7 +826,7 @@ describe('useQueryExecution — structured (v2) inline queries', () => {
   })
 })
 
-// #5298 — a query block stays mounted while the blocks it matches change.
+// A query block stays mounted while the blocks it matches change.
 describe('useQueryExecution refresh axes', () => {
   beforeEach(() => {
     _resetBlockPropertyEventsForTest()
@@ -890,7 +890,7 @@ describe('useQueryExecution refresh axes', () => {
   })
 })
 
-// #5415 — every fetch helper carries the active space; with none known each
+// Every fetch helper carries the active space; with none known each
 // resolves to an empty result without dispatching.
 describe('fetch helpers — no active space', () => {
   it('resolve empty without an IPC', async () => {

@@ -1,6 +1,6 @@
 /**
  * The current-page accent follows the active tab while the graph stays
- * mounted (#5429). Real d3 against the DOM: the sibling
+ * mounted. Real d3 against the DOM: the sibling
  * `useGraphSimulation.test.ts` mocks d3 wholesale. The worker is a recorder,
  * so the test can see that moving the accent does not re-run the layout.
  */

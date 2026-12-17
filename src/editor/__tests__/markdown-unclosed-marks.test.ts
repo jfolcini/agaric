@@ -1,7 +1,7 @@
 /**
  * A delimiter that never closes is literal text, and only that (CommonMark):
  * the links, refs, code and math after it keep their nodes, as does every
- * mark that did close. A one-line paste (#5160 N11) reads a line this way, and
+ * mark that did close. A one-line paste reads a line this way, and
  * so does content stored before #5160 N9 whose mark ends on a space.
  */
 

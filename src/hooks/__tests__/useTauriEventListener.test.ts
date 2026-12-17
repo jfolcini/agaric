@@ -249,7 +249,7 @@ describe('useTauriEventListener', () => {
   })
 
   /**
-   * #4377 — `onError` and `onSubscribed` are read from the `listen()` promise's
+   * `onError` and `onSubscribed` are read from the `listen()` promise's
    * continuations, which settle arbitrarily late. The effect deliberately does
    * NOT re-run when they change identity, so both must dispatch to the newest
    * committed closure; a mount-frozen one would report a failure (or a live

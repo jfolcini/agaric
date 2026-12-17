@@ -1,5 +1,5 @@
 /**
- * Tests for QuarantinedSyncCard (#6057): the read-only list of sync deltas the
+ * Tests for QuarantinedSyncCard: the read-only list of sync deltas the
  * boot replay moved to `loro_sync_quarantine`.
  */
 

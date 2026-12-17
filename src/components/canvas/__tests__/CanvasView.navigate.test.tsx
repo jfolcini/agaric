@@ -1,5 +1,5 @@
 /**
- * CanvasView opened at a card (#7214): a navigation's target (`selectedBlockId`, set by a search
+ * CanvasView opened at a card: a navigation's target (`selectedBlockId`, set by a search
  * result, a backlink or a link) is selected and centred once it is a card of the board, said once,
  * and spent; a block the board does not draw is left for the outline, and the user picking cards
  * first ends the wait for one not drawn yet. A link in a card is followed: a `[[page]]` opens its

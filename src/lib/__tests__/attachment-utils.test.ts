@@ -148,7 +148,7 @@ describe('attachment-utils', () => {
       expect(mockSaveToDownloads).not.toHaveBeenCalled()
     })
 
-    // #6652: WKWebView cancels the anchor's download, so macOS saves through the backend.
+    // WKWebView cancels the anchor's download, so macOS saves through the backend.
     it('on macOS hands the bytes to the backend and clicks no anchor', async () => {
       onMac()
       const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -162,7 +162,7 @@ describe('attachment-utils', () => {
       expect(mockNotifySuccess).not.toHaveBeenCalled()
     })
 
-    // #6546: the Android WebView handles no `blob:` download, and shows none of
+    // The Android WebView handles no `blob:` download, and shows none of
     // its own, so the save says where the file went.
     it('on Android hands the bytes to the backend, clicks no anchor, and names the file as the OS saved it', async () => {
       onAndroid()

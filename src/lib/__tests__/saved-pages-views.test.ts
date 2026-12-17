@@ -1,7 +1,7 @@
 /**
  * Pages-view saved views (#2003 piece 1):
  *  - the device's old localStorage list (`PREFERENCES.savedPagesViews`) as
- *    the migration into view pages reads it (#6544): the `schemaVersion`
+ *    the migration into view pages reads it: the `schemaVersion`
  *    guard, malformed entries, the retired `default` sort and `density` field
  *  - `findMatchingSavedPagesView` / `viewMatchesTuple` structural equality
  *  - `dropOtherSpacesTagChips`
@@ -95,7 +95,7 @@ describe('saved-pages-views', () => {
       expect(views[0]?.id).toBe('v1')
     })
 
-    // #5371 — the retired `default` sort reads as `created`, so a view saved
+    // The retired `default` sort reads as `created`, so a view saved
     // under it is kept, not dropped as an unknown sort.
     it('keeps a view saved under the retired `default` sort, as Created', () => {
       localStorage.setItem(
@@ -184,7 +184,7 @@ describe('saved-pages-views', () => {
   })
 })
 
-// #5294 — a saved view applied in another space must not carry that space's tag ids.
+// A saved view applied in another space must not carry that space's tag ids.
 describe('dropOtherSpacesTagChips', () => {
   const here = { tag_id: 'TAG_HERE', name: 'here', usage_count: 1, updated_at: '' }
   const chips: FilterPrimitive[] = [

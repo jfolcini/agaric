@@ -1,5 +1,5 @@
 /**
- * Tests for the privacy-gated image render (#1492), shared by the editor node
+ * Tests for the privacy-gated image render, shared by the editor node
  * view and the static renderer.
  *
  * Covers: external placeholder + domain + Load in click mode; clicking Load
@@ -20,8 +20,8 @@ import {
   EXTERNAL_IMAGE_POLICY_KEY,
 } from '@/lib/external-image-policy'
 
-// #1434 — resolving an `attachment:<id>` ref reads the bytes over IPC.
-// `readAttachment` lives in `@/lib/ipc-helpers` (#4413, the migration floor).
+// Resolving an `attachment:<id>` ref reads the bytes over IPC.
+// `readAttachment` lives in `@/lib/ipc-helpers` (the migration floor).
 const mockReadAttachment = vi.fn()
 vi.mock('@/lib/ipc-helpers', () => ({
   readAttachment: (...args: unknown[]) => mockReadAttachment(...args),

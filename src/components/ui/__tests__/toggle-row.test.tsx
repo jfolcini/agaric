@@ -1,5 +1,5 @@
 /**
- * Tests ToggleRow UI primitive (#1653).
+ * Tests ToggleRow UI primitive.
  *
  * Validates:
  *  - Renders label + help text + a switch

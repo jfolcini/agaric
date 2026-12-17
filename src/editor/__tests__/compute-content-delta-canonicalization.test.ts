@@ -1,5 +1,5 @@
 /**
- * Focused tests for `computeContentDelta` canonicalization (T5 / #1026, #711).
+ * Focused tests for `computeContentDelta` canonicalization (T5 / #1026).
  *
  * `computeContentDelta` compares the new markdown against
  * `serialize(parse(original))` rather than the RAW original, so a zero-edit

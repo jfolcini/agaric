@@ -1,5 +1,5 @@
 /**
- * #2463 — mock error-SHAPE conformance.
+ * Mock error-SHAPE conformance.
  *
  * `satisfies TypedHandlers` (`../handlers.ts`) only enforces handler
  * PRESENCE — every command in `bindings.ts` has a key in `HANDLERS`. It says nothing about whether a handler's REJECTION matches
@@ -185,14 +185,14 @@ describe('tauri-mock error-shape conformance (#2463)', () => {
         cmd: 'set_todo_state_batch',
         args: { blockIds: [], state: 'TODO' },
       },
-      // #5841 — the priority levels are fixed at 1/2/3: the block exists, so
+      // The priority levels are fixed at 1/2/3: the block exists, so
       // the level alone is refused.
       {
         name: 'set_priority (a level outside 1/2/3)',
         cmd: 'set_priority',
         args: { blockId: CHILD, level: 'P0' },
       },
-      // #5415 — a scope is never defaulted: the backend fails to deserialize
+      // A scope is never defaulted: the backend fails to deserialize
       // the call, the mock refuses it.
       {
         name: 'get_backlinks (no scope)',

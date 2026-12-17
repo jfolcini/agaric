@@ -85,7 +85,7 @@ describe('isFilterPredicate', () => {
       ).toBe(false)
     })
 
-    // #3791 — the concrete scenario from the issue: a stray `by: 'id'` field
+    // The concrete scenario from the issue: a stray `by: 'id'` field
     // borrowed from the `tag` variant must not make a `status` predicate pass
     // (it isn't part of the `status` shape, so it's simply ignored — the
     // predicate is judged on its OWN required fields, all of which are
@@ -232,7 +232,7 @@ describe('parseFilterPredicates', () => {
     expect(result.droppedCount).toBe(3)
   })
 
-  // #3791 — a too-strict validator is a silent data-loss bug: it would drop
+  // A too-strict validator is a silent data-loss bug: it would drop
   // a user's own legitimately saved filters on upgrade. Round-trip one
   // instance of every `GraphFilter` kind the graph surface can actually
   // write (`GraphFilterBar.writePersistedFilters` → `graphFiltersToCanonical`)

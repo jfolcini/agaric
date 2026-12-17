@@ -1,5 +1,5 @@
 /**
- * #5646 — the interface zoom: the shortcuts step and persist it, the app shell
+ * The interface zoom: the shortcuts step and persist it, the app shell
  * applies it to the webview, and the next mount restores it.
  */
 

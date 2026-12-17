@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { findBareIconButtons, scanTree } from '../../scripts/check-bare-icon-buttons.mjs'
 
 /**
- * Forward guard for the IconButton migration (#1089). A bare
+ * Forward guard for the IconButton migration. A bare
  * `<Button size="icon*">` with NEITHER `aria-label` NOR `aria-hidden` ships an
  * icon-only button with no accessible name — exactly what the `IconButton`
  * primitive exists to prevent. This is a consistency guard, NOT a blanket

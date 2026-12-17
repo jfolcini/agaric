@@ -22,7 +22,7 @@ import type { HeldZoom } from '@/components/block-tree/use-block-zoom'
 // BlockTree is heavy (DnD, TipTap, viewport observer). Mock it to a
 // simple div that exposes the parentId prop for verification.
 //
-// #4011 — also captures `onRevealSettled` so tests can call it directly to
+// Also captures `onRevealSettled` so tests can call it directly to
 // simulate BlockTree's real reveal effect reporting its outcome, instead of
 // simulating the OLD frame-polling mechanism PageEditor no longer has.
 let capturedParentId: string | undefined
@@ -32,8 +32,8 @@ let capturedOnRevealSettled: ((blockId: string, found: boolean) => void) | undef
 // PageEditor asks BlockTree for a fresh report rather than depending on
 // `setFocused` having changed something.
 let capturedRevealNonce: number | undefined
-// #7455 — the zoom PageEditor keeps on the tab and hands BlockTree; the same
-// value retargets the linked-references panel (#4551).
+// The zoom PageEditor keeps on the tab and hands BlockTree; the same
+// value retargets the linked-references panel.
 let capturedHeldZoom: HeldZoom | undefined
 vi.mock('@/components/editor/BlockTree', () => ({
   BlockTree: (props: {
@@ -83,7 +83,7 @@ vi.mock('@/components/pages/PageHeader', () => ({
   },
 }))
 
-// ── Mock PageSourceEditor (#5140) ───────────────────────────────────
+// ── Mock PageSourceEditor ───────────────────────────────────
 vi.mock('@/components/pages/PageSourceEditor', () => ({
   PageSourceEditor: (props: { pageId: string; onClose: () => void }) => (
     <div data-testid="page-source-mode" data-page-id={props.pageId}>
@@ -94,7 +94,7 @@ vi.mock('@/components/pages/PageSourceEditor', () => ({
   ),
 }))
 
-// ── Mock page mode's slot (#5691): the editor itself is tested on its own ──
+// ── Mock page mode's slot: the editor itself is tested on its own ──
 const pageModeFlush = vi.fn(() => Promise.resolve(true))
 const pageModeCursor = vi.fn((): { blockId: string; pos: number } | null => null)
 vi.mock('@/editor/page-mode/PageModeSlot', async () => {
@@ -275,8 +275,8 @@ const mockedInvoke = vi.mocked(invoke)
 const mockedToastError = vi.mocked(toast.error)
 
 /**
- * `mockInvokeCommands` plus the reads every PageEditor mount issues: `get_block` (#4725) and the
- * page's properties, where its canvas marker is (#7214).
+ * `mockInvokeCommands` plus the reads every PageEditor mount issues: `get_block` and the
+ * page's properties, where its canvas marker is.
  */
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}): void {
   mockedInvoke.mockImplementation(
@@ -288,7 +288,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}): void {
   )
 }
 
-/** The outline reveals no block until the page's canvas marker is read (#7214): wait for that. */
+/** The outline reveals no block until the page's canvas marker is read: wait for that. */
 const markerRead = () => waitFor(() => expect(capturedAutoCreateFirstBlock).toBe(true))
 
 beforeEach(() => {
@@ -311,7 +311,7 @@ beforeEach(() => {
     focusedBlockId: null,
     selectedBlockIds: [],
   })
-  // #1075 — page-store slots self-clean when their provider unmounts; RTL's
+  // Page-store slots self-clean when their provider unmounts; RTL's
   // afterEach `cleanup()` unmounts every rendered tree between tests, so no
   // explicit registry reset is needed.
   useUndoStore.setState({ pages: new Map() })
@@ -366,7 +366,7 @@ describe('PageEditor', () => {
     expect(capturedLinkedRefsPageId).toBe('PAGE_123')
   })
 
-  // #4551 — the retarget, at the wiring layer the e2e spec exercises
+  // The retarget, at the wiring layer the e2e spec exercises
   // end-to-end: the tree zooms through the held zoom, PageEditor points the
   // panel at the zoomed block, and zooming back out restores the page.
   /** The active tab showing `pageId`, as the page editor is opened on it. */
@@ -404,7 +404,7 @@ describe('PageEditor', () => {
     expect(capturedLinkedRefsPageId).toBe('PAGE_123')
   })
 
-  // #7455 — the zoom lives on the tab's page entry, so it is history.
+  // The zoom lives on the tab's page entry, so it is history.
   it('keeps the zoom on the tab, and opens zoomed from it', () => {
     openTab('PAGE_123')
     render(<PageEditor pageId="PAGE_123" title="Test" />)
@@ -568,7 +568,7 @@ describe('PageEditor', () => {
     const addBtn = screen.getByRole('button', { name: /add block/i })
     await user.click(addBtn)
 
-    // #2849 PR2 — "Add block" with blocks present routes through createBelow,
+    // "Add block" with blocks present routes through createBelow,
     // which mints the id CLIENT-side and passes it as `blockId`; the new block
     // carries that client ULID (the mock's server id is ignored). Capture it
     // from the store rather than expecting the server-minted 'B2'.
@@ -633,7 +633,7 @@ describe('PageEditor', () => {
         parentId: 'PAGE_1',
         index: null,
         scope: { kind: 'active', space_id: TEST_SPACE_ID },
-        // #2849 PR2 — the empty-page path calls createBlock directly with no
+        // The empty-page path calls createBlock directly with no
         // client id (createBelow needs an anchor), so the binding sends null.
         blockId: null,
       })
@@ -735,7 +735,7 @@ describe('PageEditor', () => {
     const addBtn = screen.getByRole('button', { name: /add block/i })
     await user.click(addBtn)
 
-    // #2849 PR2 — createBelow mints the id CLIENT-side; capture the new block
+    // createBelow mints the id CLIENT-side; capture the new block
     // (the one that isn't a pre-seeded B1/B2/B3) rather than expecting 'B4'.
     await waitFor(() => {
       expect(getPageStore('PAGE_1')?.getState().blocks).toHaveLength(4)
@@ -970,7 +970,7 @@ describe('PageEditor BlockTree auto-creation prop', () => {
 
     const blockTree = screen.getByTestId('block-tree')
     expect(blockTree).toBeInTheDocument()
-    // #4725 — the type is unknown on the first commit, and a tag must never be
+    // The type is unknown on the first commit, and a tag must never be
     // seeded with a first block, so auto-creation waits for the verdict.
     expect(capturedAutoCreateFirstBlock).toBe(false)
 
@@ -1010,7 +1010,7 @@ describe('PageEditor BlockTree auto-creation prop', () => {
         parentId: 'PAGE_1',
         index: null,
         scope: { kind: 'active', space_id: TEST_SPACE_ID },
-        // #2849 PR2 — the empty-page path calls createBlock directly with no
+        // The empty-page path calls createBlock directly with no
         // client id (createBelow needs an anchor), so the binding sends null.
         blockId: null,
       })
@@ -1141,7 +1141,7 @@ describe('PageEditor source mode (#5140)', () => {
     expect(capturedPageHeaderProps?.onEditSource).toBeTypeOf('function')
   })
 
-  // #5160 S8 — a save may have changed the page's properties, aliases and
+  // A save may have changed the page's properties, aliases and
   // tags, which the header reads once per mount.
   it('closing the source editor remounts the header and focuses its kebab', async () => {
     const user = userEvent.setup()
@@ -1219,7 +1219,7 @@ describe('PageEditor date-page panels', () => {
     expect(capturedDonePanelDate).toBe('2026-04-06')
   })
 
-  // #2217 — both panels must receive excludePageId={pageId} so the current
+  // Both panels must receive excludePageId={pageId} so the current
   // date page's own items are filtered out of its Due/Done lists. Previously
   // DuePanel omitted the prop while DonePanel passed it.
   it('passes excludePageId to both DuePanel and DonePanel', () => {
@@ -1246,14 +1246,14 @@ describe('PageEditor date-page panels', () => {
   })
 })
 
-// #3276 — navigating to a block hidden under a collapsed ancestor or past the
+// Navigating to a block hidden under a collapsed ancestor or past the
 // mount cap used to be a silent no-op: `target` (the store row) is truthy,
 // but `document.querySelector('[data-block-id=...]')` returns null because
 // BlockTree never mounted the row, and `clearSelection()` ran anyway —
 // burning the one-shot navigation intent with no scroll, no highlight, no
 // message.
 //
-// #4011 — BlockTree is mocked in this file to a plain div (see top of file),
+// BlockTree is mocked in this file to a plain div (see top of file),
 // so these tests drive its `onRevealSettled` callback directly (captured as
 // `capturedOnRevealSettled`) instead of simulating DOM mutation across
 // animation frames: that IS the real BlockTree's reveal effect reporting its
@@ -1434,7 +1434,7 @@ describe('PageEditor navigation to a block that never mounts (#3276/#4011)', () 
   })
 })
 
-// #3881/#4011 — the old fixed `MAX_REVEAL_ATTEMPTS = 40` frame cap (and the
+// The old fixed `MAX_REVEAL_ATTEMPTS = 40` frame cap (and the
 // stall-count bound that replaced it) could false-negative a reveal that is
 // slow but still legitimately making progress (e.g. a large page whose mount
 // cap has to jump hundreds of rows). PageEditor no longer times a reveal out

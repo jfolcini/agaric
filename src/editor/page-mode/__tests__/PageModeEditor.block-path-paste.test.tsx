@@ -1,5 +1,5 @@
 /**
- * PageModeEditor's paste of text naming a page (#6033, `page-paste.ts`) over
+ * PageModeEditor's paste of text naming a page (`page-paste.ts`) over
  * the mock backend: once the page is saved it goes through `paste_blocks`,
  * whose pages and text the document then shows with the caret after the
  * paste; when the block pasted into could not be saved, its text goes in as

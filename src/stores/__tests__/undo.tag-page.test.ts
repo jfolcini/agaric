@@ -1,5 +1,5 @@
-// #6971 — Undo of a tag rename on the tag's page also undoes its page
-// `Tag/x`'s rename (#6755), an op of another page. The tag's page counts only
+// Undo of a tag rename on the tag's page also undoes its page
+// `Tag/x`'s rename, an op of another page. The tag's page counts only
 // its own op toward the positional depth, so once the session stack is spent
 // the next Ctrl+Z reaches the op before the rename. Runs against the REAL
 // tauri-mock dispatch and the REAL undo store.

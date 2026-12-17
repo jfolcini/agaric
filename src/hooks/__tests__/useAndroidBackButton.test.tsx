@@ -1,5 +1,5 @@
 /**
- * Tests for useAndroidBackButton (#716).
+ * Tests for useAndroidBackButton.
  *
  * Mocks the Tauri plugin-event source (`addPluginListener`) and the native
  * `AgaricBackBridge`, then drives synthetic back presses through the captured

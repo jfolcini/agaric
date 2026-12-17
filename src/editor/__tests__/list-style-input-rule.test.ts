@@ -179,7 +179,7 @@ describe('ListStyleInputRule real-editor integration', () => {
     expect(editor.state.doc.child(0).textContent).toBe('hello world')
   })
 
-  // #6530: the list is not the block's top level, so the block's list style is not what was typed.
+  // The list is not the block's top level, so the block's list style is not what was typed.
   it('leaves a list typed inside a quote a list, and the block unstyled', async () => {
     const onListStyle = vi.fn()
     editor = buildEditor(onListStyle, null, [

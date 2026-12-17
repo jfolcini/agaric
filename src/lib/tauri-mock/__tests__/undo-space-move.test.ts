@@ -67,7 +67,7 @@ function seedPageInSpaceA(): void {
   const row = makeBlock(PAGE, 'page', 'Test Page', null, 0)
   row['space_id'] = SPACE_A
   blocks.set(PAGE, row)
-  // #5259 — the page's BIRTH op, as `create_page_in_space` appends it: a page's
+  // The page's BIRTH op, as `create_page_in_space` appends it: a page's
   // FIRST `set_property(space)` is never a positional-undo target, so without
   // this row the move below would be that first op and Ctrl+Z would refuse it.
   pushOp('set_property', { block_id: PAGE, key: 'space', from_value: null })
@@ -114,7 +114,7 @@ describe('undoing a cross-space move (#5057)', () => {
     expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toBe(1)
     expect(membership()).toBe(SPACE_B)
 
-    // #5259 — this move is the page's FIRST `set_property(space)`, i.e. its
+    // This move is the page's FIRST `set_property(space)`, i.e. its
     // birth, which the undo walk stops at: reverting it would leave the page
     // in no space, which is what the Ctrl+Z path no longer does. The group is
     // empty, as on the backend.

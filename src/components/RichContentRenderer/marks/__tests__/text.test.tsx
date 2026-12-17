@@ -1,7 +1,7 @@
 /**
  * Tests for `renderTextInline` / `applyTextMarks` (text mark rendering).
  *
- * Perf (#2201) — `applyTextMarks` was rewritten from ~7 independent
+ * Perf — `applyTextMarks` was rewritten from ~7 independent
  * `find`/`some` array scans to a single pass over `node.marks`. These tests
  * pin the observable output so the rewrite is provably behaviour-preserving:
  *   - fixed innermost-out nesting (code, s, mark, em, strong, u) regardless of

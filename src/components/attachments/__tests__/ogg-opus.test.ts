@@ -1,5 +1,5 @@
 /**
- * The Ogg Opus writer (#5730), read back with an independent page parser.
+ * The Ogg Opus writer, read back with an independent page parser.
  * Whether a real decoder plays the file is pinned by `e2e/voice-note-record.spec.ts`
  * (Chromium) and `e2e-tauri/voice-note-record.e2e.ts` (WebKitGTK).
  */

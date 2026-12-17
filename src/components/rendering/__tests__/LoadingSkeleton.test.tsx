@@ -114,7 +114,7 @@ describe('LoadingSkeleton', () => {
       const wrapper = container.firstElementChild as HTMLElement
       expect(wrapper.getAttribute('aria-busy')).toBe('true')
       expect(wrapper.getAttribute('role')).toBe('status')
-      // #2232 — the default busy label is routed through i18n, not hardcoded.
+      // The default busy label is routed through i18n, not hardcoded.
       expect(wrapper.getAttribute('aria-label')).toBe(t('common.loading'))
     })
 

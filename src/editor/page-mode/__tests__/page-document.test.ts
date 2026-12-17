@@ -1,5 +1,5 @@
 /**
- * `changedBlocks` (#5743): which blocks a transaction's steps changed, over
+ * `changedBlocks`: which blocks a transaction's steps changed, over
  * real transactions of page mode's editor.
  */
 

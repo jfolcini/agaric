@@ -1,5 +1,5 @@
 /**
- * #6755 — "Properties for tagged blocks" on a tag's page, against the mock
+ * "Properties for tagged blocks" on a tag's page, against the mock
  * backend: the tag's keys as chips, added from the space's definitions and
  * removed, each a write of the list; "Set on tagged blocks" previews the
  * counts, writes on confirm, and its refusal shows the backend's reason.

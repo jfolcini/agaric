@@ -71,7 +71,7 @@ type SearchRow = SearchPage['items'][number]
 /**
  * A complete {@link SearchRow}.
  *
- * #4668 — the four TODO/date columns below are NOT optional on
+ * The four TODO/date columns below are NOT optional on
  * `SearchBlockRow`; this factory omitted all four, so every row the panel
  * rendered in a test was missing fields the backend always sends.
  */
@@ -98,7 +98,7 @@ function searchPage(items: SearchRow[], rest: Partial<SearchPage> = {}): SearchP
 /** Command-keyed `invoke`, with the search itself resolving empty by default. */
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}) {
   mockedInvoke.mockImplementation(
-    // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+    // Opening a page stamps it for the Pages view's "Last opened" sort.
     mockInvokeCommands({
       search_blocks: () => emptyPage,
       record_page_open: () => null,
@@ -110,7 +110,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  // #2634 — useSearchResults now reads through the module-level TanStack
+  // useSearchResults now reads through the module-level TanStack
   // singleton (`useInfiniteQuery`). Clear it between tests so a prior test's
   // cached search pages can't bleed into the next render (mirrors the
   // DonePanel migration's test isolation).
@@ -131,7 +131,7 @@ beforeEach(() => {
   // dropdown over an auto-focused empty input.
   useSearchHistoryStore.setState({ bySpace: {}, historyEnabled: true })
   useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
-  // #1149 — recent-pages is now the single zustand store source of truth
+  // Recent-pages is now the single zustand store source of truth
   // (was `lib/recent-pages` raw localStorage). Reset its in-memory state so
   // a prior test's slices don't leak; `rawKeysMerged: true` skips the
   // raw-key migration during the per-test renders.
@@ -140,7 +140,7 @@ beforeEach(() => {
     recentPagesBySpace: {},
     rawKeysMerged: true,
   })
-  // Phase 2 — SearchPanel now gates on `useSpaceStore.isReady`
+  // SearchPanel now gates on `useSpaceStore.isReady`
   // and passes `currentSpaceId` to `searchBlocks`. Seed the store so
   // tests exercise the real code path (not the loading skeleton).
   useSpaceStore.setState({
@@ -168,7 +168,7 @@ function typeAndSubmit(input: HTMLElement, value: string) {
 }
 
 /**
- * #1149 — seed the recent-pages store's `SPACE_TEST` slice (the active
+ * Seed the recent-pages store's `SPACE_TEST` slice (the active
  * space in this suite). Replaces the former raw `recent_pages:SPACE_TEST`
  * localStorage seeding now that the store is the single source of truth.
  */
@@ -603,7 +603,7 @@ describe('SearchPanel', () => {
     expect(screen.getByText(t('search.help.section.filterSyntax'))).toBeInTheDocument()
   })
 
-  // #6895: an IconButton, so a press-and-hold names it on touch.
+  // An IconButton, so a press-and-hold names it on touch.
   it('the ? button shows its name on hover', async () => {
     const user = userEvent.setup()
     render(<SearchPanel />)
@@ -652,7 +652,7 @@ describe('SearchPanel', () => {
     expect(screen.queryByText(t('search.noResultsFound'))).not.toBeInTheDocument()
   })
 
-  // #2059 — the generic search-failure card must offer a recovery
+  // The generic search-failure card must offer a recovery
   // affordance ("Try again"), mirroring the zero-results "Clear filters".
   it('renders a Try again button in the error card and re-fires the query', async () => {
     const user = userEvent.setup()
@@ -713,7 +713,7 @@ describe('SearchPanel', () => {
   it('navigates to parent page when clicking a result with parent_id', async () => {
     const user = userEvent.setup()
 
-    // #254 — command-aware mock (mirrors the recent-pages test below) instead
+    // Command-aware mock (mirrors the recent-pages test below) instead
     // of a positional `mockResolvedValueOnce` queue. When the result renders,
     // the breadcrumb effect fires `batch_resolve`; under batch pollution that
     // interleaved invoke could steal a queued `get_block` once-value, leaving
@@ -735,7 +735,7 @@ describe('SearchPanel', () => {
     }
     stubInvoke({
       search_blocks: () => searchResults,
-      // #4668 — `get_block` returns a full `BlockRow`.
+      // `get_block` returns a full `BlockRow`.
       get_block: () =>
         makeBlockRow({
           id: 'PARENT1',
@@ -876,7 +876,7 @@ describe('SearchPanel', () => {
     const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
     typeAndSubmit(input, 'page')
 
-    // Phase 1 — a page-type hit now appears twice in the
+    // a page-type hit now appears twice in the
     // grouped layout: once as the page-link group header (clickable)
     // and once as the `role="option"` row body. Click the row itself
     // (the option, which is now a click-handling `<li>`) so we
@@ -930,7 +930,7 @@ describe('SearchPanel', () => {
   it('shows toast when parent lookup fails on result click', async () => {
     const user = userEvent.setup()
 
-    // #254 — command-aware mock: `get_block` always rejects so the breadcrumb
+    // Command-aware mock: `get_block` always rejects so the breadcrumb
     // `batch_resolve` (which fires when results render) can't steal a queued
     // rejection and leave the click's lookup resolving silently → no toast.
     const searchResults = {
@@ -1301,7 +1301,7 @@ describe('SearchPanel', () => {
   it('disables result row during click loading', async () => {
     const user = userEvent.setup()
 
-    // #254 — command-aware mock. `get_block` returns a controllable pending
+    // Command-aware mock. `get_block` returns a controllable pending
     // promise so the click's loading state persists; routing by command keeps
     // the breadcrumb `batch_resolve` from consuming that pending promise (a
     // positional once-queue would let it, and the click would then resolve
@@ -1339,7 +1339,7 @@ describe('SearchPanel', () => {
       expect(screen.getByText(textContent('child block'))).toBeInTheDocument()
     })
 
-    // Phase 1 — the row is a `role="option"<li>` (not a
+    // the row is a `role="option"<li>` (not a
     // `<button>`); "disabled" surfaces via `aria-disabled` rather than
     // the disabled DOM property.
     const resultRow = screen.getByRole('option')
@@ -1379,7 +1379,7 @@ describe('SearchPanel', () => {
     })
   })
 
-  // Phase 1 — the flat listbox was replaced with per-group
+  // the flat listbox was replaced with per-group
   // listboxes (one per page), wrapped in a `role="region"` with the
   // localised label. The per-group listbox `aria-label` resolves via
   // `t('search.groupExpandedLabel', { pageTitle: ... })`. We assert
@@ -1493,7 +1493,7 @@ describe('SearchPanel', () => {
     const input = screen.getByPlaceholderText(t('search.searchPlaceholder'))
     typeAndSubmit(input, 'page')
 
-    // Phase 1 — click the row itself (the option, a
+    // click the row itself (the option, a
     // click-handling `<li>`), not the page-link header, so we
     // exercise `handleResultClick` and its recent-page bookkeeping.
     const option = await screen.findByRole('option')
@@ -1533,7 +1533,7 @@ describe('SearchPanel', () => {
     }
     stubInvoke({
       search_blocks: () => searchResults,
-      // #4668 — `get_block` returns a full `BlockRow`.
+      // `get_block` returns a full `BlockRow`.
       get_block: () =>
         makeBlockRow({
           id: 'PARENT1',
@@ -1690,7 +1690,7 @@ describe('SearchPanel', () => {
       ['batch_resolve', { ids: ['PARENT1'], scope: { kind: 'active', space_id: 'SPACE_TEST' } }],
     ])
     // The click hovered and focused the title, whose dwell timer warms the page
-    // being opened (#2850). Wait for it: left pending, it lands inside this test
+    // being opened. Wait for it: left pending, it lands inside this test
     // only on a machine slow enough to outlast the dwell.
     await waitFor(() => {
       expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'load_page_subtree')).toEqual([
@@ -1829,7 +1829,7 @@ describe('SearchPanel', () => {
     it('supports ArrowDown/ArrowUp through results', async () => {
       const user = userEvent.setup()
 
-      // Phase 1 — results are page-grouped now. Share a
+      // results are page-grouped now. Share a
       // `page_id` so both rows land in the same listbox; the
       // keyboard-nav assertion is unchanged.
       stubInvoke({
@@ -1838,7 +1838,7 @@ describe('SearchPanel', () => {
             makeSearchResult({ id: 'B1', content: 'result1', page_id: 'P_NAV' }),
             makeSearchResult({ id: 'B2', content: 'result2', page_id: 'P_NAV' }),
           ]),
-        // #4668 — the page ids below name no real page, so the breadcrumb
+        // The page ids below name no real page, so the breadcrumb
         // effect's `batch_resolve` comes back empty. It used to be answered by
         // the previous test's leaked catch-all (`vi.clearAllMocks()` does not
         // reset implementations), which handed it a `PageResponse` where
@@ -1893,7 +1893,7 @@ describe('SearchPanel', () => {
             }),
           ]),
         batch_resolve: () => [],
-        // #4668 — `get_block` returns a full `BlockRow`; the literal here was
+        // `get_block` returns a full `BlockRow`; the literal here was
         // missing `todo_state` / `priority` / `due_date` / `scheduled_date` /
         // `page_id`.
         get_block: () =>
@@ -1935,7 +1935,7 @@ describe('SearchPanel', () => {
     it('highlights focused result visually', async () => {
       const user = userEvent.setup()
 
-      // Phase 1 — share `page_id` so both rows are in one
+      // share `page_id` so both rows are in one
       // listbox (page-grouped layout).
       stubInvoke({
         search_blocks: () =>
@@ -1943,7 +1943,7 @@ describe('SearchPanel', () => {
             makeSearchResult({ id: 'B1', content: 'highlight result', page_id: 'P_HL' }),
             makeSearchResult({ id: 'B2', content: 'other result', page_id: 'P_HL' }),
           ]),
-        // #4668 — the page ids below name no real page, so the breadcrumb
+        // The page ids below name no real page, so the breadcrumb
         // effect's `batch_resolve` comes back empty. It used to be answered by
         // the previous test's leaked catch-all (`vi.clearAllMocks()` does not
         // reset implementations), which handed it a `PageResponse` where
@@ -1986,7 +1986,7 @@ describe('SearchPanel', () => {
     it('Home key moves focus to first result, End to last', async () => {
       const user = userEvent.setup()
 
-      // Phase 1 — single page-group so Home/End walk the same
+      // single page-group so Home/End walk the same
       // listbox (the keyboard hook is per-group; Home/End within one
       // group covers the same behaviour).
       stubInvoke({
@@ -1996,7 +1996,7 @@ describe('SearchPanel', () => {
             makeSearchResult({ id: 'B2', content: 'second', page_id: 'P_HE' }),
             makeSearchResult({ id: 'B3', content: 'third', page_id: 'P_HE' }),
           ]),
-        // #4668 — the page ids below name no real page, so the breadcrumb
+        // The page ids below name no real page, so the breadcrumb
         // effect's `batch_resolve` comes back empty. It used to be answered by
         // the previous test's leaked catch-all (`vi.clearAllMocks()` does not
         // reset implementations), which handed it a `PageResponse` where
@@ -2035,7 +2035,7 @@ describe('SearchPanel', () => {
     it('PageDown/PageUp navigate through results', async () => {
       const user = userEvent.setup()
 
-      // Phase 1 — single page-group so all 15 rows share one
+      // single page-group so all 15 rows share one
       // listbox.
       const items = Array.from({ length: 15 }, (_, i) =>
         makeSearchResult({ id: `B${i}`, content: `result ${i}`, page_id: 'P_PG' }),
@@ -2081,7 +2081,7 @@ describe('SearchPanel', () => {
     })
   })
 
-  // Phase 2 — scoping + loading gate. SearchPanel now consults
+  // scoping + loading gate. SearchPanel now consults
   // `useSpaceStore.isReady` before firing `searchBlocks`, and passes
   // `currentSpaceId` through so the backend filters results to the
   // active space. When the store hasn't hydrated yet the component
@@ -2144,7 +2144,7 @@ describe('SearchPanel', () => {
           'search_blocks',
           expect.objectContaining({
             query: 'scoped',
-            // #5415 — the active space as a one-element `SearchScope`.
+            // The active space as a one-element `SearchScope`.
             filter: expect.objectContaining({
               scope: { kind: 'spaces', space_ids: ['SPACE_WORK'] },
             }),
@@ -2352,7 +2352,7 @@ describe('SearchPanel', () => {
       typeAndSubmit(input, 'previous')
 
       // Wait for the search to complete and the count to be announced.
-      // #3882 — `search.resultsCount` interpolated {{count}} with no
+      // `search.resultsCount` interpolated {{count}} with no
       // _one/_other plural forms, so count === 1 rendered "1 results found".
       // Hardcoded literal (not re-derived via t()) so a regression in the
       // catalog's plural forms reddens this.
@@ -2383,7 +2383,7 @@ describe('SearchPanel', () => {
     })
   })
 
-  // CR-A11Y (#151) — keyboard-reachable per-row history delete.
+  // CR-A11Y — keyboard-reachable per-row history delete.
   //
   // Previously the per-row delete affordance was mouse-only (a focusable
   // <button> inside `role="option"` trips axe), so AT users could only
@@ -2517,11 +2517,11 @@ describe('SearchPanel', () => {
     })
   })
 
-  // #1103 — the dedicated Search view's no-results state offers a one-click
+  // The dedicated Search view's no-results state offers a one-click
   // recovery when filter chips over-constrain to zero results.
   describe('no-results recovery action (#1103)', () => {
     it('shows a "Clear filters" button when filters are active and zero results', async () => {
-      // #4668 — `list_all_tags_in_space` returns `TagCacheRow[]`: no `color`, and
+      // `list_all_tags_in_space` returns `TagCacheRow[]`: no `color`, and
       // `usage_count` / `updated_at` are not optional.
       stubInvoke({
         list_all_tags_in_space: () => [
@@ -2544,7 +2544,7 @@ describe('SearchPanel', () => {
 
     it('clicking "Clear filters" clears the active filters and re-runs the search (#5738)', async () => {
       const user = userEvent.setup()
-      // #4668 — `list_all_tags_in_space` returns `TagCacheRow[]`: no `color`, and
+      // `list_all_tags_in_space` returns `TagCacheRow[]`: no `color`, and
       // `usage_count` / `updated_at` are not optional.
       stubInvoke({
         list_all_tags_in_space: () => [
@@ -2567,7 +2567,7 @@ describe('SearchPanel', () => {
         expect(within(chipBar).getByText('tag:#wip')).toBeInTheDocument()
       })
 
-      // #2634 — await the settled empty state (the recovery button appears once
+      // Await the settled empty state (the recovery button appears once
       // the tag-resolved search resolves) before clicking; `findByTestId` polls
       // instead of reading a transient pre-search frame.
       await user.click(await screen.findByTestId('search-no-results-clear-filters'))
@@ -2607,7 +2607,7 @@ describe('SearchPanel', () => {
     })
 
     it('no-results state with an active filter has no axe violations', async () => {
-      // #4668 — `list_all_tags_in_space` returns `TagCacheRow[]`: no `color`, and
+      // `list_all_tags_in_space` returns `TagCacheRow[]`: no `color`, and
       // `usage_count` / `updated_at` are not optional.
       stubInvoke({
         list_all_tags_in_space: () => [
@@ -2628,7 +2628,7 @@ describe('SearchPanel', () => {
     })
   })
 
-  // #5738 — a chip edit commits the query at once, like Enter; the results
+  // A chip edit commits the query at once, like Enter; the results
   // must change without the user pressing Enter.
   describe('filter-chip edits re-run the search (#5738)', () => {
     /** `path:Projects` keeps `B_PROJECTS`; without it `quokka` also finds `B_NOTES`. */

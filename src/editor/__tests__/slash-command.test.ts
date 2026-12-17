@@ -123,12 +123,12 @@ describe('slash-command — explicit selection only (no auto-execute)', () => {
 
     command({ editor, range: { from: 0, to: 5 }, props: item })
 
-    // #1668 — onCommand receives only the item; the editor is obtained
+    // onCommand receives only the item; the editor is obtained
     // independently by production handlers (no `editor` arg).
     expect(onCommand).toHaveBeenCalledWith(item)
   })
 
-  // #1344 — the slash menu must not trigger mid-word (URLs, `6/15`,
+  // The slash menu must not trigger mid-word (URLs, `6/15`,
   // "and/or"). The picker-plugin's `allowedPrefixes` gates the trigger to
   // a block start or after whitespace; the trigger logic itself lives in
   // picker-plugin (unit-tested there), so here we assert the config value
@@ -142,7 +142,7 @@ describe('slash-command — explicit selection only (no auto-execute)', () => {
     expect(capturedPickerConfig['allowedPrefixes']).not.toBeNull()
   })
 
-  // #4555 — `displayName` used to be the hardcoded literal 'Slash commands'.
+  // `displayName` used to be the hardcoded literal 'Slash commands'.
   // The English catalog value is byte-equal to that literal, so overriding
   // the catalog and asserting the override is what `createPickerPlugin`
   // received proves this is resolved through `t()` at

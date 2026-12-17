@@ -1,5 +1,5 @@
 /**
- * CanvasView under a finger (#7214). On a tablet a tap selects, a drag moves a card or stretches a
+ * CanvasView under a finger. On a tablet a tap selects, a drag moves a card or stretches a
  * handle, a hold then a drag draws a marquee, and a hold on a card opens its menu; a second finger
  * gives the gesture up to the camera's pinch. On a touch phone a finger only selects, and the
  * selected card's toolbar offers only *Edit in Blocks view*. Over the mock backend; the fixtures

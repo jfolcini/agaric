@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * Tests for useListStyles (#3000) — projects the per-block `listStyle` map
+ * Tests for useListStyles — projects the per-block `listStyle` map
  * from the SHARED `BatchPropertiesProvider` batch (mirrors
  * useExtraBlockProperties). Absent listStyle row ⇒ omitted (= 'none').
  */
@@ -98,7 +98,7 @@ describe('useListStyles', () => {
   // so the outer `useMemo`'s dep array never actually changes and React
   // bails out without ever re-invoking the compute-and-compare body at all.
   // A no-op `rerender()` would look identical whether or not the
-  // content-equality reuse (#4012, `mapsEqual`/`prevRef`) works or is
+  // content-equality reuse (`mapsEqual`/`prevRef`) works or is
   // deleted outright.
   //
   // This test forces a genuine RECOMPUTE — reordering `blocks` changes

@@ -1,5 +1,5 @@
 /**
- * Tests for DiffDisplay component (#471).
+ * Tests for DiffDisplay component.
  *
  * Validates:
  *  - Empty state rendering for zero spans

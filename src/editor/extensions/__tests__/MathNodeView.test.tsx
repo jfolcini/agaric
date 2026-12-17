@@ -1,5 +1,5 @@
 /**
- * Tests for MathInlineNodeView / MathBlockNodeView (#1437).
+ * Tests for MathInlineNodeView / MathBlockNodeView.
  *
  * Validates:
  *  - the rendered view shows the KaTeX output (lazy KatexMath, mocked)
@@ -77,7 +77,7 @@ describe('MathInlineNodeView (#1437)', () => {
 })
 
 /**
- * Finding 44 — the LaTeX source editor was unusable: focusing the input blurred
+ * The LaTeX source editor was unusable: focusing the input blurred
  * the ProseMirror contenteditable, and `useEditorBlur` (finding no
  * `[data-editor-portal]` ancestor on the relatedTarget) saved + unmounted the
  * block, destroying the input mid-interaction. The node view must:
@@ -162,8 +162,8 @@ describe('MathNodeView source editor focus retention (finding 44)', () => {
 })
 
 /**
- * #2453 — a whitespace-only inline math atom has no canonical serialized form:
- * the serializer drops it on emit (#2451), so an invisible atom wedged between
+ * A whitespace-only inline math atom has no canonical serialized form:
+ * the serializer drops it on emit, so an invisible atom wedged between
  * two delimiter-wrapped runs makes serialize → parse → serialize non-idempotent.
  * The node view drops the atom when the user finishes editing its source with
  * empty/whitespace LaTeX — on CLOSE (blur / Enter / Escape), never per-keystroke,
@@ -236,7 +236,7 @@ describe('MathNodeView drops whitespace-only atoms on close (#2453)', () => {
 })
 
 /**
- * #2453 / #4377 — the Enter/Escape close path lives in a document-level CAPTURE
+ * The Enter/Escape close path lives in a document-level CAPTURE
  * keydown listener registered once, when the source field is revealed. Typing
  * into the field fires `updateAttributes({ latex })`, which re-renders the node
  * view with a NEW `latex` under that already-registered listener. The listener

@@ -1,5 +1,5 @@
 /**
- * #6530: a table cell holds paragraphs only, the one shape its Markdown row
+ * A table cell holds paragraphs only, the one shape its Markdown row
  * stores (`serializeTable`). A block marker typed, pasted or toggled in a cell
  * stays text in the cell, so the table saves whole. Built from the editors'
  * shared `contentExtensions`, so the schema under test is the one they run.

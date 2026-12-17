@@ -1,5 +1,5 @@
 /**
- * The *Edit as Markdown* buffer's pickers (#5160 phase 5): the text a choice
+ * The *Edit as Markdown* buffer's pickers: the text a choice
  * is written as, and where the `#` and `[[` pickers open. A real TipTap editor
  * with the buffer's extensions and the pickers; an open picker shows as the
  * Suggestion plugin's `.suggestion` decoration over what it matched.

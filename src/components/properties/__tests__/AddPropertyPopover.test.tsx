@@ -482,7 +482,7 @@ describe('AddPropertyPopover', () => {
     expect(onCreateDef).toHaveBeenCalledWith('newfield', 'text', null, false)
   })
 
-  // #4710 — a `url` definition is declared from this popover; the selected
+  // A `url` definition is declared from this popover; the selected
   // type has to reach `onCreateDef` verbatim or the definition lands as text.
   it('creates a url definition through onCreateDef', async () => {
     const user = userEvent.setup()
@@ -510,7 +510,7 @@ describe('AddPropertyPopover', () => {
     expect(onCreateDef).toHaveBeenCalledWith('homepage', 'url', null, false)
   })
 
-  // #6758 — the popover offers a date-and-time definition by its label.
+  // The popover offers a date-and-time definition by its label.
   it('creates a datetime definition through onCreateDef', async () => {
     const user = userEvent.setup()
     const onCreateDef = vi.fn()
@@ -537,7 +537,7 @@ describe('AddPropertyPopover', () => {
     expect(onCreateDef).toHaveBeenCalledWith('meeting', 'datetime', null, false)
   })
 
-  // #6741 D5 — the create flow declares a list with its item type.
+  // The create flow declares a list with its item type.
   it('creates a definition that holds several values through onCreateDef', async () => {
     const user = userEvent.setup()
     const onCreateDef = vi.fn()

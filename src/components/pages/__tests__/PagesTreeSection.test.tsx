@@ -7,7 +7,7 @@
  *  3. Clicking a descendant leaf calls `onNavigateToPage`.
  *  4. Backend failure path keeps the section silently hidden (no crash).
  *  5. The fetch is a namespace-scoped, cursor-paginated query — never the
- *     explicitly-unpaginated whole-space list (#3342).
+ *     explicitly-unpaginated whole-space list.
  *  6. Accessibility — axe audit on rendered descendants.
  */
 
@@ -20,7 +20,7 @@ import type { PageWithMetadataRow } from '@/lib/bindings'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { LIST_PAGES_WITH_METADATA_MAX } from '@/lib/safe-limit'
 
-// #2927 phase 7 — `PagesTreeSection` calls `commands` from `@/lib/bindings`
+// `PagesTreeSection` calls `commands` from `@/lib/bindings`
 // directly. The spies see the real wire arguments; the shim wraps a
 // fulfilment in the `{ status: 'ok', data }` envelope `unwrap` expects.
 const mockedListPagesWithMetadata = vi.hoisted(() => vi.fn())
@@ -113,7 +113,7 @@ describe('PagesTreeSection', () => {
     expect(screen.getByText('2025')).toBeInTheDocument()
   })
 
-  // #3342 — the panel used to fetch EVERY live page in the space (the
+  // The panel used to fetch EVERY live page in the space (the
   // explicitly-unpaginated `listAllPagesInSpace`, reserved by the backend for
   // markdown export / graph rendering) on every page open and every title
   // edit, then discard all but the `Notes/` prefixed rows.
@@ -228,7 +228,7 @@ describe('PagesTreeSection', () => {
     expect(onNavigateToPage).toHaveBeenCalledWith('CHILD_2026', 'Notes/2026')
   })
 
-  // #5253 — a `[[Notes/2027]]` created from this page's picker lands with a
+  // A `[[Notes/2027]]` created from this page's picker lands with a
   // link edit that bumps the structure counter; the panel must pick it up.
   it('shows a child page created while the parent is open', async () => {
     const rows: PageWithMetadataRow[] = []

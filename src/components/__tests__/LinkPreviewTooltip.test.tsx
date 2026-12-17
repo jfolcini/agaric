@@ -65,12 +65,12 @@ function makeContainer(): HTMLDivElement {
 describe('LinkPreviewTooltip', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    // #2959 — the favicon <img> is now gated behind the external-image
+    // The favicon <img> is now gated behind the external-image
     // policy/allowlist (`shouldLoadExternalImage`). Default to the
     // permissive `always` policy so the pre-existing favicon-rendering
     // assertions below (which predate the privacy gate and are not testing
     // it) keep exercising the "favicon loads" path unchanged. The dedicated
-    // "external-image policy gating (#2959)" describe block below overrides
+    // "external-image policy gating" describe block below overrides
     // this per test to exercise `click` / `never` / allowlist behaviour.
     localStorage.setItem(EXTERNAL_IMAGE_POLICY_KEY, 'always')
   })

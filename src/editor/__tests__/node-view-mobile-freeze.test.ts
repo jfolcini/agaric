@@ -1,5 +1,5 @@
 /**
- * #4353 — React node views and `@tiptap/core`'s default `ignoreMutation`.
+ * React node views and `@tiptap/core`'s default `ignoreMutation`.
  *
  * The freeze this file is named after is fixed upstream. Up to 3.31.0 the
  * default's mobile branch tested `this.dom.contains(mutation.target)`, so on an

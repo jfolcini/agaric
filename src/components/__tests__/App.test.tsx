@@ -101,8 +101,8 @@ vi.mock('@/components/pages/PagePropertyTable', () => ({
   PagePropertyTable: () => <div data-testid="page-property-table" />,
 }))
 
-// Stub the three search overlays so a test can see whether App mounted them
-// (#5441): each renders nothing while closed, so the real ones look the same
+// Stub the three search overlays so a test can see whether App mounted them:
+// each renders nothing while closed, so the real ones look the same
 // mounted or not.
 vi.mock('@/components/common/CommandPalette', () => ({
   CommandPalette: () => <div data-testid="command-palette-stub" />,
@@ -162,13 +162,13 @@ beforeEach(() => {
   useBootStore.setState({ state: 'ready', error: null })
 
   // Reset the navigation store so each test starts at the default view.
-  // Phase 3 — also clear the per-space slices so tabs from a
+  // also clear the per-space slices so tabs from a
   // previous test don't leak into the current test's active space via
   // the per-space selector fall-back.
   useNavigationStore.setState({
     currentView: 'journal',
     selectedBlockId: null,
-    // #734 — clear the Settings-tab handoff slot so a consumed-late value
+    // Clear the Settings-tab handoff slot so a consumed-late value
     // from a previous test can't flip the tab in an unrelated test.
     pendingSettingsTab: null,
   })
@@ -184,10 +184,10 @@ beforeEach(() => {
   // slices for the same reason.
   useRecentPagesStore.setState({ recentPages: [], recentPagesBySpace: {} })
 
-  // Phase 1: reset the space store so SpaceSwitcher renders
+  // reset the space store so SpaceSwitcher renders
   // deterministic state regardless of test ordering.
   //
-  // Phase 2 — seed a "Personal" space so the new-page flow (which
+  // seed a "Personal" space so the new-page flow (which
   // now routes through `createPageInSpace` and refuses to fire when
   // `currentSpaceId == null`) has a valid space to attach to. Tests
   // that need to exercise the unhydrated branch can override this
@@ -198,7 +198,7 @@ beforeEach(() => {
     isReady: true,
   })
 
-  // Phase 2 — reset the resolve store so the `cache` state
+  // reset the resolve store so the `cache` state
   // doesn't leak between tests (and so the space-switch clear-cache
   // test can observe a deterministic starting state).
   useResolveStore.setState({
@@ -224,11 +224,11 @@ beforeEach(() => {
   // Default mock: all invoke calls return an empty page response.
   // This covers: boot store's list_blocks, JournalPage, PageBrowser, TagList, TrashView.
   //
-  // Phase 1 — `list_spaces` returns a flat `SpaceRow[]` rather
+  // `list_spaces` returns a flat `SpaceRow[]` rather
   // than the paginated `{items,next_cursor,has_more}` shape, so dispatch
   // by command name. Every other command keeps the empty-page default.
   //
-  // Phase 2 — return the same seeded "Personal" space so the
+  // return the same seeded "Personal" space so the
   // boot-time `refreshAvailableSpaces()` call reconciles against a
   // non-empty list and leaves `currentSpaceId` intact.
   //
@@ -297,7 +297,7 @@ describe('App', () => {
       expect(screen.getByRole('combobox', { name: /Switch space/ })).toBeInTheDocument()
     })
 
-    // #5269 — the daily surfaces, Graph and Trash (#7155 R21) and Settings;
+    // The daily surfaces, Graph and Trash and Settings;
     // the rest open elsewhere, Templates from Settings.
     const sidebar = getSidebar()
     for (const key of [
@@ -417,7 +417,7 @@ describe('App', () => {
       expect(screen.getByRole('combobox', { name: /Switch space/ })).toBeInTheDocument()
     })
 
-    // #5269 — Trash left the sidebar; the palette is one of its ways in.
+    // Trash left the sidebar; the palette is one of its ways in.
     act(() => {
       getPaletteCommand('go-trash')?.run({ onClose: vi.fn(), onEscalate: vi.fn() })
     })
@@ -586,7 +586,7 @@ describe('App', () => {
     })
   })
 
-  // #5637 — every "new page" entry point opens the New page dialog; a blank
+  // Every "new page" entry point opens the New page dialog; a blank
   // title then creates the first free Untitled page.
   it('Ctrl+N opens the New page dialog, and Enter creates one page and opens it', async () => {
     const user = userEvent.setup()
@@ -620,7 +620,7 @@ describe('App', () => {
     expect(announce).toHaveBeenCalledWith(t('announce.newPageCreated'))
   })
 
-  // #4723 — `create_page_in_space` resolves an existing title to that page, so
+  // `create_page_in_space` resolves an existing title to that page, so
   // a blank create must pick the first free Untitled title.
   it('the sidebar New Page button opens the dialog, which creates the first free Untitled title', async () => {
     const user = userEvent.setup()
@@ -655,7 +655,7 @@ describe('App', () => {
     ])
   })
 
-  // #4338 — the dialog is App-level: no `useBlockResolve()` in reach, so the
+  // The dialog is App-level: no `useBlockResolve()` in reach, so the
   // bus is its only route to a warm `pagesListRef`. Driven through the real
   // sidebar button so the wiring is pinned at the surface a user clicks.
   it("a page created from the sidebar's New Page publishes an 'added' event", async () => {
@@ -745,7 +745,7 @@ describe('App', () => {
         t('announce.navigatedTo', { view: t('sidebar.search') }),
       )
     })
-    // #2944 — `tryFocusSearch` no longer announces itself; the central
+    // `tryFocusSearch` no longer announces itself; the central
     // `useViewChangeAnnouncer` subscriber is the only source, so the
     // transition to 'search' must announce exactly once.
     expect(announce).toHaveBeenCalledTimes(1)
@@ -1078,7 +1078,7 @@ describe('App', () => {
 
   // ── Theme toggle ────────────────────────────────────────────────────────
 
-  // #5269 — the sidebar's theme row became the palette's `toggle-theme`;
+  // The sidebar's theme row became the palette's `toggle-theme`;
   // App's `useTheme` instance is what applies the class.
   it('the toggle-theme palette command switches the document theme', async () => {
     render(<App />)
@@ -1120,7 +1120,7 @@ describe('App', () => {
     // Sub-fix 1: the sidebar-footer Sync button surfaces a
     // glanceable colored dot so the user has a sync signal regardless
     // of whether the StatusPanel view is open.
-    // #7040 P11 — the sidebar's Sync row names its state in words.
+    // The sidebar's Sync row names its state in words.
     describe('sidebar Sync row state', () => {
       it('names a pairing problem when online but there are no peers', async () => {
         useSyncStore.setState({ state: 'idle', peers: [] })
@@ -1279,7 +1279,7 @@ describe('App', () => {
         expect(screen.queryByTestId('no-peers-dialog')).not.toBeInTheDocument()
       })
 
-      // #6520 — the CTA is the pairing itself, not a detour through Settings.
+      // The CTA is the pairing itself, not a detour through Settings.
       it('opens the pairing dialog directly when the CTA is clicked, staying on the current view', async () => {
         const user = userEvent.setup()
         mockedInvoke.mockImplementation(async (cmd: string) => {
@@ -1357,7 +1357,7 @@ describe('App', () => {
       })
     })
 
-    // #6548 — Today alone outside the journal, on Pages as everywhere else.
+    // Today alone outside the journal, on Pages as everywhere else.
     it('does not show the calendar button in pages view', async () => {
       useNavigationStore.setState({
         currentView: 'pages',
@@ -1398,7 +1398,7 @@ describe('App', () => {
       })
     })
 
-    // Today is on every header and alone outside the journal (#6548).
+    // Today is on every header and alone outside the journal.
     it('shows Today but not the calendar in trash view', async () => {
       useNavigationStore.setState({
         currentView: 'trash',
@@ -1457,7 +1457,7 @@ describe('App', () => {
       expect(within(shortcutsTable).getByText(t('keyboard.category.journal'))).toBeInTheDocument()
     })
 
-    // #754 — the sheet is gate-mounted (`shortcutsOpen &&`) so its lazy
+    // The sheet is gate-mounted (`shortcutsOpen &&`) so its lazy
     // chunk stays off the boot path; the `?` listener that opens it now
     // lives in `useAppDialogs` (an unmounted sheet can't open itself).
     it('keeps the sheet unmounted until opened, then opens via "?" (#754 gate)', async () => {
@@ -1475,7 +1475,7 @@ describe('App', () => {
       })
     })
 
-    // #5441 — same gate for the search overlays: their chunks load at idle, and
+    // Same gate for the search overlays: their chunks load at idle, and
     // the first open renders without suspending. An open that suspends commits
     // the fallback, and React holds the overlay back 300 ms after it. The first
     // open in this file is the one that can suspend, so this test opens them first.
@@ -2079,7 +2079,7 @@ describe('App', () => {
       expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
-    // S4 (#7040): the open tabs already list these pages.
+    // S4: the open tabs already list these pages.
     it('gives way to the TabBar when a second tab is open', async () => {
       useNavigationStore.setState({
         currentView: 'page-editor',
@@ -2321,7 +2321,7 @@ describe('App', () => {
   // (message → initialTitle, stack → initialDescription) pre-filled.
   describe('bug-report event listener', () => {
     // Typed, not inferred: the shape is an IPC contract, and an untyped
-    // literal lets the fixture go stale silently (#4854).
+    // literal lets the fixture go stale silently.
     const sampleMetadata: BugReport = {
       app_version: '0.1.0',
       os: 'linux',
@@ -2563,7 +2563,7 @@ describe('App', () => {
     })
 
     it('rebinds --accent-current and re-stamps the title when the active space changes', async () => {
-      // #2944 — seed a per-space view mapping for Work, so the title below
+      // Seed a per-space view mapping for Work, so the title below
       // does not depend on the (unrelated) space-change reconcile in
       // `navigation.ts` and its default view for a never-visited space.
       useNavigationStore.setState({
@@ -2705,7 +2705,7 @@ describe('App — opening a page with no known title', () => {
   })
 })
 
-// S3 (#7040) — every view titles itself with its own `<h1>` in the content, so
+// S3 — every view titles itself with its own `<h1>` in the content, so
 // the shell label is never a heading, and it shows only below `md`, where the
 // view's title is visually hidden.
 describe('App shell label', () => {
@@ -2800,7 +2800,7 @@ describe('App — mobile sidebar trigger', () => {
     expect(screen.getByRole('button', { name: t('sidebar.pages') })).toBeInTheDocument()
   })
 
-  // #6870 — the Sync button and its dot sit in the closed drawer, so the
+  // The Sync button and its dot sit in the closed drawer, so the
   // hamburger carries the dot once a device is paired.
   it('carries the sync dot once a device is paired, with words for any state but idle', async () => {
     mockedUseIsMobile.mockReturnValue(true)
@@ -2882,7 +2882,7 @@ describe('App — header search trigger', () => {
   })
 })
 
-// #6555 — a capture link's text belongs to the opening it caused: Quick Capture
+// A capture link's text belongs to the opening it caused: Quick Capture
 // opened afterwards by the floating button (or the hotkey, the same setter) starts empty.
 describe('App — Quick Capture after a capture link', () => {
   it('opens empty from the floating button after a link-filled capture was cancelled', async () => {

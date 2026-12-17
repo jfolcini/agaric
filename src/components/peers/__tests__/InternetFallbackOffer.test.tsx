@@ -1,5 +1,5 @@
 /**
- * Tests for InternetFallbackOffer (#7414).
+ * Tests for InternetFallbackOffer.
  *
  * The backend is a mocked `commands` pair over an in-memory settings store,
  * so the assertions are on what the store holds after an interaction.

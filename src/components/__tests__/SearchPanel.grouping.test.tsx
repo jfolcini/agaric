@@ -44,7 +44,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 const mockedInvoke = vi.mocked(invoke)
 const emptyPage = { items: [], next_cursor: null, has_more: false, total_count: null }
 
-// #828 — the backend `snippet()` highlight sentinels (PUA U+E000 open /
+// The backend `snippet()` highlight sentinels (PUA U+E000 open /
 // U+E001 close) that `SnippetHighlight` parses into `<mark>` nodes.
 const OPEN = '\u{E000}'
 const CLOSE = '\u{E001}'

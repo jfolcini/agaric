@@ -1,5 +1,5 @@
 /**
- * #6906 — a day operand reads each stored value by its form on the References
+ * A day operand reads each stored value by its form on the References
  * panel's property leaf, `filtered_blocks_query` and `query_by_property`, as
  * the backend's `LocalDay::test` does: a datetime against the device's local
  * day, a date as written. Noon UTC is its UTC day in every zone from UTC-11

@@ -3,7 +3,7 @@
  *
  * Covers:
  *  - Boot check skipped on a mobile platform other than Android (UA sniff)
- *  - Android: the once-a-day release check, its toast and its status (#6546)
+ *  - Android: the once-a-day release check, its toast and its status
  *  - 24-h debounce honoured (recent LS timestamp)
  *  - 24-h debounce expired (old LS timestamp triggers check)
  *  - Update available → toast shown with stable id
@@ -326,7 +326,7 @@ describe('install flow', () => {
     expect(localStorage.getItem(LAST_UPDATE_CHECK_STORAGE_KEY)).toBeNull()
   })
 
-  // #7341 — the updater plugin rejects with a bare string, which read
+  // The updater plugin rejects with a bare string, which read
   // "Update install failed: Update install failed".
   it("names the updater's reason when the install rejects with a bare string", async () => {
     const downloadAndInstall = vi.fn(() => Promise.reject('signature mismatch'))

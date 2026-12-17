@@ -1,5 +1,5 @@
 /**
- * #6554 — a view's error panel stays with that view. The dispatcher renders a
+ * A view's error panel stays with that view. The dispatcher renders a
  * `FeatureErrorBoundary` at the same position for every view, so without a
  * key React keeps one boundary instance, and its `hasError` follows the user
  * into every other view, relabelled.

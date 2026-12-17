@@ -1,5 +1,5 @@
 /**
- * Exhaustiveness guards for the add-filter predicate-op tables (#2243, widened
+ * Exhaustiveness guards for the add-filter predicate-op tables (widened
  * #4553 Phase 1).
  *
  * `DATE_OPS`, `ALL_PROPERTY_OPS` and `PROPERTY_OP_ARITY` are hand-maintained
@@ -15,7 +15,7 @@
  * criterion 7). The advanced surface derives its own (wider, type-driven)
  * subset via `propertyOpsForValueType`, which keys on the DECLARED
  * `value_type` and delegates to `propertyOpsForValueKind` for every type but
- * `boolean` (#4571 item 2) — both tested separately below.
+ * `boolean` — both tested separately below.
  *
  * Two layers of protection:
  *   1. Compile-time — the `satisfies Record<…Kind, …>` completeness records
@@ -119,7 +119,7 @@ describe('add-filter vocab op tables — exhaustiveness', () => {
     expect(values).toEqual(['Eq', 'Ne', 'Exists', 'NotExists'])
   })
 
-  // #4553 Phase 1 — VALUE_BEARING_OPS is now DERIVED from PROPERTY_OP_ARITY,
+  // VALUE_BEARING_OPS is now DERIVED from PROPERTY_OP_ARITY,
   // not a hand-maintained Eq/Ne allow-list: every operator except
   // Exists/NotExists carries a value.
   it('PROPERTY_OP_ARITY classifies every operator as nullary xor unary', () => {
@@ -219,14 +219,14 @@ describe('propertyValueKindForType', () => {
   it.each<[string | null | undefined, PropertyValueKind]>([
     ['number', 'Num'],
     ['date', 'Date'],
-    // #6758 — a datetime compares `value_date`; a day operand is its local day.
+    // A datetime compares `value_date`; a day operand is its local day.
     ['datetime', 'Date'],
     ['ref', 'Ref'],
     ['text', 'Text'],
     ['select', 'Text'],
     // `boolean` has no `PropertyValue` variant, so this is a placeholder, not
     // a comparison the UI ever builds: `propertyOpsForValueType` offers a
-    // boolean-declared key `Exists`/`NotExists` only (#4571 item 2), and
+    // boolean-declared key `Exists`/`NotExists` only, and
     // neither reads a value column.
     ['boolean', 'Text'],
     // Undeclared key (no registry entry) — the bare-text-box default.

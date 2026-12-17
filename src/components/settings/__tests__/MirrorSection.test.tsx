@@ -1,5 +1,5 @@
 /**
- * Tests for MirrorSection — the Markdown mirror card in Settings › Data (#5363).
+ * Tests for MirrorSection — the Markdown mirror card in Settings › Data.
  *
  * The three mirror commands are stubbed over one in-memory folder, so the
  * assertions read what `get_mirror_status` answers after an interaction, not
@@ -288,7 +288,7 @@ describe('MirrorSection', () => {
     expect(screen.queryByRole('list', { name: t('data.mirrorFailedHeading') })).toBeNull()
   })
 
-  // #6520 — a phone is a full peer: the card stays and says why it cannot run there.
+  // A phone is a full peer: the card stays and says why it cannot run there.
   it('says why it cannot run where the mirror is not supported, and offers no folder picker', async () => {
     extra = { supported: false }
     const { container } = render(<MirrorSection />)
@@ -819,7 +819,7 @@ describe('MirrorSection', () => {
     })
   })
 
-  // #6887 F — the question groups the files by what reading them in does.
+  // The question groups the files by what reading them in does.
   it('the read-in question lists the files edited, new and gone under their own headings', async () => {
     folder = PICKED
     readBack = false
@@ -868,7 +868,7 @@ describe('MirrorSection', () => {
     expect(within(dialog).queryByText(t('data.mirrorPendingNew'))).toBeNull()
   })
 
-  // #6887 E — what a tick read back shows without reopening Settings.
+  // What a tick read back shows without reopening Settings.
   it('reads its status again when a file is read back from the folder', async () => {
     folder = PICKED
     await renderLoaded()
@@ -885,7 +885,7 @@ describe('MirrorSection', () => {
     ).toBeInTheDocument()
   })
 
-  // #6964 — a hold a tick starts shows without reopening Settings.
+  // A hold a tick starts shows without reopening Settings.
   it('reads its status again when a tick holds reading back', async () => {
     folder = PICKED
     await renderLoaded()

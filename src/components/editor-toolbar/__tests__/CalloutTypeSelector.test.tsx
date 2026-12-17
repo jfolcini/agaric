@@ -1,5 +1,5 @@
 /**
- * Tests for CalloutTypeSelector (#215, #3001) — the toolbar callout variant list.
+ * Tests for CalloutTypeSelector — the toolbar callout variant list.
  *
  * A short fixed list and no filter box. A pointer press or a keyboard Enter on a row
  * dispatches `insert-callout` with the chosen `{ type }` and calls `onClose`.
@@ -12,7 +12,7 @@ import { axe } from 'vitest-axe'
 
 import { CalloutTypeSelector } from '@/components/editor-toolbar/CalloutTypeSelector'
 
-// #2222: `dispatchBlockCommand` no longer broadcasts a legacy document
+// `dispatchBlockCommand` no longer broadcasts a legacy document
 // CustomEvent (the broadcast had zero production listeners; the focus-keyed
 // command bus is the only delivery path). These tests observe producer
 // dispatches as document events, so shim the bus back onto `document`: the

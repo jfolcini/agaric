@@ -1,5 +1,5 @@
 /**
- * The running session's progress in a paired device's row (#5842), rendered
+ * The running session's progress in a paired device's row, rendered
  * through `PeerListItem` from the sync store's per-peer entry.
  */
 

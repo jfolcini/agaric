@@ -35,7 +35,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     ...actual,
     commands: {
       ...actual.commands,
-      // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+      // Opening a page stamps it for the Pages view's "Last opened" sort.
       recordPageOpen: () => Promise.resolve({ status: 'ok', data: null }),
     },
   }
@@ -166,7 +166,7 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
     }
   })
 
-  // #5637 — the chord opens the New page dialog; the page is made there.
+  // The chord opens the New page dialog; the page is made there.
   it('Ctrl+N (createNewPage) opens the New page dialog and creates nothing itself', () => {
     const opened: string[] = []
     const listener = (e: Event) => opened.push((e as CustomEvent<string>).detail)
@@ -185,7 +185,7 @@ describe('useAppKeyboardShortcuts — global shortcuts (window listener)', () =>
 })
 
 // ---------------------------------------------------------------------------
-// 1b. Collision routing — context decides which handler owns a chord (#1172).
+// 1b. Collision routing — context decides which handler owns a chord.
 // ---------------------------------------------------------------------------
 
 describe('useAppKeyboardShortcuts — Ctrl+K collision (palette vs editor link)', () => {
@@ -365,7 +365,7 @@ describe('useAppKeyboardShortcuts — space digit hotkeys', () => {
     expect(useSpaceStore.getState().currentSpaceId).toBe('SPACE_PERSONAL')
   })
 
-  // #1172 — only Alt+2 was exercised before; parametrize all nine digit
+  // Only Alt+2 was exercised before; parametrize all nine digit
   // hotkeys against a full nine-space roster so every `switchSpace{n}` →
   // `availableSpaces[n-1]` index is pinned (the verbatim-array contract).
   describe('switchSpace1..9 — each digit indexes into availableSpaces', () => {

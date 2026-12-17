@@ -1,5 +1,5 @@
 /**
- * #5974 — a numbered block's marker is drawn by the block's node view, outside
+ * A numbered block's marker is drawn by the block's node view, outside
  * its editable text, so the syntax revealed at the start of its text can never
  * come before it: `1. [label` stays that on ArrowLeft, never `[1. label`
  * (block mode's widget order, `list-marker-decoration.ts`, has no part here).

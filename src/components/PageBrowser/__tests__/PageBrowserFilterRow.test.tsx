@@ -82,7 +82,7 @@ describe('pageFilterSummary', () => {
       { type: 'PathGlob', pattern: 'Projects/*', exclude: true },
       'not path: Projects/*',
     ],
-    // #5370 — the exact journal-glob exclude chip gets its own label; its
+    // The exact journal-glob exclude chip gets its own label; its
     // include twin is an ordinary path chip.
     [
       'PathGlob journal exclude',
@@ -229,7 +229,7 @@ describe('pageFilterSummary', () => {
       { type: 'LastEdited', spec: { type: 'OlderThan', days: 30 } },
       'Edited long ago',
     ],
-    // #1280 D2 — advanced facet summaries.
+    // Advanced facet summaries.
     [
       'State values',
       { type: 'State', values: ['TODO', 'DOING'], is_null: false, exclude: false },
@@ -419,7 +419,7 @@ describe('PageBrowserFilterRow', () => {
     expect(screen.getByRole('group', { name: 'Filter: Stub' })).toBeInTheDocument()
   })
 
-  // D24: the boolean Pages facets explain themselves from an ⓘ beside the chip (#6895).
+  // D24: the boolean Pages facets explain themselves from an ⓘ beside the chip.
   it('carries the per-facet description in an ⓘ beside the chip, and none for a value facet', () => {
     render(
       <PageBrowserFilterRow

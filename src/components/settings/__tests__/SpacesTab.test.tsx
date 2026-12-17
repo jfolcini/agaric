@@ -1,5 +1,5 @@
 /**
- * Tests for SpacesTab (Settings › Spaces, #5362).
+ * Tests for SpacesTab (Settings › Spaces).
  *
  * IPC runs through the in-memory tauri mock, so a mutation is asserted on
  * what `list_spaces` returns afterwards, not on the call that made it.
@@ -7,7 +7,7 @@
  * Coverage: render, open-on-launch choice (persisted, used by the next
  * launch, reset when its space is deleted), create, rename, recolour,
  * delete (disabled while not empty, on the last space), IPC rejections, the
- * per-visit emptiness probe (#5284), and axe in the default, create-form and
+ * per-visit emptiness probe, and axe in the default, create-form and
  * delete-confirm states.
  */
 

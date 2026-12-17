@@ -1,6 +1,6 @@
 /**
  * Cross-impl conformance test for the tauri-mock's sort/cursor
- * re-implementation (#1886, #5371).
+ * re-implementation.
  *
  * The mock's `compareMetaRows` / `encodeNextCursor` re-implement the backend's
  * page-listing sort + cursor logic in TypeScript. This test drives those pure

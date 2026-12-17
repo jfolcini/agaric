@@ -1,5 +1,5 @@
 /**
- * In-page replace (#6608): the rewrite of a block's stored Markdown for
+ * In-page replace: the rewrite of a block's stored Markdown for
  * matches counted over its rendered text.
  */
 

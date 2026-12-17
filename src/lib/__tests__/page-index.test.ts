@@ -1,5 +1,5 @@
 /**
- * The page index (#6527): one listing of a space's pages behind every picker
+ * The page index: one listing of a space's pages behind every picker
  * that filters the whole list, re-read after a page's name changes.
  *
  * `invoke` is routed through the real tauri-mock `dispatch`, so each read

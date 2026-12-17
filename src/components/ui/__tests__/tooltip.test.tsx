@@ -97,7 +97,7 @@ describe('TooltipContent', () => {
   })
 
   // Tooltips are transient labels, not mini-popovers: an inverted surface in
-  // every theme, dark ones included (#7040); the arrow must take the same fill
+  // every theme, dark ones included; the arrow must take the same fill
   // or it reads as a stray wedge.
   it('renders an inverted surface with a matching arrow in every theme', () => {
     const { baseElement } = render(
@@ -143,7 +143,7 @@ describe('TooltipContent', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Press-and-hold fallback (#1735) — Radix hover tooltips never open on a
+// Press-and-hold fallback — Radix hover tooltips never open on a
 // coarse-pointer tap, so icon-only controls can opt into `openOnLongPress` to
 // surface their label to sighted touch users on a press-and-hold.
 // ---------------------------------------------------------------------------
@@ -200,7 +200,7 @@ describe('Tooltip openOnLongPress (#1735)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// A tooltip on a Select trigger (#5908). Opening over the open listbox makes it
+// A tooltip on a Select trigger. Opening over the open listbox makes it
 // the topmost Radix layer: Escape closes the tooltip instead of the listbox, and
 // the tooltip covers the options. The space switcher wraps its trigger in a
 // `<span>`; the Pages sort control makes the Select trigger the tooltip trigger.

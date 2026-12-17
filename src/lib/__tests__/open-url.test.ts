@@ -46,7 +46,7 @@ describe('openUrl', () => {
     expect(result).toBe(true)
   })
 
-  // #6871 — a refusal was dropped on desktop, so a link that did not open left
+  // A refusal was dropped on desktop, so a link that did not open left
   // nothing in the log.
   it('logs the refusal and falls back to window.open when the Tauri opener rejects (handle non-null → true)', async () => {
     const refusal = new Error('opener refused')
@@ -89,7 +89,7 @@ describe('openUrl', () => {
     expect(result).toBe(false)
   })
 
-  // #2960 — `openUrl` is the single choke point every caller (context menu,
+  // `openUrl` is the single choke point every caller (context menu,
   // long-press "Open link", editor click sinks) funnels through, so it must
   // reject disallowed schemes even if an upstream caller forgot to check.
   it.each([

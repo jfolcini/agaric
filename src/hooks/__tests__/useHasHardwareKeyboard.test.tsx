@@ -49,7 +49,7 @@ describe('useHasHardwareKeyboard', () => {
     expect(result.current).toBe(false)
   })
 
-  // #1613 — soft-keyboard / synthetic keydowns must NOT latch the
+  // Soft-keyboard / synthetic keydowns must NOT latch the
   // hardware-keyboard flag. On Android/iOS WebViews the on-screen
   // keyboard can emit real keydown events; latching on one would
   // wrongly demote a 768–1024px tablet out of mobile chrome mid-session.

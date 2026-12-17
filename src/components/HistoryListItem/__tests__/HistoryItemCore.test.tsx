@@ -168,7 +168,7 @@ describe('HistoryItemCore', () => {
     expect(preview?.textContent).toContain('→ high')
   })
 
-  // #7040 — "Set property · Space" said nothing: the space is a ref, named here.
+  // "Set property · Space" said nothing: the space is a ref, named here.
   it('names the space a set_property op moved the block to', () => {
     useSpaceStore.setState({
       availableSpaces: [

@@ -65,7 +65,7 @@ describe('InlinePropertyChip', () => {
     expect(onEditProp).toHaveBeenCalledExactlyOnceWith({ key: 'effort', value: '2h' })
   })
 
-  // #6758 — a datetime's chip shows its local date and time; the editor gets the stored value.
+  // A datetime's chip shows its local date and time; the editor gets the stored value.
   it('shows a datetime as its local date and time', async () => {
     vi.stubEnv('TZ', 'Europe/Berlin')
     try {
@@ -135,7 +135,7 @@ describe('InlinePropertyChip', () => {
       expect(onEditProp).not.toHaveBeenCalled()
     })
 
-    // #5862 — the boot preload leaves out blocks, other spaces' pages and evicted entries.
+    // The boot preload leaves out blocks, other spaces' pages and evicted entries.
     it('asks for the title of a target the resolve cache does not hold', async () => {
       seedBlocks()
       useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
@@ -239,7 +239,7 @@ describe('InlinePropertyChip', () => {
     })
   })
 
-  // #6741 — a list shows its items joined, a ref list its targets' titles,
+  // A list shows its items joined, a ref list its targets' titles,
   // and opens the drawer, where its items are edited.
   describe('list value', () => {
     it("shows a ref list's targets by title", () => {

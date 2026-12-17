@@ -1,5 +1,5 @@
 /**
- * Every block command block mode's toolbar can send (#5691): page mode answers
+ * Every block command block mode's toolbar can send: page mode answers
  * it (`pageToolbarCommands`), so a command added to the toolbar later cannot be
  * silently inert there. The bus gives a focused
  * target every command and does nothing for one it has no handler for. The

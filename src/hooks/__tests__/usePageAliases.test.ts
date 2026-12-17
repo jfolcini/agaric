@@ -11,14 +11,14 @@
  *  6. `handleRemoveAlias` filters the list and persists the new array.
  *  7. `startEditing` / `stopEditing` flip `editingAliases`.
  *  8. A committed write lands on the page's undo stack, and an `invalidated`
- *     name change reloads the list (#5387).
+ *     name change reloads the list.
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #2927 phase 7 — `usePageAliases` calls `commands.getPageAliases` /
+// `usePageAliases` calls `commands.getPageAliases` /
 // `commands.setPageAliases` from `@/lib/bindings` directly. The spies keep
 // resolving/rejecting with the bare payload; the shim wraps a fulfilment in
 // the `{ status: 'ok', data }` envelope `unwrap` expects.
@@ -195,7 +195,7 @@ describe('usePageAliases — add / remove', () => {
 
   it('says an alias another page holds is taken instead of announcing it (#5280)', async () => {
     mockedGet.mockResolvedValueOnce(['own'])
-    // The backend refuses the whole edit with the alias's code (#5387).
+    // The backend refuses the whole edit with the alias's code.
     mockedSet.mockRejectedValueOnce({
       kind: 'validation',
       code: 'DuplicatePageAlias',
@@ -386,7 +386,7 @@ describe('usePageAliases — add / remove', () => {
   })
 })
 
-// #5387 — an alias edit is ops: it lands on the page's undo stack, and the list
+// An alias edit is ops: it lands on the page's undo stack, and the list
 // reloads when an Undo (or a sync / MCP write) invalidates the name caches.
 describe('usePageAliases — undo', () => {
   it('a committed add and a committed remove each push their op refs onto the undo stack', async () => {

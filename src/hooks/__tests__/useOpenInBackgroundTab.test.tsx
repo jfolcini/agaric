@@ -2,7 +2,7 @@
  * A link chip's new-tab paths, through the tabs store: a middle click or a
  * Ctrl/Cmd+click opens the target behind the active tab, and a click anywhere
  * else is left to the element under it. A Shift+click opens the target's page
- * in the side pane (#6550).
+ * in the side pane.
  */
 
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'

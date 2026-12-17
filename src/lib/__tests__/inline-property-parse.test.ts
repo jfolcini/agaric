@@ -1,5 +1,5 @@
 /**
- * Unit tests for the inline `key:: value` property parser (#2675).
+ * Unit tests for the inline `key:: value` property parser.
  *
  * The line-level rules mirror the Logseq import parser
  * (`src-tauri/agaric-engine/src/import/`): split at the FIRST `::` and a space or tab, key must match
@@ -25,12 +25,12 @@ import {
  * The reserved keys, spelled out independently of the constant under test.
  * Both reserved-key tests below drive off THIS literal, never off
  * `INLINE_PROPERTY_RESERVED_KEYS` — a test whose fixtures come from the value
- * it asserts over passes for any value of that constant (#3797). Mirrors
+ * it asserts over passes for any value of that constant. Mirrors
  * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs` and
  * the two `key NOT IN (…)` SQL lists in `export_page_markdown_inner`
  * (`src-tauri/src/commands/pages/markdown.rs`). The recurrence rule
  * (`repeat`, `repeat-until`, `repeat-count`) is a property line on every
- * surface (#5160 P4), so it is not here.
+ * surface, so it is not here.
  */
 const EXPECTED_RESERVED_KEYS = [
   'space',
@@ -69,7 +69,7 @@ describe('parseInlineProperties', () => {
     ])
   })
 
-  // #3804 — line refreshed (was 134/123, drifted): `trimmed.slice(sepIndex +
+  // Line refreshed (was 134/123, drifted): `trimmed.slice(sepIndex +
   // 3).trim()` → `trimmed.slice(sepIndex + 3)`, currently
   // inline-property-parse.ts:160 (verify with `grep -n 'trimmed.slice(sepIndex'
   // src/lib/inline-property-parse.ts`). Only ONE space is consumed by the ":: "
@@ -130,7 +130,7 @@ describe('parseInlineProperties', () => {
   // alongside the membership pin below because only this test fails if the
   // `INLINE_PROPERTY_RESERVED_KEYS.has(key)` guard is deleted from
   // `parseInlineProperties`. It iterates the independent literal, not the
-  // constant, so it can no longer pass vacuously (#3797).
+  // constant, so it can no longer pass vacuously.
   it('skips reserved / exporter-managed keys in any spelling (they stay literal)', () => {
     for (const key of EXPECTED_RESERVED_KEYS) {
       expect(parseInlineProperties(`${key}:: something`)).toEqual([])
@@ -184,7 +184,7 @@ describe('parseInlineProperties', () => {
     expect(parseInlineProperties(after)).toEqual([{ key: 'status', value: 'active', lineIndex: 3 }])
   })
 
-  // #3804 — line refreshed (was 123, drifted): `raw.trim()` → `raw`,
+  // Line refreshed (was 123, drifted): `raw.trim()` → `raw`,
   // currently inline-property-parse.ts:142 (verify with `grep -n 'const
   // trimmed = raw.trim' src/lib/inline-property-parse.ts`). A leading space
   // before the fence delimiter would still be a real fence in any markdown
@@ -196,7 +196,7 @@ describe('parseInlineProperties', () => {
     expect(parseInlineProperties(content)).toEqual([])
   })
 
-  // #3804 — line refreshed (was 126, drifted): `trimmed.startsWith('```')` →
+  // Line refreshed (was 126, drifted): `trimmed.startsWith('```')` →
   // `trimmed.endsWith('```')`, currently inline-property-parse.ts:145 (verify
   // with `grep -n "startsWith('\`\`\`')" src/lib/inline-property-parse.ts`).
   // A language-tagged opening fence (` ```js `) starts with the delimiter but
@@ -231,7 +231,7 @@ describe('parseInlineProperties', () => {
     expect(parseInlineProperties('k:: v\\\\')).toEqual([{ key: 'k', value: 'v\\\\', lineIndex: 0 }])
   })
 
-  // #3804 — line refreshed (was 121, drifted): [ConditionalExpression
+  // Line refreshed (was 121, drifted): [ConditionalExpression
   // `isLast → false`, ArithmeticOperator `lines.length - 1 → lines.length +
   // 1`], currently inline-property-parse.ts:140 (verify with `grep -n 'const
   // isLast =' src/lib/inline-property-parse.ts`). Both mutants make `isLast`
@@ -374,7 +374,7 @@ describe('stripPropertyLines', () => {
 })
 
 describe('buildInlinePropertySetParams', () => {
-  // #6741 — under a definition that holds several values the line's value is
+  // Under a definition that holds several values the line's value is
   // its items (`splitListItems`), each read as one value of the item type is.
   describe('a list definition', () => {
     const list = (valueType: string): PropertyDefinition => ({ ...def(valueType), multiple: true })
@@ -498,7 +498,7 @@ describe('buildInlinePropertySetParams', () => {
     expect(buildInlinePropertySetParams('B', 'k', '17/07/2026', def('date'))).toBeNull()
   })
 
-  // #3804 — line refreshed (was 213, drifted): [Regex] the pattern is
+  // Line refreshed (was 213, drifted): [Regex] the pattern is
   // `/^\d{4}-\d{2}-\d{2}$/`, currently inline-property-parse.ts:238 (verify
   // with `grep -n '\\\\d{4}-\\\\d{2}-\\\\d{2}' src/lib/inline-property-parse.ts`) —
   // two distinct anchor-dropping mutants survive independently, so each

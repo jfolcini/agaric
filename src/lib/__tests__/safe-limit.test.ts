@@ -145,7 +145,7 @@ describe('partitionedSearchLimit', () => {
 
   it('rejects an over-cap value (> SEARCH_BLOCKS_MAX) at the call site', () => {
     // 500 compiled cleanly before branding, then the backend hard-rejected
-    // it at the IPC boundary (#1570). Now it throws here instead.
+    // it at the IPC boundary. Now it throws here instead.
     expect(() => partitionedSearchLimit(SEARCH_BLOCKS_MAX + 1)).toThrow(RangeError)
     expect(() => partitionedSearchLimit(500)).toThrow(RangeError)
   })

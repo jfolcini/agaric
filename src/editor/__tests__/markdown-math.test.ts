@@ -1,5 +1,5 @@
 /**
- * Tests for KaTeX/LaTeX math markdown support (#1437).
+ * Tests for KaTeX/LaTeX math markdown support.
  *
  * Covers inline `$…$` and block `$$…$$` parsing, serialization, the
  * round-trip stability of both, and the `$`-disambiguation rules that keep a

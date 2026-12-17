@@ -313,7 +313,7 @@ describe('projectDepth — normal branch (dead zone + clamps)', () => {
  * which confirms the earlier `return` shadows it rather than the sweep simply
  * missing the case.
  *
- * #3804 — the six `Line N` citations above were off by -3 (all six, ledger
+ * The six `Line N` citations above were off by -3 (all six, ledger
  * said 386/413/426/427/434/446; the actual current lines are 383/410/423/
  * 424/431/443, verified by grepping the literal expressions): `projectDepth`
  * itself was untouched by #3793, but `simulateProjection` — directly above it

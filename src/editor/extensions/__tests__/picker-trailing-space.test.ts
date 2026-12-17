@@ -1,5 +1,5 @@
 /**
- * #4708 — picking a page / tag / block must not append a trailing space.
+ * Picking a page / tag / block must not append a trailing space.
  *
  * Every picker used to end its insertion chain with `.insertContent(' ')`, so
  * `[[Page` → Enter → `,` produced `[[Page]] ,` and the user had to backspace.
@@ -22,7 +22,7 @@
  * chain is what runs. It is ONE hoisted `vi.mock` for the file, not a
  * `vi.doMock` / `vi.doUnmock` pair per test: those only queue, every concurrent
  * module fetch drains the queue in full, and a sibling drain's `unmock` landing
- * after this test's `mock` loads the real plugin uncaptured (#4742).
+ * after this test's `mock` loads the real plugin uncaptured.
  */
 
 import { Editor } from '@tiptap/core'

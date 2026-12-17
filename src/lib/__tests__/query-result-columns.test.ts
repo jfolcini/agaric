@@ -35,7 +35,7 @@ describe('propertyRowDisplay', () => {
     expect(propertyRowDisplay(row({ key: 'k', value_bool: 0 }))).toBe('false')
   })
 
-  // #6758 — a datetime shows its local date and time, as its chip does.
+  // A datetime shows its local date and time, as its chip does.
   it('shows a datetime, alone or in a list, as its local date and time', () => {
     vi.stubEnv('TZ', 'Europe/Berlin')
     try {
@@ -52,7 +52,7 @@ describe('propertyRowDisplay', () => {
     }
   })
 
-  // #6741 — a list shows its items, as the property chip does.
+  // A list shows its items, as the property chip does.
   it('shows a list as its items joined', () => {
     expect(propertyRowDisplay(row({ key: 'k', value_list: ['Ann', 'Doe, Jane', 3] }))).toBe(
       'Ann, Doe, Jane, 3',
@@ -121,7 +121,7 @@ describe('columnValue', () => {
     expect(columnValue(block, 'prop:area', customProps)).toBe('fe')
   })
 
-  // #6741 — a list sorts by its first item, as that item shows alone, and
+  // A list sorts by its first item, as that item shows alone, and
   // shows as its items joined.
   it('reads a list column as its first item from the sort map', () => {
     const rows = {

@@ -8,7 +8,7 @@
  *  - Shows import result after success
  *  - Export button calls exportGraphAsZip
  * Export filename embeds the sanitized active space name
- *  - The Edit history row opens the History view (#5629)
+ *  - The Edit history row opens the History view
  *  - Shows error toast on export failure
  *  - Has no a11y violations (axe)
  */
@@ -42,7 +42,7 @@ vi.mock('@/lib/attachment-utils', async (importOriginal) => ({
 
 const mockImportMarkdown = vi.fn()
 const mockImportBibliography = vi.fn()
-// #1927 — post-import navigation resolves the imported page's title to an
+// Post-import navigation resolves the imported page's title to an
 // id via `resolvePageTitle`, then calls `useTabsStore.navigateToPage`.
 const mockResolvePageTitle = vi.fn()
 
@@ -73,7 +73,7 @@ vi.mock('@/lib/bindings', async () => {
   }
 })
 
-// #1927 — mock the tabs store so we can assert post-import navigation
+// Mock the tabs store so we can assert post-import navigation
 // without standing up the full multi-store navigation chain.
 const mockNavigateToPage = vi.fn()
 vi.mock('@/stores/tabs', () => ({
@@ -81,7 +81,7 @@ vi.mock('@/stores/tabs', () => ({
     selector({ navigateToPage: mockNavigateToPage }),
 }))
 
-// #1935 — assert the per-file failure is logged at ERROR with a
+// Assert the per-file failure is logged at ERROR with a
 // filename-distinct message (so the rate-limiter doesn't suppress repeats).
 const mockLoggerError = vi.fn()
 const mockLoggerWarn = vi.fn()
@@ -120,13 +120,13 @@ beforeEach(() => {
     availableSpaces: [DEFAULT_TEST_SPACE],
     isReady: true,
   })
-  // A run that imported a page refills the resolve store (#5740). The mirror
-  // card loads its status on mount (#5363); unsupported keeps it out of these
+  // A run that imported a page refills the resolve store. The mirror
+  // card loads its status on mount; unsupported keeps it out of these
   // tests, which `MirrorSection.test.tsx` covers.
   stubInvoke(vi.mocked(invoke), {
     batch_resolve: () => [],
     list_all_tags_in_space: () => [],
-    // A Markdown file's run first asks which existing pages it updates (#6277 G5).
+    // A Markdown file's run first asks which existing pages it updates.
     list_import_merges: () => [],
     get_last_snapshot_ms: () => null,
     get_mirror_status: () => ({
@@ -165,7 +165,7 @@ describe('DataTab', () => {
     expect(description.closest('[data-slot="card-header"]')).not.toBeNull()
   })
 
-  // #5345 — one action per row: each import kind and each export sits beside
+  // One action per row: each import kind and each export sits beside
   // the text that says what it does.
   it.each([
     ['data.importFilesLabel', 'data.importButton'],
@@ -185,7 +185,7 @@ describe('DataTab', () => {
     expect(row?.querySelectorAll('button')).toHaveLength(1)
   })
 
-  // #5629 — Edit history was its own tab; it is now this row, and it opens
+  // Edit history was its own tab; it is now this row, and it opens
   // the full-page History view.
   it('the Edit history row opens the History view', async () => {
     useNavigationStore.setState({ currentView: 'settings' })
@@ -251,13 +251,13 @@ describe('DataTab', () => {
         DEFAULT_TEST_SPACE.id,
         'Markdown',
         expect.any(Function),
-        // #1925 — a single-file (non-folder) import has no sibling assets, so
+        // A single-file (non-folder) import has no sibling assets, so
         // `vaultFiles` is null (documented limitation; only the folder picker
         // exposes siblings).
         null,
-        // #5740 — nor notes for its links to name.
+        // Nor notes for its links to name.
         null,
-        // #6277 G5 — no earlier file of the run wrote a page.
+        // No earlier file of the run wrote a page.
         [],
       )
     })
@@ -351,7 +351,7 @@ describe('DataTab', () => {
   })
 
   it('renders streamed per-block progress from the import channel (#128)', async () => {
-    // #128 — the 4th `onProgress` arg receives
+    // The 4th `onProgress` arg receives
     // `started` → `progress` → `complete` events over a Channel. Drive
     // them through the mock and assert the intra-file block bar + label
     // reflect the stream while the import is in flight.
@@ -483,7 +483,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #6546 — Android saves through the backend, so the rows work there. The save
+  // Android saves through the backend, so the rows work there. The save
   // itself says where the file went, so the export adds no second toast.
   describe('on Android (#6546)', () => {
     let userAgent: ReturnType<typeof vi.spyOn>
@@ -567,7 +567,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #6652: the success toast waits for the save, so a save that failed never shows it.
+  // The success toast waits for the save, so a save that failed never shows it.
   it.each([
     ['Export this space', mockExportGraphAsZip],
     ['Export all spaces', mockExportAllSpacesAsZip],
@@ -590,7 +590,7 @@ describe('DataTab', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  // #2965 — `exportGraphAsZip` no longer silently reports success when it
+  // `exportGraphAsZip` no longer silently reports success when it
   // dropped pages/attachments: the caller must surface a warning toast (still
   // downloading the ZIP, which carries its own `export-report.txt`) instead
   // of the plain success toast.
@@ -622,7 +622,7 @@ describe('DataTab', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  // #2965 — the zero-skipped (happy) path must be unchanged: plain success
+  // The zero-skipped (happy) path must be unchanged: plain success
   // toast, no warning.
   it('shows the plain success toast and no warning when nothing was skipped (#2965)', async () => {
     const user = userEvent.setup()
@@ -645,7 +645,7 @@ describe('DataTab', () => {
     expect(toast.warning).not.toHaveBeenCalled()
   })
 
-  // #2964 — whole-vault "Export all spaces" action, a sibling of the
+  // Whole-vault "Export all spaces" action, a sibling of the
   // single active-space "Export this space" button above (which
   // `exportAllSpacesAsZip` never touches, and vice versa).
   describe('export all spaces (#2964)', () => {
@@ -1045,7 +1045,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #1928 — soft parse warnings are surfaced as their actual strings in an
+  // Soft parse warnings are surfaced as their actual strings in an
   // expandable list, not just an opaque count.
   it('renders warning strings in an expandable details list (#1928)', async () => {
     mockImportMarkdown.mockResolvedValueOnce({
@@ -1080,7 +1080,7 @@ describe('DataTab', () => {
     expect(screen.getByTestId('import-result-details')).toBeInTheDocument()
   })
 
-  // #1928 — when many files fail, only the first N are shown until the user
+  // When many files fail, only the first N are shown until the user
   // expands the list.
   it('caps the failure list and reveals the rest on "Show all" (#1928)', async () => {
     const user = userEvent.setup()
@@ -1109,12 +1109,12 @@ describe('DataTab', () => {
     await user.click(screen.getByTestId('import-details-toggle'))
     expect(screen.getAllByTestId('import-failure-item')).toHaveLength(7)
     // The marker strings are the actual failure messages, not an opaque count.
-    // #1935 — each row now appends the failure reason, so match on a
+    // Each row now appends the failure reason, so match on a
     // substring (`<name>: <reason>`) rather than the reason-less string.
     expect(screen.getByText(/Failed to import f6\.md: boom/)).toBeInTheDocument()
   })
 
-  // #1928 — when every file fails, show an error-toned state and fire NO
+  // When every file fails, show an error-toned state and fire NO
   // success toast.
   it('shows an error state and no success toast when every file fails (#1928)', async () => {
     mockImportMarkdown.mockRejectedValue(new Error('boom'))
@@ -1141,7 +1141,7 @@ describe('DataTab', () => {
     expect(toast.error).toHaveBeenCalledWith('All 2 files failed to import.')
   })
 
-  // #1928 — partial failure suppresses the success toast and offers a retry.
+  // Partial failure suppresses the success toast and offers a retry.
   it('does not fire a success toast on partial failure (#1928)', async () => {
     mockImportMarkdown
       .mockResolvedValueOnce({
@@ -1177,11 +1177,11 @@ describe('DataTab', () => {
     expect(toast.success).not.toHaveBeenCalled()
     // notify.retry routes through toast.error with a retry action.
     expect(toast.error).toHaveBeenCalled()
-    // #1935 — the failure row now appends the underlying reason.
+    // The failure row now appends the underlying reason.
     expect(screen.getByText(/Failed to import bad\.md: boom/)).toBeInTheDocument()
   })
 
-  // #1929 — the result region is a polite live region so the outcome is
+  // The result region is a polite live region so the outcome is
   // announced when the progress region clears.
   it('wraps the import result in a polite status live region (#1929)', async () => {
     mockImportMarkdown.mockResolvedValueOnce({
@@ -1213,7 +1213,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #1929 — both progress bars carry distinguishing accessible names.
+  // Both progress bars carry distinguishing accessible names.
   it('gives both progress bars accessible names (#1929)', async () => {
     let resolveImport: (v: unknown) => void = () => {}
     mockImportMarkdown.mockImplementationOnce(
@@ -1265,7 +1265,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #1929 — axe audit of the rendered result panel (with failures + warnings).
+  // Axe audit of the rendered result panel (with failures + warnings).
   it('has no a11y violations with a populated result panel (#1929)', async () => {
     mockImportMarkdown
       .mockResolvedValueOnce({
@@ -1299,7 +1299,7 @@ describe('DataTab', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #1927 — the folder/vault input must carry `webkitdirectory`; without
+  // The folder/vault input must carry `webkitdirectory`; without
   // it `file.webkitRelativePath` is always empty and the #1446
   // folder→namespace mapping can never fire.
   it('exposes a folder input carrying webkitdirectory (#1927)', () => {
@@ -1313,7 +1313,7 @@ describe('DataTab', () => {
     expect(screen.getByTestId('import-folder-button')).toBeInTheDocument()
   })
 
-  // #2510 — the dedicated "Import Obsidian vault" affordance is a discoverable,
+  // The dedicated "Import Obsidian vault" affordance is a discoverable,
   // explicitly-named entry point. Like the generic folder button its input must
   // carry `webkitdirectory` (a vault is a folder pick), and a distinct,
   // Obsidian-labelled button must drive it so vault support is not hidden behind
@@ -1333,7 +1333,7 @@ describe('DataTab', () => {
     expect(screen.getByRole('button', { name: /Import Obsidian vault/i })).toBeInTheDocument()
   })
 
-  // #2510 — a vault import lands in a space, so the affordance is gated on an
+  // A vault import lands in a space, so the affordance is gated on an
   // active space exactly like the other import buttons (no doomed IPC).
   it('disables the Obsidian vault button when no active space is selected (#2510)', () => {
     useSpaceStore.setState({
@@ -1347,7 +1347,7 @@ describe('DataTab', () => {
     expect(screen.getByTestId('import-obsidian-button')).toBeDisabled()
   })
 
-  // #2510 — a folder pick made through the Obsidian button flows through the
+  // A folder pick made through the Obsidian button flows through the
   // SAME `handleFileImport` path, so a vault-relative `.md` file is imported
   // with its folder-relative path (the #1446 folder→namespace mapping), proving
   // the affordance is wired to the real import pipeline and not a dead button.
@@ -1378,7 +1378,7 @@ describe('DataTab', () => {
     await waitFor(() => {
       expect(mockImportMarkdown).toHaveBeenCalledWith(
         '# Note',
-        // #1446 — the path below the picked folder drives the namespace
+        // The path below the picked folder drives the namespace
         // mapping; the folder's own name is no part of it (#6277 decision 8).
         'Note.md',
         DEFAULT_TEST_SPACE.id,
@@ -1388,13 +1388,13 @@ describe('DataTab', () => {
         null,
         // No `[[Name]]` links ⇒ no vault notes, which still marks a folder's note.
         [],
-        // #6277 G5 — no earlier file of the run wrote a page.
+        // No earlier file of the run wrote a page.
         [],
       )
     })
   })
 
-  // #1927 — the import target space must be visible so the destination is
+  // The import target space must be visible so the destination is
   // not silent.
   it('shows the import target space name (#1927)', () => {
     render(<DataTab />)
@@ -1403,7 +1403,7 @@ describe('DataTab', () => {
     expect(label).toHaveTextContent('Importing into: Personal')
   })
 
-  // #1935 — a failed file surfaces its actual error reason, not just the
+  // A failed file surfaces its actual error reason, not just the
   // generic "Failed to import <name>".
   it('renders the failure reason for a failed file (#1935)', async () => {
     mockImportMarkdown.mockRejectedValueOnce(
@@ -1429,7 +1429,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #1935 — the per-file failure is logged at ERROR with a
+  // The per-file failure is logged at ERROR with a
   // filename-distinct message so the logger's rate-limiter (keyed on
   // module:message) doesn't suppress repeats across a multi-file import.
   it('logs each file failure at error with a filename-distinct message (#1935)', async () => {
@@ -1461,7 +1461,7 @@ describe('DataTab', () => {
     expect(mockLoggerWarn).not.toHaveBeenCalled()
   })
 
-  // #1927 — after a successful import the result panel offers a navigation
+  // After a successful import the result panel offers a navigation
   // action that resolves the imported page and calls navigateToPage.
   it('navigates to the imported page from the View action (#1927)', async () => {
     const user = userEvent.setup()
@@ -1501,7 +1501,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #1927 — Cancel stops the loop between files and reports how many were
+  // Cancel stops the loop between files and reports how many were
   // imported before the abort.
   it('cancels a multi-file import and reports partial progress (#1927)', async () => {
     const user = userEvent.setup()
@@ -1602,7 +1602,7 @@ describe('DataTab', () => {
     expect(mockImportMarkdown).toHaveBeenCalledTimes(1)
   })
 
-  // #1927 — axe audit including the new folder button, target label, and
+  // Axe audit including the new folder button, target label, and
   // Cancel control during an in-flight import.
   it('has no a11y violations with the new import controls (#1927)', async () => {
     let resolveImport: (v: unknown) => void = () => {}
@@ -1642,7 +1642,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #1925 — vault attachment import (PR 2). The folder picker's FileList holds
+  // Vault attachment import (PR 2). The folder picker's FileList holds
   // markdown AND sibling assets; the FE pre-scans each markdown for refs and
   // ships only the matched files' bytes as `vaultFiles`.
   describe('vault attachment import (#1925)', () => {
@@ -1719,7 +1719,7 @@ describe('DataTab', () => {
       expect(mockImportMarkdown.mock.calls[0]?.[5]).toBeNull()
     })
 
-    // #6032 — a folder pick's other files were dropped with no word.
+    // A folder pick's other files were dropped with no word.
     it('says how many files the pick skipped, and a Notion export its database tables', async () => {
       mockImportMarkdown.mockResolvedValue(okResult)
 
@@ -1947,7 +1947,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #1282 — Evernote `.enex` import. Each note in the picked file is parsed in
+  // Evernote `.enex` import. Each note in the picked file is parsed in
   // the browser and handed to the shared `importMarkdown` IPC as one page.
   describe('Evernote .enex import (#1282)', () => {
     const okResult = (title = 'note') => ({
@@ -2014,7 +2014,7 @@ describe('DataTab', () => {
       expect(filename0).toBe('export/Alpha.md')
       expect(spaceId0).toBe(DEFAULT_TEST_SPACE.id)
       expect(typeof onProgress0).toBe('function')
-      // #2513 — a note with no `<en-media>` attachments ships null vaultFiles
+      // A note with no `<en-media>` attachments ships null vaultFiles
       // (consistent with the single-file `.md` path).
       expect(vaultFiles0).toBeNull()
       // Frontmatter + tag item + converted body all present.
@@ -2374,7 +2374,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #1454 — bibliography import (.bib BibTeX / .json CSL-JSON). A single
+  // Bibliography import (.bib BibTeX / .json CSL-JSON). A single
   // file maps to a single `import_bibliography` IPC; format is inferred from
   // the picked file's extension.
   describe('bibliography import (#1454)', () => {

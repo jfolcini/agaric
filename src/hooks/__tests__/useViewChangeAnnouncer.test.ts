@@ -1,5 +1,5 @@
 /**
- * Unit tests for useViewChangeAnnouncer (#2944).
+ * Unit tests for useViewChangeAnnouncer.
  *
  * Isolated coverage of the skip/announce logic described in the hook's
  * own doc comment: first-render skip, same-value skip (dependency never
@@ -82,7 +82,7 @@ describe('useViewChangeAnnouncer', () => {
     )
   })
 
-  // #4377 — `t` used to reach the effect through a latest-value ref mirror
+  // `t` used to reach the effect through a latest-value ref mirror
   // written during render; it now reaches it through `useEffectEvent`. Both
   // exist for the same reason: the effect is keyed on the VIEW alone, so a
   // language change must not re-announce, yet the next genuine switch must

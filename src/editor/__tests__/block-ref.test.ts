@@ -217,7 +217,7 @@ describe('BlockRef NodeView — mounted Editor, resolve-store title contract (#4
    * so a title assigned straight to `dom.textContent` becomes an anonymous
    * flex item that no selector can reach — `max-width` then hard-clips it with
    * no `…`. The title has to live in a real `.block-ref-chip-label` child. The
-   * chip carries no native `title=` (#6895): the peek shows the target.
+   * chip carries no native `title=`: the peek shows the target.
    */
   it('puts the title in a .block-ref-chip-label child and no native title=', () => {
     editor = createEditor({
@@ -246,7 +246,7 @@ describe('BlockRef NodeView — mounted Editor, resolve-store title contract (#4
   })
 
   // `update()` runs on every keystroke in the block; it must not put a native
-  // tooltip on the chip (#6895), which would also come back over an open peek.
+  // tooltip on the chip, which would also come back over an open peek.
   it('an update re-fills the chip and puts no title on it', () => {
     editor = createEditor({
       resolveContent: (id) => `Title for ${id}`,

@@ -1,5 +1,5 @@
 /**
- * Tests for LocalSyncAddress (#6526): the row shows what the daemon bound,
+ * Tests for LocalSyncAddress: the row shows what the daemon bound,
  * says so when that is only loopback, and stays out of the way otherwise.
  */
 

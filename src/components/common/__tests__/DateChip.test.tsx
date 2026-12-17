@@ -1,5 +1,5 @@
 /**
- * Tests for DateChip, the one drawing of a due or a scheduled date (#7040 S2).
+ * Tests for DateChip, the one drawing of a due or a scheduled date.
  */
 
 import { render, screen } from '@testing-library/react'

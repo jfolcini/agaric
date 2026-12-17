@@ -1,5 +1,5 @@
 /**
- * The `/voice` recorder's two routes (#5730). `MediaRecorder` and the Web Audio
+ * The `/voice` recorder's two routes. `MediaRecorder` and the Web Audio
  * + WebCodecs objects are fakes (`@/__tests__/mocks/web-audio`); a real
  * microphone and encoder are driven by `e2e/voice-note-record.spec.ts` and
  * `e2e-tauri/voice-note-record.e2e.ts`.

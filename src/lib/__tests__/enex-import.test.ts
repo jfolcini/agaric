@@ -1,25 +1,25 @@
 /**
- * Tests for the frontend-only Evernote `.enex` importer (#1282).
+ * Tests for the frontend-only Evernote `.enex` importer.
  *
  * Covers: title/tags/date extraction, ENML→Markdown conversion (headings,
  * lists, bold, links, `<pre>`), `<en-todo>` → task markers, tags → front
  * matter `tags:`, malformed XML throwing, multiple notes, empty-title placeholder,
  * timestamp epoch parsing (incl. null), and `<resource>`/`<en-media>`
- * attachment ingestion (#2513): base64 decode + MD5 hash-match + `en-media` →
+ * attachment ingestion: base64 decode + MD5 hash-match + `en-media` →
  * `![](path)` rewrite, dangling-hash graceful fallback, and orphan resources.
  *
- * Advanced ENML fidelity (#2513, part 3): `<en-todo>` at the start of an `<li>`
+ * Advanced ENML fidelity (part 3): `<en-todo>` at the start of an `<li>`
  * → native checkbox item, nested `<table>` flattened inline without corrupting
  * the outer table, and `<en-crypt>` → a `> [!warning]` callout placeholder that
  * never leaks the ciphertext.
  *
- * Resource path derivation (#4815): extension inferred from an unknown mime,
+ * Resource path derivation: extension inferred from an unknown mime,
  * a file-name without one, file-name collisions across distinct resources, the
  * missing-`<data>` / missing-`<mime>` fallbacks, one attachment per resource
  * however many `<en-media>` reference it, and the empty/malformed-`<content>`
  * degradations.
  *
- * What a real export looks like (#4815): every element pretty-printed, so each
+ * What a real export looks like: every element pretty-printed, so each
  * text run carries the indentation; base64 wrapped across lines; the mime
  * table's extension per type; file-names that are Windows paths, traversals or
  * carry control characters; a resource embedded twice; and an MD5 payload on a
@@ -27,7 +27,7 @@
  * the prose around what the importer rewrites (the embed splice, the task
  * markers, the en-crypt callouts, the frontmatter).
  *
- * What reached the backend wrong (#6032): ENML an XML parse rejects (named
+ * What reached the backend wrong: ENML an XML parse rejects (named
  * entities, malformed markup) read as HTML; a file-name with a space or `)`
  * renamed so the backend's image grammar matches it; header-less and empty
  * tables; tags written as a tags-only block instead of the page's tags;

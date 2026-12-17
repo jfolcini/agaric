@@ -9,7 +9,7 @@
  *  - Persists writes via JSON.stringify (default).
  *  - Logs (does not throw) when localStorage.setItem throws.
  *  - Custom parse/serialize transformers work for legacy bare-string formats.
- *  - Cross-instance sync (#2666): a write in one mounted instance updates
+ *  - Cross-instance sync: a write in one mounted instance updates
  *    every other instance on the same key; the broadcast is a fully
  *    populated synthetic StorageEvent; a cross-window (native) storage
  *    event triggers a re-read; snapshots stay referentially stable while
@@ -347,7 +347,7 @@ describe('useLocalStoragePreference', () => {
     expect(captured).toBe('default-value')
   })
 
-  // #3881 — `parse` only throws on genuinely invalid JSON; a well-formed
+  // `parse` only throws on genuinely invalid JSON; a well-formed
   // value of the WRONG shape (e.g. a stale schema, a hand-edited devtools
   // value) sails through unchecked unless the caller opts into `validate`.
   it('falls back to default when parse succeeds but validate rejects the shape (#3881)', () => {
@@ -615,7 +615,7 @@ describe('useLocalStoragePreference', () => {
       }
     })
 
-    // #4490 — the three points below pin the success-path clear added for
+    // The three points below pin the success-path clear added for
     // #4406. That clear is deliberately guarded on `failedWriteRef.current`
     // (a ref), not on `failedWrite` (the state it mirrors for render output).
     // A test that only checks "the value is correct after a successful

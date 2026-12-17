@@ -54,7 +54,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+// Opening a page stamps it for the Pages view's "Last opened" sort.
 beforeEach(() => {
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
 })
@@ -158,7 +158,7 @@ describe('PageLink', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #2850 — hover/focus intent schedules a speculative prefetch after a
+  // Hover/focus intent schedules a speculative prefetch after a
   // short dwell; leaving/blurring before the dwell elapses cancels it.
   describe('prefetch intent (#2850)', () => {
     it('schedules a prefetch after the hover dwell elapses', () => {

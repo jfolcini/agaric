@@ -20,7 +20,7 @@ import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 
-// #3316 item 3 — the reference panels now window each expanded group's rows
+// The reference panels now window each expanded group's rows
 // through `@tanstack/react-virtual`. jsdom gives the group's scroll container
 // zero height, so the real virtualizer collapses the window to zero rows and
 // every row assertion below would find nothing. The shared mock lays out all
@@ -116,7 +116,7 @@ describe('BacklinkGroupRenderer', () => {
     expect(screen.queryByText('hidden block')).not.toBeInTheDocument()
   })
 
-  // #3316 item 3 — the panel must drive its rows through the shared windowed
+  // The panel must drive its rows through the shared windowed
   // list, not the eager `<ul>`. The virtualization contract is visible on each
   // row: an absolute offset from the virtualizer plus the `data-index` that
   // `measureElement` reads back. Without the wiring these are absent and every
@@ -526,7 +526,7 @@ describe('BacklinkGroupRenderer', () => {
     })
   })
 
-  // #2193 — each backlink row is a memoized <BacklinkRow> that parses its
+  // Each backlink row is a memoized <BacklinkRow> that parses its
   // content inside a useMemo keyed on content + resolve version. A parent
   // re-render (e.g. LinkedReferences flipping roving focus) that passes fresh
   // callback closures must NOT re-run renderRichContent for unchanged rows.

@@ -30,7 +30,7 @@ describe('Card', () => {
     expect(el).toHaveAttribute('data-slot', 'card')
   })
 
-  // #1010: radius-by-prominence — in-flow cards sit at the lg tier, below
+  // Radius-by-prominence — in-flow cards sit at the lg tier, below
   // the modal xl tier (dialog/alert-dialog/sheet) so a card never reads
   // rounder than the modal floating above it.
   it('uses the in-flow card radius tier (rounded-lg)', () => {
@@ -40,7 +40,7 @@ describe('Card', () => {
     expect(el).not.toHaveClass('rounded-xl')
   })
 
-  // #5929: a settings section sheds its box on a phone so its text sits on the
+  // A settings section sheds its box on a phone so its text sits on the
   // view's gutter; a list item keeps its box at every width.
   it('drops its chrome below md as a section, keeps it as an item', () => {
     render(
@@ -91,7 +91,7 @@ describe('CardTitle', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Title' })).toBe(ref.current)
   })
 
-  // #1011: CardTitle codifies the de-facto convention as the primitive
+  // CardTitle codifies the de-facto convention as the primitive
   // default — text-base (a smaller sibling of the text-lg modal titles),
   // leading-none, font-semibold, tracking-tight — so call sites no longer
   // re-state `text-base`.

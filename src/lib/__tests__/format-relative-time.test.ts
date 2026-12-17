@@ -100,7 +100,7 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(0, mockT as never, 5 * 60_000)).toBe('sidebar.minutesAgo:5')
   })
 
-  // #745: formatRelativeTime replaced the hardcoded-English formatTimestamp(_,
+  // formatRelativeTime replaced the hardcoded-English formatTimestamp(_,
   // 'relative') / formatLastSynced helpers. Those consumers pass epoch-ms
   // numbers (synced_at / deleted_at are INTEGER columns, #109 Phase 2), so the
   // formatter must accept a numeric timestamp identically to an ISO string.
@@ -129,7 +129,7 @@ describe('formatRelativeTime', () => {
   })
 })
 
-// #745: the "Never synced" / null case is no longer baked into a formatter.
+// The "Never synced" / null case is no longer baked into a formatter.
 // Consumers (PeerListItem, PairingPeersList, AppSidebar) render the i18n key
 // `sidebar.lastSyncedNever` when the timestamp is null. This guards that the
 // key exists and resolves to a non-empty English string.

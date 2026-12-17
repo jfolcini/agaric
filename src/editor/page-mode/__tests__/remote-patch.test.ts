@@ -1,5 +1,5 @@
 /**
- * Page mode after a change made elsewhere (#5691): a block changed elsewhere
+ * Page mode after a change made elsewhere: a block changed elsewhere
  * is patched in when page mode holds no unsaved edit of it, outside undo
  * history and with the cursor mapped, and one with an unsaved edit keeps the
  * local text; blocks created, moved and deleted elsewhere are patched in by id,

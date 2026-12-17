@@ -34,7 +34,7 @@ describe('SearchToggleRow', () => {
     expect(buttons[2]).toHaveAttribute('aria-label', expect.stringMatching(/Regex/))
   })
 
-  // #7040 S12 — the name shows on hover, and on touch with a press-and-hold (`IconButton`).
+  // The name shows on hover, and on touch with a press-and-hold (`IconButton`).
   it.each([
     ['search-toggle-case-sensitive', 'Case-sensitive'],
     ['search-toggle-whole-word', 'Whole word'],

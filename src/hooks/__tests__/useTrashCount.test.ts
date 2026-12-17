@@ -14,7 +14,7 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers>): void {
 }
 
 describe('useTrashCount', () => {
-  // #2248 — trash is inherently space-scoped: the badge only counts when a
+  // Trash is inherently space-scoped: the badge only counts when a
   // space is active. Seed a valid active space so the hook actually issues the
   // `count_trash` IPC (the null-space short-circuit is covered separately).
   const ACTIVE_SPACE = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
@@ -74,7 +74,7 @@ describe('useTrashCount', () => {
     expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'count_trash').length).toBe(1)
   })
 
-  // #2248 — the IPC carries a `SpaceScope`, not a bare `spaceId` string. The
+  // The IPC carries a `SpaceScope`, not a bare `spaceId` string. The
   // wrapper wraps the active-space ULID into `{ kind: 'active', space_id }`;
   // there is no cross-space trash count.
   it('sends an active SpaceScope carrying the current space id', async () => {

@@ -1,5 +1,5 @@
 /**
- * FilterBar — the shared filter-bar layout (#7165 U3): chips on their own row,
+ * FilterBar — the shared filter-bar layout: chips on their own row,
  * then Add filter, Clear all and the view's trailing controls.
  */
 

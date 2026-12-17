@@ -1,5 +1,5 @@
 /**
- * #6277 E5 — an HTML paste is sent as Document text (`outlineToDocument`), so
+ * An HTML paste is sent as Document text (`outlineToDocument`), so
  * the backend reads it as it reads any pasted text: a list item is a bulleted
  * or numbered block with its `listStyle` and plain content, not a block holding
  * `- a`. Each case writes the walk's blocks with the real Turndown config, then

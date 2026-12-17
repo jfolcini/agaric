@@ -1,5 +1,5 @@
 /**
- * The values a type change previews (#5841, #6741): a tab of each kind, each value with what it
+ * The values a type change previews: a tab of each kind, each value with what it
  * becomes, and a failed read said in place.
  */
 

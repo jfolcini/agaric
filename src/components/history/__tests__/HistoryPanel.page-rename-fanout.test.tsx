@@ -180,7 +180,7 @@ describe('HistoryPanel page-title revert fans out through renamePage (#4056)', (
     expect(labelsAfterUndo).not.toContain('Reverted Title')
   })
 
-  // #4458 — `handleUndoRestore` must scope its rename to the space the
+  // `handleUndoRestore` must scope its rename to the space the
   // RESTORED row lives in, captured at the restore click, not the space
   // that happens to be live when the toast's Undo is later clicked. The two
   // prior tests above restore and undo in the SAME space throughout, so they

@@ -1,5 +1,5 @@
 /**
- * Tests for the editor's inline-image node view (#1434, #4711, #4712).
+ * Tests for the editor's inline-image node view.
  *
  * The node view draws the image for the ONE block the roving editor is mounted
  * on (invariant 4), so it is one of the two surfaces the #4711 collapse toggle

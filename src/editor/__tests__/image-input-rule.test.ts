@@ -1,5 +1,5 @@
 /**
- * Tests the image input-rule src validation (#1587).
+ * Tests the image input-rule src validation.
  *
  * The `![alt](src)` input rule must gate `src` like the link rule gates on
  * `isValidHttpUrl`: a valid http(s) URL or a legitimate local image scheme
@@ -186,7 +186,7 @@ describe('the image node keeps a title (#6530)', () => {
   })
 })
 
-// An HTML paste reads `<img>` through the node's parse rule, not the input rule (#6714).
+// An HTML paste reads `<img>` through the node's parse rule, not the input rule.
 describe('an <img> read from HTML is gated like a typed one (#6714)', () => {
   it('makes no image node for a javascript: src, and keeps the text around it', () => {
     const editor = freshEditor()

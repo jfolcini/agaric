@@ -4,7 +4,7 @@
  * The row configures a global shortcut that is wired to
  * `registerGlobalShortcut`, which no-ops on mobile PLATFORMS (the
  * `isMobilePlatform()` UA capability check). The regression these tests
- * lock in (#742): the row's visibility must follow that SAME capability
+ * lock in: the row's visibility must follow that SAME capability
  * check, not the viewport-width breakpoint (`useIsMobile`). Otherwise an
  * Android tablet ≥ 768 px would render the row and silently accept a
  * chord that never registers.

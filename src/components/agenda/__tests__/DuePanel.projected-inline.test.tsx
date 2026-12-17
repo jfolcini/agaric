@@ -1,11 +1,11 @@
 /**
- * DuePanel — projected agenda rows render INLINE rich content (#4719).
+ * DuePanel — projected agenda rows render INLINE rich content.
  *
  * `ProjectedEntryContentInner` called `renderRichContent` without `inline`,
  * and its output lands in the row's one-line text span inside a flex `<li>`.
  * Without `inline`, a recurring task written with leading markdown
  * (`- pick up keys`, `# standup`) put a `<ul>` / `<h1>` block box
- * inside a wrapper sized for one clamped line. `inline: true` (#1533) exists
+ * inside a wrapper sized for one clamped line. `inline: true` exists
  * to downgrade block-level nodes before they enter such a wrapper.
  *
  * A SEPARATE file from `DuePanel.test.tsx` because that suite stubs
@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { clearProjectedCache } from '@/hooks/useDuePanelData'
 
-// #4412 — `listBlocks` / `batchResolve` / `queryByProperty` retired their
+// `listBlocks` / `batchResolve` / `queryByProperty` retired their
 // hand-written wrappers; the hook calls `commands.*` and unwraps the `Result`
 // envelope, so the spies resolve raw data and the mock wraps it.
 const { mockedListBlocks, mockedBatchResolve, mockedQueryByProperty, mockedListProjectedAgenda } =

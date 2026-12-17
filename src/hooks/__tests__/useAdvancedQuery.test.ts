@@ -1,5 +1,5 @@
 /**
- * Tests for useAdvancedQuery (#1280 D2).
+ * Tests for useAdvancedQuery.
  *
  * Validates that the hook threads the new engine inputs (fulltext / sort /
  * groupBy / aggregates) into `runAdvancedQuery`, surfaces `groups` and
@@ -10,7 +10,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #4411 / #4412 — `runAdvancedQuery` and `batchResolve` retired their
+// `runAdvancedQuery` and `batchResolve` retired their
 // hand-written wrappers; the hook calls `commands.*` and unwraps the `Result`
 // envelope, so the spies resolve raw data and the mock wraps it.
 const { mockedResolve, mockedRun } = vi.hoisted(() => ({
@@ -65,7 +65,7 @@ afterEach(() => {
 })
 
 describe('useAdvancedQuery — D2 inputs', () => {
-  // #5415 — the engine requires a space; with none known nothing runs.
+  // The engine requires a space; with none known nothing runs.
   it('dispatches nothing while there is no active space', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
     const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
@@ -177,7 +177,7 @@ describe('useAdvancedQuery — D2 inputs', () => {
   })
 })
 
-// #7341 — the error banner shows the failure through `formatErrorForDisplay`.
+// The error banner shows the failure through `formatErrorForDisplay`.
 describe('useAdvancedQuery — a rejected query', () => {
   it('shows an Error without its Rust display prefix', async () => {
     mockedRun.mockRejectedValue(new Error('Validation error: sort key unknown'))

@@ -1,8 +1,8 @@
 /**
- * The journal calendar's dismiss paths (WCAG 2.4.3, #1101), driven through its
+ * The journal calendar's dismiss paths (WCAG 2.4.3), driven through its
  * opener `JournalControls`, which owns the `Popover`: Escape and a date select
  * return focus to the trigger, and an outside click closes it without
- * swallowing the click. On a phone (#5925) the same picker is a bottom sheet.
+ * swallowing the click. On a phone the same picker is a bottom sheet.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -39,7 +39,7 @@ const trigger = () => screen.getByRole('button', { name: /open calendar picker/i
 
 async function openCalendar(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   await user.click(trigger())
-  // The dropdown is lazy (#5441): it mounts once its chunk resolves.
+  // The dropdown is lazy: it mounts once its chunk resolves.
   return screen.findByRole('dialog', { name: /date picker/i })
 }
 
@@ -55,7 +55,7 @@ beforeEach(() => {
     scrollToDate: null,
     scrollToPanel: null,
   })
-  // #5415 — the agenda-count IPC carries the active space.
+  // The agenda-count IPC carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // The two reads the dropdown fires for the displayed month: per-date agenda
   // counts by source, and the journal pages to highlight.
@@ -141,7 +141,7 @@ describe('JournalCalendarDropdown IPC error path (#1270)', () => {
   })
 })
 
-// #5925 — the anchored panel is wider than a 360 px phone, so a phone gets the
+// The anchored panel is wider than a 360 px phone, so a phone gets the
 // same picker as a bottom sheet.
 describe('JournalCalendarDropdown on a phone (#5925)', () => {
   beforeEach(() => {

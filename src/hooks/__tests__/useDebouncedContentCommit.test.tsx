@@ -53,7 +53,7 @@ function makeHandle(init: {
 type Props = Parameters<typeof useDebouncedContentCommit>[0]
 
 /**
- * #2938 — the hook no longer takes a `liveContent` prop: it returns an
+ * The hook no longer takes a `liveContent` prop: it returns an
  * imperative `schedule()` that EditableBlock calls from the editor's `update`
  * change signal (no serialize, no React state). Each test arms the debounce by
  * calling `schedule()`; the commit re-reads `state.markdown` at fire time.
@@ -186,7 +186,7 @@ describe('useDebouncedContentCommit (#2600 / #2938)', () => {
     expect(edit).toHaveBeenCalledExactlyOnceWith('B1', '', { baseText: 'status:: done' })
   })
 
-  // #5160 D2 — the flush acts only on what the edit added, and so does this
+  // The flush acts only on what the edit added, and so does this
   // guard: a property-shaped line the block was LOADED with is plain text, so
   // a typo fix next to it commits like any other edit.
   it('commits a typo fix in a block loaded with a property-shaped line', async () => {
@@ -231,7 +231,7 @@ describe('useDebouncedContentCommit (#2600 / #2938)', () => {
     expect(markCommitted).toHaveBeenCalledExactlyOnceWith('use std::vector<int> here')
   })
 
-  // #4957 — the same argument as the property guard above, for the other two
+  // The same argument as the property guard above, for the other two
   // blur-time classifications. Committing here rebases the delta baseline
   // (`markCommitted`), so blur's `unmount()` reports no delta and
   // `runUnmountFlush` never reaches its split / checkbox-fold branch.
@@ -380,7 +380,7 @@ describe('useDebouncedContentCommit (#2600 / #2938)', () => {
     expect(state.original).toBe('base')
   })
 
-  // #2969 — while focused, the hook registers an on-demand "flush this
+  // While focused, the hook registers an on-demand "flush this
   // block's pending debounced commit right now" callback in
   // `active-draft-flush.ts`, so export entry points outside the editor's
   // component subtree can force out just-typed content before reading it.

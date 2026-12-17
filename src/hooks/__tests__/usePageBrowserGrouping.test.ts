@@ -92,7 +92,7 @@ describe('buildMultiPageBranch', () => {
     expect(treeRow).toBeDefined()
   })
 
-  // #3286 — both `node.pageId -> BlockRow` lookups now go through the id map
+  // Both `node.pageId -> BlockRow` lookups now go through the id map
   // built alongside `starredFiltered`/`pagesSourcePages` instead of a linear
   // `filteredPages.find`. Pins the resolution the map has to preserve:
   // the flat-page arm AND the hybrid tree-root arm (a page named `work` that
@@ -132,7 +132,7 @@ describe('buildMultiPageBranch', () => {
     expect(result.groupedRows).toEqual([])
   })
 
-  // #5371 — the server orders the pages; a namespace root sits where its
+  // The server orders the pages; a namespace root sits where its
   // first page arrived, and the flat rows keep their places around it.
   it('keeps the server order, a namespace root at its first page', () => {
     const pages = [

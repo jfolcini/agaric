@@ -48,7 +48,7 @@ describe('i18n initialisation', () => {
     expect(i18n.isInitialized).toBe(true)
   })
 
-  // #4555 — this used to read `expect(i18n.language).toBe('en')`, which
+  // This used to read `expect(i18n.language).toBe('en')`, which
   // pinned the app to one locale rather than pinning anything worth
   // pinning. What must stay true now that a language preference exists is
   // narrower and stronger: `en` is ALWAYS loaded (it is `fallbackLng`, and
@@ -67,7 +67,7 @@ describe('i18n initialisation', () => {
   })
 })
 
-// #4555 — `document.documentElement.lang` used to be a static `lang="en"`
+// `document.documentElement.lang` used to be a static `lang="en"`
 // baked into `index.html`; nothing in `src/` ever wrote it. This pins the
 // TRACKING behaviour: the attribute follows whatever `i18n.language`
 // resolves to across a `changeLanguage` round trip, for ANY tag, whether or
@@ -226,7 +226,7 @@ describe('key existence', () => {
     expect(value.length).toBeGreaterThan(0)
   })
 
-  // #986 regression: the "Turn into" submenu rendered raw key strings
+  // The "Turn into" submenu rendered raw key strings
   // (contextMenu.turnInto / contextMenu.turnIntoType.*) because the keys were
   // never defined. Drive the assertion off TURN_INTO_OPTIONS so any new
   // turn-into target must ship its label key too.
@@ -424,7 +424,7 @@ describe('no duplicate keys', () => {
     expect(mergedKeyCount).toBe(individualKeyCount)
   })
 
-  // #4555 — the suffix group used to be `(_one|_other)?`, the two CLDR
+  // The suffix group used to be `(_one|_other)?`, the two CLDR
   // plural categories English can produce. Spanish resolves through
   // `Intl.PluralRules` too and its categories are ['many','one','other'],
   // so a legal `es` key would have failed a rule that was really "English

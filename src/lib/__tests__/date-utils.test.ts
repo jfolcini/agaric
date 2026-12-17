@@ -53,7 +53,7 @@ import {
  */
 
 /**
- * #4555 — falsification helper. `getDateLocale()`/`getAppLocaleTag()`
+ * Falsification helper. `getDateLocale()`/`getAppLocaleTag()`
  * resolve from `i18n.language`, and Phase 0 ships English only (no `es`
  * bundle). To prove a call site actually TRACKS the app locale — rather
  * than asserting a literal that happens to be the only reachable value —
@@ -182,14 +182,14 @@ describe('formatCompactDate', () => {
     // and the range guard, then fails the `Number.isInteger` check inside
     // `monthShortLabel` — the only input shape that reaches that fallback.
     expect(formatCompactDate('2026-1.5-05')).toBe('Jan 5')
-    // #3752 — 1.5 alone is true for two reasons: `new Date(2000, 0.5, 1)`
+    // 1.5 alone is true for two reasons: `new Date(2000, 0.5, 1)`
     // truncates to January anyway. 2.5 truncates to "Feb", so only the
     // `Number.isInteger` fallback yields "Jan".
     expect(formatCompactDate('2026-2.5-05')).toBe('Jan 5')
   })
 })
 
-// #4555 — `formatCompactDate` used to index a hardcoded English `MONTH_SHORT`
+// `formatCompactDate` used to index a hardcoded English `MONTH_SHORT`
 // array; it now resolves the month label through `getDateLocale()`
 // (`src/lib/date-locale.ts`), keyed on `i18n.language` — the same single
 // resolution point every other date-fns call and the UI catalog itself
@@ -236,7 +236,7 @@ describe('formatCompactDate — locale tracking (#4555)', () => {
   })
 })
 
-// #4555 — `formatDateDisplay` used to pass `undefined` (the OS/browser
+// `formatDateDisplay` used to pass `undefined` (the OS/browser
 // locale) to `toLocaleDateString`. Passing the app locale
 // (`getAppLocaleTag()`) instead means the SAME source drives this and the
 // UI catalog, so they can never disagree — even though, unlike the
@@ -260,7 +260,7 @@ describe('formatDateDisplay — locale tracking (#4555)', () => {
     expect(formatDateDisplay(new Date(2026, 5, 17))).toBe('Wed, Jun 17, 2026')
   })
 
-  // #5440 — the cached formatter must print exactly what `toLocaleDateString`
+  // The cached formatter must print exactly what `toLocaleDateString`
   // printed, for every day of a leap year in every shipped locale.
   it.each(SUPPORTED_LOCALES)('prints what toLocaleDateString did, every day (%s)', async (lng) => {
     await i18n.changeLanguage(lng)
@@ -280,7 +280,7 @@ describe('formatDateDisplay — locale tracking (#4555)', () => {
   // A locale no other test formats with — none the app ships, since the test
   // above formats every one of those — so the first call here is the cache
   // miss: the per-test coverage that picks which tests run against a mutant
-  // must see this test execute the store, not only the hit (#3752).
+  // must see this test execute the store, not only the hit.
   it('reuses one formatter per locale (#5440)', async () => {
     const unshipped = ['it', 'nl', 'sv', 'pl'].find((tag) => !isSupportedLocale(tag))
     expect(unshipped).toBeDefined()
@@ -639,7 +639,7 @@ describe('formatJournalTitle (#1448 — display-only journal date format)', () =
   })
 
   it('rejects a calendar day the host timezone skipped (getDate arm of the round-trip)', () => {
-    // #3752 — the getMonth() arm's counterpart. Samoa jumped the date line at
+    // The getMonth() arm's counterpart. Samoa jumped the date line at
     // the end of 2011, so local 2011-12-30 never existed: `new Date(2011, 11,
     // 30)` lands on Dec 31 while getMonth() still agrees, and without the
     // getDate() arm the title renders "December 31, 2011" for a page keyed
@@ -684,7 +684,7 @@ describe('formatJournalTitle (#1448 — display-only journal date format)', () =
     }
   })
 
-  // #4555 — before this fix, `format(date, fmt)` here never passed a
+  // Before this fix, `format(date, fmt)` here never passed a
   // `locale:` option, so every non-'locale' preset always rendered English
   // regardless of `i18n.language`. Pins the TRACKING behaviour — the
   // rendered text follows the app locale, the same source the UI catalog
@@ -732,7 +732,7 @@ describe('displayPageTitle (#6544)', () => {
   )
 })
 
-// #3752 — `getWeekRange`, `getWeekDays`, `formatWeekRange` and
+// `getWeekRange`, `getWeekDays`, `formatWeekRange` and
 // `getCalendarMonthRange` had NO test anywhere in `src`, so every mutant in
 // them was reported as "no coverage" rather than as a survivor and never
 // showed up on the survivor list.
@@ -790,7 +790,7 @@ describe('week helpers (getWeekRange / getWeekDays / formatWeekRange)', () => {
     expect(formatWeekRange(new Date(2025, 11, 31))).toBe('Dec 29 - Jan 4, 2026')
   })
 
-  // #4555 — `formatWeekRange`'s two `format()` calls never passed a
+  // `formatWeekRange`'s two `format()` calls never passed a
   // `locale:` option. Pins the tracking behaviour, not a literal.
   it('formatWeekRange resolves through the app date locale', async () => {
     await withTestLocale(() => {

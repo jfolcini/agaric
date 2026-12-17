@@ -54,7 +54,7 @@ describe('name-change bus (#4007)', () => {
     expect(b).toEqual(expected)
   })
 
-  // #4338 — the create half of the bus. Kept as its own case rather than
+  // The create half of the bus. Kept as its own case rather than
   // folded into the shape sweep above so a regression names itself: the
   // sweep would report "expected 5 events, got 7" for anything at all.
   it("delivers the 'added' shapes for both entities", () => {
@@ -130,7 +130,7 @@ describe('name-change bus (#4007)', () => {
 })
 
 /**
- * #4524 — the shared bulk-removal publisher. Every rule here was previously
+ * The shared bulk-removal publisher. Every rule here was previously
  * an inline recipe in `PageBrowserBatchToolbar`, copied between its two
  * handlers, and absent entirely from `useBlockMultiSelect` — the third
  * surface running the same `delete_blocks_by_ids` command. The end-to-end
@@ -220,7 +220,7 @@ describe('notifyPagesRemoved (#4524)', () => {
   })
 
   // A removal with no active space, or above the budget, still expires the
-  // prefetched subtrees: the bump comes before both early returns (#5243).
+  // prefetched subtrees: the bump comes before both early returns.
   it('bumps the graph structure even when it publishes nothing', () => {
     const over = Array.from({ length: NAME_CACHE_FANOUT_MAX_IDS + 1 }, (_, i) => `P${i}`)
     const before = getRecordedGraphStructureChanges()

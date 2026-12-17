@@ -1,7 +1,7 @@
 /**
  * usePrefersReducedMotion tests.
  *
- * Mirrors the regression intent of `useBlockSwipeActions.test.ts` (#755):
+ * Mirrors the regression intent of `useBlockSwipeActions.test.ts`:
  * matchMedia is read once on mount via a subscription, NOT re-evaluated in a
  * render body on every render (the anti-pattern #1070 removed from DaySection).
  */

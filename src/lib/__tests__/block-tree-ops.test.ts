@@ -91,7 +91,7 @@ describe('planSplit', () => {
     expect(planSplit(code)).toEqual({ kind: 'noop' })
   })
 
-  // #5160 D2 — a single line break is a line inside one paragraph, so the
+  // A single line break is a line inside one paragraph, so the
   // plan is a noop; a blank line is the paragraph separator that splits.
   it('treats a single line break as one paragraph (noop)', () => {
     expect(planSplit('first\nsecond')).toEqual({ kind: 'noop' })
@@ -172,7 +172,7 @@ describe('planSplit', () => {
     expect(plan).toEqual({ kind: 'edit-only', content: '| \\--- |\n| --- |' })
   })
 
-  // EQUIVALENCE (#3750) — `serializeSingleBlock`'s `{ type: 'doc', content: [b]
+  // EQUIVALENCE — `serializeSingleBlock`'s `{ type: 'doc', content: [b]
   // }` wrapper's `type` field (Stryker StringLiteral mutant: `'doc'` -> `''`).
   // `serialize` (src/editor/markdown-serialize.ts) is two lines: `if
   // (!doc.content || doc.content.length === 0) return ''` then
@@ -401,7 +401,7 @@ describe('computeIndentedBlocks', () => {
     expect(result).not.toBe(input)
   })
 
-  // #2200 — the prevSibling-descendants skip-loop and the insertion anchor now
+  // The prevSibling-descendants skip-loop and the insertion anchor now
   // share one id→index map over `remaining` instead of scanning it twice for
   // the same id (#2041/#2200, mirrors the dedent/moveDown conversion).
   // Untouched entries must keep their exact object reference either way.

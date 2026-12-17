@@ -1,5 +1,5 @@
 /**
- * Page mode's drag (#5691): where a block dragged by its grip lands
+ * Page mode's drag: where a block dragged by its grip lands
  * (`dropTarget`, block mode's projection), what the drop does to the document
  * (`dropBlock`: the block with the blocks under it), and that the save writes
  * it as the block commands' moves. The pointer itself is Playwright's

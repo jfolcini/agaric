@@ -396,7 +396,7 @@ describe('useAutoScrollOnDrag', () => {
     }
   })
 
-  // 14. The app's own Animations=Off preference suppresses the loop too (#3285)
+  // 14. The app's own Animations=Off preference suppresses the loop too
   it('skips the RAF loop when the motion preference is "off" and the OS is not', () => {
     const originalMatchMedia = window.matchMedia
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({

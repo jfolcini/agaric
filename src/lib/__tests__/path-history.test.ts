@@ -1,6 +1,6 @@
 /**
  * Tests for `path-history` — per-space MRU of path-glob strings used in the
- * Search input's caret-anchored autocomplete (Phase 2).
+ * Search input's caret-anchored autocomplete.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'

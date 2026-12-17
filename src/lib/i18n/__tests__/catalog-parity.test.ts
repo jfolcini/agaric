@@ -1,9 +1,9 @@
 /**
- * #2946 — exhaustive missing-key guard for the i18n catalog.
+ * Exhaustive missing-key guard for the i18n catalog.
  *
  * `src/lib/__tests__/i18n.test.ts` only checks a hand-curated list of ~80
  * keys, so a `t('some.new.key', { defaultValue: '...' })` call site can ship
- * with no matching catalog entry (see #2917) and nothing fails. This suite
+ * with no matching catalog entry and nothing fails. This suite
  * statically scans every `.ts`/`.tsx` file under `src/` for string-literal
  * `t('...')` / `translate('...')` first-arguments and asserts each one
  * resolves against the SAME merged `en.translation` resource the app uses
@@ -15,7 +15,7 @@
  * keys built from template literals (`t(\`callout.${type}\`)`) and lookup tables
  * (`{ Today: 'agenda.today' }`, later passed to `t(dynamicVar)`) cannot be
  * resolved by a static regex scan, and a hard-failing version produced 260+
- * false-positive "orphans" even after two rounds of heuristics (#2946: "a flaky
+ * false-positive "orphans" even after two rounds of heuristics ("a flaky
  * guard is worse than none").
  */
 
@@ -223,7 +223,7 @@ describe('i18n catalog parity — missing keys (#2946)', () => {
   })
 })
 
-// ── Plural forms for {{count}}-interpolating keys (#3860) ───────────────
+// ── Plural forms for {{count}}-interpolating keys ───────────────
 
 /**
  * `trash.emptyTrashPartial` (and siblings `trash.allPurged`,
@@ -446,7 +446,7 @@ describe('i18n catalog — plural forms for {{count}}-interpolating keys (#3860,
 })
 
 /**
- * #3882 — direct catalog-literal checks for the three plural-form fixes
+ * Direct catalog-literal checks for the three plural-form fixes
  * whose call sites can't be pinned by a component render test the way the
  * others in this PR are:
  *

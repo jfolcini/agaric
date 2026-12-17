@@ -1,5 +1,5 @@
 /**
- * Tests for useLanguage (#4555) — the UI-language preference and the
+ * Tests for useLanguage — the UI-language preference and the
  * side effect that actually applies it.
  */
 

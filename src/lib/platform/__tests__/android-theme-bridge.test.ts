@@ -1,5 +1,5 @@
 /**
- * Tests for the Android theme-background bridge (#4433).
+ * Tests for the Android theme-background bridge.
  *
  * `parseComputedRgb` is a pure function tested directly. `pushThemeBackgroundToNative`
  * is tested against a mocked `window.AgaricThemeBridge` and a mocked

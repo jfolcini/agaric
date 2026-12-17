@@ -1,5 +1,5 @@
 /**
- * Tests for the Android back-chain registry (#716).
+ * Tests for the Android back-chain registry.
  *
  * Validates:
  * - empty chain → not handled

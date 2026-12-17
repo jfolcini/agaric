@@ -85,7 +85,7 @@ describe('resolveBlockDisplay — the "Untitled" synthetic arm (#4228)', () => {
 })
 
 /**
- * #4238 — the cache-miss arm, pinned against the SHARED label helper rather
+ * The cache-miss arm, pinned against the SHARED label helper rather
  * than a hand-typed `[[...]]` string.
  *
  * `CACHE_MISS_FALLBACK_PATTERN` is private to `query-result-utils`, while the
@@ -133,7 +133,7 @@ describe('resolveBlockDisplay', () => {
 
     const result = resolveBlockDisplay(block, pageTitles, resolveBlockTitle)
 
-    // `displayMarkdown` is null on the RESOLVED arm (#4719): a stored title
+    // `displayMarkdown` is null on the RESOLVED arm: a stored title
     // is an already-normalised one-line string, not markdown, so the row
     // renders `title` as text rather than parsing it.
     expect(result).toEqual({
@@ -194,7 +194,7 @@ describe('resolveBlockDisplay', () => {
 })
 
 /**
- * #4719 — the fallback arm is the NORMAL path for a cross-page query row, and
+ * The fallback arm is the NORMAL path for a cross-page query row, and
  * it used to hand the row a `truncateContent` string: brackets stripped, ULID
  * left behind, markdown flattened. `title` is still that string (a row needs
  * a plain accessible name), but the row now RENDERS `displayMarkdown`.
@@ -216,7 +216,7 @@ describe('resolveBlockDisplay — displayMarkdown, the rich body of the row (#47
 
   it('is null on the RESOLVED arm — a stored title is a title, not markdown', () => {
     // The counterweight to the test above: a cache hit hands back an
-    // already-normalised one-line title (#4228). Parsing it would be a second
+    // already-normalised one-line title. Parsing it would be a second
     // normalisation of a string that has had one, so the row renders it as
     // text and this field says so.
     const block = makeBlock({ id: 'b2', parent_id: 'p1', page_id: 'p1', content: '# raw markdown' })
@@ -241,7 +241,7 @@ describe('resolveBlockDisplay — displayMarkdown, the rich body of the row (#47
 })
 
 /**
- * #4719 — the accessible name must NAME what the row shows.
+ * The accessible name must NAME what the row shows.
  *
  * The row body renders `[[id]]` / `((id))` / `#[id]` as titled chips, so a
  * name still built by `truncateContent` alone ("follow up on
@@ -319,7 +319,7 @@ describe('resolveBlockDisplay — the name resolves inline references (#4719)', 
   })
 
   it('substitutes through the DEDICATED ref resolver when one is passed', () => {
-    // #4719 follow-up: the row's own title and the reference substitution use
+    // The row's own title and the reference substitution use
     // two different resolvers, because `AdvancedQueryView` renders the list
     // with no `resolveBlockTitle` at all while its chips still resolve. A
     // caller that passes only the fourth argument must still get a resolved

@@ -209,7 +209,7 @@ describe('EmojiPicker — command chain (deleteRange → insertContent)', () => 
   })
 })
 
-// #2671 — `:shortcode:` closing-colon auto-replace, now backed by the
+// `:shortcode:` closing-colon auto-replace, now backed by the
 // lazily-loaded dataset. `InputRule.handler` must run synchronously, so it
 // reads `peekEmojiDataset()` (whatever is already cached) rather than
 // awaiting `loadEmojiDataset()`.
@@ -260,7 +260,7 @@ describe('EmojiPicker — addInputRules (`:shortcode:` closing-colon, #2671)', (
     expect(insertTextCalls).toEqual([{ text: '\u{1F602}', from: 1, to: 6 }])
   })
 
-  // #3436 — #3419 removed the `emojiByShortcode` dead export along with its
+  // #3419 removed the `emojiByShortcode` dead export along with its
   // test, which was the only coverage of case-insensitive lookup. The
   // `EMOJI_QUERY_RE`/`find` regex accepts `A-Za-z`, so an uppercase shortcode
   // like `:JOY:` is a live path, and the `.toLowerCase()` in the handler
@@ -330,7 +330,7 @@ describe('EmojiPicker — addInputRules (`:shortcode:` closing-colon, #2671)', (
     await vi.waitFor(() => expect(dataMod.peekEmojiDataset()).not.toBeNull(), { timeout: 3000 })
   })
 
-  // #4628 — the loader no longer memoizes a rejection, so this fire-and-forget
+  // The loader no longer memoizes a rejection, so this fire-and-forget
   // load must handle its own failure or every later `:name:` match raises a
   // fresh unhandled rejection.
   it('logs, rather than leaks, a rejected load kicked off by the input rule', async () => {

@@ -1,5 +1,5 @@
 /**
- * Tests for the focus-keyed block command bus (#1250).
+ * Tests for the focus-keyed block command bus.
  *
  * Validates that `dispatchBlockCommand` routes a command to the SINGLE
  * registered BlockTree whose page store owns the global `focusedBlockId`,

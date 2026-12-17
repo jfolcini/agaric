@@ -170,7 +170,7 @@ describe('CodeLanguageSelector', () => {
       expect(onClose).toHaveBeenCalledTimes(1)
     })
 
-    // Per-option coverage (#1170): assert that EACH built-in language, when
+    // Per-option coverage: assert that EACH built-in language, when
     // clicked inside a code block, drives `updateAttributes('codeBlock', { language })`
     // with that exact language — not just one representative entry.
     it.each([...CODE_LANGUAGES])(
@@ -197,7 +197,7 @@ describe('CodeLanguageSelector', () => {
       },
     )
 
-    // Per-option coverage (#1170): the same set, but starting OUTSIDE a code
+    // Per-option coverage: the same set, but starting OUTSIDE a code
     // block, must route through `toggleCodeBlockSafely(editor, { language })` so
     // the language is set as part of the single toggle chain.
     it.each([...CODE_LANGUAGES])(

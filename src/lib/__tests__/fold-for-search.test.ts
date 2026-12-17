@@ -20,7 +20,7 @@ import {
 } from '@/lib/fold-for-search'
 
 // ─────────────────────────────────────────────────────────────────────────
-// #4514 — the three Greek sigma forms, written as escapes because
+// The three Greek sigma forms, written as escapes because
 // Σ / σ / ς are easy to confuse by eye and the whole point of these cases
 // is *which* lowercase form comes out of the fold. Inputs matter as much
 // as expectations: normalise a lowercase input's final ς to σ and the
@@ -116,7 +116,7 @@ describe('foldForSearch', () => {
   })
 
   // ───────────────────────────────────────────────────────────────────
-  // #4514 — Unicode's Final_Sigma rule makes `.toLowerCase()`
+  // Unicode's Final_Sigma rule makes `.toLowerCase()`
   // context-sensitive: `Σ` lowercases to `ς` at the end of a word and to
   // `σ` everywhere else. Folding both sides of a comparison therefore did
   // NOT line the two sides up: the same character came out differently

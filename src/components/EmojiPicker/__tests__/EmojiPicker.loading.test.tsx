@@ -1,5 +1,5 @@
 /**
- * #2671 — dedicated test for the browse-grid picker's lazy-dataset loading
+ * Dedicated test for the browse-grid picker's lazy-dataset loading
  * window: `<EmojiPicker>` must render usably (search box, skin-tone
  * swatches, an empty grid with a "Loading emoji…" placeholder) BEFORE
  * `loadEmojiDataset()` resolves, then populate the grid once it does —
@@ -87,7 +87,7 @@ describe('<EmojiPicker> — lazy dataset loading window (#2671)', () => {
     expect(screen.getByRole('tablist', { name: /emoji categories/i })).toBeInTheDocument()
   })
 
-  // #4628 — the loader is a dynamic `import()`, so it CAN reject (a chunk that
+  // The loader is a dynamic `import()`, so it CAN reject (a chunk that
   // fails to fetch). The failure needs its own state: the loading placeholder
   // is a dead end (`loadEmojiDataset()` used to memoize the rejection, so even
   // reopening the picker replayed it). Show a message with a Retry that

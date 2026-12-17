@@ -7,7 +7,7 @@
  * → `fetchRichInlineQuery`). This drives a battery of queries through BOTH paths
  * over one seeded mock dataset and asserts identical result-id sets — the
  * faithfulness gate for the reroute, over the tag and property-equality shapes
- * the mock's query stub answers (#6529).
+ * the mock's query stub answers.
  *
  * `invoke` is routed to the real mock `dispatch`, so both paths read the same
  * seeded store (no per-command stubbing).

@@ -1,5 +1,5 @@
 /**
- * #6541 — what a reload brought by a sync or an out-of-band write does to the
+ * What a reload brought by a sync or an out-of-band write does to the
  * open pages' undo and redo stacks, against the real undo store.
  *
  * A sync session appends only the peer's ops, which the backend's positional

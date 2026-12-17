@@ -1,5 +1,5 @@
 /**
- * The agent badge on a history row (#6535): an op an MCP agent wrote names
+ * The agent badge on a history row: an op an MCP agent wrote names
  * that agent; the user's own op carries no badge.
  */
 

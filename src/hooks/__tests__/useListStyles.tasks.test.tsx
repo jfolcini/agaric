@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * useListStyles with tasks (#5691 D3): a task is a list kind, so the map
+ * useListStyles with tasks: a task is a list kind, so the map
  * holds no style for a block holding a task state, whatever it stores, and a
  * task state set or cleared changes the map.
  */

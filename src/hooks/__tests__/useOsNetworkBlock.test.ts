@@ -1,5 +1,5 @@
 /**
- * Tests for useOsNetworkBlock (#3852).
+ * Tests for useOsNetworkBlock.
  *
  * The point of this hook is that a firewall block STOPS being inferred from
  * silence. So the assertions are about the block being reported when the daemon
@@ -159,7 +159,7 @@ describe('useOsNetworkBlock', () => {
 })
 
 /**
- * #4035 — the read of the CURRENT status, issued once the listener is live.
+ * The read of the CURRENT status, issued once the listener is live.
  *
  * The daemon emits only on a transition and dedups process-globally, so a hook
  * that starts listening while a block is already in progress has no event to

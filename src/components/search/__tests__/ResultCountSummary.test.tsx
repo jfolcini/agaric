@@ -1,6 +1,6 @@
 /**
  * Tests for `ResultCountSummary` — the "N matches in M pages" string
- * Above the first search-result group (Phase 1).
+ * Above the first search-result group.
  *
  * 0 matches renders nothing (SearchPanel handles empty elsewhere via
  * `search.noResultsFound`); otherwise matches and pages each take their own

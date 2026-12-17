@@ -63,7 +63,7 @@ beforeEach(() => {
     availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
     isReady: true,
   })
-  // The page actions read the space's bookmarks (#6544): none.
+  // The page actions read the space's bookmarks: none.
   seedBookmarks('SPACE_TEST', new Map())
   useNavigationStore.setState({ currentView: 'pages', selectedBlockId: null })
   mockedSearchBlocksPartitioned.mockResolvedValue({

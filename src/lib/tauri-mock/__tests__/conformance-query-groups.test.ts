@@ -1,5 +1,5 @@
 /**
- * #3833 item 2 — the GROUPED projection of `run_advanced_query`, TS half.
+ * The GROUPED projection of `run_advanced_query`, TS half.
  *
  * `AdvancedQueryResponse` has two exclusive modes: `groupBy` absent fills
  * `rows` and leaves `groups` empty, `groupBy` present fills `groups` and leaves

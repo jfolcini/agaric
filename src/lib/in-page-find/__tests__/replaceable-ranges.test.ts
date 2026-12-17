@@ -1,4 +1,4 @@
-/** `replaceableRanges` (#6608): which matches a replace rewrites, for a preview that writes nothing. */
+/** `replaceableRanges`: which matches a replace rewrites, for a preview that writes nothing. */
 import { describe, expect, it } from 'vitest'
 
 import { blockFindText } from '@/lib/in-page-find/block-text'

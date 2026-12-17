@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Split from the PageBrowser.test.tsx monolith (#2929). Concern: page
+// Split from the PageBrowser.test.tsx monolith. Concern: page
 // deletion, page creation (incl. under a namespace), and error feedback.
 
 import { invoke } from '@tauri-apps/api/core'
@@ -31,7 +31,7 @@ import { useSpaceStore } from '@/stores/space'
 type EstimateSizeFn = (...args: never[]) => number
 const capturedEstimateSizes: Array<EstimateSizeFn> = []
 
-// PageBrowser pagination UX (2026-05-14) — `vi.mock` is hoisted to
+// PageBrowser pagination UX — `vi.mock` is hoisted to
 // the top of the file before module-level `const`s, so a mock that
 // references a captured spy has to declare the spy via
 // `vi.hoisted(…)` (which IS hoisted alongside the mocks).
@@ -55,7 +55,7 @@ vi.mock('@tanstack/react-virtual', () =>
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
 // (see src/__tests__/mocks/ui-select.tsx).
 
-// #1149 — recent-pages moved from `lib/recent-pages` to the zustand store.
+// Recent-pages moved from `lib/recent-pages` to the zustand store.
 // Override only the snapshot reader the PageBrowser sort/grouping uses;
 // keep every other store export real (the full PageBrowser render pulls in
 // `useRecentPagesStore`, `QuickAccessBar`, etc.).
@@ -102,7 +102,7 @@ function pageList(...items: ReturnType<typeof makePage>[]) {
 /**
  * Install a COMMAND-KEYED `invoke` implementation for one test.
  *
- * #3217 / #3225 — this file used to arrange its IPC with positional
+ * This file used to arrange its IPC with positional
  * `mockResolvedValueOnce` / `mockRejectedValueOnce` over a base
  * implementation that resolved `undefined` for everything else. Both halves
  * of that were hazardous:
@@ -139,7 +139,7 @@ function stubInvoke(overrides: Readonly<TypedInvokeHandlers> = {}) {
       // Speculative row prefetch — fires on pointer dwell, not on any
       // assertion; modelled here so it can never stand in for a real call.
       load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
-      // #6544 — the rows read the space's bookmarks: none.
+      // The rows read the space's bookmarks: none.
       query_by_property: () => ({
         items: [],
         next_cursor: null,
@@ -155,18 +155,18 @@ beforeEach(() => {
   vi.clearAllMocks()
   capturedEstimateSizes.length = 0
   scrollToOffsetMock.mockClear()
-  // PageBrowser pagination UX (2026-05-14) — scroll-restoration tests
+  // PageBrowser pagination UX — scroll-restoration tests
   // round-trip values through sessionStorage; isolate each test.
   sessionStorage.clear()
   localStorage.removeItem('page-browser-sort')
   // Compound-filter chips now live in a module-global per-space store that
-  // persists to localStorage (#1750); reset both the in-memory slice and the
+  // persists to localStorage; reset both the in-memory slice and the
   // persisted key so chips added in one test don't leak into the next.
   localStorage.removeItem('agaric:page-browser-filters')
-  // An empty slice, not an absent one: absent is the default journal chip (#5370).
+  // An empty slice, not an absent one: absent is the default journal chip.
   usePageBrowserFiltersStore.setState({ filtersBySpace: { SPACE_TEST: [] }, nextAddId: 0 })
   useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
-  // Phase 2 — PageBrowser now gates its render and page query
+  // PageBrowser now gates its render and page query
   // on `useSpaceStore.isReady`. Seed the store so tests exercise the
   // real code path rather than the loading skeleton.
   useSpaceStore.setState({
@@ -355,7 +355,7 @@ describe('PageBrowser', () => {
       ).toHaveLength(2)
     })
   })
-  // #5637 — the inline create form became the New page dialog. These drive
+  // The inline create form became the New page dialog. These drive
   // the real path: the view's New Page button → `openNewPageDialog` →
   // `useAppDialogs` → the dialog (`DialogHost` stands in for App).
   describe('page creation through the New page dialog', () => {
@@ -432,7 +432,7 @@ describe('PageBrowser', () => {
 
     it('shows toast on failed page deletion', async () => {
       const user = userEvent.setup()
-      // #3217 — route by COMMAND NAME rather than call order. A positional
+      // Route by COMMAND NAME rather than call order. A positional
       // `mockResolvedValueOnce`/`mockRejectedValueOnce` pair is consumed by
       // whichever IPC call lands next, regardless of which Tauri command it
       // is for. `PageRow`'s hover/focus-intent speculative prefetch

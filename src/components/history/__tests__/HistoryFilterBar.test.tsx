@@ -93,22 +93,22 @@ describe('HistoryFilterBar', () => {
     expect(options[1]).toHaveTextContent('Edit')
     expect(options[2]).toHaveTextContent('Create')
     expect(options[3]).toHaveTextContent('Delete')
-    // #4277 — rename_attachment was absent from this list because the op
+    // rename_attachment was absent from this list because the op
     // could never appear in the list the filter narrows.
     const values = Array.from(options).map((o) => o.getAttribute('value'))
     expect(values).toContain('rename_attachment')
     expect(values).toContain('delete_attachment')
-    // #5387 — alias edits are ops, listed in page history.
+    // Alias edits are ops, listed in page history.
     expect(values).toContain('add_page_alias')
     expect(values).toContain('remove_page_alias')
-    // #5841 — a definition change is an op, listed in global history.
+    // A definition change is an op, listed in global history.
     expect(values).toContain('set_property_def')
-    // #5841 S2 — a key rename and a merge are ops, listed in global history.
+    // A key rename and a merge are ops, listed in global history.
     expect(values).toContain('rename_property_key')
     expect(values).toContain('rewrite_properties')
-    // #5841 S4 — an option rename is an op, listed in global history.
+    // An option rename is an op, listed in global history.
     expect(values).toContain('rename_property_option')
-    // #5841 S3 — a rewrite is a merge or a type change, so its label names neither.
+    // A rewrite is a merge or a type change, so its label names neither.
     const rewrite = Array.from(options).find(
       (o) => o.getAttribute('value') === 'rewrite_properties',
     )
@@ -218,7 +218,7 @@ describe('HistoryFilterBar', () => {
       expect(content).toHaveTextContent('A soft-deleted block was restored')
       expect(content).toHaveTextContent('Block content was edited')
 
-      // #4277 — the two attachment ops `list_page_history` now admits must
+      // The two attachment ops `list_page_history` now admits must
       // both carry a legend entry rather than a raw key echo.
       expect(content).toHaveTextContent('An attachment was removed from a block')
       expect(content).toHaveTextContent('An attachment was renamed')

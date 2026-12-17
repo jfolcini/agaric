@@ -1,5 +1,5 @@
 /**
- * Tests for TagsModeBody — error-path coverage (#1270).
+ * Tests for TagsModeBody — error-path coverage.
  *
  * The tags-mode body debounces `searchBlocks({ blockTypeFilter:
  * 'tag' })`. On a non-cancellation rejection it must surface a
@@ -79,7 +79,7 @@ describe('TagsModeBody', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // #3288 — a multi-word tag escalates as one `tag:` chip, not `tag:#my`
+  // A multi-word tag escalates as one `tag:` chip, not `tag:#my`
   // plus the free text `tag`.
   it('quotes a spaced tag name when escalating to search', async () => {
     mockSearch.mockResolvedValue({

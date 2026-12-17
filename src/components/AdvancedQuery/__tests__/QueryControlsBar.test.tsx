@@ -42,7 +42,7 @@ describe('QueryControlsBar', () => {
     expect(input.value).toBe('world')
   })
 
-  // #2216 — clearing the full-text term must downgrade a `Relevance` sort key.
+  // Clearing the full-text term must downgrade a `Relevance` sort key.
   // The `Relevance` option is only offered while `hasFulltext`; if the user
   // empties the term with a Relevance sort active, the Select would go blank
   // (option gone) and the query would send an engine-rejected sort. The control
@@ -90,7 +90,7 @@ describe('QueryControlsBar', () => {
     expect(sourceSelect.querySelector('option[value="__relevance__"]')).toBeNull()
   })
 
-  // #2216 — the reconcile must be surgical: only Relevance keys are rewritten;
+  // The reconcile must be surgical: only Relevance keys are rewritten;
   // other keys keep their source, direction, and position in the ordered list.
   it('#2216 — downgrades only the Relevance key, preserving other sort keys in order', async () => {
     const onSortChange = vi.fn()
@@ -116,7 +116,7 @@ describe('QueryControlsBar', () => {
     })
   })
 
-  // #2216 — a saved query that legitimately pairs Relevance with a full-text
+  // A saved query that legitimately pairs Relevance with a full-text
   // term must NOT be downgraded on mount.
   it('#2216 — leaves a Relevance sort untouched while a full-text term is set', () => {
     const onSortChange = vi.fn()
@@ -132,7 +132,7 @@ describe('QueryControlsBar', () => {
   })
 })
 
-// #4553 Phase 1 — `AggregateTarget::Property`: a fourth target option
+// `AggregateTarget::Property`: a fourth target option
 // alongside `Rows`/`priority`/`position`, revealing a property-key input.
 describe('QueryControlsBar — aggregate target Property (#4553 Phase 1)', () => {
   /** A small controlled harness so selecting "Property" and typing a key are
@@ -211,7 +211,7 @@ describe('QueryControlsBar — aggregate target Property (#4553 Phase 1)', () =>
   })
 })
 
-// #4553 Phase 2 — `GroupKey::Property` and `GroupKey::DateBucket` in the
+// `GroupKey::Property` and `GroupKey::DateBucket` in the
 // group-by picker. Both variants already existed on the wire; the picker just
 // never offered them.
 describe('QueryControlsBar — group by Property / DateBucket (#4553 Phase 2)', () => {

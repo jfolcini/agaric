@@ -1,6 +1,6 @@
 /**
- * A user property's sheet in Settings › Properties (#7040), against the mock
- * backend: its row opens it, and renaming the key there (#5841 S2) reads the
+ * A user property's sheet in Settings › Properties, against the mock
+ * backend: its row opens it, and renaming the key there reads the
  * list again, the blocks' values follow, the toast's Undo puts the key back,
  * the Name field hints at keys that cannot be taken, and a refusal shows the
  * backend's reason. Its options: PropertyDefinitionSheet.options.test.tsx.

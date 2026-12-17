@@ -1,5 +1,5 @@
 /**
- * Every shipped locale against the English source (#4555). Locales come from
+ * Every shipped locale against the English source. Locales come from
  * the registry, so a new one is held to this the moment it is registered.
  *
  * A base locale (`es`, `pt`) is COMPLETE: it carries every English key. A

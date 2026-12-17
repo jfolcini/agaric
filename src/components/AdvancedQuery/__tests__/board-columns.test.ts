@@ -16,7 +16,7 @@ function def(key: string, valueType: string, options: string[] | null): Property
 const defs = new Map([
   ['stage', def('stage', 'select', ['later', 'now'])],
   ['effort', def('effort', 'number', null)],
-  // #6741 — a card that holds two of its options would sit in two columns.
+  // A card that holds two of its options would sit in two columns.
   ['labels', { ...def('labels', 'select', ['a', 'b']), multiple: true }],
 ])
 

@@ -1,5 +1,5 @@
 /**
- * PageEditor on a canvas page (#7214): a page whose `canvas` marker is set opens as a canvas in
+ * PageEditor on a canvas page: a page whose `canvas` marker is set opens as a canvas in
  * place of its outline, the switch's Blocks shows the outline for the visit, and nothing is
  * written on the way. Through the real canvas and switch over the mock backend; the block tree
  * and the rest of the header are stubbed.

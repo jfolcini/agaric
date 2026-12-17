@@ -1,11 +1,11 @@
 /**
  * #5140 Phase 4a — mock `apply_page_source`, the save of a page edited as its
  * buffer, over the mock's own `get_page_buffer` render, in the Document
- * dialect (#5691): plain blocks as paragraphs, a blank line between them,
+ * dialect: plain blocks as paragraphs, a blank line between them,
  * children indented under their parent's text (markers and property lines are
  * `document-lines.test.ts`, names `names.test.ts`). What is pinned here is the
  * diff the mock applies: edits, creates, moves and deletes by the id beside
- * each line (#5160 A), and the refusals; Phase 5 adds the merge of a stale
+ * each line, and the refusals; Phase 5 adds the merge of a stale
  * buffer. Everything is read back through the mock's read commands. Backend
  * parity is pinned by the `apply_page_source*.json` conformance fixtures.
  */
@@ -78,7 +78,7 @@ function source(pageId = PAGE): string {
  * `buffer`, written as the page's buffer writes it, each block's ` ^ID` ending
  * its last line, as the editor holds it: the text less those anchors, each id
  * beside the line its block starts on, the first after a blank line or a `+`
- * item's line (decision 2, #6277).
+ * item's line (decision 2).
  */
 function byLine(buffer: string): { source: string; lineIds: Array<string | null> } {
   const lines = buffer.split('\n')
@@ -143,7 +143,7 @@ function isLive(blockId: string): boolean {
 
 const COUNTS_NONE = { created: 0, edited: 0, moved: 0, deleted: 0 }
 
-// A plain child is a `+` item (decision 2, #6277).
+// A plain child is a `+` item (decision 2).
 const INITIAL = [
   `alpha ^${A}`,
   ``,
@@ -616,7 +616,7 @@ describe('tauri-mock get_page_buffer and apply_page_source by line ids (#5160 A)
   it('gives the source, the source less its anchors, and the id each line carries', () => {
     const { source: anchored, text, line_ids } = buffer()
 
-    // A plain child is a `+` item (decision 2, #6277).
+    // A plain child is a `+` item (decision 2).
     expect(anchored).toBe(
       `alpha ^${A}\n\nbravo ^${B}\n\n  + bravo child ^${B1}\n\ncharlie ^${C}\n\nmulti\n\\\n  indented line ^${M}\n`,
     )
@@ -807,7 +807,7 @@ describe('tauri-mock apply_page_source front matter (#5160 S8)', () => {
       ]),
     )
     setSpace(PAGE, SPACE)
-    // The space's own definitions (#5841): a space starts with the defaults.
+    // The space's own definitions: a space starts with the defaults.
     seedDefaultPropertyDefs(SPACE, '2026-01-01T00:00:00.000Z', false)
     pageAliases.set(PAGE, ['Home base'])
     blockTags.set(PAGE, new Set([WORK]))

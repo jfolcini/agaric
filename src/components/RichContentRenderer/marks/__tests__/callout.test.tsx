@@ -1,5 +1,5 @@
 /**
- * Callout types, aliases and fold markers in the static renderer (#6033):
+ * Callout types, aliases and fold markers in the static renderer:
  * every Obsidian, GitHub and GitLab type renders in the nearest of the five
  * `CALLOUT_CONFIG` styles with its stored type untouched, and a `-` / `+`
  * fold marker gives the callout a toggle that is view state only.

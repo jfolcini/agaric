@@ -5,7 +5,7 @@ import { groupModules } from '../../scripts/run-mutation.mjs'
 // @ts-expect-error — no type declarations for the .mjs module.
 import { MODULE_NAMES } from '../../stryker.modules.mjs'
 
-// #5915 — the weekly lane runs one group per matrix leg and the merge job's
+// The weekly lane runs one group per matrix leg and the merge job's
 // liveness check needs every module from exactly one of them.
 describe('groupModules', () => {
   it('deals the names round-robin', () => {

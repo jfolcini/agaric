@@ -1,5 +1,5 @@
 /**
- * In-page find over block text (#6557): the text a block renders, matches
+ * In-page find over block text: the text a block renders, matches
  * over it, and the DOM ranges of a hydrated row's matches.
  */
 

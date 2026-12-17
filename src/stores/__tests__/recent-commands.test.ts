@@ -1,5 +1,5 @@
 /**
- * Tests for `recent-commands` (Phase 2).
+ * Tests for `recent-commands`.
  *
  * Validates:
  *  - `getRecentCommands()` returns [] when storage is empty.

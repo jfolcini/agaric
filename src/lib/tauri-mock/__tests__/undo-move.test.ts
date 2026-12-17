@@ -1,5 +1,5 @@
 /**
- * #958 — structural reorder/reparent undo must revert IN PLACE.
+ * Structural reorder/reparent undo must revert IN PLACE.
  *
  * This drives the EXACT e2e undo path — the `move_block` + `undo_page_group`
  * handlers in `handlers.ts`, then a fresh `load_page_subtree` (what the
@@ -46,7 +46,7 @@ function seedPage(childIds: string[]): void {
 
 /** The reloaded top-level child order (what the store rebuilds after undo). */
 function loadedRootOrder(): string[] {
-  // #1258 — `load_page_subtree` now returns `{ blocks, truncated, total }`.
+  // `load_page_subtree` now returns `{ blocks, truncated, total }`.
   const { blocks: rows } = dispatch('load_page_subtree', {
     rootBlockId: PAGE,
     scope: SCOPE,
@@ -109,7 +109,7 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     // does:
     //
     //   * forward apply → `reproject_dense_positions`, which ranks the whole
-    //     ordered group, tombstone included (#419).
+    //     ordered group, tombstone included.
     //   * reverse apply → `apply_reverse_in_tx`'s MoveBlock arm, whose target
     //     group is `WHERE parent_id IS ? AND deleted_at IS NULL`, densified by
     //     `reproject_live_sibling_group` — "tombstoned siblings are excluded:
@@ -133,7 +133,7 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(rowOf(A)['position']).toBe(1)
 
     dispatch('move_block', { blockId: B, newParentId: OTHER, newIndex: 0 })
-    // #5057 — undone from OTHER, not PAGE. The undo scopes through
+    // Undone from OTHER, not PAGE. The undo scopes through
     // `page_blocks`, a live `parent_id` walk, and B sits under OTHER by the
     // time the undo runs, so PAGE's scope no longer contains the move op. That
     // scoping also leaves the move as OTHER's only op, so the group is one op.

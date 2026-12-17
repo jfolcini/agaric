@@ -1,5 +1,5 @@
 /**
- * #5659 — a bm25 cursor that shifts between two "Load more" fetches can make
+ * A bm25 cursor that shifts between two "Load more" fetches can make
  * page 2 repeat a row page 1 already returned. The flattened list keeps the
  * first occurrence, and the next "Load more" still follows page 2's cursor.
  */

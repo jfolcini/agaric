@@ -1,5 +1,5 @@
 /**
- * #6033 — a typed `[[Page#Heading]]` / `[[Page#^ULID]]`, and `[[#Heading]]` on
+ * A typed `[[Page#Heading]]` / `[[Page#^ULID]]`, and `[[#Heading]]` on
  * the editor's own page, keeps its anchor: the block the anchor names is stored
  * as the block ref `((ULID))`, or for `![[…]]` alone in its block the embed
  * `{{embed ((ULID))}}`. An anchor that names no block links the page, as before.

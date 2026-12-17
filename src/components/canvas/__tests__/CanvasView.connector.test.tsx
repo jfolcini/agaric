@@ -1,5 +1,5 @@
 /**
- * CanvasView's connector selection and styling (#7214): a click within 6 screen pixels of a
+ * CanvasView's connector selection and styling: a click within 6 screen pixels of a
  * connector selects it alone, a dot over it stays a dot, its toolbar restyles it as one write and
  * one undo step keeping what it does not know, Delete removes it, Esc lets go of it, and a drop
  * onto a card the source already runs to selects that connector. Its label field, opened by a

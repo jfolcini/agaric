@@ -162,7 +162,7 @@ describe('TemplatePicker', () => {
   })
 
   it('traps Tab within the picker, cycling forward and wrapping at the end', () => {
-    // CR-A11Y (#151): aria-modal="true" requires a real focus trap. Tab must
+    // CR-A11Y: aria-modal="true" requires a real focus trap. Tab must
     // cycle within the picker and wrap from last back to first.
     render(<TemplatePicker templatePages={templatePages} onSelect={onSelect} onClose={onClose} />)
 

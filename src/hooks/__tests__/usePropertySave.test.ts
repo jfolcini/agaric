@@ -5,7 +5,7 @@
  *  - handleSave calls handleSaveProperty and refreshes property list
  *  - handleSave shows invalidNumber toast when validation fails
  *  - handleSave shows saveFailed toast on error
- *  - handleSave shows the repeat-rule help for a coded InvalidRepeatRule (#3647)
+ *  - handleSave shows the repeat-rule help for a coded InvalidRepeatRule
  *  - handleSave announces on success when announceOnSave is set
  *  - handleSave logs errors when logTag is set
  *  - handleDelete calls handleDeleteProperty and removes from list
@@ -107,7 +107,7 @@ describe('usePropertySave handleSave', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to save property')
   })
 
-  // #3647 — the backend validates the `repeat` recurrence grammar at
+  // The backend validates the `repeat` recurrence grammar at
   // `set_property` and ships the reason as a CODED validation error
   // (`InvalidRepeatRule`). Collapsing that into the generic toast would leave
   // the user exactly as uninformed as the silent misbehaviour the validation

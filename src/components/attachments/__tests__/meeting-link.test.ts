@@ -1,5 +1,5 @@
 /**
- * reloadMeetingLink (#5364): the page a palette meeting's link landed on is
+ * reloadMeetingLink: the page a palette meeting's link landed on is
  * the one reloaded, and a link it cannot read reloads every page.
  */
 

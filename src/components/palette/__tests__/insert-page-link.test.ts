@@ -1,12 +1,11 @@
 /**
- * #1064 — `insertPageLinkInto` liveness guard for the active-editor branch.
+ * `insertPageLinkInto` liveness guard for the active-editor branch.
  *
  * Mirrors the CommandPalette active-editor insertion test: register a fluent
  * `chain().focus().insertContent().run()` stub and assert the link is routed
  * through it on a LIVE editor, but that a destroyed/absent editor degrades
  * cleanly (it must not throw into the swallowing catch, and must not drive the
- * dead chain). We use `Editor.isDestroyed`, not `editor.view.isDestroyed`
- * (#1017).
+ * dead chain). We use `Editor.isDestroyed`, not `editor.view.isDestroyed`.
  */
 
 import type { Editor } from '@tiptap/react'

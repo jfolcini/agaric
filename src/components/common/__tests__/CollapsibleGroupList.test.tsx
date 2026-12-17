@@ -653,7 +653,7 @@ describe('CollapsibleGroupList', () => {
     expect(within(collapsedBtn).getByTestId('chevron-right')).toBeInTheDocument()
   })
 
-  // #2193 — the component is wrapped in React.memo. A parent re-render with
+  // The component is wrapped in React.memo. A parent re-render with
   // referentially-stable props must not re-run the group map / renderBlock.
   describe('memoization (#2193)', () => {
     it('does not re-render group rows when props are referentially stable', () => {

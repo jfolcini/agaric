@@ -1,5 +1,5 @@
 /**
- * #4805 — `list_pages_with_metadata` REJECTS an over-cap limit on the mock, as
+ * `list_pages_with_metadata` REJECTS an over-cap limit on the mock, as
  * on the backend.
  *
  * The mock used to `Math.min(limit, 100)`, and that silent clamp is how the bug

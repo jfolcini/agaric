@@ -126,7 +126,7 @@ describe('PageMetadataBar', () => {
       expect(content.textContent).toMatch(/Jul\s+3[01],\s+2016/)
     })
 
-    // #4555 — `createdDate` used to pass `undefined` (the OS/browser
+    // `createdDate` used to pass `undefined` (the OS/browser
     // locale) to `toLocaleDateString`. `getAppLocaleTag()` binds it to the
     // same source the UI catalog resolves from instead, so this can never
     // disagree with it. Pins the TRACKING behaviour via a real

@@ -1,5 +1,5 @@
 /**
- * Tests for useAndroidShareTarget (#6555): text another Android app shared
+ * Tests for useAndroidShareTarget: text another Android app shared
  * opens Quick Capture once, holding it.
  *
  * The bridge here takes as `MainActivity`'s does: reading the pending text

@@ -65,7 +65,7 @@ describe('Calendar', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #1563: a day that is BOTH today and selected used to receive `today`'s
+  // A day that is BOTH today and selected used to receive `today`'s
   // accent fill and `selected`'s primary fill at equal specificity, so the
   // winner depended on Tailwind's generated source order (non-deterministic).
   // The fix gates today's accent fill behind `[&:not([aria-selected])]:` and
@@ -80,7 +80,7 @@ describe('Calendar', () => {
   // is on the cell itself) and would leave `bg-accent` applying on a
   // selected-today cell, reintroducing the collision.
   //
-  // #2246: these tests assert the RUNTIME resolution of the gate — the cell's
+  // These tests assert the RUNTIME resolution of the gate — the cell's
   // real `aria-selected` state and how the `:not([aria-selected])` selector
   // resolves against it via `td.matches()`. The earlier purely-decorative
   // substring checks (`bg-primary`, `ring-2`, `text-primary-foreground`, …)
@@ -210,7 +210,7 @@ describe('Calendar', () => {
       expect(screen.getByRole('grid', { name: 'June 2025' })).toBeInTheDocument()
     })
 
-    // #745: what the caption acts on is the month on screen, not the one the
+    // What the caption acts on is the month on screen, not the one the
     // calendar opened on.
     it('starts from the displayed month after paging', async () => {
       const user = userEvent.setup()
@@ -339,7 +339,7 @@ describe('Calendar', () => {
     })
   })
 
-  // #1793: the `day` accent gate. In react-day-picker v10 the Day component
+  // The `day` accent gate. In react-day-picker v10 the Day component
   // renders the <td> cell and sets `aria-selected` on that SAME <td> — not on
   // the inner DayButton. The old base class keyed the accent off a DESCENDANT
   // match (`:has([aria-selected])`), which can never fire because the attribute

@@ -5,7 +5,7 @@
  *  (a) two consecutive `usePropertyKeysCache(spaceId)` mounts fire ONE IPC,
  *  (b) different `spaceId`s fire separate IPCs,
  *  (c) the materializer `block:properties-changed` event invalidates the
- *      query so the active consumer refetches (#2596: the TanStack-backed
+ *      query so the active consumer refetches (the TanStack-backed
  *      cache invalidates + refetches rather than dropping to an empty
  *      snapshot, but the observable "consumer sees fresh data" intent holds),
  *  (d) a consumer mounted after invalidation sees the refreshed data,

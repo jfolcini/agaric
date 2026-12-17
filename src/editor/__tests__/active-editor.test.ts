@@ -1,5 +1,5 @@
 /**
- * #1064 — active-editor registry liveness guard.
+ * Active-editor registry liveness guard.
  *
  * The registry is deliberately not cleared on blur (BlockTree.tsx only clears
  * on guarded unmount), so a teardown that does not route through that path can

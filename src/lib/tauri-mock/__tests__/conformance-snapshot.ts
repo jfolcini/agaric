@@ -1,5 +1,5 @@
 /**
- * #763 — the shared normalized-snapshot builder (TS / tauri-mock side).
+ * The shared normalized-snapshot builder (TS / tauri-mock side).
  *
  * This is the TS twin of the Rust snapshot builder at
  * `src-tauri/tests/command_integration/conformance_snapshot.rs`. It must
@@ -85,7 +85,7 @@ function canonicalizeOp(opType: string, key: string | null): Record<string, unkn
   // Both directions: `write_todo_timestamp_transitions_in_tx` emits a
   // DeleteProperty on the edges that CLEAR `created_at` / `completed_at`, and
   // dropping only the writes would leave a backend-only op the mock — which
-  // does not model `created_at` — can never match (#5074).
+  // does not model `created_at` — can never match.
   if (
     (opType === 'set_property' || opType === 'delete_property') &&
     (key === 'created_at' || key === 'completed_at')
@@ -204,7 +204,7 @@ export function buildSnapshot(
   })
 
   // Page links — derive [[ULID]] edges from block content, INCLUDING
-  // soft-deleted sources (#4848) and soft-deleted targets (#4853), mirroring
+  // soft-deleted sources and soft-deleted targets, mirroring
   // the `block_links` table: `DeleteBlock` enqueues no `ReindexBlockLinks`, so
   // the row survives EITHER tombstone and readers filter at query time. Joined
   // to the source's page_id.
@@ -213,7 +213,7 @@ export function buildSnapshot(
   // indexed (`holdsLink`): a purge takes the row with it (`ON DELETE CASCADE`,
   // migration 0061), and the INSERT declines a target already tombstoned.
   //
-  // #3332 — the derivation is `deriveLinkEdges`, the function the MOCK runs,
+  // The derivation is `deriveLinkEdges`, the function the MOCK runs,
   // not a private copy of its regex. The Rust side of this comparison reads the
   // real materialized `block_links` table, so a private copy here would have
   // let the two `page_links` snapshots agree while every live link handler

@@ -98,7 +98,7 @@ describe('PopoverMenuItem', () => {
     expect(link).not.toHaveAttribute('type')
   })
 
-  // -- disabled under asChild (#1031) -----------------------------------------
+  // -- disabled under asChild -----------------------------------------
 
   it('honors disabled on the native button: aria-disabled-equivalent + non-clickable', async () => {
     const user = userEvent.setup()

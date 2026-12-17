@@ -1,5 +1,5 @@
 /**
- * Tests for useViewportWindow (#1268) — narrows a page's full block list to
+ * Tests for useViewportWindow — narrows a page's full block list to
  * the rows inside the rendered viewport window so the BlockTree-level batch
  * metadata IPCs fetch for the ~visible rows instead of every block.
  *
@@ -14,7 +14,7 @@
  *      re-enters and resolves lazily.
  *
  * The lazy-resolution / scoped-payload assertions feed `useViewportWindow`'s
- * output into the single page-wide `BatchPropertiesProvider` (#2288, the real
+ * output into the single page-wide `BatchPropertiesProvider` (the real
  * downstream batch owner) and assert the actual IPC payload (`getBatchProperties`
  * args — the tauri-lib IPC boundary) carries only the windowed ids, then that
  * revealing a hidden block fires a fresh IPC scoped to just the newly-visible
@@ -27,7 +27,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockGetBatchProperties = vi.fn()
 
-// #2927 phase 4 — `useBatchPropertyRows` (via `BatchPropertiesProvider`) now
+// `useBatchPropertyRows` (via `BatchPropertiesProvider`) now
 // calls `commands.getBatchProperties` from `@/lib/bindings` directly. Route
 // the same spy through the bindings surface, wrapped in the envelope shape
 // `unwrap` expects.
@@ -54,7 +54,7 @@ import { useViewportWindow } from '@/hooks/useViewportWindow'
 const mockedGetBatchProperties = mockGetBatchProperties
 
 /**
- * Drives the real production path (#2288): `useViewportWindow` narrows the
+ * Drives the real production path: `useViewportWindow` narrows the
  * block list, the windowed ids feed the single page-wide
  * `BatchPropertiesProvider`, and the provider owns the `getBatchProperties`
  * IPC (payload scoping + the id-signature refetch guard). This mirrors how
@@ -305,7 +305,7 @@ describe('useViewportWindow → batch IPC payload scoping (#1268)', () => {
     act(() => flip({ D: false }))
 
     await waitFor(() => {
-      // #2701: A and C are already cached from the initial fetch — the
+      // A and C are already cached from the initial fetch — the
       // provider's delta-fetch effect issues the IPC for ONLY the newly-
       // visible id, not the whole expanded window.
       expect(mockedGetBatchProperties).toHaveBeenLastCalledWith(['D'])

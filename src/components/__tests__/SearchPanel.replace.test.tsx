@@ -1,5 +1,5 @@
 /**
- * Replace across pages in `<SearchPanel>` (#6608).
+ * Replace across pages in `<SearchPanel>`.
  *
  * A small vault stands in for the backend: `search_blocks` answers from it,
  * `edit_blocks_batch` writes to it and `undo_ops` puts a run back, so each
@@ -484,7 +484,7 @@ describe('SearchPanel replace across pages', () => {
     expect(callsOf('edit_blocks_batch')).toEqual([])
   })
 
-  // #6895: an IconButton, so a press-and-hold names it on touch; the binding is in the tooltip.
+  // An IconButton, so a press-and-hold names it on touch; the binding is in the tooltip.
   it('the replace toggle shows its name and Ctrl+H on hover', async () => {
     stubVault()
     const user = userEvent.setup()

@@ -1,5 +1,5 @@
 /**
- * Tests for the external-image policy + allowlist persistence hooks (#1492).
+ * Tests for the external-image policy + allowlist persistence hooks.
  *
  * Mirrors the useJournalDateFormat/useWeekStart pattern: localStorage-backed,
  * `useSyncExternalStore`, synthetic `storage` events for same-tab live updates,

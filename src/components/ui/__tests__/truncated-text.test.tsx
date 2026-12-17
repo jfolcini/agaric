@@ -1,5 +1,5 @@
 /**
- * Tests for TruncatedText (#6895): the full text shows as a hover title only
+ * Tests for TruncatedText: the full text shows as a hover title only
  * while the line is actually cut.
  */
 

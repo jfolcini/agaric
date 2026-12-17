@@ -25,7 +25,7 @@ import {
   toolbarActiveClass,
 } from '@/components/FormattingToolbar/toolbar-config'
 
-// #2222: `dispatchBlockCommand` no longer broadcasts a legacy document
+// `dispatchBlockCommand` no longer broadcasts a legacy document
 // CustomEvent (the broadcast had zero production listeners; the focus-keyed
 // command bus is the only delivery path). These tests observe producer
 // dispatches as document events, so shim the bus back onto `document`: the
@@ -158,7 +158,7 @@ describe('createMarkToggles', () => {
     expect(mockFocus).toHaveBeenCalled()
   })
 
-  // #1170 — close the weak-coverage gap: each non-Bold mark toggle's
+  // Close the weak-coverage gap: each non-Bold mark toggle's
   // `action()` was only asserted for config shape, never invoked. Drive each
   // button's action individually and assert it calls the correct
   // `editor.chain().focus().toggleX().run()` command (not just `chain`/`focus`).
@@ -216,7 +216,7 @@ describe('createMarkToggles', () => {
 
 // ── MARK_TOGGLE_SHORTCUT_IDS ─────────────────────────────────────────────
 
-// #2277 — the mark-toggle label → shortcut-id map was previously re-declared
+// The mark-toggle label → shortcut-id map was previously re-declared
 // locally in both FormatMenu and SelectionBubbleMenu. It now lives here as the
 // single source of truth shared by both surfaces, so pin its exact entries to
 // guard against silent divergence.
@@ -258,7 +258,7 @@ describe('createRefsAndBlocks', () => {
     }
   })
 
-  // #1960 — blockquote moved to the Turn into menu, so this group is now just
+  // Blockquote moved to the Turn into menu, so this group is now just
   // the inline ref/insert buttons (no block-type toggle).
   it('includes internalLink, insertBlockRef, insertTag, insertQuery, emoji', () => {
     const buttons = createRefsAndBlocks(makeEditor())
@@ -420,7 +420,7 @@ describe('the Task group configs', () => {
     ])
   })
 
-  // #265 — the three date pickers have `/date`, `/due`, `/scheduled` slash
+  // The three date pickers have `/date`, `/due`, `/scheduled` slash
   // twins (their canonical home), so they are demoted below the
   // high-frequency TODO toggle and drop into the overflow popover first.
   it('demotes the three date pickers below the TODO toggle so they overflow first (#265)', () => {

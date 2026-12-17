@@ -1,5 +1,5 @@
 /**
- * #3083 — behavioral conformance-coverage ratchet (anti-drift).
+ * Behavioral conformance-coverage ratchet (anti-drift).
  *
  * `handlers-drift.test.ts` guards command-NAME coverage: every command in
  * `bindings.ts` has a mock handler. That is necessary but NOT sufficient — a
@@ -54,7 +54,7 @@ function extractBindingsCommandNames(): string[] {
 
 /**
  * `bindings.ts` is generated, so its command set is fixed for the whole run —
- * read and scanned ONCE (#3992 item 5). `relevanceNeedles` used to call
+ * read and scanned ONCE. `relevanceNeedles` used to call
  * `extractBindingsCommandNames()` per JSON citation, re-reading and re-regexing
  * the file ~11 times per run for an answer that cannot change between calls.
  */
@@ -83,7 +83,7 @@ const RUST_COMMANDS_DIR = path.resolve(
 /**
  * Every `#[tauri::command]` function in the Rust tree, mapped to its literal
  * argument list. Used to classify by EVIDENCE (does it take a write handle?)
- * rather than by the verb in its name (#3332).
+ * rather than by the verb in its name.
  */
 function extractRustCommandSignatures(): Map<string, string> {
   const out = new Map<string, string>()
@@ -141,7 +141,7 @@ function takesWriteHandle(signature: string): boolean {
  * MUTATING candidate and must be covered by a fixture or allowlisted below —
  * so a new command with a mutating-shaped name is caught automatically.
  *
- * #3347 — read-only is NO LONGER an exemption from the coverage requirement. It
+ * Read-only is NO LONGER an exemption from the coverage requirement. It
  * used to be: a read command needed neither a fixture nor a waiver, so the
  * `list_` / `search_` / `query_` surface the UI renders from had zero
  * differential coverage and the mock could answer it however it liked. A
@@ -153,7 +153,7 @@ function takesWriteHandle(signature: string): boolean {
  * with the Rust signatures', …)` below cross-checks every name classified here
  * against whether the Rust command actually takes a write handle, so a
  * `fetch_and_cache_*` / `load_or_create_*` / `resolve_and_pin_*` cannot slip
- * through on its prefix alone (#3332).
+ * through on its prefix alone.
  *
  * `'fetch_'` used to sit in this list. Its only member, `fetch_link_metadata`,
  * takes `State<'_, WritePool>` and upserts into the link-metadata cache — it
@@ -198,7 +198,7 @@ function takesWriteHandle(signature: string): boolean {
  * later gains a fixture (delete the redundant entry) or leaves `bindings.ts`.
  */
 const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
-  // ── Link metadata cache (#3332) ──
+  // ── Link metadata cache ──
   // Classified read-only by its `fetch_` verb until #3332; it takes
   // `State<'_, WritePool>` and `fetch_link_metadata_inner` upserts into the
   // cache on a stale/miss.
@@ -229,13 +229,13 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
     'configured both stacks answer an empty list and write nothing, which pins no write. NOT ' +
     'cross-checked; regression-guarded by integrations.test.ts',
 
-  // ── Integrity check (#6488) ──
+  // ── Integrity check ──
   rebuild_derived_state:
     'the report it returns is the input problem: it carries `today` from ' +
     '`chrono::Local::now()`, like `compute_reconciliation_report`, and the rebuild rewrites ' +
     'derived tables the mock keeps no copy of',
 
-  // ── Import (#5071) ──
+  // ── Import ──
   link_import_anchors:
     'decided in #5071: it links the references only the real import leaves, so its fixture ' +
     'pins the backend alone',
@@ -249,7 +249,7 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
   // ── Sync / pairing / peer registry (transient transport / device metadata) ──
   start_sync: 'sync transport session; no durable domain state to snapshot',
   cancel_sync: 'sync transport session; no durable domain state to snapshot',
-  // #3493 — cancel now deletes the pending-pairing marker (an `app_settings`
+  // Cancel now deletes the pending-pairing marker (an `app_settings`
   // row), so this is no longer "no durable state". It stays excluded because
   // the marker is the ONLY thing it writes and nothing reads it — the
   // distinction `confirm_pairing` coming off this list makes concrete.
@@ -279,7 +279,7 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
     'no persistent state — writes a file into the OS Downloads folder (#6652); ' +
     '`commands::downloads` tests pin the backend',
 
-  // ── Markdown mirror (#5363) ──
+  // ── Markdown mirror ──
   pick_mirror_folder: 'no persistent state — an OS folder dialog; it stores nothing',
   set_mirror_folder:
     'device-local file I/O: validates a folder on disk and writes a marker file into it, ' +
@@ -311,7 +311,7 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
 // ---------------------------------------------------------------------------
 
 /**
- * #3347 — each entry is a READ-ONLY command with a justified reason it carries
+ * Each entry is a READ-ONLY command with a justified reason it carries
  * no conformance query step yet. The categories are deliberately narrower than
  * the mutating allowlist's, because "it only reads" is never itself a reason:
  * a read command IS the surface the UI renders, so a mock that answers it
@@ -360,14 +360,14 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
   // projection, pagination and filtering of them. They are now driven by the
   // `query_point_reads_*`, `query_list_blocks_pagination`,
   // `query_inherited_tags` and `query_batch_properties_empty_entry` fixtures,
-  // and the residual turned out to hold three real divergences (#3870, #3871,
+  // and the residual turned out to hold three real divergences (#3871,
   // #3872) that the waiver had been quietly covering for.
 
   // ── Legacy tag / property query surface ──
   // `query_by_property` and `query_by_tags` are NOT waived: their boundary
   // steps are in `query_tag_and_property_boundaries.json`;
   // `list_all_tags_in_space`, `list_tags_by_prefix`, `list_property_keys` and
-  // `list_property_values` are in `query_tag_and_property_listings.json` (#3827).
+  // `list_property_values` are in `query_tag_and_property_listings.json`.
 
   // ── Links / backlinks ──
   // Nothing is waived here any more. The EDGES were always pinned twice (the
@@ -376,27 +376,27 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
   //
   // `get_backlinks` answers with a plain `PageResponse`, so its ordering,
   // `deleted_at` filter and `{id}` keyset are query steps in
-  // `query_backlinks.json` (#4667). `count_backlinks_batch` is in the SAME
-  // fixture (#3830): its `HashMap<page_id, count>` projects one
+  // `query_backlinks.json`. `count_backlinks_batch` is in the SAME
+  // fixture: its `HashMap<page_id, count>` projects one
   // `<page>#count=<n>` token per entry (the `count-map` row location), which
   // caught the divergence the waiver was covering — the mock answered a zero
   // for a page nothing links to, where the backend's `GROUP BY` omits the key.
   // `list_backlinks_grouped` / `list_unlinked_references` are NOT waived
   // either: their `GroupedBacklinkResponse` is bound by the `backlink-groups`
-  // row location and driven by `query_backlinks_grouped.json` (#4667).
+  // row location and driven by `query_backlinks_grouped.json`.
   // `search_blocks_partitioned` is NOT waived: its two-partition envelope is
-  // bound by the `partitions` row location (#3823) and driven by
+  // bound by the `partitions` row location and driven by
   // `query_search_blocks_partitioned.json`.
 
   // ── Pages / journal / templates ──
   // `get_journal_page_by_date` / `list_journal_pages_in_range` are NOT waived:
   // they are query steps in `query_journal_pages.json`; `list_all_pages_in_space`
   // and `list_template_page_ids_in_space` are steps in
-  // `query_trash_and_page_listings.json` (#3829).
+  // `query_trash_and_page_listings.json`.
   //
   // Only `list_projected_agenda` is wall-clock dependent — its `_inner` takes
   // `chrono::Local::now().date_naive()` and threads it through the recurrence
-  // projection. `count_agenda_batch_by_source` is NOT waived (#3830): it is a
+  // projection. `count_agenda_batch_by_source` is NOT waived: it is a
   // plain `agenda_cache` lookup keyed by its EXPLICIT `dates` argument
   // (agenda.rs `count_agenda_batch_by_source_inner`), and its nested
   // `date -> source -> count` map projects `<date>-><source>#count=<n>` tokens
@@ -405,7 +405,7 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
   // a materialized table needs.
   list_projected_agenda:
     'mock handler is a stub; covered by `e2e/agenda-projected-repeat.spec.ts` on the bridge',
-  // #4886 — same clock, one level up: the report CARRIES `today`, the local
+  // Same clock, one level up: the report CARRIES `today`, the local
   // date the projected-agenda rebuild is pinned to, so a backend-authored
   // `expected` binds the day it was generated on. And the subject is the
   // consistency of derived tables (`pages_cache`, `fts_blocks`,
@@ -419,9 +419,9 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
 
   // ── Trash ──
   // Nothing is waived here either. `list_trash` and `count_trash` are steps in
-  // `query_trash_and_page_listings.json` (#3829, #3830), and
+  // `query_trash_and_page_listings.json`, and
   // `trash_descendant_counts` — the per-root cascade badge beside that
-  // listing — is one in `query_keyed_counts.json` (#3830), projecting
+  // listing — is one in `query_keyed_counts.json`, projecting
   // `<root>#count=<n>` per entry. Its waiver was covering two real divergences:
   // the mock counted every tombstone under a root rather than the root's own
   // `deleted_at` COHORT, and answered for a LIVE root the backend's CTE never
@@ -429,7 +429,7 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
 
   // ── Op log / history / time travel ──
   //
-  // `get_block_history` and `list_page_history` are NOT waived (#3824). The old
+  // `get_block_history` and `list_page_history` are NOT waived. The old
   // waiver — "op-log entries are digested (not compared per entry) by the #763
   // snapshot" — described the SNAPSHOT leg accurately and then read as if it
   // settled the query leg too, which is the shape #3331 warns about: what a
@@ -485,7 +485,7 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
   get_speech_engine_available:
     'no domain state — whether the OS text-to-speech engine can speak (#5745); the Linux backend a fixture is authored from has none',
 
-  // ── Markdown mirror (#5363) ──
+  // ── Markdown mirror ──
   get_mirror_status:
     'environment dependent: reads the mirror folder and its files on disk, so the answer ' +
     'is not a function of the seeded state',
@@ -511,7 +511,7 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
 // ---------------------------------------------------------------------------
 
 /**
- * #3878 — the branch-grained sibling of `READ_NO_QUERY_ALLOWLIST`. A command
+ * The branch-grained sibling of `READ_NO_QUERY_ALLOWLIST`. A command
  * can be READ_NO_QUERY_ALLOWLIST-waived wholesale (no query step of any kind),
  * or — for a command in `QUERY_STEP_BRANCH_DISCRIMINATORS` — have SOME
  * branches covered and others not. This is the narrower waiver `#3878`'s
@@ -540,7 +540,7 @@ const READ_QUERY_BRANCH_ALLOWLIST: Readonly<Record<string, string>> = {}
 // `date`/`dateRange`.
 
 /**
- * #4667 — the PERMANENT half of the two allowlists above.
+ * The PERMANENT half of the two allowlists above.
  *
  * A waiver here is principled: the command carries no domain state a snapshot
  * could compare, so no fixture will ever pin it and its entry is not debt.
@@ -572,11 +572,11 @@ const NO_DOMAIN_STATE_MUTATING: ReadonlySet<string> = new Set([
   'stop_speaking',
   'mcp_set_enabled',
   'mcp_disconnect_all',
-  // An OS folder dialog (#5363).
+  // An OS folder dialog.
   'pick_mirror_folder',
-  // A file in the OS Downloads folder (#6652).
+  // A file in the OS Downloads folder.
   'save_to_downloads',
-  // The OS file manager (#6554).
+  // The OS file manager.
   'open_data_folder',
 ])
 
@@ -600,7 +600,7 @@ const NO_DOMAIN_STATE_READ: ReadonlySet<string> = new Set([
 ])
 
 /**
- * #3830 — the THIRD read bucket: waived because no fixture can spell the INPUT,
+ * The THIRD read bucket: waived because no fixture can spell the INPUT,
  * which is a different permanence from `NO_DOMAIN_STATE_READ`'s "there is no
  * state to compare".
  *
@@ -626,21 +626,21 @@ const PINNING_BLOCKED_READ: ReadonlySet<string> = new Set([
   // generated on, so the fixture cannot spell the input on any other day.
   'compute_reconciliation_report',
   'list_projected_agenda',
-  // Reads the mirror folder on disk (#5363): the answer depends on the files
+  // Reads the mirror folder on disk: the answer depends on the files
   // there, which no fixture seed can spell.
   'get_mirror_status',
-  // Reads a snapshot file's modified time (#6554), likewise.
+  // Reads a snapshot file's modified time, likewise.
   'get_last_snapshot_ms',
-  // Lists the snapshot files (#6744), likewise.
+  // Lists the snapshot files, likewise.
   'list_daily_snapshots',
-  // Reads a folder of notes on disk (#6540), likewise.
+  // Reads a folder of notes on disk, likewise.
   'preview_mirror_adoption',
   'list_adoption_folder',
   'read_adoption_file',
 ])
 
 /**
- * #5057 — the MUTATING twin of {@link PINNING_BLOCKED_READ}: a write no fixture
+ * The MUTATING twin of {@link PINNING_BLOCKED_READ}: a write no fixture
  * can drive, because it cannot spell the INPUT. Until this existed the three
  * below sat in the ratchet, where they read as work someone had not got to.
  *
@@ -673,9 +673,9 @@ const PINNING_BLOCKED_MUTATING: ReadonlySet<string> = new Set([
   // bucket. Seeding the page is no escape: `seed.blocks[].content` is a
   // literal, and the harness has no clock seam.
   'quick_capture_block',
-  // Returns the integrity report, which carries `today` (#6488).
+  // Returns the integrity report, which carries `today`.
   'rebuild_derived_state',
-  // Not an input problem but a decision (#5071): the import grammar has one
+  // Not an input problem but a decision: the import grammar has one
   // implementation, in Rust, and the folder import's last step links what only
   // the real import leaves, so its fixture pins the backend alone.
   'link_import_anchors',
@@ -686,27 +686,27 @@ const PINNING_BLOCKED_MUTATING: ReadonlySet<string> = new Set([
   // snapshot is narrow — #4998 deliberately pulled the other `app_settings`
   // writers out of the permanent half, so the distinction matters.
   'cancel_pairing',
-  // The input is a folder on disk (#5363): the backend validates it (absolute,
+  // The input is a folder on disk: the backend validates it (absolute,
   // existing, empty or carrying its marker) and writes a marker file into it,
   // and a fixture seed has no way to name a directory on either stack.
   'set_mirror_folder',
-  // Turning it on reads that folder to find what changed outside Agaric
-  // (#5363), and a refusal depends on those files: same input problem.
+  // Turning it on reads that folder to find what changed outside Agaric,
+  // and a refusal depends on those files: same input problem.
   'set_mirror_read_back',
-  // Its effect is files the mirror copies into that folder (#5363), and the
+  // Its effect is files the mirror copies into that folder, and the
   // only read of the setting, `get_mirror_status`, is waived as environment
   // dependent: nothing a fixture can observe.
   'set_mirror_copy_files',
   // Its effect is whether the mirror holds reading back over files changed in
-  // that folder (#6887), and its only read is `get_mirror_status`, waived as
+  // that folder, and its only read is `get_mirror_status`, waived as
   // environment dependent: nothing a fixture can observe.
   'set_mirror_ask_mass_change',
-  // Its effect is the folder on disk (#5363): same input problem.
+  // Its effect is the folder on disk: same input problem.
   'set_mirror_space',
   // The input is a snapshot file beside the database, and its effect a marker
-  // file the next launch acts on (#6744): neither is in a fixture's reach.
+  // file the next launch acts on: neither is in a fixture's reach.
   'request_snapshot_restore',
-  // The input is a folder of notes on disk (#6540): same input problem.
+  // The input is a folder of notes on disk: same input problem.
   'adopt_mirror_folder',
   // The input is an HTTP response, as for `fetch_link_metadata`: it saves only
   // after the provider answered a probe with the token.
@@ -718,8 +718,8 @@ const PINNING_BLOCKED_MUTATING: ReadonlySet<string> = new Set([
 ])
 
 /**
- * The shrink-only ratchet (#4667), mirroring the retired
- * `tauri-import-baseline` one (#2927): these are the waived commands that
+ * The shrink-only ratchet, mirroring the retired
+ * `tauri-import-baseline` one: these are the waived commands that
  * COULD be pinned and are not yet.
  *
  * NAMES, not a count, for the reason that ratchet used a sorted list: a count
@@ -749,7 +749,7 @@ const NOT_YET_PINNED_MUTATING: readonly string[] = [
 const NOT_YET_PINNED_READ: readonly string[] = ['list_integrations', 'list_quarantined_sync_slots']
 
 /**
- * #5056 — the check that makes the read-leg classification falsifiable instead
+ * The check that makes the read-leg classification falsifiable instead
  * of merely argued.
  *
  * `notYetPinned()` is allowlist keys minus the permanent sets, so moving a name
@@ -765,8 +765,8 @@ const NOT_YET_PINNED_READ: readonly string[] = ['list_integrations', 'list_quara
  * A rename needs no check here: every name below that is still waived is a key
  * of `NO_FIXTURE_ALLOWLIST` or `READ_NO_QUERY_ALLOWLIST`, and both already
  * assert their keys exist in `bindings.ts`, so a rename reds there first and
- * nearer the stale entry. A name that has since been PINNED — `list_spaces`
- * (#5057), the markdown pair (#5071) — stays listed so re-waiving it as blocked
+ * nearer the stale entry. A name that has since been PINNED — `list_spaces`,
+ * the markdown pair — stays listed so re-waiving it as blocked
  * still reddens, and a rename reds on its fixture step instead.
  */
 const READ_WRITE_TABLE_PAIRS: Readonly<
@@ -792,7 +792,7 @@ function notYetPinned(
 }
 
 // ---------------------------------------------------------------------------
-// Commands whose query steps run on the BACKEND leg only (#3826)
+// Commands whose query steps run on the BACKEND leg only
 // ---------------------------------------------------------------------------
 
 /**
@@ -812,11 +812,11 @@ function notYetPinned(
  * Two exceptions, where backend-only IS the resting state: the markdown
  * renders (#5071 decided the grammar keeps one implementation, in Rust, so the
  * mock is never diffed on a document) and the search and query engine, which
- * the mock answers with a stub (#6529, {@link QUERY_COMMANDS_BACKEND_ONLY}).
+ * the mock answers with a stub ({@link QUERY_COMMANDS_BACKEND_ONLY}).
  */
 const QUERY_STEPS_BACKEND_ONLY: Readonly<Record<string, string>> = {
   ...QUERY_COMMANDS_BACKEND_ONLY,
-  // `list_blocks` (#3870) and `list_inherited_tags_for_block` (#3871) were the
+  // `list_blocks` and `list_inherited_tags_for_block` were the
   // only divergence entries: both fixtures were `QUERY_DRIFT_SKIP`ped for a
   // real mock divergence, and both divergences are now FIXED IN THE MOCK rather
   // than waived. Keep it that way.
@@ -829,11 +829,11 @@ const QUERY_STEPS_BACKEND_ONLY: Readonly<Record<string, string>> = {
 }
 
 // ---------------------------------------------------------------------------
-// Branch-level coverage keys (#3878)
+// Branch-level coverage keys
 // ---------------------------------------------------------------------------
 
 /**
- * #3878 — a command-level coverage key answers "has this command been
+ * A command-level coverage key answers "has this command been
  * exercised at all?", not "is each of its BEHAVIOURS exercised?". Those
  * diverge exactly when a command's `_inner` dispatches on which of several
  * MUTUALLY EXCLUSIVE optional request fields is set: `list_blocks_inner`
@@ -881,7 +881,7 @@ const QUERY_STEP_BRANCH_DISCRIMINATORS: Readonly<Record<string, BranchDimension>
     ],
     defaultBranch: 'children',
   },
-  // #3927 — `keyset_for`'s six-arm `match PageSort`
+  // `keyset_for`'s six-arm `match PageSort`
   // (`src-tauri/src/commands/pages/metadata.rs`). Each arm picks a different
   // `SortKeyset`: the sort-key EXPRESSION, the keyset WHERE that resumes a
   // cursor page, and the cursor slot the anchor is stashed in. They differ in
@@ -1007,7 +1007,7 @@ function extractFilterCountIdentifiers(): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// #3927 — Rust dispatch parsers
+// Rust dispatch parsers
 // ---------------------------------------------------------------------------
 
 const RUST_PAGES_METADATA_PATH = path.resolve(RUST_COMMANDS_DIR, 'commands', 'pages', 'metadata.rs')
@@ -1395,7 +1395,7 @@ function loadFixtures(): LoadedFixture[] {
 }
 
 // ---------------------------------------------------------------------------
-// #3964 — checkable waiver citations
+// Checkable waiver citations
 // ---------------------------------------------------------------------------
 
 /** Every reason-carrying manifest in this file, by the name the failure prints. */
@@ -1428,7 +1428,7 @@ interface Citation {
  * `(via <symbol>)`. All of these shapes are already conventions in use — this
  * makes them load-bearing rather than decorative.
  *
- * #3992 item 1 — this used to recognise ONLY `*.test.ts[x]` and `*.json`, so a
+ * This used to recognise ONLY `*.test.ts[x]` and `*.json`, so a
  * waiver citing a SOURCE file was invisible to the guard while reading exactly
  * like a checked citation. `restore_page_to_op`'s reason (rewritten by #3964 to
  * cite `handlers/history.ts`, the file holding the constant stub it waives) was
@@ -1559,7 +1559,7 @@ function relevanceNeedles(cite: Citation, command: string, reason: string): RegE
  * A `\b`-anchored matcher for one identifier — a command name, or the symbol a
  * `(via …)` redirect points at (which may be dotted, hence the escape).
  *
- * #3992 item 2 — the file branch of the relevance check used to be a plain
+ * The file branch of the relevance check used to be a plain
  * `body.includes(command)`, so a waiver on `undo_op` would have been satisfied
  * by a file that only ever writes `undo_ops` or `undo_op_refs`, and a waiver on
  * `list_attachments` by one that only ever writes `list_attachments_batch`
@@ -1695,7 +1695,7 @@ interface ScenarioRequirement {
  * `scenario` string in its top-level `scenarios` array, (b) drives `op` in its
  * `ops`, and (c) satisfies `holds`.
  *
- * ## Why (c) exists (#3965)
+ * ## Why (c) exists
  *
  * (a) and (b) were the whole check, and between them they compare a LABEL to a
  * LABEL: a fixture was credited for `tag-dedupe-lww` because its own
@@ -2004,7 +2004,7 @@ const REQUIRED_SCENARIOS: ReadonlyArray<ScenarioRequirement> = [
       }),
   },
 
-  // purge_block/soft-delete-guard (#3091) is deliberately NOT a tuple: the
+  // purge_block/soft-delete-guard is deliberately NOT a tuple: the
   // conformance op-runner cannot express it. The soft-delete guard + depth cap
   // live only in the `purge_block_inner` COMMAND path, while the runner applies
   // the PurgeBlock OP via append_local_op + dispatch_op (the materializer's
@@ -2012,7 +2012,7 @@ const REQUIRED_SCENARIOS: ReadonlyArray<ScenarioRequirement> = [
   // a live-block purge fixture. Its coverage is the mock unit tests
   // (tauri-mock.test.ts) + the backend's own command-layer tests.
 
-  // create_block/tag-space-scope (#3081, shipped in #3092) is deliberately NOT a
+  // create_block/tag-space-scope (shipped in #3092) is deliberately NOT a
   // tuple: the harness cannot express it (assign_all_to_test_space masks space-less
   // orphans; the snapshot omits space_id). Its coverage is the Rust integration test
   // (tag_integration.rs *_3081) + the mock round-trip tests.
@@ -2046,12 +2046,12 @@ describe('#3083 conformance-coverage ratchet', () => {
     }
   }
 
-  // #3347 — the same idea for reads: a query step's `command` IS the IPC
+  // The same idea for reads: a query step's `command` IS the IPC
   // command name (the Rust runner's `run_step` matches on it).
   const fixtureQueryCommands = new Set<string>()
   for (const fx of fixtures) for (const c of fx.queryCommands) fixtureQueryCommands.add(c)
 
-  // #3878 — the BRANCH-grained twin of `fixtureQueryCommands`. Any query step
+  // The BRANCH-grained twin of `fixtureQueryCommands`. Any query step
   // ANYWHERE (regardless of skip/liveness — that finer distinction is the
   // backend-only check further down) contributes its `stepBranchKeys` units.
   // For a command with no `QUERY_STEP_BRANCH_DISCRIMINATORS` entry this is
@@ -2071,12 +2071,12 @@ describe('#3083 conformance-coverage ratchet', () => {
     expect(readOnlyCommands.length).toBeGreaterThan(30)
     expect(fixtures.length).toBeGreaterThan(15)
     expect(fixtureOpCommands.size).toBeGreaterThanOrEqual(10)
-    // #3347 — a floor on QUERY coverage too. Without it the read-only ratchet
+    // A floor on QUERY coverage too. Without it the read-only ratchet
     // below could be satisfied entirely by waivers and still read as a gate.
     expect(fixtureQueryCommands.size).toBeGreaterThanOrEqual(5)
   })
 
-  // #3332 — classify by EVIDENCE, not by verb. `READ_ONLY_PREFIXES` is a
+  // Classify by EVIDENCE, not by verb. `READ_ONLY_PREFIXES` is a
   // name heuristic; the backend signature is the fact. `fetch_link_metadata`
   // (upserts the link-metadata cache) took a write handle while the verb
   // heuristic exempted it from the fixture requirement AND from the honesty
@@ -2219,12 +2219,12 @@ describe('#3083 conformance-coverage ratchet', () => {
     ).toBe(true)
   })
 
-  // #3347 — the READ half of the ratchet. `isReadOnlyCommand` used to be a blanket
+  // The READ half of the ratchet. `isReadOnlyCommand` used to be a blanket
   // exemption: a `get_` / `list_` / `search_` command needed neither a fixture
   // nor a waiver, so the query surface the UI renders from had no differential
   // coverage at all. It now needs a query step or a reasoned waiver.
   //
-  // #3878 — command-level was one granularity too coarse: it answers "has
+  // Command-level was one granularity too coarse: it answers "has
   // THIS COMMAND been exercised at all?" when the question that matters is
   // "is each of its BEHAVIOURS exercised?". Those diverge exactly when a
   // command dispatches on which of several mutually exclusive request fields
@@ -2301,7 +2301,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     ).toBe(true)
   })
 
-  // #3878 — guards `QUERY_STEP_BRANCH_DISCRIMINATORS` against silently rotting
+  // Guards `QUERY_STEP_BRANCH_DISCRIMINATORS` against silently rotting
   // the way the issue warned a hand-maintained arm list would: if
   // `list_blocks_inner`'s exclusive-filter set gains or loses a parameter,
   // this fails LOUD instead of the manifest quietly under- or over-claiming
@@ -2332,7 +2332,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     expect(dim.discriminators.length + 1).toBe(rustParams.length)
   })
 
-  // #3927 — `list_pages_with_metadata`'s six-arm `PageSort` dispatch. Two
+  // `list_pages_with_metadata`'s six-arm `PageSort` dispatch. Two
   // things this guard does that the two above do not need to:
   //
   //   - it compares THREE Rust sites to each other (see `PAGE_SORT_MATCH_SITES`
@@ -2399,7 +2399,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     expect(dim.defaultBranch).toBe('sort-alphabetical')
   })
 
-  // #3927 — the manifest itself, independently of any one command. Each of
+  // The manifest itself, independently of any one command. Each of
   // these is a way to write an entry that COMPILES, passes every guard above,
   // and silently credits a branch nothing drove.
   it('the branch manifest is well-formed (unique branch names, read-only commands)', () => {
@@ -2503,7 +2503,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     ).toBe(true)
   })
 
-  // #3964 — the reason strings themselves. Both allowlists already enforce
+  // The reason strings themselves. Both allowlists already enforce
   // that every entry HAS a reason and that the entry still names a live
   // command. Nothing looked at what the reason SAYS, and many of them
   // discharge the waiver by naming somewhere else the coverage lives:
@@ -2586,7 +2586,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     const staleEmptyClaim: string[] = []
     const misdeclaredRefusal: string[] = []
     const misaligned: string[] = []
-    // #3946 — the `expect_error` half of the same discipline, cross-checked
+    // The `expect_error` half of the same discipline, cross-checked
     // against the RECORDING. The Rust runner already refuses to author any of
     // these four (see `run_query_steps`), and that gate is what actually
     // stops an accidental refusal reaching a fixture.
@@ -2623,7 +2623,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     const undeclaredRefusal: string[] = []
     const staleErrorClaim: string[] = []
     const mismatchedErrorKind: string[] = []
-    // #3833 item 3 — `expect_empty` is an escape hatch from the `vacuous`
+    // `expect_empty` is an escape hatch from the `vacuous`
     // check below; a bare `true` costs nothing to add, so nothing stops it
     // from waving off a step that is empty by MISTAKE as readily as one that
     // is empty on purpose. Every current `expect_empty` step already carries
@@ -2641,7 +2641,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     // the vacuity guard's own blind spot, in the shape of its own fallback
     // values.
     const sentinelLeak: string[] = []
-    // #3833 item 10 — the other half, which the sentinel check above does NOT
+    // The other half, which the sentinel check above does NOT
     // cover: `relabel_head` falls back to the RAW id when an id is missing
     // from the canonical label map, and `conformance_query.rs`'s module doc
     // sells that fallback as a safety property ("a leak is visible rather
@@ -2658,7 +2658,7 @@ describe('#3083 conformance-coverage ratchet', () => {
           misaligned.push(`${fx.name}/${step.name}`)
           continue
         }
-        // #3928 — a step that recorded an `error` is NOT vacuous, and must not
+        // A step that recorded an `error` is NOT vacuous, and must not
         // be made to declare `expect_empty`. Its comparison is the
         // `AppErrorKind`, which a constant-`[]` handler does NOT satisfy: the
         // mock has to REFUSE the same call with the same kind. Its rows are
@@ -2684,7 +2684,7 @@ describe('#3083 conformance-coverage ratchet', () => {
         if (!isEmpty && step.expect_empty === true) staleEmptyClaim.push(`${fx.name}/${step.name}`)
         if (isRefusal && step.expect_empty === true)
           misdeclaredRefusal.push(`${fx.name}/${step.name}`)
-        // #3946 — the remaining three arms the Rust runner enforces at
+        // The remaining three arms the Rust runner enforces at
         // authoring time, restated over the FIXTURE FILE so a hand-edit cannot
         // slip past them.
         if (isRefusal && declaredError === null) undeclaredRefusal.push(`${fx.name}/${step.name}`)
@@ -2742,7 +2742,7 @@ describe('#3083 conformance-coverage ratchet', () => {
         `Drop the declaration — the recorded error is already the non-vacuous claim.`,
     ).toEqual([])
 
-    // #3946 — the SHAPE arm, asserted before the three semantic ones because
+    // The SHAPE arm, asserted before the three semantic ones because
     // it is what makes them mean anything: each of those reads the
     // declaration through `typeof === 'string'`, so a mis-typed one is not a
     // wrong declaration to them, it is an absent one. The Rust twin is
@@ -2758,8 +2758,8 @@ describe('#3083 conformance-coverage ratchet', () => {
         `nothing. FIX by declaring the recorded kind as a string, or by deleting the key.`,
     ).toEqual([])
 
-    // #3946 — the load-bearing one of the three. `run_step` propagates
-    // production errors (#3928), so a step whose args are WRONG in a way the
+    // The load-bearing one of the three. `run_step` propagates
+    // production errors, so a step whose args are WRONG in a way the
     // backend rejects records `"error": "validation"` and reads, to every
     // guard downstream, exactly like a deliberately pinned 404.
     expect(
@@ -2832,7 +2832,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     ).toEqual([])
   })
 
-  // #4670 — the same vacuity discipline over the COMMAND leg. A `via:
+  // The same vacuity discipline over the COMMAND leg. A `via:
   // "command"` op's record is authored and asserted exactly like a query
   // step's, and `[] == []` passes having compared nothing, so a record must
   // carry either a non-empty `returns` or a recorded `error`. Alignment is by
@@ -2856,7 +2856,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     ).toEqual([])
   })
 
-  // #3826 — a query step in a DRIFT_SKIPped fixture is backend-only, not a
+  // A query step in a DRIFT_SKIPped fixture is backend-only, not a
   // differential. Say so explicitly, per command, with the issue that will make
   // it one.
   it('every read command whose query steps are all DRIFT_SKIPped is declared backend-only', () => {
@@ -2881,7 +2881,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     // handler, and a command whose only unskipped step is empty BY ACCIDENT is
     // exactly as undiffed as one with no unskipped step at all.
     //
-    // #3937 — but "empty" is two different things, and the blanket rule
+    // But "empty" is two different things, and the blanket rule
     // conflated them. `rows.length === 0` is the symptom of an accident AND
     // the correct answer of a branch that cannot return rows:
     // `search_blocks::blank-unfiltered` (a blank query with no structural
@@ -2893,7 +2893,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     // green tree the only empty steps left are the declared ones — and a
     // declared one is a real, if one-sided, differential falsifier. A mock
     // that answered the blank-unfiltered query with the whole database fails
-    // it (demonstrated by mutation, #3937). So `expect_empty` exempts.
+    // it (demonstrated by mutation). So `expect_empty` exempts.
     //
     // What that costs, stated rather than glossed: a declared-empty step
     // falsifies a mock that returns rows, NOT one that returns none, so a
@@ -2905,7 +2905,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     // why `QUERY_DRIFT_SKIP`'s granularity is the fixture (see its docstring):
     // skipping half a pair, not counting a declared-empty step, is what
     // hollows one out.
-    // #3878 — keyed on `stepBranchKeys`, not `step.command`: a command with a
+    // Keyed on `stepBranchKeys`, not `step.command`: a command with a
     // branch manifest (`list_blocks`) is live per-BRANCH, so a DRIFT_SKIP that
     // only takes out one arm's steps cannot hide behind a sibling arm's live
     // step the way command-level keying let it.
@@ -2918,11 +2918,11 @@ describe('#3083 conformance-coverage ratchet', () => {
         // Index-aligned with `querySteps`; the vacuity guard above fails first
         // if that alignment ever breaks, so a missing entry here is treated as
         // no evidence rather than silently counted.
-        // #3928 — a REFUSAL counts as live. A command that 404s is differentially
+        // A REFUSAL counts as live. A command that 404s is differentially
         // exercised: the mock must reject the same call with the same kind, and
         // a constant-`[]` handler fails it.
         //
-        // #3946 — but only a DECLARED refusal. `run_step` propagates production
+        // But only a DECLARED refusal. `run_step` propagates production
         // errors, so a step whose args are wrong in a way the backend rejects
         // records an `error` too, and counting that as live is the worst
         // reading available: a step that never reached the command certifying
@@ -3062,7 +3062,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     ).toEqual([])
   })
 
-  // #3965 — the half the tuple above cannot see. Kept as a separate `it` on
+  // The half the tuple above cannot see. Kept as a separate `it` on
   // purpose: "no fixture claims this scenario" and "a fixture claims it but is
   // not shaped like it" are different repairs, and collapsing them into one
   // accumulator would report the second as the first.
@@ -3092,7 +3092,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     ).toEqual([])
   })
 
-  // #3992 item 4 — the predicates' INPUT, not the predicates. Every `holds`
+  // The predicates' INPUT, not the predicates. Every `holds`
   // reaches its target through `argLabel`/`fx.label`, which resolve SEED ids
   // and nothing else. An op arg naming anything else (a block created by an
   // earlier op, a stale label left behind when a seed row was deleted, a

@@ -1,5 +1,5 @@
 /**
- * AgendaResults — projected occurrences of repeating tasks (#5735).
+ * AgendaResults — projected occurrences of repeating tasks.
  *
  * A separate file from `AgendaResults.test.tsx` because that suite stubs
  * `lucide-react` with a hand-listed icon set, and the projected row's

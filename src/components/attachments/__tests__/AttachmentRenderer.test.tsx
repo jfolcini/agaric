@@ -16,10 +16,10 @@ vi.mock('@tauri-apps/api/core', async () => {
 //
 // Both `ImageResizeToolbar` (rendered inside this component) and
 // `AttachmentRenderer`'s own width-drag and caption persistence now call
-// `commands.setProperty` from `@/lib/bindings` (#4412), so one spy covers
+// `commands.setProperty` from `@/lib/bindings`, so one spy covers
 // both, wrapped in the `{status:'ok', data}` envelope `unwrap` expects.
 const mockSetProperty = vi.fn().mockResolvedValue({})
-// `readAttachment` moved to `@/lib/ipc-helpers` (#4413, the migration floor —
+// `readAttachment` moved to `@/lib/ipc-helpers` (the migration floor —
 // the sanctioned raw-invoke seam). `vi.hoisted` so the `vi.mock` factory
 // below (itself hoisted to the top of the file) can reference it.
 const mockedReadAttachment = vi.hoisted(() => vi.fn())
@@ -74,7 +74,7 @@ function makeAttachment(
 }
 
 /**
- * Controllable IntersectionObserver mock (#758 item 5).
+ * Controllable IntersectionObserver mock.
  *
  * The shared test-setup.ts stub is a no-op that never reports intersection.
  * AttachmentImage now viewport-gates its IPC byte read, so images would
@@ -152,7 +152,7 @@ describe('AttachmentRenderer', () => {
       .mockImplementation(() => `blob:mock/${++urlCounter}`)
     revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     mockedReadAttachment.mockResolvedValue(new Uint8Array([137, 80, 78, 71]))
-    // #758 item 5: the image byte read is viewport-gated. Auto-report
+    // The image byte read is viewport-gated. Auto-report
     // intersection so the pre-existing tests see images load immediately.
     MockIntersectionObserver.instances = []
     MockIntersectionObserver.autoEnter = true
@@ -369,7 +369,7 @@ describe('AttachmentRenderer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open file report.pdf' }))
     await waitFor(() => expect(onPdfOpen).toHaveBeenCalled())
     expect(mockedReadAttachment).toHaveBeenCalledWith('att-pdf')
-    // #1452 — the attachment id is forwarded so the viewer can persist an
+    // The attachment id is forwarded so the viewer can persist an
     // annotated copy and delete the original on save.
     expect(onPdfOpen).toHaveBeenCalledWith(expect.stringMatching(/^blob:/), 'report.pdf', 'att-pdf')
   })
@@ -398,7 +398,7 @@ describe('AttachmentRenderer', () => {
     expect(createSpy).toHaveBeenCalled()
   })
 
-  // #2275 — the blob object URL must be revoked on a LATER tick, not on the
+  // The blob object URL must be revoked on a LATER tick, not on the
   // synchronous line after `anchor.click()`. On WebKitGTK / WKWebView the
   // download can start asynchronously, so a synchronous revoke races (and can
   // abort) it. Assert the revoke is deferred: pending after the download runs,
@@ -442,7 +442,7 @@ describe('AttachmentRenderer', () => {
     }
   })
 
-  // #6652: macOS saves through the backend, and a save it refuses is not silent.
+  // macOS saves through the backend, and a save it refuses is not silent.
   describe('on macOS, a save the backend refuses', () => {
     let platform: { mockRestore: () => void }
     beforeEach(() => {
@@ -663,7 +663,7 @@ describe('AttachmentRenderer', () => {
           name: t('attachment.playFile', { filename: 'voice-note.webm' }),
         }),
       ).toBeEnabled()
-      // WebKitGTK reads an Ogg note's duration wrong under `metadata` (#5730).
+      // WebKitGTK reads an Ogg note's duration wrong under `metadata`.
       expect(player).toHaveAttribute('preload', 'auto')
       expect(player.getAttribute('src')).toBe('blob:mock/1')
       expect(player).toHaveAttribute(
@@ -1375,7 +1375,7 @@ describe('AttachmentRenderer', () => {
 
     await userEvent.click(screen.getByTestId('image-align-left'))
     expect(onImageAlignmentChange).toHaveBeenCalledWith('left')
-    // `ImageResizeToolbar` calls `commands.setProperty` positionally (#2927 phase 4).
+    // `ImageResizeToolbar` calls `commands.setProperty` positionally.
     expect(mockedSetProperty).toHaveBeenCalledWith('B1', 'image_alignment', {
       value_text: 'left',
       value_num: null,
@@ -1432,7 +1432,7 @@ describe('AttachmentRenderer', () => {
       expect(mockedReadAttachment).toHaveBeenCalledTimes(1)
     })
 
-    // #4407 — the no-`IntersectionObserver` fallback is a `useState`
+    // The no-`IntersectionObserver` fallback is a `useState`
     // initializer, not an effect write. Reddens if the initializer stops
     // opening the gate: with no observer nothing else can ever flip it, so
     // the placeholder never resolves and no byte read fires.

@@ -1,4 +1,4 @@
-// #5140 — the batch move command carries `op_refs` like every other mutating
+// The batch move command carries `op_refs` like every other mutating
 // command, and the store seeds the REAL undo store with them. The sibling
 // suites mock `@/stores/undo`, so this one reads the stack back.
 import { invoke } from '@tauri-apps/api/core'

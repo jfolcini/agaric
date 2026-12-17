@@ -1,5 +1,5 @@
 /**
- * Tests for the local-graph neighborhood computation (#1429).
+ * Tests for the local-graph neighborhood computation.
  */
 
 import { describe, expect, it } from 'vitest'

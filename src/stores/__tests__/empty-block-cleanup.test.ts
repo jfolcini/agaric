@@ -96,7 +96,7 @@ async function runCleanup(
 }
 
 beforeEach(() => {
-  // #5415 — the backlink probe carries the active space.
+  // The backlink probe carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // Default: the block carries nothing. Each guard test overrides one probe.
   mockGetProperties.mockReset().mockResolvedValue([])
@@ -232,7 +232,7 @@ describe('guard — has an attachment', () => {
 
   it('survives while it holds an attachment, and is cleaned up once that is deleted', async () => {
     // `/attach` or a file drop into a blank block leaves no text: the
-    // attachment IS the content (#5412).
+    // attachment IS the content.
     let attachments = [attachment]
     mockListAttachments.mockImplementation(async (blockId: string) =>
       blockId === 'EMPTY' ? attachments : [],
@@ -271,7 +271,7 @@ describe('guard — referenced by another block', () => {
     })
   })
 
-  // #5415 — no active space is an unknown answer, and an unknown answer never
+  // No active space is an unknown answer, and an unknown answer never
   // authorises a delete.
   it('survives when no space is active: the probe is not even sent', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
@@ -407,7 +407,7 @@ describe('deleteBlockIfLeakedEmpty — liveness and races', () => {
 })
 
 // =========================================================================
-// #5448 — a save that lasts until its property IPC answers
+// A save that lasts until its property IPC answers
 // =========================================================================
 
 describe('a block whose `key:: value` save is still in flight (#5448)', () => {

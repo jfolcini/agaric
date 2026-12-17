@@ -1,5 +1,5 @@
 /**
- * Tests for the collapsible image (#4711), shared by the editor node view and
+ * Tests for the collapsible image, shared by the editor node view and
  * the static renderer.
  *
  * Covers: the toggle folds the image to a labelled chip and back; the state is
@@ -8,8 +8,8 @@
  * as the roving editor moves a block between the node view and the static
  * renderer (invariant 4); the toggle does not activate the row it sits in; the
  * chip's label falls back from alt to filename and
- * is capped; folding a multi-megabyte `data:` image stores a bounded key
- * (#4864); a11y in both states.
+ * is capped; folding a multi-megabyte `data:` image stores a bounded key;
+ * a11y in both states.
  */
 
 import { render, screen, waitFor } from '@testing-library/react'
@@ -113,7 +113,7 @@ describe('CollapsibleImage', () => {
     expect(label.endsWith('…')).toBe(true)
   })
 
-  // #4864 — the fold used to store the src verbatim, so one pasted screenshot
+  // The fold used to store the src verbatim, so one pasted screenshot
   // filled the ~5 MB origin quota and, because the resulting
   // `QuotaExceededError` is swallowed, silently stopped every OTHER preference
   // in the app from persisting.

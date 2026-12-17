@@ -173,8 +173,8 @@ describe('buildInitParams', () => {
 
   // The draft-row types have no valid initializer: an arm returning
   // `valueText: ''` here is the empty init the backend refuses, which is how
-  // a `url` property was declarable but never addable (#5142); a `valueRef:
-  // null` is a row with no value, refused the same way (#5736).
+  // a `url` property was declarable but never addable; a `valueRef:
+  // null` is a row with no value, refused the same way.
   it.each(['text', 'select', 'url', 'ref'])(
     'returns null for the draft-row type %s',
     (valueType) => {
@@ -213,7 +213,7 @@ describe('buildInitParams', () => {
     expect(result).toBeNull()
   })
 
-  // #6741 — a key that holds several values takes a list and nothing else, so
+  // A key that holds several values takes a list and nothing else, so
   // a scalar placeholder is a write the backend refuses.
   it.each(['number', 'date'])('returns null for a %s definition that holds a list', (valueType) => {
     expect(buildInitParams('B1', { ...makeDef('k', valueType), multiple: true })).toBeNull()
@@ -413,7 +413,7 @@ describe('handleDeleteProperty', () => {
   })
 })
 
-// #4010 — a renamed key had no `property_definitions` row of its own, so the
+// A renamed key had no `property_definitions` row of its own, so the
 // next inline chip edit resolved it to the `'text'` fallback and re-flattened
 // the typed column the rename had just carried over. `carriedRenameDefinition`
 // decides what the rename may copy: a declaration the user already made, never
@@ -457,7 +457,7 @@ describe('carriedRenameDefinition', () => {
     ).toEqual({ valueType: 'text', options: null })
   })
 
-  // #4710 — `url` is text-only: unlike `text`/`select` the engine's matrix has
+  // `url` is text-only: unlike `text`/`select` the engine's matrix has
   // no ref arm for it, so a url declaration over a bare `value_ref` row would
   // make the engine reject the rename's own write.
   it('carries a url declaration over text, never over a bare ref', () => {
@@ -547,7 +547,7 @@ describe('carriedRenameDefinition', () => {
     ).toBeNull()
   })
 
-  // #6741 — a list is taken only by a key whose definition holds several
+  // A list is taken only by a key whose definition holds several
   // values, so the flag goes with it, and a scalar never carries it.
   it('carries a list definition with its flag, and only over a list', () => {
     expect(
@@ -653,7 +653,7 @@ describe('renameMayDeclareKey', () => {
       [],
     )
     expect(await renameMayDeclareKey('SPACE_A', 'effortPoints')).toBe(false)
-    // Declared in the space the rename happens in (#5841).
+    // Declared in the space the rename happens in.
     expect(mockedInvoke).toHaveBeenCalledWith('get_property_def', {
       spaceId: 'SPACE_A',
       key: 'effortPoints',

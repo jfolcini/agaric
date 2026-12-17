@@ -2,7 +2,8 @@
  * Tests for the resolve store — preload, set, batchSet, resolveTitle, resolveStatus.
  *
  * Covers the global resolve cache that maps block/tag ULIDs to display titles.
- * The preload function calls listAllPagesInSpace and listAllTagsInSpace (#1343) (which wrap invoke).
+ * The preload function calls listAllPagesInSpace and listAllTagsInSpace (which
+ * wrap invoke).
  *
  * # Cache key encoding (cross-space link enforcement)
  *
@@ -102,7 +103,7 @@ describe('preload', () => {
       resolved: true,
     })
     expect(state._preloaded).toBe(true)
-    // The listing must forward the active-space scope (#2248) so the backend
+    // The listing must forward the active-space scope so the backend
     // filters out other-space pages, and no tag filter.
     const pageCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_all_pages_in_space')
     expect(pageCalls).toHaveLength(1)
@@ -278,7 +279,7 @@ describe('preload', () => {
     expect(versionAfter).toBe(versionBefore + 1)
   })
 
-  // #3321 — the bulk writer must diff like its two siblings (`set`'s #1073
+  // The bulk writer must diff like its two siblings (`set`'s #1073
   // guard, `batchSet`'s #753 guard). `reloadChangedPageStores` fires
   // `preload(spaceId, true)` on EVERY `sync:complete` with `ops_received > 0`
   // and every MCP `blocks:changed`; a remote edit to a block's CONTENT cannot
@@ -345,7 +346,7 @@ describe('preload', () => {
     expect(useResolveStore.getState().version).toBe(0)
   })
 
-  // Perf (#2267) — preload's merge must mutate the existing cache Map in
+  // Perf — preload's merge must mutate the existing cache Map in
   // place (`cache.set` per fetched entry) rather than spreading it into a
   // fresh Map on every sync:complete. Consumers re-render off `version`,
   // not the Map reference, so the Map object should stay the same across
@@ -359,7 +360,7 @@ describe('preload', () => {
     stubInvoke(mockedInvoke, {
       list_all_pages_in_space: () => [pageRow('PAGE_1', 'Page One')],
       list_all_tags_in_space: () => [],
-      // #5289 — the listing does not name it, so it is re-resolved.
+      // The listing does not name it, so it is re-resolved.
       batch_resolve: () => [
         { id: 'PRE_EXISTING', title: 'Pre-existing Page', block_type: 'content', deleted: false },
       ],
@@ -422,7 +423,7 @@ describe('preload', () => {
     stubInvoke(mockedInvoke, {
       list_all_pages_in_space: () => mockPages,
       list_all_tags_in_space: () => [],
-      // #5289 — the listing predates the create, so the page is re-resolved.
+      // The listing predates the create, so the page is re-resolved.
       batch_resolve: () => [
         { id: 'CREATED_DURING', title: 'New Page', block_type: 'page', deleted: false },
       ],
@@ -541,7 +542,7 @@ describe('preload', () => {
 })
 
 // ---------------------------------------------------------------------------
-// preload — synced tag colours (#6544)
+// preload — synced tag colours
 // ---------------------------------------------------------------------------
 describe('preload tag colours', () => {
   beforeEach(() => {
@@ -661,7 +662,7 @@ describe('preload tag colours', () => {
 })
 
 // ---------------------------------------------------------------------------
-// preload — in-flight coalescing (#753)
+// preload — in-flight coalescing
 // ---------------------------------------------------------------------------
 describe('preload in-flight coalescing (#753)', () => {
   /** A page listing holding a single page row. */
@@ -760,7 +761,7 @@ describe('preload in-flight coalescing (#753)', () => {
 })
 
 // ---------------------------------------------------------------------------
-// preload — targeted rescan (#3321)
+// preload — targeted rescan
 // ---------------------------------------------------------------------------
 //
 // `reloadChangedPageStores` already computes the owning-page id set an inbound
@@ -1235,7 +1236,7 @@ describe('set', () => {
     expect(entry).toEqual({ title: 'Updated Title', deleted: true, resolved: true })
   })
 
-  // Perf (#2267) — set() must mutate the cache Map in place (write the
+  // Perf — set() must mutate the cache Map in place (write the
   // changed key + evict) rather than cloning the whole Map on every write.
   // Consumers re-render off `version`, not the Map reference, so a real
   // (non-no-op) write should keep the SAME Map object while still bumping
@@ -1257,7 +1258,7 @@ describe('set', () => {
     })
   })
 
-  // #1073 — `set` fires on tag rename/delete (TagList) and trash restore
+  // `set` fires on tag rename/delete (TagList) and trash restore
   // (TrashView); an idempotent restore/rename re-writes the identical
   // `{ title, deleted }`. Mirror batchSet's #753 no-op guard: a no-change
   // call must NOT clone the Map or bump `version` (every version-subscribed
@@ -1369,7 +1370,7 @@ describe('batchSet', () => {
     })
   })
 
-  // Perf (#2267) — batchSet() must mutate the cache Map in place (write
+  // Perf — batchSet() must mutate the cache Map in place (write
   // only the changed subset + evict) rather than cloning the whole Map.
   // A real (non-no-op) batch write should keep the SAME Map object while
   // still bumping version and remaining readable.
@@ -1418,7 +1419,7 @@ describe('batchSet', () => {
     expect(useResolveStore.getState().version).toBe(versionBefore + 1)
   })
 
-  // #753 — batchSet fires per picker keystroke with mostly already-cached
+  // batchSet fires per picker keystroke with mostly already-cached
   // rows; a no-change call must NOT clone the Map or bump `version`
   // (every version-subscribed block row re-renders on a bump).
   it('skips the version bump AND the Map clone when nothing changed (#753)', () => {
@@ -1684,10 +1685,10 @@ describe('cross-space cache scoping', () => {
 })
 
 // ---------------------------------------------------------------------------
-// the cache-miss signal (#4238)
+// the cache-miss signal
 // ---------------------------------------------------------------------------
 /**
- * #4238 — the signal that used to ride on the title's BYTES.
+ * The signal that used to ride on the title's BYTES.
  *
  * `useBacklinkResolution` stored the `[[id…]]` broken-link shape as the title
  * of a resolved-but-blank row purely so `resolveBlockDisplay` would keep
@@ -1899,7 +1900,7 @@ describe('cache eviction', () => {
     }
   })
 
-  // #1640 — eviction is LRU, not insertion-order FIFO. A frequently-read
+  // Eviction is LRU, not insertion-order FIFO. A frequently-read
   // entry must survive eviction even if it was inserted early; the truly
   // least-recently-used entry is the one that gets dropped.
   it('resolveTitle marks an entry as recently used so it survives eviction (#1640)', () => {
@@ -1966,7 +1967,7 @@ describe('cache eviction', () => {
     expect(state.cache.has(keyFor(TEST_SPACE_ID, 'id-1'))).toBe(false)
   })
 
-  // Perf (#2200/#2267) — LRU touch bookkeeping on read is skipped while the
+  // Perf — LRU touch bookkeeping on read is skipped while the
   // cache is under MAX_CACHE_SIZE, since eviction order only matters once
   // eviction can actually happen. Below capacity, repeated reads must NOT
   // reorder the Map's insertion order (the delete+re-set is a no-op).
@@ -2059,7 +2060,7 @@ describe('cache eviction', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #5245 / #5246 — chips follow their target's edits, trash and restore
+// Chips follow their target's edits, trash and restore
 // ---------------------------------------------------------------------------
 describe('targeted rescan re-resolves cached blocks no full scan named (#5245)', () => {
   it('folds a cached content block into the batch and re-titles it by its first line', async () => {

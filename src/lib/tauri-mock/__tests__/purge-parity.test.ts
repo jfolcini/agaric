@@ -1,5 +1,5 @@
 /**
- * #3091 — mock↔backend purge parity: satellite completeness, the soft-delete
+ * Mock↔backend purge parity: satellite completeness, the soft-delete
  * guard, the depth cap, and reserved-value validation.
  *
  * Backend references (source of truth):
@@ -178,7 +178,7 @@ describe('#3091 purge parity', () => {
       expect(blocks.has(rootChain)).toBe(true)
     })
 
-    // #5057 — the batch purge seeds the SAME walk from N roots, so it carries
+    // The batch purge seeds the SAME walk from N roots, so it carries
     // the same refusal. Without this the guard on that path is parity code
     // nothing can redden: the conformance fixture cannot express a 99-deep
     // tree, and the backend refuses there too (`MAX(depth) >= 99` over the

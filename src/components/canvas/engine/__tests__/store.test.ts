@@ -1,5 +1,5 @@
 /**
- * CanvasStore (#7214): the canvas's transient records, with one listener set per card so a change
+ * CanvasStore: the canvas's transient records, with one listener set per card so a change
  * re-renders only the card it touches.
  */
 

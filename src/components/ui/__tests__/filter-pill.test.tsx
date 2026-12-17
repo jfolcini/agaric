@@ -172,7 +172,7 @@ describe('FilterPill', () => {
     expect(cls).toContain('coarse:size-3.5')
   })
 
-  // -- Prop forwarding (#1091) ------------------------------------------------
+  // -- Prop forwarding ------------------------------------------------
 
   it('forwards data-testid, extra aria-*, id, and handlers onto the group element', async () => {
     const user = userEvent.setup()

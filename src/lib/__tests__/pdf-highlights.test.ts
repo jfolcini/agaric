@@ -1,5 +1,5 @@
 /**
- * A PDF highlight or comment as a block (#6629): which of pdf.js's serialized
+ * A PDF highlight or comment as a block: which of pdf.js's serialized
  * editors a save turns into blocks, the block it sends, how a save points the
  * older blocks at the new copy, and how a block's chip reads its place.
  */

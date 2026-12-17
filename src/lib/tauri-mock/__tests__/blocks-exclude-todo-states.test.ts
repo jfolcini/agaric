@@ -1,5 +1,5 @@
 /**
- * #5074 — the mock's half of `ListBlocksRequest.excludeTodoStates`.
+ * The mock's half of `ListBlocksRequest.excludeTodoStates`.
  *
  * The agenda's DONE exclusion moved out of a client-side pass in
  * `useDuePanelData` and into SQL, because a client-side drop runs AFTER the

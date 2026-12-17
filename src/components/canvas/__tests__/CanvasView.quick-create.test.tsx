@@ -1,5 +1,5 @@
 /**
- * CanvasView's quick-created cards (#7214): a click on a card's side dot, a drag from one onto
+ * CanvasView's quick-created cards: a click on a card's side dot, a drag from one onto
  * empty canvas, or Alt and an arrow key with one card selected adds a card connected from that card
  * and opens the editor in it, in that card's shape, colour and size, and a hovered dot says so. The
  * card and the connector are two writes and one undo entry, which the card's text joins and which a

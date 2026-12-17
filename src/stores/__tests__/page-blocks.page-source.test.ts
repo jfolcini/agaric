@@ -118,7 +118,7 @@ describe('page-blocks applyPageSource (#5140 Phase 4b)', () => {
     const unsubscribe = subscribeToNameChanges((change) => events.push(change))
     stubInvoke(mockedInvoke, {
       apply_page_source: () => {
-        // The user switches space while the save is in flight (#4391).
+        // The user switches space while the save is in flight.
         useSpaceStore.setState({ currentSpaceId: 'SPACE_OTHER' })
         return report({
           op_refs: [{ device_id: 'dev1', seq: 1 }],

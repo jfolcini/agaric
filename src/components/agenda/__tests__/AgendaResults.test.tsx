@@ -1,5 +1,5 @@
 /**
- * Tests for AgendaResults component (#606).
+ * Tests for AgendaResults component.
  *
  * Validates:
  *  1. Renders block items with task checkboxes, priority badges, content
@@ -20,7 +20,7 @@ import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 
-// perf-review Tier 2 #6 (2026-05-14) — mirror the PageBrowser mock so
+// Mirror the PageBrowser mock so
 // jsdom's zero-height scroll container doesn't collapse the virtual list
 // to zero rows. The mock returns every row so existing assertions
 // querying by content / role still see the full list.
@@ -71,12 +71,12 @@ const mockGetProperties = vi.fn().mockResolvedValue([])
 const mockGetBatchProperties = vi.fn().mockResolvedValue({})
 const mockBatchResolve = vi.fn().mockResolvedValue([])
 
-// #2927 phase 4 — `useBatchPropertyRows` (via `BatchPropertiesProvider`)
+// `useBatchPropertyRows` (via `BatchPropertiesProvider`)
 // now calls `commands.getBatchProperties` from `@/lib/bindings` directly
 // instead of the hand-written wrapper. Route the same spy through both
 // surfaces, wrapping the resolved value in the `{status:'ok', data}`
 // envelope that `unwrap` expects.
-// #2927 phase 6 — `DependencyIndicator` moved its blocking-task title lookup
+// `DependencyIndicator` moved its blocking-task title lookup
 // onto `commands.batchResolve`, so route that spy through the generated
 // surface too (leaving it on the wrapper alone would have let the real
 // binding fire while `mockBatchResolve`'s stubbed title sat unused).
@@ -86,7 +86,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     ...actual,
     commands: {
       ...actual.commands,
-      // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+      // Opening a page stamps it for the Pages view's "Last opened" sort.
       recordPageOpen: () => Promise.resolve({ status: 'ok', data: null }),
       getProperties: (...args: unknown[]) =>
         mockGetProperties(...args).then((data: unknown) => ({ status: 'ok', data })),
@@ -187,7 +187,7 @@ describe('AgendaResults', () => {
     expect(screen.getByText('Write report')).toBeInTheDocument()
     expect(screen.getByText('Ship feature')).toBeInTheDocument()
 
-    // The block's own task checkbox, named with its state (#6544)
+    // The block's own task checkbox, named with its state
     for (const state of ['TODO', 'DOING', 'DONE']) {
       const marker = screen.getByRole('button', { name: t('block.taskCycle', { state }) })
       expect(within(marker).getByTestId(`task-checkbox-${state.toLowerCase()}`)).toBeInTheDocument()
@@ -408,7 +408,7 @@ describe('AgendaResults', () => {
     expect(screen.queryByTestId(NOTICE)).not.toBeInTheDocument()
   })
 
-  // The deliberate decision (#3291): the DEFAULT date sort is warned about
+  // The deliberate decision: the DEFAULT date sort is warned about
   // too. `query_by_property` / `list_undated_tasks` / `filtered_blocks_query`
   // all end in `ORDER BY b.id ASC`, so the fetched window is the oldest-created
   // matches — uncorrelated with due date. An implementation gated on
@@ -535,7 +535,7 @@ describe('AgendaResults', () => {
     expect(screen.getByText(/Today/)).toBeInTheDocument()
   })
 
-  // #3845 — `GROUP_I18N` (the label → i18n-key lookup for grouped headers)
+  // `GROUP_I18N` (the label → i18n-key lookup for grouped headers)
   // used to be a plain `Record<string, string>` object literal indexed by
   // the raw, unsanitized `group.label`. `{}['constructor']` resolves
   // through the prototype chain to `Object.prototype.constructor`, a
@@ -946,7 +946,7 @@ describe('AgendaResults', () => {
     })
   })
 
-  // #7040 — the due date chip is the one date chip: its 44 px target is the
+  // The due date chip is the one date chip: its 44 px target is the
   // invisible hit area, never a taller painted pill.
   it('due date chip takes its touch target from the hit area', () => {
     const blocks = [makeBlock({ id: 'B1', content: 'Has deadline', due_date: '2025-04-15' })]
@@ -971,7 +971,7 @@ describe('AgendaResults', () => {
     expect(contentSpan.className).not.toContain('line-clamp-2')
   })
 
-  // #7040 — the priority badge is the one every task row draws, at one size.
+  // The priority badge is the one every task row draws, at one size.
   it('priority badge is the shared priority Badge, with no coarse-pointer size of its own', () => {
     const blocks = [makeBlock({ id: 'B1', priority: '1', content: 'Urgent task' })]
 

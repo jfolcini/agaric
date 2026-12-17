@@ -2,7 +2,7 @@
 
 /**
  * Tests for useExtraBlockProperties — projects the row-UI "extra"
- * property map from the SHARED `BatchPropertiesProvider` batch (#2288).
+ * property map from the SHARED `BatchPropertiesProvider` batch.
  *
  * The hook no longer fires its own `getBatchProperties` IPC; it reshapes
  * the raw `PropertyRow[]` the provider already fetched. These tests mount
@@ -24,7 +24,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockGetBatchProperties = vi.fn()
 
-// #2927 phase 4 — `useBatchPropertyRows` (via `BatchPropertiesProvider`) now
+// `useBatchPropertyRows` (via `BatchPropertiesProvider`) now
 // calls `commands.getBatchProperties` from `@/lib/bindings` directly. Route
 // the same spy through the bindings surface, wrapped in the envelope shape
 // `unwrap` expects.
@@ -262,9 +262,9 @@ describe('useExtraBlockProperties (provider-projected, #2288)', () => {
   })
 })
 
-// #5736 — a ref and a boolean are chips: the projection keeps them, with their kind.
+// A ref and a boolean are chips: the projection keeps them, with their kind.
 describe('extraPropertiesOf', () => {
-  // #6741 — a list row is a chip of its items, not dropped as empty.
+  // A list row is a chip of its items, not dropped as empty.
   it('keeps a list as its items, joined for the chip', () => {
     expect(extraPropertiesOf([row({ key: 'tags', value_list: ['a', 'b, c', 3] })])).toEqual([
       { key: 'tags', value: 'a, b, c, 3', kind: 'list', items: ['a', 'b, c', 3] },

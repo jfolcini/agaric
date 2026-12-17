@@ -696,7 +696,7 @@ describe('HistoryListItem', () => {
       ['rewrite_properties', Settings],
       ['add_attachment', Paperclip],
       ['delete_attachment', Paperclip],
-      // #4277 — rename_attachment reaches the History list for the first
+      // rename_attachment reaches the History list for the first
       // time now that `list_page_history` admits it; before, it fell
       // through to the generic Circle.
       ['rename_attachment', Paperclip],
@@ -903,7 +903,7 @@ describe('HistoryListItem', () => {
     })
   })
 
-  // -- Attachment op display (#4335 review) --------------------------------
+  // -- Attachment op display --------------------------------
 
   describe('attachment op display', () => {
     it('renders the filename for a delete_attachment row', () => {
@@ -979,7 +979,7 @@ describe('HistoryListItem', () => {
 //   - In-panel Restore is dialog-free; the parent's toast-with-Undo
 //     is the safety net.
 describe('BlockHistoryItem', () => {
-  // #3225 — an expanded panel defaults to the "Compared to current" diff
+  // An expanded panel defaults to the "Compared to current" diff
   // mode, which fires `compute_block_vs_current_diff` on mount. Every
   // `isExpanded: true` case below therefore issues that IPC; it used to
   // fall through to a mock resolving `undefined`, which `unwrap` reports as

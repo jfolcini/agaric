@@ -1,5 +1,5 @@
 /**
- * CanvasView's card editor (#7214): a key or a double-click opens the one roving editor in a card;
+ * CanvasView's card editor: a key or a double-click opens the one roving editor in a card;
  * Escape or a click outside saves its text and leaves the card selected; in it Enter breaks the
  * line and no key or drag reaches the canvas. Over the mock backend with the real editor, whose
  * state is driven through its commands where the test DOM has no layout to type or click into.

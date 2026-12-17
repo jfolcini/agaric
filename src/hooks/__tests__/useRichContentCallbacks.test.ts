@@ -13,11 +13,11 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { Mock } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #2996 — `useTagClickHandler` now verifies an unresolved tag target via
+// `useTagClickHandler` now verifies an unresolved tag target via
 // `getBlock` before navigating (mirroring the `[[` block-link guard). Mock the
 // IPC surface and the notifier so the guard path is observable.
 //
-// #2927 phase 5 — the hook calls the generated `commands.getBlock`, so mocking
+// The hook calls the generated `commands.getBlock`, so mocking
 // only the hand-written wrapper no longer intercepts. Back the generated
 // surface instead, resolving the same typed-result envelope `unwrap` expects.
 const mockedGetBlock = vi.hoisted(() => vi.fn())
@@ -187,7 +187,7 @@ describe('useTagClickHandler', () => {
   let navigateToPage: Mock & ((pageId: string, title: string, blockId?: string) => void)
 
   beforeEach(() => {
-    // #2996 — reset the guard-path IPC/notifier mocks so per-test call-count
+    // Reset the guard-path IPC/notifier mocks so per-test call-count
     // assertions don't observe calls from a prior test.
     mockedGetBlock.mockReset()
     mockedNotifyError.mockReset()
@@ -215,7 +215,7 @@ describe('useTagClickHandler', () => {
     expect(navigateToPage).toHaveBeenCalledWith('TAG_X', 'project')
   })
 
-  // #2996 — an unresolved tag is no longer navigated to blindly. The handler
+  // An unresolved tag is no longer navigated to blindly. The handler
   // verifies existence via `getBlock` first; a live tag navigates with its
   // fetched content (mirroring the `[[` block-link guard).
   it('verifies an uncached tag via getBlock and navigates when it exists', async () => {
@@ -229,7 +229,7 @@ describe('useTagClickHandler', () => {
     expect(mockedNotifyError).not.toHaveBeenCalled()
   })
 
-  // #2996 — guard: a pill pointing at a tag that does not exist must NOT
+  // Guard: a pill pointing at a tag that does not exist must NOT
   // navigate anywhere; it surfaces the not-found notice instead.
   it('does NOT navigate and notifies when the tag target does not exist', async () => {
     mockedGetBlock.mockRejectedValueOnce(new Error('not found'))
@@ -241,7 +241,7 @@ describe('useTagClickHandler', () => {
     expect(navigateToPage).not.toHaveBeenCalled()
   })
 
-  // #2996 — guard: a tag that exists but was deleted must not navigate either.
+  // Guard: a tag that exists but was deleted must not navigate either.
   it('does NOT navigate and notifies when the tag target is deleted', async () => {
     mockedGetBlock.mockResolvedValueOnce(
       makeBlockRow({ id: 'DELETED', content: 'gone', deleted_at: 1753142400000 }),

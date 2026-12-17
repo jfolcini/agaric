@@ -263,7 +263,7 @@ describe('buildPageTree', () => {
 
     function visit(node: unknown): void {
       const keys = Object.keys(node as object).toSorted()
-      // `nodeKey` / `duplicateTitle` (#4709) are part of the public node
+      // `nodeKey` / `duplicateTitle` are part of the public node
       // shape but are set ONLY on duplicate-title nodes — this fixture
       // has none, so they must not appear here either.
       const allowed = ['children', 'fullPath', 'name', 'pageId']

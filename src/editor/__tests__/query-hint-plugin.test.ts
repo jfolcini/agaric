@@ -1,5 +1,5 @@
 /**
- * Integration tests for the QueryHint TipTap extension (#907).
+ * Integration tests for the QueryHint TipTap extension.
  *
  * Builds a real TipTap Editor in jsdom and drives keystrokes through the
  * ProseMirror view to assert the load-bearing invariants:

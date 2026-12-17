@@ -1,5 +1,5 @@
 /**
- * Shared fixtures for page mode's tests (#5691): a real TipTap editor over page
+ * Shared fixtures for page mode's tests: a real TipTap editor over page
  * mode's extensions, readers for its blocks, and `FakeBackend`, an in-memory
  * stand-in for the block commands with the backend's semantics: a sibling slot
  * counts live children only, a delete soft-deletes the live subtree under one

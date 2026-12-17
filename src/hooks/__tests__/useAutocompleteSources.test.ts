@@ -1,5 +1,5 @@
 /**
- * Tests for useAutocompleteSources (Phase 2).
+ * Tests for useAutocompleteSources.
  *
  * Validates:
  *  - Null anchor returns empty.
@@ -29,7 +29,7 @@ import type { AutocompleteAnchor } from '@/lib/search-query/autocomplete'
 // #4410) — the hoisted mocks below back the `commands.*` surface only, and
 // are used directly (not via `vi.mocked(...)` on a wrapper import) for
 // the assertions further down. `listTagsByPrefix` and `getPropertyDef` retired
-// their hand-written wrappers too (#4411) — their mocks resolve the
+// their hand-written wrappers too — their mocks resolve the
 // `{ status: 'ok', data }` envelope the real `unwrap` at the call site expects.
 const { mockListPropertyKeys, mockListPropertyValues, mockListTagsByPrefix, mockGetPropertyDef } =
   vi.hoisted(() => ({
@@ -134,7 +134,7 @@ describe('useAutocompleteSources', () => {
     expect(result.current.loading).toBe(false)
   })
 
-  // #1682 — negated kinds carry the negation signal but share the positive
+  // Negated kinds carry the negation signal but share the positive
   // value vocabulary, so the popover options must be identical.
   it('notState anchor filters STATE_VALUES like the positive state kind', () => {
     const anchor: AutocompleteAnchor = { active: 'notState', query: 'T', anchor: 0 }

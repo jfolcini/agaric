@@ -90,7 +90,7 @@ describe('simulateProjection mutant kills (#3142)', () => {
 })
 
 /*
- * Issue #3793 (finding 1) removed the mutually-redundant `if (!activeItem)`
+ * Issue #3793 removed the mutually-redundant `if (!activeItem)`
  * guard that used to follow the `activeIndex < 0` check: it was provably
  * unreachable (the earlier guard already excludes a nullish
  * `items[activeIndex]`), and its four inner mutants reported NoCoverage as a

@@ -1,5 +1,5 @@
 /**
- * Guard for the cross-test `*Once` leak infrastructure itself (#4211).
+ * Guard for the cross-test `*Once` leak infrastructure itself.
  *
  * The property under test: a once-value queued by one test and consumed by a
  * DIFFERENT test must fail loudly, naming the line that queued it — while a

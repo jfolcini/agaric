@@ -26,7 +26,7 @@ vi.mock('@/lib/bindings', () => ({
   },
 }))
 
-// #1935 — the failure is logged at ERROR with a filename-distinct message so
+// The failure is logged at ERROR with a filename-distinct message so
 // the logger's rate-limiter (keyed on module:message) doesn't suppress repeats.
 const mockLoggerError = vi.fn()
 vi.mock('@/lib/logger', () => ({
@@ -66,9 +66,9 @@ beforeEach(() => {
 describe('useBibliographyImport (IPC error path)', () => {
   it('surfaces the rejection as an error toast, resets the input, and releases importing', async () => {
     // The IPC AppError wire shape: { kind, message } — Validation failures
-    // carry real text the user should see (#1935).
+    // carry real text the user should see.
     // The bridge's wire shape: an uncoded validation message keeps its
-    // `Validation error: ` prefix, which the toast must not show (#7341).
+    // `Validation error: ` prefix, which the toast must not show.
     mockImportBibliography.mockRejectedValueOnce({
       kind: 'validation',
       message: 'Validation error: unbalanced braces at line 3',

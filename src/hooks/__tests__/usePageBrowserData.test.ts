@@ -1,6 +1,6 @@
 /**
  * Tests for usePageBrowserData — the data-fetch orchestration extracted
- * from `PageBrowser` (#1263). Covers the v2-cursor recovery retry, the
+ * from `PageBrowser`. Covers the v2-cursor recovery retry, the
  * `InvalidFilter`-coded suppressed toast, the retained `displayTotalCount`
  * (adopt-first-page / ignore-cursor-null / reset-on-basis-change), and
  * the delete-decrement interceptor.
@@ -34,7 +34,7 @@ vi.mock('@/hooks/usePageDelete', () => ({
   },
 }))
 
-// #2927 phase 7 — `usePageBrowserData` calls `commands.listPagesWithMetadata`
+// `usePageBrowserData` calls `commands.listPagesWithMetadata`
 // from `@/lib/bindings` directly. The spy now sees the real wire arguments
 // `(filter, cursor, limit)` rather than the wrapper's params object, and the
 // shim wraps a fulfilment in the `{ status: 'ok', data }` envelope `unwrap`
@@ -296,7 +296,7 @@ describe('usePageBrowserData', () => {
     expect(result.current.displayTotalCount).toBe(1)
   })
 
-  // #5258 — a synced peer or an MCP agent creates a page while the Pages view is open.
+  // A synced peer or an MCP agent creates a page while the Pages view is open.
   it('invalidatePageBrowserData refetches every loaded page from page 1', async () => {
     mockedList
       .mockResolvedValueOnce(resp([page('A')], { cursor: 'C1', hasMore: true, total: 2 }))
@@ -341,7 +341,7 @@ describe('usePageBrowserData', () => {
     mockedList.mockClear()
   }
 
-  // #5446 — returning to the Pages view when nothing changed.
+  // Returning to the Pages view when nothing changed.
   it('a remount with no write since the last fetch sends no list call', async () => {
     await loadTwoPagesAndLeave()
 
@@ -371,7 +371,7 @@ describe('usePageBrowserData', () => {
     expect(mockedList.mock.calls[1]?.[1]).toBe('C2')
   })
 
-  // #5371 — every page open moves "Last opened" without marking the list
+  // Every page open moves "Last opened" without marking the list
   // stale, so that sort refetches on every return.
   it('a remount under Last opened refetches with no write since the last fetch', async () => {
     const lastOpened = { ...BASE, sortOption: 'recent' as const }

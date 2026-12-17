@@ -50,7 +50,7 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// #6049 — a spy that still drops the caches; which caches is `derived-caches.test.ts`.
+// A spy that still drops the caches; which caches is `derived-caches.test.ts`.
 vi.mock('@/hooks/derived-caches', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/derived-caches')>()
   return { invalidateDerivedCaches: vi.fn(actual.invalidateDerivedCaches) }
@@ -224,7 +224,7 @@ describe('useImportRunner', () => {
     })
   })
 
-  // #5258, #5292, #5296, #6049 — an imported page, journal day, `[[link]]` or
+  // An imported page, journal day, `[[link]]` or
   // `key:: value` must show in a view already open.
   it.each([
     ['drops every derived cache after a run that imported a page', true, 1],
@@ -260,7 +260,7 @@ describe('useImportRunner', () => {
     expect(vi.mocked(invalidateDerivedCaches)).toHaveBeenCalledTimes(expectedCalls)
   })
 
-  // #5740 — a `#tag` chip names its tag only through the resolve store
+  // A `#tag` chip names its tag only through the resolve store
   // (`use-block-resolve.ts`), so an imported tag read as a raw ULID until the
   // store was refilled.
   it('refills the resolve store after a run that imported a page, naming its tags', async () => {
@@ -382,7 +382,7 @@ describe('useImportRunner', () => {
     })
   })
 
-  // #6554 — a whole-vault restore runs each space's units in one run.
+  // A whole-vault restore runs each space's units in one run.
   describe('several spaces in one run', () => {
     const imported = (spaceId: string, deferred: string[]) => ({
       page_title: spaceId,

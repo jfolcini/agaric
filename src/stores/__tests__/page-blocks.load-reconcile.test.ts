@@ -1,5 +1,5 @@
 /**
- * #3321 — `load()` row-identity reconciliation.
+ * `load()` row-identity reconciliation.
  *
  * `buildFlatTree` allocates a fresh object per block (`{ ...child, depth }`),
  * so before this reconcile a `load()` replaced EVERY `FlatBlock` reference

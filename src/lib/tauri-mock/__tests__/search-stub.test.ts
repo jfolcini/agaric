@@ -1,5 +1,5 @@
 /**
- * The search stub (#6529): a case-insensitive substring match on a block's
+ * The search stub: a case-insensitive substring match on a block's
  * text, in id order, scoped to the spaces the filter names, with the limits
  * validated as the backend validates them.
  */

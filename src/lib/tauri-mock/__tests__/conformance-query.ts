@@ -1,5 +1,5 @@
 /**
- * #3347 — post-op READ-command query steps for the #763 conformance harness
+ * Post-op READ-command query steps for the #763 conformance harness
  * (TS / tauri-mock side).
  *
  * This is the twin of `src-tauri/tests/command_integration/conformance_query.rs`.
@@ -13,15 +13,15 @@
  * duplicated deliberately, exactly as `conformance-snapshot.ts` duplicates the
  * snapshot builder.
  *
- * Two capabilities beyond "read the ids out of the envelope" (#3826): a row
+ * Two capabilities beyond "read the ids out of the envelope": a row
  * token may carry ATTRIBUTES so a projection bug that keeps the right ids is
  * still visible ({@link TokenSpec}), and a step may take its page cursor from
  * an earlier step's `next_cursor` ({@link QueryStep.cursor_from}) so a fixture
  * can pin a SECOND page.
  *
  * Two more since: a step records the `AppErrorKind` of a command that REFUSED
- * ({@link QueryResult.error}, #3928), and the keyset SHAPE of the cursor it
- * minted ({@link cursorShape}, #3893). The cursor BYTES are still never
+ * ({@link QueryResult.error}), and the keyset SHAPE of the cursor it
+ * minted ({@link cursorShape}). The cursor BYTES are still never
  * recorded.
  *
  * ## The space model is fabricated on both sides
@@ -44,7 +44,7 @@ const ENGINE_SEMANTICS =
   'REAL_BACKEND_SPECS specs'
 
 /**
- * Read commands whose query steps the mock leg does not run (#6529): the mock
+ * Read commands whose query steps the mock leg does not run: the mock
  * answers them with a thin stub (`handlers/search.ts`), so their steps pin the
  * engine on the backend alone. `conformance.test.ts` drops these steps and
  * `conformance-coverage.test.ts` counts them as backend-only.
@@ -71,7 +71,7 @@ export interface QueryStep {
   command: string
   args?: Record<string, unknown>
   /**
-   * #4670 — opt OUT of comparing `rows` in the order the command returned
+   * Opt OUT of comparing `rows` in the order the command returned
    * them, NAMING why the two stacks' orders are not comparable. Ordered is the
    * default; a bare `true` is rejected here and by the Rust twin, because an
    * escape hatch nobody has to justify is one every step takes.
@@ -92,7 +92,7 @@ export interface QueryStep {
    * same fixture returned — the only honest way to spell "the second page",
    * since the cursor is an opaque per-stack keyset blob. Both runners feed each
    * stack its OWN cursor, so the recorded comparison is over the rows the page
-   * contains (#3821: an ordering divergence changes WHICH rows a page holds).
+   * contains (an ordering divergence changes WHICH rows a page holds).
    */
   cursor_from?: string
   /**
@@ -115,9 +115,9 @@ export interface QueryStep {
    * `AppErrorKind` wire string ({@link QueryResult.error}) this step's command
    * is expected to REFUSE with.
    *
-   * "The refusal is the point." Required on any step that records an `error`
-   * (#3946). `run_step` propagates production errors rather than `expect`ing
-   * them (#3928), which is what made an intended refusal expressible — and
+   * "The refusal is the point." Required on any step that records an `error`.
+   * `run_step` propagates production errors rather than `expect`ing
+   * them, which is what made an intended refusal expressible — and
    * also what made a fixture-authoring mistake (an out-of-range `limit`, a bad
    * argument combination, a malformed id) record as `"error": "validation"`
    * instead of panicking. Both look identical downstream, so the author says
@@ -158,13 +158,13 @@ export interface QueryResult {
   total_count: number | null
   /**
    * The keyset SHAPE of this step's `next_cursor`, or `null` when it minted
-   * none (#3893). See {@link cursorShape} for what the shape holds and why the
+   * none. See {@link cursorShape} for what the shape holds and why the
    * raw bytes are deliberately not it.
    */
   cursor: string | null
   /**
-   * The `AppErrorKind` wire string when the command REFUSED, else `null`
-   * (#3928). A refusal is an answer — `get_block` 404s a tombstone — and
+   * The `AppErrorKind` wire string when the command REFUSED, else `null`.
+   * A refusal is an answer — `get_block` 404s a tombstone — and
    * recording it is what lets a fixture step pin one.
    */
   error: string | null
@@ -179,7 +179,7 @@ const SEED_LABEL = /^S\d+$/
 const CREATED_LABEL = /^C(\d{1,6})$/
 
 /**
- * #4669 — the ids of blocks CREATED by the ops replayed so far, in op order,
+ * The ids of blocks CREATED by the ops replayed so far, in op order,
  * read from the mock op_log's `create_block` entries. This is the mock twin of
  * the Rust runner's `read_created_block_ids_in_op_order`, and it is what makes
  * a `Cn` label resolvable, in an op arg (`expandOpArgs`) and in a query arg.
@@ -250,14 +250,14 @@ type RowsLocation =
   /** The response IS one row, or null/undefined for a miss (`Option<T>`). */
   | { readonly kind: 'bare-row' }
   /**
-   * #3830 — the response IS one bare scalar (`count_trash`'s `i64`), with no
+   * The response IS one bare scalar (`count_trash`'s `i64`), with no
    * row identity to hang a token on, so the whole answer becomes the single
    * token `<head>#value=<n>`. `token` is inert for this shape: there is no row
    * to build one from.
    */
   | { readonly kind: 'value'; readonly head: string }
   /**
-   * #3830 — the response IS a keyed COUNT map: `HashMap<K, number>`
+   * The response IS a keyed COUNT map: `HashMap<K, number>`
    * (`count_backlinks_batch`, `trash_descendant_counts`) or the nested
    * `HashMap<K, HashMap<K2, number>>` (`count_agenda_batch_by_source`). Each
    * entry projects `<key>#count=<n>`, `<key>-><subkey>#count=<n>` for the
@@ -277,7 +277,7 @@ type RowsLocation =
   /** The response is a `HashMap<K, Row>`; each entry projects `K-><row>`. */
   | { readonly kind: 'map-of-row' }
   /**
-   * #5160 A — the response is a `PageBuffer`: each line of its `text` is one
+   * The response is a `PageBuffer`: each line of its `text` is one
    * row, the tuple of the id its `line_ids` entry gives it (or `line` for
    * none) and the line. MUST match the `get_page_buffer` arm in the Rust twin.
    */
@@ -291,7 +291,7 @@ type RowsLocation =
    */
   | { readonly kind: 'map-of-rows' }
   /**
-   * #4667 — the response is a `GroupedBacklinkResponse`: `groups[]` of
+   * The response is a `GroupedBacklinkResponse`: `groups[]` of
    * `{ page_id, page_title, blocks, truncated }` and no flat row list. Each
    * group projects a head, one `page_id-><row>` per member (or `->(none)`), and
    * the envelope closes with a `filtered#…` trailer — see
@@ -333,13 +333,13 @@ type TokenSpec =
   /** The row IS a bare string (the tag-id readers) — relabeled like any id. */
   | { readonly kind: 'scalar' }
   /**
-   * #3830 — a bare struct with no id (`ReminderSettings`): a FIXED head plus
+   * A bare struct with no id (`ReminderSettings`): a FIXED head plus
    * one `#key=value` segment per `attrKeys` entry — the row-shaped cousin of
    * the `value` location's `<head>#value=<n>`.
    */
   | { readonly kind: 'headed'; readonly head: string; readonly attrKeys: readonly string[] }
   /**
-   * #3830 — the row is a JSON ARRAY (a Rust tuple), so no key exists for `id`'s
+   * The row is a JSON ARRAY (a Rust tuple), so no key exists for `id`'s
    * `idKey` to name: element 0 is the head and every later element an attribute
    * under the name at the same index of `names`. MUST match `tuple_token` in
    * the Rust twin, which zips the same array against the same names.
@@ -364,7 +364,7 @@ interface WireShape {
    *  recorded". */
   cursorKey?: string
   /**
-   * #3833 item 2 — also project `groups`, the GROUPED-mode payload, and append
+   * Also project `groups`, the GROUPED-mode payload, and append
    * it to the row tokens. Mirror of `group_tokens` in the Rust twin, which
    * carries the full rationale; the two modes are mutually exclusive
    * (`groupBy` absent fills `rows`, present fills `groups`), so exactly one
@@ -397,16 +397,16 @@ const ID_TOKEN = { kind: 'id', idKey: 'id' } as const
 const BLOCK_TOKEN = { kind: 'id', idKey: 'id', attrKeys: BLOCK_ATTRS } as const
 /** A `TagCacheRow`: `updated_at` is a clock and stays off the token. */
 const TAG_TOKEN = { kind: 'id', idKey: 'tag_id', attrKeys: ['name', 'usage_count'] } as const
-/** A `HistoryEntry` (#3824). Its head is the `op_type`, not an id — see the
+/** A `HistoryEntry`. Its head is the `op_type`, not an id — see the
  *  `list_page_history` entry below for why that is the whole vocabulary. */
 const HISTORY_TOKEN = {
   kind: 'id',
   idKey: 'op_type',
   attrKeys: ['is_replicated', 'agent'],
 } as const
-/** A `PropertyDefinition` (#3830): the registry `key` plus what the
+/** A `PropertyDefinition`: the registry `key` plus what the
  *  declaration says. `created_at` is a wall clock and stays off the token.
- *  `multiple?` (#6741) and `description?` are on it only when the row carries
+ *  `multiple?` and `description?` are on it only when the row carries
  *  them. MUST match `PROPERTY_DEF_ATTRS` in the Rust twin. */
 export const PROPERTY_DEF_ATTRS = [
   'value_type',
@@ -420,7 +420,7 @@ const PROPERTY_DEF_TOKEN = {
   idKey: 'key',
   attrKeys: PROPERTY_DEF_ATTRS,
 } as const
-/** An `AttachmentRow` (#3830): the attachment id plus every other column.
+/** An `AttachmentRow`: the attachment id plus every other column.
  *  `created_at` is fixture-authored epoch-ms on a seeded row, not a clock, and
  *  it is the sort key the ordered steps pin. MUST match `ATTACHMENT_ATTRS` in
  *  the Rust twin. */
@@ -461,7 +461,7 @@ function attachmentToken(row: Record<string, unknown>): string {
     : idToken({ ...row, id: `A${n}` }, 'id', ADDED_ATTACHMENT_ATTRS)
 }
 const ATTACHMENT_TOKEN = { kind: 'attachment' } as const
-/** A `LinkMetadata` (#3830): the url plus every other column. `fetched_at` is
+/** A `LinkMetadata`: the url plus every other column. `fetched_at` is
  *  fixture-authored epoch-ms on a seeded row, not a clock. MUST match
  *  `LINK_METADATA_ATTRS` in the Rust twin. */
 const LINK_METADATA_TOKEN = {
@@ -469,7 +469,7 @@ const LINK_METADATA_TOKEN = {
   idKey: 'url',
   attrKeys: ['title', 'favicon_url', 'description', 'fetched_at', 'auth_required', 'not_found'],
 } as const
-/** A `PeerRef` (#3830): the `peer_id` plus the other twelve columns
+/** A `PeerRef`: the `peer_id` plus the other twelve columns
  *  `list_peer_refs` selects, in SELECT order. The three timestamps are
  *  fixture-authored epoch-ms on a seeded row, not a clock. MUST match
  *  `PEER_REF_ATTRS` in the Rust twin. */
@@ -491,7 +491,7 @@ const PEER_REF_TOKEN = {
     'unpaired_by_peer_at_ms',
   ],
 } as const
-/** An `McpAgent` (#5667): keyed by name, since a created agent's id, token
+/** An `McpAgent`: keyed by name, since a created agent's id, token
  *  and `created_at_ms` are minted per stack. MUST match `MCP_AGENT_ATTRS` and
  *  the `list_mcp_agents` arm in the Rust twin. */
 const MCP_AGENT_TOKEN = {
@@ -500,7 +500,7 @@ const MCP_AGENT_TOKEN = {
   attrKeys: ['mode', 'last_used_ms'],
   listKeys: ['space_ids'],
 } as const
-/** The `ReminderSettings` struct (#3830): no id, so a fixed head. MUST match
+/** The `ReminderSettings` struct: no id, so a fixed head. MUST match
  *  the `get_reminder_settings` arm in the Rust twin. */
 const REMINDER_SETTINGS_TOKEN = {
   kind: 'headed',
@@ -508,7 +508,7 @@ const REMINDER_SETTINGS_TOKEN = {
   attrKeys: ['enabled', 'time'],
 } as const
 
-/** The `SyncRelaySettings` struct (#4549): no id, so a fixed head. MUST match
+/** The `SyncRelaySettings` struct: no id, so a fixed head. MUST match
  *  the `get_sync_relay_settings` arm in the Rust twin. */
 const SYNC_RELAY_SETTINGS_TOKEN = {
   kind: 'headed',
@@ -516,7 +516,7 @@ const SYNC_RELAY_SETTINGS_TOKEN = {
   attrKeys: ['enabled'],
 } as const
 
-/** The `CompactionStatus` struct (#5057): no id, so a fixed head.
+/** The `CompactionStatus` struct: no id, so a fixed head.
  *  `oldest_op_date` is deliberately absent — it is `MIN(op_log.created_at)`,
  *  a clock read during the replay. MUST match the `get_compaction_status` arm
  *  in the Rust twin. */
@@ -540,23 +540,23 @@ const PROPERTY_TYPE_CHANGE_COUNTS_TOKEN = {
   attrKeys: ['converted', 'unfit'],
 } as const
 
-/** `preview_unfit_property_move`'s `UnfitMoveCounts` (#6206): no id, so a fixed head. */
+/** `preview_unfit_property_move`'s `UnfitMoveCounts`: no id, so a fixed head. */
 const UNFIT_MOVE_COUNTS_TOKEN = {
   kind: 'headed',
   head: 'unfit_move_counts',
   attrKeys: ['moved', 'occupied', 'unfit_there'],
 } as const
 
-/** `resolve_page_title`'s `ResolvedPageTitle` (#6527): no id when no page holds the title. */
+/** `resolve_page_title`'s `ResolvedPageTitle`: no id when no page holds the title. */
 const RESOLVED_PAGE_TITLE_TOKEN = {
   kind: 'headed',
   head: 'resolved_page_title',
   attrKeys: ['page_id', 'title'],
 } as const
 
-/** `resolve_page_by_alias`'s `(page_id, title)` hit (#3830). */
+/** `resolve_page_by_alias`'s `(page_id, title)` hit. */
 const PAGE_ALIAS_HIT_TOKEN = { kind: 'tuple', names: ['page_id', 'title'] } as const
-/** `list_page_aliases_by_prefix`'s `(page_id, alias, title)` rows (#3830). */
+/** `list_page_aliases_by_prefix`'s `(page_id, alias, title)` rows. */
 const PAGE_ALIAS_PREFIX_TOKEN = { kind: 'tuple', names: ['page_id', 'alias', 'title'] } as const
 
 const WIRE: Readonly<Record<string, WireShape>> = {
@@ -580,7 +580,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },
-  // ── Boundary steps over the property and tag filters (#3827) ──
+  // ── Boundary steps over the property and tag filters ──
   query_by_property: {
     rows: PAGED,
     token: BLOCK_TOKEN,
@@ -622,14 +622,14 @@ const WIRE: Readonly<Record<string, WireShape>> = {
   },
   // A backlink row is the SOURCE block, so it carries the block attributes:
   // the right ids under the wrong `page_id` (the grouping key the backlink UI
-  // renders by) must not compare equal (#4667).
+  // renders by) must not compare equal.
   get_backlinks: {
     rows: PAGED,
     token: BLOCK_TOKEN,
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },
-  // #4667 — the two GROUPED siblings answer with a `GroupedBacklinkResponse`;
+  // The two GROUPED siblings answer with a `GroupedBacklinkResponse`;
   // `backlinkGroupTokens` mirrors `backlink_groups_result` in the Rust twin.
   list_backlinks_grouped: {
     rows: { kind: 'backlink-groups' },
@@ -643,7 +643,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },
-  // #5422 — the collapsed panel's count-only read answers the same envelope
+  // The collapsed panel's count-only read answers the same envelope
   // with no groups, so only the trailer and `total_count` are recorded.
   count_unlinked_references: {
     rows: { kind: 'backlink-groups' },
@@ -651,7 +651,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },
-  // ── Op-log history (#3824) ──
+  // ── Op-log history ──
   //
   // A `HistoryEntry` has no id the two stacks share: `device_id`, `seq` and
   // `created_at` are op identities each stack generates independently, and
@@ -692,7 +692,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: null,
   },
 
-  // ── Trash roots and the unpaginated page listings (#3829) ──
+  // ── Trash roots and the unpaginated page listings ──
   //
   // `list_trash` serves tombstones, so its tokens carry the block attributes:
   // a root listed without its `deleted_at`, or a cascade child served as a
@@ -704,7 +704,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: 'total_count',
   },
   // The trash BADGE's count, beside the listing it counts: a bare `i64`, so
-  // the token is the value itself and both scalars stay `null` (#3830).
+  // the token is the value itself and both scalars stay `null`.
   count_trash: {
     rows: { kind: 'value', head: 'count_trash' },
     token: ID_TOKEN,
@@ -712,7 +712,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: null,
   },
   // The trash listing's per-root cascade badge, beside the listing it
-  // annotates (#3830): a keyed count map, so the token is `<root>#count=<n>`
+  // annotates: a keyed count map, so the token is `<root>#count=<n>`
   // and both scalars stay `null`. Unscoped — the command takes only ids.
   trash_descendant_counts: {
     rows: { kind: 'count-map' },
@@ -720,7 +720,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // The backlink badge's counts (#3830), the same keyed-count shape over
+  // The backlink badge's counts, the same keyed-count shape over
   // `block_links`.
   count_backlinks_batch: {
     rows: { kind: 'count-map' },
@@ -728,14 +728,14 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // #6746 — a page's per-block reference counts, the same keyed-count shape.
+  // A page's per-block reference counts, the same keyed-count shape.
   count_backlinks_in_page: {
     rows: { kind: 'count-map' },
     token: ID_TOKEN,
     hasMoreKey: null,
     totalKey: null,
   },
-  // #6749 — a page's outgoing links; mirrors `OUTGOING_LINK_ATTRS` in the Rust twin.
+  // A page's outgoing links; mirrors `OUTGOING_LINK_ATTRS` in the Rust twin.
   list_outgoing_links: {
     rows: PAGED,
     token: {
@@ -746,7 +746,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },
-  // The calendar's per-day agenda counts (#3830) — the NESTED keyed map
+  // The calendar's per-day agenda counts — the NESTED keyed map
   // (`date -> source -> count`), projected `<date>-><source>#count=<n>`.
   count_agenda_batch_by_source: {
     rows: { kind: 'count-map' },
@@ -754,7 +754,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // #5057 — bare `Vec<Draft>`. Only `block_id` and `content` are comparable:
+  // Bare `Vec<Draft>`. Only `block_id` and `content` are comparable:
   // `updated_at` is a wall clock and the two anchor columns carry an op-log
   // `(device_id, seq)` coordinate each stack mints for itself. Their SEMANTICS
   // are pinned by outcome instead — a superseded draft leaves no row and
@@ -765,7 +765,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // #5057 — bare `Vec<SpaceRow>`, no envelope. `name` and `accent_color` ride
+  // Bare `Vec<SpaceRow>`, no envelope. `name` and `accent_color` ride
   // as attributes because the id alone cannot see either property write, and
   // both are what `create_space` puts on the block.
   list_spaces: {
@@ -816,7 +816,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: null,
   },
 
-  // ── The property-definition registry (#3830) ──
+  // ── The property-definition registry ──
   //
   // Seeded on both stacks by a fixture's `seed.property_defs` section, which
   // is what lifted the "registry, not projected block state" waiver on these
@@ -835,10 +835,10 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: null,
   },
 
-  // ── Per-space usage count (#5841 S0) ──
+  // ── Per-space usage count ──
   //
   // A bare `Vec<PropertyUsage>` ordered by key, with each key's values that
-  // don't fit it (#6206). MUST match the arm in the Rust twin.
+  // don't fit it. MUST match the arm in the Rust twin.
   count_property_usage: {
     rows: { kind: 'bare-array' },
     token: { kind: 'id', idKey: 'key', attrKeys: ['count', 'unfit', 'unfit_in_trash'] },
@@ -856,7 +856,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // ── What a property merge moves and drops (#5841 S2) ──
+  // ── What a property merge moves and drops ──
   //
   // One `PropertyMergeCounts` struct, no id. MUST match the
   // `preview_property_merge` arm in the Rust twin.
@@ -866,7 +866,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // ── What changing a property's type converts and removes (#5841 S3) ──
+  // ── What changing a property's type converts and removes ──
   //
   // MUST match the `preview_property_type_change` and
   // `list_property_type_change_values` arms in the Rust twin.
@@ -886,7 +886,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },
-  // ── A key's values that don't fit it (#6206) ──
+  // ── A key's values that don't fit it ──
   //
   // Paged by block id. MUST match the `list_unfit_property_values` arm in the
   // Rust twin.
@@ -896,7 +896,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: 'has_more',
     totalKey: 'total_count',
   },
-  // ── A tag's suggested properties (#6755) ──
+  // ── A tag's suggested properties ──
   //
   // A bare `Vec<SuggestedProperty>` in the order offered, then the counts a
   // set on the tag's blocks writes. MUST match the two arms in the Rust twin.
@@ -934,7 +934,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: 'total_count',
   },
 
-  // ── Attachment metadata (#3830) ──
+  // ── Attachment metadata ──
   //
   // Seeded on both stacks by a fixture's `seed.attachments` section, which is
   // what lifted the "blob store outside the snapshot scope" waiver on these
@@ -962,7 +962,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: null,
   },
 
-  // ── Link metadata cache (#3830) ──
+  // ── Link metadata cache ──
   //
   // Seeded on both stacks by a fixture's `seed.link_metadata` section, which
   // is what lifted the "cache outside the snapshot scope" waiver. An
@@ -973,7 +973,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // ── Device-local state (#3830) ──
+  // ── Device-local state ──
   //
   // Seeded on both stacks by a fixture's `seed.app_settings` / `seed.peer_refs`
   // section, which is what lifted the "outside the snapshot scope" waiver on
@@ -987,7 +987,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // #4549 — same shape as the reminder pair, one `app_settings` row.
+  // Same shape as the reminder pair, one `app_settings` row.
   get_sync_relay_settings: {
     rows: { kind: 'bare-row' },
     token: SYNC_RELAY_SETTINGS_TOKEN,
@@ -1000,7 +1000,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // #5667 — `ORDER BY name, id` over a NOCASE name, seeded on both stacks by
+  // `ORDER BY name, id` over a NOCASE name, seeded on both stacks by
   // `seed.mcp_agents`.
   list_mcp_agents: {
     rows: { kind: 'bare-array' },
@@ -1009,7 +1009,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: null,
   },
 
-  // ── Op-log maintenance counters (#5057) ──
+  // ── Op-log maintenance counters ──
   //
   // The op-log digest already compares the log itself across the stacks, so
   // the counters over it are comparable too — which is what lifted the "not
@@ -1022,7 +1022,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: null,
   },
 
-  // ── Page aliases (#3830) ──
+  // ── Page aliases ──
   //
   // Seeded on both stacks by a fixture's `seed.page_aliases` section, which is
   // what lifted the "outside the snapshot scope" waiver on these three.
@@ -1030,7 +1030,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
   // and `list_page_aliases_by_prefix` is `ORDER BY length(alias), alias`, so the
   // ordered comparison pins both sorts rather than the mock's insertion order;
   // the two joined readers answer tuples, projected by position.
-  // ── The page buffer by line ids (#5160 A) ──
+  // ── The page buffer by line ids ──
   //
   // One row per line of the text, the id its line carries beside it. `source`
   // stays off the token: the mock approximates the anchored render, writing no
@@ -1041,7 +1041,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     hasMoreKey: null,
     totalKey: null,
   },
-  // The import dialog's pages (#6277 G5), the title an attribute: a mock
+  // The import dialog's pages, the title an attribute: a mock
   // matching another spelling of it lists that page.
   list_import_merges: {
     rows: { kind: 'bare-array' },
@@ -1074,7 +1074,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
     totalKey: null,
   },
 
-  // ── Point reads over blocks / properties / tags (#3826) ──
+  // ── Point reads over blocks / properties / tags ──
   //
   // The #763 snapshot already diffs the ROWS these serve; what it does not
   // diff is each command's own projection, filtering and pagination of them.
@@ -1172,7 +1172,7 @@ function injectCursor(command: string, args: Record<string, unknown>, cursor: st
 }
 
 // ---------------------------------------------------------------------------
-// Cursor shape (#3893) — mirror of `cursor_shape` / `shape_of_cursor` in Rust
+// Cursor shape — mirror of `cursor_shape` / `shape_of_cursor` in Rust
 // ---------------------------------------------------------------------------
 
 /**
@@ -1212,7 +1212,7 @@ function injectCursor(command: string, args: Record<string, unknown>, cursor: st
  * value actually changes.
  *
  * MUST render byte-identically to `shape_of_cursor` in the Rust twin — with
- * two known, narrow exceptions (#3942 review note 6), neither reachable from
+ * two known, narrow exceptions, neither reachable from
  * a cursor either stack actually MINTS today; see `shape_of_cursor`'s own doc
  * comment for the full reachability argument on both:
  *
@@ -1343,7 +1343,7 @@ export function relabelToken(token: string, labels: ReadonlyMap<string, string>)
  *      itself. Mirrored READ-ONLY by {@link ownerPageOf} rather than by
  *      mutating `page_id`, which the mock's handlers read everywhere.
  *   2. `UPDATE blocks SET space_id = ?TEST WHERE id <> ?TEST AND id = page_id
- *      AND space_id IS NULL` — a DEFAULT, never an overwrite (#3833 item 1): a
+ *      AND space_id IS NULL` — a DEFAULT, never an overwrite: a
  *      page a fixture placed in another space keeps it, and the space block is
  *      not a member of itself.
  *   3. `UPDATE blocks SET space_id = (SELECT pg.space_id … WHERE pg.id =
@@ -1576,7 +1576,7 @@ function aggregateSegments(g: Record<string, unknown>): string {
 }
 
 /**
- * #3833 item 2 — project `AdvancedQueryResponse.groups`. Mirror of
+ * Project `AdvancedQueryResponse.groups`. Mirror of
  * `group_tokens` in the Rust twin, which carries the design rationale (why the
  * bucket COUNT is the load-bearing number, why an empty member preview still
  * emits a `->(none)` token, and why the per-group `aggregates` field IS bound
@@ -1607,7 +1607,7 @@ export function groupTokens(response: unknown): string[] {
 }
 
 /**
- * #4667 — project a `GroupedBacklinkResponse` (`list_backlinks_grouped`,
+ * Project a `GroupedBacklinkResponse` (`list_backlinks_grouped`,
  * `list_unlinked_references`). Mirror of `backlink_groups_result` in the Rust
  * twin, which carries the rationale: every `BacklinkGroup` field is bound
  * (`page_title` is the group SORT key, `truncated` the #380 cap flag), a group
@@ -1645,7 +1645,7 @@ export function backlinkGroupTokens(response: unknown, token: TokenSpec): string
 }
 
 /**
- * #3830 — project a keyed COUNT map into one `<key>#count=<n>` token per entry,
+ * Project a keyed COUNT map into one `<key>#count=<n>` token per entry,
  * `<key>-><subkey>#count=<n>` for the nested form. Mirror of `count_map_tokens`
  * in the Rust twin, which carries the rationale: why the key is the token HEAD
  * (only heads are relabeled), why the nested level reuses the `->` of the
@@ -1725,7 +1725,7 @@ function rawRows(response: unknown, shape: WireShape): string[] {
   const rows = locateRows(response, shape.rows)
   const flat = Array.isArray(rows) ? rows.map((r) => rowToken(r, shape.token)) : []
   // FLAT rows and GROUPED buckets are mutually exclusive, so exactly one side
-  // of this concatenation ever contributes (#3833 item 2).
+  // of this concatenation ever contributes.
   return shape.groups === true ? [...flat, ...groupTokens(response)] : flat
 }
 
@@ -1773,7 +1773,7 @@ export function assertUniqueStepNames(steps: ReadonlyArray<QueryStep>): void {
 
 /**
  * Whether a step compares its rows as a set, which needs a non-empty reason.
- * #4670 — re-read as `unknown`, not through the declared `string?`: this
+ * Re-read as `unknown`, not through the declared `string?`: this
  * runner's input is `JSON.parse` output, so a fixture spelling
  * `"unordered": true` reaches here typed as a string and would buy the
  * weaker comparison for free. Mirror of the Rust twin's `match`.
@@ -1825,7 +1825,7 @@ export async function runQuerySteps(
       injectCursor(step.command, args, cursors.get(step.cursor_from) ?? null)
     }
     // A handler that REJECTS has behaved, and the refusal is recorded like any
-    // other answer (#3928). Only an `AppError`-shaped rejection is treated as
+    // other answer. Only an `AppError`-shaped rejection is treated as
     // one: a bare `Error` (or a thrown non-object) is a MOCK BUG, not a
     // backend-comparable refusal, and it re-throws so it cannot be authored
     // into a fixture as if the backend had answered that way. The kind the

@@ -1,5 +1,5 @@
 /**
- * Regression tests for the mermaid error-artifact leak (finding 43).
+ * Regression tests for the mermaid error-artifact leak.
  *
  * Unlike `MermaidDiagram.test.tsx` (which mocks the `mermaid` module), these
  * tests run against the REAL mermaid package: the bug lives inside mermaid's

@@ -1,5 +1,5 @@
 /**
- * #7343 — the mock's History lists a purge in the space its op records and in
+ * The mock's History lists a purge in the space its op records and in
  * no other, and a purge that records none in every space. #7394 — a page's own
  * History lists the blocks a purge records with that page.
  *

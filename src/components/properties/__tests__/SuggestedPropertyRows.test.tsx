@@ -1,5 +1,5 @@
 /**
- * #6755 — the empty rows a block's tags offer it: labelled with the tag they
+ * The empty rows a block's tags offer it: labelled with the tag they
  * come from, edited in the key's definition type (text when undeclared),
  * saving only a filled value, and hidden by their remove button. A key the
  * block shows a row for already is not offered.

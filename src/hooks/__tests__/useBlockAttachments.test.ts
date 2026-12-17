@@ -127,7 +127,7 @@ describe('useBlockAttachments loading', () => {
     expect(listCalls).toHaveLength(0)
   })
 
-  // #4335 review — an out-of-band mutation (a History-view revert/restore)
+  // An out-of-band mutation (a History-view revert/restore)
   // bypasses `handleDeleteAttachment`/`handleRenameAttachment` entirely, so
   // the batch provider this hook reads from refetches off the cross-tree bus.
   it('shows the refetched rows when the cross-tree attachment-invalidation bus fires', async () => {

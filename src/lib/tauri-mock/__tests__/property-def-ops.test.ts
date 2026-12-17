@@ -1,5 +1,5 @@
 /**
- * #5841 S1 — the mock's `set_property_def` op: the three definition writers
+ * The mock's `set_property_def` op: the three definition writers
  * append one each and answer `WithOps`, undo restores the prior definition,
  * `create_space` records its defaults, and global history scoped to a space
  * lists the space's definition ops.
@@ -169,7 +169,7 @@ describe('where set_property_def ops show', () => {
   })
 })
 
-// #5841 S2 — rename and merge of a property key.
+// Rename and merge of a property key.
 
 const X = SEED_IDS.BLOCK_GS_1
 const Y = SEED_IDS.BLOCK_GS_2
@@ -569,7 +569,7 @@ describe('where rename and merge ops show', () => {
   })
 })
 
-// #5841 S3 — changing a property key's type.
+// Changing a property key's type.
 
 describe('change_property_type', () => {
   interface Counts {
@@ -889,7 +889,7 @@ describe('change_property_type', () => {
   })
 })
 
-// #5841 S4 — renaming a select option.
+// Renaming a select option.
 
 describe('rename_property_option', () => {
   function optionsOf(key: string): unknown {

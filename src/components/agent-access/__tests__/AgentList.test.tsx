@@ -1,5 +1,5 @@
 /**
- * AgentList + CreateAgentDialog (#5667), over a stateful `invoke` fake: every
+ * AgentList + CreateAgentDialog, over a stateful `invoke` fake: every
  * assertion reads the list the component re-fetched from the fake, not the
  * shape of the call that changed it.
  */

@@ -1,5 +1,5 @@
 /**
- * #6749 — a page's Outgoing links section: what the page's blocks link to,
+ * A page's Outgoing links section: what the page's blocks link to,
  * grouped by the target's page, unresolved targets on their own. Read as the
  * page opens, hidden while the page links nowhere, collapsed until opened, its
  * header counting the links; a link added or dropped refetches it in place.

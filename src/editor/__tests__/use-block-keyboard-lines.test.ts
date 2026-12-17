@@ -1,5 +1,5 @@
 /**
- * #6537 — Arrow Up / Down leave a block from its first / last visual line with
+ * Arrow Up / Down leave a block from its first / last visual line with
  * the caret's x, and Shift+Arrow at the block's edge hands over to block
  * selection. The documents are real ProseMirror docs; the view's line geometry,
  * which jsdom does not lay out, is a stub (`e2e/editor-keyboard-6537.spec.ts`

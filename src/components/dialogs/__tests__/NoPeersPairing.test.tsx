@@ -1,5 +1,5 @@
 /**
- * Tests for NoPeersPairing (#6520): the "No devices paired" CTA opens the
+ * Tests for NoPeersPairing: the "No devices paired" CTA opens the
  * pairing dialog itself, and on a phone first closes the navigation drawer the
  * Sync button lives in.
  */

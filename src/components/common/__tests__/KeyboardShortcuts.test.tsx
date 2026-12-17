@@ -102,7 +102,7 @@ describe('KeyboardShortcuts', () => {
     // Verify key labels (one keycap per chord)
     expect(screen.getAllByText('Enter').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Ctrl+Shift+→').length).toBeGreaterThanOrEqual(1)
-    // #214 Phase 3: bare `@` and `[[` now also appear in the Essential
+    // Bare `@` and `[[` now also appear in the Essential
     // group's trigger kbds, so there can be more than one match.
     expect(screen.getAllByText('@').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('[[').length).toBeGreaterThanOrEqual(1)
@@ -167,7 +167,7 @@ describe('KeyboardShortcuts', () => {
     expect(screen.getByText(t('keyboard.syntax.blockReference'))).toBeInTheDocument()
   })
 
-  // #754 — the global `showShortcuts` keydown listener (default `?`) moved
+  // The global `showShortcuts` keydown listener (default `?`) moved
   // to `useAppDialogs`: App.tsx gate-mounts this lazy sheet on
   // `shortcutsOpen`, so an unmounted sheet could never open itself. The
   // open-via-`?` coverage (input/textarea/contenteditable guards, stray
@@ -231,7 +231,7 @@ describe('KeyboardShortcuts', () => {
 
     // Every deep-link / syntax `<code>` chip must keep `break-all` — the
     // fix that lets a table-fixed column actually shrink an unwrappable
-    // cell instead of letting it overlap the next column (#3520 review).
+    // cell instead of letting it overlap the next column.
     const codeChips = container.querySelectorAll('table code')
     expect(codeChips.length).toBeGreaterThan(0)
     for (const chip of Array.from(codeChips)) {
@@ -338,7 +338,7 @@ describe('KeyboardShortcuts', () => {
     })
   })
 
-  // #211: strikethrough rebound to Ctrl+Shift+S (was Ctrl+Shift+X).
+  // Strikethrough rebound to Ctrl+Shift+S (was Ctrl+Shift+X).
   // Lock the resolved binding in at the display path.
   it('renders strikethrough as Ctrl + Shift + S (#211)', () => {
     setPlatform('Linux x86_64')
@@ -413,7 +413,7 @@ describe('KeyboardShortcuts', () => {
       fireEvent.click(screen.getByTestId('keyboard-customize-button'))
 
       expect(useNavigationStore.getState().currentView).toBe('settings')
-      // #734 — the store slot SettingsView subscribes to while mounted is what
+      // The store slot SettingsView subscribes to while mounted is what
       // actually flips the tab when Settings is already the current view; the
       // localStorage write alone (below) only lands on a fresh mount.
       expect(useNavigationStore.getState().pendingSettingsTab).toBe('keyboard')
@@ -582,7 +582,7 @@ describe('KeyboardShortcuts', () => {
     })
   })
 
-  // #1711: the prominent "Essential" cheat sheet must source its chord entries
+  // The prominent "Essential" cheat sheet must source its chord entries
   // (undo, search) from the keybinding registry so it reflects user rebinds —
   // it previously hardcoded the literal chords while the catalog list below it
   // already honoured rebinds.
@@ -612,7 +612,7 @@ describe('KeyboardShortcuts', () => {
 
     it('reflects a rebound search chord in the essential entry', () => {
       setPlatform('Linux x86_64')
-      // The "search" essential entry is backed by the `focusSearch` catalog id (#6548).
+      // The "search" essential entry is backed by the `focusSearch` catalog id.
       setCustomShortcut('focusSearch', 'Ctrl + G')
       render(<KeyboardShortcuts open onOpenChange={vi.fn()} />)
 
@@ -632,7 +632,7 @@ describe('KeyboardShortcuts', () => {
     })
   })
 
-  // #6548 — the sheet's own labels must say what the key does.
+  // The sheet's own labels must say what the key does.
   describe('labels (#6548)', () => {
     it('describes Enter as adding a block below, which is what it does', () => {
       render(<KeyboardShortcuts open onOpenChange={vi.fn()} />)

@@ -1,5 +1,5 @@
 /**
- * #5057 — what `op_log_compaction.json` cannot project about
+ * What `op_log_compaction.json` cannot project about
  * `get_compaction_status`.
  *
  * `oldest_op_date` is `MIN(op_log.created_at)` in epoch ms, a clock reading

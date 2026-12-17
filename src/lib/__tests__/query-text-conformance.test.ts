@@ -1,5 +1,5 @@
 /**
- * A query block returns what the search box returns for the same text (#6742).
+ * A query block returns what the search box returns for the same text.
  *
  * `conformance/fixtures/query_text_tokens_match_search.json` holds, per text, the
  * request the search box sends and the one a query block sends, with the rows
@@ -102,7 +102,7 @@ describe('a query block and the search box, text by text', () => {
     ['la', 'short_text', ['B2', 'B4', 'B6']],
     ['launch pl', 'text_and_short', ['B2']],
     ['due:overdue', 'due_overdue', ['B2']],
-    // An OR between filters: one `filterExpr` in the search box (#6742).
+    // An OR between filters: one `filterExpr` in the search box.
     ['path:beta OR tag:#urgent', 'or', ['B2', 'B5', 'B6', 'B7']],
     ['state:TODO tag:#urgent OR path:beta', 'or_precedence', ['B2', 'B5', 'B6', 'B7']],
     ['launch (state:TODO OR state:DONE)', 'or_beside_text', ['B2', 'B6']],

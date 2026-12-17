@@ -313,7 +313,7 @@ describe('QueryResultTable', () => {
   // An indented result's `parent_id` is a block; only `page_id` names its page.
   it('the Page link of an indented result opens its page, not its parent block', async () => {
     const user = userEvent.setup()
-    // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+    // Opening a page stamps it for the Pages view's "Last opened" sort.
     vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
     try {
       render(
@@ -581,7 +581,7 @@ describe('QueryResultTable', () => {
 })
 
 /**
- * #4719 — the content cell used to render `resolveBlockDisplay`'s plain
+ * The content cell used to render `resolveBlockDisplay`'s plain
  * `title`, and that string comes from `truncateContent`, which strips a
  * `[[ULID]]`'s brackets and leaves the ULID. The fallback is the NORMAL path
  * for a cross-page query row, so a cell whose block reads

@@ -1,7 +1,7 @@
 /**
  * VirtualizedResultListbox — direct component tests.
  *
- * #756 item 7: the listbox cap was `max-h-[calc(100dvh-320px)]`, which
+ * The listbox cap was `max-h-[calc(100dvh-320px)]`, which
  * collapses to a sliver when the Android soft keyboard shrinks `100dvh`.
  * The cap is now floored via CSS `max(…, 12rem)`; these tests pin the
  * class so a refactor can't silently drop the floor, and cover the
@@ -104,7 +104,7 @@ describe('VirtualizedResultListbox', () => {
     expect(listbox.className).toContain('overflow-y-auto')
   })
 
-  // #737 — the `<ul>` is the SCROLL CONTAINER; an element cannot overflow
+  // The `<ul>` is the SCROLL CONTAINER; an element cannot overflow
   // itself with its own height declaration, so totalSize must be reserved
   // by an IN-FLOW box. It rides a `::before` pseudo-element (height fed by
   // the `--vrl-total-size` custom property) so the listbox's only DOM

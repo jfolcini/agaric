@@ -9,7 +9,7 @@
  * the page's ULID creation time — no seed table: the IPC column, the
  * `RecentlyModified` keyset and the `LastEdited` filter
  * (`compile_last_edited`, `agaric-store/src/filters/primitive.rs`) all read
- * `pages_cache.last_edited_ms` (#5371), the newest op on the page or any block
+ * `pages_cache.last_edited_ms`, the newest op on the page or any block
  * on it, raised as ops land. Rows with no op and an epoch id read as the
  * epoch: they tie at the bottom of the keyset and fall to the id tiebreak,
  * and the filter applies the "no op-log ⇒ epoch" rule (Rolling EXCLUDES,
@@ -23,8 +23,8 @@
  *
  * The mock used to satisfy its fixtures with a `pageLastModified` map that
  * `pageLastModifiedAt` layered on top of the op-log scan. That made BOTH of
- * the above diverge — the sort keyset (#3884) and the filter predicate
- * (#3898) — from one root cause. The fix was NOT to special-case either
+ * the above diverge — the sort keyset and the filter predicate
+ * — from one root cause. The fix was NOT to special-case either
  * consumer: the seed now writes real `op_log` rows (`stampPageLastEdited`,
  * `seed.ts`) so `MAX(op_log.created_at)` genuinely IS each fixture page's
  * intended last-edited time, and the map plus the fallback are deleted.
@@ -52,8 +52,8 @@
  * mutate-and-observe.
  *
  * Both arms of the command are covered, because they were both divergent and
- * a fix to one does not imply the other: `stripsOpLog → filter` (#3898) and
- * `stripsOpLog → sort` (#3884).
+ * a fix to one does not imply the other: `stripsOpLog → filter` and
+ * `stripsOpLog → sort`.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -99,7 +99,7 @@ function listPages(filters: Array<Record<string, unknown>> = [], sort = 'alphabe
     cursor: null,
     // 100, not 200: this command's cap is `MCP_PAGE_LIMIT_CAP` and the backend
     // REJECTS anything above it. The mock used to clamp, so this asked for a
-    // page size the real backend refuses (#4805).
+    // page size the real backend refuses.
     limit: 100,
   }) as MetaPage
 }
@@ -224,7 +224,7 @@ describe('seed — every fixture page carries real op_log activity', () => {
 })
 
 // ===========================================================================
-// 2. The LastEdited FILTER arm (#3898)
+// 2. The LastEdited FILTER arm
 // ===========================================================================
 describe('list_pages_with_metadata — the LastEdited filter reads the op-log (#3898)', () => {
   const rolling = (days: number) => ({ type: 'LastEdited', spec: { type: 'Rolling', days } })
@@ -308,7 +308,7 @@ describe('list_pages_with_metadata — the LastEdited filter reads the op-log (#
 })
 
 // ===========================================================================
-// 3. The RecentlyModified SORT arm (#3884)
+// 3. The RecentlyModified SORT arm
 // ===========================================================================
 describe('list_pages_with_metadata — the recently-modified sort reads the op-log (#3884)', () => {
   beforeEach(() => {
@@ -374,7 +374,7 @@ describe('list_pages_with_metadata — the recently-modified sort reads the op-l
 })
 
 // ===========================================================================
-// 4. The ULID creation-time floor (#5286)
+// 4. The ULID creation-time floor
 // ===========================================================================
 describe('list_pages_with_metadata — a compacted page falls back to its ULID creation time (#5286)', () => {
   // A real ULID minted at 2025-06-01T12:00:00.000Z with no op-log row left,

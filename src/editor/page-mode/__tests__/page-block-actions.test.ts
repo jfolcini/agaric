@@ -1,5 +1,5 @@
 /**
- * The block menu's structural rows as document commands (#5972): each acts on
+ * The block menu's structural rows as document commands: each acts on
  * the blocks it names, wherever the cursor is, and leaves the cursor where it was.
  */
 

@@ -1,5 +1,5 @@
 /**
- * What block mode offers and page mode leaves out (#5691): the roving editor's
+ * What block mode offers and page mode leaves out: the roving editor's
  * extensions, the block menu's rows, the slash menu's commands and the
  * rebindable chords the block editor answers. Each is in
  * page mode, or left out here with a reason, as the source buffer's are

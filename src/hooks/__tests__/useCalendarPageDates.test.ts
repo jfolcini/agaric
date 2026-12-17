@@ -82,7 +82,7 @@ describe('useCalendarPageDates', () => {
     await waitFor(() => {
       expect(result.current.loading).toBe(false)
     })
-    // #5438 — the map came from this mount's own round trip.
+    // The map came from this mount's own round trip.
     expect(result.current.fetchedThisMount).toBe(true)
   })
 
@@ -131,7 +131,7 @@ describe('useCalendarPageDates', () => {
     })
   })
 
-  // #5460 review — `JournalPage` stays mounted across a space switch, and the
+  // `JournalPage` stays mounted across a space switch, and the
   // hook only blanks `loading` / `pageMap` in its effect, one render later.
   // The flag is read in that same render by `useJournalAutoCreate`, which
   // would otherwise take the old space's map as the new space's answer and
@@ -440,7 +440,7 @@ describe('useCalendarPageDates', () => {
     )
   })
 
-  // #3626 — the dedupe used to be in-flight ONLY: the slot was dropped the
+  // The dedupe used to be in-flight ONLY: the slot was dropped the
   // instant the fetch settled, so a SUCCESSIVE subscriber (the calendar
   // dropdown, which unmounts on close and remounts on reopen) paid a fresh
   // IPC round trip every time. The settled result is now retained per range.
@@ -522,7 +522,7 @@ describe('useCalendarPageDates', () => {
     }
 
     // Unmounted before the invalidation, so only the cache — not a mounted
-    // re-fetch (#5258) — decides whether the second subscriber fetches.
+    // re-fetch — decides whether the second subscriber fetches.
     const first = renderHook(() => useCalendarPageDates(RANGE))
     first.unmount()
     invalidateCalendarPageDates()
@@ -621,7 +621,7 @@ describe('useCalendarPageDates', () => {
     expect(juneAgain.result.current.pageMap.has('2025-07-04')).toBe(false)
   })
 
-  // #5258 — a synced peer or an MCP agent writes a day's entry while the journal is open.
+  // A synced peer or an MCP agent writes a day's entry while the journal is open.
   it('a mounted subscriber re-fetches in place on invalidateCalendarPageDates', async () => {
     journalPagesResponse = () => [makePage({ id: 'P1', content: '2025-06-15' })]
     const loadingSeen: boolean[] = []

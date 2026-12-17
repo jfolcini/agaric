@@ -4,7 +4,7 @@
  * Verifies the `currentDateBySpace` / `modeBySpace` slices, the
  * `useSpaceStore` flush/pull subscriber, the rehydrate-after-deletion
  * fallback, and the persistence partialize round-trip. Mirrors the
- * `useNavigationStore` per-space tab tests (Phase 3).
+ * `useNavigationStore` per-space tab tests.
  *
  * The subscriber is module-scoped (registered when `journal.ts` first
  * imports), so each test must drive `useSpaceStore.setState` to fire it.
@@ -183,7 +183,7 @@ describe('useJournalStore — per-space slices', () => {
   // ------------------------------------------------------------------
   // First fire (`prevKey === newKey`) — the rehydrate reconcile.
   //
-  // #3322: this path used to be unreachable from the test runtime (the
+  // This path used to be unreachable from the test runtime (the
   // module-level subscriber fires it once, at import). Adopting
   // `createPerSpaceSlice` re-exports the wired reconcile, so the boot
   // behaviour every returning user hits is now actually covered.

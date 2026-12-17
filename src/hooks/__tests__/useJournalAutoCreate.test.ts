@@ -44,7 +44,7 @@ function makeOptions(overrides: Partial<Parameters<typeof useJournalAutoCreate>[
     currentDate: new Date(),
     spaceId: 'SPACE_TEST',
     createdPages: new Map<string, string>(),
-    // #5438 — a map served from an earlier mount's cache: the probe arm.
+    // A map served from an earlier mount's cache: the probe arm.
     // The fresh-map arm sets `pageMapFetchedThisMount` explicitly.
     pageMap: new Map<string, string>(),
     pageMapFetchedThisMount: false,
@@ -136,7 +136,7 @@ describe('useJournalAutoCreate', () => {
     })
   })
 
-  // #5460 review — `JournalPage` stays mounted across a space switch or a
+  // `JournalPage` stays mounted across a space switch or a
   // month change. Either lands in one render where `useCalendarPageDates`
   // still reports the previous key's map with `loading` false; only
   // `fetchedThisMount` says it is not the new key's.

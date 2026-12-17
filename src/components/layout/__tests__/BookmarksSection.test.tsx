@@ -1,6 +1,6 @@
 /**
- * Tests for BookmarksSection (#4713) — the sidebar view over the one bookmark
- * list, the `bookmark` page property (#6544) that the page header and the
+ * Tests for BookmarksSection — the sidebar view over the one bookmark
+ * list, the `bookmark` page property that the page header and the
  * Pages browser also write.
  *
  * Two properties of that arrangement are what these tests exist for, and both
@@ -85,7 +85,7 @@ function stub(handlers: Readonly<TypedInvokeHandlers> = {}): void {
       ...bookmarkInvokeHandlers(held, spaceOf),
       // It knows none of the ids the section asks about.
       batch_resolve: () => [],
-      // Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+      // Opening a page stamps it for the Pages view's "Last opened" sort.
       record_page_open: () => null,
       ...handlers,
     }),
@@ -245,7 +245,7 @@ describe('BookmarksSection', () => {
     })
 
     /**
-     * #5075 — `preload` scans on boot, on a space switch and on
+     * `preload` scans on boot, on a space switch and on
      * `sync:complete` only, so a page bookmarked in the session it was created
      * in is in nobody's cache. Dropping it told a user with one bookmark that
      * they had none.
@@ -355,7 +355,7 @@ describe('BookmarksSection', () => {
     })
 
     /**
-     * #5293 — a trashed page keeps its bookmark (a restore must bring it
+     * A trashed page keeps its bookmark (a restore must bring it
      * back) but every click on it only toasts "in the trash", so the sidebar
      * leaves it out.
      */
@@ -553,7 +553,7 @@ describe('BookmarksSection', () => {
       await waitFor(() => expect(readBookmarkIds()).toEqual(['X', 'B', 'A', 'C']))
       // Only Alpha was written.
       expect(held.get('A')).toBe(3.5)
-      // Announced by title: dnd-kit's default reads the id (#2943).
+      // Announced by title: dnd-kit's default reads the id.
       expect(screen.getByRole('status')).toHaveTextContent('Alpha dropped over Bravo.')
       expect(useTabsStore.getState().tabs[0]?.pageStack).toEqual([])
 

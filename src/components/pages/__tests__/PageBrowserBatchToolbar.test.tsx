@@ -76,7 +76,7 @@ const mockedToastError = vi.mocked(toast.error)
 
 const SELECTED = ['P1', 'P2', 'P3']
 
-/** The bookmarks the backend holds, page id → sidebar number (#6544). */
+/** The bookmarks the backend holds, page id → sidebar number. */
 const held = new Map<string, number>()
 
 /** `handlers` over the bookmark list every toolbar render reads. */
@@ -93,7 +93,7 @@ function bookmark(...ids: string[]) {
 }
 
 /**
- * #4480 — `delete_blocks_by_ids` replies with a `BatchDeleteResponse`, not a
+ * `delete_blocks_by_ids` replies with a `BatchDeleteResponse`, not a
  * bare count. `cascadedPageIds` models the half the frontend cannot see: PAGE
  * blocks the backend cascade tombstoned that the caller never selected (a
  * selected page's nested page children). Defaults to the roots alone, which is
@@ -166,7 +166,7 @@ describe('PageBrowserBatchToolbar', () => {
     expect(screen.getByTestId('page-batch-move-btn')).toBeInTheDocument()
   })
 
-  // #3339 — the batch trash cascades a soft-delete over every selected root's
+  // The batch trash cascades a soft-delete over every selected root's
   // whole subtree and "Select all" is one Ctrl/Cmd+A away, so the toolbar
   // button must open the app's ConfirmDialog rather than fire the IPC.
   it('Trash asks for confirmation and fires nothing until the user confirms', async () => {
@@ -241,11 +241,11 @@ describe('PageBrowserBatchToolbar', () => {
     expect(useNavigationStore.getState().currentView).toBe('pages')
   })
 
-  // #3339 — the success toast's Undo must restore the SAME id list, via the
+  // The success toast's Undo must restore the SAME id list, via the
   // list-accepting IPC `usePageDeleteAction` already uses.
   it('the success toast exposes an Undo that restores the trashed ids', async () => {
     const user = userEvent.setup()
-    // #4668 — the undo used to be stubbed `{ restored: n }`, a shape
+    // The undo used to be stubbed `{ restored: n }`, a shape
     // `restore_blocks_by_ids` cannot send: it replies `BulkTrashResponse`,
     // i.e. `{ affected_count }`.
     stubInvoke({
@@ -305,7 +305,7 @@ describe('PageBrowserBatchToolbar', () => {
     })
   })
 
-  // #6051 — the Undo is refused whole when a page it revives finds its title
+  // The Undo is refused whole when a page it revives finds its title
   // taken: the toast names the title. Any other failure keeps the generic copy.
   const takenTitle = "a page titled 'P1' already exists in this space"
   it.each([
@@ -338,7 +338,7 @@ describe('PageBrowserBatchToolbar', () => {
     })
   })
 
-  // #4963 — `onMutated` refreshes THIS list; the graph, the reference panels
+  // `onMutated` refreshes THIS list; the graph, the reference panels
   // and the journal badge counts read the structure counter instead, and the
   // trash bumps it through `notifyPagesRemoved` while the undo has no such
   // shared publisher.
@@ -391,7 +391,7 @@ describe('PageBrowserBatchToolbar', () => {
     expect(onMutated).not.toHaveBeenCalled()
   })
 
-  // #3703 item 3 — Retry re-opens the confirm (#3701) rather than re-firing the
+  // Retry re-opens the confirm rather than re-firing the
   // id list captured at failure time, which could cascade a delete over a set
   // the user could no longer see. The residue: the toast outlives the toolbar,
   // which the parent unmounts as soon as the selection empties, so
@@ -782,7 +782,7 @@ describe('batch trash — name-cache fan-out (#4008 review note 3)', () => {
     }
   })
 
-  // Past the cap the bus names no page, so the pane goes by the resolve store (#6550).
+  // Past the cap the bus names no page, so the pane goes by the resolve store.
   it(`closes a side pane on one of more than ${NAME_CACHE_FANOUT_MAX_IDS} trashed pages`, async () => {
     const ids = Array.from({ length: NAME_CACHE_FANOUT_MAX_IDS + 1 }, (_, i) => `BULK_${i}`)
     useResolveStore.getState().set('BULK_3', 'Bulk three', false)
@@ -815,7 +815,7 @@ describe('batch trash — name-cache fan-out (#4008 review note 3)', () => {
   })
 })
 
-// #4480 — the batch trash cascade walks `parent_id` with NO page-boundary
+// The batch trash cascade walks `parent_id` with NO page-boundary
 // stop, so selecting a page whose children include PAGES trashes those
 // children too. Until #4480 `delete_blocks_by_ids` replied with a bare count,
 // so `handleTrash` could only evict the roots it had sent, and the `[[`
@@ -877,7 +877,7 @@ describe('batch trash — cascaded nested pages (#4480)', () => {
   //   * the selected roots scoped to anything but the origin → `spaceId`
   //     mismatch.
   //
-  // #4558 — the CASCADED id is published space-lessly (`spaceId: null`) while
+  // The CASCADED id is published space-lessly (`spaceId: null`) while
   // the selected root keeps `SPACE_TEST`.
   it('evicts the nested pages the cascade swept, and nothing else', async () => {
     const { changes, unsubscribe } = recordChanges()
@@ -943,7 +943,7 @@ describe('batch trash — cascaded nested pages (#4480)', () => {
   // because the list refetches synchronously from the static
   // `list_all_pages_in_space` mock and brings everything back. Narrowness is
   // pinned by the event-count test at the top of this describe. Keep both.
-  // #4558 — the cascaded child in ANOTHER SPACE, the batch arm of the same
+  // The cascaded child in ANOTHER SPACE, the batch arm of the same
   // defect the single delete has.
   it("a cascaded child in another space is evicted from THAT space's [[ cache", async () => {
     const user = userEvent.setup()
@@ -1018,7 +1018,7 @@ describe('batch trash — cascaded nested pages (#4480)', () => {
   })
 })
 
-// #4450 — `handleMoveToSpace` published nothing at all: no `notifyPageRemoved`,
+// `handleMoveToSpace` published nothing at all: no `notifyPageRemoved`,
 // no `invalidateNameCaches()`. `list_all_pages_in_space` is what fills the
 // `[[` picker's `pagesListRef`, so the ORIGIN space's warm cache kept
 // offering the moved-out pages for the rest of the session, until an
@@ -1138,7 +1138,7 @@ describe('batch move-to-space — name-cache fan-out (#4450)', () => {
   })
 })
 
-// #5246 / #5248 / #5250 — what the chips and the graph see after a batch action.
+// What the chips and the graph see after a batch action.
 describe('batch actions — resolve cache and graph', () => {
   beforeEach(() => {
     useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })

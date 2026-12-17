@@ -1,6 +1,6 @@
 /**
- * Tests for at-rest static rendering of bullet lists (#1512) and
- * blockquotes/callouts containing non-paragraph children (#1534).
+ * Tests for at-rest static rendering of bullet lists and
+ * blockquotes/callouts containing non-paragraph children.
  *
  * Both bugs silently dropped content: `renderBlock` had no `bulletList` case
  * (fell through to `default: return null`), and `renderBlockquoteChild` only

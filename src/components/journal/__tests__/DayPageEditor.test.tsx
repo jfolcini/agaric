@@ -1,9 +1,9 @@
 /**
- * DayPageEditor (#5691): the daily view's day page opens in page mode where a
+ * DayPageEditor: the daily view's day page opens in page mode where a
  * page view would (the setting or the switch, within the cap), on touch too,
  * else in block mode with its Add block button; Ctrl+E switches it; and
- * a link into the day lands in either mode. Its title row works like a page's
- * (#7155 R6): the date, the switch, the bookmark and the Page actions menu.
+ * a link into the day lands in either mode. Its title row works like a page's:
+ * the date, the switch, the bookmark and the Page actions menu.
  */
 
 import { invoke } from '@tauri-apps/api/core'

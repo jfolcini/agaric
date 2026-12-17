@@ -1,5 +1,5 @@
 /**
- * Tests for the graph force-simulation WebWorker dispatcher (#747 item 1).
+ * Tests for the graph force-simulation WebWorker dispatcher.
  *
  * The worker registers a `message` listener on `self`. We import the module
  * (which attaches the listener), then drive it by dispatching `MessageEvent`s
@@ -23,7 +23,7 @@ const forceCenter = vi.fn((x: number, y: number) => ({ kind: 'center', x, y }))
 const forceX = vi.fn((x: number) => ({ kind: 'x', x, strength: () => ({ kind: 'x', x }) }))
 const forceY = vi.fn((y: number) => ({ kind: 'y', y, strength: () => ({ kind: 'y', y }) }))
 // The link force stub exposes a chainable `.links(edges)` setter so the
-// `update` handler (#2194) can re-bind edges on the existing force. We record
+// `update` handler can re-bind edges on the existing force. We record
 // the last edges passed so the test can assert the swap happened.
 interface FakeLinkForce {
   kind: 'link'
@@ -72,16 +72,16 @@ interface FakeSimNode {
 interface FakeSim {
   /**
    * The live node array. Read directly by tests; also swapped in place by
-   * the `update` handler via the `nodes(newArray)` d3-style setter below
-   * (#2194). Reads use `sim.nodeList`; the worker calls `sim.nodes(...)`.
+   * the `update` handler via the `nodes(newArray)` d3-style setter below.
+   * Reads use `sim.nodeList`; the worker calls `sim.nodes(...)`.
    */
   nodeList: FakeSimNode[]
   forces: Map<string, unknown>
   alphaValue: number
-  /** Last value passed to `alphaTarget(v)` (#1687: drag lifecycle). */
+  /** Last value passed to `alphaTarget(v)` (drag lifecycle). */
   alphaTargetValue: number | null
   restarted: number
-  /** Number of times `stop()` was called (#1687: stop teardown). */
+  /** Number of times `stop()` was called (stop teardown). */
   stopped: number
   handlers: Map<string, () => void>
   force: (name: string, value?: unknown) => unknown
@@ -141,7 +141,7 @@ function makeFakeSim(nodes: FakeSimNode[]): FakeSim {
 
 describe('graph-worker dispatcher (#747 item 1: resize updates forces in place)', () => {
   let posted: Array<{ type: string; [k: string]: unknown }>
-  // #2194: the transfer list passed alongside each post (2nd postMessage arg).
+  // The transfer list passed alongside each post (2nd postMessage arg).
   let transfers: Array<Transferable[] | undefined>
   let lastSim: FakeSim | null
 
@@ -357,7 +357,7 @@ describe('graph-worker dispatcher (#747 item 1: resize updates forces in place)'
   })
 
   // -------------------------------------------------------------------------
-  // #2273 — tick emission is throttled to ~one per animation-frame interval so
+  // Tick emission is throttled to ~one per animation-frame interval so
   // the worker doesn't structured-transfer a fresh buffer on every one of the
   // ~300 convergence ticks (the main thread coalesces to one rAF/frame anyway,
   // discarding most posts). The `done`/settle post ALWAYS fires, bypassing the
@@ -440,7 +440,7 @@ describe('graph-worker dispatcher (#747 item 1: resize updates forces in place)'
   })
 
   // -------------------------------------------------------------------------
-  // #1687 — drag lifecycle (graph-worker.ts:120-143)
+  // Drag lifecycle (graph-worker.ts:120-143)
   // -------------------------------------------------------------------------
 
   function startTwoNodes(): FakeSim {
@@ -523,7 +523,7 @@ describe('graph-worker dispatcher (#747 item 1: resize updates forces in place)'
   })
 
   // -------------------------------------------------------------------------
-  // #2194 — `update`: swap the node/edge set on the LIVE simulation in place
+  // `update`: swap the node/edge set on the LIVE simulation in place
   // instead of tearing the worker down and re-posting `start`.
   // -------------------------------------------------------------------------
 
@@ -613,7 +613,7 @@ describe('graph-worker dispatcher (#747 item 1: resize updates forces in place)'
   })
 
   // -------------------------------------------------------------------------
-  // #1687 — stop teardown (graph-worker.ts:112-118)
+  // Stop teardown (graph-worker.ts:112-118)
   // -------------------------------------------------------------------------
 
   it('`stop` tears down the running simulation (stop() called) and a later resize is a no-op', () => {
@@ -638,7 +638,7 @@ describe('graph-worker dispatcher (#747 item 1: resize updates forces in place)'
   })
 
   // -------------------------------------------------------------------------
-  // #1614 — single structured error channel (graph-worker.ts message-handler
+  // Single structured error channel (graph-worker.ts message-handler
   // catch). The handler posts exactly ONE structured {type:'error'} and does
   // NOT re-throw: re-throwing previously surfaced at the worker boundary as a
   // global `error` event, which posted a SECOND error and fanned one failure

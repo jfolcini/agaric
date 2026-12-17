@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
 // @ts-expect-error — no type declarations for the .mjs helper.
 import * as scratchGit from '../../scripts/lib/git-scratch-guard.mjs'
 
-// `scripts/release.sh` writes the release's vault before it bumps (#6567).
+// `scripts/release.sh` writes the release's vault before it bumps.
 // These run the real script in a scratch repository whose `origin` is a bare
 // repository beside it, with the multi-minute steps (the vault build, the
 // upgrade test, the bump) replaced by stubs that record their call.

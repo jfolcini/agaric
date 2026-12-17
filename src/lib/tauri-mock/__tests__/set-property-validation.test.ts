@@ -1,5 +1,5 @@
 /**
- * #2656 — mock `set_property` value validation.
+ * Mock `set_property` value validation.
  *
  * Locks the tauri-mock's `set_property` handler to the real backend's op-log
  * validation (`op.rs::validate_property_value` + the select-membership check in
@@ -22,7 +22,7 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 const BLOCK = '0000000000000000000000000A'
 
-/** A block of the seeded Personal space, whose definitions apply (#5841). */
+/** A block of the seeded Personal space, whose definitions apply. */
 function reset(): void {
   seedBlocks()
   blocks.set(BLOCK, {
@@ -76,7 +76,7 @@ describe('tauri-mock set_property validation (#2656)', () => {
     expect(properties.get(BLOCK)?.get('project')).toBeUndefined()
   })
 
-  // #5841 — definitions are per space: another space does not declare
+  // Definitions are per space: another space does not declare
   // `project`, so its blocks hold any text under it.
   it("checks a value against its own space's definitions only", () => {
     blocks.set(BLOCK, { ...makeBlock(BLOCK, 'block', 'a', null, 0), space_id: 'SPACE_OTHER' })

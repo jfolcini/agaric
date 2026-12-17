@@ -1,6 +1,6 @@
 /**
  * Block mode's Ctrl+Z inside the editor after a list block left its list
- * (#6156, `ListStyleUndo`), on the roving editor: the undo of exactly that
+ * (`ListStyleUndo`), on the roving editor: the undo of exactly that
  * change asks the block's tree to write back the style the block showed, and
  * nothing else does. The marker is pushed as `EditableBlock` pushes it: the
  * stored style, then none once the save that left the list cleared it.

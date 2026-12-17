@@ -1,5 +1,5 @@
 /**
- * Saved views as pages carrying the synced `saved_view` property (#6544):
+ * Saved views as pages carrying the synced `saved_view` property:
  * the payload codec, the per-space list, save / rename / delete / restore,
  * and the one-time move of the device's localStorage views.
  *

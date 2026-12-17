@@ -1,5 +1,5 @@
 /**
- * Page mode's id rules (#5691): a real TipTap editor over page mode's
+ * Page mode's id rules: a real TipTap editor over page mode's
  * extensions; keys go through ProseMirror's `handleKeyDown` and the clipboard
  * through the view's own copy and paste. A peer's change is the transaction a
  * remote patch dispatches.

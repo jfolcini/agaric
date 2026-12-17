@@ -92,7 +92,7 @@ describe('ChevronToggle', () => {
     expect(classes).toContain('my-custom')
   })
 
-  // -- solidWhenCollapsed (#216 C4) -------------------------------------------
+  // -- solidWhenCollapsed -------------------------------------------
 
   it('renders a solid (filled) caret when collapsed and solidWhenCollapsed is set', () => {
     const { container } = render(<ChevronToggle isExpanded={false} solidWhenCollapsed />)
@@ -160,7 +160,7 @@ describe('ChevronToggle', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // -- Prop forwarding (#1091) ------------------------------------------------
+  // -- Prop forwarding ------------------------------------------------
 
   it('forwards data-testid and aria-* onto the chevron icon', () => {
     const { container } = render(

@@ -1,5 +1,5 @@
 /**
- * Tests for TablePicker (#215b) — the N×M table grid picker the toolbar and
+ * Tests for TablePicker — the N×M table grid picker the toolbar and
  * the `/table` slash command open.
  *
  * Verifies the grid renders, that selecting a cell inserts an N×M table with
@@ -48,7 +48,7 @@ describe('TablePicker', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  // Per-cell coverage (#1170): every grid cell, when clicked, must insert a
+  // Per-cell coverage: every grid cell, when clicked, must insert a
   // table whose dimensions match that cell's row/col — across the corners and
   // interior of the 8×8 grid — through the same header-row insert path.
   it.each([
@@ -71,7 +71,7 @@ describe('TablePicker', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  // Per-cell coverage (#1170): a click is preceded by a hover (pointerEnter)
+  // Per-cell coverage: a click is preceded by a hover (pointerEnter)
   // that sets the highlighted dimensions; the inserted table must match the
   // HOVERED/clicked cell, not any earlier highlight.
   it('inserts the hovered/clicked cell dimensions even after hovering a different cell', () => {

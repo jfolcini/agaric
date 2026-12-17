@@ -1,5 +1,5 @@
 /**
- * #763 — mock-vs-backend conformance harness (TS / tauri-mock side).
+ * Mock-vs-backend conformance harness (TS / tauri-mock side).
  *
  * The Rust backend authors the source-of-truth `expected` snapshot for each
  * shared fixture in `conformance/fixtures/*.json` (see the Rust runner at
@@ -11,7 +11,7 @@
  * Behavioral drift between the mock and the real backend then fails CI. Per the
  * #763 drift policy: an obvious mock bug with a safe fix is fixed in
  * `handlers.ts`; a subtle divergence the mock cannot cheaply mirror is left as
- * a `.skip`'d fixture with a `// DRIFT(#763): …` comment for issue triage. The
+ * a `.skip`'d fixture with a `// DRIFT: …` comment for issue triage. The
  * backend is NEVER changed to match the mock.
  */
 
@@ -71,7 +71,7 @@ const fixtures = loadFixtures()
 // backend-authored expected. The backend is the source of truth; these are
 // fixtures where mirroring its behaviour in the mock is not a cheap/safe change
 // — file an issue instead — or where a decision says the mock is not meant to
-// mirror it (#5071). Each entry must have a `// DRIFT(#763): …` note.
+// mirror it. Each entry must have a `// DRIFT: …` note.
 const DRIFT_SKIP = new Set<string>([
   // #891 fixed the Rust runner to author `expected` from the production ENGINE
   // path (dense-reproject positions) instead of the SQL-only fallback (gapped
@@ -86,7 +86,7 @@ const DRIFT_SKIP = new Set<string>([
   // `restore_after_cascade_independent_child` fixtures are therefore no longer
   // skipped and now assert mock == backend.
   //
-  // DRIFT(#763), decided in #5071: the markdown and bibliography grammar has
+  // DRIFT, decided in #5071: the markdown and bibliography grammar has
   // one implementation, in Rust, and the mock's markdown importer is a
   // deliberate approximation of it (`handlers/pages.ts`) while its bibliography
   // import is a stub, so this fixture pins the backend alone. So does the end
@@ -104,7 +104,7 @@ const DRIFT_SKIP = new Set<string>([
  * coverage" failure the `QUERY_STEPS_BACKEND_ONLY` guard in
  * `conformance-coverage.test.ts` exists to prevent. Every name here therefore
  * still asserts `mock == backend` on its snapshot; only its query steps are
- * unasserted. Each entry needs a `// DRIFT(#763): …` note naming the issue or
+ * unasserted. Each entry needs a `// DRIFT: …` note naming the issue or
  * the decision that keeps the mock out of it.
  *
  * ## Why the granularity is the FIXTURE and not the step
@@ -139,7 +139,7 @@ const QUERY_DRIFT_SKIP = new Set<string>([
   //     `query_point_reads_tags`'s `tags_two_surviving_in_id_order` step pins
   //     the sequence (every step does, since #4670).
   //
-  // DRIFT(#763), decided in #5071, and not a divergence to fix: the markdown
+  // DRIFT, decided in #5071, and not a divergence to fix: the markdown
   // grammar has one implementation, in Rust, and the mock's renders are
   // deliberate approximations of it (`handlers/pages.ts`), so each step is
   // compared against a backend-authored sibling document on the Rust side
@@ -148,8 +148,8 @@ const QUERY_DRIFT_SKIP = new Set<string>([
 ])
 
 /**
- * Fixtures with a {@link COMMANDS_BACKEND_ONLY} op that WRITES on the backend
- * (#6529). The mock leg skips that op, so their end state is the backend's
+ * Fixtures with a {@link COMMANDS_BACKEND_ONLY} op that WRITES on the backend.
+ * The mock leg skips that op, so their end state is the backend's
  * alone: the snapshot and query legs skip them. The command leg still compares
  * every other op's record, each of which comes before such a write. A fixture
  * whose other ops the mock models keeps such a write in a fixture of its own
@@ -181,7 +181,7 @@ describe('tauri-mock ⇄ backend conformance (#763)', () => {
     })
   }
 
-  // #3347 — the READ leg. The op replay is identical; what differs is that the
+  // The READ leg. The op replay is identical; what differs is that the
   // fixture then calls query commands and diffs their projected responses
   // against the SAME backend-authored recording. Kept as its own `it` per
   // fixture so a query divergence names the query, not the snapshot.
@@ -216,7 +216,7 @@ describe('tauri-mock ⇄ backend conformance (#763)', () => {
     )
   }
 
-  // #4670 — the MUTATING-command leg: the return value or refusal of every
+  // The MUTATING-command leg: the return value or refusal of every
   // `via: "command"` op, projected like a query row and diffed against the
   // backend-authored `expected_ops`. Rides the SAME stamped replay as the
   // query leg, so a space-scoped refusal in the mock can fire.
@@ -241,7 +241,7 @@ describe('tauri-mock ⇄ backend conformance (#763)', () => {
   }
 })
 
-// #4670 — the command leg's declaration discipline, mirror of the Rust
+// The command leg's declaration discipline, mirror of the Rust
 // `check_declaration` tests. A committed fixture only ever takes the matching
 // `expect_code` arm, so without these the mismatch arms never execute.
 describe('#4670 a command op declares its refusal, kind and code alike', () => {
@@ -290,7 +290,7 @@ describe('#4670 a command op declares its refusal, kind and code alike', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #3966 — the SNAPSHOT leg's vacuity guard
+// The SNAPSHOT leg's vacuity guard
 // ---------------------------------------------------------------------------
 
 /**

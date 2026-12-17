@@ -7,8 +7,8 @@
  *  - Sets textContent via requestAnimationFrame
  *  - Handles repeated calls (clears then sets)
  *  - Reuses existing element on subsequent calls
- *  - Queues distinct messages so a rapid second message doesn't clobber the first (#1617)
- *  - Falls back to setTimeout when document.hidden so backgrounded tabs still flush (#1617)
+ *  - Queues distinct messages so a rapid second message doesn't clobber the first
+ *  - Falls back to setTimeout when document.hidden so backgrounded tabs still flush
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

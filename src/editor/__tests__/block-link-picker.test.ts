@@ -242,7 +242,7 @@ describe('BlockLinkPicker input rule — alias disambiguation', () => {
   })
 })
 
-// #6278 — two pages differing only by case, neither spelled as typed: the
+// Two pages differing only by case, neither spelled as typed: the
 // lowest id holds the name, so the typed `[[FOO]]` links it, as paste, import
 // and Source do.
 describe('BlockLinkPicker input rule — a name two pages share', () => {

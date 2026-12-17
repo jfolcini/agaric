@@ -1,5 +1,5 @@
 /**
- * In-page replace in page mode (#6608): DOM matches in the page-mode editor
+ * In-page replace in page mode: DOM matches in the page-mode editor
  * replaced in its document, as one undo step.
  */
 

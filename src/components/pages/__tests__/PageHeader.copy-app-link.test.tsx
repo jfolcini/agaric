@@ -1,5 +1,5 @@
 /**
- * The page kebab's *Copy app link* (#6555): it writes the open page's
+ * The page kebab's *Copy app link*: it writes the open page's
  * `agaric://page/<ULID>` link, the one the deep-link router opens.
  */
 

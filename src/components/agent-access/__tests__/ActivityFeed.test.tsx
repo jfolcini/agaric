@@ -1,5 +1,5 @@
 /**
- * Tests for ActivityFeed — error-path coverage (#1270).
+ * Tests for ActivityFeed — error-path coverage.
  *
  * The feed's per-entry Undo button (and per-session bulk revert) call
  * the `revertOps` IPC. On rejection the handler must surface a failure
@@ -39,7 +39,7 @@ const { mockRevert, mockListAllPagesInSpace, mockListAllTagsInSpace, mockBatchRe
 vi.mock('@/lib/bindings', () => ({
   commands: {
     revertOps: (...args: unknown[]) => mockRevert(...args),
-    // The resolve-cache re-reads a successful revert triggers (#5276).
+    // The resolve-cache re-reads a successful revert triggers.
     listAllPagesInSpace: (...args: unknown[]) => mockListAllPagesInSpace(...args),
     listAllTagsInSpace: (...args: unknown[]) => mockListAllTagsInSpace(...args),
     batchResolve: (...args: unknown[]) => mockBatchResolve(...args),
@@ -150,7 +150,7 @@ describe('ActivityFeed', () => {
     expect(screen.getByTestId('mcp-activity-undo')).toBeInTheDocument()
   })
 
-  // #5394 — one tool call can write several ops (a DONE stamps `completed_at`
+  // One tool call can write several ops (a DONE stamps `completed_at`
   // and creates the next occurrence); undoing the entry must revert all of
   // them, and the call still counts as one action.
   describe('multi-op entries (#5394)', () => {
@@ -209,7 +209,7 @@ describe('ActivityFeed', () => {
     })
   })
 
-  // #3546 — the non-reversible branch narrows with the SHARED
+  // The non-reversible branch narrows with the SHARED
   // `isNonReversible` predicate from `@/lib/app-error`, not a local
   // re-implementation. The two were not equivalent: the local copy accepted
   // ANY object carrying `kind === 'non_reversible'`, while the shared one
@@ -257,7 +257,7 @@ describe('ActivityFeed', () => {
     })
   })
 
-  // #5276 — an agent's write reverted here rewrites pages behind every store's
+  // An agent's write reverted here rewrites pages behind every store's
   // back, so the undo must carry the change into the titles and deleted marks
   // the chips, tabs and recents hold, as a sync does.
   describe('revert fan-out (#5276)', () => {
@@ -385,7 +385,7 @@ describe('ActivityFeed', () => {
       expect(heldState()).toEqual(BEFORE)
     })
 
-    // #6051 — a revert refused because it would revive a taken tag name or
+    // A revert refused because it would revive a taken tag name or
     // page title shows the refusal in its own words, not the generic copy.
     it.each(REVERTS)(
       '%s refused for a taken name shows the refusal',

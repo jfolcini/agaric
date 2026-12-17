@@ -1,5 +1,5 @@
 /**
- * Page mode's block menu (#5972) over the mock backend: a right click on a
+ * Page mode's block menu over the mock backend: a right click on a
  * block, a click on the grip on the block under the pointer, or the menu key or
  * the touch toolbar's button at the caret's block opens block mode's menu on
  * it, and each row's effect is read back from the backend after the save.
@@ -603,8 +603,8 @@ describe('PageBlockMenu: the commands’ rows', () => {
 
     await rightClick(view, view.ids[0] as string)
     fireEvent.click(row(t('contextMenu.copySubtreeContent')))
-    // The clipboard carries the Document dialect, which a paste reads (#6190), a plain
-    // child a `+` item (decision 2, #6277).
+    // The clipboard carries the Document dialect, which a paste reads, a plain
+    // child a `+` item (decision 2).
     await waitFor(() => expect(mockedWriteText).toHaveBeenLastCalledWith('parent\n\n  + child\n'))
 
     await rightClick(view, view.ids[0] as string)
@@ -1123,7 +1123,7 @@ describe('PageBlockMenu: a selection of several blocks', () => {
 
     fireEvent.click(row(t('contextMenu.copySelectionContent')))
 
-    // A plain child is a `+` item (decision 2, #6277).
+    // A plain child is a `+` item (decision 2).
     await waitFor(() => expect(mockedWriteText).toHaveBeenCalledWith('a\n\nb\n\n  + c\n'))
   })
 

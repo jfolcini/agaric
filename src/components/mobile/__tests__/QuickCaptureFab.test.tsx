@@ -1,5 +1,5 @@
 /**
- * Tests for QuickCaptureFab (#920).
+ * Tests for QuickCaptureFab.
  *
  * The FAB is the mobile/touch entry point for quick-capture — the OS
  * global-shortcut chord is a no-op on phones, so without it the feature

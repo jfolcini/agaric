@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 /**
- * #5745 S3 — the roving editor's chips speak the words they show, as the
+ * The roving editor's chips speak the words they show, as the
  * static chips do (`RichContentRenderer/marks/__tests__/accessible-text`), so
  * a block reads the same to a screen reader whether it is focused or not.
  */

@@ -1,6 +1,6 @@
 /**
  * useEnteredViewport: the gate opens once its element is on screen, including
- * an element that mounts after the hook did (#6990: a week day whose page
+ * an element that mounts after the hook did (a week day whose page
  * arrives after the day rendered).
  */
 

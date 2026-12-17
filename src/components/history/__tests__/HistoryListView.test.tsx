@@ -1,5 +1,5 @@
 /**
- * #2245 — HistoryListView: the polite live region that announces newly-loaded
+ * HistoryListView: the polite live region that announces newly-loaded
  * history pages. This a11y branch (grow → announce delta, shrink → clear) was
  * previously untested. The presentational list is exercised in isolation:
  * HistoryListItem is stubbed and the virtualizer is the shared render-all mock,
@@ -76,7 +76,7 @@ describe('HistoryListView live region (#2245)', () => {
     })
   })
 
-  // #3882 — `history.loadedMoreEntries` interpolated {{count}} with no
+  // `history.loadedMoreEntries` interpolated {{count}} with no
   // _one/_other plural forms, so a 1-entry delta announced "Loaded 1 more
   // entries". Hardcoded literal (not re-derived via t()) so a regression in
   // the catalog's plural forms reddens this.

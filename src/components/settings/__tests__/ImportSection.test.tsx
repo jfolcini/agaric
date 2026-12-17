@@ -1,7 +1,7 @@
 /**
  * Tests for the folder imports: the desktop app picks the folder in the
  * system's dialog and reads it from disk, a phone opens the browser's folder
- * picker (#7201); and restoring a whole-vault export (#6554), where a folder
+ * picker; and restoring a whole-vault export, where a folder
  * pick of an unzipped *Export all spaces* ZIP lists its spaces in one dialog,
  * and on a confirm imports each space folder into the live space of its name,
  * created when there is none. The backend is a small in-test fake, so each

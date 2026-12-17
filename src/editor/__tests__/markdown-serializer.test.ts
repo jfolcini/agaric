@@ -194,7 +194,7 @@ describe('serialize', () => {
     })
 
     it('token adjacent to mark', () => {
-      // A `**` after a space cannot close (#5160 N9), so the space leaves the bold.
+      // A `**` after a space cannot close, so the space leaves the bold.
       expect(serialize(doc(paragraph(bold('look: '), tagRef('01ARZ3NDEKTSV4RRFFQ69G5FAV'))))).toBe(
         '**look:** #[01ARZ3NDEKTSV4RRFFQ69G5FAV]',
       )
@@ -202,7 +202,7 @@ describe('serialize', () => {
   })
 
   describe('special nodes', () => {
-    // #5160 D2 — a hardBreak is a bare newline; a blank line separates
+    // A hardBreak is a bare newline; a blank line separates
     // paragraphs.
     it('hardBreak emits a bare newline', () => {
       expect(serialize(doc(paragraph(text('a'), hardBreak(), text('b'))))).toBe('a\nb')
@@ -439,7 +439,7 @@ describe('serialize', () => {
       expect(serialize(doc(paragraph(text('a ` b'))))).toBe('a \\` b')
     })
 
-    // #5160 N12: a lone `~` or `=` cannot form a delimiter, so it stays bare.
+    // A lone `~` or `=` cannot form a delimiter, so it stays bare.
     it('leaves a lone tilde bare', () => {
       expect(serialize(doc(paragraph(text('a ~ b'))))).toBe('a ~ b')
     })
@@ -448,7 +448,7 @@ describe('serialize', () => {
       expect(serialize(doc(paragraph(text('a = b'))))).toBe('a = b')
     })
 
-    // #6033: paste and Edit as Markdown write a `^^` pair as a `==` highlight,
+    // Paste and Edit as Markdown write a `^^` pair as a `==` highlight,
     // so a literal `^^` that could pair is escaped and comes back as text.
     it.each([
       ['mid-line', paragraph(text('a ^^b^^ c')), 'a \\^\\^b\\^\\^ c'],
@@ -551,7 +551,7 @@ describe('parse', () => {
       expect(parse('*emphasis*')).toEqual(doc(paragraph(italic('emphasis'))))
     })
 
-    // #211 — GFM also accepts underscore emphasis.
+    // GFM also accepts underscore emphasis.
     describe('underscore emphasis (GFM)', () => {
       it('parses __bold__ as bold', () => {
         expect(parse('__strong__')).toEqual(doc(paragraph(bold('strong'))))
@@ -722,7 +722,7 @@ describe('parse', () => {
     })
 
     // The `**` is literal; the ref after it stays a ref, which re-serializing
-    // plain text would escape into text for good (#5160).
+    // plain text would escape into text for good.
     it('unclosed bold containing tag_ref keeps the tag_ref', () => {
       expect(parse('**see #[01ARZ3NDEKTSV4RRFFQ69G5FAV]')).toEqual(
         doc(paragraph(text('**see '), tagRef('01ARZ3NDEKTSV4RRFFQ69G5FAV'))),
@@ -877,7 +877,7 @@ describe('parse', () => {
     })
   })
 
-  // #5160 D2 — a single newline is a line inside the paragraph; a blank
+  // A single newline is a line inside the paragraph; a blank
   // line is the paragraph separator (see markdown-line-breaks.test.ts).
   describe('newlines (multi-paragraph)', () => {
     it('two lines produce one paragraph with a hard break', () => {
@@ -952,7 +952,7 @@ describe('parse', () => {
     })
 
     it('parses multi-line callout', () => {
-      // #5160 D2 — a single quoted line break is a line of the same paragraph.
+      // A single quoted line break is a line of the same paragraph.
       expect(parse('> [!WARNING] line 1\n> line 2')).toEqual(
         doc(callout('warning', paragraph(text('line 1'), hardBreak(), text('line 2')))),
       )
@@ -1059,10 +1059,10 @@ describe('round-trip: serialize(parse(s)) === s', () => {
     ['block_link', '[[01ARZ3NDEKTSV4RRFFQ69G5FAV]]'],
     ['escaped asterisk', 'a \\* b'],
     ['escaped backtick', 'a \\` b'],
-    // #5160 N12: stored bare, since a lone `~` or `=` cannot form a delimiter.
+    // Stored bare, since a lone `~` or `=` cannot form a delimiter.
     ['bare tilde', 'a ~ b'],
     ['bare equals', 'a = b'],
-    // #6033: a `^^` that could pair is escaped, a lone `^` stays bare.
+    // A `^^` that could pair is escaped, a lone `^` stays bare.
     ['escaped caret pair', 'a \\^\\^b\\^\\^ c'],
     ['bare caret', 'x^2'],
     ['escaped intraword tilde pair', 'a\\~\\~b'],
@@ -1088,7 +1088,7 @@ describe('round-trip: serialize(parse(s)) === s', () => {
     ['table with marks', '| **bold** | *italic* |\n| --- | --- |\n| a | b |'],
     ['flat bullet list', '- one\n- two'],
     ['flat ordered list', '1. one\n2. two'],
-    // Nested lists created by Tab/sinkListItem (#1513): the indented child list
+    // Nested lists created by Tab/sinkListItem: the indented child list
     // must survive serialize→parse→serialize without dropping items.
     ['nested bullet list (2 levels)', '- parent\n  - child'],
     ['nested bullet list (3 levels)', '- a\n  - b\n    - c'],
@@ -1363,7 +1363,7 @@ describe('list nesting indent (#4019): a sub-level indent is not nested content'
   it('dedents by one level and drops what is left, so a 3-space line loses it', () => {
     // One level (2) is structure and the third space is indentation too: a
     // nested paragraph carries its OWN leading whitespace escaped (below), so
-    // whitespace that arrives raw here can only be the document's (#4050).
+    // whitespace that arrives raw here can only be the document's.
     expect(parse('- x\n   a')).toEqual(
       doc(bulletList(listItem(paragraph(text('x')), paragraph(text('a'))))),
     )
@@ -1417,9 +1417,9 @@ describe('list nesting indent (#4019): a sub-level indent is not nested content'
   it('treats over-indentation of PLAIN content as indentation, at any depth', () => {
     // Only ONE level is structure for the DEDENT — deeper levels are stripped
     // one recursion at a time, not by the block minimum, which is what let a
-    // doc's own 4-space paragraph drift on every pass (#4019). What the dedent
-    // leaves on a paragraph line is indentation all the same, and is dropped
-    // (#4050): the escaped form above is how such a paragraph says "space".
+    // doc's own 4-space paragraph drift on every pass. What the dedent
+    // leaves on a paragraph line is indentation all the same, and is dropped:
+    // the escaped form above is how such a paragraph says "space".
     expect(parse('- x\n    a')).toEqual(
       doc(bulletList(listItem(paragraph(text('x')), paragraph(text('a'))))),
     )
@@ -1453,7 +1453,7 @@ describe('list continuation indent (#4050): the residue is indentation, not text
 
   // Both arms of the boundary. One space is BELOW the content column, so the
   // line is not the item's content at all: it stays a sibling paragraph and its
-  // space is its own text (#4019). From two columns up it is nested content,
+  // space is its own text. From two columns up it is nested content,
   // and every extra column is indentation whatever its width.
   it('keeps a 1-space line a sibling paragraph, space intact', () => {
     expect(parse('- item\n continued')).toEqual(
@@ -1679,7 +1679,7 @@ describe('list marker indent tolerance (#4019): CommonMark 0-3 spaces', () => {
   // the same rule whose whitespace-eating half caused #4019, so it went; with
   // the content-column dedent, six spaces leaves a four-space residue, and four
   // spaces is past `MAX_MARKER_INDENT`. The residue itself is then dropped as
-  // the indentation it is, rather than kept as text (#4050).
+  // the indentation it is, rather than kept as text.
   //
   // CommonMark agrees with the new reading, which is why the change is kept
   // rather than papered over by widening the tolerance: `- parent` puts its
@@ -1702,7 +1702,7 @@ describe('list marker indent tolerance (#4019): CommonMark 0-3 spaces', () => {
       // The residue after one content column (2) is `n - 2` spaces, which is
       // past the tolerance — so the line is nested content, not a marker, and
       // the residue is the foreign document's indentation: dropped, not stored
-      // as text (#4050).
+      // as text.
       expect(parse(md)).toEqual(
         doc(bulletList(listItem(paragraph(text('parent')), paragraph(text('- child'))))),
       )
@@ -1743,7 +1743,7 @@ describe('list marker indent tolerance (#4019): CommonMark 0-3 spaces', () => {
 // -- mark coalescing (bold-inside-italic) -------------------------------------
 // These test the fix for the data-loss bug where the serializer wrapped each
 // TextNode independently, creating ambiguous delimiter sequences.
-// These tests cover the bold-inside-italic mark merging fix (2026-03-28).
+// These tests cover the bold-inside-italic mark merging fix.
 
 describe('mark coalescing: nested marks across adjacent text nodes', () => {
   it('italic(a)+boldItalic(b)+italic(c) → *a**b**c*', () => {
@@ -2777,7 +2777,7 @@ describe('bullet list', () => {
     })
 
     it('a task line splits an otherwise-contiguous bullet run', () => {
-      // The `- [ ] task` line is a task block (#1435), so it ends the list and
+      // The `- [ ] task` line is a task block, so it ends the list and
       // is parsed by `parseTask`, splitting the surrounding bullets.
       expect(parse('- a\n- [ ] task\n- b')).toEqual(
         doc(
@@ -3008,7 +3008,7 @@ describe('inline variant dispatch', () => {
     })
 
     it('text variant handles every escape character', () => {
-      // A lone `~` or `=` cannot form a delimiter, so it stays bare (#5160 N12).
+      // A lone `~` or `=` cannot form a delimiter, so it stays bare.
       expect(serialize(doc(paragraph(text('a*b`c~d=e\\f[g]h'))))).toBe('a\\*b\\`c~d=e\\\\f\\[g\\]h')
     })
   })
@@ -3545,7 +3545,7 @@ describe('#710 round-trip corruption family', () => {
       })
 
       it('a mark boundary still escapes: the `_` opens the bold node', () => {
-        // After a space, so the `**` can open onto the `_` (#5160 N9).
+        // After a space, so the `**` can open onto the `_`.
         expect(serialize(doc(paragraph(text('a '), bold('_a'))))).toBe('a **\\_a**')
         expect(parse(serialize(doc(paragraph(text('a '), bold('_a')))))).toEqual(
           doc(paragraph(text('a '), bold('_a'))),
@@ -3719,7 +3719,7 @@ describe('#710 round-trip corruption family', () => {
   })
 })
 
-// -- GFM task lists (#1435) ---------------------------------------------------
+// -- GFM task lists ---------------------------------------------------
 
 describe('GFM task lists (#1435)', () => {
   describe('serialize: task block → GFM checkbox', () => {

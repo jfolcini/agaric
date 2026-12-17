@@ -21,7 +21,7 @@ vi.mock('lucide-react', () => ({
 
 // Stub the heavy <EmojiPickerDialog> (virtualized grid) with a minimal shell
 // that surfaces `open` + a button to fire `onSelect`, so we can drive the
-// surface-integration handler deterministically (#286).
+// surface-integration handler deterministically.
 vi.mock('@/components/EmojiPicker', () => ({
   EmojiPickerDialog: ({ open, onSelect }: { open: boolean; onSelect: (char: string) => void }) =>
     open ? (
@@ -34,7 +34,7 @@ vi.mock('@/components/EmojiPicker', () => ({
 const TAG_1: TagEntry = { id: 'TAG_1', name: 'urgent' }
 const TAG_2: TagEntry = { id: 'TAG_2', name: 'review' }
 const TAG_3: TagEntry = { id: 'TAG_3', name: 'later' }
-// #1423 — a derived (inherited) chip, flagged via `inherited: true`.
+// A derived (inherited) chip, flagged via `inherited: true`.
 const TAG_INHERITED: TagEntry = { id: 'TAG_INH', name: 'project', inherited: true }
 const TAG_INHERITED_2: TagEntry = { id: 'TAG_INH_2', name: 'area', inherited: true }
 
@@ -60,7 +60,7 @@ beforeEach(() => {
 })
 
 describe('PageTagSection rendering', () => {
-  // #7040 — a tag is one chip everywhere: the tag tone, in the tag's colour.
+  // A tag is one chip everywhere: the tag tone, in the tag's colour.
   it('draws an applied tag as the tag chip, in its colour where it has one', () => {
     useResolveStore.setState({ tagColors: { TAG_1: '#1e3a8a' } })
     render(<PageTagSection {...defaultProps} appliedTags={[TAG_1, TAG_2]} allTags={[TAG_1]} />)
@@ -130,7 +130,7 @@ describe('PageTagSection rendering', () => {
     expect(screen.getByText(/Create "newtag"/)).toBeInTheDocument()
   })
 
-  // #6278 I4 — the row names the tag `onCreateTag` makes: a new tag name holds
+  // The row names the tag `onCreateTag` makes: a new tag name holds
   // no whitespace.
   it('labels the create option with the dashed name for a query holding spaces', () => {
     render(
@@ -199,7 +199,7 @@ describe('PageTagSection inherited chips (#1423)', () => {
 
     await user.click(info[0] as HTMLElement)
 
-    // It points at the switch which makes a tag filter match it (#4548) —
+    // It points at the switch which makes a tag filter match it —
     // never a claim that every tag query matches descendants unconditionally.
     expect(
       await screen.findByRole('dialog', { name: t('pageHeader.inheritedTagInfo') }),

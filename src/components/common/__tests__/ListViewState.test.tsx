@@ -507,7 +507,7 @@ describe('ListViewState', () => {
     })
   })
 
-  // #3306 — the machine had no error branch, so a settled failure
+  // The machine had no error branch, so a settled failure
   // (`loading === false`, `items === []`) was byte-identical to an empty list
   // and every consumer painted its "nothing here yet" copy over the failure.
   describe('error branch (#3306)', () => {
@@ -609,7 +609,7 @@ describe('ListViewState', () => {
   })
 })
 
-// #7341 — the banner takes the caught error and formats it, so a coded error is
+// The banner takes the caught error and formats it, so a coded error is
 // translated and the bridge's `Validation error: ` prefix never reaches the user.
 describe('ListErrorState', () => {
   it('translates a coded validation error by its code', () => {

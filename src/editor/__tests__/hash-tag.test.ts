@@ -1,5 +1,5 @@
 /**
- * #5160 D8 / N7: `#` in the block editor. The picker `#` opens, the tag a
+ * `#` in the block editor. The picker `#` opens, the tag a
  * typed `#name` makes, `#[[multi word]]`, and what stays text. The typed rule
  * reads names with `scanNameTokens`, so the vector rows that pin import and
  * paste pin it too.

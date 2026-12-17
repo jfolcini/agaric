@@ -1,6 +1,6 @@
 /**
  * Tests for LocalGraphControl — the "focus on this page" toggle + hop
- * selector (#1429).
+ * selector.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'

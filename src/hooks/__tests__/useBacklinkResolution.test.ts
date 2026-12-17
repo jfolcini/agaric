@@ -7,14 +7,14 @@
  *  - Unresolved ids (backend didn't return them) render as broken links
  *    (deleted status) WITHOUT polluting the shared store.
  *  - `clearCache()` does NOT wipe the shared store; it re-attempts resolution
- *    so a renamed target picks up its fresh title (#2628).
- *  - Tag fallback format; space-scoped resolution (#2543); error handling.
+ *    so a renamed target picks up its fresh title.
+ *  - Tag fallback format; space-scoped resolution; error handling.
  */
 
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #2927 phase 5 — the hook now calls the generated `commands.batchResolve`, so
+// The hook now calls the generated `commands.batchResolve`, so
 // mocking only the hand-written wrapper no longer intercepts. Back the
 // generated surface instead, resolving the same typed-result envelope `unwrap`
 // expects.
@@ -75,7 +75,7 @@ beforeEach(() => {
   // Fresh shared store per test — the hook now delegates all real resolution
   // to `useResolveStore`, so isolate its cache between cases.
   useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
-  // #5415 — resolution carries the active space; the no-space arm below
+  // Resolution carries the active space; the no-space arm below
   // clears it explicitly.
   useSpaceStore.setState({ ...initialSpaceState, currentSpaceId: 'SPACE_1' })
 })
@@ -120,7 +120,7 @@ describe('useBacklinkResolution', () => {
     expect(result.current.resolveBlockStatus(ULID_A)).toBe('active')
   })
 
-  // #4551 — `((ULID))` block-ref tokens must resolve exactly like `[[ULID]]`
+  // `((ULID))` block-ref tokens must resolve exactly like `[[ULID]]`
   // page-link tokens here too; empty store precondition (asserted via the
   // beforeEach reset) is what makes this non-vacuous.
   it('resolves `((ULID))` block-ref tokens via batchResolve on cache miss', async () => {
@@ -269,7 +269,7 @@ describe('useBacklinkResolution', () => {
     expect(result.current.resolveBlockStatus(ULID_A)).toBe('deleted')
 
     // The unresolved id must NOT have leaked into the app-wide store — that
-    // would corrupt the cache for every other consumer (#2635).
+    // would corrupt the cache for every other consumer.
     expect(useResolveStore.getState().has(ULID_A)).toBe(false)
     expect(useResolveStore.getState().cache.size).toBe(0)
   })
@@ -437,7 +437,7 @@ describe('useBacklinkResolution', () => {
     expect(mockedBatchResolve).not.toHaveBeenCalled()
   })
 
-  // #2543 — scope resolution to the active space, not the literal 'global'.
+  // Scope resolution to the active space, not the literal 'global'.
   it('scopes batchResolve to the active space instead of the literal global (#2543)', async () => {
     useSpaceStore.setState({ ...initialSpaceState, currentSpaceId: 'SPACE_AAAA' })
 
@@ -461,7 +461,7 @@ describe('useBacklinkResolution', () => {
     })
   })
 
-  // #5415 — an unverifiable target is not trusted: nothing is dispatched
+  // An unverifiable target is not trusted: nothing is dispatched
   // until the space store hydrates.
   it('dispatches nothing while there is no active space', async () => {
     useSpaceStore.setState({ ...initialSpaceState, currentSpaceId: null })
@@ -501,7 +501,7 @@ describe('useBacklinkResolution', () => {
 })
 
 /**
- * #4228 — this hook is the FOURTH writer of the shared resolve store's block
+ * This hook is the FOURTH writer of the shared resolve store's block
  * title (`storeTitle` → `batchSet`), alongside the three seeders covered by
  * `@/components/block-tree/__tests__/resolve-store-title-seed-parity.test.ts`.
  *
@@ -595,7 +595,7 @@ describe('useBacklinkResolution — stored title is normalised at the seed (#422
     expect(labelText).toBe(expectedTitle)
 
     // The accessible name is the chip's text content — the label plus the
-    // visually hidden "(deleted)" (#4551, WCAG 2.5.3: the name must contain
+    // visually hidden "(deleted)" (WCAG 2.5.3: the name must contain
     // the visible label, so it is no longer an `aria-label` override). CSS
     // truncation does not touch it, so its bound comes from the stored title.
     expect(chip.hasAttribute('aria-label')).toBe(false)
@@ -611,7 +611,7 @@ describe('useBacklinkResolution — stored title is normalised at the seed (#422
   })
 
   /**
-   * #4238 — RETARGETED, not deleted.
+   * RETARGETED, not deleted.
    *
    * This test used to be named "keeps the [[id...]] placeholder for a
    * resolved-but-blank block so cache-miss detection still fires", and it was
@@ -623,7 +623,7 @@ describe('useBacklinkResolution — stored title is normalised at the seed (#422
    *
    * Its FIRST assertion, though, would have survived unchanged, and that is
    * the trap: `resolveBlockDisplay` classes the "Untitled" placeholder as
-   * synthetic too (#4239), so the content fallback still fires and the
+   * synthetic too, so the content fallback still fires and the
    * assertion still passes — for an entirely different reason than the one it
    * was written to check. Left as-is it would be a test that can no longer
    * fail the way it claims to. It is kept here because a blank row swallowing
@@ -665,7 +665,7 @@ describe('useBacklinkResolution — stored title is normalised at the seed (#422
   })
 
   /**
-   * #4238 — the property the retargeted test above can no longer exercise,
+   * The property the retargeted test above can no longer exercise,
    * moved onto the only input that still can: an id the backend did NOT
    * return. The old blank row and this one used to be indistinguishable
    * (both produced `[[id…]]`); that conflation is exactly what the issue
@@ -694,13 +694,13 @@ describe('useBacklinkResolution — stored title is normalised at the seed (#422
     expect(resolveBlockDisplay(row, new Map(), result.current.resolveBlockTitle).title).toBe(
       'the row own content',
     )
-    // Nothing was written to the shared store for it (#2635) — the miss lives
+    // Nothing was written to the shared store for it — the miss lives
     // in the hook's local attempted-unresolved set.
     expect(useResolveStore.getState().has(ULID_A)).toBe(false)
   })
 
   it('stores the "Untitled" placeholder for a resolved-but-blank tag too', async () => {
-    // #4238 — the second of the two cells that used to deviate. `#id…` here
+    // The second of the two cells that used to deviate. `#id…` here
     // disagreed with `fetchAndCacheLinks`, `preload`'s tag half and the
     // `searchTags` fill, all of which write "Untitled" under the same key.
     mockedBatchResolve.mockResolvedValue([
@@ -720,7 +720,7 @@ describe('useBacklinkResolution — stored title is normalised at the seed (#422
   })
 
   it('resolveTagName gives an UNRESOLVED cached id the tag-shaped label, not the block-shaped one', async () => {
-    // #4238 — the surface where `isResolved` and `has` genuinely differ, and
+    // The surface where `isResolved` and `has` genuinely differ, and
     // the reason this hook reads the flag rather than the occupancy probe.
     // `fetchAndCacheLinks` parks a `resolved: false` entry for a target the
     // backend never returned; it is keyed by ULID with no mark class, so a

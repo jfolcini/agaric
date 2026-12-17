@@ -35,8 +35,8 @@ describe('processCheckboxSyntax', () => {
     expect(result).toEqual({ cleanContent: 'Buy groceries', todoState: 'DONE' })
   })
 
-  // #1481 — fold the full task-state vocabulary (DOING/CANCELLED + `*` marker),
-  // matching the markdown serialize/parse layer (#1435).
+  // Fold the full task-state vocabulary (DOING/CANCELLED + `*` marker),
+  // matching the markdown serialize/parse layer.
   it('detects DOING checkbox `- [/] `', () => {
     expect(processCheckboxSyntax('- [/] in progress')).toEqual({
       cleanContent: 'in progress',

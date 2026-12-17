@@ -1,5 +1,5 @@
 /**
- * #6755 — the notes on a tag's page, against the mock backend: the paired
+ * The notes on a tag's page, against the mock backend: the paired
  * page's block tree when the tag has a page, and "Add notes", which makes the
  * page through the tag, when it has none.
  */
@@ -70,7 +70,7 @@ describe('TagNotesSection', () => {
     expect(pagesTitled('Tag/work')).toEqual([])
   })
 
-  // #7040 — the offer is the empty state's own action, as the empty Pages and
+  // The offer is the empty state's own action, as the empty Pages and
   // Blocks panels below it are empty states.
   it('offers the notes as the action of an empty state', async () => {
     render(<TagNotesSection tagId={WORK} tagName="work" />)

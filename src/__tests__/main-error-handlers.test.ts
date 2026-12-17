@@ -168,7 +168,7 @@ describe('main.tsx — error handler', () => {
     )
   })
 
-  // #3518 — the browser's ResizeObserver loop notice is benign: debug, which
+  // The browser's ResizeObserver loop notice is benign: debug, which
   // production drops, never error (the e2e console-error gate) or warn (the
   // user's log).
   it('downgrades a ResizeObserver undelivered-notifications loop to debug', () => {

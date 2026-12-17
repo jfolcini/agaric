@@ -1,5 +1,5 @@
 /**
- * The footnote reference node in both editors (#6033): typing `[^label]`
+ * The footnote reference node in both editors: typing `[^label]`
  * converts on the closing `]`, one undo restores the typed text, and the node
  * shows its number on the page, muted with a tooltip when nothing defines its
  * label, and focuses the definition when clicked.

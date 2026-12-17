@@ -35,7 +35,7 @@ vi.mock('@/hooks/useBatchCounts', () => ({
 }))
 
 // ── Mock DaySection ─────────────────────────────────────────────────
-// #2770: also surfaces `useRescheduleDragSourceEnabled()` as a data
+// Also surfaces `useRescheduleDragSourceEnabled()` as a data
 // attribute. In production this is read several layers deeper (inside
 // BlockTree → SortableBlock, which WeeklyView never renders directly — it
 // mounts DaySection, which mounts BlockTree). Reading the SAME context here,
@@ -272,7 +272,7 @@ describe('WeeklyView', () => {
     }
   })
 
-  // #2770 — the shipped app had no way to REACH the reschedule-by-drag
+  // The shipped app had no way to REACH the reschedule-by-drag
   // handler: RescheduleDropZone (above) has accepted the
   // `application/x-block-reschedule` payload since #2708, but nothing set
   // it from a row a real user could co-render it with. WeeklyView now wraps

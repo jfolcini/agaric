@@ -28,7 +28,7 @@ import { axe } from 'vitest-axe'
 
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 
-// #3316 item 3 — the reference panels now window each expanded group's rows
+// The reference panels now window each expanded group's rows
 // through `@tanstack/react-virtual`. jsdom gives the group's scroll container
 // zero height, so the real virtualizer collapses the window to zero rows and
 // every row assertion below would find nothing. The shared mock lays out all
@@ -54,7 +54,7 @@ vi.mock('@/hooks/useBlockPropertyEvents', () => ({
   useBlockPropertyEvents: vi.fn(() => ({ invalidationKey: 0 })),
 }))
 
-// #1529: capture the `groups` array (and its member group objects) handed to
+// Capture the `groups` array (and its member group objects) handed to
 // BacklinkGroupRenderer on each render so a test can assert that load-more
 // pagination never mutates a prior-render group object in place. We wrap the
 // REAL component (via importOriginal) so DOM-based assertions in every other
@@ -72,7 +72,7 @@ vi.mock('@/components/backlinks/BacklinkGroupRenderer', async (importOriginal) =
   }
 })
 
-// #1639: track the identity of the `sourcePages` array prop across renders so a
+// Track the identity of the `sourcePages` array prop across renders so a
 // test can assert it stays referentially stable (memoized) across focus-driven
 // re-renders.
 const sourcePagesIdentities: unknown[] = []
@@ -80,7 +80,7 @@ const sourcePagesIdentities: unknown[] = []
 vi.mock('@/components/BacklinkFilterBuilder', () => ({
   BacklinkFilterBuilder: (props: {
     onFiltersChange: (filters: Array<{ type: string; [k: string]: unknown }>) => void
-    // #3316 item 1 — echo the two count props so a call-site test can assert
+    // Echo the two count props so a call-site test can assert
     // that the panel forwards the backend's POST-filter count, not the
     // pre-filter total twice.
     totalCount: number
@@ -211,9 +211,9 @@ beforeEach(() => {
   // test's cached pages from bleeding into another with the same query key.
   queryClient.clear()
   mockNavigateToPage.mockClear()
-  // #1639: reset the captured sourcePages prop identities between tests.
+  // Reset the captured sourcePages prop identities between tests.
   sourcePagesIdentities.length = 0
-  // #1529: reset the captured groups-prop render history between tests.
+  // Reset the captured groups-prop render history between tests.
   renderedGroupsHistory.length = 0
   // Shared property-keys cache is module-level — flush it
   // between tests so each case fetches its own keys.
@@ -617,7 +617,7 @@ describe('LinkedReferences', () => {
     expect(sourcePagesIdentities.at(-1)).toBe(identityBeforeFocus)
   })
 
-  // #2263 — roving keyboard focus must be exposed to assistive tech: the list
+  // Roving keyboard focus must be exposed to assistive tech: the list
   // container carries aria-activedescendant pointing at the focused row's id,
   // and the focused row carries aria-current. Both must track arrow movement,
   // and row ids must be stable + unique.
@@ -791,7 +791,7 @@ describe('LinkedReferences', () => {
     expect(screen.queryByRole('button', { name: 'Incoming links 0' })).not.toBeInTheDocument()
   })
 
-  // 14b. (#1529) load-more merging the SAME page_id must NOT mutate the
+  // 14b. load-more merging the SAME page_id must NOT mutate the
   // prior-render group object. The updater builds a fresh group via
   // `{ ...existing, blocks: [...existing.blocks, ...newGroup.blocks] }`
   // rather than `existing.blocks = ...`. We exercise the merge branch by
@@ -1177,7 +1177,7 @@ describe('LinkedReferences', () => {
     const container = screen.getByRole('group', { name: t('linkedRefs.listLabel') })
     expect(container).toBeInTheDocument()
     expect(container.className).toContain('linked-references-list')
-    // #2294 — the roving container shows a keyboard focus ring, matching its
+    // The roving container shows a keyboard focus ring, matching its
     // UnlinkedReferences sibling (was `outline-none`, no visible indication).
     expect(container.className).toContain('focus-ring-visible')
   })
@@ -1253,7 +1253,7 @@ describe('LinkedReferences', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // Filter integration tests (#543 / #544)
+  // Filter integration tests
   // ---------------------------------------------------------------------------
 
   // 26. BacklinkFilterBuilder is visible whenever the panel is
@@ -1539,8 +1539,7 @@ describe('LinkedReferences', () => {
   // 35. initial backlinks load failure: the retry card, no toast. The panel used
   // to suppress itself here (empty panels are clutter), but a failed read is
   // indistinguishable from an empty one at the DOM, so vanishing told the reader
-  // "nothing links to this page" — the one conclusion a failure must not license
-  // (#4962).
+  // "nothing links to this page" — the one conclusion a failure must not license.
   it('error: initial backlinks load failure shows a retry card and no toast', async () => {
     mockedInvoke.mockImplementation(async (cmd: string, _args?: any) => {
       if (cmd === 'list_backlinks_grouped') return Promise.reject(new Error('backend unavailable'))
@@ -1577,7 +1576,7 @@ describe('LinkedReferences', () => {
   })
 
   // 35b. A retry card whose button does nothing is the same dead end with an
-  // extra click: recovery used to require navigating away and back (#4962).
+  // extra click: recovery used to require navigating away and back.
   it('error: clicking Retry re-issues the read and renders the backlinks', async () => {
     const user = userEvent.setup()
     const resp = {
@@ -1613,7 +1612,7 @@ describe('LinkedReferences', () => {
   })
 
   // 35c. The collapse carries over to the next page, whose shut panel shows only
-  // its neutral name: the failure toasts, as the unlinked panel's does (#7040).
+  // its neutral name: the failure toasts, as the unlinked panel's does.
   it('error: a failed read under a collapsed panel toasts', async () => {
     const user = userEvent.setup()
     const resp = {
@@ -1776,7 +1775,7 @@ describe('LinkedReferences', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
-  // #5445 — the tag list belongs to the add-filter row, which loads it on open.
+  // The tag list belongs to the add-filter row, which loads it on open.
   it('does not list tags at page open', async () => {
     mockInvokeWith({
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
@@ -1893,7 +1892,7 @@ describe('LinkedReferences', () => {
     expect(screen.getAllByTestId('page-link-P1')).toHaveLength(1)
   })
 
-  // #3316 item 1 — the panel used to hand BacklinkFilterBuilder
+  // The panel used to hand BacklinkFilterBuilder
   // `filteredCount={totalCount}`, so "Showing N of M backlinks" was
   // structurally incapable of showing two different numbers: a user with a
   // filter that excluded 36 of 40 backlinks read "Showing 40 of 40" above four
@@ -1915,7 +1914,7 @@ describe('LinkedReferences', () => {
     await waitFor(() => expect(screen.getByTestId('mock-filter-counts')).toHaveTextContent('4/40'))
   })
 
-  // #4551 — the link-kind segmented control. Driven through a handler that
+  // The link-kind segmented control. Driven through a handler that
   // reads the `kind` argument and answers a DIFFERENT row set, so the
   // assertions are on what the panel ends up showing rather than on the fact
   // that it asked: a toggle wired to state but not to the query key would

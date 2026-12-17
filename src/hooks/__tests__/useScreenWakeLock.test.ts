@@ -1,5 +1,5 @@
 /**
- * Tests for useScreenWakeLock (#3852).
+ * Tests for useScreenWakeLock.
  *
  * The behaviour under test is not "a wake lock is a nice idea" — it is that the
  * screen stays awake for exactly the window a pairing handshake is in flight,

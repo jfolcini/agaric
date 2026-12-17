@@ -1,5 +1,5 @@
 /**
- * The table's own handles (#6607) on a real editor: shown only while the focused
+ * The table's own handles on a real editor: shown only while the focused
  * editor's caret is in a table, a press on a handle opens its row's or column's
  * operations, a drag moves the row or column to where it is dropped (the header row
  * stays), and the add buttons add a row or column at the end. Each result is the

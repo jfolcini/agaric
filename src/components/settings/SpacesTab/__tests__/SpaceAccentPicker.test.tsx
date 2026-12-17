@@ -147,7 +147,7 @@ describe('SpaceAccentPicker', () => {
       name: t('space.accentSwatchLabel', { color: 'rose' }),
     })
     // The saved swatch is pressed + shows the Check icon at mount, with no
-    // user interaction — guards the missing-hydration defect (#1686).
+    // user interaction — guards the missing-hydration defect.
     expect(rose.getAttribute('aria-pressed')).toBe('true')
     expect(rose.querySelector('svg')).not.toBeNull()
 

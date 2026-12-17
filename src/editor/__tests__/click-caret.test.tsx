@@ -1,5 +1,5 @@
 /**
- * #6562: a click on a block's static render is read as a point in the block's
+ * A click on a block's static render is read as a point in the block's
  * text and mapped into the editor's document after the mount. Each case
  * renders the content the way `StaticBlock` does, takes a DOM point in that
  * render, and inserts a marker where the mapped position is, so the expected

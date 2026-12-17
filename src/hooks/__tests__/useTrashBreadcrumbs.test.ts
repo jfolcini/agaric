@@ -7,7 +7,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #2927 phase 5 — the hook now calls the generated `commands.batchResolve`, so
+// The hook now calls the generated `commands.batchResolve`, so
 // mocking only the hand-written wrapper no longer intercepts. Back the
 // generated surface instead, resolving the same typed-result envelope `unwrap`
 // expects.
@@ -45,7 +45,7 @@ const mockedLoggerWarn = vi.mocked(logger.warn)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // #5415 — breadcrumb resolution carries the active space.
+  // Breadcrumb resolution carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
 })
 
@@ -108,7 +108,7 @@ describe('useTrashBreadcrumbs', () => {
     })
   })
 
-  // #7040 — a page in the Trash too keeps its title.
+  // A page in the Trash too keeps its title.
   it('names a page that is in the Trash too, marked deleted', async () => {
     mockedBatchResolve.mockResolvedValueOnce([
       { id: 'P1', title: 'Project Alpha', block_type: 'page', deleted: true },

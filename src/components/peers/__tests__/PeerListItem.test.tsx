@@ -6,7 +6,7 @@
  *  - Renders truncated peer ID when no device name
  *  - Sync button click calls onSyncNow
  *  - Unpair button click calls onUnpair
- *  - Cancel sync shows while a session runs and calls cancel_sync (#5739)
+ *  - Cancel sync shows while a session runs and calls cancel_sync
  *  - Accessibility (axe audit)
  */
 
@@ -186,7 +186,7 @@ describe('PeerListItem', () => {
     expect(screen.getByText('3 resets')).toBeInTheDocument()
   })
 
-  // #2058: reset-count badge uses the i18next plural key (device.resetCount),
+  // Reset-count badge uses the i18next plural key (device.resetCount),
   // not hand-rolled `!== 1 ? 's' : ''` pluralization.
   it('uses the device.resetCount _one form for a single reset', () => {
     const peer = makePeer({ reset_count: 1 })
@@ -198,7 +198,7 @@ describe('PeerListItem', () => {
     expect(screen.queryByText('1 resets')).not.toBeInTheDocument()
   })
 
-  // #2058: 'Last:' prefix comes from device.lastSyncedAt with the relative
+  // 'Last:' prefix comes from device.lastSyncedAt with the relative
   // time interpolated, not a hardcoded English literal.
   it('renders last-synced time via the interpolated device.lastSyncedAt key', () => {
     const peer = makePeer({
@@ -235,7 +235,7 @@ describe('PeerListItem', () => {
     })
   })
 
-  // #4297 — the other device unpaired, which sends nothing over the wire, so
+  // The other device unpaired, which sends nothing over the wire, so
   // the only evidence is that every dial is now refused. The row must stop
   // reading as healthy, and the `Last:` line must go: it counts from the last
   // session that WORKED, so a pairing dead for a week still reads "Last: 6
@@ -627,7 +627,7 @@ describe('PeerListItem', () => {
 })
 
 /**
- * #4084 — a responder-only device must not read as "never synced".
+ * A responder-only device must not read as "never synced".
  *
  * A sync session is one-directional and #610 deliberately forbids the
  * streamer advancing `synced_at`, so a device that only ever succeeds as
@@ -679,7 +679,7 @@ describe('PeerListItem — last-sync activity (#4084)', () => {
   })
 })
 
-// #5739 — the row offers to cancel a running session: shown while the sync
+// The row offers to cancel a running session: shown while the sync
 // store holds progress for this peer, which starts at the dial.
 describe('Cancel sync (#5739)', () => {
   const peer = makePeer({ device_name: 'Work Laptop' })

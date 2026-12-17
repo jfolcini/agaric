@@ -33,7 +33,7 @@ const {
     load: loadFn,
     rootParentId: 'PAGE_1',
   }
-  // #1075 — production code now resolves stores via `getPageStore(pageId)`
+  // Production code now resolves stores via `getPageStore(pageId)`
   // (single source of truth) instead of reading the registry Map directly.
   const registry = new Map<string, { getState: () => unknown }>()
   registry.set('PAGE_1', { getState: () => mockPageBlockStoreState })
@@ -100,7 +100,7 @@ vi.mock('@/stores/page-blocks', () => ({
   },
 }))
 
-// #2927 phase 5 — `refreshAfterUndoRedo` now calls the generated
+// `refreshAfterUndoRedo` now calls the generated
 // `commands.getBlock`, so mocking only the hand-written wrapper no longer
 // intercepts. Back the generated surface instead, resolving the same
 // typed-result envelope `unwrap` expects.
@@ -120,7 +120,7 @@ vi.mock('@/lib/announcer', () => ({
   announce: vi.fn(),
 }))
 
-// #6049 — a spy that still drops the caches; which caches is `derived-caches.test.ts`.
+// A spy that still drops the caches; which caches is `derived-caches.test.ts`.
 vi.mock('@/hooks/derived-caches', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/hooks/derived-caches')>()
   return { invalidateDerivedCaches: vi.fn(actual.invalidateDerivedCaches) }
@@ -328,7 +328,7 @@ describe('useUndoShortcuts', () => {
     unmount()
   })
 
-  // Finding 41 — while the roving block editor is mounted (a block is
+  // While the roving block editor is mounted (a block is
   // focused), a `data-editor-portal` overlay (context menu, date picker) can
   // hold DOM focus on a plain <button>: the editor's blur is suppressed, so
   // it stays mounted with unflushed edits. The contentEditable/INPUT/TEXTAREA
@@ -496,7 +496,7 @@ describe('useUndoShortcuts', () => {
   })
 })
 
-// #6541 — the journal mounts one page per day, so Ctrl+Z / Ctrl+Y outside a
+// The journal mounts one page per day, so Ctrl+Z / Ctrl+Y outside a
 // block act on the day the user last worked in (the last-interacted tree), and
 // only with no such day say where undo acts.
 describe('journal view undo/redo', () => {
@@ -842,7 +842,7 @@ describe('refresh after undo/redo', () => {
     unmount()
   })
 
-  // #4391 — the straddle case. `renamePage`'s fan-out runs THREE awaits after
+  // The straddle case. `renamePage`'s fan-out runs THREE awaits after
   // the keystroke (the undo IPC, `load()`, `getBlock`), which is ample room
   // for the user to switch spaces. The name-change event must be labelled
   // with the space the undo was invoked in, NOT the space that happens to be
@@ -891,7 +891,7 @@ describe('refresh after undo/redo', () => {
     await vi.waitFor(() => {
       expect(events).toHaveLength(2)
     })
-    // #4534 — the unscoped `invalidated` leads: `refreshAfterUndoRedo` drops
+    // The unscoped `invalidated` leads: `refreshAfterUndoRedo` drops
     // both picker caches before it attempts the best-effort title refresh
     // (see its docblock). It is deliberately NOT space-scoped, so it is the
     // 'renamed' event — the one this test is about — that still has to carry
@@ -942,7 +942,7 @@ describe('refresh after undo/redo', () => {
     unmount()
   })
 
-  // #4534 — the restore half of every eviction publisher's pair. A page
+  // The restore half of every eviction publisher's pair. A page
   // deleted from the block tree's multi-select (or the Pages-view toolbar) is
   // EVICTED from the `[[` picker's per-space name cache; Ctrl+Z puts it back
   // in the DB and in the tree, and without this the cache never learns, so the
@@ -974,7 +974,7 @@ describe('refresh after undo/redo', () => {
   })
 
   // An undone `set_property` can add or remove a key and fires no property
-  // event (#5296); an undone `add_attachment` drops a row no list re-reads (#6049).
+  // event; an undone `add_attachment` drops a row no list re-reads.
   it.each([
     ['an undo', 'z', mockUndo],
     ['a redo', 'y', mockRedo],

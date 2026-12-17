@@ -1,5 +1,5 @@
 /**
- * Tests for TurnIntoMenu (#1960; single-step disclosure rework #3001).
+ * Tests for TurnIntoMenu (single-step disclosure rework #3001).
  *
  * The picker-level single-step behaviour is covered by the CalloutTypeSelector /
  * CodeLanguageSelector suites; THIS suite pins the disclosure WIRING that makes

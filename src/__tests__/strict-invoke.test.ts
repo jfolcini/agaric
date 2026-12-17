@@ -1,5 +1,5 @@
 /**
- * Guard for the strict-IPC test infrastructure itself (#3225).
+ * Guard for the strict-IPC test infrastructure itself.
  *
  * The property under test: a Tauri command nobody stubbed must be the
  * LOUDEST failure in a test, not the quietest. Before this landed, the shared
@@ -111,7 +111,7 @@ describe('mockInvokeCommands', () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({
         // The payload carries the argument back so the assertion proves the
-        // handler SAW it; the shape is the command's real one (#4668).
+        // handler SAW it; the shape is the command's real one.
         edit_block: (args) =>
           withOps(makeBlockRow({ id: 'B1', content: `saw:${String(args['toText'])}` })),
       }),

@@ -2,8 +2,8 @@
  * Tests for SettingsView component.
  *
  * Validates:
- *  - The rail order and grouping (#1108, #5629), and the phone's section list (#7040)
- *  - Each tab's panel, including the controls moved between tabs (#5629)
+ *  - The rail order and grouping, and the phone's section list
+ *  - Each tab's panel, including the controls moved between tabs
  *  - Theme, font size, animation, week start and journal date format persist
  *  - The active tab: `?settings=`, localStorage, the deep-link handoff slot,
  *    and old tab ids (`history`) landing on their new home
@@ -144,7 +144,7 @@ beforeEach(() => {
   // `?settings=…` deep-link param (each test that needs a specific URL
   // sets it explicitly).
   window.history.replaceState(null, '', '/')
-  // #734: clear the pending-tab handoff slot so a value left by a prior
+  // Clear the pending-tab handoff slot so a value left by a prior
   // test can't flip the active tab here.
   useNavigationStore.setState({ pendingSettingsTab: null })
   // Default the autostart plugin to "unavailable" so tests
@@ -156,7 +156,7 @@ beforeEach(() => {
   mockIsEnabled.mockReset()
   mockIsEnabled.mockRejectedValue(new Error('autostart unavailable'))
   // The Notifications tab renders the real NotificationsTab, which loads its
-  // preferences on mount (#4554).
+  // preferences on mount.
   vi.mocked(invoke).mockImplementation(
     mockInvokeCommands({
       get_reminder_settings: () => ({ enabled: false, time: '09:00' }),
@@ -182,7 +182,7 @@ describe('SettingsView', () => {
     )
   })
 
-  // #5629 — the rail order is `TAB_GROUPS`.
+  // The rail order is `TAB_GROUPS`.
   it('lists the tabs in rail order', () => {
     render(<SettingsView />)
 
@@ -312,7 +312,7 @@ describe('SettingsView', () => {
       }
     })
 
-    // #5920 — the rail is one tab stop; the arrow keys move along it.
+    // The rail is one tab stop; the arrow keys move along it.
     it('is one tab stop, and ArrowDown, End and Home move along the rail', async () => {
       const user = userEvent.setup()
       render(<SettingsView />)
@@ -345,7 +345,7 @@ describe('SettingsView', () => {
     })
   })
 
-  // #7040 — a phone opens on the rail's groups as a list of sections and drills
+  // A phone opens on the rail's groups as a list of sections and drills
   // into one, with Back to the list in the view header.
   describe('phone section list (#7040)', () => {
     beforeEach(() => {
@@ -436,7 +436,7 @@ describe('SettingsView', () => {
     })
   })
 
-  // No other app on a phone or tablet can reach the agent socket (#6520).
+  // No other app on a phone or tablet can reach the agent socket.
   describe('on a phone or tablet platform', () => {
     let userAgent: MockInstance<() => string>
 
@@ -533,7 +533,7 @@ describe('SettingsView', () => {
       await user.click(reportBtn)
 
       expect(listener).toHaveBeenCalledTimes(1)
-      // No check has run, so the report carries no integrity section (#5360).
+      // No check has run, so the report carries no integrity section.
       expect(listener.mock.calls[0]?.[0].detail).toEqual({
         message: '',
         integrityReport: undefined,
@@ -543,7 +543,7 @@ describe('SettingsView', () => {
     }
   })
 
-  // #5360 — the check runs in App health and Help's Report a bug carries its
+  // The check runs in App health and Help's Report a bug carries its
   // result: SettingsView holds it across the tab switch.
   it('a check run in App health rides along with a bug report from Help', async () => {
     const report: ReconciliationReport = {
@@ -641,7 +641,7 @@ describe('SettingsView', () => {
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
-  // #6057 — the quarantine card leads the tab and sits outside SyncStatusCard,
+  // The quarantine card leads the tab and sits outside SyncStatusCard,
   // which hides when nothing is paired.
   it('Sync tab shows quarantined sync changes first, outside the sync status card', async () => {
     vi.mocked(invoke).mockImplementation(
@@ -680,9 +680,9 @@ describe('SettingsView', () => {
     )
   })
 
-  // #5269 — the former Status view is a Settings tab. #5360 — the tab is App
+  // The former Status view is a Settings tab. #5360 — the tab is App
   // health, in the Help group, with no enable switch: Run is the opt-in.
-  // #5629 — the integrity check leads, and sync status moved to Sync & devices.
+  // The integrity check leads, and sync status moved to Sync & devices.
   it('App health tab shows the integrity check, then the status panel', async () => {
     const user = userEvent.setup()
     const { container } = render(<SettingsView />)
@@ -969,7 +969,7 @@ describe('SettingsView', () => {
     })
   })
 
-  // #1448 — DISPLAY-ONLY journal date format picker.
+  // DISPLAY-ONLY journal date format picker.
   describe('journal date format (#1448)', () => {
     beforeEach(() => {
       localStorage.removeItem('journal-date-format')

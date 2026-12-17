@@ -1,5 +1,5 @@
 /**
- * #6206 — the active space's property definitions, by key, read once and
+ * The active space's property definitions, by key, read once and
  * shared by every mark on a value that doesn't fit.
  */
 

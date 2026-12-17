@@ -138,7 +138,7 @@ describe('normalizeUrl', () => {
   })
 })
 
-// #4710 — `url` property values are stored verbatim (nothing is validated on
+// `url` property values are stored verbatim (nothing is validated on
 // write), so this predicate is the only thing between stored text and a
 // clickable link in the property chip.
 describe('isLinkablePropertyUrl', () => {

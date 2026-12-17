@@ -1,5 +1,5 @@
 /**
- * #6533 — the idle commit names the text the editor started from, so the
+ * The idle commit names the text the editor started from, so the
  * backend can keep a peer's edit the editor never showed. After a commit the
  * baseline is the text sent, and the next commit starts from that.
  */

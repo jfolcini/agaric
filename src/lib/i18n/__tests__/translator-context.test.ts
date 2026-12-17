@@ -1,5 +1,5 @@
 /**
- * Every English catalog key carries translator context (#6750).
+ * Every English catalog key carries translator context.
  *
  * A translator sees a key and its English text, which is often ambiguous
  * ("Open", "Daily", "Clear"). So every key sits in a group — a run of lines

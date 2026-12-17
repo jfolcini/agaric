@@ -50,7 +50,7 @@ interface ListBlocksPage {
 }
 
 function listBlocks(args: Record<string, unknown>): ListBlocksPage {
-  // #5415 — `list_blocks` has no cross-space form; every call names the seed space.
+  // `list_blocks` has no cross-space form; every call names the seed space.
   return dispatch('list_blocks', {
     scope: { kind: 'active', space_id: 'SPACE_PERSONAL' },
     ...args,

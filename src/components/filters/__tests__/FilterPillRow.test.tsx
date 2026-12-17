@@ -156,7 +156,7 @@ describe('FilterPillRow', () => {
     expect(screen.getByText('tag prefix "work"')).toBeInTheDocument()
   })
 
-  // #2232 — dimension nouns and the remove/group chip aria-labels must be
+  // Dimension nouns and the remove/group chip aria-labels must be
   // routed through i18n (not hardcoded English) so a non-English locale doesn't
   // render mixed-language pills. In the single (en) locale these resolve to the
   // same visible text, so we assert against the t() keys rather than literals.

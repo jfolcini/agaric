@@ -77,7 +77,7 @@ describe('full style (default)', () => {
   })
 })
 
-// #4555 — `formatTimestamp` used to pass `undefined` (the OS/browser
+// `formatTimestamp` used to pass `undefined` (the OS/browser
 // locale) to `toLocaleDateString`. `getAppLocaleTag()` binds it to the same
 // source the UI catalog resolves from instead, so this can never disagree
 // with it. Pins the TRACKING behaviour via a real `i18n.changeLanguage()`

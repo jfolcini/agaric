@@ -1,5 +1,5 @@
 /**
- * #6057 — the mock's `list_quarantined_sync_slots` mirrors
+ * The mock's `list_quarantined_sync_slots` mirrors
  * `list_quarantined_sync_slots_inner`: a limit outside `[1, 100]` is a
  * Validation error, rows come newest first by `(quarantined_at_ms, id)`, the
  * limit caps the rows but not `total`, and the rows are copies.

@@ -1,5 +1,5 @@
 /**
- * Tests for priority-levels — the fixed priority levels (#5841), their cycle
+ * Tests for priority-levels — the fixed priority levels, their cycle
  * and their sort rank.
  */
 

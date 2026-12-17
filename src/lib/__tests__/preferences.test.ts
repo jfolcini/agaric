@@ -416,7 +416,7 @@ describe('representative real preferences (#2466 migration)', () => {
     expect(readPreference(PREFERENCES.starredPages)).toEqual(['P1', 'P2'])
   })
 
-  // #3881 — both definitions used the bare generic `jsonParse<string[]>`
+  // Both definitions used the bare generic `jsonParse<string[]>`
   // (`JSON.parse(raw) as string[]`, no shape check). Mirrors the
   // `starredPages` assertion above.
   it('blockCollapse and blockCollapseLegacy drop non-string entries instead of casting them through', () => {
@@ -452,7 +452,7 @@ describe('representative real preferences (#2466 migration)', () => {
 })
 
 /**
- * #4864 — `image_collapsed` used to store each `src` verbatim, and
+ * `image_collapsed` used to store each `src` verbatim, and
  * `isValidImageSrc` accepts `data:`, so folding one pasted screenshot wrote
  * megabytes into a ~5 MB origin quota. `writePreference` swallows the
  * resulting `QuotaExceededError`, so the damage was every OTHER preference in
@@ -518,7 +518,7 @@ describe('imageCollapse (#4864)', () => {
   })
 })
 
-// #5433 — the graph reopens in the local mode it was left in, per space.
+// The graph reopens in the local mode it was left in, per space.
 describe('graphLocal', () => {
   it('round-trips mode and depth under the per-space key', () => {
     writePreference<LocalGraphPreference>(

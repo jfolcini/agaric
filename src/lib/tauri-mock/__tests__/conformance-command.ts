@@ -1,5 +1,5 @@
 /**
- * #4670 — the MUTATING-command leg of the #763 conformance harness (TS /
+ * The MUTATING-command leg of the #763 conformance harness (TS /
  * tauri-mock side). Twin of
  * `src-tauri/tests/command_integration/conformance_command.rs`, which carries
  * the rationale.
@@ -11,12 +11,12 @@
  * never read (the two stacks' device ids differ); a list-valued field becomes
  * one `<field>-><id>` token per element. The Tauri events the handler emits
  * (`emitEvent`) are recorded too, under `events`, against what the backend's
- * wrapper emits (#6054).
+ * wrapper emits.
  *
  * Keep {@link RETURN_SHAPE} in lockstep with the Rust `RETURN_SHAPE`, exactly
  * as `WIRE` in `conformance-query.ts` mirrors `run_step`. The two importers and
  * {@link COMMANDS_BACKEND_ONLY} are the exception: their ops pin the backend
- * alone (#5071, #6529), so they have a Rust entry and none here.
+ * alone, so they have a Rust entry and none here.
  */
 
 import { PROPERTY_DEF_ATTRS, idToken } from '@/lib/tauri-mock/__tests__/conformance-query'
@@ -53,9 +53,9 @@ interface ReturnShape {
   attrs: readonly string[]
   lists: readonly string[]
   /**
-   * #5140 — the key the LIST OF ROWS rides under when the wrapper answers
+   * The key the LIST OF ROWS rides under when the wrapper answers
    * `WithOps<{ [rows]: T[] }>` (a `Vec` cannot be flattened). It also names
-   * the one row a response nests (#6531). MUST match `ROWS_KEY` in the Rust
+   * the one row a response nests. MUST match `ROWS_KEY` in the Rust
    * twin, which reads the same envelope off the wire.
    */
   rows?: string
@@ -74,7 +74,7 @@ const MOCK_STUB =
   'REAL_BACKEND_SPECS specs'
 
 /**
- * Mutating commands whose ops the mock leg does not run (#6529): the mock
+ * Mutating commands whose ops the mock leg does not run: the mock
  * answers them with a stub that refuses (`needsRealBackend`), so their ops pin
  * the backend alone. The replay skips them, and `conformance.test.ts` drops
  * their records and skips the end state of the fixtures they write in.
@@ -96,7 +96,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     lists: ['affected_page_ids'],
   },
   purge_block: { idKey: 'block_id', attrs: ['purged_count'], lists: [] },
-  // #5057 — the undo family all answer `UndoResult`, singly or in a list, so
+  // The undo family all answer `UndoResult`, singly or in a list, so
   // they share one shape. `UndoResult` carries two `OpRef`s and the two
   // runners' device ids differ, so the shape names only the two op_type
   // fields. On a redo, `reversed_op_type` names the UNDO ROW it was handed
@@ -123,22 +123,22 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
     lists: [],
   },
-  // #3830 — the `property_definitions` writers answer with the row (a delete
-  // with the row it deleted, #5841), so their shape is `PROPERTY_DEF_TOKEN`'s
+  // The `property_definitions` writers answer with the row (a delete
+  // with the row it deleted), so their shape is `PROPERTY_DEF_TOKEN`'s
   // attributes read off a response.
   create_property_def: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
   update_property_def_options: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
   set_property_def_description: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
   delete_property_def: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
-  // #5841 S2 — the rename answers the definition under its new key, the merge
+  // The rename answers the definition under its new key, the merge
   // the target's definition after the union.
   rename_property_key: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
   merge_property_key: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
-  // #5841 S3 — the definition after its type changed.
+  // The definition after its type changed.
   change_property_type: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
-  // #5841 S4 — the definition after the option rename.
+  // The definition after the option rename.
   rename_property_option: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
-  // #6206 — a removal or a conversion answers how many values it replaced;
+  // A removal or a conversion answers how many values it replaced;
   // adding to the options answers the definition after.
   remove_unfit_property_values: {
     idKey: HEADED_ID_KEY,
@@ -150,16 +150,16 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['unfit', 'unfit_in_trash'],
     lists: [],
   },
-  // #6206 — a move answers what it moved and what it left.
+  // A move answers what it moved and what it left.
   move_unfit_property_values: {
     idKey: HEADED_ID_KEY,
     attrs: ['moved', 'occupied', 'unfit_there'],
     lists: [],
   },
   add_unfit_values_to_options: { idKey: 'key', attrs: PROPERTY_DEF_ATTRS, lists: [] },
-  // #6755 — a set on a tag's blocks answers how many got the value and how many changed.
+  // A set on a tag's blocks answers how many got the value and how many changed.
   set_property_on_tagged_blocks: { idKey: HEADED_ID_KEY, attrs: ['added', 'changed'], lists: [] },
-  // #5057 — the draft writers answer with `()`, so their whole record is the
+  // The draft writers answer with `()`, so their whole record is the
   // refusal declaration plus a head naming which one ran. `flush_all_drafts`
   // adds the one field a caller can see: how many rows it CONSUMED, which
   // counts a draft dropped by a guard as well as one actually flushed.
@@ -167,7 +167,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   delete_draft: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   flush_draft: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   flush_all_drafts: { idKey: HEADED_ID_KEY, attrs: ['flushed'], lists: [] },
-  // #5057 — the trash-lifecycle batch trio answers with a COUNT envelope and
+  // The trash-lifecycle batch trio answers with a COUNT envelope and
   // no row identity, so each is headed by its own command name. The counts are
   // what separates them from their single-block siblings: they report the whole
   // cohort the cascade reached, not the ids the caller listed.
@@ -178,26 +178,26 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   },
   restore_blocks_by_ids: { idKey: HEADED_ID_KEY, attrs: ['affected_count'], lists: [] },
   purge_blocks_by_ids: { idKey: HEADED_ID_KEY, attrs: ['affected_count'], lists: [] },
-  // #5160 D11 — the row the property was set on; a text value under a `ref`
+  // The row the property was set on; a text value under a `ref`
   // definition is read as the block it names, which only the command does.
   set_property: { idKey: 'id', attrs: [], lists: [] },
-  // #5074 — the row the state was set on. The `completed_at` it stamps or
+  // The row the state was set on. The `completed_at` it stamps or
   // clears carries a clock date, so the snapshot drops it and a
   // `query_by_property` step reads which blocks hold one.
   set_todo_state: { idKey: 'id', attrs: ['todo_state', 'repeat_needs_date?'], lists: [] },
-  // #6054 — the three single-column setters, each the row it set.
+  // The three single-column setters, each the row it set.
   set_priority: { idKey: 'id', attrs: ['priority'], lists: [] },
   set_due_date: { idKey: 'id', attrs: ['due_date'], lists: [] },
   set_scheduled_date: { idKey: 'id', attrs: ['scheduled_date'], lists: [] },
-  // #5057 — the three batch COUNTERS answer with a bare number, which carries
+  // The three batch COUNTERS answer with a bare number, which carries
   // no field to name it. The shape's single attribute names the scalar, so the
   // token reads `set_property_batch#updated=3` instead of exposing a synthetic
   // key. See `projectReturn`. `set_todo_state_batch` answers `{ updated,
-  // op_refs }` (#6156), which its attribute reads the same token off.
+  // op_refs }`, which its attribute reads the same token off.
   set_property_batch: { idKey: HEADED_ID_KEY, attrs: ['updated'], lists: [] },
   set_todo_state_batch: { idKey: HEADED_ID_KEY, attrs: ['updated'], lists: [] },
   add_tags_by_ids: { idKey: HEADED_ID_KEY, attrs: ['tagged'], lists: [] },
-  // #5057 — the two batch commands that answer with a LIST OF ROWS. Each
+  // The two batch commands that answer with a LIST OF ROWS. Each
   // element becomes its own row token in the order returned, so the returned
   // ORDER is pinned as well as the rows.
   create_blocks_batch: {
@@ -206,23 +206,23 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     lists: [],
     rows: 'blocks',
   },
-  // #5236 — the single create answers with the one row, under the batch's
+  // The single create answers with the one row, under the batch's
   // attributes; `op_refs` is dropped like every other `WithOps` envelope.
   create_block: {
     idKey: 'id',
     attrs: ['block_type', 'content', 'parent_id', 'position'],
     lists: [],
   },
-  // #5281 — the renamed row; a rename onto a name its space already holds is
+  // The renamed row; a rename onto a name its space already holds is
   // refused, which only the command sees.
   edit_block: { idKey: 'id', attrs: ['content'], lists: [] },
-  // #6755 — the tag's page: the one under its path already, or a new one.
+  // The tag's page: the one under its path already, or a new one.
   create_tag_page: { idKey: 'id', attrs: ['block_type', 'content'], lists: [] },
   create_tag_page_titled: { idKey: 'id', attrs: ['block_type', 'content'], lists: [] },
   edit_blocks_batch: { idKey: HEADED_ID_KEY, attrs: [], lists: ['skipped'] },
-  // #7214 — answers `()`; the snapshot pins what it wrote.
+  // Answers `()`; the snapshot pins what it wrote.
   set_canvas_properties: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
-  // #6054 — the four the differential fuzz drives as commands, so it compares
+  // The four the differential fuzz drives as commands, so it compares
   // what each returns or refuses, not only the state it leaves.
   move_block: { idKey: 'block_id', attrs: ['new_parent_id', 'new_position'], lists: [] },
   restore_block: { idKey: 'block_id', attrs: ['restored_count'], lists: [] },
@@ -234,7 +234,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     lists: [],
     rows: 'moves',
   },
-  // #6531 — the block a split creates, and the block a merge writes.
+  // The block a split creates, and the block a merge writes.
   split_block: {
     idKey: 'id',
     attrs: ['content', 'parent_id', 'position'],
@@ -269,7 +269,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['created', 'edited', 'deleted'],
     lists: [],
   },
-  // #5057 — writers whose table is OUTSIDE the snapshot's five arrays
+  // Writers whose table is OUTSIDE the snapshot's five arrays
   // (`peer_refs`, `app_settings`), so what they wrote is pinned by the read that
   // follows them in the same fixture rather than by the settled state. Each
   // answers with `()`.
@@ -278,15 +278,15 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   set_peer_address: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   set_reminder_settings: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   set_reminder_text: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
-  // #4549 — one `app_settings` row, observed by `get_sync_relay_settings`.
+  // One `app_settings` row, observed by `get_sync_relay_settings`.
   set_sync_relay_settings: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   // Its `(block_id, key)` echo is the caller's own args; the snapshot pins the row.
   delete_property: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
-  // #5057 — the two attachment writers that need no blob. `attachments` is
+  // The two attachment writers that need no blob. `attachments` is
   // outside the snapshot's five arrays, so `list_attachments` observes them.
   delete_attachment: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   rename_attachment: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
-  // #5057 — the bytes writer, whose `AttachmentRow` is HALF stack-local: `id`,
+  // The bytes writer, whose `AttachmentRow` is HALF stack-local: `id`,
   // `fs_path` and `content_hash` are minted per stack and `created_at` is a
   // clock read. The shape names the four fields the caller supplied and the
   // row stores verbatim.
@@ -295,7 +295,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['block_id', 'filename', 'mime_type', 'size_bytes'],
     lists: [],
   },
-  // #5071 — the markdown import, driven on the mock only with input its
+  // The markdown import, driven on the mock only with input its
   // approximation reads as the backend does (`import_markdown_plain.json`).
   // `warnings` stay off: they are prose that may carry `#`.
   import_markdown: {
@@ -303,31 +303,31 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['page_title', 'blocks_created', 'properties_set'],
     lists: ['collapsed'],
   },
-  // #5057 — the joiner half of pairing answers `()`; the `list_peer_refs` step
+  // The joiner half of pairing answers `()`; the `list_peer_refs` step
   // beside it observes the `unpaired_by_peer_at_ms` clear.
   confirm_pairing: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
-  // #5057 — the host half, empty for a different reason: `PairingInfo` HAS two
+  // The host half, empty for a different reason: `PairingInfo` HAS two
   // fields and neither is nameable — `passphrase` is generated per stack and
   // `qr_svg` is rendered from it. The `list_peer_refs` step beside it observes
   // the same `unpaired_by_peer_at_ms` clear.
   start_pairing: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
-  // #5057 — `page_aliases` is outside the snapshot's five arrays too, so a
+  // `page_aliases` is outside the snapshot's five arrays too, so a
   // `get_page_aliases` step observes the table. The RETURN is its own
   // evidence: a LIST OF BARE STRINGS naming the aliases the page holds after
   // the write, which is narrower than what the caller passed.
   set_page_aliases: { idKey: HEADED_ID_KEY, attrs: ['alias'], lists: [], rows: 'aliases' },
-  // #5057 — the two space creators answer with the new block's id, which the
+  // The two space creators answer with the new block's id, which the
   // relabel maps to its canonical label like any other id-valued attribute.
   create_space: { idKey: HEADED_ID_KEY, attrs: ['space_id'], lists: [] },
   create_page_in_space: { idKey: HEADED_ID_KEY, attrs: ['page_id'], lists: [] },
-  // #5057 — the batch mover answers with a bare count, so its single
+  // The batch mover answers with a bare count, so its single
   // attribute names the scalar. The count is narrower than the input list: an
   // id that no longer resolves to a live block is skipped, not refused.
   move_blocks_to_space: { idKey: HEADED_ID_KEY, attrs: ['moved'], lists: [] },
-  // #5371 — answers `()`; `page_opens` is outside the snapshot, so a
+  // Answers `()`; `page_opens` is outside the snapshot, so a
   // `last-opened` query step observes it.
   record_page_open: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
-  // #5667 — `mcp_agents` is outside the snapshot, so `list_mcp_agents`
+  // `mcp_agents` is outside the snapshot, so `list_mcp_agents`
   // observes both writers. A created agent's id, token and `created_at_ms` are
   // minted per stack; each granted space is a `space_ids-><id>` token.
   create_mcp_agent: {
@@ -471,7 +471,7 @@ export function checkDeclaration(
 }
 
 /**
- * Write each op-created id inside `text` back as its `Cn` label (#6054). The
+ * Write each op-created id inside `text` back as its `Cn` label. The
  * two stacks mint different ids for the same create, so a stored text that
  * names one is comparable only through its label. Seed ids are the same on
  * both stacks and stay as they are. The inverse of `expandContentLabels` in

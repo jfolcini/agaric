@@ -1,7 +1,7 @@
 /**
  * Tests for `addOwnedBlockListener` — the STRUCTURAL #713 ownership gate.
  *
- * #2903 — the #713 gate used to be hand-applied (`if (!storeOwnsBlock(...))
+ * The #713 gate used to be hand-applied (`if (!storeOwnsBlock(...))
  * return`) inside every per-tree document listener, surviving only by
  * convention. `addOwnedBlockListener` centralizes it: a listener registered
  * through it can NEVER run for a tree that doesn't own the gate block, so the

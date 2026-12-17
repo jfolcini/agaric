@@ -15,7 +15,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #4412 — `listBlocks` / `batchResolve` / `queryByProperty` retired their
+// `listBlocks` / `batchResolve` / `queryByProperty` retired their
 // hand-written wrappers; the hook calls `commands.*` and unwraps the `Result`
 // envelope, so the spies resolve raw data and the mock wraps it.
 const { mockedListBlocks, mockedBatchResolve, mockedQueryByProperty, mockedListProjectedAgenda } =
@@ -48,7 +48,7 @@ vi.mock('@/hooks/useBlockPropertyEvents', () => ({
   useBlockPropertyEvents: vi.fn(() => ({ invalidationKey: mockInvalidationKey })),
 }))
 
-// #757 — the projected-agenda failure toast must not fire after unmount.
+// The projected-agenda failure toast must not fire after unmount.
 vi.mock('@/lib/notify', () => ({
   notify: Object.assign(vi.fn(), {
     message: vi.fn(),
@@ -89,7 +89,7 @@ beforeEach(() => {
   localStorage.clear()
   clearProjectedCache()
   mockInvalidationKey = 0
-  // #2248 — the agenda fetch requires an active space (`listBlocksForAgenda`
+  // The agenda fetch requires an active space (`listBlocksForAgenda`
   // short-circuits to empty otherwise). Seed one so the existing fetch tests
   // exercise the real listBlocks path.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
@@ -343,12 +343,12 @@ describe('useDuePanelData', () => {
     })
   })
 
-  // #1531 — a loadMore (fetchBlocks) that is in flight when the date/source/
+  // A loadMore (fetchBlocks) that is in flight when the date/source/
   // space/invalidation changes must NOT repopulate the just-cleared list with
   // old-date blocks. The main fetch effect bumps a request token; the stale
   // loadMore captures the old token and discards its result on resolution.
   it('discards an in-flight loadMore result after the date changes (#1531)', async () => {
-    // Initial fetch for date A (2025-06-15): one block, has_more so loadMore
+    // Initial fetch for date A: one block, has_more so loadMore
     // is enabled with a cursor.
     mockedListBlocks.mockResolvedValueOnce({
       items: [makeBlock({ id: 'A1' })],
@@ -388,7 +388,7 @@ describe('useDuePanelData', () => {
       )
     })
 
-    // Navigate to date B (2025-06-16). The main effect bumps the request
+    // Navigate to date B. The main effect bumps the request
     // token, clears the list, and refetches. This call resolves immediately
     // with B's blocks.
     mockedListBlocks.mockResolvedValueOnce({
@@ -447,7 +447,7 @@ describe('useDuePanelData', () => {
     expect(result.current.blocks[1]?.id).toBe('B5')
   })
 
-  // #5074 — Agenda and Completed must never show the same block. DonePanel
+  // Agenda and Completed must never show the same block. DonePanel
   // owns DONE, so a task both due today and completed today must leave the
   // agenda blocks AND the post-filter `totalCount` the header renders.
   //
@@ -831,7 +831,7 @@ describe('useDuePanelData', () => {
     warnSpy.mockRestore()
   })
 
-  // #757 — the outer projected-agenda .catch fired notify.error OUTSIDE the
+  // The outer projected-agenda .catch fired notify.error OUTSIDE the
   // `!stale` guard, so a fetch that rejected after unmount still raised a
   // Toast (the nested handler was already fixed for exactly this).
   describe('projected agenda failure toast (#757)', () => {
@@ -908,7 +908,7 @@ describe('useDuePanelData', () => {
     })
 
     it('filters the current day page out of the open tasks (isToday)', async () => {
-      // isToday: date === frozen system date (2026-04-15).
+      // isToday: date === frozen system date.
       mockedQueryByProperty.mockResolvedValue({
         items: [
           makeBlock({

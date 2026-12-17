@@ -1,5 +1,5 @@
 /**
- * Page mode's lists on a key typed (#5691): `layout` and the check for a block
+ * Page mode's lists on a key typed: `layout` and the check for a block
  * leaving its list derive only the block the key changed, so the work stays
  * flat with the page's length, and `layout` agrees with its full walk of the
  * document, its fallback for a change past one block, on random changes.

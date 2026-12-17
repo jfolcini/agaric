@@ -10,7 +10,7 @@
  *  - Unchanged trim is a no-op (no IPC).
  *  - IPC failure → toast.error + revert to canonical name.
  *  - Re-syncs on prop change (upstream rename) when NOT focused.
- *  - Guarded re-sync (#1674): a prop change while the input is focused
+ *  - Guarded re-sync: a prop change while the input is focused
  *    does NOT clobber the in-flight draft; the re-sync resumes once the
  *    field is no longer focused.
  */

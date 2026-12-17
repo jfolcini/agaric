@@ -1,6 +1,6 @@
 /**
  * Tests for src/lib/guarded-storage.ts — the notify-free leaf that guards
- * `localStorage` access for zustand's `persist` middleware (#2925).
+ * `localStorage` access for zustand's `persist` middleware.
  *
  * With no `onWriteError` it must still swallow + log a `setItem` throw,
  * but — unlike `safePersistStorage` — must NOT reach into `notify`.

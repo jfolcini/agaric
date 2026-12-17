@@ -1,5 +1,5 @@
 /**
- * Tests for `list-style` (#3000) — list-ness as a block-property helper.
+ * Tests for `list-style` — list-ness as a block-property helper.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'

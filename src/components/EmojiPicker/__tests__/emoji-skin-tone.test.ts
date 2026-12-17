@@ -7,7 +7,7 @@ import {
   supportsSkinTone,
 } from '@/components/EmojiPicker/emoji-skin-tone'
 
-// #2671 — `supportsSkinTone`/`applySkinTone` no longer read a module-scope
+// `supportsSkinTone`/`applySkinTone` no longer read a module-scope
 // constant built from a statically-imported dataset; the tonable-base set is
 // computed once by the caller (from the lazily-loaded dataset) and passed in.
 // A small hand-built fixture stands in for the real dataset here — these

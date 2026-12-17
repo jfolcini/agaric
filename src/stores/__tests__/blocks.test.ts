@@ -12,7 +12,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
 /**
- * #3642 — the store's selection primitives are brand-gated (`@/lib/zoom-scope`):
+ * The store's selection primitives are brand-gated (`@/lib/zoom-scope`):
  * `rangeSelect`/`extendSelection` take the mounted projection's ids,
  * `selectAll` takes Ctrl/Cmd+A's separate page-wide scope. These tests supply
  * plain fixtures rather than running the real `useBlockZoom` /
@@ -28,7 +28,7 @@ const selectAllScoped = (ids: readonly string[]): SelectAllScopeIds => ids as Se
 // The announcer is a singleton DOM node; store tests stay DOM-free.
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
-// Opening a page stamps it for the Pages view's "Last opened" sort (#5371).
+// Opening a page stamps it for the Pages view's "Last opened" sort.
 beforeEach(() => {
   vi.mocked(invoke).mockImplementation(mockInvokeCommands({ record_page_open: () => null }))
 })
@@ -59,7 +59,7 @@ describe('useBlockStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // block selection (#657)
+  // block selection
   // ---------------------------------------------------------------------------
   describe('block selection', () => {
     beforeEach(() => {
@@ -95,7 +95,7 @@ describe('useBlockStore', () => {
       expect(useBlockStore.getState().selectedBlockIds).toEqual(['B'])
     })
 
-    // #1729 — Shift+Click adopts the anchor/focus REPLACE model (matches
+    // Shift+Click adopts the anchor/focus REPLACE model (matches
     // Shift+Arrow in the same tree and Shift+Click in the list views) so the
     // gesture can SHRINK as well as grow, instead of the old union-only path.
     describe('rangeSelect anchor/focus model (#1729)', () => {
@@ -173,7 +173,7 @@ describe('useBlockStore', () => {
       expect(useBlockStore.getState().selectedBlockIds).toEqual([])
     })
 
-    // #2465 — the reverse direction of the same exclusivity rule: selecting
+    // The reverse direction of the same exclusivity rule: selecting
     // must clear an in-progress edit, not just the other way around. See
     // `src/stores/__tests__/store-invariants.test.ts` for the general,
     // action-set-wide version of this contract.
@@ -221,7 +221,7 @@ describe('useBlockStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // Selection is page-scoped: navigating away must clear it (finding 34).
+  // Selection is page-scoped: navigating away must clear it.
   //
   // `selectedBlockIds` is a GLOBAL array while blocks render per-page; nothing
   // in the navigation path cleared it, so ids selected on page A survived a
@@ -303,7 +303,7 @@ describe('useBlockStore', () => {
       expect(useBlockStore.getState().selectedBlockIds).toEqual(['A1'])
     })
 
-    // #5273 — journal days share the view and the tab's top page, so a day
+    // Journal days share the view and the tab's top page, so a day
     // change or a space switch must clear on its own.
     it('clears the selection when the journal day changes', () => {
       useNavigationStore.setState({ currentView: 'journal' })
@@ -416,7 +416,7 @@ describe('useBlockStore', () => {
     it('re-seeds the anchor at the cursor after a toggle resets the keyboard range', () => {
       useBlockStore.setState({ selectedBlockIds: ['A'] })
       useBlockStore.getState().extendSelection('down', visible) // anchor A, focus B
-      // A discrete toggle clears the keyboard anchor; the cursor stays on B (#5734).
+      // A discrete toggle clears the keyboard anchor; the cursor stays on B.
       useBlockStore.getState().toggleSelected('B') // now ['A'] (B removed)
       expect(useBlockStore.getState().selectionAnchorId).toBeNull()
       // Next Shift+Arrow re-seeds from the cursor (B), not the last selected (A).

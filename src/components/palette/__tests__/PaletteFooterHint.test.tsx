@@ -1,5 +1,5 @@
 /**
- * The palette footer's new-tab chord follows the platform (#6548): the
+ * The palette footer's new-tab chord follows the platform: the
  * handler accepts Ctrl or ⌘ with Enter, so Linux and Windows read `Ctrl`
  * and macOS reads `⌘`.
  */

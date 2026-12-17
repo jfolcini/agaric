@@ -1,5 +1,5 @@
 /**
- * Tests for HistoryItemCore content-preview memoization (#1623).
+ * Tests for HistoryItemCore content-preview memoization.
  *
  * The raw-content preview used to call `renderRichContent` → `parse`
  * (recursive-descent markdown parser) inline on every render. A parent

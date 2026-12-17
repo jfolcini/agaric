@@ -1,6 +1,6 @@
 /**
  * Tests for `@/lib/block-title` — the canonical resolve-store block-title
- * normalisation (#4228).
+ * normalisation.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -44,7 +44,7 @@ describe('blockFirstLineOr', () => {
 
   it('returns the placeholder when the first line is empty (newline-leading content)', () => {
     // The defect #4228 fixes: content whose first line is blank even though
-    // a LATER line holds real text — the picker row (#4222) already gets
+    // a LATER line holds real text — the picker row already gets
     // this right; the resolve-store seed didn't.
     expect(blockFirstLineOr('\nreal text')).toBe(t('block.untitled'))
   })
@@ -158,7 +158,7 @@ describe('normalizeBlockRefTitle — CRLF (#4228 review)', () => {
 })
 
 /**
- * #4238 — the unresolved LABELS. These are what a surface shows for an id
+ * The unresolved LABELS. These are what a surface shows for an id
  * nothing is resolved for; they are derived from `ResolveEntry.resolved`
  * rather than stored as any row's title, which is the separation the issue
  * bought. Pinned against literals because `resolveBlockDisplay`'s private
@@ -185,7 +185,7 @@ describe('unresolvedBlockLabel / unresolvedTagLabel (#4238)', () => {
 })
 
 /**
- * #4551 — `unresolvedBlockRefLabel` is `unresolvedBlockLabel`'s BLOCK-REF
+ * `unresolvedBlockRefLabel` is `unresolvedBlockLabel`'s BLOCK-REF
  * shaped sibling: an unresolved `((ULID))` reference must render as
  * `(( id… ))`, not the `[[id…]]` page-link shape `unresolvedBlockLabel`
  * produces. Pinned against literals for the same reason as its sibling

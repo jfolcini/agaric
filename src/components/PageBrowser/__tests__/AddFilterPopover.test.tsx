@@ -32,7 +32,7 @@ import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
 
-// #1478 — the has-parent facet's editor (and its recursive sub-builder) is
+// The has-parent facet's editor (and its recursive sub-builder) is
 // dependency-injected: `AddFilterPopover` imports neither `HasParentMatchingEditor`
 // nor `FilterGroup`, to keep the import graph acyclic. Production (FilterGroup)
 // injects this exact closure; mirror it here so the has-parent tests exercise the
@@ -188,7 +188,7 @@ describe('AddFilterPopover', () => {
     })
   })
 
-  // #3339 — the Tag facet used to be a free-text box placeholdered "Tag id",
+  // The Tag facet used to be a free-text box placeholdered "Tag id",
   // but the primitive compiles to `tag_id = ?` and no surface exposes a tag
   // ULID, so typing the tag NAME produced a filter that matched nothing. The
   // facet now searches by name and emits the id.
@@ -1033,7 +1033,7 @@ describe('AddFilterPopover', () => {
       })
     })
 
-    // #4571 item 1 — the OPERAND is reconciled alongside the operator. The
+    // The OPERAND is reconciled alongside the operator. The
     // operator reconciliation above landed in #4553; the value box was left
     // alone, so `3` typed against a `number`-declared key survived into a
     // `date`-declared one. `<input type="date">` renders a value it cannot
@@ -1102,7 +1102,7 @@ describe('AddFilterPopover', () => {
       expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
     })
 
-    // #4571 item 2 — a `boolean`-declared key is existence-only, see
+    // A `boolean`-declared key is existence-only, see
     // `propertyOpsForValueType`.
     //
     // This also pins the operator FALLBACK: `Eq` is not in this tier, so the
@@ -1305,7 +1305,7 @@ describe('AddFilterPopover', () => {
       expect(screen.getByText('Backlog')).toBeInTheDocument()
     })
 
-    // #2276 — a content-less page whose title comes from the resolver must stay
+    // A content-less page whose title comes from the resolver must stay
     // visible when the user types that RESOLVED title. Previously the filter
     // matched only `content` (empty here), hiding a row the picker still
     // displayed by its resolved title.

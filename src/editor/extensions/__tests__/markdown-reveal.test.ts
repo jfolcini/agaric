@@ -1,5 +1,5 @@
 /**
- * #5689 — the Markdown syntax revealed around the caret, on a real TipTap
+ * The Markdown syntax revealed around the caret, on a real TipTap
  * editor: inline marks' markers, a heading's `#` run and a link's `[` and
  * `](url)` follow the caret, deleting one unmarks its range, lowers its
  * heading or unlinks, crossing one changes only what typing carries, nothing

@@ -1,5 +1,5 @@
 /**
- * `agaric://capture?text=…` (#6555): the link opens Quick Capture holding its
+ * `agaric://capture?text=…`: the link opens Quick Capture holding its
  * text and never saves. Covers both deliveries — the Rust router's
  * `deeplink:capture` event while the app runs (listened for by
  * `useAppDialogs`), and the launch URL a cold start backfills through

@@ -143,7 +143,7 @@ describe('translateLogseqQuery', () => {
   })
 })
 
-// #6755 — a page the graph makes a tag imports as the tag's page, `Tag/x`, a
+// A page the graph makes a tag imports as the tag's page, `Tag/x`, a
 // spaced name dashed as the import dashes it, so `(page x)` asks for that page.
 describe('translateLogseqQuery of a tag page', () => {
   const tagPages = new Map([

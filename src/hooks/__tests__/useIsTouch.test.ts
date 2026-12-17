@@ -1,7 +1,7 @@
 /**
  * Tests for useIsTouch hook — coarse-pointer (touch) input detection.
  *
- * #1236: the hook requires BOTH a coarse pointer (`matchMedia('(pointer:
+ * The hook requires BOTH a coarse pointer (`matchMedia('(pointer:
  * coarse)')`) AND real touch hardware (`navigator.maxTouchPoints > 0`). This
  * guards against the Linux WebKitGTK webview, which mis-reports a plain mouse
  * as a coarse pointer — a desktop webview reports `maxTouchPoints === 0`, so

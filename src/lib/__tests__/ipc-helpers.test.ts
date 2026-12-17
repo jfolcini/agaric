@@ -1,6 +1,6 @@
 /**
- * Tests for src/lib/ipc-helpers.ts — the permanent floor under `bindings.ts`
- * (#2927): functions that carry real logic (Channel plumbing, a chunked
+ * Tests for src/lib/ipc-helpers.ts — the permanent floor under `bindings.ts`:
+ * functions that carry real logic (Channel plumbing, a chunked
  * drain, a client-side abort bridge, the search filter marshalling,
  * the explicit-null coercion, the sanctioned raw-`invoke` seam) and so can't
  * collapse to a bare `commands.*` call site.
@@ -152,7 +152,7 @@ describe('startSync', () => {
     )
   })
 
-  // #6523 — a press clears the peer's backoff on the backend and dials at once.
+  // A press clears the peer's backoff on the backend and dials at once.
   it('passes a press to start_sync as userInitiated', async () => {
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
@@ -191,7 +191,7 @@ describe('startSync', () => {
 // a key of `CommandReturns` — there is nothing for the typed seam to check.
 describe('readAttachment', () => {
   it('invokes read_attachment and decodes the ArrayBuffer response to a Uint8Array', async () => {
-    // #2654: read_attachment returns a raw-byte tauri::ipc::Response, so
+    // read_attachment returns a raw-byte tauri::ipc::Response, so
     // `invoke` resolves an ArrayBuffer (not a JSON number[]). The wrapper must
     // wrap it with `new Uint8Array(buffer)` — NOT `Uint8Array.from`, which
     // would yield an empty array for a non-iterable ArrayBuffer.
@@ -244,10 +244,10 @@ describe('importMarkdown', () => {
       filename: 'my-page.md',
       spaceId: 'SPACE_A',
       dialect: 'LogseqOrg',
-      // #1925 — no vault files and no vault notes: the backend treats a null
+      // No vault files and no vault notes: the backend treats a null
       // `vault` as a plain pick.
       vault: null,
-      // #128 — the helper always passes a `Channel<ImportProgressUpdate>`
+      // The helper always passes a `Channel<ImportProgressUpdate>`
       // for progress streaming (mirroring `startSync`), even when no
       // `onProgress` callback is supplied.
       runPages: [],
@@ -287,7 +287,7 @@ describe('importMarkdown', () => {
   })
 
   it('forwards streamed progress events to the onProgress callback (#128)', async () => {
-    // #128 — when `onProgress` is supplied the
+    // When `onProgress` is supplied the
     // helper wires it to `channel.onmessage`. Capture the Channel the
     // helper hands to `invoke`, push a `started` event through it, and
     // assert the callback fires.
@@ -345,7 +345,7 @@ describe('importMarkdown', () => {
   })
 
   it('forwards vaultFiles and vaultNotes as the vault of the import_markdown command (#1925, #5740)', async () => {
-    // #1925 — the optional 6th `vaultFiles` arg (referenced attachment bytes
+    // The optional 6th `vaultFiles` arg (referenced attachment bytes
     // from the vault picker), #5740 the 7th `vaultNotes`. Either one alone
     // still sends both fields, which the backend reads as lists.
     mockedInvoke.mockImplementation(
@@ -518,7 +518,7 @@ describe('purgeAllDeletedInSpace', () => {
     await expect(purgeAllDeletedInSpace('SPACE_B')).rejects.toThrow('db error')
   })
 
-  // #3835 — each chunk is its own committed backend transaction, so a LATER
+  // Each chunk is its own committed backend transaction, so a LATER
   // chunk failing must not discard the count of EARLIER chunks that already
   // landed. A plain rethrow of the chunk error (the pre-fix behaviour)
   // surfaces a partially-completed purge as a pure failure with no sign
@@ -620,9 +620,9 @@ describe('createBlock', () => {
       content: 'hello',
       parentId: 'PARENT01',
       index: 3,
-      // #5415 — every `create_block` IPC carries the active space.
+      // Every `create_block` IPC carries the active space.
       scope: { kind: 'active', space_id: 'SPACE_1' },
-      // #2849 PR2: `blockId` defaults to null (server mints the id) when the
+      // `blockId` defaults to null (server mints the id) when the
       // caller does not supply a client-generated ULID for optimistic create.
       blockId: null,
     })
@@ -647,7 +647,7 @@ describe('createBlock', () => {
       parentId: null,
       index: null,
       scope: { kind: 'active', space_id: 'SPACE_1' },
-      // #2849 PR2: `blockId` defaults to null when no client id is supplied.
+      // `blockId` defaults to null when no client id is supplied.
       blockId: null,
     })
   })
@@ -669,7 +669,7 @@ describe('createBlock', () => {
 describe('searchBlocks', () => {
   const emptyPage = { items: [], next_cursor: null, has_more: false, total_count: null }
 
-  // Phase 0 — the IPC payload is now a struct: `{ query, cursor, limit, filter }`
+  // the IPC payload is now a struct: `{ query, cursor, limit, filter }`
   // where `filter` carries the previously-positional `parentId`, `tagIds`, and
   // `spaceId`. The wrapper's public API stays flat — these tests verify the
   // marshalling at the IPC boundary.
@@ -686,7 +686,7 @@ describe('searchBlocks', () => {
       filter: {
         parentId: null,
         tagIds: [],
-        // #5415 — the active space as a one-element `SearchScope`.
+        // The active space as a one-element `SearchScope`.
         scope: { kind: 'spaces', space_ids: ['TEST_SPACE_01'] },
         // Additive fields default to empty arrays.
         includePageGlobs: [],
@@ -777,7 +777,7 @@ describe('searchBlocks', () => {
       filter: {
         parentId: null,
         tagIds: [],
-        // #5415 — the active space as a one-element `SearchScope`.
+        // The active space as a one-element `SearchScope`.
         scope: { kind: 'spaces', space_ids: ['TEST_SPACE_01'] },
         // Additive fields default to empty arrays.
         includePageGlobs: [],
@@ -820,7 +820,7 @@ describe('searchBlocks', () => {
       filter: {
         parentId: 'PAGE1',
         tagIds: ['TAG1', 'TAG2'],
-        // #5415 — the active space as a one-element `SearchScope`.
+        // The active space as a one-element `SearchScope`.
         scope: { kind: 'spaces', space_ids: ['SPACE_42'] },
         // Additive fields default to empty arrays.
         includePageGlobs: [],

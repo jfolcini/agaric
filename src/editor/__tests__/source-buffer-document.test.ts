@@ -4,7 +4,7 @@
  * (`markdown_document_tests.rs`). Each case's text, read by the ids beside its
  * lines, is the case's tree, each block starting on the line that carries its
  * id; each typed text, no line carrying one, reads as its tree; and each pasted
- * text reads as its tree as a paste reads it (#6190).
+ * text reads as its tree as a paste reads it.
  */
 
 import { readFileSync } from 'node:fs'

@@ -1,5 +1,5 @@
 /**
- * Tests for the Command UI wrapper around cmdk (Phase 1).
+ * Tests for the Command UI wrapper around cmdk.
  *
  * Coverage:
  *  - Renders the seven canonical exports with the documented slots

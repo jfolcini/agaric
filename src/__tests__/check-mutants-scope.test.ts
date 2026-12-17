@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-// #3386 — the Rust `mutants` lane produced ZERO mutation coverage for its
+// The Rust `mutants` lane produced ZERO mutation coverage for its
 // entire life, and the only reason anyone found out is that #3057 added a
 // guard three weeks ago. Three independent silent failures stacked up:
 // a config file at a path cargo-mutants never reads, globs pointing into
@@ -29,7 +29,7 @@ describe('check-mutants-scope.mjs', () => {
     // Name the two assertions that carry the load, so a self-test quietly
     // reduced to trivia fails here.
     expect(out).toContain('a bare invocation examines only the root package')
-    // #4696 — matched on the stable half of the sentence. The count is derived
+    // Matched on the stable half of the sentence. The count is derived
     // from `examine_globs` inside the guard, so pinning the spelled-out "four"
     // here made adding a glob red THIS test, on a PR that (being config-only)
     // never runs the lane that owns it.
@@ -38,7 +38,7 @@ describe('check-mutants-scope.mjs', () => {
 
   it('--shard-count reports the matrix total, and fails closed without a matrix', () => {
     // `mutants-merge` compares the shards that uploaded against this number
-    // and refuses to publish a short merge (#3393). Printing a 0 that every
+    // and refuses to publish a short merge. Printing a 0 that every
     // merge trivially clears would be worse than printing nothing, so a root
     // with no workflow must exit non-zero with empty stdout.
     const count = execFileSync('node', [SCRIPT, '--shard-count'], { encoding: 'utf8' }).trim()

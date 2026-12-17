@@ -182,7 +182,7 @@ describe('Input', () => {
 
     const el = screen.getByRole('textbox', { name: 'Field' })
     expect(el.className).toContain('aria-invalid:border-destructive')
-    // The border says invalid; the focus ring stays the opaque `--ring` (#7040).
+    // The border says invalid; the focus ring stays the opaque `--ring`.
     expect(el.className).not.toMatch(/ring-destructive/)
   })
 

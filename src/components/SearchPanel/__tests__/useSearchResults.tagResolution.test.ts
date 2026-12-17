@@ -1,5 +1,5 @@
 /**
- * Tests for the useSearchResults × useTagResolution interaction (#717).
+ * Tests for the useSearchResults × useTagResolution interaction.
  *
  * Pins the three behaviours the issue demands at the level where the
  * bug lived (the query gate + the filter-param projection):

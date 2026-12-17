@@ -1,6 +1,6 @@
 /**
- * #5841 S4 — a select property's options in its Settings › Properties sheet
- * (#7040), against the mock backend: one row per option, a rename that reaches
+ * A select property's options in its Settings › Properties sheet,
+ * against the mock backend: one row per option, a rename that reaches
  * the blocks' values and that the toast's Undo takes back, the refusals, and
  * Save of an edited list.
  */

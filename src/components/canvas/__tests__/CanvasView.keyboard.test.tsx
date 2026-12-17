@@ -1,5 +1,5 @@
 /**
- * CanvasView from the keyboard and a screen reader (#7214): Tab and Shift+Tab walk the cards in
+ * CanvasView from the keyboard and a screen reader: Tab and Shift+Tab walk the cards in
  * reading order and leave the canvas past either end; each card is named by its first line and
  * says whether it is selected; and a change of the selection, the end of a move, nudge or resize,
  * and a delete, of cards or of a connector, are announced once. Over the mock backend; the

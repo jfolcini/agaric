@@ -1,5 +1,5 @@
 /**
- * #4870 — a reverse row carries a genuine FORWARD payload of its reverse type,
+ * A reverse row carries a genuine FORWARD payload of its reverse type,
  * not a bookkeeping stash.
  *
  * The backend's reverse row is a real op: `compute_reverse` builds a payload of

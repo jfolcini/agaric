@@ -342,7 +342,7 @@ describe('BlockLinkPicker isCreate command — stale range / double-create windo
     resolveCreate('NEW_PAGE_ID')
     await flush()
 
-    // The token lands where the trigger text was — and nothing else (#4708).
+    // The token lands where the trigger text was — and nothing else.
     const paragraph = editor.state.doc.child(0)
     expect(paragraph.childCount).toBe(1)
     expect(paragraph.child(0).type.name).toBe('block_link')

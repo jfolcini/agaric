@@ -116,7 +116,7 @@ describe('useAliasResolution', () => {
     expect(mockedGetBlock).toHaveBeenCalledWith('BLOCK_A')
   })
 
-  // #5415 — no active space: the alias is not resolved against anything.
+  // No active space: the alias is not resolved against anything.
   it('dispatches nothing while no space is active', async () => {
     mockedResolveAlias.mockResolvedValue(null)
 

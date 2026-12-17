@@ -1,5 +1,5 @@
 /**
- * Tests for the external-image gating helper (#1492).
+ * Tests for the external-image gating helper.
  *
  * `shouldLoadExternalImage(src, policy, allowlist)` is the single source of
  * truth for whether an image's real `<img src>` may be mounted. The security

@@ -130,7 +130,7 @@ describe('useBatchAttachments', () => {
     })
 
     expect(result.current?.get('BLOCK_2')?.length).toBe(0)
-    // #2701: BLOCK_3 was requested and the response omitted it (no
+    // BLOCK_3 was requested and the response omitted it (no
     // attachments) — the provider caches `[]` (not `undefined`) so the
     // delta-fetch cache can tell "confirmed empty" apart from "never
     // fetched" (only the latter needs a refetch when it re-enters a window).
@@ -277,7 +277,7 @@ describe('useBatchAttachments', () => {
     expect(batchCalls).toHaveLength(2)
   })
 
-  // #4335 review — a History-view revert/restore mutates `attachments`
+  // A History-view revert/restore mutates `attachments`
   // directly, outside this provider's own `invalidate(blockId)` call sites.
   // `recordAttachmentInvalidation()` is the cross-tree signal for that; the
   // provider must react to it exactly like a local `invalidate()` call.
@@ -415,7 +415,7 @@ describe('useBatchAttachments', () => {
   })
 
   // -------------------------------------------------------------------------
-  // #2701 — delta fetching + single context commit per scroll settle
+  // Delta fetching + single context commit per scroll settle
   // -------------------------------------------------------------------------
 
   describe('windowed scroll settle (#2701)', () => {
@@ -645,7 +645,7 @@ describe('useBatchAttachments', () => {
   })
 
   // -------------------------------------------------------------------------
-  // #5443 — answers that land after the window moved on
+  // Answers that land after the window moved on
   // -------------------------------------------------------------------------
 
   describe('answers that land after the window moved on (#5443)', () => {

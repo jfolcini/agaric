@@ -210,7 +210,7 @@ describe('TemplatesView', () => {
     expect(listBlocksCalls).toHaveLength(0)
   })
 
-  // #7040 — the preview showed the first block's Markdown, `## Attendees`.
+  // The preview showed the first block's Markdown, `## Attendees`.
   it('renders the preview as rich text, without its Markdown', async () => {
     stubTemplates({
       query_by_property: (args) =>
@@ -637,7 +637,7 @@ describe('TemplatesView', () => {
   })
 
   it('shows a page-template scope badge for non-journal templates', async () => {
-    // #215 — every template carries a scope badge. T1 is a plain template
+    // Every template carries a scope badge. T1 is a plain template
     // (page scope); T2 is also a journal template. Both must show a badge:
     // T1 → "Page template", T2 → "Journal template" (T2 is NOT a page badge).
     mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
@@ -669,7 +669,7 @@ describe('TemplatesView', () => {
     await screen.findByText('Meeting Notes')
 
     // The non-journal template shows a single "Page template" badge, a quiet
-    // label rather than the bordered one that read as a button (#7040).
+    // label rather than the bordered one that read as a button.
     const pageBadges = screen.getAllByText('Page template')
     expect(pageBadges).toHaveLength(1)
     expect(pageBadges[0]).toHaveAttribute('data-variant', 'ghost')
@@ -936,7 +936,7 @@ describe('TemplatesView', () => {
       expect(legacyCreateBlockPageCalls).toHaveLength(0)
     })
 
-    // #4723 — `create_page_in_space` resolves an existing title to that page,
+    // `create_page_in_space` resolves an existing title to that page,
     // so stamping the returned id would silently convert an ordinary page
     // into a template (and drop it from agenda queries).
     it('refuses to create when the space already holds a page with that title', async () => {
@@ -963,7 +963,7 @@ describe('TemplatesView', () => {
       expect(commands).not.toContain('set_property')
     })
 
-    // #6278 — another case or a trailing space is the same name, which the
+    // Another case or a trailing space is the same name, which the
     // create would resolve to the ordinary page.
     it('refuses to create when the space holds the title in another spelling', async () => {
       const user = userEvent.setup()
@@ -989,7 +989,7 @@ describe('TemplatesView', () => {
       expect(commands).not.toContain('set_property')
     })
 
-    // #4338 — a template IS a page: `list_all_pages_in_space`, the query that
+    // A template IS a page: `list_all_pages_in_space`, the query that
     // fills the `[[` picker's cache, has no template filter, so a warm cache
     // that lacks this row is simply wrong about the space.
     it("publishes an 'added' event before the template property is set", async () => {

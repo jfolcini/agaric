@@ -88,7 +88,7 @@ describe('renderConfigButton activation contract', () => {
       expect(config.action).toHaveBeenCalledTimes(1)
     })
 
-    // #6895 — a finger acts on its release, unless the press showed the button's
+    // A finger acts on its release, unless the press showed the button's
     // name (its tooltip open on the trigger), so learning a name never applies
     // it. Its press is still prevented, so the editor keeps its selection.
     it('a finger acts on release, its press prevented, and once only', () => {
@@ -195,7 +195,7 @@ describe('renderConfigButton activation contract', () => {
   })
 })
 
-// #6895 — an inline button is an `IconButton`, so a touch press-and-hold shows
+// An inline button is an `IconButton`, so a touch press-and-hold shows
 // its name (`IconButton`'s own tests cover the gesture); its tooltip names it
 // and, after the name, shows its shortcut from the keyboard catalog.
 describe('renderConfigButton inline tooltip', () => {

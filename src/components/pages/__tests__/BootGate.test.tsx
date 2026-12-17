@@ -46,7 +46,7 @@ const noopBoot = vi.fn(async () => {})
 beforeEach(() => {
   vi.clearAllMocks()
   useBootStore.setState({ state: 'booting', error: null })
-  // #3225 — the real `boot()` awaits the space store's
+  // The real `boot()` awaits the space store's
   // `refreshAvailableSpaces()`, i.e. a `list_spaces` IPC. Only the
   // mount-and-transition test below runs the real `boot()` (the rest swap
   // in a no-op), but leaving that call unstubbed used to resolve

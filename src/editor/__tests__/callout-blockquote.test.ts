@@ -1,5 +1,5 @@
 /**
- * Tests for the CalloutBlockquote extension (#258): the `calloutType`
+ * Tests for the CalloutBlockquote extension: the `calloutType`
  * attribute must survive parse → render so callouts round-trip through the
  * editor instead of being downgraded to plain blockquotes.
  */

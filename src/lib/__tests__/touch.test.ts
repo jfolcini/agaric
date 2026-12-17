@@ -1,5 +1,5 @@
 /**
- * The platform decides touch (#7040 M7): the desktop Tauri app never, the
+ * The platform decides touch: the desktop Tauri app never, the
  * Android app always, a browser when its pointer is coarse and it has touch
  * points. `window.isTauri` marks the Tauri app; the user agent marks Android.
  */

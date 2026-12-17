@@ -1,5 +1,5 @@
 /**
- * #3938 — the mock's `fts_blocks` stand-in (`fts-text.ts`), which the
+ * The mock's `fts_blocks` stand-in (`fts-text.ts`), which the
  * backlink filters and unlinked references match against. The backend matches
  * a trigram index over `fts_blocks.stripped` — `strip_for_fts_with_maps`'s
  * output (`src-tauri/agaric-store/src/fts/strip.rs`) — and its tokenizer
@@ -13,7 +13,7 @@ import { foldForFtsIndex, matchesFtsIndex, stripForFts } from '@/lib/tauri-mock/
 import { blocks, makeBlock } from '@/lib/tauri-mock/seed'
 
 // ---------------------------------------------------------------------------
-// #3938 — `strip_for_fts_with_maps`, step by step
+// `strip_for_fts_with_maps`, step by step
 // ---------------------------------------------------------------------------
 
 describe('stripForFts — models strip_for_fts_with_maps', () => {
@@ -50,7 +50,7 @@ describe('stripForFts — models strip_for_fts_with_maps', () => {
     expect(stripForFts(raw)).toBe(expected)
   })
 
-  // #5160 D9 — a labelled link indexes the label the reader sees, not the title.
+  // A labelled link indexes the label the reader sees, not the title.
   it('indexes a [[ULID|label]] link as its label', () => {
     const PAGE = 'LABELPAGE'.padStart(26, '0')
     blocks.set(PAGE, makeBlock(PAGE, 'page', 'My Page', null, 1))
@@ -122,14 +122,14 @@ describe('stripForFts — models strip_for_fts_with_maps', () => {
     })
   })
 
-  // Step 1 — decode escapes outside code (#6277 B3).
+  // Step 1 — decode escapes outside code.
   it('decodes escaped punctuation', () => {
     // Unpaired delimiters, so the markup pass finds nothing and this isolates
     // the unescape. Input: `a \* b \~ c \= d \` e`.
     expect(stripForFts('a \\* b \\~ c \\= d \\` e')).toBe('a * b ~ c = d ` e')
   })
 
-  // An escaped delimiter that happens to PAIR is still literal (#6277 B3).
+  // An escaped delimiter that happens to PAIR is still literal.
   it('decodes an escape before the markup pass, so an escaped delimiter is literal', () => {
     expect(stripForFts('\\*a\\*')).toBe('*a*')
   })

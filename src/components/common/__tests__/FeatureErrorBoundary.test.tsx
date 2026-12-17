@@ -92,7 +92,7 @@ describe('FeatureErrorBoundary', () => {
     consoleErrorSpy.mockRestore()
   })
 
-  // #1700: when a `nameKey` is supplied the fallback shows the *translated*
+  // When a `nameKey` is supplied the fallback shows the *translated*
   // section label (here the `sidebar.query` "Advanced query" copy), not the
   // raw English `name` literal ("AdvancedQuery"). The `name` is kept only as
   // the stable, untranslated log domain.
