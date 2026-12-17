@@ -10,6 +10,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
 import { HistoryRevertDialog } from '@/components/dialogs/HistoryRevertDialog'
 import { announce } from '@/lib/announcer'
@@ -68,6 +69,19 @@ afterEach(() => {
 })
 
 describe('HistoryRevertDialog', () => {
+  it('has no a11y violations when open', async () => {
+    render(
+      <HistoryRevertDialog
+        open
+        onOpenChange={vi.fn()}
+        selectedEntries={ENTRIES}
+        onSuccess={vi.fn()}
+      />,
+    )
+    // The dialog portals out of the render container.
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
   it('confirming the revert fires revertOps and announces success', async () => {
     const user = userEvent.setup()
     mockRevert.mockResolvedValue(ok([]))
