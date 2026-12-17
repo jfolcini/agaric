@@ -1,5 +1,4 @@
-//! The per-op apply kernel (#2621 THE INVERSION — moved from
-//! `crate::materializer::handlers::apply`).
+//! The per-op apply kernel.
 //!
 //! The single collapsed apply-projection entry point (`apply_op_projected`),
 //! the core per-op apply transaction (`apply_op_tx`), the apply cursor
@@ -83,7 +82,7 @@ pub async fn apply_op_projected_with_mode(
         }
     }
 
-    // #2200: `None` runs the derived maintenance passes (dense reproject, count
+    // `None` runs the derived maintenance passes (dense reproject, count
     // recompute) inline; a caller that defers them calls `apply_op_tx`.
     let effects = apply_op_tx_with_mode(tx, record, None, state, mode).await?;
 
@@ -381,7 +380,7 @@ pub struct ApplyEffects {
     /// ancestor chain existed.
     pub restored_ancestors: Vec<String>,
     /// The space both restore fan-outs mirror into, set only when boot
-    /// replay rebuilt the cohort from the engine (#5647). `None` resolves the
+    /// replay rebuilt the cohort from the engine. `None` resolves the
     /// seed's space once the restore's UPDATE has run.
     pub restore_space_id: Option<agaric_store::space::SpaceId>,
     /// Block ids soft-deleted by a `DeleteBlock` apply: seed AND every active
@@ -486,12 +485,12 @@ pub async fn apply_op_tx(
     chunk: Option<&mut ChunkAccumulator>,
     state: &crate::loro::shared::LoroState,
 ) -> Result<ApplyEffects, AppError> {
-    // #2896: default to inline reprojection. Only the boot-replay path opts into
+    // Default to inline reprojection. Only the boot-replay path opts into
     // `ApplyMode::ReplaySuppressed` via `apply_op_tx_with_mode`.
     apply_op_tx_with_mode(conn, record, chunk, state, ApplyMode::Normal).await
 }
 
-/// `AddPageAlias` / `RemovePageAlias` (#5387); neither moves the cache counts.
+/// `AddPageAlias` / `RemovePageAlias`; neither moves the cache counts.
 async fn apply_page_alias_op(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
@@ -509,7 +508,7 @@ async fn apply_page_alias_op(
 }
 
 /// `SetPropertyDef` / `RenamePropertyKey` / `RenamePropertyOption` /
-/// `RewriteProperties` (#5841); none moves the cache counts.
+/// `RewriteProperties`; none moves the cache counts.
 async fn apply_property_def_op(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
@@ -540,7 +539,7 @@ async fn apply_property_def_op(
     }
 }
 
-/// `AddAttachment` / `DeleteAttachment` / `RenameAttachment` (#5608); none
+/// `AddAttachment` / `DeleteAttachment` / `RenameAttachment`; none
 /// moves the cache counts.
 async fn apply_attachment_op(
     conn: &mut sqlx::SqliteConnection,
@@ -658,7 +657,7 @@ pub async fn apply_op_tx_with_mode(
             apply_property_def_op(conn, state, record, op_type).await?;
         }
     }
-    // #6521: the engine half of the op's cascade, in the op's transaction.
+    // The engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
     // Maintain `pages_cache.{inbound_link_count,child_block_count}` after every
     // per-op projection, inside the same transaction, so the count UPDATEs commit
@@ -678,8 +677,8 @@ pub async fn apply_op_tx_with_mode(
 
 /// `CreateBlock`: project the create and report the pre-state the count hook
 /// needs. `chunk` is `Some` only inside a chunk, where the dense-position
-/// reprojection is deferred to the end-of-chunk flush (#2200 Item 1); `mode`
-/// carries boot replay's reprojection-deferral sink (#2896).
+/// reprojection is deferred to the end-of-chunk flush; `mode`
+/// carries boot replay's reprojection-deferral sink.
 async fn apply_create_block_op(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
@@ -759,7 +758,7 @@ async fn apply_delete_block_op(
     let mut cohort = collect_delete_cohort(conn, &p).await?;
     let mut delete_space_id =
         agaric_store::space::resolve_block_space(&mut *conn, &p.block_id).await?;
-    // #5630: on boot replay SQL may already hold this delete, so no row is
+    // On boot replay SQL may already hold this delete, so no row is
     // active to capture. Its cascade is then the rows stamped with its
     // timestamp, and the seed's own `space_id` still names the engine.
     if replay
@@ -778,7 +777,7 @@ async fn apply_delete_block_op(
 }
 
 /// `RestoreBlock`: capture the descendant cohort before the UPDATE, and
-/// surface the ancestor chain the restore un-deleted upward (#2017).
+/// surface the ancestor chain the restore un-deleted upward.
 async fn apply_restore_block_op(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
@@ -804,7 +803,7 @@ async fn apply_restore_block_op(
     // `apply_restore_block` is a no-op on an already-restored
     // block).
     let mut cohort = collect_restore_cohort(conn, &p).await?;
-    // #5647: on boot replay SQL may already hold this restore, so no row
+    // On boot replay SQL may already hold this restore, so no row
     // still carries `deleted_at_ref` and its ancestors are live. The engine
     // still shows the state the restore first met, so both come from there,
     // and the fan-out keeps the seed's own space: a later op may have
@@ -820,9 +819,9 @@ async fn apply_restore_block_op(
         engine_ancestors = Some(ancestors);
         effects.restore_space_id = Some(space);
     }
-    // #2017: `apply_restore_block_via_loro` returns the contiguous
-    // soft-deleted ANCESTOR chain it un-deleted upward (the #1884
-    // live-orphan fix). Surface it so the cohort fan-out drives
+    // `apply_restore_block_via_loro` returns the contiguous
+    // soft-deleted ANCESTOR chain it un-deleted upward, so a restored block
+    // is never a live orphan. Surface it so the cohort fan-out drives
     // the engine for the ancestors too — the engine apply above only
     // touches the seed, so without this the ancestors stay tombstoned
     // in the CRDT and the next reproject re-deletes them in SQL.
@@ -834,7 +833,7 @@ async fn apply_restore_block_op(
     Ok(PreOpState::Deferred)
 }
 
-/// #5647 — a restore's cohort read from `space_id`'s engine, for boot replay
+/// A restore's cohort read from `space_id`'s engine, for boot replay
 /// over SQL that already holds the restore. The descendants are the seed's
 /// subtree reached through nodes tombstoned at `deleted_at_ref`, the seed
 /// included only when it is one (`collect_restore_cohort`'s walk); the
@@ -876,8 +875,8 @@ fn engine_restore_cohort(
 }
 
 /// `MoveBlock`: the reads either side of the projection are the whole point of
-/// this arm — the owning page and parent BEFORE (E4, #2200) and the subject's
-/// `deleted_at` on both sides (#4390, #4733), which is how the tail's sweep and
+/// this arm — the owning page and parent BEFORE and the subject's
+/// `deleted_at` on both sides, which is how the tail's sweep and
 /// un-sweep are detected.
 async fn apply_move_block_op(
     conn: &mut sqlx::SqliteConnection,
@@ -898,7 +897,7 @@ async fn apply_move_block_op(
             .fetch_optional(&mut *conn)
             .await?
             .flatten();
-    // #2200 (Tier-2 reorder early-out): capture the moved block's OLD
+    // Reorder early-out: capture the moved block's OLD
     // `parent_id` BEFORE the projection reparents it, so the count hook
     // can detect a pure same-parent reorder. On a reorder the subtree
     // stays under the same parent — hence the same owning page AND
@@ -917,16 +916,16 @@ async fn apply_move_block_op(
         src_page,
         old_parent_id,
     };
-    // #4390: the move tail's un-sweep clears an INHERITED tombstone in
+    // The move tail's un-sweep clears an INHERITED tombstone in
     // SQL, on the arm that has no engine. Capture what it cleared, and
     // the value the tail SETTLED on, so the cohort fan-out can
     // mirror the re-derivation onto the per-space engine — otherwise
     // the next `reproject_block_deleted_at_from_engine` re-trashes the
     // subtree from the stale register.
-    // #4733: the subject's own `deleted_at` is the tell for BOTH tail
+    // The subject's own `deleted_at` is the tell for BOTH tail
     // halves. The un-sweep clears an INHERITED tombstone rooted at the
-    // subject; the sweep stamps the subject and its subtree; #4188's
-    // shape does both and settles on a different cohort ts. Each moves
+    // subject; the sweep stamps the subject and its subtree; the
+    // both-deleted shape does both and settles on a different cohort ts. Each moves
     // this value, and each derives every descendant's value through
     // the subject — so an unchanged subject means an unchanged
     // subtree, and the walk below is skipped.
@@ -945,11 +944,11 @@ async fn apply_move_block_op(
     if !unswept.is_empty() {
         effects.unswept_cohort = read_settled_deleted_at(conn, &unswept).await?;
         // `resolve_soft_deleted_block_space`, not `resolve_block_space`:
-        // in #4188's shape the sweep re-stamped the subject, so the
+        // in the both-deleted shape the sweep re-stamped the subject, so the
         // `deleted_at IS NULL` filter would answer `None` for exactly
         // the half that still needs mirroring. The denormalized
         // `blocks.space_id` survives a soft delete either way, which is
-        // the same reason #2868's purge fix reads it.
+        // the same reason the purge path reads it.
         effects.unswept_space_id =
             agaric_store::space::resolve_soft_deleted_block_space(&mut *conn, &p.block_id).await?;
     }
@@ -957,13 +956,13 @@ async fn apply_move_block_op(
     Ok(pre_state)
 }
 
-/// #4390 — read the `deleted_at` the move tail SETTLED on for each id the
+/// Read the `deleted_at` the move tail SETTLED on for each id the
 /// un-sweep cleared.
 ///
 /// Runs after the whole tail (un-sweep AND
 /// `sweep_move_under_tombstoned_ancestor`) and inside the apply transaction,
 /// so what it reports is exactly what commits. Both outcomes are expressible:
-/// `None` for #4204's resurrection, `Some(ts)` for #4188's re-stamp at the new
+/// `None` for the move-out resurrection, `Some(ts)` for the re-stamp at the new
 /// ancestor's cohort.
 ///
 /// A row that vanished between the clear and this read is dropped rather than
@@ -971,7 +970,7 @@ async fn apply_move_block_op(
 /// row SQL no longer has would resurrect it on the next import.
 /// One block's `deleted_at`, or `None` when the row is absent.
 ///
-/// #4733 — read either side of the `MoveBlock` tail to see whether it moved
+/// Read either side of the `MoveBlock` tail to see whether it moved
 /// the subject across the live/tombstoned line. `None` for "absent" and for
 /// "live" alike is deliberate: neither owes an `fts_blocks` row, so the two
 /// are the same answer to the only question this asks.
@@ -1033,7 +1032,7 @@ async fn collect_cohort_deleted_at(
     block_id: &str,
     deleted_at: i64,
 ) -> Result<Vec<String>, AppError> {
-    // #1055: mirror `project_restore_block_to_sql`'s cohort-contiguous
+    // Mirror `project_restore_block_to_sql`'s cohort-contiguous
     // walk exactly so the captured fanout set equals the rows the UPDATE
     // clears (the recursive arm descends only through same-cohort blocks).
     // The walk is depth-UNBOUNDED (batched capped CTEs, re-anchored at
@@ -1048,7 +1047,7 @@ async fn collect_cohort_deleted_at(
     .await?;
     // The walker admits the seed unconditionally; post-filter to exactly the
     // rows the UPDATE clears (a seed outside the cohort must yield itself
-    // out, matching the old single-CTE capture).
+    // out, as the cascade's own CTE does).
     let payload = serde_json::Value::from(walked).to_string();
     // dynamic-sql: json_each id-list filter over the walked cohort; single
     // bound JSON parameter, immune to the SQLite variable limit.
@@ -1093,7 +1092,7 @@ pub async fn collect_delete_cohort(
     // depth-100 boundary) so the captured fan-out cohort matches the
     // now-unbounded SQL cascade (`project_delete_block_to_sql`). A capped
     // capture would leave every node past the cap engine-live while SQL
-    // tombstones it — wedging the #1257 outbound freshness gate.
+    // tombstones it — wedging the outbound freshness gate.
     let walked = agaric_store::block_descendants::collect_subtree_ids_unbounded(
         &mut *conn,
         p.block_id.as_str(),
@@ -1102,7 +1101,7 @@ pub async fn collect_delete_cohort(
     .await?;
     // The walker admits the seed unconditionally; post-filter to exactly the
     // rows the cascade UPDATE touches (an already-deleted seed must yield
-    // itself out, matching the old single-CTE capture's idempotency).
+    // itself out, so the capture is idempotent).
     let payload = serde_json::Value::from(walked).to_string();
     // dynamic-sql: json_each id-list filter over the walked cohort; single
     // bound JSON parameter, immune to the SQLite variable limit.

@@ -287,7 +287,7 @@ pub async fn find_missing_attachments(
 
 /// Look up the `fs_path` for a given attachment ID.
 ///
-/// The sender path now fetches `fs_path` + `size_bytes` +
+/// The sender path fetches `fs_path` + `size_bytes` +
 /// `content_hash` together via [`get_attachment_send_meta`] so it can prefer
 /// the stored hash; this bare single-column lookup remains for its focused
 /// unit test.

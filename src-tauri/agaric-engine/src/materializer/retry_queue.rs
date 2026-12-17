@@ -144,18 +144,18 @@ pub(crate) enum RetryKind {
     /// shed rename left the blocks naming the page or tag indexed under its
     /// old name until their next edit.
     ReindexFtsReferences,
-    /// #676: scoped single-tag `usage_count` refresh. Keyed by `tag_id`
+    /// Scoped single-tag `usage_count` refresh. Keyed by `tag_id`
     /// (not a global sentinel) so failures of different tags' refreshes
     /// dedup independently and reconstruct the right scoped task.
     RefreshTagUsageCount,
-    /// Mirror of [`MaterializeTask::UpdateProjectedAgendaBlock`] (#5423).
+    /// Mirror of [`MaterializeTask::UpdateProjectedAgendaBlock`].
     UpdateProjectedAgendaBlock,
     // --- Global ---
     /// Mirror of [`MaterializeTask::RebuildTagsCache`].
     RebuildTagsCache,
     /// Mirror of [`MaterializeTask::RebuildPagesCache`].
     RebuildPagesCache,
-    /// Mirror of [`MaterializeTask::RebuildPagesCacheCounts`] (#417).
+    /// Mirror of [`MaterializeTask::RebuildPagesCacheCounts`].
     RebuildPagesCacheCounts,
     /// Mirror of [`MaterializeTask::RebuildAgendaCache`].
     RebuildAgendaCache,
@@ -180,7 +180,7 @@ pub(crate) enum RetryKind {
     ApplyOp {
         device_id: String,
         seq: i64,
-        /// #5647: a [`MaterializeTask::ReplayApplyOp`], re-enqueued as one so
+        /// A [`MaterializeTask::ReplayApplyOp`], re-enqueued as one so
         /// it keeps replay routing. Persisted as the `ReplayApplyOp` spelling;
         /// one `(device_id, seq)` keeps a single row across the two.
         replay: bool,
@@ -223,7 +223,7 @@ impl RetryKind {
     }
 
     /// The same op's row under the other apply-op spelling, which a failure
-    /// or a success must also retire (#5647). `None` for every other kind.
+    /// or a success must also retire. `None` for every other kind.
     fn other_apply_op_spelling(&self) -> Option<Self> {
         match self {
             Self::ApplyOp {
@@ -321,7 +321,7 @@ impl RetryKind {
             Self::ReindexFtsReferences => Some(MaterializeTask::ReindexFtsReferences {
                 block_id: Arc::from(block_id),
             }),
-            // #676: the persisted `block_id` column holds the tag id for
+            // The persisted `block_id` column holds the tag id for
             // this scoped task (it is NOT global).
             Self::RefreshTagUsageCount => Some(MaterializeTask::RefreshTagUsageCount {
                 tag_id: Arc::from(block_id),
@@ -379,7 +379,7 @@ impl RetryKind {
             MaterializeTask::ReindexFtsReferences { block_id } => {
                 Some((Self::ReindexFtsReferences, block_id.to_string()))
             }
-            // #676: persist keyed by `tag_id` (the composite PK
+            // Persist keyed by `tag_id` (the composite PK
             // `(block_id, task_kind)` dedups per-tag, not globally).
             MaterializeTask::RefreshTagUsageCount { tag_id } => {
                 Some((Self::RefreshTagUsageCount, tag_id.to_string()))
@@ -572,7 +572,7 @@ pub async fn record_failure(
     if row.attempts == 1 {
         metrics.note_retry_row_inserted();
     }
-    // #5647: one op keeps one row, so the sweep re-applies it once. After the
+    // One op keeps one row, so the sweep re-applies it once. After the
     // insert: until it lands, the other spelling's row is the only record that
     // the op never applied, and the apply cursor is past it.
     if let Some(other) = kind.other_apply_op_spelling() {
@@ -628,7 +628,7 @@ pub(crate) async fn pending_count(pool: &SqlitePool) -> Result<i64, AppError> {
 
 /// Whether an op that exhausted its apply retries is still parked here. Such
 /// an op is in the op log and in no engine, so boot must not take the saved
-/// engine rows to hold every local op (#6521).
+/// engine rows to hold every local op.
 pub async fn has_parked_apply_ops(pool: &SqlitePool) -> Result<bool, AppError> {
     let parked = sqlx::query_scalar!(
         r#"SELECT EXISTS(
@@ -682,7 +682,7 @@ fn give_up_reason(row: &DueRow) -> Option<&'static str> {
     if row.attempts >= MAX_ATTEMPTS && !last_was_shed {
         return Some("max_attempts");
     }
-    // #109 Phase 2: created_at is epoch-ms — age is plain integer subtraction.
+    // Created_at is epoch-ms — age is plain integer subtraction.
     let age_ms = agaric_store::db::now_ms() - row.created_at;
     if age_ms >= GIVE_UP_AGE_DAYS * 86_400_000 {
         return Some("age_exceeded");
@@ -697,10 +697,10 @@ pub(crate) struct DueRow {
     /// Number of times this task has already been retried — gates the
     /// `MAX_ATTEMPTS` give-up trigger in [`sweep_once_counted`].
     pub attempts: i64,
-    /// Epoch-ms timestamp the row was first persisted (#109 Phase 2) — gates
+    /// Epoch-ms timestamp the row was first persisted — gates
     /// the `GIVE_UP_AGE_DAYS` give-up trigger in [`sweep_once_counted`].
     pub created_at: i64,
-    /// The most recent failure recorded by `record_failure`. #2541: read so
+    /// The most recent failure recorded by `record_failure`, read so
     /// [`give_up_reason`] can exempt shed-persisted rows
     /// ([`SHED_LAST_ERROR`]) from the `max_attempts` budget.
     pub last_error: Option<String>,
@@ -783,7 +783,7 @@ pub(crate) async fn clear_entry(
     )
     .execute(pool)
     .await?;
-    // #2187: floor the pending-retry gauge by however many rows the DELETE
+    // Floor the pending-retry gauge by however many rows the DELETE
     // actually removed (0 or 1 for this keyed delete).
     metrics.note_retry_rows_deleted(result.rows_affected());
     Ok(())
@@ -818,7 +818,7 @@ pub(crate) async fn clear_on_success(
     if !metrics.has_pending_retry_rows() {
         return Ok(());
     }
-    // #5647: the op's row may be under either apply-op spelling.
+    // The op's row may be under either apply-op spelling.
     if let Some(other) = kind.other_apply_op_spelling() {
         clear_entry(pool, &block_id, other.task_kind_str().as_ref(), metrics).await?;
     }
@@ -1142,7 +1142,7 @@ async fn sweep_once_counted(
     })
 }
 
-/// #621: what [`try_reenqueue_apply_op`] decided about a persisted ApplyOp
+/// What [`try_reenqueue_apply_op`] decided about a persisted ApplyOp
 /// row. `Enqueued` is the normal path; the other two are permanent
 /// dispositions the caller must retire the retry row for.
 #[derive(Debug, PartialEq, Eq)]
@@ -1426,7 +1426,7 @@ async fn try_reenqueue_apply_op(
         }
     }
 
-    // #5647: a replayed op comes back as one, so it keeps replay routing.
+    // A replayed op comes back as one, so it keeps replay routing.
     let record = Arc::new(record);
     let task = if replay {
         MaterializeTask::ReplayApplyOp(record, None)
@@ -1437,7 +1437,7 @@ async fn try_reenqueue_apply_op(
     Ok(ApplyOpSweepDisposition::Enqueued)
 }
 
-/// #4208: drain the due backlog in one tick; one 64-row batch per 60 s tick
+/// Drain the due backlog in one tick; one 64-row batch per 60 s tick
 /// left an import's shed rows stale for hours.
 ///
 /// Continue only while a pass advanced a full batch: a shorter pass left a
@@ -1449,9 +1449,9 @@ async fn try_reenqueue_apply_op(
 /// edit's cache task that arrives mid-drain is shed and retried a minute
 /// later; accepted over leaving headroom, since the drain is what ends the
 /// staleness for every other block.
-// #647: the retry sweeper is the documented worst-case path (a stuck retry
+// The retry sweeper is the documented worst-case path (a stuck retry
 // row, the 1-hour cache-staleness ceiling) — yet it had no span. One span
-// per tick, over the whole drain. `skip_all` (#632): pools + the
+// per tick, over the whole drain. `skip_all`: pools + the
 // Materializer handle carry no PII but are not useful in a log line either.
 #[instrument(name = "materializer.sweep", skip_all, err)]
 async fn sweep_until_no_progress(
@@ -1481,10 +1481,10 @@ async fn sweep_until_no_progress(
 /// to the reader pool and DELETEs to the writer pool, mirroring the
 /// `cache::*_split` helpers used elsewhere in the materializer.
 ///
-/// # Shutdown-flag coordination (#483 L1)
+/// # Shutdown-flag coordination
 ///
 /// `shutdown_flag` is never set to `true` anywhere in the tree — the sweeper
-/// relies on process exit to stop (#703 removed the dead managed-state
+/// relies on process exit to stop (the dead managed-state
 /// newtype that once wrapped it). This is safe in practice because after
 /// `Materializer::shutdown()` the sweeper's `try_enqueue_background` calls
 /// short-circuit on the materializer's own shutdown flag and log a `warn!` for
@@ -1522,7 +1522,7 @@ pub fn spawn_sweeper(
 /// One tick of [`spawn_sweeper`], boot's included: recount the pending-retry
 /// gauge, then drain what is due.
 ///
-/// #2187: the recount comes first because `clear_on_success` skips its DELETE
+/// The recount comes first because `clear_on_success` skips its DELETE
 /// while the gauge reads 0, and the gauge misses every row it was not told
 /// of: the rows a previous session left, and the rows a transaction seeded
 /// without a fan-out to count them (an inbound sync killed, or failed, after
@@ -1540,14 +1540,14 @@ async fn sweep_tick(
     sweep_until_no_progress(read_pool, write_pool, materializer).await
 }
 
-/// #621: true when a LATER `purge_block` targets this op's own block under
+/// True when a LATER `purge_block` targets this op's own block under
 /// the strict LWW order.
 async fn purge_supersedes_op(
     read_pool: &SqlitePool,
     block_id: &str,
     record: &agaric_store::op_log::OpRecord,
 ) -> Result<bool, AppError> {
-    // #621/#850: runtime query() (not the macro) keeps this purge gate
+    // Runtime query() (not the macro) keeps this purge gate
     // adjacent to the edit-gate twin below; both share the LWW predicate.
     // dynamic-sql: parameterized EXISTS; all values bound, no interpolation.
     let superseded: i64 = sqlx::query_scalar(
@@ -1570,14 +1570,14 @@ async fn purge_supersedes_op(
     Ok(superseded != 0)
 }
 
-/// #2212: true when a LATER `purge_block` targeted an ANCESTOR of this op's
+/// True when a LATER `purge_block` targeted an ANCESTOR of this op's
 /// block, whose cascade removed it with no op_log row of its own.
 async fn ancestor_purge_supersedes_op(
     read_pool: &SqlitePool,
     block_id: &str,
     record: &agaric_store::op_log::OpRecord,
 ) -> Result<bool, AppError> {
-    // #2212: ancestor-purge cascade gate. `purge_block` writes a SINGLE
+    // Ancestor-purge cascade gate. `purge_block` writes a SINGLE
     // op_log row targeting the subtree ROOT; descendant removal is a SQL
     // cascade with NO per-descendant op_log rows. So the same-block purge
     // gate above (`p.block_id = record.block_id`) MISSES the case where an
@@ -1671,16 +1671,16 @@ async fn ancestor_purge_supersedes_op(
     Ok(superseded_by_ancestor_purge != 0)
 }
 
-/// #850: true when this op is an `edit_block` that a LATER `edit_block` on the
+/// True when this op is an `edit_block` that a LATER `edit_block` on the
 /// same block already superseded.
 async fn edit_supersedes_op(
     read_pool: &SqlitePool,
     block_id: &str,
     record: &agaric_store::op_log::OpRecord,
 ) -> Result<bool, AppError> {
-    // #850: the second half of #621's own fix suggestion (the purge half
-    // shipped first). When the op being swept is itself an `edit_block`,
-    // a LATER `edit_block` on the same block (same strict LWW order:
+    // The edit half of the out-of-order-sweep gates. When the op being swept is
+    // itself an `edit_block`, a LATER `edit_block` on the same block (same strict
+    // LWW order:
     // `created_at, seq, device_id`) already won — its content is what the
     // user observed. `apply_edit_block_via_loro` splices `to_text` and
     // projects the snapshot, so re-applying this stale edit now would
@@ -1689,10 +1689,10 @@ async fn edit_supersedes_op(
     // (an edit is never superseded by itself), exactly as the purge gate
     // does. Scoped to `op_type = 'edit_block'` on BOTH sides: only a
     // stale edit can be content-regressed by a newer edit, and only a
-    // newer edit (not e.g. a delete/restore — whose soft-delete interplay
-    // was deliberately deferred from #621) supersedes here.
+    // newer edit (not e.g. a delete/restore, whose soft-delete interplay
+    // this gate does not model) supersedes here.
     if record.op_type == "edit_block" {
-        // #850: mirrors the purge gate above.
+        // Mirrors the purge gate above.
         // dynamic-sql: parameterized EXISTS; all values bound, no interpolation.
         let superseded_by_edit: i64 = sqlx::query_scalar(
             "SELECT EXISTS( \
@@ -1716,7 +1716,7 @@ async fn edit_supersedes_op(
     Ok(false)
 }
 
-/// #3294: true when a LATER op already wrote the same logical slot this op
+/// True when a LATER op already wrote the same logical slot this op
 /// writes, so re-applying it would regress a newer value.
 async fn slot_write_supersedes_op(
     read_pool: &SqlitePool,
@@ -1727,7 +1727,7 @@ async fn slot_write_supersedes_op(
     // One compile-checked `query_scalar!` per slot family rather than a
     // runtime `query()` over a match-selected string. The three sibling
     // gates above are runtime queries because their predicates reuse
-    // NUMBERED parameters (`?1`…`?4`, and `?1` six times in the #2212
+    // NUMBERED parameters (`?1`…`?4`, and `?1` six times in the
     // ancestry CTE), which the macro form cannot express; this gate has
     // no such need — repeating the bind for each reuse of `created_at`
     // and `device_id` keeps it inside the macro, so the SQL is verified
@@ -1744,7 +1744,7 @@ async fn slot_write_supersedes_op(
     }
 }
 
-/// #3294 slot gate for `set_property` / `delete_property`.
+/// Slot gate for `set_property` / `delete_property`.
 async fn property_slot_superseded(
     read_pool: &SqlitePool,
     block_id: &str,
@@ -1781,7 +1781,7 @@ async fn property_slot_superseded(
         != 0)
 }
 
-/// #3294 slot gate for `add_tag` / `remove_tag`.
+/// Slot gate for `add_tag` / `remove_tag`.
 async fn tag_slot_superseded(
     read_pool: &SqlitePool,
     block_id: &str,
@@ -1813,7 +1813,7 @@ async fn tag_slot_superseded(
         != 0)
 }
 
-/// #3294 slot gate for `move_block`.
+/// Slot gate for `move_block`.
 async fn tree_position_slot_superseded(
     read_pool: &SqlitePool,
     block_id: &str,
@@ -1853,16 +1853,16 @@ struct SweepTally {
 
 /// Retires a row that crossed the give-up thresholds. Returns `true` when the
 /// row was cleared and the sweep must move on to the next one. Persisted
-/// `ApplyOp` rows are exempt (#621): the crossing is warned about, not acted on.
+/// `ApplyOp` rows are exempt: the crossing is warned about, not acted on.
 async fn retire_expired_row(
     write_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
     row: &DueRow,
     is_apply_op: bool,
 ) -> Result<bool, AppError> {
-    // Issue #157 sub-item D — give-up before any further work.
+    // Give-up before any further work.
     //
-    // #621: ApplyOp rows are exempt. A persisted ApplyOp is a
+    // ApplyOp rows are exempt. A persisted ApplyOp is a
     // CORRECTNESS hole — the apply cursor's MAX-semantics advance has
     // already leapt past the dropped op's seq, so the boot replay
     // (`seq > cursor`) can never re-cover it; this retry row is the ONLY
@@ -1911,7 +1911,7 @@ async fn retire_expired_row(
 }
 
 /// Re-enqueues one persisted `ApplyOp` retry row onto the FOREGROUND queue, or
-/// retires it when a later op has made it moot (#621).
+/// retires it when a later op has made it moot.
 async fn sweep_apply_op_row(
     read_pool: &SqlitePool,
     write_pool: &SqlitePool,
@@ -1928,7 +1928,7 @@ async fn sweep_apply_op_row(
     // to the wrong consumer.
     match try_reenqueue_apply_op(read_pool, materializer, device_id, seq, replay).await {
         Ok(ApplyOpSweepDisposition::Enqueued) => {
-            // Issue #378: lease (do NOT clear) on successful
+            // Lease (do NOT clear) on successful
             // enqueue. The row stays so a subsequent failure's
             // `record_failure` UPSERT finds it and increments
             // `attempts` (preserving `created_at`); the consumer
@@ -1985,13 +1985,13 @@ async fn sweep_background_row(
 ) -> Result<(), AppError> {
     match materializer.try_enqueue_background(task) {
         Ok(crate::materializer::BackgroundEnqueueOutcome::Enqueued) => {
-            // Issue #378: lease (do NOT clear) the row on successful
+            // Lease (do NOT clear) the row on successful
             // enqueue. Pre-clearing here meant a task that then
             // FAILED on its re-run hit `record_failure`'s INSERT
             // branch every cycle — `attempts` never accumulated and
             // `created_at` never aged, so `give_up_reason` could
             // NEVER fire and a permanently-failing task looped
-            // forever (issue #157 / #378). Keeping the row present
+            // forever. Keeping the row present
             // means a subsequent failure UPSERTs it (attempts += 1,
             // created_at preserved); the consumer clears it via
             // `clear_on_success` only after the re-run succeeds
@@ -2009,7 +2009,7 @@ async fn sweep_background_row(
             tally.re_enqueued += 1;
         }
         Ok(crate::materializer::BackgroundEnqueueOutcome::Shed) => {
-            // #2541: the queue was full — the task never dispatched, so
+            // The queue was full — the task never dispatched, so
             // this is NOT a re-enqueue: do not count it and, crucially,
             // do NOT `lease_entry`. The shed path has already spawned a
             // `record_failure` UPSERT that reschedules the row with the
@@ -2039,13 +2039,13 @@ async fn sweep_background_row(
     Ok(())
 }
 
-/// #621: the op_log row is gone, so the persisted ApplyOp can never apply.
+/// The op_log row is gone, so the persisted ApplyOp can never apply.
 async fn retire_missing_op_row(
     write_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
     row: &DueRow,
 ) -> Result<(), AppError> {
-    // #621: permanent — the op_log row is gone (compacted
+    // Permanent — the op_log row is gone (compacted
     // away or corrupted), so there is nothing left to apply.
     // Retire the row instead of erroring every sweep forever.
     tracing::error!(
@@ -2069,13 +2069,13 @@ async fn retire_missing_op_row(
     Ok(())
 }
 
-/// #621: a later `purge_block` on the same block makes this op moot.
+/// A later `purge_block` on the same block makes this op moot.
 async fn retire_purge_superseded_row(
     write_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
     row: &DueRow,
 ) -> Result<(), AppError> {
-    // #621: a later purge_block targets the same block. The
+    // A later purge_block targets the same block. The
     // sweep runs minutes-to-hours after the original failure,
     // so re-applying now (projections are INSERT OR IGNORE
     // with no tombstone check, and the engine recreates the
@@ -2098,13 +2098,13 @@ async fn retire_purge_superseded_row(
     Ok(())
 }
 
-/// #2212: a later `purge_block` on an ANCESTOR makes this op moot.
+/// A later `purge_block` on an ANCESTOR makes this op moot.
 async fn retire_ancestor_purge_superseded_row(
     write_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
     row: &DueRow,
 ) -> Result<(), AppError> {
-    // #2212: a later purge_block targeted an ANCESTOR of this
+    // A later purge_block targeted an ANCESTOR of this
     // block. The purge cascade physically deleted this block's
     // subtree with no per-descendant op_log row, so the
     // same-block purge gate could not see it. Re-applying this
@@ -2129,13 +2129,13 @@ async fn retire_ancestor_purge_superseded_row(
     Ok(())
 }
 
-/// #850: a later `edit_block` on the same block makes this op moot.
+/// A later `edit_block` on the same block makes this op moot.
 async fn retire_edit_superseded_row(
     write_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
     row: &DueRow,
 ) -> Result<(), AppError> {
-    // #850: a later edit_block on the same block already won
+    // A later edit_block on the same block already won
     // under strict LWW. Re-applying this stale edit now
     // (`apply_edit_block_via_loro` splices `to_text` and
     // projects the snapshot) would regress the newer content
@@ -2158,14 +2158,14 @@ async fn retire_edit_superseded_row(
     Ok(())
 }
 
-/// #3294: a later op wrote the same logical slot, so this one is moot.
+/// A later op wrote the same logical slot, so this one is moot.
 async fn retire_slot_superseded_row(
     write_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
     row: &DueRow,
     slot: &'static str,
 ) -> Result<(), AppError> {
-    // #3294: a later op on the same block already wrote the
+    // A later op on the same block already wrote the
     // same logical slot (property key / tag membership / tree
     // position) under strict LWW. The projections for those op
     // types are unguarded writes with no `created_at`
@@ -2196,7 +2196,7 @@ mod tests {
     use agaric_store::test_support::init_pool;
     use tempfile::TempDir;
 
-    /// #2187: a fresh, isolated `QueueMetrics` for unit tests that call the
+    /// A fresh, isolated `QueueMetrics` for unit tests that call the
     /// metrics-threaded retry-queue fns directly (`record_failure`,
     /// `clear_entry`, `clear_on_success`). Each call gets its own instance so
     /// the pending-retry gauge starts at 0 and is not shared across tests.
@@ -2223,7 +2223,7 @@ mod tests {
         assert_eq!(backoff_delay_for(0, Failure), chrono::Duration::minutes(1));
     }
 
-    /// #4208: a row persisted by a SHED never ran, so it gets its own short
+    /// A row persisted by a SHED never ran, so it gets its own short
     /// ladder — same 1-minute first rung (the sweeper's tick, below which a
     /// shorter delay buys nothing), bounded escalation to a 5-minute cap so a
     /// permanently saturated queue cannot spin, and never the failure
@@ -2248,7 +2248,7 @@ mod tests {
         }
     }
 
-    /// #4208: the ladder is selected by the `SHED_LAST_ERROR` marker alone —
+    /// The ladder is selected by the `SHED_LAST_ERROR` marker alone —
     /// every other `last_error` (including the other seed markers and a
     /// never-persisted `None`) stays on the failure ladder.
     #[test]
@@ -2369,7 +2369,7 @@ mod tests {
             block_id: None,
         };
         let record = Arc::new(record);
-        // #5647: a replayed op keeps its own spelling, so the sweep brings it
+        // A replayed op keeps its own spelling, so the sweep brings it
         // back as one.
         for (task, spelled) in [
             (
@@ -2438,7 +2438,7 @@ mod tests {
         assert_eq!(row.last_error.as_deref(), Some("boom"));
     }
 
-    /// #5647 — one op keeps one row across the two apply-op spellings, so the
+    /// One op keeps one row across the two apply-op spellings, so the
     /// sweep re-applies it once.
     #[tokio::test]
     async fn record_failure_replaces_the_other_apply_op_spelling_5647() {
@@ -2480,7 +2480,7 @@ mod tests {
         );
     }
 
-    /// #5647 — the row is the op's only record that it never applied (the
+    /// The row is the op's only record that it never applied (the
     /// apply cursor is past it), so a refused write must leave the other
     /// spelling's row standing.
     #[tokio::test]
@@ -2566,7 +2566,7 @@ mod tests {
         );
     }
 
-    /// #6521 — only a parked op counts: a cache rebuild waiting for its retry
+    /// Only a parked op counts: a cache rebuild waiting for its retry
     /// is not an op missing from an engine.
     #[tokio::test]
     async fn has_parked_apply_ops_counts_ops_and_not_cache_tasks_6521() {
@@ -2603,7 +2603,7 @@ mod tests {
         );
     }
 
-    /// #2509: every persistent-enqueue event is classified onto the
+    /// Every persistent-enqueue event is classified onto the
     /// per-class + backoff-tier telemetry counters so the field can answer
     /// "is the durable retry tier earning its keep?" without guessing. This
     /// pins the wiring end-to-end through `record_failure`:
@@ -2728,13 +2728,13 @@ mod tests {
         );
     }
 
-    /// R3 (#347): the backoff folded into the single `ON CONFLICT DO
+    /// R3: the backoff folded into the single `ON CONFLICT DO
     /// UPDATE` must produce the SAME `next_attempt_at` schedule the prior
     /// two-statement (UPSERT + follow-up UPDATE) form did, for every step
     /// 1→2→3→4(cap). Asserts `next_attempt_at - now` lands in the
     /// `backoff_delay_for(attempts, Failure)` window on each failure, confirming
     /// the SQL `CASE` and the Rust schedule agree and that the escalation
-    /// path no longer leaves the row at the too-short first-failure delay.
+    /// path does not leave the row at the too-short first-failure delay.
     #[tokio::test]
     async fn record_failure_backoff_matches_schedule_atomically_r3() {
         let (pool, _dir) = test_pool().await;
@@ -2782,7 +2782,7 @@ mod tests {
         }
     }
 
-    /// #4208: a row persisted by a SHED must be rescheduled on the SHED
+    /// A row persisted by a SHED must be rescheduled on the SHED
     /// ladder, not the failure ladder. Drives one task through four shed
     /// persistences and pins `next_attempt_at` to the shed schedule at every
     /// step — step 4 is the one that hurt in the field: 5 minutes, where the
@@ -2860,7 +2860,7 @@ mod tests {
         );
     }
 
-    /// #4208: the sweeper's lease restarts a shed row at the shed ladder's
+    /// The sweeper's lease restarts a shed row at the shed ladder's
     /// first rung (`attempts = 1`, a minute), not the failure ladder's hour
     /// for the four sheds it carried.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2916,8 +2916,8 @@ mod tests {
         );
     }
 
-    /// #4208: the shed ladder reaches `MAX_ATTEMPTS` in 41 minutes of
-    /// backpressure, and #2541's exemption only holds while `last_error` is
+    /// The shed ladder reaches `MAX_ATTEMPTS` in 41 minutes of
+    /// backpressure, and the shed exemption only holds while `last_error` is
     /// still the marker. A row that shed its way to the cap, won a slot, and
     /// then failed once for real must still have its execution budget.
     #[tokio::test]
@@ -3094,7 +3094,7 @@ mod tests {
     /// increment must be atomic vs. concurrent callers. Two `record_failure`
     /// invocations issued in parallel for the same `(block_id, task_kind)`
     /// MUST produce `attempts == 2` — never `attempts == 1` (which would
-    /// happen with the old SELECT-then-INSERT, where both readers see
+    /// happen with a SELECT-then-INSERT, where both readers see
     /// `prior = None`, both compute `attempts = 1`, and the second
     /// triggers `ON CONFLICT` overwriting with `excluded.attempts = 1`).
     ///
@@ -3178,7 +3178,7 @@ mod tests {
 
     // --- sweeper ---
 
-    /// Issue #378: a due row is re-enqueued by the sweeper and then
+    /// A due row is re-enqueued by the sweeper and then
     /// cleared by the live background consumer's durable-success path
     /// (`clear_on_success`) — NOT pre-deleted by the sweeper on enqueue.
     /// `Materializer::new` spawns a real background consumer that drains
@@ -3210,7 +3210,7 @@ mod tests {
         .await
         .unwrap();
 
-        // #2187: the row was planted via raw SQL, bypassing `record_failure`,
+        // The row was planted via raw SQL, bypassing `record_failure`,
         // so the incremental pending-retry gauge is still 0. Seed it from the
         // real COUNT (mirroring the production boot seed in `spawn_sweeper`)
         // or the consumer's `clear_on_success` fast-path would correctly SKIP
@@ -3274,7 +3274,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4208: one tick retires the whole due backlog, not one 64-row batch.
+    /// One tick retires the whole due backlog, not one 64-row batch.
     /// `sweep_once` alone is asserted too, so the improvement is pinned to the
     /// loop and not to a bigger batch.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3317,7 +3317,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4208: a pass that only retires rows is still progress; stopping on
+    /// A pass that only retires rows is still progress; stopping on
     /// `re_enqueued == 0` would cap retirement at one batch per tick. Unknown
     /// `task_kind` is the cheapest retirement arm to seed.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3361,8 +3361,8 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4208: a pass that sheds ends the tick. A shed row is not leased
-    /// (#2541), so the next `fetch_due` would hand it straight back to be shed
+    /// A pass that sheds ends the tick. A shed row is not leased,
+    /// so the next `fetch_due` would hand it straight back to be shed
     /// again. `force_shed_after` drives the Full arm directly because the
     /// saturated-channel idiom holds the writer that `lease_entry` needs.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3423,18 +3423,16 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #3909 — the retry sweeper is a SECOND `SetBlockPageId` enqueue site.
+    /// The retry sweeper is a SECOND `SetBlockPageId` enqueue site.
     ///
     /// `dispatch.rs`'s create arm is the only site that enqueues
     /// `SetBlockPageId` from an op (pinned exhaustively by
     /// `set_block_page_id_is_enqueued_only_by_the_create_arm_3920`), and the
-    /// #3908 demotion guard rests on that. But it is not the only site that
+    /// demotion guard rests on that. But it is not the only site that
     /// puts the task on the queue: a failed `SetBlockPageId` persists here and
     /// the sweeper rehydrates it, so the SAME task runs again after a backoff
-    /// of at least a minute — against state that may have moved on. #3894's
-    /// `debug_assert!` justified itself with "the create arm is the sole
-    /// production enqueue site", which omitted this, and the omission mattered:
-    /// a parent that changes page inside the backoff window makes the retry
+    /// of at least a minute — against state that may have moved on, and that
+    /// matters: a parent that changes page inside the backoff window makes the retry
     /// copy the parent's NEW `page_id` over the child's OLD one, the
     /// `Some(P1) → Some(P2)` shape the assert called unreachable. See
     /// `set_block_page_id_page_to_page_move_degrades_instead_of_panicking_3909`
@@ -3508,12 +3506,12 @@ mod tests {
         mat.shutdown();
     }
 
-    /// Issue #378 regression — the core bug. Drive the FULL
+    /// The core bug. Drive the FULL
     /// sweep → run → fail → re-persist cycle against a deterministically
     /// failing task MORE than MAX_ATTEMPTS times and assert:
     ///   1. `attempts` actually ACCUMULATES across cycles (1, 2, 3, …) —
-    ///      under the old pre-clear-on-enqueue code it was stuck at 1
-    ///      forever, because every re-run re-INSERTed a fresh row.
+    ///      a sweep that pre-cleared the row on enqueue would leave it at 1
+    ///      forever, because every re-run would re-INSERT a fresh row.
     ///   2. `created_at` is PRESERVED across cycles (never reset to now).
     ///   3. Give-up FIRES at the bound: once attempts reach MAX_ATTEMPTS
     ///      the sweeper retires (deletes) the row and bumps the give-up
@@ -3527,7 +3525,7 @@ mod tests {
     /// simulate the wall-clock passage between sweeps so `fetch_due`
     /// keeps seeing the row.
     ///
-    /// WITHOUT the fix (sweep_once pre-clearing the row on enqueue), step
+    /// If `sweep_once` pre-cleared the row on enqueue, step
     /// 1 fails: `record_failure` always hits its INSERT branch, attempts
     /// never exceeds 1, give_up_reason("max_attempts") never fires, and
     /// the row is re-enqueued indefinitely.
@@ -3535,7 +3533,7 @@ mod tests {
     /// The cycle is driven against the retry-queue layer directly,
     /// composing the exact two writes the live system performs each
     /// cycle: the sweeper's enqueue-time `lease_entry` (the row is kept,
-    /// not pre-cleared — the heart of the #378 fix) followed by the
+    /// not pre-cleared) followed by the
     /// re-run's `record_failure` (the consumer's failure path, UPSERT
     /// attempts += 1). We deliberately do NOT route through the live
     /// background consumer here: `Materializer::new` spawns a real
@@ -3669,7 +3667,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// Issue #378 — confirmed-success clear. A task that fails once
+    /// Confirmed-success clear. A task that fails once
     /// (creating a row) then SUCCEEDS on retry must leave NO row. We
     /// simulate the consumer's durable-success path by calling
     /// `clear_on_success` (the exact helper the fg/bg consumer success
@@ -3681,7 +3679,7 @@ mod tests {
             block_id: "BLK_378_SUCCESS".into(),
         };
 
-        // #2187: a shared gauge so the failure's INSERT bump is visible to
+        // A shared gauge so the failure's INSERT bump is visible to
         // the subsequent `clear_on_success` fast-path check (mirrors the
         // production single-`QueueMetrics` instance).
         let metrics = test_metrics();
@@ -3718,7 +3716,7 @@ mod tests {
         assert_eq!(pending_count(&pool).await.unwrap(), 0);
     }
 
-    /// #2187: the pending-retry gauge gates the per-success DELETE.
+    /// The pending-retry gauge gates the per-success DELETE.
     ///   1. With no pending rows, `clear_on_success` issues NO DELETE and
     ///      the gauge stays 0 (the common fast-path skip). We prove the
     ///      DELETE never fires by planting an unrelated row via raw SQL
@@ -3801,7 +3799,7 @@ mod tests {
         );
     }
 
-    /// Issue #378 — `clear_on_success` no-ops for non-retryable tasks
+    /// `clear_on_success` no-ops for non-retryable tasks
     /// (the hot consumer success path hands it every task).
     #[tokio::test]
     async fn clear_on_success_ignores_non_retryable_378() {
@@ -3813,7 +3811,7 @@ mod tests {
         assert_eq!(pending_count(&pool).await.unwrap(), 0);
     }
 
-    /// Issue #378 — `lease_entry` pushes next_attempt_at forward without
+    /// `lease_entry` pushes next_attempt_at forward without
     /// touching attempts/created_at, and a leased row drops out of
     /// `fetch_due` until the lease expires.
     #[tokio::test]
@@ -3931,7 +3929,7 @@ mod tests {
         );
     }
 
-    // --- Issue #157 sub-item D: retry_queue_giveup ---
+    // --- retry_queue_giveup ---
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn sweep_once_gives_up_on_max_attempts_157_d() {
@@ -4018,7 +4016,7 @@ mod tests {
         );
     }
 
-    /// #2541: [`give_up_reason`] exempts rows whose LATEST persistence was a
+    /// [`give_up_reason`] exempts rows whose LATEST persistence was a
     /// shed ([`SHED_LAST_ERROR`]) from the `max_attempts` trigger — those
     /// attempts came from queue saturation, not executions — while a real
     /// execution error at the cap still gives up, and the wall-clock
@@ -4065,11 +4063,11 @@ mod tests {
         );
     }
 
-    /// #2541: a due row swept into a SATURATED background queue is a SHED,
+    /// A due row swept into a SATURATED background queue is a SHED,
     /// not a re-dispatch. `sweep_once` must (a) not count it as re-enqueued
     /// and (b) not `lease_entry` it — the shed path's spawned
     /// `record_failure` reschedules the row with the ESCALATED backoff, and
-    /// the old stale-`attempts` lease racing that UPSERT could REWIND
+    /// a stale-`attempts` lease racing that UPSERT could REWIND
     /// `next_attempt_at`.
     ///
     /// Determinism: the background consumer batch-drains the channel the
@@ -4086,7 +4084,7 @@ mod tests {
         let (pool, _dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
 
-        // A due row with attempts = 1: the old buggy lease would set
+        // A due row with attempts = 1: a lease here would set
         // `next_attempt_at = now + backoff(1) = +1 min`, while the shed
         // path's record_failure escalates to attempts = 2 → +2 min on the shed ladder. The gap
         // makes a rewind observable.
@@ -4146,7 +4144,7 @@ mod tests {
             "precondition: the channel must be saturated before the sweep"
         );
 
-        // attempts = 2 → the escalated backoff (#4208: the shed ladder's
+        // attempts = 2 → the escalated backoff (the shed ladder's
         // second rung, +2 min). A lease keyed on the STALE attempts = 1
         // snapshot would have rewound this to ~+1 min; 90 s sits between the
         // rewound and the correct value. Captured before the sweep so the
@@ -4197,7 +4195,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #2541: the shed exemption end-to-end — a row at the `MAX_ATTEMPTS`
+    /// The shed exemption end-to-end — a row at the `MAX_ATTEMPTS`
     /// cap whose latest persistence was a shed is swept back onto the (now
     /// free) queue instead of being permanently dropped.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4280,7 +4278,7 @@ mod tests {
         );
     }
 
-    // --- #621: persisted ApplyOp rows are correctness, not cache freshness ---
+    // --- persisted ApplyOp rows are correctness, not cache freshness ---
 
     /// Insert a raw op_log row for the ApplyOp sweep tests.
     async fn insert_sweep_op(
@@ -4309,7 +4307,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #621 (cursor-gap half): an ApplyOp row past BOTH give-up thresholds
+    /// An ApplyOp row past BOTH give-up thresholds
     /// must NOT be retired — the apply cursor has already leapt past the
     /// dropped seq, so this row is the only remaining recovery net. The op
     /// payload is deliberately invalid (`{}`) so the re-enqueued apply fails
@@ -4378,7 +4376,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4208: the FOREGROUND ApplyOp lease is pinned to the Failure ladder.
+    /// The FOREGROUND ApplyOp lease is pinned to the Failure ladder.
     ///
     /// `sweep_apply_op_row` hardcodes `BackoffClass::Failure` where its
     /// background sibling reads `BackoffClass::of(row.last_error)`. Nothing
@@ -4476,7 +4474,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #621: an ApplyOp row whose op_log row no longer exists (compacted /
+    /// An ApplyOp row whose op_log row no longer exists (compacted /
     /// corrupted) is permanent — the sweeper retires it instead of erroring
     /// on every sweep forever.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4511,7 +4509,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #621 (out-of-order-sweep half): an ApplyOp superseded by a LATER
+    /// An ApplyOp superseded by a LATER
     /// `purge_block` of the same block must be retired, not re-applied —
     /// re-applying would resurrect user-destroyed data (`INSERT OR IGNORE`
     /// projection with no purge check + engine node recreation).
@@ -4578,7 +4576,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #850 (out-of-order-sweep half, mirroring the #621 purge gate): a stale
+    /// A stale
     /// `edit_block` ApplyOp row that is superseded by a LATER `edit_block` on
     /// the same block must be retired, not re-applied — re-applying would
     /// regress the newer content (`apply_edit_block_via_loro` splices
@@ -4663,7 +4661,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #850 (boundary): the LWW comparison is STRICT — an `edit_block` is
+    /// The LWW comparison is STRICT — an `edit_block` is
     /// never superseded by ITSELF. With no later edit present, the lone stale
     /// edit row is re-enqueued normally (not retired by the new gate).
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4709,7 +4707,7 @@ mod tests {
     }
 
     // ---------------------------------------------------------------
-    // #3294 — the WRITE-SLOT gate (`ApplyOpSweepDisposition::
+    // The WRITE-SLOT gate (`ApplyOpSweepDisposition::
     // SupersededByNewerOp`). Each test names the ONE gate arm it pins;
     // the deterministic discriminators are the pair
     // (sweep return count, remaining retry rows): a RETIRED row is
@@ -4738,7 +4736,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #3294 (the headline scenario, verbatim from the issue): a
+    /// A
     /// `set_property(todo_state = DONE)` fails twice under WAL contention and
     /// is persisted as an ApplyOp row. The user then sets `todo_state = TODO`,
     /// which applies normally. Up to an hour later the sweeper must NOT
@@ -4811,7 +4809,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #3294 (cross-type, both directions): `set_property` and
+    /// `set_property` and
     /// `delete_property` write OPPOSITE VALUES into the SAME `(block_id, key)`
     /// slot — a value, and absence — exactly as two `edit_block`s write
     /// opposite content into the content slot. So each must supersede the
@@ -4886,7 +4884,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #3294 (slot key, not op type): a later `set_property` on a DIFFERENT
+    /// A later `set_property` on a DIFFERENT
     /// key does NOT write this op's slot, so the stale op must still
     /// re-apply. This is the assertion that distinguishes the implemented
     /// `(block_id, key)` gate from a coarser "any later property op on this
@@ -4930,7 +4928,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #3294 (strictness boundary, mirroring the #850 twin): the LWW
+    /// The LWW
     /// comparison is STRICT, so a lone `set_property` is never superseded by
     /// ITSELF and must be re-enqueued normally.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4961,7 +4959,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #3294 (the "a removed tag reappears" scenario): a stale `add_tag`
+    /// A stale `add_tag`
     /// superseded by a LATER `remove_tag` on the same `(block_id, tag_id)`.
     /// `block_tags` is a bare `(block_id, tag_id)` PRIMARY KEY with no
     /// `inherited` discriminator (migration 0061), so membership is a single
@@ -5022,7 +5020,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #3294 (slot key, tag half): a later tag op on a DIFFERENT `tag_id`
+    /// A later tag op on a DIFFERENT `tag_id`
     /// writes a different membership slot and must NOT retire this op —
     /// otherwise removing tag B would silently drop a pending add of tag A.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5063,7 +5061,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #3294 (`move_block`): a stale move superseded by a LATER move on the
+    /// A stale move superseded by a LATER move on the
     /// same block. A move's write set is exactly the block's tree position
     /// (effective parent + sibling slot), and `apply_move_block_via_loro`
     /// writes it into the engine by per-key REGISTER LWW — last-APPLIED wins,
@@ -5116,7 +5114,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #3294 (the excluded-op-type boundary that keeps the gate honest): a
+    /// A
     /// `create_block` is NOT retired by a later `move_block` on the same
     /// block. A move writes only the position slot; a create writes
     /// `{existence, type, content, position}` — a strict SUPERSET. Retiring
@@ -5162,7 +5160,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #2212 (a): a persisted child `edit_block` swept AFTER an ANCESTOR was
+    /// A persisted child `edit_block` swept AFTER an ANCESTOR was
     /// purged must be RETIRED, not re-applied. A `purge_block` writes a single
     /// op_log row for the subtree root only (the descendant removal is a SQL
     /// cascade with no per-descendant op_log rows), so the same-block purge
@@ -5250,7 +5248,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #2212 (b): an UNRELATED later purge of a DIFFERENT subtree must NOT
+    /// An UNRELATED later purge of a DIFFERENT subtree must NOT
     /// retire the record — the ancestry gate matches only purges of THIS
     /// block's own create-op lineage, so a create/edit whose real ancestors
     /// are untouched still re-applies.
@@ -5341,7 +5339,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #2212 (c): the pre-existing SAME-block purge supersession still fires
+    /// The pre-existing SAME-block purge supersession still fires
     /// with the ancestor gate in place — a lineage-carrying create whose OWN
     /// block is later purged is retired via the same-block gate (returned
     /// early, before the ancestor gate is even reached).
@@ -5416,7 +5414,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #2212 (d): a block MOVED INTO a subtree whose root is later purged must
+    /// A block MOVED INTO a subtree whose root is later purged must
     /// be retired. Its create op's `parent_id` points at the ORIGINAL parent
     /// (never purged); only the latest `move_block`'s `new_parent_id` reaches
     /// the actually-purged ancestor. A create-op-only lineage walk misses this
@@ -5524,7 +5522,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #2212 (e): a block MOVED OUT of a subtree whose root is later purged
+    /// A block MOVED OUT of a subtree whose root is later purged
     /// must RE-APPLY. Its create op's `parent_id` points at the purged parent,
     /// but the block lives elsewhere (post-move) — a create-op-only lineage
     /// walk would WRONGLY RETIRE this legitimate record (silent data loss,
@@ -5626,7 +5624,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #2212 (f): a block moved to ROOT (`new_parent_id = null`) whose ORIGINAL
+    /// A block moved to ROOT (`new_parent_id = null`) whose ORIGINAL
     /// parent is later purged must RE-APPLY. Guards the COALESCE footgun: a
     /// null `new_parent_id` must terminate the ancestry chain, NOT fall back to
     /// the stale create-op parent (which would wrongly retire the record).
@@ -5718,7 +5716,7 @@ mod tests {
     }
 
     // ---------------------------------------------------------------
-    // #4402 — the sweep gates must use the CANONICAL
+    // The sweep gates must use the CANONICAL
     // `(created_at, seq, device_id)` total order, not `(created_at,
     // device_id, seq)`.
     //
@@ -5728,13 +5726,13 @@ mod tests {
     // collision: two ops sharing a `created_at`, where the device with
     // the lexicographically SMALLER id carries the HIGHER `seq`.
     //
-    //   | op | device_id  | seq |
+    // | op | device_id | seq |
     //   |----|------------|-----|
-    //   | A  | `aaa-…`    | 100 |
-    //   | B  | `zzz-…`    |   5 |
+    // | A | `aaa-…` | 100 |
+    // | B | `zzz-…` | 5 |
     //
-    // `(created_at, seq, device_id)` ranks A newer (100 > 5); the old
-    // `(created_at, device_id, seq)` ranked B newer (`zzz` > `aaa`).
+    // `(created_at, seq, device_id)` ranks A newer (100 > 5); a
+    // `(created_at, device_id, seq)` order would rank B newer (`zzz` > `aaa`).
     // Ids and seqs are pinned explicitly (not derived from a loop
     // counter) so a test can never pass because the fixture happened to
     // sort the same under both comparators.
@@ -5744,15 +5742,15 @@ mod tests {
     //
     // NOTE the fixtures leave `is_replicated = 0` on both devices' rows,
     // matching the gates as written — the gate predicates do not filter
-    // on `is_replicated` (unlike the `reverse::*` prior-value scans,
-    // #2549). These tests pin the ORDER only.
+    // on `is_replicated` (unlike the `reverse::*` prior-value scans).
+    // These tests pin the ORDER only.
     // ---------------------------------------------------------------
 
-    /// #4402 (slot gate, dropped-write direction): the swept op is the
+    /// The swept op is the
     /// CANONICAL winner of the collision, so it must be re-applied.
     ///
-    /// Under the old `(created_at, device_id, seq)` gate the `zzz` op won
-    /// on device id and the sweep RETIRED the swept op — a write the rest
+    /// Under a `(created_at, device_id, seq)` gate the `zzz` op would win
+    /// on device id and the sweep would RETIRE the swept op — a write the rest
     /// of the system (`commands/history.rs`, `reverse/property_ops.rs`)
     /// regards as authoritative, silently dropped with no error.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5809,15 +5807,15 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4402 (slot gate, value-regression direction): the swept op is the
+    /// The swept op is the
     /// CANONICAL loser of the collision, so it must be retired.
     ///
-    /// The mirror of the test above, and the worse half: under the old
-    /// `(created_at, device_id, seq)` gate the swept op was NOT seen as
-    /// superseded, so the sweep re-applied it — writing its stale value
+    /// The mirror of the test above, and the worse half: under a
+    /// `(created_at, device_id, seq)` gate the swept op would NOT be seen as
+    /// superseded, so the sweep would re-apply it — writing its stale value
     /// over the canonical winner's in both the Loro doc and SQL, and
     /// exporting the regression over sync. That is precisely the
-    /// out-of-order value regression #3294 added the slot gate to stop.
+    /// out-of-order value regression the slot gate exists to stop.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn sweep_retires_slot_op_that_loses_canonical_order_on_seq_4402() {
         use crate::materializer::Materializer;
@@ -5885,14 +5883,13 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4402 (#621 purge gate): a `purge_block` that wins the canonical
+    /// A `purge_block` that wins the canonical
     /// order on `seq` supersedes the swept op even though its device id
     /// sorts BELOW the swept op's.
     ///
-    /// Under the old order the purge was not "later", the gate did not
-    /// fire, and the sweep re-applied a create/edit into a block the user
-    /// destroyed — #621's out-of-order resurrection, reintroduced by the
-    /// tie-break alone.
+    /// Under a device-id tie-break the purge would not be "later", the gate
+    /// would not fire, and the sweep would re-apply a create/edit into a
+    /// block the user destroyed — an out-of-order resurrection.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn sweep_retires_op_purged_by_canonical_later_purge_4402() {
         use crate::materializer::Materializer;
@@ -5940,7 +5937,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4402 (#2212 ancestor-purge gate): the ancestor purge and the swept
+    /// The ancestor purge and the swept
     /// op collide on `created_at`, and the purge wins the canonical order on
     /// `seq` despite its device id sorting BELOW the swept op's.
     ///
@@ -6019,12 +6016,12 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4402 (#850 edit gate): the swept `edit_block` wins the canonical
+    /// The swept `edit_block` wins the canonical
     /// order on `seq`, so the competing same-`created_at` edit from the
     /// lexicographically LARGER device does not supersede it.
     ///
-    /// Under the old order the `zzz` edit won on device id and the sweep
-    /// retired the swept edit — dropping the content the canonical order
+    /// Under a device-id tie-break the `zzz` edit would win and the sweep
+    /// would retire the swept edit — dropping the content the canonical order
     /// says is current.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn sweep_reenqueues_edit_that_wins_canonical_order_on_seq_4402() {
@@ -6078,17 +6075,17 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #4402 (#2212 ancestry CTE): the "effective parent" hop picks the
+    /// The "effective parent" hop picks the
     /// LATEST `move_block` for a block, and "latest" must be canonical.
     ///
     /// `CHILD4402MOVE` has two `move_block` ops sharing a `created_at`:
     /// `aaa-…`/seq 100 reparents it under the later-purged root, and
     /// `zzz-…`/seq 5 reparents it under the surviving root. Canonically
     /// the `aaa` move is the latest, so the effective ancestry reaches the
-    /// purged root and the record must be retired. Under the old
-    /// `created_at DESC, device_id DESC, seq DESC` the `zzz` move was
-    /// picked, the walk reached the SURVIVING root, and the sweep
-    /// resurrected an orphan under a user-destroyed subtree.
+    /// purged root and the record must be retired. Under
+    /// `created_at DESC, device_id DESC, seq DESC` the `zzz` move would be
+    /// picked, the walk would reach the SURVIVING root, and the sweep would
+    /// resurrect an orphan under a user-destroyed subtree.
     ///
     /// This is the one gate where the disagreement changes the SET the
     /// predicate is evaluated over, not just the comparison — so it is
@@ -6550,9 +6547,8 @@ mod tests {
             sql.contains("STRICT"),
             "materializer_retry_queue must be a STRICT table; sql={sql}"
         );
-        // Task_kind replaced task_type in. Check the column
-        // declaration shape directly (avoids matching the inline migration
-        // comment that still mentions the old column name historically).
+        // Check the `task_kind` column declaration shape directly (avoids
+        // matching an inline migration comment that names `task_type`).
         assert!(
             sql.contains("task_kind"),
             "schema must use task_kind (rename); sql={sql}"
