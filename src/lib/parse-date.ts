@@ -1,4 +1,4 @@
-import { addMonths } from 'date-fns'
+import { addMonths, addYears } from 'date-fns'
 
 import { formatDate } from '@/lib/date-utils'
 
@@ -103,7 +103,7 @@ function defaultYear(month: number, day: number, today: Date): number {
 }
 
 function tryRelative(input: string, today: Date): string | null {
-  const match = input.match(/^\+(\d+)([dwm])$/i)
+  const match = input.match(/^\+(\d+)([dwmy])$/i)
   if (!match) return null
   const n = Number.parseInt(match[1] as string, 10)
   const unit = match[2]?.toLowerCase()
@@ -114,6 +114,8 @@ function tryRelative(input: string, today: Date): string | null {
     result.setDate(result.getDate() + n * 7)
   } else if (unit === 'm') {
     return safeFormatDate(addMonths(result, n))
+  } else if (unit === 'y') {
+    return safeFormatDate(addYears(result, n))
   }
   return safeFormatDate(result)
 }
@@ -146,20 +148,41 @@ function tryNatural(input: string, today: Date): string | null {
     return formatDate(d)
   }
 
-  const nextDayMatch = lower.match(
-    /^next\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/,
+  // Weeks are Monday to Sunday here: parseDate is a pure parser with no access
+  // to the week-start setting, so "this week" / "end of week" do not follow it.
+  if (lower === 'this week') return formatDate(today)
+
+  if (lower === 'end of week') {
+    const d = new Date(today)
+    d.setDate(d.getDate() + ((7 - today.getDay()) % 7))
+    return formatDate(d)
+  }
+
+  if (lower === 'next month') return safeFormatDate(addMonths(today, 1))
+
+  // addYears clamps Feb 29 to Feb 28 in a non-leap target year.
+  if (lower === 'next year') return safeFormatDate(addYears(today, 1))
+
+  // next: strictly after today; this: today or later; last: strictly before today.
+  const dayMatch = lower.match(
+    /^(next|this|last)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/,
   )
-  if (nextDayMatch) {
-    const targetDay = DAY_NAMES[nextDayMatch[1] as string] as number
-    const currentDay = today.getDay()
-    let diff = targetDay - currentDay
-    if (diff <= 0) diff += 7
+  if (dayMatch) {
+    const targetDay = DAY_NAMES[dayMatch[2] as string] as number
+    let diff = targetDay - today.getDay()
+    if (dayMatch[1] === 'next') {
+      if (diff <= 0) diff += 7
+    } else if (dayMatch[1] === 'this') {
+      if (diff < 0) diff += 7
+    } else if (diff >= 0) {
+      diff -= 7
+    }
     const d = new Date(today)
     d.setDate(d.getDate() + diff)
     return formatDate(d)
   }
 
-  const inMatch = lower.match(/^in\s+(\d+)\s+(days?|weeks?|months?)$/)
+  const inMatch = lower.match(/^in\s+(\d+)\s+(days?|weeks?|months?|years?)$/)
   if (inMatch) {
     const n = Number.parseInt(inMatch[1] as string, 10)
     const unit = inMatch[2] as string
@@ -170,6 +193,8 @@ function tryNatural(input: string, today: Date): string | null {
       d.setDate(d.getDate() + n * 7)
     } else if (unit.startsWith('month')) {
       return safeFormatDate(addMonths(d, n))
+    } else if (unit.startsWith('year')) {
+      return safeFormatDate(addYears(d, n))
     }
     return safeFormatDate(d)
   }
@@ -287,7 +312,8 @@ function tryAmbiguousNumeric(input: string): string | null {
  * Returns null if the input cannot be parsed.
  *
  * Supports: ISO, European, US, short year, no year, month names,
- * natural language (today, tomorrow, next Monday), relative (+3d, +1w).
+ * natural language (today, tomorrow, next/this/last Monday, this week, end of week,
+ * next month, next year, in 2 years), relative (+3d, +1w, +1y).
  */
 export function parseDate(input: string): string | null {
   const trimmed = input.trim()

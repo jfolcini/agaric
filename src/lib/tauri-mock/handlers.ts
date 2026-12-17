@@ -98,8 +98,8 @@ const HANDLERS_TYPED = {
  * `tauri::ipc::Response` on the Rust side, so tauri-specta emits NO `commands.*`
  * binding for them and they cannot be part of the `satisfies TypedHandlers`
  * literal (which is keyed off `typeof commands`). They are still routed by
- * `dispatch()` and appear in `Object.keys(HANDLERS)`, so the mock-drift test
- * allowlists them via `RAW_RESPONSE_COMMANDS`. `read_attachment` returns an
+ * `dispatch()` and appear in `Object.keys(HANDLERS)`; the mock-drift test
+ * checks each in `RAW_RESPONSE_COMMANDS` keeps its handler. `read_attachment` returns an
  * ArrayBuffer, matching what `invoke` resolves for a real raw-byte response.
  */
 const RAW_RESPONSE_HANDLERS: Record<string, Handler> = {
@@ -212,8 +212,8 @@ export const PLUGIN_HANDLERS: Record<string, Handler> = {
  * Dispatch an IPC command to its handler.
  *
  * Resolution order:
- *  1. `HANDLERS` — the mocked app-command surface (parity-checked against
- *     `src/lib/bindings.ts` by `scripts/check-tauri-mock-parity.mjs`).
+ *  1. `HANDLERS` — the mocked app-command surface (checked against
+ *     `src/lib/bindings.ts` by `satisfies TypedHandlers`).
  *  2. `PLUGIN_HANDLERS` — explicitly modeled `plugin:*` commands.
  *  3. Any other `plugin:*` command THROWS, mirroring the real runtime's
  *     "plugin <name> not found" rejection for unregistered plugins (#760),
