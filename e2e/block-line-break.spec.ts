@@ -1,5 +1,6 @@
 import { devices } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlock,
@@ -34,7 +35,7 @@ type Page = import('@playwright/test').Page
 
 // Seed id from src/lib/tauri-mock/seed.ts (BLOCK_GS_1, the first content
 // block of the "Getting Started" page).
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 function invokeIn(page: Page): Invoke {
   return (cmd, args) =>

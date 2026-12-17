@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
   expect,
@@ -23,7 +24,7 @@ import {
 
 // `SEED_IDS.BLOCK_GS_1` in src/lib/tauri-mock/seed.ts, the first block of
 // "Getting Started", which holds no chip.
-const GS_1 = '0000000000000000000B10CK01'
+const GS_1 = SEED_IDS.BLOCK_GS_1
 
 const GETTING_STARTED = 'Getting Started'
 

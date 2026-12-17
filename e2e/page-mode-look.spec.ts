@@ -10,6 +10,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { axeViolations, expect, ipc, test, waitForBoot } from './helpers'
+import { openInPageMode } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -46,20 +47,6 @@ const text = (value: string) => ({
   value_ref: null,
   value_bool: null,
 })
-
-async function openInPageMode(page: Page, title: string, count: number): Promise<void> {
-  await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
-  await input.fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-  await page
-    .getByRole('radiogroup', { name: 'Editing mode' })
-    .getByRole('radio', { name: 'Page' })
-    .click()
-  await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(count)
-}
 
 /** A document: headings, a paragraph, a task with a priority, a due date and a property, and lists. */
 async function seedDocument(page: Page) {

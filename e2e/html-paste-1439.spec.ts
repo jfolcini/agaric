@@ -1,4 +1,13 @@
-import { expect, focusBlock, ipc, openPage, reopenPage, test, waitForBoot } from './helpers'
+import {
+  expect,
+  focusBlock,
+  ipc,
+  openPage,
+  pasteText,
+  reopenPage,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E for #1439 — convert pasted clipboard HTML to Agaric markdown.
@@ -33,17 +42,6 @@ async function pasteHtml(editor: Editor, html: string, plain = ''): Promise<void
     },
     { htmlValue: html, plainValue: plain },
   )
-}
-
-/** Dispatch a native paste of `text/plain` only (no HTML). */
-async function pasteText(editor: Editor, text: string): Promise<void> {
-  await editor.evaluate((el, value) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', value)
-    el.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
-  }, text)
 }
 
 /** Open a fresh EMPTY block after block 0 and return its live editor locator. */

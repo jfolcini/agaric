@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   deleteBlockViaContextMenu,
@@ -19,8 +20,8 @@ import {
  * from its live block map, so a wrong count or a missing breadcrumb shows here.
  */
 
-const GS_1 = '0000000000000000000B10CK01'
-const QN_1 = '0000000000000000000B10CK08'
+const GS_1 = SEED_IDS.BLOCK_GS_1
+const QN_1 = SEED_IDS.BLOCK_QN_1
 
 test.beforeEach(async ({ page }) => {
   await waitForBoot(page)

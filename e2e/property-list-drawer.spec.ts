@@ -28,7 +28,7 @@ import {
  * its block id.
  */
 
-const GS_1 = '0000000000000000000B10CK01'
+const GS_1 = SEED_IDS.BLOCK_GS_1
 
 function blockRow(page: Page, blockId: string): Locator {
   return page.locator(`[data-testid="sortable-block"][data-block-id="${blockId}"]`)
@@ -137,7 +137,7 @@ async function seedListBlock(page: Page, parentId: string, content: string) {
     })
   }
   // A seeded page: the mock's minted ids are not ULIDs, which a ref item must be.
-  const targetId = '00000000000000000000PAGE02'
+  const targetId = SEED_IDS.PAGE_QUICK_NOTES
   const { id } = await ipc<{ id: string }>(page, 'create_block', {
     blockType: 'content',
     content,
@@ -162,7 +162,7 @@ async function seedListBlock(page: Page, parentId: string, content: string) {
 
 test.describe('A block’s lists copied by Duplicate and /template (#6741) @editor @pages', () => {
   test('a duplicated block holds the same lists, its ref list by block id', async ({ page }) => {
-    const projects = '00000000000000000000PAGE04'
+    const projects = SEED_IDS.PAGE_PROJECTS
     const { blockId, want } = await seedListBlock(page, projects, 'Listed original')
     await openPage(page, 'Projects')
     const before = await children(page, projects)
@@ -180,7 +180,7 @@ test.describe('A block’s lists copied by Duplicate and /template (#6741) @edit
   })
 
   test('a template block holding the lists is inserted holding them', async ({ page }) => {
-    const template = '00000000000000000000PAGE06'
+    const template = SEED_IDS.PAGE_TMPL_MEETING
     const { want } = await seedListBlock(page, template, 'Listed template line')
     await openPage(page, 'Getting Started')
     await focusBlock(page)
@@ -189,7 +189,7 @@ test.describe('A block’s lists copied by Duplicate and /template (#6741) @edit
     await activeRoleDialog(page).getByText('Meeting Notes Template').click()
     await expect(page.getByText('Template inserted')).toBeVisible()
 
-    const gettingStarted = '00000000000000000000PAGE01'
+    const gettingStarted = SEED_IDS.PAGE_GETTING_STARTED
     await expect
       .poll(async () =>
         (await children(page, gettingStarted)).filter((c) => c.content === 'Listed template line'),

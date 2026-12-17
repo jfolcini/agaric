@@ -1,4 +1,4 @@
-import { expect, focusBlock, openPage, saveBlock, test, waitForBoot } from './helpers'
+import { expect, focusBlock, openPage, pasteText, saveBlock, test, waitForBoot } from './helpers'
 
 /**
  * E2E for #5160 N11 — a link written as markdown becomes a link, whether it
@@ -24,17 +24,6 @@ async function emptyFirstBlock(page: Page): Promise<Editor> {
   await page.keyboard.press('Delete')
   await expect(editor.locator('p.is-editor-empty')).toBeVisible()
   return editor
-}
-
-/** Dispatch a native paste of `text/plain` only (no HTML). */
-async function pasteText(editor: Editor, text: string): Promise<void> {
-  await editor.evaluate((el, value) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', value)
-    el.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
-  }, text)
 }
 
 /** The stored content of the block whose text holds `token`, read over IPC. */

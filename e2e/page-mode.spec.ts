@@ -33,9 +33,11 @@ import {
   replaceEditorText,
   runAxe,
   selectEditorRange,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
+import { modeSwitch, openInPageMode, openPageByTitle } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -43,9 +45,9 @@ const EDITOR = '[data-testid="page-mode-editor"]'
 const PNG_1X1 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 /** The mock's seeded `work` tag (`src/lib/tauri-mock/seed.ts`). */
-const SEED_TAG_WORK = '000000000000000000000TAG01'
+const SEED_TAG_WORK = SEED_IDS.TAG_WORK
 /** The mock's seeded first block of Getting Started. */
-const SEED_BLOCK_GS_1 = '0000000000000000000B10CK01'
+const SEED_BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 interface MockWindow {
   __TAURI_INTERNALS__: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> }
@@ -101,28 +103,6 @@ async function seedPage(page: Page, title: string, count: number): Promise<Seede
     },
     { title, count, scope: SCOPE },
   )
-}
-
-async function openViaPalette(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Escape')
-  await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
-  await input.fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-  // The pane fades in after a page opens; axe blends the fade into the text colours.
-  await expect(page.getByTestId('view-transition-wrapper')).toHaveCSS('opacity', '1')
-}
-
-function modeSwitch(page: Page, name: 'Blocks' | 'Page') {
-  return page.getByRole('radiogroup', { name: 'Editing mode' }).getByRole('radio', { name })
-}
-
-async function openInPageMode(page: Page, title: string, count: number): Promise<void> {
-  await openViaPalette(page, title)
-  await modeSwitch(page, 'Page').click()
-  await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(count)
 }
 
 interface DocBlock {
@@ -469,7 +449,7 @@ async function reopenUntil(
   ready: () => Promise<void>,
 ): Promise<void> {
   await expect(async () => {
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, count)
     await ready()
   }).toPass()
@@ -742,8 +722,8 @@ test.describe('a new page in page mode (#5691) @editor @pages', () => {
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Fresh in page mode')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Fresh in page mode')
     await expect(page.locator(EDITOR)).toHaveText('First line?')
   })
 })
@@ -833,8 +813,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Typed tags')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Typed tags')
     await expect(page.locator('.page-editor [data-testid="tag-ref-chip"]')).toHaveText('newtag')
     expect(await axeViolations(page, '.page-editor')).toEqual([])
 
@@ -858,7 +838,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       [0, 'one'],
       [0, 'two'],
     ])
-    await openViaPalette(page, 'Switch while editing')
+    await openPageByTitle(page, 'Switch while editing')
     await focusBlockById(page, ids[1] as string)
     await replaceEditorText(page, 'two edited')
 
@@ -881,7 +861,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       [0, 'one'],
       [0, 'two'],
     ])
-    await openViaPalette(page, 'Shortcut while typing')
+    await openPageByTitle(page, 'Shortcut while typing')
     await focusBlockById(page, ids[1] as string)
     await page.keyboard.press('End')
     await page.keyboard.type(' typed')
@@ -897,8 +877,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Shortcut while typing')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Shortcut while typing')
     await expect(page.locator('.page-editor')).toContainText('two typed x')
     expect((await backend(page, pageId))[1]?.text).toBe('two typed x')
   })
@@ -953,8 +933,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Page tasks')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Page tasks')
     await expect(marker(ids[0])).toHaveAttribute('aria-label', label('DOING'))
     await expect(marker(ids[1])).toHaveAttribute('aria-label', label('TODO'))
     await expect(marker(ids[2])).toHaveAttribute('aria-label', label('DONE'))
@@ -1040,8 +1020,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Page dates')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Page dates')
     // The switch is the page on screen's: choose Page again.
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
@@ -1127,8 +1107,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Page properties')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Page properties')
     // The switch is the page on screen's: choose Page again.
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
@@ -1360,8 +1340,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Page lists')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Page lists')
     // The switch is the page on screen's: choose Page again.
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(8)
@@ -1472,8 +1452,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await expect(inBlock(ids[2], '[data-testid="markdown-attachment-body"]')).toHaveText('dropped')
     expect((await shown(page)).map((block) => block.text)).toEqual(['photo', 'notes', 'plain'])
 
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Page attachments')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Page attachments')
     // The switch is the page on screen's: choose Page again.
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
@@ -1553,7 +1533,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
           return [box?.x, box?.y, box?.width, box?.height].map((v) => Math.round(v ?? -1))
         }),
       )
-    await openViaPalette(page, 'Page queries')
+    await openPageByTitle(page, 'Page queries')
     await expect(page.getByTestId('query-result')).toContainText('4 results')
     await expect(page.getByTestId('embed-container')).toContainText(welcome)
     const inBlockMode = await boxes()
@@ -1607,8 +1587,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Page queries')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Page queries')
     // The switch is the page on screen's: choose Page again.
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(4)
@@ -1629,6 +1609,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       [0, 'last'],
     ])
     await openInPageMode(page, 'Picker beside', 4)
+    const rows = activeSuggestionPopup(page).locator('[data-testid="suggestion-item"]')
     const highlighted = activeSuggestionPopup(page).locator(
       '[data-testid="suggestion-item"][aria-selected="true"]',
     )
@@ -1637,10 +1618,13 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
         (tag) => tag.name,
       )
 
+    // A names change landing mid-typing refetches the tags, and a list of another length moves the
+    // highlight to its top: let the backend's late events land, and read the full query's list.
+    await settleBackend(page)
     // ArrowDown above the query: the picker's, not a step into the query's text.
     await caret(page, 0, 'end')
     await page.keyboard.type(' #wo')
-    await expect(highlighted).toHaveCount(1)
+    await expect(rows).toHaveText(['work', 'Create wo'])
     const first = (await highlighted.textContent()) ?? ''
     await page.keyboard.press('ArrowDown')
     await expect(highlighted).not.toHaveText(first)
@@ -1650,10 +1634,12 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     await expect.poll(async () => (await backend(page, pageId))[0]?.text).toBe('first #wo')
     expect(await tagNames()).not.toContain('wo')
 
-    // ArrowUp below the embed, likewise.
+    // ArrowUp below the embed, likewise. Leaving the first block made its tag.
     await caret(page, 3, 'end')
+    await expect.poll(tagNames).toContain('wo')
+    await settleBackend(page)
     await page.keyboard.type(' #wo')
-    await expect(highlighted).toHaveCount(1)
+    await expect(rows).toHaveText(['wo', 'work'])
     const top = (await highlighted.textContent()) ?? ''
     await page.keyboard.press('ArrowUp')
     await expect(highlighted).not.toHaveText(top)
@@ -1750,8 +1736,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Page slash')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Page slash')
     // The switch is the page on screen's: choose Page again.
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
@@ -1826,8 +1812,8 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
     // Escape leaves the text for the box around it; the palette's Ctrl+K must not reach the text.
     await page.keyboard.press('Escape')
     await expect(page.locator(EDITOR)).not.toBeFocused()
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Page pickers')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Page pickers')
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(4)
     await expect(inBlock(ids[1], '[data-testid="property-chip"]')).toHaveAttribute(
@@ -1865,7 +1851,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
         }),
       )
 
-    await openViaPalette(page, 'Slash in blocks')
+    await openPageByTitle(page, 'Slash in blocks')
     for (const [i, command] of ['todo', 'h2'].entries()) {
       await focusBlockById(page, pages.blocks.ids[i] as string)
       await page.keyboard.press('End')
@@ -1875,7 +1861,7 @@ test.describe('page mode behaves as block mode (#5691) @editor @pages @attachmen
       await page.keyboard.press('Escape')
     }
 
-    await openViaPalette(page, 'Slash in page')
+    await openPageByTitle(page, 'Slash in page')
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(2)
     for (const [i, command] of ['todo', 'h2'].entries()) {
@@ -1971,8 +1957,8 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     await expect(page.locator('[data-page-mode-surface]')).toBeFocused()
     // Back in the text, where Escape leaves it for a place the palette's Ctrl+K reaches.
     await caret(page, 0, 0)
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Tab on a chip')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Tab on a chip')
     expect((await backend(page, pageId)).map((b) => b.depth)).toEqual([0, 0, 1, 1])
   })
 
@@ -2004,8 +1990,8 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     await expect(page.locator(EDITOR)).toBeFocused()
     await expect.poll(() => cursor(page)).toEqual({ index: 1, offset: 'two typed'.length })
     await page.keyboard.type('!')
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Escape to the box')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Escape to the box')
     await expect(page.locator('.page-editor')).toContainText('two typed!')
     expect((await backend(page, pageId))[1]?.text).toBe('two typed!')
   })
@@ -2018,7 +2004,7 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
       [0, 'two words'],
       [0, 'three'],
     ])
-    await openViaPalette(page, 'Switch keeps the caret')
+    await openPageByTitle(page, 'Switch keeps the caret')
     const roving = page.locator(ROVING)
     await focusBlockById(page, ids[1] as string)
     await expect(roving).toBeFocused()
@@ -2049,8 +2035,8 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     await page.keyboard.type('?')
     await expect(roving).toHaveText('th?ree')
     await page.keyboard.press('Escape')
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Switch keeps the caret')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Switch keeps the caret')
     await expect
       .poll(async () => (await backend(page, pageId)).map((b) => b.text))
       .toEqual(['one', 'two! words', 'th?ree'])
@@ -2060,7 +2046,7 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     page,
   }) => {
     const { pageId, ids } = await seedPage(page, 'Ctrl+E keeps the place', 200)
-    await openViaPalette(page, 'Ctrl+E keeps the place')
+    await openPageByTitle(page, 'Ctrl+E keeps the place')
     const row = (id: string | undefined) => page.locator(`.page-editor li[data-block-id="${id}"]`)
     await expect(row(ids[0])).toBeVisible()
     await row(ids[60]).evaluate((el) => el.scrollIntoView({ block: 'start' }))
@@ -2116,8 +2102,8 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     await page.keyboard.type('?')
     await expect(roving).toHaveText('bl?ock 63')
     await page.keyboard.press('Escape')
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Ctrl+E keeps the place')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Ctrl+E keeps the place')
     await expect
       .poll(async () => (await backend(page, pageId)).slice(62, 64).map((b) => b.text))
       .toEqual(['blo!ck 62', 'bl?ock 63'])
@@ -2128,7 +2114,7 @@ test.describe('page mode keeps the keyboard’s place (#5691) @editor @pages', (
     page,
   }) => {
     const { ids } = await seedPage(page, 'Switch keeps the place', 200)
-    await openViaPalette(page, 'Switch keeps the place')
+    await openPageByTitle(page, 'Switch keeps the place')
     const row = (id: string | undefined) => page.locator(`.page-editor li[data-block-id="${id}"]`)
     await expect(row(ids[0])).toBeVisible()
     await row(ids[60]).evaluate((el) => el.scrollIntoView({ block: 'start' }))
@@ -2211,8 +2197,8 @@ test.describe('page mode after Edit as Markdown (#5691) @editor @pages @markdown
     await expect
       .poll(async () => (await backend(page, pageId)).map((b) => b.text))
       .toEqual(['first', 'second!?.', 'third'])
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Back from Markdown')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Back from Markdown')
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
     expect(await texts(page)).toEqual(['first', 'second!?.', 'third'])
   })
@@ -2225,7 +2211,7 @@ test.describe('page mode after Edit as Markdown (#5691) @editor @pages @markdown
       [0, 'second'],
       [0, 'third'],
     ])
-    await openViaPalette(page, 'Caret after Markdown')
+    await openPageByTitle(page, 'Caret after Markdown')
     await focusBlockById(page, ids[1] as string)
     await modeSwitch(page, 'Page').click()
     await expect(page.locator(EDITOR)).toBeFocused()
@@ -2321,7 +2307,7 @@ test.describe('page mode, as the backend’s own views read it (#6926) @editor @
       page.locator(`${EDITOR} [data-page-block-id="${next}"] .repeat-indicator`),
     ).toBeVisible()
 
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, 'Repeating', 3)
     await expect(marker(ids[0])).toHaveAttribute('aria-label', 'Task: DONE. Click to cycle.')
     await expect(marker(next)).toHaveAttribute('aria-label', 'Task: TODO. Click to cycle.')
@@ -2394,7 +2380,7 @@ test.describe('page mode, as the backend’s own views read it (#6926) @editor @
     const kept = (await backend(page, pageId))[1]
     expect(kept?.id).not.toBe(ids[1])
 
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, 'Deleted quietly', 2)
     expect(await shown(page)).toEqual(await backend(page, pageId))
     expect((await shown(page))[1]).toEqual(kept)
@@ -2442,8 +2428,8 @@ test.describe('page mode, as the backend’s derived views read it (#6926) @edit
     ).toBeFocused()
     await blurEditors(page)
 
-    await openViaPalette(page, 'Getting Started')
-    await openViaPalette(page, 'Ref target edits')
+    await openPageByTitle(page, 'Getting Started')
+    await openPageByTitle(page, 'Ref target edits')
     await expect(
       page.locator(`[data-testid="sortable-block"][data-block-id="${target}"]`),
     ).toContainText('target text edited')
@@ -2506,7 +2492,7 @@ test.describe('page mode, as the backend’s derived views read it (#6926) @edit
       .toMatch(/^linking \[\[[0-9A-Z]{26}\]\]/)
 
     // The linked page's references read the link index, which the backend keeps.
-    await openViaPalette(page, 'Linked from page mode')
+    await openPageByTitle(page, 'Linked from page mode')
     await expect(page.locator(`[data-backlink-item="${ids[0]}"]`)).toBeVisible()
   })
 })

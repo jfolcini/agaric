@@ -9,6 +9,7 @@
 
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   expect,
@@ -20,9 +21,9 @@ import {
 } from './helpers'
 
 // `SEED_IDS` in src/lib/tauri-mock/seed.ts.
-const PAGE_QUICK_NOTES = '00000000000000000000PAGE02'
-const PAGE_PROJECTS = '00000000000000000000PAGE04'
-const PAGE_MEETINGS = '00000000000000000000PAGE05'
+const PAGE_QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
+const PAGE_PROJECTS = SEED_IDS.PAGE_PROJECTS
+const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
 
 const TERM = 'quokka'
 

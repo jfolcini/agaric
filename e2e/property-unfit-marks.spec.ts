@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   activePopover,
@@ -30,9 +31,9 @@ import {
  * keeps the test green; it reds only with both broken.
  */
 
-const MEETINGS = '00000000000000000000PAGE05'
-const MTG_1 = '0000000000000000000B10CK17'
-const MTG_2 = '0000000000000000000B10CK18'
+const MEETINGS = SEED_IDS.PAGE_MEETINGS
+const MTG_1 = SEED_IDS.BLOCK_MTG_1
+const MTG_2 = SEED_IDS.BLOCK_MTG_2
 const MARK = "beta doesn't fit Project: review its values"
 
 test.beforeEach(async ({ page }) => {

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   expect,
@@ -26,12 +27,12 @@ import {
  */
 
 // SEED_IDS.BLOCK_GS_1 / BLOCK_GS_3 and their seed text (src/lib/tauri-mock/seed.ts).
-const GS_1 = '0000000000000000000B10CK01'
-const GS_3 = '0000000000000000000B10CK03'
+const GS_1 = SEED_IDS.BLOCK_GS_1
+const GS_3 = SEED_IDS.BLOCK_GS_3
 const GS_1_TEXT = 'Welcome to Agaric! This is your personal knowledge base.'
 const GS_3_TEXT = 'Create new blocks by pressing Enter at the end of any block.'
 // SEED_IDS.PAGE_QUICK_NOTES.
-const QUICK_NOTES = '00000000000000000000PAGE02'
+const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
 
 function staticBlock(page: Page, blockId: string): Locator {
   return page.locator(`[data-testid="block-static"][data-block-id="${blockId}"]`)

@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
@@ -22,8 +23,8 @@ import {
  */
 
 const PAGE = 'Getting Started'
-const GS_3 = '0000000000000000000B10CK03'
-const GS_4 = '0000000000000000000B10CK04'
+const GS_3 = SEED_IDS.BLOCK_GS_3
+const GS_4 = SEED_IDS.BLOCK_GS_4
 
 test.beforeEach(async ({ page }) => {
   await waitForBoot(page)

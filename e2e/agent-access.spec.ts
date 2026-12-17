@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   clearConsoleErrors,
@@ -112,7 +113,7 @@ test.describe('Agent access settings tab @mcp @settings', () => {
   test('Revert session undoes every edit of the session once confirmed, and Cancel undoes none', async ({
     page,
   }) => {
-    const block = '0000000000000000000B10CK03'
+    const block = SEED_IDS.BLOCK_GS_3
     const original = (await ipc<{ content: string }>(page, 'get_block', { blockId: block })).content
     const refs: Array<{ device_id: string; seq: number }> = []
     for (const text of ['Agent draft', 'Agent final']) {

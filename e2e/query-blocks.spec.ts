@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlock,
@@ -348,7 +349,7 @@ test.describe('Legacy query syntax @editor @search', () => {
 test.describe('Backlinks query sort and pagination @editor @search', () => {
   // Meetings (`SEED_IDS.PAGE_MEETINGS`, src/lib/tauri-mock/seed.ts) has no
   // referrers in the seed, so the seeded blocks below are the whole set.
-  const PAGE_MEETINGS = '00000000000000000000PAGE05'
+  const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
   const pad = (n: number): string => String(n).padStart(2, '0')
   const odds = Array.from({ length: 28 }, (_, i) => pad(2 * i + 1))
   const evens = Array.from({ length: 27 }, (_, i) => pad(2 * i + 2))

@@ -51,7 +51,7 @@ function panel(page: Page) {
   return page.locator('[data-testid="settings-panel-properties"]')
 }
 
-const MEETINGS = '00000000000000000000PAGE05'
+const MEETINGS = SEED_IDS.PAGE_MEETINGS
 
 function contextRow(page: Page) {
   return panel(page).locator('ul > li', { hasText: 'Context' })

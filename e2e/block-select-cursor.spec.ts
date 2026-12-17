@@ -1,5 +1,6 @@
 import { devices, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
@@ -22,10 +23,10 @@ import {
 
 const PAGE = 'Getting Started'
 // SEED_IDS.BLOCK_GS_1..3 in src/lib/tauri-mock/seed.ts
-const GS1 = '0000000000000000000B10CK01'
-const GS2 = '0000000000000000000B10CK02'
-const GS3 = '0000000000000000000B10CK03'
-const GS5 = '0000000000000000000B10CK05'
+const GS1 = SEED_IDS.BLOCK_GS_1
+const GS2 = SEED_IDS.BLOCK_GS_2
+const GS3 = SEED_IDS.BLOCK_GS_3
+const GS5 = SEED_IDS.BLOCK_GS_5
 
 const row = (page: Page, id: string) => page.locator(`li[data-block-id="${id}"]`)
 // The live region `announce()` writes to (src/lib/announcer.ts).

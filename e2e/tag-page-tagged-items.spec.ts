@@ -5,6 +5,7 @@ import {
   activePopover,
   expect,
   focusBlockById,
+  ipc,
   navigateToView,
   openPage,
   saveBlock,
@@ -29,20 +30,6 @@ import {
  */
 
 const PERSONAL = SEED_IDS.SPACE_PERSONAL
-
-function ipc<T>(page: Page, cmd: string, args: unknown): Promise<T> {
-  return page.evaluate(
-    ({ c, a }) => {
-      const invoke = (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__.invoke
-      return invoke(c, a)
-    },
-    { c: cmd, a: args },
-  ) as Promise<T>
-}
 
 function createPage(page: Page, title: string): Promise<string> {
   return ipc<string>(page, 'create_page_in_space', {

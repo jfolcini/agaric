@@ -24,7 +24,7 @@ import {
  * Seed data (tauri-mock): BLOCK_GS_1, first child of "Getting Started".
  */
 
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 
 // Two 200 × 200 pages, Helvetica 24 pt: "Page one", then "Page two".
@@ -48,7 +48,7 @@ interface HighlightBlock {
 async function seedPdf(page: Page): Promise<void> {
   await attachFile(
     page,
-    '0000000000000000000B10CK01',
+    SEED_IDS.BLOCK_GS_1,
     'report.pdf',
     'application/pdf',
     Buffer.from(TWO_PAGE_PDF_B64, 'base64'),

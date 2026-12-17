@@ -20,14 +20,14 @@ import { expect, navigateToView, openPage, openSearchView, test, waitForBoot } f
  */
 
 const SPACE = SEED_IDS.SPACE_PERSONAL
-const PAGE_PROJECTS = '00000000000000000000PAGE04'
-const PAGE_MEETINGS = '00000000000000000000PAGE05'
+const PAGE_PROJECTS = SEED_IDS.PAGE_PROJECTS
+const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
 /** "Fix login bug" — DOING, due today, on Projects. */
-const BLOCK_PROJ_2 = '0000000000000000000B10CK14'
+const BLOCK_PROJ_2 = SEED_IDS.BLOCK_PROJ_2
 /** "Submit report" — TODO, due yesterday, on Projects. */
-const BLOCK_OVERDUE_1 = '0000000000000000000B10CK19'
+const BLOCK_OVERDUE_1 = SEED_IDS.BLOCK_OVERDUE_1
 /** "Weekly standup notes" — on Meetings. */
-const BLOCK_MTG_1 = '0000000000000000000B10CK17'
+const BLOCK_MTG_1 = SEED_IDS.BLOCK_MTG_1
 
 interface PeerWindow {
   __TAURI_INTERNALS__: {

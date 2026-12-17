@@ -1,5 +1,6 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
   expect,
@@ -24,9 +25,9 @@ import {
  */
 
 /** The seeded Getting Started block holding the [[Quick Notes]] link. */
-const LINK_BLOCK = '0000000000000000000B10CK02'
+const LINK_BLOCK = SEED_IDS.BLOCK_GS_2
 /** The seeded first block of Quick Notes, "These notes complement…". */
-const QUICK_NOTES_FIRST_BLOCK = '0000000000000000000B10CK08'
+const QUICK_NOTES_FIRST_BLOCK = SEED_IDS.BLOCK_QN_1
 const PAGE_MODE_EDITOR = '[data-testid="page-mode-editor"]'
 
 function tabs(page: Page): Locator {

@@ -1,5 +1,3 @@
-import type { Page } from '@playwright/test'
-
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
@@ -7,6 +5,7 @@ import {
   focusBlock,
   ipc,
   openPage,
+  pasteText,
   reopenPage,
   test,
   waitForBoot,
@@ -37,19 +36,6 @@ interface TagRow {
   name: string
 }
 
-/** Paste `text/plain` onto the live editor, as a clipboard paste does. */
-async function pasteText(page: Page, text: string): Promise<void> {
-  await page
-    .locator('[data-testid="block-editor"] [contenteditable="true"]')
-    .evaluate((el, value) => {
-      const data = new DataTransfer()
-      data.setData('text/plain', value)
-      el.dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-      )
-    }, text)
-}
-
 test('a task marker, a property line and a tag typed in a block all commit on one leave @editor', async ({
   page,
 }) => {
@@ -65,7 +51,7 @@ test('a task marker, a property line and a tag typed in a block all commit on on
     .getAttribute('data-block-id')) as string
 
   // A pasted task line keeps its marker in the text until the block is left.
-  await pasteText(page, '- [ ] call mom')
+  await pasteText(editor, '- [ ] call mom')
   await expect(editor.locator('p[data-todo-state="TODO"]')).toBeVisible()
   await page.keyboard.type(' #work', { delay: 30 })
   // Escape closes the tag picker; pressed before the picker shows, it leaves the block.

@@ -175,7 +175,7 @@ test.describe("A tag's page is written on @pages @editor", () => {
   test('a typed [[Tag/x]] makes the tag and links its page, as #x makes the tag', async ({
     page,
   }) => {
-    const block = '0000000000000000000B10CK01'
+    const block = SEED_IDS.BLOCK_GS_1
     await openPage(page, 'Getting Started')
     const editor = await focusBlockById(page, block)
     await editor.press('End')

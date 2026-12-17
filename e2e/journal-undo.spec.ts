@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   blurEditors,
   expect,
@@ -22,8 +23,8 @@ import {
  * Seed: today's journal page, PAGE03, holds BLOCK06 (src/lib/tauri-mock/seed.ts).
  */
 
-const TODAY_PAGE = '00000000000000000000PAGE03'
-const TODAY_BLOCK = '0000000000000000000B10CK06'
+const TODAY_PAGE = SEED_IDS.PAGE_DAILY
+const TODAY_BLOCK = SEED_IDS.BLOCK_DAILY_1
 const TODAY_TEXT = 'Morning standup notes go here'
 const EDITED = 'Edited in the journal'
 const OTHER_TEXT = 'Another day’s note'

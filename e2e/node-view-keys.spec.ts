@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
@@ -24,7 +25,7 @@ import {
  */
 
 // SEED_IDS.BLOCK_GS_1 (src/lib/tauri-mock/seed.ts).
-const GS_1 = '0000000000000000000B10CK01'
+const GS_1 = SEED_IDS.BLOCK_GS_1
 // Same-origin, so it loads, and 100×100, so the widths below are exact.
 const IMG_URL = '/agaric.svg'
 
