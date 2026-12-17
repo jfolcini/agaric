@@ -1,11 +1,11 @@
-//! Property definitions in the engine (#5841): `SetPropertyDef`,
+//! Property definitions in the engine: `SetPropertyDef`,
 //! `RenamePropertyKey`, `RenamePropertyOption`, `RewriteProperties` and the
 //! reads the SQL
 //! `property_definitions` projection is rebuilt from.
 //!
 //! Under [`PROPERTY_DEFINITIONS_ROOT`] each key the space declares holds one
 //! plain map value `{value_type, options}`, with `multiple: true` when it
-//! holds a list (#6741) and `description` when the user wrote one, never a
+//! holds a list and `description` when the user wrote one, never a
 //! container: two devices
 //! that declare one key concurrently write the same slot, and Loro's per-key
 //! last-writer-wins keeps one whole definition rather than orphaning the
@@ -507,7 +507,7 @@ mod tests {
         ))
     }
 
-    /// #6741: a definition that holds a list reads back with the flag, and one
+    /// A definition that holds a list reads back with the flag, and one
     /// that does not is the two-field map every doc written before the flag
     /// holds, so re-applying an old definition still records no op.
     #[test]
@@ -529,7 +529,7 @@ mod tests {
         assert_eq!(fields, [FIELD_OPTIONS, FIELD_VALUE_TYPE]);
     }
 
-    /// #6741: a list is one plain value in its slot. It reads back as written,
+    /// A list is one plain value in its slot. It reads back as written,
     /// numbers and order included.
     #[test]
     fn a_list_reads_back_as_written_6741() {
@@ -553,7 +553,7 @@ mod tests {
         );
     }
 
-    /// #6741: two devices that each add an item to one list before they sync
+    /// Two devices that each add an item to one list before they sync
     /// both end with the later write, whole: the other device's item is lost,
     /// as a single value's concurrent write is. `a` is the later writer: it
     /// made one more edit before its write.
@@ -584,7 +584,7 @@ mod tests {
         assert_eq!(on_a, Some(list(&["x", "a"])), "the later write, whole");
     }
 
-    /// #6741: an option rename reaches the items of a list, in place.
+    /// An option rename reaches the items of a list, in place.
     #[test]
     fn an_option_rename_reaches_the_items_of_a_list_6741() {
         let mut e = LoroEngine::with_peer_id("dev-a").expect("peer");

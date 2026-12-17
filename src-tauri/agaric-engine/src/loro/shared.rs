@@ -1,17 +1,12 @@
 //! Owned Loro engine state — the [`LoroEngineRegistry`] holder that
 //! outlives individual op-applies.
 //!
-//! ## Ownership (#2249 — no process global)
+//! ## Ownership: no process global
 //!
-//! `LoroState` used to live in a private `static GLOBAL:
-//! OnceLock<LoroState>` read via `shared::get()`. That global forced
-//! engine-path integration tests onto `cargo nextest` (one process per
-//! test — the shared registry raced under plain `cargo test`, #1079),
-//! leaked an `EngineUninit` fallback arm into every `apply_*_via_loro`
-//! handler, and made boot ordering a hand-sequenced comment
-//! (`shared::init()` before recovery replay).
-//!
-//! The state is now an ordinary value threaded explicitly:
+//! A process-global `LoroState` would make the shared registry race
+//! between tests on threads, need an uninitialised fallback arm in every
+//! `apply_*_via_loro` handler, and make boot ordering a hand-sequenced
+//! init call. The state is an ordinary value threaded explicitly:
 //!
 //! * **Production** — `crate::run` constructs ONE `Arc<LoroState>` at
 //!   the top of setup, BEFORE the materializer or recovery exist, so
@@ -26,11 +21,10 @@
 //!   - captured by the maintenance jobs and the periodic snapshot task.
 //! * **Tests** — construct a fresh `LoroState` (or let
 //!   `Materializer::new` build one) per test. ENGINE-STATE isolation is
-//!   per-instance now, so on that count engine-path tests run safely
-//!   under plain `cargo test` in one process across threads; the #1079
-//!   registry-race constraint is gone.
+//!   per-instance, so on that count engine-path tests run safely
+//!   under plain `cargo test` in one process across threads.
 //!
-//!   That is not a blanket "nextest no longer required", and the
+//!   That is not a blanket "nextest not required", and the
 //!   distinction matters: a test that asserts a DELTA on one of the
 //!   process-global observability counters (`sql_only_fallback::count()`,
 //!   `descendant_fanout_dropped`, the reproject/recompute spies) is still
@@ -40,9 +34,8 @@
 //!   "How nextest works"), not under concurrent plain `cargo test`, which
 //!   runs a whole test binary in ONE process with the tests on threads.
 //!
-//!   This paragraph is the CANONICAL statement of the mechanism (#3983 —
-//!   it used to be duplicated near-verbatim across seven places and drifted
-//!   in all of them at once). The delta-asserting peer files —
+//!   This paragraph is the CANONICAL statement of the mechanism. The
+//!   delta-asserting peer files —
 //!   `materializer::handlers::{tag,move,delete_restore,create_edit}_convergence_tests`,
 //!   `apply_reproject_proptest`, `restore_cascade_tests`,
 //!   `import_scaling_tests`, and `space_hydration_tests` — each carry
@@ -64,7 +57,7 @@ use crate::loro::registry::LoroEngineRegistry;
 pub struct LoroState {
     pub registry: LoroEngineRegistry,
 
-    // #2896 — boot-replay reprojection suppression is NO LONGER ambient state
+    // Boot-replay reprojection suppression is NO LONGER ambient state
     // on `LoroState`. The retired boot-replay suppression flag (an `AtomicBool`)
     // and its companion dirty-parent set (a `Mutex<HashSet<…>>`) — plus the
     // load-bearing quiescence invariant they relied on — were replaced by an EXPLICIT
@@ -73,7 +66,7 @@ pub struct LoroState {
     // sink and passes it down per op, while every other applier passes
     // `ApplyMode::Normal`. A concurrent non-replay applier therefore cannot
     // observe replay's mode by construction — no global, no invariant to police.
-    /// #2604 — per-tx engine-rollback log. Armed by a
+    /// Per-tx engine-rollback log. Armed by a
     /// [`RevertScope`](crate::loro::revert::RevertScope) for the duration of a
     /// single-op `apply_op`; the mutation handlers'
     /// [`for_space_recording`](crate::loro::registry::LoroEngineRegistry::for_space_recording)
@@ -109,13 +102,12 @@ mod tests {
 
     const SPACE: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 
-    /// #2249 — two `LoroState` instances in ONE process are fully
+    /// Two `LoroState` instances in ONE process are fully
     /// independent: writes through one registry are invisible to the
     /// other. This (together with its sibling below, running
     /// concurrently in the same test binary under plain `cargo test`)
-    /// pins that per-test isolation no longer depends on
-    /// process-per-test scheduling (the old nextest-only constraint,
-    /// #1079).
+    /// pins that per-test isolation does not depend on
+    /// process-per-test scheduling.
     #[test]
     fn separate_states_are_isolated_in_one_process_a() {
         let state_a = LoroState::new();
@@ -145,10 +137,10 @@ mod tests {
         );
     }
 
-    /// #2249 — sibling of the test above; both mutate the SAME space id
+    /// Sibling of the test above; both mutate the SAME space id
     /// through DIFFERENT `LoroState` instances and run concurrently in
     /// one process under plain `cargo test`. Under the retired
-    /// process-global registry this exact shape raced (#1079).
+    /// process-global registry this exact shape raced.
     #[test]
     fn separate_states_are_isolated_in_one_process_b() {
         let state = LoroState::new();

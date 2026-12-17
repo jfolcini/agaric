@@ -1,5 +1,5 @@
 // ===========================================================================
-// Property-based tests (proptest) — #2590
+// Property-based tests (proptest)
 // ===========================================================================
 //
 // The Markdown/Obsidian importer parses fully arbitrary user files (a picked
@@ -7,7 +7,7 @@
 // `parse_logseq_markdown` is a raw-input boundary. The example-based tests above
 // pin specific shapes; these proptests assert the *structural contract* holds
 // for arbitrary input: the parser never panics and always clamps `depth` to
-// `MAX_IMPORT_DEPTH`, and no parser loses text silently (#5160).
+// `MAX_IMPORT_DEPTH`, and no parser loses text silently.
 // (The libFuzzer `import_parse` target in `src-tauri/fuzz` drives the same entry
 // points over the raw byte space; proptest generates VALID-ish Markdown shapes,
 // libFuzzer the truncated/garbage boundary — the two are complementary.)
@@ -24,7 +24,7 @@ use super::{
     parse_document_outline, parse_logseq_markdown, parse_pasted_text,
 };
 
-/// Pieces of text as Agaric's writer leaves it (#6033 Q3): a `^` before a
+/// Pieces of text as Agaric's writer leaves it: a `^` before a
 /// digit, an escaped `^^`, a doubled `\` before a paren or a letter, the
 /// text `[x]` as `\[x\]`, currency, a closed code span, a fence that is not
 /// math, in a quote too, or a link's raw label holding any form. Each is
@@ -139,7 +139,7 @@ fn consumable(input: &str, warnings: &[String]) -> HashMap<char, usize> {
     allowed
 }
 
-/// No silent loss (#5160): every non-whitespace character of `input` is
+/// No silent loss: every non-whitespace character of `input` is
 /// found, as many times as it occurs, in a block's content, a property key
 /// or value, a block's anchor or a page property, unless the grammar consumed it
 /// ([`consumable`]) or a warning names the loss. The soup never types a
@@ -240,14 +240,14 @@ proptest! {
         let _ = parse_logseq_markdown(&input);
     }
 
-    /// #6033 S4 — text with no unescaped `^^`, `\(` or `\[` holding a
+    /// Text with no unescaped `^^`, `\(` or `\[` holding a
     /// command, as Agaric writes it, is left as it is.
     #[test]
     fn normalizing_leaves_agarics_own_text_as_it_is(text in arb_own_text()) {
         prop_assert_eq!(normalize_foreign_inline(&text), text.as_str());
     }
 
-    /// #6033 S4 — normalizing twice is normalizing once: what it writes
+    /// Normalizing twice is normalizing once: what it writes
     /// holds no form it would read again. Seeded with an open `$$` line
     /// before a math fence holding another, which it would pair with.
     #[test]

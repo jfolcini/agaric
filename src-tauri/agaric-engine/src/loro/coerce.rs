@@ -1,4 +1,4 @@
-//! What a property value becomes under another type (#5841): the conversion a
+//! What a property value becomes under another type: the conversion a
 //! type change applies to each value, and the one the SQL projection applies
 //! to a string value under its key's declared type.
 //!
@@ -52,7 +52,7 @@ pub fn coerce(value: &PropertyValue, to: &str) -> Option<PropertyValue> {
     }
 }
 
-/// [`coerce`] as a type change from `from` applies it (#6758), in the
+/// [`coerce`] as a type change from `from` applies it, in the
 /// device's zone `tz`. Under `datetime` a string is read as the user wrote
 /// it, a time with no zone being local. A stored datetime leaving a
 /// `datetime` key becomes its local day under `date`, and under a type that

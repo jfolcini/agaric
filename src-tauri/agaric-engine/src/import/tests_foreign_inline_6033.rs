@@ -39,7 +39,7 @@ fn each_foreign_form_is_written_in_agarics() {
     }
 }
 
-/// An Obsidian coloured highlight is Agaric's form too (#6759): the colour
+/// An Obsidian coloured highlight is Agaric's form too: the colour
 /// emoji after the opening `==` is the highlight's colour, kept as written.
 #[test]
 fn a_coloured_highlight_is_left_as_written() {

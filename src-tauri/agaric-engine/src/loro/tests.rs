@@ -24,14 +24,14 @@ fn create_block_round_trips_through_loro() {
             block_type: "page".into(),
             content: "Hello".into(),
             parent_id: None,
-            // #400: `position` is the dense 1-based rank among siblings, not the
+            // `position` is the dense 1-based rank among siblings, not the
             // legacy meta value — a sole root child is rank 1.
             position: 1,
         }
     );
 }
 
-/// The `(laptop, phone)` texts of block `B` after the #6525 boot-replay
+/// The `(laptop, phone)` texts of block `B` after the boot-replay
 /// sequence. Both engines start from `abc`; the phone appends `X`; the laptop
 /// imports it, appends `Y` with the replayed edit's `to_text`, ships that to
 /// the phone and dies. Its persisted blob is taken before the import when
@@ -78,7 +78,7 @@ fn texts_after_boot_replay_6525(saved_after_import: bool) -> (String, String, bo
     (content(&booted), content(&phone), same_vv)
 }
 
-/// #6525 — pins the boot-replay divergence. A laptop that shipped an edit
+/// Pins the boot-replay divergence. A laptop that shipped an edit
 /// built on the phone's edit, and died before a snapshot held that edit,
 /// replays its local edit onto a doc without the phone's text: the diff
 /// mints different ops under the op ids the phone already holds. The two
@@ -95,7 +95,7 @@ fn boot_replay_onto_a_snapshot_without_the_peers_edit_diverges_6525() {
     );
 }
 
-/// #6525 — with the peer's edit in the saved snapshot (the session-end save),
+/// With the peer's edit in the saved snapshot (the session-end save),
 /// the replayed edit mints the op the phone already holds, and both converge.
 #[test]
 fn boot_replay_onto_a_snapshot_with_the_peers_edit_converges_6525() {

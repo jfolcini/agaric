@@ -54,13 +54,13 @@ use super::*;
 /// source whose own `page_id` is the target page), deleted/orphan
 /// sources (`src.deleted_at IS NULL`, `src.page_id IS NOT NULL`), and
 /// sources outside the page's space (`src.space_id IS page.space_id`,
-/// #5275: a `block_links` row survives a move to another space, and the
+/// A `block_links` row survives a move to another space, and the
 /// backlink panel is space-scoped). The original 0069 backfill omitted
 /// those exclusions and over-counted; migration 0070 re-backfills existing
 /// rows with the corrected shape, which is what makes `Orphan` /
 /// `HasNoInboundLinks` / `MostLinked` / the `↗N` badge agree with the live
 /// backlink panel.
-/// #2200 test-only invocation counter for
+/// Test-only invocation counter for
 /// [`recompute_pages_cache_counts_for_pages`]. Lets the import-scaling tests
 /// assert the deferred flush recomputes ONCE per chunk instead of once per op.
 // The spy module lives next to the recompute fn it instruments (not at EOF);
@@ -88,13 +88,13 @@ pub async fn recompute_pages_cache_counts_for_pages(
     if page_ids.is_empty() {
         return Ok(());
     }
-    // #2200 test spy: count real recompute invocations so the import-scaling
+    // Test spy: count real recompute invocations so the import-scaling
     // tests can assert the deferred flush recomputes ONCE per chunk rather than
     // once per imported CreateBlock op.
     #[cfg(any(test, feature = "test-util"))]
     recompute_call_spy::bump();
-    // Issue #108: dedupe the touched set and apply both counts
-    // in one statement, replacing the per-page loop. The correlated
+    // Dedupe the touched set and apply both counts
+    // in one statement. The correlated
     // subqueries reference the outer UPDATE's `pages_cache.page_id`
     // (one row at a time), so a multi-row UPDATE is semantically
     // identical to N single-row UPDATEs but does it in one round-trip.
@@ -190,7 +190,7 @@ async fn target_pages_for_block_ids(
     Ok(rows.into_iter().map(|r| r.page_id).collect())
 }
 
-/// `chunk`: #2200 Item 2. When `Some`, the terminal
+/// `chunk`: when `Some`, the terminal
 /// `recompute_pages_cache_counts_for_pages` (a full descendant `COUNT(*)` over
 /// each affected page) is DEFERRED — the affected page ids are handed to the
 /// accumulator and recomputed ONCE at end-of-chunk over the distinct set,
@@ -229,15 +229,15 @@ pub async fn maintain_pages_cache_counts_after_op(
         PreOpState::Edit { block_id, to_text } => {
             affected_pages_for_edit(conn, block_id, to_text, &mut affected).await?;
         }
-        // #2042: the cohort ops can touch the counts of arbitrarily many pages
+        // The cohort ops can touch the counts of arbitrarily many pages
         // across an arbitrarily large descendant subtree, and running the
         // correlated `COUNT(DISTINCT)`-over-descendants recompute here would
         // hold the single-writer apply lock for the whole walk. Adding nothing
         // to `affected` IS the deferral: `dispatch.rs` enqueues
         // `RebuildPagesCacheCounts` in the lifecycle rebuild set for exactly
         // these ops, and it is retry-queue-backstopped. The bounded
-        // single-block ops above keep the synchronous in-tx recompute — #1548
-        // requires their counts to be correct immediately and their affected
+        // single-block ops above keep the synchronous in-tx recompute — their
+        // counts must be correct immediately and their affected
         // set is tiny. Pinned by `cohort_ops_defer_the_count_recompute_2042`.
         PreOpState::Deferred => {}
         PreOpState::Move {
@@ -263,7 +263,7 @@ pub async fn maintain_pages_cache_counts_after_op(
     if affected.is_empty() {
         return Ok(());
     }
-    // #2200 Item 2: on the chunk path, hand the affected pages to the
+    // On the chunk path, hand the affected pages to the
     // accumulator (deduped across the whole chunk) and let the end-of-chunk
     // flush recompute them ONCE; off the chunk path, recompute inline now.
     if let Some(acc) = chunk {
@@ -277,7 +277,7 @@ pub async fn maintain_pages_cache_counts_after_op(
 
 /// The pages a `Create` touches, plus the in-tx writes its counts depend on:
 /// the `page_id`/`space_id` stamp, the `pages_cache` seed row for a new page,
-/// and the outbound-link reindex (#1548).
+/// and the outbound-link reindex.
 async fn affected_pages_for_create(
     conn: &mut sqlx::SqliteConnection,
     block_id: &str,
@@ -319,7 +319,7 @@ async fn affected_pages_for_create(
         // (matches `rebuild_pages_cache`'s desired-state SQL).
         // `last_edited_ms` starts unfilled: the apply path that called
         // this raises it to the create op's time. `space_id` is the page's
-        // own, NULL until its `space` op projects one (#5371).
+        // own, NULL until its `space` op projects one.
         let now = agaric_store::db::now_ms();
         let title_sort_key = agaric_core::title_sort::title_sort_key(content);
         sqlx::query!(
@@ -343,7 +343,7 @@ async fn affected_pages_for_create(
     // and add the inferred target pages.
     let tokens = parse_link_targets_from_content(content);
     if !tokens.is_empty() {
-        // #1548: write this block's outbound `block_links` edges IN
+        // Write this block's outbound `block_links` edges IN
         // THIS TX (idempotent diff, same engine the background
         // `ReindexBlockLinks` task uses) BEFORE the recompute below,
         // so the in-tx `inbound_link_count` SELECT — which joins
@@ -365,7 +365,7 @@ async fn affected_pages_for_create(
 /// The pages an `Edit` touches: the pages its OLD outbound edges pointed at
 /// and the pages its NEW content points at.
 ///
-/// Not the block's own page (#5423): an edit moves no block into or out of
+/// Not the block's own page: an edit moves no block into or out of
 /// it, so `child_block_count` holds, and `inbound_link_count` skips sources on
 /// the page itself, so this block's edges never counted there.
 async fn affected_pages_for_edit(
@@ -391,7 +391,7 @@ async fn affected_pages_for_edit(
             affected.insert(p);
         }
     }
-    // #1548: bring this block's outbound `block_links` rows in sync
+    // Bring this block's outbound `block_links` rows in sync
     // with the new content IN THIS TX (idempotent diff — the same
     // engine the background `ReindexBlockLinks` task runs), so the
     // `inbound_link_count` recompute below — which joins
@@ -405,8 +405,8 @@ async fn affected_pages_for_edit(
     Ok(())
 }
 
-/// The pages a `Move` touches — none at all when it is a same-parent reorder
-/// (#2200), which is why the early-out lives here rather than at the call site.
+/// The pages a `Move` touches — none at all when it is a same-parent reorder,
+/// which is why the early-out lives here rather than at the call site.
 async fn affected_pages_for_move(
     conn: &mut sqlx::SqliteConnection,
     block_id: &str,
@@ -414,15 +414,14 @@ async fn affected_pages_for_move(
     old_parent_id: Option<&str>,
     affected: &mut std::collections::HashSet<String>,
 ) -> Result<(), AppError> {
-    // #2200 (Tier-2 reorder early-out): read the post-projection parent
+    // Reorder early-out: read the post-projection parent
     // and skip ALL maintenance on a pure same-parent reorder. When the
     // block stays under the same parent it stays under the same owning
     // page AND space, so no `page_id`/`space_id` changes and no block
     // crosses a page boundary — `child_block_count` /
     // `inbound_link_count` are provably unchanged (committed state
     // identical). This mirrors `move_ops.rs`'s `same_parent_reorder`
-    // guard and now also benefits the REMOTE/sync apply path, which
-    // previously always re-derived + recomputed on a reorder.
+    // guard, for the REMOTE/sync apply path too.
     let new_parent_id: Option<String> =
         sqlx::query_scalar!("SELECT parent_id FROM blocks WHERE id = ?", block_id)
             .fetch_optional(&mut *conn)
@@ -460,11 +459,10 @@ async fn affected_pages_for_move(
         // destination page, now stamped by the rederive above) ∪ the
         // outbound-target pages of the moved subtree (a linked page's
         // `inbound_link_count` changes when the linking subtree crosses
-        // into/out of that page). Ported verbatim from `move_ops.rs`;
-        // the outbound-target term fixes a latent REMOTE bug where a
-        // move that changed a source block's `page_id` (e.g. a move to
-        // top level) left its link targets' `inbound_link_count` stale
-        // (the old affected set was only src ∪ dest).
+        // into/out of that page). Same as `move_ops.rs`; without the
+        // outbound-target term a move that changed a source block's
+        // `page_id` (e.g. a move to top level) would leave its link
+        // targets' `inbound_link_count` stale.
         // depth<100: DESCENDANT_DEPTH_CAP (see block_descendants).
         // dynamic-sql: genuinely-dynamic reuse of move_ops.rs's
         // subtree ∪ outbound-target affected-page CTE (runtime form
@@ -506,8 +504,7 @@ pub async fn resolve_owning_page(
     block_id: &str,
     parent_hint: Option<&str>,
 ) -> Result<Option<String>, AppError> {
-    // Issue #108: collapse the per-row ancestor walk into the
-    // canonical `ancestors_cte_standard!()` CTE — one round-trip
+    // The canonical `ancestors_cte_standard!()` CTE — one round-trip
     // (or two, with the `parent_hint` fallback) instead of one per
     // depth-step. Depth-cap 100 (invariant #9) is preserved by the
     // macro's recursive guard. The `JOIN blocks` + `ORDER BY depth ASC
@@ -525,7 +522,7 @@ pub async fn resolve_owning_page(
     Ok(None)
 }
 
-/// Issue #108 helper: walk ancestors of `seed` via the canonical
+/// Walk ancestors of `seed` via the canonical
 /// recursive CTE and return the id of the nearest `block_type = 'page'`
 /// ancestor (or the seed itself if it is a page). `None` when the seed
 /// row doesn't exist or no page-typed ancestor is reachable within the
@@ -626,9 +623,9 @@ pub async fn refresh_inbound_counts_after_reindex(
     }
 
     // (3) Resolve the source page (the page this block rolls up to in
-    // `page_link_cache`). #677 — this MUST mirror
+    // `page_link_cache`). This MUST mirror
     // `cache::reindex_page_link_cache_for_block`'s `COALESCE(page_id,
-    // parent_id, id)` chain (page_links.rs, "MUST stay identical" since #345),
+    // parent_id, id)` chain (page_links.rs, "MUST stay identical"),
     // NOT the older `COALESCE(parent_id, block_id)`. For a content block nested
     // several levels under a page, `parent_id` is the intermediate block — not
     // the page — so keying off it resolves a different `source_page` than the
@@ -677,7 +674,7 @@ pub async fn refresh_inbound_counts_after_reindex(
 /// Each variant carries exactly the data its op type needs. Two carry nothing,
 /// and they mean opposite things: `None` is "this op cannot move either count"
 /// (tag / property / attachment), `Deferred` is "it moves them, and the
-/// background `RebuildPagesCacheCounts` task owns the recompute" (#2042). Both
+/// background `RebuildPagesCacheCounts` task owns the recompute". Both
 /// reach the same empty arm, by different arguments.
 ///
 /// `apply_op_tx` constructs one variant per arm and
@@ -699,15 +696,12 @@ pub enum PreOpState {
     /// EditBlock: the edited block + its new text (for link-token parsing).
     Edit { block_id: String, to_text: String },
     /// DeleteBlock / RestoreBlock / PurgeBlock: the count hook does no in-tx
-    /// work. #2042 leaves the page-wide recompute to the background
+    /// work. It leaves the page-wide recompute to the background
     /// `RebuildPagesCacheCounts` task rather than hold the single-writer apply
     /// lock across an arbitrarily large descendant walk.
     ///
-    /// Payload-free on purpose. The three used to carry a cohort, a cohort plus
-    /// the #2017 restored-ancestor chain, and nothing — three shapes for one
-    /// behaviour, and the two with fields cloned a whole `Vec<String>` per op for
-    /// a value the hook never read. The cohort fan-out takes its copies from
-    /// [`ApplyEffects`], which is the only consumer those cohorts ever had.
+    /// Payload-free on purpose: the hook never reads a cohort, and the cohort
+    /// fan-out takes its copies from [`ApplyEffects`].
     Deferred,
     /// MoveBlock. Captured BEFORE the projection reparents the block
     /// so the count hook can refresh BOTH the source page (the block's
@@ -718,7 +712,7 @@ pub enum PreOpState {
     Move {
         block_id: String,
         src_page: Option<String>,
-        /// #2200: the moved block's `parent_id` BEFORE the projection
+        /// The moved block's `parent_id` BEFORE the projection
         /// reparented it. The count hook compares it against the
         /// post-projection parent to skip all maintenance on a pure
         /// same-parent reorder (subtree stays under the same owning

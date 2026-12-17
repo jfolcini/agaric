@@ -1,4 +1,4 @@
-//! Page aliases in the engine (#5387): `AddPageAlias` / `RemovePageAlias`
+//! Page aliases in the engine: `AddPageAlias` / `RemovePageAlias`
 //! and the read the SQL projection is rebuilt from.
 //!
 //! Under [`PAGE_ALIASES_ROOT`] each page owns a map keyed by
@@ -88,7 +88,7 @@ impl LoroEngine {
         err.map_or(Ok(Some(aliases)), Err)
     }
 
-    /// Every alias claim in the doc, as `(page_id, alias as written)` (#6229).
+    /// Every alias claim in the doc, as `(page_id, alias as written)`.
     /// A page whose slot cannot be read is logged and skipped: the hand-off
     /// that reads this runs inside the user's commit.
     pub fn page_alias_claims(&self) -> Vec<(String, String)> {

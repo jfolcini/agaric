@@ -12,7 +12,7 @@ use serde::Deserialize;
 use sqlx::{SqliteConnection, SqlitePool};
 
 /// A definition op records the definition it replaced, so its reverse is
-/// the swap (#5841).
+/// the swap.
 pub fn reverse_set_property_def(record: &OpRecord) -> Result<OpPayload, AppError> {
     let payload: SetPropertyDefPayload = serde_json::from_str(&record.payload)?;
     Ok(OpPayload::SetPropertyDef(SetPropertyDefPayload {
@@ -22,7 +22,7 @@ pub fn reverse_set_property_def(record: &OpRecord) -> Result<OpPayload, AppError
     }))
 }
 
-/// A rename's reverse renames back (#5841).
+/// A rename's reverse renames back.
 pub fn reverse_rename_property_key(record: &OpRecord) -> Result<OpPayload, AppError> {
     let payload: RenamePropertyKeyPayload = serde_json::from_str(&record.payload)?;
     Ok(OpPayload::RenamePropertyKey(RenamePropertyKeyPayload {
@@ -32,7 +32,7 @@ pub fn reverse_rename_property_key(record: &OpRecord) -> Result<OpPayload, AppEr
     }))
 }
 
-/// An option rename's reverse renames back (#5841).
+/// An option rename's reverse renames back.
 pub fn reverse_rename_property_option(record: &OpRecord) -> Result<OpPayload, AppError> {
     let payload: RenamePropertyOptionPayload = serde_json::from_str(&record.payload)?;
     Ok(OpPayload::RenamePropertyOption(
@@ -45,7 +45,7 @@ pub fn reverse_rename_property_option(record: &OpRecord) -> Result<OpPayload, Ap
 }
 
 /// A rewrite records what each write replaced, so its reverse swaps every
-/// write's new and prior state (#5841).
+/// write's new and prior state.
 pub fn reverse_rewrite_properties(record: &OpRecord) -> Result<OpPayload, AppError> {
     let payload: RewritePropertiesPayload = serde_json::from_str(&record.payload)?;
     Ok(OpPayload::RewriteProperties(RewritePropertiesPayload {
@@ -71,11 +71,11 @@ pub fn reverse_rewrite_properties(record: &OpRecord) -> Result<OpPayload, AppErr
     }))
 }
 
-/// The key `block_id`'s value of `key` lives under now (#5841): `key` followed
+/// The key `block_id`'s value of `key` lives under now: `key` followed
 /// through each rename and merge of the block's space after the op at `after`
 /// (`created_at`, `seq`, `device_id`), in log order. A peer's rename or merge
 /// counts as this device's own does. `values`, a select's string or the items
-/// of a multi-select (#6741), are each followed through the option renames of
+/// of a multi-select, are each followed through the option renames of
 /// the key as walked so far.
 ///
 /// A rename moves `old_key` to `new_key`, and `new_key` to `old_key`: a
@@ -83,7 +83,7 @@ pub fn reverse_rewrite_properties(record: &OpRecord) -> Result<OpPayload, AppErr
 /// and must not land on the value the rename moves there (a rename is its own
 /// inverse on its two names). A rewrite moves the block's value out of `key`
 /// when it removes it there and writes the block a value under another key: a
-/// merge's moved value, a value that doesn't fit moved to another key (#6206),
+/// merge's moved value, a value that doesn't fit moved to another key,
 /// or the undo of either. Both move a value in only where the block held none,
 /// so a value moved into `key` is another key's, and its moving out again (the
 /// undo) leaves `key` where it is. A value a merge dropped or a move left
@@ -111,7 +111,7 @@ pub async fn forward_property_key(
     forward_in_space(conn, &space, Some(block_id), key, values, after).await
 }
 
-/// The key `space_id`'s definition of `key` is declared under now (#5841):
+/// The key `space_id`'s definition of `key` is declared under now:
 /// `key` followed through the space's key renames after the op at `after`, as
 /// [`forward_property_key`] follows them. A merge is not followed: it deletes
 /// the definition it merges away.
@@ -233,7 +233,7 @@ pub async fn reverse_set_property(
     let payload: SetPropertyPayload = serde_json::from_str(&record.payload)?;
     let prior = match &payload.prior {
         Some(prior) => prior.clone().into_held(),
-        // An op written before #6014 records nothing.
+        // An older op records nothing.
         None => {
             find_prior_property(
                 pool,
@@ -270,7 +270,7 @@ pub async fn reverse_delete_property(
     let payload: DeletePropertyPayload = serde_json::from_str(&record.payload)?;
     let prior = match payload.prior {
         Some(prior) => prior,
-        // An op written before #5918 records no value.
+        // An older op records no value.
         None => find_prior_property(
             pool,
             payload.block_id.as_str(),
@@ -309,10 +309,10 @@ async fn find_prior_property(
     //
     // Per AGENTS.md invariant #8 (ULID uppercase normalization for blake3
     // determinism), uppercase the bound parameter before binding so it matches
-    // The canonical form stored in the indexed column. Mirrors the fix in
-    // block_ops.rs and recovery/draft_recovery.rs:84.
+    // The canonical form stored in the indexed column, as in block_ops.rs
+    // and recovery/draft_recovery.rs.
     let bid_upper = block_id.to_ascii_uppercase();
-    // #181: the prior value of a property is whatever the MOST RECENT op
+    // The prior value of a property is whatever the MOST RECENT op
     // touching (block, key) left it as — which may be a `delete_property`,
     // not just a `set_property`. Querying only `set_property` rows ignores
     // an intervening delete, so for `Set(K="A"); Delete(K); Set(K="a")` the
@@ -320,13 +320,13 @@ async fn find_prior_property(
     // and its reverse must be `DeleteProperty(K)` — not a resurrected
     // `SetProperty(K="A")`. So consider BOTH op types and inspect the single
     // most-recent one: if it is a `delete_property`, the prior state is None.
-    // #382: the op_log PK is `(device_id, seq)` and `seq` is a PER-DEVICE
+    // The op_log PK is `(device_id, seq)` and `seq` is a PER-DEVICE
     // counter, so the "strictly before" predicate must tie-break on the
     // full canonical `(created_at, seq, device_id)` total order (the same
     // order used by `commands/history.rs` and `pagination/history.rs`).
     // Omitting `device_id` leaves the bound ambiguous when two devices
     // share a `(created_at, seq)` pair.
-    // #3646 seeded that collision (`reverse_set_property_tie_breaks_on_device_id_3646`)
+    // That collision is pinned by (`reverse_set_property_tie_breaks_on_device_id_3646`)
     // and found this one scan's `ORDER BY … device_id DESC` to be an
     // EQUIVALENT MUTANT today: the plan is
     // `SEARCH op_log USING INDEX idx_op_log_block_key_created`, whose key is
@@ -337,12 +337,12 @@ async fn find_prior_property(
     // and the ORDER BY is what states the required order independently of it.
     // The three sibling scans (block text, block position, attachment) have no
     // such covering index and DO redden when the tie-break is removed.
-    // #2549: `AND is_replicated = 0` — the prior value of a property must be
-    // reconstructed from locally-applied set/delete ops only. #2495 audit-only
+    // `AND is_replicated = 0` — the prior value of a property must be
+    // reconstructed from locally-applied set/delete ops only. Audit-only
     // replicated rows (`is_replicated = 1`) were never applied to local state,
     // so honouring one here would resurrect a property value this device never
     // held. Mirrors `block_ops::find_prior_text` / `find_prior_position`.
-    // #5262: `space` is the one key whose replicated rows count. A peer's
+    // `space` is the one key whose replicated rows count. A peer's
     // `space` assignment is what placed the page in the space doc this device
     // received it through, so this device DID hold that value; barring it made
     // the reverse of a peer-born page's first local move `DeleteProperty(space)`
@@ -627,7 +627,7 @@ mod block_id_column_tests {
         assert_eq!(lower.value_ref, upper.value_ref);
     }
 
-    /// #2201 Tier-3 item 6: the reverse lookup gained an expression index
+    /// The reverse lookup has an expression index
     /// `idx_op_log_block_key_created` on
     /// `(block_id, json_extract(payload,'$.key'), created_at, seq, device_id)`
     /// (migration 0098). The index is purely additive — it must not change
@@ -762,7 +762,7 @@ mod value_move_tests {
         }
     }
 
-    /// #5841 S3 — a type change writes one key per block, so neither its
+    /// A type change writes one key per block, so neither its
     /// converted write nor its removal reads as a move: an undo of an older
     /// set keeps its key.
     #[test]
@@ -1099,7 +1099,7 @@ mod option_walk_tests {
     }
 
     /// A peer's rewrite of a reason this build does not know still moves a
-    /// value: a newer reason must not fail this build's undo (#6206).
+    /// value: a newer reason must not fail this build's undo.
     #[tokio::test]
     async fn a_rewrite_of_a_reason_this_build_does_not_know_still_moves_a_value_6206() {
         let (pool, _dir) = logged(vec![merge_phase_into_area()]).await;

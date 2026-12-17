@@ -1,5 +1,5 @@
 //! What a remote purge must not take: text this device wrote that the purging
-//! device never received (#6561).
+//! device never received.
 //!
 //! A purge deletes one tree node; every block under it dies with it, including
 //! a block created here while the two devices were out of contact. Such a

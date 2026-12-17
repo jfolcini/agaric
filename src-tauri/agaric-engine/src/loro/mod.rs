@@ -18,16 +18,16 @@
 pub mod engine;
 
 // `loro_doc_delta`: what each transaction added to an engine, saved in that
-// transaction (#6521).
+// transaction.
 pub mod delta;
 
-// What a property value becomes under another type (#5841).
+// What a property value becomes under another type.
 pub mod coerce;
 
-// Persisted peer-id epoch (#792): a vault that went through a snapshot
-// RESET before #4699 carries epoch >= 1, and its engines keep minting
-// under that PeerID so they never fork the (peer, counter) space against
-// the pre-reset history peers still hold. Nothing bumps it any more.
+// Persisted peer-id epoch: a vault that went through a snapshot
+// RESET carries epoch >= 1, and its engines keep minting under that
+// PeerID so they never fork the (peer, counter) space against the
+// pre-reset history peers still hold.
 pub mod peer_epoch;
 
 // Projection helpers that write SQL rows from post-apply Loro engine
@@ -38,7 +38,7 @@ pub mod projection;
 
 pub mod registry;
 
-// #2604 — rollback-safe engine-apply wiring: the per-tx revert log + RAII scope
+// Rollback-safe engine-apply wiring: the per-tx revert log + RAII scope
 // that rewinds an in-place engine apply if the caller's SQL tx aborts.
 pub mod revert;
 
@@ -55,7 +55,7 @@ mod tests;
 #[cfg(test)]
 mod delta_tests;
 
-// What each way of making engine state durable costs (#6521); `#[ignore]`d.
+// What each way of making engine state durable costs; `#[ignore]`d.
 #[cfg(test)]
 mod durability_cost_tests;
 

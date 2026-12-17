@@ -3,12 +3,12 @@
 
 /// Internal/system-managed property keys that the markdown exporter
 /// deliberately strips from the YAML frontmatter
-/// (`export_page_markdown_inner`, #384). The import path filters the same
+/// (`export_page_markdown_inner`). The import path filters the same
 /// keys so a round-tripped file can never re-import a space-membership,
 /// template, or lifecycle marker as a user-visible page property.
 ///
 /// Mostly mirrors the `NOT IN (...)` list in the exporter's frontmatter query,
-/// with ONE deliberate divergence (#2722): the exporter also excludes
+/// with ONE deliberate divergence: the exporter also excludes
 /// `aliases`/`tags` from its `block_properties` scan, but they are NOT filtered
 /// here — they must reach the importer's frontmatter apply loop so it can
 /// INTERCEPT them and write real `page_aliases` rows / `block_tags`
@@ -16,7 +16,7 @@
 /// drop the semantic round-trip, so they are handled by interception, not
 /// exclusion.
 ///
-/// DRIFT WARNING (#3797) — this key set is duplicated in FOUR places and
+/// DRIFT WARNING — this key set is duplicated in FOUR places and
 /// nothing checks them against each other. Change one, change all four:
 ///   1. here — `FRONTMATTER_RESERVED_KEYS` (Rust);
 ///   2. `INLINE_PROPERTY_RESERVED_KEYS` in `src/lib/inline-property-parse.ts`
@@ -32,9 +32,9 @@
 /// reserved too. The recurrence rule (`repeat`, `repeat-until`,
 /// `repeat-count`) is not reserved: it is a property line on every surface, so
 /// Duplicate, copy → paste and Export → Import keep a repeating task
-/// repeating (#5160 P4). `repeat-seq` and `repeat-origin` describe one
+/// repeating. `repeat-seq` and `repeat-origin` describe one
 /// occurrence and stay hidden. A file reads the two an export writes so a
-/// restore keeps them ([`FILE_KEYS`], #6277 G3); every other reader keeps
+/// restore keeps them ([`FILE_KEYS`]); every other reader keeps
 /// them the app's.
 const FRONTMATTER_RESERVED_KEYS: &[&str] = &[
     "space",
@@ -47,7 +47,7 @@ const FRONTMATTER_RESERVED_KEYS: &[&str] = &[
     "attachments",
 ];
 
-/// The reserved keys a file import reads (#6277 G3): a page's `template`
+/// The reserved keys a file import reads: a page's `template`
 /// flag, in front matter only, and the `attachments` a page's front matter
 /// and a block's line name, which the import attaches rather than storing.
 const FILE_KEYS: &[&str] = &["template", "attachments"];
@@ -60,7 +60,7 @@ pub(super) fn file_reads(key: &str, front_matter: bool) -> bool {
 }
 
 /// A property key as every surface matches it against the reserved keys and
-/// the property definitions (#5160 D13): ASCII case folded and `-` read as
+/// the property definitions: ASCII case folded and `-` read as
 /// `_`, so `Due-Date::` is `due_date`. No aliases: `due` is not `due_date`.
 pub fn fold_property_key(key: &str) -> String {
     key.trim()
@@ -97,7 +97,7 @@ pub(super) fn is_property_key(s: &str) -> bool {
 /// The key and value of a `key:: value` line: `::` followed by a space or a
 /// tab (Logseq users write either) after a valid `is_property_key`, so a
 /// `::` mid-sentence (`std::vector`) is content, or `::` followed by nothing
-/// but spaces and tabs, the value left empty (#5160 P7). Any other
+/// but spaces and tabs, the value left empty. Any other
 /// whitespace after `::`, a no-break space, is no separator, else `key::` and
 /// one would read as empty here and as text once a ` ^ID` follows it.
 pub fn split_property_line(line: &str) -> Option<(&str, &str)> {
@@ -110,8 +110,8 @@ pub fn split_property_line(line: &str) -> Option<(&str, &str)> {
     is_property_key(key.trim()).then_some((key, value))
 }
 
-/// A `key:: value` line's value as every reader reads it (#5160 X5, #6277
-/// A2): one in double quotes is a JSON string, as a YAML double-quoted scalar is, so a
+/// A `key:: value` line's value as every reader reads it: one in double
+/// quotes is a JSON string, as a YAML double-quoted scalar is, so a
 /// line break or surrounding whitespace fits on the line; anything else is its
 /// trimmed text.
 pub(super) fn read_source_property_value(raw: &str) -> String {
@@ -126,7 +126,7 @@ pub(super) fn read_source_property_value(raw: &str) -> String {
 
 /// `value` as every writer's `key:: value` line writes it, to read back as
 /// itself: as it is, or as a JSON string when it holds a line break,
-/// surrounding whitespace, or text that reads as a quoted value (#5160 X5).
+/// surrounding whitespace, or text that reads as a quoted value.
 pub fn write_source_property_value(value: &str) -> String {
     if value.contains(['\n', '\r']) || read_source_property_value(value) != value {
         serde_json::to_string(value).expect("a string serialises")
@@ -135,7 +135,7 @@ pub fn write_source_property_value(value: &str) -> String {
     }
 }
 
-/// The items of `value`, a list's text (#6741): split at each comma outside
+/// The items of `value`, a list's text: split at each comma outside
 /// `[[…]]` and outside a double-quoted item, each trimmed, a quoted item read
 /// as a JSON string, blanks dropped. `splitListItems` in
 /// `src/lib/property-list.ts` reads the same text.
@@ -201,7 +201,7 @@ pub fn write_property_list(items: &[String]) -> String {
     written.collect::<Vec<_>>().join(", ")
 }
 
-/// #2716 — `true` when `line` matches the `key:: value` property shape
+/// `true` when `line` matches the `key:: value` property shape
 /// ([`split_property_line`]), an empty value included, the shape
 /// [`continuation_line_is_ambiguous`] escapes and the un-escape reverses.
 pub(super) fn line_is_property_shaped(line: &str) -> bool {

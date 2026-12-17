@@ -71,8 +71,8 @@ pub fn resolve_vault_path(dir: &str, path: &str) -> Option<String> {
     Some(segments.join("/"))
 }
 
-/// Match one detected attachment `reference` against the supplied vault files
-/// (#1925), returning the index of the chosen [`VaultFile`] or `None`.
+/// Match one detected attachment `reference` against the supplied vault files,
+/// returning the index of the chosen [`VaultFile`] or `None`.
 ///
 /// `note_dir` is the folder of the note holding the ref, relative to the vault
 /// root. Rule (documented, deterministic), `\` read as `/` throughout:
@@ -134,20 +134,20 @@ pub fn match_vault_file(
 /// a backtick and the next backtick is a code span, and the backticks
 /// themselves are included in the range.
 ///
-/// This is the SINGLE definition for the whole workspace (#3264). Two
+/// This is the SINGLE definition for the whole workspace. Two
 /// consumers read the same spans off the same block content during one
 /// `import_markdown` call:
 /// - [`detect_attachment_refs`] here in the engine, which skips attachment
 ///   refs that fall inside a span;
-/// - the app-side #1924 inline-tag / human-page-link pre-pass in
+/// - the app-side inline-tag / human-page-link pre-pass in
 ///   `commands::pages::markdown`, which leaves a `#tag` inside `` `code` ``
 ///   literal rather than rewriting it to `#[ULID]`.
 ///
-/// Those two used to hold statement-identical private copies. Because both
-/// copies carried the caveat below, the first fix to either one would have
-/// desynchronised them — within a single imported block a backtick-delimited
-/// region would be code for one pass (attachments skipped) and not code for
-/// the other (`#tag` rewritten), silently corrupting the block. Keeping one
+/// Two private copies would carry the caveat below, so the first fix to
+/// either one would desynchronise them — within a single imported block a
+/// backtick-delimited region would be code for one pass (attachments
+/// skipped) and not code for the other (`#tag` rewritten), silently
+/// corrupting the block. Keeping one
 /// definition is what makes that failure unrepresentable, so do not re-inline
 /// a local copy on either side.
 ///
@@ -174,7 +174,7 @@ pub fn inline_code_spans(content: &str) -> Vec<(usize, usize)> {
     spans
 }
 
-/// Guess an attachment MIME type from a filename/path extension (#1925).
+/// Guess an attachment MIME type from a filename/path extension.
 ///
 /// Covers every extension the app takes as an attachment (`ATTACHMENT_EXTENSIONS`
 /// in the app crate, whose test pins the two together). Falls back to

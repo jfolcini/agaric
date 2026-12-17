@@ -11,7 +11,7 @@ use agaric_store::op::{
 };
 use agaric_store::op_log::{OpRecord, resolve_prev_edit_target};
 
-// #1543: the reverse of a `create_block` is a SOFT delete (`DeleteBlock`), not a
+// The reverse of a `create_block` is a SOFT delete (`DeleteBlock`), not a
 // hard purge. This is deliberate and internally consistent with the rest of the
 // undo/redo machinery:
 //
@@ -58,7 +58,7 @@ pub async fn reverse_edit_block(
     // Resolve the causal pointer, if the op carries one. `None` covers
     // "no pointer" and "pointer dangles (op-log compaction)" — both mean the
     // same thing to `resolve_prior_text`: fall back to the timestamp scan.
-    // A pointer naming a REPLICATED audit row resolves normally (#3644): it
+    // A pointer naming a REPLICATED audit row resolves normally: it
     // is a locally-authored record of what this block held, and for a
     // peer-originated block it is the only such record there is.
     let prev_row = match &payload.prev_edit {
@@ -91,7 +91,7 @@ pub async fn reverse_edit_block(
         .map(|(device, seq)| (device.as_str(), *seq));
     let prior_text = resolve_prior_text(prev_row.as_ref().zip(prev_ptr), timestamp_prior.as_ref())?
         .ok_or_else(
-            // #3645: `NonReversible`, matching the batch kernel byte-for-byte.
+            // `NonReversible`, matching the batch kernel byte-for-byte.
             // This condition means "no inverse can be reconstructed for this op",
             // which is exactly what `NonReversible` names; `NotFound` claimed a
             // missing RESOURCE and, more importantly, differed from the answer
@@ -128,9 +128,9 @@ pub(crate) fn reverse_edit_to(
 /// and not two.
 type ResolvedPrevEdit<'a> = (&'a (String, String), (&'a str, i64));
 
-/// The #1526 precedence, in ONE place — shared by the single-op kernel
+/// The prior-text precedence, in ONE place — shared by the single-op kernel
 /// ([`reverse_edit_block`]) and the batch kernel
-/// (`reverse::batch::build_reverse_edit_block`). #3280.
+/// (`reverse::batch::build_reverse_edit_block`).
 ///
 /// Follow the op's CAUSAL predecessor (`EditBlockPayload::prev_edit`) when it
 /// resolves, rather than reconstructing the pre-image purely by timestamp
@@ -138,7 +138,7 @@ type ResolvedPrevEdit<'a> = (&'a (String, String), (&'a str, i64));
 /// text the block held when this edit was authored (stamped by
 /// `find_prev_edit_in_tx`: the newest row holding that text, else the newest
 /// by the per-device causal counter `seq` — NOT `created_at`). An edit that
-/// records its `prior_text` (#6046) never gets here: both kernels restore
+/// records its `prior_text` never gets here: both kernels restore
 /// that first. Restoring exactly that op's text is the
 /// correct undo target even under cross-device clock skew, where the
 /// `(created_at, seq, device_id)` scan could pick a DIFFERENT ancestor that
@@ -149,16 +149,14 @@ type ResolvedPrevEdit<'a> = (&'a (String, String), (&'a str, i64));
 /// was never recorded) or the pointed-at op is gone (op-log compaction).
 /// A pointer into a replicated audit row RESOLVES; see
 /// [`agaric_store::op_log::resolve_prev_edit_target`] for why the pointer
-/// path and the blind scan take opposite provenance policies (#3644).
+/// path and the blind scan take opposite provenance policies.
 ///
 /// # Why this is shared
 ///
-/// The batch kernel used to implement the FALLBACK ONLY: it derived the undo
-/// text purely from the timestamp scan and never read `payload.prev_edit`,
-/// while still writing a `prev_edit` onto the reverse op it produced. Since
 /// `compute_reverse_batch` serves `revert_ops`, `restore_page_to_op`,
-/// `undo_page_group` AND `undo_op`, two near-identical affordances ran
-/// divergent kernels — against a module contract asserting they could not.
+/// `undo_page_group` AND `undo_op`, so a batch kernel that implemented only
+/// the timestamp-scan fallback would make near-identical affordances run
+/// divergent kernels — against a module contract asserting they cannot.
 /// Returns `Ok(None)` when neither source yields text; the caller decides
 /// whether that is fatal (single-op) or skippable (batch).
 ///
@@ -217,7 +215,7 @@ pub(crate) fn text_of_prior_row(
 ///
 /// The slot the move recorded (`MoveBlockPayload::prior`) wins: the op log
 /// cannot always supply it, since a block created or moved on a peer has no
-/// local create or move behind it (#6046). Only an op written before the
+/// local create or move behind it. Only an op written before the
 /// field existed falls back to [`find_prior_position`]'s
 /// `(created_at, seq, device_id)` scan of local rows, and with neither, the
 /// move has no inverse.
@@ -240,7 +238,7 @@ pub async fn reverse_move_block(
     .ok_or_else(|| AppError::NonReversible {
         op_type: record.op_type.clone(),
     })?;
-    // #400: restore the block to its prior sibling slot. New-scheme prior ops
+    // Restore the block to its prior sibling slot. New-scheme prior ops
     // carry a 0-based `index`; legacy prior ops carry a sparse `position`.
     Ok(OpPayload::MoveBlock(
         prior.into_move_payload(payload.block_id),
@@ -293,9 +291,9 @@ pub fn reverse_restore_block(record: &OpRecord) -> Result<OpPayload, AppError> {
 ///
 /// Delegates to the single scan primitive
 /// ([`agaric_store::op_log::latest_block_edit_before`]), which owns the
-/// `is_replicated = 0` policy (#2549) and the canonical
+/// `is_replicated = 0` policy and the canonical
 /// `(created_at, seq, device_id)` total order including the `device_id`
-/// tie-break (#382).
+/// tie-break.
 pub async fn find_prior_text_row(
     pool: &SqlitePool,
     block_id: &str,
@@ -317,7 +315,7 @@ pub async fn find_prior_text_row(
 }
 
 /// Text-extracting wrapper over `find_prior_text_row`, kept for
-/// `commands::history::compute_edit_diff_inner` and the #1526 sanity
+/// `commands::history::compute_edit_diff_inner` and the prior-text sanity
 /// assertions in the reverse tests.
 pub async fn find_prior_text(
     pool: &SqlitePool,
@@ -333,15 +331,15 @@ pub async fn find_prior_text(
 }
 
 /// A block's parent + sibling slot reconstructed from its last create/move op,
-/// used to build the inverse of a `MoveBlock` (#400). The slot is index-based
-/// for new-scheme prior ops and position-based for pre-#400 ops; `into_move_payload`
+/// used to build the inverse of a `MoveBlock`. The slot is index-based
+/// for new-scheme prior ops and position-based for position-scheme ops; `into_move_payload`
 /// emits the matching `MoveBlockPayload`.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct PriorPlacement {
     parent: Option<BlockId>,
     /// 0-based slot when `Some` (new scheme); falls back to `position`.
     index: Option<i64>,
-    /// Legacy 1-based position when `Some` (pre-#400 ops).
+    /// Legacy 1-based position when `Some` (position-scheme ops).
     position: Option<i64>,
 }
 
@@ -377,11 +375,11 @@ async fn find_prior_position(
     // See `find_prior_text` — use the indexed `block_id` column and
     // normalize to uppercase per AGENTS.md invariant #8.
     let bid_upper = block_id.to_ascii_uppercase();
-    // #382: tie-break on the canonical `(created_at, seq, device_id)`
+    // Tie-break on the canonical `(created_at, seq, device_id)`
     // total order — see the matching note in `find_prior_text`.
-    // #2549: `AND is_replicated = 0` — see `find_prior_text`. Prior placement
+    // `AND is_replicated = 0` — see `find_prior_text`. Prior placement
     // must be reconstructed from locally-applied move/create ops only; a
-    // never-applied audit row (#2495) would restore a slot this device never
+    // never-applied audit row would restore a slot this device never
     // laid out.
     let row = sqlx::query!(
         "SELECT op_type, payload FROM op_log \
@@ -410,10 +408,10 @@ async fn find_prior_position(
                 }))
             } else {
                 let p: CreateBlockPayload = serde_json::from_str(&r.payload)?;
-                // #400: a new-scheme create carries a 0-based `index`; restore
-                // to it. A pre-#400 create carries a 1-based `position`. A
-                // create with neither (an append recorded before #5155, or
-                // pre-#400 data without a position) left no slot to restore,
+                // A new-scheme create carries a 0-based `index`; restore
+                // to it. A position-scheme create carries a 1-based `position`. A
+                // create with neither (an older append, or
+                // position-scheme data without a position) left no slot to restore,
                 // and guessing one would silently reorder siblings — surface
                 // `NonReversible` (matching `DeleteAttachment` when the paired
                 // `AddAttachment` is gone).
@@ -642,7 +640,7 @@ mod find_prior_text_tests {
         )
         .await
         .unwrap();
-        // Legacy (pre-#400) prior move op → position-based PriorPlacement.
+        // Legacy (position-scheme) prior move op → position-based PriorPlacement.
         assert_eq!(
             prior,
             Some(PriorPlacement {
@@ -653,7 +651,7 @@ mod find_prior_text_tests {
         );
     }
 
-    /// #400: the NEW index-carrying branch of `find_prior_position` /
+    /// The NEW index-carrying branch of `find_prior_position` /
     /// `into_move_payload`. A prior move op that carried `new_index: Some(n)`
     /// must produce a `PriorPlacement { index: Some(n), .. }`, and its inverse
     /// `MoveBlockPayload` must carry `new_index: Some(n)` plus the `new_position`

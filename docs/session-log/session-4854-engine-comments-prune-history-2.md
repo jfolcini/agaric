@@ -1,0 +1,9 @@
+# Session 4854 — agaric-engine comment-rot sweep, second slice (#7457)
+
+Comment-only pass over the parts of `src-tauri/agaric-engine` that session 4850 left: `loro/**` (except `revert.rs`), `reverse/*`, `import/*`, `apply/{loro_apply,sql_only,pages_cache}.rs`, `materializer/handlers/{apply,task_handlers,attachments}.rs` and `materializer/{metrics,dedup,change_feed}.rs`. No code, test logic or string literals changed.
+
+What went in: comments say why in the present tense. Spike and phase narration, dated rulings, "formerly `apply_*_tx`", "pre-#400" style era labels and parenthetical issue-number justifications are gone. Concepts that were named only by an issue number now carry a descriptive name (the own-peer fork guard, the reachability check, the never-drop-an-unprojected-slot invariant, the fixpoint, the cross-peer check, the position scheme, the both-deleted and move-out shapes). Issue links stay where they point at the decision itself (the #4204 ruling comment). `reverse/attachment_ops.rs` had a garbled sentence about op-log rows without `fs_path`; it now says those rows deserialize to `""`.
+
+Left alone: docs on specta-exported types (`import/types.rs`, the `import/mod.rs` and `import/vault.rs` result types, `materializer/metrics.rs`'s `StatusInfo`, `change_feed.rs`'s `ChangeDomain`), since they generate `src/lib/bindings.ts`; and `apply/kernel.rs` plus `materializer/retry_queue.rs`, which #7498 is still changing.
+
+Traps: deleting a comment block can leave a blank line between a doc comment and its item, which `clippy::empty_line_after_doc_comments` rejects, and double blank lines that `cargo fmt` collapses. `cargo clippy -p agaric-engine --all-targets --features test-util -- -D warnings`, `cargo fmt --all --check` and `cargo doc -p agaric-engine --no-deps` with the CI rustdoc denies ran clean, and the diff was checked to touch only comment and blank lines.

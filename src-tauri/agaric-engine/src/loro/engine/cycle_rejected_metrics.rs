@@ -1,4 +1,4 @@
-//! #1541 cross-session observability for cycle-rejected reparents.
+//! Cross-session observability for cycle-rejected reparents.
 //!
 //! When a `MoveBlock` op would make a node an ancestor of itself, Loro's
 //! tree CRDT rejects it with `CyclicMoveError` and

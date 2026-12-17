@@ -1,4 +1,4 @@
-//! Attachment metadata in the engine (#5608): `AddAttachment` /
+//! Attachment metadata in the engine: `AddAttachment` /
 //! `DeleteAttachment` / `RenameAttachment` and the read the `attachments`
 //! projection is rebuilt from.
 //!

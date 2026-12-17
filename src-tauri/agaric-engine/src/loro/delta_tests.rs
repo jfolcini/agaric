@@ -1,4 +1,4 @@
-//! `loro_doc_delta` (#6521): the save paths in [`super::delta`], and the
+//! `loro_doc_delta`: the save paths in [`super::delta`], and the
 //! oracle the rest of the suite leans on.
 
 use sqlx::SqlitePool;

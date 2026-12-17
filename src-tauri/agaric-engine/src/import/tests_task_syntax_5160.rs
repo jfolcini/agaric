@@ -249,7 +249,7 @@ fn a_second_planning_line_with_another_repeater_stays_text() {
     );
 }
 
-/// #6032 N6 — a token with no digit is a day name, in any language, and a
+/// A token with no digit is a day name, in any language, and a
 /// warning period or delay (`-3d`, `--3d`) is dropped with a warning: the
 /// date stays. A `-` token in another unit is still unreadable.
 #[test]
@@ -288,8 +288,8 @@ fn a_warning_period_or_a_foreign_day_name_keeps_the_date() {
     assert_eq!(property(&out.blocks[0], "due_date"), None);
 }
 
-/// An old export stays the text it was through the outline reading (D7,
-/// decision 3, #6277): Agaric's old Logseq-style export escaped a first
+/// An old export stays the text it was through the outline reading:
+/// Agaric's old Logseq-style export escaped a first
 /// line the outline reading reads as a keyword or a cookie, after a
 /// checkbox too, and a planning-shaped continuation line; that reading
 /// removes exactly that escape and reads no task syntax. The escape is
@@ -343,11 +343,11 @@ fn the_export_escape_keeps_task_syntax_as_text() {
 
 /// `LogseqOrg` only (D7): a paste, the buffer and a Markdown file keep the
 /// keyword, the cookie and the planning line as the text they are, a bare
-/// `TODO` included (decision 1, #6277).
+/// `TODO` included.
 #[test]
 fn paste_and_buffer_keep_the_logseq_syntax_as_text() {
     let md = "- TODO [#A] x\n  SCHEDULED: <2026-10-01 Thu>\n";
-    // Each reads `- ` as a bulleted block (#6190).
+    // Each reads `- ` as a bulleted block.
     let bullet = vec![("listStyle".to_string(), "bullet".to_string())];
     for (parser, blocks, properties) in [
         ("buffer", parse_document_outline(md).blocks, bullet.clone()),

@@ -1,4 +1,4 @@
-//! #2604 — rollback-safe engine-apply staging primitives for [`LoroEngine`].
+//! Rollback-safe engine-apply staging primitives for [`LoroEngine`].
 //!
 //! ## The invariant this exists to serve
 //!
@@ -6,22 +6,16 @@
 //! `BEGIN IMMEDIATE` transaction, but the in-memory Loro engine is mutated
 //! OUTSIDE that transaction (`materializer/handlers/loro_apply.rs`). A COMMIT
 //! failure (or crash) between the engine apply and SQL COMMIT leaves the engine
-//! AHEAD of committed SQL — the divergence class behind #2504 / #2509 that
-//! #2603's crash-injection test pins.
+//! AHEAD of committed SQL.
 //!
-//! The target design (#2604) makes the engine apply transactional-by-
-//! construction. The benchmark (`benches/engine_checkpoint_bench.rs`) showed a
-//! per-op full `fork` is `O(doc-size)` (~1.5 s/op at 100K) and thus infeasible on
-//! the interactive path, so the chosen mechanism is **apply-in-place + rewind on
-//! abort**: capture a cheap `O(1)` checkpoint ([`Self::checkpoint_frontiers`])
-//! before the apply, apply in place as today, and — only if the caller's SQL tx
-//! ABORTS — rewind the engine to the checkpoint ([`Self::revert_to_frontier`],
-//! `O(n)` but off the hot path since aborts are exceptional). On COMMIT the op
-//! simply stays. [`Self::fork_staging`] is retained as the full-fork correctness
-//! oracle / rare whole-doc checkpoint. The write-path wiring — capturing the
-//! checkpoint per touched space and firing the rewind from
-//! `CommandTx::commit_and_dispatch` / `apply_op`'s commit on abort — is the
-//! follow-up.
+//! A per-op full `fork` is `O(doc-size)` (`benches/engine_checkpoint_bench.rs`)
+//! and thus infeasible on the interactive path, so the mechanism is
+//! **apply-in-place + rewind on abort**: capture a cheap `O(1)` checkpoint
+//! ([`Self::checkpoint_frontiers`]) before the apply, apply in place, and —
+//! only if the caller's SQL tx ABORTS — rewind the engine to the checkpoint
+//! ([`Self::revert_to_frontier`], `O(n)` but off the hot path since aborts are
+//! exceptional). On COMMIT the op simply stays. [`Self::fork_staging`] is the
+//! full-fork correctness oracle / rare whole-doc checkpoint.
 //!
 //! ## Peer-identity contract (why [`Self::fork_staging`] re-pins the peer id)
 //!
@@ -31,7 +25,7 @@
 //! its delta into the canonical doc would inject an op under a peer id that is
 //! NOT this device's — breaking the `device_id → peer_id` stability contract
 //! ([`peer_id_from_device_id`]) that sync accounting, `export_update_since`, and
-//! the #792 fork guards all rest on. [`Self::fork_staging`] therefore re-pins the
+//! the own-peer fork guards all rest on. [`Self::fork_staging`] therefore re-pins the
 //! staging doc's peer id to the source engine's peer id, so a staged op lands at
 //! `(own_peer, next_counter)` — byte-for-byte what a direct apply would mint —
 //! and its delta imports back into the canonical doc as a contiguous
@@ -43,7 +37,7 @@ use loro::Frontiers;
 impl LoroEngine {
     /// Fork this engine into an independent **staging** engine that a
     /// speculative op can be applied to without touching the canonical
-    /// in-memory state (#2604).
+    /// in-memory state.
     ///
     /// The returned engine:
     /// - shares NO mutable state with `self` — Loro's `fork` performs an
@@ -68,12 +62,10 @@ impl LoroEngine {
     ///
     /// ## Cost
     ///
-    /// The `O(n)` fork is the dominant cost and is why #2604 gates the mechanism
-    /// on a per-op-overhead benchmark (`benches/engine_checkpoint_bench.rs`)
-    /// against the interactive SLO before the write-path wiring lands. For large
-    /// per-space docs a lighter checkpoint scheme (capture delta, replay-inverse
-    /// on abort) may be preferred; this primitive measures the full-fork upper
-    /// bound.
+    /// The `O(n)` fork is the dominant cost
+    /// (`benches/engine_checkpoint_bench.rs`), which is why the write path
+    /// uses [`Self::checkpoint_frontiers`] instead; this primitive is the
+    /// full-fork upper bound.
     pub fn fork_staging(&self) -> Result<LoroEngine, AppError> {
         let doc = self.doc.fork();
         // Re-pin the peer id to this device's peer so a staged op lands at
@@ -104,8 +96,8 @@ impl LoroEngine {
         Ok(staged)
     }
 
-    /// Capture a cheap `O(1)` checkpoint of the engine's current op-log position
-    /// (#2604). Returned to the caller BEFORE a speculative in-place apply so the
+    /// Capture a cheap `O(1)` checkpoint of the engine's current op-log position.
+    /// Returned to the caller BEFORE a speculative in-place apply so the
     /// engine can be rewound to exactly here if the caller's SQL tx aborts.
     ///
     /// This is the common-path cost of the rollback-safe apply: a plain
@@ -116,7 +108,7 @@ impl LoroEngine {
     }
 
     /// Rewind the engine to a checkpoint captured by [`Self::checkpoint_frontiers`],
-    /// discarding every op applied since (#2604 — the abort path of the
+    /// discarding every op applied since (the abort path of the
     /// rollback-safe engine apply: apply in place, then on SQL-tx abort rewind the
     /// one op so the engine never gets ahead of committed SQL).
     ///

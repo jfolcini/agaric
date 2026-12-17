@@ -18,7 +18,7 @@ fn parse_simple_list() {
     );
 }
 
-/// #1924 — a fenced ```` ``` ```` code region flags every block born
+/// A fenced ```` ``` ```` code region flags every block born
 /// inside it (and the delimiter-bearing blocks) as `is_code`, while blocks
 /// outside the fence stay non-code. This is the hook the inline-tag pre-pass
 /// uses to keep a `#tag` inside a code fence literal.
@@ -38,7 +38,7 @@ fn parse_marks_fenced_blocks_as_code_1924() {
     assert!(!output.blocks[2].is_code, "`after` is not code");
 }
 
-/// #1924 — a non-bulleted fence: the `#tag` text inside the fence is folded
+/// A non-bulleted fence: the `#tag` text inside the fence is folded
 /// into the preceding block as a continuation line, and that block is
 /// flagged code, so the tag pre-pass will skip it.
 #[test]
@@ -52,7 +52,7 @@ fn parse_bare_fence_marks_owning_block_code_1924() {
     );
 }
 
-/// #2866 (review follow-up) — a BARE (non-bulleted) fence opened at the
+/// A BARE (non-bulleted) fence opened at the
 /// very start of the document, before any block has been pushed, must
 /// not panic. The owner-depth computation falls back to
 /// `blocks.last().map(...).unwrap_or(depth)` specifically to cover this
@@ -69,7 +69,7 @@ fn parse_doc_starting_bare_unterminated_fence_does_not_panic_2866() {
     assert!(output.blocks[0].is_code);
 }
 
-/// #2866 — an odd number of ```` ``` ```` delimiters inside a block (an
+/// An odd number of ```` ``` ```` delimiters inside a block (an
 /// unbalanced/unterminated fence) must NOT leave the fence open past the
 /// end of that block: the next sibling bullet must still spawn its own
 /// block instead of being folded into the never-closed fence. Mirrors the
@@ -98,8 +98,8 @@ fn parse_unbalanced_fence_does_not_swallow_sibling_block_2866() {
     );
 }
 
-/// #2866 (guard) — the fix for the unbalanced-fence case above must NOT
-/// regress #2725: a BALANCED fence containing `- `-prefixed lines still
+/// The unbalanced-fence handling above must NOT break the balanced case:
+/// a BALANCED fence containing `- `-prefixed lines still
 /// folds into a single code block, and a normal sibling bullet AFTER a
 /// properly-closed fence still spawns its own block as usual.
 #[test]
@@ -119,7 +119,7 @@ fn parse_balanced_fence_with_list_lines_still_folds_and_sibling_still_spawns_286
     assert!(!output.blocks[1].is_code);
 }
 
-/// #5160 D5 (flips the #2866 peek) — a bullet-shaped line left of a list
+/// A bullet-shaped line left of a list
 /// item's fence column has left the item, as CommonMark reads it: it is a
 /// sibling, and the bare fence after it opens a new one. Inside the item
 /// (`b6_fence_col0_keeps_its_bullet_lines`, `b3_tilde_fence_is_code`) such
@@ -140,15 +140,15 @@ fn a_bullet_line_left_of_a_list_items_fence_ends_the_item() {
     );
 }
 
-/// #2866 (review follow-up) — non-regression: two SEPARATE fenced code
+/// Non-regression: two SEPARATE fenced code
 /// blocks as siblings (a very common real-document shape) must NOT be
 /// merged together just because the first sibling's `- ` bullet is
 /// immediately followed, several lines later, by ANOTHER bulleted fence
 /// delimiter that opens a brand-new sibling's own code block. A bulleted
 /// delimiter (`- ``` `) is ambiguous (unlike a bare ```` ``` ````) and
 /// must NOT be treated as an unambiguous close of the FIRST fence, or
-/// this would re-fold the original #2866 bug (the intervening sibling
-/// bullet bleeding into the first, never-closed fence).
+/// the intervening sibling bullet would bleed into the first, never-closed
+/// fence.
 #[test]
 fn parse_two_sibling_code_blocks_stay_separate_2866() {
     let md = "- ```\n  unclosed\n- normal bullet\n- ```\n  another codeblock\n  ```";
@@ -169,14 +169,14 @@ fn parse_two_sibling_code_blocks_stay_separate_2866() {
     assert!(output.blocks[2].is_code);
 }
 
-/// #2866 (review follow-up) — an unterminated fence opened at depth 2:
+/// An unterminated fence opened at depth 2:
 /// a sibling bullet at the SAME depth (2) or SHALLOWER (1, an
 /// ancestor-level bullet) both correctly signal "we've left the owning
 /// block's scope" and recover (spawn their own block, not code). A
 /// bullet-shaped line DEEPER than the opener (3) is ambiguous — it could
 /// be a genuine child bullet or literal fence content — and the parser
 /// resolves that ambiguity by folding it into the still-open fence as
-/// code content, consistent with #2725's "prefer swallowing ambiguous
+/// code content, consistent with the balanced-fence "prefer swallowing ambiguous
 /// content over guessing wrong" bias.
 #[test]
 fn parse_unterminated_fence_depth_boundary_variants_2866() {
@@ -207,7 +207,7 @@ fn parse_unterminated_fence_depth_boundary_variants_2866() {
     assert_eq!(deeper.blocks[0].content, "```\nunclosed\n- deeper");
 }
 
-/// #2725 — a fenced code block whose body contains list-like (`- item`) and
+/// A fenced code block whose body contains list-like (`- item`) and
 /// property-like (`key:: value`) lines must parse as ONE block: those lines
 /// are literal code content, folded into the fenced block (not split into
 /// new blocks / properties). The corrected fold is surfaced via a warning.
@@ -243,7 +243,7 @@ fn parse_fenced_code_with_list_and_property_lines_stays_one_block_2725() {
     );
 }
 
-/// #2716 — an INDENTED continuation line that is ALSO ambiguous (an indented
+/// An INDENTED continuation line that is ALSO ambiguous (an indented
 /// bullet `  - sub`, a bare indented dash `  -`, or an indented property
 /// `  key:: v`) must have its exporter escape `\` STRIPPED, not leaked into
 /// content. The exporter anchors the `\` before the line's own indentation
@@ -256,8 +256,8 @@ fn parse_fenced_code_with_list_and_property_lines_stays_one_block_2725() {
 fn parse_unescapes_indented_ambiguous_continuation_2716() {
     // Wire form the exporter emits for a block whose content is
     // "intro\n  - sub" (cont-indent `  `, escape `\`, then the raw line).
-    // The `\` must NOT survive; before the fix the folded line was
-    // "\ - sub" (escape leaked, double space collapsed).
+    // The `\` must NOT survive; a leaked escape folds the line to
+    // "\ - sub" (double space collapsed).
     let bullet = parse_logseq_markdown("- intro\n  \\  - sub");
     assert_eq!(bullet.blocks.len(), 1);
     assert_eq!(bullet.blocks[0].content, "intro\n- sub");
@@ -303,7 +303,7 @@ fn parse_properties() {
 
 #[test]
 fn parse_skips_reserved_body_property_space_1568() {
-    // #1568: a body bullet carrying a reserved/column-backed key
+    // A body bullet carrying a reserved/column-backed key
     // (`space::`) must be SKIPPED — never emitted as a block property —
     // mirroring the frontmatter filter. Emitting it would make
     // `set_property_in_tx` return a Validation error (`space` requires a
@@ -413,7 +413,7 @@ fn an_import_keeps_fenced_code_lines_as_written() {
 }
 
 /// A column-0 fence under a heading, a README's shape, is the heading's
-/// own block (#5160 D16) and keeps its indentation: that block's text
+/// own block and keeps its indentation: that block's text
 /// starts at the line's own column.
 #[test]
 fn an_import_keeps_code_under_bare_text_as_written() {
@@ -425,7 +425,7 @@ fn an_import_keeps_code_under_bare_text_as_written() {
     assert!(output.blocks[1].is_code);
 }
 
-/// #1933: block-ref stripping is a lossy transform and must surface an
+/// Block-ref stripping is a lossy transform and must surface an
 /// aggregate warning carrying the count of references dropped, mirroring
 /// the depth-clamp / orphan-property counters. The count covers list
 /// items, continuation lines, and bare content lines.
@@ -456,7 +456,7 @@ bare line (({UUID_B})) too"
     );
 }
 
-/// #1933: content with no block references must NOT emit a block-ref
+/// Content with no block references must NOT emit a block-ref
 /// warning (the counter only fires on an actual lossy strip).
 #[test]
 fn parse_no_block_refs_no_warning_1933() {
@@ -474,7 +474,7 @@ fn parse_empty_content() {
     assert!(output.blocks.is_empty());
 }
 
-/// #2510 — `strip_block_anchor_marker` strips a TRAILING `^block-id`
+/// `strip_block_anchor_marker` strips a TRAILING `^block-id`
 /// marker (Obsidian's block-anchor grammar) off already-assembled block
 /// content, requires the marker to be preceded by whitespace (or stand
 /// alone), and leaves ordinary content — including a mid-sentence caret
@@ -525,9 +525,9 @@ fn strip_block_anchor_marker_strips_trailing_marker_2510() {
     );
 }
 
-/// #2510 — `parse_logseq_markdown` strips a bullet's trailing block-anchor
+/// `parse_logseq_markdown` strips a bullet's trailing block-anchor
 /// marker into `ParsedBlock::block_anchor`, leaves a block with no marker
-/// at `None`, applies to a multi-line (#682 continuation) block only at
+/// at `None`, applies to a multi-line continuation block only at
 /// its FINAL assembled line, and leaves a `^tag` inside a fenced sample
 /// literal.
 #[test]
@@ -660,7 +660,7 @@ fn front_matter_with_multi_byte_text_is_cut_on_char_boundaries() {
 
 #[test]
 fn parse_depth_clamped_at_max_import_depth() {
-    // #1918 — the clamp target is MAX_BLOCK_DEPTH - 1 (19), not 20, so the
+    // The clamp target is MAX_BLOCK_DEPTH - 1 (19), not 20, so the
     // clamped block plus the page-root offset stays at-or-below the
     // create-path MAX_BLOCK_DEPTH bound.
     let deep: String = (0..=25)
@@ -671,7 +671,7 @@ fn parse_depth_clamped_at_max_import_depth() {
     assert_eq!(MAX_IMPORT_DEPTH, 19, "clamp must leave room for page root");
 }
 
-/// #1917 — a bare `-` (empty bullet, no trailing space) is its OWN empty
+/// A bare `-` (empty bullet, no trailing space) is its OWN empty
 /// block, not folded into the preceding block as a continuation line.
 #[test]
 fn parse_bare_dash_is_empty_block_not_continuation_1917() {
@@ -687,7 +687,7 @@ fn parse_bare_dash_is_empty_block_not_continuation_1917() {
     assert_eq!(output.blocks[2].content, "Third");
 }
 
-/// #1917 — a leading `# Heading` of genuine content followed by a
+/// A leading `# Heading` of genuine content followed by a
 /// `---…---` thematic-break pair that is NOT page frontmatter (no
 /// `key: value` scalars) must be preserved as content, not excised.
 #[test]
@@ -714,7 +714,7 @@ fn import_thematic_break_after_heading_is_not_treated_as_frontmatter_1917() {
     );
 }
 
-/// #1917 — the inverse: a real `# Title` + frontmatter fence (the older
+/// The inverse: a real `# Title` + frontmatter fence (the older
 /// Agaric export shape, with at least one `key: value`) IS still excised and
 /// parsed.
 #[test]
@@ -766,7 +766,7 @@ fn parse_yaml_frontmatter_unclosed_treated_as_content() {
 fn parse_url_bearing_line_is_content_not_property_i_core_10() {
     let output =
         parse_logseq_markdown("- Block 1\n  See https://example.com/foo :: bar for context");
-    // #682: the indented free-form follow-up is a CONTINUATION of Block 1,
+    // The indented free-form follow-up is a CONTINUATION of Block 1,
     // so it joins Block 1's content (single block) — but the key
     // invariant of I-Core-10 still holds: it must NOT become a property.
     assert_eq!(
@@ -798,7 +798,7 @@ fn parse_url_bearing_line_is_content_not_property_i_core_10() {
 #[test]
 fn parse_prose_with_double_colon_is_content_i_core_10() {
     let output = parse_logseq_markdown("- Parent\n  Some text :: notes :: more");
-    // #682: indented prose joins Parent as a continuation line; the
+    // Indented prose joins Parent as a continuation line; the
     // I-Core-10 invariant (it must not be parsed as a property) holds.
     assert_eq!(
         output.blocks.len(),
@@ -827,7 +827,7 @@ fn parse_oversized_key_is_content_i_core_10() {
     let long_key = "a".repeat(65);
     let line = format!("- Parent\n  {long_key}:: value");
     let output = parse_logseq_markdown(&line);
-    // #682: the oversized-key line is not a valid property, so it falls
+    // The oversized-key line is not a valid property, so it falls
     // through to the continuation branch and joins Parent (single block).
     assert_eq!(
         output.blocks.len(),
@@ -869,7 +869,7 @@ fn parse_property_canonical_shape_still_works_i_core_10() {
     );
 }
 
-/// #682: an indented non-bullet line following a bullet is a continuation
+/// An indented non-bullet line following a bullet is a continuation
 /// of that bullet's body and must JOIN the same block (newline-joined),
 /// not be split into a separate block.
 #[test]
@@ -888,7 +888,7 @@ fn parse_continuation_line_joins_bullet_682() {
     assert_eq!(output.blocks[0].depth, 0);
 }
 
-/// #682: multiple continuation lines all join the one owning bullet, and a
+/// Multiple continuation lines all join the one owning bullet, and a
 /// following bullet starts a fresh block.
 #[test]
 fn parse_multiple_continuation_lines_join_then_next_bullet_682() {
@@ -899,7 +899,7 @@ fn parse_multiple_continuation_lines_join_then_next_bullet_682() {
     assert_eq!(output.blocks[1].content, "Bullet B\ncont three");
 }
 
-/// #682: a `key:: value` line nested under a grandchild must attach to the
+/// A `key:: value` line nested under a grandchild must attach to the
 /// block that indentation says owns it (the nearest preceding block at or
 /// above the property's depth), NOT to the most-recently-pushed block.
 #[test]
@@ -931,10 +931,10 @@ fn parse_nested_property_attaches_to_indentation_owner_682() {
     );
 }
 
-/// #682: a property indented at a parent's level attaches to the parent,
+/// A property indented at a parent's level attaches to the parent,
 /// not to a deeper-but-more-recent descendant. This is the precise
-/// "attach by recency vs indentation" regression: before the fix the
-/// property would land on the most-recently-pushed (deeper) block.
+/// "attach by recency vs indentation" case: attaching by recency would
+/// land the property on the most-recently-pushed (deeper) block.
 #[test]
 fn parse_property_attaches_to_shallow_owner_not_recent_deep_682() {
     // Parent(0) > Child(1), then a property at depth 0 must own Parent,
@@ -954,10 +954,9 @@ fn parse_property_attaches_to_shallow_owner_not_recent_deep_682() {
     );
 }
 
-/// #5160 P3: the property lines before the first block are Logseq's page
+/// The property lines before the first block are Logseq's page
 /// properties, read as front matter. A property line after a block with
-/// no block at or left of its indentation is still dropped with a warning
-/// (#682).
+/// no block at or left of its indentation is still dropped with a warning.
 #[test]
 fn property_lines_before_any_block_are_page_properties() {
     let output = parse_logseq_markdown("orphan:: value\n\nkey:: v\n- First bullet");
@@ -986,7 +985,7 @@ fn property_lines_before_any_block_are_page_properties() {
     );
 }
 
-/// #5110: a planning line whose repeater ends in a character wider than
+/// A planning line whose repeater ends in a character wider than
 /// one byte is unreadable, so it stays text, rather than panicking in the
 /// repeat-rule split. The fuzz lane found it.
 #[test]
@@ -1004,7 +1003,7 @@ fn a_planning_line_with_a_multibyte_repeater_stays_text() {
     );
 }
 
-/// #5160 D14: a `((uuid))` naming the `id::` of a block that ends in an
+/// A `((uuid))` naming the `id::` of a block that ends in an
 /// `^id` of its own names no block, that `^id` being the anchor, so it is
 /// stripped and counted as any other.
 #[test]
@@ -1021,7 +1020,7 @@ fn a_ref_to_an_id_line_an_own_anchor_overrides_is_stripped() {
     );
 }
 
-/// #5160 P3: a first bullet reading `- :: value` is a block, not a page
+/// A first bullet reading `- :: value` is a block, not a page
 /// property keyed `-`, in an import and in a page's own source.
 #[test]
 fn a_first_bullet_shaped_like_a_property_is_a_block() {
@@ -1035,7 +1034,7 @@ fn a_first_bullet_shaped_like_a_property_is_a_block() {
     }
 }
 
-/// #5160 P3: Logseq's `alias::` is the page's aliases and `tags::` its
+/// Logseq's `alias::` is the page's aliases and `tags::` its
 /// tags, each a comma-separated list whose items may be written as
 /// `[[Page]]` or `#tag`; a comma inside `[[…]]` is the name's own. Other
 /// keys, `title::` included, are page properties as written, and a
@@ -1066,7 +1065,7 @@ fn logseq_alias_and_tags_lines_are_lists() {
     assert!(output.warnings.is_empty(), "{:?}", output.warnings);
 }
 
-/// #5160 D14: a Logseq `id:: <uuid>` line is its block's anchor, so a
+/// A Logseq `id:: <uuid>` line is its block's anchor, so a
 /// `((uuid))` naming it is kept, before or after the line, to be resolved
 /// once the block exists; a ref to no block of the file is stripped as
 /// before. `collapsed:: true` is the block's collapsed state and
@@ -1127,7 +1126,7 @@ fn logseq_bookkeeping_lines_are_read_on_import() {
     );
 }
 
-/// #5160 D14: once the blocks exist, each `((uuid))` naming one becomes
+/// Once the blocks exist, each `((uuid))` naming one becomes
 /// its `((ULID))`, matched ignoring case; a ref in an inline code span,
 /// or to no block, is kept as written.
 #[test]
@@ -1147,7 +1146,7 @@ fn resolve_logseq_refs_swaps_known_ids_outside_code() {
     assert_eq!(resolve_logseq_refs(&format!("(({UUID_B}))"), target), None);
 }
 
-/// #5160 D14: a Logseq `:LOGBOOK:` drawer, the clock history under a
+/// A Logseq `:LOGBOOK:` drawer, the clock history under a
 /// task, is dropped through its `:END:` line, or up to the next block
 /// when it is never closed, and counted in one warning.
 #[test]
@@ -1166,7 +1165,7 @@ fn a_logseq_logbook_drawer_is_dropped_with_a_warning() {
 }
 
 // ------------------------------------------------------------------
-// #1432 — direct unit tests for `parse_frontmatter` / `strip_frontmatter`
+// Direct unit tests for `parse_frontmatter` / `strip_frontmatter`
 // (the line-based YAML scalar parser + the two-position fence excisor).
 // These exercise the helpers directly rather than through the whole
 // `parse_logseq_markdown` pipeline, pinning the edge cases the round-trip
@@ -1275,10 +1274,10 @@ fn strip_frontmatter_unclosed_fence_is_content_1432() {
     );
 }
 
-/// An inline array value (`tags: [a, b]`) is parse-and-ignored (#1433
+/// An inline array value (`tags: [a, b]`) is parse-and-ignored (
 /// scope) with a warning — it must NOT be imported as a literal text
 /// scalar, and must not crash.
-/// #1917 — inline flow sequences (`[a, b]`) are now PRESERVED as a single
+/// Inline flow sequences (`[a, b]`) are now PRESERVED as a single
 /// comma-joined scalar (the exporter writes `aliases`/`tags` as flow
 /// sequences, so dropping them lost every exported alias/tag on re-import).
 /// A flow MAPPING (`{..}`) has no scalar projection and stays
@@ -1308,9 +1307,9 @@ fn parse_frontmatter_flow_sequence_is_preserved_as_joined_scalar_1917() {
     );
 }
 
-/// #1917 — a flow sequence whose items are quoted (and contain a comma
+/// A flow sequence whose items are quoted (and contain a comma
 /// inside the quotes) is split only on top-level commas and unquoted.
-/// #2829 — the REAL (unjoined) item boundaries are recorded in
+/// The REAL (unjoined) item boundaries are recorded in
 /// `list_items`, so a quoted item's inner comma (`"Beta, Inc"`) is
 /// distinguishable from two separate items even though the legacy
 /// `pairs` scalar joins them identically.
@@ -1340,7 +1339,7 @@ fn parse_frontmatter_flow_sequence_quoted_items_split_top_level_only_1917() {
     );
 }
 
-/// #1917 — block-style sequences (`key:` then `- item` lines) round-trip
+/// Block-style sequences (`key:` then `- item` lines) round-trip
 /// identically to the inline flow form.
 #[test]
 fn parse_frontmatter_block_sequence_is_preserved_as_joined_scalar_1917() {
@@ -1371,7 +1370,7 @@ fn parse_frontmatter_block_sequence_is_preserved_as_joined_scalar_1917() {
     );
 }
 
-/// #1917 — a flow MAPPING (`{a: b}`) is still skipped with a warning (no
+/// A flow MAPPING (`{a: b}`) is still skipped with a warning (no
 /// sensible scalar projection).
 #[test]
 fn parse_frontmatter_flow_mapping_is_ignored_with_warning_1917() {
@@ -1390,7 +1389,7 @@ fn parse_frontmatter_flow_mapping_is_ignored_with_warning_1917() {
     );
 }
 
-/// #1590 — a `key: |` literal block scalar with indented continuation
+/// A `key: |` literal block scalar with indented continuation
 /// lines parses without incrementing `skipped_invalid`, and the joined
 /// (newline-separated) value is captured.
 #[test]
@@ -1418,7 +1417,7 @@ fn parse_frontmatter_literal_block_scalar_captured_no_invalid_1590() {
     );
 }
 
-/// #1590 — a `key: >` folded block scalar joins continuation lines with
+/// A `key: >` folded block scalar joins continuation lines with
 /// spaces and does not warn.
 #[test]
 fn parse_frontmatter_folded_block_scalar_captured_no_invalid_1590() {
@@ -1441,7 +1440,7 @@ fn parse_frontmatter_folded_block_scalar_captured_no_invalid_1590() {
     );
 }
 
-/// #1590 — chomping indicators (`|-`, `>+`) on the block header are
+/// Chomping indicators (`|-`, `>+`) on the block header are
 /// accepted: the continuation lines are still consumed without warning.
 #[test]
 fn parse_frontmatter_block_scalar_chomping_indicators_1590() {
@@ -1467,7 +1466,7 @@ fn parse_frontmatter_block_scalar_chomping_indicators_1590() {
     );
 }
 
-/// #1590 — a genuinely invalid line (non-indented, no colon, not a
+/// A genuinely invalid line (non-indented, no colon, not a
 /// continuation of any block) is STILL counted as `skipped_invalid` and
 /// surfaced via the aggregate warning.
 #[test]
@@ -1493,7 +1492,7 @@ fn parse_frontmatter_invalid_non_indented_line_still_warns_1590() {
     );
 }
 
-/// #1590 — normal `key: value` scalars are unaffected by the block-scalar
+/// Normal `key: value` scalars are unaffected by the block-scalar
 /// handling (no false block detection, no warnings).
 #[test]
 fn parse_frontmatter_plain_scalars_unaffected_by_block_handling_1590() {
@@ -1523,7 +1522,7 @@ fn parse_depth_clamping_emits_warning() {
         .collect();
     let output = parse_logseq_markdown(&content);
 
-    // The deep blocks are clamped to MAX_IMPORT_DEPTH (#1918: 19)
+    // The deep blocks are clamped to MAX_IMPORT_DEPTH
     for block in &output.blocks[MAX_IMPORT_DEPTH..] {
         assert_eq!(
             block.depth, MAX_IMPORT_DEPTH,
@@ -1543,12 +1542,11 @@ fn parse_depth_clamping_emits_warning() {
 }
 
 // ------------------------------------------------------------------
-// #1922 — additive coverage for previously-untested import-path
-// behaviors. These PIN current behavior (no production change); a
-// regression that alters them now fails CI.
+// Coverage for import-path behaviors. These PIN current behavior; a
+// regression that alters them fails CI.
 // ------------------------------------------------------------------
 
-/// #1922 (`no-frontmatter-duplicate-key-warning-test`) — the SCALAR
+/// The SCALAR
 /// de-dup path: a repeated plain-scalar key keeps the FIRST value and
 /// emits an "appears more than once" warning (the scalar path in `front_matter.rs`).
 #[test]
@@ -1573,7 +1571,7 @@ fn parse_frontmatter_duplicate_scalar_key_keeps_first_and_warns_1922() {
     );
 }
 
-/// #1922 (`no-frontmatter-duplicate-key-warning-test`) — the
+/// The
 /// BLOCK-SCALAR de-dup path (`commit_block!`): a duplicate block-scalar
 /// key (`note: |` twice) keeps the first captured value and warns.
 #[test]
@@ -1598,11 +1596,11 @@ fn parse_frontmatter_duplicate_block_scalar_key_keeps_first_and_warns_1922() {
     );
 }
 
-/// #1922 (`no-direct-helper-unit-tests`) — `parse_block_scalar_indicator`
+/// `parse_block_scalar_indicator`
 /// edge cases asserted at the HELPER level (the existing _1590 tests only
 /// hit it indirectly): folded vs literal flag, the indent-digit form
 /// (`|2`), order-independence (`>2-`), trailing-comment tolerance
-/// (`| # literal`), and rejection of non-block-scalar values. #1920 — the
+/// (`| # literal`), and rejection of non-block-scalar values. The
 /// chomping indicator is still ACCEPTED (`|-`/`>+`/`>2-` parse) but no
 /// longer stored, so we assert acceptance via `Some(..)`, not a bool.
 #[test]
@@ -1648,7 +1646,7 @@ fn parse_block_scalar_indicator_edge_cases_1922() {
     );
 }
 
-// ── insta snapshot tests — import output shapes (#3459) ──────────────
+// ── insta snapshot tests — import output shapes ──────────────
 //
 // WHY: `parse_logseq_markdown` returns a wide, nested structure, and the
 // ~60 tests above each pin one or two fields of one or two elements of
@@ -1765,7 +1763,7 @@ fn snapshot_parse_output_multi_block_document() {
 /// content rather than be excised: the `---` a thematic break, the
 /// `title:` line a paragraph), a bare `-` empty bullet, and a bullet
 /// indented fifty columns under it, which is its child: depth counts
-/// blocks, not columns (#5160 S7), so nothing here is clamped. The clamp
+/// blocks, not columns, so nothing here is clamped. The clamp
 /// itself is pinned by `parse_depth_clamping_emits_warning`.
 #[test]
 fn snapshot_parse_output_malformed_input() {
@@ -1777,11 +1775,8 @@ fn snapshot_parse_output_malformed_input() {
 }
 
 /// The #5160 findings each corpus snapshot still pins, where its reading
-/// differs from the decided grammar; `""` once it matches. The phase that
-/// fixes one flips these snapshots and drops its id here. Phase 2a (the
-/// block grammar) fixed S1–S7, Phase 4a (tasks) P1 and P2, Phase 4c
-/// (Logseq bookkeeping) P3 and P8, and Phase 5 S8 for front matter a
-/// buffer opens with; the corpus
+/// differs from the decided grammar; `""` once it matches. A change that
+/// fixes one flips these snapshots and drops its id here. The corpus
 /// reads with no file name, so an export's own `# Title` stays a heading
 /// here (S6 is pinned by the import command's round trips in
 /// `page_cmd_tests.rs`), and the front matter under it stays S8 in the
@@ -1809,12 +1804,12 @@ const CORPUS_FINDINGS: &[(&str, &str)] = &[
     ("corpus_tab_bullets", ""),
 ];
 
-/// Each real-shaped document under `tests/markdown-corpus/` (#5160) as the
+/// Each real-shaped document under `tests/markdown-corpus/` as the
 /// three parsers read it: the outline reading a Logseq or Org file import
 /// gets (`import`), an Edit as Markdown save and a plain-text paste,
 /// snapshotted as `corpus_<file stem>` with `-` written `_`. A Markdown
 /// file import reads its blocks as the paste does, a trailing `^word` its
-/// anchor (#6277 decision 1). The
+/// anchor. The
 /// snapshot is the reviewable spec of what Agaric does with that document
 /// today, so a grammar change shows as its diff.
 #[test]

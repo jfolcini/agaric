@@ -1,4 +1,4 @@
-//! #6545 — what local commits changed since the app last told the frontend.
+//! What local commits changed since the app last told the frontend.
 //!
 //! Every local commit records its ops here through
 //! [`Materializer::dispatch_commit`](super::Materializer::dispatch_commit).

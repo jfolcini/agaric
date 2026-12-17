@@ -7,14 +7,14 @@ pub(super) fn dedup_tasks(tasks: Vec<MaterializeTask>) -> Vec<MaterializeTask> {
     // Swap to `FxHashSet`. `Discriminant` keys hash trivially under
     // FxHasher (no SipHash setup cost); the per-id set below keys on the
     // task kind and the id itself (`Arc<str>`) rather than a 64-bit
-    // fingerprint of the id — see #2911: a fingerprint collision between two
+    // fingerprint of the id: a fingerprint collision between two
     // DISTINCT ids would silently drop the second id's task. Inserting the
     // `Arc<str>` is a cheap refcount bump, not a string clone. The sets are
     // short-lived (one drain).
     let mut seen_d: FxHashSet<mem::Discriminant<MaterializeTask>> = FxHashSet::default();
     let mut seen_ids: FxHashSet<(mem::Discriminant<MaterializeTask>, Arc<str>)> =
         FxHashSet::default();
-    // #2042 / #5275: RebuildPagesCacheCounts and RebuildTagsCache are held
+    // RebuildPagesCacheCounts and RebuildTagsCache are held
     // aside and emitted exactly once at the END of the batch (see the arms +
     // tail below).
     let mut tags_cache_tail = None;
@@ -34,10 +34,10 @@ pub(super) fn dedup_tasks(tasks: Vec<MaterializeTask>) -> Vec<MaterializeTask> {
         match &task {
             // Per-id tasks collapse only on an exact (kind, id) repeat: two of
             // one kind for DIFFERENT ids in one drain must both survive. A
-            // discriminant collapse would drop one tag's usage_count refresh
-            // (#676), or leave every block of a paste/import burst but the
+            // discriminant collapse would drop one tag's usage_count refresh,
+            // or leave every block of a paste/import burst but the
             // first with NULL page_id/space_id until an unrelated lifecycle op
-            // enqueues a full RebuildPageIds (#2540, the `SetBlockPageId`
+            // enqueues a full RebuildPageIds (the `SetBlockPageId`
             // backstop every non-page create enqueues).
             MaterializeTask::ReindexBlockLinks { block_id: id }
             | MaterializeTask::ReindexBlockTagRefs { block_id: id }
@@ -51,7 +51,7 @@ pub(super) fn dedup_tasks(tasks: Vec<MaterializeTask>) -> Vec<MaterializeTask> {
                     result.push(task);
                 }
             }
-            // #4293: `ReindexBlockLinksBatch` carries a disjoint id set per
+            // `ReindexBlockLinksBatch` carries a disjoint id set per
             // inbound frame or message and is not persisted for retry, so two
             // in one drain must both survive — collapsing them by discriminant
             // would drop a whole frame's link reindex with no self-heal.
@@ -63,7 +63,7 @@ pub(super) fn dedup_tasks(tasks: Vec<MaterializeTask>) -> Vec<MaterializeTask> {
             | MaterializeTask::Barrier(_) => {
                 result.push(task);
             }
-            // #2042: RebuildPagesCacheCounts (an UPDATE of *existing* pages_cache
+            // RebuildPagesCacheCounts (an UPDATE of *existing* pages_cache
             // rows) depends on RebuildPagesCache, which re-inserts a restored
             // page's ROW, and on RebuildPageIds. In a mixed page+content
             // multi-root lifecycle batch the content set's RebuildPagesCacheCounts
@@ -77,7 +77,7 @@ pub(super) fn dedup_tasks(tasks: Vec<MaterializeTask>) -> Vec<MaterializeTask> {
             // (`consumer::run_background`), so a trailing position still completes
             // before the flush barrier fires.
             MaterializeTask::RebuildPagesCacheCounts => pages_cache_counts_tail = Some(task),
-            // #5275: same dependency shape for `tags_cache.usage_count`, which
+            // Same dependency shape for `tags_cache.usage_count`, which
             // UNIONs `block_tag_refs`. Many arms enqueue RebuildTagsCache
             // alone (a tag create, the inbound fan-out); when a later set in
             // the same drain brings RebuildBlockTagRefsCache, keep-first would
@@ -95,18 +95,6 @@ pub(super) fn dedup_tasks(tasks: Vec<MaterializeTask>) -> Vec<MaterializeTask> {
     result.extend(pages_cache_counts_tail);
     result
 }
-
-// `extract_block_id` and `group_tasks_by_block_id`
-// used to live here as the input to `process_foreground_segment`'s
-// JoinSet parallelism. The JoinSet path was removed in favour of strict
-// FIFO execution (see `consumer::process_foreground_segment`), so the
-// bucketing helpers were deleted along with their unit tests.
-//
-// The `BlockIdHint` payload-shape type that survived
-// that removal has now also been deleted — the four `dispatch.rs` arms
-// (edit/delete/restore/purge) that parsed it now read from the cached
-// `OpRecord::block_id` sidecar populated at append-time.
-// See the comment above `CreateBlockHint` in `super` for context.
 
 #[cfg(test)]
 mod tests {
@@ -144,7 +132,7 @@ mod tests {
         );
     }
 
-    /// #4293: two batches from two inbound frames carry different ids; the
+    /// Two batches from two inbound frames carry different ids; the
     /// task is not persisted for retry, so a discriminant collapse would lose
     /// the second frame's links outright.
     #[test]
@@ -161,12 +149,9 @@ mod tests {
         );
     }
 
-    /// #2911: dedup used to key per-id tasks on a 64-bit `FxHasher`
-    /// fingerprint of the id rather than the id itself, so two
-    /// DISTINCT ids that happened to collide on that 64-bit
-    /// fingerprint would silently drop the second id's task. Keying
-    /// directly on the `Arc<str>` id removes that collision class.
-    /// This test exercises every per-id arm: same id twice collapses
+    /// Dedup keys per-id tasks on the `Arc<str>` id itself, not a 64-bit
+    /// fingerprint, whose collisions would silently drop the second id's
+    /// task. This test exercises every per-id arm: same id twice collapses
     /// to one task, distinct ids both survive.
     #[test]
     fn per_id_arms_dedup_on_identity_not_a_fingerprint() {

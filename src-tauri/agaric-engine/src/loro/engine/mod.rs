@@ -1,20 +1,13 @@
-//! `LoroEngine` — production-side port of the Phase-0 spike's CRDT
-//! engine (originally `crates/loro-spike/src/lib.rs`; the spike crate
-//! was archived in Phase-2 day-8 — see git tag `pend-09/spike-archive`).
+//! `LoroEngine`: the wrapper around a `loro::LoroDoc` that the
+//! materializer applies ops to.
 //!
-//! ## What this is
-//!
-//! The minimum viable wrapper around a `loro::LoroDoc` that supports
-//! the six block-tree operations proven during the spike:
+//! ## Op surface
 //!
 //! - `apply_create_block`
 //! - `apply_edit_content`
 //! - `apply_set_property`
 //! - `apply_delete_block` (soft-delete via `deleted_at`)
 //! - `apply_move_block` (reparent + position update)
-//!
-//! Extended op coverage:
-//!
 //! - `apply_add_tag` / `apply_remove_tag`
 //! - `apply_add_page_alias` / `apply_remove_page_alias`
 //! - `apply_add_attachment` / `apply_delete_attachment` /
@@ -36,30 +29,14 @@
 //! Sync surface: `export_snapshot` / `import` for round-tripping Loro
 //! docs over the wire and for test fixtures.
 //!
-//! ## Differences from the spike crate
+//! ## Conventions
 //!
-//! 1. **Error type.**  The spike uses `anyhow::Result` because it's
-//!    throwaway code.  Production maps every fallible call into
-//!    [`agaric_core::error::AppError`].  Validation-style failures (block
-//!    not found, range out of bounds, container-shape mismatch) use
-//!    [`AppError::Validation`].  This matches the convention in
-//!    `merge/`, where input rejection paths are `Validation`.
-//!
-//! 2. **No `apply_*_no_commit` variants.**  Phase-0 day-6 measured
-//!    commit cadence and concluded per-op commits are the right
-//!    default (see SPIKE-REPORT.md §4.5).  The bulk-import opt-in
-//!    will land in a later phase if a specific path needs it.
-//!
-//! 3. **No `apply_edit_block` (whole-content replace).**  The spike
-//!    kept it as a convenience for porting `merge/tests.rs`; the
-//!    production materializer can compose `apply_edit_content` from
-//!    a known `(start, len, replacement)` tuple, so the helper is
-//!    not on the day-1 minimum surface.
-//!
-//! 4. **Spike's `TreeEngine` not ported.**  Day-5 head-to-head was
-//!    decisive — `LoroMap + scalar parent_id` wins on every
-//!    measurement (see SPIKE-REPORT.md §4.2).  Phase 1 builds against
-//!    one engine.
+//! - Every fallible call maps into [`agaric_core::error::AppError`];
+//!   input rejection (block not found, range out of bounds,
+//!   container-shape mismatch) is [`AppError::Validation`], as in `merge/`.
+//! - Each `apply_*` commits per op: there is no `_no_commit` batch variant.
+//! - There is no whole-content `apply_edit_block`: callers compose
+//!   `apply_edit_content` from a `(start, len, replacement)` tuple.
 
 use std::collections::HashMap;
 
@@ -72,7 +49,7 @@ use agaric_core::error::AppError;
 use agaric_store::op::{PropertyList, PropertyListItem};
 
 /// Map an external `device_id` string (production uses a canonical
-/// UUID-v4 — see `src/device.rs:83-99`) into a `loro::PeerID` (`u64`).
+/// UUID-v4) into a `loro::PeerID` (`u64`).
 ///
 /// # Stability contract — DO NOT CHANGE WITHOUT A COORDINATED MIGRATION
 ///
@@ -87,15 +64,13 @@ use agaric_store::op::{PropertyList, PropertyListItem};
 /// To preserve that contract:
 /// - `xxh3_64` is the chosen algorithm.  It is deterministic (seed
 ///   defaults to 0), versioned, and follows the official xxHash
-///   specification — independent of any future Rust toolchain bump.
-///   The previous spike implementation used `std::hash::DefaultHasher`
-///   (SipHash-1-3); the stdlib reserves the right to change that
-///   algorithm across versions, which this swap eliminates.
+///   specification — independent of any future Rust toolchain bump,
+///   unlike `std::hash::DefaultHasher`, whose algorithm the stdlib may
+///   change across versions.
 /// - The `peer_id_from_device_id_is_stable_against_known_values`
-///   regression test below pins the bytes-in / u64-out mapping for a
-///   fixed input.  Any change that breaks that test is a wire-format
-///   change and requires the team's review (and, post-Phase-2, a real
-///   data-migration plan).
+///   test below pins the bytes-in / u64-out mapping for a fixed input.
+///   Any change that breaks that test is a wire-format change and needs
+///   a data-migration plan.
 ///
 /// # Collision math
 ///
@@ -109,13 +84,13 @@ pub fn peer_id_from_device_id(device_id: &str) -> PeerID {
     xxhash_rust::xxh3::xxh3_64(device_id.as_bytes())
 }
 
-/// Map `(device_id, peer_id_epoch)` into a `loro::PeerID` (#792).
+/// Map `(device_id, peer_id_epoch)` into a `loro::PeerID`.
 ///
 /// ## Why an epoch exists
 ///
-/// The snapshot RESET (#607; deleted in #4699 — a vault that went through
-/// one keeps its bumped epoch) wiped `loro_doc_state` and reloaded the
-/// per-space engines EMPTY. A
+/// A snapshot RESET wiped `loro_doc_state` and reloaded the per-space
+/// engines EMPTY. The RESET is gone from the app, but a vault that went
+/// through one keeps its bumped epoch. A
 /// fresh doc restarts Loro op counters at 0 — if it kept the same
 /// deterministic `PeerID`, every post-reset op would mint `(peer,
 /// counter)` ids that *collide* with this device's pre-reset ops still
@@ -163,29 +138,29 @@ pub fn peer_id_for_epoch(device_id: &str, epoch: u64) -> PeerID {
     xxhash_rust::xxh3::xxh3_64(&buf)
 }
 
-/// **Legacy** top-level LoroMap key holding the per-block sub-maps from
-/// The pre--Phase-3 flat-map engine model (`loro_doc.getMap("blocks")`
+/// **Legacy** top-level LoroMap key holding the per-block sub-maps of
+/// the v1 flat-map engine model (`loro_doc.getMap("blocks")`
 /// -> `LoroMap<block_id, BlockData>`, where `BlockData` carried the
 /// `parent_id`/`position` scalars directly).
 ///
 /// Retained **only** as the v1-detection sentinel for
-/// [`LoroEngine::reject_legacy_v1_snapshot`] (#332): a v2 doc never carries a
+/// [`LoroEngine::reject_legacy_v1_snapshot`]: a v2 doc never carries a
 /// non-empty `blocks` map, so a non-empty one means a stray v1 snapshot, which
 /// is now rejected loudly rather than migrated. No read/write path touches this
 /// root — the block hierarchy is the tree at [`BLOCKS_TREE_ROOT`].
 const LEGACY_BLOCKS_ROOT: &str = "blocks";
 
-/// Top-level [`LoroTree`] key holding the block hierarchy (Phase 3).
+/// Top-level [`LoroTree`] key holding the block hierarchy.
 ///
 /// Each block is a tree node (`TreeID`); the node's **meta map**
 /// (`tree.get_meta(node)`) carries the scalar fields ([`FIELD_BLOCK_ID`],
 /// [`FIELD_BLOCK_TYPE`], [`FIELD_CONTENT`] as a `LoroText`, [`FIELD_POSITION`],
 /// [`FIELD_DELETED_AT`]). Parent = the tree parent (convergent, cycle-safe
-/// move-CRDT); sibling order is the tree's native **fractional index** (#400) —
+/// move-CRDT); sibling order is the tree's native **fractional index** —
 /// the SQL `position` column is a *derived* dense 1-based rank reprojected from
 /// [`Self::children_ordered_block_ids`], not an independent sort key. The `i64`
-/// [`FIELD_POSITION`] meta is now written only on the legacy op-replay path (to
-/// reproduce the pre-#400 `ORDER BY position ASC, id ASC` while converting an
+/// [`FIELD_POSITION`] meta is written only on the legacy op-replay path (to
+/// reproduce the position-scheme `ORDER BY position ASC, id ASC` while converting an
 /// old op to a fractional slot) and as the migration's read-once input; it is
 /// not the live sibling-order source. Soft-delete sets/clears
 /// [`FIELD_DELETED_AT`] (the node survives in the tree for restore + the SQL
@@ -199,65 +174,63 @@ const BLOCK_PROPERTIES_ROOT: &str = "block_properties";
 
 /// Top-level LoroMap key holding per-block tag associations.
 ///
-/// ## Current shape (#622 fix / #709 Phase 1): name-keyed LoroMap
+/// ## Current shape: name-keyed LoroMap
 ///
 /// Each value is a `LoroMap` keyed by the tag's **normalized name**
 /// ([`agaric_core::tag_norm::normalize_tag_name`] over the tag block's
 /// `content` at apply time), whose entry value is the `tag_id` ULID
-/// string (what SQL `block_tags.tag_id` needs until the #709 Phase-2
-/// re-key). When the tag block is not present in this doc (cross-space
+/// string (what SQL `block_tags.tag_id` needs). When the tag block is
+/// not present in this doc (cross-space
 /// tag, purged tag block, out-of-order replay) or its normalized name
 /// is empty, the key degrades to the raw `tag_id` — keys can't collide
 /// across the two namespaces because normalized names carry no ASCII
 /// uppercase while ULIDs minted by `agaric_core::ulid` are uppercase
 /// Crockford base32 (worst case on a freak collision: two same-key
-/// tags coalesce, which is the #709 end-state semantics anyway).
+/// tags coalesce, which is what name-keyed identity means anyway).
 ///
-/// **Why a map** (#622): the previous `LoroList<String>` shape deduped
-/// with a local check-then-push, which is NOT convergent — two peers
-/// concurrently adding the same tag each pass the local check and the
-/// list CRDT keeps both inserts after merge; `apply_remove_tag` then
-/// deleted only the first occurrence, and the surviving element
-/// resurrected the tag in SQL via
+/// **Why a map**: a `LoroList<String>` deduped with a local
+/// check-then-push is NOT convergent — two peers concurrently adding the
+/// same tag each pass the local check and the list CRDT keeps both
+/// inserts after merge, so removing one occurrence leaves the other to
+/// resurrect the tag in SQL via
 /// `reproject_block_tags_from_engine`. A map keyed by tag identity
 /// makes duplicates unrepresentable: concurrent same-key inserts
 /// resolve to ONE entry by Loro's per-key LWW (lamport, then peer-id
 /// tiebreak — `MapValue::cmp` in loro-internal 1.12
 /// `delta/map_delta.rs`, applied in `state/map_state.rs`), and keying
 /// by *name* additionally converges concurrent adds of two same-named
-/// tag blocks by construction (#709). Map state iterates in BTreeMap
+/// tag blocks by construction. Map state iterates in BTreeMap
 /// key order, so `read_tags` is deterministic.
 ///
 /// ## Legacy shape: LoroList (read + remove only)
 ///
-/// Docs persisted before the fix hold a `LoroList<String>` of tag_ids
-/// in the slot, possibly already containing duplicate elements. The
-/// list is kept in place (no structural migration — overwriting the
-/// slot with a map container is itself a lossy concurrent operation;
-/// the wholesale re-key happens in #709 Phase 2) with fixed in-place
-/// semantics: `read_tags` dedupes, `apply_remove_tag` deletes ALL
-/// occurrences, and `apply_add_tag` keeps the legacy check-then-push
-/// (a concurrent duplicate is still representable there but is now
-/// harmless — reads flatten it and removal sweeps it).
+/// Older docs hold a `LoroList<String>` of tag_ids in the slot,
+/// possibly already containing duplicate elements. The list is kept in
+/// place (no structural migration — overwriting the slot with a map
+/// container is itself a lossy concurrent operation) with in-place
+/// semantics that tolerate duplicates: `read_tags` dedupes,
+/// `apply_remove_tag` deletes ALL occurrences, and `apply_add_tag` keeps
+/// the check-then-push (a concurrent duplicate is still representable
+/// there but harmless — reads flatten it and removal sweeps it).
 ///
-/// Concurrent-container-creation caveat (pre-existing, both shapes):
+/// Concurrent-container-creation caveat (both shapes):
 /// two peers concurrently creating the per-block container at this
 /// root race on the slot via per-key LWW (`LoroMap::insert_container`
 /// pitfall note in loro 1.12) — the losing container's entries are
-/// orphaned. Unchanged by #622; same exposure as `block_properties`.
+/// orphaned; same exposure as `block_properties`.
 const BLOCK_TAGS_ROOT: &str = "block_tags";
 
-/// Top-level LoroMap key holding each page's aliases (#5387): per page a
+/// Top-level LoroMap key holding each page's aliases: per page a
 /// mergeable `LoroMap` keyed by [`page_alias_key`], valued by the alias as
 /// written. See [`aliases`](self::aliases).
 const PAGE_ALIASES_ROOT: &str = "page_aliases";
 
-/// Top-level LoroMap key holding the space's property definitions (#5841):
+/// Top-level LoroMap key holding the space's property definitions:
 /// per declared key one plain map value `{value_type, options}`. See
 /// [`property_defs`](self::property_defs).
 const PROPERTY_DEFINITIONS_ROOT: &str = "property_definitions";
 
-/// Top-level LoroMap key holding attachment metadata (#5608): per block a
+/// Top-level LoroMap key holding attachment metadata: per block a
 /// mergeable `LoroMap` keyed by attachment id, whose entries are mergeable
 /// field maps. See [`attachments`](self::attachments).
 const BLOCK_ATTACHMENTS_ROOT: &str = "block_attachments";
@@ -267,7 +240,7 @@ const BLOCK_ATTACHMENTS_ROOT: &str = "block_attachments";
 const FIELD_BLOCK_ID: &str = "block_id";
 const FIELD_BLOCK_TYPE: &str = "block_type";
 const FIELD_CONTENT: &str = "content";
-/// Legacy sibling-order sort key (#400). Retired as the *ordering source* in
+/// Legacy sibling-order sort key. Retired as the *ordering source* in
 /// favour of Loro's native fractional index, but still written by the legacy
 /// position-based apply path so historical op-log replay can convert a sparse
 /// `position` into a sibling slot. New-scheme blocks carry no `position` meta;
@@ -279,45 +252,41 @@ const FIELD_DELETED_AT: &str = "deleted_at";
 /// Top-level LoroMap root holding engine-wide scalar metadata (not per-block).
 const ENGINE_META_ROOT: &str = "engine_meta";
 /// Key under [`ENGINE_META_ROOT`] recording the sibling-order scheme version a
-/// doc was last written/migrated to. Absent (== 0) ⇒ a pre-#400 snapshot whose
+/// doc was last written/migrated to. Absent (== 0) ⇒ a position-scheme snapshot whose
 /// sibling order lives only in the `position` meta and must be migrated to the
 /// fractional index on import. `1` ⇒ fractional-index order is authoritative.
 const FIELD_SIBLING_ORDER_V: &str = "sibling_order_v";
-/// Current sibling-order scheme version (#400). Bump only with a new migration.
+/// Current sibling-order scheme version. Bump only with a new migration.
 const SIBLING_ORDER_VERSION: i64 = 1;
 
 /// Engine on-disk format version. `1` = the legacy flat-map block model
-/// (no longer supported); `2` = the [`LoroTree`] block hierarchy (
-/// Phase 3); `3` = adds the `page_aliases` root (#5387); `4` = adds the
-/// `block_attachments` root (#5608); `5` = the doc is unchanged, but its sync
-/// bytes travel raw after a header frame instead of inside the JSON (#5761);
-/// `6` = adds the per-space `property_definitions` root (#5841); `7` = a
-/// property slot may hold a list value and a definition may be `multiple`
-/// (#6741); `8` = a property definition may be `datetime` (#6758); `9` = a
+/// (unsupported); `2` = the [`LoroTree`] block hierarchy;
+/// `3` = adds the `page_aliases` root; `4` = adds the
+/// `block_attachments` root; `5` = the doc is unchanged, but its sync
+/// bytes travel raw after a header frame instead of inside the JSON;
+/// `6` = adds the per-space `property_definitions` root; `7` = a
+/// property slot may hold a list value and a definition may be `multiple`;
+/// `8` = a property definition may be `datetime`; `9` = a
 /// property definition may carry a `description`.
 /// Each bump makes the sync handshake turn away a peer that would carry state
-/// it cannot project, or bytes it cannot read. The v1→v2
-/// forward-migration was retired in #332 once every persisted snapshot had
-/// been re-saved as v2; [`LoroEngine::import`] now
+/// it cannot project, or bytes it cannot read. [`LoroEngine::import`]
 /// rejects a stray v1 snapshot loudly via
-/// `LoroEngine::reject_legacy_v1_snapshot` instead of migrating it. A future
-/// Protocol-version handshake may gate raw-byte merges across
-/// formats; the maintainer does not sync today.
+/// `LoroEngine::reject_legacy_v1_snapshot` instead of migrating it.
 ///
-/// #1584: this version is now *stamped* into `ENGINE_META_ROOT` under
+/// This version is *stamped* into `ENGINE_META_ROOT` under
 /// `FIELD_FORMAT_VERSION` on export and *checked* on import, so a
 /// well-formed-but-newer-than-supported Loro blob is rejected up front rather
 /// than trusted and left to fail downstream on the projection path. See
 /// `LoroEngine::stamp_format_version` / `LoroEngine::reject_unknown_format_version`.
 ///
-/// A bump ships with a migration in the same commit: a build that predates
-/// #6525 skips a snapshot it cannot read and its next save overwrites it, so the
-/// migration makes such a build refuse the vault at the migration check instead
-/// of opening it.
+/// A bump ships with a migration in the same commit: an older build skips a
+/// snapshot it cannot read and its next save overwrites it, so the migration
+/// makes such a build refuse the vault at the migration check instead of
+/// opening it.
 pub const ENGINE_FORMAT_VERSION: u32 = 9;
 /// Key under [`ENGINE_META_ROOT`] recording the engine format version a doc was
-/// written under (#1584). Stored as a Loro `I64`. Absent ⇒ a pre-#1584 export
-/// (legacy-unstamped); such docs are *accepted* — see
+/// written under. Stored as a Loro `I64`. Absent ⇒ an unstamped export;
+/// such docs are *accepted* — see
 /// [`LoroEngine::reject_unknown_format_version`] for the backward-compat reasoning.
 const FIELD_FORMAT_VERSION: &str = "format_version";
 
@@ -332,8 +301,8 @@ pub struct BlockSnapshot {
     pub block_type: String,
     pub content: String,
     pub parent_id: Option<String>,
-    /// Dense 1-based rank among the parent's children in fractional-index order
-    /// (#400), projected into the SQL `position` column — not the legacy
+    /// Dense 1-based rank among the parent's children in fractional-index order,
+    /// projected into the SQL `position` column — not the legacy
     /// `FIELD_POSITION` meta value.
     pub position: i64,
 }
@@ -347,7 +316,7 @@ pub struct BlockSnapshot {
 /// Open kept reversible and migration-free). `Null` is an
 /// explicit clear, distinct from a key being absent. `List` is one plain
 /// `LoroValue::List` in the slot, never a container, so two devices that write
-/// one list concurrently keep the later write whole (#6741).
+/// one list concurrently keep the later write whole.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PropertyValue {
     Str(String),
@@ -363,9 +332,8 @@ impl From<&agaric_store::op::SetPropertyPayload> for PropertyValue {
     ///
     /// Single source of truth for the payload→engine value mapping shared by
     /// `merge::engine_apply` and the materializer `apply_set_property_via_loro`
-    /// handler — previously copy-pasted byte-for-byte in both, flagged "MUST
-    /// mirror" (#2043). Callers that need to observe a multi-value-field op
-    /// (e.g. `engine_apply`'s #2026 divergence warn) inspect the payload
+    /// handler. Callers that need to observe a multi-value-field op
+    /// (e.g. `engine_apply`'s divergence warn) inspect the payload
     /// themselves; this mapping just applies the precedence coercion.
     fn from(p: &agaric_store::op::SetPropertyPayload) -> Self {
         Self::from(&p.value())
@@ -481,7 +449,7 @@ impl PropertyValue {
         }
     }
 
-    /// `self` as a list's item (#6741): a string or a number, and `None` for
+    /// `self` as a list's item: a string or a number, and `None` for
     /// any other value.
     pub fn into_list_item(self) -> Option<PropertyListItem> {
         match self {
@@ -505,19 +473,18 @@ impl PropertyValue {
 }
 
 /// Production-side wrapper around a `LoroDoc`.  Owns one document per
-/// space (per SPIKE-REPORT.md §4.1 — per-space-doc design).
+/// space.
 ///
-/// ## Block hierarchy: [`LoroTree`] (Phase 3)
+/// ## Block hierarchy: [`LoroTree`]
 ///
 /// Blocks are a [`LoroTree`] at `BLOCKS_TREE_ROOT`. `create`/`move`/
 /// `delete`/`purge` map to tree ops; the parent is the tree structure, so
 /// the engine gets Loro's **move-CRDT convergence and deterministic cycle
 /// rejection** ([`loro::TreeID`] moves that would form a cycle fail with
 /// `CyclicMoveError` locally and are resolved deterministically on merge)
-/// for free, replacing the old per-key-LWW `parent_id` scalar and the
-/// hand-rolled cycle/position edge-case handling.
+/// for free, with no hand-rolled cycle/position edge-case handling.
 ///
-/// **Sibling order is the tree's native fractional index** (#400). The SQL
+/// **Sibling order is the tree's native fractional index**. The SQL
 /// `position` column is a *derived* dense 1-based rank, reprojected from
 /// [`Self::children_ordered_block_ids`] in the transaction of every create/move, so
 /// `ORDER BY position, id` pagination and the frontend stay on integer
@@ -525,12 +492,9 @@ impl PropertyValue {
 /// fractional indices tie-break by `idlp`; see `Self::FRACTIONAL_INDEX_JITTER`).
 /// Ops carry a 0-based sibling **slot** (`index`/`new_index`); Loro derives the
 /// convergent fractional key at apply time. The legacy `i64` `FIELD_POSITION`
-/// meta survives only as the replay-conversion input for pre-#400 ops and the
-/// one-time import migration (`Self::migrate_legacy_sibling_order_if_needed`);
-/// the old `midpointPosition`/`computePosition` frontend arithmetic is gone.
-/// Phase-3's original deferral of fractional reorder (§3a "open risk #1") is
-/// resolved here. Cross-peer reorder convergence under future sync is the one
-/// Remaining open question.
+/// meta survives only as the replay-conversion input for position-scheme ops
+/// and the one-time import migration
+/// (`Self::migrate_legacy_sibling_order_if_needed`).
 ///
 /// ## `block_id ↔ TreeID` indirection
 ///
@@ -580,7 +544,7 @@ impl LoroEngine {
         Self::with_peer_id_epoch(device_id, 0)
     }
 
-    /// [`Self::with_peer_id`] with an explicit peer-id epoch (#792).
+    /// [`Self::with_peer_id`] with an explicit peer-id epoch.
     ///
     /// `epoch == 0` is byte-for-byte the legacy [`Self::with_peer_id`]
     /// mapping; `epoch > 0` derives a fresh `PeerID` via
@@ -610,14 +574,14 @@ impl LoroEngine {
     /// Jitter for Loro's fractional-index generator. `0` = deterministic,
     /// smallest encoding (Loro's default). Concurrent inserts at the *same*
     /// slot still converge — equal indices break the tie by `idlp` (peer +
-    /// Lamport), which is deterministic across peers (see the #400 spike
+    /// Lamport), which is deterministic across peers (see
     /// `concurrent_reorder_converges`). Jitter `>0` only trades doc size to
     /// avoid that tie; we don't need it for convergence. DO NOT change without
     /// re-validating convergence + snapshot size.
     const FRACTIONAL_INDEX_JITTER: u8 = 0;
 
     /// Enable Loro's native movable-tree fractional index as the sibling-order
-    /// source (#400). Idempotent; safe to call on every engine construction.
+    /// source. Idempotent; safe to call on every engine construction.
     /// On a *legacy* doc the migration ([`Self::migrate_legacy_sibling_order`])
     /// runs at [`Self::import`] time, since enabling alone orders pre-existing
     /// nodes by creation (idlp), not by the legacy `position` meta.
@@ -635,30 +599,30 @@ impl LoroEngine {
 }
 
 // -----------------------------------------------------------------
-// Cohesive `impl LoroEngine` submodules (#1262). Rust allows the
+// Cohesive `impl LoroEngine` submodules. Rust allows the
 // inherent impl to be split across files in one module; each submodule
 // below holds one responsibility cluster and shares this module's
 // private struct fields, consts, and free helpers via `use super::*`.
 // -----------------------------------------------------------------
 
 /// Tree slot/position mechanics, the `block_id -> TreeID` index, and the
-/// Pending-parent reconciler (Phase 3).
+/// pending-parent reconciler.
 mod tree;
 
-/// One-time legacy (pre-#400) sibling-order migration cluster.
+/// One-time migration of a position-scheme doc to fractional sibling order.
 mod migration;
 
 /// Op-application handlers (`apply_*` + their shared create/move impls).
 mod apply;
 
-/// Page aliases (#5387): apply, read, and the key an alias is filed under.
+/// Page aliases: apply, read, and the key an alias is filed under.
 mod aliases;
 pub use aliases::page_alias_key;
 
-/// Property definitions (#5841): apply and read.
+/// Property definitions: apply and read.
 mod property_defs;
 
-/// Attachment metadata (#5608): apply and read.
+/// Attachment metadata: apply and read.
 mod attachments;
 pub use attachments::{AttachmentFields, EngineAttachment};
 
@@ -666,29 +630,29 @@ pub use attachments::{AttachmentFields, EngineAttachment};
 /// `count_alive_blocks`).
 mod reads;
 
-/// What a remote purge must not take (#6561).
+/// What a remote purge must not take.
 mod keep;
 pub use keep::KeptLocalText;
 
-/// Snapshot import/export I/O and the legacy-v1 rejection (#332).
+/// Snapshot import/export I/O and the legacy-v1 rejection.
 mod snapshot;
-/// #2036: how the caller should refresh the inherited-tag cache after an import.
+/// How the caller should refresh the inherited-tag cache after an import.
 /// `pub` (not `pub(crate)`) so the app-crate sync/materializer callers reach it
-/// as `crate::loro::engine::TagScope` across the crate boundary (#2621, E1).
+/// as `crate::loro::engine::TagScope` across the crate boundary.
 pub use snapshot::{ImportDelta, ImportPayload, SavedRowsImport, TagScope, is_used_op_id};
 
-/// Sync-update generation + inbound-blob inspection (#792 / #1054).
+/// Sync-update generation + inbound-blob inspection.
 mod sync;
-/// #3164: batched boot-replay blob gate verdict — `pub` for the same
+/// Batched boot-replay blob gate verdict — `pub` for the same
 /// cross-crate reason as `TagScope` (the sync crate drives the batch).
 pub use sync::{InboundBlobScreen, ReplayBlobGate};
 #[cfg(any(test, feature = "test-util"))]
 pub use tree::sibling_read_spy;
 
-/// #2604 — rollback-safe engine-apply staging primitives (`fork_staging`).
+/// Rollback-safe engine-apply staging primitives (`fork_staging`).
 mod staging;
 
-/// Process-global observability for cycle-rejected reparents (#1541).
+/// Process-global observability for cycle-rejected reparents.
 pub mod cycle_rejected_metrics;
 
 impl Default for LoroEngine {
@@ -818,16 +782,15 @@ fn read_i64(map: &LoroMap, key: &str) -> Result<i64, AppError> {
 }
 
 // ---------------------------------------------------------------------------
-// Tag-container helpers (Phase-2 day-8.5; reshaped for #622).  Centralised so
+// Tag-container helpers.  Centralised so
 // `apply_add_tag` / `apply_remove_tag` / `read_tags` share one source of truth
 // for the per-block container shape sniffing and the LoroList<String> ->
 // String mapping on the legacy path.
 // ---------------------------------------------------------------------------
 
 /// The two shapes a per-block [`BLOCK_TAGS_ROOT`] slot can hold (see
-/// the constant's docstring): the current name-keyed `LoroMap` (#622 /
-/// #709 Phase 1) or a legacy pre-#622 `LoroList` kept in place until
-/// the Phase-2 wholesale re-key.
+/// the constant's docstring): the current name-keyed `LoroMap` or a
+/// legacy `LoroList` kept in place.
 enum TagsSlot {
     Map(LoroMap),
     List(LoroList),
@@ -989,7 +952,7 @@ mod tests {
         );
     }
 
-    // #1542: `from_loro` casts `LoroValue::I64` to `Num(f64)`, which is exact
+    // `from_loro` casts `LoroValue::I64` to `Num(f64)`, which is exact
     // only inside the f64-safe integer range `[-(2^53), 2^53]`. The conversion
     // is kept (a lossless `Int` variant is future work), but magnitudes beyond
     // that range must emit a loud `warn!` so the precision loss is observable
@@ -1075,7 +1038,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // #792 — peer-id epoch: a snapshot RESET retires the deterministic
+    // Peer-id epoch: a snapshot RESET retires the deterministic
     // peer id instead of forking the (peer, counter) space.
     // -----------------------------------------------------------------
 
@@ -1131,12 +1094,12 @@ mod tests {
         );
     }
 
-    /// #792 reproduction — the OUTBOUND direction of the fork. A pre-#792
-    /// RESET reloaded the engine empty under the SAME deterministic peer id,
+    /// The OUTBOUND direction of the RESET fork. A RESET without an epoch
+    /// bump reloads the engine empty under the SAME deterministic peer id,
     /// so its first ops reuse `(peer, counter)` ids the peer already holds
     /// with other content. Loro refuses such a snapshot whole (`UsedOpID`),
     /// so nothing of the post-reset doc reaches the peer. The companion test
-    /// below proves the epoch bump fixes it.
+    /// below shows the epoch bump prevents it.
     #[test]
     fn reset_reusing_same_peer_id_cannot_deliver_post_reset_ops_to_peer_792() {
         use super::LoroEngine;
@@ -1153,7 +1116,7 @@ mod tests {
         b.import(&a.export_snapshot().expect("snap"))
             .expect("seed B");
 
-        // A goes through a pre-#792 snapshot RESET: engines reload
+        // A goes through a snapshot RESET without an epoch bump: engines reload
         // EMPTY under the SAME deterministic peer id (epoch 0) and op
         // counters restart at 0 — forking the (peer, counter) space.
         let mut a_reset = LoroEngine::with_peer_id("DEV-A").expect("A reset");
@@ -1180,7 +1143,7 @@ mod tests {
         );
     }
 
-    /// #7065 — the sync-pull import tells that refusal apart from an import
+    /// The sync-pull import tells that refusal apart from an import
     /// that fails for another reason, so a catch-up can report the fork.
     #[test]
     fn a_sync_pull_import_refused_for_reused_op_ids_is_told_apart_7065() {
@@ -1211,7 +1174,7 @@ mod tests {
         );
     }
 
-    /// #792 fix — the same RESET scenario with the bumped peer-id
+    /// The same RESET scenario with the bumped peer-id
     /// epoch: the post-reset engine mints ops under a FRESH PeerID, so
     /// the peer imports them instead of silently dropping them.
     #[test]
@@ -1250,7 +1213,7 @@ mod tests {
         assert_eq!(snap.content, "after reset");
     }
 
-    /// #792 guard — a blob carrying our own peer id at counters beyond
+    /// own-peer guard — a blob carrying our own peer id at counters beyond
     /// what we hold, while we already minted ops under that id, is the
     /// fork signature (a pre-epoch RESET reused the peer id). Importing
     /// it would corrupt loro-internal's causal state (the inbound
@@ -1286,7 +1249,7 @@ mod tests {
         );
     }
 
-    /// #792 guard control — the CLEAN post-reset resync (no local ops
+    /// own-peer guard control — the CLEAN post-reset resync (no local ops
     /// minted before the first inbound import) must pass the guard and
     /// import cleanly, with counters continuing from the imported vv.
     /// This is the issue's "control" probe and the path the snapshot
@@ -1324,7 +1287,7 @@ mod tests {
         );
     }
 
-    /// #792 guard control — ordinary traffic never trips the guard:
+    /// own-peer guard control — ordinary traffic never trips the guard:
     /// (a) a peer's update carrying only the PEER's ops, and (b) an
     /// idempotent echo of our own full history (blob end_vv == local).
     #[test]
@@ -1356,7 +1319,7 @@ mod tests {
         );
     }
 
-    /// #792 guard robustness — sync input is untrusted bytes. The guard
+    /// own-peer guard robustness — sync input is untrusted bytes. The guard
     /// runs BEFORE the real import, so a malformed / truncated / hostile
     /// blob must degrade to `None` (warn + let the import surface the
     /// real error), never panic. Exercised against a doc that HAS local
@@ -1392,10 +1355,10 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // #1054 — `unreachable_update_in_blob` reachability guard.
+    // `unreachable_update_in_blob` reachability guard.
     // -----------------------------------------------------------------
 
-    /// #1054 — an Update-shaped blob whose `partial_start_vv` (causal base)
+    /// An Update-shaped blob whose `partial_start_vv` (causal base)
     /// is unreachable from this doc's `oplog_vv()` must be flagged BEFORE
     /// import (it would otherwise surface as an opaque Loro decode error).
     #[test]
@@ -1425,7 +1388,7 @@ mod tests {
         );
     }
 
-    /// #1054 — an Update whose base IS reachable must NOT be flagged
+    /// An Update whose base IS reachable must NOT be flagged
     /// (the guard must not block a legitimately-applicable update), and a
     /// snapshot blob is self-contained → never flagged, even on a fresh
     /// doc.
@@ -1461,7 +1424,7 @@ mod tests {
         );
     }
 
-    /// ADVERSARIAL (#3164 review) — the load-bearing claim of the whole change
+    /// ADVERSARIAL — the load-bearing claim of the whole change
     /// is that `import_batch` yields ONE diff covering the WHOLE batch, so the
     /// returned `ImportDelta.changed` is the UNION of every blob's effect.
     ///
@@ -1533,20 +1496,16 @@ mod tests {
         }
     }
 
-    /// #3188 — a batch whose blobs arrive OUT of causal order must be gated
+    /// A batch whose blobs arrive OUT of causal order must be gated
     /// STRICTLY MORE PERMISSIVELY than the per-row loop, in the one direction
     /// that is safe.
     ///
-    /// History: #3164 originally pinned this case as an *equivalence* — the
-    /// cumulative-base walk was a single forward pass in slot order, so a blob
-    /// whose dependency appeared LATER in the batch was reported unreachable,
-    /// which is what the per-row loop said too (it had not imported the later
-    /// blob when it reached this one). #3188 replaced the single pass with a
-    /// fixpoint, so the batch gate now **deliberately diverges** here: it
-    /// accepts the middle slot the per-row loop dropped.
+    /// The per-row loop reports a blob whose dependency appears LATER in the
+    /// batch unreachable (it has not imported the later blob when it reaches
+    /// this one). The batch gate is a fixpoint, so it **deliberately diverges**
+    /// here: it accepts the middle slot the per-row loop drops.
     ///
-    /// Why the divergence is the safe direction, and why this test was rewritten
-    /// rather than deleted:
+    /// Why the divergence is the safe direction:
     ///
     /// * The per-row verdict was never *correct*, only *conservative*.
     ///   `import_batch` hands loro all three blobs at once; loro buffers the
@@ -1558,11 +1517,11 @@ mod tests {
     ///   every later pass only ever adds. It still cannot accept a blob whose
     ///   deps the batch never supplies (pinned by
     ///   `gate_replay_blobs_rejects_genuinely_unreachable_update_3164`).
-    /// * Accepting more is the #535-safe direction: a dropped slot is a slot
+    /// * Accepting more is the data-loss-safe direction: a dropped slot is a slot
     ///   deleted without its blocks ever being projected.
     ///
     /// ADVERSARIAL NOTE — that superset property is scoped to the *predicate*,
-    /// NOT to the per-row loop. #3189 gave the batch gate a `start_frontiers`
+    /// NOT to the per-row loop. The batch gate has a `start_frontiers`
     /// cross-peer check that the per-row guard
     /// (`unreachable_update_in_blob`) deliberately does not have, so the batch
     /// gate is strictly STRICTER on unmet cross-peer deps — see
@@ -1629,7 +1588,7 @@ mod tests {
         );
     }
 
-    /// #3164 — the batch gate must accept ONE peer's linear dep chain in full.
+    /// The batch gate must accept ONE peer's linear dep chain in full.
     ///
     /// This is the regression the batched boot replay exists to avoid: mapping
     /// `unreachable_update_in_blob` over a batch compares every blob against
@@ -1642,7 +1601,7 @@ mod tests {
         use super::{LoroEngine, ReplayBlobGate};
 
         // One producer, four sequential creates, each exported as the delta
-        // since the previous vv — exactly the #3165 inbox-leftover shape.
+        // since the previous vv — exactly the inbox-leftover shape.
         let mut a = LoroEngine::with_peer_id("DEV-A").expect("A");
         let mut since = a.version_vector();
         let mut blobs: Vec<Vec<u8>> = Vec::new();
@@ -1684,7 +1643,7 @@ mod tests {
     /// compare. Dropping the slot would discard content the real import might
     /// still apply, so the rule is to accept and let the import surface the
     /// error — with an EMPTY `end_vv`, so the caller is not asked to prove the
-    /// op-log reached a frontier the blob never declared (#3194).
+    /// op-log reached a frontier the blob never declared.
     ///
     /// `own_peer_fork_in_blob_tolerates_malformed_bytes_792` pins the same
     /// tolerance on the single-blob guard; nothing pinned it on the batch gate,
@@ -1718,7 +1677,7 @@ mod tests {
         );
     }
 
-    /// #3164 — the batch gate must still REJECT a blob whose base no blob in
+    /// The batch gate must still REJECT a blob whose base no blob in
     /// the batch supplies, and must not let an accepted blob's end frontier
     /// paper over a genuine gap.
     #[test]
@@ -1785,7 +1744,7 @@ mod tests {
         }
     }
 
-    /// #3188 — the minimal shape the fixpoint exists for: a two-blob batch in
+    /// The minimal shape the fixpoint exists for: a two-blob batch in
     /// REVERSE causal order. Blob B depends on blob A, and A sits AFTER B in
     /// the batch. A single forward pass rejects B (its dep has not been seen
     /// yet) and deletes its inbox slot; the fixpoint re-tests B once A has
@@ -1826,12 +1785,12 @@ mod tests {
         );
     }
 
-    /// ADVERSARIAL (#3188 review) — END-TO-END: the whole #3188 fix rests on
+    /// ADVERSARIAL — END-TO-END: the whole fixpoint rests on
     /// the claim that `import_batch` actually RESOLVES a blob whose dependency
     /// arrives later in the same batch, via loro's `pending_changes`. Every
-    /// other #3188 test stops at the gate's verdict, so the gate could happily
+    /// other fixpoint test stops at the gate's verdict, so the gate could happily
     /// admit blobs the import then leaves unprojected — slots deleted, blocks
-    /// missing, the exact #535 shape the gate exists to prevent. This drives
+    /// missing, the exact data-loss shape the gate exists to prevent. This drives
     /// the real batched import in out-of-causal-order and asserts the blocks
     /// land.
     ///
@@ -1852,7 +1811,7 @@ mod tests {
         use std::collections::BTreeSet;
 
         // One producer, a three-long linear dep chain, each blob the delta
-        // since the previous vv — the #3165 inbox-leftover shape.
+        // since the previous vv — the inbox-leftover shape.
         let mut a = LoroEngine::with_peer_id("DEV-A").expect("A");
         let mut since = a.version_vector();
         let mut blobs: Vec<Vec<u8>> = Vec::new();
@@ -1905,7 +1864,7 @@ mod tests {
         }
     }
 
-    /// ADVERSARIAL (#3189 review) — END-TO-END sibling of the test above for the
+    /// ADVERSARIAL — END-TO-END sibling of the test above for the
     /// CROSS-peer shape: `gate_replay_blobs_accepts_cross_peer_dep_supplied_by_batch_3189`
     /// only pins the verdict, so it would still pass if `import_batch` left B's
     /// change stranded in `pending_changes` while the caller deleted both slots.
@@ -1956,15 +1915,15 @@ mod tests {
         }
     }
 
-    /// #3189 — a blob whose CROSS-peer dependency the batch never supplies must
+    /// A blob whose CROSS-peer dependency the batch never supplies must
     /// be `Unreachable`, not silently accepted.
     ///
     /// `partial_start_vv` only records the blob's OWN-peer counter ranges, so a
     /// blob carrying just DEV-B's ops reports `{B: 0}` — trivially reachable —
     /// even though its changes depend on DEV-A ops the receiver has never seen.
-    /// Before #3189 that blob passed the gate, landed in loro's
-    /// `pending_changes`, never advanced the oplog, was never projected — and
-    /// had its inbox slot deleted anyway (a silent #535 gap). The gate now reads
+    /// Passed through, that blob would land in loro's `pending_changes`, never
+    /// advance the oplog, never be projected — and have its inbox slot deleted
+    /// anyway, a silent data loss. The gate reads
     /// `ImportBlobMetadata::start_frontiers` and flags it, which the caller
     /// routes into snapshot catch-up.
     #[test]
@@ -1988,7 +1947,7 @@ mod tests {
         let blob_b = b.export_update_since(&since_b).expect("delta b");
 
         let fresh = LoroEngine::with_peer_id("DEV-C").expect("fresh");
-        // Precondition — this is exactly the hole #3189 names: the own-peer-only
+        // Precondition — this is exactly the hole the cross-peer check closes: the own-peer-only
         // check (the live-gate-parity single-blob guard) waves this blob through.
         assert!(
             fresh.unreachable_update_in_blob(&blob_b).is_none(),
@@ -2012,11 +1971,11 @@ mod tests {
         }
     }
 
-    /// #3189 + #3188 — the SAME cross-peer dep, satisfied by another blob in the
-    /// batch, must be accepted. This is the half that keeps #3189 from becoming
+    /// The SAME cross-peer dep, satisfied by another blob in the
+    /// batch, must be accepted. This is the half that keeps the cross-peer check from becoming
     /// a data-dropping over-correction: the new `start_frontiers` check is
     /// evaluated against the cumulative base, so a dep supplied elsewhere in the
-    /// batch counts — in EITHER slot order, thanks to the #3188 fixpoint.
+    /// batch counts — in EITHER slot order, thanks to the fixpoint.
     #[test]
     fn gate_replay_blobs_accepts_cross_peer_dep_supplied_by_batch_3189() {
         use super::{LoroEngine, ReplayBlobGate};
@@ -2052,19 +2011,19 @@ mod tests {
         }
     }
 
-    /// ADVERSARIAL (#3189 review) — the snapshot carve-out MUST be evaluated
-    /// before the new `start_frontiers` check, and this pins the ordering.
+    /// ADVERSARIAL — the snapshot carve-out MUST be evaluated
+    /// before the `start_frontiers` check, and this pins the ordering.
     ///
     /// For an UPDATE blob, loro builds `start_frontiers` from the changes' deps
     /// that the blob does not itself carry (loro-internal's
     /// `decode_updates_blob_meta`) — genuine dependencies, which is what
-    /// #3189 checks. For a SNAPSHOT blob it means
+    /// the cross-peer check tests. For a SNAPSHOT blob it means
     /// something entirely different: loro sets it to the snapshot's
     /// `shallow_since_frontiers` (`decode_snapshot_blob_meta`), i.e. the point
     /// the history was TRUNCATED at — ops the receiver by definition does NOT
     /// hold. Reading that as a dependency would report every shallow snapshot
-    /// unreachable and drop its slot, turning #3189 into the data-loss bug it
-    /// was written to close. `replay_base_miss` therefore returns early on
+    /// unreachable and drop its slot, turning the check into the data loss it
+    /// exists to prevent. `replay_base_miss` therefore returns early on
     /// `is_snapshot()` before either half runs.
     ///
     /// (Only `Snapshot`, `ShallowSnapshot` and `Updates` can reach the gate at
@@ -2113,7 +2072,7 @@ mod tests {
         }
     }
 
-    /// #792 boundary on a doc that HOLDS own ops — the `local_counter > 0`
+    /// Own-peer guard boundary on a doc that HOLDS own ops — the `local_counter > 0`
     /// fork rule the batch gate decides in its first sweep. A blob carrying
     /// our peer exactly as far as we do is our own history echoed back and
     /// must be accepted; one op further is the fork. Both sides are pinned at
@@ -2198,7 +2157,7 @@ mod tests {
         }
     }
 
-    /// #3189 boundary at counter ZERO: a cross-peer dep on the very first op a
+    /// Cross-peer check boundary at counter ZERO: a cross-peer dep on the very first op a
     /// peer ever minted is `(peer, 0)`, and the base must hold that peer at
     /// `>= 1`. The negative-counter skip just above that check must not
     /// swallow it — `0` is the smallest id loro can encode, not a sentinel.
@@ -2269,7 +2228,7 @@ mod tests {
         );
     }
 
-    /// #3189 boundary ONE op short: the batch base holds the dep's peer, just
+    /// Cross-peer check boundary ONE op short: the batch base holds the dep's peer, just
     /// not far enough. `have == need - 1` must be refused and `have == need`
     /// accepted, so the comparison cannot drift by one in either direction.
     #[test]
@@ -2351,7 +2310,7 @@ mod tests {
         );
     }
 
-    /// #1054 robustness — like the #792 guard, malformed bytes must
+    /// Robustness — like the own-peer guard, malformed bytes must
     /// degrade to `None` (let the real import surface the error), never
     /// panic.
     #[test]
@@ -2374,22 +2333,22 @@ mod tests {
         );
     }
 
-    /// #3190 — the hole the batch gate had: on an EMPTY / freshly-reset doc the
-    /// per-blob #792 guard short-circuits (`local_counter == 0`) and
-    /// `gate_replay_blobs` never mutates the doc, so before this fix EVERY blob
-    /// in the batch was fork-accepted — including two slots carrying DIVERGENT
-    /// lineages of our own peer id, which loro then imports by skipping the
-    /// overlapping counters and applying the rest against the wrong causal
-    /// prefix (#792: silent op drop outbound, loro-internal panic inbound).
+    /// The hole the batch gate had: on an EMPTY / freshly-reset doc the
+    /// per-blob own-peer guard short-circuits (`local_counter == 0`) and
+    /// `gate_replay_blobs` never mutates the doc, so without a batch-level check
+    /// EVERY blob in the batch is fork-accepted — including two slots carrying
+    /// DIVERGENT lineages of our own peer id, which loro then imports by skipping
+    /// the overlapping counters and applying the rest against the wrong causal
+    /// prefix (silent op drop outbound, loro-internal panic inbound).
     ///
     /// The fixture is the real double-RESET shape: two engines built with the
     /// SAME `device_id` (so `with_peer_id` hands them the SAME deterministic
-    /// `PeerID` — that reuse IS #792) mint UNRELATED histories, and both land in
+    /// `PeerID` — that reuse IS the RESET fork) mint UNRELATED histories, and both land in
     /// one boot-replay batch aimed at a doc that has minted nothing.
     ///
-    /// Asserted in BOTH slot orders: the old per-row loop caught this in one
-    /// order only (it imported blob *i* first, raising the counter that gated
-    /// blob *i+1*), and order-freedom is the whole point of #3190.
+    /// Asserted in BOTH slot orders: the per-row loop catches this in one
+    /// order only (it imports blob *i* first, raising the counter that gates
+    /// blob *i+1*), and the batch gate must be order-free.
     #[test]
     fn gate_replay_blobs_catches_divergent_own_lineages_on_empty_doc_3190() {
         use super::{LoroDoc, LoroEngine, ReplayBlobGate};
@@ -2411,7 +2370,7 @@ mod tests {
         let blob2 = l2.export_snapshot().expect("lineage 2 export");
 
         // Preconditions: same peer id, genuinely overlapping own-peer ranges,
-        // and a receiver that has minted nothing (the #3190 short-circuit).
+        // and a receiver that has minted nothing (the empty-doc short-circuit).
         let fresh = LoroEngine::with_peer_id("DEV-OWN").expect("freshly reset");
         let own = fresh.doc.peer_id();
         assert_eq!(own, l1.doc.peer_id(), "precondition: peer id is reused");
@@ -2472,14 +2431,12 @@ mod tests {
         }
     }
 
-    /// #3190 regression guard, and the reason the fix is NOT "make the batch
-    /// gate match the per-row loop".
+    /// Why the batch gate must NOT simply match the per-row loop.
     ///
     /// A single lineage split across two slots — `own@0..k` then `own@k..m` — is
     /// a legitimate CONTINUATION. The per-row loop drops the second slot (it
     /// imports the first, then compares the second's `partial_end_vv[own]`
-    /// against the counter it just raised), which is the false positive #3190
-    /// explicitly forbids re-introducing. Disjoint counter ranges cannot
+    /// against the counter it just raised), a false positive. Disjoint counter ranges cannot
     /// disagree about any `(own, counter)` id, so the batch gate must accept
     /// both. The per-row verdict is computed here as a precondition so this can
     /// never go vacuous.
@@ -2501,7 +2458,7 @@ mod tests {
             .expect("own-1");
         let tail = own_history.export_update_since(&since1).expect("tail");
 
-        // Precondition: the per-row #792 guard DOES drop the tail once the head
+        // Precondition: the per-row own-peer guard DOES drop the tail once the head
         // has been imported — the lossy behaviour the batch gate must not copy.
         let mut per_row = LoroEngine::with_peer_id("DEV-OWN").expect("per-row");
         assert!(
@@ -2531,13 +2488,13 @@ mod tests {
         );
     }
 
-    /// #3190 order-freedom, the property the issue was filed about — pinned on
+    /// Order-freedom, pinned on
     /// the smallest batch that can actually break it: THREE own-peer blobs in a
     /// partial-overlap chain, `A=[0,a)`, `B=[s,b)`, `C=[a,c)` with `0 < s < a`.
     /// `B` straddles both `A` and `C`; `A` and `C` are adjacent, so they are a
     /// legitimate continuation of each other.
     ///
-    /// Two things make this the regression test rather than the two-blob case:
+    /// Two things make this the test rather than the two-blob case:
     ///
     /// * The overlap predicate being symmetric does NOT make a greedy sweep
     ///   order-free once three blobs are in play — whichever blob is compared
@@ -2632,7 +2589,7 @@ mod tests {
         }
     }
 
-    /// #3194 — the gate accepts a blob on the strength of its declared
+    /// The gate accepts a blob on the strength of its declared
     /// `partial_end_vv`, and the caller deletes that blob's durable inbox slot
     /// on the strength of the accept. Nothing in between checks that the import
     /// actually REACHED the declared frontier — and `LoroDoc::import*` returns
@@ -2640,7 +2597,7 @@ mod tests {
     /// in `pending_changes` (`ImportStatus { pending: Some(..) }`) and never
     /// enter the op-log, so they are never diffed, never projected — and the
     /// slot that was their
-    /// only durable copy would be deleted anyway. That is the #535 invariant
+    /// only durable copy would be deleted anyway. That is the never-drop-an-unprojected-slot invariant
     /// inverted.
     ///
     /// This pins the two facts the caller needs to refuse that delete:
@@ -2819,7 +2776,7 @@ mod op_coverage_tests {
         assert!(tags.is_empty());
     }
 
-    /// #6236 — each tagged block's edges, and none for a block whose tags
+    /// Each tagged block's edges, and none for a block whose tags
     /// were all removed.
     #[test]
     fn read_tag_edges_lists_each_tagged_blocks_edges_6236() {
@@ -2854,7 +2811,7 @@ mod op_coverage_tests {
         );
     }
 
-    /// #6236 — a tag map kept for a block the doc no longer holds gives no
+    /// A tag map kept for a block the doc no longer holds gives no
     /// edge. A tag added on one device while another moves the block to a new
     /// space leaves that map in the old doc, since the move's prune found none
     /// to delete; the doc that holds the block has its tags.
@@ -2894,7 +2851,7 @@ mod op_coverage_tests {
         );
     }
 
-    /// #6236 — a tag slot that does not read fails the read.
+    /// A tag slot that does not read fails the read.
     #[test]
     fn read_tag_edges_fails_on_a_slot_that_does_not_read_6236() {
         let engine = engine_with_block(BLOCK_A);
@@ -2996,9 +2953,8 @@ mod op_coverage_tests {
             None,
             "an alive block must read back deleted_at = None"
         );
-        // After delete, the real timestamp round-trips losslessly
-        // (Phase 2 — was a fixed marker before). #668: production
-        // writes epoch-ms decimal strings (`created_at.to_string()`), not
+        // After delete, the real timestamp round-trips losslessly.
+        // Production writes epoch-ms decimal strings (`created_at.to_string()`), not
         // RFC-3339 — the fixture must match that wire format.
         engine
             .apply_delete_block(BLOCK_A, "1779701400000")
@@ -3453,7 +3409,7 @@ mod sync_vv_tests {
     }
 }
 
-/// Phase 3 — LoroTree block hierarchy: tree-op behaviour, the
+/// LoroTree block hierarchy: tree-op behaviour, the
 /// flat-map → tree snapshot migration, and concurrent-move convergence.
 #[cfg(test)]
 mod tree_tests {
@@ -3574,12 +3530,12 @@ mod tree_tests {
         assert_eq!(e.list_children_walk("P").unwrap(), vec!["X".to_string()]);
     }
 
-    /// #1527: re-applying a `CreateBlock` for an already-existing node whose
+    /// Re-applying a `CreateBlock` for an already-existing node whose
     /// requested parent is *transiently absent* from the engine must NOT yank
     /// the node to root — it keeps its current parent (mirroring the move
-    /// path's pending-parent handling). Before the fix, `resolve_parent`
-    /// resolved the absent parent to root and `mov_to(node, Root, slot)`
-    /// detached the already-correctly-parented subtree.
+    /// path's pending-parent handling): resolving the absent parent to root
+    /// and calling `mov_to(node, Root, slot)` would detach the
+    /// already-correctly-parented subtree.
     #[test]
     fn reapply_create_with_absent_parent_keeps_current_parent() {
         let mut e = LoroEngine::new();
@@ -3613,7 +3569,7 @@ mod tree_tests {
         );
     }
 
-    /// #1527: a *normal* re-apply (parent present) is unaffected — the node is
+    /// A *normal* re-apply (parent present) is unaffected — the node is
     /// still re-placed under the requested, now-present parent.
     #[test]
     fn reapply_create_with_present_parent_reparents_as_before() {
@@ -3632,7 +3588,7 @@ mod tree_tests {
         assert_eq!(e.list_children_walk("Q").unwrap(), vec!["X".to_string()]);
     }
 
-    /// #1541: a cycle-forming reparent reaching the engine is skipped (the
+    /// A cycle-forming reparent reaching the engine is skipped (the
     /// node keeps its old parent) AND the skip is recorded in the
     /// process-global cycle-rejected counter, so a cross-peer spike is
     /// observable rather than buried in log noise.
@@ -3670,7 +3626,7 @@ mod tree_tests {
     /// Two devices concurrently reparent the same node to different
     /// parents; after exchanging snapshots both converge on the **same**
     /// parent (Loro's move-CRDT), not a per-key-LWW split. This is the
-    /// core Phase-3 convergence guarantee.
+    /// core tree convergence guarantee.
     #[test]
     fn concurrent_reparent_converges() {
         let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
@@ -3723,7 +3679,7 @@ mod tree_tests {
     /// Purging a parent (the command emits ONE PurgeBlock op for the seed,
     /// SQL-cascades the rest) prunes the whole subtree from the engine read
     /// surface — a descendant is no longer readable as a stray live root
-    /// block (review Finding 1). And it converges across a snapshot exchange.
+    /// block. And it converges across a snapshot exchange.
     #[test]
     fn purge_parent_prunes_descendants_from_read_surface() {
         let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
@@ -3764,7 +3720,7 @@ mod tree_tests {
         assert_eq!(b.count_alive_blocks().unwrap(), 0);
     }
 
-    /// #2694 — purging the seed must also wipe every DESCENDANT's
+    /// Purging the seed must also wipe every DESCENDANT's
     /// `block_properties` and `block_tags` entries from the LoroDoc, not
     /// just the seed's. The purge command emits a single seed `PurgeBlock`
     /// and SQL-cascades descendants; the engine has no per-descendant
@@ -3821,7 +3777,7 @@ mod tree_tests {
     }
 
     /// A cyclic move skips the reparent; the node keeps its current parent and
-    /// sibling slot (review Finding 5). Post-#400, `position` is the dense rank,
+    /// sibling slot. `position` is the dense rank,
     /// so A stays at root rank 1 (B lives under A, not at root).
     #[test]
     fn cyclic_move_lands_position_not_reparent() {
@@ -3899,7 +3855,7 @@ mod tree_tests {
         );
     }
 
-    /// #332: a persisted v1 (flat-map) snapshot is now rejected loudly on
+    /// A persisted v1 (flat-map) snapshot is now rejected loudly on
     /// import — the v1→v2 migration was retired, so a stray v1 snapshot must
     /// error with a clear message rather than silently yield an empty tree.
     #[test]
@@ -3931,7 +3887,7 @@ mod tree_tests {
         assert_eq!(b.count_alive_blocks().unwrap(), 1);
     }
 
-    // ── #400 new index-based apply path (apply_create_block_at / _move_block_to) ──
+    // ── Index-based apply path (apply_create_block_at / _move_block_to) ──
 
     /// `apply_create_block_at` inserts at the given 0-based slot among siblings,
     /// and the read-back `position` is the dense 1-based rank.
@@ -3953,7 +3909,7 @@ mod tree_tests {
     }
 
     /// `apply_move_block_to` re-places at a slot, including slot 0 ("to top" /
-    /// "first child") which the pre-#400 scheme rejected.
+    /// "first child") which the position scheme rejected.
     #[test]
     fn move_block_to_slot_zero_is_valid() {
         let mut e = LoroEngine::new();
@@ -3971,7 +3927,7 @@ mod tree_tests {
     }
 
     /// The frontend sends a **live**-sibling slot; a soft-deleted sibling
-    /// ordered before the drop point must NOT shift the placement (#400 review).
+    /// ordered before the drop point must NOT shift the placement.
     /// CREATE path (`exclude = None`: the new node counts no live sibling out).
     #[test]
     fn create_block_at_live_slot_skips_soft_deleted_sibling() {
@@ -4033,7 +3989,7 @@ mod tree_tests {
 
     /// MOVE path of the live-slot translation (`exclude = Some(moved node)`):
     /// the harder branch that must skip BOTH the tombstone and the moved node
-    /// itself when counting live slots (#400 review).
+    /// itself when counting live slots.
     #[test]
     fn move_block_to_live_slot_skips_soft_deleted_sibling() {
         let mut e = LoroEngine::new();
@@ -4084,7 +4040,7 @@ mod tree_tests {
         );
     }
 
-    /// The migration runs at IMPORT time — where a pre-#400 snapshot actually
+    /// The migration runs at IMPORT time — where a position-scheme snapshot actually
     /// arrives — not only when called directly. A fresh engine importing a
     /// legacy doc must come up in position order with the marker stamped.
     #[test]
@@ -4119,7 +4075,7 @@ mod tree_tests {
         assert_eq!(e.list_children_walk("P").unwrap(), vec!["B", "A"]);
     }
 
-    /// A genuine pre-#400 doc (legacy `position` meta, NO marker, tree order
+    /// A genuine position-scheme doc (legacy `position` meta, NO marker, tree order
     /// DISAGREEING with position order) is reordered to the old
     /// `ORDER BY position ASC, id ASC` by the migration. This actually drives
     /// the reorder loop, unlike a doc built via the legacy apply path (which
@@ -4149,7 +4105,7 @@ mod tree_tests {
         assert_eq!(e.list_children_walk("P").unwrap(), vec!["C", "B", "A"]);
     }
 
-    /// `legacy_slot`'s `(position, id)` tie-break reproduces the pre-#400
+    /// `legacy_slot`'s `(position, id)` tie-break reproduces the position-scheme
     /// `ORDER BY position ASC, id ASC`: two siblings sharing a position order by
     /// ascending block-id.
     #[test]
@@ -4167,7 +4123,7 @@ mod tree_tests {
         assert_eq!(e.list_children_walk("P").unwrap(), vec!["A", "M", "Z"]);
     }
 
-    /// #1585: a parent with NO legacy `position` on any child is a pure
+    /// A parent with NO legacy `position` on any child is a pure
     /// new-scheme subtree — the migration must leave its fractional order
     /// untouched, even when some *other* parent in the doc carries legacy
     /// positions (which still triggers the doc-level migration pass).
@@ -4195,11 +4151,11 @@ mod tree_tests {
         assert_eq!(e.sibling_order_version(), SIBLING_ORDER_VERSION);
     }
 
-    /// #1585 core bug: a parent that MIXES legacy position-bearing and
+    /// A parent that MIXES legacy position-bearing and
     /// position-less siblings must order the legacy nodes by their position
     /// while the position-less nodes KEEP their existing relative fractional
-    /// order — they must NOT all be dumped at the end (the old
-    /// `unwrap_or(i64::MAX)` behaviour, which this test pins against).
+    /// order — they must NOT all be dumped at the end (an
+    /// `unwrap_or(i64::MAX)` sort key would do that).
     #[test]
     fn migrate_legacy_sibling_order_mixed_parent_preserves_position_less_order() {
         let mut e = LoroEngine::new();
@@ -4225,7 +4181,7 @@ mod tree_tests {
         let order = e.list_children_walk("P").unwrap();
         assert_eq!(order, vec!["N1", "L2", "N2", "L1", "N3"], "got {order:?}");
 
-        // The #1585 pathology would have produced legacy-first then all
+        // An `i64::MAX` sort key would produce legacy-first then all
         // position-less dumped at i64::MAX in id order — assert we did NOT.
         assert_ne!(
             order,
@@ -4283,7 +4239,7 @@ mod tree_tests {
 }
 
 // ---------------------------------------------------------------------------
-// #622 — tag-set convergence tests.
+// Tag-set convergence tests.
 //
 // Repro shape (pre-fix): the per-block tag container was a LoroList and
 // `apply_add_tag` deduped with a local check-then-push, which is NOT
@@ -4314,7 +4270,7 @@ mod tag_convergence_tests {
     /// then concurrently AddTag the SAME tag, merge, and one peer removes
     /// it. The tag must not survive removal on either peer — that
     /// survivor is what `reproject_block_tags_from_engine` would
-    /// authoritatively re-insert into SQL (the #622 resurrection).
+    /// authoritatively re-insert into SQL.
     #[test]
     fn concurrent_add_tag_then_remove_does_not_resurrect() {
         let mut a = LoroEngine::with_peer_id("device-622-a").expect("peer a");
@@ -4385,7 +4341,7 @@ mod tag_convergence_tests {
         a.apply_create_block(BLOCK_A, "content", "hello", None, 0)
             .expect("create block");
         // Seed an (empty) legacy LoroList container in the tag slot —
-        // simulates a doc written before the #622 fix.
+        // simulates a doc written before tags were name-keyed.
         a.seed_legacy_tag_list(BLOCK_A, &[]).expect("seed legacy");
         sync(&a, &mut b);
 
@@ -4456,8 +4412,7 @@ mod tag_convergence_tests {
         );
 
         // Adding to a legacy-list block keeps working (slot stays a
-        // list; in-place semantics, no structural migration pre-#709
-        // Phase 2).
+        // list; in-place semantics, no structural migration).
         fresh.apply_add_tag(BLOCK_A, TAG_X).expect("re-add X");
         fresh
             .apply_add_tag(BLOCK_A, TAG_X)
@@ -4479,7 +4434,7 @@ mod tag_convergence_tests {
         }
     }
 
-    /// Name-keyed identity (#709 Phase 1): the map key is the
+    /// Name-keyed identity: the map key is the
     /// NORMALIZED tag name, so peers whose tag blocks spell the name
     /// with different case/composition still converge to one entry.
     /// Here one engine holds the tag block (key = normalized name) and
@@ -4536,7 +4491,7 @@ mod tag_convergence_tests {
         assert!(a.read_tags(BLOCK_A).expect("read tags").is_empty());
     }
 
-    /// Rename staleness (pre-#709-Phase-2 hazard): add tag → rename the
+    /// Rename staleness: add tag → rename the
     /// tag block → add again re-keys the same tag_id under the new
     /// name. Reads must dedupe the doubled value and removal must sweep
     /// BOTH keys — a key-only delete would leave the stale-name entry
@@ -4569,8 +4524,7 @@ mod tag_convergence_tests {
     }
 
     /// Two DISTINCT tag blocks carrying the same name coalesce to one
-    /// entry (per-key LWW) — name IS the identity (#709; the engine-
-    /// level shape of the #626 same-name problem). The later add wins.
+    /// entry (per-key LWW) — name IS the identity. The later add wins.
     #[test]
     fn same_name_distinct_tag_ids_coalesce_by_name() {
         let mut a = LoroEngine::with_peer_id("device-622-j").expect("peer a");
@@ -4592,13 +4546,13 @@ mod tag_convergence_tests {
         );
     }
 
-    /// #845: rename + old-name reuse must NOT overwrite the renamed tag's
+    /// Rename + old-name reuse must NOT overwrite the renamed tag's
     /// block association. Distinct from
     /// `same_name_distinct_tag_ids_coalesce_by_name`: there both tags
-    /// genuinely carry the same name *now*, so coalescing is the #709
-    /// end-state. Here tag1's CURRENT name is "bar" — its entry only sits
+    /// genuinely carry the same name *now*, so coalescing is intended.
+    /// Here tag1's CURRENT name is "bar" — its entry only sits
     /// under the stale "foo" key because the rename left it there. A new
-    /// tag2 named "foo" added to the SAME block would (pre-fix) insert at
+    /// tag2 named "foo" added to the SAME block would naively insert at
     /// key "foo" and clobber tag1's still-valid association, which the
     /// next reprojection silently deletes from SQL. The add path must be
     /// rename-aware: re-key tag1 to its current name first, so both
