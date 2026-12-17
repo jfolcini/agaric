@@ -588,9 +588,9 @@ function App() {
 
   const handlePageSelect = useCallback(
     (pageId: string, title?: string, blockId?: string) => {
-      navigateToPage(pageId, title ?? 'Untitled', blockId)
+      navigateToPage(pageId, title ?? t('tabs.untitled'), blockId)
     },
-    [navigateToPage],
+    [navigateToPage, t],
   )
 
   // Sidebar Sync click guard. The hook itself short-circuits on

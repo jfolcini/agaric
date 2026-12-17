@@ -36,7 +36,7 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TagList } from '@/components/TagList'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
 import type { NameChange } from '@/lib/name-change-bus'
 import { invalidateNameCaches, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
@@ -787,6 +787,24 @@ describe('TagList', () => {
       await user.click(tagName)
 
       expect(onTagClick).toHaveBeenCalledWith('T1', 'clickable-tag')
+    })
+
+    it('opens a nameless tag under the localized Untitled label, not an English literal', async () => {
+      const user = userEvent.setup()
+      const onTagClick = vi.fn()
+      stubTags([makeTag('T1', '', 1)])
+      // A distinct string stands in for another locale's label.
+      const english = t('block.untitled')
+      i18n.addResource('en', 'translation', 'block.untitled', 'Sin nombre')
+      try {
+        render(<TagList onTagClick={onTagClick} />)
+
+        await user.click(await screen.findByTestId('tag-item-Sin nombre'))
+
+        expect(onTagClick).toHaveBeenCalledWith('T1', 'Sin nombre')
+      } finally {
+        i18n.addResource('en', 'translation', 'block.untitled', english)
+      }
     })
 
     it('calls onTagClick with correct args for each tag', async () => {

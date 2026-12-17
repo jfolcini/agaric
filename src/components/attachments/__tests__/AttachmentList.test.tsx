@@ -18,8 +18,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 
-import { type CommandReturns, deferred, stubInvoke } from '@/__tests__/helpers/invoke'
+import { deferred, stubInvoke } from '@/__tests__/helpers/invoke'
 import { AttachmentList, formatSize } from '@/components/attachments/AttachmentList'
+import { BatchAttachmentsProvider } from '@/hooks/useBatchAttachments'
 import type { AttachmentRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
@@ -31,8 +32,13 @@ const mockedToastError = vi.mocked(toast.error)
 
 let pageStore: StoreApi<PageBlockState>
 
-function renderWithProvider(ui: React.ReactElement) {
-  return render(<PageBlockContext.Provider value={pageStore}>{ui}</PageBlockContext.Provider>)
+// The list always sits under a batch provider (BlockTree's, or page mode's).
+function renderWithProvider(ui: React.ReactElement<{ blockId: string }>) {
+  return render(
+    <PageBlockContext.Provider value={pageStore}>
+      <BatchAttachmentsProvider blockIds={[ui.props.blockId]}>{ui}</BatchAttachmentsProvider>
+    </PageBlockContext.Provider>,
+  )
 }
 
 function makeAttachment(
@@ -53,9 +59,17 @@ function makeAttachment(
   }
 }
 
-/** The commands `AttachmentList` can fire; anything else fails by name. */
-function stubAttachments(handlers: Parameters<typeof stubInvoke>[1] = {}): void {
-  stubInvoke(mockedInvoke, { list_attachments: () => [], ...handlers })
+type AttachmentRows = AttachmentRow[] | Promise<AttachmentRow[]>
+
+/** The commands `AttachmentList` can fire; anything else fails by name. `rows` is block-1's list. */
+function stubAttachments({
+  rows,
+  ...handlers
+}: Parameters<typeof stubInvoke>[1] & { rows?: () => AttachmentRows } = {}): void {
+  stubInvoke(mockedInvoke, {
+    list_attachments_batch: async () => ({ 'block-1': (await rows?.()) ?? [] }),
+    ...handlers,
+  })
 }
 
 beforeEach(() => {
@@ -77,7 +91,7 @@ describe('AttachmentList', () => {
 
   it('renders list of attachments with filenames', async () => {
     stubAttachments({
-      list_attachments: () => [
+      rows: () => [
         makeAttachment('a1', 'report.pdf'),
         makeAttachment('a2', 'photo.png', { mimeType: 'image/png' }),
       ],
@@ -91,7 +105,7 @@ describe('AttachmentList', () => {
 
   it('renders a filename as TruncatedText carrying the full name', async () => {
     const filename = 'a-rather-long-meeting-recording-from-the-quarterly-review.m4a'
-    stubAttachments({ list_attachments: () => [makeAttachment('a1', filename)] })
+    stubAttachments({ rows: () => [makeAttachment('a1', filename)] })
 
     renderWithProvider(<AttachmentList blockId="block-1" />)
 
@@ -100,8 +114,8 @@ describe('AttachmentList', () => {
 
   it('shows loading state', () => {
     // Parked promise keeps the loading state up.
-    const pending = deferred<CommandReturns['list_attachments']>()
-    stubAttachments({ list_attachments: () => pending.promise })
+    const pending = deferred<AttachmentRow[]>()
+    stubAttachments({ rows: () => pending.promise })
 
     const { container } = renderWithProvider(<AttachmentList blockId="block-1" />)
 
@@ -112,7 +126,7 @@ describe('AttachmentList', () => {
 
   it('renders human-readable file sizes', async () => {
     stubAttachments({
-      list_attachments: () => [
+      rows: () => [
         makeAttachment('a1', 'small.txt', { sizeBytes: 500, mimeType: 'text/plain' }),
         makeAttachment('a2', 'medium.doc', { sizeBytes: 2048 }),
         makeAttachment('a3', 'large.zip', { sizeBytes: 1048576 * 5 }),
@@ -131,7 +145,7 @@ describe('AttachmentList', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
     stubAttachments({
-      list_attachments: () => [makeAttachment('a1', 'to-delete.txt')],
+      rows: () => [makeAttachment('a1', 'to-delete.txt')],
       delete_attachment: () => null,
     })
 
@@ -166,7 +180,7 @@ describe('AttachmentList', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    stubAttachments({ list_attachments: () => [makeAttachment('a1', 'armed.txt')] })
+    stubAttachments({ rows: () => [makeAttachment('a1', 'armed.txt')] })
 
     renderWithProvider(<AttachmentList blockId="block-1" />)
 
@@ -188,7 +202,7 @@ describe('AttachmentList', () => {
     const user = userEvent.setup()
 
     stubAttachments({
-      list_attachments: () => [makeAttachment('a1', 'old-name.txt')],
+      rows: () => [makeAttachment('a1', 'old-name.txt')],
       // The hook applies an optimistic local update, so there is no refetch.
       rename_attachment: () => null,
     })
@@ -217,7 +231,7 @@ describe('AttachmentList', () => {
   it('rename input uses the design-system focus-ring-visible utility (#1349)', async () => {
     const user = userEvent.setup()
 
-    stubAttachments({ list_attachments: () => [makeAttachment('a1', 'old-name.txt')] })
+    stubAttachments({ rows: () => [makeAttachment('a1', 'old-name.txt')] })
 
     renderWithProvider(<AttachmentList blockId="block-1" />)
     expect(await screen.findByText('old-name.txt')).toBeInTheDocument()
@@ -235,7 +249,7 @@ describe('AttachmentList', () => {
 
     // `rename_attachment` deliberately unstubbed: if the Escape path ever
     // fired it, the strict fallback names it.
-    stubAttachments({ list_attachments: () => [makeAttachment('a1', 'keep.txt')] })
+    stubAttachments({ rows: () => [makeAttachment('a1', 'keep.txt')] })
 
     renderWithProvider(<AttachmentList blockId="block-1" />)
 
@@ -258,7 +272,7 @@ describe('AttachmentList', () => {
 
     // `delete_attachment` deliberately unstubbed — the point of the test is
     // that the second click re-arms rather than deleting.
-    stubAttachments({ list_attachments: () => [makeAttachment('a1', 'timeout-test.txt')] })
+    stubAttachments({ rows: () => [makeAttachment('a1', 'timeout-test.txt')] })
 
     renderWithProvider(<AttachmentList blockId="block-1" />)
 
@@ -290,7 +304,7 @@ describe('AttachmentList', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    stubAttachments({ list_attachments: () => [makeAttachment('a1', 'unmount-test.txt')] })
+    stubAttachments({ rows: () => [makeAttachment('a1', 'unmount-test.txt')] })
 
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -322,12 +336,15 @@ describe('AttachmentList', () => {
     consoleErrorSpy.mockRestore()
   })
 
-  it('calls list_attachments with the correct blockId', async () => {
+  it('reads the list through the provider, never a per-block IPC', async () => {
     renderWithProvider(<AttachmentList blockId="my-block-42" />)
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('list_attachments', { blockId: 'my-block-42' })
+      expect(mockedInvoke).toHaveBeenCalledWith('list_attachments_batch', {
+        blockIds: ['my-block-42'],
+      })
     })
+    expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_attachments')).toHaveLength(0)
   })
 
   it('has no a11y violations (empty state)', async () => {
@@ -341,7 +358,7 @@ describe('AttachmentList', () => {
 
   it('has no a11y violations (with attachments)', async () => {
     stubAttachments({
-      list_attachments: () => [
+      rows: () => [
         makeAttachment('a1', 'doc.pdf', { mimeType: 'application/pdf' }),
         makeAttachment('a2', 'photo.jpg', { mimeType: 'image/jpeg' }),
       ],
@@ -355,29 +372,13 @@ describe('AttachmentList', () => {
     })
   })
 
-  it('shows error toast when list_attachments fails', async () => {
-    stubAttachments({
-      list_attachments: () => Promise.reject(new Error('network failure')),
-    })
+  it('renders the empty state, not a crash, when the batched read fails', async () => {
+    stubAttachments({ rows: () => Promise.reject(new Error('network failure')) })
 
     const { container } = renderWithProvider(<AttachmentList blockId="block-1" />)
 
-    // Should show error toast
-    await waitFor(() => {
-      expect(mockedToastError).toHaveBeenCalledWith(
-        'Failed to load attachments',
-        // Effect-driven load: dedup so re-mounts / rapid blockId
-        // changes don't stack identical toasts.
-        expect.objectContaining({ id: 'attachments-load-failed' }),
-      )
-    })
-
-    // Loading should be finished (no skeletons)
-    const skeletons = container.querySelectorAll('[data-slot="skeleton"]')
-    expect(skeletons.length).toBe(0)
-
-    // Should render empty state, not crash
-    expect(screen.getByText(/No attachments yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/No attachments yet/)).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0)
   })
 
   it('shows error toast when delete_attachment fails and keeps attachment in list', async () => {
@@ -385,7 +386,7 @@ describe('AttachmentList', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
     stubAttachments({
-      list_attachments: () => [makeAttachment('a1', 'keep-me.txt')],
+      rows: () => [makeAttachment('a1', 'keep-me.txt')],
       delete_attachment: () => Promise.reject(new Error('backend error')),
     })
 

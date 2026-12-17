@@ -3,16 +3,13 @@
  * (+). Decomposed into:
  *
  *   - `useGraphZoom` — zoom behavior + keyboard zoom + zoomIn/Out + fit to view.
- *   - `useGraphRenderElements` — d3 selections + node/edge rendering.
- *   - `useGraphWorkerSimulation` — worker path with failure recovery.
- *   - `useGraphMainThreadSim` — main-thread fallback simulation.
- *   - `src/lib/graph-sim-helpers.ts` — pure d3 / worker helpers.
+ *   - `src/lib/graph-sim-helpers.ts` — pure d3 rendering, worker and main-thread simulation helpers.
  *
  * Effect lifecycle (PERF-Tier2 item 8): split into two effects so filter
  * toggles patch the live SVG instead of tearing it down.
  *
  *   - **Setup-or-patch effect**: keyed on `[svgRef, workerFailed,
- *     attachZoom, renderElements, runWorker, runMainThread]`. Only
+ *     attachZoom, renderElements, runWorker]`. Only
  *     fires when the simulation *kind* changes (mount, worker-fallback
  *     flip, or a zoom/runner/render callback identity change). Builds
  *     the SVG layer, attaches zoom, observes the canvas, runs the
@@ -29,7 +26,7 @@
  *     the centre.
  *
  * Pre-PERF-Tier2-8 this was a single effect with `[svgRef, nodes,
- * workerFailed, attachZoom, renderElements, runWorker, runMainThread]`
+ * workerFailed, attachZoom, renderElements, runWorker]`
  * deps. `nodes`/`renderElements` flipped identity on every filter
  * change, tearing down the worker + SVG + zoom + ResizeObserver and
  * rebuilding them all (visible as flicker on every filter click).
@@ -39,9 +36,6 @@ import { zoomTransform } from 'd3-zoom'
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { useGraphMainThreadSim } from '@/hooks/useGraphMainThreadSim'
-import { useGraphRenderElements } from '@/hooks/useGraphRenderElements'
-import { useGraphWorkerSimulation } from '@/hooks/useGraphWorkerSimulation'
 import { useGraphZoom } from '@/hooks/useGraphZoom'
 import {
   createApplyPositions,
@@ -54,6 +48,9 @@ import {
   type NodeMarks,
   patchGraphSelections,
   type RenderResult,
+  renderGraphElements,
+  runMainThreadSimulation,
+  runWorkerSimulation,
   seedPositions,
   seedUnplaced,
   type SimulationCtx,
@@ -135,9 +132,17 @@ export function useGraphSimulation({
     () => ({ currentPageId, selectedId: selectedPageId }),
     [currentPageId, selectedPageId],
   )
-  const renderElements = useGraphRenderElements({ nodes, edges, actions: nodeActions, marks })
-  const { workerFailed, runWorker } = useGraphWorkerSimulation()
-  const runMainThread = useGraphMainThreadSim()
+  const renderElements = useCallback(
+    (svg: SVGSVGElement) => renderGraphElements(svg, nodes, edges, nodeActions, marks),
+    [nodes, edges, nodeActions, marks],
+  )
+  // Once the worker fails in a session we stay on the main-thread path.
+  const [workerFailed, setWorkerFailed] = useState(false)
+  const runWorker = useCallback(
+    (ctx: SimulationCtx) =>
+      runWorkerSimulation({ ...ctx, onWorkerFailed: () => setWorkerFailed(true) }),
+    [],
+  )
 
   // ── Persistent state across effect runs ──────────────────────────
   const stateRef = useRef<PersistentSimState | null>(null)
@@ -241,7 +246,7 @@ export function useGraphSimulation({
     }
 
     const useWorker = typeof Worker !== 'undefined' && !workerFailed
-    const handle = useWorker ? runWorker(ctx) : runMainThread(ctx)
+    const handle = useWorker ? runWorker(ctx) : runMainThreadSimulation(ctx)
 
     // ── ResizeObserver: re-anchor centering forces on SVG resize ──
     //
@@ -289,17 +294,7 @@ export function useGraphSimulation({
       detachZoom()
       stateRef.current = null
     }
-  }, [
-    svgRef,
-    workerFailed,
-    attachZoom,
-    runWorker,
-    runMainThread,
-    setupKey,
-    fitToView,
-    placeLabels,
-    onSettled,
-  ])
+  }, [svgRef, workerFailed, attachZoom, runWorker, setupKey, fitToView, placeLabels, onSettled])
 
   // ── Patch effect ─────────────────────────────────────────────────
   // Runs on filter changes (any `nodes`/`edges` identity flip without
@@ -315,7 +310,7 @@ export function useGraphSimulation({
   // ran with empty `nodes` (returning early before building anything),
   // this effect catches the first non-empty render and triggers the
   // setup effect by bumping `setupKey`. See `setupKey` below.
-  // Note: workerFailed/runWorker/runMainThread are consumed via closure
+  // Note: workerFailed/runWorker are consumed via closure
   // but intentionally NOT listed in this effect's deps — when they flip,
   // the setup effect re-fires and rebuilds everything, so the patch
   // effect must not also fire on those changes. (The functional
@@ -422,12 +417,12 @@ export function useGraphSimulation({
     // and re-scattered + re-converged ~300 ticks on every filter click). The
     // handle stays the same; only the ctx it points at is refreshed. The
     // genuine cold-start path (setup ran with empty nodes, or the empty-filter
-    // branch tore the sim down) still respawns via runWorker/runMainThread.
+    // branch tore the sim down) still respawns via runWorker/runMainThreadSimulation.
     if (state.simActive) {
       state.handle.onUpdate(ctx)
     } else {
       const useWorker = typeof Worker !== 'undefined' && !workerFailed
-      state.handle = useWorker ? runWorker(ctx) : runMainThread(ctx)
+      state.handle = useWorker ? runWorker(ctx) : runMainThreadSimulation(ctx)
       state.simActive = true
     }
 
@@ -454,7 +449,7 @@ export function useGraphSimulation({
     // Filter toggles now post an in-place `update` (#2194) rather than
     // tearing the handle down, so the live worker/sim persists across
     // toggles; only a cold-start branch spawns a fresh handle.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- workerFailed/runWorker/runMainThread are consumed via closure but intentionally NOT listed: when they flip, the setup effect re-fires and rebuilds everything, so the patch effect must not also fire on those changes.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- workerFailed/runWorker are consumed via closure but intentionally NOT listed: when they flip, the setup effect re-fires and rebuilds everything, so the patch effect must not also fire on those changes.
   }, [nodes, edges, svgRef])
 
   // A new active-tab page or selection moves the accent without a patch, which

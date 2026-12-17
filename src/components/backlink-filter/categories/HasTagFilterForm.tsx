@@ -56,7 +56,7 @@ export function HasTagFilterForm({ tags, ref }: HasTagFilterFormProps): React.Re
         setTagSearchResults(rows.map((r) => ({ id: r.tag_id, name: r.name })))
       })
       .catch((err) => {
-        logger.warn('Tag search failed', err)
+        logger.warn('HasTagFilterForm', 'Tag search failed', undefined, err)
       })
       .finally(() => {
         setTagSearchLoading(false)
