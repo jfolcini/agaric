@@ -172,7 +172,7 @@ impl RecoveryReport {
 /// case (the listener registers after boot has already emitted).
 pub const EVENT_RECOVERY_DEGRADED: &str = "recovery:degraded";
 
-/// Durable, user-visible boot-recovery status.
+/// #1255: durable, user-visible boot-recovery status.
 ///
 /// Emitted as the [`EVENT_RECOVERY_DEGRADED`] payload AND returned by the
 /// `get_recovery_status` command so a frontend that mounts after boot can
@@ -191,7 +191,7 @@ pub struct RecoveryStatus {
     /// degraded end-of-replay reprojection is reported here but does not
     /// raise the user-visible signal.
     pub replay_errors: Vec<String>,
-    /// Inbound sync deltas THIS boot moved to quarantine (the same as
+    /// #6057: inbound sync deltas THIS boot moved to quarantine (the same as
     /// [`RecoveryReport::sync_inbox_quarantined`]). The frontend warns once on
     /// the boot that quarantined something, not on every boot with a standing
     /// backlog, because nothing can delete a quarantined delta.

@@ -352,7 +352,7 @@ pub const PAGE_SUBTREE_MAX_BLOCKS: i64 = 10_000;
 /// set plus an honest truncation signal so the FE can surface a
 /// non-blocking notice instead of silently dropping descendants.
 ///
-/// The loader caps its returned set at [`PAGE_SUBTREE_MAX_BLOCKS`]
+/// #1258 — the loader caps its returned set at [`PAGE_SUBTREE_MAX_BLOCKS`]
 /// by flat `(position, id)` order, which is NOT structure-preserving: a
 /// surviving deeply-nested child whose parent row was cut becomes an
 /// orphan that `buildFlatTree`'s DFS can never reach. Before, the only

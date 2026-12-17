@@ -367,7 +367,7 @@ pub async fn mcp_disconnect_all(
 /// Tauri command: return the most recent MCP tool-call activity entries
 /// (oldest first, capped at the ring's 100-entry capacity).
 ///
-/// Read surface for the activity ring. The ring is the
+/// #695 — read surface for the activity ring. The ring is the
 /// shared [`McpActivityRing`] managed state the serve task writes, so late
 /// subscribers (a Settings tab opened after
 /// the calls happened) and diagnostics can inspect recent history

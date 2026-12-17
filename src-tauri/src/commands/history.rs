@@ -3578,7 +3578,7 @@ pub async fn compute_block_vs_current_diff_inner(
 /// historical_seq)`) and its current live content. Delegates to
 /// [`compute_block_vs_current_diff_inner`].
 ///
-/// The caller passes BOTH `historical_created_at` and
+/// #382: the caller passes BOTH `historical_created_at` and
 /// `historical_seq` (the history entry already carries both columns) so
 /// the historical lookup can bound on the canonical `(created_at, seq)`
 /// keyset instead of bare per-device `seq`, which is not a valid global

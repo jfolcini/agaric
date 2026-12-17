@@ -2986,7 +2986,7 @@ pub(crate) async fn delete_property_in_tx(
 /// [`create_block_inner_with_space`] which enforces the
 /// "every page and tag has a space" invariant at the IPC boundary.
 ///
-/// The response carries the produced op ref(s) (`WithOps` — a
+/// #2468: the response carries the produced op ref(s) (`WithOps` — a
 /// flattened, strict superset of the previous `BlockRow` shape) so the
 /// frontend undo stack can address the action by exact ref (`undo_op`).
 #[tauri::command]
@@ -3022,7 +3022,7 @@ pub async fn create_block(
 /// [`edit_block_inner_with_base`]; `base_text` is the text an editor started
 /// from, and the returned row carries the text written, which differs from
 /// `to_text` when the edit was rebased.
-/// The response carries the produced op ref(s) — see [`create_block`].
+/// #2468: the response carries the produced op ref(s) — see [`create_block`].
 #[tauri::command]
 #[specta::specta]
 pub async fn edit_block(
@@ -3044,8 +3044,8 @@ pub async fn edit_block(
 }
 
 /// Tauri command: soft-delete a block and descendants. Delegates to [`delete_block_inner`].
-/// The response carries the produced op ref(s) — see [`create_block`].
-/// It also carries `affected_page_ids`, the page ids inside the cascade
+/// #2468: the response carries the produced op ref(s) — see [`create_block`].
+/// #4523: it also carries `affected_page_ids`, the page ids inside the cascade
 /// — the frontend cannot see the cascade, so it cannot evict the nested pages
 /// the cascade swept out of the `[[` picker's cache without being told.
 #[tauri::command]
@@ -3363,7 +3363,7 @@ async fn create_spec_in_tx(
 /// `src/lib/template-utils.ts::insertTemplateBlocks` inserts a whole
 /// template through it, in one round-trip and one writer-lock window.
 ///
-/// The response carries the produced op refs (`WithOps`, one per
+/// #5140: the response carries the produced op refs (`WithOps`, one per
 /// appended op in append order) so the frontend undo stack can address the
 /// batch by exact ref, as for [`create_block`].
 #[tauri::command]

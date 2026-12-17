@@ -72,7 +72,7 @@ pub enum SyncEvent {
         remote_device_id: String,
         ops_received: usize,
         ops_sent: usize,
-        /// Deduped set of owning *page* ids (page-root block ids)
+        /// #1071: deduped set of owning *page* ids (page-root block ids)
         /// touched by the ops applied during this sync session. The frontend
         /// reloads ONLY the mounted page stores whose id is in this set (and
         /// gates the resolve preload on it being non-empty), falling back to
@@ -81,7 +81,7 @@ pub enum SyncEvent {
         /// old protocol and the snapshot-catch-up path (which sends empty).
         #[serde(default)]
         changed_page_ids: Vec<String>,
-        /// How many blocks this session actually changed or purged —
+        /// #4305: how many blocks this session actually changed or purged —
         /// the **only** field on this event that answers "did anything
         /// happen", and the only one a "N changes" string may be built from.
         ///
@@ -145,7 +145,7 @@ pub enum SyncEvent {
     /// once bound. The frontend should surface this to the user instead of
     /// showing an Empty peer list.
     MdnsDisabled { reason: String },
-    /// Emitted each time the sync endpoint binds a
+    /// #3864: emitted each time the sync endpoint binds a
     /// **globally-routable** address, so the QUIC listener may be reachable
     /// from outside the local network.
     ///
@@ -170,7 +170,7 @@ pub enum SyncEvent {
     /// previous one ([`Self::MdnsDisabled`], [`Self::InternetFacingBind`]) no longer
     /// holds. Those that still apply are emitted again once the new endpoint is up.
     EndpointBinding,
-    /// The operating system says it is blocking (or has stopped
+    /// #3852: the operating system says it is blocking (or has stopped
     /// blocking) **this application's** network traffic.
     ///
     /// Android 15+ runs a per-uid background firewall
@@ -277,7 +277,7 @@ pub const EVENT_SYNC_LOCAL_TEXT_KEPT: &str = "sync:local_text_kept";
 // mDNS status — backfill for the peers/device-management surface
 // ---------------------------------------------------------------------------
 
-/// Durable, user-visible mDNS peer-discovery status.
+/// #2506: durable, user-visible mDNS peer-discovery status.
 ///
 /// Derived from the [`SyncEvent::MdnsDisabled`] event (whose `reason` field
 /// it mirrors) and returned by the `get_mdns_status` command so a frontend
@@ -325,7 +325,7 @@ pub struct InternetFacingBind {
     pub port: u16,
 }
 
-/// Durable, user-visible "the sync listener may be reachable from off
+/// #3864: durable, user-visible "the sync listener may be reachable from off
 /// the LAN" status.
 ///
 /// Mirrors [`SyncEvent::InternetFacingBind`] and is returned by the
@@ -358,7 +358,7 @@ pub struct BindExposureStatusState(pub std::sync::Mutex<BindExposureStatus>);
 // OS network-block status — a mount-time read of the CURRENT block
 // ---------------------------------------------------------------------------
 
-/// What the platform says about this app's network **right now**.
+/// #4035: what the platform says about this app's network **right now**.
 ///
 /// Unlike [`MdnsStatus`] and [`BindExposureStatus`], this is not a record of a
 /// past emission, and it deliberately has no `…State` holder written by the

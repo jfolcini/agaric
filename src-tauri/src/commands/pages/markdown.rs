@@ -1045,7 +1045,7 @@ pub struct VaultImport {
 /// Without its space property (invariant). Validation against a
 /// live space block happens TOCTOU-safe inside the same transaction.
 ///
-/// `progress` streams per-block import
+/// #128 — `progress` streams per-block import
 /// progress to the frontend. The frontend always supplies a
 /// `Channel<ImportProgressUpdate>` (mirroring `start_sync`); sends are
 /// best-effort, so a dropped channel never aborts the import.
