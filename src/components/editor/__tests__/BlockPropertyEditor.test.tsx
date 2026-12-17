@@ -2187,8 +2187,7 @@ describe('BlockPropertyEditor', () => {
     // Regression: the popover wrapper must expose listbox
     // semantics, each option must carry `role="option"` + `aria-selected`,
     // and the listbox's `aria-activedescendant` must point at the selected
-    // option's id. Mirrors the in-repo reference in
-    // `TagValuePicker.tsx:172–199`.
+    // option's id.
     it('exposes ARIA listbox semantics on the select-options dropdown', async () => {
       const { container } = render(
         <BlockPropertyEditor

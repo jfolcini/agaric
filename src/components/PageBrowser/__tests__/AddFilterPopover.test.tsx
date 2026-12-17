@@ -25,6 +25,7 @@ import {
 } from '@/components/AdvancedQuery/HasParentMatchingEditor'
 import { AddFilterPopover } from '@/components/PageBrowser/AddFilterPopover'
 import type { FilterPrimitive } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -195,9 +196,12 @@ describe('AddFilterPopover', () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
     useSpaceStore.setState({ currentSpaceId: 'SPACE_TAGS' })
-    mockedInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === 'list_all_tags_in_space') {
-        return [{ tag_id: '01JTAGPROJECT', name: 'project', usage_count: 3, updated_at: null }]
+    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === 'list_tags_by_prefix') {
+        const { prefix } = args as { prefix: string }
+        return [
+          { tag_id: '01JTAGPROJECT', name: 'project', usage_count: 3, updated_at: null },
+        ].filter((tag) => tag.name.startsWith(prefix))
       }
       return null
     })
@@ -206,7 +210,7 @@ describe('AddFilterPopover', () => {
 
     await user.click(screen.getByText('Tag'))
     // The picker lists tags by NAME…
-    await user.click(await screen.findByRole('button', { name: 'project' }))
+    await user.click(await screen.findByRole('option', { name: 'project' }))
 
     // …and emits that row's ULID.
     expect(onAddFilter).toHaveBeenCalledWith({ type: 'Tag', tag: '01JTAGPROJECT' })
@@ -216,9 +220,12 @@ describe('AddFilterPopover', () => {
   it('filters the tag picker by name and reports an empty result honestly', async () => {
     const user = userEvent.setup()
     useSpaceStore.setState({ currentSpaceId: 'SPACE_TAGS' })
-    mockedInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === 'list_all_tags_in_space') {
-        return [{ tag_id: '01JTAGPROJECT', name: 'project', usage_count: 3, updated_at: null }]
+    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === 'list_tags_by_prefix') {
+        const { prefix } = args as { prefix: string }
+        return [
+          { tag_id: '01JTAGPROJECT', name: 'project', usage_count: 3, updated_at: null },
+        ].filter((tag) => tag.name.startsWith(prefix))
       }
       return null
     })
@@ -226,11 +233,11 @@ describe('AddFilterPopover', () => {
     await openPopover(user)
 
     await user.click(screen.getByText('Tag'))
-    await screen.findByRole('button', { name: 'project' })
-    await user.type(screen.getByLabelText('Search tags'), 'zzz')
+    await screen.findByRole('option', { name: 'project' })
+    await user.type(screen.getByLabelText(t('search.searchTags')), 'zzz')
 
-    expect(screen.queryByRole('button', { name: 'project' })).not.toBeInTheDocument()
-    expect(screen.getByText('No matching tags')).toBeInTheDocument()
+    expect(await screen.findByText(t('search.noTagsFound'))).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'project' })).not.toBeInTheDocument()
   })
 
   it('emits a PathGlob primitive (exclude=false) from the path editor', async () => {
@@ -1251,7 +1258,7 @@ describe('AddFilterPopover', () => {
             { id: 'PAGE_A', content: 'Roadmap' },
             { id: 'PAGE_B', content: 'Backlog' },
           ]
-        if (cmd === 'list_all_tags_in_space')
+        if (cmd === 'list_tags_by_prefix')
           return [{ tag_id: '01JTAGURGENT', name: 'urgent', usage_count: 1, updated_at: null }]
         return null
       })
@@ -1372,7 +1379,7 @@ describe('AddFilterPopover', () => {
       })
       const inner = dialogs.at(-1) as HTMLElement
       await user.click(within(inner).getByText('Tag'))
-      await user.click(await within(inner).findByRole('button', { name: 'urgent' }))
+      await user.click(await within(inner).findByRole('option', { name: 'urgent' }))
 
       // Now the matcher is non-empty; Apply the has-parent leaf.
       await waitFor(() =>

@@ -63,7 +63,7 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await root.getByRole('button', { name: 'Add filter', exact: true }).click()
   const pop = activePopover(page)
   await pop.getByRole('button', { name: /^Tag/ }).click()
-  await pop.getByRole('button', { name: 'work', exact: true }).click()
+  await pop.getByRole('option', { name: 'work', exact: true }).click()
   await expect(tagLeaf(page)).toBeVisible()
   await expect(resultRows(page)).toHaveText(WORK_ROWS)
 

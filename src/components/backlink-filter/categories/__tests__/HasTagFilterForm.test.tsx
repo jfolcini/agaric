@@ -7,30 +7,21 @@
 /**
  * Tests for HasTagFilterForm — the searchable `has-tag` filter picker.
  *
- * The component owns a Radix Popover around a cmdk `<Command>` and runs a
- * 150 ms-debounced `listTagsByPrefix` IPC whenever the popover is open (fired
- * on open with the current query, and re-fired on every query change). The
- * IPC routes `listTagsByPrefix` → `commands.listTagsByPrefix` →
- * `invoke('list_tags_by_prefix', …)`, so we drive it through the globally
- * mocked `invoke` from `@tauri-apps/api/core`.
- *
- * Coverage:
- *  - happy path: typed search resolves rows that surface as options (#1270);
- *  - IPC error path (REQUIRED, #1270 / AGENTS.md § Testing › Conventions): the debounced search
- *    rejects; the popover must not crash, loading must settle to false, the
- *    result list stays empty (falls back to the empty state), and the `.catch`
- *    logs via `logger.warn`;
- *  - a11y: axe audit on the rendered trigger.
+ * The form owns a Radix Popover around the shared `TagSearchList` (its own
+ * tests cover the debounce and the stale-response guard); these pin what the
+ * form adds: the trigger label and the picked tag's id as its state.
  */
 
 import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { HasTagFilterForm } from '@/components/backlink-filter/categories/HasTagFilterForm'
+import type { FilterFormHandle } from '@/components/backlink-filter/categories/types'
 import type { TagCacheRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -38,7 +29,7 @@ import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
 
-/** A `TagCacheRow` as the backend returns it (the wrapper maps `tag_id`→`id`). */
+/** A `TagCacheRow` as the backend returns it. */
 function makeTagRow(tag_id: string, name: string): TagCacheRow {
   return { tag_id, name, usage_count: 0, updated_at: '2025-01-01T00:00:00Z' }
 }
@@ -59,15 +50,17 @@ describe('HasTagFilterForm — happy path', () => {
     const user = userEvent.setup()
     stubTagSearch(() => [makeTagRow('01TAG_BETA', 'Beta'), makeTagRow('01TAG_GAMMA', 'Gamma')])
 
-    render(<HasTagFilterForm tags={[{ id: '01TAG_ALPHA', name: 'Alpha' }]} />)
+    const ref = createRef<FilterFormHandle>()
+    render(<HasTagFilterForm ref={ref} tags={[{ id: '01TAG_ALPHA', name: 'Alpha' }]} />)
+    expect(ref.current?.getState()).toEqual({ tagValue: '01TAG_ALPHA' })
 
     // tagValue defaults to the first tag, so the trigger is labelled "Alpha".
     await user.click(screen.getByRole('button', { name: 'Alpha' }))
 
-    const searchInput = screen.getByLabelText(t('backlink.searchTagPlaceholder'))
+    const searchInput = screen.getByLabelText(t('search.searchTags'))
     await user.type(searchInput, 'be')
 
-    // The 150 ms-debounced IPC fires with the exact command + arg shape.
+    // The debounced IPC fires with the exact command + arg shape.
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('list_tags_by_prefix', {
         prefix: 'be',
@@ -76,14 +69,16 @@ describe('HasTagFilterForm — happy path', () => {
       })
     })
 
-    // Resolved rows render as selectable options (mapped tag_id→id, name→name).
-    expect(await screen.findByRole('option', { name: 'Beta' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Gamma' })).toBeInTheDocument()
+    // Resolved rows render as selectable options; picking one relabels the
+    // trigger and becomes the form's state as an id.
+    await user.click(await screen.findByRole('option', { name: 'Gamma' }))
+    expect(screen.getByRole('button', { name: 'Gamma' })).toBeInTheDocument()
+    expect(ref.current?.getState()).toEqual({ tagValue: '01TAG_GAMMA' })
   })
 })
 
 describe('HasTagFilterForm — IPC error path (#1270)', () => {
-  it('swallows a rejected listTagsByPrefix, settles loading, keeps results empty, and warns', async () => {
+  it('logs a rejected listTagsByPrefix and shows the empty state', async () => {
     const user = userEvent.setup()
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     // The debounced search (fired on open with the empty prefix) rejects.
@@ -96,13 +91,16 @@ describe('HasTagFilterForm — IPC error path (#1270)', () => {
 
     // The `.catch` logged the failure — the rejection was handled, not thrown.
     await waitFor(() => {
-      expect(warnSpy).toHaveBeenCalledWith('Tag search failed', expect.any(Error))
+      expect(warnSpy).toHaveBeenCalledWith(
+        'TagSearchList',
+        'tag search failed',
+        { prefix: '' },
+        expect.any(Error),
+      )
     })
 
-    // Loading settled to false via `.finally` (spinner gone) and, with no
-    // results and no tags, the empty state renders — the popover did not crash.
     await waitFor(() => {
-      expect(screen.getByText(t('backlink.noTagsFound'))).toBeInTheDocument()
+      expect(screen.getByText(t('search.noTagsFound'))).toBeInTheDocument()
     })
     expect(screen.queryByRole('option')).not.toBeInTheDocument()
 

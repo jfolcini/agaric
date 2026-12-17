@@ -256,8 +256,6 @@ export const references: Record<string, string> = {
   'backlink.filterAlreadyApplied': 'Filter bereits angewendet',
   'backlink.propertyValueLabel': 'Eigenschaftswert',
   'backlink.tagPrefixPlaceholder': 'Tag-Präfix...',
-  'backlink.searchTagPlaceholder': 'Tags suchen...',
-  'backlink.noTagsFound': 'Keine Tags gefunden',
   'backlink.selectTag': 'Tag auswählen',
   'backlink.clearAllLabel': 'Alle Filter und die Sortierung zurücksetzen',
   'backlink.clearAllButton': 'Alles zurücksetzen',

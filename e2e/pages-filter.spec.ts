@@ -281,7 +281,7 @@ test.describe('Pages compound-filter chip-row @pages @search', () => {
     // Re-open and pick a tag by NAME — the facet is a picker, not a ULID box.
     await pop.getByRole('button', { name: /^Tag/ }).click()
     await pop.getByLabel('Search tags').fill('wor')
-    await pop.getByRole('button', { name: 'work', exact: true }).click()
+    await pop.getByRole('option', { name: 'work', exact: true }).click()
     await expect(page.getByRole('group', { name: /Filter: tag:/ })).toBeVisible()
   })
 

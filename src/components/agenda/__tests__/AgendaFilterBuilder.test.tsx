@@ -11,7 +11,7 @@
  *  7. Selecting Status dimension shows TODO/DOING/DONE checkboxes
  *  8. A11y audit passes
  *  9. Selecting Priority dimension shows 1/2/3 checkboxes
- * 10. Tag dimension shows searchable tag autocomplete
+ * 10. Tag dimension shows the shared tag search
  * 11. Already-used dimensions are disabled in the picker
  * 12. Apply button is disabled until values are selected
  */
@@ -323,17 +323,16 @@ describe('AgendaFilterBuilder', () => {
   })
 
   // -----------------------------------------------------------------------
-  // 10. Tag dimension shows searchable tag autocomplete
+  // 10. Tag dimension shows the shared tag search
   // -----------------------------------------------------------------------
-  it('selecting Tag dimension shows a searchable tag autocomplete', async () => {
+  it('selecting Tag dimension shows the tag search', async () => {
     const user = userEvent.setup()
     renderBuilder()
 
     await user.click(screen.getByRole('button', { name: /Add filter/i }))
     await user.click(screen.getByText(t('agendaFilter.tag')))
 
-    expect(screen.getByLabelText(t('agendaFilter.tagName'))).toBeInTheDocument()
-    expect(screen.getByRole('combobox')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: t('search.searchTags') })).toBeInTheDocument()
   })
 
   it('adds a tag filter via search and selection', async () => {
@@ -356,12 +355,17 @@ describe('AgendaFilterBuilder', () => {
     await user.type(screen.getByRole('combobox'), 'wor')
 
     await waitFor(() => {
-      expect(screen.getByRole('listbox')).toBeInTheDocument()
+      expect(mockedInvoke).toHaveBeenCalledWith(
+        'list_tags_by_prefix',
+        expect.objectContaining({ prefix: 'wor' }),
+      )
     })
 
     const options = screen.getAllByRole('option')
     expect(options).toHaveLength(2)
     await user.click(options[0] as HTMLElement)
+    // The pick is the agenda's value: a name, marked in the list.
+    expect(screen.getByRole('option', { name: 'work' })).toHaveAttribute('aria-checked', 'true')
 
     await user.click(screen.getByRole('button', { name: /Apply filter/i }))
 
@@ -937,8 +941,10 @@ describe('AgendaFilterBuilder', () => {
       )
     })
 
-    // Dropdown should not appear — no results on error
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    // No results on error: the empty state, and nothing to apply.
+    expect(await screen.findByText(t('search.noTagsFound'))).toBeInTheDocument()
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Apply filter/i })).toBeDisabled()
   })
 
   // -----------------------------------------------------------------------
