@@ -191,7 +191,7 @@ test.describe('Slash-command property pickers (#1169) @editor @journal', () => {
   })
 })
 
-const GETTING_STARTED = '00000000000000000000PAGE01'
+const GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 
 interface TaskRow {

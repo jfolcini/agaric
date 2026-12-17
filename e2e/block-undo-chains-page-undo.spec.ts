@@ -1,11 +1,13 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { runSlashCommand } from './domain'
 import {
   expect,
   focusBlockById,
   ipc,
   openPage,
+  outlastUndoGroup,
   replaceEditorText,
   saveBlock,
   selectEditorRange,
@@ -19,9 +21,9 @@ import {
  * empty runs the page's undo (redo) and keeps editing, instead of doing nothing.
  */
 
-const GS_2 = '0000000000000000000B10CK02'
-const GS_3 = '0000000000000000000B10CK03'
-const GS_1 = '0000000000000000000B10CK01'
+const GS_2 = SEED_IDS.BLOCK_GS_2
+const GS_3 = SEED_IDS.BLOCK_GS_3
+const GS_1 = SEED_IDS.BLOCK_GS_1
 const GS_3_TEXT = 'Create new blocks by pressing Enter at the end of any block.'
 
 const rows = (page: Page) => page.locator('[data-testid="sortable-block"]')
@@ -207,7 +209,7 @@ test.describe('Ctrl+Z in a block with no editor history runs the page undo @edit
     await saveBlock(page, 'Escape')
     await expect.poll(() => stored(page, GS_1)).toBe('earlier edit')
     // Past the undo store's grouping window, so the edit is a step of its own.
-    await page.waitForTimeout(600)
+    await outlastUndoGroup()
     await focusBlockById(page, GS_3)
     await insertOutsideHistory(page)
 

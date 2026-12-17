@@ -6,6 +6,7 @@
  * as incomplete.
  */
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, navigateToView, runAxe, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 const THEMES = [
@@ -17,9 +18,9 @@ const THEMES = [
   'one-dark-pro',
 ] as const
 
-const PAGE_QUICK_NOTES = '00000000000000000000PAGE02'
-const TAG_WORK = '000000000000000000000TAG01'
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
+const PAGE_QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
+const TAG_WORK = SEED_IDS.TAG_WORK
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 const SEEDS = [
   { content: 'an urgent task', todo: 'TODO', priority: '1' },

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { blockRow, pickDate } from './domain'
 import {
   activePopover,
@@ -20,8 +21,8 @@ import {
  * by the row's name and reads back what the backend stored, then the chip after a reopen.
  */
 
-const GS_1 = '0000000000000000000B10CK01'
-const GS_2 = '0000000000000000000B10CK02'
+const GS_1 = SEED_IDS.BLOCK_GS_1
+const GS_2 = SEED_IDS.BLOCK_GS_2
 
 interface PropertyRow {
   value_text: string | null

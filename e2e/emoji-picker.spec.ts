@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   expect,
@@ -33,7 +34,7 @@ import {
 const JOY = '\u{1F602}'
 const ROCKET = '\u{1F680}'
 // SEED_IDS.BLOCK_GS_1 (src/lib/tauri-mock/seed.ts).
-const GS_1 = '0000000000000000000B10CK01'
+const GS_1 = SEED_IDS.BLOCK_GS_1
 
 /** Focus GS_1, make it read `Alpha Omega`, and park the caret after `Alpha `. */
 async function caretBetweenWords(page: Page): Promise<Locator> {

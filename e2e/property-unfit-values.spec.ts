@@ -189,8 +189,8 @@ test.describe("Days that don't fit a datetime property @settings @editor", () =>
       multiple: null,
     })
     const ids = await seedSearchBlocks(page, [
-      { content: 'Launch one', parentId: '00000000000000000000PAGE05' },
-      { content: 'Launch two', parentId: '00000000000000000000PAGE05' },
+      { content: 'Launch one', parentId: SEED_IDS.PAGE_MEETINGS },
+      { content: 'Launch two', parentId: SEED_IDS.PAGE_MEETINGS },
     ])
     const days = ['2026-11-14', '2026-11-20']
     for (const [i, blockId] of ids.entries()) {

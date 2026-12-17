@@ -1,5 +1,6 @@
 import { devices } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   activeSuggestionList,
@@ -37,14 +38,14 @@ import {
  * mock shows each write failing to land.
  */
 
-const PAGE_GETTING_STARTED = '00000000000000000000PAGE01'
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
-const BLOCK_GS_2 = '0000000000000000000B10CK02'
-const BLOCK_GS_3 = '0000000000000000000B10CK03'
-const BLOCK_QN_1 = '0000000000000000000B10CK08'
-const BLOCK_QN_2 = '0000000000000000000B10CK09'
-const BLOCK_PROJ_1 = '0000000000000000000B10CK13'
-const PAGE_QUICK_NOTES = '00000000000000000000PAGE02'
+const PAGE_GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
+const BLOCK_GS_2 = SEED_IDS.BLOCK_GS_2
+const BLOCK_GS_3 = SEED_IDS.BLOCK_GS_3
+const BLOCK_QN_1 = SEED_IDS.BLOCK_QN_1
+const BLOCK_QN_2 = SEED_IDS.BLOCK_QN_2
+const BLOCK_PROJ_1 = SEED_IDS.BLOCK_PROJ_1
+const PAGE_QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
 const GS_1_TEXT = 'Welcome to Agaric! This is your personal knowledge base.'
 const QN_1_TEXT = `These notes complement the [[${PAGE_GETTING_STARTED}]] guide.`
 const QN_1_UNLINKED = 'These notes complement the  guide.'

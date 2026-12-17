@@ -20,6 +20,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { openInPageMode, openPageByTitle } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -51,34 +52,10 @@ async function seedPage(page: Page, title: string, contents: readonly string[]):
   return { pageId, ids }
 }
 
-async function openViaPalette(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Escape')
-  // Escape leaves page mode's editor for the box around it; a Ctrl+K in the editor is its link's.
-  await expect
-    .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, EDITOR))
-    .toBe(false)
-  await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
-  await input.fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-}
-
-function modeSwitch(page: Page, name: 'Blocks' | 'Page'): Locator {
-  return page.getByRole('radiogroup', { name: 'Editing mode' }).getByRole('radio', { name })
-}
-
-async function openInPageMode(page: Page, title: string, count: number): Promise<void> {
-  await openViaPalette(page, title)
-  await modeSwitch(page, 'Page').click()
-  await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(count)
-}
-
 /** Leave the page and come back to it, which re-reads it from the backend. */
 async function reopen(page: Page, title: string): Promise<void> {
-  await openViaPalette(page, 'Getting Started')
-  await openViaPalette(page, title)
+  await openPageByTitle(page, 'Getting Started')
+  await openPageByTitle(page, title)
 }
 
 const block = (page: Page, id: string | undefined): Locator =>
@@ -266,7 +243,7 @@ test.describe('the image bubble @editor @pages @attachments', () => {
       `pic ![a cat](${IMG}) done`,
       `two ![a dog](${IMG}) end`,
     ])
-    await openViaPalette(page, 'Bubble image blocks')
+    await openPageByTitle(page, 'Bubble image blocks')
     const bar = bubble(page, 'image-bubble-menu')
 
     const first = await focusBlockById(page, ids[0] as string)
@@ -298,7 +275,7 @@ test.describe('the image bubble @editor @pages @attachments', () => {
     page,
   }) => {
     const { ids } = await seedPage(page, 'Bubble image hold', [`pic ![a dog](${IMG}) end`])
-    await openViaPalette(page, 'Bubble image hold')
+    await openPageByTitle(page, 'Bubble image hold')
     const editor = await focusBlockById(page, ids[0] as string)
     await editor.locator('img[alt="a dog"]').click()
     await page.clock.install()
@@ -319,7 +296,7 @@ test.describe('the image bubble @editor @pages @attachments', () => {
     page,
   }) => {
     const { ids } = await seedPage(page, 'Bubble image Enter', [`pic ![a dog](${IMG}) end`])
-    await openViaPalette(page, 'Bubble image Enter')
+    await openPageByTitle(page, 'Bubble image Enter')
     const editor = await focusBlockById(page, ids[0] as string)
     await editor.locator('img[alt="a dog"]').click()
     const open = bubble(page, 'image-bubble-menu').getByRole('button', {

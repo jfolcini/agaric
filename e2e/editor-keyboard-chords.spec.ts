@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   blurEditors,
   expect,
@@ -22,8 +23,8 @@ import {
 
 const PAGE = 'Getting Started'
 // SEED_IDS.BLOCK_GS_1 / BLOCK_GS_3 in src/lib/tauri-mock/seed.ts.
-const GS1 = '0000000000000000000B10CK01'
-const GS3 = '0000000000000000000B10CK03'
+const GS1 = SEED_IDS.BLOCK_GS_1
+const GS3 = SEED_IDS.BLOCK_GS_3
 
 function staticBlock(page: Page, blockId: string) {
   return page.locator(`[data-testid="block-static"][data-block-id="${blockId}"]`)

@@ -47,9 +47,6 @@ async function openJournalView(page: import('@playwright/test').Page) {
 
 test.describe('page creation routes through create_page_in_space @spaces @boot @journal @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
-    // Clear localStorage so the WelcomeModal is allowed to render in the
-    // welcome-flow test, and so cross-test mutations cannot bleed.
-    await page.evaluate(() => window.localStorage.clear()).catch(() => {})
     await waitForBoot(page)
   })
 

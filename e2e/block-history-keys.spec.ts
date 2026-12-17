@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
@@ -19,7 +20,7 @@ import {
  * leaves the diff pane empty here.
  */
 
-const GS_1 = '0000000000000000000B10CK01'
+const GS_1 = SEED_IDS.BLOCK_GS_1
 
 async function editBlock(page: Page, text: string) {
   await focusBlockById(page, GS_1)

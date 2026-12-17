@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -6,6 +6,7 @@ import {
   focusBlockById,
   ipc,
   openPage,
+  pasteText,
   reopenPage,
   selectEditorRange,
   test,
@@ -20,7 +21,7 @@ import {
  */
 
 const PAGE = 'Getting Started'
-const GS1 = '0000000000000000000B10CK01'
+const GS1 = SEED_IDS.BLOCK_GS_1
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 
 interface Row {
@@ -60,17 +61,6 @@ async function twoPagesTitled(
       })
     ).page_id
   return [await importFile(olderTitle), await importFile(newerTitle)]
-}
-
-/** Dispatch a native paste of `text/plain` onto the live editor. */
-async function pasteText(editor: Locator, text: string): Promise<void> {
-  await editor.evaluate((el, value) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', value)
-    el.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
-  }, text)
 }
 
 /** Paste `see [[link]] ` into the middle of the seeded page's first block, then reopen the page. */

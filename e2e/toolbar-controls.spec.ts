@@ -32,6 +32,7 @@
 
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSheet,
   attachFile,
@@ -46,7 +47,7 @@ import {
   waitForBoot,
 } from './helpers'
 
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 /** Press `name` in the toolbar's More, where the rarer inserts are. */
 async function pressInMore(page: Page, name: string): Promise<void> {

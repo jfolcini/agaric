@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, focusBlockById, ipc, reopenPage, saveBlock, test, waitForBoot } from './helpers'
 
 /**
@@ -7,7 +8,7 @@ import { expect, focusBlockById, ipc, reopenPage, saveBlock, test, waitForBoot }
  */
 
 const PAGE = 'Getting Started'
-const GS1 = '0000000000000000000B10CK01'
+const GS1 = SEED_IDS.BLOCK_GS_1
 const IMPORTED = 'Read [the docs](https://e.com "Docs") now'
 
 async function storedContent(page: import('@playwright/test').Page): Promise<string> {

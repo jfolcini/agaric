@@ -39,18 +39,18 @@ import {
  */
 
 const PAGE = 'Getting Started'
-const GS1 = '0000000000000000000B10CK01'
-const GS2 = '0000000000000000000B10CK02'
-const GS3 = '0000000000000000000B10CK03'
-const GS4 = '0000000000000000000B10CK04'
-const GS5 = '0000000000000000000B10CK05'
+const GS1 = SEED_IDS.BLOCK_GS_1
+const GS2 = SEED_IDS.BLOCK_GS_2
+const GS3 = SEED_IDS.BLOCK_GS_3
+const GS4 = SEED_IDS.BLOCK_GS_4
+const GS5 = SEED_IDS.BLOCK_GS_5
 const WELCOME = 'Welcome to Agaric!'
 const HELLO_LINE = 'Hello, Agaric! This is your personal knowledge base.'
 const CREATE = 'Create new blocks'
 const SEARCH = 'Use the search panel'
 const NOTES = 'Quick Notes'
-const QN1 = '0000000000000000000B10CK08'
-const QN2 = '0000000000000000000B10CK09'
+const QN1 = SEED_IDS.BLOCK_QN_1
+const QN2 = SEED_IDS.BLOCK_QN_2
 const JOT = 'Jot down quick thoughts'
 const DRAFT_RESTORED = 'Restored your unsaved edits.'
 

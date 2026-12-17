@@ -22,9 +22,9 @@ import {
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 /** Today's seeded daily page and its five blocks (`SEED_IDS` in `src/lib/tauri-mock/seed.ts`). */
-const TODAY_PAGE = '00000000000000000000PAGE03'
+const TODAY_PAGE = SEED_IDS.PAGE_DAILY
 /** The seeded *Meeting Notes Template* page, its first block `## Attendees`. */
-const TEMPLATE_PAGE = '00000000000000000000PAGE06'
+const TEMPLATE_PAGE = SEED_IDS.PAGE_TMPL_MEETING
 const SEEDED_BLOCKS = 5
 const DAY = '.journal-day-page'
 const EDITOR = `${DAY} [data-testid="page-mode-editor"]`

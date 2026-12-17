@@ -65,11 +65,17 @@ export function seedPage(
 /** Open the page titled `title` through the palette, from whatever view is shown. */
 export async function openPageByTitle(page: Page, title: string): Promise<void> {
   await page.keyboard.press('Escape')
+  // Escape leaves page mode's editor for the box around it; a Ctrl+K in the editor is its link's.
+  await expect
+    .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, PAGE_EDITOR))
+    .toBe(false)
   await page.keyboard.press('Control+k')
   await page.locator('[cmdk-input]').first().fill(title)
   await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
   await page.keyboard.press('Enter')
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
+  // The pane fades in after a page opens; axe blends the fade into the text colours.
+  await expect(page.getByTestId('view-transition-wrapper')).toHaveCSS('opacity', '1')
 }
 
 export function modeSwitch(page: Page, name: 'Blocks' | 'Page') {

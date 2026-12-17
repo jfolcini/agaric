@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSheet,
   expect,
@@ -18,7 +19,7 @@ import {
  * properties.
  */
 
-const QUICK_NOTES = '00000000000000000000PAGE02'
+const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
 
 const EIGHT_PROPS = {
   content: 'Eight properties',
