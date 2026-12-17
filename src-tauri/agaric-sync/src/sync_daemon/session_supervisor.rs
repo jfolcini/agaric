@@ -133,7 +133,7 @@ pub struct SyncDaemonContext {
     pub event_sink: Arc<dyn SyncEventSink>,
     pub cancel: Arc<AtomicBool>,
     pub lifecycle: LifecycleHooks,
-    /// The opt-in internet fallback (#4549): `true` binds the endpoint with iroh's
+    /// The opt-in internet fallback: `true` binds the endpoint with iroh's
     /// relay transport against
     /// [`internet_relay_url`](crate::transport::endpoint::internet_relay_url) and
     /// names that relay in every
@@ -148,10 +148,10 @@ pub struct SyncDaemonContext {
 
 /// Spawn the responder accept loop on the bound endpoint.
 ///
-/// #1605: clone the daemon's shared cancel flag into the accept loop so every
+/// Clone the daemon's shared cancel flag into the accept loop so every
 /// spawned responder session observes the SAME shutdown/user-cancel signal the
 /// initiator path uses. A flipped flag aborts an in-progress responder at its next
-/// receive of the message loop (#5739), freeing its per-peer lock and its concurrency
+/// receive of the message loop, freeing its per-peer lock and its concurrency
 /// permit.
 fn spawn_accept_loop(
     service: &Arc<SyncService>,
@@ -173,9 +173,9 @@ fn spawn_accept_loop(
         async move {
             // `accept` returns as soon as a peer is *admitted* — a permit taken, before
             // the handshake, nothing waited on. The handshake and the first-frame wait
-            // happen in the task spawned below, which is #3485: doing them inline made
-            // one stalled peer park the accept loop for the longer of the two budgets
-            // (now 180 s), so the 16-slot cap was reachable only in theory.
+            // happen in the task spawned below: doing them inline would let one
+            // stalled peer park the accept loop for the longer of the two budgets,
+            // so the 16-slot cap would be reachable only in theory.
             while let Ok(Some(admitted)) = service.accept().await {
                 let pool = pool.clone();
                 let device_id = device_id.clone();
@@ -244,14 +244,14 @@ struct BoundEndpoint {
 }
 
 /// Bind the endpoint `decision` names on the port the last bind got, so a peer's cached
-/// address and a firewall rule stay good across launches (#6526); when that port cannot
+/// address and a firewall rule stay good across launches; when that port cannot
 /// be had, on the one the OS picks. The port bound is stored for the next bind.
 async fn bind_keeping_port(
     ctx: &SyncDaemonContext,
     decision: &BindDecision,
 ) -> Result<SyncService, AppError> {
     // The addresses that decision was made from, handed to the bind's locality gate
-    // rather than letting it enumerate the host a second time (#3869). The second sweep
+    // rather than letting it enumerate the host a second time. The second sweep
     // could disagree with the first — an address lost to a DHCP renewal or a Wi-Fi roam
     // between them — and `lan_only` would then refuse, on locality grounds, a bind this
     // code had just chosen.
@@ -266,13 +266,13 @@ async fn bind_keeping_port(
     // fact rather than our own configuration layer rejecting an address it had itself
     // selected a moment earlier.
     //
-    // #4116: the list is **not** read on every start. `bind_locality_ok` short-circuits
+    // The list is **not** read on every start. `bind_locality_ok` short-circuits
     // on `!is_publicly_routable(bind)`, so an RFC 1918 bind — and the loopback fallback,
     // which is the case worth naming — never consults it and this `Vec` is built for
     // nothing. It is built unconditionally anyway: skipping it would mean predicting the
     // gate's short-circuit from out here, and a later widening of the gate would then be
-    // handed an empty list and refuse a bind this code had already chosen. That is the
-    // #3869 failure again, traded for one allocation per daemon start.
+    // handed an empty list and refuse a bind this code had already chosen. One
+    // allocation per daemon start is the price.
     let host_addrs = decision.host_addrs();
     let bind_port = |port: u16| {
         SyncService::bind(
@@ -325,7 +325,7 @@ async fn bring_up_endpoint(
     // Before the bind, so a bring-up that fails stops describing the endpoint it replaces.
     ctx.event_sink.on_sync_event(SyncEvent::EndpointBinding);
 
-    // 1. Bind the LAN-only QUIC endpoint (responder mode — #615, #78).
+    // 1. Bind the LAN-only QUIC endpoint (responder mode).
     //
     // One endpoint serves both roles: it accepts here and `try_sync_with_peer` dials
     // from it. Two endpoints would mean two identities, and `peer_refs.endpoint_id`
@@ -346,18 +346,18 @@ async fn bring_up_endpoint(
         .ip_addrs()
         .next()
         .map_or(0, std::net::SocketAddr::port);
-    // 1b. Tell the user, not just the log, when that bind is internet-facing
-    //     (#3864). Emitted here rather than beside the decision because the port
+    // 1b. Tell the user, not just the log, when that bind is internet-facing.
+    // Emitted here rather than beside the decision because the port
     //     is only known once the endpoint is up.
     handle_internet_facing_bind(&bind_decision, port, &ctx.event_sink);
 
     // 1c. Publish where a peer can dial us, so the pairing QR can carry it and a
-    //     first-ever pair stops depending on multicast (#4037).
+    //     first-ever pair stops depending on multicast.
     //
     //     Same sourcing rule as the mDNS announce below, for the same reason:
     //     both fields are read back from the service that is actually accepting.
     //     Every bound socket goes in, not just `lan_ip` — iroh races candidate
-    //     paths, and unlike the mDNS record (which #3853 narrowed to the one
+    //     paths, and unlike the mDNS record (narrowed to the one
     //     address the endpoint bound, because a record naming an unbound address
     //     is indistinguishable from a sleeping device) a QR candidate that leads
     //     nowhere is refused in under a millisecond, not a dial budget.
@@ -385,18 +385,18 @@ async fn bring_up_endpoint(
     // module docs carry the argument. The record it publishes is the endpoint's own:
     // `service.endpoint_id()` as the instance name — the key that is actually
     // accepting, so a peer never dials a key nobody listens on — and the one bound
-    // socket as the address, which is #3853's other half (the old announce enumerated
-    // interfaces independently of the bind and advertised three bridge addresses
-    // nothing was listening on). `device_id` rides as iroh `UserData`.
+    // socket as the address, never an interface enumerated independently of the
+    // bind, which could advertise addresses nothing is listening on. `device_id`
+    // rides as iroh `UserData`.
     //
     // mDNS may fail where raw UDP multicast sockets are refused (iOS) or the Android
     // multicast lock is missing. Then `handle_mdns_init_result` warns, emits
     // `SyncEvent::MdnsDisabled` so the frontend can surface the reason, and the daemon
-    // continues without LAN discovery: a first-ever pair still has the QR path (#4037)
+    // continues without LAN discovery: a first-ever pair still has the QR path
     // and already-paired peers their cached `peer_refs.last_address`. The event stream
     // is then one that never yields, so Branch A simply never fires.
     //
-    // #3852 — nothing here claims "announced". `swarm-discovery` has no send-side
+    // Nothing here claims "announced". `swarm-discovery` has no send-side
     // event, so the only signals are its own `tracing` output and Android's
     // `onBlockedStatusChanged` monitor `daemon_loop` installs before this call.
     let mdns = handle_mdns_init_result(
@@ -451,7 +451,7 @@ async fn run_change_round(
     let pairing_pending = peer_refs::is_pending_pairing(ctx.pool)
         .await
         .unwrap_or(false);
-    // #4037: the QR the user scanned is a discovery source of its
+    // The QR the user scanned is a discovery source of its
     // own, and on a LAN where multicast never arrives it is the
     // only one — `discovered` is empty there by construction.
     let scanned = scheduler.scanned_peer();
@@ -500,7 +500,7 @@ async fn run_change_round(
     // ends (`CancelGuard`), so every peer here ends at its own next wait on the
     // peer and reports its own outcome. An abort would drop a task mid-await, so
     // its device row never hears the session ended, and one mid-apply would stop
-    // half done (#5739).
+    // half done.
     while let Some(result) = join_set.join_next().await {
         if let Err(e) = result {
             tracing::warn!(error = %e, "debounced-change peer task panicked");
@@ -512,7 +512,7 @@ async fn run_change_round(
 /// peer the scheduler reports due, then, while a pairing window is open, redial
 /// its unpaired candidates — all sequentially.
 ///
-/// #6451: the pairing tail is the window's only retry. Branch A dials an unpaired
+/// The pairing tail is the window's only retry. Branch A dials an unpaired
 /// peer on an mDNS event and Branch B on a local change; a peer that did not
 /// answer that dial (its user still typing the passphrase) produces neither
 /// again, so without this tick the window ran out with nothing redialling.
@@ -529,7 +529,7 @@ pub(super) async fn run_resync_round(
 
     // Evict stale mDNS peers not seen for `MDNS_STALE_AFTER`. The
     // constant is shared with `mdns_is_reaching_us`, which gates
-    // #4299's egress probe on "still in the map" meaning "still
+    // the egress probe on "still in the map" meaning "still
     // announcing"; the two must not drift apart.
     let stale_threshold = tokio::time::Instant::now() - MDNS_STALE_AFTER;
     discovered.retain(|_, (_, last_seen)| *last_seen > stale_threshold);
@@ -648,7 +648,7 @@ async fn run_select_loop(
 
     // 4. Periodic resync interval (replaces the former 500ms poll cadence).
     //    `RESYNC_TICK`, not a literal: `peer_pulled_from_us_recently` derives
-    //    its freshness window from this cadence and asserts against it (#4120).
+    //    its freshness window from this cadence and asserts against it.
     let mut resync_interval = tokio::time::interval(RESYNC_TICK);
     resync_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
@@ -665,7 +665,7 @@ async fn run_select_loop(
                     continue;
                 };
                 let refs = list_peer_refs_or_empty(ctx.pool, "mdns_discovery").await;
-                // #2008: while a pairing is pending, an unpaired discovered
+                // While a pairing is pending, an unpaired discovered
                 // peer is a valid initiation target (initiator-side TOFU pins
                 // it on success). Fail open to `false` so a transient DB error
                 // only falls back to the stricter paired-only behaviour.
@@ -704,7 +704,7 @@ async fn run_select_loop(
             // so simultaneous dispatch is safe — any contender returns
             // immediately without running a session.
             //
-            // #3502 Part 2: this branch is also the pairing-window initiation
+            // This branch is also the pairing-window initiation
             // path. Both pairing commands end in `scheduler.notify_change()`,
             // so this is the branch that wakes the instant the local pairing
             // marker is written — including the `confirm_pairing` overwrite
@@ -725,7 +725,7 @@ async fn run_select_loop(
             // We still drain the tick so the interval timer's internal
             // cursor doesn't fall behind, but skip the expensive parts.
             _ = resync_interval.tick() => {
-                // #6526: asked before the foreground gate, since a minimized app has
+                // Asked before the foreground gate, since a minimized app has
                 // to follow the network too. A session in flight keeps its endpoint,
                 // and the next tick asks again. A connection not yet counted as a
                 // session (in its handshake, or awaiting its first frame) closes with
@@ -757,7 +757,7 @@ async fn run_select_loop(
                 return LoopExit::Shutdown;
             }
 
-            // Branch F: the endpoint stopped (#6526)
+            // Branch F: the endpoint stopped
             //
             // iroh stops an endpoint whose bound address leaves the host: `accept`
             // returns `None`, every dial fails, and the address coming back revives
@@ -836,7 +836,7 @@ async fn run_daemon(
 /// NOT gated — they only fire when there is real work to do.
 ///
 /// `discovered` is the loop's live view of peers seen on the network. It is
-/// a *parameter* rather than a local (#3533) because Branch A — a real
+/// a *parameter* rather than a local because Branch A — a real
 /// `mdns_events.next()` — is its only writer, and Branch B's pairing-window round
 /// is a reader: with no way to seed the map, the one production call site of
 /// [`peers_for_change_round`] could not be reached from a test at all, so
@@ -844,7 +844,7 @@ async fn run_daemon(
 /// only caller that passes a non-empty one is `SyncDaemon::start_with_lifecycle_seeded`,
 /// which is gated behind the `test-util` feature.
 ///
-/// The endpoint is not bound for the daemon's life (#6526). [`run_daemon`] is one
+/// The endpoint is not bound for the daemon's life. [`run_daemon`] is one
 /// endpoint: when it stops, or the bind policy picks another address (a laptop that
 /// changed network, Wi-Fi that came up after launch), this loop closes it and binds
 /// again, with the same identity and, when the internet fallback is on, the same relay.
@@ -855,7 +855,7 @@ pub(crate) async fn daemon_loop(
     mut discovered: DiscoveredPeers,
     bind_policy: Arc<dyn BindPolicy>,
 ) {
-    // #3847: the first thing the daemon does on Android is state whether
+    // The first thing the daemon does on Android is state whether
     // `JNI_OnLoad` recorded the JavaVM + Application context that the
     // multicast lock and network-block monitor need
     // (`adb logcat | grep android_context_installed`).
@@ -867,11 +867,11 @@ pub(crate) async fn daemon_loop(
     // The discovery crate's UDP multicast sockets receive packets on Android
     // only under a WifiManager.MulticastLock. The daemon wants it until this
     // binding drops on function exit; the app's suspend handler releases it
-    // meanwhile (#6526).
+    // meanwhile.
     #[cfg(target_os = "android")]
     let _multicast_hold = super::android_multicast::hold_for_daemon();
 
-    // #3852: register for the OS's own statement about this uid's firewall
+    // Register for the OS's own statement about this uid's firewall
     // status before anything tries to use the network, so a block that is
     // already in force is reported rather than inferred from the silence that
     // follows. Off Android `start_monitor` is a no-op; the sink installation is
@@ -929,38 +929,38 @@ pub(crate) async fn daemon_loop(
 /// 1918 range, because a /24 subnet inside `10.0.0.0/8` is the common home-network shape
 /// and binding it as a /8 would confine nothing useful.
 ///
-/// # Which interface (#3853)
+/// # Which interface
 ///
-/// The selection is [`super::lan_interface::decide`]'s, not this function's: it used to
-/// be "the first interface whose address is `is_private()`", which bound a Docker bridge
-/// on the maintainer's desktop and skipped the real LAN entirely because
-/// `192.160.160.0/24` is not RFC 1918. That module carries the policy, the rationale and
-/// the table of cases; this function only turns its answer into `lan_only`'s arguments.
+/// The selection is [`super::lan_interface::decide`]'s, not this function's. "The
+/// first interface whose address is `is_private()`" would bind a Docker bridge and skip
+/// a real LAN numbered out of public space. That module carries the policy, the
+/// rationale and the table of cases; this function only turns its answer into
+/// `lan_only`'s arguments.
 ///
 /// The returned `lan_ip` is `None` for the loopback fallback. The address mDNS
 /// advertises is iroh's own bound socket, so it is by construction the address we bound
-/// — advertising a different one is exactly how #3853 stayed invisible.
+/// — advertising a different one would make the device invisible to its peers.
 ///
-/// # The narrowing this leaves, stated rather than hidden
+/// # The narrowing this leaves
 ///
 /// It returns **one** interface. A device on both WiFi and Ethernet accepts on only one
-/// of them, which is the very multi-homed case the initiator's dial-racing improves. The
-/// outbound half genuinely got better; the inbound half did not, because `lan_only`
-/// takes a single bind address. Widening it means letting `lan_only` take a set, and its
-/// four LAN-posture guards are written against a single bind — so that is a change with
-/// its own test story, not a line here.
+/// of them, which is the very multi-homed case the initiator's dial-racing serves. The
+/// inbound half stays single because `lan_only` takes a single bind address.
+/// Widening it means letting `lan_only` take a set, and its four LAN-posture
+/// guards are written against a single bind — so that is a change with its own
+/// test story, not a line here.
 ///
 /// The loopback fallback is what a machine with no usable IPv4 interface gets. It binds
 /// and accepts nothing from outside, which is the honest answer to "there is no LAN":
 /// failing to start the daemon would take the rest of it (scheduler, discovery,
 /// dormancy) down with it. It is logged at WARN naming every rejected candidate.
 ///
-/// # The surface this widens, also stated rather than hidden
+/// # The surface this widens
 ///
-/// `lan_only`'s locality gate now accepts a globally-routable address the host actually
-/// holds, because the reporting user's home LAN is numbered out of public space. On a
+/// `lan_only`'s locality gate accepts a globally-routable address the host actually
+/// holds, because a home LAN can be numbered out of public space. On a
 /// host that is genuinely internet-facing — a VPS, a cloud box, a non-NAT ISP link —
-/// that starts a listener where the daemon previously refused to bind at all, which is
+/// that starts a listener on a public address, which is
 /// the "opens a listening port the user didn't ask for" case in SECURITY.md § In scope.
 /// No address-shaped rule separates the two situations, so the mitigation is loudness:
 /// [`super::lan_interface::BindDecision::internet_facing`] is set and a dedicated WARN
@@ -969,10 +969,10 @@ pub(crate) async fn daemon_loop(
 ///
 /// The whole [`BindDecision`] is returned rather than the fields `SyncService::bind`
 /// needs, because `internet_facing` is what [`handle_internet_facing_bind`] turns into
-/// the user-visible signal (#3864); a log line the daemon writes to a file nobody opens
+/// the user-visible signal; a log line the daemon writes to a file nobody opens
 /// is not one. It also carries the interface enumeration itself, which `SyncService::bind`
 /// now takes so that `lan_only`'s locality gate answers from the *same* sweep that chose
-/// the address rather than a second one taken moments later (#3869).
+/// the address rather than a second one taken moments later.
 fn lan_bind_target() -> BindDecision {
     super::lan_interface::select_bind_target()
 }
@@ -1001,10 +1001,10 @@ impl BindPolicy for HostBindPolicy {
 // ---------------------------------------------------------------------------
 
 /// Emit [`SyncEvent::InternetFacingBind`] when the endpoint bound a
-/// globally-routable address (#3864); do nothing otherwise.
+/// globally-routable address; do nothing otherwise.
 ///
-/// `BindDecision::log` already logs a dedicated WARN for this case, which is where the
-/// mitigation stopped in #3853. A log line is not a signal a user receives: the file it
+/// `BindDecision::log` already logs a dedicated WARN for this case, but a log line is
+/// not a signal a user receives: the file it
 /// lands in is opened by developers, after the fact, and never by the VPS operator who
 /// is the person this concerns. This turns the same fact into an event the frontend can
 /// render, and — via the `BindExposureStatus` the app-side sink writes — into a state a
@@ -1086,7 +1086,7 @@ pub(crate) fn handle_mdns_init_result(
             let reason = e.to_string();
             tracing::warn!(error = %e, "mDNS initialization failed (peer discovery disabled)");
             // Kept on ONE line and byte-identical to its `STABLE_MESSAGES` entry in
-            // `commands::bug_report`: the #700 drift guard scans concatenated source text
+            // `commands::bug_report`: the drift guard scans concatenated source text
             // for the quoted literal, so a `\`-continued literal would not match and the
             // message would be silently redacted out of every bug report.
             tracing::info!(
@@ -1136,9 +1136,8 @@ async fn list_peer_refs_or_empty(pool: &SqlitePool, cycle: &'static str) -> Vec<
 /// discovery, debounced change, periodic resync) with identical
 /// references for everything *except* the peer and the per-cycle
 /// `peer_refs` snapshot. Lifting the shared state into a single struct
-/// keeps the call sites in lockstep — the previous 9-arg positional
-/// signature was suppressed by `#[allow(clippy::too_many_arguments)]`
-/// and had drifted between call sites historically.
+/// keeps the call sites in lockstep, where a long positional signature
+/// drifts between them.
 ///
 /// Per-peer / per-cycle inputs (`peer`, `peer_refs`) stay positional on
 /// the function — they are not session-wide.
@@ -1150,7 +1149,7 @@ async fn list_peer_refs_or_empty(pool: &SqlitePool, cycle: &'static str) -> Vec<
 pub struct SyncSessionContext<'a> {
     pub pool: &'a SqlitePool,
     pub device_id: &'a str,
-    // #2621: borrow of the daemon's `Arc<dyn ApplyHost>` (kept a reference so
+    // Borrow of the daemon's `Arc<dyn ApplyHost>` (kept a reference so
     // the struct stays `Copy`); `try_sync_with_peer` clones the `Arc` to build
     // the session orchestrator.
     pub materializer: &'a Arc<dyn ApplyHost>,
@@ -1167,7 +1166,7 @@ pub struct SyncSessionContext<'a> {
     pub endpoint: &'a Endpoint,
     /// The prefix that endpoint's IPv4 bind is confined to —
     /// `lan_interface::BindDecision::prefix_len`, the same number `SyncService::bind`
-    /// hands `BindOpts::set_prefix_len` (#4299 review).
+    /// hands `BindOpts::set_prefix_len`.
     ///
     /// Carried here because it is the only thing that says **where our link ends**,
     /// and the egress probe's verdict is about links rather than addresses: a source
@@ -1181,13 +1180,13 @@ pub struct SyncSessionContext<'a> {
     /// prefix to give and must not be made to invent one. `None` makes the probe
     /// `Inconclusive`, never a guess.
     pub bind_prefix_len: Option<u8>,
-    /// The relay the endpoint was bound with (#4549), named in every dial so iroh has
+    /// The relay the endpoint was bound with, named in every dial so iroh has
     /// a path when the peer's direct addresses are unreachable. `None` is LAN-only.
     pub relay_url: Option<&'a RelayUrl>,
 }
 
 // ---------------------------------------------------------------------------
-// CancelGuard — cancel-flag ownership scope guard (#637 / #2537)
+// CancelGuard — cancel-flag ownership scope guard
 // ---------------------------------------------------------------------------
 
 /// Scope guard that clears the shared cancel flag on Drop, but ONLY when the
@@ -1195,25 +1194,25 @@ pub struct SyncSessionContext<'a> {
 /// sync session and is therefore the legitimate consumer of (and resetter
 /// for) a user cancel — and no other owner is still live.
 ///
-/// #637: the cancel flag is a single `&AtomicBool` SHARED by every per-peer
+/// The cancel flag is a single `&AtomicBool` SHARED by every per-peer
 /// task in a round (`run_change_round` spawns one task per peer
-/// against the same flag) and, since #1605/#2537, by responder sessions too.
-/// It is set `true` only by the user via `cancel_sync`. An early guard
-/// design cleared it unconditionally on every exit path; an early-exiting
+/// against the same flag) and by responder sessions too.
+/// It is set `true` only by the user via `cancel_sync`. Clearing it
+/// unconditionally on every exit path would let an early-exiting
 /// task (backoff gate, lock contention, undiallable peer, responder identity
-/// rejection) would then store `false` and *swallow* a user cancel aimed at
+/// rejection) store `false` and *swallow* a user cancel aimed at
 /// a still-running sibling before that sibling ever observed it.
 ///
 /// Invariant: a user cancel MUST reach every session live when it was
 /// issued, while the post-run reset still happens. Two conditions enforce it:
 ///
 /// * `owns`, set exactly once per session — the initiator before it dials
-///   (`try_sync_with_peer`, #5739), the responder once identity checks pass
-///   and the per-peer lock is held (#2537, `handle_incoming_sync`). Every
+///   (`try_sync_with_peer`), the responder once identity checks pass
+///   and the per-peer lock is held (`handle_incoming_sync`). Every
 ///   early-exit path before that drops with `owns == false`.
 /// * the live-session count: an owner that ends while a sibling owner is
 ///   still live leaves the flag for that sibling, which polls it at its next
-///   wait on the peer (#5739) and resets it if it is the last one out.
+///   wait on the peer and resets it if it is the last one out.
 ///   Without this the first of two owners to notice a cancel cleared it under
 ///   the other, whose session then ran on.
 pub(super) struct CancelGuard<'a> {
@@ -1225,7 +1224,7 @@ pub(super) struct CancelGuard<'a> {
 impl Drop for CancelGuard<'_> {
     fn drop(&mut self) {
         if self.owns && !self.scheduler.has_active_session() {
-            // `SeqCst` (not `Release`) is load-bearing for the #2537
+            // `SeqCst` (not `Release`) is load-bearing for the
             // teardown race: this store must be ordered AFTER the session's
             // activity-count decrement (`SessionActivityGuard`'s SeqCst
             // `fetch_sub`, which drops first) in the flag's modification
@@ -1260,7 +1259,7 @@ fn session_rejection(orch: &SyncOrchestrator) -> Option<Rejection> {
     Rejection::from_peer_message(reason)
 }
 
-/// Persist the #4297 evidence that the device on the other end has unpaired us.
+/// Persist the evidence that the device on the other end has unpaired us.
 ///
 /// # What this is reacting to
 ///
@@ -1284,7 +1283,7 @@ fn session_rejection(orch: &SyncOrchestrator) -> Option<Rejection> {
 /// the store's `UPDATE … WHERE peer_id = ?` must match a row. The first keeps
 /// the write off the path entirely for the case that produces most of these
 /// refusals — a joiner mid-pairing dials every discovered device and is turned
-/// away by each (#3502/#3505) — and gives the log line something true to say.
+/// away by each — and gives the log line something true to say.
 /// The second is what makes the rule hold even if a caller is later wired up
 /// with a stale list, since `delete_peer_ref` can land between the plan and the
 /// refusal.
@@ -1326,28 +1325,26 @@ async fn record_peer_unpaired_us(pool: &SqlitePool, peer_refs: &[PeerRef], peer_
 /// Did this session end because the peer *turned it away while this device was
 /// mid-pairing*?
 ///
-/// # Why this is not "a sync failure" (#3505, #3547)
+/// # Why this is not "a sync failure"
 ///
 /// A pairing window is the one period in which a refusal is the protocol
 /// working. Both dialogs arm their marker on open and each device dials the
-/// other before either user has typed anything, so the #855 proof gate refuses
-/// both dials by construction (#3502 step 3); a joiner dials *every* discovered
+/// other before either user has typed anything, so the passphrase-proof gate refuses
+/// both dials by construction; a joiner dials *every* discovered
 /// unpaired peer, so every third device on the LAN refuses it as `Unpaired`;
 /// and a joiner whose window outlives its host's gets the same `Unpaired` back
-/// from the host (#3504). None of these is evidence that the peer is flaky, and
+/// from the host. None of these is evidence that the peer is flaky, and
 /// none of them is a sentence for a user.
 ///
-/// Booking them as failures cost two distinct things, which is why they were
-/// filed as two issues:
+/// Booking them as failures costs two distinct things:
 ///
 /// * a red "Sync failed: …" toast on both devices before either had typed a
-///   passphrase (#3505), at the exact moment the user is being asked to trust
+///   passphrase, at the exact moment the user is being asked to trust
 ///   the pairing flow;
 /// * per-peer exponential backoff (2 s → 4 s → … → 60 s) accumulated by dials
 ///   that could not have succeeded — which then gates the *one* post-confirm
-///   dial that #3502's fix exists to make, because `confirm_pairing`'s
-///   `notify_change()` is a single wake and `may_retry` simply skips it
-///   (#3547).
+///   dial that pairing depends on, because `confirm_pairing`'s
+///   `notify_change()` is a single wake and `may_retry` simply skips it.
 ///
 /// # Why both conditions, and not either
 ///
@@ -1383,7 +1380,7 @@ async fn peer_rejection_during_pairing_window(
 }
 
 // ---------------------------------------------------------------------------
-// The suppressible failure texts of the initiator path (#4201)
+// The suppressible failure texts of the initiator path
 // ---------------------------------------------------------------------------
 //
 // Four texts across the five sites of `try_sync_with_peer` that reach
@@ -1428,7 +1425,7 @@ fn session_failure_message(e: &impl std::fmt::Display) -> String {
 }
 
 /// The log text of a session whose catch-up snapshot forks this device's own
-/// history (#6523). The frontend words it from
+/// history. The frontend words it from
 /// [`SyncErrorCode::OwnHistoryFork`].
 ///
 /// A constant, not the error's own text: that text carries this device's
@@ -1438,7 +1435,7 @@ pub(super) const OWN_HISTORY_FORK_MESSAGE: &str = "Sync failed: the peer holds m
      and a snapshot cannot merge that";
 
 /// The log text of a session whose catch-up snapshot comes from a peer that
-/// forked its own history (#7065). The frontend words it from
+/// forked its own history. The frontend words it from
 /// [`SyncErrorCode::PeerHistoryFork`].
 ///
 /// A constant, like [`OWN_HISTORY_FORK_MESSAGE`]: the text is the suppression
@@ -1447,18 +1444,18 @@ pub(super) const PEER_HISTORY_FORK_MESSAGE: &str = "Sync failed: the peer's snap
      and a snapshot cannot merge that";
 
 /// The refusal to sync at all because a different key is announcing this peer's
-/// name (#4203). A constant, so it is exactly stable as a suppression key.
+/// name. A constant, so it is exactly stable as a suppression key.
 const IDENTITY_MISMATCH_MESSAGE: &str =
     "peer identity does not match the one paired with this device";
 
 /// The dial that ran out of budget against a peer mDNS is still announcing,
 /// *and* whose egress probe found the system would route it somewhere other than
-/// the address this endpoint bound (#4299).
+/// the address this endpoint bound.
 ///
 /// A constant — no interface name, no source address, no candidate — and that is
 /// not an oversight. This text is a suppression key exactly as the four above
 /// are, so interpolating the probe's findings would make every cycle a fresh key
-/// and re-raise #4084's forever-toast. The varying detail is a `tracing::warn!`
+/// and re-raise a toast that never goes away. The varying detail is a `tracing::warn!`
 /// field on the same failure, where it costs nothing and can be read off the
 /// device's own `agaric.log`; see [`dial_timeout_text`].
 ///
@@ -1480,7 +1477,7 @@ const ROUTED_ELSEWHERE_MESSAGE: &str = "Connection failed: discovered on the net
      routed elsewhere - a VPN or firewall may be capturing your LAN";
 
 /// The log text of a dial that timed out against a peer that is away: mDNS is
-/// not announcing it and it has not pulled from us lately (#6523). The frontend
+/// not announcing it and it has not pulled from us lately. The frontend
 /// words it from [`SyncErrorCode::PeerAway`].
 ///
 /// A text of its own, not [`connect_timeout_message`]'s, because the text is the
@@ -1490,7 +1487,7 @@ const PEER_AWAY_MESSAGE: &str =
     "Waiting for the peer: it did not answer, and it is not announcing itself on the network";
 
 /// Did this dial time out because the LAN is captured, rather than because the
-/// peer is asleep? (#4299)
+/// peer is asleep?
 ///
 /// Returns the probe's report only when it is a *diagnosis*; `None` means "say
 /// what we said before", which is the timeout.
@@ -1540,7 +1537,7 @@ fn diagnose_dial_timeout(
 
 /// [`diagnose_dial_timeout`] with the endpoint's bound sockets supplied and the
 /// route lookup injected — the seam the composition above is actually tested
-/// through (#4299 review).
+/// through.
 ///
 /// # Why the seam has to reach this far up
 ///
@@ -1554,7 +1551,7 @@ fn diagnose_dial_timeout(
 /// of this function left the whole suite green, and the second of them,
 /// `bind_prefix_len.filter(|_| addr.is_ipv4())` reading `is_ipv6()`, would have
 /// silenced the diagnosis in production permanently. The feature would have shipped
-/// doing nothing, which is precisely the failure #4299 exists to name.
+/// doing nothing.
 ///
 /// Taking `bound_sockets` as a slice rather than an [`Endpoint`] is the other half:
 /// a test can hand this a *LAN* bind, which an endpoint bound in CI cannot be.
@@ -1602,7 +1599,7 @@ where
 
 /// The text the dial-timeout arm reports: [`ROUTED_ELSEWHERE_MESSAGE`] when the
 /// egress probe diagnosed a captured LAN, and the unchanged
-/// [`connect_timeout_message`] in every other case (#4299).
+/// [`connect_timeout_message`] in every other case.
 ///
 /// Named rather than inlined at its one call site for the same reason the four
 /// message builders above it are: this function decides which suppression key a
@@ -1661,7 +1658,7 @@ fn dial_timeout_text(peer_id: &str, diagnosis: Option<EgressReport>) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// record_initiator_failure — book the failure, report it once per streak (#4120)
+// record_initiator_failure — book the failure, report it once per streak
 // ---------------------------------------------------------------------------
 
 /// Book an initiator-side failure: **always** the backoff, **always** the
@@ -1734,7 +1731,7 @@ fn record_initiator_failure(
         code,
     );
 
-    // #6523: an away peer is a state the frontend shows without a toast, so
+    // An away peer is a state the frontend shows without a toast, so
     // every attempt restates it. A withheld repeat would end the attempt's
     // progress channel in a bare error, which the frontend reads as a failure.
     let report = booking.report || code == Some(SyncErrorCode::PeerAway);
@@ -1756,7 +1753,7 @@ fn record_initiator_failure(
         // The report is withheld, not the outcome: over a progress channel this
         // sends what a reported failure sends there. Otherwise the device row
         // keeps showing the attempt, and its Cancel, until the peer's next
-        // session (#5739).
+        // session.
         event_sink.on_sync_event(SyncEvent::Progress {
             state: "error".into(),
             remote_device_id: peer_id.to_string(),
@@ -1777,8 +1774,8 @@ fn record_initiator_failure(
 /// How [`record_initiator_failure`] reports a failure other than as its text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ReportAs {
-    /// Not at all: a `Busy` refusal, the scheduler working (#6051), or an
-    /// engine-format refusal the orchestrator already reported (#6523). The
+    /// Not at all: a `Busy` refusal, the scheduler working, or an
+    /// engine-format refusal the orchestrator already reported. The
     /// failure is still booked, as the backoff paces the next dial.
     Nothing,
     /// In the frontend's words for the code, once per streak like a text,
@@ -1808,7 +1805,7 @@ enum ReportAs {
 /// multiple is what has to be rechecked: the invariant is
 /// `window > resync_interval + RESYNC_TICK`, not the literal `2`.
 ///
-/// #4120 note 1: that recheck is no longer advisory. The body asserts
+/// That recheck is not advisory: the body asserts
 /// the invariant against the same [`RESYNC_TICK`] the daemon ticks on, so a
 /// `resync_interval` at or below the tick — where `resync_interval * 2` stops
 /// clearing a healthy peer's own period — fails a test instead of intermittently
@@ -1869,7 +1866,7 @@ fn refuse_on_identity_mismatch(
             "refusing to sync: the announced endpoint id does not match the one bound \
              to this peer"
         );
-        // #4203: books the backoff unconditionally and refuses the session
+        // Books the backoff unconditionally and refuses the session
         // either way; only the *repeat* toast is withheld, and only while the
         // real peer is still pulling from us. See `record_initiator_failure`
         // for why a security-relevant condition can still stop shouting once
@@ -1903,7 +1900,7 @@ pub(super) fn dial_addr(
     for ip in &peer.addresses {
         addr = addr.with_ip_addr(std::net::SocketAddr::new(*ip, peer.port));
     }
-    // #4549: with address lookup cleared, the relay goes in here or nowhere — iroh's
+    // With address lookup cleared, the relay goes in here or nowhere — iroh's
     // `connect` contract is that a dial with unreachable direct addresses and no
     // relay URL fails. The direct path is still preferred whenever it completes; the
     // relay is classified a backup path and carries the connection only when no IP
@@ -1916,9 +1913,9 @@ pub(super) fn dial_addr(
 
 /// What a dial that ran out of its budget reports, and how loudly it logs.
 ///
-/// #4299: a timeout is ambiguous by construction — a sleeping peer and a LAN
+/// A timeout is ambiguous by construction — a sleeping peer and a LAN
 /// swallowed by a tunnel produce the same silence, and `dial_timeout_message`
-/// is the one thing that tells them apart. #6523: a paired peer that is neither
+/// is the one thing that tells them apart. A paired peer that is neither
 /// announcing itself nor pulling from us is simply away, which is no failure. A
 /// peer with no row, such as the host a pairing window scanned, is no device to
 /// wait for: its timeout is the failure the user standing at the dialog needs.
@@ -2084,14 +2081,12 @@ async fn run_initiator_session(
 
 /// Remember one address that reached the peer, alongside the key.
 ///
-/// Plan #3464 expected this column to lose its meaning, on the reasoning that
-/// iroh keeps its own per-`EndpointId` path state. That holds *within a
+/// iroh keeps its own per-`EndpointId` path state, but only *within a
 /// process*. It does not survive a restart, and the LAN-only endpoint calls
 /// `clear_address_lookup()`, so mDNS is the only discovery there is — which
 /// makes this the only way a fresh start reaches a paired peer that has not
-/// announced yet. It is no longer a dial *order* (iroh races candidates, so
-/// the sequential loop and its "try this one first" optimisation are both
-/// gone); it is a cached candidate path, and it is only usable in company
+/// announced yet. It is not a dial *order* (iroh races candidates); it is a
+/// cached candidate path, and it is only usable in company
 /// with the bound key. See `discovery::resolve_peer_address`.
 pub(super) async fn cache_peer_address(ctx: &SyncSessionContext<'_>, peer: &DiscoveredPeer) {
     // A peer resolved for the relay alone has no address to remember.
@@ -2147,8 +2142,8 @@ async fn record_session_success(
                 peer_id,
                 "the peer was unpaired during this session; not binding its key"
             ),
-            // The bind consumes the pairing window, as the responder's does
-            // (#1519). Left armed until its TTL, the window keeps this device
+            // The bind consumes the pairing window, as the responder's does.
+            // Left armed until its TTL, the window keeps this device
             // dialling and admitting unknown peers, so a peer unpaired here is
             // re-paired on its next announcement. Clearing with no pairing
             // pending is a no-op; a failed clear leaves the marker to its TTL.
@@ -2169,21 +2164,20 @@ async fn record_session_success(
             ),
         }
     }
-    // #2539 (item 2): NO daemon-level `SyncEvent::Complete` here —
+    // NO daemon-level `SyncEvent::Complete` here —
     // exactly ONE terminal Complete is emitted per session per role,
     // and every initiator success path already emits it closer to the
     // completion itself:
-    //   * streamed ops    → the orchestrator's final-LoroSync arm,
-    //   * empty stream    → the orchestrator's SyncComplete arm,
+    // * streamed ops → the orchestrator's final-LoroSync arm,
+    // * empty stream → the orchestrator's SyncComplete arm,
     //   * snapshot catch-up → `snapshot_transfer`'s Applied paths
     //     (the orchestrator ends that session in `ResetRequired` and
     //     never emits Complete itself).
     // The orchestrator is wired, in `run_initiator_session`, with that same
     // sink (`ChannelEventSink`-wrapped when a command channel is
-    // attached), so its emission reaches everything this duplicate
-    // used to reach. Emitting a second Complete here doubled the
-    // event on every success — and on the catch-up path the duplicate
-    // carried stale ResetRequired-era session counters.
+    // attached), so this function emits no Complete of its own: a second
+    // one would double the event on every success, and on the catch-up path
+    // carry stale ResetRequired-era session counters.
     let session = orch.session();
     tracing::info!(
         peer_id,
@@ -2195,10 +2189,10 @@ async fn record_session_success(
 
 /// End a session the user cancelled, at the dial or mid-session.
 ///
-/// #2537: a user cancel is NOT a peer failure, so it books nothing: recording it
+/// A user cancel is NOT a peer failure, so it books nothing: recording it
 /// doubled the peer's backoff for something the peer did not do. The terminal
 /// state still goes out as a `SyncEvent::Error`, so the session's progress
-/// resolves, coded so the UI reads it as idle rather than failed (#5739).
+/// resolves, coded so the UI reads it as idle rather than failed.
 fn report_user_cancel(ctx: &SyncSessionContext<'_>, peer_id: &str, reason: impl std::fmt::Display) {
     ctx.event_sink.on_sync_event(SyncEvent::Error {
         message: format!("Sync cancelled: {reason}"),
@@ -2232,7 +2226,7 @@ async fn record_session_failure(
     e: AppError,
 ) {
     let peer_id = peer.device_id.as_str();
-    // #6353: a `Busy` refusal came over this dial from the bound key, so the
+    // A `Busy` refusal came over this dial from the bound key, so the
     // address worked even though the session did not. Uncached, a peer mDNS
     // never shows has no path left for the next attempt. Ahead of every branch
     // below, the pairing window's included, and changing none of them.
@@ -2245,7 +2239,7 @@ async fn record_session_failure(
     if ctx.cancel.load(Ordering::Acquire) {
         report_user_cancel(ctx, peer_id, &e);
     } else if let Some(rejection) = peer_rejection_during_pairing_window(ctx.pool, orch).await {
-        // #3505/#3547: a refusal received while this device is mid-pairing
+        // A refusal received while this device is mid-pairing
         // is the handshake working, not a failed sync — see the helper for
         // the full reasoning. Neither the backoff nor the generic
         // `Sync failed: …` event is right for it.
@@ -2263,10 +2257,10 @@ async fn record_session_failure(
             "peer refused a connection made during a pairing window; not \
              recording it as a sync failure (#3505)"
         );
-        // #6051: the attempt still ends, quietly, as `record_initiator_failure`
+        // The attempt still ends, quietly, as `record_initiator_failure`
         // ends a failure it does not report; a `Busy` refusal reaches the UI
         // by no other route, and the device row would keep showing the
-        // attempt (#5739).
+        // attempt.
         ctx.event_sink.on_sync_event(SyncEvent::Progress {
             state: "error".into(),
             remote_device_id: peer_id.to_owned(),
@@ -2281,7 +2275,7 @@ async fn record_session_failure(
             ctx.scheduler.notify_change();
         }
     } else {
-        // #4297: the one refusal that is durable state rather than an
+        // The one refusal that is durable state rather than an
         // event. Checked BEFORE the failure is booked because the two
         // are independent and both correct: the backoff and the log
         // below are about *this attempt*, the row mark is about the
@@ -2295,7 +2289,7 @@ async fn record_session_failure(
         if rejection == Some(Rejection::Unpaired) {
             record_peer_unpaired_us(ctx.pool, peer_refs, peer_id).await;
         }
-        // #4120: books the backoff unconditionally; emits the generic
+        // Books the backoff unconditionally; emits the generic
         // wrapper only on the first failure of a streak while the peer
         // is still pulling from us. See `record_initiator_failure`.
         let (message, report_as) = if snapshot_transfer::is_own_history_fork(&e) {
@@ -2328,7 +2322,7 @@ async fn record_session_failure(
 
 /// How a failed session is reported, when not as the generic `Sync failed: …`.
 ///
-/// #6523: a peer that has synced with us before and ended the session without
+/// A peer that has synced with us before and ended the session without
 /// answering our `HeadExchange` most likely predates the engine-format refusal
 /// frame, which is how such a build ends a format mismatch. A same-version
 /// peer that quits or loses its network mid-handshake ends it the same way, so
@@ -2355,7 +2349,7 @@ fn session_failure_report(
 
 /// Attempt to sync with a single discovered peer.
 ///
-/// Respects the scheduler's per-peer backoff (#278) and mutual-exclusion
+/// Respects the scheduler's per-peer backoff and mutual-exclusion
 /// lock.  On success the backoff is reset; on failure a failure is recorded
 /// which doubles the next retry delay.
 ///
@@ -2376,7 +2370,7 @@ fn session_failure_report(
 /// Early-exit paths (backoff gate, per-peer lock contention, no endpoint
 /// id, identity mismatch) return `false`: they never dialled, so
 /// cancellation is moot and the daemon's next peer in the round should
-/// still be attempted on its own merits. From the dial on (#5739) the
+/// still be attempted on its own merits. From the dial on the
 /// return is the flag's state at the end of the attempt.
 ///
 /// # `mdns_seen_at`
@@ -2386,7 +2380,7 @@ fn session_failure_report(
 /// resolved from a stored `peer_refs.last_address` rather than from the network,
 /// and every direct caller in the tests.
 ///
-/// It is used for exactly one thing: gating #4299's egress probe on the dial-
+/// It is used for exactly one thing: gating the egress probe on the dial-
 /// timeout path, where a peer that is *still announcing itself* while every
 /// unicast dial dies is the distinctive shape of a captured LAN. It is a
 /// parameter rather than state read off `ctx` because it is per-peer and
@@ -2395,8 +2389,8 @@ fn session_failure_report(
 /// meaning it. See `diagnose_dial_timeout`.
 ///
 /// The `_cancel_guard` (a Drop scope guard) clears the flag on
-/// Drop — but only when this task dialled and thus *owns* the cancel
-/// (#637), and no sibling owner is still live (#5739). Early-exit paths
+/// Drop — but only when this task dialled and thus *owns* the cancel,
+/// and no sibling owner is still live. Early-exit paths
 /// return with `owns == false` and deliberately leave the shared flag
 /// untouched, so an early-exiting peer can never swallow a user cancel
 /// aimed at a still-running sibling. The returned bool is read *before*
@@ -2406,11 +2400,11 @@ fn session_failure_report(
     fields(peer = %peer.device_id),
     name = "sync",
 )]
-// #647: a sync attempt against one peer — backoff gate, lease, connect,
+// A sync attempt against one peer — backoff gate, lease, connect,
 // session. The device_id is the key correlation field when diagnosing a
 // stuck/looping peer; it is a non-sensitive opaque id. `skip_all` keeps the
 // `SyncSessionContext` / `PeerRef` slices (which can reference op data) out
-// of the span per #632.
+// of the span.
 #[instrument(
     name = "sync.try_sync_with_peer",
     skip_all,
@@ -2446,7 +2440,7 @@ pub async fn try_sync_with_peer(
     // Scope guard: clear the shared cancel flag on Drop, but ONLY when this
     // task actually *owns* the cancel — i.e. it committed to a session and is
     // therefore the legitimate consumer of (and resetter for) a user cancel.
-    // See [`CancelGuard`] (#637/#2537/#5739) for the full ownership invariant;
+    // See [`CancelGuard`] for the full ownership invariant;
     // `owns` is set exactly once, immediately before the dial (step 5). Every
     // early-exit path returns with `owns == false` and therefore leaves the
     // shared flag untouched: a pending user cancel stays set for the sibling /
@@ -2460,7 +2454,7 @@ pub async fn try_sync_with_peer(
     // 1. Backoff gate
     if !ctx.scheduler.may_retry(peer_id) {
         // No real session ran, cancellation is moot for this peer.
-        // #637: guard.owns is still false, so we leave the shared cancel
+        // Guard.owns is still false, so we leave the shared cancel
         // flag untouched — a user cancel aimed at a sibling survives.
         return false;
     }
@@ -2473,19 +2467,18 @@ pub async fn try_sync_with_peer(
     //    does not parse as one: "we discovered a peer" and "we can attempt a session"
     //    have to stay the same statement.
     //
-    //    This resolution used to sit *after* the per-peer lock. It reads a field off an
+    //    This resolution comes *before* the per-peer lock. It reads a field off an
     //    already-discovered peer — no network, no DB round-trip, nothing that needs the
-    //    lock held — so the order was free to change, and it has to, because the lock's
-    //    key is derived from it (step 3). It is also the better order on its own merits:
-    //    a peer we cannot dial at all no longer takes and releases a peer lock on its
-    //    way to being skipped.
+    //    lock held — and the lock's key is derived from it (step 3). A peer we cannot
+    //    dial at all also never takes and releases a peer lock on its way to being
+    //    skipped.
     let Some(endpoint_id) = peer.endpoint_id else {
         tracing::warn!(
             peer_id,
             "peer announced no endpoint id, skipping sync (nothing to dial)"
         );
         // No real session ran, cancellation is moot for this peer.
-        // #637: guard.owns is still false → don't clear a sibling's cancel.
+        // Guard.owns is still false → don't clear a sibling's cancel.
         return false;
     };
 
@@ -2502,7 +2495,7 @@ pub async fn try_sync_with_peer(
         .try_lock_peer(&super::peer_lock_key(endpoint_id))
     else {
         // Already syncing with this peer; no real session ran here.
-        // #637: guard.owns is still false → don't clear a sibling's cancel.
+        // Guard.owns is still false → don't clear a sibling's cancel.
         return false;
     };
 
@@ -2525,22 +2518,22 @@ pub async fn try_sync_with_peer(
         return false;
     }
 
-    // 5. Commit to the session. From here this task OWNS the cancel (#637): it
+    // 5. Commit to the session. From here this task OWNS the cancel: it
     //    is where a user cancel lands, and so the legitimate resetter of the flag.
-    //    From the dial, not from the connection (#5739): a cancel while the peer
+    //    From the dial, not from the connection: a cancel while the peer
     //    had not answered was dropped as "no session is active", and the dial then
     //    ran out its budget into a failure toast.
     _cancel_guard.owns = true;
-    // #2537: register this session as live so `cancel_sync` actually latches
+    // Register this session as live so `cancel_sync` actually latches
     // the shared flag (it is a no-op with no live session — see
     // `SyncScheduler::request_cancel`). Declared AFTER `_cancel_guard`, so on
     // exit the activity count drops before the guard reads it.
     let _session_activity = ctx.scheduler.begin_session_activity();
 
     // The progress channel a `start_sync` left for this peer: an opaque wrapper
-    // that keeps the Tauri channel type out of `agaric-sync` (#2621 Sync-D, see
+    // that keeps the Tauri channel type out of `agaric-sync` (see
     // `SyncScheduler::register_channel`). Taken before "connecting", so the dial
-    // shows in the device row, and with it the row's Cancel (#5739).
+    // shows in the device row, and with it the row's Cancel.
     let mut session_sink = Arc::clone(ctx.event_sink);
     if let Some(wrap_with_channel) = ctx.scheduler.take_channel(peer_id) {
         session_sink = wrap_with_channel(session_sink);
@@ -2578,9 +2571,9 @@ pub async fn try_sync_with_peer(
     // Capture the cancel flag's live state BEFORE `_cancel_guard`
     // clears it on Drop. The guard is the *first* local declared in this
     // function so it drops *last* (Rust drops locals in reverse declaration
-    // order); this read therefore observes the still-set flag. The returned bool tells the daemon-loop caller
-    // whether the user cancelled mid-session so it can break out of the
-    // current peer round (see `run_resync_round`).
+    // order); this read therefore observes the still-set flag. The returned bool
+    // tells the daemon-loop caller whether the user cancelled mid-session so it
+    // can break out of the current peer round (see `run_resync_round`).
     let was_cancelled = ctx.cancel.load(Ordering::Acquire);
 
     // The connection is closed by `run_sync_session`, which owns the shutdown wait —
@@ -2649,7 +2642,7 @@ async fn run_snapshot_catchup(
     // (HeadExchange carried only our own heads).
     let expected_remote_id = orch.expected_remote_id().map(str::to_owned);
     let remote_device_id = orch.session().remote_device_id.clone();
-    // #607: thread the session's engine state (override-aware in tests,
+    // Thread the session's engine state (override-aware in tests,
     // process-global in production) plus our own device id into the
     // catch-up so the Loro merge runs against the live registry under
     // our own device id.
@@ -2683,7 +2676,7 @@ async fn run_snapshot_catchup(
             Ok(())
         }
         Err(e) => {
-            // #2538: the catch-up sub-flow had its own error handling
+            // The catch-up sub-flow had its own error handling
             // (decode/apply failure, unexpected message). Surface the
             // error here so the scheduler records the failure and backs
             // off instead of re-selecting the peer every 30 s while the
@@ -2721,7 +2714,7 @@ async fn run_initiator_file_transfer(
 ) -> bool {
     let mut spoke_last = false;
     if orch.is_succeeded() {
-        // #3328: the attachment root comes from the app-side host, with the
+        // The attachment root comes from the app-side host, with the
         // DB-path derivation only as a fallback — so files received here land
         // in the same tree the app's attachment GC reconciles.
         match crate::sync_files::attachment_root(materializer.as_ref(), pool).await {
@@ -2798,11 +2791,11 @@ async fn run_initiator_file_transfer(
 /// deltas via a normal `HeadExchange`. On failure (no offer arrives,
 /// offer over size cap, decode/apply failure) the sync returns `Err`
 /// so the caller records the failure and backs off.
-// #647: the message-exchange session loop — the path to instrument for a
+// The message-exchange session loop — the path to instrument for a
 // hung handshake or a session that never reaches a terminal state. `err`
 // records the terminating error at info: `record_session_failure` tells a
 // cancel or a pairing handshake from a failure and logs the failure at WARN;
-// `skip_all` (#632) because the orchestrator + connection carry sync payloads
+// `skip_all` because the orchestrator + connection carry sync payloads
 // (op/note content).
 #[instrument(name = "sync.run_session", skip_all, err(level = "info"))]
 // Splitting the bi-stream into its two halves is what pushed this past the 7-argument
@@ -3018,7 +3011,7 @@ mod tests {
         assert_eq!(ticks_since_gc, 0);
     }
 
-    // ── handle_internet_facing_bind (#3864) ──────────────────────────────────
+    // ── handle_internet_facing_bind ──────────────────────────────────
     //
     // The pair below is the whole contract: fires on a globally-routable bind, silent
     // on an ordinary one. Pinning only the first would pass a helper that emitted
@@ -3041,7 +3034,7 @@ mod tests {
             ip: ip.parse().expect("test literal is a valid IPv4 address"),
             prefix_len,
             // The contiguous mask that prefix names — what `getifaddrs(3)` reports for
-            // an ordinary NIC, and what `prefix_len` is derived from there (#4105).
+            // an ordinary NIC, and what `prefix_len` is derived from there.
             netmask: crate::sync_daemon::lan_interface::netmask_for_prefix(prefix_len),
             is_up: true,
             is_p2p: false,
@@ -3058,8 +3051,8 @@ mod tests {
     fn handle_internet_facing_bind_emits_the_bound_address_and_port() {
         let typed = Arc::new(RecordingEventSink::new());
         let sink: Arc<dyn SyncEventSink> = typed.clone();
-        // The reporting maintainer's own LAN — real public space, which is why #3853
-        // had to accept it and why #3864 has to say so.
+        // A home LAN numbered out of real public space: the bind must accept it,
+        // and the event must say so.
         let decision = crate::sync_daemon::lan_interface::decide(
             vec![iface("wlp2s0", "192.160.160.80", 24)],
             None,
@@ -3121,13 +3114,13 @@ mod tests {
         );
     }
 
-    /// `lan_bind_target` is the delegation to the bind policy, and nothing else (#3853).
+    /// `lan_bind_target` is the delegation to the bind policy, and nothing else.
     ///
     /// The policy itself is pinned by `lan_interface`'s fixture table. What that table
     /// cannot say is that *this* function consults it: replacing the whole body with
-    /// `(127.0.0.1:0, MIN_IPV4_PREFIX_LEN, None)` — the pre-#3853 loopback fallback,
-    /// with the LAN selection deleted — compiled and left the entire suite green, on a
-    /// machine whose sync would then never have been reachable by any peer. This is the
+    /// `(127.0.0.1:0, MIN_IPV4_PREFIX_LEN, None)` — the loopback fallback,
+    /// with the LAN selection deleted — would compile and leave the rest of the suite
+    /// green, on a machine whose sync would then never be reachable by any peer. This is the
     /// only assertion in the crate that touches `session_supervisor`'s half of the
     /// change.
     ///
@@ -3156,8 +3149,8 @@ mod tests {
             decision.passed_over()
         );
 
-        // …and the announced address is by construction the bound one, which is the
-        // half of #3853 the mDNS record carries.
+        // …and the announced address is by construction the bound one, which is
+        // what the mDNS record carries.
         match lan_ip {
             Some(ip) => assert_eq!(
                 bind_addr.ip(),
@@ -3172,12 +3165,12 @@ mod tests {
     }
 
     // ======================================================================
-    // #4120 — the reporting half of #4084: a responder-only device
+    // Reporting failures against a responder-only device
     // ======================================================================
 
     const RESPONDER_ONLY_PEER: &str = "peer-4120";
 
-    /// The row shape #4084 reported, post-#4103: `endpoint_id` bound,
+    /// A responder-only peer's row: `endpoint_id` bound,
     /// `synced_at` still NULL because we have never once pulled this peer, and
     /// `streamed_at` moving because the peer pulls from *us* every window.
     fn responder_only_ref(streamed_at: Option<i64>) -> PeerRef {
@@ -3208,7 +3201,7 @@ mod tests {
             .collect()
     }
 
-    /// #4385: `record_initiator_failure` must hand the scheduler the
+    /// `record_initiator_failure` must hand the scheduler the
     /// MEMBERSHIP answer, so a real peer's retry hint outlives an unpaired
     /// announcer flood.
     ///
@@ -3327,8 +3320,8 @@ mod tests {
         );
     }
 
-    /// The bug #4120 note 1 is about: a responder-only device dials, fails, and
-    /// re-raises the red toast on every cycle, forever.
+    /// A responder-only device that dials and fails must not re-raise the red
+    /// toast on every cycle, forever.
     ///
     /// The first failure is news and must land. The second, third and
     /// hundredth say the same thing about the same unchanged condition — while
@@ -3386,8 +3379,8 @@ mod tests {
         );
     }
 
-    /// #4096: `reply_sync_complete`'s empty-stream short-circuit now stamps
-    /// `streamed_at` even on the degraded branch — the #1257 freshness gate
+    /// `reply_sync_complete`'s empty-stream short-circuit stamps
+    /// `streamed_at` even on the degraded branch — the freshness gate
     /// refused *every* registered space, so nothing was actually shipped —
     /// which widens `still_serving_this_peer` to cover a peer we are
     /// currently declining to serve. That is only safe because suppression
@@ -3429,19 +3422,17 @@ mod tests {
 
     /// A peer with no recent `streamed_at` is not exchanging with us in EITHER
     /// direction. That is a total sync outage for that device, and the user is
-    /// told — **once** (#4305).
+    /// told — **once**.
     ///
-    /// Before #4305 this test asserted three reports for three cycles, which is
-    /// what a dark peer produced forever: `still_serving` is false the moment a
-    /// peer goes away and never becomes true again, so `already_reported &&
-    /// still_serving` could not close and the daemon toasted the same unchanged
-    /// sentence once per resync interval for as long as the app ran. The
-    /// outage is real and durable, so it belongs on the durable surfaces (the
+    /// `still_serving` is false the moment a peer goes away and never becomes
+    /// true again, so gating on `already_reported && still_serving` alone would
+    /// toast the same unchanged sentence once per resync interval for as long
+    /// as the app ran. The outage is real and durable, so it belongs on the durable surfaces (the
     /// peer row, the status dot); the toast's job is to say it once.
     ///
     /// Pinned with two shapes, because the two ways to get the predicate wrong
     /// fail differently: `None` is the never-streamed peer (a fresh pair that
-    /// has never worked), and a stale `Some` is the peer that used to stream
+    /// has never worked), and a stale `Some` is the peer that streamed once
     /// and went dark — a "has it ever streamed?" check would pass the second.
     #[test]
     fn a_repeat_pull_failure_against_a_dark_peer_is_reported_exactly_once_4305() {
@@ -3489,7 +3480,7 @@ mod tests {
     /// from us, so it is classified dark — the conservative direction, and the
     /// one a `find(...).map_or(true, …)` slip would invert.
     ///
-    /// Since #4305 the classification is not directly observable from a single
+    /// The classification is not directly observable from a single
     /// report (every first report lands either way), so it is observed through
     /// the suppression key instead: report against the unknown peer, then
     /// report the SAME text against the same peer now present and freshly
@@ -3546,8 +3537,8 @@ mod tests {
     }
 
     /// The streak is the scheduler's own failure count, so it resets exactly
-    /// where the situation changed — a successful pull, or a pairing act
-    /// (#3547). The next failure after either is news again.
+    /// where the situation changed — a successful pull, or a pairing act.
+    /// The next failure after either is news again.
     #[test]
     fn a_pull_failure_after_the_streak_resets_is_reported_again_4120() {
         let typed = Arc::new(RecordingEventSink::new());
@@ -3583,7 +3574,7 @@ mod tests {
         );
     }
 
-    /// The non-change #4120 note 1 exists to protect, restated at the layer
+    /// The non-change the suppression must preserve, restated at the layer
     /// that consumes it: suppressing the *report* must not, by any route, stop
     /// the responder-only peer being selected for a pull.
     ///
@@ -3638,7 +3629,7 @@ mod tests {
         );
     }
 
-    /// #7065 — a history fork fails the same way at every retry, and the whole
+    /// A history fork fails the same way at every retry, and the whole
     /// snapshot crosses again for each, so the peer waits for a press on Sync
     /// or a pairing act. Any other failure is dialled again once its backoff
     /// has run out.
@@ -3757,10 +3748,8 @@ mod tests {
     /// "already reported" and swallow the *first* real pull failure after it —
     /// a report the user has never seen, about an unrelated fault.
     ///
-    /// The pinned-identity refusal used to be exactly such a route; #4203 moved
-    /// it into this helper, so no production caller books a failure this way
-    /// any more. The pin stays because `record_failure` is still public and the
-    /// text key is what makes the helper safe against the next one — reverting
+    /// No production caller books a failure this way, but `record_failure` is
+    /// public and the text key is what makes the helper safe against one — reverting
     /// the key to the streak count would redden this test rather than shipping
     /// a swallowed report.
     #[test]
@@ -3805,9 +3794,8 @@ mod tests {
     /// real period runs to 90 s), and an unbounded window would never let the
     /// "and now it has gone dark" report through at all.
     ///
-    /// #4305 changed how the boundary is *observed*, not where it is. The
-    /// classification is no longer visible as a report count — a repeated
-    /// identical failure is one report on either side of the window now — so
+    /// The classification is not visible as a report count — a repeated
+    /// identical failure is one report on either side of the window — so
     /// each arm reports once at the given age and then once more against a
     /// demonstrably-fresh row. That second report lands only if the first was
     /// classified dark, which makes the assertion a direct read of the
@@ -3921,12 +3909,12 @@ mod tests {
         );
     }
 
-    /// …and the invariant is self-executing, not advisory (#4120 note 1).
+    /// …and the invariant is self-executing, not advisory.
     ///
     /// A `resync_interval` equal to the daemon tick makes the doubled window
     /// exactly a healthy peer's worst-case period — the first value at which
     /// suppression starts going false on a pair that is exchanging data, i.e.
-    /// the #4084 toast returning intermittently. The `assert!` in
+    /// the repeat toast returning intermittently. The `assert!` in
     /// `peer_pulled_from_us_recently` is what turns that into a test failure,
     /// so this pins the assert itself: delete it and this test goes green
     /// while the freshness window is wrong.
@@ -3950,15 +3938,15 @@ mod tests {
     }
 
     // ======================================================================
-    // #4201 — alternating causes, and the Display stability the key rests on
+    // Alternating causes, and the Display stability the key rests on
     // ======================================================================
 
-    /// The shape the single slot #4120 shipped provably failed on.
+    /// The shape a single-slot memory fails on.
     ///
     /// A peer that fails `A, B, A, B, …` — a dial timeout one cycle, a
     /// mid-session error the next — never matched the one-slot memory on either
-    /// cycle, so suppression never engaged and #4084's forever-toast came back
-    /// at half the rate. The streak now remembers both texts, so each is news
+    /// cycle, so suppression would never engage and the toast would repeat
+    /// at half the rate. The streak remembers both texts, so each is news
     /// exactly once.
     #[test]
     fn alternating_failure_causes_are_each_reported_once_4201() {
@@ -4057,7 +4045,7 @@ mod tests {
     /// produce the same bytes. What this catches is the format string being
     /// rewritten to carry something that is not a constant (an elapsed
     /// duration, a candidate count, an address), which would turn every cycle
-    /// into a fresh key and un-suppress #4084's toast.
+    /// into a fresh key and un-suppress the repeat toast.
     #[test]
     fn the_connect_timeout_failure_text_is_built_only_from_constants_4201() {
         assert_eq!(
@@ -4075,7 +4063,7 @@ mod tests {
         );
     }
 
-    /// #4201's stated deliverable: pin the `Display` stability the suppression
+    /// Pin the `Display` stability the suppression
     /// depends on for the two arms that interpolate an error the sync layer
     /// does not own.
     ///
@@ -4157,7 +4145,7 @@ mod tests {
     }
 
     // ======================================================================
-    // #4299 — naming a captured LAN instead of reporting a bare timeout
+    // Naming a captured LAN instead of reporting a bare timeout
     // ======================================================================
 
     /// The freshness predicate the probe is gated on, at both edges of its
@@ -4299,8 +4287,8 @@ mod tests {
         }
     }
 
-    /// The recorded #4299 capture, driven through the **composition** rather than
-    /// through `compare` (#4299 review).
+    /// A recorded captured-LAN case, driven through the **composition** rather than
+    /// through `compare`.
     ///
     /// Every other test of this arm binds loopback, because that is the only thing
     /// an endpoint in CI can bind — and a loopback bind short-circuits to
@@ -4310,8 +4298,8 @@ mod tests {
     /// `192.160.160.42/24`, a peer announced at `192.160.160.80:9999`, and a system
     /// that would source that peer's traffic from the tunnel's `100.64.0.1`.
     ///
-    /// Two mutations of the composition survived the entire suite before this test
-    /// existed, and each of them reddens it:
+    /// Two mutations of the composition that nothing else catches, each of
+    /// which reddens it:
     ///
     /// * `SocketAddr::new(*ip, peer.port)` → port `0`: the route table is keyed on
     ///   the destination socket, so the candidate is asked about a destination the
@@ -4396,8 +4384,7 @@ mod tests {
         );
     }
 
-    /// The prefix is paired with the socket it was measured on, in both directions
-    /// (#4299 review).
+    /// The prefix is paired with the socket it was measured on, in both directions.
     ///
     /// `BindDecision` ranks and binds IPv4 only, so `bind_prefix_len` describes the
     /// v4 socket and nothing else. Both halves are asserted against the *same* pair
@@ -4442,7 +4429,7 @@ mod tests {
         );
     }
 
-    /// The suppression-key property, for the one text #4299 adds.
+    /// The suppression-key property, for the routed-elsewhere text.
     ///
     /// Same intent as
     /// `a_real_iroh_connect_error_formats_identically_on_two_independent_dials_4201`:
@@ -4450,7 +4437,7 @@ mod tests {
     /// equal a text already reported this streak, so a diagnosis that embedded
     /// the interface name, the probe's source address or the candidate would
     /// churn its own key and re-raise a toast every sixty seconds — the exact
-    /// #4084 failure the gate exists to prevent.
+    /// failure the gate exists to prevent.
     ///
     /// Two invocations against two *different* probe results, because that is
     /// the shape the churn would take: the tunnel's source address is precisely
@@ -4546,13 +4533,13 @@ mod tests {
     }
 
     // ======================================================================
-    // #4203 — the pinned-identity refusal
+    // The pinned-identity refusal
     // ======================================================================
 
-    /// #4203: the refusal used to emit its event unconditionally, every resync
-    /// cycle, forever — the #4084 shape with a different string.
+    /// Emitting the refusal unconditionally would repeat it every resync
+    /// cycle, forever.
     ///
-    /// It now routes through the same gate as every other initiator failure, so
+    /// It routes through the same gate as every other initiator failure, so
     /// the first refusal is news and the repeats are withheld **while the real
     /// peer is still pulling from us**. The condition being security-relevant
     /// is an argument about the first report, not about the hundredth.
@@ -4589,14 +4576,13 @@ mod tests {
         );
     }
 
-    /// The half of #4203 that keeps the refusal audible where it matters,
+    /// What keeps the refusal audible where it matters,
     /// pinned against the same two shapes the pull-failure arm uses.
     ///
     /// If a different key answering to a paired peer's name is the ONLY thing
     /// on the wire, our `streamed_at` for that peer goes stale — and *that
     /// transition* is what the user who has lost their peer to an impostor
-    /// needs to see. The argument the refusal's doc comment made is preserved;
-    /// #4305 bounded the number of times it is made.
+    /// needs to see, a bounded number of times.
     ///
     /// Two arms per shape, because "loud once" and "loud forever" are only
     /// distinguishable across cycles:
@@ -4677,10 +4663,10 @@ mod tests {
     }
 
     /// A pairing act is the user answering the refusal, so the refusal is news
-    /// again if it is still true (#3547 / #4203).
+    /// again if it is still true.
     ///
-    /// This is the reset #4203 named explicitly ("reset the memory where
-    /// `clear_backoff` already resets it"), and it falls out of riding on the
+    /// The memory resets where `clear_backoff` already resets it, which falls
+    /// out of riding on the
     /// backoff entry rather than needing its own bookkeeping.
     #[test]
     fn a_pairing_act_makes_the_identity_refusal_news_again_4203() {
@@ -4717,8 +4703,7 @@ mod tests {
     /// and a pull failure are different texts, so neither can be swallowed as a
     /// "repeat" of the other.
     ///
-    /// This is what #4197's review worried about when it kept the refusal
-    /// outside the helper, and it is why the key is the text rather than the
+    /// This is why the key is the text rather than the
     /// peer's streak count. With a *set* rather than a single slot, both are
     /// remembered at once, so the alternation between them is also quiet after
     /// each has been reported.
@@ -4756,7 +4741,7 @@ mod tests {
     }
 
     // ======================================================================
-    // #4297 — the abandoned side of a one-sided unpair
+    // The abandoned side of a one-sided unpair
     // ======================================================================
 
     const UNPAIRED_PEER: &str = "peer-4297";
@@ -4808,9 +4793,9 @@ mod tests {
         );
     }
 
-    /// The asymmetry the fix is built around. `Rejection::Unpaired` is the
+    /// The asymmetry the unpaired-evidence write is built around. `Rejection::Unpaired` is the
     /// ordinary answer to every stranger's probe — a joiner mid-pairing dials
-    /// every discovered device and is refused by each (#3502/#3505) — so a
+    /// every discovered device and is refused by each — so a
     /// refusal from a device we hold NO row for must write nothing at all.
     #[tokio::test]
     async fn an_unpaired_refusal_from_a_stranger_marks_nothing_4297() {
@@ -4890,7 +4875,7 @@ mod tests {
         }
     }
 
-    /// #5712: a session that imported a doc before the responder sent it to the
+    /// A session that imported a doc before the responder sent it to the
     /// snapshot catch-up hands the catch-up its claim on the in-flight inbound
     /// syncs. A claim left behind with the orchestrator would keep the
     /// catch-up's sweep from being the last, and the block the first doc

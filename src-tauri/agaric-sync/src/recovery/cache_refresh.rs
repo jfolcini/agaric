@@ -58,7 +58,7 @@ pub async fn refresh_caches_for_recovered_drafts(
             })
             .await?;
         // A recovered draft of a page, tag or block-ref target renames what
-        // its referrers index (#6277 B3).
+        // its referrers index.
         materializer
             .enqueue_background(MaterializeTask::ReindexFtsReferences {
                 block_id: std::sync::Arc::clone(&block_id),

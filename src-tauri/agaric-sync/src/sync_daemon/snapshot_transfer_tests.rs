@@ -41,7 +41,7 @@ async fn try_receive_snapshot_catchup_errors_on_unexpected_message() {
     // receive starts — the initiator's read is bounded by `RECV_TIMEOUT`
     // now, so it has to actually find something on the stream.
     //
-    // #4960: `SyncComplete` used to be the frame here, which made this test
+    // `SyncComplete` used to be the frame here, which made this test
     // vacuous once that became the legitimate "nothing to offer" terminator.
     // `FileRequest` belongs to the post-`SyncComplete` sub-flow and is never
     // valid in a catch-up.
@@ -71,7 +71,7 @@ async fn try_receive_snapshot_catchup_errors_on_unexpected_message() {
                 msg.contains("expected LoroSync"),
                 "error message must mention the expected message type, got {msg:?}"
             );
-            // #4960: the frame we got is named, not printed as the ordinal
+            // The frame we got is named, not printed as the ordinal
             // `Discriminant(8)` — which shifts whenever a variant is inserted,
             // so an archived log would decode to the wrong frame.
             assert!(
@@ -89,7 +89,7 @@ async fn try_receive_snapshot_catchup_errors_on_unexpected_message() {
 // Initiator side: responder had nothing to offer → Ok, no error event
 // -----------------------------------------------------------------
 
-/// #4960: a responder whose engine registry is empty ends the catch-up with a
+/// A responder whose engine registry is empty ends the catch-up with a
 /// terminal `SyncComplete`. The initiator must treat that as "the peer had
 /// nothing to catch us up with" — `Ok(())`, no `SyncEvent::Error` — instead of
 /// failing the session and booking a backoff the next attempt would repeat
@@ -149,9 +149,9 @@ async fn try_receive_snapshot_catchup_accepts_empty_offer() {
         errors.is_empty(),
         "an empty catch-up must emit no SyncEvent::Error, got {errors:?}"
     );
-    // #2539: exactly one terminal event per session per role, and on this path
+    // Exactly one terminal event per session per role, and on this path
     // the orchestrator emits none — without it the UI stays on the
-    // `reset_required` state it last saw. `Some(0)` keeps it silent (#4305).
+    // `reset_required` state it last saw. `Some(0)` keeps it silent.
     let completes: Vec<&SyncEvent> = events
         .iter()
         .filter(|e| matches!(e, SyncEvent::Complete { .. }))
@@ -176,7 +176,7 @@ async fn try_receive_snapshot_catchup_accepts_empty_offer() {
     materializer.shutdown();
 }
 
-/// #5712: an empty catch-up merges nothing, so the docs from the one that fell
+/// An empty catch-up merges nothing, so the docs from the one that fell
 /// back onwards never landed, and a block the main loop's imports deferred may
 /// be a page moved into one of them. Sweeping would purge its drafts, links and
 /// tags before its new doc arrives; the catch-up leaves the block and its
@@ -345,7 +345,7 @@ async fn try_receive_snapshot_catchup_surfaces_peer_error() {
 /// the caller can assert on the resolved peer_refs row (or the
 /// returned error).
 ///
-/// The recording sink is returned as well (#4097): which peer id the emitted
+/// The recording sink is returned as well: which peer id the emitted
 /// events are attributed to is part of this path's contract, not incidental.
 async fn run_catchup_with_ids(
     remote_device_id: &str,
@@ -491,7 +491,7 @@ async fn try_receive_snapshot_catchup_prefers_session_id_over_expected() {
 }
 
 // -----------------------------------------------------------------
-// #4097 — the fallback's log level, and who the events name
+// The fallback's log level, and who the events name
 // -----------------------------------------------------------------
 
 /// Thread-safe buffered writer for in-process log capture.
@@ -557,7 +557,7 @@ fn fallback_lines(logged: &str) -> Vec<&str> {
         .collect()
 }
 
-/// #4097 — falling back to the daemon-supplied peer identity is the DESIGNED
+/// Falling back to the daemon-supplied peer identity is the DESIGNED
 /// path on this code path, so it logs at DEBUG.
 ///
 /// `HeadExchange` is initiator-*sent*, and the initiator is the only role that
@@ -601,7 +601,7 @@ async fn snapshot_catchup_identity_fallback_logs_at_debug_not_warn_4097() {
     );
 }
 
-/// #4097 — the WARN moves to the case that is actually surprising: a catch-up
+/// The WARN moves to the case that is actually surprising: a catch-up
 /// that completed with no peer identity from *either* source.
 ///
 /// This is the half that makes the demotion above safe to make. The level is
@@ -679,7 +679,7 @@ async fn snapshot_catchup_events_carry_the_resolved_peer_id_4097() {
     );
 }
 
-/// #2696 — the boot-time sweep must remove stale
+/// The boot-time sweep must remove stale
 /// `snapshot-recv-*.tmp` orphans (left by a pre-#3487 process that died
 /// mid-receive; that path is gone, so no NEW orphan can appear, but an
 /// upgraded vault can still hold one at 256 MB) while leaving every non-matching
@@ -728,7 +728,7 @@ fn sweep_removes_only_orphaned_snapshot_temps_2696() {
     );
 }
 
-/// #2696 — a sweep over a directory that does not exist must not
+/// A sweep over a directory that does not exist must not
 /// panic and must report zero removals (defensive: boot can race
 /// `create_dir_all`).
 #[test]
@@ -739,7 +739,7 @@ fn sweep_missing_dir_is_noop_2696() {
 }
 
 // -----------------------------------------------------------------
-// #2503 — Loro-snapshot catch-up (merge, not wipe)
+// Loro-snapshot catch-up (merge, not wipe)
 // -----------------------------------------------------------------
 
 /// #2503 end-to-end at the sub-flow layer: a responder far ahead in a
@@ -845,7 +845,7 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     // catch-up that merges content and reports none leaves that content
     // invisible until the user reloads by hand. The ids travel from
     // `apply_remote` through `merge_one_snapshot`'s return value, which is a
-    // hop a split can silently drop (#4639).
+    // hop a split can silently drop.
     // Its block count is `None`, never `Some(0)`: a sink reads `Some(0)` as
     // "nothing changed" and skips its refresh, as the Markdown mirror's
     // `note_sync` skips the full pass it runs for a sync naming no page.
@@ -926,7 +926,7 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     init_mat.shutdown();
 }
 
-/// #5712: a catch-up whose snapshot no longer holds a block, which no other
+/// A catch-up whose snapshot no longer holds a block, which no other
 /// engine holds either. `inbound` is the claim the session handed it, if any.
 /// Returns the initiator's block ids, how many ids wait to be swept, how
 /// many inbound syncs are in flight, and the page titles of each
@@ -1037,7 +1037,7 @@ async fn catchup_that_drops_a_block(
     )
 }
 
-/// #6561: a catch-up whose snapshot purged the parent of a block written
+/// A catch-up whose snapshot purged the parent of a block written
 /// here keeps the block and says so, as a pull session does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_catchup_that_keeps_local_text_says_so_6561() {
@@ -1069,7 +1069,7 @@ async fn a_catchup_that_keeps_local_text_says_so_6561() {
     );
 }
 
-/// #5712: a catch-up carries every space's snapshot, so it ends the pull the
+/// A catch-up carries every space's snapshot, so it ends the pull the
 /// way a normal session does: a block its snapshot no longer holds, and no
 /// other engine does, is purged from SQL once the last snapshot has merged.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1087,7 +1087,7 @@ async fn loro_snapshot_catchup_purges_what_its_snapshots_dropped_5712() {
     );
 }
 
-/// #5712: the claim a session's main loop took before it fell back to the
+/// The claim a session's main loop took before it fell back to the
 /// catch-up is the one the catch-up's sweep ends. A catch-up that took a second
 /// claim beside it would never be the last to end, and sweep nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1101,7 +1101,7 @@ async fn a_catchup_ends_the_claim_its_session_handed_it_5712() {
     );
 }
 
-/// #5712: a catch-up is a pull too. A pull that ends while it still merges
+/// A catch-up is a pull too. A pull that ends while it still merges
 /// leaves what the catch-up has deferred, which the catch-up's last snapshot
 /// claims.
 ///
@@ -1273,7 +1273,7 @@ async fn a_pull_ending_during_a_catchup_leaves_what_the_catchup_deferred_5712() 
     init_mat.shutdown();
 }
 
-/// #2503: a responder whose engine registry is empty has nothing to
+/// A responder whose engine registry is empty has nothing to
 /// export — it sends a terminal `SyncComplete` and reports `spaces_sent: 0`
 /// rather than streaming a zero-space payload.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1313,7 +1313,7 @@ async fn loro_snapshot_catchup_empty_registry_offers_nothing_2503() {
     );
 }
 
-/// #6523: the catch-up offer skips a space the #1257 gate refuses, as the
+/// The catch-up offer skips a space the #1257 gate refuses, as the
 /// ordinary export does, and names it to the frontend the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
@@ -1385,7 +1385,7 @@ async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
 }
 
 // -----------------------------------------------------------------
-// #6524 — commits are made durable before a catch-up's snapshots leave
+// Commits are made durable before a catch-up's snapshots leave
 // -----------------------------------------------------------------
 
 /// A responder registry with two spaces to offer.
