@@ -100,13 +100,9 @@ pub struct LoroCatchupSent {
 /// `ExportMode::updates(from_vv)` delta could not be applied. A full snapshot
 /// merges cleanly against any receiver state.
 ///
-/// `_recv` is unused — this phase only writes; the responder streams every
-/// space snapshot and never waits for a reply. It is taken so every catch-up
-/// entry point in this module has the same `(send, recv)` prefix.
 #[tracing::instrument(skip_all, err)]
 pub async fn try_offer_loro_snapshot_catchup(
     send: &mut SendStream,
-    _recv: &mut RecvStream,
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
     event_sink: &Arc<dyn SyncEventSink>,
@@ -302,12 +298,7 @@ fn catchup_peer_identity<'a>(
 /// genuinely surprising: no identity from *either* source, which
 /// fails the session.
 #[tracing::instrument(skip_all, err)]
-// One argument over the lint, and the extra one is the receive half of a bi-stream that
-// used to be a single `&mut SyncConnection`. Re-bundling them would cost the disjoint
-// field borrows the call sites depend on.
-#[allow(clippy::too_many_arguments)]
 pub async fn try_receive_snapshot_catchup(
-    send: &mut SendStream,
     recv: &mut RecvStream,
     pool: &SqlitePool,
     materializer: &dyn ApplyHost,
@@ -340,7 +331,6 @@ pub async fn try_receive_snapshot_catchup(
     match recv_sync_message_within(recv, RECV_TIMEOUT).await? {
         SyncMessage::LoroSync { msg, is_last } => {
             receive_loro_snapshot_catchup(
-                send,
                 recv,
                 pool,
                 materializer,
@@ -571,10 +561,6 @@ async fn next_snapshot_frame(recv: &mut RecvStream) -> Result<(LoroSyncMessage, 
 /// leaves the doc as it was, and that surfaces as its own error
 /// ([`is_peer_history_fork`], #7065).
 ///
-/// `_send` is unused — this phase only reads; every message it consumes is
-/// pushed by the responder and none is acknowledged. It is taken so every
-/// catch-up entry point in this module has the same `(send, recv)` prefix.
-///
 /// `remote_device_id` arrives **already resolved** (#4097): its sole caller,
 /// [`try_receive_snapshot_catchup`], runs [`catchup_peer_identity`] before it
 /// dispatches here, so this function no longer takes `expected_remote_id` and
@@ -584,7 +570,6 @@ async fn next_snapshot_frame(recv: &mut RecvStream) -> Result<(LoroSyncMessage, 
 #[tracing::instrument(skip_all, err)]
 #[allow(clippy::too_many_arguments)]
 async fn receive_loro_snapshot_catchup(
-    _send: &mut SendStream,
     recv: &mut RecvStream,
     pool: &SqlitePool,
     materializer: &dyn ApplyHost,

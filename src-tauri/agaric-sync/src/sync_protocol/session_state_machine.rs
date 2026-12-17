@@ -215,28 +215,6 @@ pub struct SyncOrchestrator {
     peer_advertised_loro_vvs: Vec<crate::sync_protocol::types::SpaceVersionVector>,
     /// See [`Self::peer_holds_news`].
     peer_holds_news: bool,
-    /// #2481 phase 1: `true` once the peer advertised
-    /// `HeadExchange { op_log_replication: true }`. The responder gates the
-    /// audit-only op-log push on this — it only appends `OpLogBatch`
-    /// messages to a peer that advertised the capability, so an older peer
-    /// (deserializes the flag as `false`) is never sent the variant it
-    /// cannot decode.
-    peer_op_log_replication: bool,
-    /// #2593: `true` once the peer advertised
-    /// `HeadExchange { op_log_batch_chunked: true }` — it can decode the
-    /// chunked `OpLogBatchChunked` transport. The streamer only ships an
-    /// oversized (over-inline-bound) op batch to such a peer; a peer that
-    /// advertised `op_log_replication` but NOT this capability (a shipped #2481
-    /// build) has the oversized record skipped instead, so it never receives an
-    /// `OpLogBatchChunked` frame it cannot deserialize (which would fault the
-    /// session, and — since the record persists — every subsequent session).
-    ///
-    /// This once mirrored the #2200 `wire_compression` gate; that flag was
-    /// deleted in #3543 because nothing read it. This one is **not** dead: it
-    /// still gates [`Self::collect_op_batches_for_peer`]'s
-    /// oversized-batch `retain`, so the promise it carries ("I can survive a
-    /// payload above the inline bound") is still consulted on every send.
-    peer_op_log_batch_chunked: bool,
     /// #2481 phase 1: the peer's advertised per-device op-log frontiers
     /// (`HeadExchange.heads`), stashed so the streamer can compute which op
     /// records the peer still lacks (`seq > the peer's frontier per device`)
@@ -300,8 +278,6 @@ impl SyncOrchestrator {
             streamed_to_peer: false,
             peer_advertised_loro_vvs: Vec::new(),
             peer_holds_news: false,
-            peer_op_log_replication: false,
-            peer_op_log_batch_chunked: false,
             peer_advertised_heads: Vec::new(),
             pending_op_batches: VecDeque::new(),
             pending_ingest_records: Vec::new(),
@@ -635,14 +611,9 @@ impl SyncOrchestrator {
             // Advertise our engine format so a peer on an incompatible format
             // is rejected up front in the responder's HeadExchange arm (#2130).
             engine_format_version: agaric_engine::loro::engine::ENGINE_FORMAT_VERSION,
-            // #2481 phase 1: advertise support for audit-only op-log
-            // replication so a capable peer may stream us `OpLogBatch`. An
-            // older peer omits/ignores this flag and never sends the variant.
+            // Released builds stream us op-log batches only when they see
+            // these (see `SyncMessage::HeadExchange`).
             op_log_replication: true,
-            // #2593: advertise that we can decode the chunked `OpLogBatchChunked`
-            // transport, so a streamer may ship us an oversized op batch. A
-            // shipped #2481 peer omits this (→ `false`) and the streamer skips
-            // the oversized record instead of sending a frame it cannot decode.
             op_log_batch_chunked: true,
             // #855: passphrase proof, present only while mid-pairing.
             pairing_proof,
@@ -731,10 +702,6 @@ impl SyncOrchestrator {
             // below). This arm only keeps the state match exhaustive; the
             // dispatch match rejects it loudly.
             (_, SyncMessage::LoroSyncChunked { .. }) => {}
-            // OpLogBatchChunked has no producer since #3464 and never
-            // legitimately reaches the orchestrator. This arm keeps the match
-            // exhaustive; the dispatch match rejects it loudly.
-            (_, SyncMessage::OpLogBatchChunked { .. }) => {}
             // File-transfer messages must never reach the protocol
             // orchestrator — they are read directly off the wire by
             // `sync_files::run_file_transfer_{initiator,responder}` after
@@ -774,8 +741,6 @@ impl SyncOrchestrator {
         heads: Vec<crate::sync_protocol::types::DeviceHead>,
         loro_vvs: Vec<crate::sync_protocol::types::SpaceVersionVector>,
         engine_format_version: u32,
-        op_log_replication: bool,
-        op_log_batch_chunked: bool,
         sender_device_id: Option<String>,
     ) -> Result<Option<SyncMessage>, AppError> {
         // Gate raw-byte Loro merges by engine format before doing any
@@ -878,16 +843,10 @@ impl SyncOrchestrator {
         // session completion (churn-cutting export floor next round).
         self.peer_advertised_loro_vvs = loro_vvs.clone();
 
-        // #2481 phase 1: stash the peer's advertised op-log frontiers +
-        // audit-replication capability so `head_exchange_outgoing_loro`
-        // can append the op records the peer lacks after the LoroSync
-        // deltas (only when the peer advertised the capability).
+        // #2481 phase 1: stash the peer's advertised op-log frontiers so
+        // `head_exchange_outgoing_loro` can append the op records the peer
+        // lacks after the LoroSync deltas.
         self.peer_advertised_heads = heads.clone();
-        self.peer_op_log_replication = op_log_replication;
-        // #2593: stash the peer's chunked-OpLogBatch capability so
-        // `collect_op_batches_for_peer` only ships an oversized batch to
-        // a peer that can decode the chunked transport.
-        self.peer_op_log_batch_chunked = op_log_batch_chunked;
 
         // Check whether a reset is required — own-lineage-loss in Loro
         // VV space (#2502, retiring the op-log-seq heads check, #87
@@ -1297,15 +1256,10 @@ impl SyncOrchestrator {
                 heads,
                 loro_vvs,
                 engine_format_version,
-                // #2481 phase 1: the peer's audit-replication capability
-                // gates whether we append `OpLogBatch` messages to the
-                // streaming reply below (stashed at `peer_op_log_replication`).
-                op_log_replication,
-                // #2593: the peer's chunked-OpLogBatch capability gates whether
-                // we ship it an oversized (over-inline-bound) op batch — stashed
-                // at `peer_op_log_batch_chunked` and honoured by
-                // `collect_op_batches_for_peer`.
-                op_log_batch_chunked,
+                // Retired capabilities: every peer that passes the engine
+                // format gate sends both `true`.
+                op_log_replication: _,
+                op_log_batch_chunked: _,
                 // #855: the initiator's pairing proof is consumed by the
                 // responder daemon (`sync_daemon::server`) before it TOFU-pins
                 // an unpaired device, not by this state-machine core.
@@ -1320,15 +1274,8 @@ impl SyncOrchestrator {
                 // heads-derived fallback below is a bad guess at.
                 sender_device_id,
             } => {
-                self.on_head_exchange(
-                    heads,
-                    loro_vvs,
-                    engine_format_version,
-                    op_log_replication,
-                    op_log_batch_chunked,
-                    sender_device_id,
-                )
-                .await
+                self.on_head_exchange(heads, loro_vvs, engine_format_version, sender_device_id)
+                    .await
             }
 
             // ---- LoroSync ----------------------------
@@ -1384,16 +1331,6 @@ impl SyncOrchestrator {
             SyncMessage::LoroSyncChunked { .. } => Err(AppError::InvalidOperation(
                 "LoroSyncChunked reached the orchestrator: its Loro bytes were \
                  never read; the transport's recv_sync_message returns a LoroSync"
-                    .into(),
-            )),
-            // ---- Chunked OpLogBatch header (#2593) --------------------------
-            // The chunked encoding went with the WebSocket transport (#3464):
-            // no sender produces it, and a chunking-era peer's frame cannot be
-            // decoded — fail loudly.
-            SyncMessage::OpLogBatchChunked { .. } => Err(AppError::InvalidOperation(
-                "OpLogBatchChunked is not supported: the chunked encoding was \
-                 removed with the WebSocket transport, and an oversized \
-                 OpLogBatch now travels inline"
                     .into(),
             )),
 
@@ -1710,8 +1647,8 @@ impl SyncOrchestrator {
         let space_ids: Vec<agaric_store::space::SpaceId> = loro_state.registry.space_ids();
 
         // #2481 phase 1: audit-only op records the peer still lacks, batched
-        // for the wire. Empty unless the peer advertised `op_log_replication`
-        // AND we hold op records beyond its advertised per-device frontier.
+        // for the wire. Empty unless we hold op records beyond its advertised
+        // per-device frontier.
         // These stream *after* the LoroSync deltas (see `next_message`), so a
         // device with no registered spaces but pending audit records still
         // replicates them.
@@ -1966,51 +1903,20 @@ impl SyncOrchestrator {
     }
 
     /// #2481 phase 1 — collect the audit-only op-log batches to stream to the
-    /// peer after the LoroSync deltas.
-    ///
-    /// Returns an empty `Vec` unless the peer advertised
-    /// `HeadExchange { op_log_replication: true }` (capability gate — an older
-    /// peer never receives the [`SyncMessage::OpLogBatch`] variant it cannot
-    /// decode) AND we hold op records the peer lacks
+    /// peer after the LoroSync deltas: the op records the peer lacks
     /// ([`collect_ops_for_peer`], `seq > the peer's advertised per-device
-    /// frontier`). Records are partitioned into wire-sized batches under
-    /// [`crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES`] so each rides the
-    /// inline JSON frame ([`batch_ops_for_wire`]).
-    ///
-    /// A single op record larger than the inline bound (a sync-applied/imported
-    /// op whose `payload` carries a large block `content`) lands in its own
-    /// batch. Whether that oversized batch actually ships depends on the peer's
-    /// capabilities (#2593):
-    ///
-    /// * **Peer advertised `op_log_batch_chunked`** → the batch ships. Since the
-    ///   iroh port (#3464) it ships *inline*, as one oversized `OpLogBatch`:
-    ///   QUIC's 256 MB frame cap accommodates it and the chunked encoding was
-    ///   removed with the transport that needed it. The capability still gates
-    ///   the send because it is what the peer used to promise it could survive a
-    ///   payload above the inline bound, however that payload arrives.
-    /// * **Peer did NOT** (a shipped #2481 build that knows `OpLogBatch` but not
-    ///   the chunked envelope) → the oversized batch is **skipped with a
-    ///   warning**, exactly as before #2593. This is the critical back-compat
-    ///   guard: shipping such a peer a payload above the cap it was built
-    ///   against would fault the session, and because the oversized record
-    ///   persists, every subsequent session too — breaking *all* state sync, not
-    ///   just audit. Its state still syncs via the chunked `LoroSync` path.
-    ///
-    /// A batch exceeding [`MAX_OP_LOG_BATCH_PAYLOAD_SIZE`] (256 MB) is skipped
-    /// unconditionally — it exceeds the frame cap itself, so it would fault the
-    /// send regardless of capability.
+    /// frontier`), partitioned by [`batch_ops_for_wire`]. A single record
+    /// larger than the batch bound gets a batch of its own and ships as one
+    /// oversized `OpLogBatch`; only a batch over the frame cap
+    /// [`MAX_OP_LOG_BATCH_PAYLOAD_SIZE`] is skipped.
     ///
     /// [`MAX_OP_LOG_BATCH_PAYLOAD_SIZE`]: crate::sync_constants::MAX_OP_LOG_BATCH_PAYLOAD_SIZE
     async fn collect_op_batches_for_peer(&self) -> Result<Vec<Vec<OpTransfer>>, AppError> {
-        if !self.peer_op_log_replication {
-            return Ok(Vec::new());
-        }
         use crate::sync_constants::{MAX_OP_LOG_BATCH_PAYLOAD_SIZE, OP_LOG_BATCH_INLINE_MAX_BYTES};
         let records = collect_ops_for_peer(&self.pool, &self.peer_advertised_heads).await?;
         let mut batches = batch_ops_for_wire(records, OP_LOG_BATCH_INLINE_MAX_BYTES);
-        // #2593 back-compat + hard-cap guard. `batch_ops_for_wire` isolates any
-        // over-inline-bound record in its own batch, so filtering at the batch
-        // level drops exactly the offending record(s).
+        // `batch_ops_for_wire` isolates any over-bound record in its own
+        // batch, so filtering at the batch level drops exactly that record.
         batches.retain(|batch| {
             let size = serde_json::to_string(batch).map_or(usize::MAX, |s| s.len());
             if size as u64 > MAX_OP_LOG_BATCH_PAYLOAD_SIZE {
@@ -2020,17 +1926,6 @@ impl SyncOrchestrator {
                     cap = MAX_OP_LOG_BATCH_PAYLOAD_SIZE,
                     "#2593: skipping an op batch that exceeds the transport payload cap \
                      (unshippable at any size); its state still syncs via LoroSync"
-                );
-                return false;
-            }
-            if size > OP_LOG_BATCH_INLINE_MAX_BYTES && !self.peer_op_log_batch_chunked {
-                tracing::warn!(
-                    device_id = %self.device_id,
-                    size,
-                    cap = OP_LOG_BATCH_INLINE_MAX_BYTES,
-                    "#2593: skipping an oversized op batch for a peer that lacks the \
-                     chunked-OpLogBatch capability (older #2481 build); its state still \
-                     syncs via LoroSync"
                 );
                 return false;
             }

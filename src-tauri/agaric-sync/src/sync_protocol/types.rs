@@ -511,15 +511,12 @@ pub enum SyncMessage {
     /// already ignores every non-own-device head, so a longer list is a no-op
     /// for the reset handshake.
     ///
-    /// `op_log_replication` is the #2481 phase-1 capability handshake. It is
-    /// `#[serde(default)]` (→ `false`) for wire back-compat: an older peer
-    /// omits it and deserializes as `false`, and an older peer that receives
-    /// it ignores the unknown field. A peer MUST NOT send the new
-    /// [`SyncMessage::OpLogBatch`] variant to a peer that did not advertise
-    /// `op_log_replication: true` — that is how phase 1 avoids delivering an
-    /// unknown-variant message an older peer cannot deserialize. Both sides
-    /// gate their op-log audit exchange on having observed this flag from the
-    /// other side.
+    /// `op_log_replication` and `op_log_batch_chunked` are retired capability
+    /// flags. Every build since the iroh transport sends both `true`, so this
+    /// build never reads them, but it still sends them `true`: released builds
+    /// (1.0.10 among them) only stream us their op-log audit batches, and
+    /// batches above [`crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES`],
+    /// when they see them, and would read a missing flag as `false`.
     ///
     /// **Removed field: `wire_compression` (#2200, deleted in #3543).** It
     /// advertised that the sender could zstd-inflate a compressed
@@ -542,31 +539,6 @@ pub enum SyncMessage {
         engine_format_version: u32,
         #[serde(default)]
         op_log_replication: bool,
-        /// #2593 — additive capability handshake for the chunked
-        /// [`SyncMessage::OpLogBatchChunked`] transport. `#[serde(default)]`
-        /// (→ `false`) for wire back-compat: a peer predating this field (a
-        /// shipped #2481 build that advertises `op_log_replication: true` but
-        /// knows nothing of the chunked envelope) omits it and deserializes as
-        /// `false`. The streamer ships an oversized (over-inline-bound) op batch
-        /// as `OpLogBatchChunked` ONLY to a peer that advertised
-        /// `op_log_batch_chunked: true`; a peer lacking the capability has the
-        /// oversized record **skipped with a warning** (its state still syncs
-        /// via `LoroSync`) instead of receiving a frame it cannot deserialize —
-        /// which would fault the session and, because the record persists, every
-        /// subsequent one. The initiator advertises `true` (it can always decode
-        /// the chunked form on receive).
-        ///
-        /// **Still live after the iroh cutover (#3464), unlike the sibling
-        /// `wire_compression` flag this once mirrored.** The chunked *encoding*
-        /// went with the WebSocket transport, so an over-inline-bound batch now
-        /// travels as one oversized inline `OpLogBatch` under QUIC's frame cap.
-        /// The flag survives because what it actually promises is "I can survive
-        /// a payload above [`OP_LOG_BATCH_INLINE_MAX_BYTES`], however it
-        /// arrives", and that promise still gates a real send decision in
-        /// `SyncOrchestrator::collect_op_batches_for_peer`. Do not delete it as
-        /// vestigial alongside `wire_compression` — see #3543.
-        ///
-        /// [`OP_LOG_BATCH_INLINE_MAX_BYTES`]: crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES
         #[serde(default)]
         op_log_batch_chunked: bool,
         /// #855 — proof that the initiator knows the pairing passphrase,
@@ -712,11 +684,7 @@ pub enum SyncMessage {
     /// (state flows exclusively through Loro CRDT sync). `is_last: true`
     /// marks the final batch of the exchange.
     ///
-    /// **Capability-gated (back-compat).** A peer only sends this after the
-    /// other side advertised `HeadExchange { op_log_replication: true, .. }`;
-    /// an older peer never advertises the capability and therefore never
-    /// receives this variant, so it is never asked to deserialize an unknown
-    /// `type` tag. Records ride the same size discipline as `LoroSync`:
+    /// Records ride the same size discipline as `LoroSync`:
     /// [`batch_ops_for_wire`](super::operations::batch_ops_for_wire) keeps each
     /// batch under [`crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES`] so
     /// it travels inline. A single op record can nonetheless exceed the inline
@@ -742,44 +710,6 @@ pub enum SyncMessage {
     OpLogBatch {
         records: Vec<OpTransfer>,
         is_last: bool,
-    },
-    /// Transport-level escape hatch for an [`OpLogBatch`](SyncMessage::OpLogBatch)
-    /// whose serialised
-    /// `records` exceed [`crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES`]
-    /// (#2593). Announces that the batch's `serde_json`-encoded records follow
-    /// out-of-band as exactly `size_bytes` of chunked binary frames, so a lone
-    /// oversized op record (a
-    /// sync-applied/imported op carrying a large block `content`) replicates its
-    /// audit metadata instead of being dropped at the inline frame cap.
-    ///
-    /// **Nothing in this build produces it**: the iroh port (#3464) removed
-    /// the chunking layer,
-    /// and an oversized batch now ships inline under QUIC's 256 MB frame cap.
-    /// The variant stays on the wire so a chunking-era peer is decoded and
-    /// rejected explicitly; reaching `handle_message` fails the session loudly.
-    ///
-    /// **Capability-gated identically to [`OpLogBatch`](SyncMessage::OpLogBatch).**
-    /// It is only produced
-    /// when a batch that the peer already opted into (via
-    /// `op_log_replication: true`) is too large to ship inline, so no peer that
-    /// lacks the `OpLogBatch` capability is ever sent this variant.
-    OpLogBatchChunked {
-        /// Exact byte count of the (optionally zstd-compressed) binary payload
-        /// that follows this header on the wire — what
-        /// `receive_binary_chunked` consumes. Bounded by
-        /// [`crate::sync_constants::MAX_OP_LOG_BATCH_PAYLOAD_SIZE`] on receive
-        /// before any frame is read.
-        size_bytes: u64,
-        is_last: bool,
-        /// #2200-style wire compression. `#[serde(default)]` (→ `false`) for
-        /// wire back-compat. Nothing sets it any more: the compressor retired
-        /// with the WebSocket transport (#3464) and the
-        /// `HeadExchange.wire_compression` capability that gated it was deleted
-        /// in #3543. A `true` would mean the receiver must zstd-inflate the
-        /// payload (re-bounded by `MAX_OP_LOG_BATCH_PAYLOAD_SIZE`) before
-        /// deserialising the records.
-        #[serde(default)]
-        compressed: bool,
     },
     /// Responder side-exit: our op log was compacted past the
     /// initiator's heads, so a delta replay is impossible. Triggers
@@ -841,7 +771,6 @@ impl SyncMessage {
             Self::LoroSync { .. } => "LoroSync",
             Self::LoroSyncChunked { .. } => "LoroSyncChunked",
             Self::OpLogBatch { .. } => "OpLogBatch",
-            Self::OpLogBatchChunked { .. } => "OpLogBatchChunked",
             Self::ResetRequired { .. } => "ResetRequired",
             Self::SyncComplete { .. } => "SyncComplete",
             Self::Error { .. } => "Error",
