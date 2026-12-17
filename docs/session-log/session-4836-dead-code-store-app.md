@@ -1,4 +1,4 @@
-# Session 4815 — delete dead code and vacuous guards in the store and app crates
+# Session 4836 — delete dead code and vacuous guards in the store and app crates
 
 Set out to close the three deletions of #7457 (BE-STORE-1, BE-STORE-2, BE-APP-7), each premise re-derived by grepping every caller before deleting.
 
