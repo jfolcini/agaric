@@ -8,8 +8,7 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { announce } from '@/lib/announcer'
-import { unwrap } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { setTodoState } from '@/lib/repeat-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { nextTaskState, TASK_STATE_LABEL_KEYS } from '@/lib/task-states'
 
@@ -20,7 +19,7 @@ export function useTaskStateCycle(): (blockId: string, current: string) => Promi
     async (blockId: string, current: string) => {
       const next = nextTaskState(current)
       try {
-        unwrap(await commands.setTodoState(blockId, next))
+        await setTodoState(blockId, next)
         announce(t('announce.taskState', { state: next ? t(TASK_STATE_LABEL_KEYS[next]) : 'none' }))
       } catch (err) {
         reportIpcError('useTaskStateCycle', 'blockTree.setTaskStateFailed', err, t, {

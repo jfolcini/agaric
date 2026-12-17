@@ -907,6 +907,44 @@ fn a_done_tasks_check_line_leaves_its_done_date_to_the_task_state() {
     });
 }
 
+/// A repeating task ticked in the buffer makes its next occurrence as a click
+/// does; one with neither date makes none, and the save's report says why.
+#[test]
+fn a_ticked_repeat_with_no_date_makes_no_occurrence_and_warns() {
+    Runtime::new().unwrap().block_on(async {
+        let fx = fixture().await;
+        let task = |content: &str, due_date: Option<&str>| BlockSpec {
+            level: 0,
+            content: content.to_string(),
+            todo_state: Some("TODO".to_string()),
+            priority: None,
+            scheduled_date: None,
+            due_date: due_date.map(str::to_string),
+            list_style: None,
+            properties: BTreeMap::from([("repeat".to_string(), ("daily".to_string(), false))]),
+        };
+        let forest = [task("dated", Some("2026-10-05")), task("undated", None)];
+        let ids = create_forest(&fx, &forest).await;
+        write_metadata(&fx.pool, &ids, &forest).await;
+        let buffer = get_page_buffer_inner(&fx.pool, &fx.page).await.unwrap();
+
+        let edited = buffer.text.replace("- [ ] ", "- [x] ");
+        let report = save(&fx, (edited, buffer.line_ids.clone()), &buffer.source).await;
+
+        assert_eq!(
+            report.warnings,
+            ["a repeating task has no due or scheduled date, so no next occurrence was made"]
+        );
+        let open: Vec<String> = sqlx::query_scalar(
+            "SELECT content FROM blocks WHERE todo_state = 'TODO' AND deleted_at IS NULL",
+        )
+        .fetch_all(&fx.pool)
+        .await
+        .unwrap();
+        assert_eq!(open, ["dated"]);
+    });
+}
+
 /// #6033 — Obsidian's older singular front matter keys: a buffer's `alias:`
 /// is the page's alias and its `tag:` the page's tag, not text properties.
 #[test]

@@ -313,6 +313,11 @@ const PNG_310 = [
   ...readFileSync(join(import.meta.dirname, '..', 'src-tauri', 'icons', 'Square310x310Logo.png')),
 ]
 
+/** Tall enough that the arrows at its middle clear the zoom cluster at its foot. */
+const PNG_512 = [
+  ...readFileSync(join(import.meta.dirname, '..', 'src-tauri', 'icons', '512x512.png')),
+]
+
 test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
   // A tablet's width: the sidebar `openPage` goes through is there, and the pointer is coarse.
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
@@ -333,5 +338,26 @@ test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
     for (const button of ['in', 'out', 'reset']) {
       await expect44(page.getByTestId(`lightbox-zoom-${button}`), `zoom ${button}`)
     }
+  })
+  test('prev, next and Open externally each keep a 44 px tap area', async ({ page }) => {
+    await waitForBoot(page)
+    await attachFile(page, BLOCK_GS_1, 'photo-a.png', 'image/png', PNG_512)
+    await attachFile(page, BLOCK_GS_1, 'photo-b.png', 'image/png', PNG_512)
+    await openPage(page, 'Getting Started')
+    await expect(page.getByTestId('image-resize-wrapper').first()).toBeVisible({
+      timeout: 10_000,
+    })
+    await page.getByRole('button', { name: 'Open image photo-a.png in full screen' }).tap()
+    await expect(page.getByTestId('lightbox-counter')).toHaveText('1 of 2')
+    await page
+      .getByRole('dialog')
+      .evaluate((el) => Promise.all(el.getAnimations().map((zoom) => zoom.finished)))
+
+    // A disabled arrow takes no taps, so each is probed while it is live.
+    await expect44(page.getByTestId('lightbox-next'), 'next')
+    await expect44(page.getByTestId('lightbox-open-external'), 'open externally')
+    await page.getByTestId('lightbox-next').tap()
+    await expect(page.getByTestId('lightbox-counter')).toHaveText('2 of 2')
+    await expect44(page.getByTestId('lightbox-prev'), 'previous')
   })
 })

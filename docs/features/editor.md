@@ -345,7 +345,7 @@ The journal's day has no Markdown mode, so no link.
   Clicking a chip's value opens block mode's property editor, and its key renames it; clearing the value deletes the property.
   The `+N` pill, or `Ctrl+Shift+P` in any block, opens the property drawer.
   When the editor or the drawer closes, the block's chips are read again, and the cursor is where it was.
-  Completing a repeating task brings its next occurrence into the page, with its rule and dates.
+  Completing a repeating task brings its next occurrence into the page, with its rule and dates; one with neither a due nor a scheduled date brings none, and a toast says the repeat needs a date.
   A change made elsewhere shows when the page reloads, and `Ctrl+Z` in the document never takes it back.
 - **Bullet and numbered blocks show block mode's marker** before their text, numbered as block mode numbers them: a block's place in the run of numbered siblings it is in, starting again after a sibling that is not numbered (blocks nested between two numbered siblings do not restart it).
   A task is a list kind of its own, as in block mode: it shows its checkbox and no marker, and the toolbar, slash menu, block menu and typed markers that make a block a task or a list take the other kind off.

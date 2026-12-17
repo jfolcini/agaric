@@ -7,7 +7,6 @@
  * `DEFAULT_BACKLINK_SORT`, which the controls show and the toggle reverses.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
 import type React from 'react'
 import { useMemo } from 'react'
@@ -24,17 +23,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import {
   BUILTIN_SORT_FIELDS,
   DEFAULT_BACKLINK_SORT,
   propertySortFields,
   sortFieldValue,
 } from '@/lib/backlink-sort'
-import type { BacklinkSort, PropertyDefinition } from '@/lib/bindings'
-import { logger } from '@/lib/logger'
-import { listAllPropertyDefs } from '@/lib/property-save-utils'
-import { queryClient } from '@/lib/query-client'
-import { useSpaceStore } from '@/stores/space'
+import type { BacklinkSort } from '@/lib/bindings'
 
 export interface FilterSortControlsProps {
   sort: BacklinkSort | null
@@ -46,15 +42,6 @@ export interface FilterSortControlsProps {
   loadProperties?: boolean
 }
 
-async function fetchPropertyDefs(spaceId: string): Promise<PropertyDefinition[]> {
-  try {
-    return await listAllPropertyDefs(spaceId)
-  } catch (err) {
-    logger.warn('FilterSortControls', 'failed to load property definitions', undefined, err)
-    return []
-  }
-}
-
 export function FilterSortControls({
   sort,
   onSortChange,
@@ -62,18 +49,8 @@ export function FilterSortControls({
 }: FilterSortControlsProps): React.ReactElement {
   const { t } = useTranslation()
   const current = sort ?? DEFAULT_BACKLINK_SORT
-  // The active space's definitions (#5841). staleTime 0: a definition created
-  // since the last open shows up on the next.
-  const spaceId = useSpaceStore((s) => s.currentSpaceId)
-  const { data: defs } = useQuery(
-    {
-      queryKey: ['backlinkSortPropertyDefs', spaceId],
-      queryFn: () => (spaceId === null ? [] : fetchPropertyDefs(spaceId)),
-      enabled: loadProperties,
-      staleTime: 0,
-    },
-    queryClient,
-  )
+  // The active space's definitions (#5841); a failed read offers the built-ins alone.
+  const { data: defs } = useSpacePropertyDefList(loadProperties)
   const propertyFields = useMemo(() => propertySortFields(defs ?? []), [defs])
   const hasPropertyFields = propertyFields.length > 0
 

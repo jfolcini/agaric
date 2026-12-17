@@ -35,8 +35,7 @@ import { cn } from '@/lib/utils'
 // `rootBoundary: 'viewport'` → `@floating-ui/dom`'s `getViewportRect`, which
 // takes its width/height from `window.visualViewport` whenever that API exists
 // (`floating-ui.dom.mjs`, `getViewportRect`) — the VISUAL viewport, i.e. the
-// band actually on screen. `JournalCalendarDropdown` flips against the same
-// signal by hand.
+// band actually on screen.
 //
 // Nor does the primitive need its own `visualViewport` subscription to stay
 // current: `autoUpdate` (which Radix wires up) treats `window.visualViewport`

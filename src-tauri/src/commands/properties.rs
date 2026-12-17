@@ -90,7 +90,6 @@ pub async fn list_property_values_inner(
 /// live in the MCP `handle_set_property` boundary purely to carry the
 /// tool name.
 #[allow(clippy::too_many_arguments)]
-#[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn set_property_inner(
     pool: &SqlitePool,
     device_id: &str,
@@ -104,6 +103,41 @@ pub async fn set_property_inner(
     value_bool: Option<bool>,
     caller_context: Option<&str>,
 ) -> Result<ActiveBlockRow, AppError> {
+    let set = set_property_reporting_inner(
+        pool,
+        device_id,
+        materializer,
+        block_id,
+        key,
+        value_text,
+        value_num,
+        value_date,
+        value_ref,
+        value_bool,
+        caller_context,
+    );
+    Ok(ActiveBlockRow::from_block_row_unchecked(
+        Box::pin(set).await?.block,
+    ))
+}
+
+/// [`set_property_inner`], answering also whether a `todo_state = DONE` left a
+/// repeat with no next occurrence for want of a date ([`TodoStateSet`]).
+#[allow(clippy::too_many_arguments)]
+#[instrument(skip(pool, device_id, materializer), err(level = "info"))]
+pub async fn set_property_reporting_inner(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    block_id: ActiveBlockId,
+    key: String,
+    value_text: Option<String>,
+    value_num: Option<f64>,
+    value_date: Option<String>,
+    value_ref: Option<String>,
+    value_bool: Option<bool>,
+    caller_context: Option<&str>,
+) -> Result<TodoStateSet, AppError> {
     // CommandTx couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "set_property").await?;
     // #2604 — rollback-safe engine apply (rewind on tx abort).
@@ -125,7 +159,7 @@ pub async fn set_property_inner(
     ))
     .await?;
     tx.commit_and_dispatch(materializer).await?;
-    Ok(ActiveBlockRow::from_block_row_unchecked(block))
+    Ok(block)
 }
 
 /// [`set_property_inner`] for a list value (#6741), which only a key its
@@ -201,7 +235,7 @@ pub(crate) async fn set_property_inner_in_tx(
     value_ref: Option<String>,
     value_bool: Option<bool>,
     caller_context: Option<&str>,
-) -> Result<BlockRow, AppError> {
+) -> Result<TodoStateSet, AppError> {
     // When a caller_context is supplied, enforce the
     // exactly-one-value invariant here so the error message can name
     // the caller. Callers that pass `None` keep the legacy behaviour
@@ -308,7 +342,7 @@ pub(crate) async fn set_property_inner_in_tx(
     )
     .await?;
     tx.enqueue_background(Arc::new(op_record));
-    Ok(block)
+    Ok(block.into())
 }
 
 /// What a block's row already said about its task lifecycle, read in the
@@ -487,7 +521,6 @@ pub(crate) async fn write_todo_timestamp_transitions_in_tx(
 /// can never leave a `done` state with no `completed_at` and no
 /// next-occurrence sibling. Either every step commits, or every step
 /// rolls back.
-#[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn set_todo_state_inner(
     pool: &SqlitePool,
     device_id: &str,
@@ -495,6 +528,22 @@ pub async fn set_todo_state_inner(
     block_id: ActiveBlockId,
     state: Option<String>,
 ) -> Result<ActiveBlockRow, AppError> {
+    let set = set_todo_state_reporting_inner(pool, device_id, materializer, block_id, state);
+    Ok(ActiveBlockRow::from_block_row_unchecked(
+        Box::pin(set).await?.block,
+    ))
+}
+
+/// [`set_todo_state_inner`], answering also whether a completed repeat made
+/// no next occurrence for want of a date ([`TodoStateSet`]).
+#[instrument(skip(pool, device_id, materializer), err(level = "info"))]
+pub async fn set_todo_state_reporting_inner(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    block_id: ActiveBlockId,
+    state: Option<String>,
+) -> Result<TodoStateSet, AppError> {
     // Open one IMMEDIATE tx covering every write below — the
     // state change, the `created_at`/`completed_at` timestamp writes,
     // and the recurrence-sibling creation. A pre-fix crash mid-sequence
@@ -521,13 +570,14 @@ pub async fn set_todo_state_inner(
 
     tx.commit_and_dispatch(materializer).await?;
 
-    Ok(ActiveBlockRow::from_block_row_unchecked(result))
+    Ok(result)
 }
 
 /// [`set_todo_state_inner`]'s writes on the caller's transaction, for a block
 /// whose task state before them was `prior`: the state, its #5074 stamps and,
-/// on the edge into DONE, the next occurrence. Shared with the page source
-/// save (#5140), so a checkbox typed there does what a click does.
+/// on the edge into DONE, the next occurrence, or none when the repeat has no
+/// date to shift ([`TodoStateSet::repeat_needs_date`]). Shared with the page
+/// source save (#5140), so a checkbox typed there does what a click does.
 ///
 /// # Errors
 ///
@@ -541,7 +591,7 @@ pub(crate) async fn set_todo_state_in_tx(
     block_id: String,
     prior: &PriorTaskState,
     state: Option<String>,
-) -> Result<BlockRow, AppError> {
+) -> Result<TodoStateSet, AppError> {
     // `set_property_in_tx` checks the state against the built-in options.
     if let Some(ref s) = state
         && (s.is_empty() || s.len() > 50)
@@ -579,10 +629,16 @@ pub(crate) async fn set_todo_state_in_tx(
     // Recurrence: when transitioning to DONE, delegate to recurrence
     // module — using the in-tx form so the sibling creation rolls back
     // alongside the state change if anything below fails.
+    let mut repeat_needs_date = false;
     if new_state.as_deref() == Some("DONE") && prior.todo_state.as_deref() != Some("DONE") {
-        crate::recurrence::handle_recurrence_in_tx(tx, loro, device_id, &block_id).await?;
+        let outcome =
+            crate::recurrence::handle_recurrence_in_tx(tx, loro, device_id, &block_id).await?;
+        repeat_needs_date = outcome == agaric_engine::recurrence::RecurrenceOutcome::NeedsDate;
     }
-    Ok(result)
+    Ok(TodoStateSet {
+        block: result,
+        repeat_needs_date,
+    })
 }
 
 /// Probe a batch's target blocks for a `repeat` property and `warn!` if any
@@ -2497,13 +2553,13 @@ pub async fn set_todo_state<R: tauri::Runtime>(
     ctx: State<'_, WriteCtx>,
     block_id: BlockId,
     state: Option<String>,
-) -> Result<WithOps<BlockRow>, AppError> {
+) -> Result<WithOps<TodoStateSet>, AppError> {
     // #1627: see `set_property` — activeness gate folded into the tx.
     let active_id = ActiveBlockId::from_trusted_active(block_id.as_str());
     let events = property_changed_events([block_id], &["todo_state".to_owned()]);
     // Boxed: inlined, the recurrence's future makes the wrapper's trip `clippy::large_futures`.
     let result = capture_op_refs(async {
-        Box::pin(set_todo_state_inner(
+        Box::pin(set_todo_state_reporting_inner(
             ctx.pool(),
             ctx.device_id(),
             ctx.materializer(),
@@ -2511,7 +2567,6 @@ pub async fn set_todo_state<R: tauri::Runtime>(
             state,
         ))
         .await
-        .map(Into::into)
     })
     .await
     .map_err(sanitize_internal_error)?;

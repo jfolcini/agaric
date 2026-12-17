@@ -304,7 +304,7 @@ export const commands = {
 	 *  #6156: the reply carries the refs of every op it appended, the stamps' and
 	 *  the next occurrence's among them, so the frontend undoes it by those refs.
 	 */
-	setTodoState: (blockId: BlockId, state: string | null, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("set_todo_state", { blockId, state }, options)),
+	setTodoState: (blockId: BlockId, state: string | null, options?: InvokeOptions) => typedError<WithOps<TodoStateSet>, AppError>(__TAURI_INVOKE("set_todo_state", { blockId, state }, options)),
 	/**
 	 *  Tauri command: batch-set todo state on multiple blocks.
 	 * 
@@ -5602,6 +5602,14 @@ export type TodoStateBatch = {
 	/**  How many live blocks it set; a missing or deleted id is skipped. */
 	updated: number,
 };
+
+/**
+ *  Reply of [`set_todo_state`]: the block, and whether completing it made no
+ *  next occurrence because its `repeat` has no due or scheduled date to shift.
+ */
+export type TodoStateSet = {
+	repeat_needs_date?: boolean,
+} & BlockRow;
 
 /**  Result of an undo or redo operation. */
 export type UndoResult = {
