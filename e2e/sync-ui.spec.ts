@@ -57,12 +57,12 @@ test.describe('Sync UI @sync', () => {
       await pairBtn.click()
 
       // PairingDialog should open and show QR code or passphrase
-      await expect(page.getByText('Pair device')).toBeVisible()
+      await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
     })
 
     test('Pairing dialog shows QR code and passphrase on the host path', async ({ page }) => {
       await page.getByRole('button', { name: /pair new device/i }).click()
-      await expect(page.getByText('Pair device')).toBeVisible()
+      await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
       // #3463: the dialog opens directly on the host path (this device's own
       // code) — no chooser click needed.
 
@@ -74,7 +74,7 @@ test.describe('Sync UI @sync', () => {
 
     test('Pairing dialog has word entry inputs on the joiner path', async ({ page }) => {
       await page.getByRole('button', { name: /pair new device/i }).click()
-      await expect(page.getByText('Pair device')).toBeVisible()
+      await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
       // #3463: switching to the joiner path is what declares that role —
       // the affordance on the host screen replaces the old upfront chooser.
       await page.getByRole('button', { name: /have a code from the other device/i }).click()
@@ -95,7 +95,7 @@ test.describe('Sync UI @sync', () => {
       page,
     }) => {
       await page.getByRole('button', { name: /pair new device/i }).click()
-      await expect(page.getByText('Pair device')).toBeVisible()
+      await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
       // Host path arms a live pairing window as soon as the QR/passphrase
       // is on screen (mock `start_pairing` resolves successfully).
       await expect(page.getByText(/alpha/i)).toBeVisible()
@@ -113,19 +113,19 @@ test.describe('Sync UI @sync', () => {
       // The guard intercepted the close: the confirmation appears, and the
       // pairing dialog underneath is still open with its live window intact.
       await expect(page.getByText('Cancel pairing?')).toBeVisible()
-      await expect(page.getByText('Pair device')).toBeVisible()
+      await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
 
       // Confirming tears down the pairing window and closes the dialog.
       await page.getByRole('button', { name: /^Cancel pairing$/i }).click()
       await expect(page.getByText('Cancel pairing?')).not.toBeVisible()
-      await expect(page.getByText('Pair device')).not.toBeVisible()
+      await expect(page.getByText('Pair device', { exact: true })).not.toBeVisible()
     })
 
     test('Pairing dialog close guard: choosing "Keep pairing" leaves the dialog open', async ({
       page,
     }) => {
       await page.getByRole('button', { name: /pair new device/i }).click()
-      await expect(page.getByText('Pair device')).toBeVisible()
+      await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
       await expect(page.getByText(/alpha/i)).toBeVisible()
 
       await page.keyboard.press('Escape')
@@ -135,7 +135,7 @@ test.describe('Sync UI @sync', () => {
       // must leave the live window's contents (QR/passphrase) intact.
       await page.getByRole('button', { name: /Keep pairing/i }).click()
       await expect(page.getByText('Cancel pairing?')).not.toBeVisible()
-      await expect(page.getByText('Pair device')).toBeVisible()
+      await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
       await expect(page.getByText(/alpha/i)).toBeVisible()
     })
 

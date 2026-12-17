@@ -14,7 +14,7 @@
 //! | `append_block` | `append_block_resolving_names` | `block_type` hard-coded to `"content"`. `parent_id` required. |
 //! | `append_markdown` | [`append_markdown_inner`] | Markdown under `parent_id`, read and resolved as paste does: an unmatched `[[Name]]` / `#name` creates the page or tag. |
 //! | `update_block_content` | `edit_block_resolving_names` | |
-//! | `set_property` | [`set_property_inner`], or [`set_property_list_inner`] for a `value_list` | Exactly one of `value_*` must be provided. |
+//! | `set_property` | [`set_property_reporting_inner`], or [`set_property_list_inner`] for a `value_list` | Exactly one of `value_*` must be provided. |
 //! | `add_tag` | [`add_tag_inner`] | Tag block must already exist in the block's space. |
 //! | `create_page` | [`create_block_inner_with_space`] | `block_type = "page"`, `parent_id = None`. |
 //! | `delete_block` | [`delete_block_inner`] | Soft delete. Reversible via `reverse.rs`. |
@@ -95,11 +95,12 @@ use crate::commands::properties::{set_property_inner_in_tx, set_property_list_in
 use crate::commands::tags::{add_tag_in_tx, remove_tag_inner_in_tx};
 use crate::commands::{
     DeletePropertyResponse, DeleteResponse, MAX_ATTACHMENT_SIZE, MovedBlocks, PropertyLoss,
-    SourceSaveFlags, TagResponse, add_attachment_with_bytes_inner, add_tag_inner,
+    SourceSaveFlags, TagResponse, TodoStateSet, add_attachment_with_bytes_inner, add_tag_inner,
     append_markdown_inner, capture_to_journal_inner, create_block_inner_with_space,
     delete_block_inner, delete_property_inner, get_active_block_inner, move_blocks_batch_inner,
     move_blocks_to_space_inner, preview_space_move_inner, remove_tag_inner, restore_block_inner,
-    revert_ops_inner, set_page_aliases_inner, set_property_inner, set_property_list_inner,
+    revert_ops_inner, set_page_aliases_inner, set_property_list_inner,
+    set_property_reporting_inner,
 };
 use crate::db::{CommandTx, validate_block_in_space};
 use crate::materializer::Materializer;
@@ -653,7 +654,9 @@ fn tool_desc_set_property() -> ToolDescription {
                       value takes no list. The task \
                       keys behave as in the app: `todo_state` and `priority` take value_text, \
                       `due_date` and `scheduled_date` take value_date, and `todo_state = DONE` \
-                      stamps `completed_at` and creates a repeating task's next occurrence."
+                      stamps `completed_at` and creates a repeating task's next occurrence; \
+                      a repeating task with neither a due nor a scheduled date gets none, \
+                      and the result says `repeat_needs_date: true`."
             .to_string(),
         input_schema: json!({
             "type": "object",
@@ -1433,12 +1436,13 @@ async fn handle_set_property(
     let resp = if let Some(value) = list {
         let set =
             set_property_list_inner(pool, device_id, materializer, active_id, args.key, value);
-        with_space_guard(&space_id, vec![block_id.clone()], set).await?
+        let block = with_space_guard(&space_id, vec![block_id.clone()], set).await?;
+        TodoStateSet::from(agaric_store::pagination::BlockRow::from(block))
     } else {
         with_space_guard(
             &space_id,
             vec![block_id.clone()],
-            set_property_inner(
+            set_property_reporting_inner(
                 pool,
                 device_id,
                 materializer,
@@ -1464,7 +1468,7 @@ async fn handle_set_property(
     // property-change dispatcher needs no changes.
     emit_blocks_changed_for(pool, emitter, BlockId::from_trusted(&block_id)).await;
     emitter.emit_property_changed(block_id, vec![key_for_emit]);
-    to_tool_result(&agaric_store::pagination::BlockRow::from(resp))
+    to_tool_result(&resp)
 }
 
 /// `set_property`'s arguments, refused as the tool refuses them, with the
@@ -2561,7 +2565,7 @@ async fn set_property_in_batch(
         let set = set_property_list_in_tx(tx, loro, device_id, active_id, args.key, value);
         return to_tool_result(&set.await?);
     }
-    let row = set_property_inner_in_tx(
+    let set = set_property_inner_in_tx(
         tx,
         loro,
         device_id,
@@ -2575,7 +2579,7 @@ async fn set_property_in_batch(
         Some(TOOL_SET_PROPERTY),
     )
     .await?;
-    to_tool_result(&row)
+    to_tool_result(&set)
 }
 
 /// `err` naming the batch op it was refused at, `ops[i]: ` before its message.

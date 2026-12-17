@@ -407,14 +407,14 @@ describe('deleteBlockIfLeakedEmpty — liveness and races', () => {
 })
 
 // =========================================================================
-// #5448 — a save that writes the text only after its property IPC answers
+// #5448 — a save that lasts until its property IPC answers
 // =========================================================================
 
 describe('a block whose `key:: value` save is still in flight (#5448)', () => {
   /**
    * Escape (or any flush) on a new block holding only `context:: home`: the
-   * store still shows the block blank, and the stripped (or kept) text is
-   * written only once `set_property` has answered. `settle` answers it.
+   * block is blank, and the property is stored (or its refused line written
+   * back) only once `set_property` has answered. `settle` answers it.
    */
   function flushPropertyLine(blocks: FlatBlock[], answer: 'accept' | 'refuse') {
     let stored: ReturnType<typeof makePropertyRow>[] = []
@@ -488,7 +488,11 @@ describe('a block whose `key:: value` save is still in flight (#5448)', () => {
     const { remove, deleted } = await cleanup
     expect(deleted).toBe(false)
     expect(remove).not.toHaveBeenCalled()
-    expect(edit).toHaveBeenCalledExactlyOnceWith('EMPTY', 'context:: home')
+    // The leave wrote the text without the line; the refusal writes it back.
+    expect(edit.mock.calls).toEqual([
+      ['EMPTY', ''],
+      ['EMPTY', 'context:: home'],
+    ])
   })
 
   it('still cleans the block once the save has landed and it is really empty', async () => {

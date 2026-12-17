@@ -89,6 +89,8 @@ export const block: Record<string, string> = {
   'repeat.everyMonths_other': 'cada {{count}} meses',
   'repeat.everyYears_one': 'cada {{count}} año',
   'repeat.everyYears_other': 'cada {{count}} años',
+  'repeat.needsDate':
+    'No hay siguiente repetición: la repetición necesita una fecha de vencimiento o programada.',
   'callout.info': 'Información',
   'callout.warning': 'Advertencia',
   'callout.tip': 'Consejo',
@@ -104,7 +106,7 @@ export const block: Record<string, string> = {
   'status.addressInvalidWithFormat':
     'Formato de dirección no válido. Se esperaba host:puerto (p. ej., {{format}}).',
   'status.manualIpHint':
-    'Para emparejar, ambos dispositivos deben estar en la misma red local; no puedes emparejar escribiendo una dirección. Si más adelante deja de encontrarse un dispositivo emparejado en esta red, indica su dirección abajo.',
+    'Empareja los dispositivos en la misma red local, o por internet con un código QR o un código de emparejamiento si ambos tienen activada la alternativa por internet; no puedes emparejar escribiendo una dirección. Si más adelante deja de encontrarse un dispositivo emparejado en esta red, indica su dirección abajo.',
   'status.importTitle': 'Importar',
   'status.importDesc':
     'Importa archivos de Logseq o Markdown. Las páginas se crean a partir de los nombres de archivo y los bloques, a partir de los elementos de lista con sangría.',

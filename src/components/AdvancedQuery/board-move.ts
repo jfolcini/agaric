@@ -15,6 +15,7 @@ import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
+import { setTodoState } from '@/lib/repeat-utils'
 import { latestUndoEntry, type UndoStackEntry, useUndoStore } from '@/stores/undo'
 
 /** A task state when `propertyKey` is absent, else that property; no `value` clears it. */
@@ -28,7 +29,7 @@ function refetchQueries(): void {
 
 async function writeValue(blockId: string, target: BlockValueTarget): Promise<OpRef[]> {
   const { propertyKey, value = null } = target
-  if (propertyKey === undefined) return unwrap(await commands.setTodoState(blockId, value)).op_refs
+  if (propertyKey === undefined) return (await setTodoState(blockId, value)).op_refs
   if (value === null) return unwrap(await commands.deleteProperty(blockId, propertyKey)).op_refs
   return unwrap(
     await commands.setProperty(blockId, propertyKey, {

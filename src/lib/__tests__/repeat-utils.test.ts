@@ -1,11 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
+import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 
-import { makePropertyRow } from '@/__tests__/fixtures'
+import { makeBlockRow, makePropertyRow } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { i18n } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
-import { formatRepeatLabel, reloadIfRepeating } from '@/lib/repeat-utils'
+import { formatRepeatLabel, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
 
 // Use the real i18n instance (initialized in test-setup.ts) so the test
 // exercises actual translated strings from the `en` resource bundle.
@@ -124,5 +125,42 @@ describe('reloadIfRepeating (#5285)', () => {
       expect.any(Error),
     )
     warn.mockRestore()
+  })
+})
+
+describe('setTodoState', () => {
+  it.each([
+    ['warns when a completed repeat had no date to shift', true, 1],
+    ['stays quiet otherwise', false, 0],
+  ])('%s', async (_name, needsDate, warnings) => {
+    const row = makeBlockRow({ id: 'BLOCK_1', todo_state: 'DONE' })
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: () => ({
+        ...row,
+        ...(needsDate && { repeat_needs_date: true }),
+        op_refs: [],
+      }),
+    })
+
+    const set = await setTodoState('BLOCK_1', 'DONE')
+
+    expect(set.todo_state).toBe('DONE')
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledTimes(warnings)
+    if (warnings > 0) {
+      expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
+        'No next occurrence: the repeat needs a due or scheduled date.',
+      )
+    }
+  })
+
+  it('rejects a refused write without a toast', async () => {
+    stubInvoke(vi.mocked(invoke), {
+      set_todo_state: () => {
+        throw new Error('block not found')
+      },
+    })
+
+    await expect(setTodoState('BLOCK_1', 'DONE')).rejects.toThrow()
+    expect(vi.mocked(toast.warning)).not.toHaveBeenCalled()
   })
 })

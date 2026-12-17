@@ -1263,8 +1263,6 @@ async fn an_imported_restore_leaves_a_sibling_the_restoring_device_kept_in_the_t
         .await
         .unwrap();
     let d_deleted_at = deleted_at(&a, &d).await.unwrap();
-    // X's cohort must carry another timestamp than D's.
-    tokio::time::sleep(std::time::Duration::from_millis(2)).await;
     delete_block_inner(&a.pool, DEV_A, &a.mat, x.clone())
         .await
         .unwrap();

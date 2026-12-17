@@ -18,7 +18,10 @@ export interface UseBlockSlashCommandsParams {
   focusedBlockId: string | null
   rootParentId: string | null
   pageStore: StoreApi<PageBlockState>
-  rovingEditor: Pick<RovingEditorHandle, 'editor' | 'mount' | 'activeBlockId'>
+  rovingEditor: Pick<
+    RovingEditorHandle,
+    'editor' | 'mount' | 'activeBlockId' | 'listMarker' | 'updateListMarker'
+  >
   datePickerCursorPos: RefObject<number | undefined>
   setDatePickerMode: (mode: DatePickerMode) => void
   setDatePickerOpen: (open: boolean) => void

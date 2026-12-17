@@ -143,7 +143,8 @@ test.describe('listStyle keyboard grain (#4552 slice 3) @editor', () => {
       ).editor.commands.focus('start'),
     )
     await page.keyboard.type('- a')
-    await expect(editor).toHaveText('ahello world')
+    // The marker shows at once, before the style write answers (#7457).
+    await expect(editor).toHaveText('•ahello world')
     await expect.poll(() => listStyleWrites(page)).toHaveLength(1)
     await saveBlock(page, 'Escape')
 

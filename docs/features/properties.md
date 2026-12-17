@@ -105,6 +105,7 @@ Five properties drive recurrence on a task:
 For the `+` / `.+` / `++` mode semantics, see [journal-and-agenda.md](journal-and-agenda.md) → *Projected entries*.
 
 Marking a repeating task DONE rolls it forward: a new occurrence is generated, `repeat-seq` increments, and the previous occurrence stays as a completed entry in History / the Done panel.
+A repeating task with neither a `due_date` nor a `scheduled_date` is still marked DONE, but no new occurrence is made, and a toast says the repeat needs a due or scheduled date.
 
 Removing `repeat` (`/repeat remove`, its delete button, or its line in *Edit as Markdown*) removes the `repeat-until`, `repeat-count` and `repeat-seq` the task holds with it, in one undo, so a rule set later starts over.
 `repeat-seq` and `repeat-origin` have no delete button of their own; only recurrence writes them.
@@ -152,8 +153,8 @@ The parsing rules match the Logseq/Markdown importer, so inline entry and file i
   A ref-typed key takes a block id, a `[[Title]]` or a plain title of a page in the block's space (by title, ignoring case, then by alias; the oldest page where several match).
   A key with no definition is written as text — no definition is created for it, so it won't appear in Settings → Properties until you declare it.
 - If the key already has a value on the block, the inline write **updates** it (same upsert as the drawer).
-- A line is stripped **only after its property write succeeds.**
-  If the write is rejected (invalid select option, unparseable number, backend error), the line stays as literal text — nothing you typed is lost — and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it).
+- The line is stripped as the block is left, and the rest of what you typed is saved at once.
+  If the write is rejected (invalid select option, unparseable number, backend error), the line comes back as literal text and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it). If you reopened the block and kept typing before the rejection arrived, the rejected line is dropped instead, and what you typed since stays.
 - **Empty values are not committed.**
   `key::` (with the trailing space but no value) followed by blur writes nothing and the text stays literal (the backend rejects empty property values).
 - Reserved, exporter-managed keys are never parsed inline, in any spelling; those lines stay literal.
@@ -268,8 +269,8 @@ The same view is also reachable via the `agaric://settings/properties` deep link
 - **Select options are part of the definition, not the value.**
   Removing an option leaves the values that hold it alone; they keep their text.
   Only *Rename* changes the values with the option.
-- **Repeat with no `due_date` or `scheduled_date` doesn't project.**
-  A repeat rule needs at least one anchor date to know where to start.
+- **Repeat with no `due_date` or `scheduled_date` doesn't project or roll forward.**
+  A repeat rule needs at least one anchor date to know where to start; marking such a task DONE makes no next occurrence.
 - **`repeat-seq` is mutated automatically** when a task is DONE.
   Hand-editing it can confuse the projection.
 - **Natural-language date input** is local to the inline date editor; the underlying storage is always ISO-8601.

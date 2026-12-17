@@ -133,6 +133,7 @@ function makeDefaultParams(
       splitAtCaret: vi.fn(() => null as { before: string; after: string } | null),
       storedMarkdown: '' as string,
       readAsTyped: vi.fn(),
+      markCommitted: vi.fn(),
     },
     // The live focus, which Enter's failure path reads to see whether the user moved on.
     setFocused: vi.fn((id: string | null) => {
@@ -1127,6 +1128,49 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
   })
 
+  // #7457 — keys typed at the join while `merge_blocks` was in flight go back
+  // with the block, unsaved against the text the store put back.
+  it('a failed merge gives the block back with what was typed at the join', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'Beta' })] })
+    const params = makeDefaultParams()
+    params.rovingEditor.unmount = vi
+      .fn<() => string | null>()
+      .mockReturnValueOnce('Beta')
+      .mockReturnValueOnce('Alpha and Beta')
+    params.mergeInto = vi.fn<OrchestrationParams['mergeInto']>(async () => false)
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleMergeWithPrev()
+    })
+
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', ' and Beta')
+    expect(params.rovingEditor.markCommitted).toHaveBeenCalledExactlyOnceWith('Beta')
+  })
+
+  it('a failed merge edited away from the join gives the block back as it was, and logs', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'Beta' })] })
+    const params = makeDefaultParams()
+    params.rovingEditor.unmount = vi
+      .fn<() => string | null>()
+      .mockReturnValueOnce('Beta')
+      .mockReturnValueOnce('AlphaBet')
+    params.mergeInto = vi.fn<OrchestrationParams['mergeInto']>(async () => false)
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleMergeWithPrev()
+    })
+
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'Beta')
+    expect(params.rovingEditor.markCommitted).not.toHaveBeenCalled()
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      'useBlockActionOrchestration',
+      'typing after a failed merge was dropped',
+      { blockId: 'B' },
+    )
+  })
+
   it('a merge that fails after the user moved on leaves the focus where it is', async () => {
     const params = makeDefaultParams()
     params.rovingEditor.unmount = vi.fn(() => 'Beta')
@@ -1642,6 +1686,7 @@ describe('useBlockActionOrchestration handleMergeById', () => {
   })
 
   it('a failed mergeInto gives the focused block its editor back and deletes nothing', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'C', depth: 0, content: 'Charlie' })] })
     const params = makeDefaultParams({ focusedBlockId: 'C' })
     params.rovingEditor.unmount = vi.fn(() => 'Edited Charlie')
     params.mergeInto = vi.fn<OrchestrationParams['mergeInto']>(async () => false)
@@ -1654,6 +1699,8 @@ describe('useBlockActionOrchestration handleMergeById', () => {
     expect(params.mergeInto).toHaveBeenCalledTimes(1)
     expect(params.remove).not.toHaveBeenCalled()
     expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('C', 'Edited Charlie')
+    // Unsaved: leaving the block saves the edit the failed merge carried.
+    expect(params.rovingEditor.markCommitted).toHaveBeenCalledExactlyOnceWith('Charlie')
     expect(params.setFocused).not.toHaveBeenCalled()
   })
 })
@@ -1853,6 +1900,61 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
       expect(params.indent).toHaveBeenCalledExactlyOnceWith('B')
     })
 
+    // #7457 — what was typed into the new block goes back with the block Enter
+    // left, unsaved, so leaving it saves it as the block below.
+    it('a failed create gives the block Enter left back with what was typed after it', async () => {
+      pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'Beta' })] })
+      const held = heldCreate()
+      const params = makeDefaultParams({ createBelow: held.createBelow })
+      params.rovingEditor.getMarkdown = vi
+        .fn<() => string | null>()
+        .mockReturnValueOnce('Beta')
+        .mockReturnValue('milk')
+      const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+      let enter: Promise<void> = Promise.resolve()
+      act(() => {
+        enter = result.current.handleEnterSave()
+      })
+      params.rovingEditor.activeBlockId = 'NEW_1'
+      await act(async () => {
+        held.answer(null)
+        await enter
+      })
+
+      expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'Beta\n\nmilk')
+      expect(params.rovingEditor.markCommitted).toHaveBeenCalledExactlyOnceWith('Beta')
+      expect(useBlockStore.getState().focusedBlockId).toBe('B')
+    })
+
+    it.each([
+      { source: 'Beta', typed: '', restored: 'Beta' },
+      { source: '', typed: 'milk', restored: 'milk' },
+    ])(
+      'a failed create from "$source" with "$typed" typed gives back "$restored"',
+      async ({ source, typed, restored }) => {
+        const held = heldCreate()
+        const params = makeDefaultParams({ createBelow: held.createBelow })
+        params.rovingEditor.getMarkdown = vi
+          .fn<() => string | null>()
+          .mockReturnValueOnce(source)
+          .mockReturnValue(typed)
+        const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+        let enter: Promise<void> = Promise.resolve()
+        act(() => {
+          enter = result.current.handleEnterSave()
+        })
+        params.rovingEditor.activeBlockId = 'NEW_1'
+        await act(async () => {
+          held.answer(null)
+          await enter
+        })
+
+        expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', restored)
+      },
+    )
+
     it('a create that fails after the user moved on leaves the focus where it is', async () => {
       const held = heldCreate()
       const params = makeDefaultParams({ createBelow: held.createBelow })
@@ -1943,6 +2045,63 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
     // The user keeps their complete, unsplit text editable.
     expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'hello world')
     expect(params.setFocused).toHaveBeenLastCalledWith('B')
+  })
+
+  // #7457 — keys typed into the split-off block before `split_block` failed
+  // go back into the block at the split point.
+  it('a failed splitOff gives the block back with what was typed at the split', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'hello world' })] })
+    let answer: (ok: boolean) => void = () => undefined
+    const params = makeDefaultParams()
+    params.rovingEditor.getMarkdown = vi
+      .fn<() => string | null>()
+      .mockReturnValueOnce('hello world')
+      .mockReturnValue('big world')
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'hello ', after: 'world' }))
+    params.splitOff = vi.fn<OrchestrationParams['splitOff']>(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    let enter: Promise<void> = Promise.resolve()
+    act(() => {
+      enter = result.current.handleEnterSave()
+    })
+    params.rovingEditor.activeBlockId = 'NEW_1'
+    await act(async () => {
+      answer(false)
+      await enter
+    })
+
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', 'hello big world')
+    expect(params.rovingEditor.markCommitted).toHaveBeenCalledExactlyOnceWith('hello world')
+  })
+
+  // Rejoined halves need not read as the text they came from: a mark spanning
+  // the caret closes in one and opens in the other.
+  it('a failed splitOff with nothing typed gives the block back as it was', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: '**bold**' })] })
+    const params = makeDefaultParams()
+    params.rovingEditor.getMarkdown = vi
+      .fn<() => string | null>()
+      .mockReturnValueOnce('**bold**')
+      .mockReturnValue('**ld**')
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '**bo**', after: '**ld**' }))
+    params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async () => {
+      params.rovingEditor.activeBlockId = 'NEW_1'
+      return false
+    })
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(params.rovingEditor.mount).toHaveBeenLastCalledWith('B', '**bold**')
+    expect(params.rovingEditor.markCommitted).not.toHaveBeenCalled()
   })
 
   // The failure path must withdraw the #4729 exemption registered for an Enter

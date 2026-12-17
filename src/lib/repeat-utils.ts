@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next'
 
 import { unwrap, validationCode } from '@/lib/app-error'
-import { commands } from '@/lib/bindings'
+import { commands, type TodoStateSet, type WithOps } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
-import type { UiCopy } from '@/lib/i18n'
+import { i18n, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { notify } from '@/lib/notify'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
 /**
@@ -23,6 +24,19 @@ export function invalidRepeatRuleMessage(err: unknown): UiCopy | null {
   return validationCode(err) === ValidationCode.InvalidRepeatRule
     ? formatErrorForDisplay(err)
     : null
+}
+
+/**
+ * `set_todo_state`, unwrapped. A repeating task marked DONE with neither a due
+ * nor a scheduled date makes no next occurrence, and a toast says why.
+ */
+export async function setTodoState(
+  blockId: string,
+  state: string | null,
+): Promise<WithOps<TodoStateSet>> {
+  const set = unwrap(await commands.setTodoState(blockId, state))
+  if (set.repeat_needs_date === true) notify.warning(i18n.t('repeat.needsDate'))
+  return set
 }
 
 /**

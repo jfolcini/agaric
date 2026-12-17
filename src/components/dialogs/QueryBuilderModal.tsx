@@ -16,11 +16,12 @@ import type React from 'react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PageRefInput } from '@/components/PageBrowser/add-filter/editors'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DialogBody } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Label, labelVariants } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -60,6 +61,7 @@ import {
   setGroupOpInTree,
   toggleNegateInTree,
 } from '@/stores/advancedQuery'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 // The nested-builder UI (and its AddFilterPopover subtree) is only needed when
@@ -138,6 +140,9 @@ export function QueryBuilderModal({
   const [propertyValue, setPropertyValue] = useState('')
   const [propertyOperator, setPropertyOperator] = useState('eq')
   const [backlinkTarget, setBacklinkTarget] = useState('')
+  const backlinkTitle = useResolveStore((s) =>
+    backlinkTarget ? s.resolveTitle(backlinkTarget) : '',
+  )
   const [showAsTable, setShowAsTable] = useState(false)
   const [knownPropertyKeys, setKnownPropertyKeys] = useState<string[]>([])
   // A search-syntax text the builder has no leaf for (a relative date, free
@@ -274,8 +279,8 @@ export function QueryBuilderModal({
         }
       }
     } else if (queryType === 'backlinks') {
-      if (!backlinkTarget.trim()) return ''
-      expr = `type:backlinks target:${backlinkTarget.trim()}`
+      if (!backlinkTarget) return ''
+      expr = `type:backlinks target:${backlinkTarget}`
     }
     if (showAsTable) expr += ' table:true'
     return expr
@@ -319,12 +324,21 @@ export function QueryBuilderModal({
       return t('queryBuilder.readable.propertyKeyValue', { key: k, op: opLabel, value: v })
     }
     if (queryType === 'backlinks') {
-      const target = backlinkTarget.trim()
-      if (!target) return ''
-      return t('queryBuilder.readable.backlinks', { target })
+      if (!backlinkTarget) return ''
+      return t('queryBuilder.readable.backlinks', { target: backlinkTitle })
     }
     return ''
-  }, [mode, queryType, tagExpr, propertyKey, propertyValue, propertyOperator, backlinkTarget, t])
+  }, [
+    mode,
+    queryType,
+    tagExpr,
+    propertyKey,
+    propertyValue,
+    propertyOperator,
+    backlinkTarget,
+    backlinkTitle,
+    t,
+  ])
 
   // ---- Property-key validation ----
   // Warn when the user enters a key that is not a known property definition.
@@ -479,18 +493,12 @@ export function QueryBuilderModal({
 
                   {/* ---- Backlinks Query Form ---- */}
                   {queryType === 'backlinks' && (
-                    <div className="space-y-2">
-                      <Label htmlFor="qb-backlink-target">{t('queryBuilder.backlinkTarget')}</Label>
-                      <Input
-                        id="qb-backlink-target"
-                        value={backlinkTarget}
-                        onChange={(e) => setBacklinkTarget(e.target.value)}
-                        placeholder={t('queryBuilder.backlinkTargetPlaceholder')}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {t('queryBuilder.backlinkTargetHelper')}
-                      </p>
-                    </div>
+                    <fieldset className="space-y-2">
+                      <legend className={labelVariants()}>
+                        {t('queryBuilder.backlinkTarget')}
+                      </legend>
+                      <PageRefInput value={backlinkTarget} onChange={setBacklinkTarget} />
+                    </fieldset>
                   )}
                 </TabsContent>
 

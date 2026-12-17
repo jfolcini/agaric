@@ -114,6 +114,8 @@ export default defineConfig({
         'src/**/*.d.ts',
         'src/**/*.test.{ts,tsx}',
         'src/**/*.spec.{ts,tsx}',
+        // Test helpers, fixtures and mocks: harness code, not the app.
+        'src/**/__tests__/**',
         'src/main.tsx',
         'src/test-setup.ts',
       ],

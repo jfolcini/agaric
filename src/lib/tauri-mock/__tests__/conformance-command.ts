@@ -182,7 +182,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   // #5074 — the row the state was set on. The `completed_at` it stamps or
   // clears carries a clock date, so the snapshot drops it and a
   // `query_by_property` step reads which blocks hold one.
-  set_todo_state: { idKey: 'id', attrs: ['todo_state'], lists: [] },
+  set_todo_state: { idKey: 'id', attrs: ['todo_state', 'repeat_needs_date?'], lists: [] },
   // #6054 — the three single-column setters, each the row it set.
   set_priority: { idKey: 'id', attrs: ['priority'], lists: [] },
   set_due_date: { idKey: 'id', attrs: ['due_date'], lists: [] },

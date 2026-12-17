@@ -88,6 +88,8 @@ export const block: Record<string, string> = {
   'repeat.everyMonths_other': 'a cada {{count}} meses',
   'repeat.everyYears_one': 'a cada {{count}} ano',
   'repeat.everyYears_other': 'a cada {{count}} anos',
+  'repeat.needsDate':
+    'Nenhuma próxima ocorrência: a repetição precisa de uma data de vencimento ou agendada.',
   'callout.info': 'Informação',
   'callout.warning': 'Aviso',
   'callout.tip': 'Dica',
@@ -103,7 +105,7 @@ export const block: Record<string, string> = {
   'status.addressInvalidWithFormat':
     'Formato de endereço inválido. Esperado host:port (ex.: {{format}}).',
   'status.manualIpHint':
-    'O pareamento exige que os dois dispositivos estejam na mesma rede local; não é possível parear digitando um endereço. Se um dispositivo pareado nesta rede deixar de ser encontrado, defina o endereço dele abaixo.',
+    'Pareie os dispositivos na mesma rede local, ou pela internet com um código QR ou código de pareamento quando ambos estiverem com a alternativa pela internet ativada; não é possível parear digitando um endereço. Se um dispositivo pareado nesta rede deixar de ser encontrado, defina o endereço dele abaixo.',
   'status.importTitle': 'Importar',
   'status.importDesc':
     'Importe arquivos do Logseq ou Markdown. As páginas são criadas a partir dos nomes dos arquivos e os blocos a partir de itens de lista recuados.',

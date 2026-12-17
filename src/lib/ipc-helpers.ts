@@ -47,6 +47,7 @@ import type {
   WithOps,
 } from '@/lib/bindings'
 import { PAGINATION_LIMIT } from '@/lib/constants'
+import { getWeekStartDay } from '@/lib/preferences'
 import type { SafeLimit } from '@/lib/safe-limit'
 import { requireActiveScope, requireActiveSearchScope } from '@/lib/space-scope'
 
@@ -511,6 +512,7 @@ export async function searchBlocks(
         ...(params.tagAnyOf ? { tagAnyOf: params.tagAnyOf } : {}),
         ...(params.excludedTagIds ? { excludedTagIds: params.excludedTagIds } : {}),
         ...(params.filterExpr ? { filterExpr: params.filterExpr } : {}),
+        weekStartsOnSunday: getWeekStartDay() === 0,
       }),
       signal,
     ),
@@ -568,6 +570,7 @@ export async function searchBlocksPartitioned(params: {
       excludedPropertyFilters: params.excludedPropertyFilters ?? [],
       excludedStateFilter: params.excludedStateFilter ?? [],
       excludedPriorityFilter: params.excludedPriorityFilter ?? [],
+      weekStartsOnSunday: getWeekStartDay() === 0,
     }),
   )
 }
