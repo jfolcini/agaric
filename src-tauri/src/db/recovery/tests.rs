@@ -5020,10 +5020,10 @@ async fn primary_rows(pool: &SqlitePool) -> std::collections::BTreeMap<&'static 
 }
 
 /// A vault written through the commands comes back whole from a lost `blocks`
-/// table. The engine reprojection alone does not bring it back: Personal and
-/// Work are in no doc, so their blocks, their `is_space` rows and the `spaces`
-/// registry those register come from the op-log replay, and the reprojection
-/// stamps a block's `space_id` only into a registered space. Without them
+/// table. The engine reprojection alone does not bring it back: it can project a
+/// space's pages before the space block whose `is_space` row registers the
+/// space, so the `spaces` registry comes from the op-log replay, and the
+/// reprojection stamps a block's `space_id` only into a registered space. Without them
 /// every block lands in no space, and the boot that follows files it into
 /// Personal.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

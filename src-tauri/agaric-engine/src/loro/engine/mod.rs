@@ -634,6 +634,10 @@ mod reads;
 mod keep;
 pub use keep::KeptLocalText;
 
+/// The seeded spaces' blocks, imported from one fixed change on every device.
+mod seeded;
+pub use seeded::{SEEDED_GENESES, SeededGenesis};
+
 /// Snapshot import/export I/O and the legacy-v1 rejection.
 mod snapshot;
 /// How the caller should refresh the inherited-tag cache after an import.

@@ -4056,3 +4056,185 @@ async fn a_deleted_and_restored_target_leaves_no_stale_mention_on_either_device_
     mat_b.shutdown();
     fx.mat_a.shutdown();
 }
+
+/// Ship `space`'s doc from one device to another, as [`sync_space_a_to_b`]
+/// does, in either direction.
+async fn sync_space(
+    from: (&SqlitePool, &crate::materializer::Materializer, &str),
+    space: &str,
+    to: (&SqlitePool, &crate::materializer::Materializer, &str),
+) {
+    use agaric_sync::sync_protocol::loro_sync::{apply_remote, prepare_outgoing_for_pool};
+    let space_id = agaric_store::space::SpaceId::from_trusted(space);
+    let msg = prepare_outgoing_for_pool(
+        from.0,
+        &from.1.loro_state().registry,
+        &space_id,
+        from.2,
+        None,
+    )
+    .await
+    .unwrap()
+    .expect("#1257 freshness gate must not refuse a consistent engine");
+    apply_remote(to.0, &to.1.loro_state().registry, to.2, msg)
+        .await
+        .unwrap();
+}
+
+/// How many live nodes of `space`'s doc carry `block_id`.
+fn nodes_for(
+    mat: &crate::materializer::Materializer,
+    dev: &str,
+    space: &str,
+    block_id: &str,
+) -> usize {
+    let space_id = agaric_store::space::SpaceId::from_trusted(space);
+    mat.loro_state()
+        .registry
+        .with_engine(&space_id, dev, |e| {
+            e.live_blocks_preorder()
+                .iter()
+                .filter(|b| b.as_str() == block_id)
+                .count()
+        })
+        .unwrap()
+}
+
+/// `(name, accent)` of `space` as the space picker lists it.
+async fn picker_row(pool: &SqlitePool, space: &str) -> (String, Option<String>) {
+    let row = crate::commands::list_spaces_inner(pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|s| s.id == space)
+        .expect("the seeded space is listed");
+    (row.name, row.accent_color)
+}
+
+/// #7457: Personal and Work are minted under the same ULID on every device,
+/// yet each lives in one block of its own doc, so a rename on one device and
+/// a recolour on the other both reach the other device, and the two devices'
+/// docs hold one Personal block between them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn renaming_and_recolouring_a_seeded_space_reach_the_peer_7457() {
+    use crate::commands::{edit_block_inner, set_property_inner};
+    use crate::materializer::Materializer;
+
+    let (pool_a, _dir_a) = test_pool().await;
+    let mat_a = Materializer::new(pool_a.clone());
+    super::bootstrap::bootstrap_spaces(&pool_a, "device-A", &mat_a)
+        .await
+        .unwrap();
+    let (pool_b, _dir_b) = test_pool().await;
+    let mat_b = Materializer::new(pool_b.clone());
+    super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
+        .await
+        .unwrap();
+
+    // Before the devices ever meet: A renames Personal, B recolours it.
+    edit_block_inner(
+        &pool_a,
+        "device-A",
+        &mat_a,
+        BlockId::from_trusted(SPACE_PERSONAL_ULID),
+        "Home".into(),
+    )
+    .await
+    .unwrap();
+    let personal_b =
+        crate::ulid::verify_active(&pool_b, &BlockId::from_trusted(SPACE_PERSONAL_ULID))
+            .await
+            .unwrap();
+    set_property_inner(
+        &pool_b,
+        "device-B",
+        &mat_b,
+        personal_b,
+        "accent_color".into(),
+        Some("accent-violet".into()),
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    mat_a.flush_background().await.unwrap();
+    mat_b.flush_background().await.unwrap();
+
+    let a = (&pool_a, &mat_a, "device-A");
+    let b = (&pool_b, &mat_b, "device-B");
+    sync_space(a, SPACE_PERSONAL_ULID, b).await;
+    sync_space(b, SPACE_PERSONAL_ULID, a).await;
+
+    for (label, pool, mat, dev) in [
+        ("A", &pool_a, &mat_a, "device-A"),
+        ("B", &pool_b, &mat_b, "device-B"),
+    ] {
+        assert_eq!(
+            picker_row(pool, SPACE_PERSONAL_ULID).await,
+            ("Home".to_owned(), Some("accent-violet".to_owned())),
+            "{label}: the rename and the recolour must both reach every device"
+        );
+        assert_eq!(
+            nodes_for(mat, dev, SPACE_PERSONAL_ULID, SPACE_PERSONAL_ULID),
+            1,
+            "{label}: the two devices' Personal must merge into one block"
+        );
+        assert_eq!(
+            space_property(pool, SPACE_PERSONAL_ULID).await,
+            None,
+            "{label}: the space block must carry no space_id"
+        );
+    }
+    mat_a.shutdown();
+    mat_b.shutdown();
+}
+
+/// #7457: a device that renamed and recoloured Work before Work had a doc
+/// keeps both, and they reach a peer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_seeded_space_renamed_before_it_had_a_doc_keeps_its_name_7457() {
+    use crate::materializer::Materializer;
+
+    let (pool_a, _dir_a) = test_pool().await;
+    // The pre-fix shape, by hand: Work renamed and recoloured, in no doc.
+    insert_page(&pool_a, SPACE_WORK_ULID, "Job").await;
+    for (key, value) in [("is_space", "true"), ("accent_color", "accent-amber")] {
+        sqlx::query("INSERT INTO block_properties (block_id, key, value_text) VALUES (?, ?, ?)")
+            .bind(SPACE_WORK_ULID)
+            .bind(key)
+            .bind(value)
+            .execute(&pool_a)
+            .await
+            .unwrap();
+    }
+    let mat_a = Materializer::new(pool_a.clone());
+    super::bootstrap::bootstrap_spaces(&pool_a, "device-A", &mat_a)
+        .await
+        .unwrap();
+    mat_a.flush_background().await.unwrap();
+
+    let (pool_b, _dir_b) = test_pool().await;
+    let mat_b = Materializer::new(pool_b.clone());
+    super::bootstrap::bootstrap_spaces(&pool_b, "device-B", &mat_b)
+        .await
+        .unwrap();
+    sync_space(
+        (&pool_a, &mat_a, "device-A"),
+        SPACE_WORK_ULID,
+        (&pool_b, &mat_b, "device-B"),
+    )
+    .await;
+
+    for (label, pool) in [("A", &pool_a), ("B", &pool_b)] {
+        assert_eq!(
+            picker_row(pool, SPACE_WORK_ULID).await,
+            ("Job".to_owned(), Some("accent-amber".to_owned())),
+            "{label}: Work's own name and colour must survive and travel"
+        );
+    }
+    mat_a.shutdown();
+    mat_b.shutdown();
+}

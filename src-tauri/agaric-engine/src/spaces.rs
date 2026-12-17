@@ -755,6 +755,56 @@ pub async fn repair_misfiled_tag_spaces(
     Ok(repaired)
 }
 
+/// #7457: give Personal and Work their block in their own doc, from the
+/// genesis every device imports
+/// ([`crate::loro::engine::SEEDED_GENESES`]), so their name and colour sync
+/// and a recovery from the docs restores them. A device that renamed or
+/// recoloured one before it had a doc writes that on top, as its own edit.
+/// Idempotent: a doc holding the block (imported here before, or from a peer)
+/// is left alone.
+pub async fn give_seeded_spaces_their_doc(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &LoroState,
+    device_id: &str,
+) -> Result<(), AppError> {
+    for genesis in &crate::loro::engine::SEEDED_GENESES {
+        let id = genesis.block_id;
+        let Some(row) = sqlx::query!(
+            r#"SELECT b.content, accent.value_text AS "accent: String"
+                 FROM blocks b
+                 LEFT JOIN block_properties accent
+                   ON accent.block_id = b.id AND accent.key = 'accent_color'
+                WHERE b.id = ?"#,
+            id,
+        )
+        .fetch_optional(&mut **tx)
+        .await?
+        else {
+            continue;
+        };
+        let space = agaric_store::space::SpaceId::from_trusted(id);
+        let roots = {
+            let mut guard = state
+                .registry
+                .for_space_recording(&space, device_id, &state.revert)?;
+            let engine = guard.engine_mut();
+            if !engine.import_seeded_genesis(genesis)? {
+                continue;
+            }
+            let name = row.content.unwrap_or_default();
+            if name != genesis.name {
+                engine.apply_edit_via_diff_splice(id, &name)?;
+            }
+            if let Some(accent) = row.accent.filter(|a| a != genesis.accent) {
+                engine.apply_set_property(id, "accent_color", Some(&accent))?;
+            }
+            engine.children_ordered_block_ids(None)?
+        };
+        crate::loro::projection::reproject_dense_positions(tx, &roots).await?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

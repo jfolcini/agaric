@@ -40,7 +40,8 @@ pub use agaric_engine::spaces::{
 // The inner-core helpers driven by the orchestrator below live in the engine.
 use agaric_engine::spaces::{
     ensure_accent_color_property, ensure_is_space_property, ensure_space_block,
-    is_bootstrap_complete, migrate_pages_to_personal_space, pages_without_space,
+    give_seeded_spaces_their_doc, is_bootstrap_complete, migrate_pages_to_personal_space,
+    pages_without_space,
 };
 
 /// Bootstrap the two seeded spaces and migrate existing pages into Personal.
@@ -124,6 +125,7 @@ pub async fn bootstrap_spaces(
     let tags_repaired = repair_misfiled_tag_spaces(&mut tx, state, device_id, &mut records).await?;
 
     hydrate_user_space_blocks(&mut tx, state, device_id).await?;
+    give_seeded_spaces_their_doc(&mut tx, state, device_id).await?;
 
     // (#110) — couple every emitted op record to a
     // post-commit cache rebuild. Mirrors `flush_all_drafts_inner`.
@@ -169,6 +171,13 @@ async fn ensure_seeded_space_blocks(
     .await?;
     let personal_is_space_set =
         ensure_is_space_property(tx, state, device_id, SPACE_PERSONAL_ULID, records).await?;
+    let work_created =
+        ensure_seeded_space_block(tx, state, device_id, SPACE_WORK_ULID, "Work", records).await?;
+    let work_is_space_set =
+        ensure_is_space_property(tx, state, device_id, SPACE_WORK_ULID, records).await?;
+    // Registered now, so the accent ops below route to the docs: give the
+    // blocks there first.
+    give_seeded_spaces_their_doc(tx, state, device_id).await?;
     let personal_accent_set = ensure_accent_color_property(
         tx,
         state,
@@ -178,11 +187,6 @@ async fn ensure_seeded_space_blocks(
         records,
     )
     .await?;
-
-    let work_created =
-        ensure_seeded_space_block(tx, state, device_id, SPACE_WORK_ULID, "Work", records).await?;
-    let work_is_space_set =
-        ensure_is_space_property(tx, state, device_id, SPACE_WORK_ULID, records).await?;
     let work_accent_set = ensure_accent_color_property(
         tx,
         state,
@@ -231,8 +235,8 @@ async fn ensure_seeded_space_block(
 /// no such block in their doc; seed it. Idempotent (the engine skips a block
 /// it already holds), so a steady-state boot costs one SELECT plus one engine
 /// read per space. The seeded Personal / Work blocks are excluded: every
-/// device mints those under the same ULID, and two independently created
-/// tree nodes for one block id would duplicate on the first merge.
+/// device mints those under the same ULID, so their nodes come from one shared
+/// change instead ([`give_seeded_spaces_their_doc`]).
 async fn hydrate_user_space_blocks(
     tx: &mut CommandTx,
     state: &agaric_engine::loro::shared::LoroState,
