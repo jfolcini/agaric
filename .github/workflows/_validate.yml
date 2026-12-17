@@ -1348,15 +1348,13 @@ jobs:
             echo "_Gated against \`vitest.config.ts\` thresholds (#749, single source of truth): ${thresholds}. The vitest step above fails the job if any metric drops below its threshold._"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Coverage ratchet (#648, non-blocking)
+      - name: Coverage ratchet (#648, gated via --gate)
         if: hashFiles('coverage-merged/coverage-summary.json') != ''
-        # Non-blocking patch-level signal: compares this run's total line
-        # coverage against the checked-in baseline (scripts/coverage-
-        # baseline.json) and surfaces a drop in the step summary. ALWAYS
-        # exits 0 — coverage is deliberately not gated here (#648); the
-        # config thresholds above are the only vitest gate. Zero new CI
-        # minutes (the summary already exists).
-        run: node scripts/coverage-ratchet.mjs --summary coverage-merged/coverage-summary.json --key vitest
+        # HARD GATE, as for Rust: compares this run's total line coverage
+        # against the checked-in baseline (scripts/coverage-baseline.json) and
+        # fails the job on a drop beyond the script's tolerance. The config
+        # thresholds above are the floor; this catches a drop above it.
+        run: node scripts/coverage-ratchet.mjs --summary coverage-merged/coverage-summary.json --key vitest --gate
 
       - name: Upload coverage artifact
         # Kept the `vitest-coverage-merged` name so any downstream Codecov /
@@ -1872,11 +1870,9 @@ jobs:
         # the step summary. `--gate` below makes coverage-ratchet.mjs exit 1
         # when coverage dropped beyond tolerance, which fails this step and
         # (via validate-all's `check_job cargo-coverage`) the merge gate.
-        # This became gating with #648, superseding the original
-        # non-blocking-signal design — the vitest call (above, no `--gate`)
-        # is still exit-0/non-blocking by contrast. The `rust` baseline key
-        # is seeded from the first main run via `--update` (no cargo-llvm-cov
-        # is available off-CI to measure it locally).
+        # The `rust` baseline key is seeded from the first main run via
+        # `--update` (no cargo-llvm-cov is available off-CI to measure it
+        # locally).
         run: node scripts/coverage-ratchet.mjs --lcov coverage.lcov --key rust --gate
 
       - name: Upload merged rust coverage artifact

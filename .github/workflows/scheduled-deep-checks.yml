@@ -1042,8 +1042,11 @@ jobs:
         # `ubuntu-*` the sweep FAILS LOUDLY instead of quietly reporting three
         # fewer tests. Keep `runs-on: ubuntu-*` — but the assertion, not this
         # paragraph, is what enforces it.
+        # `--success-output final` keeps the measurement harnesses' figures,
+        # which a passing test's captured output otherwise drops;
+        # `--no-capture` would run the tests one at a time.
         run: >-
-          cargo nextest run --workspace --run-ignored=only --no-fail-fast
+          cargo nextest run --workspace --run-ignored=only --no-fail-fast --success-output final
 
   # ---------------------------------------------------------------------------
   # mutants (#649) — cargo-mutants scoped (via `.cargo/mutants.toml`'s

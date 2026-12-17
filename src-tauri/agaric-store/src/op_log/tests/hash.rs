@@ -287,7 +287,7 @@ async fn move_and_edit_without_priors_keep_their_pre_6046_bytes_and_hashes() {
 /// #6741: a property op with no list, and a definition op with no `multiple`,
 /// are stored as exactly the bytes they were stored as before those fields
 /// existed, so they hash as they did, and those stored bytes still decode.
-/// `SET` is the release vault's own op (`tests/fixtures/release-vault/0.24.0`).
+/// `SET` has the shape of the release vault's `space` op (`tests/fixtures/release-vault/`).
 #[tokio::test]
 async fn property_ops_without_a_list_keep_their_pre_6741_bytes_and_hashes() {
     const SET: &str = r#"{"block_id":"01M7CXWP2BDM4GND8RMJPC5SNK","key":"space","prior":{"value_bool":null,"value_date":null,"value_num":null,"value_ref":null,"value_text":null},"value_bool":null,"value_date":null,"value_num":null,"value_ref":"00000000000000000AGAR1CWRK","value_text":null}"#;

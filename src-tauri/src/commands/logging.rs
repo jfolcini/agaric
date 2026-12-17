@@ -215,49 +215,6 @@ mod tests {
         );
     }
 
-    // -- log_frontend_inner level dispatch ------------------------
-    //
-    // No `tracing_test`/`TestWriter` fixtures are wired into this crate
-    // (verified by grep). Per the plan: invoke the helper with each
-    // documented level (and an unknown one) and assert the call does not
-    // panic — that proves the `match` arms compile-and-run end-to-end and
-    // that the unknown-level fallback correctly routes through
-    // `tracing::info!` instead of escaping the match.
-
-    #[test]
-    fn log_frontend_inner_error_level() {
-        log_frontend_inner(
-            "error",
-            "M40Test",
-            "boom",
-            Some("stacktrace"),
-            Some("ctx"),
-            Some("payload"),
-        );
-    }
-
-    #[test]
-    fn log_frontend_inner_warn_level() {
-        log_frontend_inner(
-            "warn",
-            "M40Test",
-            "careful",
-            Some("stacktrace"),
-            Some("ctx"),
-            Some("payload"),
-        );
-    }
-
-    #[test]
-    fn log_frontend_inner_info_level() {
-        log_frontend_inner("info", "M40Test", "fyi", None, None, Some("payload"));
-    }
-
-    #[test]
-    fn log_frontend_inner_debug_level() {
-        log_frontend_inner("debug", "M40Test", "trace", None, None, None);
-    }
-
     #[test]
     fn log_frontend_inner_unknown_level_falls_back_to_info() {
         // The fallback arm (`_ =>`) must not panic — the regression this

@@ -1,5 +1,5 @@
 {
-  "_comment": "Coverage ratchet baseline (#648) — total LINE coverage % per suite, MEASURED from a real CI-equivalent run. The coverage-ratchet script compares each run against these and surfaces a drop in the step summary; the rust suite runs with --gate and fails the job on a drop or an empty report, vitest is advisory (#648). Re-baseline on main with `--update` after a deliberate change.",
-  "vitest": 96.04,
+  "_comment": "Coverage ratchet baseline (#648) — total LINE coverage % per suite, MEASURED from a real CI-equivalent run. The coverage-ratchet script compares each run against these and surfaces a drop in the step summary; CI runs both suites with --gate, which fails the job on a drop or an empty report. Re-baseline on main with `--update` after a deliberate change.",
+  "vitest": 96.85,
   "rust": 94.48
 }

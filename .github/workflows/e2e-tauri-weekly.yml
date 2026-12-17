@@ -276,53 +276,11 @@ jobs:
           for spec in $SPECS; do args+=(--spec "$spec"); done
           xvfb-run -a dbus-run-session -- bash -c 'openbox & npm run test:e2e-tauri -- "$@"' bash "${args[@]}"
 
-      - name: Upload WebdriverIO logs
-        # #4428 — `**/*.log` swept `node_modules`. Every failing run's
-        # `e2e-tauri-logs` artifact was byte-identical at 1114 bytes and held
-        # exactly three files: `node_modules/spdx-compare/test.log`,
-        # `node_modules/spdx-ranges/outdated.log`,
-        # `node_modules/spdx-satisfies/test.log`. No WebdriverIO log, no app
-        # log, ever — `logs/` and `wdio-logs*/` are never created (wdio.conf.ts
-        # sets no `outputDir`; the spec reporter writes to stdout). A step that
-        # produces a plausibly-named artifact containing none of the evidence it
-        # promises is worse than one that produces nothing, so exclude the
-        # dependency tree: with `if-no-files-found: ignore` the step now yields
-        # NO artifact rather than a misleading one.
-        #
-        # The exclusion is `!**/node_modules/**`, not `!node_modules/**`: the
-        # latter matches the TOP-LEVEL tree only, while the pattern it has to
-        # cancel (`**/*.log`) reaches every depth. `.gitignore:10` is a bare
-        # `node_modules`, which git applies at any depth; `!**/node_modules/**`
-        # is the spelling that covers that same set here. (Nothing nested
-        # exists in this tree today — this is the defensive spelling, not a fix
-        # for an observed miss.) The comment lives here rather than beside the
-        # pattern because `path: |` is a literal block scalar: a `#` line
-        # inside it is DATA handed to the globber, not a comment.
-        #
-        # The evidence that does exist is in `e2e-tauri-diagnostics`
-        # below: wdio.conf.ts now copies the app's own
-        # `<AGARIC_DATA_DIR>/logs/agaric.log*` into `e2e-tauri/artifacts/`
-        # before the throwaway vault that holds it is deleted — from
-        # `afterTest` per failing test, and from `afterSession` once per
-        # session, which is the only one of the two that fires when the app
-        # never boots and no test ever runs.
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-tauri-logs
-          path: |
-            logs/
-            wdio-logs*/
-            **/*.log
-            !**/node_modules/**
-          if-no-files-found: ignore
-          retention-days: 14
-
       - name: Upload failure diagnostics (screenshots)
         # On-failure artifacts written by wdio.conf.ts's afterTest hook (issue
         # #155): per-test screenshots under e2e-tauri/artifacts/. The distilled
         # page-source/testid/URL/sidebar excerpts are logged to stdout (captured
-        # in the run log). SHA pinned byte-identical to the logs step above.
+        # in the run log).
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

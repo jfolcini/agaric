@@ -493,8 +493,8 @@ mod tests {
 
     /// Ignored in the per-PR lane because it needs a multicast-capable interface with a
     /// non-loopback address: Linux `lo` carries no `MULTICAST` flag, and a loopback bind
-    /// announces nothing by design (see `announce_addr_filter`). Run it by hand with
-    /// `--run-ignored=all` on a machine that is on a LAN.
+    /// announces nothing by design (see `announce_addr_filter`). The weekly
+    /// `--run-ignored=only` lane of `scheduled-deep-checks.yml` runs it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     #[ignore = "needs a multicast-capable interface with a LAN address; not run in the per-PR lane"]
     async fn two_endpoints_on_this_host_discover_each_other() {
