@@ -2,21 +2,36 @@
 //!
 //! ## Two-tier retry semantics
 //!
-//! Both consumers run failed tasks through the shared
-//! [`retry_with_backoff`] helper, but the **schedule** and **observability
-//! contract** differ:
+//! Both consumers run failed tasks through the shared [`retry_with_backoff`]
+//! helper; the **schedule** and **observability contract** differ:
 //!
-//! | Tier | Site | Tasks routed here | Retries | Backoff | On exhaustion |
-//! |------|------|-------------------|---------|---------|---------------|
-//! | Foreground (fg) | [`process_single_foreground_task`] | `ApplyOp`, `BatchApplyOps`, `Barrier` | 1 | constant 100 ms | Bump `fg_errors` (and, for Apply / BatchApplyOps, `fg_apply_dropped` plus a divergence warn carrying op coords). the failure is **persisted** to `materializer_retry_queue` (one `ApplyOp` row per record; batches fan out) and re-enqueued by the sweeper on the minute-to-hour schedule. #621: persisted ApplyOp rows are exempt from the give-up triggers — the cursor's MAX-semantics advance has already leapt past the dropped seq, so this row is the only remaining recovery net; the sweeper instead retires a row only when its op_log row is gone or a later `purge_block` supersedes it (re-applying out of order would resurrect purged data). |
-//! | Background (bg) | [`run_background`] | All cache rebuilds, FTS reindex, attachment cleanup | 2 | exponential 150 ms / 300 ms | A schedule that ends on a busy writer (`AppError::is_write_contention`) runs again and is not an exhaustion. Otherwise bump `bg_errors` (which, per #3382, subsumes the debug-only panic arm). Idempotent per-block tasks (`UpdateFtsBlock`, `ReindexBlockLinks`, `ReindexBlockTagRefs`) are persisted to `materializer_retry_queue` for re-enqueue on the much-longer minute-to-hour schedule from [`super::retry_queue::backoff_delay_for`]. extends persistence to global cache rebuilds (`RebuildTagsCache`, …, `RebuildBlockTagRefsCache`) under the `'__GLOBAL__'` sentinel so a failure / saturation drop no longer leaves caches stale until the next user mutation. Truly non-retryable tasks (`RebuildFtsIndex`, `FtsOptimize`, `CleanupOrphanedAttachments`, …) are silently counted on `bg_dropped` without persistence. |
+//! - **Foreground** ([`process_single_foreground_task`]): `ApplyOp`,
+//!   `BatchApplyOps`, `Barrier`. One retry after a constant 100 ms. On
+//!   exhaustion it bumps `fg_errors` (and, for apply tasks, `fg_apply_dropped`
+//!   plus a divergence warn carrying op coords), then **persists** the failure
+//!   to `materializer_retry_queue` (one `ApplyOp` row per record; batches fan
+//!   out) for the sweeper's minute-to-hour schedule. Persisted `ApplyOp` rows
+//!   are exempt from the give-up triggers: the cursor's MAX-semantics advance
+//!   has already leapt past the dropped seq, so the row is the only remaining
+//!   recovery net. The sweeper retires one only when its op_log row is gone or
+//!   a later `purge_block` supersedes it (re-applying out of order would
+//!   resurrect purged data).
+//! - **Background** ([`run_background`]): cache rebuilds, FTS reindex,
+//!   attachment cleanup. Two retries, exponential 150 ms / 300 ms. A schedule
+//!   that ends on a busy writer (`AppError::is_write_contention`) runs again
+//!   and is not an exhaustion. Otherwise it bumps `bg_errors` and persists
+//!   retryable tasks to `materializer_retry_queue`: idempotent per-block tasks
+//!   (`UpdateFtsBlock`, `ReindexBlockLinks`, `ReindexBlockTagRefs`) and global
+//!   cache rebuilds under the `'__GLOBAL__'` sentinel, so a failure or
+//!   saturation drop does not leave caches stale until the next user mutation.
+//!   Truly non-retryable tasks (`RebuildFtsIndex`, `FtsOptimize`,
+//!   `CleanupOrphanedAttachments`, …) are counted on `bg_dropped` without
+//!   persistence.
 //!
-//! The in-memory backoffs (this module) handle transient WAL-lock
-//! contention; the persistent retry queue handles harder failures
-//! (corrupt snapshot, missing block) that need operator-scale recovery
-//! time. The two schedules are independent — see the cross-references on
-//! [`retry_with_backoff`] and the `INITIAL_BACKOFF_MS` constant in
-//! [`run_background`].
+//! The in-memory backoffs handle transient WAL-lock contention; the persistent
+//! retry queue handles harder failures (corrupt snapshot, missing block) that
+//! need operator-scale recovery time. The two schedules are independent; see
+//! [`retry_with_backoff`] and `INITIAL_BACKOFF_MS` in [`run_background`].
 
 use sqlx::SqlitePool;
 use std::mem;
@@ -37,16 +52,13 @@ pub(super) fn log_consumer_result(
     result: &Result<Result<(), agaric_core::error::AppError>, tokio::task::JoinError>,
     level: tracing::Level,
 ) {
-    // Callers parameterise the failure level so transient
-    // (about-to-be-retried) failures emit at `debug` and only
-    // operator-actionable failures (panics, retry exhaustion) emit
-    // at `error`. Without this, every transient WAL-lock contention
-    // produced an `error processing materializer task` line that
-    // was swept up by `recent_errors_from_log_dir` /
-    // bug-report log captures even when the retry succeeded.
-    // Local macro: expand the five-arm `Level` dispatch once so the
-    // task-error and panic cases don't each spell out ERROR/WARN/INFO/
-    // DEBUG/TRACE. `$err` is the bound error; `$msg` the static message.
+    // Callers parameterise the failure level so transient (about-to-be-retried)
+    // failures emit at `debug` and only operator-actionable failures (panics,
+    // retry exhaustion) emit at `error`; otherwise every transient WAL-lock
+    // contention would reach bug-report log captures even when the retry
+    // succeeded.
+    // Local macro: expands the five-arm `Level` dispatch once. `$err` is the
+    // bound error; `$msg` the static message.
     macro_rules! log_at_level {
         ($err:expr, $msg:literal) => {
             match level {
@@ -65,33 +77,26 @@ pub(super) fn log_consumer_result(
     }
 }
 
-/// #665: an abort-on-drop wrapper around a [`tokio::task::JoinHandle`].
+/// An abort-on-drop wrapper around a [`tokio::task::JoinHandle`].
 ///
-/// Each `retry_with_backoff` attempt runs inside its own
-/// `tokio::task::spawn`. #3295: that spawn isolates a panicking handler
-/// from the consumer loop **only in a build that unwinds** — debug/test,
-/// and (because Cargo ignores a profile's `panic` key for test targets)
-/// every test binary, `--release` ones included. The shipped binary sets
-/// `panic = "abort"` in the workspace root's `[profile.release]`, and
-/// there a handler panic aborts the process before any join result can
-/// exist. What the spawn buys in *every* profile is the cancellation
-/// contract this guard implements: the consumer loop itself runs as a
-/// Task on the [`JoinSet`](super::coordinator::Materializer) and is
-/// cancelled by `shutdown()`'s `abort_all()` at its next `.await` point —
-/// which is the `.await` on the attempt's `JoinHandle`. A bare
-/// `tokio::task::spawn` is **detached**: aborting the awaiting consumer
-/// task drops the `JoinHandle` but the spawned attempt keeps running
-/// Against the (closing) writer pool, defeating the abort-on-shutdown
-/// contract (the writer-pool-closed / slow-exit symptom).
+/// Each `retry_with_backoff` attempt runs inside its own `tokio::task::spawn`.
+/// That spawn isolates a panicking handler from the consumer loop **only in a
+/// build that unwinds**: debug/test, and every test binary (Cargo ignores a
+/// profile's `panic` key for test targets). The shipped binary sets
+/// `panic = "abort"` in the workspace root's `[profile.release]`, where a
+/// handler panic aborts the process before any join result exists. What the
+/// spawn buys in every profile is the cancellation contract this guard
+/// implements: the consumer loop runs as a Task on the
+/// [`JoinSet`](super::coordinator::Materializer) and `shutdown()`'s
+/// `abort_all()` cancels it at its next `.await`, which is the `.await` on the
+/// attempt's `JoinHandle`. A bare `tokio::task::spawn` is **detached**:
+/// aborting the awaiting consumer drops the handle but the attempt keeps
+/// running against the (closing) writer pool.
 ///
-/// Wrapping the handle in this guard closes that gap: `Drop` calls
-/// [`JoinHandle::abort`], so when the consumer task is cancelled and its
-/// future is dropped, the in-flight attempt is cancelled too. Normal
-/// completion is unaffected — the guard implements [`Future`] by polling
-/// the inner handle, and once the attempt finishes its result is returned
-/// to the awaiting caller exactly as before (the post-completion `Drop`'s
-/// `abort()` is a no-op on a finished task). Retry/backoff semantics are
-/// untouched: only the *cancellation* behaviour changes.
+/// `Drop` calls [`JoinHandle::abort`], so a cancelled consumer cancels its
+/// in-flight attempt. Normal completion is unaffected: the guard polls the
+/// inner handle as a [`Future`], and the post-completion `abort()` is a no-op
+/// on a finished task.
 struct AbortOnDrop<T> {
     handle: tokio::task::JoinHandle<T>,
 }
@@ -123,17 +128,15 @@ impl<T> std::future::Future for AbortOnDrop<T> {
     }
 }
 
-/// #665: spawn a `retry_with_backoff` attempt as a detached task and
-/// immediately wrap its handle in [`AbortOnDrop`] so that cancelling the
-/// awaiting consumer loop also cancels the in-flight attempt. Returns the
-/// awaited `Result` — identical shape to the former
+/// Spawn a `retry_with_backoff` attempt and immediately wrap its handle in
+/// [`AbortOnDrop`] so cancelling the awaiting consumer loop also cancels the
+/// in-flight attempt. Returns the awaited `Result`, the same shape as
 /// `tokio::task::spawn(fut).await`.
 ///
-/// #3295: the `Err(JoinError)` half of that `Result` is an unwind-only
-/// signal. It carries a handler panic in debug/test builds; it cannot be
-/// produced by a panic in a `panic = "abort"` release build, where the
-/// process is already gone. Read its absence as "no panic was
-/// *observable*", never as "nothing panicked".
+/// The `Err(JoinError)` half is an unwind-only signal: it carries a handler
+/// panic in debug/test builds and cannot be produced in a `panic = "abort"`
+/// release build, where the process is already gone. Read its absence as "no
+/// panic was *observable*", never as "nothing panicked".
 async fn run_attempt_cancellable<F>(fut: F) -> Result<F::Output, tokio::task::JoinError>
 where
     F: std::future::Future + Send + 'static,
@@ -144,25 +147,19 @@ where
 
 /// Outcome of a [`retry_with_backoff`] loop.
 ///
-/// Captures enough state for the caller to bump the right metric counters
-/// and emit retry-exhaustion warnings without re-running the task. The
-/// values are mutually consistent:
+/// Captures enough state for the caller to bump the right metric counters and
+/// emit retry-exhaustion warnings without re-running the task:
 /// * `succeeded = true` ⇒ `last_error_msg = None`
 /// * `succeeded = false` ⇒ `last_error_msg = Some(_)`, carrying a
 ///   `"panic: …"` prefix when the attempt panicked in an unwinding build
 ///
-/// #3295: there is deliberately no `panicked` flag. It could only ever be
-/// set from the unwind-only `Err(JoinError)` arm, so in the shipped
-/// (`panic = "abort"`) binary it was structurally `false` — and after
-/// #3382 deleted the `fg_panics` / `bg_panics` counters its only readers
-/// were a post-loop `!outcome.panicked` guard that the panic arm's early
-/// `return` made vacuously true, plus two tests asserting it was `false`.
-/// A field that cannot be `true` where it matters is a false-health
-/// signal, not observability. A panicked attempt is a failed attempt and
-/// is counted as one on `fg_errors` / `bg_errors`; the distinction
-/// survives where it is honest about its scope — in `last_error_msg`'s
-/// `"panic: "` prefix and in the `error`-level "materializer task
-/// panicked" log line, both of which exist only when the build unwound.
+/// There is deliberately no `panicked` flag: it could only be set from the
+/// unwind-only `Err(JoinError)` arm, so in the shipped (`panic = "abort"`)
+/// binary it would be structurally `false`, a false-health signal. A panicked
+/// attempt is a failed attempt, counted on `fg_errors` / `bg_errors`; the
+/// distinction survives in `last_error_msg`'s `"panic: "` prefix and the
+/// `error`-level "materializer task panicked" log line, both of which exist
+/// only when the build unwound.
 #[derive(Debug)]
 pub(super) struct RetryOutcome {
     pub succeeded: bool,
@@ -172,29 +169,22 @@ pub(super) struct RetryOutcome {
     pub contended: bool,
 }
 
-/// Run an async task, retrying up to `max_retries` times on failure with
-/// the backoff returned by `backoff_for(attempt)`. Each invocation runs
-/// inside a freshly spawned `tokio::task`, so in an unwinding build
-/// (debug/test) a panic in the handler surfaces here as `Err(JoinError)`
-/// and does not crash the consumer loop. #3295: the shipped binary is
-/// built with `panic = "abort"`, where the same panic takes the process
-/// down and this function never returns — the isolation is a debug/test
-/// property, not a release guarantee. See the `panic` key's rationale in
-/// the workspace root `Cargo.toml`.
+/// Run an async task, retrying up to `max_retries` times on failure with the
+/// backoff returned by `backoff_for(attempt)`. Each invocation runs inside a
+/// freshly spawned `tokio::task`, so in an unwinding build (debug/test) a panic
+/// in the handler surfaces here as `Err(JoinError)` and does not crash the
+/// consumer loop. The shipped binary is built with `panic = "abort"`, where the
+/// same panic takes the process down: the isolation is a debug/test property,
+/// not a release guarantee (see the `panic` key's rationale in the workspace
+/// root `Cargo.toml`).
 ///
-/// Extracted from the formerly-duplicated retry loops in
-/// [`process_single_foreground_task`] (single retry, 100 ms constant
-/// backoff) and [`run_background`] (2 retries, exponential 150 ms /
-/// 300 ms backoff). The constant-vs-exponential schedule is the only
-/// numerical difference between the two sites and is parameterised via
-/// the `backoff_for` callback.
+/// Shared by [`process_single_foreground_task`] (single retry, 100 ms constant
+/// backoff) and [`run_background`] (2 retries, exponential 150 ms / 300 ms);
+/// the schedule is the only difference and is parameterised via `backoff_for`.
 ///
-/// In-memory backoff (this helper) covers transient WAL-lock contention
-/// at ms-scale; persistent retry-queue scheduling for *exhausted*
-/// background tasks is a separate, minutes-to-hours schedule and lives
-/// in [`super::retry_queue::backoff_delay_for`]. The two schedules are
-/// independent — see the doc comment on `INITIAL_BACKOFF_MS` and
-/// `retry_queue::backoff_delay_for` for the cross-reference.
+/// This in-memory backoff covers transient WAL-lock contention at ms scale;
+/// the persistent retry-queue schedule for *exhausted* background tasks is
+/// separate and lives in [`super::retry_queue::backoff_delay_for`].
 pub(super) async fn retry_with_backoff<S, Fut>(
     label: &str,
     max_retries: u32,
@@ -220,23 +210,19 @@ where
         Ok(Err(e)) => {
             outcome.last_error_msg = Some(format!("{e:?}"));
             outcome.contended = e.is_write_contention();
-            // Demote first-attempt non-panic failure to `debug` —
-            // the loop below already emits a `tracing::warn!("retrying
-            // failed materializer task …")` line announcing the retry,
-            // and if the retry succeeds the operator should NOT see an
-            // `error` line. Final error escalation lives below the
-            // retry loop. Panics keep their `error` level — they are
-            // always interesting (and break the consumer's invariants).
+            // Demote a first-attempt non-panic failure to `debug`: the loop
+            // below emits a `warn!("retrying failed materializer task …")`, and
+            // if the retry succeeds the operator should NOT see an `error`
+            // line. Final escalation lives below the loop. Panics keep their
+            // `error` level: they break the consumer's invariants.
             log_consumer_result(label, &first, tracing::Level::DEBUG);
         }
-        // #3295: unwind-only arm. A `JoinError` reaches us only when the
-        // attempt panicked *and* the build unwound; under the release
-        // profile's `panic = "abort"` the process dies inside the attempt,
-        // so this arm never runs in a shipped build. It is kept for the
-        // debug/test isolation it does provide (and for `JoinHandle`'s
-        // cancellation variant), not as a production recovery path.
-        // A panic is never retried: re-running a handler that violated its
-        // own invariants just re-runs the bug.
+        // Unwind-only arm: a `JoinError` reaches us only when the attempt
+        // panicked *and* the build unwound; under `panic = "abort"` the process
+        // dies inside the attempt. Kept for the debug/test isolation it
+        // provides (and `JoinHandle`'s cancellation variant), not as a
+        // production recovery path. A panic is never retried: re-running a
+        // handler that violated its own invariants just re-runs the bug.
         Err(e) => {
             outcome.last_error_msg = Some(format!("panic: {e:?}"));
             log_consumer_result(label, &first, tracing::Level::ERROR);
@@ -258,11 +244,9 @@ where
         let retry_label = format!("{label}-retry-{attempt}");
         match &retry {
             Ok(Ok(())) => {
-                // Optional positive correlation line — pairs with
-                // the demoted `debug` first-attempt failure so an
-                // operator chasing a transient WAL-lock can confirm the
-                // task eventually completed. `fg_errors` / `bg_errors`
-                // are NOT bumped on this path.
+                // Pairs with the demoted `debug` first-attempt failure so an
+                // operator chasing a transient WAL-lock can confirm the task
+                // completed. `fg_errors` / `bg_errors` are NOT bumped here.
                 tracing::info!(
                     label,
                     retry = attempt,
@@ -276,9 +260,8 @@ where
             Ok(Err(e)) => {
                 outcome.last_error_msg = Some(format!("{e:?}"));
                 outcome.contended = e.is_write_contention();
-                // Same rationale as the first-attempt arm — these
-                // intermediate retry failures are about to be retried
-                // again (or escalated below). Demote to `debug`.
+                // Same as the first-attempt arm: these intermediate failures are
+                // about to be retried again (or escalated below), so `debug`.
                 log_consumer_result(&retry_label, &retry, tracing::Level::DEBUG);
             }
             // Unwind-only, exactly as the first-attempt arm above (#3295).
@@ -298,12 +281,10 @@ where
 /// [`retry_with_backoff`]'s closing log line, for a schedule that did not
 /// succeed.
 fn log_exhausted_schedule(label: &str, outcome: &RetryOutcome) {
-    // Retries exhausted — surface a single operator-facing `error` line so
-    // the demoted-to-debug intermediate failures don't leave the
-    // operator-facing logs silent. Panicking attempts never reach here:
-    // both `Err(JoinError)` arms `return` after logging at `error`
-    // themselves. #3295 dropped this guard's `!outcome.panicked` conjunct
-    // for exactly that reason — the early `return` made it unfalsifiable.
+    // Retries exhausted: surface a single operator-facing `error` line so the
+    // demoted intermediate failures don't leave the logs silent. Panicking
+    // attempts never reach here: both `Err(JoinError)` arms `return` after
+    // logging at `error` themselves.
     //
     // A schedule that ends on a busy writer is not an error in the task: the
     // background consumer runs it again, and an `error` line per pass would
@@ -320,11 +301,10 @@ fn log_exhausted_schedule(label: &str, outcome: &RetryOutcome) {
     }
 }
 
-// #647: the foreground consumer loop is the async core's hardest path to
-// debug from logs alone (queues, barriers, batch-apply). A long-lived span
-// gives every task processed inside it parent context. `skip_all` (#632):
-// the `MaterializeTask`s draining through here carry op payloads / note
-// content — never record args.
+// The foreground consumer loop is the async core's hardest path to debug from
+// logs alone (queues, barriers, batch-apply), so a long-lived span gives every
+// task processed inside it parent context. `skip_all`: the `MaterializeTask`s
+// draining through here carry op payloads / note content, so never record args.
 #[instrument(
     name = "materializer.run_foreground",
     skip_all,
@@ -348,9 +328,9 @@ pub(super) async fn run_foreground(
                 break;
             }
         }
-        // Enter a `mat_batch` span for the duration of this drained
-        // batch so every log line emitted during processing shares the prefix
-        // (`mat_batch{kind="fg",size=N}`) for correlation.
+        // A `mat_batch` span for this drained batch gives every log line
+        // emitted during processing the shared prefix
+        // (`mat_batch{kind="fg",size=N}`).
         let batch_size = batch.len();
         let batch_span = tracing::info_span!("mat_batch", kind = "fg", size = batch_size);
         async {
@@ -383,8 +363,8 @@ pub(super) async fn run_foreground(
 }
 
 /// Stamp the current wall-clock millisecond on `metrics.last_materialize_ms`
-/// after a successful batch. Reads via `load(Relaxed)` in `StatusInfo`
-/// rendering. Monotonicity is not required — we record the most recent
+/// after a successful batch (read via `load(Relaxed)` in `StatusInfo`
+/// rendering). Monotonicity is not required: it records the most recent
 /// successful batch time.
 fn record_last_materialize(metrics: &QueueMetrics) {
     // Millis since epoch fits in u64 for millions of years; saturate on overflow.
@@ -398,53 +378,42 @@ fn record_last_materialize(metrics: &QueueMetrics) {
     metrics.last_materialize_ms.store(now_ms, Ordering::Relaxed);
 }
 
-/// Bounded persist-retry budget for [`record_failure_with_retry`]: total
-/// number of `record_failure` attempts. The first attempt is immediate;
-/// each subsequent attempt waits [`PERSIST_RETRY_BACKOFF`] first.
+/// Bounded persist-retry budget for [`record_failure_with_retry`]: total number
+/// of `record_failure` attempts. The first is immediate; each later attempt
+/// waits [`PERSIST_RETRY_BACKOFF`] first.
 ///
-/// #851 (bounded persist-failure mitigation): a single retry (the old
-/// Budget) still left a real loss window — if BOTH the first
-/// attempt and the one retry hit transient WAL-lock contention, the op was
-/// permanently unmaterialized (only a warn + metric, no further recourse;
-/// the foreground apply already failed, so the op never advances the cursor
-/// and is NOT covered by the boot replay walk). A few more bounded attempts
-/// turn the common transient-contention case from "lost" into "persisted to
-/// the retry queue" without unbounded blocking of the consumer. We keep this
-/// SMALL and well-contained deliberately — this is a defense-in-depth
-/// mitigation, not the #619 snapshot-rebuild fallback.
+/// A single retry left a real loss window: if both the first attempt and the
+/// retry hit transient WAL-lock contention, the op stayed unmaterialized (the
+/// foreground apply already failed, so the op never advances the cursor and
+/// boot replay does not cover it). A few more bounded attempts turn the common
+/// transient-contention case from "lost" into "persisted to the retry queue"
+/// without unbounded blocking of the consumer. Kept small deliberately: this is
+/// defense in depth, not the snapshot-rebuild fallback.
 const PERSIST_RETRY_ATTEMPTS: u32 = 4;
 
-/// Constant backoff between persist attempts. Short because the only
-/// expected failure is brief WAL-lock contention; total worst-case added
-/// latency is `(PERSIST_RETRY_ATTEMPTS - 1) * PERSIST_RETRY_BACKOFF`.
+/// Constant backoff between persist attempts. Short because the only expected
+/// failure is brief WAL-lock contention; worst-case added latency is
+/// `(PERSIST_RETRY_ATTEMPTS - 1) * PERSIST_RETRY_BACKOFF`.
 const PERSIST_RETRY_BACKOFF: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// Persist a failed task to `materializer_retry_queue`, retrying a small
-/// bounded number of times with a short backoff if a write fails
-/// (; bounded budget widened for #851).
+/// bounded number of times with a short backoff if a write fails.
 ///
-/// **Why retry?** The persistence path itself is a SQLite write that
-/// can hit the same WAL-lock contention as the primary task. Without
-/// the retry, a transient lock encountered during persistence
-/// silently leaks the task — `record_failure` returns `Err`, the
-/// caller drops the task, and operators see no signal that the retry
-/// queue write itself failed. The op never materialized (the foreground
-/// apply already exhausted its own retry) and the boot replay walk does
-/// NOT cover it (its op_log row's seq is `<= cursor`), so a lost persist
-/// here is a permanent, silent un-materialization. The bounded extra
-/// attempts (`PERSIST_RETRY_ATTEMPTS`) shrink that loss window.
+/// The persistence path is itself a SQLite write that can hit the same
+/// WAL-lock contention as the primary task. Without the retry, a transient lock
+/// would silently leak the task: the op never materialized (the foreground
+/// apply already exhausted its own retry) and boot replay does not cover it (its
+/// op_log seq is `<= cursor`), so a lost persist is a permanent, silent
+/// un-materialization.
 ///
-/// **Counters bumped:**
-/// * Every failed [`super::retry_queue::record_failure`] call bumps
-///   [`QueueMetrics::retry_queue_persist_errors`] (so N consecutive
-///   failures emerge as N increments). Both first-attempt and
-///   retry-attempt failures count.
+/// Every failed [`super::retry_queue::record_failure`] call bumps
+/// [`QueueMetrics::retry_queue_persist_errors`], first attempt and retries
+/// alike.
 ///
-/// **Return value:** `true` if the task is durably persisted (any attempt
-/// succeeded); `false` if every attempt in the bounded budget failed.
-/// Callers use the bool to decide whether to also bump the
-/// "successfully queued for retry" sub-counters
-/// (e.g. `bg_dropped_global` semantic, `fg_apply_dropped_persisted`).
+/// Returns `true` if the task is durably persisted (any attempt succeeded),
+/// `false` if every attempt in the bounded budget failed. Callers use it to
+/// decide whether to bump the "successfully queued for retry" sub-counters
+/// (e.g. `fg_apply_dropped_persisted`).
 pub(super) async fn record_failure_with_retry(
     pool: &SqlitePool,
     task: &MaterializeTask,
@@ -455,9 +424,9 @@ pub(super) async fn record_failure_with_retry(
     persist_with_retry(metrics, || record_failure(pool, task, last_error, metrics)).await
 }
 
-/// The retry budget of [`record_failure_with_retry`], over any persist
-/// attempt: a test heals the failure between two attempts instead of racing
-/// the backoff from another task.
+/// The retry budget of [`record_failure_with_retry`], over any persist attempt:
+/// a test heals the failure between two attempts instead of racing the backoff
+/// from another task.
 pub(super) async fn persist_with_retry<Fut>(
     metrics: &QueueMetrics,
     mut persist: impl FnMut() -> Fut,
@@ -505,42 +474,23 @@ async fn process_foreground_segment(
     metrics: &Arc<QueueMetrics>,
     loro: &Arc<crate::loro::shared::LoroState>,
 ) {
-    // The foreground segment used to bucket tasks
-    // by `extract_block_id(task)` and dispatch each bucket in parallel
-    // via `tokio::task::JoinSet`. That was unsafe for two reasons:
-    //
-    //   The parent/child race: a `CreateBlock` cascade — parent op + immediate child op in
-    //        the same segment — split into two buckets (key = parent.id
-    //        vs. key = child.id). The buckets ran concurrently; if the
-    //        child bucket's apply raced ahead of the parent bucket's
-    //        apply, SQLite rejected the child's `INSERT` on the
-    //        `blocks.parent_id` FK. Production masked this because the
-    //        consumer retries once after a 100 ms backoff, but the race
-    //        is reproducible under normal sync replay.
-    //
-    //   The batch-grouping race: `BatchApplyOps` used only `records[0].block_id` as its
-    //        grouping key, so a batch whose first record targeted `X`
-    //        but whose remaining records touched `Y, Z, …` could run in
-    //        parallel with an independent `ApplyOp` for one of those
-    //        non-first block_ids, racing to mutate the same row.
-    //
-    // The fix is to drop the bucketing entirely and run tasks strictly
-    // FIFO. SQLite serialises writes at the engine level (WAL, single
-    // writer), so the JoinSet branch never actually gained throughput —
-    // one transaction always waited on the other. Serial execution
-    // preserves insertion order across both `ApplyOp` and `BatchApplyOps`
-    // variants, guarantees parent-before-child ordering, and collapses
-    // the "which bucket does this land in" question the batch grouping
-    // key could not answer correctly.
+    // Tasks run strictly FIFO. Bucketing by `extract_block_id(task)` and
+    // dispatching buckets in parallel was unsafe: a `CreateBlock` cascade
+    // (parent op + child op in one segment) split into two buckets that ran
+    // concurrently, so the child's apply could race ahead and SQLite rejected
+    // its `INSERT` on the `blocks.parent_id` FK; and `BatchApplyOps` keyed on
+    // `records[0].block_id` alone, so it could run in parallel with an
+    // independent `ApplyOp` for one of its other block_ids and race to mutate
+    // the same row. SQLite serialises writes (WAL, single writer), so the
+    // parallel branch never gained throughput. Serial execution preserves
+    // insertion order across both variants and guarantees parent-before-child.
     for task in tasks {
         process_single_foreground_task(pool, task, metrics, loro).await;
     }
 }
 
-// #647: per-task dispatch — the span where a stuck/dropped foreground task
-// is diagnosed. `skip_all` (#632) because `task` carries op content; we do
-// not record a kind discriminant here (MaterializeTask has no production
-// label accessor and adding one is out of this change's scope) — the parent
+// Per-task dispatch: the span where a stuck/dropped foreground task is
+// diagnosed. `skip_all` because `task` carries op content; the parent
 // `run_foreground` span plus this span's timing are the debugging hook.
 #[instrument(name = "materializer.process_fg_task", skip_all)]
 pub(super) async fn process_single_foreground_task(
@@ -550,45 +500,36 @@ pub(super) async fn process_single_foreground_task(
     loro: &Arc<crate::loro::shared::LoroState>,
 ) {
     // Barriers carry a `tokio::sync::Notify`; the only work is
-    // `notify.notify_one()`. There is no DB read, no fallible step, no
-    // retry semantic worth preserving — wrapping it in `tokio::spawn`
-    // (with the pool / metrics Arc clones the rest of this
-    // function needs) was leftover panic-isolation scaffolding from
-    // the real handler arms. Inline it here, mirroring the bg-side
-    // pattern at `run_background` (consumer.rs ~656-661/805-806).
+    // `notify.notify_one()`, with no DB read, fallible step or retry semantic,
+    // so it runs inline rather than in a spawned task, mirroring the bg side
+    // in `run_background`.
     //
-    // #2582: `fetch_add` MUST happen-before `notify_one()`, not after.
-    // `flush_foreground()` awaits `notify.notified()` and, on a
-    // `multi_thread` runtime, can resume on a *different* worker thread
-    // the instant `notify_one()` runs — concurrently with whatever this
-    // function still has left to execute. Under `cargo llvm-cov`'s much
-    // heavier per-line instrumentation, that "still has left to execute"
-    // window widens enough to be observed: a caller that wakes on
-    // `flush_foreground()` and immediately samples
-    // `StatusInfo::total_ops_dispatched` (`fg_processed`) could read the
-    // pre-increment value, exactly the twin of the `bg_high_water`
-    // sample-before-send race fixed for the enqueue side. Incrementing
-    // first makes the counter observable-complete at the moment the
-    // waiter wakes, mirroring the background consumer's own barrier
-    // handling below (increment happens inside the drain loop, strictly
-    // before the deferred `notify_one()` loop that runs after it).
+    // `fetch_add` MUST happen-before `notify_one()`: `flush_foreground()` awaits
+    // `notify.notified()` and, on a `multi_thread` runtime, can resume on
+    // another worker the instant `notify_one()` runs. A caller that then
+    // samples `StatusInfo::total_ops_dispatched` (`fg_processed`) could read
+    // the pre-increment value, the twin of the `bg_high_water`
+    // sample-before-send race on the enqueue side. Incrementing first makes the
+    // counter complete when the waiter wakes, as in the background consumer's
+    // barrier handling (the increment is inside the drain loop, strictly before
+    // the deferred `notify_one()` loop).
     if let MaterializeTask::Barrier(notify) = task {
         metrics.fg_processed.fetch_add(1, Ordering::Relaxed);
         notify.notify_one();
         return;
     }
 
-    // #5418: a boot-replay chunk applies in one transaction. When that fails,
-    // each of its ops takes the per-op path below — its own retry and, on
-    // exhaustion, its own retry-queue row — so one bad op in a chunk ends up
-    // exactly where it did when replay enqueued one task per op, and its
-    // siblings still apply and advance the cursor.
+    // A boot-replay chunk applies in one transaction. When that fails, each of
+    // its ops takes the per-op path below, with its own retry and, on
+    // exhaustion, its own retry-queue row, so one bad op ends up where it would
+    // have with one task per op and its siblings still apply and advance the
+    // cursor.
     if let MaterializeTask::ReplayApplyOps(records, dirty) = &task {
         match handle_foreground_task(pool, &task, loro).await {
             Ok(()) => {
-                // A replayed op may carry a retry row from the previous boot,
-                // in either spelling (`clear_on_success` takes both, #5647);
-                // left behind, the sweeper would re-apply it out of order.
+                // A replayed op may carry a retry row from the previous boot, in
+                // either spelling (`clear_on_success` takes both); left behind,
+                // the sweeper would re-apply it out of order.
                 for record in records.iter() {
                     let per_op = MaterializeTask::ReplayApplyOp(
                         Arc::new(record.clone()),
@@ -638,10 +579,8 @@ async fn process_with_retry(
     loro: &Arc<crate::loro::shared::LoroState>,
 ) {
     // Foreground retry schedule: a single retry after a 100 ms constant
-    // backoff. See docs/architecture/data-and-events.md § Retry semantics
-    // (Foreground backoff schedule). Background uses an exponential
-    // schedule (150 ms / 300 ms) — the difference is encoded in the
-    // backoff closures here vs. in `run_background`.
+    // backoff (docs/architecture/data-and-events.md § Retry semantics).
+    // Background uses exponential 150 ms / 300 ms; see `run_background`.
     let outcome = {
         let pool = pool.clone();
         let task = task.clone();
@@ -660,26 +599,18 @@ async fn process_with_retry(
         .await
     };
 
-    // #3382: no panic arm. A panicked attempt leaves `succeeded = false`
-    // (see `RetryOutcome`), so it falls through to the error arm below and
-    // is counted as the failure it is. The former `fg_panics` counter was
-    // deleted rather than left reading zero forever: under
-    // `[profile.release]`'s `panic = "abort"` the process is gone before any
-    // counter can be written, so it could only ever be zero in a shipped
-    // build — the false-health signal #3349 exists to remove. #3295 then
-    // removed the vestigial `RetryOutcome::panicked` flag on the same
-    // grounds; a panic is observable at all only in an unwinding build.
+    // No panic arm: a panicked attempt leaves `succeeded = false` (see
+    // `RetryOutcome`) and is counted as the failure it is. A `fg_panics`
+    // counter would only ever read zero in a shipped build, since under
+    // `panic = "abort"` the process is gone before it could be written.
     if outcome.succeeded {
-        // Issue #378: confirmed-durable-success clear for the foreground
-        // path. A sweep-driven `ApplyOp` re-run that succeeds here must
-        // remove its leased retry row (the sweeper no longer pre-clears
-        // on enqueue). `handle_foreground_task` returns `Ok(())` only
-        // after `apply_op` commits, so this is durable success.
-        // `clear_on_success` no-ops for non-retryable fg tasks and for
-        // an ApplyOp that never had a row (fresh first-run success).
-        // Cleared only after commit — never before — so a crash mid-run
-        // leaves the row for the next sweep instead of silently dropping
-        // the retry.
+        // Confirmed-durable-success clear: a sweep-driven `ApplyOp` re-run that
+        // succeeds here must remove its leased retry row (the sweeper does not
+        // pre-clear on enqueue). `handle_foreground_task` returns `Ok(())` only
+        // after `apply_op` commits. `clear_on_success` no-ops for non-retryable
+        // fg tasks and for an ApplyOp that never had a row. Cleared only after
+        // commit, so a crash mid-run leaves the row for the next sweep instead
+        // of silently dropping the retry.
         if let Err(e) = super::retry_queue::clear_on_success(pool, &task, metrics).await {
             tracing::warn!(
                 error = %e,
@@ -702,35 +633,23 @@ async fn record_foreground_failure(
     metrics: &Arc<QueueMetrics>,
 ) {
     metrics.fg_errors.fetch_add(1, Ordering::Relaxed);
-    // Defense-in-depth observability for
-    // materializer divergence. `ApplyOp` / `BatchApplyOps` tasks
-    // that exhaust the foreground retry are otherwise dropped
-    // silently — `fg_errors` alone lumps every fg failure
-    // together, so a non-Apply error masks a real apply
-    // divergence. Bump a dedicated counter and emit a warn line
-    // carrying the op coordinates (kind, seq, device_id,
-    // op_type) so the drop is searchable in logs and surfaceable
-    // via `StatusInfo` in the status banner. Non-Apply foreground
-    // failures (Barrier and legacy non-Apply variants — none of
-    // which are routed through the foreground queue today, but
-    // the match arm is exhaustive for safety) keep their
-    // existing single-counter behavior.
+    // `ApplyOp` / `BatchApplyOps` tasks that exhaust the foreground retry are
+    // otherwise dropped silently, and `fg_errors` alone lumps every fg failure
+    // together, so a non-apply error would mask a real apply divergence. A
+    // dedicated counter plus a warn line carrying the op coordinates (kind, seq,
+    // device_id, op_type) makes the drop searchable in logs and surfaceable via
+    // `StatusInfo`. Non-apply foreground failures keep the single counter.
     //
-    // In addition to the warn + `fg_apply_dropped`
-    // bump, persist the failure to `materializer_retry_queue` via
-    // [`record_failure_with_retry`] so the boot-time / periodic
-    // sweeper re-enqueues it on the same minute-to-hour backoff
-    // schedule used for background tasks. `BatchApplyOps`
-    // failures fan out into one persisted row per record so a
-    // single bad op cannot poison sweep-time replay of the rest
-    // of the batch — each record gets its own retry row keyed by
-    // `(device_id, seq)`. `fg_apply_dropped_persisted` counts
-    // per successfully-persisted retry row.
+    // The failure is also persisted to `materializer_retry_queue` via
+    // [`record_failure_with_retry`] so the sweeper re-enqueues it on the
+    // minute-to-hour schedule used for background tasks. `BatchApplyOps`
+    // fans out into one row per record, keyed by `(device_id, seq)`, so a
+    // single bad op cannot poison sweep-time replay of the rest of the batch.
+    // `fg_apply_dropped_persisted` counts per persisted row.
     let err_msg = last_error.unwrap_or("unknown error");
     match task {
-        // #2896: a boot-replay op that exhausts retries is handled exactly
-        // like a plain `ApplyOp`; its row keeps the replay flag (#5647, see
-        // `retry_queue`).
+        // A boot-replay op that exhausts retries is handled exactly like a
+        // plain `ApplyOp`; its row keeps the replay flag (see `retry_queue`).
         MaterializeTask::ApplyOp(record) | MaterializeTask::ReplayApplyOp(record, _) => {
             tracing::warn!(
                 kind = "ApplyOp",
@@ -766,10 +685,9 @@ async fn record_foreground_failure(
                     "foreground batch-apply-ops dropped after retry exhausted — empty batch"
                 );
             }
-            // Persist each record as an individual
-            // ApplyOp retry row. `record.clone()` is a cold-path
-            // deep clone of `OpRecord` (String fields) — acceptable
-            // since this only runs after retry exhaustion.
+            // Persist each record as an individual ApplyOp retry row. The
+            // `record.clone()` deep clone is cold-path: it runs only after
+            // retry exhaustion.
             for record in records.iter() {
                 let single = MaterializeTask::ApplyOp(Arc::new(record.clone()));
                 if record_failure_with_retry(pool, &single, err_msg, metrics).await {
@@ -784,10 +702,10 @@ async fn record_foreground_failure(
     }
 }
 
-/// The bridge's seam (#6567): with `AGARIC_E2E_BACKGROUND_DELAY_MS`
-/// set, every background batch starts that much later, which stands in for a
-/// vault whose cache rebuilds outlast a view's re-read. Seeding such a vault
-/// through commands takes a spec minutes. Debug builds only.
+/// The bridge's seam: with `AGARIC_E2E_BACKGROUND_DELAY_MS` set, every
+/// background batch starts that much later, which stands in for a vault whose
+/// cache rebuilds outlast a view's re-read. Seeding such a vault through
+/// commands takes a spec minutes. Debug builds only.
 #[cfg(debug_assertions)]
 async fn hold_back_for_e2e() {
     static DELAY_MS: OnceLock<u64> = OnceLock::new();
@@ -840,9 +758,8 @@ pub(super) async fn run_background(
         let total_before = batch.len();
         let deduped = dedup_tasks(batch);
         let dedup_count = (total_before - deduped.len()) as u64;
-        // Wrap the per-batch work in a `mat_batch` span (kind="bg")
-        // so every log line emitted during processing of this drained batch
-        // shares the prefix for correlation.
+        // A `mat_batch` span (kind="bg") gives every log line emitted while
+        // processing this drained batch the shared prefix.
         let batch_span = tracing::info_span!(
             "mat_batch",
             kind = "bg",
@@ -853,20 +770,12 @@ pub(super) async fn run_background(
             let mut pending_barriers: Vec<Arc<tokio::sync::Notify>> = Vec::new();
             for task in deduped {
                 let rp_ref = read_pool.as_ref();
-                // #2582: audited against the same reorder bug fixed on the
-                // fg side (`process_single_foreground_task` above). This
-                // increment already happens-before its `notify_one()` — the
-                // notify is deferred into `pending_barriers` and only fired
-                // after this whole `for task in deduped` loop finishes (see
-                // below), so every `bg_processed` bump for this drained
-                // batch — this barrier's own, and any batch-mate processed
-                // before or after it — is complete before any waiter can
-                // wake. No reorder needed here; left as documentation for
-                // the next reader auditing this bug class (see
-                // `dedup_tasks`'s `RebuildPagesCacheCounts` doc comment,
-                // which already relies on this same "barriers signal only
-                // after the whole batch drains" invariant for a different
-                // reason — trailing-position dedup ordering).
+                // This increment already happens-before its `notify_one()`: the
+                // notify is deferred into `pending_barriers` and fired only
+                // after the whole `for task in deduped` loop, so every
+                // `bg_processed` bump for the batch completes before any waiter
+                // wakes. (`dedup_tasks`'s `RebuildPagesCacheCounts` doc relies
+                // on the same barrier-after-batch invariant.)
                 if let MaterializeTask::Barrier(ref notify) = task {
                     pending_barriers.push(Arc::clone(notify));
                     metrics.bg_processed.fetch_add(1, Ordering::Relaxed);
@@ -904,27 +813,19 @@ async fn process_single_background_task(
         run_background_task_with_retry(pool, read_pool, app_data_dir, task, metrics).await;
     let succeeded = outcome.succeeded;
     let last_error_msg = outcome.last_error_msg;
-    // #3382: the panic arm folded into `bg_errors`, mirroring the
-    // foreground path — see `process_single_foreground_task`. A
-    // separate `bg_panics` counter was deleted because
-    // `panic = "abort"` makes it structurally incapable of moving
-    // in a release build.
+    // The panic arm folds into `bg_errors`, as on the foreground path: a
+    // `bg_panics` counter could never move in a `panic = "abort"` release
+    // build.
     if !succeeded {
         metrics.bg_errors.fetch_add(1, Ordering::Relaxed);
     }
-    // Issue #378: confirmed-durable-success clear. The
-    // sweeper no longer pre-clears a retry row on enqueue
-    // (it leases it) — so a row swept and re-run here must be
-    // removed *after* the work commits, exactly once, on the
-    // sole success path. `handle_background_task` returns
-    // `Ok(())` only after its write tx commits, so reaching
-    // this branch is durable success. `clear_on_success` is a
-    // no-op DELETE-by-PK for retryable tasks that never had a
-    // row (fresh first-run success) — cheap against the
-    // tiny, single-writer retry-queue table. Clearing here
-    // (never before durable success) avoids trading the old
-    // infinite-retry bug for a clear-before-commit data loss
-    // on crash. Non-retryable tasks short-circuit inside
+    // Confirmed-durable-success clear: the sweeper leases a retry row rather
+    // than pre-clearing it, so a row swept and re-run here is removed *after*
+    // the work commits, exactly once. `handle_background_task` returns `Ok(())`
+    // only after its write tx commits. `clear_on_success` is a DELETE-by-PK
+    // no-op for retryable tasks that never had a row, cheap against the tiny
+    // single-writer retry-queue table. Clearing before durable success would
+    // lose data on a crash. Non-retryable tasks short-circuit inside
     // `clear_on_success` via `RetryKind::from_task`.
     if succeeded && let Err(e) = super::retry_queue::clear_on_success(pool, task, metrics).await {
         tracing::warn!(
@@ -939,15 +840,15 @@ async fn process_single_background_task(
     metrics.bg_processed.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Runs one background task through the background in-memory retry
-/// schedule (2 retries, exponential 150 ms / 300 ms), again for as long as
-/// the schedule ends on a busy writer.
+/// Runs one background task through the background in-memory retry schedule (2
+/// retries, exponential 150 ms / 300 ms), again for as long as the schedule
+/// ends on a busy writer.
 ///
-/// A task refused by a busy writer never ran and nothing about it is wrong:
-/// it is a writer queued behind a command, and it waits. Counted as a
-/// failure it goes to `materializer_retry_queue` for a minute or more, and
-/// commands sent back to back (a folder import) hold the writer for longer
-/// than the schedule's busy timeouts.
+/// A task refused by a busy writer never ran and nothing about it is wrong: it
+/// is a writer queued behind a command, and it waits. Counted as a failure it
+/// goes to `materializer_retry_queue` for a minute or more, and commands sent
+/// back to back (a folder import) hold the writer for longer than the
+/// schedule's busy timeouts.
 async fn run_background_task_with_retry(
     pool: &SqlitePool,
     read_pool: Option<&SqlitePool>,
@@ -973,30 +874,23 @@ async fn run_background_retry_schedule(
     metrics: &Arc<QueueMetrics>,
 ) -> RetryOutcome {
     const MAX_RETRIES: u32 = 2;
-    // Increased from 50ms to reduce retry churn on transient WAL
-    // lock contention; background tasks tolerate longer delays.
-    // docs: docs/architecture/data-and-events.md § Retry semantics
-    // (Background backoff schedule: 150ms, 300ms).
+    // Larger than the original 50 ms to reduce retry churn on transient WAL
+    // lock contention; background tasks tolerate longer delays
+    // (docs/architecture/data-and-events.md § Retry semantics).
     //
-    // Cross-reference: this is the
-    // *in-memory* per-batch retry budget. Tasks that exhaust
-    // this loop and are idempotent per-block (UpdateFtsBlock,
-    // ReindexBlockLinks, ReindexBlockTagRefs) get persisted to
-    // `materializer_retry_queue` and re-scheduled on the
-    // separate, persistent minute-to-hour backoff defined in
-    // [`super::retry_queue::backoff_delay_for`]. The two
-    // schedules are independent — bumping `INITIAL_BACKOFF_MS`
-    // only changes how long the consumer thread spins on a
+    // This is the *in-memory* per-batch retry budget. Tasks that exhaust it and
+    // are retryable are persisted to `materializer_retry_queue` on the separate
+    // minute-to-hour backoff in [`super::retry_queue::backoff_delay_for`];
+    // bumping `INITIAL_BACKOFF_MS` only changes how long the consumer spins on a
     // failing task before persisting it.
     const INITIAL_BACKOFF_MS: u64 = 150;
     let pool = pool.clone();
     let rp = read_pool.cloned();
     let app_data_dir = app_data_dir.clone();
     let task = task.clone();
-    // #2831: hand the metered handler the queue metrics so the
-    // durable `RefreshTagUsageCount` obligation seeded by the
-    // `ReindexBlockTagRefs` arm keeps `pending_retry_rows`
-    // accurate for `clear_on_success`'s fast-path.
+    // The metered handler gets the queue metrics so the durable
+    // `RefreshTagUsageCount` obligation seeded by the `ReindexBlockTagRefs` arm
+    // keeps `pending_retry_rows` accurate for `clear_on_success`'s fast path.
     let metrics = metrics.clone();
     retry_with_backoff(
         "bg",
@@ -1028,63 +922,35 @@ async fn record_background_failure(
     last_error_msg: Option<&str>,
     metrics: &Arc<QueueMetrics>,
 ) {
-    // Persist exhausted failures for retryable
-    // tasks to `materializer_retry_queue` so the boot-time /
-    // periodic sweeper can re-enqueue them later. Both
-    // idempotent per-block tasks (UpdateFtsBlock,
-    // ReindexBlockLinks, ReindexBlockTagRefs) AND global cache
-    // rebuilds (RebuildTagsCache, RebuildPagesCache, …) are
-    // persisted. Global tasks use the `'__GLOBAL__'` sentinel
-    // For `block_id` (eliminates the silent-drop gap
-    // where a failed cache rebuild would leave caches stale
-    // until the next user mutation re-dispatched it).
+    // Persist exhausted failures of retryable tasks to `materializer_retry_queue`
+    // so the sweeper can re-enqueue them: idempotent per-block tasks
+    // (UpdateFtsBlock, ReindexBlockLinks, ReindexBlockTagRefs) and global cache
+    // rebuilds, which use the `'__GLOBAL__'` sentinel for `block_id` so a failed
+    // rebuild does not leave caches stale until the next user mutation.
     //
-    // The remaining truly-non-retryable tasks
-    // (`Barrier`, `RebuildFtsIndex`, `FtsOptimize`,
-    // `CleanupOrphanedAttachments`, `RemoveFtsBlock`) hit the
-    // `else` arm and are silently counted without
-    // persistence. (`ApplyOp` /
-    // `BatchApplyOps` would be persisted by `from_task` after
-    // But they are routed exclusively to the
-    // foreground queue and never reach this site.)
+    // The truly non-retryable tasks (`Barrier`, `RebuildFtsIndex`, `FtsOptimize`,
+    // `CleanupOrphanedAttachments`, `RemoveFtsBlock`) hit the `else` arm and are
+    // counted without persistence. (`ApplyOp` / `BatchApplyOps` are routed
+    // exclusively to the foreground queue and never reach this site.)
     //
-    // #851: persistence itself can fail (transient
-    // WAL contention on the retry-queue write). Use
-    // `record_failure_with_retry` to retry a small bounded number
-    // of times with a short backoff (`PERSIST_RETRY_ATTEMPTS`)
-    // and bump `retry_queue_persist_errors` on every failed
-    // attempt. `bg_dropped` is bumped on the persist-failure
-    // branch too so the "tasks gone" total stays accurate
-    // even when the retry queue write itself is leaking.
+    // Persistence itself can fail (transient WAL contention on the retry-queue
+    // write), so `record_failure_with_retry` retries a bounded number of times
+    // and bumps `retry_queue_persist_errors` on every failed attempt.
     if let Some((kind, _)) = super::retry_queue::RetryKind::from_task(task) {
         let err_msg = last_error_msg.unwrap_or("unknown error");
         let persisted = record_failure_with_retry(pool, task, err_msg, metrics).await;
-        // Bump bg_dropped on BOTH the success
-        // and the persist-failure branches. Operators
-        // reading `bg_dropped` get an accurate "left the
-        // primary materialization path" count regardless
-        // of whether the retry queue write itself
-        // succeeded.
+        // Bumped on BOTH the persist-success and persist-failure branches, so
+        // `bg_dropped` counts tasks that left the primary materialization path
+        // whether or not the retry-queue write succeeded.
         metrics.bg_dropped.fetch_add(1, Ordering::Relaxed);
-        // Surface global-cache drops separately
-        // so operators can distinguish per-block reindex
-        // backlog from global-cache freshness gaps. We
-        // bump regardless of `persisted` so this
-        // sub-counter stays a proper subset of
-        // `bg_dropped` — persist-failure cases land in
-        // both `bg_dropped` and `bg_dropped_global` for
-        // global tasks, with `retry_queue_persist_errors`
-        // capturing the persistence failure separately.
+        // Global-cache drops are counted separately so operators can tell a
+        // per-block reindex backlog from a global-cache freshness gap. Bumped
+        // regardless of `persisted`, so this stays a subset of `bg_dropped`.
         if kind.is_global() {
             metrics.bg_dropped_global.fetch_add(1, Ordering::Relaxed);
         }
-        // Suppress unused-variable warning when the
-        // sub-counters are only consulted via
-        // `kind.is_global()` above. `persisted` is the
-        // structured signal but currently has no
-        // additional consumer on the bg path; keeping
-        // the variable bind documents the retry
-        // outcome at the call site for future readers.
+        // `persisted` has no further consumer on the bg path; bound to name the
+        // retry outcome at the call site.
         let _ = persisted;
     } else {
         // Truly non-retryable task: silent count, no persist.

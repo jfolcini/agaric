@@ -13,14 +13,11 @@ use std::sync::atomic::Ordering;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
-/// Shared shape of [`Materializer::fg_sender`] /
-/// [`Materializer::bg_sender`].
+/// Shared shape of [`Materializer::fg_sender`] / [`Materializer::bg_sender`].
 ///
-/// The senders live in `OnceLock`s and are populated once during
-/// construction. Reads are lock-free; the `shutdown_flag` short-circuit
-/// preserves the prior `Channel("…queue closed")` error semantics so
-/// callers (notably `try_enqueue_background`) keep behaving as before
-/// The refactor.
+/// The senders live in `OnceLock`s populated once during construction; reads
+/// are lock-free, and the `shutdown_flag` short-circuit returns the same
+/// `Channel("…queue closed")` error as a closed channel.
 fn sender_or_closed(
     cell: &std::sync::OnceLock<mpsc::Sender<MaterializeTask>>,
     is_shutdown: bool,
@@ -39,36 +36,25 @@ fn sender_or_closed(
 ///
 /// Exposed at module scope so tests can assert the exact sequence and so
 /// `enqueue_full_cache_rebuild` has a single source of truth to iterate.
-/// Adding a new block-referencing cache should only require appending to
-/// this array — the three dispatch arms pick up the change automatically.
+/// Appending a new block-referencing cache here is picked up by the three
+/// dispatch arms.
 ///
 /// ## Ordering semantics
 ///
 /// Each arm is enqueued in this order via `try_enqueue_background`, then
-/// the background queue's `dedup_tasks` (`materializer/dedup.rs`) pass collapses
-/// duplicate rebuild tasks across the *entire* drained batch — not just
-/// adjacent ones (the per-key sets are allocated once before the loop, so
-/// the first occurrence of each key wins and later duplicates anywhere in
-/// the drain are dropped; e.g. two `delete_block` mutations in the same
-/// drain only run each rebuild once). Relative order is preserved. The
-/// materializer then processes the deduped batch FIFO, so the order
-/// observed at the handler is the order shown here.
+/// the background queue's `dedup_tasks` (`materializer/dedup.rs`) collapses
+/// duplicate rebuild tasks across the *entire* drained batch (the first
+/// occurrence of each key wins), preserving relative order. The materializer
+/// then processes the deduped batch FIFO.
 ///
-/// **The arms are *independent transactions*** — each rebuild owns its
-/// own transaction, so a failure in arm `n` does not roll back arm
-/// `n - 1`. They are not, however, *logically* independent: certain
-/// rebuilds read columns or rows produced by others (e.g.
-/// `RebuildAgendaCache` reads `blocks.page_id` populated by
-/// `RebuildPageIds`; `RebuildTagsCache.usage_count` UNIONs
-/// `block_tag_refs` populated by `RebuildBlockTagRefsCache`). Because
-/// the materializer is intentionally eventually-consistent, running an
-/// older snapshot of those inputs only delays convergence by one drain
-/// — the next `delete_block` / `restore_block` / `purge_block` (or a
-/// snapshot restore) re-enqueues the full set and the dependent reads
-/// see the freshly-populated rows. The strictly dependency-correct
-/// order is in `cache::rebuild_all_caches` (test-only); that
-/// function is the canonical reference for which rebuild reads which
-/// upstream column/table.
+/// **The arms are *independent transactions***: a failure in arm `n` does not
+/// roll back arm `n - 1`. They are not logically independent, though: some
+/// rebuilds read rows produced by others (`RebuildAgendaCache` reads
+/// `blocks.page_id` from `RebuildPageIds`; `RebuildTagsCache.usage_count`
+/// UNIONs `block_tag_refs` from `RebuildBlockTagRefsCache`). The materializer
+/// is eventually consistent, so an older snapshot of those inputs only delays
+/// convergence by one drain. The strictly dependency-correct order is in
+/// `cache::rebuild_all_caches` (test-only).
 ///
 /// One pair cannot lean on that: a restore re-adds `block_tag_refs`
 /// rows that only the same set's `RebuildTagsCache` would count. The set
@@ -80,190 +66,125 @@ pub const FULL_CACHE_REBUILD_TASKS: [MaterializeTask; 9] = [
     MaterializeTask::RebuildBlockTagRefsCache,
     MaterializeTask::RebuildTagsCache,
     MaterializeTask::RebuildPagesCache,
-    // #2042: the page-wide `pages_cache.{inbound_link_count,child_block_count}`
-    // recompute used to run SYNCHRONOUSLY in the foreground command / apply tx
-    // (`recompute_pages_cache_counts_for_pages`), holding the single-writer
-    // lock for the whole descendant walk on a large-subtree delete / restore /
-    // purge. It now runs here on the background queue instead. It MUST come
-    // AFTER `RebuildPagesCache` (which re-inserts the page ROWS); the count
-    // UPDATE only touches existing `pages_cache` rows, so a restored page needs
-    // its row back first. `dedup_tasks` preserves enqueue order (global tasks
-    // dedup by discriminant, first occurrence kept), so this ordering holds.
+    // Must come AFTER `RebuildPagesCache`: the count UPDATE only touches
+    // existing `pages_cache` rows, and a restored page needs its row back first.
+    // `dedup_tasks` preserves enqueue order, so this ordering holds.
     MaterializeTask::RebuildPagesCacheCounts,
     MaterializeTask::RebuildAgendaCache,
     MaterializeTask::RebuildProjectedAgendaCache,
     MaterializeTask::RebuildTagInheritanceCache,
     MaterializeTask::RebuildPageIds,
-    // The page-link roll-up cache (`page_link_cache`) feeds
-    // `list_page_links_inner`. Soft-delete / restore / purge cascades
-    // can drop or re-introduce page edges (every block under the
-    // deleted subtree had its `block_links` rows removed by the CASCADE
-    // FK from migration 0061), so the per-page roll-up must run on the
-    // same drain.
+    // Feeds `list_page_links_inner`. Delete / restore / purge cascades drop or
+    // re-introduce page edges (the FK CASCADE removes the subtree's
+    // `block_links` rows), so the roll-up must run on the same drain.
     MaterializeTask::RebuildPageLinkCache,
 ];
 
-/// #2037 pt2 / #2934: the lifecycle rebuild set for a CONTENT block delete /
-/// purge — [`FULL_CACHE_REBUILD_TASKS`] minus `RebuildPagesCache`
-/// (#2037 pt2) and minus `RebuildTagInheritanceCache` (#2934).
+/// The lifecycle rebuild set for a CONTENT block delete / purge:
+/// [`FULL_CACHE_REBUILD_TASKS`] minus `RebuildPagesCache` and minus
+/// `RebuildTagInheritanceCache`.
 ///
-/// `RebuildPagesCache` (`cache::rebuild_pages_cache`) only rebuilds
-/// the page *rows* `(page_id, title)` from `block_type = 'page'` blocks and
-/// deletes orphaned rows — the `inbound_link_count` / `child_block_count`
-/// recompute was extracted out of it (#417) into the separate
-/// `RebuildPagesCacheCounts` task. A CONTENT block's soft-delete or hard purge
-/// cannot add, remove, or rename a `block_type = 'page'` row, so the O(pages)
-/// row rebuild is pure waste for it. A RESTORE can: the #1884 ancestor-chain
-/// walk brings back trashed ancestors, a page among them, and only this rebuild
-/// re-inserts that page's row (#5295). So a restore always takes the full set.
-/// So `RebuildPagesCache` is the one rebuild we can safely drop — but a content
-/// block's lifecycle DOES change its owning page's counts, so
-/// `RebuildPagesCacheCounts` is RETAINED below (#2042: it took over the
-/// page-cache count recompute that used to run synchronously in the foreground
-/// `maintain_pages_cache_counts_after_op` / `recompute_pages_cache_counts_for_pages`).
+/// `RebuildPagesCache` only rebuilds the page *rows* `(page_id, title)` and
+/// deletes orphaned ones; a content block's soft-delete or purge cannot add,
+/// remove, or rename a page row, so the O(pages) rebuild is waste. A RESTORE
+/// can: the ancestor-chain walk brings back trashed ancestors, a page among
+/// them, and only this rebuild re-inserts its row (#5295), so a restore always
+/// takes the full set. `RebuildPagesCacheCounts` is retained: a content block's
+/// lifecycle changes its owning page's counts.
 ///
-/// `RebuildTagsCache` is DELIBERATELY KEPT (this is the correction for the
-/// #2172 review): although the `tags_cache` *rows* are keyed by
-/// `block_type = 'tag'` blocks, its `usage_count` column counts the DISTINCT
-/// *live* blocks referencing each tag via `block_tags` / `block_tag_refs`
-/// (`DESIRED_TAGS_SQL`, `cache/tags.rs`) — and those reference sources are
-/// overwhelmingly CONTENT blocks (inline `#tag` / `#[ULID]`). Deleting /
-/// restoring / purging a content block that carries tags therefore changes
-/// those tags' `usage_count`, and ONLY `RebuildTagsCache` recomputes it
-/// (`RebuildBlockTagRefsCache` rebuilds the refs *table*, not the count).
-/// Dropping it would leave `usage_count` stale until an unrelated page/tag
-/// op or an `add_tag`/`remove_tag` healed it, breaking eventual consistency.
+/// `RebuildTagsCache` is KEPT: its `usage_count` counts the distinct live
+/// blocks referencing each tag via `block_tags` / `block_tag_refs`, and those
+/// are overwhelmingly content blocks. Only `RebuildTagsCache` recomputes the
+/// count (`RebuildBlockTagRefsCache` rebuilds the refs table, not the count).
 ///
-/// `RebuildTagInheritanceCache` is DROPPED for DELETE / PURGE (#2934 — the
-/// extension of the #2669 class to lifecycle ops), but NOT for RESTORE. A local
-/// `delete_block` / `purge_block` already maintains `block_tag_inherited`
-/// SYNCHRONOUSLY, in the command transaction, scoped to exactly the affected
-/// subtree: `tag_inheritance::remove_subtree_inherited` on delete and the
-/// `block_cleanup::purge_subtree_tables` cascade on purge. Each reproduces the
-/// whole-vault `rebuild_all` BYTE-FOR-BYTE for the op's scope — a deleted/purged
-/// subtree removes exactly the inherited rows of blocks that can no longer
-/// inherit (no surviving block inherits from within a removed subtree, so no
-/// re-attribution is owed). So the vault-wide DELETE + recursive-CTE recompute
-/// (under the `BEGIN IMMEDIATE` writer lock, on every delete/purge) was pure
-/// O(vault) waste. Proven equivalent by
+/// `RebuildTagInheritanceCache` is DROPPED for DELETE / PURGE, not RESTORE: a
+/// local delete / purge already maintains `block_tag_inherited` synchronously,
+/// in the command transaction, scoped to the affected subtree
+/// (`tag_inheritance::remove_subtree_inherited` on delete, the
+/// `block_cleanup::purge_subtree_tables` cascade on purge). That equals the
+/// whole-vault rebuild for the op's scope (pinned by
 /// `{delete,purge}_content_subtree_inheritance_matches_full_rebuild_2934` in
-/// `command_integration::conformance`.
+/// `command_integration::conformance`).
 ///
-/// Everything else in the full set is RETAINED, because a content block's
-/// lifecycle DOES affect it:
-///   * `RebuildTagsCache` — see the `usage_count` note above.
+/// Everything else is retained because a content block's lifecycle affects it:
 ///   * `RebuildAgendaCache` / `RebuildProjectedAgendaCache` — a content
-///     block can carry `due`/`scheduled`/`repeat` and appear in either
-///     agenda projection.
+///     block can carry `due`/`scheduled`/`repeat`.
 ///   * `RebuildPageIds` — for a purge only; see [`lifecycle_rebuild_tasks`].
-///   * `RebuildBlockTagRefsCache` — inline `#[ULID]` refs in the (sub)tree
+///   * `RebuildBlockTagRefsCache` — inline `#[ULID]` refs in the subtree
 ///     disappear / reappear.
 ///   * `RebuildPageLinkCache` — the page-level link roll-up changes when a
 ///     subtree's `block_links` rows are cascaded away / restored.
-///   * `RebuildPagesCacheCounts` (#2042) — a content block's delete / restore /
-///     purge changes its owning page's `child_block_count` and (via its
-///     subtree's `block_links`) other pages' `inbound_link_count`. This is the
-///     background replacement for the former synchronous foreground recompute.
+///   * `RebuildPagesCacheCounts` — the owning page's `child_block_count` and
+///     other pages' `inbound_link_count` change.
 ///
-/// This narrowing is applied ONLY when the dispatch site can prove the
-/// block is `"content"` (see `lifecycle_rebuild_tasks`). For `"page"` /
-/// `"tag"` / an unknown / absent hint the full set is kept — correctness
-/// over the perf win when the scope is uncertain (a page block's delete DOES
-/// change `pages_cache`).
+/// The narrowing applies ONLY when the dispatch site can prove the block is
+/// `"content"` (see `lifecycle_rebuild_tasks`); a `"page"` / `"tag"` /
+/// unknown / absent hint keeps the full set, because a page block's delete
+/// does change `pages_cache`.
 const CONTENT_LIFECYCLE_REBUILD_TASKS: [MaterializeTask; 7] = [
     MaterializeTask::RebuildBlockTagRefsCache,
     MaterializeTask::RebuildTagsCache,
-    // #2042: see the doc comment above — a content block's lifecycle changes
-    // its owning page's counts, now recomputed on the background queue. Placed
-    // right after `RebuildTagsCache` so this set stays exactly FULL minus
+    // Right after `RebuildTagsCache`, so this set stays exactly FULL minus
     // `RebuildPagesCache` and `RebuildTagInheritanceCache` with order preserved
     // (the `content_lifecycle_set_is_full_minus_pages_cache_and_tag_inheritance`
     // invariant).
     MaterializeTask::RebuildPagesCacheCounts,
     MaterializeTask::RebuildAgendaCache,
     MaterializeTask::RebuildProjectedAgendaCache,
-    // #2934: `RebuildTagInheritanceCache` is DROPPED here — a DELETE / PURGE
-    // command tx already maintains `block_tag_inherited` incrementally, scoped
-    // to the affected subtree, provably equal to the full rebuild
-    // (`remove_subtree_inherited` / the purge cascade). A restore takes the
-    // full set, which keeps it.
+    // `RebuildTagInheritanceCache` is dropped: see the doc comment above.
     MaterializeTask::RebuildPageIds,
     MaterializeTask::RebuildPageLinkCache,
 ];
 
-/// #2265 / #2667: the GLOBAL derived-cache rebuild set for an INBOUND sync
-/// import — [`FULL_CACHE_REBUILD_TASKS`] minus `RebuildTagInheritanceCache`
-/// (#2265) minus `RebuildBlockTagRefsCache` (#2667, now driven per-changed-
-/// block — see below).
+/// The GLOBAL derived-cache rebuild set for an INBOUND sync import:
+/// [`FULL_CACHE_REBUILD_TASKS`] minus `RebuildTagInheritanceCache` and minus
+/// `RebuildBlockTagRefsCache`.
 ///
 /// `apply_remote` → `import_and_project` refreshes `block_tag_inherited`
-/// synchronously, scoped to exactly the subtrees whose tag edges or tree
-/// position changed (`TagScope`, #2036), and itself falls back to the global
-/// `rebuild_all` when the import diff cannot be resolved incrementally. The
-/// cache is therefore already correct by the time the inbound fan-out is
-/// enqueued; re-running the full-vault DELETE + recursive-CTE recompute here
-/// (deltas arrive at typing cadence) would turn every remote keystroke back
-/// into an O(vault) writer-lock rebuild and defeat the scoping.
+/// synchronously, scoped to the subtrees whose tag edges or tree position
+/// changed, and falls back to the global `rebuild_all` when the import diff
+/// cannot be resolved incrementally. Re-running the full-vault recompute here
+/// (deltas arrive at typing cadence) would turn every remote keystroke into an
+/// O(vault) writer-lock rebuild.
 ///
-/// ## #2667 — `block_tag_refs` narrowed per-changed-block (NOT in this set)
+/// ## `block_tag_refs` is narrowed per changed block (NOT in this set)
 ///
-/// `RebuildBlockTagRefsCache` is EXCLUDED here and instead driven from the
-/// exact `changed_blocks` set — one `ReindexBlockTagRefs` per block below a
-/// threshold, a single full rebuild above it — by
-/// [`inbound_sync_block_tag_refs_tasks`], the direct structural analog of the
-/// #421 FTS narrowing ([`inbound_sync_fts_tasks`]) in the SAME function.
-/// `block_tag_refs` is a purely per-block-content-derived cache: a block's
-/// rows are the inline `#[ULID]` tag tokens in ITS OWN content, filtered to
-/// live same-space tag blocks. `cache::push_desired_pairs` (the full
-/// rebuild) is DESIGNED to be the union over live blocks of exactly what
-/// `cache::reindex_block_tag_refs` computes per block (same `deleted_at IS
-/// NULL`, tag-block, and source-space filters — pinned by #375/#678), so the
-/// per-block fan-out over `changed_blocks` equals the full rebuild — and, by
-/// construction, matches the local-edit path (which drives the identical
-/// `reindex_block_tag_refs`). The one asymmetry is the transient
-/// tag-space-propagation-gap edge (a tag whose own `space_id` is NULL but whose
-/// page carries a space): there the per-block path yields a subset (never
-/// extra rows), self-healing on any `FULL_CACHE_REBUILD_TASKS`. It carries no
-/// move-staleness gap (a MOVE never changes a block's
-/// own inline tokens — the local `MoveBlock` invalidation matrix touches
-/// neither `block_tag_refs` nor its rebuild) and no cross-block aggregate
-/// roll-up (unlike `page_link_cache`, which #627 proves a per-block
-/// `ReindexBlockLinks` cannot narrow for cross-page moves). Purges need no
-/// task at all: the `block_tag_refs` FKs are `ON DELETE CASCADE` on both
-/// `source_id` and `tag_id` (migration 0034), so a purge removes the rows
-/// synchronously — exactly why `inbound_sync_fts_tasks` also ignores
-/// `purged_blocks`.
+/// [`inbound_sync_block_tag_refs_tasks`] drives it from the exact
+/// `changed_blocks` set: one `ReindexBlockTagRefs` per block below a threshold,
+/// a single full rebuild above it, the analog of [`inbound_sync_fts_tasks`].
+/// The cache is purely per-block-content-derived (a block's rows are the
+/// inline `#[ULID]` tokens in its own content, filtered to live same-space tag
+/// blocks), so the per-block fan-out equals the full rebuild. The one
+/// asymmetry is a tag whose own `space_id` is NULL while its page carries a
+/// space: the per-block path yields a subset (never extra rows) and
+/// self-heals on any `FULL_CACHE_REBUILD_TASKS`. A move never changes a block's
+/// own inline tokens, and there is no cross-block roll-up. Purges need no task:
+/// the `block_tag_refs` FKs are `ON DELETE CASCADE` (migration 0034), which is
+/// also why `inbound_sync_fts_tasks` ignores `purged_blocks`.
 ///
-/// ## Why the OTHER seven stay global (#2667 — correctness over the perf win)
+/// ## Why the other seven stay global
 ///
-/// Everything else in the full set is RETAINED — no existing scoped helper
-/// reproduces the global rebuild's effect from the block-id `changed_blocks`
-/// set alone, and a wrong narrowing silently under-invalidates:
+/// No scoped helper reproduces the global rebuild's effect from the block-id
+/// `changed_blocks` set alone, and a wrong narrowing silently under-invalidates:
 ///   * `RebuildTagsCache` — `usage_count` aggregates `block_tags` ∪
-///     `block_tag_refs` across CONTENT blocks; the only scoped variant
+///     `block_tag_refs` across content blocks; the scoped variant
 ///     (`RefreshTagUsageCount { tag_id }`) needs tag ids `changed_blocks`
 ///     does not carry and cannot insert/rename tag ROWS.
 ///   * `RebuildPagesCache` / `RebuildPagesCacheCounts` — no per-block task
 ///     variant; the count recompute is a page-level aggregate.
-///   * `RebuildAgendaCache` — no per-block scoped task exists (the
-///     #2657/#2658/#2659 work refined move/tag invalidation, it did NOT add a
-///     per-block agenda task).
+///   * `RebuildAgendaCache` — no per-block scoped task exists.
 ///   * `RebuildProjectedAgendaCache` — its per-block task
-///     (`UpdateProjectedAgendaBlock`, #5423) cannot follow a changed page's
-///     `template` flip to the page's other blocks, which `changed_blocks`
-///     does not name.
+///     (`UpdateProjectedAgendaBlock`) cannot follow a changed page's `template`
+///     flip to the page's other blocks, which `changed_blocks` does not name.
 ///   * `RebuildPageIds` — a moved subtree's DESCENDANTS need re-derivation;
-///     the only scoped task (`SetBlockPageId`) is leaf-create-only and does
-///     not walk descendants. This is how a moved subtree's descendants
-///     converge on their new `page_id`.
+///     the scoped task (`SetBlockPageId`) is leaf-create-only.
 ///
-/// Exact-membership invariant pinned by
+/// Exact membership is pinned by
 /// `inbound_sync_set_is_full_minus_tag_inheritance_and_block_tag_refs`.
 const INBOUND_SYNC_CACHE_REBUILD_TASKS: [MaterializeTask; 7] = [
     MaterializeTask::RebuildTagsCache,
     MaterializeTask::RebuildPagesCache,
-    // Must stay AFTER `RebuildPagesCache` (count UPDATE only touches
-    // existing `pages_cache` rows) — same ordering note as the full set.
+    // Must stay AFTER `RebuildPagesCache`, as in the full set.
     MaterializeTask::RebuildPagesCacheCounts,
     MaterializeTask::RebuildAgendaCache,
     MaterializeTask::RebuildProjectedAgendaCache,
@@ -271,13 +192,12 @@ const INBOUND_SYNC_CACHE_REBUILD_TASKS: [MaterializeTask; 7] = [
     MaterializeTask::RebuildPageLinkCache,
 ];
 
-/// #2037 pt2 / #2934: pick the lifecycle (delete / restore / purge) rebuild set
-/// for a block of the given `block_type_hint` and lifecycle `op_type`.
+/// Pick the lifecycle (delete / restore / purge) rebuild set for a block of the
+/// given `block_type_hint` and lifecycle `op_type`.
 ///
 /// A DELETE / PURGE with a hint of exactly `Some("content")` narrows to
-/// [`CONTENT_LIFECYCLE_REBUILD_TASKS`]. A RESTORE never narrows, because it can
-/// bring back a trashed ancestor page (#5295). Every other hint —
-/// `Some("page")`, `Some("tag")`, `Some(<unknown>)`, or `None` — keeps the full
+/// [`CONTENT_LIFECYCLE_REBUILD_TASKS`]. A RESTORE never narrows (it can bring
+/// back a trashed ancestor page, #5295). Every other hint keeps the full
 /// [`FULL_CACHE_REBUILD_TASKS`], the correctness-preserving default.
 ///
 /// Either set then loses `RebuildPageIds` unless the op
@@ -326,51 +246,39 @@ fn narrows_to_content_lifecycle(op_type: &OpType, block_type_hint: Option<&str>)
     block_type_hint == Some("content") && !matches!(op_type, OpType::RestoreBlock)
 }
 
-/// #2935: `true` for the argument-less GLOBAL full-vault rebuild tasks that a
-/// local lifecycle (`delete` / `restore` / `purge`) arm fans out — every
-/// member of [`FULL_CACHE_REBUILD_TASKS`] (`CONTENT_LIFECYCLE_REBUILD_TASKS`
-/// is a subset). These are the idempotent O(vault) recomputes routed through
-/// the trailing debounce in [`Materializer::collect_fan_out`]. The
-/// per-block TARGETED tasks a lifecycle arm also emits (`RemoveFtsBlock` /
-/// `UpdateFtsBlock`, which carry a `block_id`) are NOT members, so they stay
-/// enqueued inline.
+/// `true` for the argument-less GLOBAL full-vault rebuild tasks that a local
+/// lifecycle arm fans out: every member of [`FULL_CACHE_REBUILD_TASKS`]
+/// (`CONTENT_LIFECYCLE_REBUILD_TASKS` is a subset). These are routed through
+/// the trailing debounce in [`Materializer::collect_fan_out`]; the per-block
+/// `RemoveFtsBlock` / `UpdateFtsBlock` tasks stay enqueued inline.
 ///
 /// Matched by [`std::mem::discriminant`] because `MaterializeTask` is not
-/// `PartialEq`; every global rebuild variant is unit-like, so the
-/// discriminant identifies it exactly.
+/// `PartialEq`; every global rebuild variant is unit-like.
 fn is_global_lifecycle_rebuild(task: &MaterializeTask) -> bool {
     FULL_CACHE_REBUILD_TASKS
         .iter()
         .any(|global| std::mem::discriminant(global) == std::mem::discriminant(task))
 }
 
-/// #2037: property keys that drive `agenda_cache` irrespective of value type.
+/// Property keys that drive `agenda_cache` irrespective of value type.
 /// `template` is the page-level agenda carve-out in `DESIRED_AGENDA_SQL`. The
-/// RESERVED column-backed keys `due_date`/`scheduled_date` (stored in
-/// `blocks.due_date`/`blocks.scheduled_date`, written via `SetProperty` —
-/// `set_due_date_inner`/`set_scheduled_date_inner`) are read by Source 3/4 of
-/// `DESIRED_AGENDA_SQL` (`WHERE b.due_date IS NOT NULL` / `b.scheduled_date IS
-/// NOT NULL`), so clearing them (value_date=None) MUST still rebuild — they
-/// cannot be caught by the payload's `value_date`. `due`/`scheduled` are the
-/// non-reserved date-property aliases (date value caught via `value_date`, but
-/// kept here so the value-cleared case is covered too). A date-VALUED property
-/// of ANY key also drives it (a `property:<key>` source where `value_date IS NOT
-/// NULL`); that is checked separately via the payload's `value_date`.
+/// column-backed `due_date`/`scheduled_date` are read by Source 3/4 of it, so
+/// clearing them (`value_date = None`) must still rebuild and the payload's
+/// `value_date` cannot catch it. `due`/`scheduled` are the non-reserved
+/// date-property aliases. A date-VALUED property of any key also drives it;
+/// that is checked separately via the payload's `value_date`.
 const AGENDA_PROPERTY_KEYS: [&str; 5] =
     ["template", "due", "scheduled", "due_date", "scheduled_date"];
 
-/// #2037: property keys that drive `projected_agenda_cache` — the recurrence
-/// keys (`cache/projected_agenda.rs` joins `key = 'repeat'` and reads
-/// `repeat-until`/`repeat-count`/`repeat-seq`), the `due`/`scheduled` date
-/// columns a repeating block projects from (reserved `due_date`/`scheduled_date`
-/// → `blocks.due_date`/`scheduled_date`, read by `WHERE b.due_date IS NOT NULL
-/// OR b.scheduled_date IS NOT NULL`), the reserved `todo_state` (the
-/// `todo_state != 'DONE'` filter drops a repeating block from the projection
-/// when it is completed), and the `template` carve-out.
+/// Property keys that drive `projected_agenda_cache`: the recurrence keys
+/// (`cache/projected_agenda.rs` reads `repeat`, `repeat-until`, `repeat-count`,
+/// `repeat-seq`), the `due`/`scheduled` columns a repeating block projects
+/// from, `todo_state` (completed blocks drop out of the projection), and the
+/// `template` carve-out.
 ///
-/// #5423: each of these refreshes only the op's own block
-/// (`UpdateProjectedAgendaBlock`), except `template`, which re-scopes every
-/// block on the page and so keeps the full `RebuildProjectedAgendaCache`.
+/// Each refreshes only the op's own block (`UpdateProjectedAgendaBlock`),
+/// except `template`, which re-scopes every block on the page and so keeps the
+/// full `RebuildProjectedAgendaCache`.
 const PROJECTED_AGENDA_PROPERTY_KEYS: [&str; 10] = [
     "repeat",
     "repeat-until",
@@ -384,7 +292,7 @@ const PROJECTED_AGENDA_PROPERTY_KEYS: [&str; 10] = [
     "todo_state",
 ];
 
-/// #2037: minimal payload view for `set_property` / `delete_property` dispatch
+/// Minimal payload view for `set_property` / `delete_property` dispatch
 /// narrowing. `delete_property` keeps its removed value under `prior`, which this
 /// view does not read, so `value_date` is `None` there.
 #[derive(serde::Deserialize)]
@@ -408,27 +316,23 @@ struct DefTypeHint {
     value_type: String,
 }
 
-/// #421: inbound-sync FTS-reindex strategy threshold. When an inbound sync
-/// message changes at most this many blocks, FTS is reindexed per-block via
-/// `UpdateFtsBlock` (targeted, O(changed)); above it, a single chunked full
-/// `RebuildFtsIndex` is enqueued instead (the snapshot/boot re-sync case,
-/// which can change ~every block).
+/// Inbound-sync FTS-reindex strategy threshold. When an inbound sync message
+/// changes at most this many blocks, FTS is reindexed per block via
+/// `UpdateFtsBlock`; above it, a single full `RebuildFtsIndex` is enqueued
+/// instead (the snapshot/boot re-sync case, which can change ~every block).
 ///
-/// This is a **queue-safety** bound, not a measured perf crossover: each
+/// A **queue-safety** bound, not a measured perf crossover: each
 /// `UpdateFtsBlock` is one task in the bounded background channel
-/// ([`super::BACKGROUND_CAPACITY`] = 1024), and `enqueue_inbound_sync_rebuilds`
-/// uses the non-blocking `try_enqueue_background` (drops on a full channel).
-/// Capping the per-block fan-out at a quarter of the channel leaves headroom
-/// for the `FULL_CACHE_REBUILD_TASKS` fan-out enqueued alongside and for
-/// concurrent foreground/background work, so a large import falls back to the
-/// single-task rebuild rather than risking saturation drops.
+/// ([`super::BACKGROUND_CAPACITY`]), and `enqueue_inbound_sync_rebuilds` uses
+/// the non-blocking `try_enqueue_background` (drops on a full channel). A
+/// quarter of the channel leaves headroom for the `FULL_CACHE_REBUILD_TASKS`
+/// fan-out enqueued alongside and for concurrent work.
 const SYNC_FTS_PER_BLOCK_MAX: usize = super::BACKGROUND_CAPACITY / 4;
 
-/// #421: choose the FTS-reindex task(s) for an inbound-sync import that
-/// changed `changed_blocks`. Pure (no queue/IO) so the strategy is unit
-/// testable: empty set → no FTS work; small set → one targeted
-/// `UpdateFtsBlock` per block; large set → a single full `RebuildFtsIndex`
-/// (see [`SYNC_FTS_PER_BLOCK_MAX`] for why the large case falls back).
+/// Choose the FTS-reindex task(s) for an inbound-sync import that changed
+/// `changed_blocks`. Pure (no queue/IO) so the strategy is unit testable: empty
+/// set → none; small set → one `UpdateFtsBlock` per block; large set → a single
+/// `RebuildFtsIndex` (see [`SYNC_FTS_PER_BLOCK_MAX`]).
 fn inbound_sync_fts_tasks(changed_blocks: &[agaric_core::ulid::BlockId]) -> Vec<MaterializeTask> {
     if changed_blocks.is_empty() {
         Vec::new()
@@ -444,42 +348,29 @@ fn inbound_sync_fts_tasks(changed_blocks: &[agaric_core::ulid::BlockId]) -> Vec<
     }
 }
 
-/// #2667: inbound-sync `block_tag_refs`-reindex strategy threshold. Same
-/// queue-safety bound and rationale as the #421 FTS threshold
-/// ([`SYNC_FTS_PER_BLOCK_MAX`]) — NOT a measured perf crossover: each
-/// `ReindexBlockTagRefs` is one task in the bounded background channel, and
-/// [`Materializer::enqueue_inbound_sync_rebuilds`] enqueues it non-blocking
-/// (`try_enqueue_background`, shed-safe: `ReindexBlockTagRefs` IS persisted to
-/// `materializer_retry_queue`, so a saturation drop self-heals via the
-/// sweeper). Deliberately aliased to the FTS bound because the SAME
-/// `changed_blocks` set drives all three per-block fan-outs in one call
-/// (FTS, this, and `block_links` since #4293, plus `ReindexFtsReferences` for
-/// a changed page, tag or block-ref target): gating them on one threshold
-/// makes a large import cross into single-task territory for all of them at
-/// once. Below it the per-block fan-out is at most four tasks a block, so a
-/// near-threshold import of reference targets can fill the channel; each of
-/// the four leaves a retry row when shed.
+/// Inbound-sync `block_tag_refs`-reindex strategy threshold: the same
+/// queue-safety bound as [`SYNC_FTS_PER_BLOCK_MAX`]. `ReindexBlockTagRefs` is
+/// persisted to `materializer_retry_queue`, so a task shed by the non-blocking
+/// `try_enqueue_background` self-heals via the sweeper. Aliased to the FTS bound
+/// because the same `changed_blocks` set drives every per-block fan-out in one
+/// call (FTS, this, `block_links`, plus `ReindexFtsReferences` for a changed
+/// page, tag or block-ref target): one threshold makes a large import cross
+/// into single-task territory for all of them at once. Below it the fan-out is
+/// at most four tasks a block, so a near-threshold import of reference targets
+/// can fill the channel; each of the four leaves a retry row when shed.
 const SYNC_BLOCK_TAG_REFS_PER_BLOCK_MAX: usize = SYNC_FTS_PER_BLOCK_MAX;
 
-/// #2667: choose the `block_tag_refs`-reindex task(s) for an inbound-sync
-/// import that changed `changed_blocks`. The direct structural analog of the
-/// #421 [`inbound_sync_fts_tasks`]: empty set → no work; small set → one
-/// targeted `ReindexBlockTagRefs` per block (O(changed)); large set → a single
-/// full `RebuildBlockTagRefsCache` (snapshot/boot re-sync — see
-/// [`SYNC_BLOCK_TAG_REFS_PER_BLOCK_MAX`] for the queue-safety fallback).
+/// Choose the `block_tag_refs`-reindex task(s) for an inbound-sync import that
+/// changed `changed_blocks`, the analog of [`inbound_sync_fts_tasks`]: empty
+/// set → none; small set → one `ReindexBlockTagRefs` per block; large set → a
+/// single `RebuildBlockTagRefsCache` (see [`SYNC_BLOCK_TAG_REFS_PER_BLOCK_MAX`]).
 ///
-/// Pure (no queue/IO) so the strategy is unit-testable. Correctness: a block's
-/// `block_tag_refs` rows derive ONLY from its own content's inline `#[ULID]`
-/// tokens (filtered to live same-space tag blocks); the full rebuild
-/// (`cache::push_desired_pairs`) is by design the union over live blocks of
-/// exactly what `cache::reindex_block_tag_refs` computes per block, so the
-/// per-block fan-out over `changed_blocks` equals the full rebuild (and matches
-/// the local-edit reindex path; proven by the `#2667` equivalence integration
-/// tests), modulo the transient tag-space-propagation-gap subset noted on
-/// [`inbound_sync_block_tag_refs_tasks`]. `purged_blocks` is intentionally
+/// Pure (no queue/IO) so the strategy is unit-testable. A block's rows derive
+/// only from its own content's inline `#[ULID]` tokens, so the per-block
+/// fan-out equals the full rebuild, modulo the transient tag-space-propagation
+/// gap noted on [`INBOUND_SYNC_CACHE_REBUILD_TASKS`]. `purged_blocks` is
 /// ignored: the `block_tag_refs` FKs `ON DELETE CASCADE` (migration 0034)
-/// remove a purged block's / purged tag's rows synchronously — same reason
-/// [`inbound_sync_fts_tasks`] ignores it.
+/// remove a purged block's or tag's rows synchronously.
 fn inbound_sync_block_tag_refs_tasks(
     changed_blocks: &[agaric_core::ulid::BlockId],
 ) -> Vec<MaterializeTask> {
@@ -503,28 +394,25 @@ struct ChangedRefTarget {
     block_type: String,
 }
 
-/// #4293: the third per-block fan-out shares the budget
+/// The third per-block fan-out shares the budget
 /// [`SYNC_BLOCK_TAG_REFS_PER_BLOCK_MAX`] documents; above this size all three
 /// collapse to one task each.
 pub const SYNC_BLOCK_LINKS_PER_BLOCK_MAX: usize = SYNC_FTS_PER_BLOCK_MAX;
 
-/// #4293: choose the `block_links`-reindex task(s) for an inbound-sync import
-/// that changed `changed_blocks`. The inbound Loro path projects block content
-/// but never re-derives the link table (`projection.rs` says the caller must
-/// run `cache::reindex_*` afterwards, and nothing did), so a peer creating the
-/// page a local block links to left that `[[ULID]]` dead until something local
+/// Choose the `block_links`-reindex task(s) for an inbound-sync import that
+/// changed `changed_blocks`. The inbound Loro path projects block content but
+/// never re-derives the link table, so without this a peer creating the page a
+/// local block links to would leave that `[[ULID]]` dead until something local
 /// touched one of the two blocks. `ReindexBlockLinks` runs both halves: the
 /// block's own edges, and `resolve_referrers_of` for everyone waiting on it.
 ///
 /// Same threshold as the siblings, different fallback: there is no vault-wide
 /// `block_links` rebuild (`RebuildPageLinkCache` folds the table, it does not
 /// re-derive it), so above the threshold this is ONE `ReindexBlockLinksBatch`
-/// carrying every id. Per block inline, a snapshot import would either shed
-/// all but `BACKGROUND_CAPACITY` tasks into one retry-row INSERT each on the
-/// two-connection write pool (which times out and drops them), or — with
-/// blocking sends — park the session inside its own dispatch timeout and drop
-/// the tail with nothing persisted. One task, one blocking send, and the loop
-/// runs in the consumer.
+/// carrying every id. Per block inline, a snapshot import would shed all but
+/// `BACKGROUND_CAPACITY` tasks into one retry-row INSERT each on the
+/// two-connection write pool, or park the session inside its own dispatch
+/// timeout and drop the tail with nothing persisted.
 fn inbound_sync_block_links_tasks(
     changed_blocks: &[agaric_core::ulid::BlockId],
 ) -> Vec<MaterializeTask> {
@@ -547,11 +435,10 @@ fn inbound_sync_block_links_tasks(
     }
 }
 
-/// #5241: the blocks among `changed_blocks` whose text other blocks' FTS
-/// rows embed, with their `block_type`: every page and tag, and a
-/// content block that a `block_links` or `block_links_unresolved` row
-/// targets, for its first line (#6277 B3). A content block nothing
-/// references is skipped: its reindex would find no referrer, and each
+/// The blocks among `changed_blocks` whose text other blocks' FTS rows embed,
+/// with their `block_type`: every page and tag, and a content block that a
+/// `block_links` or `block_links_unresolved` row targets. A content block
+/// nothing references is skipped: its reindex would find no referrer, and each
 /// one takes a slot in the bounded queue that a shed task never gets back.
 async fn changed_ref_targets<'e, E>(
     executor: E,
@@ -586,25 +473,24 @@ where
 /// gives them different ones: each import seeds over its own blocks and one
 /// fan-out covers their union (`recovery/sync_inbox.rs`).
 ///
-/// FTS is not in `FULL_CACHE_REBUILD_TASKS` (local edits reindex per-block
-/// via `UpdateFtsBlock`), so it is driven from `changed_blocks`
-/// ([`inbound_sync_fts_tasks`], #421), as are `block_tag_refs`
-/// ([`inbound_sync_block_tag_refs_tasks`], #2667) and `block_links`
-/// ([`inbound_sync_block_links_tasks`], #4293).
+/// FTS is not in `FULL_CACHE_REBUILD_TASKS` (local edits reindex per block via
+/// `UpdateFtsBlock`), so it is driven from `changed_blocks`
+/// ([`inbound_sync_fts_tasks`]), as are `block_tag_refs`
+/// ([`inbound_sync_block_tag_refs_tasks`]) and `block_links`
+/// ([`inbound_sync_block_links_tasks`]).
 ///
-/// #5241: a renamed page or tag arrives as a changed block, and the FTS rows
-/// of the blocks referencing it still carry its old name (`strip.rs`
-/// substitutes titles at index time), as do the rows of the blocks whose
-/// `((ULID))` names an edited block (#6277 B3). A local edit enqueues
-/// `ReindexFtsReferences` from the `EditBlock` arm; this does for sync. Above
-/// the threshold the full `RebuildFtsIndex` re-resolves every reference
-/// anyway. A purge-only import has nothing to look up, so it skips the read
-/// (the debounce tests arm with one under paused time, where a pool acquire
-/// times out).
+/// A renamed page or tag arrives as a changed block, and the FTS rows of the
+/// blocks referencing it still carry its old name (`strip.rs` substitutes
+/// titles at index time), as do the rows of the blocks whose `((ULID))` names
+/// an edited block. A local edit enqueues `ReindexFtsReferences` from the
+/// `EditBlock` arm; this does for sync. Above the threshold the full
+/// `RebuildFtsIndex` re-resolves every reference anyway. A purge-only import has
+/// nothing to look up, so it skips the read (the debounce tests arm with one
+/// under paused time, where a pool acquire times out).
 ///
-/// #6209: a changed tag may have changed space, and the blocks naming it are
-/// not in `changed_blocks`, so the whole `block_tag_refs` table is
-/// re-derived, as the local `space` arm does.
+/// A changed tag may have changed space, and the blocks naming it are not in
+/// `changed_blocks`, so the whole `block_tag_refs` table is re-derived, as the
+/// local `space` arm does.
 async fn inbound_sync_changed_tasks<'e, E>(
     executor: E,
     changed_blocks: &[agaric_core::ulid::BlockId],
@@ -668,8 +554,7 @@ pub async fn seed_inbound_sync_rebuilds_tx(
             MaterializeTask::RebuildFtsIndex => forget(&mut *conn, Derivation::FtsStrip).await?,
             // The batch is not vault-wide, so it never records the marker
             // again and the next boot re-derives every link once. One row per
-            // id instead would be re-enqueued by each sweep while the batch
-            // is still running.
+            // id would be re-enqueued by each sweep while the batch is running.
             MaterializeTask::ReindexBlockLinksBatch { .. } => {
                 forget(&mut *conn, Derivation::LinkTokens).await?;
             }
@@ -707,17 +592,16 @@ impl Materializer {
     }
 
     /// Enqueue `record`'s background fan-out one task at a time. Test-only:
-    /// a production loop of these over a batch overflows the bounded queue
-    /// (#6771), so production commits go through [`Self::dispatch_commit`].
+    /// a production loop of these over a batch overflows the bounded queue,
+    /// so production commits go through [`Self::dispatch_commit`].
     #[cfg(any(test, feature = "test-util"))]
     pub fn dispatch_background(&self, record: &OpRecord) -> Result<(), AppError> {
         self.enqueue_background_tasks(record, None, None)
     }
 
-    /// Tell the change feed what `ops` can have staled (#6545). Called after
-    /// their tasks are enqueued: the feed's emitter settles the queue before
-    /// it takes what is recorded, so a recorded op's tasks must already be
-    /// in the queue.
+    /// Tell the change feed what `ops` can have staled. Called after their
+    /// tasks are enqueued: the feed's emitter settles the queue before it takes
+    /// what is recorded, so a recorded op's tasks must already be in the queue.
     fn record_changes(&self, ops: &[CommitOp<'_>]) {
         self.change_feed.record(ops.iter().map(|op| {
             (
@@ -728,24 +612,12 @@ impl Materializer {
     }
 
     /// Enqueue the full cache-rebuild fan-out that every block-structure
-    /// mutation (`delete_block` / `restore_block` / `purge_block`) triggers.
+    /// mutation (`delete_block` / `restore_block` / `purge_block`) triggers, in
+    /// the order fixed by [`FULL_CACHE_REBUILD_TASKS`].
     ///
-    /// Any of these ops can invalidate every block-referencing cache
-    /// simultaneously, so the three dispatch arms enqueue an identical set
-    /// of rebuild tasks. Centralising the list here means adding a future
-    /// cache only requires one edit, not three, and the materializer's
-    /// dedup layer collapses duplicates across consecutive mutations.
-    ///
-    /// Order is fixed by [`FULL_CACHE_REBUILD_TASKS`] so tests can assert
-    /// the exact sequence against `BackgroundQueue::inspect()` / metrics.
-    ///
-    /// Production dispatch now reads
-    /// [`FULL_CACHE_REBUILD_TASKS`] directly from
-    /// [`invalidations_for_op`] instead of round-tripping through this
-    /// method, so the helper survives only as a test affordance for
+    /// Production dispatch reads [`FULL_CACHE_REBUILD_TASKS`] directly from
+    /// [`invalidations_for_op`]; this survives as a test affordance for the
     /// `enqueue_full_cache_rebuild_*` cases in `materializer::tests`.
-    /// `#[cfg(test)]`-gated to keep release builds free of dead-code
-    /// warnings.
     #[cfg(test)]
     pub(super) fn enqueue_full_cache_rebuild(&self) -> Result<(), AppError> {
         for task in FULL_CACHE_REBUILD_TASKS {
@@ -755,52 +627,36 @@ impl Materializer {
     }
 
     /// Enqueue the read-path derived-cache + FTS rebuild fan-out after an
-    /// Inbound sync import (#4).
+    /// inbound sync import.
     ///
     /// The loro-sync receiver (`sync_protocol::loro_sync::apply_remote`)
-    /// writes each changed block's per-block SQL projection — core columns,
-    /// properties incl. the reserved hot-path columns, and direct tag edges —
-    /// and synchronously rebuilds `block_tag_inherited`. But the read-path
-    /// derived caches (`tags_cache`, `pages_cache`, `agenda_cache`,
-    /// projected-agenda, `page_id`, `block_tag_refs`, the page-link roll-up)
-    /// and the FTS index are NOT refreshed by that per-block projection, so a
-    /// remote tag/property/content change would silently diverge in those
-    /// caches until the next local mutation or snapshot restore. This enqueues
-    /// a global rebuild of each via the background queue — eventually
-    /// consistent + deduped — mirroring the fan-out a local block-structure
-    /// mutation triggers (`INBOUND_SYNC_CACHE_REBUILD_TASKS`, the lifecycle
-    /// set minus the tag-inheritance rebuild — see below) plus targeted FTS
-    /// reindexing.
+    /// writes each changed block's per-block SQL projection (core columns,
+    /// properties, direct tag edges) and synchronously rebuilds
+    /// `block_tag_inherited`. The read-path derived caches (`tags_cache`,
+    /// `pages_cache`, `agenda_cache`, projected agenda, `page_id`,
+    /// `block_tag_refs`, the page-link roll-up) and the FTS index are not
+    /// refreshed by that projection, so a remote change would diverge in them
+    /// until the next local mutation. This enqueues a global rebuild of each
+    /// via the background queue (eventually consistent, deduped), mirroring the
+    /// local block-structure fan-out (`INBOUND_SYNC_CACHE_REBUILD_TASKS`), plus
+    /// targeted FTS reindexing.
     ///
-    /// ## #2265 — no `RebuildTagInheritanceCache` in this fan-out
-    ///
-    /// `RebuildTagInheritanceCache` (a full-vault DELETE + recursive-CTE
-    /// recompute under the `BEGIN IMMEDIATE` writer lock) is deliberately
-    /// EXCLUDED (`INBOUND_SYNC_CACHE_REBUILD_TASKS`): `apply_remote` →
-    /// `import_and_project` already refreshed `block_tag_inherited`
-    /// synchronously before this fan-out runs, scoped to exactly the
-    /// subtrees whose tag edges or tree position changed (`TagScope`,
-    /// #2036) and falling back to the global `rebuild_all` itself when the
-    /// import diff could not be resolved incrementally. Re-enqueueing the
-    /// global rebuild here (deltas arrive at typing cadence) would defeat
-    /// that scoping on every inbound message. Local delete / restore /
-    /// purge lifecycle paths keep it via `FULL_CACHE_REBUILD_TASKS`.
-    ///
-    /// ## #2264 — complete-no-op short-circuit
+    /// `RebuildTagInheritanceCache` is deliberately excluded: `apply_remote`
+    /// already refreshed `block_tag_inherited` before this runs, scoped to the
+    /// subtrees whose tag edges or tree position changed, and re-enqueueing the
+    /// global rebuild (deltas arrive at typing cadence) would defeat that
+    /// scoping on every inbound message. Local delete / restore / purge keep it
+    /// via `FULL_CACHE_REBUILD_TASKS`.
     ///
     /// A redelivered / echoed payload that changed nothing (`changed_blocks`
-    /// AND `purged_blocks` both empty) projected nothing to SQL, so every
-    /// cache is already consistent — return without enqueueing anything.
-    /// A purge-only call (`changed_blocks` empty, `purged_blocks` not: the
-    /// sweep that ends a pull session, #5712) MUST still fan out: the sweep
+    /// AND `purged_blocks` both empty) projected nothing to SQL, so every cache
+    /// is already consistent and this returns without enqueueing. A purge-only
+    /// call (the sweep that ends a pull session) MUST still fan out: the sweep
     /// removed rows from the base tables, and the aggregate caches
     /// (`tags_cache.usage_count`, `pages_cache` counts, page links, …) only
-    /// converge through the debounced global rebuilds.
-    /// #2667: the per-changed-block `block_tag_refs` path below correctly
-    /// enqueues NOTHING for a purge-only call (`changed_blocks` empty) —
-    /// the `block_tag_refs` FKs `ON DELETE CASCADE` (migration 0034) already
-    /// removed the purged block's / purged tag's rows synchronously, so no
-    /// rebuild is owed (same reason the FTS path enqueues nothing here).
+    /// converge through the debounced global rebuilds. The per-changed-block
+    /// `block_tag_refs` path enqueues nothing for it: the FK cascades already
+    /// removed the purged rows.
     ///
     /// Non-fatal by convention at the call site: a queue-closed / serialization
     /// error must not unwind the sync session (the per-block projection has
@@ -822,18 +678,14 @@ impl Materializer {
     /// caller that seeded nothing leaves the gauge high until the sweeper's
     /// next recount, which costs a 0-row DELETE per success.
     ///
-    /// ## Queue-saturation safety (#483 M1)
+    /// ## Queue-saturation safety
     ///
     /// Two tasks here have no retry row (`RetryKind::from_task` returns
-    /// `None`), so the normal `try_enqueue_background` shed path
-    /// would silently lose them on a full queue: `RebuildFtsIndex`, the
-    /// large-import fallback of `inbound_sync_fts_tasks`, and
-    /// `ReindexBlockLinksBatch`, the large-import fallback of
-    /// `inbound_sync_block_links_tasks` (#4293). For those two only we use the
-    /// blocking `enqueue_background(..).await`, which back-pressures the
-    /// caller rather than dropping the task — one slot's wait each. The
-    /// per-block tasks remain non-blocking (`try_enqueue_background`) — they
-    /// can be shed because the consumer retry path handles them.
+    /// `None`), so the shed path of `try_enqueue_background` would lose them on
+    /// a full queue: `RebuildFtsIndex` and `ReindexBlockLinksBatch`, the
+    /// large-import fallbacks. Those two use the blocking
+    /// `enqueue_background(..).await`, which back-pressures the caller. The
+    /// per-block tasks stay non-blocking: the consumer retry path covers a shed.
     pub async fn enqueue_inbound_sync_rebuilds(
         &self,
         changed_blocks: &[agaric_core::ulid::BlockId],
@@ -843,14 +695,12 @@ impl Materializer {
         if changed_blocks.is_empty() && purged_blocks.is_empty() {
             return Ok(());
         }
-        // #2291: instead of fanning out the global full-vault rebuilds on
-        // EVERY inbound drain (an O(vault) scan each, per import), ARM a
-        // trailing debounce. The driver loop fires the identical
-        // `INBOUND_SYNC_CACHE_REBUILD_TASKS` set exactly once after a burst
-        // settles (bounded by max-wait). Each of those tasks is
-        // argument-less and reads current SQL state, so one fire covers
-        // every coalesced import. The per-changed-block tasks below are not
-        // debounced: they are enqueued here per import.
+        // Arm a trailing debounce instead of fanning out the global full-vault
+        // rebuilds (an O(vault) scan each) on every inbound drain. The driver
+        // loop fires the identical `INBOUND_SYNC_CACHE_REBUILD_TASKS` set once
+        // after a burst settles (bounded by max-wait); each task is
+        // argument-less and reads current SQL state, so one fire covers every
+        // coalesced import. The per-changed-block tasks below are not debounced.
         //
         // The gauge rises by the rows the projection seeded for each set
         // before that set is enqueued ("The durable copy" above).
@@ -878,15 +728,13 @@ impl Materializer {
         Ok(())
     }
 
-    /// #2291: arm the inbound-sync cache-rebuild trailing debounce instead
-    /// of fanning out the global rebuilds inline.
+    /// Arm the inbound-sync cache-rebuild trailing debounce instead of fanning
+    /// out the global rebuilds inline.
     ///
-    /// Records the request time (extending the trailing quiet-window) and,
-    /// on the FIRST arm of an otherwise-idle burst, the burst start
-    /// (anchoring the max-wait cap), then wakes the debounce loop. The loop
-    /// fires [`INBOUND_SYNC_CACHE_REBUILD_TASKS`] exactly once after the
-    /// burst settles (or `INBOUND_REBUILD_MAX_WAIT` elapses). The lock is
-    /// held only for the three field writes — never across an `.await`.
+    /// Records the request time (extending the trailing quiet-window) and, on
+    /// the FIRST arm of an otherwise-idle burst, the burst start (anchoring the
+    /// max-wait cap), then wakes the debounce loop. The lock is held only for
+    /// the field writes, never across an `.await`.
     fn arm_inbound_rebuild_debounce(&self) {
         let now = Instant::now();
         {
@@ -902,22 +750,18 @@ impl Materializer {
                 st.first_request = Some(now);
             }
         }
-        // `notify_one` stores a permit if the loop is not currently parked
-        // in `notified()`, so a wake is never lost against a racing loop
-        // iteration.
+        // `notify_one` stores a permit if the loop is not parked in
+        // `notified()`, so a wake is never lost against a racing iteration.
         self.inbound_rebuild_debounce.notify.notify_one();
     }
 
-    /// #2291: enqueue the global inbound-sync cache rebuilds — the exact
-    /// same set/order and `try_enqueue_background` path the pre-debounce
-    /// inline fan-out used. Called once per settled burst by
-    /// [`Self::inbound_rebuild_debounce_loop`].
+    /// Enqueue the global inbound-sync cache rebuilds, once per settled burst
+    /// ([`Self::inbound_rebuild_debounce_loop`]).
     ///
-    /// Runs from a spawned loop with no caller to propagate to, so an
-    /// enqueue error (only reachable as a `Channel` closed at shutdown) is
-    /// warned rather than returned; every task is argument-less and
-    /// idempotent, so a missed fire self-heals on the next inbound sync or
-    /// local edit.
+    /// Runs from a spawned loop with no caller to propagate to, so an enqueue
+    /// error (only reachable as a `Channel` closed at shutdown) is warned rather
+    /// than returned; every task is argument-less and idempotent, so a missed
+    /// fire self-heals on the next inbound sync or local edit.
     fn fire_inbound_rebuild_fanout(&self) {
         for task in INBOUND_SYNC_CACHE_REBUILD_TASKS {
             if let Err(e) = self.try_enqueue_background(task.clone()) {
@@ -929,18 +773,17 @@ impl Materializer {
         }
     }
 
-    /// #2935: arm the LOCAL-lifecycle cache-rebuild trailing debounce instead
-    /// of fanning out the argument-less global rebuild set inline. Mirrors
+    /// Arm the LOCAL-lifecycle cache-rebuild trailing debounce instead of
+    /// fanning out the argument-less global rebuild set inline. Mirrors
     /// [`Self::arm_inbound_rebuild_debounce`].
     ///
     /// `needs_full` is OR-accumulated across the coalesced burst: a content
     /// delete / purge can narrow to `CONTENT_LIFECYCLE_REBUILD_TASKS`, but if
     /// ANY op in the burst needs the full set (a restore, or a page / tag /
     /// unknown / absent hint) the single fire escalates to
-    /// `FULL_CACHE_REBUILD_TASKS` — the union is always correctness-safe.
-    /// `needs_page_ids` accumulates the same way: one purge in the burst keeps
-    /// `RebuildPageIds` in the fire.
-    /// The lock is held only for the field writes — never across an `.await`.
+    /// `FULL_CACHE_REBUILD_TASKS`. `needs_page_ids` accumulates the same way:
+    /// one purge in the burst keeps `RebuildPageIds` in the fire.
+    /// The lock is held only for the field writes, never across an `.await`.
     fn arm_lifecycle_rebuild_debounce(&self, needs_full: bool, needs_page_ids: bool) {
         let now = Instant::now();
         {
@@ -961,11 +804,10 @@ impl Materializer {
         self.lifecycle_rebuild_debounce.notify.notify_one();
     }
 
-    /// #2935 / #2934: enqueue the local-lifecycle global cache-rebuild set the
-    /// pre-debounce inline `enqueue_background_tasks` path used:
+    /// Enqueue the local-lifecycle global cache-rebuild set:
     /// `FULL_CACHE_REBUILD_TASKS` when the burst `needs_full`, else
-    /// `CONTENT_LIFECYCLE_REBUILD_TASKS` (a pure content delete / purge burst),
-    /// with `RebuildPageIds` only when the burst `needs_page_ids`.
+    /// `CONTENT_LIFECYCLE_REBUILD_TASKS`, with `RebuildPageIds` only when the
+    /// burst `needs_page_ids`.
     ///
     /// Runs from a spawned loop / a flush with no caller to propagate to, so an
     /// enqueue error (only reachable as a `Channel` closed at shutdown) is warned
@@ -983,10 +825,9 @@ impl Materializer {
         }
     }
 
-    /// #2935: fan-out fired once per settled burst by
-    /// [`Self::lifecycle_rebuild_debounce_loop`]. Reads the accumulated
-    /// `needs_full` / `needs_page_ids` (the loop disarms + resets them
-    /// afterwards) and enqueues the matching set.
+    /// Fan-out fired once per settled burst by
+    /// [`Self::lifecycle_rebuild_debounce_loop`]: reads the accumulated flags
+    /// (the loop disarms + resets them afterwards) and enqueues the matching set.
     fn fire_lifecycle_rebuild_fanout(&self) {
         let (needs_full, needs_page_ids) = {
             let st = self
@@ -999,16 +840,12 @@ impl Materializer {
         self.enqueue_lifecycle_rebuild_set(needs_full, needs_page_ids);
     }
 
-    /// #2935: synchronously fire any pending LOCAL-lifecycle rebuild fan-out
-    /// and disarm, so a preceding `delete` / `restore` / `purge` is fully
+    /// Synchronously fire any pending LOCAL-lifecycle rebuild fan-out and
+    /// disarm, so a preceding `delete` / `restore` / `purge` is fully
     /// materialized by the time an explicit [`Self::flush_background`] drain
-    /// returns — preserving the inline pre-#2935 semantics that
-    /// cache-assertion call sites (and the existing lifecycle cache /
-    /// fan-out-count tests) rely on. Disarms + captures the set flags under the
-    /// lock first, then enqueues; a no-op when nothing is armed. A redundant
-    /// later loop-fire is harmless (idempotent + batch-deduped). Called from
-    /// [`Self::flush_background`], which awaits the drain barrier immediately
-    /// after.
+    /// returns, which cache-assertion call sites rely on. Captures the flags
+    /// under the lock first, then enqueues; a no-op when nothing is armed. A
+    /// redundant later loop-fire is harmless (idempotent + batch-deduped).
     pub(super) fn fire_pending_lifecycle_rebuild(&self) {
         let (was_armed, needs_full, needs_page_ids) = {
             let mut st = self
@@ -1029,9 +866,9 @@ impl Materializer {
         }
     }
 
-    /// #2291: trailing-debounce driver for the inbound-sync cache-rebuild
-    /// fan-out. Spawned once from [`Self::build`]; runs until
-    /// [`Self::shutdown_flag`] is set.
+    /// Trailing-debounce driver for the inbound-sync cache-rebuild fan-out.
+    /// Spawned once from [`Self::build`]; runs until [`Self::shutdown_flag`] is
+    /// set.
     ///
     /// Each iteration snapshots the armed instants under the state
     /// `std::sync::Mutex` (dropped BEFORE any `.await`), then either:
@@ -1047,50 +884,43 @@ impl Materializer {
     /// the fan-out.
     ///
     /// Time is [`tokio::time::Instant`] throughout (not `std::time`) so the
-    /// whole debounce honours `tokio::time::pause()` / `advance()` under
-    /// test; in production its `now()` is the same monotonic clock.
+    /// debounce honours `tokio::time::pause()` / `advance()` under test.
     ///
     /// Shutdown tradeoff: a rebuild still pending in the debounce window
-    /// (≤ `DEBOUNCE + MAX_WAIT` ≈ 2.3s) when the process dies is DROPPED, not
-    /// persisted. Production never calls `shutdown()` — it exits abruptly
-    /// (see lib.rs's "abrupt exit is correct" philosophy + the Loro snapshot
-    /// persist on `RunEvent::Exit`) — so this is really "process death in the
-    /// window". The gap is pre-existing (tasks already in the bg channel are
-    /// equally lost on abrupt exit); the debounce only WIDENS it from
-    /// queue-drain-ms to ≤2.3s. It re-converges on the next inbound sync
-    /// carrying a NON-EMPTY changeset, or the next local edit touching the
-    /// cache. CAVEAT: an empty echo re-sync hits the #2264 short-circuit in
+    /// (`DEBOUNCE + MAX_WAIT` at most) when the process dies is DROPPED, not
+    /// persisted. Production exits abruptly rather than calling `shutdown()`,
+    /// and tasks already in the background channel are equally lost; the
+    /// debounce only widens that window. It re-converges on the next inbound
+    /// sync carrying a NON-EMPTY changeset, or the next local edit touching the
+    /// cache. An empty echo re-sync short-circuits in
     /// `enqueue_inbound_sync_rebuilds` and does NOT re-arm, so a read-only
-    /// device that only ever receives empty echoes would stay stale until a
-    /// non-empty delta arrives. Accepted for a sub-2s deferred, idempotent
-    /// full rebuild rather than paying retry-queue persistence.
+    /// device that only ever receives empty echoes stays stale until a non-empty
+    /// delta arrives. Accepted for a short deferred, idempotent full rebuild
+    /// rather than paying retry-queue persistence.
     pub(super) async fn inbound_rebuild_debounce_loop(mat: Materializer) {
         let debounce = Arc::clone(&mat.inbound_rebuild_debounce);
         Self::rebuild_debounce_loop(mat, debounce, Materializer::fire_inbound_rebuild_fanout).await;
     }
 
-    /// #2935: trailing-debounce driver for the LOCAL lifecycle
-    /// (`delete` / `restore` / `purge`) global cache-rebuild fan-out. Thin
+    /// Trailing-debounce driver for the LOCAL lifecycle
+    /// (`delete` / `restore` / `purge`) global cache-rebuild fan-out: a thin
     /// wrapper over [`Self::rebuild_debounce_loop`] bound to the
-    /// `lifecycle_rebuild_debounce` instance and its FULL-vs-CONTENT fire.
-    /// Spawned once from [`Self::build`]. The shutdown / process-death
-    /// tradeoff documented on [`Self::inbound_rebuild_debounce_loop`] applies
-    /// verbatim; a lifecycle rebuild still pending in the window on process
-    /// death re-converges on the next lifecycle op or inbound sync
-    /// (`RebuildPageIds` on the next purge, inbound sync or daily backstop).
+    /// `lifecycle_rebuild_debounce` instance. Spawned once from [`Self::build`].
+    /// The shutdown tradeoff on [`Self::inbound_rebuild_debounce_loop`] applies;
+    /// a lifecycle rebuild pending on process death re-converges on the next
+    /// lifecycle op or inbound sync (`RebuildPageIds` on the next purge, inbound
+    /// sync or daily backstop).
     pub(super) async fn lifecycle_rebuild_debounce_loop(mat: Materializer) {
         let debounce = Arc::clone(&mat.lifecycle_rebuild_debounce);
         Self::rebuild_debounce_loop(mat, debounce, Materializer::fire_lifecycle_rebuild_fanout)
             .await;
     }
 
-    /// #2291 / #2935: shared trailing-debounce driver over one
-    /// [`InboundRebuildDebounce`] instance. `fire` is the instance-specific
-    /// fan-out (which fixed rebuild set to enqueue); the trailing-window /
-    /// max-wait timing, the exact-`seq` ABA disarm guard, and the
-    /// park-on-idle behaviour are identical for both instances, so they live
-    /// here once. Each iteration snapshots the armed instants under the state
-    /// `std::sync::Mutex` (dropped BEFORE any `.await`), then either parks on
+    /// Shared trailing-debounce driver over one [`InboundRebuildDebounce`]
+    /// instance. `fire` is the instance-specific fan-out; the trailing-window /
+    /// max-wait timing, the exact-`seq` ABA disarm guard, and the park-on-idle
+    /// behaviour are identical for both instances. Each iteration snapshots the
+    /// armed instants under the state `std::sync::Mutex`, then either parks on
     /// `notify` when idle, fires + disarms when the deadline has passed, or
     /// sleeps until the deadline racing a fresh arm.
     async fn rebuild_debounce_loop(
@@ -1134,13 +964,11 @@ impl Materializer {
                 fire(&mat);
                 #[cfg(test)]
                 debounce.fanout_fires.fetch_add(1, Ordering::Relaxed);
-                // Disarm — but only if no newer arm landed between our
-                // snapshot and now. Compare the monotonic `seq` (exact, and
-                // robust to two arms sharing a timestamp — see `DebounceState`)
-                // rather than the `last_request` `Instant`. If it advanced, a
-                // request arrived after the snapshot: re-anchor a fresh window
-                // at that newer request (so max-wait is measured from it, not
-                // the just-fired burst) and loop so it still fires.
+                // Disarm only if no newer arm landed since the snapshot. Compare
+                // the monotonic `seq` (exact, robust to two arms sharing a
+                // timestamp; see `DebounceState`) rather than `last_request`. If
+                // it advanced, re-anchor a fresh window at that newer request (so
+                // max-wait is measured from it) and loop so it still fires.
                 let mut st = debounce
                     .state
                     .lock()
@@ -1149,20 +977,19 @@ impl Materializer {
                     st.armed = false;
                     st.first_request = None;
                     st.last_request = None;
-                    // #2935: reset the local-lifecycle set-selection
-                    // accumulators on disarm (always `false` / unused for the
-                    // inbound instance, whose fire set is fixed). A newer arm
-                    // (seq changed) keeps its own accumulated values.
+                    // Reset the local-lifecycle accumulators on disarm (unused
+                    // for the inbound instance). A newer arm (seq changed) keeps
+                    // its own accumulated values.
                     st.needs_full = false;
                     st.needs_page_ids = false;
                 } else {
                     st.first_request = st.last_request;
                 }
                 drop(st);
-                // #6545: the change feed holds a lifecycle op's event until
-                // the lifecycle instance's fire, rather than forcing it from
-                // its settle. The inbound-sync instance wakes it too, which
-                // costs the feed one pass over an empty set.
+                // The change feed holds a lifecycle op's event until the
+                // lifecycle instance's fire, rather than forcing it from its
+                // settle. The inbound instance wakes it too, which costs the
+                // feed one pass over an empty set.
                 mat.change_feed.wake();
             } else {
                 // Wait out the remaining window; wake early on a fresh arm
@@ -1175,8 +1002,8 @@ impl Materializer {
         }
     }
 
-    /// #5251: disarm the inbound-sync rebuild debounce and, if it was armed,
-    /// enqueue its fan-out now. Mirrors `fire_pending_lifecycle_rebuild`.
+    /// Disarm the inbound-sync rebuild debounce and, if it was armed, enqueue
+    /// its fan-out now. Mirrors `fire_pending_lifecycle_rebuild`.
     pub fn fire_pending_inbound_rebuild(&self) {
         let was_armed = {
             let mut st = self
@@ -1198,42 +1025,35 @@ impl Materializer {
         }
     }
 
-    /// #5251: fire the pending inbound-sync rebuild fan-out and wait for the
-    /// background queue to drain, so a caller can tell views that the caches
-    /// a sync session left stale (`page_id`, `page_link_cache`, …) are
-    /// current. The debounce itself keeps coalescing a burst of imports; this
-    /// only ends the window early for a session that is done.
+    /// Fire the pending inbound-sync rebuild fan-out and wait for the
+    /// background queue to drain, so a caller can tell views that the caches a
+    /// sync session left stale (`page_id`, `page_link_cache`, …) are current.
+    /// The debounce keeps coalescing a burst of imports; this only ends the
+    /// window early for a session that is done.
     pub async fn flush_inbound_rebuilds(&self) -> Result<(), AppError> {
         self.fire_pending_inbound_rebuild();
         self.flush_background().await
     }
 
-    /// #2291 test-only: [`Self::flush_inbound_rebuilds`] for debounce-agnostic
-    /// cache tests (which enqueue an inbound rebuild then assert the resulting
-    /// global cache state), so they stay deterministic without waiting out
-    /// the real-time trailing window.
+    /// Test-only: [`Self::flush_inbound_rebuilds`] for debounce-agnostic cache
+    /// tests, so they stay deterministic without waiting out the real-time
+    /// trailing window.
     #[cfg(test)]
     pub(super) async fn flush_inbound_rebuild_debounce(&self) {
-        // Surface a drain failure here (not as a confusing downstream
-        // cache-count assertion) — this is a test-only helper.
+        // Surface a drain failure here, not as a downstream cache assertion.
         self.flush_inbound_rebuilds()
             .await
             .expect("flush_background in flush_inbound_rebuild_debounce");
     }
 
-    /// Enqueue a foreground `ApplyOp` and the matching background fan-out
-    /// for `record`, ensuring the bg tasks land **after** ApplyOp has
-    /// drained.
+    /// Enqueue a foreground `ApplyOp` and the matching background fan-out for
+    /// `record`, ensuring the bg tasks land **after** ApplyOp has drained.
     ///
-    /// The fg and bg queues have independent consumers, so naively
-    /// enqueueing bg right after fg let the bg consumer pull e.g.
-    /// `RebuildTagsCache` and execute it against pre-`CreateBlock` state.
-    /// Awaiting `flush_foreground` (which appends a Barrier and blocks
-    /// until the consumer signals it) gates the bg enqueue on ApplyOp
-    /// completion, so every bg task runs against fully-committed `blocks`
-    /// rows. Test-only: production commits go through
-    /// [`Self::dispatch_commit`] after the command handler has already
-    /// committed the op itself.
+    /// The fg and bg queues have independent consumers, so enqueueing bg right
+    /// after fg let the bg consumer run e.g. `RebuildTagsCache` against
+    /// pre-`CreateBlock` state. Awaiting `flush_foreground` gates the bg enqueue
+    /// on ApplyOp completion. Test-only: production commits go through
+    /// [`Self::dispatch_commit`] after the command handler has committed the op.
     #[cfg(any(test, feature = "test-util"))]
     pub async fn dispatch_op(&self, record: &OpRecord) -> Result<(), AppError> {
         self.enqueue_foreground(MaterializeTask::ApplyOp(Arc::new(record.clone())))
@@ -1260,13 +1080,12 @@ impl Materializer {
 
     /// Dispatch the background fan-out of every op one commit wrote.
     ///
-    /// A commit of one op enqueues its tasks one at a time, which leaves the
-    /// ordinary write's queue depth and high-water mark as they were. A commit
-    /// of several sends them as one [`MaterializeTask::CommitFanOut`]: enqueued
-    /// singly, a batch command at its cap offers the channel several times its
-    /// capacity before the consumer has run, and the surplus is shed to the
-    /// retry queue, where it waits out the sweeper's minute with the blocks
-    /// missing from search and the agenda.
+    /// A commit of one op enqueues its tasks one at a time. A commit of several
+    /// sends them as one [`MaterializeTask::CommitFanOut`]: enqueued singly, a
+    /// batch command at its cap offers the channel several times its capacity
+    /// before the consumer has run, and the surplus is shed to the retry queue,
+    /// where it waits out the sweeper's minute with the blocks missing from
+    /// search and the agenda.
     ///
     /// A failure is logged and not returned: the ops have committed.
     pub fn dispatch_commit(&self, ops: &[CommitOp<'_>]) {
@@ -1302,25 +1121,21 @@ impl Materializer {
 
     /// Push the tasks `record` enqueues now onto `tasks`, in enqueue order.
     ///
-    /// The per-op-type → required-task matrix lives in
-    /// [`invalidations_for_op`] as a focused, side-effect-free function
-    /// returning `Vec<MaterializeTask>` so tests can pin "every op of
-    /// kind X invalidates cache Y" without driving the full materializer.
-    /// This adds the two parts that read `&self`: the lifecycle debounce
-    /// below, and the metric-conditional `FtsOptimize` for `edit_block`,
-    /// pushed last so it lands after every other `edit_block` task.
+    /// The per-op-type → required-task matrix lives in [`invalidations_for_op`],
+    /// a side-effect-free function, so tests can pin "every op of kind X
+    /// invalidates cache Y" without driving the full materializer. This adds the
+    /// two parts that read `&self`: the lifecycle debounce below, and the
+    /// metric-conditional `FtsOptimize` for `edit_block`, pushed last so it
+    /// lands after every other `edit_block` task.
     ///
-    /// #2935: a LOCAL `delete` / `restore` / `purge` fans out the
-    /// argument-less global full-vault rebuild set
-    /// (`lifecycle_rebuild_tasks`); a burst of such ops landing across
-    /// separate background-queue drains re-ran the WHOLE set once per op (the
-    /// batch dedup only collapses duplicates within a single drain). Those
-    /// global rebuilds are instead routed through a trailing debounce
-    /// (mirroring the inbound #2291 path) so a burst collapses to a single
-    /// fire, while the per-block TARGETED FTS task (`RemoveFtsBlock` /
-    /// `UpdateFtsBlock`) the same arm emits stays enqueued INLINE — it is
-    /// per-block, not an idempotent O(vault) recompute, and must land
-    /// immediately.
+    /// A LOCAL `delete` / `restore` / `purge` fans out the argument-less global
+    /// rebuild set (`lifecycle_rebuild_tasks`); a burst of such ops across
+    /// separate drains would re-run the whole set once per op (batch dedup only
+    /// collapses duplicates within one drain). Those rebuilds go through a
+    /// trailing debounce so a burst collapses to a single fire, while the
+    /// per-block `RemoveFtsBlock` / `UpdateFtsBlock` the same arm emits stays
+    /// enqueued inline: it is not an idempotent O(vault) recompute and must
+    /// land immediately.
     fn collect_fan_out(
         &self,
         record: &OpRecord,
@@ -1358,8 +1173,8 @@ impl Materializer {
         Ok(())
     }
 
-    /// Count one `edit_block` toward the FTS-optimize threshold and say
-    /// whether it crossed it, in which case the caller enqueues
+    /// Count one `edit_block` toward the FTS-optimize threshold and say whether
+    /// it crossed it, in which case the caller enqueues
     /// [`MaterializeTask::FtsOptimize`].
     fn count_edit_toward_fts_optimize(&self) -> bool {
         let edits = self
@@ -1404,55 +1219,41 @@ pub struct CommitOp<'a> {
     pub move_same_page: Option<bool>,
 }
 
-/// #3886 — compute the `move_same_page` hint a LOCAL move command may claim,
-/// from the moved root's `page_id` read BEFORE and AFTER the in-tx rederive.
+/// Compute the `move_same_page` hint a LOCAL move command may claim, from the
+/// moved root's `page_id` read BEFORE and AFTER the in-tx rederive.
 ///
 /// This is the SOLE producer of `Some(true)` for `invalidations_for_op`'s
-/// `MoveBlock` arm, and it deliberately demands MORE than "the page did not
-/// change". The skip it unlocks drops `RebuildPageLinkCache`, and the
-/// `page_link_cache` roll-up key is NOT `page_id` — it is
-/// `COALESCE(page_id, parent_id, id)` (`cache/page_links.rs`). When `page_id`
-/// IS NULL the key falls back to `parent_id`, so a reparent INSIDE a page-less
-/// subtree keeps `page_id` NULL throughout — `old == new`, legitimately "the
-/// same page" — while the roll-up key moves from the OLD parent to the new
-/// one, stranding a row under the old key and leaving none under the new one.
-/// #3842's stale-key recompute does not reach it either: that is driven from
-/// `SetBlockPageId`, which never fires when `page_id` does not change
-/// (NULL → NULL). The two are genuinely disjoint — #3842 covers "the page
-/// changed and the key was wrong", this covers "the page did not change and
-/// the key still moved".
+/// `MoveBlock` arm, and it demands more than "the page did not change". The
+/// skip it unlocks drops `RebuildPageLinkCache`, and the `page_link_cache`
+/// roll-up key is `COALESCE(page_id, parent_id, id)` (`cache/page_links.rs`),
+/// not `page_id`. A reparent inside a page-less subtree keeps `page_id` NULL
+/// throughout (`old == new`) while the key moves from the old parent to the new
+/// one, stranding a row under the old key. The `SetBlockPageId` stale-key
+/// recompute never fires there either, since `page_id` does not change.
 ///
 /// So `Some(true)` additionally requires the unchanged page to be a REAL page.
-/// A page-less move falls back to the conservative set, which is also correct
-/// for the other two gated rebuilds (`RebuildPagesCache` /
-/// `RebuildProjectedAgendaCache`) — a broader rebuild is never stale — and
-/// #2700's optimisation is preserved for the overwhelmingly common case of
-/// content that lives on a page.
+/// A page-less move takes the conservative set, which is also correct for the
+/// other two gated rebuilds (`RebuildPagesCache` /
+/// `RebuildProjectedAgendaCache`): a broader rebuild is never stale.
 ///
-/// #4200 — and `Some(true)` additionally requires that the move did NOT SWEEP
-/// the block into a tombstone cohort. Since #4112 the move apply ends in
-/// `sweep_move_under_tombstoned_ancestor` (agaric-engine
-/// `apply/sql_only.rs`): a move that lands a LIVE block under a TOMBSTONED
-/// ancestor stamps that block and its whole subtree with the ancestor's
+/// It also requires that the move did NOT sweep the block into a tombstone
+/// cohort. The move apply ends in `sweep_move_under_tombstoned_ancestor`
+/// (agaric-engine `apply/sql_only.rs`): a move that lands a LIVE block under a
+/// TOMBSTONED ancestor stamps that block and its subtree with the ancestor's
 /// `deleted_at`, in-tx. That is a delete in everything but the op type, and the
-/// caches this skip drops are precisely the ones that count only LIVE rows —
-/// `DESIRED_TAGS_SQL` joins `blocks blk … WHERE blk.deleted_at IS NULL` for
-/// both halves of `usage_count` (`agaric-store/src/cache/tags.rs`) and the
-/// `page_link_cache` roll-up filters `sb.deleted_at IS NULL`
-/// (`cache/page_links.rs`). A swept move must therefore take the conservative
-/// set even when its `page_id` never moved: the sweep also doubles as a repair
-/// pass for a pre-existing invisible orphan, and THAT shape can be a
-/// same-parent reorder, where every page-derived comparison is legitimately
-/// "unchanged".
+/// caches this skip drops are the ones that count only live rows
+/// (`DESIRED_TAGS_SQL` in `agaric-store/src/cache/tags.rs`, the
+/// `page_link_cache` roll-up). The sweep also repairs a pre-existing invisible
+/// orphan, which can be a same-parent reorder where every page-derived
+/// comparison is "unchanged".
 ///
 /// The caller proves it by reading the moved block's `deleted_at` back after
 /// the in-tx apply (`commands/blocks/move_ops.rs`); `validate_move_in_tx` has
 /// already proven the subject was live going in, so a non-NULL stamp coming out
 /// can only be the sweep.
 ///
-/// Kept here, next to the arm that consumes it, rather than inline at the
-/// command site: the condition is a property of the SKIP, not of the move, and
-/// a future reader widening the skip has to walk past this doc to do it.
+/// Kept next to the arm that consumes it because the condition is a property
+/// of the skip, not of the move.
 pub fn move_same_page_hint(
     old_page_id: Option<&str>,
     new_page_id: Option<&str>,
@@ -1461,70 +1262,50 @@ pub fn move_same_page_hint(
     old_page_id == new_page_id && old_page_id.is_some() && !swept_into_tombstone
 }
 
-/// Pure mapping from an [`OpRecord`] (and optional `block_type_hint`
-/// for `edit_block`, `move_same_page` for `move_block`) to the ordered
-/// list of background [`MaterializeTask`]s that should be enqueued for it.
+/// Pure mapping from an [`OpRecord`] (and optional `block_type_hint` for
+/// `edit_block`, `move_same_page` for `move_block`) to the ordered list of
+/// background [`MaterializeTask`]s that should be enqueued for it.
 ///
-/// #2700: `move_same_page` is consulted ONLY by the `MoveBlock` arm. It is
-/// `Some(true)` when the LOCAL move command proved the block's `page_id` is
-/// unchanged by the reparent AND names a REAL page (a same-parent sibling
-/// reorder or a same-page indent — the command compares the moved block's
-/// `page_id` before/after the in-tx rederive and feeds the pair to
-/// [`move_same_page_hint`], which is the only producer of `Some(true)`; see
-/// there for why a page-LESS move must not take the fast path, #3886, and
-/// `commands/blocks/move_ops.rs` for the call site). In that case the three
-/// `page_id`-derived rebuilds (`RebuildPagesCache`, `RebuildPageLinkCache`,
-/// `RebuildProjectedAgendaCache`) are pure waste and are skipped. `None` (every
-/// non-move path, and — crucially — remote replay / inbound-sync / boot, which
-/// never carry the hint) or `Some(false)` (a proven cross-page reparent) keeps
-/// the full conservative set. `RebuildAgendaCache` (#2657) is NOT gated on this
-/// hint — it stays enqueued on a same-page move (out of #2700 scope; a
-/// correct-but-broader rebuild is never stale).
+/// `move_same_page` is consulted ONLY by the `MoveBlock` arm. It is `Some(true)`
+/// when the LOCAL move command proved the block's `page_id` is unchanged by the
+/// reparent AND names a REAL page; [`move_same_page_hint`] is the only producer
+/// (see there for why a page-less move must not take the fast path). Then the
+/// three `page_id`-derived rebuilds (`RebuildPagesCache`, `RebuildPageLinkCache`,
+/// `RebuildProjectedAgendaCache`) are skipped. `None` (every non-move path, and
+/// remote replay / inbound sync / boot, which never carry the hint) or
+/// `Some(false)` (a proven cross-page reparent) keeps the full conservative set.
+/// `RebuildAgendaCache` is not gated on the hint.
 ///
-/// #4200: `RebuildTagsCache` is ALSO gated on this hint, in the opposite
-/// direction — it is enqueued whenever `Some(true)` is not claimed. A move that
-/// trips #4112's `sweep_move_under_tombstoned_ancestor` tombstones a subtree,
-/// and `tags_cache.usage_count` counts only live holders; see the arm for the
-/// full argument and [`move_same_page_hint`] for why the producer refuses
-/// `Some(true)` after a sweep.
+/// `RebuildTagsCache` is gated in the opposite direction: it is enqueued
+/// whenever `Some(true)` is not claimed, because a move that trips
+/// `sweep_move_under_tombstoned_ancestor` tombstones a subtree and
+/// `tags_cache.usage_count` counts only live holders (see the arm).
 ///
-/// Lifted out of the former imperative match in
-/// [`Materializer::enqueue_background_tasks`] so the per-op-type cache
-/// invalidation matrix is auditable and testable as data. Adding a new
-/// op type or changing which caches an existing op invalidates is a
-/// single arm edit here, with a matching pinning test next to the
-/// existing ones in `mod tests` below.
+/// Adding an op type or changing which caches an op invalidates is a single arm
+/// edit here, with a pinning test next to the existing ones in `mod tests`.
 ///
-/// #1260: `record.op_type` is parsed once into the typed [`OpType`]
-/// (via [`FromStr`], as `reverse::compute_reverse` and `apply_op_tx`
-/// already do) and the dispatch matches the enum **exhaustively, with no
-/// catch-all `_` arm**. This is the consumer the no-`#[non_exhaustive]`
-/// invariant on [`OpType`] exists for (op.rs §27): adding a new op
-/// variant now fails to compile here until its invalidations are
-/// declared, rather than silently degrading to a runtime warning and
-/// dropped cache invalidations. Ops that legitimately fan out nothing
-/// (`add_attachment` / `delete_attachment` / `rename_attachment`) are
-/// explicit empty arms.
+/// `record.op_type` is parsed once into the typed [`OpType`] (via [`FromStr`])
+/// and the dispatch matches the enum **exhaustively, with no catch-all `_`
+/// arm**: a new op variant fails to compile here until its invalidations are
+/// declared (the no-`#[non_exhaustive]` invariant on [`OpType`] exists for this
+/// consumer). Ops that fan out nothing (`add_attachment` / `delete_attachment` /
+/// `rename_attachment`) are explicit empty arms.
 ///
-/// The function is side-effect-free with two carve-outs: a string that
-/// does **not** parse to any [`OpType`] (a corrupt/forward-version
-/// `op_log` row, not a known variant) emits a `tracing::warn!` and
-/// returns no tasks (preserving the prior unknown-op behaviour), and the
-/// arms that read their payload propagate JSON parse failures via `?`. The
-/// metric-driven FTS-optimize threshold for `edit_block` is **not**
-/// captured here — it depends on `&Materializer` state, and
-/// [`Materializer::collect_fan_out`] pushes that task after the returned
-/// vec.
+/// Side-effect-free with two carve-outs: a string that does not parse to any
+/// [`OpType`] (a corrupt/forward-version `op_log` row) emits a `tracing::warn!`
+/// and returns no tasks, and the arms that read their payload propagate JSON
+/// parse failures via `?`. The metric-driven FTS-optimize threshold for
+/// `edit_block` depends on `&Materializer` state, so
+/// [`Materializer::collect_fan_out`] pushes that task after the returned vec.
 pub fn invalidations_for_op(
     record: &OpRecord,
     block_type_hint: Option<&str>,
     move_same_page: Option<bool>,
 ) -> Result<Vec<MaterializeTask>, AppError> {
     let mut tasks: Vec<MaterializeTask> = Vec::new();
-    // #1260: parse the raw `op_type` string once into the typed enum and
-    // match exhaustively below. A string that does not correspond to any
-    // known variant (corrupt or forward-version row) keeps the prior
-    // warn-and-drop behaviour rather than aborting the dispatch loop.
+    // Parse once and match exhaustively below. An unrecognised string
+    // (corrupt or forward-version row) is warned about and dropped rather than
+    // aborting the dispatch loop.
     let Ok(op_type) = OpType::from_str(&record.op_type) else {
         tracing::warn!(
             op_type = %record.op_type,
@@ -1550,19 +1331,14 @@ pub fn invalidations_for_op(
             push_property_op_invalidations(record, &op_type, &mut tasks)
         }
         OpType::MoveBlock => push_move_block_invalidations(move_same_page, &mut tasks),
-        // #1260: attachment ops fan out no cache invalidations. These are
-        // explicit empty arms (not a catch-all) so the no-`#[non_exhaustive]`
-        // OpType invariant holds: a future variant must be handled here or
-        // the build fails. `rename_attachment` previously fell into the
-        // removed `other` catch-all — also a no-op, so behaviour is
-        // unchanged; it is now an intentional empty arm rather than an
-        // accidental silent drop.
+        // Explicit empty arms (not a catch-all) so a future op variant must be
+        // handled here or the build fails.
         OpType::AddAttachment | OpType::DeleteAttachment | OpType::RenameAttachment => {}
         // `page_aliases` feeds no cache: every reader queries it directly.
         OpType::AddPageAlias | OpType::RemovePageAlias => {}
         OpType::SetPropertyDef => push_property_def_invalidations(record, &mut tasks)?,
-        // #5841: `agenda_cache.source` names the key a date came from, and
-        // these ops move dates between keys.
+        // `agenda_cache.source` names the key a date came from, and these ops
+        // move dates between keys.
         OpType::RenamePropertyKey | OpType::RewriteProperties => {
             tasks.push(MaterializeTask::RebuildAgendaCache);
         }
@@ -1581,7 +1357,7 @@ const ALL_DOMAINS: &[ChangeDomain] = &[
     ChangeDomain::Attachments,
 ];
 
-/// The frontend cache groups `record` can stale (#6545), for the change feed.
+/// The frontend cache groups `record` can stale, for the change feed.
 ///
 /// Matched exhaustively like [`invalidations_for_op`], so a new op type names
 /// its domains before it compiles. `block_type_hint` is the block's type where
@@ -1640,8 +1416,8 @@ pub(super) fn domains_for_op(
     }
 }
 
-/// `SetPropertyDef` invalidations (#5841). `agenda_cache` reads `value_date`,
-/// which a definition moves values into or out of only when it, or the one it
+/// `SetPropertyDef` invalidations. `agenda_cache` reads `value_date`, which a
+/// definition moves values into or out of only when it, or the one it
 /// replaced, is a `date`.
 fn push_property_def_invalidations(
     record: &OpRecord,
@@ -1678,87 +1454,58 @@ fn push_create_block_invalidations(
             block_id: Arc::clone(&block_id),
         });
         // Incremental page_id set for the new block (no descendants to walk).
-        // Skipped for page blocks: their page_id = id invariant is enforced
-        // by the page_id_self_for_pages CHECK constraint at INSERT time.
-        // Falls through to the unconditional RebuildPageIds only if block_id
-        // is empty (defensive).
+        // Skipped for page blocks: the `page_id_self_for_pages` CHECK sets
+        // their page_id at INSERT. Falls through to the unconditional
+        // RebuildPageIds only if block_id is empty (defensive).
         //
-        // #3842: enqueued BEFORE `ReindexBlockLinks` below. The
-        // background queue is FIFO, and the roll-up key
-        // `ReindexBlockLinks` writes under is
-        // `COALESCE(blocks.page_id, parent_id, id)` — so running the
-        // page_id stamp first means the reindex sees the settled key
-        // instead of rolling this block's edges up under a
-        // content-block key. It also lets `reindex_block_links`' own
-        // same-space guard read a stamped `space_id`. This ordering is
-        // a narrowing, not the fix: a parent delivered in a LATER op
-        // batch moves the key after this whole fan-out has drained, so
-        // the `SetBlockPageId` handler ALSO re-runs the reindex
-        // whenever it actually changes `page_id` (see
-        // `task_handlers.rs`).
+        // Enqueued BEFORE `ReindexBlockLinks` below: the queue is FIFO and the
+        // roll-up key `ReindexBlockLinks` writes under is
+        // `COALESCE(blocks.page_id, parent_id, id)`, so the stamp must run
+        // first for the reindex to see the settled key (and a stamped
+        // `space_id` for its same-space guard). That only narrows the race: a
+        // parent delivered in a LATER batch moves the key after this fan-out
+        // drained, so the `SetBlockPageId` handler also re-runs the reindex
+        // whenever it changes `page_id` (see `task_handlers.rs`).
         if hint.block_type != "page" {
             tasks.push(MaterializeTask::SetBlockPageId {
                 block_id: Arc::clone(&block_id),
             });
         }
-        // #3296: a freshly created block can already contain inline
-        // `[[ULID]]` / `((ULID))` LINK tokens for exactly the same
-        // reason it can contain tag refs (imports, paste, template
-        // insertion, `create_blocks_batch`, the MCP `append_block`
-        // tool, `quick_capture_block_inner`). The in-tx create hook
-        // (`crate::apply::pages_cache`, the `PreOpState::Create`
-        // arm) already writes `block_links` + the affected pages'
-        // `inbound_link_count` and its comment explicitly assumes "the
-        // later background reindex" will follow — but this arm never
-        // enqueued one, and `ReindexBlockLinks`' handler is the SOLE
-        // writer of the page-level `page_link_cache` rollup
-        // (`cache::reindex_page_link_cache_for_block`, see
-        // `task_handlers.rs`). Without it a create-with-content's edges
-        // reached `block_links` but never `page_link_cache`, so the
-        // Graph view and the page-links panel — which read
-        // `page_link_cache` exclusively — showed no edge until the block
-        // was later EDITED (the `EditBlock` arm below does enqueue it)
-        // or a delete/restore/purge/cross-page-move fired the full
-        // `RebuildPageLinkCache`.
+        // A freshly created block can already contain inline `[[ULID]]` /
+        // `((ULID))` link tokens (imports, paste, templates,
+        // `create_blocks_batch`, the MCP `append_block` tool,
+        // `quick_capture_block_inner`). The in-tx create hook
+        // (`crate::apply::pages_cache`) writes `block_links` and the affected
+        // pages' `inbound_link_count`, but `ReindexBlockLinks`' handler is the
+        // SOLE writer of the page-level `page_link_cache` roll-up
+        // (`cache::reindex_page_link_cache_for_block`). Without this push, the
+        // Graph view and page-links panel, which read `page_link_cache`
+        // exclusively, would show no edge until the block was edited.
         //
         // Idempotent and retry-persistable: the in-tx
-        // `reindex_block_links_conn` already wrote the `block_links`
-        // half, so the handler's diff is empty and the only added work
-        // is the page-level rollup that was missing.
+        // `reindex_block_links_conn` already wrote the `block_links` half, so
+        // the handler's diff is empty and the added work is the roll-up.
         //
-        // Dedup is per-`block_id` (`materializer/dedup.rs`), so repeats
-        // on the SAME block collapse but an N-block
-        // `create_blocks_batch` / import enqueues N tasks that do NOT.
-        // That is ~one extra handler invocation per created block,
-        // bounded by `ensure_batch_within_cap`. Accepted for
-        // correctness: gating the push on "content actually has link
-        // tokens" would duplicate the token regex into this hot path,
-        // and the unconditional shape matches `ReindexBlockTagRefs`
-        // directly below, which is unconditional for the same reason.
+        // Dedup is per `block_id`, so an N-block `create_blocks_batch` / import
+        // enqueues N tasks: one extra handler invocation per created block,
+        // bounded by `ensure_batch_within_cap`. Gating the push on "content has
+        // link tokens" would duplicate the token regex into this hot path; the
+        // unconditional shape matches `ReindexBlockTagRefs` below.
         tasks.push(MaterializeTask::ReindexBlockLinks {
             block_id: Arc::clone(&block_id),
         });
-        // A freshly created block can already contain
-        // inline `#[ULID]` tag refs if the creator passed
-        // non-empty content (imports, paste, programmatic
-        // creates). Scan for them.
+        // A freshly created block can already contain inline `#[ULID]` tag refs
+        // (imports, paste, programmatic creates). Scan for them.
         tasks.push(MaterializeTask::ReindexBlockTagRefs { block_id });
     }
-    // #2200 (Tier-2, same safe class as #2186): the whole-vault
-    // `RebuildTagInheritanceCache` recompute is dropped from this arm.
-    // Block creation already populates the new block's inherited tags
-    // SYNCHRONOUSLY, in-transaction, via
-    // `tag_inheritance::inherit_parent_tags` (called from both the
-    // loro-apply and sql-only create handlers). A brand-new block has
-    // no children, so nothing else needs re-inheriting and the
-    // vault-wide rebuild was pure O(vault) waste.
-    // #2037: a freshly created block carries no properties (those arrive
-    // via later SetProperty ops), so it cannot yet have a `repeat`
-    // property and therefore cannot be a row in `projected_agenda_cache`
-    // (`cache/projected_agenda.rs` joins `key = 'repeat'`). The
-    // SetProperty('repeat', …) that later makes it repeating enqueues the
-    // projected rebuild itself, so enqueuing it here was pure O(vault)
-    // waste on every block creation.
+    // No whole-vault `RebuildTagInheritanceCache`: block creation populates the
+    // new block's inherited tags in-transaction via
+    // `tag_inheritance::inherit_parent_tags` (both the loro-apply and sql-only
+    // create handlers), and a brand-new block has no children to re-inherit.
+    //
+    // No `RebuildProjectedAgendaCache`: a freshly created block carries no
+    // properties, so it cannot be a `repeat` row in `projected_agenda_cache`;
+    // the later `SetProperty('repeat', …)` enqueues the projected rebuild.
     Ok(())
 }
 
@@ -1768,10 +1515,8 @@ fn push_edit_block_invalidations(
     block_type_hint: Option<&str>,
     tasks: &mut Vec<MaterializeTask>,
 ) -> Result<(), AppError> {
-    // Use the cached `OpRecord::block_id` sidecar
-    // populated at append-time so this
-    // dispatch path no longer re-parses `record.payload`
-    // for the same value.
+    // The cached `OpRecord::block_id` sidecar, so this path does not re-parse
+    // `record.payload`.
     let block_id = record.block_id.as_deref().unwrap_or_default();
     // Every per-block reindex below keys on it; skipping them would
     // leave backlinks, inline tag refs, and FTS stale with no trace.
@@ -1783,30 +1528,22 @@ fn push_edit_block_invalidations(
     tasks.push(MaterializeTask::ReindexBlockLinks {
         block_id: Arc::from(block_id),
     });
-    // Reindex inline tag refs regardless of
-    // `block_type_hint` — every content edit may gain or
-    // lose `#[ULID]` tokens. Tag/page blocks typically
-    // don't contain inline refs themselves but the cost
-    // of scanning an empty diff is negligible vs. the
-    // correctness risk of skipping.
+    // Reindex inline tag refs regardless of `block_type_hint`: any content
+    // edit may gain or lose `#[ULID]` tokens, and scanning an empty diff is
+    // cheap next to the correctness risk of skipping.
     tasks.push(MaterializeTask::ReindexBlockTagRefs {
         block_id: Arc::from(block_id),
     });
     match block_type_hint {
         Some("tag") => {
             tasks.push(MaterializeTask::RebuildTagsCache);
-            // #2658: `DESIRED_AGENDA_SQL`'s tag source projects agenda
-            // dates straight from tag CONTENT (`SUBSTR(t.content, 6)` for
-            // `date/YYYY-MM-DD` tags). Renaming a date-tag therefore
-            // changes which agenda rows should exist, so the tag-block
-            // edit must invalidate `agenda_cache`. Enqueued
-            // UNCONDITIONALLY (not narrowed to date-shaped from/to text):
-            // this arm reads only the cached `block_id` sidecar and never
-            // parses the edit's from/to content, tag renames are rare, and
-            // over-invalidation is a safe full rebuild while
-            // under-invalidation is the bug. Matches the unconditional
-            // `RebuildAgendaCache` in the no-hint fallback and the
-            // AddTag/RemoveTag arms.
+            // `DESIRED_AGENDA_SQL`'s tag source projects agenda dates from tag
+            // CONTENT (`SUBSTR(t.content, 6)` for `date/YYYY-MM-DD` tags), so
+            // renaming a date tag changes which agenda rows exist. Enqueued
+            // unconditionally: this arm never parses the edit's from/to text,
+            // tag renames are rare, and over-invalidation is a safe full
+            // rebuild. Matches the no-hint fallback and the AddTag/RemoveTag
+            // arms.
             tasks.push(MaterializeTask::RebuildAgendaCache);
             tasks.push(MaterializeTask::ReindexFtsReferences {
                 block_id: Arc::from(block_id),
@@ -1828,31 +1565,21 @@ fn push_edit_block_invalidations(
             tasks.push(MaterializeTask::RebuildTagsCache);
             tasks.push(MaterializeTask::RebuildPagesCache);
             tasks.push(MaterializeTask::RebuildAgendaCache);
-            // #3296: the no-hint fallback is documented (in this
-            // function's rustdoc) as "the full conservative set", i.e. a
-            // SUPERSET of `Some("tag")` ∪ `Some("page")`. It carried the
-            // union of their GLOBAL rebuilds but silently dropped the
-            // per-block `ReindexFtsReferences` that BOTH concrete arms
-            // push — and that task is the only thing that re-resolves a
-            // referencing block's inline `#[ULID]` / `[[ULID]]` tokens
-            // to the renamed tag's / page's new human-readable text
-            // (`agaric_store::fts::reindex_fts_references`).
+            // The no-hint fallback is documented as "the full conservative
+            // set", a SUPERSET of `Some("tag")` ∪ `Some("page")`. It must carry
+            // the per-block `ReindexFtsReferences` both concrete arms push: it
+            // is the only thing that re-resolves a referencing block's inline
+            // `#[ULID]` / `[[ULID]]` tokens to the renamed tag's / page's new
+            // text (`agaric_store::fts::reindex_fts_references`).
             //
-            // The no-hint path is not hypothetical: UNDO/REDO takes it.
-            // All three revert sites in `commands/history.rs` enqueue
-            // the reverse op through the unhinted
-            // `CommandTx::enqueue_background`, which reaches
-            // `Materializer::collect_fan_out` with no hint, while the
-            // FORWARD rename goes through the hinted
-            // `enqueue_edit_background(record, "tag"|"page")`. So
-            // undoing a rename refreshed the renamed block's own FTS row
-            // (the unconditional `UpdateFtsBlock` below) but left every
-            // REFERENCING block's `fts_blocks.stripped` holding the
-            // post-rename name — searching the restored name missed
-            // them, searching the undone name still matched. Remote
-            // replay takes the same unhinted path; inbound sync never
-            // passes through here — `enqueue_inbound_sync_rebuilds`
-            // enqueues the reference reindex itself (#5241).
+            // UNDO/REDO takes the no-hint path: the three revert sites in
+            // `commands/history.rs` enqueue through the unhinted
+            // `CommandTx::enqueue_background`, while the forward rename goes
+            // through the hinted `enqueue_edit_background(record, "tag"|"page")`.
+            // Without the push, undoing a rename would leave every REFERENCING
+            // block's `fts_blocks.stripped` holding the post-rename name. Remote
+            // replay takes the same unhinted path; inbound sync enqueues the
+            // reference reindex itself (`enqueue_inbound_sync_rebuilds`).
             tasks.push(MaterializeTask::ReindexFtsReferences {
                 block_id: Arc::from(block_id),
             });
@@ -1876,17 +1603,13 @@ fn push_block_removal_invalidations(
     block_type_hint: Option<&str>,
     tasks: &mut Vec<MaterializeTask>,
 ) {
-    // Use the cached sidecar instead of re-parsing
-    // `record.payload`.  Same rationale as the `edit_block`
-    // arm above.
+    // The cached sidecar, as in the `edit_block` arm.
     //
-    // #2037 pt2: narrow the rebuild fan-out for a CONTENT block —
-    // its lifecycle cannot change a `block_type = 'page'` row, so
-    // `lifecycle_rebuild_tasks` drops the page-row `RebuildPagesCache`
-    // when the dispatch site proves `block_type_hint == Some("content")`.
-    // `RebuildTagsCache` is KEPT (its `usage_count` aggregates
-    // content-block tag refs — #2172). `Some("page")`/`Some("tag")`/
-    // `None` keep the full set.
+    // A CONTENT block's lifecycle cannot change a `block_type = 'page'` row,
+    // so `lifecycle_rebuild_tasks` drops `RebuildPagesCache` when the dispatch
+    // site proves `block_type_hint == Some("content")`. `RebuildTagsCache` is
+    // KEPT (its `usage_count` aggregates content-block tag refs).
+    // `Some("page")` / `Some("tag")` / `None` keep the full set.
     let block_id = record.block_id.as_deref().unwrap_or_default();
     tasks.extend(lifecycle_rebuild_tasks(op_type, block_type_hint).cloned());
     if !block_id.is_empty() {
@@ -1902,97 +1625,59 @@ fn push_restore_block_invalidations(
     block_type_hint: Option<&str>,
     tasks: &mut Vec<MaterializeTask>,
 ) {
-    // Cached sidecar — no JSON re-parse.
-    // #2037 pt2: same content-block narrowing as `DeleteBlock`.
+    // Cached sidecar; same content-block narrowing as `DeleteBlock`.
     let block_id = record.block_id.as_deref().unwrap_or_default();
     tasks.extend(lifecycle_rebuild_tasks(&OpType::RestoreBlock, block_type_hint).cloned());
     if !block_id.is_empty() {
-        // #4209: a RESTORE is the third way a block becomes LINKABLE,
-        // and it was the one #4118 did not observe.
+        // A RESTORE is the third way a block becomes LINKABLE.
         //
-        // `reindex_block_links_conn`'s INSERT guard requires the target
-        // to exist AND be live (`… AND deleted_at IS NULL` — invariant
-        // #9), so a token naming a TOMBSTONED target is declined
-        // exactly like one naming a nonexistent block, and since #4118
-        // the declined token is recorded in `block_links_unresolved`.
-        // #4118 discharges that debt from the TARGET's
-        // `ReindexBlockLinks` (`resolve_referrers_of`, task_handlers.rs)
-        // and reaches it on the create / edit / `SetBlockPageId`
-        // space-stamp triggers. This arm reached it on none of them:
-        // the only link-shaped member of `lifecycle_rebuild_tasks` is
-        // the vault-wide `RebuildPageLinkCache`, which *folds*
-        // `block_links` into the page roll-up and so cannot invent a
-        // row that is not there. The unresolved row therefore survived
-        // with nothing left to trigger it, and the edge stayed missing
-        // until one of the two blocks was edited — #4118's permanent
-        // loss, on its uncovered transition.
+        // `reindex_block_links_conn`'s INSERT guard requires the target to
+        // exist AND be live, so a token naming a TOMBSTONED target is declined
+        // and recorded in `block_links_unresolved`. That debt is discharged
+        // from the TARGET's `ReindexBlockLinks` (`resolve_referrers_of`,
+        // task_handlers.rs), which create / edit / `SetBlockPageId` reach but
+        // this arm did not: the only link-shaped member of
+        // `lifecycle_rebuild_tasks` is the vault-wide `RebuildPageLinkCache`,
+        // which folds `block_links` into the roll-up and cannot invent a row
+        // that is not there.
         //
-        // The per-block task also repairs the restored block's OWN
-        // outbound edges, which nothing else here re-derives either: a
-        // reindex that ran while the block was soft-deleted read its
-        // content as `WHERE … deleted_at IS NULL` → content-less, and
-        // diffed the whole edge set away (reachable through the
-        // retry-queue sweeper re-running an obligation shed before the
-        // delete, and through `resolve_referrers_of`, which reindexes a
-        // recorded referrer without checking its liveness). That half
-        // leaves NO `block_links_unresolved` row behind — only a live
-        // source owes a target (#4229) — so the target-side push can
-        // never reach it; only a reindex of the restored block can.
-        // `run_reindex_block_links` runs `reindex_one_block_links` for
-        // the restored block before `resolve_referrers_of`, so one task
-        // covers both directions.
+        // The per-block task also repairs the restored block's OWN outbound
+        // edges: a reindex that ran while the block was soft-deleted read its
+        // content as content-less and diffed the whole edge set away
+        // (reachable through the retry sweeper re-running a shed obligation,
+        // and through `resolve_referrers_of`, which reindexes a recorded
+        // referrer without checking its liveness). That half leaves no
+        // `block_links_unresolved` row, so only a reindex of the restored block
+        // reaches it. `run_reindex_block_links` runs `reindex_one_block_links`
+        // before `resolve_referrers_of`, so one task covers both directions.
         //
-        // Idempotent, like the #3296 create-arm reindex: for a restored
-        // block with no link tokens and no waiting referrers it is an
-        // empty diff and one roll-up of the block's page. It is
-        // enqueued INLINE rather than routed through the lifecycle
-        // debounce (`is_global_lifecycle_rebuild` matches only the
-        // argument-less O(vault) rebuilds), and it runs BEFORE the
-        // debounced `RebuildPageLinkCache` — the right order, since
-        // that roll-up folds the rows this task writes.
+        // Idempotent: for a restored block with no link tokens and no waiting
+        // referrers it is an empty diff and one roll-up of the block's page.
+        // Enqueued INLINE rather than through the lifecycle debounce
+        // (`is_global_lifecycle_rebuild` matches only the argument-less O(vault)
+        // rebuilds), and BEFORE the debounced `RebuildPageLinkCache`, which
+        // folds the rows this task writes.
         //
-        // SCOPE, stated for the TARGET's delete→restore (the reported
-        // shape, where the SOURCE stays live throughout): an edge that
-        // existed before the target was tombstoned is not affected and
-        // needs nothing — soft-delete does not cascade `block_links`
-        // rows away and downstream consumers filter on liveness, so it
-        // survives the round trip untouched (pinned by
-        // `a_pre_delete_edge_survives_the_targets_delete_restore_untouched_4209`).
-        // Only edges attempted DURING the deleted window are at risk.
+        // Scope: a TARGET's delete→restore needs nothing for an edge that
+        // existed before the delete (soft-delete does not cascade `block_links`
+        // rows away; pinned by
+        // `a_pre_delete_edge_survives_the_targets_delete_restore_untouched_4209`),
+        // only edges attempted DURING the deleted window are at risk. A
+        // SOURCE's delete→restore is the case that needs the outbound half.
         //
-        // That bound does NOT carry over to the SOURCE's own
-        // delete→restore: there a pre-delete edge survives only while
-        // nothing reindexes the tombstoned source, and the paragraph
-        // above names two things that do. Hence the outbound half —
-        // and hence the reindex, not just a target-side push.
+        // The task seeded here is for the SEED block only: a restore un-deletes
+        // a whole cohort, but `invalidations_for_op` is a pure function of the
+        // `OpRecord` and the cohort is computed inside the apply tx
+        // (`ApplyEffects::restored_cohort`). Where the cohort is in hand,
+        // post-commit, `handlers::apply::reindex_restored_cohort_links` repairs
+        // it: from the remote/replay `apply_op` + `BatchApplyOps` arms and from
+        // the LOCAL `commands::blocks::crud` sites, which never route through
+        // `apply_op`.
         //
-        // SCOPE (cohort): the task seeded HERE is for the SEED block
-        // only, and that is structural rather than a residual — a
-        // restore un-deletes a whole cohort (descendants + the #1884
-        // contiguous ancestor chain), but `invalidations_for_op` is a
-        // pure function of the `OpRecord`: the cohort is computed
-        // inside the apply tx (`ApplyEffects::restored_cohort`) and
-        // cannot be reached from here. #4285 closed the resulting gap
-        // where the cohort IS in hand — post-commit, at every restore
-        // fan-out site — via
-        // `handlers::apply::reindex_restored_cohort_links`, called
-        // from the remote/replay `apply_op` + `BatchApplyOps` arms AND
-        // from the LOCAL `commands::blocks::crud` sites
-        // (`restore_block_inner` plus the two batch-trash paths),
-        // which do their own fan-out and never route through
-        // `apply_op`. Both directions were affected for a non-seed
-        // member: a referrer waiting on a restored DESCENDANT, and
-        // that descendant's own outbound edges if a deleted-window
-        // reindex dropped them.
-        //
-        // SCOPE (path): this arm is the LOCAL command fan-out.
-        // `collect_fan_out` is reached only from
-        // `CommandTx::commit_and_dispatch`; an inbound-sync import
-        // fans out through `enqueue_inbound_sync_rebuilds`, which
-        // enqueues the same per-changed-block `ReindexBlockLinks`
-        // (#4293). A RESTORE arriving from a peer is covered twice,
-        // because the apply handlers also repair the cohort directly
-        // (#4285).
+        // This arm is the LOCAL command fan-out (`collect_fan_out` is reached
+        // only from `CommandTx::commit_and_dispatch`). A restore arriving from a
+        // peer is covered by `enqueue_inbound_sync_rebuilds`'s per-changed-block
+        // `ReindexBlockLinks` and by the apply handlers' direct cohort repair.
         tasks.push(MaterializeTask::ReindexBlockLinks {
             block_id: Arc::from(block_id),
         });
@@ -2008,22 +1693,16 @@ fn push_tag_op_invalidations(
     op_type: &OpType,
     tasks: &mut Vec<MaterializeTask>,
 ) {
-    // #676: `add_tag` / `remove_tag` mutate exactly one
-    // `(block_id, tag_id)` edge, so the only `tags_cache` change
-    // they can cause is the affected tag's `usage_count`. Replace
-    // the former full O(vault) `RebuildTagsCache` (which streamed
-    // every tag block + the whole `block_tags`/`block_tag_refs`
-    // union to sort-merge-diff the entire cache, on every tag
-    // click) with a scoped `RefreshTagUsageCount { tag_id }` that
-    // recomputes just that one row — provably identical to the
-    // full rebuild's effect for this op (the tag's name and the
-    // set of cached tags are invariant under tag-edge mutations).
+    // `add_tag` / `remove_tag` mutate exactly one `(block_id, tag_id)` edge, so
+    // the only `tags_cache` change is the affected tag's `usage_count`. A scoped
+    // `RefreshTagUsageCount { tag_id }` recomputes that one row and equals the
+    // full rebuild's effect for this op (the tag's name and the set of cached
+    // tags are invariant under tag-edge mutations), instead of an O(vault)
+    // `RebuildTagsCache` per tag click.
     //
-    // The `tag_id` is read from the op payload. Both `add_tag` and
-    // `remove_tag` carry `{ block_id, tag_id }` (op.rs
-    // `AddTagPayload` / `RemoveTagPayload`). If the payload fails to
-    // parse (corrupt row) we fall back to the full `RebuildTagsCache`
-    // so the cache cannot silently go stale.
+    // The `tag_id` is read from the op payload. If it fails to parse (corrupt
+    // row) we fall back to the full `RebuildTagsCache` so the cache cannot go
+    // stale.
     match serde_json::from_str::<TagOpHint>(&record.payload) {
         Ok(hint) if !hint.tag_id.is_empty() => {
             tasks.push(MaterializeTask::RefreshTagUsageCount {
@@ -2041,59 +1720,37 @@ fn push_tag_op_invalidations(
         }
     }
     tasks.push(MaterializeTask::RebuildAgendaCache);
-    // #2186: deliberately NO RebuildProjectedAgendaCache here. The
-    // projected-agenda rebuild query (cache/projected_agenda.rs) reads
-    // only block core columns + `block_properties` (repeat*/template)
-    // and references no tag table, so a tag edge mutation
-    // (`block_tags`) can never change the projected agenda. Enqueueing
-    // it would be wasted work.
+    // No `RebuildProjectedAgendaCache`: its rebuild query reads only block core
+    // columns + `block_properties` (repeat*/template), so a tag edge can never
+    // change it.
     //
-    // #2669 (same safe class as #2200 / #2265): the apply path already
-    // maintained `block_tag_inherited` incrementally, in-tx, for the
-    // affected scope — `propagate_tag_to_descendants` on AddTag,
-    // `remove_inherited_tag` on RemoveTag (agaric-engine
-    // `apply/loro_apply.rs` + `apply/sql_only.rs`) — so the whole-vault
-    // `RebuildTagInheritanceCache` (a `DELETE FROM block_tag_inherited`
-    // + recursive-CTE recompute under `BEGIN IMMEDIATE`, run on EVERY
-    // tag click) is redundant work.
+    // The apply path already maintained `block_tag_inherited` incrementally,
+    // in-tx, for the affected scope (`propagate_tag_to_descendants` on AddTag,
+    // `remove_inherited_tag` on RemoveTag; agaric-engine
+    // `apply/loro_apply.rs` + `apply/sql_only.rs`), so the whole-vault
+    // `RebuildTagInheritanceCache` (a DELETE + recursive-CTE recompute under
+    // `BEGIN IMMEDIATE` on every tag click) is redundant work for RemoveTag:
     //
-    //   * RemoveTag: `remove_inherited_tag` reproduces the full
-    //     rebuild BYTE-FOR-BYTE, including nearest-ancestor
-    //     re-attribution (its step 2/3 climb to the closest remaining
-    //     tagger — proven equivalent by
-    //     `remove_tag_incremental_matches_full_rebuild_2669` in
-    //     agaric-store `tag_inheritance::tests`). Its redundant rebuild
-    //     is DROPPED below.
-    //
-    //     #3923 — that equivalence did NOT actually hold when this
-    //     drop landed: `remove_inherited_tag` carried a
-    //     `NOT IN block_tags` exclusion that dropped a descendant's
-    //     re-attributed row when the descendant ALSO held the tag
-    //     directly, and #2669's fixture had no such descendant, so the
-    //     property could not be falsified. Because this arm has no
-    //     rebuild backstop, the missing row was DURABLE. #3923 removed
-    //     the exclusion and extended the fixture (plus
-    //     `remove_tag_keeps_direct_holder_descendant_inheriting_3923`),
-    //     so the equivalence this drop rests on is now actually pinned.
-    //   * AddTag: `propagate_tag_to_descendants` is effective-tag
-    //     complete (every descendant of the newly-tagged block gets
-    //     the tag) but, being a plain `INSERT OR IGNORE`, does NOT
-    //     re-point an existing inherited row to a newly-added CLOSER
-    //     ancestor. In that nested-tagger case it diverges from the
-    //     full rebuild in the `inherited_from` PROVENANCE column
-    //     (effective membership is identical — see
-    //     `add_tag_nested_diverges_from_rebuild_provenance_only_2669`).
-    //     Because that is a genuine state difference vs the rebuild,
-    //     AddTag KEEPS the full rebuild; only RemoveTag drops it.
+    //   * RemoveTag: `remove_inherited_tag` reproduces the full rebuild
+    //     byte-for-byte, including nearest-ancestor re-attribution (pinned by
+    //     `remove_tag_incremental_matches_full_rebuild_2669` and
+    //     `remove_tag_keeps_direct_holder_descendant_inheriting_3923` in
+    //     agaric-store `tag_inheritance::tests`). This arm has no rebuild
+    //     backstop, so a missing row would be durable; its rebuild is dropped.
+    //   * AddTag: `propagate_tag_to_descendants` is effective-tag complete but,
+    //     being a plain `INSERT OR IGNORE`, does not re-point an existing
+    //     inherited row to a newly added CLOSER ancestor, so it diverges from
+    //     the rebuild in the `inherited_from` provenance column (membership is
+    //     identical; see
+    //     `add_tag_nested_diverges_from_rebuild_provenance_only_2669`). AddTag
+    //     KEEPS the full rebuild.
     if matches!(op_type, OpType::AddTag) {
         tasks.push(MaterializeTask::RebuildTagInheritanceCache);
     }
-    // #1715: deliberately NO Update/RemoveFtsBlock here. A block's FTS
-    // row indexes only the inline `#[ULID]` TAG_REF tokens present in its
-    // content (see fts/strip.rs), which are added/removed by EditBlock and
-    // reindexed on that op. AddTag/RemoveTag mutate a structural
-    // `block_tags` edge, not the block's content, so the FTS row is
-    // unchanged — enqueueing an FTS task would be wasted work.
+    // No Update/RemoveFtsBlock: a block's FTS row indexes only the inline
+    // `#[ULID]` TAG_REF tokens in its content (see fts/strip.rs), which
+    // EditBlock reindexes. AddTag/RemoveTag mutate a structural `block_tags`
+    // edge, not the content.
 }
 
 /// `SetProperty | DeleteProperty` invalidations, pushed onto `tasks` in enqueue order.
@@ -2102,26 +1759,22 @@ fn push_property_op_invalidations(
     op_type: &OpType,
     tasks: &mut Vec<MaterializeTask>,
 ) {
-    // Narrow invalidation by design: only the agenda caches depend on
-    // property values (plus the space-scoped roll-ups on a `space` op,
-    // below). Property values live in
-    // `block_properties.value_text` / `value_ref` and are never scanned
-    // for link tokens, FTS text, or tag refs — that graph derives solely
-    // from `blocks.content` — so no other key enqueues a link/FTS/tag-ref
-    // rebuild.
+    // Narrow invalidation by design: only the agenda caches depend on property
+    // values (plus the space-scoped roll-ups on a `space` op, below). Property
+    // values live in `block_properties.value_text` / `value_ref` and are never
+    // scanned for link tokens, FTS text, or tag refs; that graph derives solely
+    // from `blocks.content`.
     //
-    // #2037: narrow FURTHER by the property key/value so an ordinary
-    // property edit (status, colour, text, ref…) enqueues neither agenda
-    // rebuild. `agenda_cache` depends on date-VALUED properties + the
-    // `template`/`due`/`scheduled` keys; `projected_agenda_cache` depends
-    // on the recurrence keys + date columns + `template`. A
-    // `delete_property`'s date-ness is not read here — keep its agenda
-    // rebuild (a deleted key may have held a date) and narrow only its
-    // projected rebuild by key. A corrupt
-    // payload falls back to both rebuilds.
+    // Narrowed further by key/value so an ordinary property edit (status,
+    // colour, text, ref…) enqueues neither agenda rebuild. `agenda_cache`
+    // depends on date-VALUED properties + the `template`/`due`/`scheduled` keys;
+    // `projected_agenda_cache` on the recurrence keys + date columns +
+    // `template`. A `delete_property`'s date-ness is not read here: it keeps its
+    // agenda rebuild (a deleted key may have held a date) and narrows only its
+    // projected rebuild by key. A corrupt payload falls back to both rebuilds.
     //
-    // #5423: the projected refresh is the op's block alone, except for
-    // `template` (see `PROJECTED_AGENDA_PROPERTY_KEYS`).
+    // The projected refresh is the op's block alone, except for `template` (see
+    // `PROJECTED_AGENDA_PROPERTY_KEYS`).
     let is_set = matches!(op_type, OpType::SetProperty);
     match serde_json::from_str::<PropertyOpHint>(&record.payload) {
         Ok(hint) => {
@@ -2147,24 +1800,22 @@ fn push_property_op_invalidations(
                     }
                 });
             }
-            // #5275: `space` re-homes the block's whole page group
-            // (`blocks.space_id`), and both roll-ups count only same-space
-            // sources, so the group's old links and tags must stop counting
-            // in the origin space. #5426: `page_link_cache.space_id` is each
-            // edge's shared space, so the group's edges in both directions
-            // move too. No per-page / per-tag task fits: the affected pages
-            // and tags are only known from the DB. A create stamps `space`
-            // too but does not dispatch that op (nothing to re-scope), so this
+            // `space` re-homes the block's whole page group (`blocks.space_id`),
+            // and both roll-ups count only same-space sources, so the group's
+            // old links and tags must stop counting in the origin space.
+            // `page_link_cache.space_id` is each edge's shared space, so the
+            // group's edges in both directions move too. No per-page / per-tag
+            // task fits: the affected pages and tags are only known from the DB.
+            // A create stamps `space` too but does not dispatch that op, so this
             // arm fires only for a move, its undo, or boot's placement of a
             // space-less block.
-            // #6209: `block_tag_refs` drops a cross-space ref only when it
-            // indexes the source, and a moved tag's referrers are not known
-            // here (nor, after a move away, are they in the table to find on
-            // the move back), so the whole table is re-derived, before the
-            // tags cache that counts it.
-            // #6659: a tag's count leaves out the blocks of a template page,
-            // so making a page a template, or an ordinary page again, moves
-            // the count of every tag its blocks hold.
+            // `block_tag_refs` drops a cross-space ref only when it indexes the
+            // source, and a moved tag's referrers are not known here (nor, after
+            // a move away, are they in the table to find on the move back), so
+            // the whole table is re-derived, before the tags cache that counts it.
+            // A tag's count leaves out the blocks of a template page, so making
+            // a page a template, or an ordinary page again, moves the count of
+            // every tag its blocks hold.
             if key == "template" {
                 tasks.push(MaterializeTask::RebuildTagsCache);
             }
@@ -2191,145 +1842,92 @@ fn push_property_op_invalidations(
 
 /// `MoveBlock` invalidations, pushed onto `tasks` in enqueue order.
 fn push_move_block_invalidations(move_same_page: Option<bool>, tasks: &mut Vec<MaterializeTask>) {
-    // #2669 (same safe class as #2200 / #2265): the whole-vault
-    // `RebuildTagInheritanceCache` is dropped from this arm. A move
-    // already re-derives `block_tag_inherited` for the moved subtree
-    // SYNCHRONOUSLY, in-transaction, via
-    // `tag_inheritance::recompute_subtree_inheritance(block_id)` (run
-    // inside `apply_op_projected` — agaric-engine `apply/loro_apply.rs`
-    // `apply_move_block_via_loro` and the `apply/sql_only.rs`
-    // fallback). A move can only change the inherited tags of the moved
-    // subtree itself (no block outside it changes ancestry), and
-    // `recompute_subtree_inheritance` is a from-scratch DELETE +
-    // nearest-ancestor recompute of exactly that subtree — so it
-    // reproduces the full rebuild BYTE-FOR-BYTE for the affected scope
-    // (proven by `move_block_incremental_matches_full_rebuild_2669` in
-    // agaric-store `tag_inheritance::tests`; it is also the identical
-    // function the inbound-sync path relies on per #2265). The
-    // vault-wide rebuild was pure O(vault) waste.
-    // #2200 (Tier-2, same safe class as #2186): the whole-vault
-    // `RebuildPageIds` recompute is dropped from this arm. A move
-    // already re-derives `page_id` AND `space_id` for the moved root
-    // and its entire subtree — soft-deleted descendants included since
-    // #3919 — SYNCHRONOUSLY, in-transaction,
-    // via `agaric_store::block_descendants::rederive_page_and_space_ids`
-    // (called from `commands/blocks/move_ops.rs`, `history.rs`, and
-    // the undo path). No block outside the moved subtree can change
-    // `page_id` as a result of a move, so the vault-wide rebuild was
-    // pure O(vault) waste. `RebuildPagesCache` is KEPT and still runs
-    // after the in-tx rederive, observing the already-corrected
-    // membership.
+    // No whole-vault `RebuildTagInheritanceCache`: a move re-derives
+    // `block_tag_inherited` for the moved subtree in-transaction via
+    // `tag_inheritance::recompute_subtree_inheritance(block_id)` (inside
+    // `apply_op_projected`). No block outside the moved subtree changes
+    // ancestry, and that from-scratch recompute reproduces the full rebuild for
+    // the affected scope (pinned by
+    // `move_block_incremental_matches_full_rebuild_2669` in agaric-store
+    // `tag_inheritance::tests`).
     //
-    // #2700: the three rebuilds gated by `!same_page` below
-    // (`RebuildPagesCache`, `RebuildPageLinkCache`,
-    // `RebuildProjectedAgendaCache`) ALL derive purely from `page_id`
-    // (page-row attribution, the source-page `block_links` roll-up, and
-    // the template-page projected-agenda carve-out respectively). A move
-    // the local command proved keeps EVERY moved block's `page_id`
-    // (`move_same_page == Some(true)`) makes all three pure waste, so
-    // they are skipped. That proof lives at the command site
-    // (`move_ops.rs`): the moved root's `page_id` is unchanged. Since a
-    // move only reparents the root and `rederive_page_and_space_ids`
-    // stops its `page_id` cascade at nested-page boundaries (#2906), an
-    // unchanged root `page_id` implies every descendant's `page_id` is
-    // unchanged too — a content block under a nested page keeps that
-    // nested page's `page_id` rather than being flattened onto the moved
-    // root's page — so the skip is safe even when the moved subtree
-    // drags a nested page along.
-    // `None` (remote replay / inbound-sync / boot — the hint is only
-    // threaded on the LOCAL move command) or `Some(false)` (a proven
-    // cross-page reparent) keeps the full conservative set. Note
-    // `RebuildAgendaCache` (#2657) below is deliberately NOT gated here.
+    // No whole-vault `RebuildPageIds`: a move re-derives `page_id` AND
+    // `space_id` for the moved root and its entire subtree, soft-deleted
+    // descendants included, in-transaction via
+    // `agaric_store::block_descendants::rederive_page_and_space_ids` (called
+    // from `commands/blocks/move_ops.rs`, `history.rs`, and the undo path), and
+    // no block outside it can change `page_id`. `RebuildPagesCache` is KEPT and
+    // runs after the in-tx rederive.
+    //
+    // The three rebuilds gated by `!same_page` below (`RebuildPagesCache`,
+    // `RebuildPageLinkCache`, `RebuildProjectedAgendaCache`) derive purely from
+    // `page_id` (page-row attribution, the source-page `block_links` roll-up,
+    // and the template-page projected-agenda carve-out). When the local command
+    // proved the moved root's `page_id` unchanged (`move_same_page ==
+    // Some(true)`; the proof lives in `move_ops.rs`) they are skipped. A move
+    // only reparents the root and `rederive_page_and_space_ids` stops its
+    // `page_id` cascade at nested-page boundaries, so an unchanged root
+    // `page_id` implies every descendant's is unchanged too, even when the moved
+    // subtree drags a nested page along. `None` (remote replay / inbound sync /
+    // boot) or `Some(false)` keeps the full conservative set. `RebuildAgendaCache`
+    // below is deliberately not gated here.
     let same_page = move_same_page == Some(true);
     // #4200: `tags_cache.usage_count` counts only LIVE holders —
     // `DESIRED_TAGS_SQL` joins `blocks blk … WHERE blk.deleted_at IS
     // NULL` for the `block_tags` half AND the `block_tag_refs` half
     // (`agaric-store/src/cache/tags.rs`). That is exactly why the
     // `DeleteBlock` arm keeps `RebuildTagsCache` in its lifecycle set.
-    // Since #4112 a `MoveBlock` can tombstone blocks too:
-    // `sweep_move_under_tombstoned_ancestor` stamps the moved block and
-    // its whole subtree with the nearest tombstoned ancestor's
-    // `deleted_at` on the way out of the apply, in the same tx. Nothing
-    // else in this arm's fan-out repairs the count, and nothing outside
-    // it does either — `pages_cache` counts ARE maintained in that same
-    // tx AFTER the sweep (`maintain_pages_cache_counts_after_op`,
-    // agaric-engine `apply/kernel.rs`), the FTS read path filters
-    // `deleted_at` in its own SQL (`fts/toggle_filter.rs`), and
-    // `block_tag_inherited` is wiped in-tx by the sweep's own
-    // `remove_subtree_inherited` — so tags_cache is the ONE cache the
-    // move's narrower matrix misses, and the affected tags OVER-COUNT
-    // until an unrelated lifecycle/tag op or a full rebuild heals them.
+    // A `MoveBlock` can tombstone blocks: `sweep_move_under_tombstoned_ancestor`
+    // stamps the moved block and its subtree with the nearest tombstoned
+    // ancestor's `deleted_at` in the same tx. `tags_cache` is the one cache
+    // nothing else repairs: `pages_cache` counts are maintained in-tx after the
+    // sweep (`maintain_pages_cache_counts_after_op`), the FTS read path filters
+    // `deleted_at` in its own SQL, and `block_tag_inherited` is wiped by the
+    // sweep's `remove_subtree_inherited`. The affected tags would over-count.
     //
-    // Gated on the same `same_page` hint rather than pushed
-    // unconditionally: this arm is the 200 ms interactive drag/reorder
-    // path and a sweep is almost never what a move does. The gate is
-    // sound because the hint's SOLE producer (`move_same_page_hint`)
-    // refuses `Some(true)` for a move that swept, so `Some(true)` means
-    // "page unchanged AND a real page AND nothing was tombstoned" —
-    // under which a move cannot change any tag's live-holder count.
-    // `Some(false)` (a proven cross-page reparent) and `None` (remote
-    // replay / inbound sync / boot / undo, which never carry the hint)
-    // both keep the rebuild. That is broader than "only when the sweep
-    // fired" — a cross-page move that swept nothing still pays — but
-    // narrowing it further would need a second hint channel threaded
-    // through every non-local dispatcher for no correctness gain.
+    // Gated on `same_page` rather than pushed unconditionally: this is the
+    // interactive drag/reorder path and a sweep is almost never what a move
+    // does. Sound because the hint's sole producer (`move_same_page_hint`)
+    // refuses `Some(true)` for a move that swept, so `Some(true)` means "page
+    // unchanged AND a real page AND nothing tombstoned", under which no tag's
+    // live-holder count changes. `Some(false)` and `None` (remote replay /
+    // inbound sync / boot / undo) keep the rebuild; narrowing further would need
+    // a second hint channel through every non-local dispatcher.
     if !same_page {
         tasks.push(MaterializeTask::RebuildTagsCache);
     }
     if !same_page {
         tasks.push(MaterializeTask::RebuildPagesCache);
     }
-    // #627: a cross-page move reparents the block's `page_id`, which
-    // is the source-page attribution `page_link_cache` rolls up by
-    // (`COALESCE(page_id, …)`, `cache/page_links.rs`). Without this
-    // rebuild, the OLD page's link rows stay over-counted and the
-    // NEW page's rows stay missing until an unrelated
-    // delete/restore/purge/sync triggers FULL_CACHE_REBUILD_TASKS.
-    // A targeted `ReindexBlockLinks` is insufficient — it keys on the
-    // block's *current* source page, so the old page's stale rows
-    // would survive; the full page-link roll-up is the correct fix.
-    // #2700: skipped on a proven same-page move (page_id unchanged →
-    // source-page attribution unchanged).
-    // #3886: "page_id unchanged" is NOT on its own enough to prove the
-    // roll-up key is unchanged — the key is
-    // `COALESCE(page_id, parent_id, id)`, so a NULL `page_id` makes it
-    // fall back to `parent_id` and a reparent inside a PAGE-LESS
-    // subtree moves the key while keeping `page_id` NULL throughout.
-    // The hint therefore carries the stronger claim: `Some(true)`
-    // means "unchanged AND a real page". `move_same_page_hint` is the
-    // sole producer and enforces it; do not widen this gate without
-    // reading its doc.
+    // A cross-page move reparents the block's `page_id`, the source-page
+    // attribution `page_link_cache` rolls up by (`COALESCE(page_id, …)`,
+    // `cache/page_links.rs`). Without this rebuild the OLD page's link rows stay
+    // over-counted and the NEW page's missing. A targeted `ReindexBlockLinks`
+    // keys on the block's *current* source page, so the old page's stale rows
+    // would survive; the full roll-up is the fix.
+    //
+    // "page_id unchanged" alone does not prove the roll-up key is unchanged (a
+    // NULL `page_id` falls back to `parent_id`), so the hint carries the
+    // stronger claim `Some(true)` = "unchanged AND a real page";
+    // `move_same_page_hint` is the sole producer, so do not widen this gate
+    // without reading its doc.
     if !same_page {
         tasks.push(MaterializeTask::RebuildPageLinkCache);
     }
-    // #2657: a move changes the block's `page_id`, and every arm of
-    // `DESIRED_AGENDA_SQL` EXCLUDES blocks whose owning page carries a
-    // `template` property. Moving a dated block INTO a template page
-    // must drop its agenda rows, and moving one OUT must (re)add them —
-    // so `agenda_cache` goes stale on a template-boundary move unless it
-    // is rebuilt here. Enqueue it unconditionally, mirroring the sibling
-    // `RebuildProjectedAgendaCache` push below (a move is exactly the
-    // event that can flip the owning page's template status; a
-    // correct-but-broader full rebuild is safer than a narrow
-    // "did template status change?" check).
+    // Every arm of `DESIRED_AGENDA_SQL` EXCLUDES blocks whose owning page
+    // carries a `template` property, so moving a dated block into or out of a
+    // template page changes its agenda rows. Enqueued unconditionally, like the
+    // sibling `RebuildProjectedAgendaCache` push: a correct-but-broader rebuild
+    // is safer than a narrow "did template status change?" check.
     tasks.push(MaterializeTask::RebuildAgendaCache);
-    // #2196: a reparent can flip the moved subtree's owning page
-    // between template and non-template. `projected_agenda_cache`
-    // deliberately EXCLUDES repeating blocks whose `page_id` owns a
-    // `template` property (`cache/projected_agenda.rs`, the
-    // `NOT EXISTS(… key='template' …)` guard). Moving a repeating
-    // block INTO a template page must drop its projections from the
-    // cache, and moving one OUT must (re)add them — otherwise the
-    // cache diverges from truth and only the read-path's mirror
-    // `NOT EXISTS(template)` subquery keeps the visible result
-    // correct. Enqueue the rebuild unconditionally on a structural
-    // move (mirroring the sibling agenda arms): a move is exactly the
-    // event that can change the owning page's template status, and a
-    // correct-but-slightly-broader rebuild is safer than a narrow
-    // "did template status change?" check.
-    // #2700: skipped on a proven same-page move — a move that keeps the
-    // block's `page_id` cannot change the owning page's template status
-    // for any block, so the projected-agenda carve-out is unaffected.
+    // A reparent can flip the moved subtree's owning page between template and
+    // non-template, and `projected_agenda_cache` EXCLUDES repeating blocks whose
+    // page owns a `template` property (`cache/projected_agenda.rs`). Otherwise
+    // the cache diverges and only the read path's mirror `NOT EXISTS(template)`
+    // subquery keeps the visible result correct. Enqueued on every structural
+    // move for the same reason as the agenda arm above, except a proven
+    // same-page move: it keeps `page_id`, so the owning page's template status
+    // cannot change.
     if !same_page {
         tasks.push(MaterializeTask::RebuildProjectedAgendaCache);
     }
@@ -2337,19 +1935,12 @@ fn push_move_block_invalidations(move_same_page: Option<bool>, tasks: &mut Vec<M
 
 #[cfg(test)]
 mod tests {
-    //! pinning tests for the per-op-type cache invalidation
-    //! matrix. Each test asserts the exact ordered list of background
-    //! tasks that [`invalidations_for_op`] returns for a given op-type
-    //! (and `block_type_hint`, where applicable). These are the
-    //! regression-pinning sentinels for "every op that mutates X
-    //! invalidates Y" claims that were previously only auditable by
-    //! reading the imperative match arms.
-    //!
-    //! The metric-driven `FtsOptimize` push in
-    //! [`Materializer::collect_fan_out`] is intentionally
-    //! out of scope here — these tests pin the structural matrix only.
-    //! End-to-end coverage of the FtsOptimize threshold lives in
-    //! `materializer::tests`.
+    //! Pinning tests for the per-op-type cache invalidation matrix. Each test
+    //! asserts the exact ordered list of background tasks that
+    //! [`invalidations_for_op`] returns for a given op-type (and
+    //! `block_type_hint`, where applicable). The metric-driven `FtsOptimize`
+    //! push in [`Materializer::collect_fan_out`] is out of scope here; its
+    //! threshold is covered in `materializer::tests`.
     use super::*;
     use agaric_store::op_log::OpRecord;
     use std::mem::discriminant;
@@ -2370,11 +1961,8 @@ mod tests {
         }
     }
 
-    /// Stable string label per [`MaterializeTask`] variant so test
-    /// assertions can compare ordered task lists without requiring
-    /// `MaterializeTask: PartialEq` (the type wraps `Arc<str>` /
-    /// `Arc<Notify>` payloads where pointer-equality is the wrong
-    /// comparison anyway).
+    /// Stable string label per [`MaterializeTask`] variant, so assertions can
+    /// compare ordered task lists without `MaterializeTask: PartialEq`.
     fn task_label(t: &MaterializeTask) -> String {
         match t {
             MaterializeTask::ApplyOp(_) => "ApplyOp".into(),
@@ -2432,15 +2020,14 @@ mod tests {
 
     // ── #421 inbound-sync FTS strategy ───────────────────────────────
 
-    /// An empty changed set (no-op import) enqueues NO FTS work — the old
-    /// path always ran a full O(vault) `RebuildFtsIndex` here.
+    /// An empty changed set (no-op import) enqueues no FTS work.
     #[test]
     fn inbound_sync_fts_tasks_empty_is_noop() {
         assert!(inbound_sync_fts_tasks(&[]).is_empty());
     }
 
-    /// A small incremental import reindexes per-block via `UpdateFtsBlock`
-    /// (one per changed block, carrying the right id) — NOT a full rebuild.
+    /// A small incremental import reindexes per block via `UpdateFtsBlock`, not
+    /// a full rebuild.
     #[test]
     fn inbound_sync_fts_tasks_small_set_is_per_block() {
         let changed = [

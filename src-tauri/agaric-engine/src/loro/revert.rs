@@ -1,60 +1,57 @@
-//! #2604 — rollback-safe engine-apply wiring: the per-tx revert log and its
-//! RAII scope.
+//! Rollback-safe engine-apply wiring: the per-tx revert log and its RAII scope.
 //!
 //! ## The gap this closes
 //!
 //! In the command write path, op_log + SQL `blocks` commit atomically in one
 //! `BEGIN IMMEDIATE` transaction, but the in-memory Loro engine is mutated
-//! OUTSIDE that transaction (`materializer/handlers/loro_apply.rs`, via
+//! OUTSIDE that transaction (`apply/loro_apply.rs`, via
 //! [`for_space`](crate::loro::registry::LoroEngineRegistry::for_space)). A
 //! COMMIT failure (or crash) between the engine apply and the SQL COMMIT leaves
-//! the engine AHEAD of committed SQL — the divergence class #2603's
-//! crash-injection test pins. For the REMOTE / single-op path
-//! (`apply_op`, in the app-layer `materializer::handlers`) that divergence does NOT
-//! self-heal at runtime (only a `reproject_blocks_from_engine` recovery pass
-//! reconciles it); the LOCAL command path self-heals via boot replay.
+//! the engine AHEAD of committed SQL. For the REMOTE / single-op path
+//! (`apply_op`, in `materializer::handlers`) that divergence does NOT self-heal
+//! at runtime (only a `reproject_blocks_from_engine` recovery pass reconciles
+//! it); the LOCAL command path self-heals via boot replay.
 //!
 //! ## Mechanism (apply-in-place + rewind-on-abort)
 //!
 //! The engine primitives ([`checkpoint_frontiers`] /
 //! [`revert_to_frontier`](crate::loro::engine::LoroEngine::revert_to_frontier))
 //! give an `O(1)` capture on the common path and an `O(n)` rewind paid ONLY on
-//! the rare abort. This module wires them into the tx lifecycle:
+//! the rare abort:
 //!
-//! 1. The tx owner ARMS the log right after `BEGIN IMMEDIATE` — the REMOTE
-//!    single-op path (`apply_op`) via a [`RevertScope`], the LOCAL command
-//!    path via the app-layer `CommandTx::arm_engine_rollback`,
-//!    which detaches inside its own commit/rollback/`Drop` rather than a scope.
+//! 1. The tx owner ARMS the log right after `BEGIN IMMEDIATE`: the REMOTE
+//!    single-op path (`apply_op`) via a [`RevertScope`], the LOCAL command path
+//!    via the app-layer `CommandTx::arm_engine_rollback`, which detaches inside
+//!    its own commit/rollback/`Drop` rather than a scope.
 //! 2. Each mutation handler's
 //!    [`for_space_recording`](crate::loro::registry::LoroEngineRegistry::for_space_recording)
 //!    call records the touched space's pre-op checkpoint into the armed
 //!    [`RevertLog`] (first-touch per space).
-//! 3. Once the apply has run — STILL under the write lock — the owner
+//! 3. Once the apply has run, STILL under the write lock, the owner
 //!    [`detach`](RevertScope::detach)es the checkpoints from the shared log,
 //!    disarming it, and makes an explicit commit/abort decision.
 //! 4. On SQL COMMIT success the detached checkpoints are dropped (the ops stay);
-//!    on abort — an apply error or a failing `commit()` — they
+//!    on abort (an apply error or a failing `commit()`) they
 //!    [`revert`](DetachedRevert::revert) every recorded space. A panic between
-//!    arming and detaching is caught by the scope's `Drop` safety-net.
+//!    arming and detaching is caught by the scope's `Drop` safety net.
 //!
 //! ## Why a single un-keyed log is sound
 //!
-//! The log holds AT MOST one in-flight tx's checkpoints, with no per-tx key,
-//! because engine mutations are serialised by the caller's `BEGIN IMMEDIATE`
-//! write lock: while one tx sits between its `BEGIN IMMEDIATE` and its
-//! commit/rollback, no other writer can be in its engine-apply phase. Arming
-//! (step 1) to detaching (step 3) both happen inside that lock-held window, so a
-//! concurrent writer never observes an armed log that isn't its own. The log
-//! records only through
+//! The log holds AT MOST one in-flight tx's checkpoints because engine
+//! mutations are serialised by the caller's `BEGIN IMMEDIATE` write lock: while
+//! one tx sits between its `BEGIN IMMEDIATE` and its commit/rollback, no other
+//! writer can be in its engine-apply phase. Arming (step 1) to detaching
+//! (step 3) both happen inside that window, so a concurrent writer never
+//! observes an armed log that isn't its own. The log records only through
 //! [`for_space_recording`](crate::loro::registry::LoroEngineRegistry::for_space_recording),
 //! whose callers are write handlers; a sync import goes through
 //! [`with_engine`](crate::loro::registry::LoroEngineRegistry::with_engine) and
 //! other readers through plain
 //! [`for_space`](crate::loro::registry::LoroEngineRegistry::for_space), neither
-//! of which records, so an armed log never records a concurrent reader
-//! either. The engine write that follows a commit records into a log of its
-//! own ([`write_engines`](crate::loro::delta::write_engines)), never this one. Arming a log that is already armed is a bug (nested write tx)
-//! and panics in every build: the un-keyed log would silently merge two txs'
+//! of which records. The engine write that follows a commit records into a log
+//! of its own ([`write_engines`](crate::loro::delta::write_engines)), never this
+//! one. Arming a log that is already armed is a bug (nested write tx) and
+//! panics in every build: the un-keyed log would silently merge two txs'
 //! checkpoints and rewind the wrong one on abort.
 //!
 //! [`checkpoint_frontiers`]: crate::loro::engine::LoroEngine::checkpoint_frontiers
@@ -71,13 +68,13 @@ use agaric_store::space::SpaceId;
 /// applied through, plus the op-log frontier to rewind it to on abort.
 struct RevertEntry {
     space_id: SpaceId,
-    /// The very `Arc<Mutex<LoroEngine>>` the op is applied through — held so the
+    /// The very `Arc<Mutex<LoroEngine>>` the op is applied through, held so the
     /// abort path rewinds THIS engine even if the registry entry was since
     /// replaced/removed (a detached engine; see registry "Detached engines").
     engine: SharedEngine,
     frontier: Frontiers,
     /// The engine's encoded version vector at `frontier`: what
-    /// [`DetachedRevert::deltas`] exports the transaction's update from (#6521).
+    /// [`DetachedRevert::deltas`] exports the transaction's update from.
     since: Vec<u8>,
     /// The dirty set of the registry `engine` came from.
     dirty: Arc<DirtySpaces>,
@@ -99,8 +96,8 @@ pub(crate) struct Checkpoint {
     pub(crate) since: Vec<u8>,
 }
 
-/// Per-tx engine-rollback log (#2604). `Some` == a [`RevertScope`] is armed;
-/// `None` == no in-flight rollback-tracked tx (records are dropped).
+/// Per-tx engine-rollback log. `Some` == a [`RevertScope`] is armed; `None` ==
+/// no in-flight rollback-tracked tx (records are dropped).
 ///
 /// Lives on [`LoroState`](crate::loro::shared::LoroState); see the module docs
 /// for why one un-keyed slot is sound.
@@ -119,11 +116,11 @@ impl RevertLog {
 
     /// Record the FIRST-touch checkpoint for `space_id` iff the log is armed.
     ///
-    /// `checkpoint` is a closure so the capture is skipped
-    /// entirely when the log is not armed (the LOCAL / replay / rebuild paths)
-    /// or when this space was already recorded earlier in the same tx — the
-    /// rewind discards ALL ops since the first touch, so a later op must not
-    /// overwrite the earlier, earlier-is-safer frontier.
+    /// `checkpoint` is a closure so the capture is skipped when the log is not
+    /// armed (the LOCAL / replay / rebuild paths) or when this space was
+    /// already recorded earlier in the same tx: the rewind discards ALL ops
+    /// since the first touch, so a later op must not overwrite the earlier,
+    /// earlier-is-safer frontier.
     pub(crate) fn record_first_touch(
         &self,
         space_id: &SpaceId,
@@ -152,9 +149,8 @@ impl RevertLog {
     /// Arm the log for a new in-flight tx. Panics if it was already armed (a
     /// nested write tx would violate the single-in-flight invariant).
     ///
-    /// `pub` (not `pub(crate)`) so the app-crate LOCAL command path
-    /// (`db::command_tx`) can arm the log directly across the crate boundary
-    /// (#2621, wave E1).
+    /// `pub` so the app-crate LOCAL command path (`db::command_tx`) can arm the
+    /// log across the crate boundary.
     pub fn arm(&self) {
         let mut slot = self.inner.lock();
         assert!(
@@ -166,19 +162,18 @@ impl RevertLog {
     }
 
     /// Lift the recorded checkpoints out of the log, disarming it, for an
-    /// explicit commit/abort decision — the direct-`RevertLog` counterpart of
-    /// [`RevertScope::detach`] used by the LOCAL command path
-    /// (the app-layer `CommandTx`), which arms the log itself rather
-    /// than through a `RevertScope`.
+    /// explicit commit/abort decision: the direct-`RevertLog` counterpart of
+    /// [`RevertScope::detach`] used by the LOCAL command path (the app-layer
+    /// `CommandTx`), which arms the log itself rather than through a
+    /// `RevertScope`.
     ///
     /// Like [`RevertScope::detach`], MUST be called while the caller's
     /// `BEGIN IMMEDIATE` write lock is still held. If the log was never armed
     /// (a non-engine tx) the returned [`DetachedRevert`] is empty and both
     /// dropping it and calling `revert` are no-ops.
     ///
-    /// `pub` (not `pub(crate)`) so the app-crate LOCAL command path
-    /// (`db::command_tx`) can lift the checkpoints directly across the crate
-    /// boundary (#2621, wave E1).
+    /// `pub` so the app-crate LOCAL command path (`db::command_tx`) can lift the
+    /// checkpoints across the crate boundary.
     pub fn detach(&self) -> DetachedRevert {
         DetachedRevert {
             entries: self.take().unwrap_or_default(),
@@ -215,7 +210,7 @@ fn revert_entries(entries: Vec<RevertEntry>) {
             }
             past_an_import
         };
-        // #6521: a snapshot pass may have exported this engine with the
+        // A snapshot pass may have exported this engine with the
         // rolled-back writes in it. Counted before `entry` drops, so a pass
         // that waited for the checkpoint to close sees the rewind and writes
         // nothing (`LoroEngineRegistry::no_rewind_since`). Marked after the
@@ -226,7 +221,7 @@ fn revert_entries(entries: Vec<RevertEntry>) {
     }
 }
 
-/// RAII arm guard around a [`RevertLog`] for one tx (#2604).
+/// RAII arm guard around a [`RevertLog`] for one tx.
 ///
 /// Construct with [`arm`](Self::arm) right after `BEGIN IMMEDIATE`. Once the
 /// engine apply has run, call [`detach`](Self::detach) — WHILE THE WRITE LOCK IS
@@ -282,7 +277,7 @@ impl Drop for RevertScope<'_> {
 }
 
 /// Checkpoints lifted out of a [`RevertScope`] by [`detach`](RevertScope::detach)
-/// for an explicit commit/abort decision (#2604).
+/// for an explicit commit/abort decision.
 ///
 /// Dropping it KEEPS the applied ops — the commit path. [`revert`](Self::revert)
 /// rewinds every recorded engine to its pre-tx checkpoint — the abort path.
@@ -299,7 +294,7 @@ impl DetachedRevert {
     }
 
     /// The Loro update each recorded engine gained since its checkpoint: what
-    /// the transaction saves in `loro_doc_delta` before it commits (#6521).
+    /// the transaction saves in `loro_doc_delta` before it commits.
     ///
     /// An engine the transaction read and did not write yields nothing. Nor
     /// does one `registry` no longer holds: the purge of a space evicts its

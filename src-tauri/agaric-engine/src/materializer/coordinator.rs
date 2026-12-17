@@ -19,46 +19,38 @@ use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 
-/// #385: minimum interval between `SELECT COUNT(*) FROM op_log` refreshes
-/// backing [`StatusInfo::total_ops_in_log`]. The Status view polls
-/// `status_with_scheduler` every ~5s; serving a cached value for 60s
-/// reduces the O(rows) index scan from ~12 per minute to at most 1,
-/// making the steady-state poll path O(1). `total_ops_in_log` is a
-/// best-effort diagnostics figure, so up-to-60s staleness is acceptable.
+/// Minimum interval between `SELECT COUNT(*) FROM op_log` refreshes backing
+/// [`StatusInfo::total_ops_in_log`]. The Status view polls every ~5s; serving a
+/// cached value for 60s keeps the poll path O(1). The figure is best-effort
+/// diagnostics, so up-to-60s staleness is acceptable.
 pub(super) const OP_LOG_COUNT_CACHE_TTL_MS: u64 = 60_000;
 
-/// #2291: trailing-debounce quiet-period for the inbound-sync cache-rebuild
-/// fan-out — how long after the LAST inbound import the debounce loop waits
-/// before firing the global rebuilds. Collapses a typing-cadence burst of
-/// inbound deltas (an active co-edit streams updates every few hundred ms)
-/// into a single fan-out.
+/// Trailing-debounce quiet period for the inbound-sync cache-rebuild fan-out:
+/// how long after the LAST inbound import the debounce loop waits before firing
+/// the global rebuilds. Collapses a typing-cadence burst of inbound deltas into
+/// a single fan-out.
 ///
-/// Together with [`INBOUND_REBUILD_MAX_WAIT`] these bounds cap
-/// cache-staleness LATENCY. The derived caches the fan-out rebuilds are
-/// ALREADY refreshed asynchronously on the background queue, so this only
-/// defers when a background rebuild is *enqueued* — never a foreground read
-/// path. The honest cost: during a sustained co-edit, derived-cache-backed
-/// views (tag usage counts, page lists, agenda) can lag a remote edit by up
-/// to ~`DEBOUNCE + MAX_WAIT` (~2.3s) plus queue drain before the rebuild
-/// runs — an explicitly accepted tradeoff (#2291), since these caches are
-/// eventually-consistent by design. What it buys is turning ~8 O(vault)
-/// scans *per import* into 8 scans *per burst*.
+/// With [`INBOUND_REBUILD_MAX_WAIT`] this bounds cache-staleness latency. It
+/// only defers when a background rebuild is *enqueued*, never a foreground
+/// read: during a sustained co-edit, derived-cache-backed views (tag usage
+/// counts, page lists, agenda) can lag a remote edit by up to
+/// `DEBOUNCE + MAX_WAIT` plus queue drain, an accepted tradeoff since these
+/// caches are eventually consistent. It turns ~8 O(vault) scans per import into
+/// 8 per burst.
 pub const INBOUND_REBUILD_DEBOUNCE: Duration = Duration::from_millis(300);
-/// #2291: hard cap, measured from the FIRST inbound import of a burst, on
-/// how long the fan-out can be deferred. A sustained stream of imports each
-/// arriving within [`INBOUND_REBUILD_DEBOUNCE`] of the previous one would
-/// otherwise slide the trailing deadline forward forever; this bound
-/// guarantees the fan-out still fires (bounding cache staleness — see
-/// [`INBOUND_REBUILD_DEBOUNCE`] for why the latency is imperceptible).
+/// Hard cap, measured from the FIRST inbound import of a burst, on how long the
+/// fan-out can be deferred. Without it a sustained stream of imports each
+/// arriving within [`INBOUND_REBUILD_DEBOUNCE`] of the previous one would slide
+/// the trailing deadline forward forever.
 pub(super) const INBOUND_REBUILD_MAX_WAIT: Duration = Duration::from_secs(2);
 
-/// #2291 / #2935: shared trailing-debounce state that coalesces an
-/// argument-less global full-vault cache-rebuild fan-out into a single fire
-/// per burst. TWO instances of this type exist on the [`Materializer`]:
-///   - `inbound_rebuild_debounce` (#2291) — the inbound-sync fan-out (the 8
-///     tasks in `INBOUND_SYNC_CACHE_REBUILD_TASKS`);
-///   - `lifecycle_rebuild_debounce` (#2935) — the LOCAL delete / restore /
-///     purge fan-out (`FULL_CACHE_REBUILD_TASKS`, narrowed to
+/// Shared trailing-debounce state that coalesces an argument-less global
+/// full-vault cache-rebuild fan-out into a single fire per burst. TWO instances
+/// exist on the [`Materializer`]:
+///   - `inbound_rebuild_debounce`: the inbound-sync fan-out
+///     (`INBOUND_SYNC_CACHE_REBUILD_TASKS`);
+///   - `lifecycle_rebuild_debounce`: the LOCAL delete / restore / purge fan-out
+///     (`FULL_CACHE_REBUILD_TASKS`, narrowed to
 ///     `CONTENT_LIFECYCLE_REBUILD_TASKS` for a proven content block via the
 ///     `needs_full` accumulator).
 ///
@@ -67,29 +59,27 @@ pub(super) const INBOUND_REBUILD_MAX_WAIT: Duration = Duration::from_secs(2);
 /// [`Materializer::arm_lifecycle_rebuild_debounce`]); one driver task per
 /// instance ([`Materializer::inbound_rebuild_debounce_loop`] /
 /// [`Materializer::lifecycle_rebuild_debounce_loop`], both over the shared
-/// [`Materializer::rebuild_debounce_loop`]) waits out the quiet period
-/// (capped by max-wait) and fires the fan-out exactly once per burst.
-/// Correctness rests on every fired task being idempotent and reading current
-/// SQL state (a full rebuild), so one fire after a burst settles covers every
-/// coalesced op.
+/// [`Materializer::rebuild_debounce_loop`]) waits out the quiet period (capped
+/// by max-wait) and fires the fan-out once per burst. Correctness rests on every
+/// fired task being idempotent and reading current SQL state, so one fire after
+/// a burst covers every coalesced op.
 #[derive(Default)]
 pub(super) struct InboundRebuildDebounce {
-    /// `std::sync::Mutex` (never held across an `.await` — the loop
-    /// snapshots under it and drops it before sleeping).
+    /// `std::sync::Mutex`, never held across an `.await`: the loop snapshots
+    /// under it and drops it before sleeping.
     pub(super) state: Mutex<DebounceState>,
     /// Woken by each arm so the loop recomputes its fire deadline. A
-    /// `notify_one` that races ahead of the loop's `notified()` leaves a
-    /// stored permit, so an arm can never be lost.
+    /// `notify_one` that races ahead of the loop's `notified()` leaves a stored
+    /// permit, so an arm cannot be lost.
     pub(super) notify: Notify,
-    /// #2291 test-only: number of times the loop has fired the 8-task
-    /// fan-out. Lets the coalesce / trailing-fire / max-wait tests assert a
-    /// burst collapses to exactly one fan-out without observing cache state.
-    /// Production never reads this.
+    /// Test-only: number of times the loop has fired the fan-out, so the
+    /// coalesce / trailing-fire / max-wait tests can assert a burst collapses to
+    /// exactly one without observing cache state.
     #[cfg(test)]
     pub(super) fanout_fires: AtomicU64,
 }
 
-/// #2291: the mutable half of [`InboundRebuildDebounce`].
+/// The mutable half of [`InboundRebuildDebounce`].
 ///
 /// `armed` is true while a fan-out is pending. `first_request` anchors the
 /// [`INBOUND_REBUILD_MAX_WAIT`] cap (burst start); `last_request` anchors
@@ -99,21 +89,18 @@ pub(super) struct DebounceState {
     pub(super) armed: bool,
     pub(super) first_request: Option<Instant>,
     pub(super) last_request: Option<Instant>,
-    /// #2291: monotonic arm counter. The loop snapshots it and, after
-    /// firing, disarms ONLY if it is unchanged. This is an EXACT ABA guard —
-    /// unlike comparing `last_request` `Instant`s, it is robust to two arms
-    /// sharing one timestamp (a coarse monotonic clock, or the paused test
-    /// clock with no `advance` between fire and arm), which would otherwise
-    /// wrongly disarm and drop the second arm's pending fire.
+    /// Monotonic arm counter. The loop snapshots it and, after firing, disarms
+    /// ONLY if it is unchanged: an exact ABA guard, unlike comparing
+    /// `last_request` `Instant`s, which two arms can share (a coarse clock, or
+    /// the paused test clock with no `advance`) and wrongly disarm the second
+    /// arm's pending fire.
     pub(super) seq: u64,
-    /// #2935: LOCAL-lifecycle debounce only — which rebuild set the settled
-    /// burst should fire. OR-accumulated across the burst by
-    /// [`super::Materializer::arm_lifecycle_rebuild_debounce`]: a content
-    /// delete / purge can narrow to `CONTENT_LIFECYCLE_REBUILD_TASKS`, but if
-    /// ANY op in the burst needs the full set (a restore, or a page / tag /
-    /// unknown / absent hint) the single fire escalates to `FULL_CACHE_REBUILD_TASKS`
-    /// — the union is always correctness-safe. Reset to `false` on disarm.
-    /// The inbound-sync debounce never touches this (its fire set is fixed).
+    /// LOCAL-lifecycle debounce only: which rebuild set the settled burst fires.
+    /// OR-accumulated across the burst by
+    /// [`super::Materializer::arm_lifecycle_rebuild_debounce`]: if ANY op needs
+    /// the full set (a restore, or a page / tag / unknown / absent hint) the
+    /// single fire escalates to `FULL_CACHE_REBUILD_TASKS`; the union is always
+    /// correctness-safe. Reset to `false` on disarm.
     pub(super) needs_full: bool,
     /// LOCAL-lifecycle debounce only — whether the settled burst fires
     /// `RebuildPageIds`: OR-accumulated like `needs_full`, set by a purge.
@@ -123,12 +110,11 @@ pub(super) struct DebounceState {
 /// Outcome of a NON-BLOCKING background enqueue
 /// ([`Materializer::try_enqueue_background`]).
 ///
-/// #2541: previously a queue-full shed was indistinguishable from a real
-/// enqueue (both `Ok(())`), so the retry-queue sweeper counted a shed as a
-/// successful re-dispatch AND `lease_entry`d the row with a stale `attempts`
-/// snapshot — racing the shed path's spawned `record_failure` UPSERT and
-/// potentially REWINDING the escalated `next_attempt_at`. Surfacing the
-/// outcome lets the sweeper skip both on a shed.
+/// A queue-full shed is distinguishable from a real enqueue so the retry-queue
+/// sweeper does not count a shed as a successful re-dispatch, nor `lease_entry`
+/// the row with a stale `attempts` snapshot (racing the shed path's spawned
+/// `record_failure` UPSERT and potentially rewinding the escalated
+/// `next_attempt_at`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BackgroundEnqueueOutcome {
     /// The task landed on the live background channel.
@@ -155,28 +141,23 @@ pub(super) struct PressureEpisodes {
 
 #[derive(Clone)]
 pub struct Materializer {
-    /// The foreground sender is set once during [`Self::build`] and
-    /// never replaced. `OnceLock` removes the per-call `Mutex` acquisition
-    /// from the [`Self::fg_sender`] hot path while still gating
-    /// post-shutdown sends through [`Self::shutdown_flag`].
+    /// Set once during [`Self::build`] and never replaced. `OnceLock` removes
+    /// the per-call `Mutex` acquisition from the [`Self::fg_sender`] hot path
+    /// while still gating post-shutdown sends through [`Self::shutdown_flag`].
     pub(super) fg_tx: Arc<OnceLock<mpsc::Sender<MaterializeTask>>>,
-    /// See [`Self::fg_tx`] — same write-once shape for the
-    /// background queue sender.
+    /// Write-once background queue sender; see [`Self::fg_tx`].
     pub(super) bg_tx: Arc<OnceLock<mpsc::Sender<MaterializeTask>>>,
     pub(super) shutdown_flag: Arc<AtomicBool>,
     pub(super) metrics: Arc<QueueMetrics>,
     pub(super) reader_pool: SqlitePool,
-    /// Write-capable pool used by the queue-saturation drop
-    /// path in [`Self::try_enqueue_background`] to persist dropped
-    /// global cache rebuilds to `materializer_retry_queue`. The
-    /// `reader_pool` enforces `PRAGMA query_only = ON` so it cannot
-    /// be used here. Both pools point at the same SQLite file; this
-    /// field exists to satisfy the write-side query-permission check.
+    /// Write-capable pool the queue-saturation drop path in
+    /// [`Self::try_enqueue_background`] uses to persist dropped global cache
+    /// rebuilds to `materializer_retry_queue`; `reader_pool` is
+    /// `PRAGMA query_only = ON`.
     pub(super) write_pool: SqlitePool,
-    /// #1059: test-only readiness/drain coordination for the
-    /// block-count cache refreshes. Production code never observes these
-    /// signals, so the whole bundle lives behind `#[cfg(test)]` and is
-    /// absent from the production `Materializer`. See [`BlockCountTestHooks`].
+    /// Test-only readiness/drain coordination for the block-count cache
+    /// refreshes; absent from the production `Materializer`. See
+    /// [`BlockCountTestHooks`].
     #[cfg(test)]
     pub(super) block_count_test_hooks: BlockCountTestHooks,
     /// The `record_failure` writes [`Self::try_enqueue_background`]'s Full arm
@@ -184,120 +165,94 @@ pub struct Materializer {
     /// waits for them before it reads which tasks were shed.
     pub(super) shed_persists: PendingTaskGate,
     pub(super) pressure_episodes: Arc<PressureEpisodes>,
-    /// #4208 test-only: force [`Self::try_enqueue_background`] down its Full
-    /// arm without a genuinely saturated channel. The established idiom for
-    /// saturating it takes the writer hostage, which also blocks the
-    /// `lease_entry` a mixed shed/enqueue batch needs to succeed — the two
-    /// cannot hold at once, so the sweep case this flag covers is otherwise
-    /// unreachable from a test.
+    /// Test-only: force [`Self::try_enqueue_background`] down its Full arm
+    /// without a genuinely saturated channel. Saturating it takes the writer
+    /// hostage, which also blocks the `lease_entry` a mixed shed/enqueue batch
+    /// needs, so the sweep case this flag covers is otherwise unreachable.
     #[cfg(any(test, feature = "test-util"))]
     pub(super) force_shed_after: std::sync::Arc<std::sync::atomic::AtomicI64>,
-    /// OS-correct app data directory used by the
-    /// `CleanupOrphanedAttachments` background task to walk the
-    /// `attachments/` subtree and reconcile orphaned files against
-    /// the `attachments` table.
+    /// App data directory the `CleanupOrphanedAttachments` task walks to
+    /// reconcile `attachments/` files against the `attachments` table.
     ///
-    /// An empty `OnceLock` after construction, populated by
-    /// [`Self::set_app_data_dir`] from `lib.rs` once
-    /// `app.path().app_data_dir()` resolves. Tests that
-    /// do not exercise the GC path leave the field empty —
-    /// `cleanup_orphaned_attachments` short-circuits with a debug log
-    /// when the dir is not set.
+    /// Empty after construction; populated by [`Self::set_app_data_dir`] from
+    /// `lib.rs` once the path resolves. Tests that do not exercise the GC path
+    /// leave it empty, and `cleanup_orphaned_attachments` short-circuits with a
+    /// debug log.
     pub(super) app_data_dir: Arc<OnceLock<PathBuf>>,
     /// See [`Self::on_local_commit`]. Empty in tests that wire none.
     local_commit_hook: Arc<OnceLock<Box<dyn Fn() + Send + Sync>>>,
     /// See [`Self::change_feed`].
     pub(super) change_feed: Arc<super::ChangeFeed>,
-    /// #2249 — per-space Loro engine state the apply path mutates.
+    /// Per-space Loro engine state the apply path mutates.
     ///
-    /// Production receives the ONE process-wide instance from
-    /// the app's `run` setup (also registered as Tauri managed state);
-    /// the test convenience constructors ([`Self::new`] /
-    /// [`Self::with_read_pool`]) build a FRESH instance, giving every
-    /// `Materializer` its own isolated engine registry. LOCAL command
-    /// paths (which already carry a `&Materializer` for
-    /// `commit_and_dispatch`) reach engine state through
-    /// [`Self::loro_state`]; the queue consumers thread a clone into
-    /// `apply_op` / `apply_op_tx`.
+    /// Production receives the one process-wide instance from the app's `run`
+    /// setup (also registered as Tauri managed state); the test constructors
+    /// ([`Self::new`] / [`Self::with_read_pool`]) build a FRESH instance, so
+    /// every `Materializer` has an isolated engine registry. LOCAL command
+    /// paths reach it through [`Self::loro_state`]; the queue consumers thread
+    /// a clone into `apply_op` / `apply_op_tx`.
     pub(super) loro: Arc<crate::loro::shared::LoroState>,
-    /// #2291: shared trailing-debounce state coalescing the inbound-sync
-    /// cache-rebuild fan-out. Armed by
-    /// [`Self::arm_inbound_rebuild_debounce`] on each inbound import drain;
-    /// the single driver task [`Self::inbound_rebuild_debounce_loop`]
-    /// (spawned in [`Self::build`]) waits out the quiet period and fires the
-    /// global rebuilds exactly once per burst. See
+    /// Trailing-debounce state coalescing the inbound-sync cache-rebuild
+    /// fan-out. Armed by [`Self::arm_inbound_rebuild_debounce`] per inbound
+    /// import drain; [`Self::inbound_rebuild_debounce_loop`] (spawned in
+    /// [`Self::build`]) fires the global rebuilds once per burst. See
     /// [`InboundRebuildDebounce`].
     pub(super) inbound_rebuild_debounce: Arc<InboundRebuildDebounce>,
-    /// #2935: shared trailing-debounce state coalescing the LOCAL
-    /// delete / restore / purge global cache-rebuild fan-out. Armed by
-    /// [`Self::arm_lifecycle_rebuild_debounce`] on each lifecycle op instead
-    /// of enqueuing the argument-less global rebuild set inline; the single
-    /// driver task [`Self::lifecycle_rebuild_debounce_loop`] (spawned in
-    /// [`Self::build`]) waits out the quiet period and fires the set exactly
-    /// once per burst (`FULL_CACHE_REBUILD_TASKS`, or
-    /// `CONTENT_LIFECYCLE_REBUILD_TASKS` for a pure content delete / purge
-    /// burst). Per-block targeted FTS tasks stay enqueued inline. See
-    /// [`InboundRebuildDebounce`].
+    /// Trailing-debounce state coalescing the LOCAL delete / restore / purge
+    /// global cache-rebuild fan-out. Armed by
+    /// [`Self::arm_lifecycle_rebuild_debounce`] per lifecycle op;
+    /// [`Self::lifecycle_rebuild_debounce_loop`] (spawned in [`Self::build`])
+    /// fires the set once per burst. Per-block targeted FTS tasks stay enqueued
+    /// inline. See [`InboundRebuildDebounce`].
     pub(super) lifecycle_rebuild_debounce: Arc<InboundRebuildDebounce>,
     /// Tracks every tokio task spawned via [`Self::spawn_task`] so
-    /// [`Self::shutdown`] can call `abort_all()` on them. Without this,
-    /// long-running futures (e.g. an FTS rebuild taking many seconds)
-    /// kept running after the `shutdown_flag` flip and channel-sender
-    /// drops, holding the writer pool open while the surrounding
-    /// shutdown sequence (sync stop → materializer flush → DB close)
-    /// tore down state from underneath them. That produced
-    /// writer-pool-closed errors in logs and a slow / hung exit.
+    /// [`Self::shutdown`] can `abort_all()` them. Otherwise long-running futures
+    /// (an FTS rebuild taking many seconds) keep running after the
+    /// `shutdown_flag` flip, holding the writer pool open while the shutdown
+    /// sequence (sync stop, materializer flush, DB close) tears down state
+    /// beneath them.
     ///
     /// Abort-on-shutdown contract: after `shutdown()` returns, every
-    /// previously-spawned future has had cancellation signalled. The
-    /// task may still take one more poll to terminate (cancellation is
-    /// observed at the next `.await` point); we deliberately do **not**
-    /// block `shutdown()` waiting for that drain — `shutdown()` is sync
-    /// and the caller's tear-down sequence already provides ordering.
+    /// previously-spawned future has had cancellation signalled; it may take
+    /// one more poll to terminate, and `shutdown()` deliberately does not block
+    /// on that (it is sync, and the caller's tear-down already orders things).
     ///
-    /// `std::sync::Mutex` is fine here: every lock acquisition is brief
-    /// (a single `JoinSet::spawn` or `JoinSet::abort_all` call, both
-    /// sync) and never crosses an `.await` point.
+    /// `std::sync::Mutex` is fine: every acquisition is a single sync
+    /// `JoinSet::spawn` / `abort_all` call.
     pub(super) tasks: Arc<Mutex<JoinSet<()>>>,
-    /// #4502 — the runtime [`Self::spawn_task`] binds to when the caller is
-    /// not inside one. Tauri's `setup` callback runs outside any runtime, so
-    /// the app passes its `async_runtime` handle; the test constructors take
-    /// the current one.
+    /// The runtime [`Self::spawn_task`] binds to when the caller is not inside
+    /// one. Tauri's `setup` callback runs outside any runtime, so the app passes
+    /// its `async_runtime` handle; the test constructors take the current one.
     pub(super) runtime: tokio::runtime::Handle,
 }
 
-/// #1059: test-only readiness/drain coordination for the block-count
-/// cache refreshes, extracted out of the production [`Materializer`].
+/// Test-only readiness/drain coordination for the block-count cache refreshes,
+/// kept out of the production [`Materializer`].
 ///
-/// Production code WRITES the underlying flag/counter (set in
-/// [`Materializer::build`]'s initial refresh task, incremented in
-/// [`Materializer::refresh_block_count_cache`]); those writes are now
-/// routed through this handle and exist only under `#[cfg(test)]`. The
-/// only *readers* — [`Materializer::wait_for_initial_block_count_cache`]
-/// and [`Materializer::wait_for_pending_block_count_refreshes`] — are
-/// called exclusively from `materializer::tests`. Keeping the whole
-/// bundle here means the production struct carries none of it.
+/// Production code WRITES the underlying flag/counter (in
+/// [`Materializer::build`]'s initial refresh task and
+/// [`Materializer::refresh_block_count_cache`]) through this handle, only under
+/// `#[cfg(test)]`. The only readers,
+/// [`Materializer::wait_for_initial_block_count_cache`] and
+/// [`Materializer::wait_for_pending_block_count_refreshes`], are called from
+/// `materializer::tests`.
 #[cfg(test)]
 #[derive(Clone)]
 pub(super) struct BlockCountTestHooks {
-    /// Set once the initial background task spawned by
-    /// [`Materializer::build`] has finished populating
-    /// [`QueueMetrics::cached_block_count`]. Tests that want to overwrite
+    /// Set once the initial task spawned by [`Materializer::build`] has
+    /// populated [`QueueMetrics::cached_block_count`]. Tests that overwrite
     /// `cached_block_count` with a simulated value must first await
-    /// [`Materializer::wait_for_initial_block_count_cache`] so the stale
-    /// writer cannot clobber the simulated value after the `.store(…)`
-    /// call.
+    /// [`Materializer::wait_for_initial_block_count_cache`] so the stale writer
+    /// cannot clobber it.
     pub(super) block_count_cache_ready_flag: Arc<AtomicBool>,
     pub(super) block_count_cache_ready_notify: Arc<Notify>,
-    /// Count of in-flight `refresh_block_count_cache()` tasks spawned
-    /// after the initial one-shot refresh (currently: post-FTS-optimize,
-    /// see [`Materializer::refresh_block_count_cache`]).
+    /// Count of in-flight `refresh_block_count_cache()` tasks spawned after the
+    /// initial refresh (currently post-FTS-optimize).
     ///
-    /// Incremented before each `tokio::spawn`, decremented via an RAII
-    /// guard when the spawned future terminates (normal completion,
-    /// panic, or runtime-shutdown cancellation — all paths hit `Drop`).
+    /// Incremented before each `tokio::spawn`, decremented via an RAII guard on
+    /// every exit path (completion, panic, runtime-shutdown cancellation).
     /// Paired with [`Self::pending_block_count_refreshes_notify`]: on
-    /// transition to zero the notify fires, waking any tasks blocked in
+    /// transition to zero the notify wakes tasks blocked in
     /// [`Materializer::wait_for_pending_block_count_refreshes`].
     pub(super) pending_block_count_refreshes: Arc<AtomicU32>,
     pub(super) pending_block_count_refreshes_notify: Arc<Notify>,
@@ -316,29 +271,25 @@ impl BlockCountTestHooks {
 }
 
 /// RAII guard that decrements a pending-task counter
-/// (e.g. [`BlockCountTestHooks::pending_block_count_refreshes`], or the
-/// shed-persist counter behind [`PendingTaskGate`]) on drop and fires the
-/// matching notify when the counter reaches zero.
+/// ([`BlockCountTestHooks::pending_block_count_refreshes`], or the shed-persist
+/// counter behind [`PendingTaskGate`]) on drop and fires the matching notify
+/// when it reaches zero.
 ///
-/// Using a guard (rather than an explicit decrement at the tail of the
-/// spawned future) ensures the counter stays consistent even if the
-/// future panics or is cancelled mid-refresh (e.g. during runtime
-/// shutdown). Missing a decrement would permanently desync the counter
-/// from reality and leave `wait_for_pending_block_count_refreshes` hung.
+/// A guard rather than an explicit decrement keeps the counter consistent when
+/// the future panics or is cancelled mid-refresh; a missed decrement would
+/// leave `wait_for_pending_block_count_refreshes` hung.
 struct PendingRefreshGuard {
     counter: Arc<AtomicU32>,
     notify: Arc<Notify>,
 }
 
-/// #3482: counter + notify pair that turns a fire-and-forget
-/// `Self::spawn_task` into something a caller can await.
+/// Counter + notify pair that turns a fire-and-forget `Self::spawn_task` into
+/// something a caller can await.
 ///
-/// The pattern is the one already used for the block-count refreshes:
-/// [`Self::enter`] bumps the counter *before* the spawn (so a waiter
-/// cannot slip through the window between "we decided to spawn" and "the
-/// spawned future started") and hands back a [`PendingRefreshGuard`] that
-/// moves into the future and decrements on every exit path — completion,
-/// panic, or runtime-shutdown cancellation.
+/// [`Self::enter`] bumps the counter *before* the spawn (so a waiter cannot slip
+/// through the window between deciding to spawn and the future starting) and
+/// hands back a [`PendingRefreshGuard`] that moves into the future and
+/// decrements on every exit path.
 #[derive(Clone)]
 pub(super) struct PendingTaskGate {
     pending: Arc<AtomicU32>,
@@ -353,8 +304,8 @@ impl PendingTaskGate {
         }
     }
 
-    /// Register one in-flight task. Call this on the *spawning* side,
-    /// before `spawn_task`, and move the returned guard into the future.
+    /// Register one in-flight task. Call on the *spawning* side, before
+    /// `spawn_task`, and move the returned guard into the future.
     fn enter(&self) -> PendingRefreshGuard {
         self.pending.fetch_add(1, Ordering::AcqRel);
         PendingRefreshGuard {
@@ -368,10 +319,9 @@ impl PendingTaskGate {
         self.pending.load(Ordering::Acquire)
     }
 
-    /// Await the counter reaching zero. Double-checked against the
-    /// `Notified` future exactly like
-    /// [`Materializer::wait_for_pending_block_count_refreshes`], so a
-    /// notification fired between the load and the attach cannot be lost.
+    /// Await the counter reaching zero. Double-checked against the `Notified`
+    /// future, so a notification fired between the load and the attach cannot
+    /// be lost.
     async fn wait_for_drain(&self) {
         loop {
             if self.pending.load(Ordering::Acquire) == 0 {
@@ -388,13 +338,9 @@ impl PendingTaskGate {
 
 impl Drop for PendingRefreshGuard {
     fn drop(&mut self) {
-        // AcqRel matches the increment at spawn time; the post-decrement
-        // value is `prev - 1`, so `prev == 1` means "we just transitioned
-        // the counter to zero". Only the thread that observes that
-        // transition must call `notify_waiters()`. If another thread
-        // races and increments the counter back to 1 between the
-        // decrement and the notify, the notify still fires — waiters
-        // re-check the counter on wake and will re-park if needed.
+        // `prev == 1` means this decrement took the counter to zero; only that
+        // thread notifies. If another thread re-increments before the notify,
+        // it still fires: waiters re-check the counter on wake and re-park.
         let prev = self.counter.fetch_sub(1, Ordering::AcqRel);
         if prev == 1 {
             self.notify.notify_waiters();
@@ -403,11 +349,10 @@ impl Drop for PendingRefreshGuard {
 }
 
 impl Materializer {
-    /// Test/tooling convenience constructor: single pool, no lifecycle
-    /// hooks, and a FRESH per-instance [`crate::loro::shared::LoroState`]
-    /// — each `Materializer::new` owns an isolated engine registry,
-    /// which is exactly the per-test isolation contract (#2249). Engine
-    /// state is reachable via [`Self::loro_state`].
+    /// Test/tooling convenience constructor: single pool, no lifecycle hooks,
+    /// and a FRESH [`crate::loro::shared::LoroState`], so each
+    /// `Materializer::new` owns an isolated engine registry. Engine state is
+    /// reachable via [`Self::loro_state`].
     pub fn new(pool: SqlitePool) -> Self {
         Self::build(
             pool.clone(),
@@ -430,17 +375,17 @@ impl Materializer {
         )
     }
 
-    /// Construct a `Materializer` wired up to app-foreground
-    /// lifecycle hooks and the process-wide Loro engine state.
+    /// Construct a `Materializer` wired to app-foreground lifecycle hooks and
+    /// the process-wide Loro engine state.
     ///
-    /// The internal metrics-snapshot task skips its body when
-    /// `lifecycle.is_foreground == false`, eliminating debug-level log
-    /// writes while the app is backgrounded on mobile.
+    /// The metrics-snapshot task skips its body when
+    /// `lifecycle.is_foreground == false`, avoiding debug-level log writes
+    /// while the app is backgrounded on mobile.
     ///
     /// `loro` is the engine state constructed at the top of the app's `run`
-    /// setup (#2249) — taking it as a constructor argument (rather than
-    /// reading a process global) makes "engine state exists before the
-    /// materializer can apply its first op" true by construction.
+    /// setup; taking it as a constructor argument rather than a process global
+    /// makes "engine state exists before the first op applies" true by
+    /// construction.
     pub fn with_read_pool_and_lifecycle(
         write_pool: SqlitePool,
         read_pool: SqlitePool,
@@ -495,10 +440,8 @@ impl Materializer {
     fn spawn_initial_block_count_task(&self) {
         let p = self.reader_pool.clone();
         let m = self.metrics.clone();
-        // #1059: the completion flag/notify are test-only coordination;
-        // production never observes them, so they are cloned and signalled
-        // only under `#[cfg(test)]`. The `cached_block_count` store below
-        // is the real production behaviour and runs unconditionally.
+        // The completion flag/notify are test-only coordination; the
+        // `cached_block_count` store below is the production behaviour.
         #[cfg(test)]
         let flag = self
             .block_count_test_hooks
@@ -519,13 +462,10 @@ impl Materializer {
                     u64::try_from(count).expect("invariant: SQL COUNT(*) is non-negative");
                 m.cached_block_count.store(count_u64, Ordering::Relaxed);
             }
-            // Signal completion so tests can observe a deterministic
-            // post-init state. Release-ordering pairs with the Acquire
-            // load in `wait_for_initial_block_count_cache`. The notify
-            // wake is a belt-and-suspenders addition for waiters that
-            // attached before the flag was set; the double-checked
-            // pattern in the waiter handles the race where notify
-            // fires before anyone is waiting.
+            // Signal completion for a deterministic post-init state in tests.
+            // Release-ordering pairs with the Acquire load in
+            // `wait_for_initial_block_count_cache`; the notify covers waiters
+            // that attached before the flag was set.
             #[cfg(test)]
             {
                 flag.store(true, Ordering::Release);
@@ -534,20 +474,18 @@ impl Materializer {
         });
     }
 
-    /// Shared constructor that dispatches to the two public variants.
+    /// Shared constructor behind the two public variants.
     ///
     /// - `write_pool`: pool used by the foreground consumer and by
     ///   background writes.
-    /// - `read_pool_for_consumer`: optional dedicated read pool passed
-    ///   into `consumer::run_background`; `None` means the consumer
-    ///   will reuse the write pool for reads (legacy single-pool mode).
-    /// - `reader_pool_for_caches`: pool used for cache-refresh queries
-    ///   (cheap `SELECT COUNT(*)` etc.). Always required.
+    /// - `read_pool_for_consumer`: optional dedicated read pool for
+    ///   `consumer::run_background`; `None` reuses the write pool for reads.
+    /// - `reader_pool_for_caches`: pool for cache-refresh queries (cheap
+    ///   `SELECT COUNT(*)` etc.). Always required.
     /// - `lifecycle`: optional foreground-gating hooks for the metrics
     ///   snapshot task.
-    /// - `loro`: per-space Loro engine state the apply path mutates
-    ///   (#2249 — threaded explicitly, not process-global).
-    /// - `runtime`: the fallback runtime for [`Self::spawn_task`] (#4502).
+    /// - `loro`: per-space Loro engine state the apply path mutates.
+    /// - `runtime`: the fallback runtime for [`Self::spawn_task`].
     fn build(
         write_pool: SqlitePool,
         read_pool_for_consumer: Option<SqlitePool>,
@@ -578,16 +516,13 @@ impl Materializer {
             local_commit_hook: Arc::new(OnceLock::new()),
             change_feed: Arc::default(),
             loro,
-            // #2291: shared trailing-debounce state for the inbound-sync
-            // cache-rebuild fan-out; the driver task is spawned after `Self` is
-            // built (it needs a `Materializer` clone for the enqueue path).
+            // Driver task is spawned after `Self` is built (it needs a
+            // `Materializer` clone for the enqueue path).
             inbound_rebuild_debounce: Arc::new(InboundRebuildDebounce::default()),
-            // #2935: shared trailing-debounce state for the LOCAL lifecycle
-            // (delete / restore / purge) global cache-rebuild fan-out; its driver
-            // task is spawned alongside the inbound one after `Self` is built.
+            // As above; spawned alongside the inbound driver.
             lifecycle_rebuild_debounce: Arc::new(InboundRebuildDebounce::default()),
-            // JoinSet must exist before the `spawn_task` calls
-            // below so every task we spawn is registered for abort-on-shutdown.
+            // Must exist before the `spawn_task` calls below so every task is
+            // registered for abort-on-shutdown.
             tasks: Arc::new(Mutex::new(JoinSet::new())),
             runtime,
         };
@@ -602,18 +537,14 @@ impl Materializer {
                 Self::metrics_snapshot_task(m, s, lifecycle),
             );
         }
-        // #2291: spawn the trailing-debounce driver for the inbound-sync
-        // cache-rebuild fan-out. It holds a `Materializer` clone so it can
-        // reuse the exact `try_enqueue_background` fire path; the clone
-        // shares the same `tasks` JoinSet, so abort-on-shutdown covers it.
+        // Spawn the trailing-debounce driver for the inbound-sync cache-rebuild
+        // fan-out. It holds a `Materializer` clone to reuse the
+        // `try_enqueue_background` fire path; the clone shares the same `tasks`
+        // JoinSet, so abort-on-shutdown covers it.
         //
-        // Teardown note: because this loop retains a full `Materializer`
-        // clone (and thus the `fg_tx`/`bg_tx` sender `Arc`s) for its
-        // lifetime, the consumers can no longer be torn down purely by
-        // dropping all user-held clones (which would close the channels and
-        // let `recv()` return `None`). Teardown therefore relies on
-        // `shutdown()`'s `abort_all()` — consistent with the existing
-        // abort-on-shutdown contract, not a new requirement.
+        // Because the loop retains the `fg_tx`/`bg_tx` sender `Arc`s for its
+        // lifetime, consumers cannot be torn down by dropping all user-held
+        // clones; teardown relies on `shutdown()`'s `abort_all()`.
         Self::spawn_task(
             &mat.tasks,
             &mat.runtime,
@@ -628,11 +559,11 @@ impl Materializer {
         mat
     }
 
-    /// #2249 — the per-space Loro engine state this materializer applies
-    /// ops against. LOCAL command paths (which already hold a
-    /// `&Materializer` for `commit_and_dispatch`) thread this into the
-    /// shared `apply_*_via_loro` helpers; tests use it to seed/assert
-    /// engine state for the SAME registry the apply pipeline mutates.
+    /// The per-space Loro engine state this materializer applies ops against.
+    /// LOCAL command paths (which hold a `&Materializer` for
+    /// `commit_and_dispatch`) thread it into the shared `apply_*_via_loro`
+    /// helpers; tests use it to seed/assert engine state on the same registry
+    /// the apply pipeline mutates.
     pub fn loro_state(&self) -> &Arc<crate::loro::shared::LoroState> {
         &self.loro
     }
@@ -653,18 +584,13 @@ impl Materializer {
         );
     }
 
-    /// Register the OS-correct app data directory
-    /// so the `CleanupOrphanedAttachments` background task can locate
-    /// the `attachments/` subtree at execution time.
+    /// Register the app data directory so the `CleanupOrphanedAttachments` task
+    /// can locate the `attachments/` subtree.
     ///
-    /// Called once from `lib.rs` setup after `app.path().app_data_dir()`
-    /// resolves. Subsequent calls are rejected (the `OnceLock`
-    /// semantics) and logged at warn level — this is a programmer
-    /// error, not a runtime recoverable case.
-    ///
-    /// When the dir is not set (typical in unit tests that construct
-    /// `Materializer::new(pool)` without wiring), the GC handler
-    /// short-circuits with a debug log instead of running.
+    /// Called once from `lib.rs` setup. A subsequent call is rejected (the
+    /// `OnceLock` semantics) and logged at warn level: it is a programmer error.
+    /// When unset (typical in unit tests), the GC handler short-circuits with a
+    /// debug log.
     pub fn set_app_data_dir(&self, dir: PathBuf) {
         if self.app_data_dir.set(dir).is_err() {
             tracing::warn!("Materializer::set_app_data_dir called twice — ignoring later set");
@@ -672,9 +598,9 @@ impl Materializer {
     }
 
     /// Register what runs after each local command commits ops: the app asks
-    /// its sync scheduler for a round (#6551). A hook rather than a dependency
-    /// because this crate sits below the sync crate. Called once at startup; a
-    /// second registration is ignored and logged.
+    /// its sync scheduler for a round. A hook rather than a dependency because
+    /// this crate sits below the sync crate. Called once at startup; a second
+    /// registration is ignored and logged.
     pub fn on_local_commit(&self, hook: impl Fn() + Send + Sync + 'static) {
         if self.local_commit_hook.set(Box::new(hook)).is_err() {
             tracing::warn!("Materializer::on_local_commit called twice — ignoring later hook");
@@ -694,9 +620,9 @@ impl Materializer {
     }
 
     /// Whether a local delete, restore or purge has its global rebuild still
-    /// waiting in the #2935 debounce. The change feed waits for that fire
-    /// instead of forcing it with a settle, which would rebuild once per
-    /// commit in a burst of deletes.
+    /// waiting in the lifecycle debounce. The change feed waits for that fire
+    /// instead of forcing it with a settle, which would rebuild once per commit
+    /// in a burst of deletes.
     pub fn lifecycle_rebuild_armed(&self) -> bool {
         self.lifecycle_rebuild_debounce
             .state
@@ -706,21 +632,18 @@ impl Materializer {
     }
 
     /// The resolved app-data directory, if `set_app_data_dir` has run (always
-    /// in production via `lib.rs` setup; typically `None` in unit tests that
-    /// construct `Materializer::new(pool)` without wiring). Attachment
-    /// `fs_path`s are app-data-relative, so callers that unlink attachment
-    /// files (e.g. the purge paths, #85 F2) resolve them against this.
+    /// in production; typically `None` in unit tests). Attachment `fs_path`s
+    /// are app-data-relative, so callers that unlink attachment files (the
+    /// purge paths) resolve them against this.
     pub fn app_data_dir(&self) -> Option<PathBuf> {
         self.app_data_dir.get().cloned()
     }
 
     /// Periodic (5 min) metrics snapshot task.
     ///
-    /// When `lifecycle` is `Some` and `is_foreground` reads
-    /// `false`, the snapshot body is skipped for that tick. The tick
-    /// itself still fires so the interval's internal deadline stays
-    /// aligned — we just don't pay for the atomic reads or the tracing
-    /// call while the user isn't looking at the app.
+    /// When `lifecycle` is `Some` and `is_foreground` reads `false`, the
+    /// snapshot body is skipped for that tick; the tick still fires so the
+    /// interval's deadline stays aligned.
     async fn metrics_snapshot_task(
         m: Arc<QueueMetrics>,
         s: Arc<AtomicBool>,
@@ -761,24 +684,20 @@ impl Materializer {
         }
     }
 
-    /// Spawn `future` on a tokio runtime and register its handle
-    /// on `tasks` so [`Self::shutdown`] can abort it.
+    /// Spawn `future` on a tokio runtime and register its handle on `tasks` so
+    /// [`Self::shutdown`] can abort it.
     ///
-    /// `JoinSet::spawn` calls `tokio::runtime::Handle::current()` and
-    /// panics outside a Tokio runtime context. Tauri 2's `setup`
-    /// callback runs synchronously on the main thread, *outside* any
-    /// runtime. To keep the abort-on-shutdown semantics while not
-    /// panicking in `setup`, we bind the task explicitly via
-    /// `JoinSet::spawn_on` to either:
-    ///   - the current Tokio runtime when one exists (tests under
-    ///     `#[tokio::test]`, async command handlers, async tasks); or
-    ///   - `runtime`, the handle the constructor was given, as a fallback
-    ///     (the non-async `setup` callback path, where the app passes its
-    ///     `async_runtime` handle; #4502).
+    /// `JoinSet::spawn` panics outside a Tokio runtime context, and Tauri 2's
+    /// `setup` callback runs on the main thread outside any runtime, so the task
+    /// is bound explicitly via `JoinSet::spawn_on` to either:
+    ///   - the current Tokio runtime when one exists (tests, async command
+    ///     handlers, async tasks); or
+    ///   - `runtime`, the handle the constructor was given, as a fallback (the
+    ///     non-async `setup` path).
     ///
-    /// `pub(super)` so sibling modules — in particular the
-    /// regression test in `materializer::tests` — can spawn directly
-    /// onto the same `JoinSet` and observe abort-on-shutdown semantics.
+    /// `pub(super)` so sibling modules, in particular the regression test in
+    /// `materializer::tests`, can spawn onto the same `JoinSet` and observe
+    /// abort-on-shutdown.
     pub(super) fn spawn_task<F>(
         tasks: &Arc<Mutex<JoinSet<()>>>,
         runtime: &tokio::runtime::Handle,
@@ -786,9 +705,8 @@ impl Materializer {
     ) where
         F: std::future::Future<Output = ()> + Send + 'static,
     {
-        // Lock is held only for the duration of `JoinSet::spawn_on`,
-        // which is sync — we never cross an `.await` while holding it,
-        // so `std::sync::Mutex` is safe here.
+        // Held only for the sync `JoinSet::spawn_on`, never across an `.await`,
+        // so `std::sync::Mutex` is safe.
         let mut guard = tasks
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -802,25 +720,20 @@ impl Materializer {
         }
     }
 
-    /// Spawn a lightweight task to refresh the cached block count used for
-    /// the adaptive FTS-optimize threshold.
+    /// Spawn a lightweight task to refresh the cached block count used for the
+    /// adaptive FTS-optimize threshold.
     ///
-    /// Production code treats this as pure fire-and-forget. Tests that
-    /// need to observe completion (e.g. before simulating a different
-    /// `cached_block_count`) should call
-    /// [`Materializer::wait_for_pending_block_count_refreshes`] — the
-    /// counter + [`PendingRefreshGuard`] wiring below keeps the tracked
-    /// "in flight" count accurate across normal completion, panic, and
-    /// runtime-shutdown cancellation.
+    /// Fire-and-forget in production. Tests that need to observe completion call
+    /// [`Materializer::wait_for_pending_block_count_refreshes`]; the counter +
+    /// [`PendingRefreshGuard`] wiring keeps the in-flight count accurate across
+    /// completion, panic, and runtime-shutdown cancellation.
     pub(super) fn refresh_block_count_cache(&self) {
         let pool = self.reader_pool.clone();
         let metrics = self.metrics.clone();
-        // #1059: the in-flight counter + RAII drain guard are test-only
-        // coordination (production treats this as pure fire-and-forget).
-        // Increment BEFORE the spawn so a waiter cannot observe a
-        // zero-counter between this call returning and the spawned task
-        // incrementing itself later. The guard constructed here moves
-        // into the async block and decrements on drop.
+        // The in-flight counter + RAII drain guard are test-only coordination.
+        // Incremented BEFORE the spawn so a waiter cannot observe a zero counter
+        // between this call returning and the task incrementing itself; the
+        // guard moves into the async block and decrements on drop.
         #[cfg(test)]
         let guard = {
             let hooks = &self.block_count_test_hooks;
@@ -849,21 +762,18 @@ impl Materializer {
         });
     }
 
-    /// #385: rate-limited `SELECT COUNT(*) FROM op_log` backing
+    /// Rate-limited `SELECT COUNT(*) FROM op_log` backing
     /// [`StatusInfo::total_ops_in_log`].
     ///
     /// Returns the cached value when the last successful refresh is younger
-    /// than [`OP_LOG_COUNT_CACHE_TTL_MS`]; otherwise runs the COUNT once
-    /// against the reader pool, updates the cache, and returns the fresh
-    /// value. On COUNT error, returns the last cached value (or `None` if no
-    /// successful count has ever been recorded) without touching the cache —
-    /// observability never fails the status call.
+    /// than [`OP_LOG_COUNT_CACHE_TTL_MS`]; otherwise runs the COUNT once against
+    /// the reader pool and updates the cache. On COUNT error, returns the last
+    /// cached value (or `None` if none was ever recorded) without touching the
+    /// cache: observability never fails the status call.
     ///
-    /// Mirrors `cached_block_count`'s stale-tolerant cache shape rather than
-    /// a live per-append counter: op_log appends happen in the command /
-    /// sync / recovery / snapshot layers, none of which hold a
-    /// `Materializer` reference, so a live counter cannot be maintained at
-    /// the append sites. The TTL bounds the staleness instead.
+    /// A stale-tolerant cache rather than a live per-append counter: appends
+    /// happen in the command / sync / recovery / snapshot layers, none of which
+    /// hold a `Materializer` reference.
     async fn cached_op_log_count(&self) -> Option<i64> {
         let now = u64::try_from(agaric_store::db::now_ms()).unwrap_or(0);
         let last_at = self
@@ -872,9 +782,8 @@ impl Materializer {
             .load(Ordering::Relaxed);
         let cached = self.metrics.cached_op_log_count.load(Ordering::Relaxed);
 
-        // Serve the cache when it has been computed at least once and is
-        // still within the TTL window. `u64::MAX` is the "never computed"
-        // sentinel and forces a refresh regardless of `last_at`.
+        // Serve the cache when computed at least once and within the TTL.
+        // `u64::MAX` is the "never computed" sentinel and forces a refresh.
         let cache_valid =
             cached != u64::MAX && now.saturating_sub(last_at) < OP_LOG_COUNT_CACHE_TTL_MS;
         if cache_valid {
@@ -949,41 +858,26 @@ impl Materializer {
         }
     }
 
-    /// Await until every in-flight `refresh_block_count_cache()` task
-    /// currently counted in
+    /// Await until every in-flight `refresh_block_count_cache()` task counted in
     /// [`Self::pending_block_count_refreshes`] has drained to zero.
     ///
-    /// Unlike [`Self::wait_for_initial_block_count_cache`] — which is a
-    /// one-shot gate on the background task spawned inside
-    /// [`Materializer::build`] — this helper covers the *repeatable*,
-    /// counted refreshes spawned after an FTS optimize (see
-    /// [`super::dispatch`]). Each `refresh_block_count_cache` call
-    /// increments the counter before `tokio::spawn`; the RAII
-    /// [`PendingRefreshGuard`] decrements it when the spawned future
-    /// terminates, firing a `Notify` on transition to zero.
+    /// Unlike [`Self::wait_for_initial_block_count_cache`], a one-shot gate on
+    /// the task spawned inside [`Materializer::build`], this covers the
+    /// repeatable refreshes spawned after an FTS optimize (see
+    /// [`super::dispatch`]). For a fully settled cache after an optimize round,
+    /// call the initial-cache helper once and this one after the trigger.
     ///
-    /// The two helpers compose: if a test wants a completely settled
-    /// block-count cache after an FTS-optimize round, call
-    /// [`Self::wait_for_initial_block_count_cache`] once (to gate the
-    /// startup refresh) and [`Self::wait_for_pending_block_count_refreshes`]
-    /// after the FTS-optimize trigger (to gate the post-optimize
-    /// refreshes). Either helper alone remains independently useful.
-    ///
-    /// Returns immediately if zero refreshes are in flight at call time
-    /// (cheap: a single `Acquire` load). Production code does not call
-    /// this: the backing counter/notify live in the test-only
-    /// [`BlockCountTestHooks`] sidecar (#1059), so the helper is
-    /// `#[cfg(test)]` and available only to tests in sibling modules.
+    /// Returns immediately if none are in flight (one `Acquire` load). The
+    /// backing counter/notify live in the test-only [`BlockCountTestHooks`], so
+    /// the helper is `#[cfg(test)]`.
     #[cfg(test)]
     pub async fn wait_for_pending_block_count_refreshes(&self) {
         let hooks = &self.block_count_test_hooks;
-        // Double-checked pattern, identical in shape to
-        // wait_for_initial_block_count_cache: load the counter, build
-        // the Notified future, re-load. The second load closes the
-        // narrow window where the notify fires between the first load
-        // and our attach. AcqRel on the decrement side + Acquire here
-        // establishes a happens-before edge from "guard dropped" to
-        // "waiter observes zero".
+        // Double-checked, as in `wait_for_initial_block_count_cache`: load the
+        // counter, build the Notified future, re-load. The second load closes
+        // the window where the notify fires between the first load and the
+        // attach; AcqRel on the decrement side + Acquire here gives a
+        // happens-before edge from "guard dropped" to "waiter observes zero".
         loop {
             if hooks.pending_block_count_refreshes.load(Ordering::Acquire) == 0 {
                 return;
@@ -996,19 +890,14 @@ impl Materializer {
         }
     }
 
-    /// #3482: await every `record_failure` write spawned by
+    /// Await every `record_failure` write spawned by
     /// [`Self::try_enqueue_background`]'s Full arm.
     ///
-    /// The shed path persists the dropped task to
-    /// `materializer_retry_queue` from a spawned, fire-and-forget future.
-    /// A test that shed a task and then wants to assert the row exists has
-    /// no ordering against that future, so the original saturation tests
-    /// polled the table on a 2 s wall-clock deadline. That deadline is a
-    /// bet on SQLite write throughput, and it lost under load (see the
-    /// issue: 2.35 s fail / 0.43 s pass on the same test). This helper is
-    /// the completion edge those tests actually wanted: it returns once
-    /// the in-flight persist count is back to zero, at which point the row
-    /// is committed and a single un-retried `SELECT` is authoritative.
+    /// The shed path persists the dropped task to `materializer_retry_queue`
+    /// from a spawned, fire-and-forget future, so a test that shed a task has no
+    /// ordering against it, and polling the table on a wall-clock deadline loses
+    /// under load. This returns once the in-flight persist count is back to
+    /// zero, when the row is committed and a single `SELECT` is authoritative.
     ///
     /// Returns immediately when nothing is in flight (one `Acquire` load).
     #[cfg(test)]
@@ -1016,8 +905,8 @@ impl Materializer {
         self.shed_persists.wait_for_drain().await;
     }
 
-    /// #4208 test-only: let the next `n` background enqueues through, then
-    /// shed every one after that. `-1` restores normal behaviour.
+    /// Test-only: let the next `n` background enqueues through, then shed every
+    /// one after that. `-1` restores normal behaviour.
     #[cfg(any(test, feature = "test-util"))]
     pub fn force_shed_after(&self, n: i64) {
         self.force_shed_after
@@ -1026,12 +915,11 @@ impl Materializer {
 
     pub async fn enqueue_foreground(&self, task: MaterializeTask) -> Result<(), AppError> {
         let tx = self.fg_sender()?;
-        // Occupancy BEFORE the send — see `enqueue_background` for why the
-        // high-water mark cannot be derived from a post-send `capacity()`
-        // read (the consumer can drain our task before we sample, racing the
-        // mark to 0). `try_send` first; on `Full` we know we are about to
-        // block on a full channel, so `fg_full_waits` correlates 1:1 with
-        // actual wait events. `Closed` still propagates as a `Channel` error.
+        // Occupancy BEFORE the send; see `enqueue_background` for why the
+        // high-water mark cannot come from a post-send `capacity()` read.
+        // `try_send` first: on `Full` we are about to block on a full channel, so
+        // `fg_full_waits` correlates 1:1 with actual wait events. `Closed` still
+        // propagates as a `Channel` error.
         let occupancy_before = FOREGROUND_CAPACITY - tx.capacity();
         match tx.try_send(task) {
             Ok(()) => {}
@@ -1057,19 +945,14 @@ impl Materializer {
 
     pub async fn enqueue_background(&self, task: MaterializeTask) -> Result<(), AppError> {
         let tx = self.bg_sender()?;
-        // Occupancy BEFORE the send. The high-water mark must be sampled here,
-        // not from `tx.capacity()` after the send: once a task is on the
-        // channel the consumer can drain it on another task before we read
-        // capacity, so a post-send `CAPACITY - capacity()` races to 0 and
-        // silently loses the mark (observed as a flaky `bg_high_water` under
-        // altered scheduling / coverage instrumentation). Our task adds one
-        // slot on top of `occupancy_before`, clamped to the channel bound.
+        // Occupancy BEFORE the send. Once a task is on the channel the consumer
+        // can drain it on another task before we read capacity, so a post-send
+        // `CAPACITY - capacity()` races to 0 and loses the high-water mark. Our
+        // task adds one slot on top of `occupancy_before`, clamped to the bound.
         let occupancy_before = BACKGROUND_CAPACITY - tx.capacity();
-        // Mirror `enqueue_foreground`: `try_send` first so that on a full
-        // channel we bump `bg_full_waits` before awaiting the blocking
-        // send. This makes background backpressure on the blocking enqueue
-        // path observable in `StatusInfo` — the counter correlates 1:1 with
-        // real wait events. `Closed` still propagates as a `Channel` error.
+        // Mirror `enqueue_foreground`: `try_send` first so a full channel bumps
+        // `bg_full_waits` before the blocking send, making backpressure
+        // observable in `StatusInfo`. `Closed` still propagates as `Channel`.
         match tx.try_send(task) {
             Ok(()) => {}
             Err(mpsc::error::TrySendError::Full(task)) => {
@@ -1122,32 +1005,19 @@ impl Materializer {
 
     /// [`Self::try_enqueue_background`]'s `Full` arm.
     fn shed_background_task(&self, task: MaterializeTask) -> BackgroundEnqueueOutcome {
-        // When the bounded background channel is full,
-        // we shed the task and warn — but every dropped fan-out
-        // (RebuildTagsCache, RebuildAgendaCache, …) must also be
-        // visible in the `StatusInfo.bg_dropped` counter. Without
-        // this increment, sustained backpressure silently degrades
-        // cache freshness with no observable signal.
+        // When the bounded background channel is full we shed the task, warn,
+        // and count it in `StatusInfo.bg_dropped`, so sustained backpressure is
+        // not a silent cache-freshness loss.
         //
-        // + audit #423: a task shed *here* at enqueue time
-        // never reaches the consumer's failure path, so it must be
-        // persisted to `materializer_retry_queue` directly or it is
-        // lost with no self-healing. This applies to BOTH global
-        // cache rebuilds (under the `'__GLOBAL__'` sentinel) AND the
-        // per-block reindex tasks (`UpdateFtsBlock`,
-        // `ReindexBlockLinks`, `ReindexBlockTagRefs`, keyed by
-        // block_id) — `record_failure` derives the correct key from
-        // the task. Previously only globals were persisted on this
-        // path on the (incorrect) assumption that per-block tasks
-        // are covered by `consumer.rs`; the consumer failure path
-        // only runs for tasks that were *dequeued and ran*, never
-        // for tasks shed at enqueue, so a saturated queue left a
-        // block's FTS / link / tag-ref index stale until its next
-        // edit. `bg_dropped_global` stays global-only so operators
-        // can still distinguish a cache-freshness gap from a
-        // per-block reindex backlog. The persist is fire-and-forget
-        // via a spawned write (errors warned) because `try_enqueue_*`
-        // is sync and on the hot path.
+        // A task shed at enqueue never reaches the consumer's failure path, so
+        // it must be persisted to `materializer_retry_queue` directly or it is
+        // lost. That covers global cache rebuilds (under the `'__GLOBAL__'`
+        // sentinel) AND per-block reindex tasks (`UpdateFtsBlock`,
+        // `ReindexBlockLinks`, `ReindexBlockTagRefs`);
+        // `record_failure` derives the key from the task. `bg_dropped_global`
+        // stays global-only so operators can tell a cache-freshness gap from a
+        // per-block reindex backlog. The persist is a spawned write (errors
+        // warned) because `try_enqueue_*` is sync and on the hot path.
         //
         // A shed commit sheds each task it carries. They are deduped first, as
         // the consumer would have: a repeat would only escalate its own row's
@@ -1181,9 +1051,9 @@ impl Materializer {
         if !retryable.is_empty() {
             let pool = self.write_pool.clone();
             let metrics_for_spawn = self.metrics.clone();
-            // #3482: register the persist with the drain gate BEFORE
-            // spawning, so a waiter cannot slip between the decision to
-            // spawn and the spawned future starting.
+            // Register the persist with the drain gate BEFORE spawning, so a
+            // waiter cannot slip between the decision to spawn and the future
+            // starting.
             let shed_guard = self.shed_persists.enter();
             Self::spawn_task(&self.tasks, &self.runtime, async move {
                 let _shed_guard = shed_guard;
@@ -1201,14 +1071,11 @@ impl Materializer {
     }
 
     /// Non-blocking background enqueue. Returns
-    /// [`BackgroundEnqueueOutcome::Enqueued`] when the task landed on the
-    /// live channel, [`BackgroundEnqueueOutcome::Shed`] when the full channel
-    /// forced a drop (with the retryable-task persistence side-effect
-    /// described on `shed_background_task`). #2541: the outcome is surfaced so
-    /// the retry-queue sweeper can distinguish a real re-dispatch from a
-    /// shed — pre-fix both returned `Ok(())` and a shed was counted (and
-    /// leased) as a successful re-enqueue. Callers that don't care remain
-    /// source-compatible via `?;`.
+    /// [`BackgroundEnqueueOutcome::Enqueued`] when the task landed on the live
+    /// channel, [`BackgroundEnqueueOutcome::Shed`] when the full channel forced a
+    /// drop (with the retryable-task persistence side-effect described on
+    /// `shed_background_task`). The outcome lets the retry-queue sweeper tell a
+    /// real re-dispatch from a shed. Callers that don't care use `?;`.
     pub fn try_enqueue_background(
         &self,
         task: MaterializeTask,
@@ -1288,40 +1155,27 @@ impl Materializer {
 
     /// Stop the materializer.
     ///
-    /// Steps, in order:
-    ///   1. Flip `Self::shutdown_flag` (Release) so cooperative
-    ///      consumers exit their loops on the next iteration.
-    ///   2. Drop the foreground / background mpsc senders so any
-    ///      future `enqueue_*` call returns `AppError::Channel` and the
-    ///      consumer-side `recv()` resolves to `None`.
-    /// 3. `abort_all()` every task tracked on `Self::tasks`.
-    ///    This covers long-running futures (e.g. an in-progress FTS
-    ///    rebuild) that would otherwise outlive the shutdown signal
-    ///    and try to use the writer pool after the surrounding
-    ///    tear-down sequence (sync stop → materializer flush → DB
-    ///    close) had torn it down — the symptom on the user's
-    ///    machine being writer-pool-closed errors in logs and a
-    ///    slow / hung exit.
+    /// In order:
+    ///   1. Flip `Self::shutdown_flag` (Release) so cooperative consumers exit
+    ///      their loops on the next iteration.
+    ///   2. Make post-shutdown `enqueue_*` calls return `AppError::Channel`
+    ///      (they short-circuit on the flag).
+    ///   3. `abort_all()` every task tracked on `Self::tasks`, so long-running
+    ///      futures (an in-progress FTS rebuild) cannot outlive the signal and
+    ///      use the writer pool after the tear-down sequence (sync stop →
+    ///      materializer flush → DB close) closed it.
     ///
-    /// `shutdown()` is intentionally **sync and non-blocking**: it
-    /// signals cancellation but does not wait for tasks to drain.
-    /// `JoinSet::abort_all` is itself synchronous; the abort signal is
-    /// observed by each task at its next `.await` point. The caller's
-    /// tear-down sequence (which already orders sync stop → flush →
-    /// DB close) is responsible for any further bounded wait — we
-    /// deliberately do not introduce a `tokio::time::timeout`-bounded
-    /// drain here so a stuck task can never block process exit.
+    /// Intentionally **sync and non-blocking**: it signals cancellation, which
+    /// each task observes at its next `.await`, but does not wait for drain.
+    /// The caller's tear-down sequence owns any bounded wait, so a stuck task
+    /// can never block process exit.
     pub fn shutdown(&self) {
         self.shutdown_flag.store(true, Ordering::Release);
-        // With senders living in `OnceLock`s we cannot drop them
-        // here to wake the consumer's `recv().await`. The `tasks`
-        // `abort_all()` below cancels each consumer at its next await
-        // point (which is the `recv().await`), and post-shutdown
-        // `fg_sender` / `bg_sender` calls return `Channel(...)` because
-        // they short-circuit on `shutdown_flag`. Future `try_send` calls
-        // also surface `Closed` once the consumer's receiver drops.
-        // Abort tracked tasks. Brief lock — `abort_all` is sync
-        // and just signals; tasks finalize asynchronously.
+        // The senders live in `OnceLock`s, so they cannot be dropped here to wake
+        // the consumer's `recv().await`. The `abort_all()` below cancels each
+        // consumer at that await, and post-shutdown `fg_sender` / `bg_sender`
+        // calls return `Channel(...)` via `shutdown_flag`.
+        // `abort_all` is sync and only signals; tasks finalize asynchronously.
         self.tasks
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1337,15 +1191,13 @@ impl Materializer {
     }
 
     pub async fn flush_background(&self) -> Result<(), AppError> {
-        // #2935: fire any pending debounced LOCAL-lifecycle global rebuild
-        // fan-out NOW, before the drain barrier, so an explicit background
-        // drain (directly or via `flush`) fully materializes a preceding
-        // delete / restore / purge — preserving the inline pre-#2935 semantics
-        // that cache-assertion call sites (and the existing lifecycle cache /
-        // fan-out-count tests) rely on. A no-op when nothing is armed; a
-        // redundant later loop-fire is harmless (idempotent + batch-deduped).
-        // The inbound-sync debounce is deliberately NOT fired here; a caller
-        // that needs it drained fires it first (`fire_pending_inbound_rebuild`).
+        // Fire any pending debounced LOCAL-lifecycle rebuild fan-out NOW, before
+        // the drain barrier, so an explicit background drain fully materializes
+        // a preceding delete / restore / purge, which cache-assertion call sites
+        // rely on. A no-op when nothing is armed; a redundant later loop-fire is
+        // harmless (idempotent + batch-deduped). The inbound-sync debounce is
+        // deliberately NOT fired here; a caller that needs it drained fires it
+        // first (`fire_pending_inbound_rebuild`).
         self.fire_pending_lifecycle_rebuild();
         let notify = Arc::new(tokio::sync::Notify::new());
         self.enqueue_background(MaterializeTask::Barrier(Arc::clone(&notify)))
@@ -1443,9 +1295,9 @@ impl Materializer {
             .ok()
     }
 
-    /// Collect status, with the sync layer's contribution passed in: the
-    /// app's `get_status` command builds the [`SyncStatus`] from
-    /// `agaric_sync`, so this module never reads that crate (#4502).
+    /// Collect status, with the sync layer's contribution passed in: the app's
+    /// `get_status` command builds the [`SyncStatus`] from `agaric_sync`, so
+    /// this module never reads that crate.
     pub async fn status_with_sync(&self, sync: SyncStatus) -> StatusInfo {
         let fg_depth = self
             .fg_sender()
@@ -1457,14 +1309,10 @@ impl Materializer {
         let (last_materialize_at, time_since_last_materialize_secs) =
             self.last_materialize_timing();
 
-        // #385: total_ops_in_log is served from a rate-limited cache so the
-        // O(rows) `SELECT COUNT(*) FROM op_log` does not run on every ~5s
-        // status poll. We recompute only when the cache is older than
-        // OP_LOG_COUNT_CACHE_TTL_MS (or has never been computed); otherwise
-        // we return the cached value. Any COUNT error leaves the cache
-        // untouched and falls back to the last-known value (or None if we
-        // have never had a successful count) — this is observability, not a
-        // correctness path, so the status call never fails because of it.
+        // Served from a rate-limited cache so the O(rows) `SELECT COUNT(*) FROM
+        // op_log` does not run on every ~5s poll. A COUNT error leaves the cache
+        // untouched and falls back to the last-known value (or None): this is
+        // observability, so the status call never fails because of it.
         let total_ops_in_log: Option<i64> = self.cached_op_log_count().await;
 
         let retry_queue_pending: Option<i64> = self.retry_queue_pending_count().await;
@@ -1501,9 +1349,7 @@ impl Materializer {
             total_ops_in_log,
             sync_peer_failure_counts: sync.peer_failure_counts,
             retry_queue_pending,
-            // #2509: surface the persistent-enqueue-by-class + backoff-tier
-            // counters so "is the durable retry tier earning its keep?" is
-            // answerable from field telemetry rather than code-reachability.
+            // Persistent-enqueue-by-class + backoff-tier counters.
             retry_persist_apply_op: self.metrics.retry_persist_apply_op.load(Ordering::Relaxed),
             retry_persist_cache: self.metrics.retry_persist_cache.load(Ordering::Relaxed),
             retry_persist_cache_global: self
@@ -1511,14 +1357,11 @@ impl Materializer {
                 .retry_persist_cache_global
                 .load(Ordering::Relaxed),
             retry_persist_capped: self.metrics.retry_persist_capped.load(Ordering::Relaxed),
-            // #1326: surface the SQL-only fallback observability counter
-            // (process-global, monotonic) through the status endpoint.
+            // Process-global, monotonic.
             sql_only_fallback_count: super::handlers::sql_only_fallback::count(),
-            // #2031: surface the descendant fan-out divergence counter
-            // (process-global, monotonic) through the status endpoint.
+            // Process-global, monotonic.
             descendant_fanout_dropped: super::handlers::descendant_fanout_dropped::count(),
-            // #1319, #3726, #3727: the sync-side aggregates, read by the app's
-            // `get_status` command and passed in.
+            // The sync-side aggregates, passed in by the app's `get_status`.
             snapshot_fallback_count: sync.snapshot_fallback_count,
             snapshot_fallback_last: sync.snapshot_fallback_last,
             audit_ingest_deferred: sync.audit_ingest_deferred,
@@ -1529,11 +1372,8 @@ impl Materializer {
     }
 }
 
-/// #2621 (agaric-sync inversion): manual `Debug` so `Materializer` satisfies
-/// the `ApplyHost: std::fmt::Debug` bound. The struct holds a
-/// `JoinSet<()>` (`tasks`) which is not `Debug`, so a derive is impossible;
-/// this opaque impl is enough for the trait bound and for any `{:?}` on an
-/// `Arc<dyn ApplyHost>`.
+/// Manual `Debug` so `Materializer` satisfies the `ApplyHost: std::fmt::Debug`
+/// bound; `JoinSet<()>` (`tasks`) is not `Debug`, so a derive is impossible.
 impl std::fmt::Debug for Materializer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Materializer").finish_non_exhaustive()

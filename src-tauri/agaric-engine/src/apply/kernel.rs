@@ -11,30 +11,23 @@
 
 use super::*;
 
-/// #2325/#2250 — the SINGLE collapsed apply-projection entry point shared by
-/// the single-op REMOTE path (`apply_op`, `advance_cursor = true`) and the
-/// LOCAL command sites (`advance_cursor = false`).
-///
-/// Before this, the LOCAL command path (`apply_*_via_loro` in a `CommandTx`)
-/// and this single-op REMOTE path (`apply_op_tx` + cursor advance) were two
-/// parallel projection paths that had to be kept byte-identical by hand — the
-/// exact drift hazard #2250 flags. They now differ ONLY in the `advance_cursor`
-/// flag.
+/// The single apply-projection entry point shared by the single-op REMOTE path
+/// (`apply_op`, `advance_cursor = true`) and the LOCAL command sites
+/// (`advance_cursor = false`), so they differ ONLY in that flag instead of being
+/// two parallel projection paths kept byte-identical by hand.
 ///
 /// Runs the op through [`apply_op_tx`] (engine-apply + SQL projection, with the
-/// derived maintenance passes run inline — `chunk = None`, a "chunk of one")
-/// and, ONLY when `advance_cursor` is set, runs the single-device guard and
-/// advances the global materializer apply cursor to `record.seq` in the SAME
-/// transaction.
+/// derived maintenance passes run inline: `chunk = None`, a "chunk of one") and,
+/// ONLY when `advance_cursor` is set, runs the single-device guard and advances
+/// the global materializer apply cursor to `record.seq` in the SAME transaction.
 ///
 /// # Why `advance_cursor` is a caller flag, not intrinsic
 ///
 /// The REMOTE / single-op path advances the cursor so
 /// `materialized_through_seq` tracks applied state. The LOCAL command path
-/// deliberately does NOT (#1257): the periodic tick moves the cursor past
-/// local ops once their index fan-out has drained
-/// (`loro::snapshot::compact_when_due`, #5418, #6521), and boot fans out
-/// again the ones committed after it.
+/// deliberately does NOT: the periodic tick moves the cursor past local ops once
+/// their index fan-out has drained (`loro::snapshot::compact_when_due`), and
+/// boot fans out again the ones committed after it.
 ///
 /// Returns the [`ApplyEffects`] from `apply_op_tx` UNCHANGED: the cohorts the
 /// op's cascade reached, already mirrored onto the engine, for the caller's
@@ -45,17 +38,17 @@ pub async fn apply_op_projected(
     state: &crate::loro::shared::LoroState,
     advance_cursor: bool,
 ) -> Result<ApplyEffects, AppError> {
-    // #2896: every caller of this signature (the LOCAL command sites) applies in
-    // `ApplyMode::Normal` — reproject inline. Only the boot-replay path reaches
+    // Every caller of this signature (the LOCAL command sites) applies in
+    // `ApplyMode::Normal` (reproject inline); only the boot-replay path reaches
     // the mode-aware variant below.
     apply_op_projected_with_mode(tx, record, state, advance_cursor, ApplyMode::Normal).await
 }
 
-/// #2896 — mode-aware form of [`apply_op_projected`]. The single-op REMOTE /
-/// boot-replay path (`apply_op`) threads its [`ApplyMode`] through here so a
-/// replayed op defers its inline reprojection into the replay-owned
-/// [`ReplayDirtyParents`] sink; every other caller uses the [`apply_op_projected`]
-/// wrapper, which passes [`ApplyMode::Normal`].
+/// Mode-aware form of [`apply_op_projected`]. The single-op REMOTE / boot-replay
+/// path (`apply_op`) threads its [`ApplyMode`] through here so a replayed op
+/// defers its inline reprojection into the replay-owned [`ReplayDirtyParents`]
+/// sink; every other caller uses the [`apply_op_projected`] wrapper, which
+/// passes [`ApplyMode::Normal`].
 pub async fn apply_op_projected_with_mode(
     tx: &mut sqlx::SqliteConnection,
     record: &OpRecord,
@@ -64,13 +57,13 @@ pub async fn apply_op_projected_with_mode(
     mode: ApplyMode,
 ) -> Result<ApplyEffects, AppError> {
     if advance_cursor {
-        // #4661 — a REPLICATED record (migration 0099 stamps every foreign op
+        // A REPLICATED record (migration 0099 stamps every foreign op
         // `is_replicated = 1`) may not advance the cursor: refuse it in every
-        // build with the batch arm's error class. Checked BEFORE the apply
-        // below, so the refusal is a precondition rather than a mutation the
-        // caller has to roll back. A record with no `op_log` row is not
-        // refused; only op-log rows carry provenance, and the rowless
-        // population is the projection tests' synthetic records.
+        // build with the batch arm's error class. Checked BEFORE the apply, so
+        // the refusal is a precondition rather than a mutation the caller has to
+        // roll back. A record with no `op_log` row is not refused; only op-log
+        // rows carry provenance, and the rowless population is the projection
+        // tests' synthetic records.
         let locally_authored: Option<bool> = sqlx::query_scalar!(
             r#"SELECT is_replicated = 0 AS "local!: bool"
                FROM op_log WHERE device_id = ? AND seq = ?"#,
@@ -95,17 +88,15 @@ pub async fn apply_op_projected_with_mode(
     let effects = apply_op_tx_with_mode(tx, record, None, state, mode).await?;
 
     if advance_cursor {
-        // #412 / #667 — SINGLE-DEVICE-CURSOR ASSUMPTION (single-op mirror of
-        // the `BatchApplyOps` arm's guard in `task_handlers.rs`).
+        // SINGLE-DEVICE-CURSOR ASSUMPTION (single-op mirror of the
+        // `BatchApplyOps` arm's guard in `task_handlers.rs`).
         //
         // `advance_apply_cursor` below moves a SINGLE GLOBAL scalar cursor to
         // `record.seq`, but `op_log.seq` is a PER-DEVICE counter (PK
-        // `(device_id, seq)`). Advancing the global cursor for an op from one
-        // device is only sound when the entire op_log belongs to that ONE
-        // device — otherwise the cursor jumps past another device's
-        // unmaterialised ops (which sit at `seq <= cursor`) and boot replay
-        // silently drops them. Remove once the per-device watermark cursor
-        // ships.
+        // `(device_id, seq)`). That is only sound when the entire op_log belongs
+        // to ONE device: otherwise the cursor jumps past another device's
+        // unmaterialised ops (at `seq <= cursor`) and boot replay silently drops
+        // them. Remove once the per-device watermark cursor ships.
         //
         // DEBUG only: the whole-log predicate below is a scan (~10 ms per
         // applied op at 100K rows against ~20 µs for the point lookup).
@@ -115,14 +106,12 @@ pub async fn apply_op_projected_with_mode(
             reason = "a whole-op_log scan per applied op, ~10 ms at 100K rows; release runs the point lookup above (#4661)"
         )]
         {
-            // #2282 — `MIN`/`MAX` over the locally-authored rows: equal MIN and
-            // MAX ⇒ the whole log is one device (COALESCE handles the empty log
-            // — vacuously single-device).
+            // `MIN`/`MAX` over the locally-authored rows: equal MIN and MAX ⇒ the
+            // whole log is one device (COALESCE handles the empty log).
             //
-            // #2481: `is_replicated = 0` — replicated foreign audit rows
-            // legitimately live in op_log now (audit-only replication) but are
-            // never applied and never advance the cursor, so they must not trip
-            // this locally-authored-single-device invariant.
+            // `is_replicated = 0`: replicated foreign audit rows live in op_log
+            // but are never applied and never advance the cursor, so they must
+            // not trip this locally-authored-single-device invariant.
             let single_device: bool = sqlx::query_scalar!(
                 r#"SELECT COALESCE(MIN(device_id) = MAX(device_id), 1) AS "single!: bool"
                    FROM op_log WHERE is_replicated = 0"#
@@ -138,12 +127,12 @@ pub async fn apply_op_projected_with_mode(
                 record.device_id,
             );
         }
-        // Advance the cursor in the same tx so `apply + cursor` are
-        // atomic. A crash before the caller commits rolls both back together;
-        // the cursor never points ahead of materialised state.
+        // Advance the cursor in the same tx so `apply + cursor` are atomic: a
+        // crash before the caller commits rolls both back together, so the cursor
+        // never points ahead of materialised state.
         advance_apply_cursor(tx, record.seq).await?;
-        // #5371: the materializer path moves the op's page up "Last edited".
-        // The LOCAL path (`advance_cursor = false`) leaves it to the command's
+        // The materializer path moves the op's page up "Last edited". The LOCAL
+        // path (`advance_cursor = false`) leaves it to the command's
         // `CommandTx::commit_and_dispatch`, which also sees the undo ops that
         // never come through here.
         if let Some(block_id) = record.block_id.as_deref() {
@@ -155,13 +144,11 @@ pub async fn apply_op_projected_with_mode(
     Ok(effects)
 }
 
-/// Advance the materializer apply cursor inside the apply tx so
-/// `apply + cursor` are atomic. The cursor is monotonic (`MAX`), so
-/// out-of-order replay attempts (or mixed-direction batches) are no-ops.
-///
-/// The single-row table is seeded by migration `0040`; this UPDATE
-/// always targets `id = 1`. The MAX semantics guarantee that
-/// re-applying an already-applied op is a no-op for the cursor.
+/// Advance the materializer apply cursor inside the apply tx so `apply + cursor`
+/// are atomic. The cursor is monotonic (`MAX`), so out-of-order replay attempts
+/// (or mixed-direction batches) are no-ops, and re-applying an already-applied
+/// op leaves it unchanged. The single-row table is seeded by migration `0040`;
+/// this UPDATE always targets `id = 1`.
 pub async fn advance_apply_cursor(
     conn: &mut sqlx::SqliteConnection,
     seq: i64,
@@ -180,35 +167,32 @@ pub async fn advance_apply_cursor(
     Ok(())
 }
 
-/// #2896 — the reprojection-suppression sink threaded EXPLICITLY through the
-/// boot-replay apply path, replacing the retired process-wide boot-replay
-/// suppression `AtomicBool` on `LoroState`.
+/// The reprojection-suppression sink threaded EXPLICITLY through the boot-replay
+/// apply path.
 ///
 /// Boot replay (`recovery::replay::replay_unmaterialized_ops`) drives every
 /// unmaterialised op through the FULL per-op [`apply_op_tx`] (`chunk = None`)
 /// path, so each replayed create/move would reproject its whole sibling group
-/// INLINE — an O(N²) reprojection storm across a crash-recovery boot. The
-/// replay driver instead constructs ONE `ReplayDirtyParents`, threads a clone
-/// into each chunk it enqueues (via `MaterializeTask::ReplayApplyOps`, #5418),
-/// and — once every op has applied — drains it to reproject each touched
-/// `(space_id, parent)` group ONCE from the engine's FINAL state.
+/// INLINE, an O(N²) storm across a crash-recovery boot. The replay driver
+/// instead constructs ONE `ReplayDirtyParents`, threads a clone into each chunk
+/// it enqueues (via `MaterializeTask::ReplayApplyOps`), and once every op has
+/// applied drains it to reproject each touched `(space_id, parent)` group ONCE
+/// from the engine's FINAL state.
 ///
-/// ## Soundness by construction (#2896)
+/// ## Soundness by construction
 ///
-/// The suppress-or-reproject decision now travels WITH the op as an
-/// [`ApplyMode`] argument, not as ambient shared state. A concurrent NON-replay
-/// applier is dispatched as [`ApplyMode::Normal`] by its OWN caller and
-/// therefore reprojects inline — it cannot observe replay's mode or defer into
-/// replay's set. The comment-enforced quiescence invariant the old global
-/// relied on is no longer required.
+/// The suppress-or-reproject decision travels WITH the op as an [`ApplyMode`]
+/// argument, not as ambient shared state. A concurrent NON-replay applier is
+/// dispatched as [`ApplyMode::Normal`] by its OWN caller and reprojects inline,
+/// so it cannot observe replay's mode or defer into replay's set.
 ///
-/// The `Arc<Mutex<…>>` interior lets the replay driver share one sink across
-/// the async foreground queue (the ops apply on the materializer consumer task,
-/// not on the replay task) while keeping a handle to drain it. The `HashSet`
-/// dedupes repeated touches of the same group; drain order is irrelevant (each
-/// reproject writes the final dense ranks for its own group). The `parent` key
-/// is space-qualified because the `None` (top-level) key would otherwise
-/// collide across spaces — mirrors [`ChunkAccumulator`].
+/// The `Arc<Mutex<…>>` interior lets the replay driver share one sink across the
+/// async foreground queue (the ops apply on the materializer consumer task, not
+/// on the replay task) while keeping a handle to drain it. The `HashSet` dedupes
+/// repeated touches of the same group; drain order is irrelevant (each reproject
+/// writes the final dense ranks for its own group). The `parent` key is
+/// space-qualified because the `None` (top-level) key would otherwise collide
+/// across spaces, as in [`ChunkAccumulator`].
 type ReplayDirtySet =
     std::sync::Arc<std::sync::Mutex<std::collections::HashSet<(String, Option<String>)>>>;
 
@@ -238,20 +222,19 @@ impl ReplayDirtyParents {
     }
 }
 
-/// #2896 — the EXPLICIT per-op apply mode, replacing the retired ambient
-/// boot-replay suppression global on `LoroState`. Every apply caller states its
-/// own mode, so a concurrent applier cannot observe (and wrongly inherit)
-/// another caller's replay suppression.
+/// The EXPLICIT per-op apply mode. Every apply caller states its own mode, so a
+/// concurrent applier cannot observe (and wrongly inherit) another caller's
+/// replay suppression.
 ///
 /// [`Normal`](ApplyMode::Normal) reprojects each touched sibling group inline
 /// (the live / local / remote path). [`ReplaySuppressed`](ApplyMode::ReplaySuppressed)
 /// defers the inline reproject, recording the touched group into the
 /// caller-owned [`ReplayDirtyParents`] sink for a single end-of-replay reproject
 /// (the boot-replay path only). [`ReplayRouted`](ApplyMode::ReplayRouted) is a
-/// replayed op the retry queue brings back after replay ended (#5647).
+/// replayed op the retry queue brings back after replay ended.
 ///
 /// Both replay modes also route as replay: SQL already holds the ops after the
-/// one applying, so a tombstone may be a later op's (#5630).
+/// one applying, so a tombstone may be a later op's.
 #[derive(Debug, Clone, Default)]
 pub enum ApplyMode {
     /// Reproject touched sibling groups inline — every non-replay path.
@@ -281,12 +264,12 @@ impl ApplyMode {
     }
 }
 
-/// One transaction's deferred sibling re-ranks and page recounts (#2200).
+/// One transaction's deferred sibling re-ranks and page recounts.
 ///
 /// A create re-ranks its whole sibling group and recounts its whole page, so N
-/// creates into one group or page cost O(N²) when each runs both. A caller
-/// that applies many creates in one transaction threads one accumulator
-/// through them and flushes it before it commits:
+/// creates into one group or page cost O(N²) when each runs both. A caller that
+/// applies many creates in one transaction threads one accumulator through them
+/// and flushes it before it commits:
 ///
 /// 1. **Dense-position reprojection** (`reproject_dense_positions`): a create
 ///    records its `(space, parent)` group, and the flush re-ranks each group
@@ -296,14 +279,14 @@ impl ApplyMode {
 ///    cannot be undone by the flush.
 ///
 /// 2. **`pages_cache` count recompute** (`recompute_pages_cache_counts_for_pages`):
-///    the distinct affected pages are recounted once. Resolving them still
-///    runs per op, since it seeds `pages_cache` rows and reindexes links. The
-///    recount is a function of the `blocks` and `block_links` rows at flush.
+///    the distinct affected pages are recounted once. Resolving them still runs
+///    per op, since it seeds `pages_cache` rows and reindexes links. The recount
+///    is a function of the `blocks` and `block_links` rows at flush.
 ///
-/// Until the flush, `blocks.position` in a recorded group is the rank each
-/// block had when it was created: a block created ahead of existing siblings
-/// shares its rank with one of them. A caller reads sibling order from SQL
-/// only after flushing.
+/// Until the flush, `blocks.position` in a recorded group is the rank each block
+/// had when it was created: a block created ahead of existing siblings shares
+/// its rank with one of them. A caller reads sibling order from SQL only after
+/// flushing.
 ///
 /// The callers are the `BatchApplyOps` arm for an all-create batch
 /// (`task_handlers.rs`) and the command layer's multi-create transactions
@@ -352,175 +335,151 @@ impl ChunkAccumulator {
 }
 
 /// The cohorts an `apply_op_tx` call's cascade reached. The SQL UPDATE for a
-/// `RestoreBlock` walks the descendant CTE and clears `deleted_at` for
-/// every block in the matching `deleted_at_ref` cohort, but the per-
-/// space `LoroEngine`'s `apply_restore_block` is per-block-id only —
-/// without fanning out, a 10-descendant subtree restore would leave 9
-/// blocks marked `deleted_at != Null` in the Loro doc. `apply_op_tx` fans
-/// them out onto the engine before it returns, in its caller's transaction
-/// (#6521); the caller's link and FTS repair of the same cohorts follows its
-/// commit.
+/// `RestoreBlock` walks the descendant CTE and clears `deleted_at` for every
+/// block in the matching `deleted_at_ref` cohort, but the per-space
+/// `LoroEngine`'s `apply_restore_block` is per-block-id only, so without a
+/// fan-out a 10-descendant subtree restore would leave 9 blocks marked deleted
+/// in the Loro doc. `apply_op_tx` fans them out onto the engine before it
+/// returns, in its caller's transaction; the caller's link and FTS repair of the
+/// same cohorts follows its commit.
 ///
 /// The cohort vec INCLUDES the seed `block_id` so the fan-out helper
-/// (`dispatch_restore_descendants`) is the canonical path for
-/// driving Loro on the whole subtree. The engine's
-/// `apply_restore_block` is idempotent so the duplicate seed-apply
-/// (`apply_restore_block_via_loro` also reaches the seed
-/// when space resolution is healthy) is harmless. Empty for every op
-/// type other than `RestoreBlock`.
+/// (`dispatch_restore_descendants`) is the canonical path for driving Loro on
+/// the whole subtree. The engine's `apply_restore_block` is idempotent, so the
+/// duplicate seed-apply is harmless. Empty for every op type other than
+/// `RestoreBlock`.
 ///
-/// `deleted_cohort` is the symmetric companion for the `DeleteBlock`
-/// cascade. Same shape, same rationale: the SQL soft-delete walks N
-/// descendants, the engine's `apply_delete_block` is per-block-id
-/// only, so without per-descendant fan-out the engine state for the
-/// descendants is "alive" while SQL says "deleted". Empty unless the
-/// op was `DeleteBlock`. Includes the seed for the same
-/// idempotent-seed-apply reason as `restored_cohort`.
+/// `deleted_cohort` is the symmetric companion for the `DeleteBlock` cascade:
+/// the SQL soft-delete walks N descendants while the engine's
+/// `apply_delete_block` is per-block-id only. Empty unless the op was
+/// `DeleteBlock`; includes the seed for the same reason.
 ///
 /// `delete_space_id` is captured alongside `deleted_cohort` because
-/// `resolve_block_space` filters `deleted_at IS NULL` — once the SQL
-/// UPDATE has stamped the cohort as deleted, a
-/// `resolve_block_space` lookup would return `None` for every row.
-/// This is the asymmetry with `restored_cohort`: post-restore-UPDATE
-/// the cohort is alive again so `dispatch_restore_descendants`
-/// can resolve the space inline; post-delete-UPDATE the cohort is
-/// dead, so we capture the space at the same pre-UPDATE moment as the
-/// cohort itself. Boot replay over SQL that already holds the op is the
-/// exception for both: there is no pre-UPDATE moment, so a delete's cohort
-/// and space come from the rows it stamped (#5630, `apply_delete_block_op`),
-/// and a restore's cohort comes from the engine, with the space pinned in
-/// `restore_space_id` because a later op may have deleted the seed again
-/// (#5647, `apply_restore_block_op`).
+/// `resolve_block_space` filters `deleted_at IS NULL`: once the SQL UPDATE has
+/// stamped the cohort, a lookup would return `None` for every row. That is the
+/// asymmetry with `restored_cohort`, which is alive again after its UPDATE so
+/// `dispatch_restore_descendants` can resolve the space inline. Boot replay
+/// over SQL that already holds the op is the exception for both: there is no
+/// pre-UPDATE moment, so a delete's cohort and space come from the rows it
+/// stamped (`apply_delete_block_op`), and a restore's cohort comes from the
+/// engine, with the space pinned in `restore_space_id` because a later op may
+/// have deleted the seed again (`apply_restore_block_op`).
 #[derive(Debug, Default)]
 pub struct ApplyEffects {
-    /// Block ids restored by a `RestoreBlock` apply — seed AND every
-    /// descendant the SQL CTE walked.  Empty unless the op was
-    /// `RestoreBlock`.  Order is whatever SQLite's CTE walk produces
-    /// (no guarantee but stable across calls on a fixed schema).
+    /// Block ids restored by a `RestoreBlock` apply: seed AND every descendant
+    /// the SQL CTE walked. Empty unless the op was `RestoreBlock`. Order is
+    /// whatever SQLite's CTE walk produces (stable across calls on a fixed
+    /// schema).
     pub restored_cohort: Vec<String>,
-    /// #2017: contiguous soft-deleted ANCESTOR ids that a `RestoreBlock`
-    /// apply un-deleted UPWARD (the #1884 live-orphan fix). The SQL UPDATE
-    /// clears `deleted_at` on this chain but the per-space engine's
-    /// `apply_restore_block` is per-block-id, so without a symmetric upward
-    /// fan-out the engine keeps the ancestors tombstoned and the next
-    /// `reproject_block_deleted_at` RE-DELETES them in SQL (self-perpetuating
-    /// CRDT divergence). `dispatch_restore_ancestors` fans these onto the
-    /// engine, mirroring `restored_cohort`'s descendant fan-out.
-    /// Empty unless the op was `RestoreBlock` and an ancestor chain existed.
+    /// Contiguous soft-deleted ANCESTOR ids that a `RestoreBlock` apply
+    /// un-deleted UPWARD. The SQL UPDATE clears `deleted_at` on this chain but
+    /// the per-space engine's `apply_restore_block` is per-block-id, so without
+    /// a symmetric upward fan-out the engine keeps the ancestors tombstoned and
+    /// the next `reproject_block_deleted_at` RE-DELETES them in SQL
+    /// (self-perpetuating CRDT divergence). `dispatch_restore_ancestors` fans
+    /// these onto the engine. Empty unless the op was `RestoreBlock` and an
+    /// ancestor chain existed.
     pub restored_ancestors: Vec<String>,
     /// The space both restore fan-outs mirror into, set only when boot
     /// replay rebuilt the cohort from the engine (#5647). `None` resolves the
     /// seed's space once the restore's UPDATE has run.
     pub restore_space_id: Option<agaric_store::space::SpaceId>,
-    /// Block ids soft-deleted by a `DeleteBlock` apply — seed AND
-    /// every active descendant the SQL CTE walked. Empty unless the op
-    /// was `DeleteBlock`. Captured BEFORE the UPDATE so the
-    /// `descendants_cte_active!()` filter still matches (post-UPDATE
-    /// every cohort row has `deleted_at IS NOT NULL` and the CTE would
-    /// skip them all) — except on boot replay over SQL that already holds
-    /// the delete, where it is the rows stamped with the delete's timestamp.
+    /// Block ids soft-deleted by a `DeleteBlock` apply: seed AND every active
+    /// descendant the SQL CTE walked. Empty unless the op was `DeleteBlock`.
+    /// Captured BEFORE the UPDATE so the `descendants_cte_active!()` filter still
+    /// matches (afterwards every cohort row has `deleted_at IS NOT NULL`), except
+    /// on boot replay over SQL that already holds the delete, where it is the
+    /// rows stamped with the delete's timestamp.
     pub deleted_cohort: Vec<String>,
-    /// Space id resolved for the `DeleteBlock` seed at PRE-UPDATE
-    /// time, or on boot replay over SQL that already holds the delete, from
-    /// the seed's own `space_id`. `None` for every other op type and for
-    /// delete ops on blocks that have no resolvable space (a permitted but rare
-    /// state — pre-spaces data). Required because
-    /// `resolve_block_space` filters `deleted_at IS NULL`; a resolve
-    /// after the UPDATE would fail on every cohort row.
+    /// Space id resolved for the `DeleteBlock` seed at PRE-UPDATE time (on boot
+    /// replay over SQL that already holds the delete, from the seed's own
+    /// `space_id`). `None` for every other op type and for deletes of blocks with
+    /// no resolvable space (rare, pre-spaces data). Required because
+    /// `resolve_block_space` filters `deleted_at IS NULL`.
     pub delete_space_id: Option<agaric_store::space::SpaceId>,
-    /// #4390: blocks whose INHERITED tombstone a `MoveBlock`'s un-sweep
-    /// re-derived, with the `deleted_at` the move's tail settled on. Empty for
-    /// every op type other than `MoveBlock`, and for every `MoveBlock` whose
-    /// subject was not a cascade member of its old parent's cohort — which is
-    /// every LOCAL move (`validate_move_in_tx` refuses a trashed subject) and
-    /// the overwhelming majority of remote ones.
+    /// Blocks whose INHERITED tombstone a `MoveBlock`'s un-sweep re-derived,
+    /// with the `deleted_at` the move's tail settled on. Empty for every op type
+    /// other than `MoveBlock`, and for every `MoveBlock` whose subject was not a
+    /// cascade member of its old parent's cohort: every LOCAL move
+    /// (`validate_move_in_tx` refuses a trashed subject) and nearly all remote
+    /// ones.
     ///
-    /// The SQL clear is durable on its own; the engine register is not, and
-    /// the move that produces the clear runs on the arm with no engine. Fanned
-    /// out by `materializer::handlers::apply::dispatch_unswept_cohort`.
+    /// The SQL clear is durable on its own; the engine register is not, and the
+    /// move that produces the clear runs on the arm with no engine. Fanned out
+    /// by `materializer::handlers::apply::dispatch_unswept_cohort`.
     pub unswept_cohort: Vec<UnsweptBlock>,
     /// Space id for [`Self::unswept_cohort`], resolved with
-    /// `resolve_soft_deleted_block_space` — NOT `resolve_block_space`, which
-    /// filters `deleted_at IS NULL` and would answer `None` for exactly the
-    /// #4188 half (the rows the sweep re-stamped).
+    /// `resolve_soft_deleted_block_space`, NOT `resolve_block_space`, which
+    /// filters `deleted_at IS NULL` and would answer `None` for the rows the
+    /// sweep re-stamped.
     ///
     /// `None` whenever that resolver answers `None`, which is broader than
-    /// "pre-spaces data": it reads `blocks.space_id` ALONE
-    /// (`SELECT space_id FROM blocks WHERE id = ?1 LIMIT 1`), with none of
-    /// `resolve_block_space`'s `COALESCE(b.space_id, p.space_id)` fallback to
-    /// the owning page. So it also answers `None` for a block whose own column
-    /// has not been propagated yet while its page IS spaced, and for a block
-    /// row that is absent entirely. Either way there is no engine this apply
-    /// can name, so the mirror is skipped — metered, on the same counter as
-    /// the delete/restore fan-outs' unresolved-space skip (#2031). This
-    /// matches #2868's purge helper, which resolves the same way for the same
+    /// "pre-spaces data": it reads `blocks.space_id` ALONE, with none of
+    /// `resolve_block_space`'s `COALESCE(b.space_id, p.space_id)` fallback to the
+    /// owning page. So it also answers `None` for a block whose own column has
+    /// not been propagated yet while its page IS spaced, and for an absent row.
+    /// Either way there is no engine this apply can name, so the mirror is
+    /// skipped and metered on the same counter as the delete/restore fan-outs'
+    /// unresolved-space skip. The purge helper resolves the same way for the same
     /// reason.
     pub unswept_space_id: Option<agaric_store::space::SpaceId>,
-    /// #4733 — every id under a `MoveBlock` whose tail moved the SUBJECT
-    /// across the live/tombstoned line, in either direction: the #4390
-    /// un-sweep's clears, the #4112 sweep's stamps, and #4188's
-    /// clear-then-restamp. Their `fts_blocks` membership changed with their
-    /// `deleted_at`, and the `MoveBlock` arm of `invalidations_for_op`
-    /// enqueues no FTS task at all — deliberately, because before #4733 a
-    /// tombstoned block was allowed to keep its row and search filtered
-    /// `deleted_at` at read time. Now that a delete removes the rows, an
-    /// un-swept subtree would come back live and unfindable, and a swept one
-    /// would keep rows the oracle reports.
+    /// Every id under a `MoveBlock` whose tail moved the SUBJECT across the
+    /// live/tombstoned line, in either direction: the un-sweep's clears, the
+    /// sweep's stamps, and a clear-then-restamp. Their `fts_blocks` membership
+    /// changed with their `deleted_at`, and the `MoveBlock` arm of
+    /// `invalidations_for_op` enqueues no FTS task: a delete removes the rows,
+    /// so an un-swept subtree would come back live and unfindable, and a swept
+    /// one would keep rows the oracle reports.
     ///
     /// ONE list for both directions because `reindex_fts_for_ids` re-derives
-    /// membership per id: a live id gets a fresh row, a tombstoned one loses
-    /// the row it had. Empty on every op type but `MoveBlock`, and on every
-    /// move whose tail left the subject's `deleted_at` alone — which is every
-    /// local move and the overwhelming majority of remote ones.
+    /// membership per id: a live id gets a fresh row, a tombstoned one loses the
+    /// row it had. Empty on every op type but `MoveBlock`, and on every move
+    /// whose tail left the subject's `deleted_at` alone (every local move and
+    /// nearly all remote ones).
     ///
-    /// Separate from [`Self::unswept_cohort`], which the ENGINE mirror
-    /// consumes: the sweep already mirrors its cohort onto the engine inline,
-    /// and widening that field would change what `dispatch_unswept_cohort`
-    /// replays and what #4390's skip metric counts.
+    /// Separate from [`Self::unswept_cohort`], which the ENGINE mirror consumes:
+    /// the sweep already mirrors its cohort onto the engine inline, and widening
+    /// that field would change what `dispatch_unswept_cohort` replays and what
+    /// the unswept-skip metric counts.
     pub move_fts_cohort: Vec<String>,
-    /// #6843 — the live blocks left behind whose `((ref))` or `[[link]]`
-    /// named a block a `PurgeBlock` took. A `((ULID))` indexes its target's
-    /// first line, so their `fts_blocks` rows are re-stripped once the purge
-    /// commits. Empty on every other op type.
+    /// The live blocks left behind whose `((ref))` or `[[link]]` named a block a
+    /// `PurgeBlock` took. A `((ULID))` indexes its target's first line, so their
+    /// `fts_blocks` rows are re-stripped once the purge commits. Empty on every
+    /// other op type.
     pub purge_fts_referrers: Vec<String>,
 }
 
 /// One block whose INHERITED tombstone a `MoveBlock`'s un-sweep re-derived,
-/// paired with the `deleted_at` the move's WHOLE tail left on it (#4390). An
-/// element of [`ApplyEffects::unswept_cohort`]; carries no cohort or space of
-/// its own — those live on [`ApplyEffects`].
+/// paired with the `deleted_at` the move's WHOLE tail left on it. An element of
+/// [`ApplyEffects::unswept_cohort`]; carries no cohort or space of its own.
 ///
 /// The pairing is the point. The un-sweep clears, and then
-/// `sweep_move_under_tombstoned_ancestor` — the tail's other half — may
-/// re-stamp the very same rows at the cohort the block's NEW position implies
-/// (#4188's shape). A mirror that assumed "un-swept ⇒ restore"
-/// would then leave the engine holding `NULL` while SQL holds the new cohort
-/// ts: #4204's divergence traded for #4188's. So the final SQL value is read
-/// back after the tail, in the same transaction that commits it, and the
-/// mirror simply reproduces it.
+/// `sweep_move_under_tombstoned_ancestor`, the tail's other half, may re-stamp
+/// the very same rows at the cohort the block's NEW position implies. A mirror
+/// that assumed "un-swept ⇒ restore" would leave the engine holding `NULL` while
+/// SQL holds the new cohort ts. So the final SQL value is read back after the
+/// tail, in the same transaction that commits it, and the mirror reproduces it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnsweptBlock {
     /// The block whose tombstone was re-derived.
     pub block_id: String,
-    /// Its `deleted_at` after the whole move tail: `None` when the new
-    /// position implies no cohort (#4204 — a genuine resurrection, ruled on
-    /// 2026-08-26), `Some(ts)` when the sweep re-stamped it at the new
-    /// ancestor's cohort (#4188).
+    /// Its `deleted_at` after the whole move tail: `None` when the new position
+    /// implies no cohort (a genuine resurrection), `Some(ts)` when the sweep
+    /// re-stamped it at the new ancestor's cohort.
     pub deleted_at: Option<i64>,
 }
 
 /// Core apply-op logic operating on a bare [`sqlx::SqliteConnection`].
 ///
 /// Both the single-op path (`apply_op`) and the batched-transaction path
-/// (`BatchApplyOps`) delegate here so that a batch can be wrapped in a
-/// single transaction for atomicity.
+/// (`BatchApplyOps`) delegate here so that a batch can be wrapped in a single
+/// transaction for atomicity.
 ///
 /// Returns an [`ApplyEffects`] naming the cohorts the op's cascade reached,
 /// which this has already mirrored onto the engine; empty for an op with no
 /// cascade.
-/// `chunk`: when `Some`, a create defers its sibling re-rank and page recount
-/// to the caller's [`ChunkAccumulator::flush`] (#2200). When `None` both run
-/// inline.
+/// `chunk`: when `Some`, a create defers its sibling re-rank and page recount to
+/// the caller's [`ChunkAccumulator::flush`]. When `None` both run inline.
 pub async fn apply_op_tx(
     conn: &mut sqlx::SqliteConnection,
     record: &OpRecord,
@@ -612,14 +571,13 @@ async fn apply_attachment_op(
     }
 }
 
-/// #2896 — [`apply_op_tx`] with an EXPLICIT [`ApplyMode`]. Boot replay passes
+/// [`apply_op_tx`] with an EXPLICIT [`ApplyMode`]. Boot replay passes
 /// [`ApplyMode::ReplaySuppressed`] so each replayed create/move records its
 /// touched sibling group into the replay-owned [`ReplayDirtyParents`] sink
 /// instead of reprojecting inline, and a retried replay op passes
 /// [`ApplyMode::ReplayRouted`]; the [`apply_op_tx`] wrapper defaults to
 /// [`ApplyMode::Normal`]. The mode is stated by each caller, so a concurrent
-/// non-replay applier can never inherit replay suppression (the #2896 soundness
-/// fix that retired the ambient boot-replay suppression global).
+/// non-replay applier can never inherit replay suppression.
 #[tracing::instrument(skip(conn, record, chunk, state, mode), fields(seq = record.seq), err)]
 pub async fn apply_op_tx_with_mode(
     conn: &mut sqlx::SqliteConnection,
@@ -638,10 +596,10 @@ pub async fn apply_op_tx_with_mode(
     // Each arm assigns exactly the variant matching its op type; op types
     // that can't affect the cache counts leave this at `None`.
     let mut pre_state = PreOpState::None;
-    // #2200: re-borrow the optional chunk accumulator so it can be handed to
-    // BOTH the CreateBlock reprojection-deferral below AND the terminal
-    // count-maintenance hook. `Option<&mut _>` is not `Copy`; `as_deref_mut`
-    // reborrows without moving so the accumulator survives to the flush point.
+    // Re-borrow the optional chunk accumulator so it can go to BOTH the
+    // CreateBlock reprojection-deferral below AND the terminal count-maintenance
+    // hook. `Option<&mut _>` is not `Copy`; `as_deref_mut` reborrows without
+    // moving.
     let mut chunk = chunk;
     match op_type {
         OpType::CreateBlock => {
@@ -659,10 +617,10 @@ pub async fn apply_op_tx_with_mode(
         }
         OpType::PurgeBlock => {
             let p: PurgeBlockPayload = serde_json::from_str(&record.payload)?;
-            // #2183: the page-wide count recompute is the background
-            // `RebuildPagesCacheCounts` task's (dispatch's lifecycle set),
-            // which works from post-cascade state — so no pre-cascade
-            // affected-pages snapshot is taken here.
+            // The page-wide count recompute is the background
+            // `RebuildPagesCacheCounts` task's (dispatch's lifecycle set), which
+            // works from post-cascade state, so no pre-cascade affected-pages
+            // snapshot is taken here.
             pre_state = PreOpState::Deferred;
             effects.purge_fts_referrers =
                 apply_purge_block_via_loro(conn, state, &record.device_id, &p, replay).await?;
@@ -702,19 +660,17 @@ pub async fn apply_op_tx_with_mode(
     }
     // #6521: the engine half of the op's cascade, in the op's transaction.
     crate::materializer::dispatch_cohorts(conn, record, &effects, state).await;
-    // Maintain `pages_cache.{inbound_link_count,child_block_count}`.
-    // Runs after every per-op projection inside the same transaction, so
-    // the count UPDATEs commit atomically with the block mutations. The
-    // hook is a no-op for op types that cannot affect the counts (see
-    // `maintain_pages_cache_counts_after_op`).
+    // Maintain `pages_cache.{inbound_link_count,child_block_count}` after every
+    // per-op projection, inside the same transaction, so the count UPDATEs commit
+    // atomically with the block mutations. A no-op for op types that cannot
+    // affect the counts (see `maintain_pages_cache_counts_after_op`).
     //
-    // #2200 Item 2: when in a chunk, the hook records the affected page ids in
-    // the accumulator and DEFERS the terminal `recompute_pages_cache_counts_for_pages`
-    // to the end-of-chunk flush (one pass over the distinct affected pages),
-    // instead of running the full descendant `COUNT(*)` recompute per op. Off
-    // the chunk path it recomputes inline, unchanged. Per-op affected-page
-    // RESOLUTION (with its side effects — page-create `pages_cache` seeding,
-    // in-tx `reindex_block_links`) always runs here regardless.
+    // In a chunk, the hook records the affected page ids in the accumulator and
+    // DEFERS the terminal `recompute_pages_cache_counts_for_pages` to the
+    // end-of-chunk flush (one pass over the distinct affected pages) instead of
+    // a full descendant `COUNT(*)` recompute per op. Per-op affected-page
+    // RESOLUTION (with its side effects: page-create `pages_cache` seeding, in-tx
+    // `reindex_block_links`) always runs here.
     maintain_pages_cache_counts_after_op(conn, &pre_state, chunk).await?;
     tracing::debug!(op_type = %record.op_type, seq = record.seq, "applied op to materialized tables");
     Ok(effects)

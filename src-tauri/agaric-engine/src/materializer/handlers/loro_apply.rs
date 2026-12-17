@@ -2,13 +2,8 @@
 //! purge cascade. Each fn applies an op through the per-space Loro
 //! engine then projects the result to SQL.
 
-// #2621 (THE INVERSION): the engine-routed apply handlers moved DOWN into
-// `crate::apply::loro_apply`. This shim re-exports them so the
-// materializer coordinator + LOCAL command paths keep calling
-// `crate::materializer::handlers::apply_*_via_loro` (and the test-only
-// `purge_block_sql_cascade`) unchanged. App-side these handlers are reached only
-// by the engine-path convergence tests (the moved kernel calls them INSIDE the
-// engine), so the re-export is `#[cfg(test)]`.
+// Re-export of `crate::apply::loro_apply` for the engine-path convergence tests
+// and `purge_block_sql_cascade`; the kernel calls the handlers directly.
 #[cfg(any(test, feature = "test-util"))]
 pub use crate::apply::loro_apply::*;
 

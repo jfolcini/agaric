@@ -1,11 +1,8 @@
 //! SQL-only apply fallbacks (`apply_*_sql_only`): the projection
 //! path used when the Loro engine is unavailable / space unresolved.
 
-// #2621 (THE INVERSION): the `apply_*_sql_only` fallbacks moved DOWN into
-// `crate::apply::sql_only`. This shim re-exports them so callers
-// keep the `crate::materializer::handlers::apply_*_sql_only` paths. App-side
-// these fallbacks are reached only by the engine-path convergence tests (the
-// moved kernel calls them INSIDE the engine), so the re-export is `#[cfg(test)]`.
+// Re-export of `crate::apply::sql_only` for the engine-path convergence tests;
+// the kernel calls the fallbacks directly.
 #[cfg(test)]
 pub(crate) use crate::apply::sql_only::*;
 
