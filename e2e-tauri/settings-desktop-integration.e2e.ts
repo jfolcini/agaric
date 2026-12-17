@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Real-backend Settings rows that reach outside the app (#5741): launch at
+// Real-backend Settings rows that reach outside the app: launch at
 // login, the Quick Capture system-wide hotkey and Import folder's system
 // dialog. The mock has none of them, so only this lane shows the OS side.
 //
@@ -18,12 +18,12 @@
 // grab ends with the app, so nothing is restored afterwards.
 //
 // Two cases press the default chord before the rebind: a day Quick Capture
-// creates carries the journal template (#5395), whose copy lives in the backend
+// creates carries the journal template, whose copy lives in the backend
 // (it used to be the journal view's, so a day first created by Quick Capture or
 // an agent stayed empty); the case makes a template, deletes today's page and
 // captures into the missing day without leaving the dialog. And the chord
 // pressed with the window minimized, the way it is pressed from another app,
-// raises it and captures onto today (#5735).
+// raises it and captures onto today.
 //
 // Import folder: the system's folder dialog is a GTK window outside the
 // webview, so the spec sees it only as the app window losing focus, and closes
@@ -292,7 +292,7 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     await closeQuickCapture()
   })
 
-  // A blocking pick on the main thread froze the whole app (#7211).
+  // A blocking pick on the main thread froze the whole app.
   it('Import folder opens the system folder dialog while the app keeps answering, and Escape cancels it', async () => {
     await openSettingsTab('data')
     const button = $('[data-testid="import-folder-button"]')

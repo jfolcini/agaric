@@ -1,5 +1,5 @@
 /**
- * Tests for `scanAttachmentRefs` — the frontend half of the #1925 attachment
+ * Tests for `scanAttachmentRefs` — the frontend half of the attachment
  * detector (`src/lib/import-attachments.ts`). The rows of
  * `conformance/attachment-refs.vectors.json` are read here and by
  * `detect_attachment_refs_matches_the_vectors` in

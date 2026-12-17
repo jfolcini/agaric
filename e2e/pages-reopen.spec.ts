@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #5446 — returning to the Pages view refetches the pages it had loaded only
+ * Returning to the Pages view refetches the pages it had loaded only
  * when something was written since: a local write through the app's commands,
  * or an out-of-band one announced by `sync:complete`.
  */
@@ -122,7 +122,7 @@ test('returning to Pages after a synced edit shows it @pages', async ({ page }) 
   await openFromPages(page, 'Quick Notes')
 
   // A peer's write, straight to the backend. The mock answers it with the change
-  // feed's event too (#6545); `useSyncEvents.test.ts` pins the `sync:complete` path.
+  // feed's event too; `useSyncEvents.test.ts` pins the `sync:complete` path.
   await page.evaluate(
     async ({ blockId, pageId }) => {
       const w = window as unknown as MockWindow

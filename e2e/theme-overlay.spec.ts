@@ -2,10 +2,10 @@
  * Overlays and the disabled primary button in each theme. Dark themes dim the
  * page behind a dialog or sheet with a 70% black scrim, light themes with 20%.
  * A disabled primary is the primary at half opacity in every theme, so it still
- * reads as the primary (#7155 R16). The pairing dialog's Pair button, disabled
+ * reads as the primary. The pairing dialog's Pair button, disabled
  * until a passphrase is typed, is the sample.
  *
- * Floating surfaces in dark (#7040): a Select's list is lighter than the card
+ * Floating surfaces in dark: a Select's list is lighter than the card
  * it opens over, and a tooltip stays inverted (the text colour as its fill), as
  * in light. Month draws today in ink, not the brand red the capture button wears.
  */

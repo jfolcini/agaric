@@ -1584,7 +1584,7 @@ describe('useBlockKeyboard — beforeinput fallback (#915)', () => {
 // These tests drive BOTH halves of the pipeline with a REAL editor:
 //   1. `handleBlockKeyDown` (the capture-phase wrapper) must NOT intercept,
 //   2. the key dispatched through the editor's real ProseMirror keymap
-//      (`view.someProp('handleKeyDown', …)` — the #752 pattern) must insert
+//      (`view.someProp('handleKeyDown', …)` — the pattern) must insert
 //      a newline / paragraph inside the node.
 
 describe('#725 — node-type guards (code block / table)', () => {

@@ -18,12 +18,12 @@ import {
 } from './helpers'
 
 /**
- * #5737: the page header's Page actions menu (`PageHeaderMenu`). Undo and Redo
+ * The page header's Page actions menu (`PageHeaderMenu`). Undo and Redo
  * there drive the page-level undo store, which Ctrl+Z specs reach only through
  * the keyboard; Insert emoji opens the picker that writes into the page title
  * (`handleTitleEmojiSelect` in `PageHeader`). Both run against the mock and are
- * read back after reopening the page. Copy app link (#6555) is read back from the
- * mock's clipboard, and Save as Markdown file (#6546) from the downloaded file.
+ * read back after reopening the page. Copy app link is read back from the
+ * mock's clipboard, and Save as Markdown file from the downloaded file.
  */
 
 // SEED_IDS.BLOCK_GS_1 / BLOCK_GS_3 and their seed text (src/lib/tauri-mock/seed.ts).

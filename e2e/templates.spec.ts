@@ -69,7 +69,7 @@ async function openKebabMenu(page: import('@playwright/test').Page) {
  */
 async function openTemplatePicker(page: import('@playwright/test').Page) {
   await typeSlashCommand(page, 'template')
-  // #924 — slash commands no longer auto-execute; select the single match
+  // Slash commands no longer auto-execute; select the single match
   // explicitly (the un-cued 200ms auto-fire was removed).
   await page.keyboard.press('Enter')
   const dialog = activeRoleDialog(page)
@@ -185,7 +185,7 @@ test.describe('Template picker via slash command @editor @pages', () => {
     // Should show "Select a template" heading
     await expect(dialog.getByText('Select a template')).toBeVisible()
 
-    // The first child block's text, rendered without its Markdown (#7040)
+    // The first child block's text, rendered without its Markdown
     await expect(dialog.getByText('Attendees', { exact: true })).toBeVisible()
     await expect(dialog).not.toContainText('##')
   })
@@ -335,7 +335,7 @@ test.describe('Journal template toggle @editor @pages', () => {
 })
 
 // ===========================================================================
-// 7. Journal template from Settings › General (#5373, #7040)
+// 7. Journal template from Settings › General
 // ===========================================================================
 
 /** Pick `name` as the space's journal template in Settings › General, then open it. */

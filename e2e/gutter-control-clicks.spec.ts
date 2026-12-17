@@ -1,5 +1,5 @@
 /**
- * #1498 — Gutter controls must work while a block's editor is open/focused.
+ * Gutter controls must work while a block's editor is open/focused.
  *
  * The gutter controls (task-state checkbox, collapse caret, priority badge,
  * etc.) live OUTSIDE the block's contenteditable. With the editor focused, a

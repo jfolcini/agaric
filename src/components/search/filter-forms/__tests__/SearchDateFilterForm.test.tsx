@@ -1,5 +1,5 @@
 /**
- * Tests for SearchDateFilterForm — focus on the #2275 op-mode ISO validation.
+ * Tests for SearchDateFilterForm — focus on the op-mode ISO validation.
  *
  * The comparison ("op") shape must apply the SAME calendar-aware YYYY-MM-DD
  * check the parser uses before it can emit a `due:`/`scheduled:` token. Gating

@@ -1,5 +1,5 @@
 /**
- * E2E — how the shared primitives look on a dark desktop (#7155): a disabled
+ * E2E — how the shared primitives look on a dark desktop: a disabled
  * primary button is the primary, dimmed, not a secondary; a button or badge
  * that starts with an icon pulls the icon into its start padding, whose box
  * carries whitespace beside the glyph; a menu's shortcut hints are muted text,
@@ -102,7 +102,7 @@ test.describe('Shared primitives on a dark desktop @pages @editor @journal', () 
     await expect(badge).toBeVisible()
     const chip = await leadingIconInset(badge)
     expect(chip.inset).toBe(chip.border + chip.padding - 2)
-    // Its label sits the badge's gap from the icon (#7160), no margin on top.
+    // Its label sits the badge's gap from the icon, no margin on top.
     const iconToLabel = await badge.evaluate((node) => {
       const icon = node.querySelector('svg')?.getBoundingClientRect()
       const text = [...node.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)

@@ -380,7 +380,7 @@ test.describe('Editor lifecycle @editor @mobile @journal @pages', () => {
 })
 
 // A mouse press that blurs the editor keeps its block in edit mode until the
-// press ends, so the click lands where it was pressed (#5807); a key leaves at
+// press ends, so the click lands where it was pressed; a key leaves at
 // once.
 test.describe('Editor blur by a press or a key @editor @mobile @journal', () => {
   const editorRow = (page: import('@playwright/test').Page) =>

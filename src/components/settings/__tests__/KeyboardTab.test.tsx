@@ -319,7 +319,7 @@ describe('KeyboardTab', () => {
     expect(input.getAttribute('aria-describedby')).toBeNull()
   })
 
-  // #3308 finding 2 — `parseChord` accepts any leftover token as the key, so
+  // `parseChord` accepts any leftover token as the key, so
   // `Ctrl + Shift + Esc` used to save an override the matcher can never fire
   // on (it compares `esc` literally against `KeyboardEvent.key === 'Escape'`),
   // silently costing the action its working shortcut.

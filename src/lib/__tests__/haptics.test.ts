@@ -1,5 +1,5 @@
 /**
- * Tests for the #137 haptics helper — feature-detected `navigator.vibrate`
+ * Tests for the haptics helper — feature-detected `navigator.vibrate`
  * wrapper that no-ops when the Vibration API is absent.
  */
 

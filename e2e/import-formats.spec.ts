@@ -46,7 +46,7 @@ const WORK = SEED_IDS.SPACE_WORK
 
 /**
  * Switch to Work and leave it with no page. Landing on a space's journal creates
- * today's page (#7040), and a restore into a space holding it would stop to ask
+ * today's page, and a restore into a space holding it would stop to ask
  * about merging the export's own today page into it.
  */
 async function switchToEmptyWork(page: Page): Promise<void> {
@@ -248,7 +248,7 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-// #5740 — a folder pick ships the bytes of the files a note references, which
+// A folder pick ships the bytes of the files a note references, which
 // the backend stores as attachments and rewrites the refs to.
 test.describe(
   'Folder imports with attachments @markdown @attachments',
@@ -264,7 +264,7 @@ test.describe(
         { 'folder-note.md': '- folder-caption ![pic](pic.png)\n', 'pic.png': PNG },
         'Imported “',
       )
-      // The picked folder's own name is no part of a title (#6277 decision 8).
+      // The picked folder's own name is no part of a title.
       await reopenTitled(page, 'folder-note')
       await expectImageRendered(rowOf(page, 'folder-caption'))
     })
@@ -306,7 +306,7 @@ test.describe(
   },
 )
 
-// #5740, #6032 — `.enex` is unpacked in the webview, each note a page titled
+// `.enex` is unpacked in the webview, each note a page titled
 // under the file's name; what it stores is the backend's.
 test.describe('Evernote imports @markdown', { tag: '@real-only' }, () => {
   test('a one-note .enex is one page holding its body blocks and image', async ({ page }) => {
@@ -433,7 +433,7 @@ test.describe('Evernote imports @markdown', { tag: '@real-only' }, () => {
     }
   })
 
-  // #6032 — a `/` in a title is part of the name, kept as the look-alike `∕`,
+  // A `/` in a title is part of the name, kept as the look-alike `∕`,
   // where it once split the note into a namespace.
   test('an .enex note titled with a / is one page, the / a look-alike', async ({ page }) => {
     await importFile(
@@ -450,7 +450,7 @@ test.describe('Evernote imports @markdown', { tag: '@real-only' }, () => {
   })
 })
 
-// #5740 — a `.jex` is unpacked in the webview, each note a page titled by its
+// A `.jex` is unpacked in the webview, each note a page titled by its
 // notebook path.
 test.describe('Joplin imports @markdown', { tag: '@real-only' }, () => {
   test('a .jex makes each note a page titled by its notebook path, a to-do a task, a tag a page tag', async ({
@@ -566,7 +566,7 @@ test.describe('Joplin imports @markdown', { tag: '@real-only' }, () => {
   })
 })
 
-// #5740 — a vault is a folder pick: each note a page, its embeds' bytes stored,
+// A vault is a folder pick: each note a page, its embeds' bytes stored,
 // its `[[Name]]` links written with the named notes' titles.
 test.describe('Obsidian vault import @markdown', { tag: '@real-only' }, () => {
   test('a vault imports with its wikilink, tag, front matter, embedded image and note embeds', async ({
@@ -628,7 +628,7 @@ test.describe('Obsidian vault import @markdown', { tag: '@real-only' }, () => {
     await openPageProperties(page)
     await expect(page.getByLabel('reviewer value', { exact: true })).toHaveValue('obs-alice')
     // A YAML list under an undeclared key is a list, an item holding a comma
-    // one item (#6741), and the export writes it back as that YAML list.
+    // one item, and the export writes it back as that YAML list.
     await expect(propertyListItems(page, 'authors')).toHaveText(['Smith, John', 'Doe, Jane'])
     const homeId = await pageIdTitled(page, 'obs-home')
     expect(await ipc<string>(page, 'export_page_markdown', { pageId: homeId })).toContain(
@@ -645,7 +645,7 @@ test.describe('Obsidian vault import @markdown', { tag: '@real-only' }, () => {
   })
 })
 
-// #6755 — a Logseq graph's page that the graph makes a tag is imported as
+// A Logseq graph's page that the graph makes a tag is imported as
 // that tag's page, `Tag/<name>`, the tag made with it, and the graph's links
 // to the page name it there.
 test.describe('Logseq tag pages @markdown @pages', { tag: '@real-only' }, () => {
@@ -705,7 +705,7 @@ function folderOnDisk(name: string, files: Record<string, string>): string {
   return root
 }
 
-// #7201 — the desktop app's Import folder opens the system's folder dialog and
+// The desktop app's Import folder opens the system's folder dialog and
 // the backend reads the folder from disk: WebKitGTK's file chooser ignores
 // `webkitdirectory`, so on Linux the input offered files only. The dialog is
 // stubbed; listing the folder and reading each file are the backend's.
@@ -816,7 +816,7 @@ test.describe('Data tab import buttons @markdown @settings', () => {
     })
   }
 
-  // The desktop app picks a vault in the system's folder dialog (#7201).
+  // The desktop app picks a vault in the system's folder dialog.
   test('Import Obsidian vault imports the folder picked in the system dialog', async ({ page }) => {
     await stubFolderPick(page, folderOnDisk('btn-vault', { 'btn-obs.md': '- btn-obs-body\n' }))
     await navigateToDataSettings(page)
@@ -963,7 +963,7 @@ test.describe(
   },
 )
 
-// #4671, #6032, #6741 — the real BibTeX parser skips an entry with no citation
+// The real BibTeX parser skips an entry with no citation
 // key and reports it; a good entry is a page "{family} {year}" holding its
 // paper title, its journal and each author as one item of a list.
 test.describe('Bibliography import @markdown', { tag: '@real-only' }, () => {
@@ -1004,7 +1004,7 @@ test.describe('Bibliography import @markdown', { tag: '@real-only' }, () => {
     await expect(propertyListItems(page, 'authors')).toHaveText(['Bibfam, Test', 'Doe, Jane'])
   })
 
-  // #7341 — the real backend's uncoded refusal reads "Validation error: …"; the
+  // The real backend's uncoded refusal reads "Validation error: …"; the
   // toast says why the file was refused, without that prefix.
   test('a refused file names the reason, without the backend’s error prefix', async ({ page }) => {
     await navigateToDataSettings(page)
@@ -1031,7 +1031,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
     page,
   }) => {
     await importMarkdownPage(page, 'rt-target', '- rt-target-body\n')
-    // A Markdown file's task is a checkbox item; a bare `TODO` is text (#6277 decision 1).
+    // A Markdown file's task is a checkbox item; a bare `TODO` is text.
     const source = [
       '- [ ] rt-task #rt-tag [[rt-target|rt-label]]',
       '  repeat:: weekly',
@@ -1145,7 +1145,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
     ])
   })
 
-  // #6277 F3 — a ref value is `"[[Title]]"` in the front matter, which Obsidian
+  // A ref value is `"[[Title]]"` in the front matter, which Obsidian
   // reads as a link, and an import reads it back as the same page.
   test('a page ref property exports as a link and imports back as the same page', async ({
     page,
@@ -1346,7 +1346,7 @@ test.describe(
       ).toEqual(['number', 'date'])
     })
 
-    // #7454 — a note names a tag only by `#name`, so its colour and offered keys travel in the space file.
+    // A note names a tag only by `#name`, so its colour and offered keys travel in the space file.
     test("an export restores each tag's colour and the keys it offers its blocks", async ({
       page,
     }) => {
@@ -1524,7 +1524,7 @@ test.describe(
   },
 )
 
-// #5365 — a pasted image is an `attachments` row, a file under the app data dir
+// A pasted image is an `attachments` row, a file under the app data dir
 // and an `attachment:<id>` ref; GatedImage reads the bytes with
 // `read_attachment`. An Edit as Markdown save of another line keeps the ref.
 test.describe('An image renders from its stored bytes @attachments @markdown', () => {

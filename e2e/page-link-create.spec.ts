@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * The `[[` picker's Create row (#7343): it creates the page and links it from the block. On
+ * The `[[` picker's Create row: it creates the page and links it from the block. On
  * `REAL_BACKEND_SPECS`: creating the page and writing the link are two commands, and the page
  * list the new page must join is a backend view.
  */

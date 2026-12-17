@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { emitMockEvent, expect, seedSearchBlocks, test } from './helpers'
 
 /**
- * E2E — `agaric://` deep-link routing (#2683).
+ * E2E — `agaric://` deep-link routing.
  *
  * `useDeepLinkRouter` (mounted globally in `App.tsx`) listens for three
  * backend events — `deeplink:navigate-to-block`, `deeplink:navigate-to-page`,

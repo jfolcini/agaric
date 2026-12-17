@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #5691 — Obsidian's `![[` embed syntax and its quick switcher's create row,
+ * Obsidian's `![[` embed syntax and its quick switcher's create row,
  * against the mock backend. Typing `![[` opens the `[[` page picker; the pick
  * is stored as Agaric's own embed, `{{embed [[ULID]]}}`, and renders as one,
  * in block mode and in page mode. Durability is read back from the backend and

@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, focusBlockById, ipc, reopenPage, saveBlock, test, waitForBoot } from './helpers'
 
 /**
- * #6530: the first edit of an imported block keeps the number its ordered
+ * The first edit of an imported block keeps the number its ordered
  * list starts at. The editor used to write `5. five / 6. six` back as
  * `1. / 2.` once one character was typed anywhere in the block.
  */

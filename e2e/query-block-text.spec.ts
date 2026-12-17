@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * A query block written in the search box's syntax (#6628): the text runs on
+ * A query block written in the search box's syntax: the text runs on
  * the query engine and stays the text as typed. A block that reads as the
  * older query text keeps its results.
  *
@@ -66,7 +66,7 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     await expect(result.getByTestId('query-result-item')).toHaveCount(0)
   })
 
-  // #6742: what the search box runs, a query block runs.
+  // What the search box runs, a query block runs.
   test('runs free text, a page name, under: and a relative date', async ({ page }) => {
     // `tag:#work` is the attached tag; `under:` also the block that writes it inline.
     await expect(await writeQuery(page, 'tag:#work tagging')).toContainText('No results')
@@ -92,7 +92,7 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     )
   })
 
-  // #6742: OR between filters, the implicit AND binding tighter.
+  // OR between filters, the implicit AND binding tighter.
   test('runs an OR of filters, holds it, and the builder reopens it as its groups', async ({
     page,
   }) => {

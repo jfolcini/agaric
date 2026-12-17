@@ -18,7 +18,7 @@ import {
 } from './helpers'
 
 /**
- * E2E — sync happy paths the mock can show failing (#5739): the sidebar Sync
+ * E2E — sync happy paths the mock can show failing: the sidebar Sync
  * icon's states (no devices paired, idle, syncing, failed, offline) with its
  * "last synced" tooltip, and the internet fallback switch in Settings › Sync &
  * devices.
@@ -29,7 +29,7 @@ import {
  * failed. The mock answers `start_sync` at once, so the spec holds it open,
  * as a slow peer would, to see the syncing state.
  *
- * `start_sync` only queues a session (#6551): a press is answered by the
+ * `start_sync` only queues a session: a press is answered by the
  * terminal update on the channel it opened, which the mock never sends, so
  * the spec keeps that channel and plays the backend's side.
  */
@@ -127,8 +127,8 @@ test('the sidebar Sync row shows no devices paired, idle, syncing, failed and of
   })
   await expect(state).toHaveAttribute('data-sync-state', 'error')
   await expect(state).toHaveText('Failed')
-  // A background session's failure is on the button in words (#6528), and in no
-  // toast (#6870).
+  // A background session's failure is on the button in words, and in no
+  // toast.
   // Blurred, so the open tooltip does not join the description.
   await button.blur()
   await expect(button).toHaveAccessibleDescription(
@@ -188,7 +188,7 @@ test('a pressed Sync says "Sync complete" only once its session finished @sync',
   await expect(button).toHaveAttribute('aria-disabled', 'false')
 })
 
-// #6870 — a press is answered with a toast; a background session is not.
+// A press is answered with a toast; a background session is not.
 test('a failure answers the press it ended; a background one shows on the button only @sync', async ({
   page,
 }) => {
@@ -241,7 +241,7 @@ test('a failure answers the press it ended; a background one shows on the button
   await expect(toasts).toHaveCount(0)
 })
 
-// #7457 — the daemon is already syncing with the peer: `start_sync` answers
+// The daemon is already syncing with the peer: `start_sync` answers
 // `in_progress` and opens no channel, so the press is answered at once.
 test('a press on a device already syncing says so, and not that it failed @sync', async ({
   page,
@@ -273,7 +273,7 @@ test('a press on a device already syncing says so, and not that it failed @sync'
   await expect(toasts.getByText('Sync with Paired Device failed', { exact: true })).toHaveCount(0)
 })
 
-// #6870 — on a phone the Sync button sits in the closed drawer, so the button
+// On a phone the Sync button sits in the closed drawer, so the button
 // that opens the drawer carries its status dot once a device is paired.
 test.describe('a phone shows the sync dot on its drawer button (#6870) @sync @mobile', () => {
   const iPhone13 = devices['iPhone 13']

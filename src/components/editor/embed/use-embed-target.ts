@@ -16,7 +16,7 @@
  * Cross-space collapses into `unresolved` deliberately. `commands.getBlock`
  * delegates to `get_active_block_inner`, whose SQL carries a soft-delete
  * predicate and nothing else — it happily returns a row that lives in another
- * space (#3306). `batch_resolve` is the space-scoped policy enforcement point,
+ * space. `batch_resolve` is the space-scoped policy enforcement point,
  * so the space check runs through it exactly as `use-block-navigate-to-link`
  * does, and a foreign target simply does not come back. The locked-in policy
  * is "no live links between spaces, ever", and rendering a foreign page's

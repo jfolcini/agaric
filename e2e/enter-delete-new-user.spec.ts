@@ -12,7 +12,7 @@ import {
 } from './helpers'
 
 /**
- * Block-mode behaviour a new user meets in the first minute (#6547): Enter past
+ * Block-mode behaviour a new user meets in the first minute: Enter past
  * a heading's end gives a plain block, and the context menu's Delete offers an
  * Undo while Backspace on an empty block stays silent. Each test starts on an
  * empty journal day, so the rows are only the ones it types.
@@ -157,7 +157,7 @@ test.describe('Enter at a heading @editor @journal', () => {
   })
 })
 
-// #6977 — keys pressed right after Enter, with no wait, reach the backend
+// Keys pressed right after Enter, with no wait, reach the backend
 // before its `create_block` has answered.
 test.describe('Keys pressed before Enter has created the block @editor @journal', () => {
   test.beforeEach(async ({ page }) => {
@@ -251,7 +251,7 @@ test.describe('Deleting a block @editor @journal', () => {
 
   test('Backspace on an empty block removes it without a toast', async ({ page }) => {
     await editor(page).pressSequentially('kept', { delay: 10 })
-    // No wait between the keys: Backspace lands before the create answers (#6977).
+    // No wait between the keys: Backspace lands before the create answers.
     await page.keyboard.press('Enter')
     await page.keyboard.press('Backspace')
 

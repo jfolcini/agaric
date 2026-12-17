@@ -88,7 +88,7 @@ test('a task marker, a property line and a tag typed in a block all commit on on
 
 // A leave that commits a property line used to write its text only once the
 // property was set; a block reopened before that mounted the old text, and the
-// next save wrote it over the reword (#7457).
+// next save wrote it over the reword.
 test('a reword left with a property line survives reopening the block before the property is set @editor', async ({
   page,
 }) => {

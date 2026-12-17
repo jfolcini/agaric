@@ -1,6 +1,6 @@
 /**
  * An edit that changes a block's kind is one undo step with the list style or
- * task state it takes off (#6156): each path records ONE entry on the page's
+ * task state it takes off: each path records ONE entry on the page's
  * undo stack holding the op refs of every write the action made, the task
  * state's set or clear (`set_todo_state`, `set_todo_state_batch`) among them.
  */

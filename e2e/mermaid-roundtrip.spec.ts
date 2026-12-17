@@ -39,7 +39,7 @@ function reactNodeView(page: Page) {
 /**
  * Re-pick the focused CODE BLOCK's language through Turn into → Code block.
  * The block must already BE a code block, so `TurnIntoMenu` opens with
- * `CodeLanguageSelector` already expanded (#3001) and this is one interaction.
+ * `CodeLanguageSelector` already expanded and this is one interaction.
  *
  * Every row this can hit runs `updateAttributes('codeBlock', …)`, which keeps the
  * SAME node type — the attribute-only transition the node views have to police
@@ -111,7 +111,7 @@ test.describe('Mermaid diagram round-trip (#1438) @editor @markdown', () => {
   }) => {
     const editor = await focusBlock(page)
     // Author the Mermaid source, then turn the block into a mermaid code block.
-    // #3001 — Turn into → Code block is a single-step disclosure: opening it
+    // Turn into → Code block is a single-step disclosure: opening it
     // expands the language picker in place, so the block is turned into a code
     // block AND given the `mermaid` language in one interaction (custom-language
     // path, since mermaid is not a built-in language).
@@ -179,7 +179,7 @@ test.describe('Mermaid diagram round-trip (#1438) @editor @markdown', () => {
 
   /**
    * The mermaid boundary is a NODE VIEW SWAP, and both directions have to be
-   * refused by the node view being left behind (#4312 review).
+   * refused by the node view being left behind.
    *
    * Only `language === 'mermaid'` may render through a React node view; every
    * other language renders through `CodeBlockWithShortcut`'s plain DOM one,
@@ -199,7 +199,7 @@ test.describe('Mermaid diagram round-trip (#1438) @editor @markdown', () => {
    * is UA-gated, but the node-view identity asserted here is not, so asserting
    * it once on desktop covers both. That the mermaid React node view SURVIVES
    * the mobile UA — it did not before #4315, and since `@tiptap/core` 3.31.3
-   * it does so on the vendored default alone (#5059) — is a separate assertion,
+   * it does so on the vendored default alone — is a separate assertion,
    * made where the gate lives: `mobile-editor.spec.ts`.
    */
   test('switching a code block to mermaid and back swaps the node view each way', async ({

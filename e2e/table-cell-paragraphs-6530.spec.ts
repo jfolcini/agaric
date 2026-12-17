@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #6530: a table cell holds paragraphs only, the one shape its Markdown row
+ * A table cell holds paragraphs only, the one shape its Markdown row
  * can store. A quote, list or code-fence marker typed in a cell stays text,
  * so the table saves whole, no block is split off below it and no list style
  * lands on the table block. Read back from the mock backend, and the cell

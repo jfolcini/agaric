@@ -13,7 +13,7 @@ import {
 
 /**
  * The date picker a due or scheduled chip opens shows the date it edits and
- * can clear it (#6544): the title names the date, the block's day is the
+ * can clear it: the title names the date, the block's day is the
  * selected one in its own month (not today's), and "Clear date" removes the
  * chip, which stays gone after leaving the page and coming back.
  *

@@ -1,5 +1,5 @@
 /**
- * #4551 — the linked-references panel retargets onto the zoomed block.
+ * The linked-references panel retargets onto the zoomed block.
  *
  * At the page root the panel lists what points at the PAGE. Zoom into a block
  * and it lists what points at that BLOCK — the two sets are disjoint here, so

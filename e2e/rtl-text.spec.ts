@@ -1,12 +1,12 @@
 /**
- * Right-to-left text in a block (#6558): each paragraph takes its direction
+ * Right-to-left text in a block: each paragraph takes its direction
  * from its first strong character (`unicode-bidi: plaintext`), so an Arabic
  * paragraph sits against the right edge of its box while an English block, the
  * app chrome and every gutter control keep their place. Block mode's static
  * render and editor and page mode alike, in a plain block, a mixed one, a list
  * item and a table cell. The arrows walk an Arabic block in the direction they
  * point, and block text shown elsewhere (search, the palette, the references,
- * the agenda, *Edit as Markdown*) runs in its own direction too (#7040).
+ * the agenda, *Edit as Markdown*) runs in its own direction too.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -162,7 +162,7 @@ test.describe('right-to-left text in a block @editor @pages', () => {
     const editable = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
 
     // A click on the static render mounts the editor with the caret where it
-    // landed (#6562): the right end is the logical start, the left end the end.
+    // landed: the right end is the logical start, the left end the end.
     for (const [side, offset] of [
       ['right', 0],
       ['left', ARABIC.length],

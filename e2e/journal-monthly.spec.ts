@@ -7,7 +7,7 @@ import { expect, ipc, seedSearchBlocks, test, waitForBoot } from './helpers'
  * Monthly mode and the journal date picker: a day with a due and a scheduled
  * task shows one dot per source, an empty day shows none, and clicking a
  * dotted Monthly day opens Daily on that date with its journal page and its
- * tasks (#5735).
+ * tasks.
  *
  * The seeded days are in next month: the current month's journal pages are
  * cached at boot (`calendar-page-dates-cache.ts`), and a page created over IPC,

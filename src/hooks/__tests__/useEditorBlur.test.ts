@@ -25,7 +25,7 @@ import { useEditorBlur } from '@/hooks/useEditorBlur'
 import { useBlockStore } from '@/stores/blocks'
 
 // Only used by the findings-2/48 integration tests (real useDraftAutosave
-// composed with useEditorBlur) and the #2675 inline-property tests (the
+// composed with useEditorBlur) and the inline-property tests (the
 // commit flow's getPropertyDef/setProperty IPCs); the plain useEditorBlur
 // unit tests never reach IPC.
 // The integration tests drive the real `useDraftAutosave`, which now calls

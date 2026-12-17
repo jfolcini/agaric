@@ -1,5 +1,5 @@
 /**
- * Tests for the #135 pinned-search-scope store — a global localStorage
+ * Tests for the pinned-search-scope store — a global localStorage
  * preference for the mobile search sheet's default segment.
  */
 

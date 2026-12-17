@@ -74,7 +74,7 @@ test.describe('desktop palette (Phase 5.T2) @search', () => {
     await expect(paletteInput).not.toBeVisible({ timeout: 5000 })
   })
 
-  // #7040 — a block row names only its page; the palette titled such a group "Untitled" and
+  // A block row names only its page; the palette titled such a group "Untitled" and
   // showed a snippet-less row's Markdown (the mock returns no snippets).
   test('a block hit names its page and reads as text, not Markdown', async ({ page }) => {
     await page

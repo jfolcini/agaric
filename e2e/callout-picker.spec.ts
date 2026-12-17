@@ -18,7 +18,7 @@ test.describe('Callout type picker (#215) @editor', () => {
     await page.keyboard.press('Control+a')
     await editor.pressSequentially('alert text')
 
-    // #3001 — Turn into → Callout is a single-step disclosure: opening it expands
+    // Turn into → Callout is a single-step disclosure: opening it expands
     // the variant list in place, so type + variant are one pass.
     await page
       .getByTestId('formatting-toolbar')

@@ -438,7 +438,7 @@ test.describe('The audio player’s controls @attachments', () => {
 })
 
 /**
- * The player draws its own controls (#5364); each is a 44 px target under a
+ * The player draws its own controls; each is a 44 px target under a
  * coarse pointer, the seek bar across its whole track. jsdom has no layout, so
  * the check is here.
  */

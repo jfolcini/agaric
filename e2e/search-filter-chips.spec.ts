@@ -1,5 +1,5 @@
 /**
- * E2E — Search filter chips re-run the search (#5738): two page-path chips
+ * E2E — Search filter chips re-run the search: two page-path chips
  * added from *Add filter* OR-combine and scope the results without Enter,
  * removing a chip narrows them, *Clear all* and the zero-results *Clear
  * filters* bring every hit back. In `e2e/` because the mock's `search_blocks`

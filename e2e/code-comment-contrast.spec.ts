@@ -1,5 +1,5 @@
 /**
- * #6160 — a code block's syntax colours sit on `bg-muted`. Happy-dom computes no colours, so
+ * A code block's syntax colours sit on `bg-muted`. Happy-dom computes no colours, so
  * axe in a real browser is where every shipped theme is measured, light ones included.
  */
 

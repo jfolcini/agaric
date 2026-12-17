@@ -66,7 +66,7 @@ for (const [trigger, click] of BACKGROUND_TAB_CLICKS) {
   })
 }
 
-// S4 (#7040): the open tabs already list these pages, so with more than one
+// S4: the open tabs already list these pages, so with more than one
 // the strip is gone, and it returns with the last tab closed.
 test('the strip gives way to the tab bar while tabs are open @pages', async ({ page }) => {
   await waitForBoot(page)
@@ -87,7 +87,7 @@ test('the strip gives way to the tab bar while tabs are open @pages', async ({ p
   await expect(recentChips(page)).toHaveText(['Getting Started'])
 })
 
-// #5993: no page opens from inside Settings.
+// No page opens from inside Settings.
 test('the strip is gone on Settings and back on the next view @pages @settings', async ({
   page,
 }) => {
@@ -110,7 +110,7 @@ test('the strip is gone on Settings and back on the next view @pages @settings',
   await expect(recentChips(page)).toHaveText(['Getting Started'])
 })
 
-// S4 (#7040): a phone keeps no strip; the palette's recents are how it returns
+// S4: a phone keeps no strip; the palette's recents are how it returns
 // to a page it left.
 test.describe('on a phone @mobile @pages', () => {
   const pixel7 = devices['Pixel 7']

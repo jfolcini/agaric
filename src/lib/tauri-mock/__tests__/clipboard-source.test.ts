@@ -1,5 +1,5 @@
 /**
- * #5140 Phase 3b — mock `get_blocks_source` and `paste_blocks`, the clipboard
+ * Mock `get_blocks_source` and `paste_blocks`, the clipboard
  * pair, both in the Document dialect. The copy approximates the
  * backend's (no anchors or names); the paste reads text as the backend does,
  * list markers as list styles and a checkbox as the task state, but keeps

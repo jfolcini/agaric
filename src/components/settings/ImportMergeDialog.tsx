@@ -1,6 +1,6 @@
 /**
  * ImportMergeDialog — asks before an import updates existing pages: a file
- * whose title names a page with blocks merges into it (#6277 decision 7), so
+ * whose title names a page with blocks merges into it, so
  * the run lists those pages and waits on {@link MergeQuestion.answer}.
  */
 

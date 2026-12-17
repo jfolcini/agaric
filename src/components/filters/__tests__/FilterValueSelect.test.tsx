@@ -1,5 +1,5 @@
 /**
- * Issue #1647 — tests for the shared `<FilterValueSelect>`, the value
+ * Tests for the shared `<FilterValueSelect>`, the value
  * control de-duplicated out of the search State/Priority and backlink
  * Status/Priority category forms.
  *

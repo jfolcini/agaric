@@ -683,7 +683,7 @@ export function renderGraphElements(
 
 /**
  * Duration for a d3 zoom transition, collapsed to `0` when the user asks for
- * reduced motion (#3308 finding 3).
+ * reduced motion.
  *
  * d3 transitions are rAF-driven JS, so the app's global
  * `@media (prefers-reduced-motion: reduce)` CSS rule cannot suppress them —

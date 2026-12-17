@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #5932 — one view each on a 360 px phone: Pages rows give the title the row,
+ * One view each on a 360 px phone: Pages rows give the title the row,
  * History's touch pill stays a small right-aligned pill, an Agenda title keeps
  * its line, the capture button steps aside while editing or scrolling down, and
  * Graph is one surface. Geometry, so it measures real layout boxes.

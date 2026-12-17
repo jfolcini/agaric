@@ -10,7 +10,7 @@
  * Uses a NodeView (addNodeView) so we can attach a click handler for
  * navigation. renderHTML is kept for copy-paste / serialization.
  *
- * #4228 — `resolveContent` is wired (in `use-roving-editor.ts`) straight to
+ * `resolveContent` is wired (in `use-roving-editor.ts`) straight to
  * the same resolve-store title `renderBlockRef`
  * (`@/components/RichContentRenderer/marks/blockRef.tsx`) reads, which is
  * already first-line/cap-normalised at the seed (`normalizeBlockRefTitle`,
@@ -48,7 +48,7 @@ export const BlockRef = Node.create<BlockRefOptions>({
 
   addOptions() {
     return {
-      // #4551 — was a local `(( id... ))` literal duplicating
+      // Was a local `(( id... ))` literal duplicating
       // `unresolvedBlockRefLabel`; hoisted so this default (used only when a
       // caller configures the extension without a `resolveContent`) can't
       // drift from the shape `renderBlockRef`'s unresolved substitution
@@ -103,7 +103,7 @@ export const BlockRef = Node.create<BlockRefOptions>({
       const label = document.createElement('span')
       label.className = 'block-ref-chip-label'
       dom.append(label)
-      // Its own direction, so its text does not decide the block's (#7040).
+      // Its own direction, so its text does not decide the block's.
       dom.dir = 'auto'
       let currentId = node.attrs['id'] as string
 
@@ -153,7 +153,7 @@ export const BlockRef = Node.create<BlockRefOptions>({
 
   addKeyboardShortcuts() {
     return {
-      // #1739: Backspace immediately after a block_ref chip deletes the
+      // Backspace immediately after a block_ref chip deletes the
       // whole chip atom in one keystroke. We do NOT re-expand it to `((content`
       // text: the `((` suggestion plugin only reopens when the user types the
       // trigger char, not when it is inserted programmatically, so re-inserting

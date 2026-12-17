@@ -1,5 +1,5 @@
 /**
- * QueryControlsBar — the #1280 D2 advanced-query controls.
+ * QueryControlsBar — the advanced-query controls.
  *
  * Sits under the filter builder in the query form and exposes the engine capabilities that
  * were already shipped but unreachable from the UI:
@@ -12,7 +12,7 @@
  *     single-dimension `GroupKey`s, a `Property` key, or a `DateBucket`
  *     source × unit pair).
  *   - Aggregates → `AdvancedQueryRequest.aggregates` (op + optional column target).
- *   - View (#6542): list or board; the board only for a group key that has one.
+ *   - View: list or board; the board only for a group key that has one.
  *
  * Controls are inline form rows (not behind a popover) so they
  * stay keyboard-reachable and screen-reader-labelled; every control owns an
@@ -82,7 +82,7 @@ const AGG_COLUMNS: readonly AggregateColumn[] = ['priority', 'position']
 /** Sentinel option value for "no group-by / no target" (Select needs a string). */
 const NONE = '__none__'
 /**
- * #4553 — sentinel value encoding the `Property` variant in the aggregate
+ * Sentinel value encoding the `Property` variant in the aggregate
  * target Select and the group-by Select (mirrors `RELEVANCE` below for
  * `SortSource`). Selecting it reveals a property-key text input; the emitted
  * target / group key is `{ type: 'Property', key }` once a key is typed.
@@ -153,7 +153,7 @@ export function QueryControlsBar({
   const debounced = useDebouncedCallback(onFulltextChange, 300)
   const hasFulltext = fulltext.trim() !== ''
 
-  // #2216 — the `Relevance` sort source is only valid with a full-text term
+  // The `Relevance` sort source is only valid with a full-text term
   // (the engine rejects `Relevance` without `fulltext`) and its SelectItem is
   // gated on `hasFulltext`. When the user empties the full-text input, any
   // existing `{type:'Relevance'}` sort key would otherwise leave the Select

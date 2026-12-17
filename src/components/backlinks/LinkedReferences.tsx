@@ -43,7 +43,7 @@ function linkedRowDomId(blockId: string): string {
 export interface LinkedReferencesProps {
   /**
    * The block backlinks point AT: the page id at the page root, or the zoomed
-   * block's id while a block is zoomed (#4551). `list_backlinks_grouped` takes
+   * block's id while a block is zoomed. `list_backlinks_grouped` takes
    * any block id, so the panel needs no second query path.
    */
   targetId: string
@@ -123,7 +123,7 @@ export function LinkedReferences({
   const propertyKeys = usePropertyKeysCache(currentSpaceId, filterBuilderTouched)
 
   // Page-scoped filter/sort, reset by a render-phase adjust rather
-  // than an effect (#4407). Comparing the PREVIOUS pageId forgets; storing the
+  // than an effect. Comparing the PREVIOUS pageId forgets; storing the
   // current one would remember, and A → B → A would bring A's filters back.
   const [filtersForPage, setFiltersForPage] = useState(targetId)
   if (filtersForPage !== targetId) {
@@ -133,10 +133,10 @@ export function LinkedReferences({
     setKind(null)
   }
 
-  // #2597 — the hand-rolled `fetchGroups` cursor state machine is now a
+  // The hand-rolled `fetchGroups` cursor state machine is now a
   // TanStack `useInfiniteQuery` (see `useBacklinkGroups`). TanStack owns the
   // page list, cursor, loading and error state; `invalidationKey` drives an
-  // invalidate, not a re-key (#4962).
+  // invalidate, not a re-key.
   const {
     groups,
     totalCount,
@@ -175,7 +175,7 @@ export function LinkedReferences({
   // `page_id`s to expanded without clobbering existing (user) toggles. A ref
   // tracks the current query's identity: when it changes, the next non-empty
   // `groups` is a fresh first page and re-seeds; growth within the same query is
-  // an append. `invalidationKey` is deliberately absent (#4962): a property write
+  // an append. `invalidationKey` is deliberately absent: a property write
   // refetches the SAME query, so what comes back is the user's expanded groups,
   // not a fresh first page.
   const queryIdentity = useMemo(
@@ -218,7 +218,7 @@ export function LinkedReferences({
   // `[[ULID]]`/`#[ULID]` titles don't leak across pages, and on every property
   // change, which can flip a resolved target's TODO status inside the 5-minute
   // resolution TTL. `invalidationKey` stays a dep HERE after leaving
-  // `queryIdentity` (#4962): re-resolving titles is cheap, re-seeding the
+  // `queryIdentity`: re-resolving titles is cheap, re-seeding the
   // expanded groups is not. `clearCache` is stable (useCallback []).
   useEffect(() => {
     clearCache()
@@ -311,7 +311,7 @@ export function LinkedReferences({
     [groups],
   )
 
-  // #4968 — while a read is pending or failed `totalCount` is 0, and a count of
+  // While a read is pending or failed `totalCount` is 0, and a count of
   // 0 over the skeleton or the retry card is the "nothing links here" claim
   // neither is making yet.
   const headerLabel =
@@ -336,7 +336,7 @@ export function LinkedReferences({
   // full panel visible so the user can clear/adjust filters — otherwise the
   // filter controls vanish. A load after the first keeps the panel so nothing
   // flashes mid-fetch, and `isError` keeps the panel so a failed read shows the
-  // retry card instead of reading as "nothing links here" (#4962).
+  // retry card instead of reading as "nothing links here".
   const hasActiveFilters = filters.length > 0 || kind !== null
   if (settledFor !== targetId) return null
   if (!loading && !isError && totalCount === 0 && groups.length === 0 && !hasActiveFilters) {
@@ -424,7 +424,7 @@ export function LinkedReferences({
                 tabIndex={0}
                 onKeyDown={handleContainerKeyDown}
                 aria-label={t('linkedRefs.listLabel')}
-                // #2263 — expose the roving keyboard position to AT. The
+                // Expose the roving keyboard position to AT. The
                 // grouped, collapsible structure (interleaved group-header
                 // buttons) rules out the listbox/option model, so we use the
                 // APG composite alternative: aria-activedescendant on the

@@ -1,5 +1,5 @@
 /**
- * Page mode (#5691) on the mock backend: a seeded page, the Blocks | Page
+ * Page mode on the mock backend: a seeded page, the Blocks | Page
  * switch, the document as shown and as the backend holds it, and the caret.
  * `e2e-tauri/page-mode.ts` is the real-backend twin.
  */

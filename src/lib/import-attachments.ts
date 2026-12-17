@@ -1,5 +1,5 @@
 /**
- * Frontend half of the #1925 attachment-import detector.
+ * Frontend half of the attachment-import detector.
  *
  * When importing a Logseq/Obsidian *vault* (a folder pick), the picked
  * files are every file in the chosen folder — including the
@@ -209,7 +209,7 @@ function blankFencedCodeLines(markdown: string): string {
 }
 
 /**
- * Scan markdown for the distinct attachment references the #1925 backend will
+ * Scan markdown for the distinct attachment references the backend will
  * try to match against the supplied vault files.
  *
  * Detects four inbound shapes (mirroring `detect_attachment_refs`):

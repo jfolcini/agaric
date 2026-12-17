@@ -291,7 +291,7 @@ interface ZoomedDropResult extends DropResult {
 
 /**
  * Reproduce `useBlockDnD.handleDragEnd` for a drag inside a ZOOMED BlockTree.
- * Mirrors the #712 fix: BlockTree passes `zoomedBlockId ?? rootParentId` as
+ * Mirrors the fix: BlockTree passes `zoomedBlockId ?? rootParentId` as
  * the projection/drop root, so depth-0 drops resolve to the zoomed block.
  */
 function simulateZoomedDrop(
@@ -449,7 +449,7 @@ describe('drop pipeline — zoomed view (#712)', () => {
       ['Z3', 0],
     ])
 
-    // Drag Z2 onto Z3 (no descendants to filter) with the #712 drop root.
+    // Drag Z2 onto Z3 (no descendants to filter) with the drop root.
     const projected = getProjection(realZoomedVisible, 'Z2', 'Z3', 0, INDENT, 'Z')
     expect(projected.parentId).toBe('Z') // reorder, not reparent-to-page-root
     const index = computeDropIndex(realZoomedVisible, projected.parentId, 'Z3', 'Z2')

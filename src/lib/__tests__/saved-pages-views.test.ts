@@ -1,5 +1,5 @@
 /**
- * Pages-view saved views (#2003 piece 1):
+ * Pages-view saved views:
  *  - the device's old localStorage list (`PREFERENCES.savedPagesViews`) as
  *    the migration into view pages reads it: the `schemaVersion`
  *    guard, malformed entries, the retired `default` sort and `density` field

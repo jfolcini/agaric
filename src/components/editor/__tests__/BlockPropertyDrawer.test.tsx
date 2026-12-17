@@ -91,7 +91,7 @@ function makeDef(key: string, valueType = 'text'): PropertyDefinition {
 /**
  * The commands the drawer fires, defaulted to success. `overrides` is how a
  * test fails exactly one of them: a positional `mockRejectedValueOnce` failed
- * whichever call happened to land first, whatever command it was (#3217).
+ * whichever call happened to land first, whatever command it was.
  */
 function setupMock(
   props: PropertyRow[] = [],
@@ -118,7 +118,7 @@ function setupMock(
 beforeEach(() => {
   vi.clearAllMocks()
   pageStore = createPageBlockStore('PAGE_1')
-  // The block is in the active space, whose definitions the drawer lists (#5841).
+  // The block is in the active space, whose definitions the drawer lists.
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
   useBlockStore.setState({
     focusedBlockId: null,
@@ -507,7 +507,7 @@ describe('BlockPropertyDrawer', () => {
     expect(screen.getByRole('button', { name: 'Delete property' })).toBeInTheDocument()
   })
 
-  // #5160 — the button follows what `delete_property` refuses, so a repeat
+  // The button follows what `delete_property` refuses, so a repeat
   // limit is removable while the occurrence count recurrence writes is not.
   it('removes a repeat limit against the real mock, but offers no delete for repeat-seq', async () => {
     const user = userEvent.setup()
@@ -949,7 +949,7 @@ describe('BlockPropertyDrawer', () => {
 
   it('shows error toast when adding a property from definition fails', async () => {
     const user = userEvent.setup()
-    // #2656 — a number def persists immediately on add (buildInitParams gives a
+    // A number def persists immediately on add (buildInitParams gives a
     // valid `value_num: 0`), so this exercises the add-time failure path.
     // (text/select defs no longer persist on add — see the draft-row tests.)
     const defs = [makeDef('new_prop', 'number')]
@@ -975,7 +975,7 @@ describe('BlockPropertyDrawer', () => {
     })
   })
 
-  // #2656 — text/select properties cannot be created with an empty value_text
+  // Text/select properties cannot be created with an empty value_text
   // (the real backend rejects it). Adding one from a definition creates a local
   // DRAFT row for value entry; it persists only on a non-empty save.
   it('adds a text property as an editable draft WITHOUT an empty set_property', async () => {
@@ -1050,7 +1050,7 @@ describe('BlockPropertyDrawer', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 
-  // #5862 — the block never held the draft's key, and the undo of a DeleteProperty
+  // The block never held the draft's key, and the undo of a DeleteProperty
   // for it fails, which aborts the page's undo group.
   it('removes a text draft without any delete_property', async () => {
     const user = userEvent.setup()
@@ -1098,7 +1098,7 @@ describe('BlockPropertyDrawer', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())
   })
 
-  // #5736 — a boolean row is the page Properties table's checkbox, not a text box.
+  // A boolean row is the page Properties table's checkbox, not a text box.
   describe('boolean property', () => {
     const blockId = SEED_IDS.BLOCK_GS_1
     const checkbox = () =>
@@ -1156,7 +1156,7 @@ describe('BlockPropertyDrawer', () => {
     })
   })
 
-  // #6758 — a datetime is a date and a time in the device's time zone, saved
+  // A datetime is a date and a time in the device's time zone, saved
   // as its canonical UTC value.
   describe('datetime property', () => {
     const blockId = SEED_IDS.BLOCK_GS_1
@@ -1233,7 +1233,7 @@ describe('BlockPropertyDrawer', () => {
     })
   })
 
-  // #5736 — a ref with no target is a row with no value, which the backend
+  // A ref with no target is a row with no value, which the backend
   // refuses (`validate_set_property`), so adding one writes nothing until a page is picked.
   describe('ref draft', () => {
     const blockId = SEED_IDS.BLOCK_GS_1
@@ -1277,7 +1277,7 @@ describe('BlockPropertyDrawer', () => {
       })
     })
 
-    // #5862 — the block never held the key, and the undo of a DeleteProperty
+    // The block never held the key, and the undo of a DeleteProperty
     // for it fails, which aborts the page's undo group.
     it('removed before a page is picked, writes no delete', async () => {
       const user = userEvent.setup()
@@ -1310,7 +1310,7 @@ describe('BlockPropertyDrawer', () => {
     })
   })
 
-  // #6741 — a key that holds several values is edited as its items, never
+  // A key that holds several values is edited as its items, never
   // through the text field, and adding it writes nothing until it has one.
   describe('list property, against the real mock', () => {
     const blockId = SEED_IDS.BLOCK_GS_1
@@ -1387,7 +1387,7 @@ describe('BlockPropertyDrawer', () => {
   })
 })
 
-// #6206 — a value that doesn't fit its key is marked in its field, shows even
+// A value that doesn't fit its key is marked in its field, shows even
 // when it sits in the boolean slot, and an untouched blur leaves it as it is.
 describe("BlockPropertyDrawer values that don't fit", () => {
   const mark = (key: string, value: string) =>
@@ -1417,7 +1417,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
     expect(mark('Note', 'true')).toBeInTheDocument()
   })
 
-  // #6741 — a list a key of one value does not take still shows, as its text.
+  // A list a key of one value does not take still shows, as its text.
   it("shows a text key's list as its items' text", async () => {
     setupMock([makeProp('note', { value_list: ['a', 'b, c'] })], [makeDef('note')])
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
@@ -1427,7 +1427,7 @@ describe("BlockPropertyDrawer values that don't fit", () => {
     )
   })
 
-  // #6741 — an undeclared key's list, as an import writes one, is its items.
+  // An undeclared key's list, as an import writes one, is its items.
   it("shows an undeclared key's list as its items", async () => {
     setupMock([makeProp('note', { value_list: ['a', 'b, c'] })], [])
     renderWithProvider(<BlockPropertyDrawer blockId="BLOCK_1" open onOpenChange={vi.fn()} />)
@@ -1719,7 +1719,7 @@ describe('PropertyField', () => {
   })
 })
 
-// #5364: `meeting_date` is a built-in the user sets by hand, so the drawer's
+// `meeting_date` is a built-in the user sets by hand, so the drawer's
 // add-property list offers it, while the app's own built-ins stay out.
 describe('BlockPropertyDrawer offers the user-set built-ins', () => {
   it('lists meeting_date when adding a property but not repeat-until', async () => {
@@ -1742,7 +1742,7 @@ describe('BlockPropertyDrawer offers the user-set built-ins', () => {
     expect(screen.queryByText('Repeat Until')).not.toBeInTheDocument()
   })
 
-  // #6755 — a key the block's tag lists is an empty row labelled with the tag,
+  // A key the block's tag lists is an empty row labelled with the tag,
   // written only once filled.
   describe('suggested by a tag, against the real mock', () => {
     const blockId = SEED_IDS.BLOCK_MTG_1

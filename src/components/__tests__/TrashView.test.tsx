@@ -615,7 +615,7 @@ describe('TrashView', () => {
   })
 
   // A block trashed before its page lists as its own row, and its
-  // restore brings the page back too (the #1884 ancestor walk). The page's row
+  // restore brings the page back too (the ancestor walk). The page's row
   // must leave the list.
   it('restoring a block that brings its page back drops the page row (#5295)', async () => {
     const user = userEvent.setup()

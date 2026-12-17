@@ -16,7 +16,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for the inline `:` emoji picker (#130 Phase 2).
+ * E2E for the inline `:` emoji picker.
  *
  * Verifies the headline flow (`:shortcode` → native emoji) and, critically,
  * that the new `:` trigger coexists with the existing `::` property trigger
@@ -74,7 +74,7 @@ test.describe('Inline emoji picker — `:` trigger (#130) @editor', () => {
 
     const popup = page.locator('[data-testid="suggestion-popup"]')
     await expect(popup).toBeVisible()
-    // The full emoji set (#286) returns several `joy*` matches (joy, joy_cat,
+    // The full emoji set returns several `joy*` matches (joy, joy_cat,
     // joystick…); `joy` ranks first, which is the item Enter selects below.
     await expect(
       popup.locator('[data-testid="suggestion-item"]', { hasText: 'joy' }).first(),
@@ -88,7 +88,7 @@ test.describe('Inline emoji picker — `:` trigger (#130) @editor', () => {
   })
 
   test('typing a full `:joy:` (closing colon) auto-replaces to the emoji', async ({ page }) => {
-    // #281 — the input rule converts a COMPLETED `:shortcode:` the instant the
+    // The input rule converts a COMPLETED `:shortcode:` the instant the
     // closing colon is typed (Slack/GitHub style), no Enter / popup selection.
     const editor = await focusBlock(page)
     await page.keyboard.press('End')
@@ -118,7 +118,7 @@ test.describe('Inline emoji picker — `:` trigger (#130) @editor', () => {
   })
 
   test('the toolbar emoji button inserts the picked emoji at the caret', async ({ page }) => {
-    // #281 — the mouse-first twin of the `:` typeahead. The button dispatches
+    // The mouse-first twin of the `:` typeahead. The button dispatches
     // OPEN_EMOJI_PICKER, which opens the same dialog `/emoji` does.
     const editor = await caretBetweenWords(page)
     let emojiBtn = page.getByRole('button', { name: /emoji/i }).first()

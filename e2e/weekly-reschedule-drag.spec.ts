@@ -5,7 +5,7 @@ import { expect, getInvokeCalls, installIpcRecorder, test, waitForBoot } from '.
  * E2E: the REAL reschedule-by-drag gesture in WeeklyView (#2770, Option (a)).
  *
  * journal-panels.spec.ts's "Reschedule drop zone" describe block already
- * covers the DROP side of `RescheduleDropZone` (#2708) by fabricating a
+ * covers the DROP side of `RescheduleDropZone` by fabricating a
  * `DataTransfer` straight at the drop zone — its own comment explains that
  * the source and the target never co-rendered on any single screen at the
  * time (the only rows that SET the `application/x-block-reschedule` payload
@@ -129,7 +129,7 @@ test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor
     const dropZone = page.getByTestId(dropZoneTestId)
     await expect(dropZone).toBeVisible()
 
-    // #2467/#1268 — SortableBlockWrapper renders an ARIA-hidden placeholder
+    // SortableBlockWrapper renders an ARIA-hidden placeholder
     // `<li>` (no `data-testid="sortable-block"`) for any row `useBlockMountLimit`
     // /`useViewportObserver` currently consider off-screen, independent of
     // DaySection's own lazy-mount observer above. Today's section may sit
@@ -194,7 +194,7 @@ test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor
     // page — WeeklyView's per-day BlockTree shows each day's OWN journal
     // page content, so the block stays under today's page. Its due-date chip
     // must update IN PLACE, without leaving weekly view: a remount would
-    // refetch the row and hide a stale page store (#5288).
+    // refetch the row and hide a stale page store.
     await expect(dueDateChip).not.toHaveText(dueDateChipBefore ?? '', { timeout: 5000 })
   })
 

@@ -18,7 +18,7 @@ import { expect, openPage, selectedCheckboxes, test, waitForBoot } from './helpe
  * Selection mechanics (mirrors batch-operations.spec.ts):
  *   - A selected block shows its checked selection checkbox.
  *   - Batch toolbar (`.batch-toolbar`, testid `batch-toolbar`) shows from two
- *     selected blocks (#6547), with the count.
+ *     selected blocks, with the count.
  *   - Entry into block-select mode: Ctrl+Click a static block selects it
  *     (single selection, no editor focused) — the anchor for Shift+Arrow.
  */

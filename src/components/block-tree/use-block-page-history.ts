@@ -1,13 +1,13 @@
 /**
  * useBlockPageHistory — Ctrl+Z / Ctrl+Y in a focused block whose editor history
- * is spent runs the page's undo / redo and keeps editing (#6556).
+ * is spent runs the page's undo / redo and keeps editing.
  *
  * The block is flushed first, so the page undo never runs under unsaved text
  * (the next flush would write it back over the undo). Focus is cleared for
  * the undo because a reload keeps the focused block's old text, then the
  * editor goes back on the same block with its reloaded text, or, when the
  * undo removed that block, on the row above it (the one Enter came from).
- * The page is the tree's own, so in the journal it is the block's day (#6541).
+ * The page is the tree's own, so in the journal it is the block's day.
  */
 
 import type { RefObject } from 'react'

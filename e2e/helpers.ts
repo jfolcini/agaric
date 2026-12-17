@@ -114,7 +114,7 @@ export const test = baseTest.extend<
   // run sets `test.use({ slowMaterializerMs: 1000 })`, and gets a worker whose
   // bridge starts every background batch that much later. No effect on the mock.
   slowMaterializerMs: [0, { scope: 'worker', option: true }],
-  // #6529 — one bridge to the real backend per worker, when a run names its
+  // One bridge to the real backend per worker, when a run names its
   // binary (`e2e/bridge.ts`). `null` on the mock.
   bridge: [
     async ({ slowMaterializerMs }, use) => {
@@ -240,7 +240,7 @@ export async function expectNoHorizontalOverflow(
   // context can keep the asserted root at `scrollWidth === clientWidth` while
   // a descendant's geometric box still extends beyond its right edge. Such
   // clipped content is unreachable on a real phone, not automatically safe,
-  // so we always walk and let the offender check itself be the signal (#3501).
+  // so we always walk and let the offender check itself be the signal.
   const collectFromElement = (root: Element, tol: number) => {
     const limit = root.getBoundingClientRect().right
     const scrollWidth = root.scrollWidth
@@ -252,7 +252,7 @@ export async function expectNoHorizontalOverflow(
     // NOT be put on a container that can hide content users need to read or
     // focus. Starting at `node`'s clipping ancestor and stopping before `root`
     // keeps the marked container measurable and prevents a marker on the
-    // assertion target from disabling the whole check (#3540).
+    // assertion target from disabling the whole check.
     //
     // Whether `el` establishes a CSS containing block for a `position:
     // absolute` descendant (CSS Position spec, "Fixed/Absolute positioning
@@ -279,7 +279,7 @@ export async function expectNoHorizontalOverflow(
       // still reads `transform: none` — so the check above cannot see them.
       // That gap is live rather than theoretical here: the project is on
       // Tailwind v4, whose `translate-*` / `scale-*` / `rotate-*` utilities emit
-      // the LONGHANDS and never `transform:` (#3625). Compare against `'none'`
+      // the LONGHANDS and never `transform:`. Compare against `'none'`
       // for the same reason as `backdrop-filter` below: the computed value on an
       // untransformed element is the non-empty string `'none'`, so a truthiness
       // test would make every element a containing block.
@@ -297,7 +297,7 @@ export async function expectNoHorizontalOverflow(
       // containing-block powers as `filter`, and Chromium implements it. The
       // repo's `backdrop-blur-*` surfaces include UNPOSITIONED ones
       // (`GraphFilterBar`, `LocalGraphControl`), so nothing else in this
-      // predicate covers them (#3609). Compare against `'none'` rather than
+      // predicate covers them. Compare against `'none'` rather than
       // testing truthiness: the computed value on an unfiltered element is the
       // non-empty string `'none'`, so `if (style.backdropFilter)` would make
       // EVERY element a containing block and swallow real overflow.
@@ -309,7 +309,7 @@ export async function expectNoHorizontalOverflow(
           .map((v) => v.trim())
           // `'backdrop-filter'` is its own token — a `v === 'filter'` check
           // does not match it. Same for `translate`/`scale`/`rotate`, which are
-          // separate properties from `transform` (#3625), and for `contain`.
+          // separate properties from `transform`, and for `contain`.
           // This list is NOT "any will-change": measured in Chromium 151,
           // `will-change: content-visibility` and `will-change: opacity` do NOT
           // establish a containing block, and the must-still-flag fixtures in
@@ -349,7 +349,7 @@ export async function expectNoHorizontalOverflow(
     // nearest containing-block ancestor, which is frequently NOT
     // `parentElement`: an unpositioned `data-overflow-clip` wrapper sitting
     // between the two does not actually clip it, so the walk must skip past
-    // it rather than counting it as covering the node (#3603).
+    // it rather than counting it as covering the node.
     //
     // `style` is the caller's already-computed style for `el`. Every call site
     // has one in hand (the walk computes it for its own fixed/sticky skip and
@@ -586,7 +586,7 @@ export async function openAddFilter(page: Page): Promise<Locator> {
 }
 
 /**
- * Remove the Pages view's default "Exclude journal pages" chip (#5370), for a
+ * Remove the Pages view's default "Exclude journal pages" chip, for a
  * spec whose fixture is a journal page. Call with the Pages view open.
  */
 export async function showJournalPages(page: Page): Promise<void> {
@@ -601,7 +601,7 @@ export function activeSheet(page: Page): Locator {
 }
 
 /**
- * Open a user property's sheet from its Settings › Properties row (#7040), and
+ * Open a user property's sheet from its Settings › Properties row, and
  * return it: a dialog on a wide screen, a bottom sheet on a phone. It holds the
  * property's Name, its options, Change type…, Merge into another property…,
  * Copy to another space… and Delete property.
@@ -716,7 +716,7 @@ function sidebarItemName(view: string): string | RegExp {
 }
 
 /**
- * Views opened from a Pages header button rather than the sidebar (#5269),
+ * Views opened from a Pages header button rather than the sidebar,
  * keyed by label. Matched exactly on the desktop buttons and as a substring in
  * the phone ⋮ menu.
  */
@@ -725,7 +725,7 @@ const PAGES_HEADER_VIEWS: Readonly<Record<string, string | RegExp>> = {
 }
 
 /**
- * Create a page called `title` from the Pages view (#5637): its header's New
+ * Create a page called `title` from the Pages view: its header's New
  * Page button opens the New page dialog, Enter creates the page, and the new
  * page opens in the editor. The page must already be on the Pages view.
  * Returns once the page has focused the first block it seeds: that focus lands
@@ -752,7 +752,7 @@ export async function createPageFromPagesView(page: Page, title: string): Promis
  * this in specs that change viewport size mid-test, or that run at a width
  * near the 768px breakpoint — a hardcoded `[data-slot="sidebar"]` click is
  * simply unreachable below it now that the icon rail is gone. Views outside
- * the sidebar go through their #5269 home: `PAGES_HEADER_VIEWS` through
+ * the sidebar go through their home: `PAGES_HEADER_VIEWS` through
  * Pages, Status through Settings › App health, History through the Edit
  * history row in Settings › Data, Templates through its row in Settings ›
  * General.
@@ -761,7 +761,7 @@ export async function navigateToView(page: Page, view: string) {
   const headerButtonName = PAGES_HEADER_VIEWS[view]
   if (headerButtonName !== undefined) {
     await navigateToView(page, 'Pages')
-    // A phone's Pages header keeps these in its ⋮ menu (#5927).
+    // A phone's Pages header keeps these in its ⋮ menu.
     const more = page.getByTestId('page-browser-more')
     if (await more.isVisible()) {
       await more.click()
@@ -900,7 +900,7 @@ export async function axeViolations(
 /**
  * Open a Settings tab on whatever device the page is: a tab of the rail, or on
  * a phone a row of the section list, going Back to the list from another
- * section first (#7040).
+ * section first.
  */
 export async function openSettingsTab(page: Page, name: string) {
   const tab = page.getByRole('tab', { name, exact: true })
@@ -1041,7 +1041,7 @@ export async function openPageMobile(page: Page, title: string) {
  * rows — the count must REACH `expectedRows` AND then hold STILL across
  * consecutive samples (with no loading skeleton present) before we return.
  *
- * Why this exists (#968): `BlockTree` renders a loading skeleton with ZERO
+ * Why this exists: `BlockTree` renders a loading skeleton with ZERO
  * `sortable-block` rows until the per-page store's first `load()` answers (a
  * reload of a loaded store keeps its rows, #6533). The mobile navigation path
  * can fire a SECOND `load()` shortly AFTER the first
@@ -1066,7 +1066,7 @@ export async function openPageMobile(page: Page, title: string) {
  * page on a phone viewport hydrates only the rows that fit (e.g. 3). The caller
  * passes that on-screen count.
  *
- * Why this changed (#1045): the helper previously asserted a bare
+ * Why this changed: the helper previously asserted a bare
  * `>= expectedRows` MINIMUM on a 15000ms budget. Under CI parallelism the rows
  * hydrate incrementally and the resource-starved GH runner was observed at only
  * 2 of the expected 3 still climbing when the 15s budget expired — a partial
@@ -1374,8 +1374,8 @@ export async function reopenPage(page: Page, title: string) {
 /**
  * Click into a static block's right padding, level with its last line, to enter
  * edit mode. The box centre is a tag or page chip on a block like GS_4 once the
- * reading width (#5332) narrows the box, and a chip click navigates instead.
- * The caret goes where the click lands (#6562), so this point leaves it at the
+ * reading width narrows the box, and a chip click navigates instead.
+ * The caret goes where the click lands, so this point leaves it at the
  * end of the text. The point is measured from the box's top, not its bottom: a
  * chips row that renders after the measure drops the box's bottom padding
  * (`index.css`, `:has(+ .block-metadata-row)`) and then covers the old bottom
@@ -1468,7 +1468,7 @@ export async function replaceEditorText(page: Page, text: string): Promise<void>
  * lands on `document.body`), and finally polls until the active element is
  * `document.body` or any non-editable / non-input element.
  *
- * The Escape leaves the edited block selected (#5209), so a Ctrl+Click on that
+ * The Escape leaves the edited block selected, so a Ctrl+Click on that
  * block next deselects it.
  */
 export async function blurEditors(page: Page) {
@@ -1533,7 +1533,7 @@ export async function saveBlock(page: Page, via: 'Enter' | 'Escape' = 'Enter') {
     .locator('[data-testid="sortable-block"]:has([data-testid="block-editor"])')
     .first()
   const blockId = await editingBlock.getAttribute('data-block-id').catch(() => null)
-  // #2276: Enter inside a listItem now splits the item (a pasted multi-item
+  // Enter inside a listItem now splits the item (a pasted multi-item
   // list must be able to gain items) instead of flushing the block. Specs
   // that end with the caret inside a list commit via Escape — the universal
   // exit gesture for container nodes (code blocks, tables, lists).
@@ -1650,7 +1650,7 @@ export async function dragBlock(page: Page, source: Locator, target: Locator): P
 }
 
 // ---------------------------------------------------------------------------
-// Real touches (#5332 item 10).
+// Real touches.
 //
 // One hold on a block row serves both the TouchSensor drag and the long-press
 // menu (`useBlockTouchLongPress`): hold 400 ms, then move to drag or lift to
@@ -1786,7 +1786,7 @@ export async function touchLongPress(
 }
 
 // ---------------------------------------------------------------------------
-// Raw TouchEvent dispatch for the swipe recognizer (#927).
+// Raw TouchEvent dispatch for the swipe recognizer.
 //
 // `useBlockSwipeActions` binds to React `onTouchStart` / `onTouchMove` /
 // `onTouchEnd`. We build real `Touch` + `TouchEvent` objects in the page and

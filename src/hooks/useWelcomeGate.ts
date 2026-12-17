@@ -1,6 +1,6 @@
 /**
  * `useWelcomeGate` — the App shell's first-run gate for the lazy
- * `WelcomeModal`, plus the re-entry path (#3308 finding 1).
+ * `WelcomeModal`, plus the re-entry path.
  *
  * The flag is read ONCE per session (the `useState` lazy initializer) so a
  * user who has finished onboarding never mounts the modal — and therefore

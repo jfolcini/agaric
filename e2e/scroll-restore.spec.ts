@@ -22,7 +22,7 @@ async function topRow(page: Page) {
 
 /**
  * #754 restores a page's scroll offset when the user comes back to it. Rows
- * past a tree's initial window mount as placeholders (#5329), so the offset
+ * past a tree's initial window mount as placeholders, so the offset
  * lands on the row the user left only if those placeholders keep the heights
  * measured on the first visit; at the estimate it landed some 80 rows lower.
  */

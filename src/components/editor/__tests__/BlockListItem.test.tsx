@@ -33,7 +33,7 @@ import { axe } from 'vitest-axe'
 const mockNavigateToPage = vi.fn()
 // Mock the IPC commands used by handleDateSelect.
 //
-// #2927 — `useBlockReschedule` calls the generated bindings directly, so the
+// `useBlockReschedule` calls the generated bindings directly, so the
 // seam this suite stubs is `commands.*`, not the retired hand-written
 // wrapper. Spreading `actual.commands` keeps every other command real, and
 // the stubs resolve the `{ status, data }` envelope so the production
@@ -438,7 +438,7 @@ describe('BlockListItem', () => {
   })
 
   // 14. A11y: li is tab-reachable (tabIndex=0) when `isFocused` is omitted.
-  // #1520 — consumers without a roving model omit
+  // Consumers without a roving model omit
   // `isFocused`, and those rows MUST stay reachable so keyboard users aren't
   // stranded. Only an explicit `isFocused === false` removes a row from the
   // Tab order (the roving case — see the "roving tabindex" describe below).
@@ -611,7 +611,7 @@ describe('BlockListItem — isFocused prop', () => {
   })
 })
 
-// ─── roving tabindex (#1520) ────────────────────────────────────────────────
+// ─── roving tabindex ────────────────────────────────────────────────
 describe('BlockListItem — roving tabindex (#1520)', () => {
   // A focused roving row is the single tab stop.
   it('is the tab stop (tabIndex=0) when isFocused is true', () => {
@@ -740,7 +740,7 @@ describe('BlockListItem — reschedule button', () => {
       </ul>,
     )
 
-    // The mocked Popover always renders children inline; the Calendar is lazy (#5441)
+    // The mocked Popover always renders children inline; the Calendar is lazy
     expect(await screen.findByTestId('mock-calendar')).toBeInTheDocument()
   })
 })

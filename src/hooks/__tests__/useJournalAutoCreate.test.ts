@@ -554,7 +554,7 @@ describe('useJournalAutoCreate', () => {
   it('does not trigger shortcut when target is a contenteditable', async () => {
     // Past date: the mount-effect stays inert, so if the target check
     // failed the keypress *would* probe and create — the absence
-    // assertion below is meaningful (not masked by the #755 guard).
+    // assertion below is meaningful (not masked by the guard).
     const opts = makeOptions({ currentDate: pastDate })
     renderHook(() => useJournalAutoCreate(opts))
 
@@ -647,7 +647,7 @@ describe('useJournalAutoCreate', () => {
     const spy = vi.fn()
     // Past date: the mount-effect never creates, so a leaked listener
     // *would* create on the post-unmount keypress — keeps the absence
-    // assertion meaningful under the #755 autoCreatedRef guard.
+    // assertion meaningful under the autoCreatedRef guard.
     const opts = makeOptions({ currentDate: pastDate, handleAddBlock: spy })
     const removeEventListenerSpy = vi.spyOn(document, 'removeEventListener')
     const { unmount } = renderHook(() => useJournalAutoCreate(opts))

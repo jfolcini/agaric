@@ -52,7 +52,7 @@ export function loadCollapsedIds(pageKey: string | null | undefined): Set<string
 }
 
 /**
- * #752 — save page `pageKey`'s collapsed ids, pruned to the ids it still holds
+ * Save page `pageKey`'s collapsed ids, pruned to the ids it still holds
  * (`known`) so deleted blocks (and ids inherited from the legacy global key)
  * can't accumulate forever. Page mode writes the same layout.
  * Storage-unavailable failures are logged and swallowed by writePreference.
@@ -83,7 +83,7 @@ export interface UseBlockCollapseOptions {
   /** Called before a block is collapsed (not expanded). Use to rescue focus, etc. */
   onBeforeCollapse?: (blockId: string) => void
   /**
-   * Persistence scope (#752) — the page root id. Each page persists its own
+   * Persistence scope — the page root id. Each page persists its own
    * `collapsed_ids:<pageKey>` localStorage entry, pruned to the page's
    * current block ids on write. When null/undefined (page not loaded yet, or
    * a caller that doesn't want persistence), state is in-memory only —
@@ -95,7 +95,7 @@ export interface UseBlockCollapseOptions {
 export interface UseBlockCollapseReturn {
   /**
    * Effective collapsed set = persisted layout minus the transient reveal
-   * overlay (#4002). This is what the UI renders and what `visibleBlocks` is
+   * overlay. This is what the UI renders and what `visibleBlocks` is
    * filtered by; it is NOT what gets written to localStorage.
    */
   collapsedIds: Set<string>
@@ -103,13 +103,13 @@ export interface UseBlockCollapseReturn {
   /** Expand a block if collapsed; leaves already-expanded blocks unchanged. */
   expandBlock: (blockId: string) => void
   /**
-   * #3276 — reveal `blockId` by expanding every collapsed ANCESTOR of it (not
-   * the block itself), and every collapsed heading whose section holds it
-   * (#7040), in one update, so a block hidden under a collapsed
+   * Reveal `blockId` by expanding every collapsed ANCESTOR of it (not
+   * the block itself), and every collapsed heading whose section holds it,
+   * in one update, so a block hidden under a collapsed
    * grandparent becomes reachable in a single call instead of requiring the
    * caller to walk the chain and call `expandBlock` per level.
    *
-   * #4002 — the reveal is EPHEMERAL and EXCLUSIVE: it never writes the
+   * The reveal is EPHEMERAL and EXCLUSIVE: it never writes the
    * persisted layout, and each call REPLACES the previous reveal. Callers pass
    * the current navigation target on every focus change, so moving focus out
    * of a revealed subtree restores the saved collapse layout by itself.
@@ -142,7 +142,7 @@ export interface UseBlockCollapseReturn {
   foldedSiblings: (blockId: string) => string[]
   /**
    * Ctrl+Shift+↑/↓ on `blockId` over `rows` (the store's, read at the key) where
-   * a fold is in play, as a drop one shown row away makes it (#7040): it and the
+   * a fold is in play, as a drop one shown row away makes it: it and the
    * siblings it hides go past the shown sibling next to it and the siblings that
    * one hides (`stepOver`). Null where no fold is in play and the store's
    * one-block move does the same; 'stay' where it has nowhere to go or a fold
@@ -155,7 +155,7 @@ export interface UseBlockCollapseReturn {
   ) => FoldedMove | 'stay' | null
   /**
    * Indent or outdent of a collapsed heading over `rows`: it and the siblings it
-   * hides go together, in one batch (#7040 decision 30). Null where the block
+   * hides go together, in one batch. Null where the block
    * hides no sibling and the store's one-block move does the same; 'stay' where
    * it has nowhere to go or a fold hides it.
    */
@@ -191,7 +191,7 @@ export function useBlockCollapse(
     loadCollapsedIds(pageKey),
   )
 
-  // ── Transient reveal overlay (#4002) ───────────────────────────────
+  // ── Transient reveal overlay ───────────────────────────────
   // Ancestors currently un-collapsed ONLY to keep a navigation target on
   // screen. Never persisted, replaced wholesale by each `expandAncestors`
   // call, and dropped for any id the user toggles by hand.
@@ -210,7 +210,7 @@ export function useBlockCollapse(
   // Latest collapsed ids for event-time membership reads, so toggleCollapse
   // can check prior membership without depending on `collapsedIds` (which
   // would re-create the callback on every collapse/expand and churn memoized
-  // consumers). Mirrors the blocksRef pattern below. (#1636)
+  // consumers). Mirrors the blocksRef pattern below.
   // Effective, not persisted: a transiently revealed ancestor RENDERS as
   // expanded, so the user's next chevron click on it must mean "collapse".
   const collapsedIdsRef = useRef(collapsedIds)
@@ -227,7 +227,7 @@ export function useBlockCollapse(
   // BlockTree is NOT remounted on page switch (`rootParentId` just changes),
   // so reload the persisted state whenever the storage scope changes. A
   // reveal belongs to the navigation that requested it, so it does not
-  // survive the page switch either (#4002).
+  // survive the page switch either.
   const prevPageKeyRef = useRef(pageKey)
   useEffect(() => {
     if (prevPageKeyRef.current === pageKey) return
@@ -259,7 +259,7 @@ export function useBlockCollapse(
 
   // Drop a block from the transient overlay: any explicit user action on it
   // supersedes the reveal, and the persisted set below becomes the truth for
-  // that id again. (#4002)
+  // that id again.
   const releaseReveal = useCallback((blockId: string) => {
     setRevealedIds((prev) => {
       if (!prev.has(blockId)) return prev
@@ -273,7 +273,7 @@ export function useBlockCollapse(
   const toggleCollapse = useCallback(
     (blockId: string) => {
       // Read prior membership from the ref (not `collapsedIds`) so this
-      // callback stays referentially stable across collapse/expand. (#1636)
+      // callback stays referentially stable across collapse/expand.
       const wasCollapsed = collapsedIdsRef.current.has(blockId)
       if (!wasCollapsed) {
         onBeforeCollapse?.(blockId)
@@ -307,7 +307,7 @@ export function useBlockCollapse(
   // path identical to manual expansion. The callback stays stable across
   // collapse changes because it only depends on the stable setter.
   // Zoom is an explicit "I want to be inside this block" action, so — unlike
-  // the transient `expandAncestors` reveal (#4002) — its expansion is saved.
+  // the transient `expandAncestors` reveal — its expansion is saved.
   const expandBlock = useCallback(
     (blockId: string) => {
       releaseReveal(blockId)
@@ -322,13 +322,13 @@ export function useBlockCollapse(
   )
 
   // ── Reveal (transiently un-collapse the ancestor chain) ──────────────
-  // #3276 — the navigation-intent consumer (PageEditor) only knows the
+  // The navigation-intent consumer (PageEditor) only knows the
   // TARGET block id; it has no way to find and expand whichever ancestors
   // are hiding it. Find, from the ref (event-time reads, same discipline as
   // `toggleCollapse` above), every collapsed block whose fold holds it: its
   // collapsed ancestors and any collapsed heading whose section it is in.
   //
-  // #4002 — the result becomes the transient overlay INSTEAD of a write to
+  // The result becomes the transient overlay INSTEAD of a write to
   // the persisted set, and it REPLACES whatever was revealed before. Callers
   // re-assert the current target on every focus change, so navigating out of
   // the revealed subtree (to a target with no collapsed ancestors) computes
@@ -350,7 +350,7 @@ export function useBlockCollapse(
       // Nothing saved as collapsed and nothing revealed — skip the O(n) walk
       // entirely (this runs on every focus move).
       if (persisted.size === 0) return prev.size === 0 ? prev : NO_REVEAL
-      // #7040 — a collapsed heading hides its section too, not only its subtree.
+      // A collapsed heading hides its section too, not only its subtree.
       const next = new Set(foldsOver(outlineOf(blocksRef.current), blockId, persisted))
       if (sameIds(prev, next)) return prev
       return next.size === 0 ? NO_REVEAL : next
@@ -420,7 +420,7 @@ export function useBlockCollapse(
           .map((b) => b.id)
       const ids = roots(index, end)
       if (to === null) {
-        // A first or last child leaves its parent (#922), with the siblings it hides.
+        // A first or last child leaves its parent, with the siblings it hides.
         if (ids.length === 1) return null
         const parent = rows.find((b) => b.id === parentId)
         if (parent === undefined) return 'stay'

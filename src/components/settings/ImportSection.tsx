@@ -62,7 +62,7 @@ export function ImportSection(): React.ReactElement {
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   // A phone's folder pick: a hidden `webkitdirectory` input, whose
-  // files carry the `webkitRelativePath` the #1446 folder→namespace mapping
+  // files carry the `webkitRelativePath` the folder→namespace mapping
   // reads. The desktop app reads the folder from disk instead, because
   // WebKitGTK ignores `webkitdirectory` and offers only files.
   const folderInputRef = useRef<HTMLInputElement>(null)

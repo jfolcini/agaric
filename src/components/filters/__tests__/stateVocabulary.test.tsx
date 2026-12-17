@@ -1,5 +1,5 @@
 /**
- * Issue #1647 follow-up — the search "State" builder form and the backlink
+ * The search "State" builder form and the backlink
  * "Status" category form MUST share ONE canonical task-state vocabulary so
  * the two surfaces can never re-diverge.
  *

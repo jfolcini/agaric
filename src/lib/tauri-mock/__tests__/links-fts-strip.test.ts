@@ -193,7 +193,7 @@ describe('list_unlinked_references — matches fts_blocks.stripped (#4022)', () 
     })
   })
 
-  // The #4033 review's note 3: the handler's own emptiness test was
+  // The review's note 3: the handler's own emptiness test was
   // truthiness, not `trim()`. A whitespace-only title is not empty by that
   // test, so it reached the matcher as a literal needle — and a needle of
   // three spaces is a substring of any block whose text contains three

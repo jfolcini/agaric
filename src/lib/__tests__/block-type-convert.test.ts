@@ -250,7 +250,7 @@ describe('list button — content is bare, no in-block list node (#2999, superse
   // no `g`/`m` flag and interpolate only a compile-time constant. This is that
   // claim as a test rather than as a comment: a marker-looking sequence in the
   // MIDDLE of a line must survive untouched, and so must one past the 3-space
-  // tolerance. Both are the #3313 shape (a matcher eating text it should not),
+  // tolerance. Both are the shape (a matcher eating text it should not),
   // which is what the guard exists to prevent.
   it('strips a marker only at the start of the line, never mid-prose', () => {
     expect(stripBlockMarker('see item 1. below')).toBe('see item 1. below')

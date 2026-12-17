@@ -69,7 +69,7 @@ test('a click on the rail collapses and expands the sidebar, and a double-click 
   await page.mouse.up()
   await expect.poll(() => sidebarWidth(page)).toBe(startWidth + DRAG_PX)
 
-  // A double-click resets nothing (#7343): its clicks toggle, and a drag sets the width.
+  // A double-click resets nothing: its clicks toggle, and a drag sets the width.
   await rail.dispatchEvent('dblclick')
   await rail.click()
   await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')

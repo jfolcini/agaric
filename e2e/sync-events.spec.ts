@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { emitMockEvent, expect, navigateToView, openSettingsTab, syncButton, test } from './helpers'
 
 /**
- * E2E — `sync:complete` / `sync:error` Tauri events (#2683).
+ * E2E — `sync:complete` / `sync:error` Tauri events.
  *
  * `useSyncEvents` (mounted globally in `App.tsx`) listens for these two
  * backend events via `@tauri-apps/api/event`'s `listen()` and drives the sync
@@ -18,7 +18,7 @@ import { emitMockEvent, expect, navigateToView, openSettingsTab, syncButton, tes
  * so a spec can fire a backend event exactly as `@tauri-apps/api/event`'s
  * `emit()` would.
  *
- * #6870: background sync raises no toast; a pressed Sync's toasts are in
+ * Background sync raises no toast; a pressed Sync's toasts are in
  * `sync-happy-paths.spec.ts`. The clock is paused once the view is up, and run
  * past sonner's zero-delay mount before toasts are counted, so a toast an event
  * raised would be on screen.
@@ -95,7 +95,7 @@ async function pairOneDevice(page: Page): Promise<string> {
   return peerId as string
 }
 
-// #6523 — what the sync status says when sync stops or waits, on the device
+// What the sync status says when sync stops or waits, on the device
 // that reads the backend's coded error.
 test.describe('sync says why it waits or stops (#6523) @sync @journal', () => {
   test.beforeEach(async ({ page }) => {
@@ -129,7 +129,7 @@ test.describe('sync says why it waits or stops (#6523) @sync @journal', () => {
     await page.screenshot({ path: test.info().outputPath('waiting-for-device.png') })
   })
 
-  // #5728 — a paired device on another engine format (a 0.18 device meeting a
+  // A paired device on another engine format (a 0.18 device meeting a
   // 0.19 one). The backend codes the error; the Sync & devices card says, in
   // the user's language, which device to update, and names it.
   test('a version mismatch names the device to update', async ({ page }) => {

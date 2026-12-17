@@ -29,7 +29,7 @@ function isFolderPick(files: readonly VaultEntry[]): boolean {
 
 /**
  * What a folder or file pick imports into `spaceId`. An export's definitions
- * exist before its first note imports (#6277 decision 8), and a file that is
+ * exist before its first note imports, and a file that is
  * no note and no attachment is said, not dropped.
  */
 export async function folderGroup(files: VaultEntry[], spaceId: string): Promise<RunGroup> {

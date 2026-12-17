@@ -87,7 +87,7 @@ export function mergeSlashHandlerTables(
  * Only base commands are recorded: the band shows nothing else (expanded
  * sub-options such as `turn-*` and `priority-*` are reached by typing), and a
  * recorded sub-option would still take one of the five slots from a real
- * recent. Block mode and page mode (#5743) both run commands through here.
+ * recent. Block mode and page mode both run commands through here.
  */
 export async function runSlashCommand(
   tables: SlashHandlerTables,

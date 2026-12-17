@@ -2,7 +2,7 @@
  * attachment-invalidation — module-level counter for attachment-row
  * mutations that happen OUTSIDE the attachment drawer's own handlers.
  *
- * #4335 review — `AttachmentList` (`useBlockAttachments` /
+ * `AttachmentList` (`useBlockAttachments` /
  * `BatchAttachmentsProvider`) has no TanStack Query cache to invalidate; it
  * is plain local state, refreshed only on `blockId` change or an explicit
  * `batchProvider.invalidate(blockId)` call, which `useBlockAttachments`

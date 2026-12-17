@@ -205,7 +205,7 @@ describe('PagePropertyTable rendering', () => {
   })
 
   // The tags' suggested keys are read when the table opens, not on
-  // every page open (the #5445 perf spec pins a page open's IPC).
+  // every page open (the perf spec pins a page open's IPC).
   it("reads the tags' suggested keys once the table opens, and shows them", async () => {
     stubInvoke({
       get_properties: () => [makeProp('status', { value_text: 'active' })],
@@ -1640,7 +1640,7 @@ describe('PagePropertyTable add-from-definition against the real tauri-mock (#27
         screen.getByLabelText(t('pageProperty.valueLabel', { key: 'context' })),
       ).toBeInTheDocument()
     })
-    // …and NO empty-value set_property was fired. Without the #2792 fix this
+    // …and NO empty-value set_property was fired. Without the fix this
     // calls `set_property` with `value_text: ''`, which the real mock's
     // `assertValidSetPropertyValue` rejects (mirroring the backend) — that
     // rejection would otherwise surface as an addFailed toast.
@@ -1865,7 +1865,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
         screen.getByLabelText(t('pageProperty.valueLabel', { key: 'newfield' })),
       ).toBeInTheDocument()
     })
-    // …and NO empty-value set_property was fired. Without the #2804 fix this
+    // …and NO empty-value set_property was fired. Without the fix this
     // calls `set_property` with `value_text: ''`, which the real mock's
     // `assertValidSetPropertyValue` rejects (mirroring the backend).
     expect(mockedInvoke).not.toHaveBeenCalledWith('set_property', expect.anything())

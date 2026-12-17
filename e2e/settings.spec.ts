@@ -22,7 +22,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(page.getByRole('tablist')).toBeVisible()
   })
 
-  // #2687 / #5629 — every tab in `TAB_GROUPS` order, so the rail reads
+  // Every tab in `TAB_GROUPS` order, so the rail reads
   // top-to-bottom exactly as listed here.
   test('the rail lists all 13 tabs in order, and each is clickable', async ({ page }) => {
     const tabNames = [
@@ -87,7 +87,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(page.locator('[data-testid="settings-panel-keyboard"]')).toBeVisible()
     await expect(page.locator('[data-testid="keyboard-settings-tab"]')).toBeVisible()
 
-    // The tab names the panel, so it has no title of its own (#5345).
+    // The tab names the panel, so it has no title of its own.
     await expect(page.getByRole('button', { name: 'Reset all to defaults' })).toBeVisible()
     await expect(page.locator('kbd').first()).toBeVisible()
   })
@@ -101,7 +101,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(page.locator('[data-testid="export-panel-title"]')).toBeVisible()
   })
 
-  // #2687 — Editor tab was never opened by any spec that drives the actual
+  // Editor tab was never opened by any spec that drives the actual
   // Settings UI (emoji-picker.spec.ts flips the underlying localStorage key
   // directly, bypassing this panel entirely).
   test('Editor tab renders its toggles and the emoji-picker toggle flips state', async ({
@@ -124,7 +124,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(emojiToggle).toHaveAttribute('aria-checked', 'false')
   })
 
-  // #2687 — Notifications tab was never opened by any spec. #5629 — it is
+  // Notifications tab was never opened by any spec. #5629 — it is
   // Tasks & reminders now.
   test('Tasks & reminders tab renders the enable toggle and gates the test-send button', async ({
     page,
@@ -141,7 +141,7 @@ test.describe('Settings panel @settings @pages', () => {
 
     // Representative interaction: "Send test notification" and the reminder
     // time are disabled until the switch is on (`disabled={!enabled}`).
-    // #4554 — the preference is backend state now (`set_reminder_settings`),
+    // The preference is backend state now (`set_reminder_settings`),
     // so leaving and re-entering the tab must re-read it as on.
     const reminderTime = page.locator('[data-testid="notifications-reminder-time"]')
     await expect(enabledSwitch).toHaveAttribute('aria-checked', 'false')
@@ -158,7 +158,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(reminderTime).toHaveValue('09:00')
   })
 
-  // #2687 — About tab (Help group) was never opened by any spec (bug-report-dialog.spec.ts
+  // About tab (Help group) was never opened by any spec (bug-report-dialog.spec.ts
   // dispatches the `agaric:report-bug` window event directly rather than
   // clicking the Settings › Help › About "Report a Bug" button).
   test('About tab renders report-bug and update-check controls, and opens the bug-report dialog', async ({
@@ -178,7 +178,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(page.getByTestId('bug-report-body')).toBeVisible()
   })
 
-  // #5360 — the result of a Run in App health rides along with a bug report
+  // The result of a Run in App health rides along with a bug report
   // filed from Help. #5629 — sync status moved out to Sync & devices.
   test('App health runs the integrity check and a bug report from Help carries it', async ({
     page,
@@ -235,7 +235,7 @@ test.describe('Settings panel @settings @pages', () => {
     )
   })
 
-  // #2687 / #2686 — Agent access tab was never opened by any spec. Deeper
+  // Agent access tab was never opened by any spec. Deeper
   // toggle / activity-feed coverage lives in e2e/agent-access.spec.ts; this
   // is the tab-rail-level smoke check plus one representative interaction.
   test('Agent access tab renders the MCP switch and it round-trips', async ({ page }) => {
@@ -253,7 +253,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(socket).toBeVisible()
   })
 
-  // #2687 — the `?settings=<tab>` deep link (docs/features/views.md:114)
+  // The `?settings=<tab>` deep link (docs/features/views.md:114)
   // was never exercised by any spec.
   test('?settings=<tab> deep link is written to the URL and restored on reload', async ({
     page,
@@ -279,7 +279,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(page.locator('[data-testid="settings-panel-notifications"]')).toBeVisible()
   })
 
-  // #5629 — the Edit history tab became a row in Data; its old links land
+  // The Edit history tab became a row in Data; its old links land
   // there instead of on a blank panel.
   test('an old ?settings=history link lands on Data, whose row opens History', async ({ page }) => {
     await page.goto('/?settings=history')

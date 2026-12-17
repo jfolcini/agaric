@@ -1,10 +1,10 @@
 // ---------------------------------------------------------------------------
-// Real-backend two-device sync (#5365).
+// Real-backend two-device sync.
 //
 // The app pairs with a second device through its own pairing dialog, and one
 // edit crosses in each direction, then a property and a move, then two
 // concurrent edits to one block, then an image each way, then a meeting with
-// its files (#5364), then the open page's undo and redo across a pull (#6541),
+// its files, then the open page's undo and redo across a pull,
 // then a sync cancelled while the peer does not answer. Then the peer's writes
 // reach the views the app holds open (Due, Done and Unfinished panels, the
 // Pages list, an open page's title, a search, the week, Last edited), a
@@ -15,7 +15,7 @@
 // carries the address that mDNS, which a CI runner cannot be relied on for,
 // would otherwise have to find.
 //
-// A session is a pull by the device that dials (#610), so the app has to dial
+// A session is a pull by the device that dials, so the app has to dial
 // the peer too. Paired by the peer's dial, the app holds no address for it
 // until one is typed into the device list, as a user without mDNS would.
 //
@@ -874,7 +874,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       await waitForStaticText(peerBlockId, merged, 'the app did not converge')
     })
 
-    // #6533 — the editor never shows the peer's edit, so its save sends text
+    // The editor never shows the peer's edit, so its save sends text
     // without it; `edit_block` replays the typed change on the pulled text.
     it("a peer's edit pulled under an editor being typed in survives the editor's save", async () => {
       if (peer === undefined || paired === undefined) throw new Error('the pairing test failed')
@@ -1038,7 +1038,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       expect((await peer.getBlock(paired.appBlockId)).content).toContain(`[[${made.page_id}]]`)
     })
 
-    // #6541 — a pull brings the peer's ops as replicated rows, which the page's
+    // A pull brings the peer's ops as replicated rows, which the page's
     // positional undo does not number, so the open page keeps its undo and redo
     // through the reload the pull brings. Leaving the page would drop them.
     it("the open page's undo and redo survive a pull of the peer's edits", async () => {
@@ -1128,7 +1128,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         })
     })
 
-    // #6526 — what the other device's manual address field takes. The mock has no
+    // What the other device's manual address field takes. The mock has no
     // endpoint, so only this lane can show the row.
     it("Settings shows this device's sync address", async () => {
       await openSyncSettings()
@@ -1137,7 +1137,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       expect(await address.getText()).toMatch(/^\d+\.\d+\.\d+\.\d+:[1-9]\d*$/)
     })
 
-    // #5739 — the peer freezes, so the app's dial gets no answer. Cancel must end
+    // The peer freezes, so the app's dial gets no answer. Cancel must end
     // it at once and as idle: without the cancel the dial runs out its budget into
     // an uncoded failure, which sets the state card to Error and raises a "Sync
     // failed" toast in the same moment it clears the row.
@@ -1425,7 +1425,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       )
     })
 
-    // #5841 — the app holds a value under a key no definition declares, so it is
+    // The app holds a value under a key no definition declares, so it is
     // stored as text: today's date, on a page of its own (the Due panel leaves
     // out the day's own blocks). The peer then declares the key a `date` in the
     // Personal space, which both vaults share. It would refuse to with the
@@ -1498,7 +1498,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       )
     })
 
-    // #5691 — page mode must show the peer's edit in place without remounting,
+    // Page mode must show the peer's edit in place without remounting,
     // keep the app's own text, and never write the peer's block back with the
     // old text when it next saves: a save that compares against anything but
     // each block's own last-saved state reverts a peer's edit. The app writes
@@ -1590,7 +1590,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       expect((await pageModeBlocks()).map((block) => block.id)).toEqual(ids)
     })
 
-    // #5363 — the mirror writes the pages this device's own ops touched, and
+    // The mirror writes the pages this device's own ops touched, and
     // those a sync names in `SyncEvent::Complete.changed_page_ids`
     // (`MirrorState::note_sync`, fed by `mirror::on_sync_event`); its full pass
     // otherwise runs only hourly. So the peer's page reaches the folder within
@@ -1626,7 +1626,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
       expect(status.failed).toEqual([])
     })
 
-    // #6523 — the peer is frozen across the restart, so no session of the new
+    // The peer is frozen across the restart, so no session of the new
     // launch can end: the time shown is the one the pairing's row stored.
     it('after a restart the state card shows the last sync before any new one', async () => {
       if (peer === undefined) throw new Error('the pairing test failed')

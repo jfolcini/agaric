@@ -248,7 +248,7 @@ describe('compileQuery — Unicode correctness (#756)', () => {
     // the fast path folds both sides to 'ας' and the slow path folds both to
     // 'ασ', so both paths match and no self-search can tell them apart. A
     // discriminating case needs the text and the query to disagree about
-    // whether their sigma is word-final; see the #4507 tests below, which do.
+    // whether their sigma is word-final; see the tests below, which do.
     //
     // Renamed to match what it asserts. The old title,
     // "length-preserving folds take the fast path", named a path selection

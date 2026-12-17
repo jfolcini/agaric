@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * E2E coverage for the #1172 keyboard-collision gaps — shortcuts whose glyph
+ * E2E coverage for the keyboard-collision gaps — shortcuts whose glyph
  * is shared between a global handler and the editor/TipTap keymap, where the
  * *resolved* action must differ by focus context. These assert the real,
  * user-visible surface in each context (rendered DOM only — never internals).
@@ -24,7 +24,7 @@ import {
  * Collisions covered:
  *   1. Ctrl+K  — link popover (in editor) vs command palette (outside)
  *   2. Ctrl+B  — bold (in editor, sidebar must NOT toggle) vs sidebar toggle
- *   3. Ctrl+1 vs Ctrl+Alt+1/2 vs Alt+1 — tab, heading level, space (#2679)
+ *   3. Ctrl+1 vs Ctrl+Alt+1/2 vs Alt+1 — tab, heading level, space
  *   4. List-view keyboard selection (Trash) — arrow/Space/Ctrl+A/Escape
  *
  * The mock (`tauri-mock/handlers.ts` `list_spaces`) seeds a single space
@@ -154,7 +154,7 @@ test.describe('Ctrl+B collision routing @editor', () => {
 
 // ===========================================================================
 // 3. Ctrl+Alt+1 / Ctrl+Alt+2 — heading level (focused block); Ctrl+1 selects
-//    tab 1, Alt+1 space 1, and (#2679) neither is a heading in a focused block.
+//    tab 1, Alt+1 space 1, and neither is a heading in a focused block.
 // ===========================================================================
 
 test.describe('Ctrl+1 / Alt+1 vs Ctrl+Alt+1 / Ctrl+Alt+2 routing (#2679) @editor @settings', () => {

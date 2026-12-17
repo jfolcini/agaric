@@ -1,5 +1,5 @@
 /**
- * Tests for the #3000 ListMarkerDecoration plugin — the focused-block list
+ * Tests for the ListMarkerDecoration plugin — the focused-block list
  * marker fed as external state (not from the document). Exercises the plugin's
  * state machine and the decoration it produces on a minimal ProseMirror schema.
  */

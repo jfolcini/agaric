@@ -66,7 +66,7 @@ export interface AddFilterPopoverProps {
   /** Soft-cap warning copy shown when the chip count is already high. */
   warnManyFilters?: boolean
   /**
-   * #1280 D1 — when `true`, the Pages-only facet group (Orphan / Stub / No
+   * When `true`, the Pages-only facet group (Orphan / Stub / No
    * inbound links) is hidden, leaving only the SHARED vocabulary
    * (tag / path / has-property / last-edited / priority). The advanced-query
    * engine rejects the Pages-only leaves, so the Advanced Query surface passes
@@ -74,7 +74,7 @@ export interface AddFilterPopoverProps {
    */
   hidePagesFacets?: boolean
   /**
-   * #1280 D2 — when `true`, the advanced-only facet group (State / Block type /
+   * When `true`, the advanced-only facet group (State / Block type /
    * Due date / Scheduled / Created) is offered in addition to the shared
    * vocabulary. These compile to real SQL in the advanced-query engine + the
    * PagesProjection but are deliberately gated OFF on the Pages browser, which
@@ -83,7 +83,7 @@ export interface AddFilterPopoverProps {
    */
   showAdvancedFacets?: boolean
   /**
-   * #1478 — renders the `HasParentMatching` editor (the nested mini-builder).
+   * Renders the `HasParentMatching` editor (the nested mini-builder).
    * Dependency-INJECTED rather than imported so this popover imports neither
    * `HasParentMatchingEditor` nor `FilterGroup`; importing either would close an
    * import cycle (both reach back here via `advancedQuery.ts` /
@@ -113,7 +113,7 @@ export function AddFilterPopover({
   const [pathValue, setPathValue] = useState('')
   const [pathExclude, setPathExclude] = useState(false)
   const [propKey, setPropKey] = useState('')
-  // #4571 item 1 — the typed operand is stored WITH the `PropertyValueKind` it
+  // The typed operand is stored WITH the `PropertyValueKind` it
   // was typed under, so a key change that moves the key to another tier can
   // discard it by derivation (see `propValue` below) instead of by an effect.
   const [rawPropValue, setRawPropValue] = useState<{ text: string; kind: PropertyValueKind }>({
@@ -121,7 +121,7 @@ export function AddFilterPopover({
     kind: 'Text',
   })
   const [rawPropOp, setPropOp] = useState<PropertyOpKind>('Eq')
-  // #1280 D2 — advanced facet editor state.
+  // Advanced facet editor state.
   const [stateValues, setStateValues] = useState<ReadonlyArray<string>>([])
   const [stateIsNull, setStateIsNull] = useState(false)
   const [stateExclude, setStateExclude] = useState(false)
@@ -135,7 +135,7 @@ export function AddFilterPopover({
   const [dateValue2, setDateValue2] = useState('')
   const [createdAfter, setCreatedAfter] = useState('')
   const [createdBefore, setCreatedBefore] = useState('')
-  // #1478 — relational link picker state (shared by the links-to / linked-from
+  // Relational link picker state (shared by the links-to / linked-from
   // editors; `linkKind` says which primitive the open editor emits).
   const [linkKind, setLinkKind] = useState<'LinksTo' | 'LinkedFrom'>('LinksTo')
   // `key -> value_type` from the schema registry
@@ -151,7 +151,7 @@ export function AddFilterPopover({
   // editor opens. `listPropertyDefs` is paginated; this popover reads one page
   // (mirrors `QueryBuilderModal`'s datalist fetch) — a key beyond it falls
   // back to the undeclared (Text) behaviour rather than blocking on a full walk.
-  // The active space's definitions (#5841).
+  // The active space's definitions.
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   useEffect(() => {
     if (editor !== 'property' || spaceId === null) return
@@ -179,7 +179,7 @@ export function AddFilterPopover({
   // number, date or ref property compares a NULL `value_text` and never matches.
   //
   // ONE memo, not two, since both are answers to the same registry lookup.
-  // #4571 item 2 — boolean keys are existence-only, see propertyOpsForValueType.
+  // Boolean keys are existence-only, see propertyOpsForValueType.
   const { kind: propertyValueKind, ops: propertyOps } = useMemo((): {
     kind: PropertyValueKind
     ops: ReadonlyArray<{ value: PropertyOpKind; labelKey: string }>
@@ -207,14 +207,14 @@ export function AddFilterPopover({
   // instead of transient, and drops the `react(set-state-in-effect)` warning
   // this file did not have before.
   //
-  // #4571 item 2 — the landing spot is the FIRST offered operator, not a
+  // The landing spot is the FIRST offered operator, not a
   // hardcoded `Eq`: a `boolean`-declared key offers only `Exists`/`NotExists`,
   // so `Eq` stopped being a member of every set the moment that tier existed.
   const propOp = propertyOps.some((op) => op.value === rawPropOp)
     ? rawPropOp
     : (propertyOps[0]?.value ?? 'Eq')
 
-  // #4571 item 1 — the OPERAND is reconciled the same way, and for the same
+  // The OPERAND is reconciled the same way, and for the same
   // reason: a value typed for one tier is meaningless in another. `3` typed
   // against a `number` key stayed in the box when the key was retyped as a
   // `date` one, where the control is `<input type="date">` — which renders a
@@ -319,7 +319,7 @@ export function AddFilterPopover({
     emit({ type: 'HasProperty', key: k, predicate })
   }, [propKey, propValue, propOp, propertyValueKind, emit])
 
-  // #1280 D2 — State: emit the multi-value membership leaf. At least one value
+  // State: emit the multi-value membership leaf. At least one value
   // OR the is-null toggle must be set (an empty, non-null State is a no-op the
   // engine treats as match-nothing); gate Apply on that in the editor.
   const applyState = useCallback(() => {
@@ -332,13 +332,13 @@ export function AddFilterPopover({
     })
   }, [stateValues, stateIsNull, stateExclude, emit])
 
-  // #1280 D2 — BlockType: emit the multi-value membership leaf.
+  // BlockType: emit the multi-value membership leaf.
   const applyBlockType = useCallback(() => {
     if (blockTypeValues.length === 0) return
     emit({ type: 'BlockType', values: [...blockTypeValues], exclude: blockTypeExclude })
   }, [blockTypeValues, blockTypeExclude, emit])
 
-  // #1280 D2 — Due/Scheduled: build the DatePredicate and emit. IsNull needs no
+  // Due/Scheduled: build the DatePredicate and emit. IsNull needs no
   // date; Between needs both; the rest need one. The editor gates Apply on the
   // same condition.
   const applyDate = useCallback(() => {
@@ -358,7 +358,7 @@ export function AddFilterPopover({
     emit({ type: dateKind, predicate })
   }, [dateKind, dateOp, dateValue, dateValue2, emit])
 
-  // #1280 D2 — Created: an after/before ULID-range. Either bound may be null,
+  // Created: an after/before ULID-range. Either bound may be null,
   // but emitting with both null is a no-op; require at least one.
   const applyCreated = useCallback(() => {
     const after = createdAfter.trim()
@@ -405,7 +405,7 @@ export function AddFilterPopover({
         // The facet list can exceed the viewport on short windows (each menu
         // item carries a two-line description). The base PopoverContent caps
         // height at the collision-aware available height and scrolls its own
-        // overflow (#1960, #4313), so nothing here has to arrange that.
+        // overflow, so nothing here has to arrange that.
         aria-label={t('pageBrowser.filter.addFilterDialogLabel')}
       >
         {warnManyFilters && (

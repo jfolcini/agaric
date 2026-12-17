@@ -1,7 +1,7 @@
 import { expect, test, waitForBoot } from './helpers'
 
 /**
- * #1415 — Continuous infinite-scroll journal stream (Logseq-style).
+ * Continuous infinite-scroll journal stream (Logseq-style).
  *
  * The stream renders a single chronological column of daily date pages,
  * today pinned at the top, older days appended below as the user scrolls

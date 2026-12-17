@@ -1,6 +1,6 @@
 /**
  * EditorSurfaceContext — the seam that keeps the ~600 kB TipTap editor chunk off
- * the cold-start path (#2939).
+ * the cold-start path.
  *
  * `EditableBlock` renders a block's editing UI (the `EditorContent` portal +
  * the formatting/bubble toolbars) through the component published on this
@@ -20,7 +20,7 @@ import { createContext } from 'react'
 
 import type { EditorSurfaceComponent } from '@/types/editor-surface'
 
-// #4006 — the type-only surface lives in `@/types/editor-surface` so that
+// The type-only surface lives in `@/types/editor-surface` so that
 // `hooks/`-tier consumers (useLazyRovingEditor) can depend on it without
 // importing from `components/`, which would invert the lib-layering guard's
 // tier direction. Re-exported here unchanged so every existing importer of

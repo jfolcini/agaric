@@ -3,7 +3,7 @@
  *
  * Renders:
  *   - An SR-only live region announcing the projected drop depth
- *   - A low-opacity GHOST of the dragged row (#923 finding 4): the block's
+ *   - A low-opacity GHOST of the dragged row: the block's
  *     rendered content at the projected indent in a translucent rounded
  *     container, so the drag reads like Notion/Logseq's translucent row ghost
  *     rather than a bare pill. A short drop-settle animation plays when the
@@ -31,7 +31,7 @@ interface BlockDndOverlayProps {
 }
 
 /**
- * #923 — short drop-settle animation so the ghost eases into its landing slot
+ * Short drop-settle animation so the ghost eases into its landing slot
  * instead of vanishing. Suppressed under reduced motion (duration 0 = no
  * animated settle), matching the rest of the DnD motion.
  */

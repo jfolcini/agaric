@@ -1167,7 +1167,7 @@ describe('PageBlockStore', () => {
     //   - the vacated-source dense-renumber loop (previously 129:32 BlockStatement /
     //     130:18 LogicalOperator / 131:9 ConditionalExpression / 133:35
     //     BlockStatement / 134:35 ArrowFunction): deleted as redundant — see
-    //     `page-blocks-move.ts`'s own doc comment on the #3320 loop, which now
+    //     `page-blocks-move.ts`'s own doc comment on the loop, which now
     //     states directly that it "assigns the BYTE-IDENTICAL ranks" this loop
     //     used to.
     //   - the dead ternary arm (previously 173:64 LogicalOperator
@@ -1462,7 +1462,7 @@ describe('PageBlockStore', () => {
       expect(reloaded()).toBe(true)
     })
 
-    // #976 finding 4 — the `moveBlocks` docstring requires callers pass the
+    // The `moveBlocks` docstring requires callers pass the
     // SELECTION ROOTS only (a nested descendant must NOT be listed; it travels
     // inside its ancestor's subtree). The implementation performs NO such
     // validation: it accepts any ids, filters absent ones, and sorts by

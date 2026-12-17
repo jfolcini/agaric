@@ -1,5 +1,5 @@
 /**
- * #6746 — a referenced block shows how many blocks reference it, and the count
+ * A referenced block shows how many blocks reference it, and the count
  * zooms the block, where its linked references list.
  *
  * Seed (`src/lib/tauri-mock/seed.ts`): GS_1 is the first block of "Getting

@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, navigateToView, test, waitForBoot } from './helpers'
 
 /**
- * #5366 — `TagList` mounts only the rows near its viewport. Tab still walks
+ * `TagList` mounts only the rows near its viewport. Tab still walks
  * every tag: focusing a control in an overscan row scrolls the list, which
  * moves the window. jsdom does not scroll on focus, so this runs here.
  */

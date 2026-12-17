@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 /**
- * The page header's tag picker (#286): its emoji button splices the picked
+ * The page header's tag picker: its emoji button splices the picked
  * glyph into the tag name being typed, and Create makes the tag under that
  * name, read back after leaving the page and coming back.
  */

@@ -57,7 +57,7 @@ async function styleFirstBlockAsNumbered(page: Page, text: string): Promise<void
   const item = list.locator('[data-testid="suggestion-item"]', { hasText: 'NUMBERED' }).first()
   await expect(item).toBeVisible()
   await item.click()
-  // The handler flushes the text before writing the property (#4577), so
+  // The handler flushes the text before writing the property, so
   // Escape keeps both.
   await saveBlock(page, 'Escape')
 }
@@ -143,7 +143,7 @@ test.describe('listStyle keyboard grain (#4552 slice 3) @editor', () => {
       ).editor.commands.focus('start'),
     )
     await page.keyboard.type('- a')
-    // The marker shows at once, before the style write answers (#7457).
+    // The marker shows at once, before the style write answers.
     await expect(editor).toHaveText('•ahello world')
     await expect.poll(() => listStyleWrites(page)).toHaveLength(1)
     await saveBlock(page, 'Escape')

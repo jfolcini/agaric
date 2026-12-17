@@ -241,7 +241,7 @@ test.describe('A line break inside a block (#5160 D2) @editor @mobile @pages', (
     })
   }
 
-  // A mouse press keeps the block in edit mode until the release (#5807), and
+  // A mouse press keeps the block in edit mode until the release, and
   // its save still compares the text with what the block holds: `.` is also
   // the placeholder the split-off line is read against.
   test('a split-off line replaced by `.` is saved `.` when a press on a control leaves it', async ({
@@ -283,7 +283,7 @@ test.describe('A line break inside a block (#5160 D2) @editor @mobile @pages', (
   })
 
   // The new block reads the task marker, the `#name` and the `key:: value` as
-  // typed, so the one leave commits all three (#5834, #5851).
+  // typed, so the one leave commits all three.
   test('a task line, a #name and a key:: value line split off with Enter commit on one leave (#5851)', async ({
     page,
   }) => {
@@ -326,7 +326,7 @@ test.describe('A line break inside a block (#5160 D2) @editor @mobile @pages', (
 
     // One leave, then away and back: what the rows show is what the backend stored.
     await page.keyboard.press('Escape')
-    // Away and back at once, before the tag rewrite lands: the row still shows the tag (#6953).
+    // Away and back at once, before the tag rewrite lands: the row still shows the tag.
     await reopenPage(page, 'Getting Started')
     const row = page.locator(`[data-testid="sortable-block"][data-block-id="${splitId}"]`)
     await expect(rows.filter({ hasText: TASK })).toHaveCount(1)

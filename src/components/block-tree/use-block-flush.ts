@@ -36,7 +36,7 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { storeOwnsBlock, type usePageBlockStoreApi } from '@/stores/page-blocks'
 import { runUnmountFlush } from '@/stores/unmount-flush'
 
-// #2914 — cross-callback handoff of an in-flight multi-block split.
+// Cross-callback handoff of an in-flight multi-block split.
 //
 // When `handleFlush` takes the SPLIT path it fires `splitBlock`, which is
 // async and creates the trailing sibling blocks via its own chained
@@ -148,12 +148,12 @@ export function useBlockFlush({
     // that path to flush.
     if (!storeOwnsBlock(pageStore, blockId)) return null
     // Read BEFORE `unmount()` resets it: the flush classifies the edit
-    // against the content the editor was mounted with (#5160 D2).
+    // against the content the editor was mounted with.
     const loaded = handle.originalMarkdown
     const base = handle.storedMarkdown
     const changed = handle.unmount()
     if (changed !== null) {
-      // #2914 — snapshot the pre-split block ids right before `splitBlock`
+      // Snapshot the pre-split block ids right before `splitBlock`
       // lands, so the trailing blocks it creates (the only new ids) are
       // identifiable once it resolves.
       let beforeIds = new Set<string>()

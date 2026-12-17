@@ -1,5 +1,5 @@
 /**
- * Headings follow the font-size setting (#6558): they are sized in multiples
+ * Headings follow the font-size setting: they are sized in multiples
  * of `--agaric-font-size`, so at Large on a phone a heading still outranks body
  * text, and at Medium on a desktop the sizes stay 24 / 20 / 18 / 16 / 14 / 12.
  * The static render, the roving editor and page mode share the sizes, and the

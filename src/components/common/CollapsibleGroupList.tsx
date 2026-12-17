@@ -77,7 +77,7 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
   /**
    * Render each block in a group — must return a `<li>` with a key.
    *
-   * #3316 item 3: when `virtualizeRows` is set, the third argument carries the
+   * When `virtualizeRows` is set, the third argument carries the
    * per-row virtualization context (`style` / `measureRef` / `index`) and the
    * returned `<li>` MUST apply it, or every row stacks at offset 0.
    */
@@ -147,7 +147,7 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** A control for the group's header row, before its count. */
   renderHeaderExtra?: (group: G, title: string) => React.ReactNode
   /**
-   * #3316 item 3 — window each expanded group's rows instead of mounting all
+   * Window each expanded group's rows instead of mounting all
    * of them. The default path used to map over every block of every expanded
    * group with no virtualizer and no cap, and both reference panels use it: a
    * hub page with 20 source groups x `MAX_BLOCKS_PER_GROUP` (200) commits
@@ -257,7 +257,7 @@ function CollapsibleGroupListInner<G extends GroupItem>({
                 // live in a per-group child component.
                 renderGroupList(group, title)
               ) : virtualizeRows ? (
-                // #3316 item 3 — windowed default path. The `list*` props are
+                // Windowed default path. The `list*` props are
                 // deliberately NOT forwarded here: they exist for the search
                 // surface's per-group listbox, and search supplies its own
                 // `renderGroupList` above, so no consumer combines the two.

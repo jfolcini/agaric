@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Real-backend editor durability (#5733): an audio attachment plays from its
+// Real-backend editor durability: an audio attachment plays from its
 // stored bytes, typing commits on an idle pause without a blur, and a draft
 // brings back what a killed app never committed.
 //
@@ -9,7 +9,7 @@
 //   bytes. A player that decodes the WAV's length proves the bytes on disk,
 //   which the mock never holds.
 // - `useDebouncedContentCommit` sends `edit_block` 700 ms after the last
-//   keystroke while the editor keeps focus (#2600). The op is read through
+//   keystroke while the editor keeps focus. The op is read through
 //   `get_block_history`, because opening History would blur the editor.
 // - `useDraftAutosave` writes `block_drafts` 2 s after the last keystroke, and
 //   boot (`recover_at_boot`, then the frontend's `flush_all_drafts`) turns a
@@ -19,24 +19,24 @@
 //   checks that precondition, then SIGKILLs the app (`restartApp('kill')`), so
 //   no blur, unload or window close can save the text another way.
 //
-// - Page mode across a restart (#5691): text typed in page mode reaches the
+// - Page mode across a restart: text typed in page mode reaches the
 //   backend through the block commands, under ids the client mints for new
 //   blocks. The process ends and a new one opens the same vault, so nothing the
 //   webview held survives; the blocks come back with their text, depth and ids,
 //   the ids every `((ref))` and `[[link]]` points at.
-// - A tag colour from the synced `color` property (#6544): picked in the Tags
+// - A tag colour from the synced `color` property: picked in the Tags
 //   view, it is written to localStorage and to the property. With localStorage
 //   cleared after a restart, the colour can come only from the preload's re-read
 //   of the property. The navigation round-trip is the bridge's:
 //   `e2e/tag-management.spec.ts` "keeps a tag colour with localStorage cleared,
 //   after leaving the view".
-// - Op-log compaction across a restart (#6518): compaction is the one exception
+// - Op-log compaction across a restart: compaction is the one exception
 //   to the append-only op log. The case ages every op past the retention window
 //   by moving `op_log.created_at` back in `notes.db` (not in the op hash; the
 //   update trigger lets it through only while the `_op_log_mutation_allowed`
 //   sentinel is present, as compaction itself does), compacts through History's
 //   "Remove old history" card, restarts, and reads the page back. The purge
-//   also has to clamp the apply cursor down to the surviving log (#3310): a
+//   also has to clamp the apply cursor down to the surviving log: a
 //   cursor left above an emptied log is the state boot reports as corruption,
 //   so the cursor is read from `notes.db` before the restart, whose boot would
 //   heal it. It purges every case's history, so it runs last.

@@ -1,7 +1,7 @@
 import { expect, focusBlock, openPage, saveBlock, test, waitForBoot } from './helpers'
 
 /**
- * E2E for the inline `{{query …}}` syntax-hint affordance (#907).
+ * E2E for the inline `{{query …}}` syntax-hint affordance.
  *
  * The hint is passive ghost text (a `.query-hint` widget decoration), accepted
  * on Tab. The whole point of #907 is that it must NEVER intercept Enter — the

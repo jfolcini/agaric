@@ -1,5 +1,5 @@
 /**
- * #752 — BlockTree × DnD wiring fixes:
+ * BlockTree × DnD wiring fixes:
  *
  * 1. `DndContext` must receive `autoScroll={false}`: `useBlockDnD` already
  *    runs the custom `useAutoScrollOnDrag` RAF loop, so dnd-kit's built-in
@@ -165,7 +165,7 @@ describe('BlockTree drag-overlay subtree count (#752)', () => {
     expect(capturedOverlayCount).toBe(1)
   })
 
-  // #2246: no axe assertion here — this suite stubs SortableBlock to empty
+  // No axe assertion here — this suite stubs SortableBlock to empty
   // <div>s, so an axe audit of the rendered container would be tautological
   // (it never sees the real row markup). Row a11y is covered by a real-row
   // audit in BlockTree.a11y.test.tsx (real SortableBlock + EditableBlock).

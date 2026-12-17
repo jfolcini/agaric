@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * The tab strip (#5691): a middle click on a tab or a click on its x closes it,
+ * The tab strip: a middle click on a tab or a click on its x closes it,
  * and a tab moves by drag or by Space, arrows, Space. The order is the tabs
  * store's, kept in `agaric:tabs` like the tabs themselves.
  */

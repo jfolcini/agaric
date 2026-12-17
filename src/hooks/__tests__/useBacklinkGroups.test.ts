@@ -105,7 +105,7 @@ describe('useBacklinkGroups', () => {
       truncated: false,
     }
     // Page 2 repeats P1 (blocks must merge) and adds P3. total_count 0 mirrors
-    // the backend's non-first-page contract (#2201 item 1b).
+    // the backend's non-first-page contract.
     const page2 = {
       groups: [
         makeGroup('P1', 'Page One', [{ id: 'B3', content: 'block 3' }]),

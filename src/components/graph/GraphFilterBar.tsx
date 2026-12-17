@@ -51,7 +51,7 @@ import { useSpaceStore } from '@/stores/space'
 const STORAGE_KEY = 'agaric:graph-filters'
 
 /**
- * One list per space (#5294): a tag filter holds tag ids, which match nothing
+ * One list per space: a tag filter holds tag ids, which match nothing
  * in another space. Before a space is active there is no graph to filter.
  */
 function graphFiltersStorageKey(spaceId: string | null): string {
@@ -99,7 +99,7 @@ function isLegacyGraphFilter(value: unknown): value is GraphFilter {
 /**
  * Read the persisted filter list from localStorage. Returns `null` when no
  * value is stored, when storage is unavailable (SSR), or when the stored value
- * fails to parse — the cases where the parent's default list stands (#5370).
+ * fails to parse — the cases where the parent's default list stands.
  *
  * Issue #1646 proof: the graph surface now persists its filters as CANONICAL
  * `FilterPredicate[]` (the single cross-surface model) and projects them back
@@ -112,7 +112,7 @@ function isLegacyGraphFilter(value: unknown): value is GraphFilter {
  * discriminant) is still accepted: it is read straight through as
  * `GraphFilter[]`, then re-persisted in canonical form on the next write.
  *
- * #3791: the `looksCanonical` sniff below only confirms each entry has a
+ * The `looksCanonical` sniff below only confirms each entry has a
  * string `kind` — it does not check that the entry's other fields match the
  * shape that `kind` claims. `parsed` is `unknown` fresh out of `JSON.parse`,
  * so a stale entry from an older schema, a hand-edited devtools value, or a
@@ -122,7 +122,7 @@ function isLegacyGraphFilter(value: unknown): value is GraphFilter {
  * and drops any entry that fails — including one with an unrecognised
  * `kind` — before the survivors ever reach `canonicalToGraphFilters`. The
  * mount effect dispatches the cleaned list, even an empty one, so the write
- * effect overwrites the corrupt value (#3889).
+ * effect overwrites the corrupt value.
  */
 
 function readPersistedFilters(key: string): GraphFilter[] | null {
@@ -201,7 +201,7 @@ export interface GraphFilterBarProps {
   edgesShown?: number | undefined
   /**
    * Optional TRUE total of link edges matching the fetch filters, computed
-   * independently of the backend edge cap — the M in the notice (#2298).
+   * independently of the backend edge cap — the M in the notice.
    */
   edgesTotal?: number | undefined
   /** True when the backend edge cap fired and `edgesShown < edgesTotal` (#2298). */
@@ -283,7 +283,7 @@ function AddFilterForm({
   // selection — an empty array would build a match-everything no-op filter
   // with a broken pill label ('Tag: 0' / 'Status: '). Boolean dimensions and
   // `excludeTemplates` always carry a valid value, so they're applicable as
-  // soon as the dimension is picked (#2260).
+  // soon as the dimension is picked.
   const canApply = useMemo(() => {
     switch (dimension) {
       case '': {
@@ -566,7 +566,7 @@ export function GraphFilterBar({
     graphFiltersStorageKey(useSpaceStore.getState().currentSpaceId),
   )
   useEffect(() => {
-    // A stored `[]` (the user removed the default) hydrates as empty (#5370).
+    // A stored `[]` (the user removed the default) hydrates as empty.
     const persisted = readPersistedFilters(storageKey)
     if (persisted !== null) {
       onFiltersChange(persisted)
@@ -617,7 +617,7 @@ export function GraphFilterBar({
     typeof filteredCount === 'number' &&
     hasFilters &&
     totalCount !== filteredCount
-  // #2298 — the backend edge cap fired: surface a non-blocking "showing
+  // The backend edge cap fired: surface a non-blocking "showing
   // N of M links" notice so a partial graph is never rendered silently.
   const showEdgesTruncated =
     edgesTruncated === true && typeof edgesShown === 'number' && typeof edgesTotal === 'number'

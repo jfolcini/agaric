@@ -10,7 +10,7 @@ import { expect, navigateToView, openPage, openSearchView, test, waitForBoot } f
  * A "peer" here is the mock backend written to directly through
  * `__TAURI_INTERNALS__.invoke`, past every local surface, followed by the
  * `sync:complete` event `useSyncEvents` reconciles on. The mock also answers
- * that write with the change feed's `blocks:changed` (#6545), as it cannot tell
+ * that write with the change feed's `blocks:changed`, as it cannot tell
  * it from a local command, so these specs show the surfaces refresh after an
  * out-of-band write. The `sync:complete` path alone is pinned by
  * `useSyncEvents.test.ts` and by `e2e-tauri/sync-two-device.e2e.ts`, where a real
@@ -65,7 +65,7 @@ async function peerSyncComplete(page: Page, changedPageIds: string[], changedBlo
 }
 
 // ===========================================================================
-// #5256 — task panels
+// Task panels
 // ===========================================================================
 
 test.describe('task panels after a peer completes a task (#5256) @sync @journal', () => {
@@ -106,7 +106,7 @@ test.describe('task panels after a peer completes a task (#5256) @sync @journal'
 })
 
 // ===========================================================================
-// #5258 — Pages list and journal days
+// Pages list and journal days
 // ===========================================================================
 
 test.describe('page lists after a peer creates or renames pages (#5258) @sync @pages @journal', () => {
@@ -165,7 +165,7 @@ test.describe('page lists after a peer creates or renames pages (#5258) @sync @p
 })
 
 // ===========================================================================
-// #5242 — the open page's title copies
+// The open page's title copies
 // ===========================================================================
 
 test.describe('open page after a peer renames it (#5242) @sync @pages', () => {
@@ -191,7 +191,7 @@ test.describe('open page after a peer renames it (#5242) @sync @pages', () => {
 })
 
 // ===========================================================================
-// #5255 — a tag filter naming a tag that did not exist yet
+// A tag filter naming a tag that did not exist yet
 // ===========================================================================
 
 test.describe('tag search after a peer creates the tag (#5255) @sync @search', () => {

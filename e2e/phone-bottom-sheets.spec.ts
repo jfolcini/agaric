@@ -1,13 +1,13 @@
 /**
- * E2E — on a 390 × 844 phone, overlays rise from the bottom (#5931): the block
+ * E2E — on a 390 × 844 phone, overlays rise from the bottom: the block
  * properties panel, History, Outline, Keyboard shortcuts, New page and the
  * block date picker are bottom sheets, and the block long-press menu and the
  * page ⋮ menu are bottom-sheet lists. Each must sit on the bottom edge and span
  * the width, and a tall one stops at the header. Toasts sit at the bottom too,
  * beside the floating capture button and clear of the soft keyboard and the
  * field being typed in; while a bottom sheet is open they move to the top, off
- * its buttons (#7165). The search sheet keeps one close button (#5930), and
- * no sheet has a grab bar (#7040).
+ * its buttons. The search sheet keeps one close button, and
+ * no sheet has a grab bar.
  *
  * A sheet's bottom is the viewport's: `SheetContent` anchors at `bottom-0` and
  * Chromium reports no safe-area inset.
@@ -470,7 +470,7 @@ test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @
 })
 
 // A phone on its side is wider than 768 px and still a phone: one rule
-// (`usePhoneLayout`) picks every surface below, as it picks the drawer (#7040).
+// (`usePhoneLayout`) picks every surface below, as it picks the drawer.
 test.describe('A phone in landscape keeps the phone surfaces (#7040) @mobile @editor @pages @journal', () => {
   const LANDSCAPE = { width: 915, height: 412 }
   // `screen` too: the rule reads the screen's height, and the project's desktop
@@ -606,7 +606,7 @@ test.describe('A phone in landscape keeps the phone surfaces (#7040) @mobile @ed
   })
 })
 
-// On Android the soft keyboard shrinks the webview (#6790), so a tablet on its
+// On Android the soft keyboard shrinks the webview, so a tablet on its
 // side is left with a viewport under 500 px tall: its screen is no shorter, and
 // the dialog being typed in must not be swapped for a sheet, which would drop
 // the text and the focus.
@@ -826,7 +826,7 @@ test.describe('Phone popovers with a field, dialogs and menus are bottom sheets 
     await expect(block.locator('[contenteditable="true"]')).toHaveCount(0)
   })
 
-  // #7092: anchored, the custom colour ran off the foot of the screen.
+  // Anchored, the custom colour ran off the foot of the screen.
   test('the tag colour picker is a bottom sheet with its hex field on screen', async ({ page }) => {
     const sheet = await openTagColorPicker(page)
     await expectBottomSheet(page, sheet)

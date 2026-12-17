@@ -1,7 +1,7 @@
 /**
- * E2E — phone touch targets (#5930): on a 390 × 844 touch phone every control
+ * E2E — phone touch targets: on a 390 × 844 touch phone every control
  * below takes a tap anywhere in a 44 × 44 box around its centre, and the
- * drawer's nav rows line up with its header controls (#5929). A tap is probed
+ * drawer's nav rows line up with its header controls. A tap is probed
  * with `elementFromPoint`, so a pseudo-element hit area counts and a
  * neighbour drawn over the control does not.
  */
@@ -78,7 +78,7 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
     expect(await glyph(pageActions)).toBe('20x20')
   })
 
-  // #7040 — the search sheet's palette mode chip, a ghost `Button` now, not a bare chip.
+  // The search sheet's palette mode chip, a ghost `Button` now, not a bare chip.
   test("the palette's mode chip", async ({ page }) => {
     await waitForBoot(page)
     await page.getByTestId('search-sheet-trigger').click()
@@ -89,7 +89,7 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
   })
 
   // An input is a button's 36 px and cannot carry a hit area, so it trades 8 px
-  // of tap height to line up with the button beside it (#7165).
+  // of tap height to line up with the button beside it.
   test('the Tags and Templates name inputs are as tall as their buttons', async ({ page }) => {
     await waitForBoot(page)
     await navigateToView(page, 'Tags')
@@ -183,7 +183,7 @@ test.describe('phone touch targets @mobile @search @editor @attachments', () => 
   })
 })
 
-// #6532 — the journal's day headings and their count chips sit side by side on
+// The journal's day headings and their count chips sit side by side on
 // one 20 px row, and the agenda's date chip under its row's title: each reaches
 // 44 px as a hit area, so the rows keep their height and a tap on one never
 // lands on its neighbour.
@@ -252,7 +252,7 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
   })
 })
 
-// #6532 — a tag chip on its own row's line (the Tags browser, agenda and task
+// A tag chip on its own row's line (the Tags browser, agenda and task
 // rows) reaches 44 px tall as a hit area, so the row keeps its height; side by
 // side, chips grow only vertically, so a tap between two lands on neither. A
 // chip in block text keeps its drawn size: there the area would take taps and

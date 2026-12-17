@@ -58,7 +58,7 @@ describe('SearchStateFilterForm — render', () => {
     ).toBeInTheDocument()
   })
 
-  // Issue #1647 follow-up — this surface offers the SINGLE canonical state
+  // This surface offers the SINGLE canonical state
   // vocabulary (`STATE_FILTER_VALUES`), now shared with the backlink Status
   // form. Proves no vocab drift after sourcing the value control from the
   // unified vocabulary.

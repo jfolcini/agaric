@@ -63,7 +63,7 @@ test.describe('Sync UI @sync', () => {
     test('Pairing dialog shows QR code and passphrase on the host path', async ({ page }) => {
       await page.getByRole('button', { name: /pair new device/i }).click()
       await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
-      // #3463: the dialog opens directly on the host path (this device's own
+      // The dialog opens directly on the host path (this device's own
       // code) — no chooser click needed.
 
       // Mock returns passphrase: 'alpha bravo charlie delta'
@@ -75,7 +75,7 @@ test.describe('Sync UI @sync', () => {
     test('Pairing dialog has word entry inputs on the joiner path', async ({ page }) => {
       await page.getByRole('button', { name: /pair new device/i }).click()
       await expect(page.getByText('Pair device', { exact: true })).toBeVisible()
-      // #3463: switching to the joiner path is what declares that role —
+      // Switching to the joiner path is what declares that role —
       // the affordance on the host screen replaces the old upfront chooser.
       await page.getByRole('button', { name: /have a code from the other device/i }).click()
 
@@ -84,7 +84,7 @@ test.describe('Sync UI @sync', () => {
       await expect(wordInputs).toHaveCount(4)
     })
 
-    // #3615/#3620: the host's live QR screen is a genuinely armed pairing
+    // The host's live QR screen is a genuinely armed pairing
     // window on the backend, symmetric with the joiner's post-confirm wait.
     // Closing used to go straight to `handleCancel`; now it raises a
     // "Cancel pairing?" confirmation first (see PairingDialog's

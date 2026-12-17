@@ -10,7 +10,7 @@
  * (`usePageBrowserFilters`), sort/grouping (`usePageBrowserSort` / `usePageBrowserGrouping`), and the
  * virtualized-list concerns (scroll-restoration, auto-load, keyboard) — then
  * renders `PageBrowserHeader` + `PageBrowserRowRenderer` inside a virtualized
- * List (#1263).
+ * List.
  */
 
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'
@@ -96,7 +96,7 @@ interface PageBrowserProps {
 /**
  * What to paint once the page list has SETTLED with nothing in it, or failed.
  *
- * #3306 — "settled with nothing in it" used to mean exactly one thing to this
+ * "settled with nothing in it" used to mean exactly one thing to this
  * view: an empty vault. A failed `list_pages_with_metadata` produces the same
  * observable state (`loading === false`, `pages === []`), so the failure
  * rendered "No pages yet" plus a "Create your first page" CTA — a user with
@@ -172,7 +172,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   const { sortOption, setSortOption } = usePageBrowserSort()
 
   // Compound/text filter state + the wire-shaped primitives the data
-  // query depends on (#1263).
+  // query depends on.
   const {
     filters,
     handleAddFilter,
@@ -190,7 +190,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     filterAnnouncePendingRef,
   } = usePageBrowserFilters(currentSpaceId)
 
-  // Data-fetch orchestration + delete flow (#1263). The grouping pipeline
+  // Data-fetch orchestration + delete flow. The grouping pipeline
   // reads only the `BlockRow` fields of each row.
   const {
     pages,
@@ -213,7 +213,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
 
   const { starredIds, isStarred, toggle: toggleStar } = useStarredPages()
 
-  // Saved Pages views (#2003 piece 1) — a named snapshot of the
+  // Saved Pages views — a named snapshot of the
   // sort/filters tuple. `currentViewTuple` is memoized so
   // `useSavedPagesViews`'s active-view match only recomputes when the tuple
   // actually changes (`wireFilters` is itself reference-stable while its
@@ -262,7 +262,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     [saveView, currentViewTuple, t],
   )
 
-  // The delete button sits one row-item away from the apply target (#3339),
+  // The delete button sits one row-item away from the apply target,
   // so the toast offers an Undo besides the Trash.
   const handleDeleteSavedView = useCallback(
     (view: SavedPagesView) => {
@@ -390,7 +390,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   })
 
   // Append the settled result count to the pending filter
-  // announcement once the refetch finishes (#1263).
+  // announcement once the refetch finishes.
   useFilterAnnouncementSettle({
     loading,
     matchedPageCount,
@@ -440,7 +440,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     [groupedRows],
   )
 
-  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, and `virtualRow` and the once-bound `measureElement` reach only `PageBrowserRowRenderer`, which is not `memo`, so nothing can hold a stale window (#4409)
+  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component, and `virtualRow` and the once-bound `measureElement` reach only `PageBrowserRowRenderer`, which is not `memo`, so nothing can hold a stale window
   const virtualizer = useVirtualizer({
     count: virtualItemCount,
     getScrollElement: () => listRef.current,
@@ -453,7 +453,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     overscan: 5,
   })
 
-  // #2850 — mobile/no-hover prefetch fallback. The virtualizer's own
+  // Mobile/no-hover prefetch fallback. The virtualizer's own
   // overscan (5) already limits mounted rows to near-viewport, but touch
   // devices never fire hover, so this IntersectionObserver (200px
   // rootMargin, same instance/pattern `BlockTree` uses) lets each
@@ -462,7 +462,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   const viewport = useViewportObserver()
 
   // PageBrowser pagination UX (2026-05-14) — sessionStorage-backed
-  // scroll restoration (#1263).
+  // scroll restoration.
   usePageBrowserScrollRestoration({
     listRef,
     currentSpaceId,
@@ -563,7 +563,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // expose both booleans separately rather than the combined `isFiltering`.
   const hasTextQuery = filterText.trim().length > 0
   const hasChipFilters = filters.length > 0
-  // The default journal chip alone (#5370) does not count: an empty space
+  // The default journal chip alone does not count: an empty space
   // still gets the create-first state, and namespace folders still collapse.
   const isFiltering = hasTextQuery || !filters.every(isExcludeJournalPagesFilter)
   // The list viewport shows the "No matching pages" status (instead of

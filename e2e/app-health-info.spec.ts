@@ -10,7 +10,7 @@ import {
   waitForBoot,
 } from './helpers'
 
-// #6895 — each App health counter's explanation sits behind its label. It used
+// Each App health counter's explanation sits behind its label. It used
 // to be a hover tooltip, which a tap never opens, so a phone user could not
 // read "Should stay at zero; if not, run the integrity check".
 

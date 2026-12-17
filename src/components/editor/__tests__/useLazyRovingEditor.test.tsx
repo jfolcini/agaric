@@ -1,5 +1,5 @@
 /**
- * #2939 — behavioural tests for the lazy roving-editor facade.
+ * Behavioural tests for the lazy roving-editor facade.
  *
  * Verifies the read-only → editable swap is seamless and loses no pipeline
  * state: the facade is a stub (editor null) until the runtime loads, `mount()`
@@ -55,7 +55,7 @@ function makeLiveHandle(overrides: Partial<RovingEditorHandle> = {}): RovingEdit
 let latest: ReturnType<typeof useLazyRovingEditor> | null = null
 function Harness(): ReactNode {
   const result = useLazyRovingEditor({} as never)
-  // oxlint-disable-next-line react/globals -- test harness: publishes the hook's render result to an outer variable so assertions outside the React tree can read it; not production render logic (#4409)
+  // oxlint-disable-next-line react/globals -- test harness: publishes the hook's render result to an outer variable so assertions outside the React tree can read it; not production render logic
   latest = result
   return result.editorHost
 }
@@ -116,7 +116,7 @@ describe('useLazyRovingEditor (#2939)', () => {
       capturedOnReady?.(live, MockSurface)
     })
     // The buffered callback is handed to the real editor so autosave/commit
-    // (#1015 / #2600) keep firing after the swap.
+    // keep firing after the swap.
     expect(live.setOnUpdate).toHaveBeenCalledWith(cb)
   })
 

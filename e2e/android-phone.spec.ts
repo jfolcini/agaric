@@ -21,7 +21,7 @@ import {
 /**
  * E2E — what the app does only on an Android phone, on the mock: the frontend
  * half of each flow. The Kotlin half (MediaStore, the share intent) has no
- * harness here and is checked on a device (#6513).
+ * harness here and is checked on a device.
  *
  * The mock stands in for the Android backend: `save_to_downloads` records
  * each file in `__mockSavedFiles` and answers with its name.
@@ -113,7 +113,7 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     await expect(page.getByText('Shared while open', { exact: true })).toBeVisible()
   })
 
-  // No other app on the phone can reach the agent socket (#6520).
+  // No other app on the phone can reach the agent socket.
   test('Settings lists no Agent access and keeps GitHub & GitLab under Integrations', async ({
     page,
   }) => {

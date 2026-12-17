@@ -1,6 +1,5 @@
 /**
- * E2E — menu / popover / dropdown open → item → Escape → focus-restore flows
- * (#1171).
+ * E2E — menu / popover / dropdown open → item → Escape → focus-restore flows.
  *
  * These five non-touch surfaces have unit coverage but no end-to-end proof
  * that, in the real app shell, the trigger opens the overlay, an item inside
@@ -330,7 +329,7 @@ test.describe('HasTagFilterForm tag picker (#1171 surface 5) @pages @search', ()
     await expect(activePopover(page)).toHaveCount(0)
   })
 
-  // #6729: the Select returns focus to its trigger one timer after its list
+  // The Select returns focus to its trigger one timer after its list
   // unmounts. The timer is held here until the picker is open, the order a
   // stalled main thread produces by chance.
   test('the tag picker stays open when the category Select refocuses late', async ({ page }) => {

@@ -37,7 +37,7 @@ import {
  *
  * Assertions are on the RENDERED DOM (tag names), never on TipTap/@tiptap/pm
  * internals: `instanceof` across the bundle's multiple `@tiptap/pm` module
- * copies is a known footgun (#924), and the static render maps each mark to a
+ * copies is a known footgun, and the static render maps each mark to a
  * fixed tag (src/components/RichContentRenderer/marks/text.tsx):
  *   bold → <strong>, italic → <em>, code → <code>, strike → <s>,
  *   highlight → <mark>, underline → <u>.
@@ -78,7 +78,7 @@ const MARK_CASES: MarkCase[] = [
   // the "Code block language" button on the standing toolbar.
   { name: 'Inline code', button: 'Inline code', exact: true, tag: 'code' },
   { name: 'Strikethrough', button: 'Strikethrough', tag: 's' },
-  // Exact: "Highlight" also names the bubble's "Highlight colour" button (#6759).
+  // Exact: "Highlight" also names the bubble's "Highlight colour" button.
   { name: 'Highlight', button: 'Highlight', exact: true, tag: 'mark' },
   { name: 'Underline', button: 'Underline', tag: 'u' },
 ]

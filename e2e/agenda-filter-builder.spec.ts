@@ -14,7 +14,7 @@ import {
 /**
  * The Agenda filter builder narrows the rendered list by status, by priority
  * and by tag, alone and together, and "Clear all filters" restores the full
- * list (#5366). Assertions read the rendered rows, never the IPC payload.
+ * list. Assertions read the rendered rows, never the IPC payload.
  *
  * Unfiltered, the agenda lists every dated block plus undated tasks: the
  * eight seeded tasks below (seed.ts). The spec adds one tag, `errand`, through
@@ -162,7 +162,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
 
 /**
  * A date preset and a property filter AND with the default TODO + DOING
- * status filter, and removing them returns the default list (#5735). "Next 7
+ * status filter, and removing them returns the default list. "Next 7
  * days" holds the seed's tasks due today and tomorrow, and neither yesterday's
  * nor the one due a week out, on whatever day the run lands; the real backend
  * stamps its seed by its own clock, which `page.clock` does not move.
@@ -216,7 +216,7 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search @
 
 /**
  * The Scheduled, Completed and Created date dimensions, each applied chip
- * edited in its popover, and the no-match state's Clear all filters (#7343).
+ * edited in its popover, and the no-match state's Clear all filters.
  * Seed dates are relative to the run's day: Ship v2.0 release is scheduled
  * today and Design new dashboard tomorrow; the backend stamps `created_at` on
  * the open tasks and `completed_at` on the DONE ones with today, and the spec

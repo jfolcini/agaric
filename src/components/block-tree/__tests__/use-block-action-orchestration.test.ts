@@ -32,7 +32,7 @@ vi.mock('@/editor/markdown-serializer', () => ({
 vi.mock('@/editor/types', () => ({
   pmEndOfFirstBlock: vi.fn(() => 1),
 }))
-// #4957 — the restructure handlers' post-flush remount baseline is gated on the
+// The restructure handlers' post-flush remount baseline is gated on the
 // SHARED `shouldSplitOnBlur` predicate. The file-level `parse` mock above always
 // yields a single-paragraph doc, so the real predicate could never report a
 // split here; this stands in for it. Defaults to `false`, leaving every other
@@ -81,7 +81,7 @@ const mockedClearListStyle = vi.mocked(clearListStyle)
 type OrchestrationParams = Parameters<typeof useBlockActionOrchestration>[0]
 
 /**
- * #3344 — the hook's `collapsedVisible` is brand-gated (`MountedBlocks`), so a
+ * The hook's `collapsedVisible` is brand-gated (`MountedBlocks`), so a
  * caller cannot hand a command path the un-zoomed page list. These tests build
  * plain fixtures rather than running the real `useBlockZoom` derivation, so
  * they stand in for it here.
@@ -92,7 +92,7 @@ type OrchestrationParams = Parameters<typeof useBlockActionOrchestration>[0]
  */
 const mountScoped = (blocks: readonly FlatBlock[]): MountedBlocks => blocks as MountedBlocks
 
-// #4957 — a REAL per-page store: the remount baseline reads `blocksById` after
+// A REAL per-page store: the remount baseline reads `blocksById` after
 // the flush, so a stub Map would pin the helper against itself rather than
 // against the store the split actually writes to.
 let pageStore: ReturnType<typeof createPageBlockStore>
@@ -112,7 +112,7 @@ function makeDefaultParams(
         makeBlock({ id: 'C', depth: 0, content: 'Charlie' }),
       ],
     ),
-    // #1342 — full flat tree (default mirrors collapsedVisible; tests of a
+    // Full flat tree (default mirrors collapsedVisible; tests of a
     // block with children override this with a tree that has them).
     blocks: [
       makeBlock({ id: 'A', depth: 0, content: 'Alpha' }),
@@ -266,7 +266,7 @@ describe('useBlockActionOrchestration handleFocusNext', () => {
     expect(params.handleFlush).not.toHaveBeenCalled()
   })
 
-  // #4959 — `collapsedVisible` is the MOUNTED list; at the mount cap ArrowDown
+  // `collapsedVisible` is the MOUNTED list; at the mount cap ArrowDown
   // used to dead-end with rows still below it.
   describe('at the mount boundary', () => {
     it('reveals and focuses the first row past the mount cap', () => {
@@ -373,7 +373,7 @@ describe('useBlockActionOrchestration handleDeleteBlock', () => {
     })
 
     params.remove = vi.fn(async () => {
-      // #3643 — the branded projection is readonly; simulate the store's
+      // The branded projection is readonly; simulate the store's
       // removal by re-deriving it rather than splicing in place.
       params.collapsedVisible = mountScoped(params.collapsedVisible.slice(0, 1))
     })
@@ -387,7 +387,7 @@ describe('useBlockActionOrchestration handleDeleteBlock', () => {
     expect(params.setFocused).toHaveBeenCalledWith('A')
   })
 
-  // #752 — DeleteBlockOpts.cursorPlacement was documented + passed by the
+  // DeleteBlockOpts.cursorPlacement was documented + passed by the
   // key-rule table but silently dropped; it now reaches mount() so the caret
   // lands at the END of the previous block after a Backspace-delete.
   it('forwards the cursorPlacement hint to mount when focusing the previous block', () => {
@@ -414,7 +414,7 @@ describe('useBlockActionOrchestration handleDeleteBlock', () => {
     expect(params.rovingEditor.mount).toHaveBeenCalledWith('B', 'Beta')
   })
 
-  // #4958 — the roving editor holds only the focused block's OWN text, so a
+  // The roving editor holds only the focused block's OWN text, so a
   // blank parent reads as "empty" and Backspace routes here instead of to the
   // merge path. Without a reparent the store (and the backend cascade behind
   // it) takes the whole subtree down with the block; when the parent is
@@ -588,7 +588,7 @@ describe('useBlockActionOrchestration handleIndent', () => {
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
-    // R6 (#405): announce now fires on the action's resolution, so flush
+    // R6: announce now fires on the action's resolution, so flush
     // microtasks (await act) before asserting the SR announcement.
     await act(async () => {
       result.current.handleIndent()
@@ -612,7 +612,7 @@ describe('useBlockActionOrchestration handleIndent', () => {
 })
 
 /**
- * #4957 — the post-flush remount baseline.
+ * The post-flush remount baseline.
  *
  * A multi-block capture makes `handleFlush` take `runUnmountFlush`'s split
  * branch: `splitBlock` truncates the source to line 1 (synchronously, before
@@ -1144,7 +1144,7 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
   })
 
-  // #7457 — keys typed at the join while `merge_blocks` was in flight go back
+  // Keys typed at the join while `merge_blocks` was in flight go back
   // with the block, unsaved against the text the store put back.
   it('a failed merge gives the block back with what was typed at the join', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'Beta' })] })
@@ -1215,9 +1215,9 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
   })
 
   // ------------------------------------------------------------------------
-  // #1342 — Backspace-merge of a block that HAS CHILDREN keeps the children:
+  // Backspace-merge of a block that HAS CHILDREN keeps the children:
   // `merge_blocks` moves them onto the merge target in the same transaction
-  // as the delete (#6531), so the hook sends the one merge and moves nothing.
+  // as the delete, so the hook sends the one merge and moves nothing.
   // ------------------------------------------------------------------------
   describe('merges a block with children (#1342)', () => {
     it('merges an expanded parent with one mergeInto and moves no children itself', async () => {
@@ -1274,7 +1274,7 @@ describe('useBlockActionOrchestration handleMergeWithPrev', () => {
     })
   })
 
-  // #6559 — the caret goes to the join before the merge lands, so keys typed
+  // The caret goes to the join before the merge lands, so keys typed
   // while it is in flight go there instead of into an unmounted editor.
   it('puts the caret at the join on the merge target before the merge answers', async () => {
     const setTextSelection = vi.fn()
@@ -1783,7 +1783,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
     expect(mockedAnnounce).toHaveBeenCalledWith('announce.blockCreated')
   })
 
-  // #6559 — the new block is in the store once `createBelow` is called, so
+  // The new block is in the store once `createBelow` is called, so
   // focus moves to it then: keys typed while the create is in flight land in it.
   describe('while the create is in flight', () => {
     /** A `createBelow` whose calls all answer `id` once `answer` is called. */
@@ -1851,7 +1851,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
       })
     })
 
-    // #6977 — Enter, Tab, Enter: the Tab waits for the first create, by when
+    // Enter, Tab, Enter: the Tab waits for the first create, by when
     // the editor is on the second new block, where the user is typing.
     it('a Tab before a second Enter indents the first new block and leaves the editor be', async () => {
       const held = heldCreate()
@@ -1916,7 +1916,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
       expect(params.indent).toHaveBeenCalledExactlyOnceWith('B')
     })
 
-    // #7457 — what was typed into the new block goes back with the block Enter
+    // What was typed into the new block goes back with the block Enter
     // left, unsaved, so leaving it saves it as the block below.
     it('a failed create gives the block Enter left back with what was typed after it', async () => {
       pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'Beta' })] })
@@ -2004,7 +2004,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
     expect(mockedAnnounce).not.toHaveBeenCalled()
   })
 
-  // #909 — Enter splits the block at the caret.
+  // Enter splits the block at the caret.
   it('splits at caret: before-text stays, after-text seeds the new block', async () => {
     const params = makeDefaultParams()
     params.rovingEditor.storedMarkdown = 'helloworld'
@@ -2063,7 +2063,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
     expect(params.setFocused).toHaveBeenLastCalledWith('B')
   })
 
-  // #7457 — keys typed into the split-off block before `split_block` failed
+  // Keys typed into the split-off block before `split_block` failed
   // go back into the block at the split point.
   it('a failed splitOff gives the block back with what was typed at the split', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'B', depth: 0, content: 'hello world' })] })
@@ -2120,7 +2120,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
     expect(params.rovingEditor.markCommitted).not.toHaveBeenCalled()
   })
 
-  // The failure path must withdraw the #4729 exemption registered for an Enter
+  // The failure path must withdraw the exemption registered for an Enter
   // at line start, or the restored block is never cleaned up when left blank.
   it('a failed splitOff restores the source editor and withdraws the empty-source exemption', async () => {
     const preserveEmptyBlockIds = { current: new Set<string>() }
@@ -2140,7 +2140,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
     expect(params.setFocused).toHaveBeenLastCalledWith('B')
   })
 
-  // #2786 — the caret-split branch unmounts the roving editor directly
+  // The caret-split branch unmounts the roving editor directly
   // instead of routing through `persistUnmount` (the shared cleanup every
   // OTHER programmatic block switch uses), so the departed (split-source)
   // block's persisted draft row was never cleaned up. Assert the fix:
@@ -2188,7 +2188,7 @@ describe('useBlockActionOrchestration handleEnterSave', () => {
   })
 })
 
-// #5160 D17 — Escape keeps the text: it saves through the same flush every
+// Escape keeps the text: it saves through the same flush every
 // other way out of a block takes, leaves editing, and selects the block.
 describe('useBlockActionOrchestration handleEscapeSave', () => {
   it('saves through the flush, leaves editing and selects the block, with no toast', () => {
@@ -2712,7 +2712,7 @@ describe('useBlockActionOrchestration listStyle strip-then-merge (#4552 slice 3)
   })
 })
 
-// #6559 — the per-sample line a phone's measurement reads: one per Enter or
+// The per-sample line a phone's measurement reads: one per Enter or
 // merge, with whether the backend took it.
 describe('latency samples', () => {
   it('a caret split logs one enter-split sample once the split answers', async () => {

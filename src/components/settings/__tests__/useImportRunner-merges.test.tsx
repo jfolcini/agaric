@@ -1,5 +1,5 @@
 /**
- * Tests for `useImportRunner`'s merges (#6277 decision 7): before a run that
+ * Tests for `useImportRunner`'s merges: before a run that
  * may merge files into existing pages it asks which pages, through
  * `list_import_merges`, and waits on the user; each file that can merge then
  * carries the pages the run wrote so far, and a merge is its page's undo step.

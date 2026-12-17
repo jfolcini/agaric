@@ -118,7 +118,7 @@ describe('PageBlockStore', () => {
     })
 
     it('a RELOAD (sync/undo) never consumes a prefetch parked for the already-open page — fetches fresh', async () => {
-      // Regression guard (PR #2864 review): `load()` is ALSO the reload path
+      // Regression guard: `load()` is ALSO the reload path
       // (useSyncEvents/useUndoShortcuts). A prefetch parked for the CURRENTLY
       // OPEN page (palette-highlight its recents row then Escape, viewport
       // auto-prefetch of the open row, a self-link) must NOT be served to a

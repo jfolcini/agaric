@@ -1237,7 +1237,7 @@ export const blocksHandlers = {
   // block_type, tag_id, agenda_date, agenda_date_start+end may be set`). The
   // mock still answers such a request, from the highest-precedence branch — so
   // it is permissive where the backend is strict, and a caller that sends two
-  // filters gets rows here and an error in production (#3878); the fix is a
+  // filters gets rows here and an error in production; the fix is a
   // `filter_count > 1` guard ahead of the chain.
   list_blocks: (args) => {
     const a = args as Record<string, unknown>

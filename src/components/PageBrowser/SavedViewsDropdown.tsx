@@ -1,6 +1,6 @@
 /**
- * SavedViewsDropdown — list/apply/delete UI for named Pages-view snapshots
- * (#2003 piece 1). Slotted into `PageBrowserHeader`'s search/sort row,
+ * SavedViewsDropdown — list/apply/delete UI for named Pages-view snapshots.
+ * Slotted into `PageBrowserHeader`'s search/sort row,
  * next to the sort `Select`; on a phone it is that row's ⋮ menu instead, a
  * bottom-sheet list (`MenuSheet`) as the page ⋮ is.
  *

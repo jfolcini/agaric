@@ -4,7 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, test, waitForBoot } from './helpers'
 
 /**
- * #5686 — the ULIDs a page's text keeps for block refs, ref properties and
+ * The ULIDs a page's text keeps for block refs, ref properties and
  * links: the outline shows titles in their place, and Edit as Markdown keeps
  * them as ids, hinting each one's title and keeping it whole.
  */

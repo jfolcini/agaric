@@ -20,7 +20,7 @@ import {
 
 /**
  * E2E for the keyboard structure keys: indent / dedent / move up / move down,
- * and the Enter split and Backspace merge (#5365).
+ * and the Enter split and Backspace merge.
  *
  * Seed: "Getting Started" holds GS_1…GS_5 at its top level, in that order.
  *
@@ -232,7 +232,7 @@ test.describe('Keyboard block movement @editor', () => {
 
 // The split is one `split_block` (a create and an edit in one transaction), the
 // merge one `merge_blocks` (an edit, a move per child and a delete); each is one
-// page undo entry (#6531).
+// page undo entry.
 test.describe('Enter split and Backspace merge, as stored (#5365) @editor', () => {
   const LEFT = 'Create new blocks '
   const RIGHT = 'by pressing Enter at the end of any block.'

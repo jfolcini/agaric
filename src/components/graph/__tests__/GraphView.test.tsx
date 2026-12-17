@@ -65,7 +65,7 @@ vi.mock('@/lib/logger', () => ({
 // BUG #746: a controllable mock of `applyGraphFilters` so a test can force
 // the "filtered to zero" case deterministically without driving the full
 // filter-popover UI. Defaults to the real implementation (pass-through), so
-// every other test is unaffected; the #746 test flips `forceEmptyFilter`.
+// every other test is unaffected; the test flips `forceEmptyFilter`.
 let forceEmptyFilter = false
 vi.mock('@/lib/graph-filters', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/graph-filters')>()
@@ -277,7 +277,7 @@ class MockWorker {
 const mockedInvoke = vi.mocked(invoke)
 
 /**
- * Wrap raw edges in the #2298 `PageLinksResponse` count-then-cap envelope
+ * Wrap raw edges in the `PageLinksResponse` count-then-cap envelope
  * (`list_page_links` no longer returns a bare array). Uncapped by default;
  * pass `overrides` to simulate a fetch where the backend edge cap fired.
  */

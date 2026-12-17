@@ -111,7 +111,7 @@ describe('astFilterParams', () => {
     expect(astFilterParams(emptyProjection(), []).excludedTagIds).toBeUndefined()
   })
 
-  // Issue #717 — a `tag:` filter whose name resolved to no existing tag
+  // A `tag:` filter whose name resolved to no existing tag
   // must NOT be silently dropped. `meeting tag:#typo` previously sent
   // `tagIds: undefined` (= no tag filter) and returned all FTS matches
   // for "meeting" while the tag chip rendered as an active filter.
@@ -170,7 +170,7 @@ describe('astFilterParams', () => {
 
 /**
  * The reference emit logic (the projection→params mapping with the
- * empty→undefined collapse and the #717 tag sentinel). This is the parity
+ * empty→undefined collapse and the tag sentinel). This is the parity
  * oracle: if `astFilterParams` ever changes an emitted byte, these break.
  */
 function legacyAstFilterParams(

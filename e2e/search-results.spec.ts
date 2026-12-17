@@ -132,7 +132,7 @@ test.describe('Search results — grouping + interaction @search', () => {
   })
 })
 
-// #737 — the per-group `<ul role="listbox">` is simultaneously the scroll
+// The per-group `<ul role="listbox">` is simultaneously the scroll
 // container and the virtualizer's size element. The old `height: totalSize`
 // inline style could not make the element overflow ITSELF, so once totalSize
 // exceeded the `max-h` cap, `scrollHeight` collapsed to the mounted

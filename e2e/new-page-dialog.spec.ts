@@ -1,6 +1,6 @@
 /**
  * E2E — the Pages view leads with search, and every new page is made in the
- * New page dialog, which lists pages with a similar name first (#5637).
+ * New page dialog, which lists pages with a similar name first.
  *
  * Each create is checked by re-querying: back on the Pages view, searching the
  * title finds exactly one row. Seed pages include `Meetings`, `Projects`
@@ -16,7 +16,7 @@ const iPhone13 = devices['iPhone 13']
 const searchInput = (page: Page): Locator =>
   page.locator('.page-browser-header').getByRole('textbox', { name: 'Search pages...' })
 
-// A dialog on desktop and a bottom sheet on a phone (#5931); both carry the id.
+// A dialog on desktop and a bottom sheet on a phone; both carry the id.
 const newPageDialog = (page: Page): Locator => page.getByTestId('new-page-dialog')
 
 const titleInput = (page: Page): Locator =>

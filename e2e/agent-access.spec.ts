@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * E2E — Settings → Agent access (MCP) tab. (#2686)
+ * E2E — Settings → Agent access (MCP) tab.
  *
  * The switch, the socket path, the kill switch and the activity feed's
  * empty state; the agents card is `mcp-agents.spec.ts`. Live

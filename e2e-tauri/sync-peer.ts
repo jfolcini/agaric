@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// The second device for the real-backend lane (#5365).
+// The second device for the real-backend lane.
 //
 // `src-tauri/diagnostics/src/bin/e2e_sync_peer.rs` is a headless vault running
 // the app's own sync daemon. `startSyncPeer` gives each spec one, on its own
@@ -118,7 +118,7 @@ export function peerRow(deviceId: string) {
 /**
  * Type the peer's address into the device list, as a user without mDNS would.
  * Paired by the peer's dial, the app holds no address to dial it back, and a
- * session is a pull by the device that dials (#610).
+ * session is a pull by the device that dials.
  */
 export async function setPeerAddress(deviceId: string, address: string): Promise<void> {
   await openSyncSettings()
@@ -252,7 +252,7 @@ export interface SyncPeer {
   /**
    * Keep the peer out of every session until `releaseSync`; resolves once none
    * is running. The app asks for a round after each of its own writes
-   * (`notify_local_edit`) and the peer pulls back from it (#6551), so a peer
+   * (`notify_local_edit`) and the peer pulls back from it, so a peer
    * write that must not have seen an app write goes between the two calls, and
    * the app's write after this one. Held, the peer refuses the app's dial as
    * busy, which the app shows only for a pressed sync: press none, and call

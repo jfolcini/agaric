@@ -124,7 +124,7 @@ import {
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
 import { useSpaceStore } from '@/stores/space'
 
-// #5441 — the slash-command pickers mount only while open; lazy so the date
+// The slash-command pickers mount only while open; lazy so the date
 // picker's react-day-picker and the template list load on first use, not boot.
 const BlockDatePicker = lazy(() =>
   import('@/components/block-tree/BlockDatePicker').then((m) => ({ default: m.BlockDatePicker })),
@@ -215,12 +215,12 @@ interface BlockTreeProps {
    */
   onZoomChange?: ((id: string | null) => void) | undefined
   /**
-   * #6746 — the block to zoom into as the tree mounts: page mode's reference
+   * The block to zoom into as the tree mounts: page mode's reference
    * count opens block mode zoomed on its block. Read once, at mount.
    */
   zoomOnMount?: string | null | undefined
   /**
-   * #7455 — the zoom, kept by the caller instead of this tree: `PageEditor`
+   * The zoom, kept by the caller instead of this tree: `PageEditor`
    * keeps it on the tab, where the navigation history records it. Without
    * it the tree keeps its own, reset whenever `parentId` changes.
    */
@@ -261,7 +261,7 @@ export function BlockTree({
   const selectedBlockIds = useBlockStore(
     useShallow((s) => s.selectedBlockIds.filter((id) => blocksById.has(id))),
   )
-  // #5734 — the block-select cursor: only while no block is being edited.
+  // The block-select cursor: only while no block is being edited.
   const cursorBlockId = useBlockStore((s) => {
     const id = s.focusedBlockId === null ? selectCursorBlockId(s) : null
     return id !== null && blocksById.has(id) ? id : null
@@ -321,7 +321,7 @@ export function BlockTree({
     unfoldLanded,
   } = useBlockCollapse(blocks, {
     onBeforeCollapse: dispatch.thunks.beforeCollapse,
-    // #752 — persistence is scoped per page root (one pruned localStorage
+    // Persistence is scoped per page root (one pruned localStorage
     // entry per page instead of one unbounded global key).
     pageKey: rootParentId,
   })
@@ -336,7 +336,7 @@ export function BlockTree({
     zoomToRoot,
     breadcrumbs: zoomBreadcrumb,
     zoomedVisible: uncappedZoomedVisible,
-    // Ctrl/Cmd+A's scope. Derived inside `useBlockZoom` (#3344) because that
+    // Ctrl/Cmd+A's scope. Derived inside `useBlockZoom` because that
     // is the module allowed to brand a list as zoom-scoped: the page-wide
     // arm is only reachable there, on the `zoomedBlockId === null` branch.
     // Uncapped on purpose — the mount envelope limits React rows, not the
@@ -976,7 +976,7 @@ export function BlockTree({
     [collapsedIds, blocksById],
   )
 
-  // #7040 — a move steps over a folded heading and its section, and a folded
+  // A move steps over a folded heading and its section, and a folded
   // heading's move carries its section, as their drags do (`foldedMove`).
   const moveOver = useCallback(
     async (id: string, direction: -1 | 1): Promise<boolean> => {
@@ -1206,7 +1206,7 @@ export function BlockTree({
   // inserts a paragraph itself, which `runUnmountFlush`'s `shouldSplitOnBlur`
   // turns into a real split of the source block. The bindings `preventDefault()`
   // before they call back, so attached-and-inert swallows the chord.
-  // Shift+Arrow past the block's edge (#6537): this block and its neighbour,
+  // Shift+Arrow past the block's edge: this block and its neighbour,
   // then on as block selection. The keymap flushes first.
   const handleSelectWithNeighbour = useCallback(
     (direction: 'up' | 'down') => {

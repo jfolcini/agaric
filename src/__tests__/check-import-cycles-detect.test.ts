@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { detectImports } from '../../scripts/check-import-cycles.mjs'
 
 /**
- * Guards the #868 fix: the import detector must remain context-aware so
+ * Guards the fix: the import detector must remain context-aware so
  * import-shaped text inside a string or template literal never registers a
  * phantom edge (false-FAILing a legit PR), while real import/export
  * specifiers — themselves quoted strings — still survive.

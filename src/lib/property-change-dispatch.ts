@@ -21,7 +21,7 @@
  * listener registrations AND fewer needless refetches on unrelated edits.
  *
  * The subscription stays MODULE-LEVEL and process-lifetime, never per-component
- * (the #1818 lesson): a mutation that fires while a consumer is unmounted must
+ * (the lesson): a mutation that fires while a consumer is unmounted must
  * still be observed so the next mount reads fresh state.
  */
 

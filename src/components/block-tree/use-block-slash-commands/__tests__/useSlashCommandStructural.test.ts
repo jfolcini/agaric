@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   // A `…Once` stub a test leaves unconsumed would otherwise answer the next test's call.
   mockedSetListStyle.mockReset().mockResolvedValue([])
-  // #2468 — `edit_block` (the applyContentEdit backbone) resolves a `WithOps`
+  // `edit_block` (the applyContentEdit backbone) resolves a `WithOps`
   // envelope; give it a wire-faithful default so the undo-ref capture path is
   // exercised instead of tripping on an `undefined` response.
   mockedInvoke.mockImplementation(async (cmd: string) => {
@@ -119,7 +119,7 @@ describe('useSlashCommandStructural — headings', () => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx } = makeSyntheticCtx()
     await result.current.exact['h1']?.(ctx, { id: 'h1', label: 'Heading 1' })
-    // #2468 — the edit's captured op_refs ride along for ref-addressed undo.
+    // The edit's captured op_refs ride along for ref-addressed undo.
     expect(onNewAction).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }])
   })
 })
@@ -348,7 +348,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     ).resolves.toBeUndefined()
   })
 
-  // #4577 — the PAIR; `handleListStyle`'s docblock is the defect.
+  // The PAIR; `handleListStyle`'s docblock is the defect.
   //
   // Both halves have to be asserted together: asserting only `setListStyle`
   // passes on the broken code, and asserting only the content passes on a
@@ -387,7 +387,7 @@ describe('useSlashCommandStructural — list, divider (#4552 slice 2)', () => {
     expect(mockedSetListStyle).toHaveBeenCalledWith('BLOCK_1', 'ordered')
   })
 
-  // #6935 — a content-writing command (`/h2`) puts its text in the editor and the store before its
+  // A content-writing command (`/h2`) puts its text in the editor and the store before its
   // `edit_block` goes out. With the editor still on the old text, a leave or a pending commit while
   // the write was in flight wrote that text after the command's and erased it.
   it("puts the command's text in the editor and the store before its write goes out (#6935)", async () => {
@@ -561,7 +561,7 @@ describe('useSlashCommandStructural — duplicate (#976 item 13)', () => {
     ])
   })
 
-  // #4577 — same family as `handleListStyle` above: the backend copies the
+  // Same family as `handleListStyle` above: the backend copies the
   // STORED row, so the flush has to land BEFORE `duplicate_block` runs. The
   // copy's content (not a call order) is what proves it: a flush that ran
   // after the command would still copy the pre-typing content.

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { analyzeReports } from '../../scripts/check-mutation-reports.mjs'
 
 // The `mutants-frontend` lane ran green while its runner executed
-// zero tests per mutant and reported every one survived. The #3330 liveness
+// zero tests per mutant and reported every one survived. The liveness
 // guard keyed on mutant COUNT, which that failure leaves intact, so the guard
 // now also fails a module that counted mutants and killed none. Per module:
 // static mutants still died in a fresh process, so the sweep total was never

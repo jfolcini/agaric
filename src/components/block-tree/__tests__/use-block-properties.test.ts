@@ -449,7 +449,7 @@ describe('useBlockProperties handleToggleTodo toast and announcer', () => {
     expect(mockedAnnounce).toHaveBeenCalledWith('Task state: To do')
   })
 
-  // #4555 — the state display label used to be a hardcoded English literal
+  // The state display label used to be a hardcoded English literal
   // (`STATE_LABELS`). The English catalog value is byte-equal to that old
   // literal, so overriding the catalog and asserting the override appears
   // in the announcement is what proves this reads `t()` rather than a
@@ -737,7 +737,7 @@ describe('useBlockProperties handleToggleTodo dependency warning', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #2922 — rapid toggle race: serialization + guarded revert
+// Rapid toggle race: serialization + guarded revert
 // ---------------------------------------------------------------------------
 
 describe('useBlockProperties #2922 rapid toggle race', () => {
@@ -927,7 +927,7 @@ describe('useBlockProperties #2922 rapid toggle race', () => {
     stubPropertiesInvoke({
       // BLOCK_1's write stays in flight; BLOCK_2's settles immediately —
       // that contrast is the whole point of the test. BLOCK_2's arm used to
-      // be served by the silent `undefined` fallback (#3225), i.e. the
+      // be served by the silent `undefined` fallback, i.e. the
       // "independent queue" half of the assertion rested on an unstubbed
       // command reading as success.
       set_todo_state: (args) => (args['blockId'] === 'BLOCK_1' ? block1.promise : todoRow(args)),

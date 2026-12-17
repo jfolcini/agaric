@@ -18,12 +18,12 @@
  * Render gate:
  *   - Not on a touch phone, and not while the tab bar is up (more than one
  *     tab): the chips would repeat the open tabs, and the bars would eat the
- *     screen (#7040). Recent pages stay in the command palette (and the
+ *     screen. Recent pages stay in the command palette (and the
  *     search sheet's all-pages segment on a phone).
  *   - No recents → null (recents-only: the empty path is the real one now that
  *     the always-present destinations zone is gone).
- *   - Settings → null: opening a page from inside Settings is not wanted
- *     (#5993); the tab bar stays as the way back.
+ *   - Settings → null: opening a page from inside Settings is not wanted;
+ * the tab bar stays as the way back.
  */
 
 import type React from 'react'

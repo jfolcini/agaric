@@ -461,7 +461,7 @@ describe('multi-line blocks (Phase 2)', () => {
 // ── #1960: "Turn into" styles — HTML paste parity ────────────────────────────
 // Every block style the "Turn into" menu can apply that ALSO has an HTML
 // representation must survive an HTML paste: the clipboard fragment must walk
-// to markdown that re-parses to the correct block node (the #1960 hard
+// to markdown that re-parses to the correct block node (the hard
 // constraint covers the HTML paste/export path, not just markdown). Callout has
 // no standard HTML element, so it is intentionally absent here — it is reached
 // via markdown (`> [!INFO]`) and the slash/turn-into path, both covered by the

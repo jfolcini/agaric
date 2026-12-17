@@ -1,7 +1,7 @@
 import { expect, test, waitForBoot } from './helpers'
 
 /**
- * E2E — an open tooltip must never swallow a click (#4671).
+ * E2E — an open tooltip must never swallow a click.
  *
  * Radix portals every popper into a positioned
  * `[data-radix-popper-content-wrapper]` div, and that wrapper hit-tests. A

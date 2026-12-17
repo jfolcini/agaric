@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { expect, navigateToView, test, waitForBoot } from './helpers'
 
 /**
- * Coming back to the graph restores it (#5434): Graph → page → Back shows
+ * Coming back to the graph restores it: Graph → page → Back shows
  * every node where it was and the view zoomed and panned as it was left, on
  * the worker path and on the main-thread fallback.
  */
@@ -70,7 +70,7 @@ function scale(transform: string | null): number {
 async function graphToPageAndBack(page: Page): Promise<void> {
   await navigateToView(page, 'Graph')
   await expect(page.locator(NODES).first()).toBeVisible()
-  // A click selects the node (#5435) and the second opens it. The visible dot:
+  // A click selects the node and the second opens it. The visible dot:
   // Playwright would see it intercept a click on the hit-area under it.
   // Human-length presses: d3-drag reheats the simulation on mousedown, so the
   // layout is read once the select press has settled.
@@ -80,7 +80,7 @@ async function graphToPageAndBack(page: Page): Promise<void> {
   await expect(gettingStarted).toHaveAttribute('aria-selected', 'true')
   const before = await settledPositions(page)
 
-  // Zoom in, then pan, so the kept transform is not the one the first settle fitted (#5432).
+  // Zoom in, then pan, so the kept transform is not the one the first settle fitted.
   const svg = page.getByTestId('graph-svg')
   const g = page.locator('[data-testid="graph-svg"] > g').first()
   const fittedScale = scale(await g.getAttribute('transform'))

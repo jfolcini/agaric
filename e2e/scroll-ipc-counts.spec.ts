@@ -4,7 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, getInvokeCalls, installIpcRecorder, openPage, test, waitForBoot } from './helpers'
 
 /**
- * #5443 — the rows in view fetch their properties, attachments and link
+ * The rows in view fetch their properties, attachments and link
  * targets once. The three fetches used to drop an answer that arrived after the
  * visible set had moved on and ask for the same rows again on every scroll
  * step. The mock answers in a microtask, which hides that race; real IPC is

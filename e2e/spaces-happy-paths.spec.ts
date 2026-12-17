@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * Spaces happy paths (#5739): the "Open on launch" setting, per-space tabs /
+ * Spaces happy paths: the "Open on launch" setting, per-space tabs /
  * recents / journal date restored on a switch, the journal adding a block to
  * the new space's day, and the collapsed sidebar's accent badge cycling the
  * active space. Each is frontend state over the mock's `list_spaces`, so the
@@ -155,7 +155,7 @@ test("a journal block added after a space switch is the new space's @spaces @jou
   }
   const line = (text: string) => page.locator('[data-testid="block-static"]', { hasText: text })
 
-  // Work's today is new: switching to it opens the journal (#7040), which makes
+  // Work's today is new: switching to it opens the journal, which makes
   // the day with one empty block, focused.
   await switchToSpace(page, 'Work')
   await expect(rows).toHaveCount(1)

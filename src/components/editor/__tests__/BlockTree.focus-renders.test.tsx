@@ -1,5 +1,5 @@
 /**
- * #5447 — a focus move re-renders only the trees and rows it touches.
+ * A focus move re-renders only the trees and rows it touches.
  *
  * The journal week view mounts one BlockTree per day, all reading the GLOBAL
  * focus and selection. A tree that neither owns the focused block nor held it

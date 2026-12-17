@@ -1,5 +1,5 @@
 /**
- * E2E — the phone header bar and the pinned formatting toolbar (#5926): on a
+ * E2E — the phone header bar and the pinned formatting toolbar: on a
  * touch phone every control in them is a 44 × 44 target, clear of the bar's
  * top and bottom edges and of its neighbours, on one row; the hamburger's
  * icon sits on the 16 px content edge.

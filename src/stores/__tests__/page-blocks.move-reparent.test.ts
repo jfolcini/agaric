@@ -306,7 +306,7 @@ describe('PageBlockStore', () => {
       // `blocks` array is a cache HIT: the pane re-emits the row it built from
       // the OLD field values and renders a stale depth while the unzoomed tree
       // renders the new one. The cache is safe ONLY because this reducer (and
-      // its siblings) copy on write — the dependency a #4370 reviewer named by
+      // its siblings) copy on write — the dependency a reviewer named by
       // hand and oxlint 1.79's `react/refs` then flagged mechanically.
       // `FlatBlock` is not `readonly`, so nothing but this test refuses the
       // "optimisation".
@@ -481,7 +481,7 @@ describe('PageBlockStore', () => {
       // Simulate the user navigating to a different page while the IPC is in flight.
       store.setState({ rootParentId: 'DIFFERENT_PAGE' })
 
-      // Resolve the move_block IPC; the #2900 optimistic reconcile (no load())
+      // Resolve the move_block IPC; the optimistic reconcile (no load())
       // and notifyUndoNewAction run after.
       move.resolve(moveResp('B', 'A', 0))
       await promise
@@ -1001,7 +1001,7 @@ describe('PageBlockStore', () => {
     })
   })
 
-  // The resolve/rollback half of the #2849 optimistic-move machinery
+  // The resolve/rollback half of the optimistic-move machinery
   // (`reconcileProvisionalMoveSuccess` / `rollbackProvisionalMove`). The suites
   // above drive the SPLICE; these drive the reconcile's own decisions: which
   // half of the "is the splice still in place?" identity check fires, whether

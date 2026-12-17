@@ -1,5 +1,5 @@
 /**
- * #5160 D9 — a typed `[[Page|label]]` becomes a link chip showing the label,
+ * A typed `[[Page|label]]` becomes a link chip showing the label,
  * and the label survives the block's save and a navigation round trip through
  * the mock (which resets on reload, so the durable-read hop is leaving the page
  * and coming back). Edit as Markdown's `[[Page|label]]` round trip is in

@@ -1,5 +1,5 @@
 /**
- * `EmbedContainer` — the block-level `{{embed …}}` render (#4550).
+ * `EmbedContainer` — the block-level `{{embed …}}` render.
  *
  * **Read-only until the user unlocks this one embed**. The default
  * is not timidity, it is `AGENTS.md` invariant #4: one roving TipTap instance
@@ -30,7 +30,7 @@
  *    descend into an embed, so the toggle is the only way in. **Escape** is
  *    the way out: it relocks and returns focus to the container, this region's
  *    one tab stop, so Tab moves on from there. It SAVES, as Escape in a host
- *    row does (#5160 D17): relocking clears the focus, and `useEditorBlur`
+ *    row does: relocking clears the focus, and `useEditorBlur`
  *    persists on the way out. It bails while a suggestion picker is open so the
  *    pickers keep their own Escape. Escape has to be handled in the
  *    CAPTURE phase, because the roving editor holds the INERT callback set
@@ -214,7 +214,7 @@ function EmbedResolver(props: EmbedContainerProps): React.ReactElement {
   const { t } = useTranslation()
   const target = useEmbedTarget(targetId)
 
-  // #4550 — collapse is a list of collapsed HOST BLOCK ids, scoped to the
+  // Collapse is a list of collapsed HOST BLOCK ids, scoped to the
   // page this embed is rendered ON, under `PREFERENCES.embedCollapse`.
   //
   // Read the host page id HERE, before the source page's provider mounts

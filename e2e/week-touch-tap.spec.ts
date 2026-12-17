@@ -1,6 +1,6 @@
 /**
  * E2E — a tap in the journal week view on a phone, while another day's editor
- * is in a code block (#6053). Each day mounts its own tree, and a code block is
+ * is in a code block. Each day mounts its own tree, and a code block is
  * shorter in the editor than rendered static: a tap whose compat mousedown blurs
  * that editor before the click moves the rows below it, and the tap lands on
  * another row. The same-day case is `mobile-editor.spec.ts`'s.

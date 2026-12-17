@@ -56,8 +56,8 @@ test.describe('Keyboard range selection across an ancestor collapse (#922) @edit
     await expect(chevron).toBeVisible()
     await expect(chevron).toHaveAttribute('aria-expanded', 'true')
 
-    // 2. Escape leaves the editor and selects the CHILD (GS_2) it was editing
-    //    (#5160 D17), anchoring BLOCK-select mode there. Shift+ArrowDown then
+    // 2. Escape leaves the editor and selects the CHILD (GS_2) it was editing,
+    // anchoring BLOCK-select mode there. Shift+ArrowDown then
     //    extends the range down to the next visible block (GS_3), so the
     //    selection includes the nested child GS_2.
     await page.keyboard.press('Escape')

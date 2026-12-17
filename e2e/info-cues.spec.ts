@@ -11,7 +11,7 @@ import {
   waitForBoot,
 } from './helpers'
 
-// #6895 — an explanation the user needs sits behind an ⓘ that opens on a tap,
+// An explanation the user needs sits behind an ⓘ that opens on a tap,
 // and a history row's "3m ago" swaps to the exact time on a press. Both used to
 // be hover tooltips, which a tap never opens.
 

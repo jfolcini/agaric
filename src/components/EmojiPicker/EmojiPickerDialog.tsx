@@ -5,7 +5,7 @@
  * `Sheet` on mobile (coarse pointer / narrow viewport), mirroring how
  * `BlockPropertyDrawer` adapts. Surface integrations (block editor toolbar,
  * page-title button, tag-rename button) open this and forward `onSelect` to
- * insert at their caret — that wiring is the remaining sub-issue (#286 part 3)
+ * insert at their caret — that wiring is the remaining sub-issue
  * and intentionally lives in each surface, not here.
  *
  * Closing on select is the default (most callers insert one emoji and dismiss)

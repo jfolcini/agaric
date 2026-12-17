@@ -1,7 +1,7 @@
 /**
  * Phase 2 — tests for the AppError narrowing helpers.
  *
- * Issue #106 — additional coverage for the discriminated `not_found`,
+ * Additional coverage for the discriminated `not_found`,
  * `pool_busy`, `conflict`, `database` kinds and the shared
  * `retryOnPoolBusy` back-pressure helper.
  */
@@ -83,7 +83,7 @@ describe('isPluginUnavailable', () => {
   })
 })
 
-// Issue #106 — the four new IPC error kinds (`not_found`, `pool_busy`,
+// The four new IPC error kinds (`not_found`, `pool_busy`,
 // `conflict`, `database`). Each predicate must accept only its own
 // kind and reject all the others (no cross-talk in the dispatch
 // table), plus reject non-AppError inputs.

@@ -2,7 +2,7 @@ import { expect, test } from './helpers'
 
 /**
  * The boot gate's failure screen: boot cannot load the spaces, so the app
- * shows why and offers a retry instead of an empty shell (#2921). The fault is
+ * shows why and offers a retry instead of an empty shell. The fault is
  * a `list_spaces` that rejects until the spec clears `__failListSpaces`; the
  * wrapper has to be in place before the mock installs `invoke`, so it wraps the
  * assignment as `boot-ipc-counts.spec.ts` does.

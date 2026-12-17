@@ -284,7 +284,7 @@ function AttachmentImage({
       const wasDirty = captionDirtyRef.current
       captionDirtyRef.current = false
       if (!wasDirty) {
-        // Field never edited — never persist. This is the #2214 guard: a field
+        // Field never edited — never persist. This is the guard: a field
         // that captured '' before the caption resolved (and was only focused,
         // not typed into) must not overwrite the real caption with ''. Re-seed
         // to the latest committed caption now that the field is idle again.

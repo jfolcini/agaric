@@ -466,7 +466,7 @@ export function useBlockActionOrchestration({
     (blockId: string) => pageStore.getState().blocksById.get(blockId)?.todo_state ?? null,
     [pageStore],
   )
-  // A task shows its checkbox and is keyed as a plain block (#5691 D3).
+  // A task shows its checkbox and is keyed as a plain block.
   const focusedListStyle = useCallback(
     (blockId: string): ListStyle => shownListStyle(listStyleOf(blockId), taskOf(blockId) !== null),
     [listStyleOf, taskOf],

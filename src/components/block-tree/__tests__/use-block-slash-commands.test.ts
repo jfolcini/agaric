@@ -100,7 +100,7 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockSlashCo
  * declares; a test overrides the one it is about, and anything else fails by
  * name.
  *
- * #2468 — the migrated mutations resolve `WithOps` envelopes, so the undo-ref
+ * The migrated mutations resolve `WithOps` envelopes, so the undo-ref
  * capture has real `op_refs` to forward (the seq values are what the
  * `onNewAction` assertions below pin).
  */
@@ -139,7 +139,7 @@ function stubSlashInvoke(overrides: TypedInvokeHandlers = {}): void {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // #1105 — the slash MRU is localStorage-backed; clear it so the
+  // The slash MRU is localStorage-backed; clear it so the
   // empty-query test sees an empty recents band and cross-test recents
   // never leak.
   localStorage.clear()
@@ -170,7 +170,7 @@ describe('SLASH_COMMANDS', () => {
 
 describe('searchSlashCommands', () => {
   it('returns all base commands for empty query (no recents recorded)', () => {
-    // #1105 — with an empty MRU the band is omitted, so empty `/` still
+    // With an empty MRU the band is omitted, so empty `/` still
     // yields exactly the full base catalog (re-export shares the lib MRU,
     // localStorage is cleared in beforeEach).
     const results = searchSlashCommands('', getRecentCommands(RECENT_SLASH_PREFIX))
@@ -284,7 +284,7 @@ describe('searchSlashCommands', () => {
   })
 })
 
-// #7040 — the menu shows a command's name, and what it does apart from it.
+// The menu shows a command's name, and what it does apart from it.
 describe('searchSlashMenu', () => {
   it('splits a command into its name and its description', () => {
     const todo = searchSlashMenu('todo').find((r) => r.id === 'todo')
@@ -662,7 +662,7 @@ describe('useBlockSlashCommands handleTemplateSelect', () => {
     expect(params.load).not.toHaveBeenCalled()
   })
 
-  // The insert is one transaction (#6530): a failure leaves nothing to show.
+  // The insert is one transaction: a failure leaves nothing to show.
   it('reports a failed insert without reloading the page', async () => {
     vi.mocked(insertTemplateBlocks).mockRejectedValueOnce(new Error('insert refused'))
     const params = makeDefaultParams()
@@ -732,7 +732,7 @@ describe('useBlockSlashCommands undo notifications', () => {
       await result.current.handleSlashCommand({ id: 'h1', label: 'Heading 1' })
     })
 
-    // #2468 — editBlock-backed commands forward the edit's op_refs.
+    // EditBlock-backed commands forward the edit's op_refs.
     expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1', [{ device_id: 'dev1', seq: 3 }])
   })
 

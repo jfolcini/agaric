@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #5386 — the pairing QR scanner crashed the Settings panel the moment the
+ * The pairing QR scanner crashed the Settings panel the moment the
  * camera started, because React rendered a child inside the node html5-qrcode
  * empties on `start()`. Then, on Android, the live image did not fit its square
  * viewfinder. The vitest DOM has no camera, so this is the only lane that drives

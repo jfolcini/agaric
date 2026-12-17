@@ -101,7 +101,7 @@ test.describe('Page actions → Add alias on a 390 px phone @pages @mobile', () 
 })
 
 /**
- * An alias edit is `add_page_alias` / `remove_page_alias` ops (#5387), so the page's Ctrl+Z
+ * An alias edit is `add_page_alias` / `remove_page_alias` ops, so the page's Ctrl+Z
  * reverses it through the op log. The kept alias is the positive signal that the header's alias
  * list has loaded, so the undone one's absence is not read off a header that has not fetched yet.
  */

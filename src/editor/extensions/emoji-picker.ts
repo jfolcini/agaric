@@ -71,13 +71,13 @@ export const EmojiPicker = Extension.create({
   },
 
   /**
-   * `:shortcode:` closing-colon auto-replace (#281). The suggestion popup above
+   * `:shortcode:` closing-colon auto-replace. The suggestion popup above
    * fires as the user types `:joy`; this rule additionally converts a COMPLETED
    * `:joy:` (Slack/GitHub style) the instant the closing colon is typed. Exact
    * `name` match only (deterministic 1:1), gated by the same enable preference,
    * and it preserves any leading whitespace the boundary regex consumed.
    *
-   * #2671 — `InputRule.handler` must run synchronously (it mutates the SAME
+   * `InputRule.handler` must run synchronously (it mutates the SAME
    * transaction the input event produced; there's no later point to apply an
    * async result to), but the dataset is now lazy-loaded. `peekEmojiDataset()`
    * reads whatever is already cached — which is virtually always populated by
@@ -101,7 +101,7 @@ export const EmojiPicker = Extension.create({
           if (name == null) return null
           const dataset = peekEmojiDataset()
           if (dataset == null) {
-            // #4628: a failed load no longer memoizes, so each match here
+            // A failed load no longer memoizes, so each match here
             // would otherwise raise a fresh unhandled rejection.
             loadEmojiDataset().catch((err: unknown) => {
               logger.warn('EmojiPicker', 'Failed to load emoji dataset', undefined, err)

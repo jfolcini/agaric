@@ -1,5 +1,5 @@
 /**
- * #5332 — the active nav item is a neutral pill with no bar, so its fill is
+ * The active nav item is a neutral pill with no bar, so its fill is
  * the only thing telling it apart from a hovered item. Hover must paint a
  * lighter fill than active, in the app sidebar (its nav rows and its footer
  * icons) and in the Settings tab rail.

@@ -12,11 +12,11 @@
 // Playwright twin (`e2e/block-paste-outline.spec.ts`) runs against the mock.
 //
 // The other plugin and capability paths share this boot:
-// - The bug report (#5741 item 12, #5740 item 11): its integrity section, the
+// - The bug report: its integrity section, the
 //   body copied verbatim through the clipboard plugin, and the ZIP with the log
 //   files, which is bytes on disk. The App health counters and the integrity
 //   check's rebuild of a seeded vault are `e2e/app-health.spec.ts`, on the bridge.
-// - The opener plugin in an AppImage (#6871): an AppImage's launchers point
+// - The opener plugin in an AppImage: an AppImage's launchers point
 //   `LD_LIBRARY_PATH` and more into the bundle, and a program the app starts
 //   inherits them, so on a host with a newer GLib `gio` and `flatpak` load the
 //   bundle's libraries and exit before the browser opens. The AppImage ships
@@ -267,7 +267,7 @@ describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings
     )
 
     // Block-select mode: the chords stand down while a block holds the editor.
-    // Escape leaves it with that block selected (#5160 D17), and the second
+    // Escape leaves it with that block selected, and the second
     // Escape clears that selection so the Ctrl+clicks below start from none.
     if (await $('[data-testid="block-editor"]').isExisting()) {
       await browser.keys(['Escape'])

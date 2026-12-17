@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * #5735: the Due panel's tabs on today's page and another day's list (#7155),
+ * The Due panel's tabs on today's page and another day's list,
  * and its overdue rows (the "(Xd overdue)" label and the click that opens the
  * task on its page). Both are frontend behaviour over rows the mock serves as
  * the backend does (`list_blocks` agenda date, `query_by_property` on
@@ -80,7 +80,7 @@ test('Group: Page heads each page’s tasks, kept across views, and a later page
   await page.getByRole('button', { name: 'Page', exact: true }).click()
   const groups = panel.getByTestId('due-panel-page-group')
   await expect(groups.first()).toBeVisible()
-  // Each page's heading, then its rows; a row does not name its page again (#7162).
+  // Each page's heading, then its rows; a row does not name its page again.
   const order = await panel
     .locator('[data-testid="due-panel-page-group"], [data-testid="due-panel-item"]')
     .evaluateAll((rows) =>

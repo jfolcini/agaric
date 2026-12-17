@@ -21,7 +21,7 @@ import {
 import { backendTexts, caret, modeSwitch, PAGE_EDITOR, seedPage as seedRows } from './page-mode'
 
 /**
- * One formatting toolbar per view, hidden at rest (#6562). Block mode's bar
+ * One formatting toolbar per view, hidden at rest. Block mode's bar
  * sits pinned under the view header in room the view keeps for it, covering
  * no content, so focusing a block, moving between blocks and leaving the editor move no
  * text, and a double-click on a word cannot land on a toolbar button. The

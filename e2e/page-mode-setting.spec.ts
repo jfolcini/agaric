@@ -1,5 +1,5 @@
 /**
- * Page mode's setting and switch (#5691) against the mock backend: Settings ›
+ * Page mode's setting and switch against the mock backend: Settings ›
  * Editor › *Edit pages as* opens pages in page mode; a page header's Blocks |
  * Page switch, and Ctrl+Shift+M, change only the page on screen; a page over
  * page mode's cap keeps block mode and the switch says why; a phone offers

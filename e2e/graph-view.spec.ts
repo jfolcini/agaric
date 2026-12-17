@@ -79,7 +79,7 @@ test.describe('Graph view @graph @pages', () => {
     return { nodeGroup, dot: nodeGroup.locator('circle:not(.hit-area)') }
   }
 
-  // #5435 — a click selects, so the graph can be read before leaving it.
+  // A click selects, so the graph can be read before leaving it.
   test('clicking a node selects it, and a second click opens its page', async ({ page }) => {
     const { nodeGroup, dot } = await gettingStartedNode(page)
 
@@ -114,7 +114,7 @@ test.describe('Graph view @graph @pages', () => {
     await expect(page.locator('[aria-label="Page title"]')).toHaveCount(0)
   })
 
-  // #5433 — one action from a page lands on its local graph. The seed links
+  // One action from a page lands on its local graph. The seed links
   // Getting Started <-> Quick Notes and nothing else, so its neighbourhood is
   // exactly those two of the graph's pages.
   test('Show in graph on a page opens the graph on that page', async ({ page }) => {
@@ -158,7 +158,7 @@ test.describe('Graph view @graph @pages', () => {
   })
 
   // ---------------------------------------------------------------------
-  // Filter bar (#2713) — `GraphFilterBar` narrows the rendered node set.
+  // Filter bar — `GraphFilterBar` narrows the rendered node set.
   //
   // No "content match" filter test: there is no content/full-text dimension
   // in `GraphFilter` (`src/lib/graph-filters.ts` — only `tag` /
@@ -166,7 +166,7 @@ test.describe('Graph view @graph @pages', () => {
   // `hasBacklinks` / `excludeTemplates` / `excludeJournal`) or in
   // `GraphFilterBar.tsx` to drive.
   // docs/features/views.md previously advertised a "by content match" filter
-  // that never existed; that drift was corrected (#2761) to describe the
+  // that never existed; that drift was corrected to describe the
   // real filter surface, so there is nothing left for this spec to cover.
   //
   // Seed data (`src/lib/tauri-mock/seed.ts`) has exactly one templated page,
@@ -186,7 +186,7 @@ test.describe('Graph view @graph @pages', () => {
 
     const nodeGroups = page.locator('[data-testid="graph-view"] svg g.node')
     await expect(nodeGroups.first()).toBeVisible()
-    // Drop the default journal filter (#5370) so the counts are about templates alone.
+    // Drop the default journal filter so the counts are about templates alone.
     await page.getByRole('button', { name: 'Clear all' }).click()
     await expect(nodeGroups.filter({ hasText: localDateStr(new Date()) })).toHaveCount(1)
     const before = await nodeGroups.count()
@@ -240,7 +240,7 @@ test.describe('Graph view @graph @pages', () => {
   })
 
   // ---------------------------------------------------------------------
-  // Zoom / pan (#2713) — `useGraphZoom` (`src/lib/graph-sim-helpers.ts`)
+  // Zoom / pan — `useGraphZoom` (`src/lib/graph-sim-helpers.ts`)
   // wires a d3-zoom behavior to the `<svg>`; the transform it computes is
   // applied to the FIRST `<g>` child (`g.attr('transform', event.transform)`
   // in `setupZoomBehavior`). That `<g transform="...">` attribute is the
@@ -266,7 +266,7 @@ test.describe('Graph view @graph @pages', () => {
   }
 
   /**
-   * The layout's first settle fits it to the view (#5432). Waits for that
+   * The layout's first settle fits it to the view. Waits for that
    * transform and for it to hold still, so a test zooms from where it landed.
    */
   async function fittedTransform(page: Page): Promise<string> {
@@ -506,7 +506,7 @@ test.describe('Graph view @graph @pages', () => {
   })
 
   // ---------------------------------------------------------------------
-  // Visual encoding (#5428, #5429): edges are faint hairlines at every zoom,
+  // Visual encoding: edges are faint hairlines at every zoom,
   // a node's size follows its link count, and the page open in the active
   // tab carries the one accent.
   // ---------------------------------------------------------------------
@@ -628,7 +628,7 @@ test.describe('Graph view @graph @pages', () => {
   })
 
   // ---------------------------------------------------------------------
-  // Labels (#5430): one size on screen at every zoom, never overlapping, and
+  // Labels: one size on screen at every zoom, never overlapping, and
   // the hovered node's neighbourhood always labelled.
   // ---------------------------------------------------------------------
   interface LabelBox {
@@ -724,7 +724,7 @@ test.describe('Graph view @graph @pages', () => {
   })
 })
 
-// #7040 — on a phone the filters are a plain bar above the canvas, not a box
+// On a phone the filters are a plain bar above the canvas, not a box
 // inside it, and the floating capture button covers none of the graph's controls.
 test.describe('Graph view on a phone @graph @mobile', () => {
   const phone = devices['Pixel 7']

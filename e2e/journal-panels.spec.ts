@@ -16,8 +16,8 @@ import {
 
 /**
  * E2E tests for journal daily-view panels that agenda-advanced.spec.ts never
- * exercised (#2708): the Done panel, the Due panel's tabs on today's page
- * (#7155), the RescheduleDropZone (native HTML5 drag target in weekly view), and
+ * exercised: the Done panel, the Due panel's tabs on today's page,
+ * the RescheduleDropZone (native HTML5 drag target in weekly view), and
  * projected repeat occurrences.
  *
  * Seed data (`src/lib/tauri-mock/seed.ts`) relevant here:
@@ -127,7 +127,7 @@ test.describe('Today’s tabs @journal', () => {
     await waitForBoot(page)
   })
 
-  // #7155 R7 — today's tabs put each open task under the tab its earlier date
+  // Today's tabs put each open task under the tab its earlier date
   // names, each tab counting what it lists. The rows come from the agenda and
   // the open tasks the backend reads.
   test('today’s tabs place each open task by its date, and count what they list', async ({
@@ -304,7 +304,7 @@ test.describe('Projected repeat occurrences @journal', () => {
 })
 
 // ===========================================================================
-// 5. Due panel header below an edited block (#5807)
+// 5. Due panel header below an edited block
 // ===========================================================================
 
 // Seed id — BLOCK_DAILY_1 "Morning standup notes", the first block of today.

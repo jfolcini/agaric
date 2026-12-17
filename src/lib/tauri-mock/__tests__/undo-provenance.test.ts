@@ -16,7 +16,7 @@
  *  2. A reverse op carries a `block_id` like any other op, so the two readers
  *     that require one — `list_page_history`'s per-page scope and
  *     `get_block_history` — list it. They used to drop every undo.
- *  3. The op TYPE is the genuine reverse type, which is what the #763 op-log
+ *  3. The op TYPE is the genuine reverse type, which is what the op-log
  *     digest compares across the two stacks.
  */
 
@@ -186,7 +186,7 @@ describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
     // The effect chain covers the five block-row types and defaulted to
     // `edit_block` for everything else, so undoing a tag or property op
     // labelled the reverse row `edit_block`. Since the row is now one History
-    // displays and the #763 digest compares, that label is observable.
+    // displays and the digest compares, that label is observable.
     const TAG = '000000000000000000000TAGZZ'
     blocks.set(TAG, makeBlock(TAG, 'tag', 'sometag', null, 99))
     dispatch('add_tag', { blockId: A, tagId: TAG })

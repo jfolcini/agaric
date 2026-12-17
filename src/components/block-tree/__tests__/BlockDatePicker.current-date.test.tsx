@@ -1,5 +1,5 @@
 /**
- * BlockDatePicker opened on a date a block already has (#6544): the date is
+ * BlockDatePicker opened on a date a block already has: the date is
  * the selected day, its month is in view, the title names which date is
  * edited, and a "Clear date" button removes it. The real calendar renders
  * here; `BlockDatePicker.test.tsx` mocks it.

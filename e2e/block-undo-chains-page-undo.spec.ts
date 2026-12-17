@@ -17,7 +17,7 @@ import {
 } from './helpers'
 
 /**
- * #6556 — Ctrl+Z (Ctrl+Y / Ctrl+Shift+Z) inside a block whose editor history is
+ * Ctrl+Z (Ctrl+Y / Ctrl+Shift+Z) inside a block whose editor history is
  * empty runs the page's undo (redo) and keeps editing, instead of doing nothing.
  */
 

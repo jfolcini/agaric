@@ -1,5 +1,5 @@
 /**
- * #5082 — under `prefers-contrast: more`, a keyboard-focused reference chip
+ * Under `prefers-contrast: more`, a keyboard-focused reference chip
  * read LIGHTER than an unfocused one.
  *
  * `.block-link-chip:focus-visible` (0,2,0) out-specifies the accessibility
@@ -142,7 +142,7 @@ test.describe('High-contrast focus on reference chips @editor @settings', () => 
     expect(focused.focusVisible).toBe(true)
     expect(focused.outlineStyle).toBe('solid')
     // Opaque: at half alpha the ring was 2.6:1 against the page, under the
-    // 3:1 non-text minimum (#5332).
+    // 3:1 non-text minimum.
     const ring = await opaqueRing(page)
     await expect.poll(async () => (await paintOf(chip)).outlineColor).toBe(ring)
   })

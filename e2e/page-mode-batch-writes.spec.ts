@@ -1,5 +1,5 @@
 /**
- * Page mode sends a structural edit as one batch (#6559): the blocks a paste
+ * Page mode sends a structural edit as one batch: the blocks a paste
  * makes go out as one `create_blocks_batch` under the ids page mode gave them,
  * and the blocks a delete across them takes as one `delete_blocks_by_ids`.
  * What landed is read back after leaving the page and coming back.

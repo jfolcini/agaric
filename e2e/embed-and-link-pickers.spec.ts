@@ -19,7 +19,7 @@ import {
 
 /**
  * The `{{` picker's *Insert embed…* row, and the link popover's Link text field and its refusal
- * of a disallowed URL (#7343), each read back from the stored block.
+ * of a disallowed URL, each read back from the stored block.
  */
 
 const GS_1 = SEED_IDS.BLOCK_GS_1

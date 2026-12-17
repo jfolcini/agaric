@@ -63,7 +63,7 @@ describe('BlockBatchActionMenu', () => {
     expect(screen.queryByTestId('batch-toolbar')).not.toBeInTheDocument()
   })
 
-  // #6547 — the one block Escape selects gets no bar.
+  // The one block Escape selects gets no bar.
   it('renders nothing for a selection of one block', () => {
     const { container } = renderToolbar({ selectedBlockIds: ['A'] })
     expect(container.innerHTML).toBe('')
@@ -145,7 +145,7 @@ describe('BlockBatchActionMenu', () => {
     expect(props.onBatchSetTodo).toHaveBeenCalledWith('DOING')
   })
 
-  // ── Priority parity (#1734) ────────────────────────────────────────
+  // ── Priority parity ────────────────────────────────────────
   it('renders a Priority button and calls onBatchSetPriority (parity with the bulk context menu)', async () => {
     const user = userEvent.setup()
     const { props } = renderToolbar()
@@ -201,7 +201,7 @@ describe('BlockBatchActionMenu', () => {
     expect(within(dialog).getByText(t('blockContext.deleteConfirmDescription'))).toBeInTheDocument()
   })
 
-  // #3882 — `blockContext.deleteConfirmTitle` interpolated {{count}} with no
+  // `blockContext.deleteConfirmTitle` interpolated {{count}} with no
   // _one/_other plural forms, so a 1-block selection showed "Delete 1
   // block(s)?". Hardcoded literal (not re-derived via t()) so a regression
   // in the catalog's plural forms reddens this.

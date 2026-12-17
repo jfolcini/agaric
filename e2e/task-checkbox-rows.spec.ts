@@ -1,5 +1,5 @@
 /**
- * #6544 — one task, one checkbox: the Due panel, the Agenda and a query row
+ * One task, one checkbox: the Due panel, the Agenda and a query row
  * draw a task's state with the block's own checkbox, and the Agenda's toggles
  * it as a block's does.
  */

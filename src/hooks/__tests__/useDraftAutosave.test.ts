@@ -380,7 +380,7 @@ describe('useDraftAutosave', () => {
     })
   })
 
-  // Issue #715 — the flush effect is keyed on `blockId` alone. Content changes
+  // The flush effect is keyed on `blockId` alone. Content changes
   // while the same block stays focused must never trigger a flush.
   describe('issue #715 — flush only on block change / unmount', () => {
     it('typing then idle produces exactly one trailing save and ZERO flushes', () => {
@@ -497,7 +497,7 @@ describe('useDraftAutosave', () => {
     })
   })
 
-  // Issue #1065 — discard-on-unmount race. A synchronous `discardedRef` marker
+  // Discard-on-unmount race. A synchronous `discardedRef` marker
   // suppresses the unmount flush regardless of unmount-vs-blur ordering.
   describe('issue #1065 — discard suppresses unmount flush', () => {
     it('discardDraft then unmount WITHOUT re-rendering to null does NOT flush', async () => {
@@ -1034,7 +1034,7 @@ describe('useDraftAutosave', () => {
     })
   })
 
-  // Issue #106 — autosave is the canonical `pool_busy` consumer.
+  // Autosave is the canonical `pool_busy` consumer.
   describe('issue #106 — pool_busy back-pressure', () => {
     it('retries saveDraft when the IPC rejects with kind="pool_busy"', async () => {
       mockedSaveDraft

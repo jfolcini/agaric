@@ -1,4 +1,4 @@
-// Targeted mutant-killing tests for `simulateProjection` (issue #3142).
+// Targeted mutant-killing tests for `simulateProjection`.
 // Scope: tree-utils.ts:301, 322, 329 only. Do not add unrelated coverage
 // here — see tree-utils.test.ts for the general suite.
 

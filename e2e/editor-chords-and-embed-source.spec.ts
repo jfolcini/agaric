@@ -5,7 +5,7 @@ import { blockRow } from './domain'
 import { expect, focusBlockById, ipc, openPage, saveBlock, test, waitForBoot } from './helpers'
 
 /**
- * The editor's remaining chords (#7343): Ctrl+Shift+D's date picker, and Enter / F2 on the
+ * The editor's remaining chords: Ctrl+Shift+D's date picker, and Enter / F2 on the
  * block cursor; and a truncated embed's *show all in source*. Each is read back from the stored
  * block, or from the page it opens.
  */

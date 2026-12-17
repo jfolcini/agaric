@@ -1,5 +1,5 @@
 /**
- * #6755 — a typed `[[Tag/x]]` naming no page links tag `x`'s page, made with
+ * A typed `[[Tag/x]]` naming no page links tag `x`'s page, made with
  * the tag as `#x` makes a tag: the block editor's `[[` input rule creates
  * through `useBlockResolve().onCreatePage`, against the mock backend. A name
  * holding whitespace is dashed, tag and title, and a toast says so.

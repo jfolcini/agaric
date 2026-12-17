@@ -23,13 +23,13 @@ import {
 } from './helpers'
 
 /**
- * Edit as Markdown (#5140, #5160): the page kebab swaps the block tree for the
+ * Edit as Markdown: the page kebab swaps the block tree for the
  * page's markdown, a plain-text editor whose lines carry their block ids out
  * of sight, and Save writes the text and those ids back through
  * `apply_page_source`; Merge saves a stale buffer with the page's changes
  * folded in, and Reload swaps it for the page as it is now; unsaved text
  * left by leaving the page is a localStorage draft the buffer restores on
- * reopening. The buffer is the Document dialect (#5691): a plain block is its
+ * reopening. The buffer is the Document dialect: a plain block is its
  * own paragraph, a blank line between blocks, so a paragraph is moved with the
  * blank line after it. Every edit is typed, cut or pasted with the keyboard,
  * or dragged with the mouse, and every assertion reads the block tree the save

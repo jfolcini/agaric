@@ -1,5 +1,5 @@
 /**
- * The language switch, end to end (#4555).
+ * The language switch, end to end.
  *
  * The unit suites prove the pieces; this proves the one thing they cannot:
  * that each locale's catalog is really DELIVERABLE from a production build.

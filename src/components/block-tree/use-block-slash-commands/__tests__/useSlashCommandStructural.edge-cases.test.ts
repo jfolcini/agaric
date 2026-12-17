@@ -180,7 +180,7 @@ describe('T3 — /code and /quote from a non-default block state', () => {
     expect(editor.state.doc.textContent).toContain('Title')
   })
 
-  // A code block or a quote is not a list, as a heading or a callout is not (#5691).
+  // A code block or a quote is not a list, as a heading or a callout is not.
   it.each(['code', 'quote'] as const)('/%s clears a bulleted block’s list style', async (id) => {
     await setListStyle(BLOCK_ID, 'bullet')
     expect(styleOf()).toBe('bullet')

@@ -49,7 +49,7 @@ const TEMPLATE_MATCH = /matchesShortcutBinding\([^,)]*,\s*`([A-Za-z0-9]+)\$\{/g
 /** Literal id read through storage: `getShortcutKeys('closeTabOnFocus')`. */
 const LITERAL_KEYS = /getShortcutKeys\(\s*'([A-Za-z0-9]+)'\s*\)/g
 /**
- * Literal id consumed via the #789 TipTap keymap helper:
+ * Literal id consumed via the TipTap keymap helper:
  * `tipTapShortcutMap('underline', …)`. Same contract as `getShortcutKeys` —
  * the helper reads the binding through `getShortcutKeys` internally and
  * expands ` / ` alternatives into multiple keymap entries.

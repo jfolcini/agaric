@@ -736,7 +736,7 @@ describe('LinkedReferences', () => {
     expect(screen.getByText('block 2')).toBeInTheDocument()
   })
 
-  // 14a. (#2201 item 1b) The backend now skips the grouped COUNT queries on
+  // 14a. The backend now skips the grouped COUNT queries on
   // non-first pages and returns `total_count: 0` there. The "N references"
   // header total is page-invariant, so the FE must keep the FIRST page's value
   // across load-more (setTotalCount is guarded to the first page). Regression:

@@ -298,7 +298,7 @@ describe('QrScanner', () => {
     expect(onScan).toHaveBeenCalledTimes(1)
   })
 
-  // Issue #5386: the real start() empties its element; React must own nothing in it.
+  // The real start() empties its element; React must own nothing in it.
   it('keeps the preview rendered after start() empties its element (#5386)', async () => {
     mockStartBehavior = 'pending'
     const { container } = render(<QrScanner onScan={vi.fn()} />)

@@ -6,7 +6,7 @@
  * handler can exist and still silently diverge from the real Rust backend
  * (create_block page_id, purge_block cascade, reserved-key property routing,
  * the tag-space bug all shipped past a name-only check). BEHAVIORAL parity is
- * enforced by the #763 conformance harness: `conformance/fixtures/*.json`
+ * enforced by the conformance harness: `conformance/fixtures/*.json`
  * replay op sequences against a backend-authored `expected`, asserted by BOTH
  * `src-tauri/tests/command_integration/conformance.rs` (real backend) and
  * `./conformance.test.ts` (mock).
@@ -355,7 +355,7 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
   // `first_child_for_blocks`, `get_block`, `get_blocks` (gone since #3264), `get_batch_properties`,
   // `get_properties`, `get_property`, `list_blocks`, `list_tags_for_block`,
   // `list_inherited_tags_for_block`, `load_page_subtree`) were waived here as
-  // "point reads over rows the #763 snapshot already diffs". True, and not a
+  // "point reads over rows the snapshot already diffs". True, and not a
   // reason to skip them: the snapshot diffs the ROWS, never each command's own
   // projection, pagination and filtering of them. They are now driven by the
   // `query_point_reads_*`, `query_list_blocks_pagination`,
@@ -615,7 +615,7 @@ const NO_DOMAIN_STATE_READ: ReadonlySet<string> = new Set([
  * `NOT_YET_PINNED_MUTATING` is debt, not a blocker. If the snapshot can widen
  * to pin `create_space`, it can carry spaces, so `list_spaces` can be pinned
  * with it. That test is what moved four commands out of this bucket, and it is
- * a guard rather than a paragraph — see the #5056 test below.
+ * a guard rather than a paragraph — see the test below.
  */
 const PINNING_BLOCKED_READ: ReadonlySet<string> = new Set([
   // Selected by an op-log coordinate each stack generates independently, so no
@@ -655,7 +655,7 @@ const PINNING_BLOCKED_READ: ReadonlySet<string> = new Set([
  * what this command is GIVEN? If yes it is debt, whatever its table.
  *
  * The claim is falsifiable without a guard of its own: every name here is also
- * waived in `NO_FIXTURE_ALLOWLIST` (the #4667 orphan test enforces that), so
+ * waived in `NO_FIXTURE_ALLOWLIST` (the orphan test enforces that), so
  * the moment a fixture drives one, the allowlist's `nowCovered` check reddens
  * and the name has to move back.
  */
@@ -743,7 +743,7 @@ const NOT_YET_PINNED_MUTATING: readonly string[] = [
  * and `list_drafts` as the read that observes what they left behind. So did
  * op-log maintenance: `op_log_compaction.json` drives `compact_op_log_cmd` and
  * reads `get_compaction_status` afterwards. And so did `list_spaces`, riding
- * `spaces_lifecycle.json`'s `create_space` — which is what the #5056 check
+ * `spaces_lifecycle.json`'s `create_space` — which is what the check
  * below predicted would happen.
  */
 const NOT_YET_PINNED_READ: readonly string[] = ['list_integrations', 'list_quarantined_sync_slots']
@@ -801,7 +801,7 @@ function notYetPinned(
  * against the real backend (the Rust runner has no skip list) but is NOT
  * asserted against the mock. So a read command whose ONLY query steps live in
  * skipped fixtures is pinned on one stack, not diffed across two — which is
- * exactly the shape the #3331 lesson warns about: a waiver that reads like
+ * exactly the shape the lesson warns about: a waiver that reads like
  * coverage.
  *
  * Each entry names the DIVERGENCE issue that makes the mock leg red, so the

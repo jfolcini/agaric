@@ -1,4 +1,4 @@
-// #5140 Phase 3a — `duplicateBlock` is one `duplicate_block` command and one
+// `duplicateBlock` is one `duplicate_block` command and one
 // undo entry. The success path runs against the REAL tauri-mock dispatch and
 // reads the copy back through `load()`; the undo half reads the REAL undo
 // store's stack.

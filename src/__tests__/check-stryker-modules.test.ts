@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 // its paths still exist. A moved `src` turns a module into a `| <mod> |
 // _no report_ |` row in the weekly step summary; a test file that was never
 // wired into `tests[]` makes the scoped run keep re-reporting already-killed
-// mutants as survivors (the #3142 tree-utils incident: 78 reported, 22 real).
+// mutants as survivors (the tree-utils incident: 78 reported, 22 real).
 // These assertions live in the GATING vitest suite so a file move is caught
 // on the PR that makes it, not by the following Monday's scheduled run.
 const SCRIPT = join(__dirname, '../../scripts/check-stryker-modules.mjs')

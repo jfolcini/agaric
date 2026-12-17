@@ -1,6 +1,6 @@
 /**
  * A journal page's title follows Settings › General › Journal date format
- * outside the journal too (#6544): in the `[[` picker and in a list's source
+ * outside the journal too: in the `[[` picker and in a list's source
  * link. Only the display changes: the picker still finds the day by its stored
  * `YYYY-MM-DD` title, and the link it inserts names that page.
  *

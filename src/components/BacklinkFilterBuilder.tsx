@@ -5,7 +5,7 @@
  * Renders active filters as removable pills and provides an `t('backlink.addFilterLabel')` flow.
  *
  * Filter pills are rendered by `FilterPillRow`; sort controls by
- * `FilterSortControls`. Both were extracted for testability (#651-R4).
+ * `FilterSortControls`. Both were extracted for testability.
  */
 
 import { Filter, X } from 'lucide-react'

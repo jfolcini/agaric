@@ -1,5 +1,5 @@
 /**
- * Tests for useBlockZoomEmptySeed (#922).
+ * Tests for useBlockZoomEmptySeed.
  *
  * Validates:
  * - Happy path: zooming into a LEAF block creates a child UNDER the zoom root
@@ -120,7 +120,7 @@ async function flushSeedPromiseChain(): Promise<void> {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // #5415 — a seed block is created in the active space.
+  // A seed block is created in the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   pageStore = createPageBlockStore('PAGE_1')
   pageStore.setState({ loading: false })
@@ -128,7 +128,7 @@ beforeEach(() => {
 })
 
 describe('useBlockZoomEmptySeed', () => {
-  // #5415 — no active space: no seed is created; hydration is the trigger.
+  // No active space: no seed is created; hydration is the trigger.
   it('creates nothing while there is no active space, then seeds once one hydrates', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
     const leaf = makeBlock({ id: 'LEAF', position: 0, parent_id: null, depth: 0 })
@@ -178,7 +178,7 @@ describe('useBlockZoomEmptySeed', () => {
       parentId: 'LEAF',
       index: null,
       scope: { kind: 'active', space_id: 'SPACE_1' },
-      // #2849 PR2 — zoom-empty seed supplies no client id (null).
+      // Zoom-empty seed supplies no client id (null).
       blockId: null,
     })
     // NON-wholesale: OTHER survives, and the child is spliced right after LEAF

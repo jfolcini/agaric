@@ -265,7 +265,7 @@ function tryFindInPage(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
  * `focusSearch` (Ctrl+Shift+F by default) opens the global
  * find-in-files view.
  *
- * #2944 — the destination announcement is no longer inlined here; it was
+ * The destination announcement is no longer inlined here; it was
  * the only one of the three `setView` routes (palette / sidebar /
  * shortcut) that announced itself. `useViewChangeAnnouncer` now covers
  * all three from a single `currentView` subscriber, so this handler only
@@ -378,7 +378,7 @@ function tryCreateNewPage(e: KeyboardEvent): boolean {
 
 /**
  * `interfaceZoomIn` / `interfaceZoomOut` / `interfaceZoomReset` (Ctrl+= / Ctrl+-
- * / Ctrl+0) step the interface zoom (#5646). They fire while typing too, as a
+ * / Ctrl+0) step the interface zoom. They fire while typing too, as a
  * browser's zoom keys do.
  */
 function tryInterfaceZoom(e: KeyboardEvent): boolean {

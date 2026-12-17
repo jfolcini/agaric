@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for opening an external link while editing (#924). `openOnClick:false` is
+ * E2E for opening an external link while editing. `openOnClick:false` is
  * intentional (a plain click places the caret so the link text stays editable);
  * the editor now opens the URL on Ctrl/Cmd+Click via the ExternalLink
  * `handleClick` plugin prop. `openUrl` routes through the Tauri opener plugin, so

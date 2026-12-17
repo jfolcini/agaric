@@ -1,5 +1,5 @@
 /**
- * E2E coverage for draft autosave / crash recovery (#2685).
+ * E2E coverage for draft autosave / crash recovery.
  *
  * Before this spec `useDraftAutosave` (src/hooks/useDraftAutosave.ts) —
  * "saves in-progress editor content on blur and restores it at boot if
@@ -36,7 +36,7 @@
  *     `save_draft` (final live content) then `flush_draft`, never
  *     `delete_draft`, for that block.
  *   - Clearing a block back to empty discards immediately (no debounce
- *     wait) — the #770 gap-3 "genuine clear" branch in
+ *     wait) — the gap-3 "genuine clear" branch in
  *     useDraftAutosave.ts.
  *
  * SUPERSEDED FINDING (#2786, was previously documented here as an open
@@ -46,7 +46,7 @@
  * immediately after the caret-split branch's `split_block` commits the
  * before-caret text (`use-block-action-orchestration.ts` `handleEnterSave`'s
  * explicit `discardDraft(focusedBlockId)` call, added by #2786 alongside
- * the #2803 spaces-move fix). Before #2786, the same repro (type, wait
+ * the spaces-move fix). Before #2786, the same repro (type, wait
  * past the 2000ms debounce so `save_draft` fired, THEN press Enter
  * mid-content) showed neither `delete_draft` nor `flush_draft` firing for
  * that block, leaving a stale pre-split draft row for the NEXT
@@ -253,7 +253,7 @@ test.describe('Draft autosave @editor', () => {
     expect(discardedIds).not.toContain(blockId)
   })
 
-  // #5423 — an unmount with no blur used to save and flush the block's
+  // An unmount with no blur used to save and flush the block's
   // content even when it equalled the committed baseline, appending an
   // `edit_block` with unchanged content to the op log.
   test('leaving a still-focused, unedited block appends no edit_block op', async ({ page }) => {
@@ -300,7 +300,7 @@ test.describe('Draft autosave @editor', () => {
     await editor.press('Control+a')
     await editor.press('Backspace')
 
-    // The #770 gap-3 "genuine clear" branch in useDraftAutosave.ts fires
+    // The gap-3 "genuine clear" branch in useDraftAutosave.ts fires
     // discardDraftFor synchronously on the empty-content transition —
     // no 2000ms debounce wait needed here (unlike the first test above).
     await expect
@@ -373,7 +373,7 @@ test.describe('Draft autosave @editor', () => {
       .poll(async () => (await lastCall(page, 'split_block'))?.['request'])
       .toMatchObject({ blockId, before: 'hello', after: 'world' })
 
-    // #2786 — the caret-split branch now discards the departed block's
+    // The caret-split branch now discards the departed block's
     // stale ("helloworld") draft via delete_draft immediately after the
     // split_block commit, mirroring persistUnmount's contract on every other
     // programmatic block switch.
@@ -386,7 +386,7 @@ test.describe('Draft autosave @editor', () => {
     const flushedIds = (await getInvokeCalls(page, 'flush_draft')).map((c) => c['blockId'])
     expect(flushedIds).not.toContain(blockId)
 
-    // #5057 — the durable effect, not just the call. The discard was only
+    // The durable effect, not just the call. The discard was only
     // seen sent, and the bridge answers a read sent after it before the delete
     // commits, so poll the store until the row is gone; a late save of the
     // stale text would keep it. A non-array response (a broken IPC) fails the

@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, openPage, settleBackend, test, waitForBoot } from './helpers'
 
 /**
- * E2E — Unlinked References "Link it" flow (#2711).
+ * E2E — Unlinked References "Link it" flow.
  *
  * `e2e/menus-popovers.spec.ts` and `e2e/inner-links.spec.ts` only ever touch
  * `getByTestId('linked-references')` as a popover host / layout anchor.
@@ -110,7 +110,7 @@ test.describe('Unlinked references — link this occurrence @pages', () => {
 })
 
 /**
- * E2E — the page-scoped reset survives the React Compiler (#4407).
+ * E2E — the page-scoped reset survives the React Compiler.
  *
  * `UnlinkedReferences` closes its panel when `pageId` changes. That reset
  * moved from `useEffect(…, [pageId])` to a guarded render-phase adjust, and

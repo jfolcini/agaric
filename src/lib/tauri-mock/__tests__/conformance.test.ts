@@ -328,7 +328,7 @@ const SNAPSHOT_OPS_INERT: ReadonlyMap<string, string> = new Map<string, string>(
   // Fixtures whose ops legitimately leave the projected domain state
   // untouched, each with the reason.
   //
-  // A waiver is the last resort, not the first: the #3966 sweep found two
+  // A waiver is the last resort, not the first: the sweep found two
   // inert fixtures (`restore_block`, `delete_property_reserved_key_clears_column`
   // — pure round trips whose `expected` equalled their seed-only snapshot) and
   // both were REPAIRED, each gaining a second block the ops treat differently.

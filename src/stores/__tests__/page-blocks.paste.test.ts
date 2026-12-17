@@ -1,4 +1,4 @@
-// #5140 Phase 3b — `pasteBlocks` is one `paste_blocks` command and one undo
+// `pasteBlocks` is one `paste_blocks` command and one undo
 // entry. The success path runs against the REAL tauri-mock dispatch and reads
 // the pasted tree back through `load()`; the undo half reads the REAL undo
 // store's stack.

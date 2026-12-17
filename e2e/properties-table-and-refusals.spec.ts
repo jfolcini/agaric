@@ -142,7 +142,7 @@ test.describe('Inline property refused by the backend @editor', () => {
     expectLoggedThenClear(page, 'Failed to set inline property from :: syntax')
   })
 
-  // #5448 — Escape takes the async property branch, which writes the text
+  // Escape takes the async property branch, which writes the text
   // only after `set_property` answers; the empty-block cleanup waits for that
   // write instead of deleting the blank, property-less block in the window.
   test('a new block holding only the refused line keeps it after Escape', async ({ page }) => {

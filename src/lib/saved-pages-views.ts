@@ -1,5 +1,5 @@
 /**
- * Pages-view saved views (#2003 piece 1): the `{ sort, filters }` tuple a view
+ * Pages-view saved views: the `{ sort, filters }` tuple a view
  * captures, whether the live tuple matches one, and the tag chips a space can
  * use. The views themselves are pages (`src/lib/saved-views.ts`).
  */

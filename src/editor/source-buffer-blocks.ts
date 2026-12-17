@@ -402,7 +402,7 @@ function lineRange(doc: PMNode, from: number, to: number): [number, number] {
 
 /**
  * The Tasks signifiers `fields` are written as on a task in the state `done`
- * says, in the order the Tasks plugin writes them (#6277 D3); a field no
+ * says, in the order the Tasks plugin writes them; a field no
  * signifier reads back as is left out.
  */
 function signifiersOf(fields: ReadonlyMap<string, string>, done: boolean): string[] {
@@ -415,7 +415,7 @@ function signifiersOf(fields: ReadonlyMap<string, string>, done: boolean): strin
 
 /**
  * `read` as a block in the task state `next`, its text through `convert`. A
- * Tasks field is part of a checkbox task's line (#6277 D3): on a task it is
+ * Tasks field is part of a checkbox task's line: on a task it is
  * written there again, a done date only on a done task, and on a block with
  * no checkbox it is the `key::` line such a block keeps, ahead of the lines it
  * has, which win. So the toolbar's cycle and Turn into move a task's priority
@@ -517,7 +517,7 @@ export function blockProperty(doc: PMNode, block: SourceBlock, key: string): str
 
 /**
  * `read`'s content with its task line's Tasks signifiers holding `key` as
- * `value`, or none for null, written as the backend writes them (#6277 D3);
+ * `value`, or none for null, written as the backend writes them;
  * null when `read` is no task, or `value` is no signifier's, which a
  * `key::` line carries instead.
  */

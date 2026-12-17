@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * The toolbar's Format menu (#7343): each mark row on a selected word, and the highlight colours
+ * The toolbar's Format menu: each mark row on a selected word, and the highlight colours
  * under it. Each is read back as the block's stored markdown.
  */
 

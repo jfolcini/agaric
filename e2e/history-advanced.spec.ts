@@ -26,7 +26,7 @@ import {
 test.describe.configure({ mode: 'serial' })
 
 /**
- * E2E tests for HistoryView surfaces beyond batch revert (#2705).
+ * E2E tests for HistoryView surfaces beyond batch revert.
  *
  * history-revert.spec.ts covers only multi-select batch revert. This file
  * extends coverage to 'Restore to here', the word-level diff toggle, the
@@ -390,7 +390,7 @@ test.describe('HistoryView — op log compaction @pages @editor', () => {
 
     await navigateToView(page, 'History')
 
-    // The card opens collapsed, whatever its status reports (#6535): History
+    // The card opens collapsed, whatever its status reports: History
     // leads with the operations, not with a destructive button.
     const toggle = page.getByRole('button', { name: 'Remove old history' })
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')

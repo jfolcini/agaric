@@ -82,7 +82,7 @@ export const TagRef = Node.create<TagRefOptions>({
     const { options } = this
     return ({ node }) => {
       const dom = document.createElement('span')
-      // Its own direction, so its name does not decide the block's (#7040).
+      // Its own direction, so its name does not decide the block's.
       dom.dir = 'auto'
       let currentId = node.attrs['id'] as string
 
@@ -115,7 +115,7 @@ export const TagRef = Node.create<TagRefOptions>({
       const clickHandler = (event: MouseEvent) => {
         const onClick = options.onClick
         if (!onClick) return
-        // #924 — match block-link / block-ref: preventDefault as well as
+        // Match block-link / block-ref: preventDefault as well as
         // stopPropagation so the click navigates without ProseMirror also
         // placing the caret inside the chip.
         event.preventDefault()

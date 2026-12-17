@@ -26,7 +26,7 @@ import type { FlatBlock } from '@/lib/tree-utils'
 import type { ZoomedBlocks } from '@/lib/zoom-scope'
 
 /**
- * #3344/#3641 — the hook's input is brand-gated (`ZoomedBlocks`, which only
+ * The hook's input is brand-gated (`ZoomedBlocks`, which only
  * `useBlockZoom` derives) and its output carries the distinct `'mounted'`
  * kind. These tests build plain fixtures rather than running the real
  * derivation, so this stands in for it.
@@ -203,7 +203,7 @@ describe('useBlockMountLimit', () => {
     expect(result.current.expandMountLimit).toBe(initial)
   })
 
-  // #3276 — navigating (e.g. a link jump) to a block past the mount cap was a
+  // Navigating (e.g. a link jump) to a block past the mount cap was a
   // silent no-op: nothing raised the limit to the target's actual position.
   // `revealIndex` lets a caller who knows the target's index in the
   // (collapse-filtered) visible list jump the cap straight to it, instead of

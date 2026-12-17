@@ -51,10 +51,10 @@ export function HistoryView(): React.ReactElement {
   const [confirmRevert, setConfirmRevert] = useState(false)
   const [restoreTarget, setRestoreTarget] = useState<HistoryEntry | null>(null)
   const [confirmRestore, setConfirmRestore] = useState(false)
-  // #5415 — history is read in the active space, like every other view; the
+  // History is read in the active space, like every other view; the
   // former *All spaces* switch was the one cross-space read left in the app.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
-  // #6535 — the page menu hands off the page to scope to. It is kept with the
+  // The page menu hands off the page to scope to. It is kept with the
   // space it was opened in, so a space switch while mounted drops it.
   const pendingHistoryPage = useNavigationStore((s) => s.pendingHistoryPage)
   const [pageScope, setPageScope] = useState<{

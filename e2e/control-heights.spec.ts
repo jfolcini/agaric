@@ -1,5 +1,5 @@
 /**
- * One height for the framed controls (#7165). On a coarse pointer a text
+ * One height for the framed controls. On a coarse pointer a text
  * input, a button, a select trigger and a segmented toggle are all 36 px, as on
  * a fine one; the buttons take their 44 px target invisibly. A switch is a
  * compact 24 px with a 44 px hit area, its on track the brand coral and its off

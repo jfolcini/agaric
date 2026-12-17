@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Opt-in measurement (#5691): what one page-mode save costs on the real
+// Opt-in measurement: what one page-mode save costs on the real
 // backend at page mode's cap, next to block mode's write for the same edit.
 //
 //   AGARIC_PERF=1 just e2e-real e2e-tauri/page-mode-save-cost.e2e.ts

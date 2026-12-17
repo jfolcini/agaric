@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// The camera, and pairing by scanning a QR code, on the real backend (#5739).
+// The camera, and pairing by scanning a QR code, on the real backend.
 //
 // The second device, `e2e_sync_peer`, hosts the pairing and the app joins it by
 // scanning the host's QR. The runner has no camera, and WebKitGTK's mock
@@ -10,8 +10,8 @@
 //
 // The two tests before it show the camera itself in the real Linux webview,
 // against WebKitGTK's mock capture devices, which the app turns on under
-// `AGARIC_E2E_SANDBOX`: `getUserMedia` delivers a live track (#5386), and the
-// scanner plays it (#5718). They run first because the scan test replaces the
+// `AGARIC_E2E_SANDBOX`: `getUserMedia` delivers a live track, and the
+// scanner plays it. They run first because the scan test replaces the
 // page's `getUserMedia` for the rest of the vault's session. Neither pins
 // `allow_capture_permission` (src-tauri/src/lib.rs): under WebDriver, WebKit
 // grants `getUserMedia` itself and never asks the app, so that handler's unit

@@ -10,7 +10,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for MULTI-SELECT drag of blocks (#914).
+ * E2E for MULTI-SELECT drag of blocks.
  *
  * When several blocks are multi-selected (Ctrl+Click) and the user drags one of
  * them, the WHOLE selection moves — contiguous, preserving relative document
@@ -99,7 +99,7 @@ test.describe('Block drag-and-drop (multi-select, #914) @editor', () => {
     const target = page.locator('[data-testid="sortable-block"]').nth(3) // onto GS_4
     await dragBlock(page, handle, target)
 
-    // Both blocks moved through ONE batched IPC (#2274) — the selection was
+    // Both blocks moved through ONE batched IPC — the selection was
     // NOT silently ignored, and no per-root move_block loop fired.
     await expect.poll(async () => (await batchMoveCalls(page)).length).toBeGreaterThanOrEqual(1)
     const calls = await batchMoveCalls(page)

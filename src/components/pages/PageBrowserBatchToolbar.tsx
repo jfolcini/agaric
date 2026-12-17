@@ -28,7 +28,7 @@
  * `useSpaceStore` `availableSpaces` snapshot (the same list the sidebar
  * `SpaceSwitcher` renders), filtering out the current space.
  *
- * Saved views (#2003 item 1) are a separate piece — persisted
+ * Saved views are a separate piece — persisted
  * `{sort, filters}` view snapshots — implemented in
  * `src/lib/saved-views.ts` / `SavedViewsDropdown` / `SaveViewDialog`, not in
  * this toolbar.
@@ -125,7 +125,7 @@ export function PageBrowserBatchToolbar({
   const [busy, setBusy] = useState(false)
   const [trashConfirmOpen, setTrashConfirmOpen] = useState(false)
 
-  // #3703 item 3 — the trash-failure toast outlives this component. The parent
+  // The trash-failure toast outlives this component. The parent
   // renders the toolbar only while ≥1 page is selected, so clearing the
   // selection UNMOUNTS it while the toast is still on screen with its Retry
   // button. `setTrashConfirmOpen(true)` on an unmounted component is a silent
@@ -238,7 +238,7 @@ export function PageBrowserBatchToolbar({
         .then(unwrap)
         .then(() => {
           onMutated()
-          // #5246 — the chips the trash struck through go live again.
+          // The chips the trash struck through go live again.
           void useResolveStore.getState().refreshDeleted(spaceId)
           recordGraphStructureChange()
           notify.success(t('pageBrowser.batch.trashUndone', { count }))
@@ -254,7 +254,7 @@ export function PageBrowserBatchToolbar({
   const handleTrash = useCallback(async () => {
     if (selectedIds.length === 0 || busy) return
     const ids = [...selectedIds]
-    // #4391 — the space this batch belongs to is `currentSpaceId`, the PROP,
+    // The space this batch belongs to is `currentSpaceId`, the PROP,
     // read below after the awaited delete. What pins it to the value the user
     // acted on is not a local copy (a `const spaceId = currentSpaceId` here
     // would be a no-op: the prop is already closed over from the moment this
@@ -265,17 +265,17 @@ export function PageBrowserBatchToolbar({
     setBusy(true)
     try {
       const { affected_page_ids: cascadedPageIds } = unwrap(await commands.deleteBlocksByIds(ids))
-      // #4007 — drop every trashed page from the `[[` picker's name cache;
+      // Drop every trashed page from the `[[` picker's name cache;
       // it is filled once per space and has no other delete signal.
       // #4008 review note 3 — one event per id is O(ids x listeners x pages)
       // synchronous work; above the measured threshold publish nothing and
       // leave it to the trash's change-feed invalidation. #4391 — no active
       // space (`currentSpaceId == null`) publishes nothing either: there is no
       // space to scope a per-id event to. Both rules, and the de-duplication below, now live in
-      // `notifyPagesRemoved` (#4524) so the block tree's multi-select delete
+      // `notifyPagesRemoved` so the block tree's multi-select delete
       // applies the same policy instead of a second copy of it.
       //
-      // #4480 — the set to evict is NOT `ids`. The backend cascade walks
+      // The set to evict is NOT `ids`. The backend cascade walks
       // `parent_id` with no page-boundary stop, so selecting a page whose
       // children include PAGES trashes those children too; the picker cache
       // is keyed on `list_all_pages_in_space` (`block_type = 'page' AND
@@ -291,12 +291,12 @@ export function PageBrowserBatchToolbar({
       // and so from `affected_page_ids`, but it was in the user's selection
       // and is not a live page either way. Keeping `ids` in the union evicts it too.
       // A plain array, not a `new Set` — `notifyPagesRemoved` de-duplicates
-      // internally (#4524), so building one here would be redundant work
+      // internally, so building one here would be redundant work
       // that also hides the shared function's own contract at the call site.
       //
-      // #4558 — cascade is space-less, see notifyPageRemoved.
+      // Cascade is space-less, see notifyPageRemoved.
       notifyPagesRemoved(ids, currentSpaceId, cascadedPageIds)
-      // #5246 — and every chip to a trashed page renders deleted.
+      // And every chip to a trashed page renders deleted.
       useResolveStore.getState().markDeleted(currentSpaceId, [...ids, ...cascadedPageIds])
       useTabsStore.getState().removePages([...ids, ...cascadedPageIds])
       onClearSelection()
@@ -316,7 +316,7 @@ export function PageBrowserBatchToolbar({
       // cascade over a set they can no longer see is exactly what the confirm
       // exists to prevent.
       //
-      // #3703 item 3 — but "re-open the confirm" is not possible once the
+      // But "re-open the confirm" is not possible once the
       // selection is gone: there is nothing to confirm, and the toolbar has
       // been unmounted, so the state setter is a no-op. Silent was better than
       // destructive, and it is still a control that presents as actionable and
@@ -364,7 +364,7 @@ export function PageBrowserBatchToolbar({
     const ids = [...selectedIds]
     const targetName = availableSpaces.find((s) => s.id === selectedSpaceId)?.name ?? ''
     const onMoved = (count: number) => {
-      // #4450 — the moved pages must stop being offered by the ORIGIN
+      // The moved pages must stop being offered by the ORIGIN
       // space's `[[` picker cache; `list_all_pages_in_space` is what fills
       // it, and a move publishes nothing to invalidate it otherwise, so a
       // warm cache kept the moved-out pages for the rest of the session.

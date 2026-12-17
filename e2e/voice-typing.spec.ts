@@ -1,5 +1,5 @@
 /**
- * #5745 — OS voice typing (Gboard voice, macOS Dictation, Win+H) reaches the
+ * OS voice typing (Gboard voice, macOS Dictation, Win+H) reaches the
  * webview as input-method composition: the interim words are a composition that
  * grows, and the final phrase is committed over it. These tests drive that
  * through CDP (`Input.imeSetComposition` for the interim text, with a
@@ -10,7 +10,7 @@
  *
  * Limits:
  * - CDP only approximates the event sequences real Gboard, Dictation and Win+H
- *   send; a device check covers those (#5745).
+ *   send; a device check covers those.
  * - W3C WebDriver, and so WebKitWebDriver, has no IME composition actions, so
  *   no `e2e-tauri/` spec can compose in WebKitGTK; this Chromium lane (the
  *   engine of Android's WebView) is the only one that drives composition.

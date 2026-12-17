@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * Editor keyboard chords (#5733): the mark chords, Ctrl+Backspace on an empty
+ * Editor keyboard chords: the mark chords, Ctrl+Backspace on an empty
  * block, and Ctrl+Shift+V. Each is pressed as a real key chord and checked
  * after navigating away and back, so a chord the browser or another handler
  * takes first reads red here, which no unit test of the handler can show.

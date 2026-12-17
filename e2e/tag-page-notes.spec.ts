@@ -96,7 +96,7 @@ test.describe("A tag's page is written on @pages @editor", () => {
   })
 
   // "Notes" was a bold black heading over grey "Pages" and "Blocks", and its
-  // "Add notes" a bordered button beside the line the empty panels centre (#7040).
+  // "Add notes" a bordered button beside the line the empty panels centre.
   test("a tag's page titles its sections alike, and an empty one offers its action in place", async ({
     page,
   }) => {

@@ -1,5 +1,5 @@
 /**
- * Turndown configuration for inline HTML → Agaric-Markdown conversion (#1439).
+ * Turndown configuration for inline HTML → Agaric-Markdown conversion.
  *
  * Built on {@link createMarkdownTurndown}, the rule set the Evernote and Joplin
  * imports share, so the produced inline markdown round-trips through
@@ -15,7 +15,7 @@
  *     src is reduced to its alt text rather than emitting `![alt](badsrc)`.
  *
  * This module is imported LAZILY (dynamic `import()`) from the paste handler
- * so Turndown stays out of the main bundle chunk (#750) and loads only on the
+ * so Turndown stays out of the main bundle chunk and loads only on the
  * first HTML paste.
  */
 

@@ -500,7 +500,7 @@ describe('PageBlockStore', () => {
     // splice mid-flight, and a delete-subtree whose descendant set changed under
     // it. Each simulates the concurrent write with `store.setState({ blocks })`
     // (a fresh array ref — exactly what a real load() replacement produces),
-    // mirroring the #714 stale-capture suite's technique.
+    // mirroring the stale-capture suite's technique.
     describe('interleavings', () => {
       it('trap#2 — indent: a racing load() reverts the move mid-flight, success reconciles via reload (no stale provisional)', async () => {
         store.setState({ blocks: [root('A', 0), root('B', 1)] })

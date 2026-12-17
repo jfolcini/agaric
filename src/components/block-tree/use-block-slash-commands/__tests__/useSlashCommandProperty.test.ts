@@ -46,7 +46,7 @@ afterEach(() => {
  * binding declares; a test overrides the one it is about, and anything else
  * fails by name.
  *
- * #2468 — the migrated property mutations resolve `WithOps` envelopes
+ * The migrated property mutations resolve `WithOps` envelopes
  * (`op_refs` carries the appended op-log refs), so the undo-ref capture path
  * is exercised with the seq values the assertions below pin.
  */
@@ -232,7 +232,7 @@ describe('useSlashCommandProperty — priority', () => {
 })
 
 describe('useSlashCommandProperty — assignee + location', () => {
-  // #2656 — the bare `/assignee` · `/location` commands open the property
+  // The bare `/assignee` · `/location` commands open the property
   // drawer for value entry instead of persisting an empty `value_text` the
   // real backend rejects.
   it('/assignee opens the property drawer (no empty set_property)', async () => {
@@ -332,11 +332,11 @@ describe('useSlashCommandProperty — effort', () => {
     },
   )
 
-  // #2656 — `effort-custom` was removed from EFFORT_COMMANDS: effort is a
+  // `effort-custom` was removed from EFFORT_COMMANDS: effort is a
   // fixed-option SELECT, so a free-text custom value can never persist. Only
   // the fixed buckets remain (covered by the it.each above).
 
-  // #4577 — the PAIR; `useSlashCommandStructural.handleListStyle`'s docblock
+  // The PAIR; `useSlashCommandStructural.handleListStyle`'s docblock
   // is the defect, which every handler in this module shares.
   //
   // Both halves have to be asserted together: asserting only `set_property`
@@ -472,7 +472,7 @@ describe('useSlashCommandProperty — repeat / repeat-limit', () => {
     })
   })
 
-  // #2468 — the migrated property mutations forward their response `op_refs`
+  // The migrated property mutations forward their response `op_refs`
   // into the undo notification (ref-addressed undo).
   it('a set_property command forwards its op_refs to onNewAction (#2468)', async () => {
     const onNewAction = vi.fn()

@@ -1,5 +1,5 @@
 /**
- * Integration proof for the #716 overlay back-step against REAL Radix
+ * Integration proof for the overlay back-step against REAL Radix
  * primitives (no mocks): `overlayBackHandler` dispatches a *synthetic*
  * (`isTrusted: false`) Escape keydown, and the whole tier silently dies
  * if either of these assumptions ever breaks:

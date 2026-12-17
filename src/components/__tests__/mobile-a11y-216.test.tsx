@@ -1,5 +1,5 @@
 /**
- * Issue #216 — mobile & accessibility regression tests (items A, B, C4).
+ * Mobile & accessibility regression tests (items A, B, C4).
  *
  *   A: the inline due-date editor (BlockListItem → RowDateChip) and the
  *      add-property picker (AddPropertyPopover) render as a bottom Sheet on a

@@ -62,7 +62,7 @@ async function openPagesView(page: Page): Promise<void> {
 async function bootPages(page: Page, opts: BootOpts = {}): Promise<void> {
   const { extraPages = 0, facetFixture = false } = opts
   // The counts in this file are for the full seed, so start as a user who
-  // removed the default journal chip; that chip has its own describe (#5370).
+  // removed the default journal chip; that chip has its own describe.
   await page.addInitScript((spaceId) => {
     const key = 'agaric:page-browser-filters'
     if (window.localStorage.getItem(key) !== null) return
@@ -94,7 +94,7 @@ const pageTitleLocator = (page: Page): Locator =>
 /**
  * Visible page titles, in DOM order. One-shot read — `allTextContents()`
  * does NOT auto-wait, so this resolves against whatever is in the DOM the
- * instant it's called (#3902). Only safe to call once the state it reads has
+ * instant it's called. Only safe to call once the state it reads has
  * already been pinned by a retrying assertion (`toHaveText` on
  * `pageTitleLocator`, `expect.poll(() => visibleTitles(page))`, or an
  * equivalent web-first assertion) — never as the first read after a
@@ -190,7 +190,7 @@ async function scrollGridToBottom(page: Page) {
 }
 
 // ===========================================================================
-// 0. Journal pages are hidden by default (#5370)
+// 0. Journal pages are hidden by default
 // ===========================================================================
 test.describe('default journal chip @pages', () => {
   test('hides the daily page; removing the chip shows it and survives a reload', async ({
@@ -270,7 +270,7 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     await openAddFilter(page)
     const pop = activePopover(page)
     await pop.getByRole('button', { name: /^Tag/ }).click()
-    // #3339 — the facet is a name-searching picker that emits the tag's id.
+    // The facet is a name-searching picker that emits the tag's id.
     await pop.getByRole('option', { name: 'work', exact: true }).click()
 
     await expect(grid(page).getByText('Facet Fixture', { exact: true })).toBeVisible()
@@ -557,7 +557,7 @@ test.describe('search box @pages', () => {
 // 7. Sort
 // ===========================================================================
 test.describe('sort @pages', () => {
-  // #5366 — the backend sorts by the stored `inbound_link_count`, kept in step
+  // The backend sorts by the stored `inbound_link_count`, kept in step
   // with every link it stores; the mock counts the links on each read.
   test('a page linked from two new pages leads Most linked, with its count', async ({ page }) => {
     await bootPages(page)
@@ -611,7 +611,7 @@ test.describe('sort @pages', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('listbox')).toHaveCount(0)
 
-    // Every sort is ordered by the server (#5371), and `selectSort` waits only
+    // Every sort is ordered by the server, and `selectSort` waits only
     // for the listbox to close, so each read below is a retrying `toHaveText`
     // on the full order, and consecutive steps are chosen to differ so a
     // stale read cannot pass for a settled one.
@@ -672,7 +672,7 @@ test.describe('sort @pages', () => {
     await expect(pageTitleLocator(page)).toHaveText(createdOrder)
   })
 
-  // #5371 — opening a page stamps it, and "Last opened" lists it first on the
+  // Opening a page stamps it, and "Last opened" lists it first on the
   // way back to Pages.
   test('opening a page moves it to the top of Last opened', async ({ page }) => {
     await bootPages(page)
@@ -687,7 +687,7 @@ test.describe('sort @pages', () => {
     await expect(pageTitleLocator(page).nth(1)).toHaveText('Meeting Notes Template')
   })
 
-  // #5371 — Alphabetical and Created order every page on the server, so past
+  // Alphabetical and Created order every page on the server, so past
   // the first 50 the rows continue the global order. The seed's bulk pages
   // take ids after the six canonical ones, in title order.
   test('alphabetical and created order every page past the first 50', async ({ page }) => {
@@ -930,7 +930,7 @@ test.describe('metadata badges @pages', () => {
     await expect(row.locator('[data-metadata-relative]')).toBeVisible()
   })
 
-  // #7040 D2 — the metadata is a column that holds still, and the title starts
+  // The metadata is a column that holds still, and the title starts
   // at the row's content edge.
   test('a tagged row and an untagged one put their metadata at the same x', async ({ page }) => {
     await bootPages(page, { facetFixture: true })
@@ -1123,7 +1123,7 @@ test.describe('cursor IPC contract (E12) @pages', () => {
 
     // Replay the created-sort cursor under `most-linked` → discriminator
     // mismatch → the mock throws the AppError wire shape carrying the
-    // structured `RequiresRefresh` code (#2251) that `withCursorRecovery`
+    // structured `RequiresRefresh` code that `withCursorRecovery`
     // keys on.
     const rejected = (await invokePages(page, {
       sort: 'most-linked',

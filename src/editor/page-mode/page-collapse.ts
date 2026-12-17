@@ -188,7 +188,7 @@ export function moveStep(
 
 /**
  * `tr`, a move of `state`'s blocks, unfolding each collapsed heading it lands a
- * shown block in (#7040 decision 30), as Enter does.
+ * shown block in, as Enter does.
  */
 export function unfoldLanded(state: EditorState, tr: Transaction): Transaction {
   const ids = unfoldedBy(outlineOf(state.doc), outlineOf(tr.doc), stateOf(state).collapsed)
@@ -197,7 +197,7 @@ export function unfoldLanded(state: EditorState, tr: Transaction): Transaction {
 
 /**
  * `ids` in document order, each collapsed heading followed by the siblings its
- * fold hides: a selection takes a folded section with it (#7040 decision 30).
+ * fold hides: a selection takes a folded section with it.
  */
 export function withSections(state: EditorState, ids: readonly string[]): string[] {
   const { collapsed, revealed } = stateOf(state)

@@ -1,5 +1,5 @@
 /**
- * Advanced query "Linked from" a page (#7343): a link is stored against the
+ * Advanced query "Linked from" a page: a link is stored against the
  * block that holds it, so the facet must match what any block on the picked
  * page links to, not only its title row. On the real backend (the spec is in
  * `REAL_BACKEND_SPECS`), where the `block_links` rows are the materializer's.

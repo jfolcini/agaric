@@ -1,5 +1,5 @@
 /**
- * #7340: the `src/` files each test's pages execute, for
+ * The `src/` files each test's pages execute, for
  * `e2e/coverage-map.json` (`just e2e-coverage-map`). With `E2E_COVERAGE_DIR`
  * set, the `coverage` fixture in `helpers.ts` appends one line per test to a
  * file per worker there; `scripts/e2e-coverage-map.mjs build` folds them into

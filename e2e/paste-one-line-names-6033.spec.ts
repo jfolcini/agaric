@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * #6033 — one line of plain text pasted into a block reads its names as a
+ * One line of plain text pasted into a block reads its names as a
  * block paste reads them: `[[Name]]`, `[[Name|label]]` and Logseq's
  * `[label]([[Name]])` link the page of that name, created when none exists,
  * and the line joins the block at the cursor. Inside a table cell the line
@@ -152,7 +152,7 @@ test.describe('One pasted line reads its names as a block paste does (#6033) @ed
     const before = await childIds(page)
     await emptyEditor(page)
     await page.keyboard.type('a ^^b^^ c')
-    // Escape commits the block and leaves it selected (#5160 D17); the second
+    // Escape commits the block and leaves it selected; the second
     // clears that selection so the Ctrl+click below starts from none.
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-testid="block-editor"]')).toHaveCount(0)

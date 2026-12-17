@@ -357,7 +357,7 @@ export const tagsHandlers = {
   // Inherited (DERIVED) tag ids, computed from the parent
   // chain by {@link inheritedTagIds}. Returns ONLY inherited tags: a direct tag
   // the block itself holds is `list_tags_for_block`'s answer, not this one
-  // (the #1423 disjointness contract) — but a tag held BOTH directly and by an
+  // (the disjointness contract) — but a tag held BOTH directly and by an
   // ancestor appears in BOTH lists, and nothing here suppresses that: the walk
   // starts at the block's PARENT and only ever reads ancestors' direct tags, so
   // the block's own `block_tags` row is never consulted either to add or to

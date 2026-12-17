@@ -1,6 +1,6 @@
 import { expect, test } from './helpers'
 
-// #366 — pdfjs-dist v5 → v6 major bump. The worker is hand-vendored at
+// Pdfjs-dist v5 → v6 major bump. The worker is hand-vendored at
 // public/pdf.worker.min.mjs and pdfjs requires the API and worker versions
 // to match EXACTLY, or getDocument() throws "The API version … does not
 // match the Worker version …". This smoke test drives the *same* call shape

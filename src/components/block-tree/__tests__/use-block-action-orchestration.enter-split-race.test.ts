@@ -1,5 +1,5 @@
 /**
- * #2914 — Enter on multi-block content must NOT race an unawaited `splitBlock`
+ * Enter on multi-block content must NOT race an unawaited `splitBlock`
  * against a parallel `createBelow`.
  *
  * Repro: paste multi-line content into a block, then press Enter with the caret
@@ -67,7 +67,7 @@ function makeHandle(blockId: string, content: string): RovingEditorHandle {
 let store: StoreApi<PageBlockState>
 
 beforeEach(() => {
-  // #5415 — every space-scoped IPC carries the active space.
+  // Every space-scoped IPC carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   vi.clearAllMocks()
   store = createPageBlockStore('PAGE_1')
@@ -76,7 +76,7 @@ beforeEach(() => {
     blocks: [makeBlock({ id: 'A', parent_id: 'PAGE_1', content: 'alpha', position: 0 })],
   })
   // Backend echoes: edit_block echoes the sent text; create_block accepts the
-  // client-minted id verbatim (#2849) and heals `position`.
+  // client-minted id verbatim and heals `position`.
   mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
     const a = (args ?? {}) as Record<string, unknown>
     if (cmd === 'edit_block') {
@@ -109,7 +109,7 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
   it('awaits the split, skips the extra empty createBelow, and focuses the last split block', async () => {
     const setFocused = vi.fn()
     // Blank-line separated: a single newline is a line inside one paragraph
-    // (#5160 D2) and would not split at all.
+    // and would not split at all.
     const handle = makeHandle('A', 'alpha\n\nbravo\n\ncharlie')
     const rovingRef = { current: handle as RovingEditorHandle | null }
 
@@ -123,7 +123,7 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
       })
       return useBlockActionOrchestration({
         focusedBlockId: 'A',
-        // #3344 — `collapsedVisible` is brand-gated so no command path can be
+        // `collapsedVisible` is brand-gated so no command path can be
         // handed the un-zoomed page list. This test is not zoomed, where the
         // real derivation returns the page list verbatim; stand in for it.
         collapsedVisible: store.getState().blocks as unknown as MountedBlocks,
@@ -252,12 +252,12 @@ describe('#2914 — Enter on multi-block content does not race splitBlock vs cre
   })
 })
 
-// #5272 — the backend accepts a `[[link]]` to a block in another space only
+// The backend accepts a `[[link]]` to a block in another space only
 // while a live block of the SAME page already holds that token
 // (`page_holds_token`, `cross_space_validation.rs`). Saving the shortened
 // source before creating the after-text removed the only holder of a link
 // sitting after the caret, so the create was refused. A caret split is now one
-// `split_block` (#6531), which creates and shortens in one transaction, all or
+// `split_block`, which creates and shortens in one transaction, all or
 // nothing. Real store, real mock dispatch; only the roving editor handle is a
 // stub.
 describe('#5272 — a caret split is one split_block, all or nothing (#6531)', () => {

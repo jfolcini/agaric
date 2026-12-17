@@ -1,12 +1,12 @@
 /**
- * E2E — on a phone the navigation drawer opens only from the header button
- * (#5932). A swipe in from the left edge is Android's gesture-navigation Back,
+ * E2E — on a phone the navigation drawer opens only from the header button.
+ * A swipe in from the left edge is Android's gesture-navigation Back,
  * so the app neither listens for it nor paints a strip there advertising it.
  *
  * The touches go through Chromium's own input pipeline (CDP
  * `Input.dispatchTouchEvent`), so any document touch listener sees a real finger.
  *
- * Also (#6532): the drawer's Agenda row, and which touch screens get the drawer
+ * Also: the drawer's Agenda row, and which touch screens get the drawer
  * rather than the pinned sidebar.
  */
 
@@ -35,7 +35,7 @@ test('the drawer opens from the header button, not from a left-edge swipe @mobil
 
   // The swipe starts in the gutter below the header, on nothing that takes
   // touches itself: block rows, task checkboxes and the day's icon buttons
-  // all reach into the gutter (#5929).
+  // all reach into the gutter.
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   const header = await page.locator('main[data-slot="sidebar-inset"] > header').boundingBox()
   if (header == null) throw new Error('the app header has no box')
@@ -66,7 +66,7 @@ test('the drawer opens from the header button, not from a left-edge swipe @mobil
   await openMobileSidebar(page)
 })
 
-// #6532 — the Agenda gets a drawer row of its own, one tap from anywhere.
+// The Agenda gets a drawer row of its own, one tap from anywhere.
 test.describe('Agenda in the drawer @mobile @journal', () => {
   test.use({ viewport: { width: 360, height: 780 } })
 
@@ -79,7 +79,7 @@ test.describe('Agenda in the drawer @mobile @journal', () => {
   })
 })
 
-// #6532 — a phone on its side is wider than the mobile breakpoint, but a
+// A phone on its side is wider than the mobile breakpoint, but a
 // pinned sidebar beside 360 px of height leaves the notes a sliver. `screen`
 // too: the rule reads the screen's height (`usePhoneLayout`), and the
 // project's desktop descriptor leaves a 1080 px one.
@@ -104,7 +104,7 @@ test.describe('a touch tablet keeps the pinned sidebar @mobile', () => {
   })
 })
 
-// #1422 — the first phone launch explains the touch gestures once. The config
+// The first phone launch explains the touch gestures once. The config
 // presets the seen-flag for every other spec; this one starts without it.
 test.describe('the gesture coach mark @mobile @boot', () => {
   test.use({

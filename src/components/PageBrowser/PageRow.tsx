@@ -4,11 +4,11 @@
  * Pages-view leaf row for one page: the title, with the first property-flag
  * badge (if any) beside it, then a metadata column — inbound link count
  * (`Link2`), child-block count (`List`), relative modified time — then the
- * select, bookmark and delete controls. The title starts at the row's padding
- * (#7040 D2). Each metadata value keeps a fixed slot, so the column holds still
+ * select, bookmark and delete controls. The title starts at the row's padding.
+ * Each metadata value keeps a fixed slot, so the column holds still
  * from row to row, and names itself in a tooltip and to screen readers. The
  * counts' icons are SVG in `currentColor`, not text glyphs a system may draw as
- * colour emoji (#5992).
+ * colour emoji.
  *
  * Inputs are typed primitive props (no objects with reference identity
  * that change across renders) so `React.memo`'s shallow compare can hit
@@ -72,7 +72,7 @@ export interface PageRowProps {
   /** When `true`, disables the delete button (parent is mid-delete). */
   deleting: boolean
   /**
-   * #4709 — another page in this view carries the identical title. Page
+   * Another page in this view carries the identical title. Page
    * titles are not unique (pages are ULID-keyed), and the Pages tree now
    * renders every colliding page instead of dropping all but the last,
    * so two rows can read `Agaric`. Renders the page's creation date —
@@ -120,7 +120,7 @@ export interface PageRowProps {
    * the parent's dialog target. */
   onDeleteRequest: (target: { id: string; name: string } | null) => void
 
-  // ── Prefetch (#2850) ─────────────────────────────────────────────────
+  // ── Prefetch ─────────────────────────────────────────────────
   /**
    * Shared viewport-intersection observer instantiated once by the parent
    * list. Drives the touch-only prefetch fallback — this row schedules
@@ -283,19 +283,19 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
   const trimmedFilter = filterText.trim()
   const focused = focusedIndex === pageIndex
 
-  // #2850 — hover/focus + viewport-approach prefetch intent, sharing one
+  // Hover/focus + viewport-approach prefetch intent, sharing one
   // dwell timer (both trigger sources debounce onto the same schedule/cancel
   // pair, so a hover AND a viewport-entry for the same row within the dwell
   // window still fire at most one prefetch).
   const prefetchIntent = usePagePrefetchIntent()
 
-  // Mobile/no-hover fallback (#2850): mirrors the `SortableBlockWrapper`
+  // Mobile/no-hover fallback: mirrors the `SortableBlockWrapper`
   // per-id subscription pattern against the SAME shared `viewport` instance
   // (one IntersectionObserver for the whole list, not one per row). When
   // this row's page comes within `rootMargin` of the viewport, schedule the
   // dwell-debounced prefetch; leaving the margin cancels a still-pending one
   // (a fast scroll-past must not fire N prefetches for rows never lingered
-  // on). Touch only (#5446): on a hover device the visible rows would fill
+  // on). Touch only: on a hover device the visible rows would fill
   // the prefetch cap on every open and drop the hover intent that predicts
   // the click.
   const isTouch = useIsTouch()
@@ -372,7 +372,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
       data-starred={starred}
       data-selected={multiSelected}
       tabIndex={-1}
-      // #2850 — hover intent anywhere on the row; the inner title button
+      // Hover intent anywhere on the row; the inner title button
       // carries the matching onFocus/onBlur (it's the actual focusable
       // element for keyboard nav).
       onMouseEnter={() => prefetchIntent.schedule(pageId)}
@@ -395,7 +395,7 @@ function PageRowInner(props: PageRowProps): React.ReactElement {
               if (touchSelect && selectionActive) onToggleMultiSelect(pageId, e)
               else onSelect(pageId, title)
             }}
-            // #2850 — keyboard focus intent (mirrors the row's hover intent
+            // Keyboard focus intent (mirrors the row's hover intent
             // above); this button is the row's actual focusable element.
             onFocus={() => prefetchIntent.schedule(pageId)}
             onBlur={prefetchIntent.cancel}

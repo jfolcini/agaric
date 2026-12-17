@@ -1,5 +1,5 @@
 /**
- * The resolve-store title MATRIX (#4228 / #4239).
+ * The resolve-store title MATRIX.
  *
  * The shared resolve store holds ONE `{ title, deleted }` per
  * `${spaceId}::${ulid}`, and `set` / `batchSet` diff on the title's bytes.
@@ -363,7 +363,7 @@ const WRITERS: readonly Writer[] = [
       renderHook(() => useBacklinkResolution(groups))
       await waitFor(() => expect(mockedBatchResolve).toHaveBeenCalled())
     },
-    // #4238 — this writer used to carry a `deviates` hook here: a row the
+    // This writer used to carry a `deviates` hook here: a row the
     // backend RETURNED with a `null`/empty title kept the `[[id…]]` (or
     // `#id…`) broken-link shape, because `resolveBlockDisplay` pattern-matched
     // exactly that shape as "nothing real is cached". The signal now lives on
@@ -489,7 +489,7 @@ describe('resolve-store title matrix — {every writer} × {content, page, tag} 
             const stored = await waitForStored(id)
             const expected = blockType === 'content' ? shape.contentTitle : shape.namedTitle
             expect(stored, `${writer.name}: ${shape.why}`).toBe(expected)
-            // #4238 — every writer in this matrix seeds from a row the backend
+            // Every writer in this matrix seeds from a row the backend
             // RETURNED, so every one of them is a resolution. Pinned alongside
             // the title because the two used to be the same field: a blank row
             // said "unresolved" by writing an unrenderable title, and that is
@@ -512,7 +512,7 @@ describe('resolve-store title matrix — {every writer} × {content, page, tag} 
  * #4228 was filed about, and it is what any future disagreement would break
  * even if both values looked "reasonable" in isolation.
  *
- * #4238 — this used to run over a hand-picked PAIR, chosen because neither
+ * This used to run over a hand-picked PAIR, chosen because neither
  * carried the blank-cell deviation. It now runs over EVERY writer that can be
  * handed the block type under test, blank shapes included, which is the
  * acceptance the issue states: all four `content`-capable writers

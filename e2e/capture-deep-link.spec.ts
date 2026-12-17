@@ -10,7 +10,7 @@ import {
 } from './helpers'
 
 /**
- * E2E — `agaric://capture?text=…` opens Quick Capture holding the text (#6555).
+ * E2E — `agaric://capture?text=…` opens Quick Capture holding the text.
  *
  * The link never saves: the user presses Capture, and the block lands in
  * today's journal. Two deliveries reach the dialog:

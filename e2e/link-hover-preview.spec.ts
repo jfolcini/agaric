@@ -13,7 +13,7 @@ import {
 
 /**
  * Hover preview of an external link (`LinkPreviewTooltip`) and the Settings ›
- * Editor "Fetch link previews on hover" toggle (#5733). The mock's
+ * Editor "Fetch link previews on hover" toggle. The mock's
  * `fetch_link_metadata` answers the title "Mock Title" and caches the row, so
  * the tooltip shows what the fetch returned. The toggle gates only a cache
  * miss: a preview already cached still shows with it off, so the off case uses

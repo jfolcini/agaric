@@ -1,5 +1,5 @@
 /**
- * Tests for useBlockFlush — checkbox-markdown coordination (#1074).
+ * Tests for useBlockFlush — checkbox-markdown coordination.
  *
  * The flush callback's `if (todoState)` branch used to fire `set_todo_state`
  * and, REGARDLESS of its outcome, optimistically write `todo_state` (with no
@@ -47,7 +47,7 @@ vi.mock('@/editor/markdown-serializer', () => ({
   parse: () => ({ content: [{ type: 'paragraph' }] }),
 }))
 
-// #3278 — pins that the split decision is delegated to the SHARED
+// Pins that the split decision is delegated to the SHARED
 // `shouldSplitOnBlur` predicate (content-delta.ts, also used by
 // `useEditorBlur` / `persistUnmount`) instead of an open-coded
 // `parse(changed).content.length > 1` check private to this file. Defaults to
@@ -180,7 +180,7 @@ describe('useBlockFlush — checkbox markdown', () => {
     })
 
     // The marker survives: the raw content (with `- [ ] `) is written back over
-    // the cleaned 'task' the leave wrote (#7457), so the box stays re-parseable.
+    // the cleaned 'task' the leave wrote, so the box stays re-parseable.
     await waitFor(() => {
       expect(editedTexts()).toEqual(['task', '- [ ] task'])
     })
@@ -210,7 +210,7 @@ describe('useBlockFlush — checkbox markdown', () => {
         // Echo whatever cleaned text it was sent.
         return Promise.resolve({ ...block })
       }
-      // The repeat probe that follows a DONE (#5285); this task does not repeat.
+      // The repeat probe that follows a DONE; this task does not repeat.
       if (cmd === 'get_property') return Promise.resolve(null)
       if (cmd === 'get_batch_properties') return Promise.resolve({})
       return strictInvokeFallback(cmd)
@@ -291,7 +291,7 @@ describe('useBlockFlush — checkbox markdown', () => {
 })
 
 // ===========================================================================
-// #2675 — inline `key:: value` property lines
+// Inline `key:: value` property lines
 //
 // These tests wire `invoke` to the REAL tauri-mock `dispatch` (the #2656
 // pattern) so the mock's `set_property` validation — empty-value rejection +
@@ -313,7 +313,7 @@ describe('useBlockFlush — inline `key:: value` properties (#2675)', () => {
     )
     seedBlocks()
     // A block of the seeded Personal space, the active one: its definitions
-    // apply (#5841).
+    // apply.
     mockBlocks.set(BLK, {
       ...makeMockBlock(BLK, 'block', '', null, 0),
       space_id: SEED_IDS.SPACE_PERSONAL,
@@ -549,7 +549,7 @@ describe('useBlockFlush — inline `key:: value` properties (#2675)', () => {
       await Promise.resolve()
     })
     expect(pageStore.getState().blocksById.get(BLK)?.content).toBe('rewritten prose')
-    // Flush 1 wrote its stripped text on the leave, before flush 2 (#7457).
+    // Flush 1 wrote its stripped text on the leave, before flush 2.
     expect(editedTexts()).toEqual(['', 'rewritten prose'])
   })
 
@@ -573,11 +573,11 @@ describe('useBlockFlush — inline `key:: value` properties (#2675)', () => {
 })
 
 // ===========================================================================
-// #3278 — the split branch delegates to the SHARED `shouldSplitOnBlur`
+// The split branch delegates to the SHARED `shouldSplitOnBlur`
 // predicate (content-delta.ts) instead of an open-coded
 // `parse(changed).content.length > 1` check, so the split decision has one
 // definition across `useBlockFlush` / `useEditorBlur` / `persistUnmount`.
-// Also pins that the #2914 `pendingSplits` handoff survives the refactor —
+// Also pins that the `pendingSplits` handoff survives the refactor —
 // this file previously had NO split-branch coverage at all.
 // ===========================================================================
 
@@ -612,7 +612,7 @@ describe('useBlockFlush — split path (#3278)', () => {
       useBlockFlush(makeParams(handle, { splitBlock: mockSplitBlockFn })),
     )
 
-    // #2914 — `consumePendingSplit` must be called SYNCHRONOUSLY right after
+    // `consumePendingSplit` must be called SYNCHRONOUSLY right after
     // the flush (mirroring `handleEnterSave`'s real usage), in the SAME tick
     // as `result.current()` — the split's self-cleaning `.finally()` would
     // otherwise have a chance to settle-and-delete the entry first once any
@@ -625,12 +625,12 @@ describe('useBlockFlush — split path (#3278)', () => {
 
     // The split decision came from the SHARED predicate, not an open-coded
     // parse check private to this file.
-    // …and against the mount-time baseline, read BEFORE unmount() (#5160 D2).
+    // …and against the mount-time baseline, read BEFORE unmount().
     expect(mockShouldSplitOnBlur).toHaveBeenCalledWith('line1\nline2', '')
     expect(mockSplitBlockFn).toHaveBeenCalledWith('BLK', 'line1\nline2')
     expect(mockedInvoke).not.toHaveBeenCalledWith('edit_block', expect.anything())
 
-    // #2914 — the in-flight split is published; `consumePendingSplit`
+    // The in-flight split is published; `consumePendingSplit`
     // resolves to the id of the LAST block the split created.
     expect(pending).not.toBeNull()
     await expect(pending).resolves.toBe('BLK_NEW')
@@ -638,7 +638,7 @@ describe('useBlockFlush — split path (#3278)', () => {
 })
 
 /**
- * #4550 phase 2 — an unlocked embed roves THIS tree's editor onto a block that
+ * An unlocked embed roves THIS tree's editor onto a block that
  * lives on another page. Every action `useBlockFlush` closes over is this
  * page's, so a flush of that block would fire `edit_block` while the
  * optimistic write silently no-ops, and on the split branch would create the

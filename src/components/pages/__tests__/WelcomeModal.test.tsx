@@ -317,7 +317,7 @@ describe('WelcomeModal', () => {
   // `create_block`. So the sequence is:
   //   2× `create_page_in_space` (Getting Started + Quick Tips)
   // + 6× `create_block` (3 content children for each page)
-  // = 8 IPC invocations, plus the #3308 idempotence check
+  // = 8 IPC invocations, plus the idempotence check
   // (`resolve_page_title`) before each page = 10 total.
   it('"Create sample pages" calls create_page_in_space + create_block and dismisses', async () => {
     const user = userEvent.setup()
@@ -464,7 +464,7 @@ describe('WelcomeModal', () => {
   })
 
   // ----------------------------------------------------------------------
-  // #3308 finding 1 — the onboarding path had no idempotence and no
+  // The onboarding path had no idempotence and no
   // recovery: a rejection mid-way through the eight-IPC sequence left
   // half-built pages behind a still-open modal whose still-enabled button
   // duplicated them on the next click, the error toast offered no retry,

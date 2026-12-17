@@ -1,5 +1,5 @@
 /**
- * #5160 D4 — `pasteIntoBlock` against the REAL tauri-mock backend, the real
+ * `pasteIntoBlock` against the REAL tauri-mock backend, the real
  * page store (registered as a provider registers it) and the real undo store:
  * the paste is spliced into the block, the editor is remounted on what the
  * block holds now and left with the caret at the join, and the toast's Undo /

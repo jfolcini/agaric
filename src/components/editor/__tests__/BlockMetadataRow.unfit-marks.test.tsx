@@ -1,5 +1,5 @@
 /**
- * #6206 — a block's property chips mark a value that doesn't fit its key's
+ * A block's property chips mark a value that doesn't fit its key's
  * definition, read from the active space's definitions: the real chips, not
  * the mock `BlockInlineControls.test.tsx` renders.
  */

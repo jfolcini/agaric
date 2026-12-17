@@ -16,7 +16,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for the COPY / PASTE block-outline keyboard flow (#913, #976 finding 1).
+ * E2E for the COPY / PASTE block-outline keyboard flow.
  *
  * `pasteBlocks` is unit-tested at the store level, and the chords are wired in
  * `useBlockTreeKeyboardShortcuts`, but across the whole e2e suite NOTHING
@@ -172,12 +172,12 @@ test.describe('Copy/paste block outline (keyboard + system clipboard, #913) @edi
     // proving the copy rendered the subtree structure, not just the parent.
     await blurEditors(page)
     await ctrlSelectById(page, gs1)
-    // One selected block brings no batch bar (#6547); the row shows the selection.
+    // One selected block brings no batch bar; the row shows the selection.
     await expect(selectedCheckboxes(page)).toHaveCount(1)
     await expect(selectedCheckboxes(page.locator(`[data-block-id="${gs1}"]`))).toHaveCount(1)
     await page.keyboard.press('Control+c')
     await expect.poll(() => readClipboard(page)).toContain(GS1_TEXT)
-    // Two plain blocks in the Document dialect (#6190), a blank line between them.
+    // Two plain blocks in the Document dialect, a blank line between them.
     const lines = (await readClipboard(page))
       .trimEnd()
       .split('\n')
@@ -294,7 +294,7 @@ test.describe('Copy/paste block outline (keyboard + system clipboard, #913) @edi
   })
 })
 
-// #5140 Phase 3b — copy renders the outline in the Document dialect
+// Copy renders the outline in the Document dialect
 // (`get_blocks_source`, #6190) and paste parses it back there (`paste_blocks`), so a
 // multi-line block stays one block and a copied subtree stays nested wherever
 // it is pasted. Every assertion reads the backend back.
@@ -380,7 +380,7 @@ test.describe('Copy/paste through the Markdown grammar (#5140 Phase 3b) @editor 
     const live = await focusBlockById(page, empty.id)
 
     await pasteText(live, '- a\n- b')
-    // Leave at once, before the paste answers: the block it lands in must survive (#6952).
+    // Leave at once, before the paste answers: the block it lands in must survive.
     await blurEditors(page)
 
     // The empty block takes the first item, its style included; the second lands after it.

@@ -5,7 +5,7 @@
  * Includes rename dialog, confirmation dialog for deletion, clickable
  * tag names, color picker popover, and toast error feedback.
  *
- * The list renders only the rows near the viewport (#5366), like the other
+ * The list renders only the rows near the viewport, like the other
  * list views, so a vault with thousands of tags opens at the cost of a few
  * dozen rows. Tab still walks every tag: focusing a button in an overscan row
  * scrolls the viewport, which moves the window.
@@ -107,7 +107,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   const { t } = useTranslation()
   const [tags, setTags] = useState<TagCacheRow[]>([])
   const [loading, setLoading] = useState(false)
-  // #3306 — a settled load failure must be distinguishable from an empty
+  // A settled load failure must be distinguishable from an empty
   // vault. Without this, `listAllTagsInSpace` rejecting left `loading=false`
   // and `tags=[]`, which rendered "No tags yet" over the failure.
   const [loadError, setLoadError] = useState(false)
@@ -116,14 +116,14 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null)
   const { tagColors, colorPickerOpen, setColorPickerOpen, setColor, clearColor } = useTagColors()
-  // #5257 — the view stays mounted across a space switch, so the list must
+  // The view stays mounted across a space switch, so the list must
   // follow the live space; a delete on another space's row purges that tag.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const loadSeqRef = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
 
   const rows = useMemo(() => tagRows(tags), [tags])
-  // oxlint-disable-next-line react/incompatible-library -- The Compiler skips memoizing a component that calls this API, so nothing virtualizer-derived is cached inside this component. Its values reach only `ListItem`, a plain function component (not `memo`): `measureElement`, assigned once in the Virtualizer constructor, and a `style` rebuilt from `start` every render. (#4409)
+  // oxlint-disable-next-line react/incompatible-library -- The Compiler skips memoizing a component that calls this API, so nothing virtualizer-derived is cached inside this component. Its values reach only `ListItem`, a plain function component (not `memo`): `measureElement`, assigned once in the Virtualizer constructor, and a `style` rebuilt from `start` every render.
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => listRef.current,
@@ -163,7 +163,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
     void loadTags()
   }, [loadTags])
 
-  // #5258 — a sync or MCP write (an `invalidated` name change) can add, rename
+  // A sync or MCP write (an `invalidated` name change) can add, rename
   // or remove tags.
   useEffect(
     () =>
@@ -182,7 +182,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
     }
     setIsCreating(true)
     try {
-      // #3081 — create the tag ATOMICALLY space-scoped in ONE command: pass the
+      // Create the tag ATOMICALLY space-scoped in ONE command: pass the
       // active `spaceId` so the backend stamps `blocks.space_id` in the same
       // transaction as the `CreateBlock` op (mirroring the page-create path).
       // This replaces the old bare `createBlock` + best-effort, catch-swallowed
@@ -193,7 +193,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // atomic create there is no swallow-on-failure window: a scoping failure
       // now fails the whole create and surfaces via the catch below.
       const spaceId = useSpaceStore.getState().currentSpaceId
-      // #5415 — no active space means no space to create the tag in; refuse
+      // No active space means no space to create the tag in; refuse
       // through the catch below rather than create a space-less tag.
       if (spaceId == null) throw new Error('No active space; cannot create tag')
       const resp = await createBlock({ blockType: 'tag', content: name, spaceId })
@@ -203,20 +203,20 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         usage_count: 0,
         updated_at: new Date().toISOString(),
       }
-      // #5236 — the backend answers an existing name (a case variant too)
+      // The backend answers an existing name (a case variant too)
       // with that tag, which this list already shows.
       setTags((prev) => (prev.some((tag) => tag.tag_id === resp.id) ? prev : [newTag, ...prev]))
       setNewTagName('')
       // Update resolve cache so tag_ref nodes display the name, not ULID
       useResolveStore.getState().set(resp.id, name, false)
-      // #4338 — this view already publishes renames and deletes to the bus
+      // This view already publishes renames and deletes to the bus
       // (see `handleDeleteTag` / the rename handler below); the CREATE was
       // the one mutation it made silently, so a warm `#`-picker cache kept
       // missing a tag created here for the rest of the session.
       notifyTagAdded(resp.id, newTag.name, spaceId)
     } catch (error) {
       logger.error('TagList', 'failed to create tag', { name }, error)
-      // Issue #106 — surface unique-constraint violations distinctly so
+      // Surface unique-constraint violations distinctly so
       // the user sees "already exists" instead of the generic toast.
       if (isConflict(error)) {
         notify.error(t('tags.duplicateName'))
@@ -231,7 +231,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
 
   const handleDeleteTag = useCallback(
     async (tagId: string) => {
-      // #4391 — captured before the awaited delete/purge IPCs, same as
+      // Captured before the awaited delete/purge IPCs, same as
       // `handleCreateTag`'s `spaceId` above: the space this view's tag list
       // was loaded for, not whatever happens to be active once the mutation
       // settles.
@@ -245,7 +245,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         unwrap(await commands.purgeBlock(tagId))
         setTags((prev) => prev.filter((tag) => tag.tag_id !== tagId))
         useResolveStore.getState().set(tagId, '(deleted)', true)
-        // #4007 — the `#` picker caches the tag list once per space and had
+        // The `#` picker caches the tag list once per space and had
         // no delete signal at all; without this it keeps offering a purged
         // tag for the rest of the session. #4391 — no active space: see "When
         // the caller has NO active space" in `src/lib/name-change-bus.ts`.
@@ -271,14 +271,14 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       if (!renameTarget) return
       const trimmed = newName.trim()
       if (!trimmed) return
-      // #5281 — the backend's tag identity, `normalize_tag_name`: NFC, lowercase, NFC.
+      // The backend's tag identity, `normalize_tag_name`: NFC, lowercase, NFC.
       const tagKey = (name: string) => name.normalize('NFC').toLowerCase().normalize('NFC')
       const key = tagKey(trimmed)
       if (tags.some((tag) => tag.tag_id !== renameTarget.id && tagKey(tag.name) === key)) {
         notify.error(t('tags.duplicateName'))
         return
       }
-      // #4391 — captured before the awaited `editBlock`, same rationale as
+      // Captured before the awaited `editBlock`, same rationale as
       // `handleDeleteTag`'s capture above.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {
@@ -286,13 +286,13 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         setTags((prev) =>
           prev.map((tag) => (tag.tag_id === renameTarget.id ? { ...tag, name: trimmed } : tag)),
         )
-        // #5242 — a tag opens as a page, so its tab label and recents entry
+        // A tag opens as a page, so its tab label and recents entry
         // hold the name too.
         renamePage(renameTarget.id, trimmed, spaceId)
-        // #4007 — `renamePage` broadcasts a PAGE rename; the `#` picker's
+        // `renamePage` broadcasts a PAGE rename; the `#` picker's
         // cache needs the tag one. #4391 — as in `handleDeleteTag`.
         if (spaceId != null) notifyTagRenamed(renameTarget.id, trimmed, spaceId)
-        // #6755 — a second op ref is the tag's page, renamed with it.
+        // A second op ref is the tag's page, renamed with it.
         if (renamed.op_refs.length > 1) {
           void renameTagPagePartner('tag', renameTarget.name, trimmed, spaceId)
         }
@@ -304,17 +304,17 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
           { tagId: renameTarget.id, newName: trimmed },
           error,
         )
-        // Issue #106 — backend now emits a discriminated `conflict`
+        // Backend now emits a discriminated `conflict`
         // kind for unique-constraint violations. Surface the friendly
         // "already exists" message instead of "renameFailed: AppError".
-        // #5281 — a name another live tag of the space holds is refused
+        // A name another live tag of the space holds is refused
         // coded, which the list above can miss when it is stale.
         if (isConflict(error) || validationCode(error) === ValidationCode.DuplicatePageTitle) {
           notify.error(t('tags.duplicateName'))
         } else if (validationCode(error) === ValidationCode.TagNameWhitespace) {
           notify.error(t('tags.nameHasWhitespace'))
         } else if (validationCode(error) === ValidationCode.TagPageTitleTaken) {
-          // #6755 — the tag's page would move onto another page's title.
+          // The tag's page would move onto another page's title.
           notify.error(t('tags.pageTitleTaken'))
         } else {
           notify.error(isValidation(error) ? error : t('tags.renameFailed'))
@@ -448,7 +448,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
                             void setColor(tag.tag_id, value)
                             setColorPickerOpen(null)
                           }}
-                          // #1099 — the custom-hex escape hatch; the picker stays
+                          // The custom-hex escape hatch; the picker stays
                           // open while the colour is tuned.
                           onCustomColor={(hex) => void setColor(tag.tag_id, hex)}
                           onClear={() => {

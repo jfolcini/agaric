@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #5929 — on a phone, text starts on one left edge: the 16 px gutter the main
+ * On a phone, text starts on one left edge: the 16 px gutter the main
  * scroll viewport pads (`App.tsx`). Headings, block text, a sheet's contents
  * and a settings card's contents all sit on it. A task's checkbox does too, and
  * its text follows the checkbox at the gap a desktop row keeps, the text box
@@ -140,7 +140,7 @@ test.describe('One left edge on a phone (#5929) @mobile @journal @pages @setting
   })
 
   // The header bar names the day on a phone, and the in-content title is
-  // screen-reader-only there (#5955), so the block text is the edge to check.
+  // screen-reader-only there, so the block text is the edge to check.
   test('Journal: block and task text sit on the gutter', async ({ page }) => {
     const today = page.locator('section[id^="journal-"]').first()
     await expect(block(page, 'Morning standup')).toBeVisible()

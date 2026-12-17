@@ -1,10 +1,10 @@
 // ---------------------------------------------------------------------------
-// Shared helpers for the real-backend WebdriverIO round-trip specs (#3085).
+// Shared helpers for the real-backend WebdriverIO round-trip specs.
 //
 // These drive the REAL Agaric binary in a WebKitWebView via tauri-driver — the
 // genuine Rust backend over real Tauri IPC, NOT the JS mock the Playwright
 // `e2e/` suite uses. The specs that import these helpers target exactly the
-// bug class the #3082 umbrella wants dead: mock-vs-real drift and "durable
+// bug class the umbrella wants dead: mock-vs-real drift and "durable
 // state vanishes after navigation/reload". Factoring the app-ready wait, the
 // view navigation, and the block-create flow here keeps the lane's
 // failure output legible (one named helper per interaction).
@@ -21,9 +21,9 @@
 //     destination as `<SidebarMenuButton><icon/><span>{label}</span>`, i.e. a
 //     `<button>` (ui/sidebar.tsx SidebarMenuButton: `Comp = 'button'`) whose only
 //     label `<span>` holds the i18n nav label (Journal / Tags / Pages). Settings
-//     is an icon-only footer button named by its `aria-label` (#5332).
+//     is an icon-only footer button named by its `aria-label`.
 //
-//     WHY XPATH, NOT `aria/<Label>` (the #155 first-live-run defect): WDIO's
+//     WHY XPATH, NOT `aria/<Label>` (the first-live-run defect): WDIO's
 //     accessible-name selector matches document-wide and does NOT reliably
 //     restrict to the parent element's subtree even when chained off
 //     `sidebar.$(...)`. The Journal VIEW renders an `<h1>` whose text is ALSO
@@ -153,7 +153,7 @@ export async function waitForAppReady(): Promise<void> {
   await journalNav.waitForDisplayed({ timeout: NAV_TIMEOUT })
   // Focus-gated behaviour (the empty-block cleanup) is a silent no-op in an
   // unfocused window, so a lane without focus must fail here, not pass those
-  // specs vacuously (#5457).
+  // specs vacuously.
   await browser.waitUntil(() => browser.execute(() => document.hasFocus()), {
     timeout: NAV_TIMEOUT,
     timeoutMsg: 'document.hasFocus() is false: run the lane under a window manager (#5457)',
@@ -241,7 +241,7 @@ export async function navigateTo(label: NavLabel): Promise<void> {
 const RUN_ID = `${Date.now().toString(36)}-${process.pid.toString(36)}`
 
 /**
- * Scope a marker to this run (#3334).
+ * Scope a marker to this run.
  *
  * `blockStaticByMarker` matches by SUBSTRING, so a fixed marker cannot tell
  * "the block this spec just created" apart from "an identical block a previous
@@ -394,7 +394,7 @@ export async function typeMarkerVerified(text: string): Promise<void> {
 }
 
 /**
- * `typeMarkerVerified` for a plain `<input>` (#3334).
+ * `typeMarkerVerified` for a plain `<input>`.
  *
  * Same dropped-keystroke hazard, same retry-and-verify loop; the only
  * difference is that an input's content is read with `getValue()` rather than
@@ -671,7 +671,7 @@ export async function expectAbsent(selector: string, what: string): Promise<void
 
 /**
  * Click the sidebar's "New page" ACTION button (not a nav destination), which
- * opens the New page dialog (#5637), and wait for the dialog's title field,
+ * opens the New page dialog, and wait for the dialog's title field,
  * which takes focus.
  */
 export async function openNewPageDialog(): Promise<void> {

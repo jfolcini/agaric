@@ -1,5 +1,5 @@
 /**
- * #6746 — a real block row shows how many blocks reference it, and its
+ * A real block row shows how many blocks reference it, and its
  * count zooms the block, where its linked references list.
  */
 

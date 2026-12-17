@@ -1,5 +1,5 @@
 /**
- * #5689 — "Show Markdown syntax around the cursor": on unless turned off in Settings ›
+ * "Show Markdown syntax around the cursor": on unless turned off in Settings ›
  * Editor, the block editor shows the markers of the mark, heading or link the
  * caret is in. A marker is deleted or crossed as one unit, a heading's `#` run
  * changes its level, a link's URL is edited through the link popover, the
@@ -485,7 +485,7 @@ test('a mouse drag that starts in bold not yet revealed selects what it covered 
   await page.mouse.move(to.x + 1, to.y + to.height / 2, { steps: 10 })
   await page.mouse.up()
   await expect.poll(() => selectedText(page)).toBe('old and e')
-  // A range draws no markers, once the button is up too (#7040).
+  // A range draws no markers, once the button is up too.
   await expect(page.getByTestId('md-reveal-marker')).toHaveCount(0)
 })
 
@@ -586,7 +586,7 @@ test('chips stay chips: a tag’s `#` is drawn apart from the markers, and the a
   for (const pos of [tagPos, tagPos + 1]) {
     await setCaret(page, pos)
     await expect(page.getByTestId('md-reveal-marker')).toHaveCount(0)
-    // The chip's own syntax (#5974) is no marker: the keys never see it.
+    // The chip's own syntax is no marker: the keys never see it.
     await expect(page.getByTestId('md-reveal-chip-marker')).toHaveText(['#'])
   }
   // Past the chip, ArrowLeft lands before it: the chip is one step.

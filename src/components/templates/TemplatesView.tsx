@@ -49,7 +49,7 @@ interface TemplateItem {
 }
 
 /**
- * #215 — the dynamic template variables expanded by
+ * The dynamic template variables expanded by
  * `expandTemplateVariables` (`template-utils.ts`). Surfaced as a low-chrome
  * hint row beneath the list so users discover them without reading source
  * comments: the first `SHOWN_VARIABLES` verbatim and a count of the rest. `token` is the literal syntax; `descKey` names the i18n
@@ -77,7 +77,7 @@ export function TemplatesView(): React.ReactElement {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const [templates, setTemplates] = useState<TemplateItem[]>([])
   const [loading, setLoading] = useState(true)
-  // #3306 — a failed load used to render "No templates yet".
+  // A failed load used to render "No templates yet".
   const [loadError, setLoadError] = useState(false)
   const [search, setSearch] = useState('')
   const [pendingRemoval, setPendingRemoval] = useState<{ id: string; name: string } | null>(null)
@@ -87,7 +87,7 @@ export function TemplatesView(): React.ReactElement {
   const loadTemplates = useCallback(async () => {
     setLoading(true)
     setLoadError(false)
-    // #5415 — no active space: nothing to list, never dispatch.
+    // No active space: nothing to list, never dispatch.
     if (currentSpaceId == null) {
       setTemplates([])
       setLoading(false)
@@ -101,8 +101,7 @@ export function TemplatesView(): React.ReactElement {
       // The membership cap MUST match `loadTemplatePagesWithPreview`'s
       // `paginationLimit(100)` above: this set is the source of the
       // per-template journal/page scope badge, so a smaller cap here would
-      // mislabel any journal template ranked beyond the cap as `page` scope
-      // (#1523).
+      // mislabel any journal template ranked beyond the cap as `page` scope.
       const journalResp = unwrap(
         await commands.queryByProperty(
           {
@@ -132,7 +131,7 @@ export function TemplatesView(): React.ReactElement {
         })),
       )
     } catch (err) {
-      // The list's inline alert is the user's one report (#7040).
+      // The list's inline alert is the user's one report.
       setLoadError(true)
       logger.error('TemplatesView', 'failed to load templates', undefined, err)
     }
@@ -162,7 +161,7 @@ export function TemplatesView(): React.ReactElement {
         setIsCreating(false)
         return
       }
-      // #4723 — `create_page_in_space` RESOLVES an existing title to that
+      // `create_page_in_space` RESOLVES an existing title to that
       // page instead of creating one, so stamping the returned id would turn
       // an ordinary page into a template. Same pre-check as the welcome
       // flow's `ensureSamplePage`.
@@ -173,7 +172,7 @@ export function TemplatesView(): React.ReactElement {
         return
       }
       const newId = unwrap(await commands.createPageInSpace(null, name, activeSpaceId))
-      // #4338 — published BEFORE the `template` property is set, because
+      // Published BEFORE the `template` property is set, because
       // that is when the row starts being returned by
       // `list_all_pages_in_space` (which has no template filter): if the
       // `setProperty` below fails, the page still exists as an ordinary page

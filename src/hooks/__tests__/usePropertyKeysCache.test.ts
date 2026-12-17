@@ -72,7 +72,7 @@ function listPropertyKeysInvocationCount(): number {
   return mockedInvoke.mock.calls.filter((c) => c[0] === 'list_property_keys').length
 }
 
-// Default to a key the cache has never seen so the #2507 keyed-invalidation
+// Default to a key the cache has never seen so the keyed-invalidation
 // strategy treats it as a distinct-key-list change and clears the cache. Pass
 // only already-known keys to exercise the skip-when-no-new-key path.
 function fireInvalidationEvent(changedKeys: string[] = ['assignee']): void {

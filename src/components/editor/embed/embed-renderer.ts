@@ -1,6 +1,6 @@
 /**
  * `EmbedRendererContext` — the injection point that keeps the embed
- * recursion out of the module graph (#4550).
+ * recursion out of the module graph.
  *
  * The recursion is real and intended: `EmbedContainer` renders
  * `EmbeddedBlockTree`, and a row inside that tree whose content is itself an

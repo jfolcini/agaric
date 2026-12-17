@@ -1,6 +1,6 @@
 /**
  * Per-row action-menu action-set builder. Extracted from
- * CommandPalette.tsx (#751).
+ * CommandPalette.tsx.
  */
 
 import type { useTranslation } from 'react-i18next'
@@ -32,7 +32,7 @@ export function buildActionMenuActions(
     hint: 'Ctrl + Enter',
   }
   const reveal: PaletteAction = { id: 'reveal-in-pages', label: t('palette.actionReveal') }
-  // #1521 — pages copy a pasteable `[[ULID]]` page link (the block row's
+  // Pages copy a pasteable `[[ULID]]` page link (the block row's
   // sibling copies `((ULID))`); the old `copy-id` action wrote a bare ULID
   // that pastes as dead text, so it was renamed/relabelled to match.
   const copyPageLink: PaletteAction = {

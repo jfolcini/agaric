@@ -38,7 +38,7 @@ export interface UseBlockTreeContextBagsParams {
   onOpenDatePicker?: BlockActions['onOpenDatePicker']
   onZoomIn: BlockActions['onZoomIn']
   onSelect: BlockActions['onSelect']
-  // #264 — optional so existing callers/tests that don't wire conversion
+  // Optional so existing callers/tests that don't wire conversion
   // still satisfy the params type.
   onTurnInto?: BlockActions['onTurnInto']
   // #976 (item 13) — optional duplicate-block handler (context menu

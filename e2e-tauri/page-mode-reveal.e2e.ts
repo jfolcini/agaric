@@ -1,6 +1,5 @@
 // ---------------------------------------------------------------------------
-// "Show Markdown syntax around the cursor" in page mode on the real backend
-// (#5974).
+// "Show Markdown syntax around the cursor" in page mode on the real backend.
 //
 // With the preference on, page mode draws a mark's `**` markers beside the
 // caret as widgets. ProseMirror reads WebKitGTK's contenteditable DOM back
@@ -12,15 +11,15 @@
 // stored blocks are still two, the first untouched, the second's text with the
 // bold gone and no marker.
 //
-// The same preference in the block editor (#5689): type with the markers
+// The same preference in the block editor: type with the markers
 // drawn, change a heading's level through its `#` run, draw a link's brackets
-// and URL, and the syntax beside a page link chip (#5974), a widget next to a
+// and URL, and the syntax beside a page link chip, a widget next to a
 // contenteditable=false atom where WebKitGTK places the caret and the typed
 // text; after a round trip the stored blocks hold the formatting, the level,
 // the link and the text right of the chip, and no marker.
 //
 // Two WebKitGTK geometry checks share the file. One click on a link chip in the
-// block just below the edited one follows the link (#5723, #5807): the desktop
+// block just below the edited one follows the link: the desktop
 // formatting toolbar sits above the edited text, and had the block left edit
 // mode on the press, the chip would move up by the toolbar's height and the
 // release would land beside it (Chromium twin: `e2e/editor-lifecycle.spec.ts`).

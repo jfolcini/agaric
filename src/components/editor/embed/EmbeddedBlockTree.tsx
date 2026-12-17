@@ -1,5 +1,5 @@
 /**
- * `EmbeddedBlockTree` — the subtree renderer behind `{{embed …}}` (#4550).
+ * `EmbeddedBlockTree` — the subtree renderer behind `{{embed …}}`.
  *
  * Read-only unless the enclosing container has been unlocked, in which case
  * the FOCUSED row — and only that row — renders the host tree's editable row
@@ -90,7 +90,7 @@ export function EmbeddedBlockTree({
 }: EmbeddedBlockTreeProps): React.ReactElement {
   const { t } = useTranslation()
   // The host tree's property batch holds the HOST page's rows, so the embed
-  // reads its own rows' properties in one batch of its own (#6747).
+  // reads its own rows' properties in one batch of its own.
   const rowIds = useMemo(() => rows.map((r) => r.id), [rows])
   const ownedIds = useMemo(() => new Set(rowIds), [rowIds])
   const { invalidationKey } = useScopedBlockPropertyEvents({
@@ -287,7 +287,7 @@ function EmbeddedRow({
 }
 
 /**
- * What the block's own row draws around its text (#6747): the task checkbox,
+ * What the block's own row draws around its text: the task checkbox,
  * the list marker, and the metadata row, its chips read-only.
  */
 function EmbeddedRowBody({

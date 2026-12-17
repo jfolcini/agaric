@@ -12,7 +12,7 @@ import {
 } from './helpers'
 
 /**
- * Highlight colours (#6759): a colour picked from the selection bubble is
+ * Highlight colours: a colour picked from the selection bubble is
  * stored in Obsidian's form (`==🔴text==`) and drawn from its theme token in
  * blocks and in page mode.
  *

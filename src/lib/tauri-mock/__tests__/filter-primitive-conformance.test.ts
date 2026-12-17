@@ -17,14 +17,14 @@
  * with AND (every primitive must match), mirroring `compile_pages_filters`.
  *
  * State and DueDate(Between) exclude/is_null and inclusive-bounds parity
- * (#3314 finding 1) are NOT driven through this shared fixture — the real
+ * are NOT driven through this shared fixture — the real
  * Pages query path rejects `state`/`due-date` filters outright (see
  * `PAGES_ALLOWED_KEYS` in `agaric-store/src/filters/primitive.rs`), so the
  * Rust-side conformance harness in
  * `pages_filter_primitive_conformance_tests.rs` cannot exercise them either.
  * Instead they're pinned directly against `metaRowMatchesFilter` in the
- * "State exclude/is_null (#3314 finding 1)" and "Between inclusive bounds
- * (#3314 finding 1)" describe blocks below, mirroring the pre-existing Rust
+ * "State exclude/is_null" and "Between inclusive bounds
+ *" describe blocks below, mirroring the pre-existing Rust
  * `PagesProjection::compile` tests `pages_state_exclude_keeps_null_outside_the_in_list`
  * and `pages_due_date_matches_legacy_date_predicate_oracle`.
  */
@@ -115,7 +115,7 @@ describe('filter-primitive cross-impl conformance', () => {
 })
 
 /**
- * `State` exclude/is_null parity (#3314 finding 1). Not driven through the
+ * `State` exclude/is_null parity. Not driven through the
  * shared JSON fixture — the real Pages query path rejects `state` filters
  * (`PAGES_ALLOWED_KEYS` in `agaric-store/src/filters/primitive.rs` omits
  * `state`), so `pages_filter_primitive_conformance_tests.rs` can't exercise
@@ -178,7 +178,7 @@ describe('State exclude/is_null (#3314 finding 1)', () => {
 })
 
 /**
- * `Between` inclusive-bounds parity (#3314 finding 1). Not driven through
+ * `Between` inclusive-bounds parity. Not driven through
  * the shared JSON fixture for the same `PAGES_ALLOWED_KEYS` reason as
  * `State` above (`due-date` is also excluded from the Pages surface).
  * Mirrors the pre-existing Rust test

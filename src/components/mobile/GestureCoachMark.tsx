@@ -10,7 +10,7 @@
  * `SearchSheetTrigger`): it self-gates on `useShouldShowMobileChrome()`
  * so it renders NOTHING on desktop — no overlay, no paint, no focus
  * trap. The one-time-ness is persisted via the `@/lib/gesture-coachmark`
- * flag (same localStorage pattern as the #754 onboarding flag), read
+ * flag (same localStorage pattern as the onboarding flag), read
  * once into open-state at mount.
  *
  * Accessibility: built on the Radix `Dialog`, which provides a focus

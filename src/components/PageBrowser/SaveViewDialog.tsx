@@ -1,6 +1,6 @@
 /**
  * SaveViewDialog — name-entry modal for saving the Pages view's current
- * `{ sort, filters }` tuple as a named saved view (#2003 piece 1).
+ * `{ sort, filters }` tuple as a named saved view.
  *
  * Deliberately simpler than `RenameDialog`: desktop-only (no
  * `useDialogOrSheet` mobile Sheet variant — the Pages view saved-views

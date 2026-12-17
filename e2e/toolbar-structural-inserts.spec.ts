@@ -1,8 +1,8 @@
 /**
- * E2E for the structural transforms in the "Turn into" menu (#253, #1960).
+ * E2E for the structural transforms in the "Turn into" menu.
  *
  * The standalone Ordered list / Divider / Callout toolbar buttons were
- * REPLACED by the Turn into (Pilcrow) menu (#1960). These tests open that menu
+ * REPLACED by the Turn into (Pilcrow) menu. These tests open that menu
  * and click the entries — which dispatch `TURN_INTO_BLOCK` / `INSERT_DIVIDER`
  * to the same content-edit path the matching slash commands use — and assert
  * the focused block's content actually changes.
@@ -107,7 +107,7 @@ test.describe('Structural transforms via Turn into (#253, #1960) @editor', () =>
     await page.keyboard.press('Control+a')
     await editor.pressSequentially('heads up')
 
-    // #3001 — Turn into → Callout is a single-step disclosure: opening it
+    // Turn into → Callout is a single-step disclosure: opening it
     // expands the variant picker in place; pick a variant (info) to convert the
     // block to a callout in one interaction.
     await openTurnInto(page)

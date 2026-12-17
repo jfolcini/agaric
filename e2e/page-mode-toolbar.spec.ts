@@ -1,5 +1,5 @@
 /**
- * Block mode's formatting toolbar in page mode (#5691) against the mock
+ * Block mode's formatting toolbar in page mode against the mock
  * backend: bold, a heading, a block turned from a list into a heading and
  * back, a bulleted and a numbered block across a selection, a task and a
  * table, each read back from the backend, then again after leaving the page

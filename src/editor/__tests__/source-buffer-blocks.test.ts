@@ -1,5 +1,5 @@
 /**
- * The *Edit as Markdown* buffer's blocks (#5160 phase 5): the block at
+ * The *Edit as Markdown* buffer's blocks: the block at
  * the cursor and the edits the toolbar and the block menu make to its lines,
  * in the Document dialect. A real TipTap editor with the buffer's extensions,
  * so the id rule runs on every edit as it does in the buffer.

@@ -22,7 +22,7 @@ import {
 test.describe.configure({ mode: 'serial' })
 
 /**
- * E2E tests for block-level undo/redo (#136).
+ * E2E tests for block-level undo/redo.
  *
  * Block-level undo (Ctrl+Z when NOT inside contentEditable) reverses
  * the page's last step through the op log via the useUndoShortcuts
@@ -190,7 +190,7 @@ test.describe('Block-level undo/redo @editor', () => {
     expect(await storedTodo(page, gs3)).toBe('TODO')
   })
 
-  // #7023: presses that land while the previous undo is in flight run after it, in press order.
+  // Presses that land while the previous undo is in flight run after it, in press order.
   // Dispatched in one task, as a key repeat lands, so each one finds the one before in flight.
   test('three Ctrl+Z presses without waiting undo three steps, durably', async ({ page }) => {
     await openGettingStarted(page)
@@ -308,7 +308,7 @@ test.describe('Block-level undo/redo @editor', () => {
       .toBe(indentedPadding)
   })
 
-  // #958: undoing a dedent must re-nest the block to its prior depth IN PLACE
+  // Undoing a dedent must re-nest the block to its prior depth IN PLACE
   // (no reopen). The indent here is only scaffolding to create a depth to dedent
   // FROM; it must NOT be part of the same undo group as the dedent, or the single
   // Ctrl+Z reverts BOTH (indent + dedent are both `move_block` by the same device,
@@ -384,7 +384,7 @@ test.describe('Block-level undo/redo @editor', () => {
       .toBe(indentedPadding)
   })
 
-  // #958: a single keyboard move (Ctrl+Shift+ArrowUp) is its own undo group, so
+  // A single keyboard move (Ctrl+Shift+ArrowUp) is its own undo group, so
   // Ctrl+Z reverts exactly that move in place (no reopen). Confirmed green e2e
   // after the tauri-mock move undo/redo re-slot+renumber fix (undo-move.test.ts).
   test('undo/redo a move reverts block order in place (no reopen)', async ({ page }) => {

@@ -1,7 +1,7 @@
 /**
  * AddFilterPopover — shared vocabulary, predicate-op tables and editor types.
  *
- * Extracted from `AddFilterPopover.tsx` (#1648) so the main popover, the menu
+ * Extracted from `AddFilterPopover.tsx` so the main popover, the menu
  * and the editor sub-components can all share these consts WITHOUT importing
  * back from `AddFilterPopover.tsx` (which would close an import cycle the
  * `frontend import cycles (zero)` hook forbids).
@@ -114,7 +114,7 @@ export const PROPERTY_OP_CHIP: Readonly<
 }
 
 /**
- * #1280 D2 — the todo-state values offered by the State editor. Mirrors the
+ * The todo-state values offered by the State editor. Mirrors the
  * canonical states the agenda/backlink surfaces emit (TODO/DOING/DONE/CANCELLED;
  * see `task-states.ts`'s `taskStateRank`). These match `b.todo_state` byte-for-byte
  * so the projection's `IN (...)` membership test resolves.
@@ -122,7 +122,7 @@ export const PROPERTY_OP_CHIP: Readonly<
 export { TASK_STATES as TODO_STATE_VALUES } from '@/lib/task-states'
 
 /**
- * #1280 D2 — the block-type values offered by the Block type editor. Mirrors the
+ * The block-type values offered by the Block type editor. Mirrors the
  * `b.block_type` vocabulary (content/page/tag/todo; see the backlink
  * `TypeFilterForm`). `todo` is included so the advanced query can filter the
  * task rows specifically.
@@ -228,7 +228,7 @@ export function propertyOpsForValueKind(
  * the emit path has something to name), so every `Text` comparison the
  * operator list used to offer it — `Eq`, `Ne`, `Contains`, `StartsWith` —
  * compiled against a `value_text` that is NULL for that row and silently
- * matched nothing (#4571 item 2). Offer existence only until a `Bool` variant
+ * matched nothing. Offer existence only until a `Bool` variant
  * exists: `Exists`/`NotExists` test the property ROW, the one thing that is
  * true of a boolean property regardless of which column holds its value.
  */
@@ -256,7 +256,7 @@ export function propertyOpsForValueType(
  *
  * `boolean` also returns `Text` as a placeholder; the value is never read
  * because {@link propertyOpsForValueType} offers a boolean key
- * existence-only (#4571 item 2); give it its own variant the day
+ * existence-only; give it its own variant the day
  * `PropertyValue::Bool` exists.
  */
 export function propertyValueKindForType(valueType: string | null | undefined): PropertyValueKind {

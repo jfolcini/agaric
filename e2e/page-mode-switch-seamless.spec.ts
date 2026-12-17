@@ -1,5 +1,5 @@
 /**
- * A switch between block mode and page mode (#5691) draws no frame without the page: block mode's
+ * A switch between block mode and page mode draws no frame without the page: block mode's
  * tree stays on screen while page mode reads the page and builds its editor (`ModeSwap`), and the
  * block at the top of the screen holds still as page mode opens (`page-mode-switch.ts`). Every
  * animation frame of each switch is sampled: the page is on screen in all of them, nothing shifts

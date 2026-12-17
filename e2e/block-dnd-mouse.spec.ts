@@ -73,7 +73,7 @@ test.describe('Block drag-and-drop (mouse) @editor', () => {
     await expect.poll(async () => (await moveCalls(page)).length).toBeGreaterThan(0)
     const calls = await moveCalls(page)
     const mine = calls.find((c) => c.blockId === gs2) ?? calls.at(-1)
-    // #400: "move to top" is slot 0. Pre-#400 this computed firstPos - 1 = 0/-1,
+    // "move to top" is slot 0. Pre-#400 this computed firstPos - 1 = 0/-1,
     // which the real backend rejected as `position <= 0`.
     expect(mine?.newIndex).toBe(0)
   })
@@ -90,7 +90,7 @@ test.describe('Block drag-and-drop (mouse) @editor', () => {
     const target = page.locator('[data-testid="sortable-block"]').nth(2) // drag down onto GS_3
     await dragBlock(page, handle, target)
 
-    // #400: the projection-adjusted index is fed to computeDropIndex, so GS_1
+    // The projection-adjusted index is fed to computeDropIndex, so GS_1
     // lands at/after GS_3 (visual index 2), not one slot short.
     await expect.poll(async () => (await blockIds(page)).indexOf(gs1 as string)).toBe(2)
 
@@ -291,7 +291,7 @@ test.describe('Drag visual layer (#923 f2) @editor', () => {
     )
     expect(marginLeft).toBeGreaterThan(0)
 
-    // #991 — the whole over-row carries the committed faint tint (Notion/Logseq
+    // The whole over-row carries the committed faint tint (Notion/Logseq
     // landing-row idiom), not just the 5px bar. The class resolves to a
     // non-transparent background-color while the drag is in flight.
     await expect(overRow).toHaveClass(/bg-ring\/5\b/)

@@ -14,8 +14,8 @@ import {
 } from './helpers'
 
 /**
- * A highlight or a pinned comment made in the PDF reader becomes a block
- * (#6629). Save writes it into the annotated copy and adds a child of the block
+ * A highlight or a pinned comment made in the PDF reader becomes a block.
+ * Save writes it into the annotated copy and adds a child of the block
  * that owns the PDF: its text the passage or the comment, its properties the
  * copy's attachment id, the page and the boxes. The block's source chip opens
  * the reader on that page, and a later Save moves the block to the newer copy.

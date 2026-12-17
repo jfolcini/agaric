@@ -1,5 +1,5 @@
 /**
- * #6033 — page mode's paste reads names as block mode's does: a `[[Name]]`
+ * Page mode's paste reads names as block mode's does: a `[[Name]]`
  * pasted in one line or in several goes through block mode's `paste_blocks`,
  * which links the page of that name, created when none exists, and leaves the
  * caret after the paste. The page's undo takes the paste back. Text dropped

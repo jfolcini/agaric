@@ -1,6 +1,6 @@
 /**
  * useBacklinkGroups — grouped, paginated backlink reads backed by TanStack
- * `useInfiniteQuery` (following the #2596 pilot).
+ * `useInfiniteQuery` (following the pilot).
  *
  * Extracts the hand-rolled `fetchGroups` cursor state machine that previously
  * lived in `LinkedReferences` (manual `useState` for groups/loading/nextCursor/
@@ -160,7 +160,7 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
     return Array.from(byPageId.values())
   }, [data])
 
-  // #2201 item 1b: the "N references" header total is page-invariant. The
+  // The "N references" header total is page-invariant. The
   // backend returns `total_count: 0` on non-first pages by design, so read it
   // from the FIRST page only.
   const totalCount = data?.pages[0]?.total_count ?? 0

@@ -17,7 +17,7 @@ import {
 } from './helpers'
 
 /**
- * E2E — a reload of the open page keeps its block tree mounted (#6533).
+ * E2E — a reload of the open page keeps its block tree mounted.
  *
  * A sync, an MCP write (`blocks:changed`) and a page undo reload the open
  * page's store. The tree shows its skeleton only until the store first loads,

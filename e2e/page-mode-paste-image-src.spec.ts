@@ -1,5 +1,5 @@
 /**
- * An image pasted as HTML in page mode (#6714), against the mock backend:
+ * An image pasted as HTML in page mode, against the mock backend:
  * page mode keeps ProseMirror's own HTML paste, which reads `<img>` through
  * the image node's parse rule. A `src` the typed `![alt](src)` rule refuses
  * makes no image there either; a web image is kept. Block mode's paste drops

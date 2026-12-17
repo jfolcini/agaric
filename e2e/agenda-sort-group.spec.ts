@@ -3,7 +3,7 @@ import { expect, ipc, navigateToView, settleBackend, test, waitForBoot } from '.
 
 /**
  * The Agenda's Sort by and Group by choices survive leaving the Journal and
- * coming back (#5735). App renders one view at a time (ViewDispatcher), so the
+ * coming back. App renders one view at a time (ViewDispatcher), so the
  * round trip remounts AgendaView and the choices are re-read from where they
  * were kept.
  *
@@ -59,7 +59,7 @@ test('Sort by and Group by choices are kept across a trip to Pages @journal', as
 })
 
 /**
- * Group by Date and None, Sort by Date and State (#7343). Ungrouped, the rows
+ * Group by Date and None, Sort by Date and State. Ungrouped, the rows
  * follow Sort by: by date the overdue task leads and today's DOING tasks
  * precede today's TODO one; by state both DOING tasks lead (BY_STATE). By
  * date, the seed's tasks fall in Overdue, Today, Tomorrow and next week's day.

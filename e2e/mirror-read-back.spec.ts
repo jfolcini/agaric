@@ -27,7 +27,7 @@ import {
  * it. A checkout that rewrites every file while it is off changes no page, and a folder chosen
  * again after Turn off, with reading back asked for, reads in nothing changed there meanwhile
  * until asked. More files of one space deleted at once than the mirror reads in unasked hold
- * reading back, and a notice says so and opens Settings › Data (#6964). The mock has no mirror
+ * reading back, and a notice says so and opens Settings › Data. The mock has no mirror
  * task, so the tests are `@real-only`.
  */
 

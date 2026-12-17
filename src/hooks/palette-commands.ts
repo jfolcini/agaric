@@ -97,11 +97,11 @@ export interface PaletteCommandSpec {
   requires?: 'speech' | 'reading' | 'keyboard'
 }
 
-// #2942 — the `go-<view>` entries mirror every `NAV_ITEMS` destination
+// The `go-<view>` entries mirror every `NAV_ITEMS` destination
 // (`nav-items.ts`) EXCEPT `search`: `search-everywhere` below already routes
 // to the search view (with the added value of seeding the escalation query),
 // so a second plain `go-search` would just be a same-destination duplicate
-// with a different label. `go-status` opens the Settings › App health tab (#5269, #5360).
+// with a different label. `go-status` opens the Settings › App health tab.
 export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
   {
     id: 'go-journal',
@@ -270,7 +270,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     category: 'action',
     icon: FilePlus2,
     // Same as the `createNewPage` chord (`tryCreateNewPage`): open the New
-    // page dialog (#5637).
+    // page dialog.
     shortcutId: 'createNewPage',
     run: ({ onClose }) => {
       onClose()
@@ -296,7 +296,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     // switching to the journal view first so the command works from any
     // view (the keyboard chord only fires while already in journal).
     //
-    // Announce guard (#2944): only announce `jumpedToToday` ourselves when
+    // Announce guard: only announce `jumpedToToday` ourselves when
     // we're already on the journal view, i.e. `setView` is a same-value
     // no-op that `useViewChangeAnnouncer`'s effect won't react to. When
     // invoked from another view, `setView('journal')` DOES change
@@ -331,7 +331,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     },
   },
   {
-    // #5269 — the quick auto/dark/light cycle; Settings › Appearance picks
+    // The quick auto/dark/light cycle; Settings › Appearance picks
     // any theme.
     id: 'toggle-theme',
     labelKey: 'palette.cmdToggleTheme',
@@ -414,7 +414,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     labelKey: 'palette.cmdKeyboardShortcuts',
     category: 'action',
     icon: Keyboard,
-    // #922 — the `?` chord is suppressed while an editor is focused (so a
+    // The `?` chord is suppressed while an editor is focused (so a
     // literal `?` types during outlining), leaving the cheatsheet unreachable
     // mid-outline. This command opens it via the editor-agnostic
     // `SHOW_SHORTCUTS_EVENT`, so it works whether or not an editor is focused.

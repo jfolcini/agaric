@@ -185,7 +185,7 @@ describe('runQuerySteps records the grouped backlink payload', () => {
       total_count: 3,
       cursor: 'v1:{deleted_at,id}',
     })
-    // A cursor page answers both counts as 0 (#2201 item 1b).
+    // A cursor page answers both counts as 0.
     expect(out[2]).toMatchObject({
       rows: [
         `${ZULU}#page_title=Zulu#truncated=false`,

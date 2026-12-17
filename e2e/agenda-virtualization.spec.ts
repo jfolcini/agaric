@@ -1,7 +1,7 @@
 import { expect, test, waitForBoot } from './helpers'
 
 /**
- * #548: `AgendaResults` virtualizes its list with `@tanstack/react-virtual`.
+ * `AgendaResults` virtualizes its list with `@tanstack/react-virtual`.
  * The unit test (`AgendaResults.test.tsx`) mocks the virtualizer entirely
  * because jsdom has no scroll geometry, so *which* rows render at a given
  * offset — and that rows recycle on scroll — is only observable in a real

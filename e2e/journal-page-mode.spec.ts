@@ -1,5 +1,5 @@
 /**
- * The journal's daily view in page mode (#5691) against the mock backend: with
+ * The journal's daily view in page mode against the mock backend: with
  * *Edit pages as* on Page, today's seeded day opens as one document, and what is
  * typed there is saved and shows again after leaving the journal; `Ctrl+E`
  * switches the day between blocks and page mode, keeping the caret's block and

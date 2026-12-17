@@ -1028,7 +1028,7 @@ describe('useBlockTags staleness guards (#1518)', () => {
   it('drops a stale block tag list that resolves after the newer block', async () => {
     // Both fetches are gated behind manual resolvers. We resolve BLOCK_NEW
     // first, then BLOCK_OLD LAST — without the cancelled guard the late
-    // BLOCK_OLD write would overwrite BLOCK_NEW's tags (the #1518 leak).
+    // BLOCK_OLD write would overwrite BLOCK_NEW's tags (the leak).
     const resolvers = new Map<string, (value: string[]) => void>()
     stubInvoke({
       list_all_tags_in_space: () => [],

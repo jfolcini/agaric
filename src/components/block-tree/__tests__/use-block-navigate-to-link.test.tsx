@@ -14,12 +14,12 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
-// #2927 phase 5 — the hook now calls the generated `commands.getBlock`, so
+// The hook now calls the generated `commands.getBlock`, so
 // mocking only the hand-written wrapper no longer intercepts. Back the
 // generated surface instead, resolving the same typed-result envelope `unwrap`
 // expects.
 const mockedGetBlock = vi.hoisted(() => vi.fn())
-// #3306 — the hook now also asks the SPACE-SCOPED resolver whether the target
+// The hook now also asks the SPACE-SCOPED resolver whether the target
 // belongs to the active space before caching its title or navigating. These
 // unit tests all exercise same-space targets, so the default stub answers "yes"
 // for whatever was asked. The cross-space refusal is covered end-to-end against

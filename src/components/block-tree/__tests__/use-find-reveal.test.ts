@@ -1,5 +1,5 @@
 /**
- * useFindReveal (#6557): the tree owning find's current match expands the
+ * useFindReveal: the tree owning find's current match expands the
  * collapsed blocks whose folds hold it and raises the mount cap to its row.
  */
 

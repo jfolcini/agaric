@@ -1,5 +1,5 @@
 /**
- * The table's own handles (#6607) against the mock backend, in block mode's roving
+ * The table's own handles against the mock backend, in block mode's roving
  * editor and in page mode's document: add and delete rows and columns, drag a row and
  * a column, move them from the keyboard, and sort by a column. Each result is read from
  * the stored block, then again after leaving the page and coming back.

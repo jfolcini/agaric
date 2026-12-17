@@ -13,7 +13,7 @@ import {
 
 /**
  * A page dragged from the sidebar's bookmarks, or from the recent pages, into
- * the editor becomes a `[[link]]` to it (#5691). In page mode it lands where
+ * the editor becomes a `[[link]]` to it. In page mode it lands where
  * it is dropped; in block mode a static block takes it at its end. The
  * bookmarks reorder with dnd-kit's pointer drag, which cancels the native
  * drag, so a bookmark dropped outside the sidebar is handed to the drop target
@@ -70,7 +70,7 @@ async function storedContent(page: Page, blockId: string): Promise<string> {
 test.describe('A page dragged into the editor becomes a link (#5691) @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
-    // The old device bookmark list, which the next boot moves onto the page (#6544).
+    // The old device bookmark list, which the next boot moves onto the page.
     await page.evaluate(
       (ids) => window.localStorage.setItem('starred-pages', JSON.stringify(ids)),
       [PROJECTS],

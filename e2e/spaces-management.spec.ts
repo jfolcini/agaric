@@ -1,5 +1,5 @@
 /**
- * E2E coverage for the Spaces flagship feature (#2684) — switching,
+ * E2E coverage for the Spaces flagship feature — switching,
  * creating, renaming, recolouring, deleting, and moving pages between
  * spaces, plus per-space content isolation.
  *
@@ -183,7 +183,7 @@ test.describe('Spaces — create, switch, content isolation @spaces @journal @pa
     ).toBeVisible()
   })
 
-  // #5460 review — the journal stays mounted across a switch between two
+  // The journal stays mounted across a switch between two
   // spaces that are both on the journal view, and the switch lands in one
   // render with the new space's date. The page map it still holds is the old
   // space's; read as the new space's it created a second page for today.
@@ -262,7 +262,7 @@ test.describe('Spaces — create, switch, content isolation @spaces @journal @pa
     ).toHaveCount(1)
   })
 
-  // #7040 — a space with no open page lands on its journal for today, not on
+  // A space with no open page lands on its journal for today, not on
   // an empty page editor saying "No page open".
   test('switching to a space never opened lands on its journal for today @journal', async ({
     page,
@@ -345,7 +345,7 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     page,
   }) => {
     const panel = await openSpacesSettings(page)
-    // Rows render alphabetically (#2684): Personal (0), the seeded empty Work (1).
+    // Rows render alphabetically: Personal (0), the seeded empty Work (1).
     const rows = panel.locator('[data-slot="space-manage-row"]')
     const personalRow = rows.first()
     const workRow = rows.nth(1)
@@ -467,7 +467,7 @@ test.describe('Spaces — create form and the single-space hint @spaces @setting
   })
 })
 
-// #5362 — "Open on launch" is a device preference read by the first space
+// "Open on launch" is a device preference read by the first space
 // reconcile after boot. A reload re-seeds the mock, so the second space is the
 // seeded Work, not one made with the create form.
 test.describe('Spaces — open on launch @spaces', () => {
@@ -512,7 +512,7 @@ test.describe('Spaces — move a page between spaces @spaces @pages', () => {
     await page.getByRole('menuitem', { name: 'Work', exact: true }).click()
     await expect(page.getByText('Page moved to Work', { exact: true })).toBeVisible()
 
-    // #2785: moving the CURRENTLY-VIEWED page no longer reloads it under
+    // Moving the CURRENTLY-VIEWED page no longer reloads it under
     // the stale old-space scope (which raised a spurious "Failed to load
     // blocks" toast); PageHeader.handleMoveToSpace now navigates back
     // instead, mirroring the delete flow. The editor closes and no error
@@ -534,7 +534,7 @@ test.describe('Spaces — move a page between spaces @spaces @pages', () => {
     ).toBeVisible()
   })
 
-  // #6099 — a space holds a page title once, so a move onto a taken title is
+  // A space holds a page title once, so a move onto a taken title is
   // refused and says why.
   test('Move to space refuses a page whose title the destination already holds', async ({
     page,
@@ -572,7 +572,7 @@ test.describe('Spaces — move a page between spaces @spaces @pages', () => {
     ).toHaveCount(1)
   })
 
-  // #2813 — #2803's `handleMoveToSpace` fix closes the page in every tab
+  // #2803's `handleMoveToSpace` fix closes the page in every tab
   // (tabs.ts `removePages`) instead of reloading under the stale old-space
   // scope. It has two distinct landing branches depending on the ACTIVE
   // TAB's stack at the moment of the move: a stack with another page left
@@ -592,7 +592,7 @@ test.describe('Spaces — move a page between spaces @spaces @pages', () => {
   // another space") as a side effect of the rejected reload; #2803's direct
   // navigation never calls `load()` in the first place, so that notice never
   // fires. Both tests below assert its absence for that reason — dropping it
-  // would let a #2803 revert hide behind #2802's safety net and still pass.
+  // would let a revert hide behind #2802's safety net and still pass.
 
   test('moving a page opened from a parent page pops back to the parent within the tab (#2803)', async ({
     page,
@@ -689,7 +689,7 @@ test.describe('Spaces — move a page between spaces @spaces @pages', () => {
       .getByRole('button', { name: 'Getting Started', exact: true })
       .click()
 
-    // #2802: the stale reference resolves gracefully — a soft informational
+    // The stale reference resolves gracefully — a soft informational
     // notice, NO raw "Failed to load blocks" toast — and the heal pops the
     // stale entry, landing back on Quick Notes (the sane previous view).
     await expect(

@@ -10,7 +10,7 @@ import { useResolveStore } from '@/stores/resolve'
 export function useTagColorStyle(tagId: string): ReturnType<typeof tagColorStyle> {
   const syncedColor = useResolveStore((s) => s.tagColors[tagId])
   const [tagColors] = usePreference(PREFERENCES.tagColors)
-  // The raw read skips the #1099 legacy-hex migration `getTagColors` applies;
+  // The raw read skips the legacy-hex migration `getTagColors` applies;
   // that one also writes back, which a render must not.
   return tagColorStyle(syncedColor ?? migrateTagColors(tagColors).colors[tagId])
 }

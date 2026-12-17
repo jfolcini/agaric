@@ -1,9 +1,9 @@
 /**
- * #5369 — Settings › Appearance › Font size scales a block's text together
+ * Settings › Appearance › Font size scales a block's text together
  * with its row controls (the task checkbox, the due-date chip's icon), keeps
  * Medium at today's pixels, and leaves the app chrome (a sidebar icon) fixed.
  * A table's cells, a code block, a callout's label and a block's chips are
- * note text too, a step or two smaller, and grow with it (#7040), and so does
+ * note text too, a step or two smaller, and grow with it, and so does
  * a block's text in a list (the due panel, search, references, history, trash,
  * query results), an embed and a reference peek, while the list's own words
  * stay fixed.

@@ -49,7 +49,7 @@ test.describe('Callout round-trip (#258) @editor @markdown', () => {
     await expect(callout).toContainText('important note')
   })
 
-  // #6033: a callout's fold marker. Its open/closed state is the reader's,
+  // A callout's fold marker. Its open/closed state is the reader's,
   // never stored; the `-` is the block's text and survives an edit.
   test.describe('a folded callout (#6033)', () => {
     const PAGE = 'Getting Started'

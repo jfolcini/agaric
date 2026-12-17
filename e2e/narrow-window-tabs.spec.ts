@@ -1,7 +1,7 @@
 /**
  * E2E — a desktop window below the phone breakpoint, with a mouse and no
  * touch. Only a touch phone drops the tab bar, the tab shortcuts and the
- * header's date controls; a half-tiled window keeps them (#6053).
+ * header's date controls; a half-tiled window keeps them.
  */
 
 import type { Page } from '@playwright/test'
@@ -35,7 +35,7 @@ test.describe('A narrow mouse window @pages @journal', () => {
     await expect(page.getByRole('tablist')).toHaveCount(0)
   })
 
-  // Outside the journal the header's date control is Today alone (#6548).
+  // Outside the journal the header's date control is Today alone.
   test('keeps the header’s Today', async ({ page }) => {
     await waitForBoot(page)
     await navigateToView(page, 'Pages')

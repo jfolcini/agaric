@@ -1,7 +1,7 @@
 import { expect, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 /**
- * #5302: the Due panel virtualises its rows, so Home/End/PageUp/PageDown move
+ * The Due panel virtualises its rows, so Home/End/PageUp/PageDown move
  * the cursor to a row that is not mounted yet. Focus has to survive the jump
  * and land on the cursor row, or the ring disappears and the next key goes
  * nowhere. Only a real browser lays the list out, so only here does the

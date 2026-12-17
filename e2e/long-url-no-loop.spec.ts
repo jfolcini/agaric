@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 /**
- * #1489 — typing/pasting a very long single-line URL (or any long unbroken
+ * Typing/pasting a very long single-line URL (or any long unbroken
  * token) into a block used to drive `EditableBlock`'s `setLiveContent` into a
  * React "Maximum update depth exceeded" loop. The loop is a real-browser
  * layout feedback effect that jsdom cannot reproduce (serialization is

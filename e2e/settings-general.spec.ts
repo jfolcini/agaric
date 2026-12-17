@@ -1,6 +1,6 @@
 /**
  * Settings › General: the week start and the journal date format change what
- * the journal shows (#5741), and the journal template is picked there (#7040).
+ * the journal shows, and the journal template is picked there.
  *
  * Both preferences are localStorage-backed and read by the journal views, so
  * the mock-backed build shows the whole effect: the weekly view's first day

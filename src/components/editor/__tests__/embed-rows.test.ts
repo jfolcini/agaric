@@ -1,5 +1,5 @@
 /**
- * Embedded-row selection and depth re-basing (#4550).
+ * Embedded-row selection and depth re-basing.
  *
  * The failure this guards against is quiet and compounding: without the
  * re-base, a target at storage depth 19 renders 19 indent levels INSIDE a

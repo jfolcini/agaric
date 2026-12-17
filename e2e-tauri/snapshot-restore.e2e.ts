@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Real-backend restore from a daily snapshot (#6744).
+// Real-backend restore from a daily snapshot.
 //
 // Settings › Data's *Restore…* names a snapshot in a marker beside the
 // database and restarts the app; the swap is boot's, before it opens the
@@ -14,7 +14,7 @@
 // dialog offers two days: Cancel asks for nothing, and the older day picked
 // in the dialog's Select is the one restored.
 //
-// Then the boot replay's quarantine of a sync delta (#6057). No command
+// Then the boot replay's quarantine of a sync delta. No command
 // creates a quarantined delta, so each case writes into the closed app's
 // `notes.db` as a replay would leave it, with bytes that are not a Loro blob:
 // - a quarantined row: *Retry* moves it back to the replay's inbox with one

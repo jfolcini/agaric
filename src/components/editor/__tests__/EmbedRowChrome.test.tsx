@@ -1,5 +1,5 @@
 /**
- * An embedded row draws what the block's own row draws (#6747): the task
+ * An embedded row draws what the block's own row draws: the task
  * checkbox, the list marker, and a read-only metadata row (priority, due and
  * scheduled chips, property chips). The checkbox steps the task's state
  * through the SOURCE page's store, so every mounted view of the block moves.

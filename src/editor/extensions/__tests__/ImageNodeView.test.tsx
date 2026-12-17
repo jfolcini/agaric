@@ -2,13 +2,13 @@
  * Tests for the editor's inline-image node view.
  *
  * The node view draws the image for the ONE block the roving editor is mounted
- * on (invariant 4), so it is one of the two surfaces the #4711 collapse toggle
+ * on (invariant 4), so it is one of the two surfaces the collapse toggle
  * has to reach — the static renderer is the other
  * (`RichContentRenderer/marks/__tests__/image.test.tsx`). The toggle's own
  * behaviour and persistence live in `CollapsibleImage.test.tsx`; this file pins
  * the wiring: attrs through to the image, and a working toggle in the node view.
  *
- * It is also the only surface with the #4712 resize handle: each gesture must
+ * It is also the only surface with the resize handle: each gesture must
  * write the width into the alt as `text|N` exactly once, and the handle must
  * keep its keys and touches from the block's own keyboard and swipe handlers.
  *

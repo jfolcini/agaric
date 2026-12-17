@@ -73,7 +73,7 @@ export function foldedSiblingsAt(outline: Outline, index: number): string[] {
 /**
  * `roots` in document order, each of `collapsed` followed by the siblings its
  * fold hides: a selection takes a folded heading's section with it, as its
- * drag does (#7040 decision 30).
+ * drag does.
  */
 export function withFoldedSections(
   outline: Outline,

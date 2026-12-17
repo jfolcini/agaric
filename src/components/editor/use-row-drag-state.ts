@@ -1,5 +1,5 @@
 /**
- * useRowDragState — per-row narrow subscription to the drag store (#1267).
+ * useRowDragState — per-row narrow subscription to the drag store.
  *
  * Reads THIS row's derived drag snapshot from the `DragStateStore` published by
  * `BlockListRenderer`, via `useSyncExternalStore` keyed on `blockId`. A bare

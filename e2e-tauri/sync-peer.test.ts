@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Unit tests for the pairing-QR reader the sync peer pairs through (#5365).
+// Unit tests for the pairing-QR reader the sync peer pairs through.
 // VITEST, not WDIO: see visibility-probe.test.ts for why they live here.
 // ---------------------------------------------------------------------------
 

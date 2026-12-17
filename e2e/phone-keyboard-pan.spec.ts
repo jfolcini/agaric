@@ -3,7 +3,7 @@ import { type CDPSession, devices, type Page } from '@playwright/test'
 import { expect, focusBlock, test, waitForBoot } from './helpers'
 
 /**
- * #6790 — on Android the on-screen keyboard shrinks the layout viewport: the
+ * On Android the on-screen keyboard shrinks the layout viewport: the
  * webview ends at the keyboard's top (`MainActivity.kt`). So a long page has
  * one scroll level with the keyboard up, the content's, and reaching its top
  * shows the header and the first line; the visual viewport never pans. The

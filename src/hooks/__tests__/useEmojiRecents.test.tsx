@@ -117,7 +117,7 @@ describe('useEmojiRecents (frequently-used)', () => {
   })
 
   // Regression: the `subscribe` storage-listener must not leak with
-  // OVERLAPPING subscribers. The bug (PR #319 review) created a fresh
+  // OVERLAPPING subscribers. The bug created a fresh
   // `onStorage` closure per subscribe but only the first attached; the last
   // unsubscribe called `removeEventListener` with a *different* closure
   // identity, so it silently no-op'd and leaked the originally-attached

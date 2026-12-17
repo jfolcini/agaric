@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * Tests for the #3000 list marker: the presentational `ListMarker`, the
+ * Tests for the list marker: the presentational `ListMarker`, the
  * `listMarkerText` glyph rule, and the `ListMarkerContext` provider/hook.
  */
 

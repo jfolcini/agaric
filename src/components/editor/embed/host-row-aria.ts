@@ -1,7 +1,7 @@
 /**
  * `HostRowAriaContext` — the host row's `aria-level`, published so an embed
  * rendered inside that row can compute its own rows' levels RELATIVE TO THE
- * HOST TREE (#4550).
+ * HOST TREE.
  *
  * Why this exists at all: an embedded subtree re-bases its indentation to
  * depth 0 inside its container (otherwise a target at storage depth 19 inside

@@ -1,6 +1,6 @@
 /**
  * Key-token canonicalisation shared by the matcher and the Settings-tab
- * validator (#3308 finding 2).
+ * validator.
  *
  * `normalizeKey` used to live privately in `match.ts`, which meant
  * `validateBindingInput` had no way to ask "can the matcher ever fire on

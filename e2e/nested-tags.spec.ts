@@ -17,7 +17,7 @@ import {
 } from './helpers'
 
 /**
- * Nested tags (#6760): a tag filter finds the tags named under it, in the
+ * Nested tags: a tag filter finds the tags named under it, in the
  * search view and in a query block, and the Tags view nests them.
  *
  * Seeded through the mock IPC: page `Nested Tags` holds one block per tag,

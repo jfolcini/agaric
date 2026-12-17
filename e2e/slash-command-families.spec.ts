@@ -17,7 +17,7 @@ import {
 } from './helpers'
 
 /**
- * The slash menu's families: the parent rows and every preset under them (#7343). Each test picks
+ * The slash menu's families: the parent rows and every preset under them. Each test picks
  * by the row's name and reads back what the backend stored, then the chip after a reopen.
  */
 

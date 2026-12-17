@@ -1,5 +1,5 @@
 /**
- * E2E — the app chrome's geometry (#5332 item 8): a 48px header, a 2px space
+ * E2E — the app chrome's geometry: a 48px header, a 2px space
  * stripe, a one-row sidebar footer, and a page header that fits one row on a
  * phone. Measured on the rendered layout, which unit tests cannot see.
  */
@@ -73,7 +73,7 @@ test.describe('phone chrome @mobile', () => {
     userAgent: iPhone13.userAgent,
   })
 
-  // 44px controls with 6px clear above and below, plus the 1px border (#5926).
+  // 44px controls with 6px clear above and below, plus the 1px border.
   test('the app header is one 57px row on Journal, a page and Search', async ({ page }) => {
     await waitForBoot(page)
     expect((await box(appHeader(page))).h, 'Journal header').toBe(57)
@@ -103,7 +103,7 @@ test.describe('phone chrome @mobile', () => {
 })
 
 // Every header button, the mobile sidebar trigger included, centres on one
-// line: a narrow mouse window once pinned the trigger to the header's top (#5993).
+// line: a narrow mouse window once pinned the trigger to the header's top.
 const HEADER_LAYOUTS = [
   { name: 'narrow mouse window', use: { viewport: { width: 600, height: 800 } }, trigger: true },
   {

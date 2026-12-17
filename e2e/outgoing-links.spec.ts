@@ -1,5 +1,5 @@
 /**
- * #6749 — a page lists what its blocks link to, under the page each target
+ * A page lists what its blocks link to, under the page each target
  * lives on, and a row jumps to the linking block. The section shows only while
  * the page links somewhere, its header counts the links, and a save that adds
  * or drops a `[[page]]` link or a `((block))` ref updates it in place.

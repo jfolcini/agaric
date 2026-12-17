@@ -58,7 +58,7 @@ export function useAliasResolution(
       setAliasQuery('')
       return
     }
-    // #5415 — no active space: nothing to resolve against, never dispatch.
+    // No active space: nothing to resolve against, never dispatch.
     if (currentSpaceId == null) {
       setAliasMatch(null)
       setAliasQuery('')
@@ -92,7 +92,7 @@ export function useAliasResolution(
         }
       })
       .catch((err) => {
-        // Issue #106 — `not_found` from the alias resolver is the
+        // `not_found` from the alias resolver is the
         // EXPECTED empty state (alias points at a deleted/non-existent
         // page). Treat as "no match"; do not log at warn level (would
         // be noise on every miss) and never surface a toast.

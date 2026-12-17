@@ -40,7 +40,7 @@ vi.mock('@/editor/content-delta', () => ({
   shouldSplitOnBlur: (...args: unknown[]) => mockShouldSplitOnBlur(...(args as [string])),
 }))
 
-// #2939 — EditableBlock renders its editing UI (EditorContent + toolbars)
+// EditableBlock renders its editing UI (EditorContent + toolbars)
 // through the EditorSurface published on `EditorSurfaceContext` by the lazily
 // loaded editor runtime. Stub that surface here (TipTap doesn't render in jsdom)
 // and inject it via a `render` wrapper below, so focused blocks show the editor
@@ -126,7 +126,7 @@ vi.mock('@/components/editor/StaticBlock', () => ({
 const mockSaveDraft = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 const mockDeleteDraft = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 const mockFlushDraft = vi.fn().mockResolvedValue({ status: 'ok', data: null })
-// #3278 — persistUnmount's checkbox branch calls `commands.setTodoState`.
+// PersistUnmount's checkbox branch calls `commands.setTodoState`.
 const mockSetTodoState = vi.fn().mockResolvedValue({ status: 'ok', data: { todo_state: 'TODO' } })
 const mockAddAttachmentWithBytes = vi.fn().mockResolvedValue({
   status: 'ok',
@@ -191,7 +191,7 @@ const _mockPageStore = {
     { id: string; priority?: string | null; todo_state?: string | null }
   >(),
 }
-// #3278 — `persistUnmount`'s checkbox branch writes the optimistic
+// `persistUnmount`'s checkbox branch writes the optimistic
 // `todo_state` via `pageStore.setState((s) => ({ blocks: ... }))`, mirroring
 // the real store's shallow-merge `setState` (page-blocks.ts's "G" escape
 // hatch for external callers).
@@ -227,7 +227,7 @@ function makeRovingEditor(
   }> = {},
 ) {
   return {
-    // #2938 — a non-empty editor by default (`isEmpty: false`) so a fired update
+    // A non-empty editor by default (`isEmpty: false`) so a fired update
     // signal arms the draft debounce; tests that exercise emptiness override it.
     editor:
       'editor' in overrides ? overrides.editor : { fake: true, isEmpty: false, state: { doc: {} } },
@@ -247,7 +247,7 @@ function makeRovingEditor(
 /**
  * The focused block's editor wrapper `<section>`, looked up by the stable
  * `data-testid="block-editor"` (EditableBlock.tsx). Replaces the brittle
- * `container.querySelector('.block-editor')` / `'#editor-B1'` lookups (#1027):
+ * `container.querySelector('.block-editor')` / `'#editor-B1'` lookups:
  * a CSS-class/ID rename used to make those return `null`, silently skipping the
  * blur/focus/drag simulation rather than failing. `getByTestId` throws a
  * descriptive error when the wrapper is absent, so the simulation can never be
@@ -670,7 +670,7 @@ describe('EditableBlock', () => {
       const wrapper = getBlockEditorWrapper()
       fireEvent.blur(wrapper as Element)
 
-      // The mount-time baseline is read BEFORE unmount() resets it (#5160 D2).
+      // The mount-time baseline is read BEFORE unmount() resets it.
       expect(mockShouldSplitOnBlur).toHaveBeenCalledWith(multiParagraph, 'existing content')
       expect(mockSplitBlock).toHaveBeenCalledWith('B1', multiParagraph)
       expect(mockEdit).not.toHaveBeenCalled()
@@ -763,7 +763,7 @@ describe('EditableBlock', () => {
         <EditableBlock blockId="B1" content="Hello" isFocused rovingEditor={roving as never} />,
       )
 
-      // The view's bar (#6562) shows outside the block for as long as it is edited.
+      // The view's bar shows outside the block for as long as it is edited.
       const slot = document.createElement('div')
       slot.setAttribute('data-view-toolbar', '')
       const bar = document.createElement('div')
@@ -866,7 +866,7 @@ describe('EditableBlock', () => {
       )
 
       // Look the wrapper up by its stable test id, then assert the id attribute
-      // (the aria-controls target) and that it is a <section> (#1027).
+      // (the aria-controls target) and that it is a <section>.
       const wrapper = getBlockEditorWrapper()
       expect(wrapper).toHaveAttribute('id', 'editor-B1')
       expect(wrapper.tagName).toBe('SECTION')
@@ -976,7 +976,7 @@ describe('EditableBlock', () => {
       expect(mockEdit).toHaveBeenCalledWith('OLD_BLOCK', 'unsaved changes', {
         baseText: 'existing content',
       })
-      // #2409 — the orphan draft row for the block we moved AWAY from is dropped
+      // The orphan draft row for the block we moved AWAY from is dropped
       // only AFTER the appended edit op commits (deferred behind the outcome
       // promise), not concurrently with the in-flight IPC.
       await act(async () => {
@@ -1006,7 +1006,7 @@ describe('EditableBlock', () => {
       expect(mockDeleteDraft).toHaveBeenCalledWith('OLD_BLOCK')
     })
 
-    // #2409 — the programmatic-handoff path must gate the previous block's
+    // The programmatic-handoff path must gate the previous block's
     // draft delete on the appended edit op committing, exactly like the blur
     // path (useEditorBlur Step 5 → discardDraftFor). When the edit IPC fails
     // and the store rolls back, KEEP the row — it is the last surviving copy
@@ -1037,7 +1037,7 @@ describe('EditableBlock', () => {
       expect(mockDeleteDraft).not.toHaveBeenCalled()
     })
 
-    // #2409 — keeping the pre-existing row is not enough: the previous block's
+    // Keeping the pre-existing row is not enough: the previous block's
     // own useDraftAutosave does NOT run a final save on a programmatic move (it
     // sees isFocused → false, blockId → null), so its debounced row can be
     // stale or absent (continuous typing under the max-latency cap never wrote
@@ -1096,7 +1096,7 @@ describe('EditableBlock', () => {
       expect(mockDeleteDraft).toHaveBeenCalledWith('OLD_BLOCK')
     })
 
-    // #2409 — the split branch of the handoff path is gated the same way: a
+    // The split branch of the handoff path is gated the same way: a
     // failed split-on-blur (splitBlock resolves false) keeps the row holding
     // the only copy of the unsplit markdown.
     it('KEEPS the previous block draft row when the handoff splitBlock RESOLVES false (gap 1, #2409)', async () => {
@@ -1678,7 +1678,7 @@ describe('EditableBlock', () => {
       let onUpdate: (() => void) | null = null
       const roving = makeRovingEditor({
         activeBlockId: 'B1',
-        // #2938 — the draft is serialized on demand at fire time via getMarkdown.
+        // The draft is serialized on demand at fire time via getMarkdown.
         getMarkdown: vi.fn(() => 'typed content'),
         setOnUpdate: vi.fn((cb: (() => void) | null) => {
           onUpdate = cb
@@ -1735,7 +1735,7 @@ describe('EditableBlock', () => {
       let onUpdate: (() => void) | null = null
       const roving = makeRovingEditor({
         activeBlockId: 'B1',
-        // #2938 — unmount cleanup serializes the live editor on demand.
+        // Unmount cleanup serializes the live editor on demand.
         getMarkdown: vi.fn(() => 'unsaved'),
         setOnUpdate: vi.fn((cb: (() => void) | null) => {
           onUpdate = cb
@@ -1752,7 +1752,7 @@ describe('EditableBlock', () => {
       })
 
       // Unmount triggers cleanup — flushDraft fires and rejects.
-      // The final flush is chained on the gap-2 saveDraft promise (#770), so
+      // The final flush is chained on the gap-2 saveDraft promise, so
       // it lands a couple of microtask turns after unmount.
       unmount()
       await act(async () => {
@@ -1781,7 +1781,7 @@ describe('EditableBlock', () => {
     })
 
     it('calls saveDraft after 2s of editing', async () => {
-      // #2938 — capture the update SIGNAL (no markdown arg); the draft is
+      // Capture the update SIGNAL (no markdown arg); the draft is
       // serialized on demand from getMarkdown when the debounce fires.
       let onUpdate: (() => void) | null = null
       const roving = makeRovingEditor({
@@ -1855,7 +1855,7 @@ describe('EditableBlock', () => {
       })
 
       // Unmount without blur — useDraftAutosave cleanup calls flushDraft.
-      // The final flush is chained on the gap-2 saveDraft promise (#770), so
+      // The final flush is chained on the gap-2 saveDraft promise, so
       // it lands a couple of microtask turns after unmount.
       unmount()
       await act(async () => {

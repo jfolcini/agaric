@@ -1,7 +1,7 @@
 import { expect, navigateToView, test, typeSlashCommand, waitForBoot } from './helpers'
 
 /**
- * #6567 — a day's due count in the week view follows a date set in that view.
+ * A day's due count in the week view follows a date set in that view.
  *
  * `/due` writes `due_date`; the per-day count reads `agenda_cache`, which the
  * real backend rebuilds whole, in the background, after the command answered,

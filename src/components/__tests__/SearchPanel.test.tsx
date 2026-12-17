@@ -1763,7 +1763,7 @@ describe('SearchPanel', () => {
     expect([...args.ids].toSorted()).toEqual(['PAGE_A', 'PAGE_B', 'PAGE_C'])
   })
 
-  // Issue #153 — soft-deleted / missing parents are never cached in
+  // Soft-deleted / missing parents are never cached in
   // `pageTitles`, so before the `attemptedBreadcrumbIdsRef` guard every
   // `loadMore` re-fired `batchResolve` for them. After the fix each
   // unresolvable id costs exactly one `batchResolve` IPC for the life of

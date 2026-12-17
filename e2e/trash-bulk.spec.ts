@@ -18,7 +18,7 @@ import {
 } from './helpers'
 
 /**
- * E2E tests for Trash bulk operations (#2706).
+ * E2E tests for Trash bulk operations.
  *
  * features-coverage.spec.ts's 'Trash' describe covers only single-item
  * restore/purge; keyboard-collisions.spec.ts's 'Trash list-view keyboard
@@ -27,7 +27,7 @@ import {
  * restore/purge, "Restore all" / "Empty trash", and the debounced trash
  * search filter. On a phone, Restore all and Empty trash sit in a ⋮ menu.
  *
- * Unlike the History-view gap (#2705), the mock backs ALL of these flows
+ * Unlike the History-view gap, the mock backs ALL of these flows
  * with real state mutation — `restore_blocks_by_ids` /
  * `purge_blocks_by_ids` mutate the shared in-memory `blocks` map, and the
  * TrashView "Restore all" / "Empty trash" header actions actually call

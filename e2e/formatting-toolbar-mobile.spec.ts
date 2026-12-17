@@ -18,7 +18,7 @@
  *   4. the pinned toolbar rests on the soft keyboard when the viewport shrinks
  *      for it (keyboard shown) and on the screen's foot when it grows back;
  *   5. a popover opened from that bar with the keyboard up is fully on screen
- *      AND usable (#4313): on a phone, a bottom sheet resting on the keyboard.
+ *      AND usable: on a phone, a bottom sheet resting on the keyboard.
  */
 
 import { devices } from '@playwright/test'
@@ -161,13 +161,13 @@ test.describe('FormattingToolbar (iPhone 13 viewport) @editor @mobile', () => {
   })
 
   /**
-   * Regression (#4313) — a toolbar popover opened with the IME up must be both
+   * Regression — a toolbar popover opened with the IME up must be both
    * fully visible AND usable.
    *
    * Turn into's Code-block disclosure expands the language list in place. Anchored
    * to the pinned toolbar, which sits at the top edge of the keyboard, the menu
    * once grew past the top of the screen with its upper third clipped away. On
-   * a phone it is a bottom sheet (#7040): it rests on the keyboard, stays on
+   * a phone it is a bottom sheet: it rests on the keyboard, stays on
    * screen, and scrolls to its last row. The anchored cap is pinned on desktop
    * by `toolbar-and-blocks.spec.ts`.
    *

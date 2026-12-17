@@ -1,5 +1,5 @@
 /**
- * Tests for `SavedViewsDropdown` (#2003 piece 1) — list/apply/delete UI for
+ * Tests for `SavedViewsDropdown` — list/apply/delete UI for
  * named Pages-view snapshots, slotted into `PageBrowserHeader`.
  *
  * Follows the `AgendaSortGroupControls.test.tsx` precedent for a

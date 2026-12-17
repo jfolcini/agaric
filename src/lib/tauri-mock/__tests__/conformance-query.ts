@@ -1,5 +1,5 @@
 /**
- * Post-op READ-command query steps for the #763 conformance harness
+ * Post-op READ-command query steps for the conformance harness
  * (TS / tauri-mock side).
  *
  * This is the twin of `src-tauri/tests/command_integration/conformance_query.rs`.
@@ -310,7 +310,7 @@ type RowsLocation =
  * token cannot see a projection bug — the right rows with the wrong `page_id`,
  * the wrong `deleted` flag or the wrong typed value compare equal. Two rules
  * keep them comparable: never attach a clock-derived column verbatim
- * (`deleted_at` normalises to the `DELETED` sentinel the #763 snapshot uses),
+ * (`deleted_at` normalises to the `DELETED` sentinel the snapshot uses),
  * and never attach content containing `#` or `->`.
  */
 type TokenSpec =
@@ -657,7 +657,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
   // `created_at` are op identities each stack generates independently, and
   // `payload` is a JSON blob carrying stack-local ids and free text, so no
   // stack could match the other's.
-  // `op_type` is what remains, and it is what the #763 op-log digest already
+  // `op_type` is what remains, and it is what the op-log digest already
   // compares cross-stack; `is_replicated` rides along because it is the one
   // other per-entry column both stacks fill (migration 0099) and the one
   // `undoDeleteOf` filters on, and `agent` because the History row badges it.
@@ -1076,7 +1076,7 @@ const WIRE: Readonly<Record<string, WireShape>> = {
 
   // ── Point reads over blocks / properties / tags ──
   //
-  // The #763 snapshot already diffs the ROWS these serve; what it does not
+  // The snapshot already diffs the ROWS these serve; what it does not
   // diff is each command's own projection, filtering and pagination of them.
   // Hence the block attributes on every row token: an id-only comparison
   // cannot tell a correct `page_id` from a stale one, or a served tombstone
@@ -1195,7 +1195,7 @@ function injectCursor(command: string, args: Record<string, unknown>, cursor: st
  *
  * What IS comparable is the structure the two encoders agreed on: the schema
  * `version`, plus either the ORDERED `t` tags of the engine's `QueryCursor`
- * tuple (the #3863 class — a mock carrying `{id}` alone differs in arity) or
+ * tuple (the class — a mock carrying `{id}` alone differs in arity) or
  * the sorted set of POPULATED slots of the `pagination::Cursor` struct (whose
  * optional fields are `skip_serializing_if = "Option::is_none"`, so presence
  * IS the keyset).
@@ -1391,7 +1391,7 @@ function ownerPageOf(b: Record<string, unknown>): string {
 // ---------------------------------------------------------------------------
 
 /**
- * The `deleted_at` sentinel — mirrors the #763 snapshot's normalisation of the
+ * The `deleted_at` sentinel — mirrors the snapshot's normalisation of the
  * epoch-ms tombstone stamp, which is never comparable verbatim.
  */
 const DELETED_SENTINEL = 'DELETED'
@@ -1451,7 +1451,7 @@ function withAttrs(
 
 /**
  * Build `<key>#<ValueType>=<value>` for one `PropertyRow`. The
- * first-non-null-column precedence is the SAME rule the #763 snapshot uses
+ * first-non-null-column precedence is the SAME rule the snapshot uses
  * (`propertyTypedValue` in `conformance-snapshot.ts`), so a property read and
  * the snapshot row behind it disagree only when the command's own projection is
  * wrong. `Bool` keeps SQLite's raw `0`/`1` INTEGER — both stacks store it. A
@@ -1610,7 +1610,7 @@ export function groupTokens(response: unknown): string[] {
  * Project a `GroupedBacklinkResponse` (`list_backlinks_grouped`,
  * `list_unlinked_references`). Mirror of `backlink_groups_result` in the Rust
  * twin, which carries the rationale: every `BacklinkGroup` field is bound
- * (`page_title` is the group SORT key, `truncated` the #380 cap flag), a group
+ * (`page_title` is the group SORT key, `truncated` the cap flag), a group
  * served with no rows stays visible as `->(none)`, and the envelope's
  * `filtered_count` and `truncated` close the list as a trailer because the
  * recorded shape has a slot for `total_count` only.

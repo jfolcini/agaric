@@ -1,5 +1,5 @@
 /**
- * Page mode's block menu (#5972), on the mock and on the bridge: a right click on a
+ * Page mode's block menu, on the mock and on the bridge: a right click on a
  * block opens block mode's menu on it, and each row's effect is read back from
  * the backend, then again after leaving the page and coming back. Also what
  * keeps the webview's own menu (selected text), the menu key and Shift+F10, a
@@ -370,7 +370,7 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
     await selectBlocks(page, 1, 3)
     await rightClick(page, ids[1])
     await pick(page, 'Copy selection')
-    // Plain blocks in the Document dialect a paste reads back (#6190); a plain
+    // Plain blocks in the Document dialect a paste reads back; a plain
     // child is a `+` item (decision 2, #6277).
     await expect.poll(() => readClipboard(page)).toBe('b one\n\n  + b child\n\nb two\n')
 

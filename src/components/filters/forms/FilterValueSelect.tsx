@@ -4,7 +4,7 @@
  *   - search builder forms (`components/search/filter-forms/`)
  *   - backlink category forms (`components/backlink-filter/categories/`)
  *
- * Issue #1647 — the State/Status and Priority forms on each surface had
+ * The State/Status and Priority forms on each surface had
  * byte-for-byte-duplicated `<Select>` scaffolding that differed ONLY in
  * the option vocabulary, the aria-label, and (search-only) the focus
  * trigger ref. This component parametrizes exactly those points so each
@@ -16,7 +16,7 @@
  *   - Backlink Priority passes the SAME `PRIORITY_LEVELS` + `none`
  *                       (with translated labels — #2281)
  *
- * State/Status are unified (issue #1647 follow-up): both source the one
+ * State/Status are unified: both source the one
  * canonical set from `components/filters/forms/stateVocabulary.ts`, so the
  * value set can't drift. Priority is unified too: both
  * surfaces read `PRIORITY_LEVELS` plus the `none` sentinel. This

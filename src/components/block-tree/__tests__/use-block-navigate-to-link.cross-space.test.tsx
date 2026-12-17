@@ -1,5 +1,5 @@
 /**
- * #3306 — integration test for the space-scoping of the `[[ULID]]` navigate
+ * Integration test for the space-scoping of the `[[ULID]]` navigate
  * path (`useBlockNavigateToLink`).
  *
  * This suite deliberately does NOT stub `commands.getBlock` / `batchResolve`.

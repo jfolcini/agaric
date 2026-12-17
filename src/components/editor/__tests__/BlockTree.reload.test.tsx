@@ -1,5 +1,5 @@
 /**
- * #6533 — a reload of a loaded page keeps its tree mounted.
+ * A reload of a loaded page keeps its tree mounted.
  *
  * `load()` is also the reload path (sync, MCP write, undo) and sets `loading`
  * on every call. The skeleton covers only the store's first load: a reload

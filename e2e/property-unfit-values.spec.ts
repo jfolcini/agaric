@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #6206 — Settings › Properties counts a key's values that don't fit it and
+ * Settings › Properties counts a key's values that don't fit it and
  * removes them, adds them to a select's options, converts each to a value
  * that fits, or moves them to another property where they fit. The seeded
  * Personal space declares `project` as a select of alpha, beta and gamma, held

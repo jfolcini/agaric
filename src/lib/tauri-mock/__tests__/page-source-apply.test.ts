@@ -1,5 +1,5 @@
 /**
- * #5140 Phase 4a — mock `apply_page_source`, the save of a page edited as its
+ * Mock `apply_page_source`, the save of a page edited as its
  * buffer, over the mock's own `get_page_buffer` render, in the Document
  * dialect: plain blocks as paragraphs, a blank line between them,
  * children indented under their parent's text (markers and property lines are

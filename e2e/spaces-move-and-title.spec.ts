@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * #5739 — a page moved to another space, and the window title.
+ * A page moved to another space, and the window title.
  *
  * The page header's Move to space is `move_blocks_to_space`, which re-stamps `space_id` on the
  * page and every block of it and moves its `pages_cache` row; the Pages list, search and the Tags

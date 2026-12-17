@@ -1,6 +1,6 @@
 /**
  * Slice an embed's rows out of the source page's flat tree and re-base their
- * depth to 0 (#4550).
+ * depth to 0.
  *
  * The re-basing is a hard requirement, not a style choice. `MAX_BLOCK_DEPTH`
  * bounds storage depth *per page* and bounds nothing an embed does: a block

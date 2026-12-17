@@ -9,7 +9,7 @@
  *    (`WithOps` wire shape). A `delete_property` of a key the block does not
  *    hold surfaces `op_refs: []`, exactly like the backend;
  *  - `undo_op` reverses EXACTLY the referenced op — newer ops landing after
- *    capture cannot shift the target (the #2446 race the migration kills);
+ *    capture cannot shift the target (the race the migration kills);
  *  - the reject rules mirror `undo_op_inner`: unknown ref → `not_found`;
  *    foreign/replicated, undo-op refs, and already-reversed ops →
  *    `validation`;
@@ -480,7 +480,7 @@ describe('#2468 — undo_op reverses exactly the referenced op', () => {
     expect(rowOf(A)['content']).toBe(`block ${A}`)
 
     // Redo re-applies the edit; its new_op_ref (the appended redo op) becomes
-    // the next undo target per the #2468 contract.
+    // the next undo target per the contract.
     const redone = dispatch('redo_page_op', {
       undoDeviceId: undone.new_op_ref.device_id,
       undoSeq: undone.new_op_ref.seq,

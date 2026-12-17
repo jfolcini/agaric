@@ -35,7 +35,7 @@ const sortableBlockProps: Array<Record<string, unknown>> = []
 vi.mock('@/components/editor/SortableBlock', () => ({
   SortableBlock: (props: Record<string, unknown>) => {
     sortableBlockProps.push(props)
-    // #4550 — read the host-row aria level the wrapper publishes, so the test
+    // Read the host-row aria level the wrapper publishes, so the test
     // below can assert an `{{embed}}` rendered inside this row would announce
     // its own rows relative to the HOST tree.
     const hostAriaLevel = useHostRowAriaLevel()
@@ -137,7 +137,7 @@ describe('SortableBlockWrapper', () => {
     expect(li?.classList.contains('block-placeholder')).toBe(false)
   })
 
-  // #5329 — a row past the initial window asks the viewport for the
+  // A row past the initial window asks the viewport for the
   // off-screen answer WITH the start-off-screen flag, so its first render is a
   // placeholder with the estimated height instead of the full block. The mock
   // answers the flag the way the real hook does for a row that has not
@@ -193,7 +193,7 @@ describe('SortableBlockWrapper', () => {
     expect(li).toHaveAttribute('aria-posinset', '3')
   })
 
-  // #4550 — an `{{embed}}` rendered inside this row needs the row's OWN level
+  // An `{{embed}}` rendered inside this row needs the row's OWN level
   // to announce its embedded rows host-relatively. Nothing under `StaticBlock`
   // receives depth, so the wrapper — the single component that writes
   // `aria-level` — publishes it. Without the provider the embed falls back to
@@ -572,7 +572,7 @@ describe('SortableBlockWrapper', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // #5734 — the block-select cursor row holds DOM focus (script-only, so Tab order
+  // The block-select cursor row holds DOM focus (script-only, so Tab order
   // is unchanged), which shows its focus ring and is what assistive tech follows.
   describe('block-select cursor (#5734)', () => {
     const rowLi = (container: HTMLElement, id: string) =>

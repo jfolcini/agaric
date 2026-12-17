@@ -1,7 +1,7 @@
 /**
  * PdfViewerDialog — renders a PDF file in a near-full-screen Radix Dialog
  * using pdf.js's PREBUILT viewer component (`pdfjs-dist/web/pdf_viewer`),
- * which gives us a text layer + annotation-editor layer for free (#1452).
+ * which gives us a text layer + annotation-editor layer for free.
  *
  * Features:
  * - Loads PDF via pdfjs-dist getDocument() and drives the prebuilt
@@ -15,8 +15,7 @@
  *   block of it pointing at the copy (`pdf-highlights.ts`, #6629), the block's
  *   `attachment:<id>` links and the older such blocks move to the copy,
  *   and the original attachment is deleted. We never mutate attachment bytes
- *   in place — a rewritten file changes its blake3 hash and would break sync
- *   (see #1452).
+ *   in place — a rewritten file changes its blake3 hash and would break sync.
  * - Opens on `initialPage` when given: a highlight or comment block's source chip.
  * - Page count indicator via `t('pdfViewer.pageIndicator')`, prev/next nav.
  * - Cleans up the PDF document + viewer on close.
@@ -330,7 +329,7 @@ export function PdfViewerDialog({
         // `currentScaleValue` is set it leaves `--total-scale-factor` unset and
         // renders zero pages. Set it on `pagesinit` (fired once the page
         // structure is laid out) so pages actually paint to fit the dialog
-        // width. Without this the viewer mounts but stays blank (#1452).
+        // width. Without this the viewer mounts but stays blank.
         eventBus.on('pagesinit', () => {
           if (cancelled) return
           try {
@@ -439,7 +438,7 @@ export function PdfViewerDialog({
    * block's links and the older such blocks at the copy, then delete the
    * original. This composes existing ops only (AddAttachment + CreateBlock + SetProperty +
    * EditBlock + DeleteAttachment) — no in-place mutation, so the file at a
-   * given ULID stays byte-stable for the sync layer (#1452).
+   * given ULID stays byte-stable for the sync layer.
    *
    * The blocks are made here, not as each annotation is drawn: until Save it
    * lives only in the reader, and closing it unsaved drops it, so a block made
@@ -466,7 +465,7 @@ export function PdfViewerDialog({
       const failed = t('pdfViewer.annotationBlocksFailed')
       await addAnnotationBlocks(pageStore, blockId, row.id, annotations, failed)
       // The original goes only once no link in the block and no annotation block
-      // names it (#6629). A failed read, edit or delete leaves two copies on the
+      // names it. A failed read, edit or delete leaves two copies on the
       // block and every link still opens one — never data loss — so we still
       // report success.
       try {

@@ -18,7 +18,7 @@ import {
 
 /**
  * Turn into has three handler paths: the slash menu's `/turn` family, the toolbar's Turn into
- * menu and the block context menu's Turn into submenu (#7343). Each conversion is read back as
+ * menu and the block context menu's Turn into submenu. Each conversion is read back as
  * the backend stores it: the block's markdown, and its `listStyle` for the two list kinds.
  */
 

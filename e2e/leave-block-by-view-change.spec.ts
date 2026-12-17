@@ -6,7 +6,7 @@ import { expect, focusBlock, ipc, openPage, settleBackend, test, waitForBoot } f
 /**
  * A view change taken while a block is being edited leaves the block the way a
  * blur does: the `key:: value` line typed into it becomes a property, not
- * literal text (#7457). The keyboard and mouse history steps and Focus search
+ * literal text. The keyboard and mouse history steps and Focus search
  * change the view with the editor still focused, so no blur runs.
  */
 

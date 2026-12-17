@@ -1,5 +1,5 @@
 /**
- * Tests for the #4007 name-change bus — the invalidation channel the picker's
+ * Tests for the name-change bus — the invalidation channel the picker's
  * `pagesListRef` / `tagsListRef` caches subscribe to.
  *
  * The end-to-end behaviour (a rename or delete elsewhere changing what the

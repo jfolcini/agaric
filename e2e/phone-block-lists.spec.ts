@@ -12,7 +12,7 @@ import {
 } from './helpers'
 
 /**
- * #5928 — block lists on a phone spend no height on what is not shown: a task
+ * Block lists on a phone spend no height on what is not shown: a task
  * row's chips keep 44 px hit areas without growing the row, the drop zone after
  * the last block takes room only while a drag is on, and an empty day in Week
  * view is one row. Geometry, so it measures real layout boxes.

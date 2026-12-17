@@ -1,5 +1,5 @@
 /**
- * The row *Read aloud* is speaking carries `data-reading` (#5745), and only that row.
+ * The row *Read aloud* is speaking carries `data-reading`, and only that row.
  */
 
 import { act, render } from '@testing-library/react'

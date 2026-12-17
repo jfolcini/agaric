@@ -1,5 +1,5 @@
 /**
- * E2E — the Due panel's touch reschedule popover (#5441).
+ * E2E — the Due panel's touch reschedule popover.
  *
  * The row's reschedule button only shows on coarse pointers, and the calendar
  * inside its popover is lazy-loaded on first open. A first tap must show the

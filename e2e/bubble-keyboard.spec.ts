@@ -1,5 +1,5 @@
 /**
- * The selection bubble's buttons from the keyboard (#6159), in block mode and in
+ * The selection bubble's buttons from the keyboard, in block mode and in
  * page mode: a keyboard selection, Tab into the bubble, the arrows across it, then Space
  * or Enter on Bold.
  * The stored Markdown is read back after leaving the page and coming back.

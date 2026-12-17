@@ -1,5 +1,5 @@
 /**
- * #6972 — ticking a repeating task to DONE reloads the page to show its next
+ * Ticking a repeating task to DONE reloads the page to show its next
  * occurrence. Another task's checkbox clicked before that reload lands keeps
  * its new state, on screen and in the backend.
  */

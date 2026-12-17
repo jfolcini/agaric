@@ -83,7 +83,7 @@ describe('useBlockCollapse', () => {
     expect(result.current.collapsedIds.has('A')).toBe(false)
   })
 
-  // #1636 — toggleCollapse must stay referentially stable across
+  // ToggleCollapse must stay referentially stable across
   // collapse/expand so memoized consumers aren't churned. It reads prior
   // membership via a ref, not the `collapsedIds` dep.
   it('keeps toggleCollapse referentially stable across collapse changes', () => {
@@ -195,7 +195,7 @@ describe('useBlockCollapse', () => {
     expect(onBeforeCollapse).toHaveBeenCalledTimes(1)
   })
 
-  // #752 — persistence is scoped per page (`collapsed_ids:<pageKey>`), not
+  // Persistence is scoped per page (`collapsed_ids:<pageKey>`), not
   // the old single global `collapsed_ids` key shared across all pages/spaces.
   it('persists collapsed IDs to the page-scoped localStorage key', () => {
     const setItemSpy = vi.spyOn(window.localStorage, 'setItem')
@@ -308,7 +308,7 @@ describe('useBlockCollapse', () => {
     expect(result.current.visibleBlocks).toEqual(flatList)
   })
 
-  // #3276 — navigating to a block hidden under a collapsed ancestor was a
+  // Navigating to a block hidden under a collapsed ancestor was a
   // silent no-op: the store had the block, but nothing ever expanded the
   // collapsed chain hiding it from `visibleBlocks`. `expandAncestors` is the
   // reveal primitive BlockTree wires to focus navigation.
@@ -366,7 +366,7 @@ describe('useBlockCollapse', () => {
     })
   })
 
-  // #4002 — #3276's reveal routed through the persisting setter, so following
+  // #3276's reveal routed through the persisting setter, so following
   // one backlink into a collapsed subtree DELETED those ancestors from the
   // user's saved layout for good (no undo, survives reload). The reveal is now
   // ephemeral: the ancestors are expanded for the visit only, the persisted
@@ -393,7 +393,7 @@ describe('useBlockCollapse', () => {
       expect(result.current.collapsedIds.has('B')).toBe(false)
       expect(result.current.visibleBlocks.some((b) => b.id === 'C')).toBe(true)
 
-      // Arm 2 — the SAVED layout is untouched (the #4002 regression).
+      // Arm 2 — the SAVED layout is untouched (the regression).
       expect(stored()).toEqual(['A', 'B'])
     })
 

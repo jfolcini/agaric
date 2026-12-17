@@ -1,7 +1,7 @@
 /**
  * The tab bar and the recent pages strip
  * scroll sideways only when they overflow, so while they fit they keep no
- * empty native scrollbar under them (#6053). The app turns the native bars back
+ * empty native scrollbar under them. The app turns the native bars back
  * on (index.css), so the browser's must stay visible here.
  */
 import type { Locator } from '@playwright/test'

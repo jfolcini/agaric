@@ -27,7 +27,7 @@ export interface UseBlockDatePickerParams {
   pageStore: StoreApi<PageBlockState>
   rovingEditor: Pick<RovingEditorHandle, 'editor'>
   /**
-   * #4319 — `useBlockResolve().registerCreatedPage`. This used to be
+   * `useBlockResolve().registerCreatedPage`. This used to be
    * `pagesListRef` itself, and `handleDateMode` appended to it by hand —
    * without the generation bump an in-flight picker fill needs to lose the
    * race, and without the "only append into an already-filled cache" guard
@@ -165,7 +165,7 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
  * Find or create a dedicated "date page" and insert a link to it at the
  * current editor cursor position.
  *
- * #752 — owns its own error path like the other mode handlers: nothing up
+ * Owns its own error path like the other mode handlers: nothing up
  * the chain catches (`handleDatePick`'s promise is dropped by BlockTree's
  * `onSelect`), so a rejection here used to surface as an unhandled promise
  * rejection with the picker silently closed and no feedback.
@@ -180,7 +180,7 @@ async function handleDateMode(ctx: DatePickContext): Promise<void> {
     if (currentSpaceId === null || currentSpaceId === undefined) {
       throw new Error('No active space; cannot create date page')
     }
-    // #6527 — two point lookups, not a listing of every page in the space:
+    // Two point lookups, not a listing of every page in the space:
     // the day's journal page, else a page titled in the legacy form.
     const scope = requireActiveScope(currentSpaceId)
     let datePageId =
@@ -190,7 +190,7 @@ async function handleDateMode(ctx: DatePickContext): Promise<void> {
       const newPageId = unwrap(await commands.createPageInSpace(null, ctx.dateStr, currentSpaceId))
       datePageId = newPageId
       useResolveStore.getState().set(newPageId, ctx.dateStr, false)
-      // #4319 — the third page-creation site, now routed through the same
+      // The third page-creation site, now routed through the same
       // `recordCreatedRow` pair as `onCreatePage` / `onCreateTag` instead of
       // appending to `pagesListRef` by hand. See `registerCreatedPage`.
       ctx.registerCreatedPage({ id: newPageId, title: ctx.dateStr })
@@ -250,8 +250,8 @@ export function useBlockDatePicker({
 }: UseBlockDatePickerParams): UseBlockDatePickerReturn {
   const [datePickerOpen, setOpen] = useState(false)
   const [datePickerMode, setDatePickerMode] = useState<DatePickerMode>('date')
-  // The block a date chip, or a page-mode command (#5743), opened the picker
-  // for, which need not be the focused one (#5736). Every other opener acts on
+  // The block a date chip, or a page-mode command, opened the picker
+  // for, which need not be the focused one. Every other opener acts on
   // the focused block, so any other open or close drops it.
   const [chipBlockId, setChipBlockId] = useState<string | null>(null)
   const datePickerCursorPos = useRef<number | undefined>(undefined)

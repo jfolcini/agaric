@@ -15,7 +15,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #2927 phase 8 — the hook now calls generated `commands.*` directly, so
+// The hook now calls generated `commands.*` directly, so
 // mocking only the hand-written wrapper no longer intercepts anything. Mock
 // the bindings surface instead, resolving the same typed-result envelope
 // `unwrap` expects (mirrors `use-block-link-resolve.test.ts`'s pattern).
@@ -104,7 +104,7 @@ describe('resolveBlockTitle', () => {
   })
 
   it('returns the fallback for a CACHED but unresolved entry, whatever its title says', () => {
-    // #4238 — these resolvers read the very same store entries as
+    // These resolvers read the very same store entries as
     // `useResolveStore.resolveTitle`, so they have to take the same verdict
     // from the same place. `fetchAndCacheLinks` parks a `resolved: false`
     // entry for a target the backend never returned; a `cached ? ... ` test
@@ -322,13 +322,13 @@ describe('searchTags', () => {
       items = await result.current.searchTags('pr')
     })
 
-    // #2543 — space-scoped IPC, not the old space-unscoped listTagsByPrefix.
+    // Space-scoped IPC, not the old space-unscoped listTagsByPrefix.
     expect(mockedListAllTagsInSpace).toHaveBeenCalledWith({
       kind: 'active',
       space_id: 'SPACE_TEST',
     })
     // Non-exact match, so a "Create new tag" option comes last: Enter on a
-    // partial match picks the existing tag, not a near-duplicate (#7040).
+    // partial match picks the existing tag, not a near-duplicate.
     expect(items).toHaveLength(3)
     expect(items.at(-1)).toEqual({ id: '__create__', label: 'pr', isCreate: true })
     const tagItems = items.filter((i) => !i.isCreate)
@@ -537,7 +537,7 @@ describe('onCreateTag', () => {
       due_date: null,
       scheduled_date: null,
       page_id: null,
-      // #2468 — createBlock resolves WithOps<BlockRow>.
+      // CreateBlock resolves WithOps<BlockRow>.
       op_refs: [],
     })
 
@@ -548,7 +548,7 @@ describe('onCreateTag', () => {
       newId = await result.current.onCreateTag('urgent')
     })
 
-    // #3081 — the active spaceId is threaded through so the backend stamps
+    // The active spaceId is threaded through so the backend stamps
     // `blocks.space_id` in the same transaction; there is NO separate
     // best-effort setProperty(space) follow-up.
     expect(mockedCreateBlock).toHaveBeenCalledWith(
@@ -614,7 +614,7 @@ describe('onCreateTag', () => {
       due_date: null,
       scheduled_date: null,
       page_id: null,
-      // #2468 — createBlock resolves WithOps<BlockRow>.
+      // CreateBlock resolves WithOps<BlockRow>.
       op_refs: [],
     })
 
@@ -641,7 +641,7 @@ describe('onCreateTag', () => {
       due_date: null,
       scheduled_date: null,
       page_id: null,
-      // #2468 — createBlock resolves WithOps<BlockRow>.
+      // CreateBlock resolves WithOps<BlockRow>.
       op_refs: [],
     })
 
@@ -665,7 +665,7 @@ describe('onCreateTag', () => {
     })
   })
 
-  // #5415 — with no active space there is no space to create the tag in: the
+  // With no active space there is no space to create the tag in: the
   // create is refused rather than sent space-less.
   it('refuses to create a tag when there is no active space', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
@@ -680,10 +680,10 @@ describe('onCreateTag', () => {
   })
 })
 
-// ── onCreateTag — tagsListRef cache staleness (#3277 finding 1) ──────────
+// ── onCreateTag — tagsListRef cache staleness ──────────
 //
 // `searchTags` lazily fills `tagsListRef` once and filters every subsequent
-// keystroke client-side (#3277). `onCreatePage` appends the newly-created
+// keystroke client-side. `onCreatePage` appends the newly-created
 // page to the mirror-image `pagesListRef` so it is immediately findable
 // through the SAME picker session — `onCreateTag` must do the same for
 // `tagsListRef`, or a tag created via the `@`-picker's "Create new tag"
@@ -756,7 +756,7 @@ describe('onCreateTag — tagsListRef cache staleness (#3277 finding 1)', () => 
     })
 
     // Switching spaces invalidates the cache exactly like pagesListRef
-    // (#732) — the failure mode is a stale cache that self-heals on the
+    // — the failure mode is a stale cache that self-heals on the
     // next space switch or process restart, never a permanently poisoned
     // one.
     act(() => {
@@ -943,7 +943,7 @@ describe('searchPages — short query (<=2 chars)', () => {
     expect(result.current.pagesListRef.current).toEqual([{ id: 'P20', title: 'Cached Page' }])
   })
 
-  // #4138 item 1 — the cache SEED must store the raw title (`''` for NULL
+  // The cache SEED must store the raw title (`''` for NULL
   // content, matching the backend's `COALESCE(b.content, '')`), not the
   // `'Untitled'` placeholder. The placeholder is applied only at the render
   // site (`makePagePickerItem`), so it must still appear in the picker
@@ -977,7 +977,7 @@ describe('searchPages — short query (<=2 chars)', () => {
     expect(result.current.pagesListRef.current).toEqual([{ id: 'P30', title: '' }])
   })
 
-  // #4153 item 1 — a whitespace-only title (not just NULL/`''`) must also
+  // A whitespace-only title (not just NULL/`''`) must also
   // render the placeholder. The pre-fix test was `title === ''`, which is
   // exact-empty: a `'   '` title fails that test and used to render as a
   // blank, unlabelled picker row instead of "Untitled".
@@ -1005,7 +1005,7 @@ describe('searchPages — short query (<=2 chars)', () => {
     )
   })
 
-  // #4153 item 2 — the placeholder must be routed through the LIVE i18n
+  // The placeholder must be routed through the LIVE i18n
   // instance (`translate('block.untitled')`), not a hardcoded English
   // literal. Asserting against `t('block.untitled')` alone would pass just
   // as well against a hardcoded `'Untitled'` literal, because this app's
@@ -1055,7 +1055,7 @@ describe('searchPages — short query (<=2 chars)', () => {
   // DISPLAYED "Untitled" placeholder at FILTER time only, in both
   // `searchPages` code paths, without putting it back in the STORED title —
   // see the matching test below and `comparePageRows`'s "sorts FIRST" test,
-  // which together keep the #4138 sort-key invariant intact.
+  // which together keep the sort-key invariant intact.
   it('matches a NULL-content page by searching its "Untitled" placeholder text (#4152)', async () => {
     mockedListAllPagesInSpace.mockResolvedValueOnce([
       {
@@ -1078,7 +1078,7 @@ describe('searchPages — short query (<=2 chars)', () => {
     expect(items.filter((i) => !i.isCreate).map((i) => i.id)).toContain('P30')
   })
 
-  // #4152 — the fix must not leak the placeholder back into the STORED
+  // The fix must not leak the placeholder back into the STORED
   // title: it is a match-time-only substitution, so the cache seed (and
   // thus the sort key `comparePageRows` reads) stays the raw `''` #4138
   // established. This is the thing the pre-#4152 test above was protecting;
@@ -1269,7 +1269,7 @@ describe('searchPages — long query (>2 chars)', () => {
     ])
   })
 
-  // #4337 item 2 — the supplement used to build one `candidates` array
+  // The supplement used to build one `candidates` array
   // (FTS ids already dropped) and then `.filter` it twice; it is now a
   // single pass with a per-bucket admit predicate, and the FTS dedup has to
   // be applied in BOTH predicates rather than once upstream. A blank row
@@ -1484,7 +1484,7 @@ describe('searchPages — long query (>2 chars)', () => {
       due_date: null,
       scheduled_date: null,
       page_id: null,
-      // #2468 — createBlock resolves WithOps<BlockRow>.
+      // CreateBlock resolves WithOps<BlockRow>.
       op_refs: [],
     }))
 
@@ -1549,7 +1549,7 @@ describe('searchPages — long query (>2 chars)', () => {
     expect(nonCreate[0]).toEqual(expect.objectContaining({ id: 'F20', label: 'Lonely Result' }))
   })
 
-  // #4150 review — also the guard for the FTS path passing the raw `''` to
+  // Also the guard for the FTS path passing the raw `''` to
   // `makePagePickerItem` instead of pre-substituting `'Untitled'`: the value
   // is a label input only (never a sort or match key on this path), so the
   // rendered label must stay identical after that change.
@@ -1623,7 +1623,7 @@ describe('searchPages — "Create new" option', () => {
     expect(createOption).toBeUndefined()
   })
 
-  // #4321 — `appendCreatePageOptionIfNeeded` folded the RAW title while the
+  // `appendCreatePageOptionIfNeeded` folded the RAW title while the
   // filter (since #4152) folded the "Untitled" placeholder, so the two
   // disagreed about what a blank row is called: `foldForSearch('')` never
   // equals `foldForSearch('untitled')`, the exact-match suppression never
@@ -1654,7 +1654,7 @@ describe('searchPages — "Create new" option', () => {
     expect(items.find((i) => i.isCreate)).toBeUndefined()
   })
 
-  // #4337 item 1 — the blank/non-blank branch used to be restated at every
+  // The blank/non-blank branch used to be restated at every
   // site that needed it, in two different forms: `p.title.trim() === ''` in
   // the filters, `foldForSearch(p.title)` against a raw `''` here. A
   // WHITESPACE-only title is the case where those two forms disagree —
@@ -2104,7 +2104,7 @@ describe('searchPages — "Create new" option', () => {
       items = await result.current.searchPages(COMBINING_ACUTE)
     })
 
-    // The seed really is the raw `''` (the #4150 shape this depends on).
+    // The seed really is the raw `''` (the shape this depends on).
     expect(result.current.pagesListRef.current).toEqual([{ id: 'P_NULL', title: '' }])
     // Nothing matched, so Create is the ONLY thing standing between the
     // user and an empty picker.
@@ -2501,7 +2501,7 @@ describe('pagesListRef', () => {
   })
 })
 
-// ── pagesListRef space-switch invalidation (#732) ───────────────────────
+// ── pagesListRef space-switch invalidation ───────────────────────
 //
 // The hook instance survives page-editor→page-editor space switches
 // (ViewDispatcher → PageEditor → BlockTree mount without keys), so the
@@ -2622,7 +2622,7 @@ describe('pagesListRef — space-switch invalidation (#732)', () => {
   })
 })
 
-// ── searchTags caching (#3277 finding 2) ────────────────────────────────
+// ── searchTags caching ────────────────────────────────
 //
 // `searchTags` used to call `listAllTagsInSpace` on EVERY keystroke with no
 // client-side cache, unlike the sibling `searchPages` path (which fills
@@ -2734,14 +2734,14 @@ describe('searchTags — client-side cache (#3277)', () => {
   })
 })
 
-// ── resolve-store seeding space guard (#853) ────────────────────────────
+// ── resolve-store seeding space guard ────────────────────────────
 //
 // `populatePageResolveCache` seeds the resolve store, which keys rows by the
 // active space at WRITE time (`batchSet` → `activeSpaceId()`). A stale
 // in-flight `searchPages` response from the OLD space could still resolve
 // after a space switch and seed old-space rows under the NEW space's keys —
 // silent cross-space data. The fix captures the active space at request time
-// and drops the seed if the space changed (mirrors the #732 captured-space
+// and drops the seed if the space changed (mirrors the captured-space
 // guard above, but for the resolve store rather than `pagesListRef`).
 
 describe('searchPages — resolve-store space guard (#853)', () => {
@@ -2817,9 +2817,9 @@ describe('searchPages — resolve-store space guard (#853)', () => {
   })
 })
 
-// #2543 — searchTags and searchBlockRefs seed the SAME shared resolve
+// SearchTags and searchBlockRefs seed the SAME shared resolve
 // cache as searchPages but, before this fix, neither captured the request
-// space nor gated their `batchSet` writeback — the #853 guard existed only
+// space nor gated their `batchSet` writeback — the guard existed only
 // for `populatePageResolveCache`. Cloned from the searchPages #853 tests
 // above.
 
@@ -3098,7 +3098,7 @@ describe('searchPages — alias prefix matching', () => {
     })
   })
 
-  // #4153 item 1 — same "same class of gap" the issue calls out for this
+  // Same "same class of gap" the issue calls out for this
   // function: it mapped only `null` (`title ?? 'Untitled'`), so a
   // whitespace-only alias title produced a label starting with
   // `" (alias: …)"` instead of the placeholder.
@@ -3570,7 +3570,7 @@ describe('searchBlockRefs — icons', () => {
   })
 
   it('resolves per-row parent breadcrumbs across multiple results (#1637)', async () => {
-    // #1637 — the active space is read once before the per-row map; each row
+    // The active space is read once before the per-row map; each row
     // must still resolve its own parent against that single space id.
     useResolveStore.getState().set('PARENT_A', 'Page A', false)
     useResolveStore.getState().set('PARENT_B', 'Page B', false)
@@ -3587,7 +3587,7 @@ describe('searchBlockRefs — icons', () => {
       due_date: null,
       scheduled_date: null,
       page_id: null,
-      // #2468 — createBlock resolves WithOps<BlockRow>.
+      // CreateBlock resolves WithOps<BlockRow>.
       op_refs: [],
     })
 
@@ -3611,7 +3611,7 @@ describe('searchBlockRefs — icons', () => {
     expect(items[2]?.breadcrumb).toBeUndefined()
   })
 
-  // #4153 item 2 — the `((` block-ref picker's own null-content fallback
+  // The `((` block-ref picker's own null-content fallback
   // must also route through the live i18n instance, not a hardcoded
   // English literal. Same runtime-override technique as the page-picker
   // proof above: only passes if the production code calls into i18n at
@@ -3657,7 +3657,7 @@ describe('searchBlockRefs — icons', () => {
   })
 })
 
-// #4190 — the block-ref picker's residual of the #4153 blank-row bug.
+// The block-ref picker's residual of the blank-row bug.
 // #4153 fixed the `[[` page picker (a whitespace-only title now renders the
 // "Untitled" placeholder instead of a blank row) but deliberately left
 // `searchBlockRefs` on the exact-`null` test, since block content is a
@@ -3667,7 +3667,7 @@ describe('searchBlockRefs — icons', () => {
 // newline makes `content.split('\n')[0]` empty even though later lines hold
 // real text.
 describe('searchBlockRefs — untitled placeholder for blank content (#4190)', () => {
-  // #4239 — every `search_blocks` fixture in this file used to say
+  // Every `search_blocks` fixture in this file used to say
   // `block_type: 'block'`, which is OUTSIDE the closed `content | tag | page`
   // domain `0005_block_type_check.sql` enforces. `searchBlockRefs` now gates
   // on that column (`resolveStoreTitle`), so an out-of-domain fixture would
@@ -3723,7 +3723,7 @@ describe('searchBlockRefs — untitled placeholder for blank content (#4190)', (
     expect(items).toEqual([expect.objectContaining({ id: 'BR11', label: t('block.untitled') })])
   })
 
-  // #4228 — before this fix, the resolve-store seed for newline-leading
+  // Before this fix, the resolve-store seed for newline-leading
   // content stored the RAW content (`'\nreal text'`) while the picker row
   // above independently derived "Untitled" for display. A block-ref chip
   // reads the STORED title, so it rendered blank even though this exact
@@ -3770,7 +3770,7 @@ describe('searchBlockRefs — untitled placeholder for blank content (#4190)', (
     expect(items).toEqual([expect.objectContaining({ id: 'BR12', label: 'real title' })])
   })
 
-  // #4228 — the resolve-store title seed (consumed by the block-ref chip /
+  // The resolve-store title seed (consumed by the block-ref chip /
   // block link renderers) gets the same trimmed-empty test as the picker
   // label above, via the shared `normalizeBlockRefTitle` helper
   // (`@/lib/block-title`) — now the SAME first-line-capped shape as the
@@ -3796,7 +3796,7 @@ describe('searchBlockRefs — untitled placeholder for blank content (#4190)', (
     })
   })
 
-  // #4228 — the resolve-store seed is now the FIRST LINE only (capped,
+  // The resolve-store seed is now the FIRST LINE only (capped,
   // Untitled-substituted), same as every other seed call site and both
   // block-ref renderers, which render the stored value verbatim. Storing
   // the full raw content here (the pre-#4228 shape) let this one seed path
@@ -3869,7 +3869,7 @@ describe('searchPages — fuzzy matching', () => {
   })
 })
 
-// ── Rename / delete invalidation of the picker name caches (#4007) ──────
+// ── Rename / delete invalidation of the picker name caches ──────
 //
 // `pagesListRef` and `tagsListRef` are filled once per space and filtered
 // locally thereafter, and until #4007 a SPACE SWITCH was their only
@@ -4004,7 +4004,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
     expect(mockedListAllTagsInSpace).toHaveBeenCalledTimes(1)
   })
 
-  // #4057 — JS `<` compares UTF-16 code units; SQLite's default BINARY
+  // JS `<` compares UTF-16 code units; SQLite's default BINARY
   // collation (the tags `ORDER BY tc.name` query) compares UTF-8 bytes. The
   // two orders disagree specifically when a supplementary-plane character
   // (U+10000+, e.g. an emoji — UTF-16 leading surrogate 0xD800-0xDBFF) is
@@ -4042,7 +4042,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
     expect(mockedListAllTagsInSpace).toHaveBeenCalledTimes(1)
   })
 
-  // #4057 — `compareUtf8Bytes` must reproduce memcmp-style BINARY ordering
+  // `compareUtf8Bytes` must reproduce memcmp-style BINARY ordering
   // for an equal-byte-prefix pair that differs only in length: SQLite sorts
   // the SHORTER string first ('ab' < 'abc'), which is also what the byte
   // loop falls through to (`aBytes.length - bBytes.length`) once every byte
@@ -4082,7 +4082,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
   //   an ASCII-only fold leaves 'K' as U+212A — bytes [0xE2,0x84,0xAA] > 'z's
   //   [0x7A] — the fixed order
   // Both sides of this pair are BMP characters compared one code unit deep,
-  // so this isolates the fold divergence from the byte-order one (#4057):
+  // so this isolates the fold divergence from the byte-order one:
   // the pair would sort identically under either compare strategy once
   // folded the same way.
   it('a page renamed to a Kelvin-sign title sorts after z, by ASCII-only fold not Unicode', async () => {
@@ -4111,7 +4111,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
     expect(mockedListAllPagesInSpace).toHaveBeenCalledTimes(1)
   })
 
-  // #4131, cause 2 — the #4057 byte-order divergence, still live for pages
+  // #4131, cause 2 — the byte-order divergence, still live for pages
   // before this fix. Neither side of this pair has a case mapping (a
   // Private-Use-Area character and a dart emoji both fold to themselves
   // under BOTH `toLowerCase()` and an ASCII-only fold), so this isolates the
@@ -4128,7 +4128,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
   // that passes against fully unfixed code. The escape makes tampering visible.
   const PUA_E000 = '\u{E000}'
 
-  // #4138 item 3 — a LONE (unpaired) surrogate. `TextEncoder` maps EVERY
+  // A LONE (unpaired) surrogate. `TextEncoder` maps EVERY
   // unpaired surrogate to U+FFFD on encode, so these two distinct JS strings
   // (`!==` in JS) encode to IDENTICAL UTF-8 bytes. Verified directly:
   //   '\uD800' !== '\uDFFF'                → true (distinct JS strings)
@@ -4163,7 +4163,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
     expect(mockedListAllPagesInSpace).toHaveBeenCalledTimes(1)
   })
 
-  // #4138 item 1 — the cache SEED must carry the backend's sort key
+  // The cache SEED must carry the backend's sort key
   // (`COALESCE(b.content, '') `, i.e. `''` for NULL content), not the
   // `'Untitled'` DISPLAY placeholder. Seeding the placeholder text sorted a
   // NULL-content page under `U` locally, while the backend (and, after the
@@ -4203,7 +4203,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
     expect(mockedListAllPagesInSpace).toHaveBeenCalledTimes(1)
   })
 
-  // #4138 item 2 — the id tiebreak must compare UTF-8 BYTES (matching the
+  // The id tiebreak must compare UTF-8 BYTES (matching the
   // backend's `id ASC`, BINARY collation), not UTF-16 code units — the same
   // divergence class #4057/#4131 fixed for titles, one level down at the
   // tiebreak. Two EQUAL titles force the comparator through the tiebreak.
@@ -4267,7 +4267,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
     expect(mockedListAllTagsInSpace).toHaveBeenCalledTimes(1)
   })
 
-  // #4138 item 3 — the OLD gate compared JS-string equality (`at !== bt`)
+  // The OLD gate compared JS-string equality (`at !== bt`)
   // while the comparison itself compares UTF-8 bytes. Two titles differing
   // ONLY in lone surrogates are `!==` in JS (gate passes) yet encode to
   // IDENTICAL bytes (see `LONE_HI`/`LONE_LO` above), so the old code took
@@ -4551,7 +4551,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
     expect(items.filter((i) => !i.isCreate).map((i) => i.id)).toEqual(['P_1', 'P_NEW2'])
   })
 
-  // #4723 — `create_page_in_space` RESOLVES an existing title to that page, so
+  // `create_page_in_space` RESOLVES an existing title to that page, so
   // "Create new page" on a title the space already holds returns an id the
   // filled cache is carrying; appending it listed that page twice in `[[`.
   it('a create that resolves to a page already cached does not duplicate the row', async () => {
@@ -4602,7 +4602,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
   })
 })
 
-// ── Space-scoped drop (#4391) ────────────────────────────────────────────
+// ── Space-scoped drop ────────────────────────────────────────────
 //
 // Every publisher already reads `currentSpaceId`/`activeSpaceId` right
 // before its create/rename/remove, and a space switch clears both caches —
@@ -4613,9 +4613,9 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
 // already-re-warmed cache for the NEW space. `NameChange` now carries
 // `spaceId`, and the subscriber drops
 // any event whose `spaceId` does not match the space it is live-showing,
-// before the #4008 latch guard.
+// before the latch guard.
 //
-// The drop is scoped to the CACHE MUTATION. The #4055 generation bump runs
+// The drop is scoped to the CACHE MUTATION. The generation bump runs
 // first and runs for every event, foreign space or not — see the second test
 // below, and the long comment above the bump in
 // `src/components/block-tree/use-block-resolve.ts`. Relevance ("should this
@@ -4651,7 +4651,7 @@ describe('picker name caches — space-scoped drop (#4391)', () => {
     const { result } = renderHook(() => useBlockResolve())
 
     // Warm the cache FIRST — an empty cache would let this test pass for the
-    // WRONG reason (the #4008 latch guard, not the #4391 space check).
+    // WRONG reason (the latch guard, not the space check).
     await act(async () => {
       await result.current.searchPages('')
     })
@@ -4690,15 +4690,15 @@ describe('picker name caches — space-scoped drop (#4391)', () => {
   })
 
   // The generation half of the same guard, and the LIMIT of the drop: the
-  // space check suppresses the CACHE MUTATION only. The #4055 generation bump
+  // space check suppresses the CACHE MUTATION only. The generation bump
   // still runs for a foreign-space event, because the two guards measure
   // different spaces — the check compares the event against the space that is
   // LIVE now, while an in-flight fill is pinned to the space it CAPTURED at
   // dispatch, and an A→B→A round trip makes those diverge (see 'a rename
   // landing while parked on another space still rejects the survivor fetch'
-  // in the #4055 block below, which is the same hole from the fill's side).
+  // in the block below, which is the same hole from the fill's side).
   //
-  // This test asserted the OPPOSITE before the #4391 review — that a mismatch
+  // This test asserted the OPPOSITE before the review — that a mismatch
   // costs this hook NOTHING, not even a forced re-fetch. That property is not
   // available: buying it means letting a pre-mutation snapshot persist, which
   // is #4007. One wasted refetch is the price, and it is exactly the pre-#4391
@@ -4744,7 +4744,7 @@ describe('picker name caches — space-scoped drop (#4391)', () => {
     expect(result.current.pagesListRef.current).toEqual([])
 
     // But the DROP still did its job: the foreign row was never appended, in
-    // the rejected snapshot or anywhere else. That is the #4391 fix, intact.
+    // the rejected snapshot or anywhere else. That is the fix, intact.
     expect(items.filter((i) => !i.isCreate).map((i) => i.id)).not.toContain('P_FOREIGN')
 
     // Self-heals on the very next read.
@@ -4790,7 +4790,7 @@ describe('picker name caches — space-scoped drop (#4391)', () => {
     expect(result.current.pagesListRef.current.map((p) => p.id)).toContain('P_KEEP')
   })
 
-  // #4462 item 4 — the guard's own comment ("generalizes the guard past
+  // The guard's own comment ("generalizes the guard past
   // 'added'") claims 'renamed' is covered by the same reasoning as 'removed',
   // but nothing pinned it. `applyPageNameChange`'s 'renamed' arm only touches
   // a row that is ALREADY present (`if (!present) return list`), so a
@@ -4824,7 +4824,7 @@ describe('picker name caches — space-scoped drop (#4391)', () => {
   })
 })
 
-// #4462 item 4 — `invalidateNameCaches()`'s exemption from the #4391 space
+// `invalidateNameCaches()`'s exemption from the space
 // check is documented as deliberate in three docblocks (the module docblock
 // here, `name-change-bus.ts`, and the subscriber's own inline comment), on
 // the grounds that an 'invalidated' event carries no `spaceId` to compare in
@@ -4882,9 +4882,9 @@ describe('invalidateNameCaches() clears both caches regardless of active space (
   })
 })
 
-// ── In-flight fill vs. mid-flight invalidation (#4055) ──────────────────
+// ── In-flight fill vs. mid-flight invalidation ──────────────────
 //
-// The #732 guard above only compares the ACTIVE SPACE before persisting a
+// The guard above only compares the ACTIVE SPACE before persisting a
 // lazy fill — it has no way to notice a name-change-bus event landing in the
 // SAME space while the IPC is in flight. #4042 made that routine:
 // `invalidateNameCaches()` now fires on every `sync:complete` /
@@ -4895,7 +4895,7 @@ describe('invalidateNameCaches() clears both caches regardless of active space (
 // Every case below constructs the interleaving explicitly: start the fill,
 // fire the bus event, THEN resolve the deferred IPC promise. Resolving
 // before the event proves nothing (that ordering already worked) — the
-// deferred-promise pattern here mirrors the #732 mid-flight-space-switch
+// deferred-promise pattern here mirrors the mid-flight-space-switch
 // test above, but races the name-change bus instead of a space switch.
 
 describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
@@ -4953,7 +4953,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
 
     expect(result.current.pagesListRef.current).toEqual([])
 
-    // REVIEW (#4055) — the generation guard only gated the
+    // REVIEW — the generation guard only gated the
     // `pagesListRef.current` WRITE. `searchPagesViaCache`'s local `source`
     // was never reset to reflect the rejection, so the stale row still came
     // back out of THIS call's return value — and, via
@@ -4992,12 +4992,12 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
       racedItems = (await inFlight) as typeof racedItems
     })
 
-    // REVIEW (#4055) — the generation guard gates the `tagsListRef.current`
+    // REVIEW — the generation guard gates the `tagsListRef.current`
     // WRITE; it must also keep THIS racing call from returning the stale
     // tag it just refused to cache (mirrors the `pagesListRef` case above).
     expect(racedItems.filter((i) => !i.isCreate).map((i) => i.id)).not.toContain('T_STALE')
 
-    // #4337 item 4 — `tagsListRef` is on `UseBlockResolveReturn` now, so
+    // `tagsListRef` is on `UseBlockResolveReturn` now, so
     // assert the rejected WRITE directly rather than only inferring it from
     // the next read's IPC count: without the generation guard the ref would
     // hold `[T_STALE]` here.
@@ -5113,7 +5113,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
   // REVIEW — a space switch that RETURNS to the space the fetch was issued
   // for. The generation counter is never bumped by the space-switch
   // subscriber (only the name-change bus bumps it), so if this in-flight
-  // fetch survives to resolve after A→B→A, it is the #732 space check
+  // fetch survives to resolve after A→B→A, it is the space check
   // ALONE that decides whether to persist it — the generation check is a
   // no-op here (unchanged since the fetch started). Documenting the actual
   // behaviour: this is not a hole, because nothing about being in A, then
@@ -5199,9 +5199,9 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
     // `getBlock`), so the user can be parked on SPACE_B by the time the event
     // lands. Passing `'SPACE_B'` here would make the event MATCH the live
     // space, which is a different scenario entirely — it would pass with or
-    // without the #4055 generation bump and pin nothing.
+    // without the generation bump and pin nothing.
     //
-    // #4391 review — this is exactly where the space check and the generation
+    // This is exactly where the space check and the generation
     // bump must part company: the event is IRRELEVANT to SPACE_B's (empty)
     // cache, so the mutation is dropped, but it is precisely what makes the
     // in-flight SPACE_TEST fill STALE, so the generation must still be
@@ -5223,7 +5223,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
     expect(result.current.pagesListRef.current).toEqual([])
   })
 
-  // #4270 — two overlapping fills with NO invalidation between them: both
+  // Two overlapping fills with NO invalidation between them: both
   // capture the SAME generation (nothing bumped it), so the generation guard
   // alone cannot distinguish "older" from "newer" request. This USED TO be
   // last-RESOLVED-wins (the generation counter has no opinion on request
@@ -5283,9 +5283,9 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
     expect(result.current.pagesListRef.current).toEqual([{ id: 'P_NEWER', title: 'Newer Page' }])
   })
 
-  // #4344 part 2 — the OTHER resolution order of the test above, and the
+  // The OTHER resolution order of the test above, and the
   // COMMON one: with in-order IPC on a cold cache the EARLIER-issued fill
-  // resolves FIRST. It fails the #4270 sequence guard (a newer fill has been
+  // resolves FIRST. It fails the sequence guard (a newer fill has been
   // ISSUED), and the rejection branch used to serve
   // `pagesListRef.current` — which no fill has written yet, because the
   // winner has only been issued, not resolved. So the call returned ZERO
@@ -5333,7 +5333,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
 
     // #4270 is intact: it lost the tie-break, so it did NOT persist.
     expect(result.current.pagesListRef.current).toEqual([])
-    // #4344 part 2: but it still SERVED its own snapshot. Before the fix
+    // But it still SERVED its own snapshot. Before the fix
     // this read the untouched ref and returned nothing at all.
     expect(items.filter((i) => !i.isCreate).map((i) => i.id)).toEqual(['P_OLDER'])
 
@@ -5345,7 +5345,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
     expect(result.current.pagesListRef.current).toEqual([{ id: 'P_NEWER', title: 'Newer Page' }])
   })
 
-  // #4344 part 2 review — the THIRD pairing, and the one no existing test
+  // The THIRD pairing, and the one no existing test
   // covered: the winner resolves and persists FIRST (as in the very first
   // test in this group), and the loser resolves SECOND — but that first
   // test only ever asserted `pagesListRef.current`, never the LOSER's own
@@ -5384,7 +5384,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
     })
     expect(mockedListAllPagesInSpace).toHaveBeenCalledTimes(2)
 
-    // The later-issued fill (the #4270 winner) resolves FIRST and persists.
+    // The later-issued fill (the winner) resolves FIRST and persists.
     await act(async () => {
       resolveSecond([pageRow('P_NEWER', 'Newer Page')])
       await inFlight2
@@ -5485,7 +5485,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
   // side: two overlapping fills with no invalidation between them, later
   // one resolves first.
   //
-  // #4337 item 4 — `tagsListRef` is exposed on `UseBlockResolveReturn`
+  // `tagsListRef` is exposed on `UseBlockResolveReturn`
   // alongside `pagesListRef` now, so the write itself is asserted directly
   // below. The indirect check is kept beside it: a THIRD call must be
   // served from cache (no new IPC call) and must return the later-started
@@ -5557,7 +5557,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
   // The test just above pins the resolution order where the LATER-issued
   // fill lands first; this one pins the OTHER order, and the COMMON one:
   // with in-order IPC on a cold cache the EARLIER-issued fill resolves
-  // FIRST. It fails the #4270 sequence guard, and the rejection branch used
+  // FIRST. It fails the sequence guard, and the rejection branch used
   // to serve `tagsListRef.current` — which no fill has written yet, because
   // the winner has only been ISSUED, not resolved. So the call returned
   // ZERO tags where its own valid, only-marginally-older snapshot was
@@ -5605,7 +5605,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
 
     // #4270 is intact: it lost the tie-break, so it did NOT persist.
     expect(result.current.tagsListRef.current).toEqual([])
-    // #4344 part 2: but it still SERVED its own snapshot. Before the fix
+    // But it still SERVED its own snapshot. Before the fix
     // this read the untouched ref and returned nothing at all.
     expect(items.filter((i) => !i.isCreate).map((i) => i.id)).toEqual(['T_OLDER'])
 
@@ -5658,7 +5658,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
     })
     expect(mockedListAllTagsInSpace).toHaveBeenCalledTimes(2)
 
-    // The later-issued fill (the #4270 winner) resolves FIRST and persists.
+    // The later-issued fill (the winner) resolves FIRST and persists.
     await act(async () => {
       resolveSecond([tagRow('T_NEWER', 'newer')])
       await inFlight2
@@ -5839,7 +5839,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
   })
 })
 
-// ── onCreatePage/onCreateTag bump the generation counter (#4275 item 1) ──
+// ── onCreatePage/onCreateTag bump the generation counter ──
 //
 // `onCreatePage` / `onCreateTag` only APPEND into `pagesListRef` /
 // `tagsListRef` when the cache is already filled (#4008 review note 1 / 6)
@@ -5881,7 +5881,7 @@ describe('onCreatePage / onCreateTag bump the generation counter (#4275 item 1)'
       due_date: null,
       scheduled_date: null,
       page_id: null,
-      // #2468 — createBlock resolves WithOps<BlockRow>.
+      // CreateBlock resolves WithOps<BlockRow>.
       op_refs: [],
     }
   }
@@ -5956,7 +5956,7 @@ describe('onCreatePage / onCreateTag bump the generation counter (#4275 item 1)'
   // += 1` in `onCreateTag`, mirroring `onCreatePage`'s own — see its
   // comment) was unexercised. Same scenario, tags side.
   //
-  // #4337 item 4 — `tagsListRef` is exposed now, so this reads the ref
+  // `tagsListRef` is exposed now, so this reads the ref
   // directly as well as through `searchTags`'s observable behaviour.
   it('a tag create landing mid-flight is not lost: the racing fill is rejected and the NEXT read shows the created tag', async () => {
     let resolveFetch: (rows: Array<ReturnType<typeof tagRow>>) => void = () => {}
@@ -5994,7 +5994,7 @@ describe('onCreatePage / onCreateTag bump the generation counter (#4275 item 1)'
 
     // The generation bump must have rejected this write — without it the
     // ref would hold the pre-create snapshot `[T_PRE_EXISTING]`, which is
-    // the tags-side of the #4275 item 1 race.
+    // the tags-side of the race.
     expect(result.current.tagsListRef.current).toEqual([])
     // …and the racing fill's rejected branch serves `tagsListRef.current`
     // (still empty) instead of the discarded pre-create snapshot, so the
@@ -6017,7 +6017,7 @@ describe('onCreatePage / onCreateTag bump the generation counter (#4275 item 1)'
   })
 })
 
-// ── registerCreatedPage — the third creation site (#4319) ────────────────
+// ── registerCreatedPage — the third creation site ────────────────
 //
 // The date picker's `handleDateMode` creates a page too, and for a long
 // while it was the one creation site that carried NEITHER of the invariants
@@ -6132,7 +6132,7 @@ describe("registerCreatedPage — the date picker's route into the page cache (#
     })
 
     // The date picker creates its date page WHILE that fill is in flight.
-    // The #4008 guard skips the append (the cache is still empty), so the
+    // The guard skips the append (the cache is still empty), so the
     // bump is the only thing that can keep the racing fill from winning.
     act(() => {
       result.current.registerCreatedPage({ id: 'P_DATE', title: '2025-06-01' })
@@ -6171,7 +6171,7 @@ describe("registerCreatedPage — the date picker's route into the page cache (#
   })
 })
 
-// ── the bus 'added' event (#4338) ────────────────────────────────────────
+// ── the bus 'added' event ────────────────────────────────────────
 //
 // `registerCreatedPage` (the block above) is only reachable by a site that
 // holds a `useBlockResolve()` return value — which, in this app, means a
@@ -6184,7 +6184,7 @@ describe("registerCreatedPage — the date picker's route into the page cache (#
 // The two halves that make an 'added' event safe are the same two
 // `recordCreatedRow` carries, and both are pinned below because either one
 // alone is a bug: append into a WARM cache (or the event is pointless), and
-// do NOT append into an EMPTY one (or the #4008 latch is back — an empty
+// do NOT append into an EMPTY one (or the latch is back — an empty
 // cache means "not fetched for this space yet", and one row would stand in
 // for the whole space for the rest of the session).
 
@@ -6422,7 +6422,7 @@ describe("the name-change bus 'added' event (#4338)", () => {
     const { result } = renderHook(() => useBlockResolve())
 
     // An empty first fill leaves the cache in the "not fetched yet" state
-    // on purpose (the sibling test in the #3277 block pins that).
+    // on purpose (the sibling test in the block pins that).
     await act(async () => {
       await result.current.searchTags('any')
     })

@@ -7,7 +7,7 @@
  *     toggles the popover; right/middle-click pointerdown is inert.
  *  2. Focus preservation: the popovers must not auto-focus their content on
  *     open, and Escape-dismiss must not strand DOM focus outside the editor —
- *     the same #1958 guards the Format popover carries. These popovers anchor
+ *     the same guards the Format popover carries. These popovers anchor
  *     to a `PopoverAnchor` (no `PopoverTrigger`), so Radix's default
  *     onCloseAutoFocus would drop focus onto `document.body`.
  */

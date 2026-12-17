@@ -1,7 +1,7 @@
 import { expect, test } from './helpers'
 
 /**
- * #5439 — what boot sends before the first journal block. Each assertion is a
+ * What boot sends before the first journal block. Each assertion is a
  * call boot used to repeat or send for a closed panel. The recorder has to be in
  * place before the mock installs `invoke`, so it wraps the assignment the way
  * `perf.spec.ts` does instead of using `installIpcRecorder`, which only sees

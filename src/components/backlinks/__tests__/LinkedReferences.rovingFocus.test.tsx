@@ -1,5 +1,5 @@
 /**
- * #3316 item 3 follow-up — roving focus must survive WINDOWING.
+ * Roving focus must survive WINDOWING.
  *
  * The regression this pins: `useListKeyboardNavigation` defaults to
  * `wrap: true`, so ArrowUp on the first row jumps to the LAST row of the list —

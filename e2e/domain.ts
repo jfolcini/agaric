@@ -79,7 +79,7 @@ export async function finishSyncSession(page: Page): Promise<void> {
 
 /**
  * Unfold the Advanced query form. It starts folded under the query's summary
- * once a query has run (#7040).
+ * once a query has run.
  */
 export async function openQueryForm(page: Page): Promise<void> {
   const edit = page.getByRole('button', { name: 'Edit query', exact: true })
@@ -88,7 +88,7 @@ export async function openQueryForm(page: Page): Promise<void> {
 }
 
 /**
- * The toast's close button sits inside the toast, centred on its title's line (#7040). Call it
+ * The toast's close button sits inside the toast, centred on its title's line. Call it
  * under `reducedMotion: 'reduce'`, so the toast is not measured mid-slide.
  */
 export async function expectToastCloseInside(toast: Locator): Promise<void> {

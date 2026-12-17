@@ -1,5 +1,5 @@
 /**
- * The switch between page mode and Edit as Markdown (#5691), as GitLab's "Switch to plain text
+ * The switch between page mode and Edit as Markdown, as GitLab's "Switch to plain text
  * editing" and back: page mode's footer opens the buffer, and the buffer's Page link (or Ctrl+E)
  * saves what changed and opens page mode on it, from block mode too. Plain text only: the
  * Document buffer's list markers, checkboxes and property lines are pinned by the conformance

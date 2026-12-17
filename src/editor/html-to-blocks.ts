@@ -16,7 +16,7 @@
  * walk's, and Turndown renders only each element's INLINE content
  * (bold/italic/code/strike/links).
  *
- * MVP scope (#1439): headings (`h1`–`h6`), paragraphs, lists (`ul`/`ol`, incl.
+ * MVP scope: headings (`h1`–`h6`), paragraphs, lists (`ul`/`ol`, incl.
  * nesting), links, and the `bold`/`italic`/`code`/`strike` inline marks.
  *
  * Also: `<table>` → a GFM pipe table block; `<pre>`/`<pre><code>`
@@ -324,7 +324,7 @@ function walkTaskList(
 
     // Recurse into the NEAREST nested lists inside this `<li>` (including ones
     // wrapped in a non-list element) so they match the lists stripped from the
-    // item's text — see {@link nearestNestedLists} (#2024).
+    // item's text — see {@link nearestNestedLists}.
     for (const childList of nearestNestedLists(el)) walkAnyList(childList, depth + 1, inline, out)
   }
 }
@@ -477,7 +477,7 @@ function walkList(
     // them under this item's block. Using the nearest descendants — not just
     // `el.children` — keeps the recursion symmetric with the
     // `querySelectorAll('ul, ol')` removal above, so a WRAPPED nested list is
-    // not silently dropped (#2024).
+    // not silently dropped.
     for (const childList of nearestNestedLists(el)) walkAnyList(childList, depth + 1, inline, out)
   }
 }

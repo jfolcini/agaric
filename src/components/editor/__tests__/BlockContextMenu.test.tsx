@@ -105,7 +105,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockedWriteText.mockResolvedValue(undefined)
   mockedOpenUrl.mockResolvedValue(true)
-  // #1018 — the menu now reads the global selection from the store when no
+  // The menu now reads the global selection from the store when no
   // explicit `selectedBlockIds` prop is passed. Reset it so prop-less tests see
   // an empty (single-block) selection and don't leak between cases.
   useBlockStore.getState().clearSelected()
@@ -114,7 +114,7 @@ beforeEach(() => {
   fireEvent.keyDown(document.body, { key: 'ContextMenu' })
 })
 
-// A2 (#1020) — the menu now takes a single `actions: BlockActions` bag instead
+// A2 — the menu now takes a single `actions: BlockActions` bag instead
 // of ~15 individual callback props. To keep the (many) existing test call sites
 // readable, `renderMenu` still accepts the action callbacks FLAT (e.g.
 // `renderMenu({ onMerge: vi.fn() })`) and folds them into the bag internally;
@@ -227,7 +227,7 @@ function renderMenu(
 }
 
 /**
- * #5273 — bulk mode spans only selected blocks the page store holds, so a bulk
+ * Bulk mode spans only selected blocks the page store holds, so a bulk
  * test mounts the menu under a page holding `ids` (pass as `renderMenu`'s `wrap`).
  */
 function onPageHolding(ids: string[]) {
@@ -238,7 +238,7 @@ function onPageHolding(ids: string[]) {
   )
 }
 
-// #1109 — Move up / Move down / Duplicate / Merge are collapsed behind a "Move &
+// Move up / Move down / Duplicate / Merge are collapsed behind a "Move &
 // arrange" disclosure toggle. Expand it so the nested rows become reachable.
 async function expandMoveArrange(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('menuitem', { name: new RegExp(t('contextMenu.moveArrange')) }))
@@ -328,7 +328,7 @@ describe('BlockContextMenu', () => {
     const user = userEvent.setup()
     const { props } = renderMenu()
 
-    // #1109 — Move up is nested under the "Move & arrange" disclosure.
+    // Move up is nested under the "Move & arrange" disclosure.
     await expandMoveArrange(user)
     await user.click(screen.getByText(t('contextMenu.moveUp')))
 
@@ -340,7 +340,7 @@ describe('BlockContextMenu', () => {
     const user = userEvent.setup()
     const { props } = renderMenu()
 
-    // #1109 — Move down is nested under the "Move & arrange" disclosure.
+    // Move down is nested under the "Move & arrange" disclosure.
     await expandMoveArrange(user)
     await user.click(screen.getByText(t('contextMenu.moveDown')))
 
@@ -494,7 +494,7 @@ describe('BlockContextMenu', () => {
     const user = userEvent.setup()
     const { props } = renderMenu()
 
-    // #1445 — the link group (now always present via "Copy block reference")
+    // The link group (now always present via "Copy block reference")
     // leads the menu, so the focused first item is "Copy block reference".
     // Enter activates it: it copies `((BLOCK_01))` and closes.
     await user.keyboard('{Enter}')
@@ -546,7 +546,7 @@ describe('BlockContextMenu', () => {
     expect(within(menu).getByText('Ctrl+Shift+←')).toBeInTheDocument()
   })
 
-  // #1728 — the hints are no longer hardcoded literals; they are sourced from
+  // The hints are no longer hardcoded literals; they are sourced from
   // the keyboard catalog via `getShortcutKeys(id)`, so a user rebind shows up
   // immediately and the platform modifier glyph (⌘ on macOS) is respected.
   describe('#1728 — shortcut hints reflect the live catalog binding', () => {
@@ -595,7 +595,7 @@ describe('BlockContextMenu', () => {
   })
 
   it('#1109 — surfaces the move/merge hints once "Move & arrange" is expanded', async () => {
-    // #1109 — the move/merge shortcut hints (the primary discoverability path
+    // The move/merge shortcut hints (the primary discoverability path
     // for those chords) must NOT be dropped — they relocate behind the
     // "Move & arrange" disclosure and appear when it expands.
     const user = userEvent.setup()
@@ -616,7 +616,7 @@ describe('BlockContextMenu', () => {
   })
 
   // #976 (item 13) — Duplicate action: present in the menu and dispatches.
-  // #1109 — Duplicate now lives under the "Move & arrange" disclosure.
+  // Duplicate now lives under the "Move & arrange" disclosure.
   describe('duplicate action (#976)', () => {
     it('renders a Duplicate item when onDuplicate is wired (under Move & arrange)', async () => {
       const user = userEvent.setup()
@@ -673,7 +673,7 @@ describe('BlockContextMenu', () => {
     renderMenu()
 
     const separators = screen.getAllByRole('separator')
-    // #1445 — the link group is now always present ("Copy block reference"),
+    // The link group is now always present ("Copy block reference"),
     // so the default menu has 5 groups (link · tasks · move/arrange · view ·
     // delete) → 4 separators.
     expect(separators.length).toBe(4)
@@ -822,7 +822,7 @@ describe('BlockContextMenu', () => {
       hasChildren: false,
     })
 
-    // #1445 — "Copy block reference" is always actionable (it only needs the
+    // "Copy block reference" is always actionable (it only needs the
     // BlockId), so the menu is never a dead end here: the short-circuit
     // (null when zero actionable items) no longer fires once the bag empties.
     // The menu renders with exactly the Copy block reference row; the old
@@ -905,7 +905,7 @@ describe('BlockContextMenu', () => {
     renderMenu({ onShowHistory: vi.fn() })
 
     const separators = screen.getAllByRole('separator')
-    // #1445 — link group always present + History group: 6 groups → 5 separators.
+    // Link group always present + History group: 6 groups → 5 separators.
     expect(separators.length).toBe(5)
   })
 
@@ -1011,7 +1011,7 @@ describe('BlockContextMenu', () => {
 
     await user.keyboard('{Enter}')
 
-    // #1445 — the link group leads (item[0]=Copy block reference), so the
+    // The link group leads (item[0]=Copy block reference), so the
     // second item is the Tasks group's TODO cycle.
     expect(props.onToggleTodo).toHaveBeenCalledWith('BLOCK_01')
     expect(props.onClose).toHaveBeenCalled()
@@ -1038,7 +1038,7 @@ describe('BlockContextMenu', () => {
     expect(screen.queryByText(t('tabs.openInNewTab'))).not.toBeInTheDocument()
   })
 
-  // ── Open link menu item (#924) ──────────────────────────────────
+  // ── Open link menu item ──────────────────────────────────
 
   it('renders "Open link" item when linkUrl is provided', () => {
     renderMenu({ linkUrl: 'https://example.com' })
@@ -1177,12 +1177,12 @@ describe('BlockContextMenu', () => {
     renderMenu({ linkUrl: 'https://example.com' })
 
     const items = screen.getAllByRole('menuitem')
-    // #924 — the link group leads the menu: Open link, then Copy URL.
+    // The link group leads the menu: Open link, then Copy URL.
     expect(items[0]).toHaveTextContent(t('contextMenu.openLink'))
     expect(items[1]).toHaveTextContent(t('contextMenu.copyUrl'))
   })
 
-  // ── Copy block / page reference menu items (#1445) ───────────────
+  // ── Copy block / page reference menu items ───────────────
 
   describe('copy block/page reference (#1445)', () => {
     it('renders "Copy block reference" even when not on a link', () => {
@@ -1567,7 +1567,7 @@ describe('BlockContextMenu', () => {
     })
   })
 
-  // ── "Turn into" context-menu UX (#999/#1001/#1003) ──────────────────
+  // ── "Turn into" context-menu UX ──────────────────
   describe('Turn into submenu UX (#999/#1001/#1003)', () => {
     const TEXT = t('contextMenu.turnIntoType.paragraph')
 
@@ -1782,7 +1782,7 @@ describe('BlockContextMenu', () => {
     })
   })
 
-  // ── "Move & arrange" disclosure (#1109) ─────────────────────────────
+  // ── "Move & arrange" disclosure ─────────────────────────────
   //
   // The low-frequency block-ops (Move up/down, Duplicate, Merge) collapse
   // behind a single "Move & arrange" toggle, mirroring the "Turn into"
@@ -1984,7 +1984,7 @@ describe('BlockContextMenu actions bag (#1020)', () => {
     const menu = screen.getByRole('menu')
     // Present:
     expect(within(menu).getByText(t('contextMenu.delete'))).toBeInTheDocument()
-    // #1445 — "Copy block reference" is independent of the actions bag (it only
+    // "Copy block reference" is independent of the actions bag (it only
     // needs the blockId), so it is always present.
     expect(within(menu).getByText(t('contextMenu.copyBlockRef'))).toBeInTheDocument()
     // Indent is wired but nested under the (collapsed) "Move & arrange"
@@ -1998,7 +1998,7 @@ describe('BlockContextMenu actions bag (#1020)', () => {
     expect(within(menu).queryByText(t('contextMenu.setPriority1'))).not.toBeInTheDocument()
     // hasChildren=true but no onToggleCollapse → no Collapse row.
     expect(within(menu).queryByText(t('contextMenu.collapse'))).not.toBeInTheDocument()
-    // #1445 — no `pageRefId` passed here → "Copy page reference" stays absent.
+    // No `pageRefId` passed here → "Copy page reference" stays absent.
     expect(within(menu).queryByText(t('contextMenu.copyPageRef'))).not.toBeInTheDocument()
 
     // Top-level: Delete, Copy block reference, and the Move & arrange toggle —
@@ -2026,7 +2026,7 @@ describe('BlockContextMenu actions bag (#1020)', () => {
         hasChildren={false}
       />,
     )
-    // #1445 — even with an empty bag the menu is not a dead end: "Copy block
+    // Even with an empty bag the menu is not a dead end: "Copy block
     // reference" is always actionable, so the menu renders with that single row
     // (the null short-circuit only fired when there were ZERO actionable
     // items, which can no longer happen).
@@ -2097,7 +2097,7 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     const user = userEvent.setup()
     const { props } = renderMenu({ selectedBlockIds: SELECTION }, onPage())
 
-    // #1109 — Move up now lives behind the "Move & arrange" disclosure; expand
+    // Move up now lives behind the "Move & arrange" disclosure; expand
     // it first, then activate the (now-visible) Move up row.
     await user.click(
       screen.getByRole('menuitem', { name: new RegExp(t('contextMenu.moveArrange')) }),
@@ -2188,7 +2188,7 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     expect(props.onDelete).toHaveBeenCalledTimes(1)
   })
 
-  // #5273 — a selection left over from another journal day or space.
+  // A selection left over from another journal day or space.
   it('counts and acts on only the selected blocks this page holds', async () => {
     const user = userEvent.setup()
     const { props } = renderMenu(
@@ -2443,7 +2443,7 @@ describe('BlockContextMenu — copy content', () => {
   })
 })
 
-// #5931 — below the 768 px `useIsMobile` breakpoint the menu is a bottom sheet:
+// Below the 768 px `useIsMobile` breakpoint the menu is a bottom sheet:
 // Radix owns dismissal and placement, floating-ui and the document listeners
 // stay off.
 describe('BlockContextMenu on a phone', () => {
@@ -2560,7 +2560,7 @@ describe('BlockContextMenu opening focus', () => {
   })
 })
 
-// #6550 — on a link chip, beside "Open in new tab", wherever there is a side pane.
+// On a link chip, beside "Open in new tab", wherever there is a side pane.
 describe('BlockContextMenu "Open in side pane"', () => {
   const desktopWidth = window.innerWidth
   beforeEach(() => {

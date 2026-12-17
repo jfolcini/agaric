@@ -447,7 +447,7 @@ describe('parse — an ambiguous dash-only row 1 in foreign markdown (#4003)', (
       doc(
         table(
           tableRow(tableHeader(paragraph(text('Name'))), tableHeader(paragraph(text('Value')))),
-          // Also pins the #4019 marker-tolerance interaction: a `-` cell is a
+          // Also pins the marker-tolerance interaction: a `-` cell is a
           // bullet-marker SHAPE, but cell text is parsed inline (`parseLine`),
           // never through the block productions, so it stays literal text and
           // does not become a `bulletList`.

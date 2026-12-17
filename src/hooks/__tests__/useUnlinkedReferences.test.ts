@@ -183,7 +183,7 @@ describe('useUnlinkedReferences', () => {
     expect(result.current.hasMore).toBe(true)
     expect(result.current.isError).toBe(false)
     // The exported query key mirrors the hook's read location exactly. The
-    // trailing element is the #3316 item-2 group limit (20 = panel expanded).
+    // trailing element is the item-2 group limit (20 = panel expanded).
     expect(result.current.queryKey).toEqual([
       'unlinkedReferences',
       'SPACE_1',

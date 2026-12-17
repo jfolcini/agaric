@@ -22,7 +22,7 @@ import {
 } from './helpers'
 
 /**
- * Link chips follow their target's lifecycle (#5245, #5246, #5247, #5248).
+ * Link chips follow their target's lifecycle.
  *
  * A `[[page]]` / `((block))` chip renders from the resolve cache, so every
  * test first renders the chip (warming the cache), then changes the target
@@ -33,8 +33,8 @@ import {
  * `[[Quick Notes]]`; Quick Notes' QN_1 links `[[Getting Started]]`; today's
  * journal page holds "Morning standup notes go here".
  *
- * A broken chip is removed (#5736) through the Remove in the popover a tap on
- * it opens (#6895): from a static block, the block's editor and page mode; the
+ * A broken chip is removed through the Remove in the popover a tap on
+ * it opens: from a static block, the block's editor and page mode; the
  * mock shows each write failing to land.
  */
 

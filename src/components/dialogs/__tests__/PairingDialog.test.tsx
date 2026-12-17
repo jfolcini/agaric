@@ -58,7 +58,7 @@ vi.mock('@/hooks/useIsMobile', () => ({
 // the `sync:network_blocked` payload the daemon really sends and assert on what
 // the user is shown. Inert for every other test in this file: no other hook here
 // listens, and the subscription is gated on `__TAURI_INTERNALS__`, which only
-// the #3852 block below defines.
+// the block below defines.
 const { mockListen } = vi.hoisted(() => ({
   mockListen: vi.fn().mockResolvedValue(vi.fn()),
 }))
@@ -752,7 +752,7 @@ describe('PairingDialog', () => {
           // the 15s `PAIRING_MUTATION_TIMEOUT_MS` timer this drain exists to
           // remove: the test is already red at that point, but a red test
           // that also poisons a LATER test in this file (via the stray timer
-          // firing mid-run, see the #3810 note above) is harder to diagnose
+          // firing mid-run, see the note above) is harder to diagnose
           // than a red test alone.
           const stillPending = pendingInvokes.splice(0)
           stillPending.forEach(({ resolve }) => resolve(undefined))
@@ -2261,7 +2261,7 @@ describe('PairingDialog', () => {
     // awaiting its cancel, contradicting the invariant
     // `executeCancelPairingExplicit` documents: the ref means "something is
     // armed on the backend", so a clear that never landed must leave it
-    // armed. Mirrors the #3610 test for the waiting-screen Cancel: the
+    // armed. Mirrors the test for the waiting-screen Cancel: the
     // proof that the ref survived is that the close/unmount cleanup still
     // attempts its own retry.
     // -------------------------------------------------------------------
