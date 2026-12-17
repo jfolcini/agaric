@@ -383,7 +383,6 @@ async fn try_enqueue_after_shutdown_err() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool);
     mat.shutdown();
-    tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(
         mat.try_enqueue_background(MaterializeTask::RebuildTagsCache)
             .is_err(),
@@ -402,7 +401,6 @@ async fn shutdown_stops_consumers() {
     );
     mat.flush_background().await.unwrap();
     mat.shutdown();
-    tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(
         mat.enqueue_background(MaterializeTask::RebuildTagsCache)
             .await
@@ -418,7 +416,6 @@ async fn shutdown_when_full() {
         let _ = mat.try_enqueue_background(MaterializeTask::RebuildTagsCache);
     }
     mat.shutdown();
-    tokio::time::sleep(Duration::from_millis(150)).await;
     assert!(
         mat.try_enqueue_background(MaterializeTask::RebuildTagsCache)
             .is_err(),
@@ -463,19 +460,19 @@ async fn shutdown_aborts_in_flight_tasks() {
 
     let dropped = StdArc::new(AtomicBool::new(false));
     let flag = dropped.clone();
+    let (started_tx, started_rx) = tokio::sync::oneshot::channel();
     Materializer::spawn_task(&mat.tasks, &mat.runtime, async move {
         let _guard = DropFlag(flag);
+        started_tx.send(()).unwrap();
         // Far longer than the test's bounded wait — if the future
         // were not aborted, the test would hang and fail.
         tokio::time::sleep(Duration::from_secs(60)).await;
     });
 
-    // Yield once so the spawned task gets onto a worker and reaches
-    // its first `.await`. Without this the abort below would race
-    // with task scheduling and the Drop assertion below could observe
-    // the guard before the task ever runs (still a pass, but for the
-    // wrong reason).
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // Wait until the task holds its guard: aborted before its first poll,
+    // it would drop without ever building the guard and the poll below
+    // would time out.
+    started_rx.await.unwrap();
     assert!(
         !dropped.load(AtomicOrdering::Acquire),
         "task should still be running before shutdown",

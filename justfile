@@ -3,9 +3,11 @@
 # cargo, prek, scripts/*), so package.json and prek.toml stay the single
 # source of truth and this file cannot silently drift from them.
 #
-# `just` is OPTIONAL: nothing in the build, CI, or git hooks depends on it.
-# Install once with `cargo install --locked just`, then run `just` (or
-# `just --list`) to see every recipe below, grouped by purpose.
+# Nothing in the build, CI, or git hooks depends on `just`, except that
+# `just gen-sqlx` is the only way to regenerate the sqlx cache (a bare
+# `cargo sqlx prepare` prunes queries; AGENTS.md § Build Commands).
+# `scripts/setup.sh` installs it; run `just` (or `just --list`) to see every
+# recipe below, grouped by purpose.
 
 # Show the recipe list (grouped) when `just` is run with no arguments.
 default:

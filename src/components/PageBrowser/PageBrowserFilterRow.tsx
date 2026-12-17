@@ -46,8 +46,8 @@ export interface PageBrowserFilterRowProps {
    * clear-all affordance.
    */
   onClearAll?: (() => void) | undefined
-  /** Resolves a tag id to a human-readable label for the `tag:` chip. */
-  tagResolver?: ((id: string) => string) | undefined
+  /** A chip's label, with tag and page ids resolved to their names; defaults to the bare `pageFilterSummary`. */
+  filterLabel?: ((filter: FilterPrimitive) => string) | undefined
   /**
    * #1280 D1 — forwarded to `AddFilterPopover` to hide the Pages-only facet
    * group (Orphan / Stub / No inbound links) so non-Pages surfaces (the
@@ -366,7 +366,7 @@ export function PageBrowserFilterRow({
   onAddFilter,
   onRemoveFilter,
   onClearAll,
-  tagResolver,
+  filterLabel,
   hidePagesFacets,
   showAdvancedFacets,
 }: PageBrowserFilterRowProps): React.ReactElement {
@@ -384,7 +384,7 @@ export function PageBrowserFilterRow({
           className="contents list-none m-0 p-0"
         >
           {filters.map((filter, index) => {
-            const label = pageFilterSummary(filter, t, tagResolver)
+            const label = filterLabel ? filterLabel(filter) : pageFilterSummary(filter, t)
             const info = pageFilterChipInfo(filter, t)
             return (
               <li key={filter._addId} className="contents">

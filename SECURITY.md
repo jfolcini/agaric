@@ -102,11 +102,9 @@ The repository already runs the following automatically — many classes of issu
 
 A report that points at an issue already covered by one of the above is still useful — it usually means a config gap. Please mention which tool(s) you ran when filing.
 
-### One OpenSSF Scorecard check scores 0 by design (solo-maintainer posture)
+### OpenSSF Scorecard `Code-Review` is partial by design
 
-For transparency, one Scorecard check reads **0** on this repository, as a deliberate consequence of the single-maintainer workflow rather than a gap a contributor should report:
-
-- **`Code-Review` = 0** — the solo maintainer pushes directly to `main` under an admin bypass on the branch ruleset, so Scorecard's rolling window of recent commits sees "0 reviewed" and floors the check. There is no per-check waiver knob for Scorecard, and "fixing" it would mean abolishing the solo-development workflow. It auto-recovers once a second contributor's reviewed PRs start landing. Full rationale: [`docs/architecture/ci-and-tooling.md`](docs/architecture/ci-and-tooling.md) § *Asymmetric branch-protection convention*.
+For transparency, the Scorecard `Code-Review` check does not read full marks, as a deliberate consequence of the single-maintainer workflow rather than a gap a contributor should report. Changes reach `main` through pull requests that need the automated reviewer's approval, but Markdown-only PRs are skipped by that reviewer and merge through an admin bypass on the branch ruleset, so Scorecard sees some changesets without an approval. There is no per-check waiver knob for Scorecard. The live score is on the public Scorecard page behind the README badge. Full rationale: [`docs/architecture/ci-and-tooling.md`](docs/architecture/ci-and-tooling.md) § *Asymmetric branch-protection convention*.
 
 It is not an in-scope finding.
 

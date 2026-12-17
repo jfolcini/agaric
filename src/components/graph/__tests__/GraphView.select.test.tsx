@@ -11,6 +11,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makePageHeading } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { clearGraphCache, GraphView } from '@/components/graph/GraphView'
 import { __resetAnnouncerForTests } from '@/lib/announcer'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
@@ -62,16 +64,16 @@ function lastNodes(): WorkerUpdateMessage['nodes'] {
 
 // hub — a — b — c, and an unlinked island.
 const PAGES = [
-  { id: 'hub', content: 'Hub', block_type: 'page' },
-  { id: 'a', content: 'Alpha', block_type: 'page' },
-  { id: 'b', content: 'Bravo', block_type: 'page' },
-  { id: 'c', content: 'Charlie', block_type: 'page' },
-  { id: 'island', content: 'Island', block_type: 'page' },
+  makePageHeading({ id: 'hub', content: 'Hub' }),
+  makePageHeading({ id: 'a', content: 'Alpha' }),
+  makePageHeading({ id: 'b', content: 'Bravo' }),
+  makePageHeading({ id: 'c', content: 'Charlie' }),
+  makePageHeading({ id: 'island', content: 'Island' }),
 ]
 const LINKS = [
-  { source_id: 'hub', target_id: 'a' },
-  { source_id: 'a', target_id: 'b' },
-  { source_id: 'b', target_id: 'c' },
+  { source_id: 'hub', target_id: 'a', ref_count: 1 },
+  { source_id: 'a', target_id: 'b', ref_count: 1 },
+  { source_id: 'b', target_id: 'c', ref_count: 1 },
 ]
 
 const navigateToPage = vi.fn()
@@ -97,14 +99,14 @@ beforeEach(() => {
     navigateToPage,
     openInBackgroundTab,
   })
-  vi.mocked(invoke).mockImplementation((cmd: string) => {
-    if (cmd === 'list_all_pages_in_space') return Promise.resolve(PAGES)
-    if (cmd === 'list_page_links')
-      return Promise.resolve({ edges: LINKS, total: LINKS.length, truncated: false })
-    if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-    if (cmd === 'list_all_tags_in_space') return Promise.resolve([])
-    return Promise.resolve(null)
-  })
+  vi.mocked(invoke).mockImplementation(
+    mockInvokeCommands({
+      list_all_pages_in_space: () => PAGES,
+      list_page_links: () => ({ edges: LINKS, total: LINKS.length, truncated: false }),
+      list_template_page_ids_in_space: () => [],
+      list_all_tags_in_space: () => [],
+    }),
+  )
 })
 
 afterEach(() => {
@@ -232,14 +234,14 @@ describe('GraphView — a selection the graph loses, and clearing it (#5435)', (
     node(container, label).querySelector('circle:nth-child(2)')?.getAttribute('fill')
 
   function refetch(pages: typeof PAGES, links: typeof LINKS): void {
-    vi.mocked(invoke).mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pages)
-      if (cmd === 'list_page_links')
-        return Promise.resolve({ edges: links, total: links.length, truncated: false })
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      if (cmd === 'list_all_tags_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pages,
+        list_page_links: () => ({ edges: links, total: links.length, truncated: false }),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
     act(() => {
       recordGraphStructureChange()
     })
@@ -277,7 +279,7 @@ describe('GraphView — a selection the graph loses, and clearing it (#5435)', (
 
     // Retitled as a date, the default "Exclude journal pages" filter hides it.
     refetch(
-      PAGES.map((p) => (p.id === 'a' ? { id: 'a', content: '2026-10-08', block_type: 'page' } : p)),
+      PAGES.map((p) => (p.id === 'a' ? makePageHeading({ id: 'a', content: '2026-10-08' }) : p)),
       LINKS,
     )
 

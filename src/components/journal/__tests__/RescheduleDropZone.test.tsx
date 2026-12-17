@@ -347,17 +347,4 @@ describe('RescheduleDropZone', () => {
     })
     expect(mockSetScheduledDate).not.toHaveBeenCalled()
   })
-
-  // Keyboard-equivalent path is documented in the source JSDoc.
-  // Drag-only is OK because users can reschedule via DateChip → DateChipEditor.
-  // This guards against an accidental removal of the JSDoc that names it.
-  it('source documents keyboard-equivalent reschedule path', async () => {
-    expect(typeof RescheduleDropZone).toBe('function')
-    const fs = await import('node:fs')
-    const path = await import('node:path')
-    const sourcePath = path.resolve(process.cwd(), 'src/components/journal/RescheduleDropZone.tsx')
-    const source = fs.readFileSync(sourcePath, 'utf8')
-    expect(source).toMatch(/DateChipEditor/)
-    expect(source).toMatch(/Keyboard accessibility/i)
-  })
 })

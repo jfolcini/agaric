@@ -162,6 +162,7 @@ export const sync: Record<string, string> = {
   'device.syncComplete': 'Sincronización completada',
   'device.syncFailed': 'La sincronización ha fallado',
   'sync.failedForDevice': 'La sincronización con {{name}} ha fallado',
+  'sync.alreadySyncing': 'Ya se está sincronizando con {{name}}',
   'sync.failed': 'La sincronización ha fallado: {{message}}',
   'sync.localTextKept_one':
     'Otro dispositivo ha eliminado o movido “{{title}}”. Los bloques que le añadiste en este dispositivo y que aún no se habían sincronizado están en la papelera.',

@@ -21,10 +21,9 @@
 //! same process-isolation requirement as the module's other count()-delta
 //! guards.
 //! For why that read is sound under `cargo nextest run` and NOT under
-//! concurrent plain `cargo test` — and why
-//! `[test-groups.spy-counter-serial]`'s `max-threads = 1` is not what
-//! supplies that — see `crate::loro::shared`'s module docs (the
-//! canonical statement, #3983); this file does not restate the mechanism.
+//! concurrent plain `cargo test` — see `crate::loro::shared`'s module
+//! docs (the canonical statement, #3983); this file does not restate the
+//! mechanism.
 //! (The engine state is not a concern — #2249 deleted the process-global
 //! `OnceLock` registry; `LoroState` is an ordinary per-instance value now.)
 

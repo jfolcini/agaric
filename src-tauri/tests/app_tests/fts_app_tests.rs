@@ -274,6 +274,37 @@ async fn seed_heavy_partitioned_fixture(pool: &SqlitePool, n_blocks: u32) {
     rebuild_fts_index(pool).await.unwrap();
 }
 
+/// A one-connection read pool. Holding its only connection parks every search
+/// at its read-pool acquire, which comes after the up-front `is_cancelled()`
+/// checks, so a cancel fired then reaches only the in-flight `select!` arm.
+async fn single_slot_pool() -> (SqlitePool, TempDir) {
+    let dir = TempDir::new().unwrap();
+    let opts = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(dir.path().join("single_slot.db"))
+        .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+        .create_if_missing(true)
+        .pragma("foreign_keys", "ON")
+        .busy_timeout(std::time::Duration::from_secs(5));
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(opts)
+        .await
+        .unwrap();
+    sqlx::migrate!("../migrations").run(&pool).await.unwrap();
+    (pool, dir)
+}
+
+/// Polls `search` once and requires it parked (pending on the held slot).
+async fn assert_parked<F: std::future::Future>(mut search: std::pin::Pin<&mut F>, which: &str) {
+    let pending =
+        std::future::poll_fn(|cx| std::task::Poll::Ready(search.as_mut().poll(cx).is_pending()))
+            .await;
+    assert!(
+        pending,
+        "{which} search must park on the held read-pool slot"
+    );
+}
+
 // `LogBuf` — in-process tracing capture writer (copied verbatim from the
 // pre-move fts/tests.rs) used by `slow_acquire_logs_warning`.
 /// writer so we can capture emitted log lines in-process. Mirrors the
@@ -1864,12 +1895,12 @@ async fn partitioned_regex_page_filter_returns_pages_when_content_dominates() {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(flavor = "current_thread")]
 async fn cancellation_drops_in_flight_query() {
     // Acceptance: dropping the client promise → in-flight Rust future
     // returns `AppError::Cancelled` within one row-batch boundary
     // (≤ 50 ms typical, ≤ 200 ms worst case).
-    let (pool, _dir) = test_pool().await;
+    let (pool, _dir) = single_slot_pool().await;
     seed_heavy_partitioned_fixture(&pool, 150).await;
 
     let guard = agaric_store::cancellation::CancellationGuard::new();
@@ -1904,55 +1935,50 @@ async fn cancellation_drops_in_flight_query() {
         "cancellation must propagate within 200ms worst-case, elapsed {elapsed:?}"
     );
 
-    // Second leg: kick off an inner call without pre-cancellation,
-    // fire the guard mid-flight, and observe `AppError::Cancelled`
-    // within the 200ms budget. This is the "client dropped the
-    // promise" path the IPC wrapper exercises in production.
-    let guard2 = agaric_store::cancellation::CancellationGuard::new();
-    let token2 = guard2.token();
-    let pool_clone = pool.clone();
-    let handle = tokio::spawn(async move {
-        let t0 = std::time::Instant::now();
-        let res = agaric_lib::commands::queries::search_blocks_partitioned_inner(
-            &pool_clone,
+    // Second leg: two searches parked in flight on the held read-pool slot,
+    // past their up-front `is_cancelled()` checks; cancelling the first must
+    // surface through `execute_fts_fetch`'s `select!` arm and leave the second's
+    // rows intact.
+    let holder_conn = pool.acquire().await.unwrap();
+    let guard_a = agaric_store::cancellation::CancellationGuard::new();
+    let guard_b = agaric_store::cancellation::CancellationGuard::new();
+    let mut search_a = std::pin::pin!(
+        agaric_lib::commands::queries::search_blocks_partitioned_inner(
+            &pool,
             "partitioned".to_string(),
-            50,
-            50,
+            10,
+            10,
             all_spaces_filter(),
-            Some(token2),
+            Some(guard_a.token()),
         )
-        .await;
-        (res, t0.elapsed())
-    });
-    // Yield briefly so the spawned task makes it into the SQL
-    // fetch_all (or at least registers on the runtime).
-    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-    drop(guard2); // fire cancel via Drop, mirroring IPC wrapper behaviour.
+    );
+    let mut search_b = std::pin::pin!(
+        agaric_lib::commands::queries::search_blocks_partitioned_inner(
+            &pool,
+            "partitioned".to_string(),
+            10,
+            10,
+            all_spaces_filter(),
+            Some(guard_b.token()),
+        )
+    );
+    assert_parked(search_a.as_mut(), "cancelled").await;
+    assert_parked(search_b.as_mut(), "kept").await;
+    drop(guard_a); // fire cancel via Drop, mirroring IPC wrapper behaviour.
+    drop(holder_conn);
 
-    let (res, dt) = tokio::time::timeout(std::time::Duration::from_millis(500), handle)
-        .await
-        .expect("cancellation must complete within 500ms")
-        .expect("spawned task must finish cleanly");
-    // Two valid outcomes:
-    //   1. Cancelled — the cancel signal won the race (expected path).
-    //   2. Ok — the SQL completed before the cancel arrived. This is
-    //      legitimate on a hot in-memory DB; the partitioned scan can
-    //      finish in single-digit ms. We do NOT consider it a failure
-    //      — the contract is "cancellation does no harm", not "every
-    //      drop produces Cancelled".
-    match res {
-        Err(agaric_core::error::AppError::Cancelled) => {
-            assert!(
-                dt < std::time::Duration::from_millis(200),
-                "mid-flight cancel must surface within 200ms, dt = {dt:?}"
-            );
-        }
-        Ok(_) => {
-            // SQL won the race; no regression. Document via a permissive log line.
-            eprintln!("note: mid-flight cancel raced and SQL completed first (dt = {dt:?})");
-        }
-        Err(e) => panic!("unexpected error from cancelled search: {e:?}"),
-    }
+    let (res_a, res_b) = tokio::join!(search_a, search_b);
+    assert!(
+        matches!(res_a, Err(AppError::Cancelled)),
+        "a search cancelled in flight must yield AppError::Cancelled, got {res_a:?}"
+    );
+    let resp_b = res_b.expect("the un-cancelled search must complete");
+    assert_eq!(
+        resp_b.blocks.items.len(),
+        10,
+        "the un-cancelled search must keep its full blocks partition"
+    );
+    drop(guard_b);
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -1977,20 +2003,7 @@ async fn slow_acquire_logs_warning() {
     // Single-slot pool guarantees the search task waits behind the
     // holder. `init_pool` would give 5 connections — too many to
     // reliably saturate from a single test.
-    let dir = TempDir::new().unwrap();
-    let db_path = dir.path().join("slow_acquire_search.db");
-    let opts = sqlx::sqlite::SqliteConnectOptions::new()
-        .filename(&db_path)
-        .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
-        .create_if_missing(true)
-        .pragma("foreign_keys", "ON")
-        .busy_timeout(std::time::Duration::from_secs(5));
-    let pool = sqlx::sqlite::SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(opts)
-        .await
-        .unwrap();
-    sqlx::migrate!("../migrations").run(&pool).await.unwrap();
+    let (pool, _dir) = single_slot_pool().await;
 
     // Seed BEFORE we install the subscriber so the seed-side
     // queries (which run their own warn-eligible code paths) don't
@@ -2049,83 +2062,6 @@ async fn slow_acquire_logs_warning() {
         contents.contains("fts_fetch_rows"),
         "slow-acquire warn must carry the fts_fetch_rows label, got: {contents:?}"
     );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cancellation_does_not_lose_in_flight_results() {
-    // Acceptance: firing two searches with the same query → at least
-    // one completes successfully (no double-cancel race destroys
-    // both). Mirrors the palette's keystroke pattern where the
-    // *last* IPC is the one the frontend keeps.
-    let (pool, _dir) = test_pool().await;
-    seed_heavy_partitioned_fixture(&pool, 30).await;
-
-    let guard_a = agaric_store::cancellation::CancellationGuard::new();
-    let token_a = guard_a.token();
-    let pool_a = pool.clone();
-    let handle_a = tokio::spawn(async move {
-        agaric_lib::commands::queries::search_blocks_partitioned_inner(
-            &pool_a,
-            "partitioned".to_string(),
-            10,
-            10,
-            all_spaces_filter(),
-            Some(token_a),
-        )
-        .await
-    });
-
-    let guard_b = agaric_store::cancellation::CancellationGuard::new();
-    let token_b = guard_b.token();
-    let pool_b = pool.clone();
-    let handle_b = tokio::spawn(async move {
-        agaric_lib::commands::queries::search_blocks_partitioned_inner(
-            &pool_b,
-            "partitioned".to_string(),
-            10,
-            10,
-            all_spaces_filter(),
-            Some(token_b),
-        )
-        .await
-    });
-
-    // Cancel the first one only (mimicking the palette discarding
-    // the stale IPC when a new keystroke arrives). The second must
-    // complete OK.
-    drop(guard_a);
-
-    let res_a = tokio::time::timeout(std::time::Duration::from_secs(2), handle_a)
-        .await
-        .expect("first search must finish within 2s")
-        .expect("first search task must join cleanly");
-    let res_b = tokio::time::timeout(std::time::Duration::from_secs(2), handle_b)
-        .await
-        .expect("second search must finish within 2s")
-        .expect("second search task must join cleanly");
-
-    // At least one must complete with rows. The cancelled one may
-    // return either Cancelled (cancel won) or Ok (SQL finished
-    // first); the un-cancelled one must return Ok.
-    assert!(
-        res_b.is_ok(),
-        "un-cancelled second search must complete: {res_b:?}"
-    );
-    let resp_b = res_b.unwrap();
-    assert!(
-        !resp_b.blocks.items.is_empty(),
-        "un-cancelled search must return at least one row"
-    );
-    // Keep `guard_b` alive across the await so its Drop fires AFTER
-    // the inner call completes — exercising the "guard outlives the
-    // call" production path.
-    drop(guard_b);
-
-    // The first call: either Cancelled or Ok is acceptable.
-    match res_a {
-        Ok(_) | Err(agaric_core::error::AppError::Cancelled) => {}
-        Err(e) => panic!("first search must be Ok or Cancelled, got: {e:?}"),
-    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2251,6 +2187,41 @@ async fn partitioned_regex_pre_cancelled_token_returns_cancelled() {
     assert!(
         matches!(result, Err(AppError::Cancelled)),
         "a pre-cancelled token on the regex branch must yield AppError::Cancelled, got {result:?}"
+    );
+}
+
+/// The regex branch's in-flight cancel: both scans parked on the held
+/// read-pool slot, past the up-front `is_cancelled()` check, so only the
+/// `select!` arm in `regex_partitioned_scan` can turn the cancel into
+/// `AppError::Cancelled`.
+#[tokio::test(flavor = "current_thread")]
+async fn partitioned_regex_in_flight_cancel_returns_cancelled() {
+    let (pool, _dir) = single_slot_pool().await;
+    seed_heavy_partitioned_fixture(&pool, 30).await;
+
+    let holder_conn = pool.acquire().await.unwrap();
+    let guard = agaric_store::cancellation::CancellationGuard::new();
+    let mut search = std::pin::pin!(
+        agaric_lib::commands::queries::search_blocks_partitioned_inner(
+            &pool,
+            "partition".to_string(),
+            10,
+            10,
+            agaric_store::search_types::SearchFilter {
+                is_regex: true,
+                ..all_spaces_filter()
+            },
+            Some(guard.token()),
+        )
+    );
+    assert_parked(search.as_mut(), "regex").await;
+    drop(guard);
+    drop(holder_conn);
+
+    let result = search.await;
+    assert!(
+        matches!(result, Err(AppError::Cancelled)),
+        "a regex search cancelled in flight must yield AppError::Cancelled, got {result:?}"
     );
 }
 

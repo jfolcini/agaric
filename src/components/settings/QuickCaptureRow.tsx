@@ -97,7 +97,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
             key: QUICK_CAPTURE_SHORTCUT_STORAGE_KEY,
             oldValue: previous,
             newValue: next,
-            storageArea: window.localStorage,
+            storageArea: localStorage,
           }),
         )
       } catch {

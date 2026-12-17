@@ -214,10 +214,10 @@ Two rows: **Export this space** and **Export all spaces** (the whole vault, one 
 - Attachments — inline images and block-scoped files alike — are written into an `assets/` folder, each at `assets/<id>/<name>`, and the Markdown links are rewritten to relative paths, so they resolve in other tools, and a folder import of the unzipped export attaches them again under their own names.
   A file a block's text does not link is written as an `attachments::` line under that block, and a page's own as `attachments:` in its front matter; a folder import attaches each to that block or page again, rather than making a block of it.
 - A folder import of the unzipped export keeps a template page a template, a done task's completion date, and each file on its block or page.
-- What a file cannot carry goes in the space's `.agaric/space.json`: the space's property definitions (key, type, options, and whether it holds several values), and the title of each page whose file name could not spell it (`a:b` is filed as `a_b.md`; a duplicate title gets a suffix).
-  *Export this space* writes it only when there is either; *Export all spaces* writes one in every space folder, also naming the space, which is how a pick of the whole unzipped ZIP restores each space (above).
-  A folder import of the unzipped space folder reads it first: it creates each definition the space lacks before any page imports, so number, date, select and ref values come back typed, and titles those files as recorded.
-  A definition it cannot create is a warning in the import summary.
+- What a file cannot carry goes in the space's `.agaric/space.json`: the space's property definitions (key, type, options, and whether it holds several values), the title of each page whose file name could not spell it (`a:b` is filed as `a_b.md`; a duplicate title gets a suffix), and each tag's colour and the keys it offers its blocks, since a note names a tag only as `#name`.
+  *Export this space* writes it only when there is any of these; *Export all spaces* writes one in every space folder, also naming the space, which is how a pick of the whole unzipped ZIP restores each space (above).
+  A folder import of the unzipped space folder reads it first: it creates each definition the space lacks before any page imports, so number, date, select and ref values come back typed, gives each listed tag, made when the space lacks it, the colour and offered keys it does not already have, and titles those files as recorded.
+  A definition or tag it cannot restore is a warning in the import summary; a space file from before tags were written restores the rest.
 - A folder import makes no page of a file under `.agaric/`.
 - If any page or attachment couldn't be exported, the ZIP gains an `.agaric/export-report.txt` listing exactly what was skipped, and the toast says so rather than reporting a clean success.
 
