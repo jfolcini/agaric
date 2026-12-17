@@ -759,7 +759,7 @@ pub async fn repair_misfiled_tag_spaces(
 /// genesis every device imports
 /// ([`crate::loro::engine::SEEDED_GENESES`]), so their name and colour sync
 /// and a recovery from the docs restores them. A device that renamed or
-/// recoloured one before it had a doc writes that on top, as its own edit.
+/// recoloured one before it had a doc writes that on top, as its own ops.
 /// Idempotent: a doc holding the block (imported here before, or from a peer)
 /// is left alone.
 pub async fn give_seeded_spaces_their_doc(
@@ -788,12 +788,9 @@ pub async fn give_seeded_spaces_their_doc(
                 .registry
                 .for_space_recording(&space, device_id, &state.revert)?;
             let engine = guard.engine_mut();
-            if !engine.import_seeded_genesis(genesis)? {
-                continue;
-            }
             let name = row.content.unwrap_or_default();
-            if name != genesis.name {
-                engine.apply_edit_via_diff_splice(id, &name)?;
+            if !engine.import_seeded_genesis(genesis, &name)? {
+                continue;
             }
             if let Some(accent) = row.accent.filter(|a| a != genesis.accent) {
                 engine.apply_set_property(id, "accent_color", Some(&accent))?;

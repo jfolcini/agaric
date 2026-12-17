@@ -45,13 +45,32 @@ pub const SEEDED_GENESES: [SeededGenesis; 2] = [
 ];
 
 impl LoroEngine {
-    /// Import `genesis` unless this doc already holds its block. `true` when
-    /// it imported.
-    pub fn import_seeded_genesis(&mut self, genesis: &SeededGenesis) -> Result<bool, AppError> {
+    /// Import `genesis` unless this doc already holds its block, naming the
+    /// block `name`. `true` when it imported.
+    ///
+    /// A `name` other than the genesis's replaces the block's text container
+    /// instead of editing it: two devices that each renamed the space before
+    /// it had a doc would otherwise splice their names into one text
+    /// ("HomeHome"). The containers race by last-writer-wins, so the docs
+    /// converge on one device's name whole.
+    pub fn import_seeded_genesis(
+        &mut self,
+        genesis: &SeededGenesis,
+        name: &str,
+    ) -> Result<bool, AppError> {
         if self.contains_block(genesis.block_id) {
             return Ok(false);
         }
         self.import(genesis.bytes)?;
+        if name != genesis.name {
+            let meta = self.get_block_map(genesis.block_id, "seed name")?;
+            let text: LoroText = meta
+                .insert_container(FIELD_CONTENT, LoroText::new())
+                .map_err(|e| AppError::validation(format!("loro: seed name: {e}")))?;
+            text.insert(0, name)
+                .map_err(|e| AppError::validation(format!("loro: seed name: {e}")))?;
+            self.doc.commit();
+        }
         Ok(true)
     }
 }
@@ -60,7 +79,8 @@ impl LoroEngine {
 mod tests {
     use super::*;
 
-    /// The change [`SeededGenesis::bytes`] holds, as this code would make it.
+    /// How [`SeededGenesis::bytes`] was made: write this for a new seeded
+    /// space's genesis, never for an existing one.
     fn make_genesis(g: &SeededGenesis) -> Vec<u8> {
         let mut e = LoroEngine::new();
         e.doc.set_peer_id(SEEDED_GENESIS_PEER).unwrap();
@@ -84,35 +104,29 @@ mod tests {
         doc
     }
 
-    /// The committed bytes are frozen (module doc). This fails when the engine
-    /// would now make a different change, which is fine: keep the bytes. Set
-    /// `AGARIC_WRITE_SEEDED_GENESIS=1` only to make a genesis for a new seeded
-    /// space.
+    /// The committed bytes hold the seeded block, from the genesis peer
+    /// alone, and are what [`make_genesis`] makes. When the engine would now
+    /// make a different change, keep the bytes (module doc) and change the
+    /// recipe back.
     #[test]
     fn the_committed_geneses_hold_the_seeded_blocks_7457() {
         for g in &SEEDED_GENESES {
-            if std::env::var_os("AGARIC_WRITE_SEEDED_GENESIS").is_some() {
-                let file = if g.block_id == SPACE_PERSONAL_ULID {
-                    "personal"
-                } else {
-                    "work"
-                };
-                let path = format!(
-                    "{}/src/loro/engine/seeded/{file}.loro",
-                    env!("CARGO_MANIFEST_DIR")
-                );
-                std::fs::write(path, make_genesis(g)).unwrap();
-                continue;
-            }
-            let peers: Vec<PeerID> = imported(g.bytes).oplog_vv().keys().copied().collect();
+            let committed = imported(g.bytes);
+            let peers: Vec<PeerID> = committed.oplog_vv().keys().copied().collect();
             assert_eq!(
                 peers,
                 vec![SEEDED_GENESIS_PEER],
                 "{}: the genesis holds ops of its own peer alone",
                 g.name
             );
+            assert_eq!(
+                committed.get_deep_value(),
+                imported(&make_genesis(g)).get_deep_value(),
+                "{}: the recipe makes the committed change",
+                g.name
+            );
             let mut e = LoroEngine::new();
-            assert!(e.import_seeded_genesis(g).unwrap());
+            assert!(e.import_seeded_genesis(g, g.name).unwrap());
             assert_eq!(
                 e.read_block_content(g.block_id).unwrap().as_deref(),
                 Some(g.name)
@@ -130,9 +144,37 @@ mod tests {
                 g.name
             );
             assert!(
-                !e.import_seeded_genesis(g).unwrap(),
+                !e.import_seeded_genesis(g, "Other").unwrap(),
                 "{}: a doc holding the block imports nothing",
                 g.name
+            );
+            assert_eq!(
+                e.read_block_content(g.block_id).unwrap().as_deref(),
+                Some(g.name)
+            );
+        }
+    }
+
+    /// Two devices that each named the space before it had a doc converge on
+    /// one of the names whole, never a splice of both.
+    #[test]
+    fn two_devices_renaming_before_the_genesis_converge_on_one_name_7457() {
+        let g = &SEEDED_GENESES[1];
+        for (name_a, name_b) in [("Job", "Job"), ("Job", "Office")] {
+            let mut a = LoroEngine::with_peer_id("device-A").unwrap();
+            let mut b = LoroEngine::with_peer_id("device-B").unwrap();
+            a.import_seeded_genesis(g, name_a).unwrap();
+            b.import_seeded_genesis(g, name_b).unwrap();
+            let from_a = a.export_snapshot().unwrap();
+            let from_b = b.export_snapshot().unwrap();
+            a.import(&from_b).unwrap();
+            b.import(&from_a).unwrap();
+            let merged_a = a.read_block_content(g.block_id).unwrap().unwrap();
+            let merged_b = b.read_block_content(g.block_id).unwrap().unwrap();
+            assert_eq!(merged_a, merged_b, "the devices converge");
+            assert!(
+                merged_a == name_a || merged_a == name_b,
+                "one device's name whole, got {merged_a:?} from {name_a:?} and {name_b:?}"
             );
         }
     }
@@ -148,8 +190,8 @@ mod tests {
             .unwrap();
         b.apply_create_block_at("PAGEB", "page", "b", None, 0)
             .unwrap();
-        a.import_seeded_genesis(g).unwrap();
-        b.import_seeded_genesis(g).unwrap();
+        a.import_seeded_genesis(g, g.name).unwrap();
+        b.import_seeded_genesis(g, g.name).unwrap();
         a.apply_edit_via_diff_splice(g.block_id, "Home").unwrap();
         b.apply_set_property(g.block_id, "accent_color", Some("accent-violet"))
             .unwrap();
