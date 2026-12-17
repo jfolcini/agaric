@@ -8,17 +8,17 @@
 // This script turns it into a ratchet: it computes total LINE coverage from
 // a coverage artifact and compares it against a checked-in baseline
 // (`scripts/coverage-baseline.json`). A DROP beyond a small tolerance is
-// surfaced loudly in the step summary. By default the script exits 0
-// (non-blocking signal); with `--gate` a drop beyond tolerance exits 1 (the
-// rust call uses `--gate` so cargo-coverage — now in validate-all's needs —
-// fails the merge gate). The NOISE_TOLERANCE_PP slack absorbs llvm-cov jitter.
+// surfaced loudly in the step summary. By default the script exits 0;
+// with `--gate` a drop beyond tolerance exits 1. CI runs both suites with
+// `--gate`, so cargo-coverage and vitest-coverage, both in validate-all's
+// needs, fail the merge gate. The NOISE_TOLERANCE_PP slack absorbs jitter.
 //
 // Two input shapes are accepted:
 //   --lcov <path>      LLVM/lcov tracefile (Rust) — sums LF/LH records.
 //   --summary <path>   istanbul json-summary (vitest) — reads .total.lines.
 //
 // Usage:
-//   node scripts/coverage-ratchet.mjs --summary coverage-merged/coverage-summary.json --key vitest
+//   node scripts/coverage-ratchet.mjs --summary coverage-merged/coverage-summary.json --key vitest --gate
 //   node scripts/coverage-ratchet.mjs --lcov coverage.lcov --key rust --gate
 //   node scripts/coverage-ratchet.mjs --summary <path> --key vitest --update
 //
@@ -97,7 +97,7 @@ function writeBaseline(baseline) {
       'Coverage ratchet baseline (#648) — total LINE coverage % per suite, ' +
       'MEASURED from a real CI-equivalent run. The coverage-ratchet script ' +
       'compares each run against these and surfaces a drop in the step ' +
-      'summary; the rust suite runs with --gate and fails the job on a drop or an empty report, vitest is advisory (#648). ' +
+      'summary; CI runs both suites with --gate, which fails the job on a drop or an empty report. ' +
       'Re-baseline on main with `--update` after a deliberate change.',
     ...baseline,
   }

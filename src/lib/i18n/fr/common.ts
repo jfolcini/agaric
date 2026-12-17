@@ -384,6 +384,7 @@ export const common: Record<string, string> = {
     'Le fichier .agaric/space.json de l’export n’a pas pu être restauré\u00A0: {{reason}}',
   'data.importPropertyDefFailed':
     'La propriété “{{key}}” n’a pas pu être restaurée\u00A0: {{reason}}',
+  'data.importTagFailed': 'L’étiquette “{{name}}” n’a pas pu être restaurée\u00A0: {{reason}}',
   'data.importResultUpdated_one': '{{count}} page existante mise à jour',
   'data.importResultUpdated_other': '{{count}} pages existantes mises à jour',
   'data.importResultUpToDate_one': '{{count}} page existante déjà à jour',

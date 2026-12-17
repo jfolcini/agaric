@@ -24,19 +24,19 @@ const DURATIONS = 'e2e/spec-durations.json'
 const SPEC_GLOB = 'e2e/**/*.{spec,test}.{js,jsx,cjs,mjs,ts,tsx,cts,mts}'
 
 /**
- * A file's seconds; one of `files` the times do not know counts as the median of those they do.
+ * A file's seconds; one of `files` the times do not know counts as the median of the nonzero ones it does.
  * @param {string[]} files
  * @param {Record<string, number>} seconds
  * @returns {(file: string) => number}
  */
 function costOf(files, seconds) {
-  const known = files.flatMap((file) => seconds[file] ?? []).toSorted((a, b) => a - b)
+  const known = files.flatMap((file) => seconds[file] || []).toSorted((a, b) => a - b)
   const fallback = known[Math.floor(known.length / 2)] ?? 1
   return (file) => seconds[file] ?? fallback
 }
 
 /**
- * Deal `files` over `total` shards, longest first into the shard with the least time so far.
+ * Deal `files` over `total` shards, longest first into the shard with the least time so far (fewest files on a tie).
  * @param {string[]} files
  * @param {number} total
  * @param {Record<string, number>} seconds
@@ -46,7 +46,12 @@ export function dealSpecFiles(files, total, seconds) {
   /** @type {{ files: string[], time: number }[]} */
   const shards = Array.from({ length: total }, () => ({ files: [], time: 0 }))
   for (const file of files.toSorted((a, b) => cost(b) - cost(a) || a.localeCompare(b))) {
-    const target = shards.reduce((least, shard) => (shard.time < least.time ? shard : least))
+    const target = shards.reduce((least, shard) =>
+      shard.time < least.time ||
+      (shard.time === least.time && shard.files.length < least.files.length)
+        ? shard
+        : least,
+    )
     target.files.push(file)
     target.time += cost(file)
   }

@@ -37,9 +37,9 @@ const NUM_RUNS = 500
  * the run count below) was green for all 58 tests here. So the random
  * exploration is pure upside and stays.
  *
- * Its sibling `markdown-roundtrip.property.test.ts` is PINNED, because the same
- * sweep found three pre-existing violations reachable from its generators; the
- * reasoning and the reproducers live next to its `PROPERTY_SEED`.
+ * A red here is a counterexample the generators reach only sometimes: rerun
+ * with the logged `seed` and `path`, and pin the shrunk counterexample as an
+ * example case.
  */
 
 // -- Generators ---------------------------------------------------------------

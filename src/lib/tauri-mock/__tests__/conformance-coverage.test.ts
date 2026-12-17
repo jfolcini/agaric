@@ -31,6 +31,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { COMMANDS_BACKEND_ONLY } from '@/lib/tauri-mock/__tests__/conformance-command'
 import { QUERY_COMMANDS_BACKEND_ONLY } from '@/lib/tauri-mock/__tests__/conformance-query'
 import { isReadOnlyCommand } from '@/lib/tauri-mock/change-feed'
 
@@ -233,6 +234,14 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
     'the report it returns is the input problem: it carries `today` from ' +
     '`chrono::Local::now()`, like `compute_reconciliation_report`, and the rebuild rewrites ' +
     'derived tables the mock keeps no copy of',
+
+  // ── Import (#5071) ──
+  import_bibliography:
+    'decided in #5071: one markdown and bibliography grammar, in Rust; the mock importer is ' +
+    'a deliberate approximation, so its fixture pins the backend alone',
+  link_import_anchors:
+    'decided in #5071: it links the references only the real import leaves, so its fixture ' +
+    'pins the backend alone',
 
   // ── Quick capture ──
   quick_capture_block:
@@ -669,6 +678,11 @@ const PINNING_BLOCKED_MUTATING: ReadonlySet<string> = new Set([
   'quick_capture_block',
   // Returns the integrity report, which carries `today` (#6488).
   'rebuild_derived_state',
+  // Not an input problem but a decision (#5071): the import grammar has one
+  // implementation, in Rust, and the mock's importers approximate it, so their
+  // fixtures pin the backend alone.
+  'import_bibliography',
+  'link_import_anchors',
   // Not an input problem but an observation one, and permanent for a different
   // reason than its neighbours: its only durable write is the `pending_pairing`
   // row in `app_settings`, and NO command in `bindings.ts` reads that key on
@@ -2018,11 +2032,23 @@ describe('#3083 conformance-coverage ratchet', () => {
   const readOnlyCommands = bindingsCommands.filter((c) => isReadOnlyCommand(c))
   const fixtures = loadFixtures()
 
-  // Commands actually driven by ≥1 fixture. A conformance op IS the IPC command
-  // name (the Rust runner's `apply_op` matches on `op.command`), so this is the
-  // set of behaviorally-covered mutating commands.
+  // Commands actually driven by ≥1 fixture the mock leg runs. A conformance op
+  // IS the IPC command name (the Rust runner's `apply_op` matches on
+  // `op.command`), so this is the set of behaviorally-covered mutating
+  // commands. A fixture whose snapshot `conformance.test.ts` skips, and an op
+  // the mock replay skips, pin the backend alone.
+  const snapshotSkipped = new Set([
+    ...loadSkipSet('DRIFT_SKIP'),
+    ...loadSkipSet('BACKEND_ONLY_WRITE'),
+  ])
+  // A command the mock only stubs (`COMMANDS_BACKEND_ONLY`) is covered by any
+  // fixture that drives it, since the backend leg pins it.
   const fixtureOpCommands = new Set<string>()
-  for (const fx of fixtures) for (const c of fx.opCommands) fixtureOpCommands.add(c)
+  for (const fx of fixtures) {
+    for (const c of fx.opCommands) {
+      if (c in COMMANDS_BACKEND_ONLY || !snapshotSkipped.has(fx.name)) fixtureOpCommands.add(c)
+    }
+  }
 
   // #3347 — the same idea for reads: a query step's `command` IS the IPC
   // command name (the Rust runner's `run_step` matches on it).

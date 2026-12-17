@@ -33,6 +33,13 @@ describe('dealSpecFiles', () => {
       ['b', 'new'],
     ])
   })
+
+  it('spreads zero-cost files instead of piling them on the first shard', () => {
+    expect(dealSpecFiles(['a', 'b', 'z1', 'z2'], 2, { a: 5, b: 5, z1: 0, z2: 0 })).toEqual([
+      ['a', 'z1'],
+      ['b', 'z2'],
+    ])
+  })
 })
 
 describe('testMinutes', () => {
@@ -42,6 +49,10 @@ describe('testMinutes', () => {
 
   it('counts a file it has no time for as the median of the known ones', () => {
     expect(testMinutes(['a', 'b', 'g', 'new'], { a: 90, b: 80, g: 10 })).toBe(5)
+  })
+
+  it('leaves zero-cost files out of the median', () => {
+    expect(testMinutes(['a', 'new', 'z1', 'z2', 'z3'], { a: 120, z1: 0, z2: 0, z3: 0 })).toBe(4)
   })
 })
 
