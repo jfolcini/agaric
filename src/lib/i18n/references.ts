@@ -682,7 +682,7 @@ export const references: Record<string, string> = {
   'search.filterHelper.back': 'Back',
   'search.filterHelper.add': 'Add',
   'search.filterHelper.tagResultsLabel': 'Tag suggestions',
-  'search.filterHelper.pathPlaceholder': 'Journal/2026-*',
+  'search.filterHelper.pathPlaceholder': '2026-01-*',
 
   // Structural filter builder form strings.
   // Translators: Search › Add filter forms (State, Priority, Due/Scheduled date, Property).
@@ -1158,7 +1158,7 @@ export const references: Record<string, string> = {
   // "{Journal,Notes}".
   'search.help.filter.examplesIntro': 'Examples:',
   'search.help.filter.example.todo':
-    '<mono>TODO path:Journal/2026-* tag:#urgent</mono> — TODOs on January 2026 journal pages tagged urgent.',
+    '<mono>TODO path:2026-01-* tag:#urgent</mono> — TODOs on journal pages from January 2026 tagged urgent.',
   'search.help.filter.example.meeting':
     '<mono>tag:#meeting not-path:Archive/**</mono> — meetings outside the archive.',
   'search.help.filter.example.brace':

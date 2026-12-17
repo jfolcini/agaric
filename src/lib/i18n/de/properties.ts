@@ -306,11 +306,11 @@ export const properties: Record<string, string> = {
   'propertiesView.builtinDescription.repeatUntil':
     'Der letzte Tag, auf den eine wiederkehrende Aufgabe fallen kann.',
   'propertiesView.builtinDescription.repeatCount':
-    'Wie oft eine wiederkehrende Aufgabe insgesamt vorkommt.',
+    'Wie oft sich eine wiederkehrende Aufgabe nach ihrem ersten Vorkommen wiederholt.',
   'propertiesView.builtinDescription.repeatSeq':
-    'Wie oft eine wiederkehrende Aufgabe bisher erledigt wurde. Wird von der App gesetzt.',
+    'Wie oft sich eine wiederkehrende Aufgabe bisher wiederholt hat. Wird nur gezählt, wenn die Aufgabe eine Wiederholungsanzahl hat. Wird von der App gesetzt.',
   'propertiesView.builtinDescription.repeatOrigin':
-    'Das Datum, von dem eine wiederkehrende Aufgabe ausging. Wird von der App gesetzt.',
+    'Die erste Aufgabe dieser Wiederholungsreihe, auf die die späteren verweisen. Wird von der App gesetzt.',
   'propertiesView.builtinDescription.space':
     'Der Bereich, zu dem der Block gehört. Wird von der App gesetzt.',
   'propertiesView.builtinDescription.isSpace':
@@ -351,7 +351,7 @@ export const properties: Record<string, string> = {
   'propertiesView.mergePreviewFailed': 'Die zusammenzuführenden Werte konnten nicht gezählt werden',
   'propertiesView.typeChangeTitle': 'Typ von {{key}} ändern',
   'propertiesView.typeChangeDescription':
-    'Jeder Wert von {{key}} in diesem Bereich wird in den neuen Typ umgewandelt. Ein Wert, der nicht passt, bleibt als Text erhalten und gilt nicht mehr als dieser Typ: Die Agenda überspringt zum Beispiel einen Wert, der kein Datum ist.',
+    'Jeder Wert von {{key}} in diesem Bereich wird in den neuen Typ umgewandelt. Ein Wert, der nicht passt, bleibt unverändert erhalten und gilt nicht mehr als dieser Typ: Die Agenda überspringt zum Beispiel einen Wert, der kein Datum ist.',
   'propertiesView.typeChangeTypeLabel': 'Neuer Typ',
   'propertiesView.typeChangeSplitLabel': 'Jeden Wert in Einträge aufteilen',
   'propertiesView.typeChangeSplitComma': 'An Kommas aufteilen',
@@ -364,9 +364,9 @@ export const properties: Record<string, string> = {
   'propertiesView.typeChangeConverts_one': '{{count}} Wert wird umgewandelt.',
   'propertiesView.typeChangeConverts_other': '{{count}} Werte werden umgewandelt.',
   'propertiesView.typeChangeUnfit_one':
-    '{{count}} Wert ist nicht vom Typ {{type}}: Er bleibt als Text erhalten und zählt nicht mehr als dieser Typ.',
+    '{{count}} Wert ist nicht vom Typ {{type}}: Er bleibt unverändert erhalten und zählt nicht mehr als dieser Typ.',
   'propertiesView.typeChangeUnfit_other':
-    '{{count}} Werte sind nicht vom Typ {{type}}: Sie bleiben als Text erhalten und zählen nicht mehr als dieser Typ.',
+    '{{count}} Werte sind nicht vom Typ {{type}}: Sie bleiben unverändert erhalten und zählen nicht mehr als dieser Typ.',
   'propertiesView.typeChangeTrashNote': 'Blöcke im Papierkorb zählen ebenfalls mit.',
   'propertiesView.typeChangeValuesLabel': 'Von der Änderung betroffene Werte',
   'propertiesView.typeChangeUnfitTab_one': 'Passt nicht ({{count}})',

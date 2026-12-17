@@ -4,6 +4,7 @@ import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatDate } from '@/lib/date-utils'
 import { getShortcutKeys, isEditableTarget } from '@/lib/keyboard-config'
+import { logger } from '@/lib/logger'
 
 interface UseJournalAutoCreateOptions {
   loading: boolean
@@ -93,10 +94,11 @@ export function useJournalAutoCreate({
         autoCreatedRef.current = dateStr
         void createPage(dateStr)
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         // Probe failure leaves the page un-auto-created for this render.
         // The user can still add a block manually, and the next date
         // change re-runs the effect.
+        logger.warn('useJournalAutoCreate', 'journal page probe failed', { dateStr }, err)
       })
     return () => {
       cancelled = true
@@ -142,8 +144,9 @@ export function useJournalAutoCreate({
           autoCreatedRef.current = dateStr
           void handleAddBlock(dateStr)
         })
-        .catch(() => {
+        .catch((err: unknown) => {
           // Probe failure leaves the shortcut as a no-op for this press.
+          logger.warn('useJournalAutoCreate', 'journal page probe failed', { dateStr }, err)
         })
     }
     document.addEventListener('keydown', handleKeyDown)

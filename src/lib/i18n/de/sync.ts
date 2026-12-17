@@ -101,7 +101,7 @@ export const sync: Record<string, string> = {
   'device.mdnsDisabledHint':
     'Automatische Erkennung nicht verfügbar: {{reason}}. Kopple ein neues Gerät, indem du seinen QR-Code scannst; bereits gekoppelte Geräte können möglicherweise weiterhin synchronisieren.',
   'device.internetFacingBindHint':
-    'Die Synchronisierung lauscht auf {{address}}, UDP-Port {{port}} – außerhalb der privaten Netzwerkbereiche, daher ist sie möglicherweise auch von außerhalb deines lokalen Netzwerks erreichbar. Das ist zu erwarten, wenn dein Router öffentliche Adressen vergibt. Blockiere auf einem VPS oder einem anderen öffentlichen Host eingehenden UDP-Verkehr zu diesem Gerät oder schalte die Synchronisierung aus. Der Port ändert sich bei jedem Neustart.',
+    'Die Synchronisierung lauscht auf {{address}}, UDP-Port {{port}} – außerhalb der privaten Netzwerkbereiche, daher ist sie möglicherweise auch von außerhalb deines lokalen Netzwerks erreichbar. Das ist zu erwarten, wenn dein Router öffentliche Adressen vergibt. Blockiere auf einem VPS oder einem anderen öffentlichen Host eingehenden UDP-Verkehr zu diesem Gerät oder schalte die Synchronisierung aus. Der Port bleibt über Neustarts hinweg gleich.',
   'device.internetFacingBindAck': 'Verstanden',
   'device.internetFacingBindAckLabel':
     'Diese Synchronisierungsadresse bestätigen; der Hinweis erscheint wieder, wenn sich die Adresse ändert',

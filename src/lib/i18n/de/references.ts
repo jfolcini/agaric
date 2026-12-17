@@ -343,7 +343,7 @@ export const references: Record<string, string> = {
   'search.filterHelper.back': 'Zurück',
   'search.filterHelper.add': 'Hinzufügen',
   'search.filterHelper.tagResultsLabel': 'Tag-Vorschläge',
-  'search.filterHelper.pathPlaceholder': 'Journal/2026-*',
+  'search.filterHelper.pathPlaceholder': '2026-01-*',
   'search.filterHelper.matchMode': 'Abgleichsmodus',
   'search.filterHelper.include': 'Einschließen',
   'search.filterHelper.exclude': 'Ausschließen',
@@ -582,7 +582,7 @@ export const references: Record<string, string> = {
     'Glob-Filter <strong>ignorieren Groß- und Kleinschreibung</strong> und werden mit dem Seitentitel abgeglichen. Ein einfaches Token wie <mono>path:Journal</mono> wird zu <mono>*Journal*</mono> erweitert (Teilstring-Suche); füge <mono>*</mono>, <mono>?</mono> oder <mono>[...]</mono> für explizite Glob-Syntax hinzu. Klammererweiterung mit <mono>{{brace}}</mono> wird unterstützt (ohne Verschachtelung).',
   'search.help.filter.examplesIntro': 'Beispiele:',
   'search.help.filter.example.todo':
-    '<mono>TODO path:Journal/2026-* tag:#urgent</mono> — TODOs auf Journalseiten vom Januar 2026 mit dem Tag urgent.',
+    '<mono>TODO path:2026-01-* tag:#urgent</mono> — TODOs auf Journalseiten vom Januar 2026 mit dem Tag urgent.',
   'search.help.filter.example.meeting':
     '<mono>tag:#meeting not-path:Archive/**</mono> — Meetings außerhalb des Archivs.',
   'search.help.filter.example.brace':

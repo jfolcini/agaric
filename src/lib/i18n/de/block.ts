@@ -103,7 +103,7 @@ export const block: Record<string, string> = {
   'status.addressInvalidWithFormat':
     'Ungültiges Adressformat. Erwartet wird host:port (z. B. {{format}}).',
   'status.manualIpHint':
-    'Zum Koppeln müssen beide Geräte im selben lokalen Netzwerk sein; durch Eingabe einer Adresse lässt sich nicht koppeln. Wird ein gekoppeltes Gerät in diesem Netzwerk später nicht mehr gefunden, gib unten seine Adresse ein.',
+    'Gerät im selben lokalen Netzwerk oder über das Internet per QR-Code oder Kopplungscode koppeln; durch Eingabe einer Adresse lässt sich nicht koppeln. Wird ein gekoppeltes Gerät in diesem Netzwerk später nicht mehr gefunden, gib unten seine Adresse ein.',
   'status.importTitle': 'Importieren',
   'status.importDesc':
     'Logseq- oder Markdown-Dateien importieren. Seiten werden aus Dateinamen erstellt, Blöcke aus eingerückten Listeneinträgen.',

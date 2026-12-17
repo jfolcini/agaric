@@ -101,7 +101,7 @@ export const sync: Record<string, string> = {
   'device.mdnsDisabledHint':
     'Descoberta automática indisponível: {{reason}}. Pareie um novo dispositivo escaneando o código QR dele; os dispositivos já pareados talvez continuem sincronizando.',
   'device.internetFacingBindHint':
-    'A sincronização está escutando em {{address}}, porta UDP {{port}} — fora das faixas de rede privada, então pode estar acessível de fora da sua rede local. Isso é esperado se o seu roteador distribui endereços públicos. Em uma VPS ou outro host público, bloqueie o UDP de entrada para este dispositivo ou desative a sincronização. A porta muda a cada reinicialização.',
+    'A sincronização está escutando em {{address}}, porta UDP {{port}} — fora das faixas de rede privada, então pode estar acessível de fora da sua rede local. Isso é esperado se o seu roteador distribui endereços públicos. Em uma VPS ou outro host público, bloqueie o UDP de entrada para este dispositivo ou desative a sincronização. A porta continua a mesma entre reinicializações.',
   'device.internetFacingBindAck': 'Entendi',
   'device.internetFacingBindAckLabel':
     'Confirmar este endereço de sincronização; o aviso volta se o endereço mudar',
