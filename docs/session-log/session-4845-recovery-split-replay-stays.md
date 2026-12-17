@@ -13,7 +13,7 @@ BE-STORE-7 of #7457 asked for two things: split `src-tauri/src/db/recovery.rs`, 
 
 Move-only. A script compared each new file with its source lines: equal token for token, apart from the `pub(super)` the items shared across files and with the tests now need, and the trailing commas rustfmt dropped when the test bodies lost one indent level. `mod.rs` re-exports the five functions `db/pool.rs` imports under their old names, so `pool.rs` is untouched and the `run_boot_recovery` extraction on the restore-purge-initpool branch merges without a conflict here.
 
-Pointers that named the old file moved with it: `scripts/classify-changes.sh` (`real_backend_re` now matches `src/db/recovery/`), `dynamic-sql-baseline.txt` (54 sites, now 5 + 8 + 41), the comments in `agaric-engine`, the two nested `AGENTS.md` files and `docs/architecture/`. The root `AGENTS.md` still says `db/recovery.rs` in invariant 2; it needs the maintainer's edit.
+Pointers that named the old file moved with it: `scripts/classify-changes.sh` (`real_backend_re` now matches `src/db/recovery/`), `dynamic-sql-baseline.txt` (54 sites, now 5 + 8 + 41), the comments in `agaric-engine`, the two nested `AGENTS.md` files, invariant 2 of the root `AGENTS.md` and `docs/architecture/`.
 
 ## Why the replay stays
 
