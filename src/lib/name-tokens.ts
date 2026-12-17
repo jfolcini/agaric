@@ -53,9 +53,7 @@ type Span = [start: number, end: number]
 const PAGE_LINK_RE = /\[\[([^\]\n]+?)\]\]/g
 const MULTIWORD_TAG_RE = /#\[\[([^\]\n]+?)\]\]/g
 /** `HUMAN_TAG_RE`: group 1 the boundary (empty at the start), group 2 the name. */
-// content-regex-allow: a compile-time constant; the first-char class omits
-// `\p{M}` on purpose, as the Rust twin does: a name starts on a base character,
-// and marks follow one
+// content-regex-allow: a compile-time constant; the first-char class omits `\p{M}` on purpose, as the Rust twin does: a name starts on a base character, and marks follow one
 const BARE_TAG_RE = /(^|\p{White_Space})#([\p{L}\p{N}_][\p{L}\p{N}\p{M}_/-]*)/gu
 /** `TAG_GUARD_RE`: a bare URL up to whitespace, or a link destination. */
 const TAG_GUARD_RE = /[A-Za-z][A-Za-z0-9+.-]*:\/\/\S+|\]\([^)\n]*\)/g
