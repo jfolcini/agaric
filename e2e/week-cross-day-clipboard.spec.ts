@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { blurEditors, expect, readClipboard, test, waitForBoot } from './helpers'
+import { blurEditors, expect, ipc, readClipboard, test, waitForBoot } from './helpers'
 
 /**
  * The week view mounts one BlockTree per day, and every tree registers its own
@@ -12,29 +12,15 @@ import { blurEditors, expect, readClipboard, test, waitForBoot } from './helpers
  */
 
 // Seed: today's journal page, PAGE03, holds BLOCK06 ("Morning standup notes go here").
-const TODAY_BLOCK = '0000000000000000000B10CK06'
+const TODAY_BLOCK = SEED_IDS.BLOCK_DAILY_1
 const TODAY_TEXT = 'Morning standup notes go here'
-const TODAY_PAGE = '00000000000000000000PAGE03'
+const TODAY_PAGE = SEED_IDS.PAGE_DAILY
 const OTHER_TEXT = 'Neighbour day note'
 const PASTED = 'Pasted once'
 
 /** Both days' blocks on the clipboard in day order: plain blocks, the Document dialect (#6190). */
 function dayOrder(otherFirst: boolean): string {
   return otherFirst ? `${OTHER_TEXT}\n\n${TODAY_TEXT}\n` : `${TODAY_TEXT}\n\n${OTHER_TEXT}\n`
-}
-
-function ipc<T>(page: Page, cmd: string, args: unknown): Promise<T> {
-  return page.evaluate(
-    ({ c, a }) => {
-      const invoke = (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__.invoke
-      return invoke(c, a)
-    },
-    { c: cmd, a: args },
-  ) as Promise<T>
 }
 
 async function children(

@@ -1,19 +1,14 @@
 /**
- * Tests for useGraphRenderElements (split from useGraphSimulation).
- *
- * The hook returns a stable callback that materializes d3 node + edge
- * selections for the orchestrator. Tests focus on observable effects
- * (selection chain calls, nodeById population) and callback stability
- * across re-renders.
+ * Tests for `renderGraphElements`, which materializes d3 node + edge
+ * selections for `useGraphSimulation`. Tests focus on observable effects
+ * (selection chain calls, nodeById population).
  */
 
-import { renderHook } from '@testing-library/react'
 import { select } from 'd3-selection'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { GraphEdge, GraphNode } from '@/components/graph/GraphView.helpers'
-import { useGraphRenderElements } from '@/hooks/useGraphRenderElements'
-import type { NodeActions, NodeMarks } from '@/lib/graph-sim-helpers'
+import { type NodeActions, type NodeMarks, renderGraphElements } from '@/lib/graph-sim-helpers'
 
 const NO_ACTIONS: NodeActions = { select() {}, open() {}, openInNewTab() {}, reveal() {} }
 const NO_MARKS: NodeMarks = { currentPageId: null, selectedId: null }
@@ -96,45 +91,17 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('useGraphRenderElements', () => {
-  it('returns a callable render function', () => {
-    const { result } = renderHook(() =>
-      useGraphRenderElements({
-        nodes: makeNodes(),
-        edges: makeEdges(),
-        actions: NO_ACTIONS,
-        marks: NO_MARKS,
-      }),
-    )
-    expect(typeof result.current).toBe('function')
-  })
-
+describe('renderGraphElements', () => {
   it('rendering invokes d3-selection chain on the SVG', () => {
-    const { result } = renderHook(() =>
-      useGraphRenderElements({
-        nodes: makeNodes(),
-        edges: makeEdges(),
-        actions: NO_ACTIONS,
-        marks: NO_MARKS,
-      }),
-    )
     const svg = makeFakeSvg()
-    const out = result.current(svg)
+    const out = renderGraphElements(svg, makeNodes(), makeEdges(), NO_ACTIONS, NO_MARKS)
     expect(select).toHaveBeenCalledWith(svg)
     expect(out.simNodes).toHaveLength(2)
     expect(out.simEdges).toHaveLength(1)
   })
 
   it('builds nodeById map keyed by node id', () => {
-    const { result } = renderHook(() =>
-      useGraphRenderElements({
-        nodes: makeNodes(),
-        edges: makeEdges(),
-        actions: NO_ACTIONS,
-        marks: NO_MARKS,
-      }),
-    )
-    const out = result.current(makeFakeSvg())
+    const out = renderGraphElements(makeFakeSvg(), makeNodes(), makeEdges(), NO_ACTIONS, NO_MARKS)
     expect(out.nodeById.get('a')?.id).toBe('a')
     expect(out.nodeById.get('b')?.id).toBe('b')
     expect(out.nodeById.size).toBe(2)
@@ -143,41 +110,19 @@ describe('useGraphRenderElements', () => {
   it('clones nodes/edges so d3 mutations do not leak into props', () => {
     const nodes = makeNodes()
     const edges = makeEdges()
-    const { result } = renderHook(() =>
-      useGraphRenderElements({ nodes, edges, actions: NO_ACTIONS, marks: NO_MARKS }),
-    )
-    const out = result.current(makeFakeSvg())
+    const out = renderGraphElements(makeFakeSvg(), nodes, edges, NO_ACTIONS, NO_MARKS)
     expect(out.simNodes[0]).not.toBe(nodes[0])
     expect(out.simEdges[0]).not.toBe(edges[0])
   })
 
-  it('returns the same callback identity when nodes/edges/actions/marks are stable', () => {
-    const nodes = makeNodes()
-    const edges = makeEdges()
-    const { result, rerender } = renderHook(() =>
-      useGraphRenderElements({ nodes, edges, actions: NO_ACTIONS, marks: NO_MARKS }),
-    )
-    const before = result.current
-    rerender()
-    expect(result.current).toBe(before)
-  })
-
   it('returns dimensions from the SVG (or defaults when zero)', () => {
-    const { result } = renderHook(() =>
-      useGraphRenderElements({
-        nodes: makeNodes(),
-        edges: makeEdges(),
-        actions: NO_ACTIONS,
-        marks: NO_MARKS,
-      }),
-    )
-    const out = result.current(makeFakeSvg(1024, 768))
+    const args = [makeNodes(), makeEdges(), NO_ACTIONS, NO_MARKS] as const
+    const out = renderGraphElements(makeFakeSvg(1024, 768), ...args)
     expect(out.width).toBe(1024)
     expect(out.height).toBe(768)
 
     // clientWidth=0 falls back to DEFAULT_WIDTH (800).
-    const zeroSvg = makeFakeSvg(0, 0)
-    const out2 = result.current(zeroSvg)
+    const out2 = renderGraphElements(makeFakeSvg(0, 0), ...args)
     expect(out2.width).toBe(800)
     expect(out2.height).toBe(600)
   })

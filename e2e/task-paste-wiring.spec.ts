@@ -1,4 +1,4 @@
-import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
+import { expect, focusBlock, openPage, pasteText, test, waitForBoot } from './helpers'
 
 /**
  * E2E for the #1481 task-list editor wiring: pasting a GFM task line into the
@@ -48,17 +48,6 @@ async function persistedBlock(
 }
 
 type Editor = import('@playwright/test').Locator
-
-/** Dispatch a native paste of `text/plain` onto the live editor element. */
-async function pasteText(editor: Editor, text: string): Promise<void> {
-  await editor.evaluate((el, value) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', value)
-    el.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
-  }, text)
-}
 
 /** Open a fresh EMPTY block after block 0 and return its live editor locator. */
 async function freshBlock(page: import('@playwright/test').Page): Promise<Editor> {

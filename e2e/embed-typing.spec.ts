@@ -23,7 +23,7 @@ import {
  * first block is "Welcome to Agaric! …"; "Quick Notes" is the host page.
  */
 
-const GETTING_STARTED = '00000000000000000000PAGE01'
+const GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
 const EMBED = `{{embed [[${GETTING_STARTED}]]}}`
 const WELCOME = 'Welcome to Agaric!'
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }

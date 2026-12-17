@@ -1,23 +1,14 @@
 /**
- * Tests for useGraphWorkerSimulation (split from useGraphSimulation).
- *
- * Owns the `workerFailed` flag and exposes a stable `runWorker`
- * callback that wraps `runWorkerSimulation` with the failure handler. The
- * orchestrator re-runs its effect when `workerFailed` flips to true and
+ * Tests for `runWorkerSimulation`'s lifecycle and failure handling.
+ * `useGraphSimulation` re-runs its effect when `onWorkerFailed` fires and
  * falls back to the main-thread path.
- *
- * React 19 timing note: a worker-dispatched error event triggers a state
- * update from outside the React event loop, so the test wraps the wait
- * in `act(async)` per `src/__tests__/AGENTS.md`.
  */
 
-import { act, renderHook } from '@testing-library/react'
 import { drag } from 'd3-drag'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { GraphEdge, GraphNode } from '@/components/graph/GraphView.helpers'
-import { useGraphWorkerSimulation } from '@/hooks/useGraphWorkerSimulation'
-import type { SimulationCtx } from '@/lib/graph-sim-helpers'
+import { runWorkerSimulation, type SimulationCtx } from '@/lib/graph-sim-helpers'
 import { logger } from '@/lib/logger'
 
 vi.mock('@/lib/logger', () => ({
@@ -132,19 +123,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('useGraphWorkerSimulation', () => {
-  it('starts with workerFailed: false and exposes a stable runWorker callback', () => {
-    const { result, rerender } = renderHook(() => useGraphWorkerSimulation())
-    expect(result.current.workerFailed).toBe(false)
-    expect(typeof result.current.runWorker).toBe('function')
-    const before = result.current.runWorker
-    rerender()
-    expect(result.current.runWorker).toBe(before)
-  })
-
-  it('runWorker spawns a worker and posts a start message', () => {
-    const { result } = renderHook(() => useGraphWorkerSimulation())
-    result.current.runWorker(makeCtx())
+describe('runWorkerSimulation', () => {
+  it('spawns a worker and posts a start message', () => {
+    runWorkerSimulation({ ...makeCtx(), onWorkerFailed: vi.fn() })
 
     expect(MockWorker.instances).toHaveLength(1)
     const w = MockWorker.instances[0] as InstanceType<typeof MockWorker>
@@ -152,28 +133,22 @@ describe('useGraphWorkerSimulation', () => {
     expect(drag).toHaveBeenCalled()
   })
 
-  it('runWorker returns a handle whose cleanup terminates the worker', () => {
-    const { result } = renderHook(() => useGraphWorkerSimulation())
-    const handle = result.current.runWorker(makeCtx())
+  it('returns a handle whose cleanup terminates the worker', () => {
+    const handle = runWorkerSimulation({ ...makeCtx(), onWorkerFailed: vi.fn() })
     const w = MockWorker.instances[0] as InstanceType<typeof MockWorker>
     expect(w.terminated).toBe(false)
     handle.cleanup()
     expect(w.terminated).toBe(true)
   })
 
-  it('flips workerFailed to true when the worker dispatches an error event', async () => {
-    const { result } = renderHook(() => useGraphWorkerSimulation())
-    result.current.runWorker(makeCtx())
+  it('reports the failure when the worker dispatches an error event', () => {
+    const onWorkerFailed = vi.fn()
+    runWorkerSimulation({ ...makeCtx(), onWorkerFailed })
     const w = MockWorker.instances[0] as InstanceType<typeof MockWorker>
 
     w.dispatch('error', { type: 'error', error: new Error('boom'), message: 'boom' })
 
-    // React 19: state updates from non-React events need act() to flush.
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 0))
-    })
-
-    expect(result.current.workerFailed).toBe(true)
+    expect(onWorkerFailed).toHaveBeenCalledTimes(1)
     expect(w.terminated).toBe(true)
   })
 
@@ -182,18 +157,14 @@ describe('useGraphWorkerSimulation', () => {
   // an explicit `{ type: 'error', message }` outbound message; the main
   // thread's `handleMessage` routes that through `reportFailure` with the
   // event name `'worker-reported'`, mirroring the boundary `error` path.
-  it('flips workerFailed and logs worker-reported when worker posts a structured error message', async () => {
-    const { result } = renderHook(() => useGraphWorkerSimulation())
-    result.current.runWorker(makeCtx())
+  it('reports the failure and logs worker-reported when worker posts a structured error message', () => {
+    const onWorkerFailed = vi.fn()
+    runWorkerSimulation({ ...makeCtx(), onWorkerFailed })
     const w = MockWorker.instances[0] as InstanceType<typeof MockWorker>
 
     w.dispatch('message', { data: { type: 'error', message: 'simulation tick threw' } })
 
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 0))
-    })
-
-    expect(result.current.workerFailed).toBe(true)
+    expect(onWorkerFailed).toHaveBeenCalledTimes(1)
     expect(w.terminated).toBe(true)
     expect(logger.warn).toHaveBeenCalledWith(
       'GraphView',
@@ -204,8 +175,7 @@ describe('useGraphWorkerSimulation', () => {
   })
 
   it('onResize posts a resize message (not a second start) with new dimensions when they change (#747)', () => {
-    const { result } = renderHook(() => useGraphWorkerSimulation())
-    const handle = result.current.runWorker(makeCtx())
+    const handle = runWorkerSimulation({ ...makeCtx(), onWorkerFailed: vi.fn() })
     const w = MockWorker.instances[0] as InstanceType<typeof MockWorker>
 
     // Same dimensions: no message.

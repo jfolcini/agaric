@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   navigateToView,
@@ -22,7 +23,7 @@ import {
 
 const PAGE = 'Getting Started'
 // SEED_IDS.PAGE_GETTING_STARTED in src/lib/tauri-mock/seed.ts
-const PAGE_ID = '00000000000000000000PAGE01'
+const PAGE_ID = SEED_IDS.PAGE_GETTING_STARTED
 const LINK_URL = 'https://docs.example.test/guide'
 
 async function flipPreviewFetch(page: Page, on: boolean): Promise<void> {

@@ -13,7 +13,7 @@ import { blurEditors, expect, ipc, test, waitForBoot } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 // Seed: today's journal page.
-const TODAY_PAGE = '00000000000000000000PAGE03'
+const TODAY_PAGE = SEED_IDS.PAGE_DAILY
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 
 test.describe('Week view on a phone @journal @editor @mobile', () => {

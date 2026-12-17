@@ -1,99 +1,79 @@
 <!-- markdownlint-disable MD060 -->
 # Pages view
 
-The Pages view is the canonical "show me every page in this space" surface — a flat, sortable, paginated list of every page in the active space. Beyond the name-substring search box at the top, it offers a row of **compound filter chips** that narrow the list *server-side*: instead of scrolling, you stack a few filters ("orphaned pages edited long ago") and the backend returns exactly that set.
+The Pages view lists every page in the active space, sortable and paginated.
+Beside the search box, which matches page titles, a row of **filter chips** narrows the list: stack a few ("orphaned pages edited long ago") instead of scrolling.
 
-This page documents the user-facing filter vocabulary. For the data flow behind the list (the metadata IPC, the sort modes, the page rows), see [Pages view architecture](architecture/pages-view.md). The same filter primitives power the find-across-pages surface — see [Search](SEARCH.md) for the query-input side of that story.
+Sorting, saved views, multi-select and creating pages are in [Views › Pages](features/views.md#pages).
+For search across the content of pages, see [Search](SEARCH.md).
 
 ## Overview
 
-Compound filters live in a chip row above the page list. You add a chip from the **Add filter** popover, and each chip narrows the result set. Chips combine with AND: every page in the result satisfies *every* applied chip. The filtering happens in SQL on the backend, so the count and the list stay correct however many pages the space holds.
+You add a chip from the **Add filter** popover, and each chip narrows the list.
+Every page shown satisfies every chip.
 
-The chip set is split into two groups, mirroring the popover:
+The popover has two groups:
 
-- **Filters** (shared with Search): Tag, Page path, Has property, the Last-edited buckets, and Priority. A `tag:` chip applied here returns the same pages whose blocks the Search surface returns for the same tag — the two surfaces share one filter engine and never drift.
-- **Pages** (grooming facets that only make sense at page granularity): Orphan, Stub, No inbound links, and Exclude journal pages.
+- **Filters**: Tag, Page path, Has property, Last edited and Priority.
+  Tag, Has property and Priority test the page itself (its own tags, properties and priority), not the blocks on it.
+- **Pages**: Orphan, Stub, No inbound links and Exclude journal pages.
 
-The chip row rides the same `list_pages_with_metadata` call as the list itself. It lives in `src/components/PageBrowser/PageBrowserFilterRow.tsx`, fed by the Add-filter popover in `src/components/PageBrowser/AddFilterPopover.tsx`.
+Your chips are kept per space on this device.
 
 ## Filter facets
 
-Each facet adds one chip. The chip label is the human-readable summary shown on the chip; the popover offers the same labels under **Add filter**. The facet semantics are defined in `src-tauri/agaric-store/src/filters/primitive.rs`.
+Each facet adds one chip, labelled as in the popover.
 
 ### Pages-only facets
 
-These describe a page's connectivity or emptiness — concepts that only exist at the page level, so they are absent from Search.
-
 | Chip label | What it matches | Example |
 |---|---|---|
-| **Orphan** | A page with **no inbound links *and* no outbound links** — nothing points to it and it points to nothing. Prime archival / merge candidate. | Surface every disconnected page so you can decide whether to keep, merge, or archive it. |
-| **Stub** | An empty-but-named page: **zero non-title descendants**. The page exists and has a title, but no content blocks under it. | Find the named placeholders you created and never filled in. |
-| **No inbound links** | A page with **zero backlinks** — nobody has linked *to* it yet (its own outbound links don't count). The looser sibling of Orphan. | Discover pages that exist in the space but aren't woven into your link graph. |
-| **Exclude journal pages** | Hides every page titled exactly `YYYY-MM-DD`. It is an exclude **Page path** glob, `[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]`, so `2026-10-08 notes` stays. **On by default** in a space with no saved chips; remove it like any chip and the removal is remembered. *Reveal in Pages view* on a journal page removes it. | Keep the daily pages from burying the pages you curate. |
+| **Orphan** | A page with **no inbound and no outbound links**: nothing points to it and it points to nothing. | Find disconnected pages to keep, merge or archive. |
+| **Stub** | A named page with **no content blocks** under its title. | Find the placeholders you created and never filled in. |
+| **No inbound links** | A page **nothing links to**; its own outbound links don't count. The looser sibling of Orphan. | Find pages not yet woven into your link graph. |
+| **Exclude journal pages** | Hides every page titled exactly `YYYY-MM-DD` (so `2026-10-08 notes` stays). **On by default** in a space with no saved chips; remove it like any chip and the removal is remembered. *Reveal in Pages view* on a journal page removes it. | Keep the daily pages from burying the pages you curate. |
 
-Two notes on the link counting, so the results aren't surprising:
+The ⓘ beside an Orphan, Stub or No inbound links chip explains it.
 
-- **"Inbound" means page *or any descendant*.** The inbound count counts block-reference and `[[page]]` edges that target the page block **or any non-deleted block under it**. So a page is *not* "No inbound links" if some deep content block inside it is referenced from elsewhere, even when the page title itself has no backlinks. This is deliberate: it matches the inbound-link count rendered on each row and the "Most linked" sort, so clicking **No inbound links** after seeing "0 inbound" on a row always agrees with the surfaced number.
-- **Orphan implies No inbound links.** Applying both chips is redundant but not an error; the result is identical to Orphan alone.
+- **"Inbound" counts links to the page or any block on it.** A page is not "No inbound links" if a block inside it is referenced from elsewhere, even when nothing links to the title.
+  This matches the inbound count on each row and the *Most linked* sort.
+  Links from within the page itself do not count.
+- **Orphan implies No inbound links**, so adding both is the same as Orphan alone.
 
 ### Last-edited buckets
 
-The Last-edited facet adds one of four recency buckets. The buckets are **rolling** windows measured back from now (not calendar-aligned weeks/months), driven by each page's most recent edit. Each is a preset over the backend's single `LastEdited` primitive; the day counts behind the four presets live in `src/components/PageBrowser/add-filter/vocab.ts`:
+The buckets count back from now, not from the start of the week or month, using each page's most recent edit (an edit to any block on it):
 
 | Chip label | What it matches |
 |---|---|
-| **Edited today** | Edited within the most recent rolling day. |
-| **Edited this week** | Edited within the rolling week. |
-| **Edited this month** | Edited within the rolling month. |
-| **Edited long ago** | *Not* edited within the rolling month — the stale tail. |
-
-Because the buckets are rolling, "this week" is a window ending right now, not "since Monday." A page that crosses a bucket boundary between two views moves to the correct bucket on the next load with no manual refresh — the boundary is computed at query time.
+| **Edited today** | Edited in the last 24 hours. |
+| **Edited this week** | Edited in the last 7 days. |
+| **Edited this month** | Edited in the last 30 days. |
+| **Edited long ago** | Not edited in the last 30 days. |
 
 ### Shared facets
 
-These behave identically here and on the Search surface. The same chip applied on both surfaces returns intersecting result sets.
-
 | Chip label | What it matches | Example |
 |---|---|---|
-| **Tag** | Pages carrying the given tag. Pick the tag from the space's tag list in the inline editor; the chip matches by tag id and displays the tag's name. Multiple Tag chips AND together. | Picking `urgent` returns every page tagged urgent, and the chip reads `tag: urgent`. |
-| **Page path** | Pages whose **title** matches a glob, case-insensitively. `*` is any run of characters, `?` is one. A bare word with no wildcard becomes a substring match. Tick **Exclude** to invert the match (pages that do *not* match). | `Projects/*` matches every page whose title starts with `Projects/`; `Alpha` matches any title containing "Alpha"; `Projects/*` with **Exclude** returns everything outside `Projects/`. |
-| **Has property** | Pages constrained by a property key. The selector offers **is** / **is not** / **exists** / **doesn't exist**: **exists** / **doesn't exist** match on the key alone; **is** / **is not** compare against the value you type, as the property's type: a `number` property takes a number, a `date` property a date, and a `ref` property a page you pick. **is not** also keeps pages that do not have the property. A `boolean` property offers only **exists** / **doesn't exist**. | **Has property** key `status` + **exists** matches any page with a `status` property; key `status` + **is** + `draft` matches only `status = draft`; key `status` + **is not** + `draft` matches pages whose `status` is anything but draft, and pages with no `status`. |
-| **Priority** | Pages with the given priority. The popover offers the priority levels `1`, `2`, `3` (most-urgent first). | **Priority** `1` returns the top-priority pages. |
+| **Tag** | Pages carrying the tag, or a tag nested under it (`projects` also matches `projects/web`). Pick the tag from the space's tag list. Several Tag chips AND together. | Picking `urgent` returns every page tagged urgent; the chip reads `tag: urgent`. |
+| **Page path** | Pages whose title matches a glob, with the same syntax as Search's `path:` ([Glob matching](SEARCH.md#glob-matching)). A word with no wildcard matches anywhere in the title. Tick **Exclude** for pages that do *not* match. | `Projects/*` matches every title starting with `Projects/`; with **Exclude**, everything outside it. |
+| **Has property** | Pages by a property key: **exists** / **doesn't exist** test the key alone; **is** / **is not** compare a value of the property's type: a number for a number property, a date for a date property, a page you pick for a page property. **is not** also keeps pages that do not have the property. A yes/no property offers only **exists** / **doesn't exist**. | Key `status` + **is** + `draft` matches pages whose `status` is draft. |
+| **Priority** | Pages with the priority `1`, `2` or `3`. | **Priority** `1` returns the top-priority pages. |
 
-The popover also defines an implicit **Space** filter — you are always scoped to the active space — but it is never offered as a chip because it is always on.
+## Worked example
 
-## Worked examples
-
-### Find stale, unconnected pages
-
-The classic grooming sweep: pages nothing links to that also haven't been touched in a while — strong candidates for archival.
-
-1. Open **Add filter** and, under **Pages**, click **Orphan**.
-2. Open **Add filter** again and, under **Filters**, click the **Edited long ago** bucket.
-
-The list now shows only pages that are both disconnected and stale. The two chips read **Orphan** and **Edited long ago**; removing either widens the set (drop **Orphan** to see *all* stale pages; drop **Edited long ago** to see *all* orphans).
-
-### What changed this week
-
-A quick "where did I leave off" view:
-
-1. Open **Add filter** and click the **Edited this week** bucket under **Filters**.
-
-The list collapses to pages edited in the last seven days. An edit to any block on the page counts, the same date the **Last edited** sort orders by.
+**Stale, unconnected pages:** add *Orphan* (under Pages) and *Edited long ago* (under Filters).
+Remove either chip to widen the list.
 
 ## Combining filters
 
-- **Chips AND together.** Every applied chip must be satisfied. There is no OR between chips — to widen a set, remove a chip rather than add one.
-- **Filters compose with sort and the search box.** The chip set, the sort order, and the name-substring box are orthogonal axes. You can apply **Orphan**, sort by **Most linked**, and type a substring in the search box all at once; each narrows or orders independently.
-- **Soft cap (`MAX_PAGE_FILTERS`, `src/components/PageBrowser/PageBrowserFilterRow.tsx`).** Once the chip count reaches it, the Add-filter popover shows "Many filters can slow the view." because each extra clause adds query cost. It is a warning, not a limit: you can keep adding chips.
-- **Remove a chip** with its `×`; the result set widens and the list refetches from the top.
-- **Clear all filters at once** with the **Clear all** control in the chip row; every chip is removed and the list returns to the unfiltered view in one step (a screen-reader announcement confirms the clear).
+- **Chips AND together.** There is no OR between chips; to widen the list, remove a chip.
+- **Chips, sort and the search box combine.** You can apply *Orphan*, sort by *Most linked*, and type in the search box at once.
+- **Many chips** make the view slower; past a handful, Add filter says so, but you can keep adding.
+- **Remove a chip** with its `×`, or all of them with **Clear all**.
 
 ## Notes and limitations
 
-- **The search box is separate from the chips.** The name-substring box at the top of the Pages view filters by page title only — it is *not* a query input. Typing `tag:urgent` into it searches for a page literally titled "tag:urgent" (almost always zero results), because the Pages input does **not** parse inline filter syntax. Structured filters live exclusively in chips: the Pages box is a "jump to the page I half-remember the name of" affordance, and prefix syntax would make users memorise prefixes for a view that should be obvious at first paint. (The Search surface *does* parse inline `tag:` / `path:` syntax, because Search has a real query that composes naturally with filters — see [Search](SEARCH.md).)
-- **A Tag chip whose tag was deleted matches nothing.** The chip still renders with the value you gave it, so you can remove it.
-- **A Page path the view cannot read is refused in the editor.** An unclosed `[` or a nested `{` shows the error under the field, and **Apply** stays off until you fix it.
-- **Negation and exclusion are built in.** The Pages **Add filter** popover builds both affirmative and negated forms: a **Page path** is an *include* glob by default and an *exclude* glob when you tick **Exclude**, and **Has property** offers *exists* / *doesn't exist* and *is* / *is not* (see the **Page path** and **Has property** rows above). The same negated forms also render correctly when they arrive from a saved view.
-- **Empty state.** With no chips applied, the Pages view shows every page in the active space, sorted by your current sort and paginated normally — identical to the no-filter view. An empty chip row renders just the **Add filter** button. A space starts with the **Exclude journal pages** chip, so remove it (or **Clear all**) to see journal pages too.
-- **Pages-only facets vs Search.** The Orphan / Stub / No-inbound-links facets are never offered on the Search surface; conversely, Search-only facets (regex, case-sensitive, whole-word, snippet) are never offered here. The per-surface allow-list that enforces this is documented alongside the filter primitives in `src-tauri/agaric-store/src/filters/primitive.rs`.
+- **The search box matches page titles only.** It does not read `tag:` or other filter syntax; use chips for that.
+- **A Tag chip whose tag was deleted matches nothing**; remove it with its `×`.
+  A Page path the view cannot read (an unclosed `[` or a nested `{`) is refused with a message.

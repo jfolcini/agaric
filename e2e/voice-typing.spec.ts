@@ -18,6 +18,7 @@
 
 import { devices, type CDPSession, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   activeSuggestionList,
@@ -34,11 +35,11 @@ import {
 } from './helpers'
 
 // `SEED_IDS` in src/lib/tauri-mock/seed.ts.
-const GS_1 = '0000000000000000000B10CK01'
-const GS_3 = '0000000000000000000B10CK03'
-const MTG_1 = '0000000000000000000B10CK17'
+const GS_1 = SEED_IDS.BLOCK_GS_1
+const GS_3 = SEED_IDS.BLOCK_GS_3
+const MTG_1 = SEED_IDS.BLOCK_MTG_1
 const GS_3_TEXT = 'Create new blocks by pressing Enter at the end of any block.'
-const QUICK_NOTES = '00000000000000000000PAGE02'
+const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
 const GETTING_STARTED = 'Getting Started'
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 

@@ -1,23 +1,23 @@
 /**
- * Tests for useGraphMainThreadSim (split from useGraphSimulation).
- *
- * The hook returns a stable `runMainThread` callback that drives the d3-force
- * simulation on the main thread (used as the no-Worker fallback and the
- * post-failure recovery path). Tests focus on observable effects: simulation
+ * Tests for `runMainThreadSimulation`, which drives the d3-force simulation
+ * on the main thread (the no-Worker fallback and the post-failure recovery
+ * path). Tests focus on observable effects: simulation
  * forces are configured, the handle's lifecycle methods stop the simulation
  * cleanly, and reduced-motion preference uses a fixed-tick path. Whether that
  * path's layout settles is checked against the real d3-force in
  * `src/lib/__tests__/graph-reduced-motion.test.ts`.
  */
 
-import { renderHook } from '@testing-library/react'
 import { drag } from 'd3-drag'
 import { forceCenter, forceSimulation, forceX, forceY } from 'd3-force'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { GraphEdge, GraphNode } from '@/components/graph/GraphView.helpers'
-import { useGraphMainThreadSim } from '@/hooks/useGraphMainThreadSim'
-import type { SimulationCtx, SimulationHandle } from '@/lib/graph-sim-helpers'
+import {
+  runMainThreadSimulation,
+  type SimulationCtx,
+  type SimulationHandle,
+} from '@/lib/graph-sim-helpers'
 
 // Capture the simulation mock so individual tests can assert on it.
 let lastSim: any = null
@@ -105,18 +105,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('useGraphMainThreadSim', () => {
-  it('returns a stable runMainThread callback across re-renders', () => {
-    const { result, rerender } = renderHook(() => useGraphMainThreadSim())
-    expect(typeof result.current).toBe('function')
-    const before = result.current
-    rerender()
-    expect(result.current).toBe(before)
-  })
-
+describe('runMainThreadSimulation', () => {
   it('runMainThread builds a force simulation and attaches drag', () => {
-    const { result } = renderHook(() => useGraphMainThreadSim())
-    result.current(makeCtx())
+    runMainThreadSimulation(makeCtx())
 
     expect(forceSimulation).toHaveBeenCalledTimes(1)
     expect(drag).toHaveBeenCalled()
@@ -129,7 +120,7 @@ describe('useGraphMainThreadSim', () => {
       const ctx = makeCtx()
       ctx.simNodes = kept.map((at, i) => ({ ...makeNodes()[0], id: `n${i}`, ...at }) as GraphNode)
       ctx.keptSettled = keptSettled
-      renderHook(() => useGraphMainThreadSim()).result.current(ctx)
+      runMainThreadSimulation(ctx)
       expect(lastSim?.alpha).toHaveBeenCalledTimes(1)
       return lastSim?.alpha.mock.calls[0]?.[0]
     }
@@ -166,7 +157,7 @@ describe('useGraphMainThreadSim', () => {
   describe('settled (#5434)', () => {
     /** A started simulation whose d3 `end` has fired. */
     function ended(): SimulationHandle {
-      const handle = renderHook(() => useGraphMainThreadSim()).result.current(makeCtx())
+      const handle = runMainThreadSimulation(makeCtx())
       const calls = lastSim.on.mock.calls as Array<[string, () => void]>
       const fire = (event: string) => calls.find(([e]) => e === event)?.[1]()
       expect(handle.settled()).toBe(false)
@@ -195,24 +186,19 @@ describe('useGraphMainThreadSim', () => {
       const ctx = makeCtx()
       Object.assign(ctx.simNodes[0] as GraphNode, { x: 120, y: 80 })
       ctx.keptSettled = true
-      expect(
-        renderHook(() => useGraphMainThreadSim())
-          .result.current(ctx)
-          .settled(),
-      ).toBe(true)
+      expect(runMainThreadSimulation(ctx).settled()).toBe(true)
     })
   })
 
   it('handle.cleanup stops the simulation', () => {
-    const { result } = renderHook(() => useGraphMainThreadSim())
-    const handle = result.current(makeCtx())
+    const handle = runMainThreadSimulation(makeCtx())
     handle.cleanup()
     expect(lastSim?.stop).toHaveBeenCalledTimes(1)
   })
 
   it('reports the settled nodes once the simulation ends, so the view can fit them (#5432)', () => {
     const ctx = makeCtx()
-    renderHook(() => useGraphMainThreadSim()).result.current(ctx)
+    runMainThreadSimulation(ctx)
     const settledNodes = makeNodes()
     lastSim.nodes.mockReturnValue(settledNodes)
     expect(ctx.onSettled).not.toHaveBeenCalled()
@@ -233,7 +219,7 @@ describe('useGraphMainThreadSim', () => {
       return sim as any
     })
 
-    renderHook(() => useGraphMainThreadSim()).result.current(ctx)
+    runMainThreadSimulation(ctx)
 
     expect(ctx.onSettled).toHaveBeenCalledTimes(1)
     expect(ctx.onSettled).toHaveBeenCalledWith(settledNodes)
@@ -243,7 +229,7 @@ describe('useGraphMainThreadSim', () => {
   })
 
   it('a drag warms the simulation toward a target, as the worker does, instead of jolting it (#5432)', () => {
-    renderHook(() => useGraphMainThreadSim()).result.current(makeCtx())
+    runMainThreadSimulation(makeCtx())
     const behaviour = vi.mocked(drag).mock.results.at(-1)?.value as {
       on: { mock: { calls: Array<[string, (event: unknown, d: unknown) => void]> } }
     }
@@ -261,8 +247,7 @@ describe('useGraphMainThreadSim', () => {
   })
 
   it('onResize re-anchors centering forces and re-energizes the simulation', () => {
-    const { result } = renderHook(() => useGraphMainThreadSim())
-    const handle = result.current(makeCtx())
+    const handle = runMainThreadSimulation(makeCtx())
 
     // Same dimensions: no-op.
     handle.onResize(800, 600)

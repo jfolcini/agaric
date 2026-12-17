@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, getInvokeCalls, installIpcRecorder, test, waitForBoot } from './helpers'
 
 /**
@@ -47,7 +48,7 @@ function localDateStr(d: Date): string {
 // due_date = today). Today's daily page is the one weekly-view day whose
 // BlockTree is guaranteed to have a task row to drag, since the seed only
 // gives today's page task blocks with `due_date`.
-const BLOCK_DAILY_3 = '0000000000000000000B10CK10'
+const BLOCK_DAILY_3 = SEED_IDS.BLOCK_DAILY_3
 
 test.describe('WeeklyView — reschedule by drag (real gesture) @journal @editor', () => {
   test.beforeEach(async ({ page }) => {

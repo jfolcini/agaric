@@ -215,7 +215,7 @@ test.describe('journal headings and chips on a 360 px touch phone @mobile @journ
     await ipc(page, 'create_block', {
       blockType: 'content',
       content: 'See [[00000000000000000000PAGE03]]',
-      parentId: '00000000000000000000PAGE01',
+      parentId: SEED_IDS.PAGE_GETTING_STARTED,
       index: null,
       scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
     })
@@ -266,8 +266,8 @@ test.describe('tag chips on the rows of a 360 px touch phone @mobile @journal @p
     userAgent: iPhone13.userAgent,
   })
 
-  const BUY_GROCERIES = '0000000000000000000B10CK10'
-  const TRY_TAGGING = '0000000000000000000B10CK04'
+  const BUY_GROCERIES = SEED_IDS.BLOCK_DAILY_3
+  const TRY_TAGGING = SEED_IDS.BLOCK_GS_4
 
   /** Whether a tap 21 px above and below the centre of `el` reaches it. */
   async function hitsAboveBelow(el: Locator): Promise<boolean[]> {

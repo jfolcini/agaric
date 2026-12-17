@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   expect,
@@ -20,7 +21,7 @@ import {
  */
 
 // SEED_IDS.BLOCK_GS_1 (src/lib/tauri-mock/seed.ts).
-const GS_1 = '0000000000000000000B10CK01'
+const GS_1 = SEED_IDS.BLOCK_GS_1
 
 /** The `data-cell` (`<row>-<col>`) of the focused emoji. */
 function focusedCell(page: Page): Promise<string | null> {

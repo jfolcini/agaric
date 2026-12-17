@@ -7,6 +7,7 @@
 
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
   clearConsoleErrors,
@@ -28,8 +29,8 @@ import {
 } from './page-mode'
 
 /** The seeded Getting Started page and `work` tag (`src/lib/tauri-mock/seed.ts`). */
-const PAGE_GETTING_STARTED = '00000000000000000000PAGE01'
-const TAG_WORK = '000000000000000000000TAG01'
+const PAGE_GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
+const TAG_WORK = SEED_IDS.TAG_WORK
 
 const content = (page: Page, id: string | undefined) =>
   page.locator(`${PAGE_EDITOR} [data-page-block-id="${id}"] .page-block-content`)

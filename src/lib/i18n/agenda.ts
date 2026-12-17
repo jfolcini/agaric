@@ -167,9 +167,6 @@ export const agenda: Record<string, string> = {
   'agendaFilter.propertyValuePlaceholder': 'Filter value...',
   'agendaFilter.selectProperty': 'Select property...',
 
-  // Translators: Agenda filters, "Tag" filter form: the tag search input (placeholder and
-  // screen-reader label) and the screen-reader name of its list of results.
-
   // Translators: Agenda filters: the "Add filter" button, the Apply button of the filter form (with
   // its screen-reader label), and the Remove button in a chip's edit menu.
   'agendaFilter.addFilter': 'Add filter',

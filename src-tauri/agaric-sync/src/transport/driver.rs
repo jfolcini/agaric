@@ -27,7 +27,7 @@
 //!
 //! * **Per-dispatch**, [`SessionLimits::dispatch`] — `sync_constants::HANDSHAKE_TIMEOUT`
 //!   (120 s), already applied at all three of the old dispatch sites.
-//! * **Per-receive**, [`SessionLimits::recv`] — 180 s, carried from
+//! * **Per-receive**, [`SessionLimits::recv`] — [`RECV_TIMEOUT`] (180 s), carried from
 //!   `SyncConnection::RECV_TIMEOUT`, which bounded *every* `recv` on the WebSocket
 //!   stream (`sync_net::connection`). This one is easy to drop on the way across,
 //!   because QUIC has no equivalent built in: `RecvStream::read_exact` on a peer that
@@ -96,7 +96,7 @@ use agaric_core::error::AppError;
 
 use crate::sync_constants::{CANCEL_POLL_INTERVAL, HANDSHAKE_TIMEOUT};
 use crate::sync_protocol::{SyncMessage, SyncOrchestrator, SyncState};
-use crate::transport::session::{recv_sync_message, send_sync_message};
+use crate::transport::session::{RECV_TIMEOUT, recv_sync_message, send_sync_message};
 
 /// Which end of a session this side drives, and — for the responder — the frame it has
 /// already been handed.
@@ -145,8 +145,8 @@ pub enum Role {
 /// bound is how the receive clock would go missing in the first place.
 #[derive(Debug, Clone, Copy)]
 pub struct SessionLimits {
-    /// Longest wait for the peer's next message. See the module docs: carried from
-    /// `SyncConnection::RECV_TIMEOUT`, because QUIC supplies no equivalent.
+    /// Longest wait for the peer's next message, [`RECV_TIMEOUT`] by default, because
+    /// QUIC supplies no equivalent. See the module docs.
     pub recv: Duration,
     /// Longest single `handle_message` dispatch, from `HANDSHAKE_TIMEOUT`.
     pub dispatch: Duration,
@@ -162,12 +162,6 @@ pub struct SessionLimits {
     pub close_wait: Duration,
 }
 
-/// Carried from `SyncConnection::RECV_TIMEOUT` (`sync_net::connection`), the bound the
-/// old transport applied to every receive. Restated here rather than imported because
-/// `sync_net` was retired by this port; the value is the one that shipped, not a new
-/// guess.
-const RECV_TIMEOUT: Duration = Duration::from_secs(180);
-
 /// How long to wait for the peer's close, restated here rather than borrowed.
 ///
 /// The value is `TLS_HANDSHAKE_TIMEOUT`'s, and that constant's rationale describes this
@@ -176,8 +170,7 @@ const RECV_TIMEOUT: Duration = Duration::from_secs(180);
 /// pool flowing". But its *scope* is `TlsAcceptor::accept` plus the WebSocket upgrade,
 /// machinery this port deletes. After the cutover it would be an orphan whose only
 /// consumer is this close-wait, and tuning it for the TLS story it is named after would
-/// silently retune shutdown. Same reasoning as [`RECV_TIMEOUT`] above: the number moves
-/// with the responsibility, not the name.
+/// silently retune shutdown: the number moves with the responsibility, not the name.
 const CLOSE_WAIT: Duration = Duration::from_secs(10);
 
 impl Default for SessionLimits {

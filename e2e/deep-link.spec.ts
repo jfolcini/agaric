@@ -1,3 +1,4 @@
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { emitMockEvent, expect, seedSearchBlocks, test } from './helpers'
 
 /**
@@ -22,8 +23,8 @@ import { emitMockEvent, expect, seedSearchBlocks, test } from './helpers'
  */
 
 // Seed ids — see src/lib/tauri-mock/seed.ts SEED_IDS.
-const PAGE_QUICK_NOTES = '00000000000000000000PAGE02'
-const PAGE_MEETINGS = '00000000000000000000PAGE05'
+const PAGE_QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
+const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
 
 test.describe('deep-link routing (#2683) @boot @spaces @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
@@ -78,7 +79,7 @@ test.describe('deep-link routing (#2683) @boot @spaces @pages @editor', () => {
 })
 
 // Seed id — see src/lib/tauri-mock/seed.ts SEED_IDS.PAGE_GETTING_STARTED.
-const PAGE_GETTING_STARTED = '00000000000000000000PAGE01'
+const PAGE_GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
 const SWITCH_SPACE = 'Switch space'
 
 test.describe('deep-link routing across spaces (#5415) @boot @spaces', () => {

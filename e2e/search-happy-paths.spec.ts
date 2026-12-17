@@ -98,6 +98,15 @@ test('clicking a result opens its page with the block in view and focused @searc
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
   const row = page.locator(`[data-testid="sortable-block"][data-block-id="${target}"]`)
   await expect(row).toBeInViewport()
+  // Centred, not left on the fold, where rows rendering above it push it out of view (#7473).
+  await expect
+    .poll(() =>
+      row.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        return Math.abs(box.top + box.height / 2 - innerHeight / 2) < innerHeight / 4
+      }),
+    )
+    .toBe(true)
   await expect(row.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
 })
 

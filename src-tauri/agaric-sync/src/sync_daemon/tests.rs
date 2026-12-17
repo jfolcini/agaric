@@ -246,28 +246,6 @@ where
 }
 
 #[test]
-fn shared_event_sink_forwards_to_inner() {
-    let inner = Arc::new(RecordingEventSink::new());
-    let shared = SharedEventSink(inner.clone());
-    shared.on_sync_event(SyncEvent::Progress {
-        state: "testing".into(),
-        remote_device_id: "PEER_A".into(),
-        ops_received: 0,
-        ops_sent: 0,
-    });
-    let events = inner.events();
-    assert_eq!(
-        events.len(),
-        1,
-        "SharedEventSink must forward exactly one event"
-    );
-    assert!(
-        matches!(&events[0], SyncEvent::Progress { state, .. } if state == "testing"),
-        "forwarded event must match the original"
-    );
-}
-
-#[test]
 fn shutdown_notifies_waiter() {
     let shutdown_notify = Arc::new(Notify::new());
     let daemon = SyncDaemon {
@@ -293,35 +271,6 @@ fn shutdown_notifies_waiter() {
     assert!(
         permit_ready,
         "shutdown() must deliver a permit to the shutdown_notify"
-    );
-}
-
-#[test]
-fn shared_event_sink_concurrent_emission() {
-    let inner = Arc::new(RecordingEventSink::new());
-    let shared = Arc::new(SharedEventSink(inner.clone()));
-    let mut handles = vec![];
-
-    for i in 0..4 {
-        let s = shared.clone();
-        handles.push(std::thread::spawn(move || {
-            s.on_sync_event(SyncEvent::Progress {
-                state: format!("thread-{i}"),
-                remote_device_id: "PEER".into(),
-                ops_received: 0,
-                ops_sent: 0,
-            });
-        }));
-    }
-
-    for h in handles {
-        h.join().unwrap();
-    }
-
-    assert_eq!(
-        inner.events().len(),
-        4,
-        "all 4 concurrent events must be captured"
     );
 }
 
@@ -6386,7 +6335,6 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     // initiator's live registry so `apply_remote` has an engine to merge into.
     let init_state = init_mat.loro_state();
     crate::sync_daemon::snapshot_transfer::try_receive_snapshot_catchup(
-        &mut client.send,
         &mut client.recv,
         &init_pool,
         &init_mat,
@@ -6581,7 +6529,6 @@ async fn empty_responder_reset_is_progress_and_stamps_synced_at_4960() {
 
     let init_state = init_mat.loro_state();
     crate::sync_daemon::snapshot_transfer::try_receive_snapshot_catchup(
-        &mut client.send,
         &mut client.recv,
         &init_pool,
         &init_mat,
@@ -8202,11 +8149,11 @@ async fn issue2481_op_authored_on_a_replicates_into_b_op_log_over_real_socket() 
 /// #2593 (acceptance) — a single op record whose payload exceeds the inline
 /// frame cap (a sync-applied/imported op carrying a large block `content`,
 /// bypassing the command-layer 256 KiB cap) replicates as an audit record over
-/// a REAL socket via the chunked `OpLogBatchChunked` transport, and the session
-/// completes. Before #2593 the streamer skipped such a record (no chunked
-/// OpLogBatch transport), silently losing its cross-device History entry.
+/// a REAL socket as one oversized `OpLogBatch`, and the session completes.
+/// Before #2593 the streamer skipped such a record, silently losing its
+/// cross-device History entry.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn issue2593_oversized_op_record_replicates_chunked_over_real_socket() {
+async fn issue2593_oversized_op_record_replicates_over_real_socket() {
     use crate::sync_protocol::SyncState;
 
     let devices = make_n_devices_2141(&["DEV2593AA", "DEV2593BB"]).await;
@@ -8252,7 +8199,7 @@ async fn issue2593_oversized_op_record_replicates_chunked_over_real_socket() {
     assert_eq!(
         init_state,
         SyncState::Complete,
-        "the pull completes despite the oversized (chunked) audit record"
+        "the pull completes despite the oversized audit record"
     );
 
     // A's oversized op replicated into B as audit metadata, full payload intact.
@@ -8275,11 +8222,11 @@ async fn issue2593_oversized_op_record_replicates_chunked_over_real_socket() {
     );
     assert!(
         stored_payload.len() > crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES,
-        "the full oversized payload replicated (chunked transport), not truncated"
+        "the full oversized payload replicated, not truncated"
     );
     assert!(
         stored_payload.contains(&big_content),
-        "the block content survived the chunked round-trip intact"
+        "the block content survived the round-trip intact"
     );
 
     a.flush_and_shutdown().await;
@@ -10059,7 +10006,7 @@ async fn issue778_fresh_device_empty_heads_completes_session_against_seeded_resp
 
     // ── Drive the initiator (mirrors `run_sync_session`'s loop) ──────
     let init_sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
-    let init_sink_box: Box<dyn SyncEventSink> = Box::new(SharedEventSink(init_sink.clone()));
+    let init_sink_box: Box<dyn SyncEventSink> = Box::new(init_sink.clone());
     let mut init_orch = SyncOrchestrator::new(
         init_pool.clone(),
         FRESH_DEV.into(),
@@ -11986,7 +11933,7 @@ async fn cancel_2537_no_session_cancel_does_not_poison_inbound_session() {
     let mut client = harness.dial().await;
 
     let init_sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
-    let init_sink_box: Box<dyn SyncEventSink> = Box::new(SharedEventSink(init_sink.clone()));
+    let init_sink_box: Box<dyn SyncEventSink> = Box::new(init_sink.clone());
     let mut init_orch = SyncOrchestrator::new(
         init_pool.clone(),
         INIT_DEV.into(),

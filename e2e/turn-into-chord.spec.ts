@@ -5,6 +5,7 @@
  * type is picked or the picker is dismissed. The mock can show both failures (no
  * picker opening, a stray `/turn` left in the block), so the spec lives in `e2e/`.
  */
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
   expect,
@@ -17,7 +18,7 @@ import {
 } from './helpers'
 
 // `SEED_IDS.BLOCK_GS_3` and its content in `src/lib/tauri-mock/seed.ts`.
-const GS_3 = '0000000000000000000B10CK03'
+const GS_3 = SEED_IDS.BLOCK_GS_3
 const GS_3_TEXT = 'Create new blocks by pressing Enter at the end of any block.'
 
 test.describe('Turn into by the Ctrl+Shift+L chord @editor', () => {

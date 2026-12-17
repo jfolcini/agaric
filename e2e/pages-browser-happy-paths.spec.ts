@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   activeDialog,
@@ -28,9 +29,9 @@ import {
  */
 
 // `SEED_IDS` in `src/lib/tauri-mock/seed.ts`.
-const PAGE_PROJECTS = '00000000000000000000PAGE04'
-const PAGE_MEETINGS = '00000000000000000000PAGE05'
-const PAGE_TMPL_MEETING = '00000000000000000000PAGE06'
+const PAGE_PROJECTS = SEED_IDS.PAGE_PROJECTS
+const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
+const PAGE_TMPL_MEETING = SEED_IDS.PAGE_TMPL_MEETING
 
 const grid = (page: Page): Locator => page.getByRole('grid')
 

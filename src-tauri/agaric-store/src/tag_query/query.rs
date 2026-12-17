@@ -1,10 +1,9 @@
 //! Public query API: `eval_tag_query`, `list_tags_by_prefix`, `list_tags_for_block`.
 
-use rustc_hash::FxHashSet;
 use sqlx::SqlitePool;
 
 use super::resolve::{
-    compile_candidate_subquery, prefix_leaf_subquery_body, resolve_expr, tag_leaf_subquery_body,
+    compile_candidate_subquery, prefix_leaf_subquery_body, tag_leaf_subquery_body,
 };
 use super::{TagCacheRow, TagExpr};
 use crate::pagination::{ActiveBlockRow, Cursor, PageRequest, PageResponse};
@@ -43,8 +42,7 @@ pub async fn eval_tag_query(
     // JSON string, and re-parsing it via `json_each(?)` on EVERY page —
     // means only one page of rows is ever produced. The subquery is a
     // fixed string literal; `tag_id` / the LIKE pattern are BOUND, so
-    // there is no user interpolation. The `And`/`Or`/`Not` variants stay
-    // on the existing resolve-then-`json_each` path verbatim.
+    // there is no user interpolation.
     let (query_str, candidate_binds): (String, Vec<String>) = match expr {
         TagExpr::Tag(tag_id) => {
             let candidate_clause = tag_leaf_candidate_clause(include_inherited);
@@ -63,53 +61,21 @@ pub async fn eval_tag_query(
             (build_projection_sql(&candidate_clause), binds)
         }
         TagExpr::And(_) | TagExpr::Or(_) | TagExpr::Not(_) => {
-            // #1597 — reject pathologically deep trees before either the
-            // recursive candidate-subquery compiler or `resolve_expr`'s
-            // `Box::pin` fan-out walks the (otherwise unbounded) tree,
-            // mirroring `FilterExpr::validate_depth`.
-            expr.validate_depth()?;
-            if expr.depth() <= TagExpr::MAX_PUSHDOWN_DEPTH {
-                // #1622 — compile the whole boolean tree to a SINGLE id-set
-                // subquery (And→INTERSECT, Or→UNION, Not→`b.id NOT IN
-                // (<inner>)` against the non-deleted universe) and push it
-                // down as `b.id IN (<subquery>)`. SQLite then applies the
-                // cursor/`LIMIT` keyset directly — instead of materialising
-                // the FULL `FxHashSet` of every matching id into Rust,
-                // serialising it to a multi-hundred-KB JSON string, and
-                // re-parsing it via `json_each(?)` on EVERY page (and, for
-                // `not`, computing the entire `all-blocks-minus-matched`
-                // complement up front). All leaf values are BOUND
-                // positionally; there is no interpolation.
-                let (subquery, binds) = compile_candidate_subquery(expr, include_inherited);
-                (
-                    build_projection_sql(&format!("b.id IN ({subquery})")),
-                    binds,
-                )
-            } else {
-                // #1622 — fallback for trees deeper than the safe SQL
-                // expression-nesting bound (SQLite's
-                // `SQLITE_MAX_EXPR_DEPTH = 1000` would otherwise reject the
-                // nested subquery). Such trees are pathological and never
-                // produced by the real `commands::tags` caller; preserve the
-                // legacy materialise-then-`json_each(?)` semantics verbatim
-                // so the result stays byte-identical.
-                let block_ids: FxHashSet<String> =
-                    resolve_expr(pool, expr, include_inherited).await?;
-                if block_ids.is_empty() {
-                    return Ok(PageResponse {
-                        items: vec![],
-                        next_cursor: None,
-                        has_more: false,
-                        total_count: None,
-                    });
-                }
-                let id_vec: Vec<&str> = block_ids.iter().map(String::as_str).collect();
-                let json_ids = serde_json::to_string(&id_vec)?;
-                (
-                    build_projection_sql("b.id IN (SELECT value FROM json_each(?))"),
-                    vec![json_ids],
-                )
-            }
+            // #1622 — compile the whole boolean tree to a SINGLE id-set
+            // subquery (And→INTERSECT, Or→UNION, Not→`b.id NOT IN
+            // (<inner>)` against the non-deleted universe) and push it
+            // down as `b.id IN (<subquery>)`. SQLite then applies the
+            // cursor/`LIMIT` keyset directly instead of materialising
+            // every matching id into Rust. All leaf values are BOUND
+            // positionally; there is no interpolation. The only producer
+            // is `query_by_tags`, whose trees are at most three deep, far
+            // under SQLite's `SQLITE_MAX_EXPR_DEPTH` (a bare `Not` chain
+            // overflows it near 23 levels).
+            let (subquery, binds) = compile_candidate_subquery(expr, include_inherited);
+            (
+                build_projection_sql(&format!("b.id IN ({subquery})")),
+                binds,
+            )
         }
     };
 
@@ -547,9 +513,11 @@ pub async fn list_inherited_tags_for_block(
 
 #[cfg(test)]
 mod tests {
+    use super::super::resolve::resolve_expr;
     use super::*;
     use crate::pagination::Cursor;
     use crate::test_support::test_pool;
+    use rustc_hash::FxHashSet;
     use sqlx::SqlitePool;
 
     async fn insert_block(pool: &SqlitePool, id: &str, block_type: &str, content: &str) {
@@ -595,82 +563,6 @@ mod tests {
         insert_block(pool, tag_id, "tag", name).await;
         insert_tag_cache(pool, tag_id, name, 1).await;
         assign_tag_to_space(pool, tag_id, space_id).await;
-    }
-
-    /// Build a `Not`-nested chain wrapping a `Tag` leaf at the given
-    /// boolean-tree depth. `nots == 0` is the bare leaf; each `Not` adds one
-    /// to `TagExpr::validate_depth`'s frame count (the gate checks
-    /// `depth > MAX_DEPTH`, so `nots == MAX_DEPTH` is the last accepted depth
-    /// and `nots == MAX_DEPTH + 1` is the first rejected one).
-    fn nested_not(tag: &str, nots: usize) -> TagExpr {
-        let mut expr = TagExpr::Tag(tag.into());
-        for _ in 0..nots {
-            expr = TagExpr::Not(Box::new(expr));
-        }
-        expr
-    }
-
-    #[test]
-    fn validate_depth_accepts_at_limit_rejects_beyond() {
-        // At the boundary (`MAX_DEPTH` nested frames) validation passes.
-        assert!(
-            nested_not("TAG_A", TagExpr::MAX_DEPTH)
-                .validate_depth()
-                .is_ok()
-        );
-        // One frame deeper is rejected with a Validation error whose message
-        // names the bound (mirrors `FilterExpr::validate_depth`).
-        let err = nested_not("TAG_A", TagExpr::MAX_DEPTH + 1)
-            .validate_depth()
-            .unwrap_err();
-        assert!(
-            matches!(err, AppError::Validation { .. }),
-            "over-limit TagExpr must be rejected with AppError::Validation, got {err:?}"
-        );
-        assert!(
-            err.to_string().contains(&TagExpr::MAX_DEPTH.to_string()),
-            "error message should name MAX_DEPTH: {err}"
-        );
-    }
-
-    #[tokio::test]
-    async fn eval_tag_query_rejects_over_depth_tree() {
-        let (pool, _dir) = test_pool().await;
-        insert_block(&pool, "TAG_A", "tag", "alpha").await;
-        let expr = nested_not("TAG_A", TagExpr::MAX_DEPTH + 1);
-        let page = PageRequest::new(None, Some(10)).unwrap();
-        let result = eval_tag_query(&pool, &expr, &page, false, None, None).await;
-        assert!(
-            matches!(result, Err(AppError::Validation { .. })),
-            "over-depth tag query must be rejected before resolution, got {result:?}"
-        );
-    }
-
-    #[tokio::test]
-    async fn eval_tag_query_resolves_tree_at_depth_limit() {
-        // A tree exactly at the limit must validate and resolve normally.
-        // `Not(Not(Tag))` is an even number of negations, so the result is
-        // the set of blocks carrying the tag. Build the chain with an even
-        // depth at/under MAX_DEPTH so the leaf semantics are preserved.
-        let (pool, _dir) = test_pool().await;
-        insert_block(&pool, "TAG_A", "tag", "alpha").await;
-        insert_block(&pool, "BLK_1", "content", "hello").await;
-        insert_tag_assoc(&pool, "BLK_1", "TAG_A").await;
-        insert_block(&pool, "BLK_2", "content", "world").await;
-
-        let even_depth = TagExpr::MAX_DEPTH - (TagExpr::MAX_DEPTH % 2);
-        let expr = nested_not("TAG_A", even_depth);
-        assert!(expr.validate_depth().is_ok());
-        let page = PageRequest::new(None, Some(10)).unwrap();
-        let resp = eval_tag_query(&pool, &expr, &page, false, None, None)
-            .await
-            .unwrap();
-        let ids: Vec<&str> = resp.items.iter().map(|r| r.id.as_str()).collect();
-        assert_eq!(
-            ids,
-            vec!["BLK_1"],
-            "even-NOT chain resolves to the tagged block"
-        );
     }
 
     #[tokio::test]
@@ -2096,52 +1988,6 @@ mod tests {
             pages >= 28,
             "small page size must force many pages, got {pages}"
         );
-    }
-
-    /// #1622 — the depth-cutover is correct on BOTH sides: a tree at
-    /// exactly `MAX_PUSHDOWN_DEPTH` (pushed down to nested SQL) and a tree
-    /// one level deeper (the legacy `resolve_expr` materialisation
-    /// fallback) must each equal the oracle across paginated pages. This
-    /// proves the fallback boundary does not change results, and that a
-    /// deep tree the pushed-down SQL could not express is still answered
-    /// correctly.
-    #[tokio::test]
-    async fn depth_cutover_both_paths_match_reference() {
-        let (pool, _dir) = test_pool().await;
-        let _space = seed_differential_dataset(&pool).await;
-
-        // `Not(Not(... Tag ...))` chains. Even depth resolves to the tagged
-        // set; odd depth to the complement. Use even depths so we exercise
-        // a non-trivial result on both sides of the boundary.
-        let at_cap = TagExpr::MAX_PUSHDOWN_DEPTH; // 15 (odd → complement)
-        let just_over = TagExpr::MAX_PUSHDOWN_DEPTH + 1; // 16 (even → tagged set)
-        assert!(
-            nested_not("TAG_DIFF", at_cap).depth() == at_cap
-                && nested_not("TAG_DIFF", just_over).depth() == just_over,
-            "depth() must equal the Not-chain length"
-        );
-
-        // Pushed-down path (depth <= cap) vs oracle.
-        assert_fast_path_matches_reference(
-            &pool,
-            &nested_not("TAG_DIFF", at_cap),
-            false,
-            None,
-            None,
-            2,
-        )
-        .await;
-        // Fallback path (depth > cap) vs oracle — same oracle, different
-        // production code path inside eval_tag_query.
-        assert_fast_path_matches_reference(
-            &pool,
-            &nested_not("TAG_DIFF", just_over),
-            false,
-            None,
-            None,
-            2,
-        )
-        .await;
     }
 
     /// A block associated to the tag ONLY via `block_tag_refs` (inline

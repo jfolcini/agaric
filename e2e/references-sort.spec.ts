@@ -14,7 +14,7 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, openPage, seedSearchBlocks, test, waitForBoot } from './helpers'
 
-const GETTING_STARTED = '00000000000000000000PAGE01'
+const GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
 
 /** Three notes on Projects linking to Getting Started: created A, B, C; due B, A; C has none. */
 async function seedNotes(page: Page): Promise<void> {

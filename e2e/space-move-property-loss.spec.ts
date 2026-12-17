@@ -26,7 +26,7 @@ import {
  * a property the target defines with another type, and undoes the move.
  */
 
-const PAGE_MEETINGS = '00000000000000000000PAGE05'
+const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
 
 /** The Meetings blocks' property chips, on the page as it is open now. */
 const chips = (page: Page) => page.getByTestId('property-chip')

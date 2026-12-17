@@ -4,7 +4,7 @@
 //! `set_todo_state_inner`, which is the production call-site for the
 //! recurrence flow.
 
-use super::parser::shift_date;
+use agaric_engine::recurrence::shift_date;
 use sqlx::SqlitePool;
 
 // The pure `shift_date` / `shift_date_once` / `days_in_month` date-math unit

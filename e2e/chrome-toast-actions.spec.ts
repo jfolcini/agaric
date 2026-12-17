@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { finishSyncSession } from './domain'
 import {
   clearConsoleErrors,
@@ -125,7 +126,7 @@ test('Open Trash on text a sync kept opens the Trash, and the next report starts
 test('Open History on pages a sync renamed opens History @sync @pages', async ({ page }) => {
   await waitForBoot(page)
   await emitMockEvent(page, 'pages:renamed', [
-    { page_id: '00000000000000000000PAGE04', from: 'Projects', to: 'Projects (2)' },
+    { page_id: SEED_IDS.PAGE_PROJECTS, from: 'Projects', to: 'Projects (2)' },
   ])
   const notice = toast(page, 'Renamed “Projects” to “Projects (2)”')
 

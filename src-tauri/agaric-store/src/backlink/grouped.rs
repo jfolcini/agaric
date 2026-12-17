@@ -868,9 +868,7 @@ fn unlinked_fts_hits_sql() -> String {
     //    pagination correctness no longer DEPENDS on the cursor group
     //    surviving. See I-Search-13 for the cursor-side cross-reference.
     //
-    // The `(?3 IS NULL OR b.space_id = ?3)` clause mirrors
-    //    [`crate::space_filter_canonical::SPACE_FILTER_CANONICAL`].
-    //    Filters on the first-class `b.space_id` column (#533, migration
+    // The `(?3 IS NULL OR b.space_id = ?3)` clause filters on the first-class `b.space_id` column (#533, migration
     //    0086) when `space_id` is `Some`. Kept inline (not via the macro)
     //    because the FTS SQL is built with `format!` to splice in
     //    `FTS_ROW_CAP + 1`, which precludes the `query_scalar!` macro.

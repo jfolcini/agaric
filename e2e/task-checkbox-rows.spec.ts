@@ -4,6 +4,7 @@
  * it as a block's does.
  */
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlock,
@@ -17,7 +18,7 @@ import {
   waitForBoot,
 } from './helpers'
 
-const TAG_WORK = '000000000000000000000TAG01'
+const TAG_WORK = SEED_IDS.TAG_WORK
 const TASK = 'Call the plumber'
 
 test.beforeEach(async ({ page }) => {

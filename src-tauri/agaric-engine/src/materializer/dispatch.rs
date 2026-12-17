@@ -1231,10 +1231,10 @@ impl Materializer {
     /// Awaiting `flush_foreground` (which appends a Barrier and blocks
     /// until the consumer signals it) gates the bg enqueue on ApplyOp
     /// completion, so every bg task runs against fully-committed `blocks`
-    /// rows. The extra round-trip is fine in practice because
-    /// `dispatch_op` is only used by test code and one snapshot-transfer
-    /// helper — production paths use `dispatch_commit` after the command
-    /// handler has already committed the op itself.
+    /// rows. Test-only: production commits go through
+    /// [`Self::dispatch_commit`] after the command handler has already
+    /// committed the op itself.
+    #[cfg(any(test, feature = "test-util"))]
     pub async fn dispatch_op(&self, record: &OpRecord) -> Result<(), AppError> {
         self.enqueue_foreground(MaterializeTask::ApplyOp(Arc::new(record.clone())))
             .await?;
@@ -1243,6 +1243,7 @@ impl Materializer {
     }
 
     /// Enqueue the background fan-out for `record`, one task at a time.
+    #[cfg(any(test, feature = "test-util"))]
     fn enqueue_background_tasks(
         &self,
         record: &OpRecord,

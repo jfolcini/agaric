@@ -2,6 +2,7 @@ import { readFile, truncate, writeFile } from 'node:fs/promises'
 
 import type { FileChooser, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSuggestionList,
   attachFile,
@@ -36,7 +37,7 @@ import {
  * page that shows them is opened.
  */
 
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 /** A block's attachment rows as the mock backend holds them, not as the UI last rendered them. */
 async function listAttachmentRows(

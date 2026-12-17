@@ -15,6 +15,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { axeViolations, expect, ipc, readClipboard, test, waitForBoot } from './helpers'
+import { modeSwitch, openInPageMode, openPageByTitle } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -43,34 +44,9 @@ async function seedRows(page: Page, title: string, rows: readonly Row[]) {
   return { pageId, ids }
 }
 
-async function openViaPalette(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Escape')
-  // Escape leaves page mode's editor for the box around it; a Ctrl+K in the editor is its link's.
-  await expect
-    .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, EDITOR))
-    .toBe(false)
-  await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
-  await input.fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-  await expect(page.getByTestId('view-transition-wrapper')).toHaveCSS('opacity', '1')
-}
-
-function modeSwitch(page: Page, name: 'Blocks' | 'Page'): Locator {
-  return page.getByRole('radiogroup', { name: 'Editing mode' }).getByRole('radio', { name })
-}
-
-async function openInPageMode(page: Page, title: string, count: number): Promise<void> {
-  await openViaPalette(page, title)
-  await modeSwitch(page, 'Page').click()
-  await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(count)
-}
-
 /** Leave the page and come back to it, which reads it from the backend again. */
 async function reopen(page: Page, title: string, count: number): Promise<void> {
-  await openViaPalette(page, 'Getting Started')
+  await openPageByTitle(page, 'Getting Started')
   await openInPageMode(page, title, count)
 }
 

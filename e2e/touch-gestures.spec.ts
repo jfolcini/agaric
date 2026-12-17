@@ -24,10 +24,7 @@ import { devices } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
-  clearInvokeCalls,
   expect,
-  getInvokeCalls,
-  installIpcRecorder,
   ipc,
   openPageMobile,
   test,
@@ -40,10 +37,26 @@ const PAGE = 'Getting Started'
 
 const iPhone13 = devices['iPhone 13']
 
-async function blockIds(page: import('@playwright/test').Page): Promise<string[]> {
+type Page = import('@playwright/test').Page
+
+async function blockIds(page: Page): Promise<string[]> {
   return page
     .locator('[data-testid="sortable-block"]')
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-block-id') ?? ''))
+}
+
+/** The block's parent as the backend holds it. */
+async function parentOf(page: Page, blockId: string): Promise<string | null> {
+  return (await ipc<{ parent_id: string | null }>(page, 'get_block', { blockId })).parent_id
+}
+
+/** The live children of `parentId` as the backend holds them. */
+async function childIds(page: Page, parentId: string | null): Promise<string[]> {
+  const { items } = await ipc<{ items: Array<{ id: string }> }>(page, 'list_blocks', {
+    request: { parentId, limit: 100 },
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+  })
+  return items.map((b) => b.id)
 }
 
 test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
@@ -57,7 +70,6 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
 
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
-    await installIpcRecorder(page)
     await openPageMobile(page, PAGE)
   })
 
@@ -104,11 +116,8 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     menu = activeMenu()
     await expect(menu).toBeVisible()
     await menu.getByRole('menuitem', { name: 'Move & arrange' }).click()
-    await clearInvokeCalls(page)
     await menu.getByRole('menuitem', { name: 'Indent' }).click()
-    await expect
-      .poll(async () => (await getInvokeCalls(page, 'move_block')).length)
-      .toBeGreaterThan(0)
+    await expect.poll(() => parentOf(page, gs2)).toBe(gs1)
   })
 
   // (b) — zooming into a block via the context-menu "Zoom in" item swaps the
@@ -135,8 +144,10 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
   }) => {
     const ids = await blockIds(page)
     const gs1 = ids[0] as string
+    const pageId = await parentOf(page, gs1)
+    const before = await childIds(page, pageId)
+    expect(before).toContain(gs1)
 
-    await clearInvokeCalls(page)
     // 220 px left swipe > AUTO_DELETE_THRESHOLD (200) → immediate delete.
     await touchSwipe(page, `[data-testid="sortable-block"][data-block-id="${gs1}"]`, -220)
 
@@ -145,10 +156,8 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     await expect(toasts.getByText('Block deleted')).toBeVisible()
     await expect(toasts.getByRole('button', { name: 'Undo' })).toBeVisible()
 
-    // The delete reached the backend.
-    await expect
-      .poll(async () => (await getInvokeCalls(page, 'delete_block')).length)
-      .toBeGreaterThan(0)
+    // The backend no longer lists it under its page.
+    await expect.poll(() => childIds(page, pageId)).toEqual(before.filter((id) => id !== gs1))
   })
 
   // (e) — a right swipe past the indent threshold nests the block under the one above; a short
@@ -158,16 +167,14 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
   }) => {
     const [gs1, gs2] = (await blockIds(page)) as [string, string]
     const row = `[data-testid="sortable-block"][data-block-id="${gs2}"]`
-    const parentOf = async (blockId: string) =>
-      (await ipc<{ parent_id: string | null }>(page, 'get_block', { blockId })).parent_id
-    const pageId = await parentOf(gs1)
+    const pageId = await parentOf(page, gs1)
 
     // Past INDENT_THRESHOLD right; inside the OUTDENT_THRESHOLD..OUTDENT_MAX band left
     // (`use-block-swipe-actions.ts`).
     await touchSwipe(page, row, 80)
-    await expect.poll(() => parentOf(gs2)).toBe(gs1)
+    await expect.poll(() => parentOf(page, gs2)).toBe(gs1)
     await touchSwipe(page, row, -80)
-    await expect.poll(() => parentOf(gs2)).toBe(pageId)
+    await expect.poll(() => parentOf(page, gs2)).toBe(pageId)
 
     // Past OUTDENT_MAX and short of AUTO_DELETE_THRESHOLD: Delete is revealed.
     await touchSwipe(page, row, -150)
@@ -175,16 +182,7 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
       .getByTestId('swipe-delete-action')
       .getByRole('button', { name: 'Delete block' })
       .tap()
-    await expect
-      .poll(async () =>
-        (
-          await ipc<{ items: Array<{ id: string }> }>(page, 'list_blocks', {
-            request: { parentId: pageId, limit: 100 },
-            scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-          })
-        ).items.map((b) => b.id),
-      )
-      .not.toContain(gs2)
+    await expect.poll(() => childIds(page, pageId)).not.toContain(gs2)
   })
 
   // (d) — History and Delete moved off the gutter (2026-06-20) into the

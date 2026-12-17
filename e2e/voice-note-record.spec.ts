@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   activeSuggestionList,
@@ -40,7 +41,7 @@ test.use({
 })
 
 /** BLOCK_GS_1, the first child of "Getting Started" in the mock seed. */
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 interface AttachmentRow {
   filename: string

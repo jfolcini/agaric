@@ -32,25 +32,15 @@
 //!   `move_blocks_batch_inner` and `add_tags_by_ids_inner` loop over the very
 //!   same `*_in_tx` helper the single path uses. The fold IS the
 //!   implementation.
+//! * **One body, two widths** — `restore_blocks_by_ids_inner` and
+//!   `purge_blocks_by_ids_inner`, whose single-id siblings run the same body
+//!   with one id. `blocks_lifecycle` pins that N roots in one transaction
+//!   equal N one-root runs.
 //! * **Genuinely forked** — `delete_blocks_by_ids_inner` (a documented,
 //!   permanent #2325/#2250 exception: one combined multi-root cascade instead
-//!   of N `apply_op_projected` calls), `restore_blocks_by_ids_inner` (the
-//!   same shape, with NO such comment), `purge_blocks_by_ids_inner` (below),
-//!   and `compute_reverse_batch` (six hand-copied prior-state SQL kernels).
-//!   These are what this module covers.
-//! * **Converged in the CASCADE but not in the MEMBER SET** — the purge
-//!   family. `purge_blocks_by_ids_inner`, `purge_block_inner` and
-//!   `purge_all_deleted_inner` really do run one shared
-//!   `block_cleanup::purge_subtree_tables` chain, and this module's first
-//!   inventory recorded the batch path `converged` on that basis. That was
-//!   WRONG, and instructively so: a shared cascade is only as converged as the
-//!   member set it is aimed at, and the two purge paths compute that set with
-//!   two independently-written recursive CTEs (`descendants_cte_purge!()`
-//!   vs a `json_each(?1)`-seeded inline copy) plus a batch-only depth guard.
-//!   `converged` there did not describe a fork that could not happen — it
-//!   silenced one, permanently, which is worse than recording nothing.
-//!   `blocks_lifecycle` now covers it, and the first run found a live bug
-//!   (`purge_blocks_by_ids_purges_a_live_block_the_single_path_refuses`).
+//!   of N `apply_op_projected` calls) and `compute_reverse_batch` (six
+//!   hand-copied prior-state SQL kernels). These are what this module exists
+//!   for.
 //!
 //! Deliberately NOT covered: `set_property_batch_inner` and
 //! `set_todo_state_batch_inner`. Both have DOCUMENTED product-level

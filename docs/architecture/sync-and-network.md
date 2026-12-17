@@ -39,7 +39,7 @@ The required Android manifest permissions are `ACCESS_WIFI_STATE` + `CHANGE_WIFI
 
 ## Pairing
 
-5-minute timer (paused while either side is typing). The session establishes:
+5-minute timer. The session establishes:
 
 1. EFF-wordlist 4-word passphrase displayed on Device A. The QR encodes that passphrase plus Device A's `device_id`, `endpoint_id` and bound `ip:port` candidates (payload `v: 2`). A device with no bound endpoint to advertise emits the `v: 1` passphrase-only payload instead and the TS parser reads `passphrase` without checking `v`, so the two versions interoperate in both directions.
 2. Device B enters the passphrase (camera scan or manual). Each side computes a domain-separated blake3 *proof* of the passphrase (`pairing::pairing_proof`, #855) — there is no derived symmetric key; the passphrase is never used to encrypt anything.

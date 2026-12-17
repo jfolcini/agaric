@@ -17,17 +17,8 @@
 
 import { devices } from '@playwright/test'
 
-import {
-  blurEditors,
-  clearInvokeCalls,
-  expect,
-  focusBlock,
-  getInvokeCalls,
-  installIpcRecorder,
-  ipc,
-  test,
-  waitForBoot,
-} from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { blurEditors, expect, focusBlock, ipc, test, waitForBoot } from './helpers'
 
 const iPhone13 = devices['iPhone 13']
 
@@ -35,6 +26,15 @@ type Page = import('@playwright/test').Page
 
 async function liveEditorBlockId(page: Page): Promise<string | null> {
   return page.locator('[data-testid="block-editor"]').first().getAttribute('data-block-id')
+}
+
+/** The live children of `parentId` as the backend holds them. */
+async function childIds(page: Page, parentId: string | null): Promise<string[]> {
+  const { items } = await ipc<{ items: Array<{ id: string }> }>(page, 'list_blocks', {
+    request: { parentId, limit: 100 },
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+  })
+  return items.map((b) => b.id)
 }
 
 /**
@@ -211,7 +211,6 @@ test.describe('Mobile editor (iPhone 13 viewport) @editor @mobile @journal', () 
 
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
-    await installIpcRecorder(page)
     await expect(page.locator('[data-testid="block-static"]').first()).toBeVisible()
   })
 
@@ -228,15 +227,22 @@ test.describe('Mobile editor (iPhone 13 viewport) @editor @mobile @journal', () 
 
   test('Enter creates a new block on a touch viewport', async ({ page }) => {
     const editor = await focusBlock(page, 0)
+    const firstId = (await liveEditorBlockId(page)) as string
+    const { parent_id: parentId } = await ipc<{ parent_id: string | null }>(page, 'get_block', {
+      blockId: firstId,
+    })
+    const before = await childIds(page, parentId)
     await editor.pressSequentially('note')
-    await clearInvokeCalls(page)
     await editor.press('Enter')
 
-    // A new block is created (the create_block IPC fires) — the core
-    // outline-building gesture works on mobile.
+    // The editor moves to a new block, which the backend holds right after the first.
+    await expect.poll(() => liveEditorBlockId(page)).not.toBe(firstId)
+    const newId = (await liveEditorBlockId(page)) as string
+    const at = before.indexOf(firstId)
+    expect(at).toBeGreaterThanOrEqual(0)
     await expect
-      .poll(async () => (await getInvokeCalls(page, 'create_block')).length)
-      .toBeGreaterThan(0)
+      .poll(() => childIds(page, parentId))
+      .toEqual([...before.slice(0, at + 1), newId, ...before.slice(at + 1)])
   })
 
   test('ArrowDown at the end of a block moves focus to another block', async ({ page }) => {

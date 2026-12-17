@@ -6,6 +6,7 @@ import {
   focusBlockById,
   ipc,
   openPage,
+  pasteText,
   reopenPage,
   selectEditorRange,
   test,
@@ -21,8 +22,8 @@ import {
  */
 
 const PAGE = 'Getting Started'
-const PAGE_ID = '00000000000000000000PAGE01'
-const GS1 = '0000000000000000000B10CK01'
+const PAGE_ID = SEED_IDS.PAGE_GETTING_STARTED
+const GS1 = SEED_IDS.BLOCK_GS_1
 
 /** The shape of a chat answer: a lead-in, a heading, a numbered list, a sign-off. */
 const LLM_ANSWER =
@@ -43,17 +44,6 @@ async function childrenOf(page: Page, parentId: string): Promise<Row[]> {
 
 async function contentsOf(page: Page, parentId: string): Promise<Array<string | null>> {
   return (await childrenOf(page, parentId)).map((r) => r.content)
-}
-
-/** Dispatch a native paste of `text/plain` onto the live editor. */
-async function pasteText(editor: Locator, text: string): Promise<void> {
-  await editor.evaluate((el, value) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', value)
-    el.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
-  }, text)
 }
 
 /**

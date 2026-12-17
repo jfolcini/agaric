@@ -2099,17 +2099,16 @@ pass_filenames = false
 files = '^scripts/check-bench-lane-coverage\.mjs$'
 stages = ["manual"]
 
-# verify-ci-equivalent.sh's fixture suite: probe-DB isolation (#3257) and the
-# #4424 divergence ratchet, the only automated comparison of this script's
-# `CI_PATH_RE` against `scripts/classify-changes.sh`'s `ci_re`. Manual stage: runs in CI.
-# WHY: the two CI-category classifiers drift silently and nothing else compares them — #4424
+# verify-ci-equivalent.sh's fixture suite: probe-DB isolation, the dev.db
+# migration-gap preflight and the caller-SKIP union. Manual stage: runs in CI.
+# WHY: two concurrent pushes deleted each other's probe DB — #3257
 [[repos.hooks]]
 id = "verify-ci-equivalent-selftest"
-name = "verify-ci-equivalent.sh self-test (#4424 divergence ratchet)"
+name = "verify-ci-equivalent.sh self-test"
 entry = "bash scripts/verify-ci-equivalent.sh --self-test"
 language = "system"
 pass_filenames = false
-files = '^(scripts/verify-ci-equivalent\.sh|scripts/lib/devdb-migration-gap\.mjs|scripts/classify-changes\.sh)$'
+files = '^(scripts/verify-ci-equivalent\.sh|scripts/lib/devdb-migration-gap\.mjs)$'
 stages = ["manual"]
 
 # ─── the cap on this file ─────────────────────────────────────────
