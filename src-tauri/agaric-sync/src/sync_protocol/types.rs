@@ -503,13 +503,10 @@ pub enum SyncMessage {
     /// deserializes as `0`, which the responder treats as "legacy peer" and
     /// lets fall through to the import-time format guards (#2130).
     /// `heads` carries every device frontier held in the sender's local
-    /// op_log — its own device plus any foreign frontiers it has previously
-    /// replicated as audit metadata (#2481 phase 1). The `Vec` shape is
-    /// unchanged, so this is a pure *semantic* extension: an older peer simply
-    /// advertises fewer entries (its own device only), and
+    /// op_log: its own device plus any foreign frontiers it has previously
+    /// replicated as audit metadata.
     /// [`check_reset_required`](super::operations::check_reset_required)
-    /// already ignores every non-own-device head, so a longer list is a no-op
-    /// for the reset handshake.
+    /// ignores every non-own-device head.
     ///
     /// `op_log_replication` and `op_log_batch_chunked` are retired capability
     /// flags. Every build since the iroh transport sends both `true`, so this
@@ -518,19 +515,8 @@ pub enum SyncMessage {
     /// batches above [`crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES`],
     /// when they see them, and would read a missing flag as `false`.
     ///
-    /// **Removed field: `wire_compression` (#2200, deleted in #3543).** It
-    /// advertised that the sender could zstd-inflate a compressed
-    /// `LoroSyncChunked` payload. The compressor went with the WebSocket
-    /// transport at the iroh cutover (#3464), leaving the flag write-only:
-    /// every build set it to `true` on send and discarded it on receive.
-    /// Dropping it is wire-safe in both directions because this
-    /// enum does **not** carry `deny_unknown_fields`: a build that still sends
-    /// the key has it ignored here, and this build's omission deserializes on
-    /// such a peer as its `#[serde(default)]` `false`, which no surviving code
-    /// path reads. It cannot reach a *pre*-cutover peer at all — that build
-    /// speaks WebSocket-over-mTLS and cannot complete an iroh QUIC handshake on
-    /// `transport::service::SYNC_ALPN`, so no session exists in which the old
-    /// `false`-means-send-raw-bytes semantics could be observed.
+    /// A peer still sending the removed `wire_compression` key has it ignored:
+    /// this enum does not carry `deny_unknown_fields`.
     HeadExchange {
         heads: Vec<DeviceHead>,
         #[serde(default)]
@@ -547,9 +533,8 @@ pub enum SyncMessage {
         /// admits and TOFU-pins an *unpaired* device during the pairing window
         /// only when this matches the proof it stored when it armed/confirmed
         /// the pairing (see [`crate::pairing::pairing_proof`] and
-        /// [`crate::sync_daemon::server`]). This closes the CN-spoof window: an
-        /// attacker minting `CN=agaric-{victim}` but ignorant of the passphrase
-        /// cannot produce a matching proof and is never pinned.
+        /// [`crate::sync_daemon::server`]). Any endpoint that does not know the
+        /// passphrase cannot produce a matching proof and is never pinned.
         ///
         /// `#[serde(default)]` (→ `None`) for wire back-compat: a peer predating
         /// this field omits it (an older peer can no longer complete a *first*

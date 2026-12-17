@@ -447,16 +447,13 @@ pub async fn get_local_heads(pool: &SqlitePool) -> Result<Vec<DeviceHead>, AppEr
 /// snapshot reset that dropped our tail). In that situation a delta replay is
 /// impossible and the daemon layer falls back to snapshot catch-up.
 ///
-/// # Why this replaced the op-log-seq lookup (#2502, #87 §10.5)
+/// # Why Loro VVs and not op-log seqs
 ///
-/// This check previously resolved the peer's advertised op-log `(device_id,
-/// seq)` head for our own device against the local `op_log`. Post-#490-M1 no
-/// foreign op is applied from the op_log and, since #2481, it carries *foreign*
-/// device frontiers as append-only audit metadata — so op-log seqs are an
-/// audit/replication cursor, **not** a state-causality signal. Making a state
-/// reset decision from them conflated the two jobs and produced the #602
-/// forever-backoff bug. #2502 retires the op-log-seq lookup entirely: state
-/// causality is judged **only** from Loro VVs. This is the streamer-side,
+/// No foreign op is applied from the op_log, and it carries *foreign* device
+/// frontiers as append-only audit metadata, so op-log seqs are an
+/// audit/replication cursor, **not** a state-causality signal. Resetting from them
+/// conflates the two jobs (the #602 forever-backoff bug): state causality is judged
+/// **only** from Loro VVs. This is the streamer-side,
 /// handshake-time complement to the receiver-side
 /// [`crate::sync_protocol::loro_sync::apply_remote`] reachability gate
 /// (→ `SnapshotFallbackRequested`); both funnel into the single

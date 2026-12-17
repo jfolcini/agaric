@@ -37,7 +37,7 @@
 //! ## What this module does **not** own
 //!
 //! * Peer discovery, scheduling, backoff, per-peer locking, connection
-//!   setup, TOFU cert pinning — see [`crate::sync_daemon::session_supervisor`].
+//!   setup, TOFU endpoint-id pinning — see [`crate::sync_daemon::session_supervisor`].
 //! * Snapshot catch-up — once the machine reaches
 //!   [`SyncState::ResetRequired`], the daemon layer drives the
 //!   snapshot sub-flow via [`crate::sync_daemon::snapshot_transfer`].
@@ -100,9 +100,9 @@ fn peer_is_older_from_engine_refusal(message: &str) -> Option<bool> {
 /// # Field invariants
 ///
 /// * **`remote_device_id`** is seeded at construction from
-///   `expected_remote_id` whenever the daemon supplied one (#4085 —
-///   see [`SyncOrchestrator::with_expected_remote_id`]), which is
-///   every production session. Only a cert-less in-memory test session
+///   `expected_remote_id` whenever the daemon supplied one (see
+///   [`SyncOrchestrator::with_expected_remote_id`]), which is
+///   every production session. Only an in-memory test session
 ///   starts it as `None`; there it is filled by the first
 ///   [`SyncMessage::HeadExchange`] processed, holding the first
 ///   non-self `device_id` advertised in the remote's heads list — or
@@ -336,31 +336,21 @@ impl SyncOrchestrator {
     /// first non-self head belongs to a third device as often as to the peer),
     /// and rejecting on a disagreement would false-fail a legitimate
     /// multi-device peer. The heads are consulted only when this is `None` —
-    /// the cert-less in-memory test path.
+    /// the in-memory test path with no daemon-supplied identity.
     ///
-    /// # Why this seeds the session's `remote_device_id` too (#4085)
+    /// # Why this seeds the session's `remote_device_id` too
     ///
-    /// `remote_device_id` used to be assigned in exactly one place before
-    /// completion — the `HeadExchange` arm — and `HeadExchange` is
-    /// initiator-**sent** / responder-**received**. On the initiator it was
-    /// therefore `None` for the entire session *by construction*, so
-    /// `session.remote_device_id` stayed `String::new()` until the completion
-    /// backfill in `Self::resolve_remote_peer_id`. Every
-    /// [`SyncEvent`](crate::sync_events::SyncEvent) emitted before that — every
-    /// `Progress`, and every `Error` on a session that failed early — carried
-    /// `remote_device_id: ""`, so any UI keyed on that field mis-attributed or
-    /// dropped initiator-side progress and failure for the whole session.
+    /// The `HeadExchange` arm is initiator-**sent** / responder-**received**, so on
+    /// the initiator `remote_device_id` would otherwise stay empty until the
+    /// completion backfill in `Self::resolve_remote_peer_id`, and every
+    /// [`SyncEvent`](crate::sync_events::SyncEvent) emitted before that (every
+    /// `Progress`, and every `Error` on a session that failed early) would carry
+    /// `remote_device_id: ""`, so any UI keyed on that field would mis-attribute or
+    /// drop initiator-side progress and failure.
     ///
-    /// The daemon already knows who it dialled (`session_supervisor` passes the
-    /// peer id it selected), and the `HeadExchange` arm already *prefers*
-    /// `expected_remote_id` over the advertised heads when both are present —
-    /// so seeding here changes no resolution outcome, it just makes the value
-    /// available from frame 0 instead of from completion.
-    ///
-    /// Deliberately NOT fixed by adding a `device_id` field to `HeadExchange`:
-    /// that wire change was considered and rejected in #3511's review (the
-    /// field would arrive *after* the connection is accepted, and it costs a
-    /// wire field forever).
+    /// The daemon already knows who it dialled, and the `HeadExchange` arm already
+    /// *prefers* `expected_remote_id` over the advertised heads, so seeding here
+    /// changes no resolution outcome; it makes the value available from frame 0.
     pub fn with_expected_remote_id(mut self, peer_id: String) -> Self {
         self.session.remote_device_id = peer_id.clone();
         self.remote_device_id = Some(peer_id.clone());
@@ -784,7 +774,7 @@ impl SyncOrchestrator {
         // replicated as audit metadata), so the first non-self head is
         // NOT reliably the peer's own identity — a multi-device
         // advertisement would mis-attribute the session and, against
-        // the daemon-supplied cert CN, false-fail as a "device_id
+        // the daemon-supplied identity, false-fail as a "device_id
         // mismatch". When the daemon set an `expected_remote_id` from
         // the authenticated peer row (#778, authoritative), use it.
         //
@@ -814,7 +804,7 @@ impl SyncOrchestrator {
         // The `!= self.device_id` filter is unreachable through the
         // daemon — `server.rs` rejects a peer that names US as
         // `Rejection::Self_` before this core ever sees the frame — and
-        // is here for the cert-less in-process sessions that have no
+        // is here for the in-process sessions that have no
         // daemon in front of them, where taking the claim verbatim would
         // key the session's bookkeeping on our own row.
         let remote_id = match &self.expected_remote_id {
@@ -1100,7 +1090,7 @@ impl SyncOrchestrator {
         // HeadExchange only carried our own device_id or because we
         // reached SyncComplete without a prior HeadExchange — a
         // protocol violation), fall back to the `expected_remote_id`
-        // set by the sync daemon from the mTLS/mDNS peer identity.
+        // set by the sync daemon from the QUIC/mDNS peer identity.
         // If neither is available, transition to Failed instead of
         // silently proceeding with `peer_id = ""`.
         let Some(peer_id) = self.resolve_remote_peer_id() else {
@@ -1392,21 +1382,18 @@ impl SyncOrchestrator {
     /// #610: resolve the remote peer id for post-session bookkeeping.
     ///
     /// Prefers the `remote_device_id` learned during HeadExchange; falls
-    /// back to the daemon-supplied `expected_remote_id` (the mTLS/mDNS peer
+    /// back to the daemon-supplied `expected_remote_id` (the QUIC/mDNS peer
     /// identity) and backfills `remote_device_id`/`session.remote_device_id`
     /// so the event sink sees a real id. Returns `None` when neither is
     /// available — the caller must then refuse to write a bogus
     /// Empty-`peer_id` row.
     ///
-    /// # Log level (#4085)
+    /// # Log level
     ///
-    /// The fallback used to WARN. It fired on 100% of initiator sessions —
-    /// `remote_device_id` was structurally `None` in that role — which is the
-    /// shape of alert that trains readers to ignore the level. Since
-    /// [`Self::with_expected_remote_id`] seeds both fields, taking this branch
-    /// at all now means the id was cleared or was never learned, and the
-    /// daemon-supplied identity is doing exactly the job it exists for: that is
-    /// a DEBUG. The genuinely surprising case — completing a session with no
+    /// [`Self::with_expected_remote_id`] seeds both fields, so taking this branch
+    /// at all means the id was cleared or was never learned, and the
+    /// daemon-supplied identity is doing the job it exists for: that is a DEBUG.
+    /// The genuinely surprising case — completing a session with no
     /// identity from *either* source, which the caller turns into a failed
     /// session rather than a bogus `peer_id = ""` row — keeps the WARN.
     fn resolve_remote_peer_id(&mut self) -> Option<String> {
@@ -1465,7 +1452,7 @@ impl SyncOrchestrator {
         if !self.may_key_bookkeeping_on(peer_id).await {
             return Ok(());
         }
-        // #490 M1: no per-peer sent-hash delta is tracked under the loro-vv
+        // No per-peer sent-hash delta is tracked under the loro-vv
         // send path, and the empty string is the sentinel
         // `peer_refs::update_on_sync` documents for exactly that ("we sent
         // nothing trackable this session"). `snapshot_transfer` passes the same
@@ -1490,9 +1477,8 @@ impl SyncOrchestrator {
     /// refreshed it would make itself permanently not-overdue toward a peer it
     /// pulled nothing from, starving the reverse direction. Recording the
     /// stream in its own column keeps the scheduler's input untouched while
-    /// making the row honest: a responder-only device previously wrote no
-    /// progress at all and was indistinguishable from one that had never
-    /// synced.
+    /// making the row honest: a responder-only device would otherwise be
+    /// indistinguishable from one that had never synced.
     ///
     /// Ensure-row + stamp share one `BEGIN IMMEDIATE` transaction for the same
     /// crash-atomicity reason as the pull path — but that atomicity is scoped
@@ -1786,15 +1772,13 @@ impl SyncOrchestrator {
     /// `Complete` and emits the terminal event, mirroring the puller-side
     /// completion but from the streamer's empty-stream short-circuit.
     ///
-    /// # Bookkeeping (#4096)
+    /// # Bookkeeping
     ///
-    /// This path used to record **nothing**: no `streamed_at`, no `synced_at`,
-    /// no `loro_vv_bytes`. It returns before `streamed_to_peer` is set and
-    /// before the `SyncComplete`-receive arm that carries every other
-    /// completion's bookkeeping, so a device whose sessions all take this
-    /// branch completed session after session while its `peer_refs` row stayed
-    /// exactly as blank as a peer it had never met — the hole #4084's
-    /// `streamed_at` column exists to close, still open on one branch.
+    /// This path returns before `streamed_to_peer` is set and before the
+    /// `SyncComplete`-receive arm that carries every other completion's
+    /// bookkeeping, so it records its own: without that, a device whose sessions
+    /// all take this branch would leave its `peer_refs` row as blank as a peer it
+    /// had never met.
     ///
     /// It stamps **`streamed_at`**, not `synced_at`, and the distinction is the
     /// whole point of the two columns. This is the responder half of the
@@ -1870,7 +1854,7 @@ impl SyncOrchestrator {
 
         // #4096: record the session before announcing it. `resolve_remote_peer_id`
         // also back-fills `session.remote_device_id`, so the `Complete` event
-        // below is attributable even on a cert-less session that learned the id
+        // below is attributable even on a session that learned the id
         // only from the advertised heads. `None` means no identity from either
         // source (it logs the warning itself); there is no peer to key a row on,
         // so the session still completes — it shipped nothing and applied
@@ -2068,9 +2052,7 @@ impl SyncOrchestrator {
     /// from which the session cannot make further progress. `is_succeeded`
     /// is the strict subset of `is_terminal` where the work was successful.
     ///
-    /// I-Sync-3: previously named `is_complete`, but the name was easily
-    /// mistaken for `is_terminal` (which it is NOT). The file-transfer gate
-    /// in `run_sync_session` correctly uses this predicate so that
+    /// The file-transfer gate in `run_sync_session` uses this predicate so that
     /// `Failed(_)` and `ResetRequired` skip file transfer in favour of
     /// retry / snapshot-transfer respectively.
     pub fn is_succeeded(&self) -> bool {

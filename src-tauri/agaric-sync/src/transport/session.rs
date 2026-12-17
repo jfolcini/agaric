@@ -1,25 +1,14 @@
 //! [`SyncMessage`](crate::sync_protocol::SyncMessage) framing over an iroh QUIC
-//! bi-stream (#78, plan #3464 slice 1).
+//! bi-stream.
 //!
-//! # Why this is so much smaller than `sync_daemon::wire`
+//! # Framing
 //!
-//! `wire.rs` is ~270 lines of production code that exists almost entirely to work
-//! around one property of the old transport: a WebSocket message is a *message*, and
-//! `SyncConnection` caps it at 10 MB. A per-space Loro snapshot serialises as a JSON
-//! number array (~4 bytes of text per byte of payload), so any vault past ~2.5 MB of
-//! Loro state produced an over-cap frame and the session failed forever. `wire.rs`
-//! answers that with a second encoding per oversized variant: a small JSON header, then
-//! the payload split across `BINARY_FRAME_CHUNK_SIZE` binary frames, optionally
-//! zstd-compressed, reassembled on receive before the orchestrator ever sees it.
+//! A QUIC stream is a reliable, ordered, flow-controlled byte stream with no message
+//! boundary and no length ceiling, so the only thing the transport owes the protocol is
+//! *where one message ends*: a length prefix. There is no chunking layer; the
+//! congestion controller and the flow-control windows already do that work.
 //!
-//! A QUIC stream has none of that shape. It is a reliable, ordered, flow-controlled
-//! byte stream with no message boundary and no length ceiling, so the only thing the
-//! transport still owes the protocol is *where one message ends* — a length prefix.
-//! There is no chunking layer here because there is nothing to chunk around: the
-//! congestion controller and the connection's flow-control windows already do the work
-//! `BINARY_FRAME_CHUNK_SIZE` was hand-rolling.
-//!
-//! # Loro bytes travel raw (#5761)
+//! # Loro bytes travel raw
 //!
 //! A [`SyncMessage::LoroSync`](crate::sync_protocol::SyncMessage::LoroSync) is not one
 //! frame. Its `bytes` are a `Vec<u8>`, which serde_json writes as a number array of up
@@ -34,10 +23,8 @@
 //!
 //! # The size caps are not decoration
 //!
-//! The length prefix is attacker-controlled in exactly the same sense every other field
-//! is (the threat model is the user's own paired devices, so "attacker" here means
-//! "corruption or a version skew"). Allocating whatever it says would turn four
-//! mistyped bytes into a 4 GB allocation, so it is bounded by [`MAX_FRAME_SIZE`]
+//! The length prefix can be wrong through corruption or a version skew. Allocating
+//! whatever it says would turn four mistyped bytes into a 4 GB allocation, so it is bounded by [`MAX_FRAME_SIZE`]
 //! *before* the buffer is created, and a Loro header's `size_bytes` by
 //! [`MAX_LORO_SYNC_PAYLOAD_SIZE`](crate::sync_constants::MAX_LORO_SYNC_PAYLOAD_SIZE) the
 //! same way. The sender refuses bytes over that cap before writing any, so a peer is
@@ -242,37 +229,27 @@ async fn read_body<R: BodyReader>(
     Ok(())
 }
 
-/// The wait the old transport applied to every receive, and QUIC does not.
+/// Longest wait for the peer's next framed message.
 ///
-/// `SyncConnection::RECV_TIMEOUT` wrapped *every* `recv_json` and `recv_binary` on the
-/// WebSocket stream, so no caller ever had to think about a peer that simply stopped
-/// talking. There is no equivalent under QUIC: `RecvStream::read_exact` on a silent
-/// peer waits forever, and the failure is a task that never resolves while holding a
-/// responder permit and a per-peer lock.
+/// QUIC has no built-in receive bound: `RecvStream::read_exact` on a silent peer waits
+/// forever, and the failure is a task that never resolves while holding a responder
+/// permit and a per-peer lock.
 ///
 /// [`driver::run_session`](super::driver::run_session) carries this as
-/// [`SessionLimits::recv`](super::driver::SessionLimits::recv) for the message loop. It
-/// is restated here because the message loop is not the only place messages are
+/// [`SessionLimits::recv`](super::driver::SessionLimits::recv) for the message loop.
+/// It is shared here because the message loop is not the only place messages are
 /// received: the snapshot catch-up and file-transfer phases run *after* the loop, on
-/// the same stream, with their own recvs — and those are exactly the recvs a port drops
-/// silently, because the old code has no timeout at their call sites to port.
+/// the same stream, with their own recvs.
 ///
-/// # Scope, re-derived
-///
-/// Old: one WebSocket frame, which for a bulk transfer meant one
-/// `BINARY_FRAME_CHUNK_SIZE` chunk — a slow-but-delivering peer never tripped it.
-/// New: one framed [`SyncMessage`], capped by [`MAX_FRAME_SIZE`]. Same value, wider
-/// scope, tracked in #3481. The bulk path keeps the *old* scope explicitly — see
-/// [`BULK_IDLE_TIMEOUT`](super::bulk::BULK_IDLE_TIMEOUT).
+/// The scope is one framed [`SyncMessage`], capped by [`MAX_FRAME_SIZE`]. The bulk path
+/// bounds idle time instead; see [`BULK_IDLE_TIMEOUT`](super::bulk::BULK_IDLE_TIMEOUT).
 pub const RECV_TIMEOUT: Duration = Duration::from_secs(180);
 
 /// [`recv_sync_message`] under an explicit wall-clock bound.
 ///
 /// Every post-loop phase should use this rather than the bare form. The budget is a
-/// parameter and not [`RECV_TIMEOUT`] directly for the reason
-/// [`SessionLimits`](super::driver::SessionLimits) exists: a 180 s bound that no test
-/// drives is a bound no test asserts, and an unasserted bound is how the receive clock
-/// went missing in the first place.
+/// parameter and not [`RECV_TIMEOUT`] directly so a test can drive it, for the reason
+/// [`SessionLimits`](super::driver::SessionLimits) exists.
 ///
 /// # Errors
 /// Everything [`recv_sync_message`] errors on, plus an `InvalidOperation` naming the
@@ -288,8 +265,8 @@ pub async fn recv_sync_message_within(
 
 /// Read one [`SyncMessage`] from `recv`, the inverse of [`send_sync_message`].
 ///
-/// Unbounded: see [`recv_sync_message_within`] for the wait the old transport supplied
-/// for free, and why every caller outside a driver loop owes it explicitly.
+/// Unbounded: every caller outside a driver loop owes the wait explicitly; see
+/// [`recv_sync_message_within`].
 ///
 /// # Errors
 /// If the peer closed the stream mid-frame or mid-Loro-bytes, the announced length
@@ -417,9 +394,8 @@ mod tests {
     /// `with_expected_remote_id` is not test scaffolding papered over a gap: two empty
     /// vaults advertise no heads at all, so neither side can learn the other's
     /// `DeviceId` from the protocol, and `SyncComplete` deliberately fails rather than
-    /// write a `peer_id = ""` row. In production the daemon supplies this from the peer
-    /// identity it authenticated — under the port, from the QUIC-authenticated
-    /// `EndpointId` (plan #3464 D3). Supplying it here is modelling that, not bypassing it.
+    /// write a `peer_id = ""` row. In production the daemon supplies this from the
+    /// QUIC-authenticated `EndpointId`. Supplying it here is modelling that, not bypassing it.
     fn orchestrator(
         pool: &SqlitePool,
         device_id: &str,
@@ -451,7 +427,7 @@ mod tests {
         Ok(())
     }
 
-    // -- The slice's load-bearing test ---------------------------------------
+    // -- The load-bearing test ---------------------------------------
 
     #[tokio::test(flavor = "multi_thread")]
     async fn two_lan_only_endpoints_complete_a_real_sync_handshake() {
@@ -494,8 +470,7 @@ mod tests {
                 // discards the in-flight frame — the first run of this test failed
                 // exactly that way ("read length prefix: connection lost"). FIN the
                 // stream, then wait for the initiator to close the connection. This is
-                // a real property of the port, not test-only ceremony: the session
-                // driver rewrite will owe the same shutdown discipline.
+                // a real property of the transport, not test-only ceremony.
                 send.finish().expect("responder stream finishes");
                 conn.closed().await;
                 outcome
@@ -549,7 +524,7 @@ mod tests {
         connector.close().await;
 
         // `is_succeeded`, not `is_terminal`: `Failed(_)` and `ResetRequired` are both
-        // terminal, and either would mean the port does not work.
+        // terminal, and either would mean the handshake does not work.
         assert!(
             initiator_succeeded,
             "initiator did not reach a SUCCESSFUL terminal state over QUIC; ended in {initiator_state:?}"

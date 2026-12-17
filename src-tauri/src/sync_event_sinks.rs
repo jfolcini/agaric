@@ -1,4 +1,4 @@
-//! Tauri-backed sync event sinks (#2621 agaric-sync split).
+//! Tauri-backed sync event sinks.
 //!
 //! The pure `SyncEvent` / `SyncProgressUpdate` types and the `SyncEventSink`
 //! trait live in [`agaric_sync::sync_events`]; this app-side module holds the two
@@ -104,22 +104,21 @@ impl<R: tauri::Runtime> SyncEventSink for TauriEventSink<R> {
     }
 }
 
-/// A sink that forwards events to an underlying sink AND a Tauri IPC channel,
-/// With Phase 2 semantics: `Progress` events go to the channel only
-/// (the inner sink's `sync:progress` `app.emit` was the dual-emission
-/// migration runway in Phase 1 and is no longer needed now that
-/// `useSyncEvents` has dropped the `sync:progress` listener).
+/// A sink that forwards events to an underlying sink AND a Tauri IPC channel.
 ///
-/// `Complete` and `Error` events still dual-emit because the inner sink's
+/// `Progress` events go to the channel only: `useSyncEvents` has no
+/// `sync:progress` listener, so an inner `app.emit` would cost a serialise and an
+/// IPC round-trip per state transition for nobody.
+///
+/// `Complete` and `Error` events dual-emit because the inner sink's
 /// `sync:complete` / `sync:error` listeners in `useSyncEvents` carry
 /// post-sync side effects (toast, page reload, conflict-list refresh) that
 /// the channel callback in `useSyncTrigger` does not duplicate. Other
 /// non-progress events (e.g. `MdnsDisabled`) hit the inner sink only —
 /// the channel is reserved for the active sync's progress stream.
 ///
-/// Added the `FileProgress` variant: it goes to the
-/// channel only (no legacy `app.emit` listener to keep in lockstep) and
-/// is delivered as `SyncProgressUpdate::Files`.
+/// `FileProgress` goes to the channel only and is delivered as
+/// `SyncProgressUpdate::Files`.
 pub struct ChannelEventSink<R: tauri::Runtime> {
     pub inner: std::sync::Arc<dyn SyncEventSink>,
     pub channel: crate::main_thread::UiChannel<R, SyncProgressUpdate>,
@@ -127,25 +126,18 @@ pub struct ChannelEventSink<R: tauri::Runtime> {
 
 impl<R: tauri::Runtime> SyncEventSink for ChannelEventSink<R> {
     fn on_sync_event(&self, event: SyncEvent) {
-        // Phase 2 — Progress events go to the channel ONLY. The
-        // inner sink's `sync:progress` `app.emit` from Phase 1 has no
-        // remaining frontend consumer (`useSyncEvents` dropped its
-        // listener in lockstep with this commit), so the dual-emit
-        // would burn an extra serialise + IPC round-trip per state
-        // transition (~10 per sync) for nobody to listen to.
+        // Progress events go to the channel ONLY: `useSyncEvents` has no
+        // `sync:progress` listener, so the dual-emit would burn an extra serialise
+        // + IPC round-trip per state transition for nobody to listen to.
         //
-        // Complete + Error stay dual-emit for now because
-        // `useSyncEvents.sync:complete` / `.sync:error` carry
-        // post-sync side effects (page reload, a pressed sync's failure
-        // toast, conflict refresh)
-        // that the channel-stream callback in `useSyncTrigger` does
-        // not own. A later cleanup can move those side effects into
-        // the channel path and drop the inner emission for Complete
-        // + Error too — out of scope for Phase 2.
+        // Complete + Error dual-emit because `useSyncEvents.sync:complete` /
+        // `.sync:error` carry post-sync side effects (page reload, a pressed
+        // sync's failure toast, conflict refresh) that the channel-stream
+        // callback in `useSyncTrigger` does not own.
         //
-        // FileProgress is channel-only by construction:
-        // the legacy event bus never carried per-frame attachment
-        // progress, so there's no inner listener to feed.
+        // FileProgress is channel-only by construction: the event bus never
+        // carried per-frame attachment progress, so there's no inner listener to
+        // feed.
         let channel_only = matches!(
             event,
             SyncEvent::Progress { .. } | SyncEvent::FileProgress { .. }
@@ -231,16 +223,13 @@ impl<R: tauri::Runtime> SyncEventSink for ChannelEventSink<R> {
 
 #[cfg(test)]
 mod tests {
-    // ── Phase 1 — Channel<T> dual-emission contract ───────────────────
+    // ── Channel<T> dual-emission contract ─────────────────────────────
     //
     // ChannelEventSink wraps an inner sink (production: TauriEventSink for
-    // legacy `app.emit` consumers) and a `tauri::ipc::Channel<T>` (new
-    // streaming path). The contract during the Phase 1 transition window:
-    // every event reaches the inner sink, AND Progress/Complete/Error events
-    // also reach the channel as a [`SyncProgressUpdate`]. The next-release
-    // Phase 2 cleanup will drop the duplicate inner emission for the three
-    // progress-shaped variants, so these tests pin the dual-emission
-    // semantics now and will be updated in lockstep with that change.
+    // `app.emit` consumers) and a `tauri::ipc::Channel<T>` (the streaming
+    // path). Every event except Progress/FileProgress reaches the inner sink,
+    // and Progress/Complete/Error events also reach the channel as a
+    // [`SyncProgressUpdate`].
 
     use super::{ChannelEventSink, TauriEventSink};
     use crate::main_thread::UiChannel;
@@ -482,13 +471,9 @@ mod tests {
 
     #[test]
     fn channel_event_sink_progress_forwards_only_to_channel() {
-        // Phase 2 — Progress events are channel-only now. The
-        // inner sink's `sync:progress` app.emit from Phase 1 had no
-        // remaining frontend consumer once `useSyncEvents` dropped its
-        // listener, so we stopped paying for an extra IPC round-trip
-        // per state transition that nobody was listening to. A future
-        // peer-discovery / conflict-notification consumer of the inner
-        // sink is unaffected — they hit different SyncEvent variants.
+        // Progress events are channel-only: the inner sink's `sync:progress`
+        // `app.emit` has no frontend consumer. Other consumers of the inner sink
+        // hit different SyncEvent variants.
         let inner = Arc::new(RecordingEventSink::new());
         let (channel, captured) = capturing_channel();
         let sink = ChannelEventSink {
@@ -504,7 +489,7 @@ mod tests {
         };
         sink.on_sync_event(event.clone());
 
-        // Phase 2 contract: inner sink stays silent on Progress.
+        // Inner sink stays silent on Progress.
         assert!(
             inner.events().is_empty(),
             "Phase 2: inner sink must NOT observe Progress events (channel is canonical)",

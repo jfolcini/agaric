@@ -1,80 +1,52 @@
 //! Driving a [`SyncOrchestrator`](crate::sync_protocol::SyncOrchestrator) to
-//! completion over a QUIC bi-stream (#78, plan #3464 slice 1).
+//! completion over a QUIC bi-stream.
 //!
-//! # One loop, where there were two
+//! # One loop for both roles
 //!
-//! Today the same loop is written twice: `sync_daemon::server::handle_incoming_sync`
-//! drives the responder, `sync_daemon::session_supervisor::run_sync_session` drives the
-//! initiator, and both hand-roll `while !is_terminal { recv → handle_message → send +
-//! drain }`. The only thing they share is `dispatch_with_handshake_timeout`, whose own
-//! doc calls itself "the ONE guard shared by all three dispatch sites" — an admission
-//! that the sites had already drifted far enough to need a named remedy.
+//! `sync_daemon::server::handle_incoming_sync` (responder) and
+//! `sync_daemon::session_supervisor::run_sync_session` (initiator) both drive the
+//! orchestrator through this loop: `while !is_terminal { recv → handle_message →
+//! send + drain }`. QUIC authenticates the peer in the handshake, so `EndpointId` is
+//! known at accept time and the roles differ only in who speaks first.
 //!
-//! They are two copies because the old transport made them asymmetric for a reason
-//! that no longer applies. The responder could not know who it was talking to until it
-//! had read `HeadExchange` and inspected the TLS certificate behind it, so its first
-//! message was an identity event, not a protocol event, and its loop had to start one
-//! step later than the initiator's. Under QUIC the peer is authenticated by the
-//! handshake itself, before a single application byte moves: `EndpointId` is known at
-//! accept time (plan #3464 D3). The asymmetry that forced two loops is gone, and what
-//! is left is genuinely symmetric — one side speaks first, and that is the whole
-//! difference.
+//! # Two clocks
 //!
-//! # Both bounds are inherited, not invented
+//! * **Per-dispatch**, [`SessionLimits::dispatch`]: `sync_constants::HANDSHAKE_TIMEOUT`.
+//! * **Per-receive**, [`SessionLimits::recv`]: [`RECV_TIMEOUT`]. QUIC has no built-in
+//!   equivalent: `RecvStream::read_exact` on a peer that simply stops talking waits
+//!   forever. It is also the number the responder's permit accounting is written
+//!   against ("the permit is held for the entire responder session … which can live up
+//!   to `RECV_TIMEOUT`").
 //!
-//! A session loop needs two clocks, and the old stack had both. Losing either in the
-//! port would be silent:
+//!   One timeout wraps a whole frame, which `MAX_FRAME_SIZE` caps at 256 MB, so a
+//!   maximum-size frame needs roughly 1.5 MB/s sustained to survive. On a LAN the
+//!   margin is large; a slow Android WiFi link is where it would fail first.
 //!
-//! * **Per-dispatch**, [`SessionLimits::dispatch`] — `sync_constants::HANDSHAKE_TIMEOUT`
-//!   (120 s), already applied at all three of the old dispatch sites.
-//! * **Per-receive**, [`SessionLimits::recv`] — [`RECV_TIMEOUT`] (180 s), carried from
-//!   `SyncConnection::RECV_TIMEOUT`, which bounded *every* `recv` on the WebSocket
-//!   stream (`sync_net::connection`). This one is easy to drop on the way across,
-//!   because QUIC has no equivalent built in: `RecvStream::read_exact` on a peer that
-//!   simply stops talking waits forever. The old value moves with the responsibility
-//!   rather than being re-derived, and it is the number the responder's permit
-//!   accounting is already written against ("the permit is held for the entire
-//!   responder session … which can live up to `RECV_TIMEOUT` = 180 s").
-//!
-//!   **Its scope did not survive intact, and that is a real difference, not a
-//!   restatement.** On the old path a bulk receive looped over `recv_binary()`, so 180 s
-//!   bounded *one `BINARY_FRAME_CHUNK_SIZE` chunk* (`connection.rs:563`): a slow peer
-//!   that kept delivering never tripped it. Here one timeout wraps a whole frame, which
-//!   `MAX_FRAME_SIZE` caps at 256 MB — so the same number now demands roughly 1.5 MB/s
-//!   sustained to survive a maximum-size frame, against an old rationale that justified
-//!   180 s with "a 10 MB op-batch over a 1 Mbps link is ~80 s". On a LAN, where this
-//!   runs today, the margin is enormous. On Android WiFi it is the kind of thing that
-//!   fails only for the users with the worst links. Tracked as #3481 for re-derivation
-//!   against measurements rather than guessed at here.
-//!
-//! # What this module does NOT do, and the cutover must
+//! # What this module does NOT do
 //!
 //! [`run_session`] drives the FSM to a terminal state. It is not the whole session.
 //! Two sub-flows run *after* the loop, on the same live connection, and neither is
 //! driven by the protocol:
 //!
-//! * **Snapshot catch-up**, when the state is `ResetRequired` — `sync_daemon`'s
-//!   `snapshot_transfer` (`session_supervisor.rs:1082`, `server.rs:620`).
-//! * **File transfer**, after a successful session — `sync_files`.
+//! * **Snapshot catch-up**, when the state is `ResetRequired`: `sync_daemon`'s
+//!   `snapshot_transfer`.
+//! * **File transfer**, after a successful session: `sync_files`.
 //!
 //! So `ResetRequired` is terminal for `is_terminal()` and simultaneously the point at
-//! which the real work begins. A cutover call site written the way this module's own
-//! tests are — run, then [`finish_session`] — closes the connection out from under both
-//! and loses them silently. [`SessionEnd::needs_snapshot_catchup`] exists to make that
-//! ask-able, and this paragraph exists because the tests here cannot show it.
+//! which the real work begins. A call site that runs the loop and then calls
+//! [`finish_session`] closes the connection out from under both and loses them
+//! silently. [`SessionEnd::needs_snapshot_catchup`] makes that ask-able.
 //!
 //! # Shutdown is a protocol step, not cleanup
 //!
-//! A side reaches its terminal state the moment it *queues* the final message — one
+//! A side reaches its terminal state the moment it *queues* the final message, one
 //! round trip before the peer has read it. Closing there discards the in-flight frame
 //! (`Connection::close` lets the remote "drop any data it received but is as yet
 //! undelivered to the application"), and the peer fails with "connection lost" having
-//! done everything right. This is not hypothetical: it is how the first run of
-//! `session::tests::two_lan_only_endpoints_complete_a_real_sync_handshake` failed.
+//! done everything right.
 //!
 //! So the side that spoke last finishes its stream and waits for the peer's close,
-//! which is the only available evidence the last frame landed. WebSocket's close
-//! handshake supplied this for free, which is why nothing in the old code looks like it.
+//! which is the only available evidence the last frame landed.
 //!
 //! **The wait is keyed on who spoke last, not on [`Role`].** Role looks like the right
 //! key and is not. The protocol says `SyncComplete` is "sent once by the puller … in
@@ -103,16 +75,11 @@ use crate::transport::session::{RECV_TIMEOUT, recv_sync_message, send_sync_messa
 ///
 /// # Why the responder's opening frame is a field and not a `recv`
 ///
-/// An earlier shape had this as a plain `Responder` and let [`run_session`] receive the
-/// opening frame itself, symmetrically with the initiator's `orch.start()`. That is
-/// wrong in a way that reintroduces the exact bug this port was meant to retire.
-///
 /// Authorization does not fully precede the first receive. It does for a *paired* peer:
 /// the QUIC handshake names the key, and the key resolves a `peer_refs` row. It does
 /// **not** for a peer in the pairing window, because the #855 pairing proof rides inside
 /// `HeadExchange` — there is nothing to authorize against until that frame has arrived.
-/// So the responder's order is `recv` → authorize → dispatch, with only the first two
-/// reordered relative to the old stack.
+/// So the responder's order is `recv` → authorize → dispatch.
 ///
 /// A driver that received *and dispatched* the opening frame collapses those three steps
 /// into two, and the frame reaches `orch.handle_message` before anyone has checked the
@@ -145,32 +112,23 @@ pub enum Role {
 /// bound is how the receive clock would go missing in the first place.
 #[derive(Debug, Clone, Copy)]
 pub struct SessionLimits {
-    /// Longest wait for the peer's next message, [`RECV_TIMEOUT`] by default, because
-    /// QUIC supplies no equivalent. See the module docs.
+    /// Longest wait for the peer's next message, [`RECV_TIMEOUT`] by default. See the
+    /// module docs.
     pub recv: Duration,
     /// Longest single `handle_message` dispatch, from `HANDSHAKE_TIMEOUT`.
     pub dispatch: Duration,
     /// Longest wait for the peer to close after we have finished sending.
     ///
     /// Deliberately *not* [`Self::recv`]. The responder's permit accounting says a
-    /// session "can live up to `RECV_TIMEOUT` = 180 s"; charging the close-wait to the
-    /// same clock would let a peer that vanishes without closing cost session + 180 s
-    /// and quietly double the budget that sentence promises. `TLS_HANDSHAKE_TIMEOUT`'s
-    /// own rationale already describes this situation exactly — "generous headroom for
-    /// a slow/loaded device or a brief network hiccup while still failing a genuinely
-    /// stalled peer fast enough to keep the 16-slot pool flowing".
+    /// session "can live up to `RECV_TIMEOUT`"; charging the close-wait to the same
+    /// clock would let a peer that vanishes without closing cost session + that, and
+    /// quietly double the budget the accounting promises.
     pub close_wait: Duration,
 }
 
-/// How long to wait for the peer's close, restated here rather than borrowed.
-///
-/// The value is `TLS_HANDSHAKE_TIMEOUT`'s, and that constant's rationale describes this
-/// situation exactly — "generous headroom for a slow/loaded device or a brief network
-/// hiccup while still failing a genuinely stalled peer fast enough to keep the 16-slot
-/// pool flowing". But its *scope* is `TlsAcceptor::accept` plus the WebSocket upgrade,
-/// machinery this port deletes. After the cutover it would be an orphan whose only
-/// consumer is this close-wait, and tuning it for the TLS story it is named after would
-/// silently retune shutdown: the number moves with the responsibility, not the name.
+/// How long to wait for the peer's close: generous headroom for a slow or loaded
+/// device, while still failing a genuinely stalled peer fast enough to keep the
+/// responder pool flowing.
 const CLOSE_WAIT: Duration = Duration::from_secs(10);
 
 impl Default for SessionLimits {
@@ -205,11 +163,10 @@ pub struct SessionEnd {
 impl SessionEnd {
     /// Whether the session actually succeeded.
     ///
-    /// Exists because [`run_session`] returns `Ok(SessionEnd { state: Failed(..) })`
-    /// where the loop it replaces returned `Err` (`session_supervisor.rs:1070-1075`).
+    /// Exists because [`run_session`] returns `Ok(SessionEnd { state: Failed(..) })`.
     /// That is deliberate — a peer-reported failure is a completed session, not a
     /// transport error, and collapsing them loses the distinction `ResetRequired`
-    /// depends on. But it means a cutover call site written `run_session(..).await?`
+    /// depends on. But it means a call site written `run_session(..).await?`
     /// books a failed sync as a clean one, and the `?` will look right.
     ///
     /// Asking through a method rather than matching on `state` is what makes the
@@ -221,17 +178,14 @@ impl SessionEnd {
 
     /// Whether the peer asked for a snapshot reset, which is **not** an ending.
     ///
-    /// `is_terminal()` covers `ResetRequired`, so [`run_session`] returns on it — but in
-    /// the old stack this is where the work *starts*: `session_supervisor.rs:1082` and
-    /// `server.rs:620` both run snapshot catch-up **on the live connection**, and the
-    /// file-transfer phase follows. Neither is driven by the FSM.
+    /// `is_terminal()` covers `ResetRequired`, so [`run_session`] returns on it — but
+    /// this is where the work *starts*: both the initiator (`session_supervisor`) and
+    /// the responder (`server`) run snapshot catch-up **on the live connection**, and
+    /// the file-transfer phase follows. Neither is driven by the FSM.
     ///
     /// A caller that treats a returned `SessionEnd` as "the session is over" and calls
     /// [`finish_session`] will therefore close a connection that still owes two
-    /// sub-flows, and lose both silently — the sync will simply never converge. This
-    /// module's whole thesis is that what a transport supplied invisibly is what a port
-    /// drops silently; this is the same shape one layer up, so it is named here rather
-    /// than left to be rediscovered.
+    /// sub-flows, and lose both silently — the sync will simply never converge.
     #[must_use]
     pub fn needs_snapshot_catchup(&self) -> bool {
         matches!(self.state, SyncState::ResetRequired)
@@ -281,12 +235,9 @@ pub enum Shutdown {
 /// old loops produced.
 ///
 /// A free function rather than an inline `timeout` so it can be tested against a future
-/// whose duration is known. Driving it through a live session instead makes the test
-/// depend on how long a real dispatch happens to take — which produced a genuinely
-/// flaky test here: with a zero budget, `timeout` polls the inner future first, so
-/// whether it fires at all depends on whether `handle_message` ever returns `Pending`,
-/// and a warm connection pool means sometimes it does not. The old
-/// `dispatch_with_handshake_timeout` is unit-tested the same way for the same reason.
+/// whose duration is known: with a zero budget, `timeout` polls the inner future first,
+/// so whether it fires through a live session depends on whether `handle_message` ever
+/// returns `Pending`.
 async fn dispatch_within<T>(
     budget: Duration,
     fut: impl Future<Output = Result<T, AppError>>,
@@ -302,7 +253,7 @@ async fn dispatch_within<T>(
 /// `wait`'s output, or `None` once `cancel` is set, at once if it already is.
 ///
 /// For waits on the peer, the dial and each receive, so a cancel does not sit out
-/// their clocks (#5739). `wait` is dropped on a cancel, so it is never a dispatch
+/// their clocks. `wait` is dropped on a cancel, so it is never a dispatch
 /// (local work, mid-apply), and never a read of a stream that is read again: a
 /// dropped `recv_sync_message` loses the bytes it consumed.
 pub(crate) async fn unless_cancelled<T>(
@@ -337,11 +288,9 @@ pub(crate) async fn unless_cancelled<T>(
 ///
 /// **Every one of those paths returns with the connection open and `send` unfinished.**
 /// That is the caller's to clean up: [`finish_session`] runs only on the success path,
-/// so a cutover call site written `run_session(..).await?` leaks the connection to
+/// so a call site written `run_session(..).await?` leaks the connection to
 /// QUIC's idle timeout on every failure — and failures are exactly when a responder
-/// permit and per-peer lock are worth releasing promptly. Named here because every
-/// other hazard this module hands the cutover is named, and an unnamed one is the one
-/// that gets missed.
+/// permit and per-peer lock are worth releasing promptly.
 pub async fn run_session(
     role: Role,
     orch: &mut SyncOrchestrator,
@@ -363,10 +312,10 @@ pub async fn run_session(
             // rather than receiving it here is what makes an unauthorized opening frame
             // unable to reach `handle_message` at all — see [`Role`].
             //
-            // It rides the same dispatch budget as every later frame. Under the old
-            // stack this dispatch ran bare until #2539, and it is the heaviest of the
-            // session: per-space Loro exports, a vault-wide soft-deleted read and VV
-            // decodes, all while holding a responder permit and the per-peer lock.
+            // It rides the same dispatch budget as every later frame, and it is the
+            // heaviest dispatch of the session: per-space Loro exports, a vault-wide
+            // soft-deleted read and VV decodes, all while holding a responder permit
+            // and the per-peer lock.
             let reply = dispatch_within(limits.dispatch, orch.handle_message(opening)).await?;
             if let Some(reply) = reply {
                 send_sync_message(send, &reply).await?;
@@ -380,17 +329,15 @@ pub async fn run_session(
     }
 
     while !orch.is_terminal() {
-        // Every receive races the cancel (#1605, #5739): otherwise a cancel waits for
-        // the peer's next frame, pinning the responder permit and the per-peer lock
-        // for up to the 180 s receive clock. A cancelled session never reads this
-        // stream again, so the receive it drops loses nothing.
+        // Every receive races the cancel: otherwise a cancel waits for the peer's next
+        // frame, pinning the responder permit and the per-peer lock for up to the
+        // receive clock. A cancelled session never reads this stream again, so the
+        // receive it drops loses nothing.
         //
-        // The daemon's own shared flag, not a wrapper around it. `sync_daemon` keys
-        // #2537's cancel-ownership proof on this exact `AtomicBool` and on `SeqCst`
-        // specifically ("a release store does not join the SC total order, which would
-        // let a racing cancel's buffered `true` become visible after `false`"). A second
-        // representation bridged to it would be one more thing to keep in step, and the
-        // failure of that bridge would be a cancel that silently does not land.
+        // The daemon's own shared flag, not a wrapper around it: `sync_daemon` keys its
+        // cancel-ownership proof on this exact `AtomicBool` and on `SeqCst`, and a
+        // second representation bridged to it could fail as a cancel that silently
+        // does not land.
         let receive = tokio::time::timeout(limits.recv, recv_sync_message(recv));
         let Some(received) = unless_cancelled(cancel, receive).await else {
             return Err(AppError::InvalidOperation(
@@ -529,14 +476,11 @@ mod tests {
     use crate::apply_host::test_support::RecordingApplyHost;
     use crate::sync_protocol::SyncMessage;
     use crate::transport::endpoint::{RecordingResolver, lan_only};
-    // The canonical constant, not a copy of its value. A local copy would let a bump to
-    // `service::SYNC_ALPN` leave every test here green: each test builds *both* ends
-    // from the same local copy, so the two would simply agree with each other while
-    // disagreeing with production.
+    // The canonical constant, not a copy of its value: a local copy would let a bump to
+    // `service::SYNC_ALPN` leave every test here green.
     use crate::transport::service::SYNC_ALPN;
 
-    /// Hang detector, not a performance bound — a LAN handshake was measured at 0.07 s
-    /// in the #3462 spike.
+    /// Hang detector, not a performance bound.
     const TEST_TIMEOUT: Duration = Duration::from_secs(30);
 
     fn lan_builder() -> Builder {
@@ -554,7 +498,7 @@ mod tests {
 
     /// See `session::tests::orchestrator` for why `with_expected_remote_id` is
     /// modelling production rather than bypassing it: in production the daemon supplies
-    /// it from the QUIC-authenticated `EndpointId` (plan #3464 D3).
+    /// it from the QUIC-authenticated `EndpointId`.
     fn orchestrator(
         pool: &SqlitePool,
         device_id: &str,
@@ -958,8 +902,7 @@ mod tests {
     ///
     /// Without [`SessionLimits::recv`] this hangs forever holding whatever the caller
     /// holds — in production, a responder permit and a per-peer lock. QUIC supplies no
-    /// such bound of its own, which is exactly why the old
-    /// `SyncConnection::RECV_TIMEOUT` had to be carried across rather than assumed.
+    /// such bound of its own.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_silent_peer_trips_the_receive_bound_instead_of_hanging() {
         let (pool, _dir) = test_pool().await;
@@ -1060,11 +1003,8 @@ mod tests {
 
     /// A cancelled session must stop at the next receive, not at the receive clock.
     ///
-    /// Both replaced loops check a cancel flag before every recv (`server.rs:590`,
-    /// `session_supervisor.rs:1054`, #1605). Without the hook a shutdown does not land
-    /// until `limits.recv` expires, pinning the responder permit and the per-peer lock
-    /// for up to 180 s. Same class of silent loss as the receive clock itself — a guard
-    /// the old transport supplied that a port drops by simply not mentioning it.
+    /// Without the cancel hook a shutdown does not land until `limits.recv` expires,
+    /// pinning the responder permit and the per-peer lock for the whole receive clock.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_cancelled_session_stops_without_waiting_for_the_receive_clock() {
         let (pool, _dir) = test_pool().await;
@@ -1213,8 +1153,8 @@ mod tests {
     /// The close-wait must be its own, shorter clock.
     ///
     /// Charging it to `limits.recv` would let a peer that vanishes without closing cost
-    /// session + 180 s, quietly doubling the budget the responder's permit accounting
-    /// promises ("can live up to `RECV_TIMEOUT` = 180 s"). The assertion is on elapsed
+    /// session + `RECV_TIMEOUT`, quietly doubling the budget the responder's permit
+    /// accounting promises. The assertion is on elapsed
     /// time because that is the property — the returned `PeerDidNotClose` is identical
     /// either way.
     #[tokio::test(flavor = "multi_thread")]
@@ -1285,9 +1225,8 @@ mod tests {
         connector.close().await;
     }
 
-    /// The bounds must be the ones the old transport shipped. A future edit that
-    /// "rounds" either of them is a behaviour change to the session loop, and should
-    /// have to say so here.
+    /// A future edit that "rounds" either bound is a behaviour change to the session
+    /// loop, and should have to say so here.
     #[test]
     fn default_limits_are_the_values_carried_from_the_old_transport() {
         let limits = SessionLimits::default();
@@ -1312,10 +1251,9 @@ mod tests {
             "a close-wait at or above the receive clock doubles the session budget the \
              responder's permit accounting promises"
         );
-        // `connection.rs:668-685` locks this ordering with a dedicated test, for the
-        // slow-but-progressing peer: if a single dispatch may take up to `dispatch`,
-        // a receive clock at or below it kills sessions that are working. `SessionLimits`
-        // has public fields, so the invariant needs an assertion, not a convention.
+        // If a single dispatch may take up to `dispatch`, a receive clock at or below
+        // it kills sessions that are working. `SessionLimits` has public fields, so
+        // the invariant needs an assertion, not a convention.
         assert!(
             limits.dispatch < limits.recv,
             "the receive clock must exceed the dispatch clock, or a peer that is merely \

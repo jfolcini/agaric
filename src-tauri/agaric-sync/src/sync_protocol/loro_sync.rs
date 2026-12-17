@@ -649,8 +649,7 @@ fn gate_inbound_message(
 /// holds their only copy and must survive for a boot replay. An
 /// [`ApplyOutcome::Imported`] therefore no longer implies "the slot is gone" —
 /// it reports what was projected, which is exactly what the caller's cache/FTS
-/// fan-out needs. Retention of a kept slot is unbounded by design; see the
-/// "Kept slots are retained without bound" section on `import_and_project`.
+/// fan-out needs. See the "Kept slots" section on `import_and_project`.
 pub async fn apply_remote(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -2447,78 +2446,38 @@ fn import_payload_into_engine(
 /// blocks it took out of the doc are recorded for [`sweep_deferred_purges`]
 /// (Pass D, #5712), which reports them when the session ends.
 ///
-/// ## Kept slots are retained, and now terminate in quarantine (#3226)
-///
-/// **This section's original claim — "there is no retry cap and no quarantine" —
-/// is no longer true, and the paragraphs below are kept because the reasoning
-/// that made retention unbounded is exactly the reasoning quarantine had to
-/// respect.** What #3226 added is the missing third option: a slot that stays
-/// unresolved across
-/// [`QUARANTINE_AFTER_BOOTS`](super::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS)
-/// boot replays is MOVED — in one transaction, never dropped — into
-/// `loro_sync_quarantine`. That is not the cap this section rejects: no content
-/// is deleted, the durable record survives byte-for-byte, and the blob becomes
-/// queryable (`loro_sync_quarantine::list_quarantined_slots`) instead of
-/// re-erroring every boot. Only the *retrying* is bounded. The accounting lives
-/// in `replay_inbox_batch` (the boot path); the live path below is unchanged and
-/// never charges a boot against a slot it just inserted.
-///
-/// The original reasoning, unedited:
+/// ## Kept slots
 ///
 /// A slot whose `require_covered` frontier the post-import op-log did not reach
 /// is KEPT: nothing was projected for it, so its row is the only surviving copy
-/// of that content. #3194 introduced this for the batch replay path; #3213
-/// extends it to [`apply_remote`] and [`replay_inbox_row`], which is a real
-/// widening of the surface — the live path handles far more blobs than boot
-/// replay does — and is recorded here rather than left implicit.
+/// of that content, and deleting it would be the #535 loss. The live path
+/// ([`apply_remote`]), [`replay_inbox_row`] and the batch replay all follow
+/// this rule.
 ///
-/// There is no retry cap and no quarantine. A permanently-unsatisfiable blob is
-/// re-imported once per boot, kept again, and logged as an error, indefinitely.
-/// That is accepted, for three reasons:
+/// Boot replay retries a kept slot once per boot (`replay_sync_inbox` advances
+/// its `id > last_seen` cursor before attempting a row, so a kept slot cannot
+/// wedge the walk). A slot still unresolved after
+/// [`QUARANTINE_AFTER_BOOTS`](super::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS)
+/// boots is MOVED, in one transaction and never dropped, into
+/// `loro_sync_quarantine` where it is queryable
+/// (`loro_sync_quarantine::list_quarantined_slots`). The accounting lives in
+/// `replay_inbox_batch`; the live path never charges a boot against a slot it
+/// just inserted.
 ///
-/// * The only "bound" available without new storage is DELETING the row, which
-///   is precisely the #535 violation this check exists to prevent: unrecoverable
-///   loss of content that reached neither the op-log nor SQL. A cap would trade
-///   a bounded, visible annoyance for unbounded, silent data loss.
-/// * Retrying is not a loop: `recovery::sync_inbox::replay_sync_inbox` advances
-///   its `id > last_seen` cursor past every row BEFORE attempting it, so a kept
-///   slot is attempted at most once per boot and can never wedge the walk.
-/// * The added live-path volume is small in practice, because the live path is
-///   already gated: an `Update`'s `from_vv` is reachability-checked BEFORE the
-///   inbox insert and a fork is refused outright, so reaching a shortfall needs
-///   a sender that declared a base it did not supply, or a truncated / corrupt
-///   blob. The common transient case — a dep that arrives in a LATER live
-///   message — self-heals at the next boot, when the replay re-imports the kept
-///   blob against an engine that now holds the dep and the slot clears. Pinned
-///   end-to-end, across a real persist + rehydrate boundary, by
-///   `kept_slot_self_heals_at_the_next_boot_once_the_dependency_lands_3213`.
+/// Retention costs more than one row while it lasts:
 ///
-/// What the retention costs while it lasts is NOT "one row", and saying so would
-/// repeat the dressing-up #3213 was filed to stop. Two things scale with it:
-///
-/// * On the LIVE path a row is inserted per DELIVERY, before the import, so a
+/// * On the live path a row is inserted per DELIVERY, before the import, so a
 ///   blob redelivered N times while its dep is still missing leaves N kept rows,
-///   each holding the full payload (pre-#3213 it left none). Boot replay clears
-///   them all — same space, so at most one batch per chunk — but until then the
-///   footprint is N payloads.
-/// * A kept slot makes every later LIVE no-op import in that space UNTRUSTED
+///   each holding the full payload.
+/// * A kept slot makes every later live no-op import in that space UNTRUSTED
 ///   (the #2264 trust rule below is "no OTHER slot pending"), so each one takes
-///   the healing fallback — a whole-tree reproject plus a global tag rebuild —
-///   instead of the cheap autocommit DELETE. That is the pre-existing #2264
-///   behaviour for any leftover slot; what #3213 changes is that it becomes
-///   reachable in a steady state rather than only after a crash.
+///   the healing fallback, a whole-tree reproject plus a global tag rebuild,
+///   instead of the cheap autocommit DELETE.
 ///
-/// Both are bounded by how long the shortfall lasts, and both are the right side
-/// of the trade against silently dropping unprojected content — but they are why
-/// the quarantine follow-up below is worth doing rather than optional polish.
-///
-/// The genuinely missing piece was a resolution path for the permanent case:
-/// durable QUARANTINE (move the bytes to a side table, stop retrying, surface it
-/// to the user) rather than a cap that deletes. That is what #3226 built — see
-/// [`super::loro_sync_quarantine`]. Both costs above are now bounded by the boot
-/// budget rather than by "how long the shortfall lasts": once a slot is
-/// quarantined it stops holding an inbox row, so it stops making later Live
-/// no-op imports in its space untrusted.
+/// Quarantine bounds both by the boot budget: a quarantined slot no longer holds
+/// an inbox row. The common transient case, a dep that arrives in a later live
+/// message, self-heals at the next boot; pinned by
+/// `kept_slot_self_heals_at_the_next_boot_once_the_dependency_lands_3213`.
 ///
 /// ## #2264 — no-op short-circuit (and when it must NOT fire)
 ///

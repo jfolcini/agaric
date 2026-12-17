@@ -6,13 +6,11 @@
 // error the pinned nightly already reports: proving these async futures `Send`
 // nests deeper than the default limit of 128.
 #![recursion_limit = "256"]
-//! agaric-sync — the peer-to-peer sync layer of the layered `agaric` workspace
-//! (#2621).
+//! agaric-sync — the peer-to-peer sync layer of the layered `agaric` workspace.
 //!
 //! Sits above `agaric-engine` and below the `agaric` app crate. This crate owns
-//! the LAN pairing / device-sync stack. Sync-B seeds it with the three
-//! dependency-free leaf modules peeled off the app crate; the mutually-recursive
-//! net / protocol / daemon / files cluster and `snapshot` land in a later wave.
+//! the LAN pairing / device-sync stack: transport, protocol, daemon, attachment
+//! files and boot recovery.
 //!
 //! The app crate re-exports each module (`pub use agaric_sync::{device,
 //! foreground, sync_constants};`) so existing `crate::device::…` /
@@ -39,14 +37,6 @@ pub mod sync_constants;
 /// makes the degrade path testable on the host.
 pub mod android_context;
 
-// ---------------------------------------------------------------------------
-// Sync-D (#2621): the mutually-recursive net / protocol / daemon / files
-// cluster + `snapshot`, `apply_host`, and the pure `sync_events` types. The app
-// crate re-exports each (`pub use agaric_sync::X;`, or a test-hosting shim for
-// the directory modules with app-coupled tests) so every `crate::sync_*::…` /
-// `crate::snapshot::…` / `crate::apply_host::…` path resolves unchanged.
-// ---------------------------------------------------------------------------
-
 /// The narrow apply/materialize surface the sync layer needs from the app-side
 /// `Materializer`, expressed as a trait so the sync modules depend DOWN on this
 /// abstraction. The app's `impl ApplyHost for Materializer` stays app-side.
@@ -56,16 +46,13 @@ pub mod apply_host;
 /// Tauri-backed sinks live app-side (`src/sync_event_sinks.rs`).
 pub mod sync_events;
 
-/// QUIC transport built on iroh (#78, plan #3464). The sole sync transport: it
-/// replaced the WebSocket + mTLS stack (`sync_net`, `sync_cert`), which this
-/// crate no longer carries. Owns the LAN-only endpoint configuration, the
-/// offline guard that keeps it that way, the session framing, and the device's
-/// long-lived endpoint identity.
+/// QUIC transport built on iroh, the sole sync transport. Owns the LAN-only
+/// endpoint configuration, the offline guard that keeps it that way, the
+/// session framing, and the device's long-lived endpoint identity.
 pub mod transport;
 
-/// LAN peer discovery over mDNS (#3488). Lifted out of the retired `sync_net`,
-/// whose other half the cutover deleted: iroh's own address lookup is cleared by
-/// [`transport::endpoint::lan_only`], so this is the only discovery left.
+/// LAN peer discovery over mDNS. iroh's own address lookup is cleared by
+/// [`transport::endpoint::lan_only`], so this is the only discovery.
 pub mod mdns;
 
 /// Sync protocol orchestrator: head exchange, Loro-CRDT engine sync, peer-ref
@@ -84,15 +71,15 @@ pub mod sync_scheduler;
 /// LAN device pairing (passphrase + QR handshake).
 pub mod pairing;
 
-/// Snapshot encoding, crash-safe write, RESET apply, and 90-day compaction.
+/// Op-log compaction (`compact_op_log`, `collect_frontier`). Not sync code; the
+/// name predates the removal of the snapshot blob.
 pub mod snapshot;
-// #3120: boot-time recovery (op-log replay, draft recovery, sync-inbox replay,
+// Boot-time recovery (op-log replay, draft recovery, sync-inbox replay,
 // attachment backfills). It drives the materializer and reads this crate's
 // inbox, quarantine and attachment-file helpers, so it lives here.
 pub mod recovery;
 
-// #3120: the app-coupled suites that used to live in the app crate's shim
-// modules; they need only this crate, the engine and the store.
+// App-coupled suites; they need only this crate, the engine and the store.
 #[cfg(test)]
 mod dag_tests;
 #[cfg(test)]
