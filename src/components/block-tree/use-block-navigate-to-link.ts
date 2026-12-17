@@ -93,20 +93,20 @@ export function useBlockNavigateToLink({
         ])
         const targetBlock = unwrap(targetResult)
 
-        // #3306 — space-scope the navigate path.
+        // Space-scope the navigate path.
         //
         // `commands.getBlock` delegates to `get_active_block_inner`, whose SQL
         // carries a soft-delete predicate and NOTHING else: `SELECT … FROM
         // blocks WHERE id = ? AND deleted_at IS NULL`. It happily returns a row
         // that lives in another space. Its sibling `batch_resolve` takes a
         // mandatory `SpaceScope` and is documented as the policy enforcement
-        // point; the single-row path had no equivalent, so a `[[ULID]]` whose
-        // target had since been moved to another space (PageHeader's "Move to
+        // point; the single-row path has no equivalent, so a `[[ULID]]` whose
+        // target has since been moved to another space (PageHeader's "Move to
         // space" is the mainstream way that happens) would fetch the foreign
         // row and write its title into the ACTIVE space's resolve slice —
         // `useResolveStore.set` keys by `keyFor(activeSpaceId(), id)`. The
-        // subsequent `loadPageSubtree` did reject with PageNotInSpace and the
-        // #2810 heal bounced the user back, but the foreign title stayed
+        // subsequent `loadPageSubtree` rejects with PageNotInSpace and the
+        // heal bounces the user back, but the foreign title would stay
         // readable on the chip in this space for the rest of the session. The
         // locked-in policy is "no live links between spaces, ever".
         //
@@ -135,7 +135,7 @@ export function useBlockNavigateToLink({
           return
         }
 
-        // Populate cache with the fetched block info. #4228/#4239 — one gate,
+        // Populate cache with the fetched block info. One gate,
         // `resolveStoreTitle`, shared with every other seed writer
         // (`@/lib/block-title`'s docblock enumerates them). A page target
         // reaches this line — the `block_type === 'page'` branch immediately

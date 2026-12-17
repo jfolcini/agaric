@@ -1,7 +1,7 @@
 /**
  * BlockContextMenu — menu-row rendering primitives.
  *
- * Extracted from `BlockContextMenu.tsx` (#1109 machinery). Presentational only:
+ * Presentational only:
  * the parent owns all state (roving focus index, item refs, the per-render
  * `itemIndex` counter); these helpers render one row given that context. Leaf
  * module — depends on the shared `MenuItem` type, never back on the menu.
@@ -15,16 +15,16 @@ import { MenuRowChevron, menuRowVariants } from '@/components/ui/menu-row'
 import { cn } from '@/lib/utils'
 
 /**
- * #999/#1002/#1003 — the trailing slot of an interactive row holds a keyboard
+ * The trailing slot of an interactive row holds a keyboard
  * shortcut hint (only where there is a keyboard, `useKeyboardHints`) and/or a
- * disclosure chevron (the "Turn into" toggle). #976 (item 14) — a disclosure
+ * disclosure chevron (the "Turn into" toggle). A disclosure
  * toggle that ALSO has a binding (Turn into → Ctrl+Shift+L) shows the hint
  * before the chevron, so the keyboard shortcut stays discoverable.
  */
 export function renderTrailing(item: MenuItem, keyboardHints: boolean): React.ReactNode {
   const hint =
     item.shortcut && keyboardHints ? (
-      // #1002 — no magic `ml-4`; the label's `flex-1` + button `gap-2`
+      // No magic `ml-4`; the label's `flex-1` + button `gap-2`
       // right-align the hint.
       <span className="text-xs text-muted-foreground">
         <Kbd keys={item.shortcut} tone="muted" />
@@ -60,15 +60,15 @@ function indentOf(item: MenuItem): 0 | 1 | 2 {
 }
 
 /**
- * Render a single menu row. #999 — `indented` rows indent once at the row
+ * Render a single menu row. `indented` rows indent once at the row
  * level (not via per-icon `ml-3`) so the checked and unchecked variants of a
  * child option indent identically.
  */
 export function renderItem(item: MenuItem, ctx: MenuRowContext): React.ReactElement {
   const { action } = item
-  // #264 — the active "Turn into" type renders as a non-interactive
+  // The active "Turn into" type renders as a non-interactive
   // indicator: no action, no `itemIndex`, skipped by roving focus. It stays
-  // ring-less (#1000) — only interactive rows carry the focus ring.
+  // ring-less — only interactive rows carry the focus ring.
   if (item.action === undefined && item.active) {
     return (
       <div
@@ -100,7 +100,7 @@ export function renderItem(item: MenuItem, ctx: MenuRowContext): React.ReactElem
       type="button"
       role="menuitem"
       tabIndex={idx === ctx.focusedIndex ? 0 : -1}
-      // #1003/#1109 — a disclosure toggle announces its expand state and the
+      // A disclosure toggle announces its expand state and the
       // inline-expanded options group it controls (its own `disclosureId`, so
       // "Turn into" and "Move & arrange" each link to the right subgroup).
       {...(item.expanded !== undefined

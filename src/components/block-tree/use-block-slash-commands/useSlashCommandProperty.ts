@@ -7,7 +7,7 @@
  * `setPriorityCmd`) and notify the undo store. Pure ctx-driven — empty
  * `useMemo` dep array, no `oxlint-disable react-hooks/exhaustive-deps`.
  *
- * #4577 — every mutating handler below opens with `await flushActiveDraft()`;
+ * Every mutating handler below opens with `await flushActiveDraft()`;
  * `useSlashCommandStructural.handleListStyle`'s docblock is why. The handlers
  * that write nothing need no flush: `handleAssigneeOrLocation`, the `custom`
  * assignee/location presets, `handleAttach` and `/voice` open a drawer, a file
@@ -35,9 +35,9 @@ import { notify } from '@/lib/notify'
 import { formatRepeatLabel, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
 
 /**
- * A task is a list kind (#5691 D3): a block the command makes a task loses its
+ * A task is a list kind: a block the command makes a task loses its
  * list style once the state is written, through page mode's own clear there.
- * The undo entry holds the refs of both writes (#6156); page mode's clear
+ * The undo entry holds the refs of both writes; page mode's clear
  * resolves none, as it joins the entry by its own.
  */
 async function handleTodoState(ctx: SlashCommandContext, state: string): Promise<void> {
@@ -77,13 +77,12 @@ async function handlePriority(ctx: SlashCommandContext, priority: string): Promi
   }
 }
 
-// #2656 — the bare `/assignee` · `/location` commands (and the `Custom…`
-// presets below) collect a FREE-TEXT value from the user. Previously they
-// persisted `setProperty({ valueText: '' })` up front, but the real backend
-// rejects an empty `value_text` (`op.rs` → `set_property.value_text.empty`),
-// so on the shipped app these produced a "Failed to add property" toast and
-// created nothing. Open the property drawer instead so the user enters a value
-// that actually persists (the drawer's add-from-definition flow now creates a
+// The bare `/assignee` · `/location` commands (and the `Custom…`
+// presets below) collect a FREE-TEXT value from the user. Persisting
+// `setProperty({ valueText: '' })` up front fails: the backend
+// rejects an empty `value_text` (`op.rs` → `set_property.value_text.empty`).
+// Open the property drawer instead so the user enters a value
+// that actually persists (the drawer's add-from-definition flow creates a
 // draft row and only writes on a non-empty save).
 function handleAssigneeOrLocation(ctx: SlashCommandContext): void {
   ctx.openPropertyDrawer(ctx.blockId)
@@ -150,13 +149,12 @@ async function handleLocationPreset(
 }
 
 async function handleEffort(ctx: SlashCommandContext, value: string): Promise<void> {
-  // #2656 — `effort` is a SELECT property with a FIXED option set
+  // `effort` is a SELECT property with a FIXED option set
   // (`15m`…`1d`, seeded by migration 0014). Unlike free-text assignee/location,
   // the backend rejects ANY value outside those options
   // (`block_ops.rs` select-membership check), so a free-text "Custom…" effort
-  // can never produce a valid value — it was doubly unimplementable (empty
-  // `value_text` AND non-member). The misleading `effort-custom` affordance has
-  // been removed from EFFORT_COMMANDS, so only the fixed buckets reach here.
+  // can never produce a valid value, so EFFORT_COMMANDS offers no "Custom…"
+  // entry and only the fixed buckets reach here.
   try {
     await flushActiveDraft()
     const resp = unwrap(
@@ -181,7 +179,7 @@ async function handleRepeatLimit(ctx: SlashCommandContext, sub: string): Promise
       await flushActiveDraft()
       const countResp = unwrap(await commands.deleteProperty(ctx.blockId, 'repeat-count'))
       const untilResp = unwrap(await commands.deleteProperty(ctx.blockId, 'repeat-until'))
-      // #2468 — `delete_property` now surfaces `op_refs` (was a `null`
+      // `delete_property` now surfaces `op_refs` (was a `null`
       // response), so property removal is undoable by ref like every other
       // migrated mutation. Both deletes belong to ONE user action: combine
       // their refs into a single notification (they coalesce into one undo
@@ -219,7 +217,7 @@ async function handleRepeat(ctx: SlashCommandContext, value: string): Promise<vo
     try {
       await flushActiveDraft()
       const resp = unwrap(await commands.deleteProperty(ctx.blockId, 'repeat'))
-      // #2468 — see handleRepeatLimit: delete_property is now undoable by
+      // See handleRepeatLimit: delete_property is now undoable by
       // ref; skip the undo push on an idempotent no-op (empty `op_refs`).
       if (resp.op_refs.length > 0) notifyUndo(ctx.rootParentId, resp.op_refs)
       notify.success(ctx.t('slash.repeatRemoved'))

@@ -7,11 +7,9 @@
  * `<li>` that renders the drop indicator and `<SortableBlock>`. No new
  * behaviour — pure render reorganisation.
  *
- * Per-block action callbacks and reference resolvers used to be drilled
- * through this component verbatim. They now flow via
- * `BlockActionsProvider` / `BlockResolversProvider`, so this
- * file no longer mentions them at all — SortableBlock reads them directly
- * from context.
+ * Per-block action callbacks and reference resolvers flow via
+ * `BlockActionsProvider` / `BlockResolversProvider`, not through this
+ * component: SortableBlock reads them directly from context.
  */
 
 import React, { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
@@ -32,7 +30,7 @@ export interface SortableBlockWrapperProps {
   /**
    * True when this row holds the editor focus.
    *
-   * #4959 — a boolean, not the page's `focusedBlockId`: that id is the same
+   * A boolean, not the page's `focusedBlockId`: that id is the same
    * value for all N rows and changes on every focus move, so the `React.memo`
    * below re-rendered every mounted row when exactly two rows changed.
    */
@@ -40,13 +38,13 @@ export interface SortableBlockWrapperProps {
   /** True if this block is part of the active multi-selection. */
   isSelected: boolean
   /**
-   * True for the block-select cursor (#5734): the row Ctrl+Arrow moves to and
+   * True for the block-select cursor: the row Ctrl+Arrow moves to and
    * Ctrl+Space toggles. It holds DOM focus, which shows its focus ring and is
    * what assistive tech follows.
    */
   isCursor: boolean
   /**
-   * True for a row past `BlockListRenderer`'s initial window (#5329). Such a
+   * True for a row past `BlockListRenderer`'s initial window. Such a
    * row mounts as a placeholder of estimated height and renders its block only
    * once the viewport observer reports it on screen, instead of rendering in
    * full on the first commit just to be swapped for a placeholder a frame later.
@@ -54,7 +52,7 @@ export interface SortableBlockWrapperProps {
   pastInitialWindow: boolean
 
   // ── DnD state (fallback only) ──────────────────────────────────────
-  // #1267 — the live per-move drag state normally flows via the
+  // The live per-move drag state normally flows via the
   // `DragStateStore` (DragStateContext) published by BlockListRenderer, read
   // per-id through `useRowDragState`. These props are NOT passed by
   // BlockListRenderer anymore (passing the per-move-fresh `projected` reference
@@ -64,7 +62,7 @@ export interface SortableBlockWrapperProps {
   activeId?: string | null
   overId?: string | null
   /**
-   * #923 — true when the projected drop lands AFTER this over-row (the user is
+   * True when the projected drop lands AFTER this over-row (the user is
    * dragging downward). The drop indicator then renders BELOW `<SortableBlock>`
    * instead of above it, so the bar sits where the block will actually land.
    */
@@ -120,9 +118,9 @@ function SortableBlockWrapperInner({
   tasksAbove = 0,
   guides,
 }: SortableBlockWrapperProps): React.ReactElement {
-  // #1267 — read ONLY this row's drag-derived state via a per-id external-store
+  // Read ONLY this row's drag-derived state via a per-id external-store
   // subscription (the `DragStateStore` published by BlockListRenderer). A bare
-  // pointer-move that doesn't change this row's snapshot no longer re-renders
+  // pointer-move that doesn't change this row's snapshot does not re-render
   // it, so the `React.memo` below holds for the (N − 2) rows that are neither
   // the dragged nor the over-row — instead of every row churning on the
   // per-move-fresh `projected` reference. When no provider is mounted
@@ -141,14 +139,11 @@ function SortableBlockWrapperInner({
     dropAfter: dropAfterProp,
   })
 
-  // B3 (#217) — drag depth preview. While a drag is in progress the dragged
-  // source row used to keep its *original* depth, so only the drop indicator
-  // (which renders at `projected.depth`) hinted at where the block would land;
-  // the lifted row itself stayed put horizontally. Reflect the projected depth
-  // on the dragged row too so the indent the block will adopt is legible during
-  // the drag (it already rests at `opacity: 0.4` as a "lifted placeholder").
-  // The over-target row also previews projected depth so the row under the
-  // cursor shows the incoming indent.
+  // Drag depth preview. Beyond the drop indicator (which renders at
+  // `projected.depth`), reflect the projected depth on the dragged row too so the
+  // indent the block will adopt is legible during the drag (it already rests at
+  // `opacity: 0.4` as a "lifted placeholder"). The over-target row also previews
+  // projected depth so the row under the cursor shows the incoming indent.
   const projectedDepth = projectedDepthOverride ?? block.depth
   const projectedTasks = projectedTasksOverride ?? tasksAbove
 
@@ -165,7 +160,7 @@ function SortableBlockWrapperInner({
     [observeRef],
   )
 
-  // #5734 — the cursor row takes DOM focus when the cursor lands on it, from a
+  // The cursor row takes DOM focus when the cursor lands on it, from a
   // block row or the page, never from a text field elsewhere: a reload that
   // prunes the selection moves the cursor too.
   useEffect(() => {
@@ -176,18 +171,17 @@ function SortableBlockWrapperInner({
     }
   }, [isCursor])
 
-  // #1067 — subscribe to THIS block's off-screen membership via a per-id
-  // external-store source. The `viewport` object identity is now permanently
+  // Subscribe to THIS block's off-screen membership via a per-id
+  // external-store source. The `viewport` object identity is permanently
   // stable, so a scroll tick that flips another block does NOT re-render this
   // row; only a flip of *this* block's membership notifies this subscriber and
-  // schedules this wrapper's re-render. (Previously a single `viewport` memo
-  // churned on every flip and invalidated all N `React.memo`'d wrappers.)
+  // schedules this wrapper's re-render.
   const offscreen = useSyncExternalStore(
     useCallback((onChange) => viewport.subscribe(block.id, onChange), [viewport, block.id]),
     () => viewport.isOffscreen(block.id, pastInitialWindow),
   )
 
-  // #923 — the drop indicator shows where the dragged block will land. It
+  // The drop indicator shows where the dragged block will land. It
   // renders for the over-row only and never on the active drag row itself
   // (both encoded in `showDropIndicator`, derived per-row in the drag store).
   // `dropAfter` decides placement: ABOVE the row when the drop is before it
@@ -223,9 +217,9 @@ function SortableBlockWrapperInner({
         // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- see note above; canonical control lives in BlockInlineControls
         aria-expanded={hasChildren ? !isCollapsed : undefined}
         // `data-placeholder` is read by `useViewportObserver` when this row
-        // attaches: a row that mounts as a placeholder starts off-screen (#5329).
+        // attaches: a row that mounts as a placeholder starts off-screen.
         data-placeholder=""
-        // The min-height is the estimate for a row never measured (#5329): the
+        // The min-height is the estimate for a row never measured: the
         // shortest a `StaticBlock` row can be, in both pointer modes. A cached
         // measurement in `style` overrides it.
         className="block-placeholder list-none m-0 p-0 min-h-[1.75rem] coarse:min-h-(--touch-target)"
@@ -246,7 +240,7 @@ function SortableBlockWrapperInner({
       // BlockInlineControls.
       // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- see note above; canonical control lives in BlockInlineControls
       aria-expanded={hasChildren ? !isCollapsed : undefined}
-      // Focusable by script only, so Tab order is unchanged (#5734).
+      // Focusable by script only, so Tab order is unchanged.
       tabIndex={isCursor ? -1 : undefined}
       className={cn(
         'list-none m-0 p-0',
@@ -254,12 +248,12 @@ function SortableBlockWrapperInner({
         // block's frame (`group-focus/row`): checkbox, text and chips, clear of the gutter.
         isCursor && 'group/row focus:outline-hidden',
         isAnimating && 'block-children-enter',
-        // #991 — committed faint row-level drop-over tint so the whole
+        // Committed faint row-level drop-over tint so the whole
         // landing row reads as the target (Notion/Logseq idiom), not just the
         // 5px bar. Gated on the existing `showDropIndicator`, independent of
         // `isFocused`. Static class (no transition) — reduced-motion safe.
         // Drop cues use the blue `--ring` family: an ink bar read as a
-        // divider (#5332).
+        // divider.
         showDropIndicator && 'bg-ring/5',
       )}
     >
@@ -308,13 +302,11 @@ function SortableBlockWrapperInner({
  * Stability of those two props is enforced at their source:
  *  - `useRovingEditor` memoizes its returned handle (deps: `editor`),
  *    so identity only changes when the TipTap editor instance changes.
- *  - `useViewportObserver` returns a PERMANENTLY stable object (#1067):
+ *  - `useViewportObserver` returns a PERMANENTLY stable object:
  *    off-screen membership lives in a ref + per-id `useSyncExternalStore`
  *    subscription (above), so the `viewport` prop never changes identity and
  *    a scroll tick re-renders only the row whose membership actually flipped,
  *    not all N wrappers.
- *
- * (design-system-perf-review-2026-05-09.md item 5; #1067.)
  */
 export const SortableBlockWrapper = React.memo(SortableBlockWrapperInner)
 SortableBlockWrapper.displayName = 'SortableBlockWrapper'

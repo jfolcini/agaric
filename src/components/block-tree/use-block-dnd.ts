@@ -49,20 +49,20 @@ interface UseBlockDnDParams {
    * The ACTIVE view projection — the rows the drag can actually target, and
    * the list the depth projection is computed against.
    *
-   * #3344/#3641 — brand-gated (`MountedBlocks`) alongside the other command paths:
-   * this one has been correct since #712, and the type now holds it that way.
+   * Brand-gated (`MountedBlocks`) alongside the other command paths, so the
+   * type holds it to the mounted rows.
    */
   collapsedVisible: MountedBlocks
   /**
    * Parent that depth-0 drops in `collapsedVisible` resolve to. This is the
-   * page root normally, but the ZOOMED block id when a zoom is active (#712):
+   * page root normally, but the ZOOMED block id when a zoom is active:
    * `zoomedVisible` rebases depth to 0 at the zoomed block's children, so a
    * depth-0 projection must reparent to the zoomed block, not the page root.
    */
   rootParentId: string | null
   rovingEditor: { activeBlockId: string | null }
   /**
-   * #914 — global multi-selection. When the dragged block is one of these and
+   * Global multi-selection. When the dragged block is one of these and
    * the selection has >1 root, the drag moves the WHOLE selection (see
    * `handleDragEnd`). Optional/omittable: when absent or single, drag falls back
    * to the single-block behaviour.
@@ -73,13 +73,13 @@ interface UseBlockDnDParams {
   reorder: (blockId: string, newIndex: number) => Promise<void>
   moveToParent: (blockId: string, newParentId: string | null, newPosition: number) => Promise<void>
   /**
-   * #914 — move a contiguous set of selection-root blocks under a new parent at
+   * Move a contiguous set of selection-root blocks under a new parent at
    * a 0-based sibling slot. Required for multi-select drag; optional so call
    * sites that never multi-select can omit it.
    */
   moveBlocks?: (ids: string[], newParentId: string | null, newIndex: number) => Promise<boolean>
   /**
-   * #7040 — the siblings a collapsed heading hides (`useBlockCollapse`): its
+   * The siblings a collapsed heading hides (`useBlockCollapse`): its
    * drag carries them, through `moveBlocks`, so one undo puts them back.
    */
   foldedSiblings?: (blockId: string) => string[]
@@ -87,7 +87,7 @@ interface UseBlockDnDParams {
 }
 
 /**
- * #929 — resolve the *rendered* indent width (the CSS `--indent-width` custom
+ * Resolve the *rendered* indent width (the CSS `--indent-width` custom
  * property) so the drag's pointer-distance-per-level matches the indent guides.
  * The JS `INDENT_WIDTH` constant is 24, but the CSS var drops to 16px on coarse
  * pointers and 12px on ≤640px viewports (see index.css). Reading the constant
@@ -110,7 +110,7 @@ function isStillTouchDrop({ activatorEvent, delta }: DragEndEvent): boolean {
 }
 
 /**
- * #7040 — `slot`, counted among the shown children of `parentId` that are not
+ * `slot`, counted among the shown children of `parentId` that are not
  * `moving` (`computeDropIndex` over the drag's rows), as a slot among all of
  * them. A folded heading's section hides siblings: a drop before a shown
  * sibling lands before it, and one after the last lands past what it folds.
@@ -144,7 +144,7 @@ export interface UseBlockDnDReturn {
   overId: string | null
   projected: Projection | null
   /**
-   * #923 — whether the projected drop lands AFTER the over-row (i.e. the user
+   * Whether the projected drop lands AFTER the over-row (i.e. the user
    * is dragging downward, with the active block currently above the over-row in
    * document order). The drop indicator renders BELOW the over-row when true,
    * ABOVE it when false. Null when there is no active drag / over-target.
@@ -152,14 +152,14 @@ export interface UseBlockDnDReturn {
   dropAfter: boolean
   visibleItems: readonly FlatBlock[]
   /**
-   * #914 — whether the active drag moves several roots (the dragged block is
+   * Whether the active drag moves several roots (the dragged block is
    * one of >1 selection roots, or a folded heading carrying its section)
    * rather than a single block.
    */
   isMultiDrag: boolean
   /**
-   * #914 — the roots the active drag moves: the selection roots, each folded
-   * heading's hidden siblings after it (#7040). Empty unless `isMultiDrag`.
+   * The roots the active drag moves: the selection roots, each folded
+   * heading's hidden siblings after it. Empty unless `isMultiDrag`.
    */
   dragRoots: string[]
   sensors: ReturnType<typeof useSensors>
@@ -187,7 +187,7 @@ export function useBlockDnD({
   const [activeId, setActiveId] = useState<string | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
   const [offsetLeft, setOffsetLeft] = useState(0)
-  // #929 — the rendered `--indent-width` resolved at drag start, so the
+  // The rendered `--indent-width` resolved at drag start, so the
   // projection's pointer-distance-per-level matches the visible indent guides
   // on coarse/narrow viewports (where the CSS var differs from INDENT_WIDTH).
   const [indentWidth, setIndentWidth] = useState<number>(() => resolveIndentWidth())
@@ -201,13 +201,13 @@ export function useBlockDnD({
     rovingEditorRef.current = rovingEditor
   })
 
-  // #923 — the block that was being edited when the drag began. `handleDragStart`
+  // The block that was being edited when the drag began. `handleDragStart`
   // clears focus (flush + setFocused(null)); if the drag is then CANCELLED (Esc)
   // or ends as a no-op (released over nothing), we restore this focus so the user
   // lands back where they were instead of with no focused block.
   const preDragFocusedIdRef = useRef<string | null>(null)
 
-  // #914 — selection roots for the active drag. When the dragged block is part
+  // Selection roots for the active drag. When the dragged block is part
   // of a multi-selection, the whole selection moves as one gesture. We collapse
   // the selection to its top-level "roots" (selected blocks not already nested
   // inside another selected block) so a nested selected child travels inside its
@@ -216,7 +216,7 @@ export function useBlockDnD({
   // A drag is a multi-drag only when the dragged block is itself a root AND
   // there is more than one root — otherwise it stays single-block behaviour.
   //
-  // #7040 — a folded heading carries the siblings its section hides, so its
+  // A folded heading carries the siblings its section hides, so its
   // drag is a multi-drag of the heading and those siblings.
   const dragRoots = useMemo(() => {
     if (!activeId) return []
@@ -239,7 +239,7 @@ export function useBlockDnD({
     [activeId, collapsedVisible],
   )
 
-  // R12 (#914) — during a multi-drag EVERY selected root moves, so the OTHER
+  // R12 — during a multi-drag EVERY selected root moves, so the OTHER
   // roots' rows and their descendants must not offer projection/drop targets:
   // `getProjection` could otherwise project a parent equal to (own-parent
   // violation) or inside (cycle) another moving subtree — an op the backend
@@ -267,20 +267,18 @@ export function useBlockDnD({
     [collapsedVisible, activeId, activeDescendants, otherMovingSubtrees],
   )
 
-  // Slot basis for the multi-drag drop. Contiguous-run semantics (Refs #914 /
-  // Closes #2305): the whole selection lands as ONE run among the NON-moving
+  // Slot basis for the multi-drag drop. Contiguous-run semantics: the whole
+  // selection lands as ONE run among the NON-moving
   // siblings, so the drop slot must be counted over the non-moving blocks only —
   // i.e. the run's base insertion position. This is exactly `visibleItems` (the
   // active root stays as the drag placeholder — `computeDropIndex` excludes it
   // via its `activeId` arg, and needs it present to resolve drop direction —
-  // while every OTHER moving root and all moving subtrees are excluded). The
-  // former #774 basis re-added the other moving roots to match the old
-  // sequential per-move slots; contiguous-run counts them out.
+  // while every OTHER moving root and all moving subtrees are excluded).
   const slotItems = visibleItems
 
   // Height of the dragged subtree (max descendant depth − root depth), so the
   // projection can't offer a depth whose descendants would exceed
-  // MAX_BLOCK_DEPTH and get rejected by the backend (#928). For a multi-drag
+  // MAX_BLOCK_DEPTH and get rejected by the backend. For a multi-drag
   // every root lands at the projected depth, so the ceiling must respect the
   // TALLEST moving subtree, not just the active one's.
   const subtreeHeight = useMemo(() => {
@@ -300,7 +298,7 @@ export function useBlockDnD({
   }, [activeId, isMultiDrag, dragRoots, collapsedVisible])
 
   // Projection, split so a horizontal pointer tick doesn't re-clone the visible
-  // array (#2200). The expensive structural simulation (array clone + splices +
+  // array. The expensive structural simulation (array clone + splices +
   // findIndex) is memoized on the STRUCTURAL inputs only — NOT `offsetLeft` — so
   // every horizontal drag move reuses it and only reruns the cheap depth/parent
   // tail below. The composed result is identical to a single `getProjection` call.
@@ -316,7 +314,7 @@ export function useBlockDnD({
     return projectDepth(projectionSim, offsetLeft, indentWidth)
   }, [projectionSim, offsetLeft, indentWidth])
 
-  // #923 — direction of the projected drop relative to the over-row. The drop
+  // Direction of the projected drop relative to the over-row. The drop
   // lands AFTER the over-row when the active block currently sits ABOVE it in
   // document order (dragging downward). Derived from indices in `visibleItems`
   // (descendants of the active block are already excluded, so the comparison is
@@ -332,7 +330,7 @@ export function useBlockDnD({
   }, [activeId, overId, visibleItems])
 
   // ── DnD sensors ────────────────────────────────────────────────────
-  // #926 — discriminated by POINTER COARSENESS (`useIsTouch`), the same signal
+  // Discriminated by POINTER COARSENESS (`useIsTouch`), the same signal
   // the row's touch controls render on; viewport width disagreed with it on a
   // narrow desktop window and on a large tablet.
   //
@@ -360,13 +358,13 @@ export function useBlockDnD({
       setActiveId(id)
       setOverId(id)
       setOffsetLeft(0)
-      // #929 — re-resolve the rendered indent width at the start of each drag
+      // Re-resolve the rendered indent width at the start of each drag
       // so a viewport/media-query change since mount is reflected.
       setIndentWidth(resolveIndentWidth())
 
-      // #923 — capture the pre-drag focused block so a cancel/no-op can restore it.
+      // Capture the pre-drag focused block so a cancel/no-op can restore it.
       //
-      // #966 — a handle press blurs the editor before this runs, but
+      // A handle press blurs the editor before this runs, but
       // `useEditorBlur` keeps a mouse press's block in edit mode until the press
       // ends, so the live `activeBlockId` still names it here. The handle's own
       // snapshot (`capturePreDragFocus`) covers a press whose blur already
@@ -402,7 +400,7 @@ export function useBlockDnD({
       setOverId(null)
       setOffsetLeft(0)
 
-      // #923 — released over nothing: no move, so restore the pre-drag focus
+      // Released over nothing: no move, so restore the pre-drag focus
       // (a successful move below restores focus on the dragged block instead).
       if (!over) {
         if (preDragFocusedIdRef.current) setFocused(preDragFocusedIdRef.current)
@@ -431,13 +429,13 @@ export function useBlockDnD({
         })
       }
 
-      // #914 — multi-select drag. When the dragged block is one of >1 selection
+      // Multi-select drag. When the dragged block is one of >1 selection
       // roots, relocate the WHOLE selection (contiguous, order-preserving) to
       // the projected slot instead of moving just the active block + its own
       // subtree. Requires a projection (drop position) and the `moveBlocks`
       // action.
       if (isMultiDrag && projected && activeBlock) {
-        // #1593 — `moveBlocks` is the only path that can relocate the whole
+        // `moveBlocks` is the only path that can relocate the whole
         // selection. If it's not wired, do NOT fall through to the single-block
         // path: that would silently move just the active block's subtree while
         // the rest of the visible selection stays put — which looks like a bug.
@@ -451,10 +449,10 @@ export function useBlockDnD({
           )
           return
         }
-        // Contiguous-run semantics (Refs #914 / Closes #2305): `newIndex` is the
+        // Contiguous-run semantics: `newIndex` is the
         // run's base position among the NON-moving siblings — moveBlocks lands
         // the whole selection there as one contiguous run, in selection order.
-        // #400: 0-based sibling slot under projected parent. R12 — counted over
+        // 0-based sibling slot under projected parent. R12 — counted over
         // `slotItems` (== `visibleItems`; every other moving root and its
         // subtree are excluded — see the memo above).
         const newIndex = slotAmongAll(
@@ -472,7 +470,7 @@ export function useBlockDnD({
       if (projected && activeBlock) {
         const currentParentId = activeBlock.parent_id ?? rootParentId
         const parentChanged = projected.parentId !== currentParentId
-        // #400: send the 0-based sibling slot; the backend derives the
+        // Send the 0-based sibling slot; the backend derives the
         // convergent fractional key (no colliding / `<= 0` positions).
         const newIndex = slotAmongAll(
           blocks,
@@ -489,7 +487,7 @@ export function useBlockDnD({
           return
         }
 
-        // R5 (#404): a same-parent reorder takes the optimistic local-splice
+        // R5: a same-parent reorder takes the optimistic local-splice
         // path instead of `moveToParent`'s full `load()` refetch.
         if (active.id !== over.id || (over.id as string) === SENTINEL_ID) {
           restoreFocusOnSuccess('reorder', reorder(blockId, newIndex))
@@ -536,7 +534,7 @@ export function useBlockDnD({
     setActiveId(null)
     setOverId(null)
     setOffsetLeft(0)
-    // #923 — Esc-cancel returns the user to the block they were editing.
+    // Esc-cancel returns the user to the block they were editing.
     if (preDragFocusedIdRef.current) setFocused(preDragFocusedIdRef.current)
     preDragFocusedIdRef.current = null
   }, [setFocused])

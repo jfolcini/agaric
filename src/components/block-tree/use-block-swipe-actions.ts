@@ -12,7 +12,7 @@ export const AUTO_DELETE_THRESHOLD = 200
 export const VERTICAL_CANCEL_THRESHOLD = 10
 
 /**
- * #927 f4: rightward drag distance that triggers an indent (px).
+ * Rightward drag distance that triggers an indent (px).
  *
  * Chosen at 60 px — large enough to clear an accidental horizontal jitter
  * during vertical scroll, small enough to feel like a flick. Indent is a
@@ -21,7 +21,7 @@ export const VERTICAL_CANCEL_THRESHOLD = 10
 export const INDENT_THRESHOLD = 60
 
 /**
- * #927 f4: minimum leftward drag that triggers an outdent (px).
+ * Minimum leftward drag that triggers an outdent (px).
  *
  * Mirrors the indent threshold (60) so the two structural gestures feel
  * symmetric.
@@ -29,7 +29,7 @@ export const INDENT_THRESHOLD = 60
 export const OUTDENT_THRESHOLD = 60
 
 /**
- * #927 f4: upper bound of the outdent band (px). A SHORT left swipe
+ * Upper bound of the outdent band (px). A SHORT left swipe
  * (`OUTDENT_THRESHOLD` ≤ |dx| < `OUTDENT_MAX`) outdents; a longer left swipe
  * falls through to the delete ladder (reveal at `REVEAL_THRESHOLD`, auto-delete
  * at `AUTO_DELETE_THRESHOLD`).
@@ -56,7 +56,7 @@ interface SwipeState {
 }
 
 /**
- * #1732/#1748: which structural/destructive gesture the current drag is armed
+ * Which structural/destructive gesture the current drag is armed
  * to fire on release, derived live during `onTouchMove`. The overlay keys its
  * backdrop on this so the affordance always matches the action:
  * - `'indent'`  — right swipe past {@link INDENT_THRESHOLD} (non-destructive)
@@ -64,10 +64,9 @@ interface SwipeState {
  * - `'delete'`  — left swipe at/past the reveal floor (destructive)
  * - `null`      — no gesture armed yet (below all thresholds, or no handler)
  *
- * Before this flag the overlay rendered the destructive delete backdrop for
- * ANY left translate (#1732: outdent showed the red delete cue then outdented)
- * and had no backdrop at all for right swipes (#1748: indent was a blank
- * gutter slide).
+ * Without it the overlay could only render the destructive delete backdrop
+ * for ANY left translate (so an outdent would show the red delete cue) and no
+ * backdrop at all for right swipes.
  */
 export type SwipeGestureIntent = 'indent' | 'outdent' | 'delete' | null
 
@@ -92,7 +91,7 @@ interface SwipeOptions {
  * Actually fires;).
  * - Vertical scroll > 10 px cancels the gesture (avoids scroll conflicts)
  *
- * Structural gestures (#927 f4 — only when the matching handler is supplied):
+ * Structural gestures (only when the matching handler is supplied):
  * - Swipe RIGHT > {@link INDENT_THRESHOLD} px → indent (`onIndent`)
  * - SHORT swipe LEFT in [{@link OUTDENT_THRESHOLD}, {@link OUTDENT_MAX}) px →
  *   outdent (`onOutdent`)
@@ -105,8 +104,8 @@ interface SwipeOptions {
  * The returned `gestureIntent` ({@link SwipeGestureIntent}) reports which
  * gesture the live drag would fire on release, so the overlay can render a
  * backdrop that matches the action: the destructive delete cue ONLY in the
- * delete band (#1732), a neutral indent cue while a right swipe is armed
- * (#1748), and a neutral outdent cue in the outdent band.
+ * delete band, a neutral indent cue while a right swipe is armed,
+ * and a neutral outdent cue in the outdent band.
  */
 export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOptions) {
   const onIndent = options?.onIndent
@@ -118,7 +117,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
   // so the overlay can switch from the muted reveal state to a
   // destructive "release to delete" affordance before touch-end.
   const [thresholdCrossed, setThresholdCrossed] = useState(false)
-  // #1732/#1748: the gesture the current drag would fire on release, so the
+  // The gesture the current drag would fire on release, so the
   // overlay can render a matching (and direction-correct) backdrop instead of
   // assuming every left translate is a delete and every right translate is
   // un-cued. Derived from the same band logic that touchEnd dispatches on.
@@ -132,7 +131,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
 
   // Only active on coarse pointer devices (touch screens). useIsTouch
   // subscribes to the media query once instead of re-evaluating
-  // matchMedia in the render body per block per render (#755), and is
+  // matchMedia in the render body per block per render, and is
   // reactive if the pointer mode changes (e.g. mouse attached).
   const isTouch = useIsTouch()
 
@@ -162,7 +161,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
       // Cancel if vertical scroll exceeds threshold before swiping started
       if (dy > VERTICAL_CANCEL_THRESHOLD && !stateRef.current.swiping) return
 
-      // #927 f4: right swipe (positive dx) is the indent gesture. Track it so
+      // Right swipe (positive dx) is the indent gesture. Track it so
       // touchEnd can fire indent, and give visual feedback by translating the
       // row rightward (clamped to the indent threshold so it reads as a hint,
       // not free dragging). Only when an indent handler is wired up — otherwise
@@ -172,7 +171,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
         stateRef.current.currentX = touch.clientX
         setTranslateX(Math.min(dx, INDENT_THRESHOLD))
         setThresholdCrossed(false)
-        // #1748: arm the (non-destructive) indent affordance once the drag has
+        // Arm the (non-destructive) indent affordance once the drag has
         // travelled far enough that release would actually indent.
         setGestureIntent(dx >= INDENT_THRESHOLD ? 'indent' : null)
         return
@@ -188,7 +187,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
         // once reached — we need the unclamped value to flip back if the
         // user drags partway back without lifting their finger).
         setThresholdCrossed(dx < -AUTO_DELETE_THRESHOLD)
-        // #1732: classify the left swipe against the SAME bands touchEnd
+        // Classify the left swipe against the SAME bands touchEnd
         // dispatches on, so the overlay shows the destructive delete backdrop
         // ONLY in the delete band — the outdent band gets its own neutral cue
         // instead of the red "delete then outdent" contradiction.
@@ -212,7 +211,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
     // Read final delta from ref to avoid stale closure over translateX
     const dx = stateRef.current.currentX - stateRef.current.startX
 
-    // #927 f4: right swipe past the indent threshold → indent.
+    // Right swipe past the indent threshold → indent.
     if (onIndent && dx >= INDENT_THRESHOLD) {
       onIndent()
       setTranslateX(0)
@@ -225,7 +224,7 @@ export function useBlockSwipeActions(onDelete: () => void, options?: SwipeOption
 
     const leftDist = -dx // positive magnitude of a leftward swipe
 
-    // #927 f4: SHORT left swipe in the outdent band → outdent. Sits entirely
+    // SHORT left swipe in the outdent band → outdent. Sits entirely
     // below the delete-reveal band so the two never collide.
     if (onOutdent && leftDist >= OUTDENT_THRESHOLD && leftDist < OUTDENT_MAX) {
       onOutdent()

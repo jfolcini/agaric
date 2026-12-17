@@ -4,10 +4,8 @@
  *
  * Extracted from SortableBlock to reduce duplication.
  *
- * History and Delete used to live here as hover-revealed gutter buttons (and,
- * on touch, inside an overflow `Sheet`). They were low-frequency for a
- * permanent gutter slot, so they now live exclusively in the right-click /
- * long-press context menu. The gutter keeps only the two controls that must be
+ * Low-frequency actions such as History and Delete live in the right-click /
+ * long-press context menu, not here. The gutter keeps only the two controls that must be
  * reachable directly on the row: the drag handle (reorder) and — while a
  * multi-selection is active — the select checkbox.
  *
@@ -29,7 +27,7 @@ import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 
 /**
- * Gutter radius scale (#998) — the proportional scale is intentional and
+ * Gutter radius scale — the proportional scale is intentional and
  * best-in-class; do NOT bump small controls to `rounded-md` (it makes tiny
  * icon buttons blobby):
  *   - `rounded-sm` → icon buttons (drag handle)
@@ -71,7 +69,7 @@ export const GutterButton = ({
   className,
   ...buttonProps
 }: GutterButtonProps) => (
-  // #1735: `openOnLongPress` surfaces the gutter button's label on a touch
+  // `openOnLongPress` surfaces the gutter button's label on a touch
   // press-and-hold, since Radix hover tooltips never open on a coarse-pointer tap.
   <Tooltip openOnLongPress>
     <TooltipTrigger asChild>
@@ -122,7 +120,7 @@ export const BlockGutterControls = React.memo(
     // common hover state — it only earns a place once you're actually selecting.
     const hasSelection = useBlockStore((s) => s.selectedBlockIds.length > 0)
 
-    // #966 — snapshot the focus for #923's restore-on-cancel before this press
+    // Snapshot the focus for #923's restore-on-cancel before this press
     // blurs the editor (`pre-drag-focus.ts` says when it is used). We compose
     // with dnd-kit's own `pointerdown` listener so the drag still activates.
     // `getState()` (not a reactive subscription) reads the value at press time
@@ -132,11 +130,11 @@ export const BlockGutterControls = React.memo(
       dragListeners?.['onPointerDown']?.(e)
     }
 
-    // Multi-select checkbox visibility (user feedback 2026-06-20): the checkbox
+    // Multi-select checkbox visibility: the checkbox
     // must NEVER reserve gutter space — multi-select is seldom used and the space
     // is precious. On a fine pointer it takes the lane and the grip hangs left of
-    // it, out of flow, so a selection moves no text (#6547: a lane holding both
-    // outgrew its width) and the grip stays outermost (#7155 R1). It is NOT in
+    // it, out of flow, so a selection moves no text (a lane holding both
+    // outgrows its width) and the grip stays outermost. It is NOT in
     // the DOM at all unless:
     //   - this block is selected → forced visible, doubling as selection feedback;
     //   - a multi-selection is already active → hover-revealed on other rows so
@@ -184,23 +182,23 @@ export const BlockGutterControls = React.memo(
         label={t('block.reorderTip')}
         ariaLabel={t('block.reorder')}
         testId="drag-handle"
-        // #370: the drag handle must follow the same per-block hover contract as
+        // The drag handle must follow the same per-block hover contract as
         // every other gutter control — hidden at rest (`opacity-0` from
         // GUTTER_BUTTON_BASE) and revealed only on `group-hover` /
         // `group-focus-within` / `.block-active`.
-        // #997: the drag handle stays text-only on hover (no `hover:bg-accent`)
+        // The drag handle stays text-only on hover (no `hover:bg-accent`)
         // — the grip reads as ambient chrome better without a hover plate.
         className={cn(
           'drag-handle cursor-grab hover:text-foreground',
           selectCheckbox && 'absolute right-full top-1/2 -translate-y-1/2 mr-0.5',
         )}
-        // B (#216): expose the keyboard-reorder shortcut to assistive tech.
+        // B: expose the keyboard-reorder shortcut to assistive tech.
         aria-keyshortcuts={t('block.reorderKeyshortcuts')}
         // Stable focus-fallback target for `BlockContextMenu`'s
         // `handleCloseWithFocus`. The drag handle is the only
         // gutter button guaranteed to render on every block.
         data-context-trigger="true"
-        // #2770 — in WeeklyView the ROW this handle sits in is itself a
+        // In WeeklyView the ROW this handle sits in is itself a
         // native HTML5 drag source (reschedule-by-drag). Explicitly opt this
         // button OUT of native drag so a press on the grip always resolves
         // to dnd-kit's own pointer-based reorder drag (`dragAttributes`/
@@ -209,7 +207,7 @@ export const BlockGutterControls = React.memo(
         draggable={false}
         {...dragAttributes}
         {...dragListeners}
-        // #966 — capture pre-drag focus before the press blurs the editor. Must
+        // Capture pre-drag focus before the press blurs the editor. Must
         // come AFTER `{...dragListeners}` so it wins the `onPointerDown` slot;
         // it re-invokes dnd-kit's own listener so the drag still activates.
         onPointerDown={handleDragHandlePointerDown}
@@ -234,7 +232,7 @@ export const BlockGutterControls = React.memo(
     // `selectCheckbox` is null unless a selection is active or this block is
     // selected, so at rest the gutter shows only the hover-revealed drag handle.
     // The handle survives selection mode so a multi-selection can still be
-    // dragged to a new place (#914).
+    // dragged to a new place.
     return (
       <>
         {dragHandle}

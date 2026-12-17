@@ -49,14 +49,14 @@ export interface BlockPropertyEditorProps {
    * The value type of `editingProp`'s property (from
    * `usePropertyDefForEdit`), e.g. `'text' | 'number' | 'date' | 'boolean'`,
    * or `null` while the definition for THIS key has not resolved yet.
-   * #3275 — routes the plain-text-input commit through
+   * Routes the plain-text-input commit through
    * `buildPropertyParams` (the same function the drawer path uses) so a
    * user-defined `number`/`date` property keeps its typed column instead of
    * being flattened into `value_text` with every other column nulled.
    *
    * `null` never means "commit against whatever type is lying around": the
    * lookup is per-key and asynchronous, so an assumed type would be a type
-   * resolved for a DIFFERENT key. #4009 — instead of discarding the edit,
+   * resolved for a DIFFERENT key. Instead of discarding the edit,
    * the text input's `onBlur` resolves the definition for its OWN key before
    * committing, so a definition that lands late costs a moment rather than
    * the text the user just typed. Only a lookup that actually FAILS aborts.
@@ -84,7 +84,7 @@ export function BlockPropertyEditor({
   valueType,
 }: BlockPropertyEditorProps): React.ReactElement | null {
   const { t } = useTranslation()
-  // The block is in the active space, whose definitions apply (#5841).
+  // The block is in the active space, whose definitions apply.
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
 
   const propAnchorRef = useRef<HTMLSpanElement | null>(null)
@@ -95,13 +95,11 @@ export function BlockPropertyEditor({
   // can carry a unique `id` referenced by `aria-activedescendant`.
   const selectListboxId = useId()
 
-  // #976 (item 10) — keyboard navigation for the select-options listbox. The
-  // listbox previously carried `aria-activedescendant`/`aria-selected` ARIA but
-  // ZERO key handlers, so AT users had to Tab through every option.
-  // `activeIndex` is the keyboard-navigated row; it seeds to the
+  // Keyboard navigation for the select-options listbox, so AT users need not
+  // Tab through every option. `activeIndex` is the keyboard-navigated row; it seeds to the
   // selected option (or 0) when the listbox opens and drives
   // `aria-activedescendant`. The option `<button>`s also get
-  // `focus-ring-visible` (#976 item 11) so the row is visible while navigating.
+  // `focus-ring-visible` so the row is visible while navigating.
   const [activeIndex, setActiveIndex] = useState(-1)
   const selectListRef = useRef<HTMLDivElement | null>(null)
 
@@ -389,7 +387,7 @@ export function BlockPropertyEditor({
               // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- custom ARIA listbox of styled <button> options with aria-activedescendant nav; <select>/<datalist> can't render this or support async setProperty handlers
               role="listbox"
               aria-label={t('block.editProperty')}
-              // #976 (item 10) — track the KEYBOARD-active row, not just the
+              // Track the KEYBOARD-active row, not just the
               // currently-stored value, so arrow navigation moves the AT focus
               // ring. Falls back to the selected option when no key nav yet.
               aria-activedescendant={
@@ -400,7 +398,7 @@ export function BlockPropertyEditor({
                     : undefined
               }
               tabIndex={0}
-              // #976 (item 10) — Arrow/Home/End/Enter listbox navigation. Held on
+              // Arrow/Home/End/Enter listbox navigation. Held on
               // the listbox container (it owns `tabIndex={0}` + focus) rather than
               // per-option. Escape is handled at
               // the document level (see the value-popup effect above).
@@ -505,19 +503,19 @@ export function BlockPropertyEditor({
           type="text"
           className="rounded-sm border px-2 py-1 text-sm w-32"
           aria-label={t('block.editProperty')}
-          // A datetime is edited as its local `YYYY-MM-DD HH:MM` (#6758).
+          // A datetime is edited as its local `YYYY-MM-DD HH:MM`.
           defaultValue={formatDatetimeForDisplay(editingProp.value)}
           onBlur={(e) =>
             void (async () => {
               const newValue = e.target.value.trim()
               if (newValue !== formatDatetimeForDisplay(editingProp.value)) {
-                // #4010 (clear half) — an emptied chip means "remove this
+                // An emptied chip means "remove this
                 // value", and for a user-defined key that is only expressible
                 // as a delete. `buildPropertyParams` would send `value_text:
                 // ''` (rejected by `set_property.value_text.empty`) or an
                 // all-null payload (rejected by the exactly-one-value rule for
-                // non-reserved keys), so clearing could never succeed — the
-                // user got `property.saveFailed` whatever they typed. No type is
+                // non-reserved keys), so clearing that way always fails with
+                // `property.saveFailed`. No type is
                 // needed to clear, so this runs before the definition is
                 // resolved.
                 if (newValue === '') {
@@ -532,17 +530,15 @@ export function BlockPropertyEditor({
                   setEditingProp(null)
                   return
                 }
-                // #4009 — the definition for THIS key may not have resolved
+                // The definition for THIS key may not have resolved
                 // yet (`valueType === null`). The chip autofocuses and is meant
                 // to be typed into straight away, so the user routinely
-                // finishes before the per-key lookup lands. #3275 refused to
-                // commit in that window for a good reason — the only type in
-                // hand belonged to a DIFFERENT key, and writing against it
-                // routes a date string through `Number(...)` into `value_num`
-                // — but it also threw the freshly typed text away. Resolving
-                // the definition for `editingProp.key` right here removes the
-                // wrong-key hazard entirely, so a late definition costs a
-                // moment instead of the user's input.
+                // finishes before the per-key lookup lands. The only type in
+                // hand may belong to a DIFFERENT key, and writing against it
+                // routes a date string through `Number(...)` into `value_num`.
+                // Resolving the definition for `editingProp.key` right here
+                // removes that hazard without discarding the typed text, so a
+                // late definition costs a moment instead of the user's input.
                 let resolvedValueType = valueType
                 if (resolvedValueType === null) {
                   try {
@@ -555,19 +551,15 @@ export function BlockPropertyEditor({
                     resolvedValueType = def?.value_type ?? 'text'
                   } catch (err) {
                     // The lookup itself failed, so there is still no type for
-                    // this key — and #3275's rule stands: never write against a
-                    // guess. This is now the ONLY path that discards the edit,
-                    // and it takes a real IPC failure to reach.
+                    // this key, and we never write against a guess. This is the
+                    // ONLY path that discards the edit, and it takes a real IPC
+                    // failure to reach.
                     //
-                    // #4041 review note 5 — `usePropertyDefForEdit` answers the
-                    // SAME failure differently: its `.catch` degrades to 'text'
-                    // (`usePropertyDefForEdit.ts`, the `setResolvedType(... 'text')`
-                    // in the catch) so the popup still renders. Recorded as a
-                    // deliberate split rather than left to look accidental: that
-                    // one runs before the user has typed and only chooses a
-                    // widget; this one runs with typed text in hand, where a
-                    // guessed type is a wrong-column WRITE. Both are noted at the
-                    // other end too.
+                    // `usePropertyDefForEdit` answers the SAME failure
+                    // differently on purpose: its `.catch` degrades to 'text' so
+                    // the popup still renders. That one runs before the user has
+                    // typed and only chooses a widget; this one runs with typed
+                    // text in hand, where a guessed type is a wrong-column WRITE.
                     logger.warn('BlockPropertyEditor', 'commit skipped: value type unresolved', {
                       blockId,
                       key: editingProp.key,
@@ -580,7 +572,7 @@ export function BlockPropertyEditor({
                     return
                   }
                 }
-                // #4008 review note 4 — the inline chip renders a PLAIN TEXT
+                // The inline chip renders a PLAIN TEXT
                 // input for every non-select/non-ref type, so a `boolean`
                 // property reaches `buildPropertyParams` as free text. Its
                 // boolean branch is written for the drawer's checkbox, which
@@ -595,7 +587,7 @@ export function BlockPropertyEditor({
                   setEditingProp(null)
                   return
                 }
-                // #3275 — route through the SAME `buildPropertyParams` the
+                // Route through the SAME `buildPropertyParams` the
                 // drawer path uses (`property-save-utils.ts` →
                 // `handleSaveProperty`) instead of hard-coding
                 // `value_text`/nulling every other typed column. This is what
@@ -668,17 +660,17 @@ export function BlockPropertyEditor({
             const newKey = e.target.value.trim()
             if (newKey && newKey !== editingKey.oldKey) {
               try {
-                // #3275 — read the OLD key's raw typed row instead of
+                // Read the OLD key's raw typed row instead of
                 // re-writing `editingKey.value` (the already-flattened
                 // display string from `useExtraBlockProperties`'s `extraPropertiesOf`,
                 // which collapses value_text/value_date/value_num into one
                 // string and cannot tell them apart). Re-flattening it back
-                // into `value_text` on rename is exactly what nulled
-                // `value_num`/`value_date` for a renamed number/date property.
+                // into `value_text` on rename would null `value_num` /
+                // `value_date` for a renamed number/date property.
                 const rows: PropertyRow[] = unwrap(await commands.getProperties(blockId))
                 const oldRow = rows.find((r) => r.key === editingKey.oldKey)
                 if (!oldRow) {
-                  // #3275 (review finding 2) — no row for the old key (empty or
+                  // No row for the old key (empty or
                   // stale result, a concurrent delete, a key mismatch). Every
                   // `oldRow?.value_X ?? null` below would collapse to null and
                   // write an ALL-NULL row under the new key, destroying the
@@ -690,13 +682,13 @@ export function BlockPropertyEditor({
                     `rename aborted: no property row for key "${editingKey.oldKey}" on block ${blockId}`,
                   )
                 }
-                // #4010 — carry the property DEFINITION to the new key as well.
+                // Carry the property DEFINITION to the new key as well.
                 // `set_property` never inserts a `property_definitions` row, so
                 // without this the renamed key is undeclared: the next chip
                 // edit's `getPropertyDef` misses, `valueType` falls back to
                 // `'text'`, and the `value_num`/`value_date` the block below
-                // carefully carries over is re-flattened into `value_text` —
-                // the exact bug #3275 fixed, reappearing one edit later.
+                // carefully carries over is re-flattened into `value_text` one
+                // edit later.
                 //
                 // Deliberately BEST-EFFORT and ahead of the value write:
                 // ahead, because the engine validates the payload shape against
@@ -705,7 +697,7 @@ export function BlockPropertyEditor({
                 // were carried at all. `create_property_def` is INSERT OR
                 // IGNORE, so renaming onto an already-declared key is a no-op.
                 //
-                // #4041 review notes 3 + 4 — writing the declaration first means
+                // Writing the declaration first means
                 // the value write can still fail AFTER it lands (a concurrently
                 // soft-deleted block, a cross-space `ref`, an IPC error), and a
                 // `property_definitions` row covers its whole space and can be
@@ -719,12 +711,12 @@ export function BlockPropertyEditor({
                 // comment for the full argument and for what is given up when it
                 // says no.
                 //
-                // #4399 — the backend now refuses `create_property_def` when
+                // The backend refuses `create_property_def` when
                 // the target key's existing values contradict the carried
                 // type, in the same transaction as the insert. That is the
                 // race-free backstop this pre-flight cannot be (two pools, no
-                // shared transaction). Nothing here changes: the carry is already
-                // best-effort, so a refusal lands in the `catch` below, the
+                // shared transaction). The carry is best-effort, so a refusal
+                // lands in the `catch` below, the
                 // key stays undeclared, and the VALUE carry proceeds — which
                 // is exactly the outcome the pre-flight aims for.
                 let declaredKey: string | null = null

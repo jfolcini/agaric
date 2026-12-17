@@ -41,12 +41,12 @@ import { clearTaskStates } from '@/stores/page-blocks'
 /**
  * A heading, a code block, a quote or a callout is not a list: these commands
  * clear the block's list style, as every Turn into target but the two lists
- * does (#5691). The editor's pending commit is flushed first, as
+ * does. The editor's pending commit is flushed first, as
  * {@link handleListStyle} explains, so the style never goes without the change
  * `/code` and `/quote` make in the editor. Page mode clears it its own way.
  * A command whose `edit_block` was refused leaves the style alone: the block
  * is unchanged, and that refusal has already been toasted. The clear joins the
- * command's undo entry, which its edit recorded just before (#6156).
+ * command's undo entry, which its edit recorded just before.
  */
 async function clearListStyleFor(ctx: SlashCommandContext, failKey: string): Promise<void> {
   if (ctx.clearListStyle) {
@@ -89,22 +89,21 @@ async function handleToggleBlock(
 /**
  * #4552 slice 2 — `/numbered-list` and `/bullet-list` set the `listStyle`
  * block property instead of prepending a `1. ` / `- ` markdown marker: the
- * marker is now drawn from that property (`ListMarker.tsx` /
+ * marker is drawn from that property (`ListMarker.tsx` /
  * `list-marker-decoration.ts`), not from `blocks.content`.
  *
- * #4577 — but a property write is not a content edit, and that is what broke:
- * every OTHER structural command goes through `applyContentEdit`, which
- * serializes the live editor and commits it, so the text the user had just
- * typed was persisted as a side effect. These two commit nothing, so typed
- * text still sitting in the editor's commit debounce
- * (`useDebouncedContentCommit`, `CONTENT_COMMIT_DEBOUNCE_MS`) was not saved
- * with the style: a Discard straight after dropped it, leaving a block styled
- * as a list with the pre-command content. Flush the pending commit
- * first, through the same `flushActiveDraft` bridge export uses (#2969): it
+ * But a property write is not a content edit: every OTHER structural command
+ * goes through `applyContentEdit`, which serializes the live editor and
+ * commits it, so the text the user had just typed is persisted as a side
+ * effect. These two commit nothing, so typed text still sitting in the
+ * editor's commit debounce (`useDebouncedContentCommit`,
+ * `CONTENT_COMMIT_DEBOUNCE_MS`) would not be saved with the style, and a
+ * Discard straight after would drop it. Flush the pending commit
+ * first, through the same `flushActiveDraft` bridge export uses: it
  * is the editor's own commit path (`debounced.cancel()` + `commitNow()`), not
  * a second mechanism, and it is a no-op when nothing is pending. It is also
  * a no-op for a block carrying an inline `key:: value` line (`commitNow`'s
- * #2675 carve-out), so Discard after a slash command still drops typed
+ * carve-out), so Discard after a slash command still drops typed
  * text there.
  *
  * This is the one place that argument is written out. Every property-writing
@@ -112,8 +111,8 @@ async function handleToggleBlock(
  * docblock: `useSlashCommandProperty`'s nine handlers, and the two tests that
  * pin the pair.
  *
- * A task is a list kind (#5691 D3): once the style is written, the block
- * loses its task state, in the same undo entry (#6156).
+ * A task is a list kind: once the style is written, the block
+ * loses its task state, in the same undo entry.
  */
 async function handleListStyle(
   ctx: SlashCommandContext,
@@ -140,16 +139,16 @@ async function handleListStyle(
 }
 
 /**
- * #264 — `/turn <type>` converts the current block to the target block type,
+ * `/turn <type>` converts the current block to the target block type,
  * reusing the shared `convertBlockContent` so the conversion logic is not
  * duplicated across the slash menu and the context-menu "Turn into" group.
  *
- * #4552 slice 2 — additionally writes the `listStyle` property implied by
+ * Additionally writes the `listStyle` property implied by
  * `type` (`listStyleForBlockType`): `'ordered'`/`'bullet'` for the two list
  * targets, `'none'` (cleared) for every other target, so converting a styled
  * block AWAY from a list does not leave it flagged as one. A block turned
- * into a list loses its task state (#5691 D3), once the style is written. Both
- * join the edit's undo entry (#6156).
+ * into a list loses its task state, once the style is written. Both
+ * join the edit's undo entry.
  */
 async function handleTurnInto(ctx: SlashCommandContext, item: PickerItem): Promise<void> {
   const type = turnIdToBlockType(item.id)
@@ -175,12 +174,12 @@ async function handleDivider(ctx: SlashCommandContext): Promise<void> {
 }
 
 /**
- * #976 (item 13) / #5140 — `/duplicate` copies the current block + its subtree
+ * `/duplicate` copies the current block + its subtree
  * right after the original at the same depth, through the same store action the
  * context-menu "Duplicate" row (`BlockTree.handleDuplicate`) and the
  * `duplicateBlock` keyboard binding use.
  *
- * #4577 — the backend copies the STORED rows, so it needs the same
+ * The backend copies the STORED rows, so it needs the same
  * `flushActiveDraft()` the property-writing handlers take (see
  * {@link handleListStyle}): without it, duplicating inside the commit debounce
  * copies the block's pre-typing content.
@@ -207,7 +206,7 @@ export function useSlashCommandStructural(): SlashHandlerTables {
           ctx.rovingEditor.editor?.chain().focus().insertContent('[[').run()
         },
         'block-ref': (ctx) => {
-          // #213 PR 4 — insert the `((` trigger to open the BlockRefPicker
+          // Insert the `((` trigger to open the BlockRefPicker
           // (mirrors the `link` handler's `[[`).
           ctx.rovingEditor.editor?.chain().focus().insertContent('((').run()
         },
@@ -217,17 +216,17 @@ export function useSlashCommandStructural(): SlashHandlerTables {
         code: (ctx) => handleToggleBlock(ctx, (editor) => toggleCodeBlockSafely(editor)),
         quote: (ctx) =>
           handleToggleBlock(ctx, (editor) => editor.chain().focus().toggleBlockquote().run()),
-        // #215 — open the visual builder pre-populated instead of dumping raw
+        // Open the visual builder pre-populated instead of dumping raw
         // `{{query …}}` syntax; the builder inserts the generated expression.
         query: (ctx) => ctx.openQueryBuilder(),
-        // #4550 — insert the `{{embed ` trigger to open the embed-target
+        // Insert the `{{embed ` trigger to open the embed-target
         // picker, exactly the way `link` inserts `[[` and `block-ref` inserts
         // `((`. Selection there writes the finished `{{embed ((ULID))}}`
         // token; `StaticBlock` sniffs it on the next static render.
         embed: (ctx) => {
           ctx.rovingEditor.editor?.chain().focus().insertContent(EMBED_TOKEN_PREFIX).run()
         },
-        // #286 — open the browse-grid emoji picker; on select it inserts the
+        // Open the browse-grid emoji picker; on select it inserts the
         // chosen native emoji at the caret (same active-editor insertContent
         // path the command palette uses for `[[Page]]` links).
         emoji: (ctx) => ctx.openEmojiPicker(),
@@ -235,14 +234,14 @@ export function useSlashCommandStructural(): SlashHandlerTables {
         turn: openFamily,
         'numbered-list': (ctx) => handleListStyle(ctx, 'ordered', 'slash.numberedListFailed'),
         'bullet-list': (ctx) => handleListStyle(ctx, 'bullet', 'slash.bulletListFailed'),
-        // #976 (item 13) — duplicate the current block + its subtree.
+        // Duplicate the current block + its subtree.
         duplicate: (ctx) => handleDuplicate(ctx),
         divider: (ctx) => handleDivider(ctx),
         // Opens the size grid at the caret; the grid inserts the table.
         table: (ctx) => ctx.openTablePicker(),
       },
       prefix: [
-        // #264 — `turn-*` block-type conversions. Disjoint from the other
+        // `turn-*` block-type conversions. Disjoint from the other
         // prefixes; grouped here with the structural commands.
         ['turn-', (ctx, item) => handleTurnInto(ctx, item)],
         ['callout-', (ctx, item) => handleCallout(ctx, item.id.replace('callout-', ''))],

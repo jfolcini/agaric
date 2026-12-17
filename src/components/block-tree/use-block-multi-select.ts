@@ -16,7 +16,7 @@ import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
 
 export interface UseBlockMultiSelectParams {
   /**
-   * #5273 — only ids `pageStore` holds. The selection is global and survives a
+   * Only ids `pageStore` holds. The selection is global and survives a
    * journal day or space change, and the backend checks neither page nor
    * space, so the caller (`BlockTree`) narrows it before a batch can hit
    * blocks on no screen.
@@ -26,7 +26,7 @@ export interface UseBlockMultiSelectParams {
   rootParentId: string | null
   pageStore: StoreApi<PageBlockState>
   /**
-   * #4524 — the ORIGIN space of everything this hook removes, for the `[[`
+   * The ORIGIN space of everything this hook removes, for the `[[`
    * picker's name-cache eviction in `handleBatchDelete`. A PROP, mirroring
    * `PageBrowserBatchToolbar`'s `currentSpaceId`, rather than a
    * `useSpaceStore.getState()` read taken at emit time: the space an event is
@@ -41,7 +41,7 @@ export interface UseBlockMultiSelectParams {
   currentSpaceId: string | null
   t: TFunction
   /**
-   * #7040 decision 30 — the siblings a collapsed heading hides
+   * The siblings a collapsed heading hides
    * (`useBlockCollapse`): the batch delete takes them with it.
    */
   foldedSiblings?: ((blockId: string) => string[]) | undefined
@@ -60,10 +60,10 @@ export interface UseBlockMultiSelectReturn {
  * Set task state `state` on every block of `ids`, as the batch toolbar does in
  * block mode and the block menu's bulk form in page mode, in chunks of the
  * backend's id cap, then say how many it set or failed to. Resolves whether it
- * set every one. A task is a list kind (#5691 D3): once every one is set, the
+ * set every one. A task is a list kind: once every one is set, the
  * blocks it made tasks lose their list style through `clearLists`, page
  * mode's own in page mode; a refused write clears none. Each chunk's refs,
- * both writes' (#6156), go in undo entries of at most what one `undo_ops`
+ * both writes', go in undo entries of at most what one `undo_ops`
  * takes, so an undo takes back these and no later write.
  */
 export async function setTodoStateOnBlocks(
@@ -161,7 +161,7 @@ export function useBlockMultiSelect({
     [selectedBlockIds, clearSelected, rootParentId, t, pageStore],
   )
 
-  // #1734 — cycle priority across the whole selection, each block from its own.
+  // Cycle priority across the whole selection, each block from its own.
   const handleBatchSetPriority = useCallback(async () => {
     if (batchInProgressRef.current) return
     batchInProgressRef.current = true
@@ -180,11 +180,11 @@ export function useBlockMultiSelect({
     batchInProgressRef.current = true
     setBatchInProgress(true)
     try {
-      // #7040 decision 30 — a folded heading takes the siblings its fold hides.
+      // A folded heading takes the siblings its fold hides.
       const ids = [
         ...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])])),
       ]
-      // #4524 review note 2 — captured HERE, alongside `ids` and before the
+      // Captured HERE, alongside `ids` and before the
       // `removeMany` await below, not read fresh off the store after it. Same
       // value-at-the-moment-the-user-acted discipline the `currentSpaceId`
       // prop above is for: a reload or navigation mid-flight can replace the
@@ -210,7 +210,7 @@ export function useBlockMultiSelect({
       }
       const deleted = ids.filter((id) => !kept.has(id))
       if (deleted.length > 0) {
-        // #4524 — evict every PAGE this delete removed from the `[[` picker's
+        // Evict every PAGE this delete removed from the `[[` picker's
         // per-space name cache, which is filled once per space from
         // `list_all_pages_in_space` and has no other delete signal; the sibling
         // `PageBrowserBatchToolbar.handleTrash` publishes for the same cache
@@ -219,7 +219,7 @@ export function useBlockMultiSelect({
         // `notifyPagesRemoved`, shared with that toolbar rather than copied.
         //
         // The cohort is the UNION of two halves, published under DIFFERENT
-        // scopes (#4558: the cascade is space-less, see notifyPageRemoved):
+        // scopes (the cascade is space-less, see notifyPageRemoved):
         //
         //  - `affectedPageIds` — the backend's page membership of the cascade.
         //    The cascade walks `parent_id` with no page-boundary stop, so

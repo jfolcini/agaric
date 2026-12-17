@@ -1,5 +1,5 @@
 /**
- * BlockListItem — the one task row (#7040): a block as a row of a list
+ * BlockListItem — the one task row: a block as a row of a list
  * (DuePanel and its Overdue / Scheduled earlier / Upcoming sections,
  * DonePanel, AgendaResults).
  *
@@ -40,7 +40,7 @@ import { reportIpcError } from '@/lib/report-ipc-error'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 
-// #5441 — lazy: react-day-picker loads when a reschedule popover first opens,
+// Lazy: react-day-picker loads when a reschedule popover first opens,
 // not with every agenda/due-panel row.
 const Calendar = lazy(() =>
   import('@/components/ui/calendar').then((m) => ({ default: m.Calendar })),
@@ -254,8 +254,8 @@ export interface BlockListItemProps {
   // ── Typed metadata primitives (perf-review Tier 1.4 metadata half) ──
 
   /**
-   * The block's task state, drawn as the block's own checkbox, which cycles it
-   * (#6544). Toggles the block `dueDateBlockId ?? blockId` names; omit, or pass
+   * The block's task state, drawn as the block's own checkbox, which cycles it.
+   * Toggles the block `dueDateBlockId ?? blockId` names; omit, or pass
    * `null` for a block that is not a task, to draw none.
    */
   taskState?: string | null
@@ -318,7 +318,7 @@ export interface BlockListItemProps {
   /** Whether this item is focused via keyboard navigation. */
   isFocused?: boolean
   /**
-   * Optional inline `style` (perf-review Tier 2 #6, 2026-05-14) —
+   * Optional inline `style` —
    * `@tanstack/react-virtual` consumers (AgendaResults, HistoryListView,
    * DonePanel, DuePanel) need to apply `position: absolute` +
    * `transform: translateY(...)` directly on the row's `<li>` so each
@@ -432,7 +432,7 @@ function BlockListItemInner({
     [blockId, onReschedule, reschedule, t],
   )
 
-  // #1520 — roving tabindex. When a consumer drives keyboard navigation it
+  // Roving tabindex. When a consumer drives keyboard navigation it
   // passes `isFocused`: the focused row is the single tab stop (`0`) and the
   // rest rove out of the Tab order (`-1`), so the list has exactly one tab
   // stop instead of one per row. Consumers WITHOUT a roving model omit

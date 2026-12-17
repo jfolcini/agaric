@@ -1,14 +1,14 @@
 /**
- * DragStateStore — narrowly-subscribed per-row drag state (#1267).
+ * DragStateStore — narrowly-subscribed per-row drag state.
  *
  * During a drag, `onDragMove` updates `projected` / `overId` / `dropAfter` at
- * pointer-move frequency (useBlockDnD). Those values used to flow as props to
- * EVERY `SortableBlockWrapper` in `BlockListRenderer`'s `visibleItems.map`, so
- * the per-row `React.memo` could never short-circuit: `projected` is a fresh
- * reference on every move, defeating the shallow comparator on all N visible
- * rows — even the (N − 2) that are neither the dragged row nor the over-row.
+ * pointer-move frequency (useBlockDnD). Passed as props to EVERY
+ * `SortableBlockWrapper`, they would defeat the per-row `React.memo`:
+ * `projected` is a fresh reference on every move, so the shallow comparator
+ * fails on all N visible rows, even the (N − 2) that are neither the dragged
+ * row nor the over-row.
  *
- * The fix mirrors the #1067 viewport pattern: the per-move drag state lives in
+ * So, mirroring the viewport pattern, the per-move drag state lives in
  * a ref-backed external store with PER-ID subscription. Each row subscribes to
  * a tiny derived snapshot for ITS OWN id (`isActiveDragRow`,
  * `projectedDepthOverride`, `projectedTasksOverride`, `showDropIndicator`,
@@ -47,7 +47,7 @@ export interface RowDragState {
   /**
    * Projected depth to render this row at, or null to use the row's own
    * `block.depth`. Non-null only for the active row and the over-row while a
-   * projection exists (B3, #217).
+   * projection exists.
    */
   projectedDepthOverride: number | null
   /** The tasks above the projected position, alongside `projectedDepthOverride`. */
@@ -78,12 +78,12 @@ export function deriveRowDragState(id: string, state: DragState): RowDragState {
 
   const isActiveDragRow = activeId === id
   const isOverRow = overId === id
-  // B3 (#217): the active row and the over-row preview the projected depth.
+  // B3: the active row and the over-row preview the projected depth.
   const projectedDepthOverride =
     projected && (isActiveDragRow || isOverRow) ? projected.depth : null
   const projectedTasksOverride =
     projectedDepthOverride === null ? null : (state.projectedTasks ?? 0)
-  // #923/#991: indicator + tint on the over-row only, never the active row.
+  // Indicator + tint on the over-row only, never the active row.
   const showDropIndicator = projected != null && isOverRow && !isActiveDragRow
   return {
     isActiveDragRow,
@@ -93,7 +93,7 @@ export function deriveRowDragState(id: string, state: DragState): RowDragState {
     dropAfter: showDropIndicator ? dropAfter : false,
     // Zero unless the indicator is actually shown — otherwise an unrelated row's
     // snapshot would churn on every depth change (the value is never read while
-    // hidden), defeating the per-row memo for bystanders (#1267).
+    // hidden), defeating the per-row memo for bystanders.
     dropIndicatorDepth: showDropIndicator ? (projected?.depth ?? 0) : 0,
   }
 }
@@ -111,7 +111,7 @@ function rowDragStateEqual(a: RowDragState, b: RowDragState): boolean {
 }
 
 /**
- * Ref-backed external store for per-row drag state (#1267).
+ * Ref-backed external store for per-row drag state.
  *
  * `getRowSnapshot(id)` returns a REFERENTIALLY-STABLE snapshot per id: it is
  * recomputed only when `publish` runs, and a row's cached snapshot is replaced
@@ -218,6 +218,6 @@ export class DragStateStore {
 /**
  * Context carrying the per-mount `DragStateStore`. `null` when no provider is
  * present (e.g. unit tests that render `SortableBlockWrapper` standalone) — the
- * wrapper then falls back to its DnD props, preserving the old contract.
+ * wrapper then falls back to its DnD props.
  */
 export const DragStateContext = createContext<DragStateStore | null>(null)

@@ -30,7 +30,7 @@ import { useUndoStore } from '@/stores/undo'
 
 /**
  * Display label for a task state, for screen-reader announcements, resolved at
- * call time so it follows the language (#4555).
+ * call time so it follows the language.
  */
 function stateLabel(state: TodoState): string {
   return i18n.t(TASK_STATE_LABEL_KEYS[state])
@@ -52,7 +52,7 @@ export interface UseBlockPropertiesReturn {
  */
 function warnIfBlocked(blockId: string): void {
   // Single-key PK lookup; the hook only needs the
-  // `blocked_by` row, not the full vocabulary the FE used to ship.
+  // `blocked_by` row, not the full vocabulary.
   commands
     .getProperty(blockId, 'blocked_by')
     .then(unwrap)
@@ -150,10 +150,10 @@ export async function cyclePriorityOnBlocks(
 }
 
 /**
- * `clearLists` clears the list style of a block the cycle makes a task (#5691
- * D3: a task is a list kind, exclusive with bulleted and numbered): block
+ * `clearLists` clears the list style of a block the cycle makes a task (a
+ * task is a list kind, exclusive with bulleted and numbered): block
  * mode's command by default, page mode's own in page mode. It resolves the
- * refs of its writes, which join the state's in the cycle's undo entry (#6156);
+ * refs of its writes, which join the state's in the cycle's undo entry;
  * page mode's resolves none, as each of its writes joins the entry by its own.
  */
 export function useBlockProperties(

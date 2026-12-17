@@ -46,7 +46,7 @@ export interface SlashCommandContext {
   /** Open the table size grid at the caret; it inserts the picked table. */
   openTablePicker: () => void
   /**
-   * Open the block property drawer for value entry (#2656). Used by the
+   * Open the block property drawer for value entry. Used by the
    * `/assignee` · `/location` commands (and their `Custom…` presets) instead
    * of persisting an empty `value_text` the real backend rejects.
    */
@@ -57,22 +57,22 @@ export interface SlashCommandContext {
   openMeetingDialog: (blockId: string) => void
   /**
    * The block's text where the editor's document holds more than the block:
-   * page mode's is the page (#5743), so a content command reads the block's
+   * page mode's is the page, so a content command reads the block's
    * text there and writes it back into the document, which saves it. Block
    * mode leaves it out: its document is the block, written with `edit_block`.
    */
   blockText?: { read: () => string; write: (markdown: string) => void }
   /**
    * Where the file `/attach` picks goes, in place of the upload here: page
-   * mode's, once a save has created the block (#5743). The dialog still opens
+   * mode's, once a save has created the block. The dialog still opens
    * as the command is picked: WebKit opens no file dialog outside the key or
    * click that asked for it.
    */
   attachFiles?: (files: File[]) => void
   /**
    * Clears the block's list style in place of `setListStyle`: page mode's
-   * shows the change at once and writes it once a save has created the block
-   * (#5743), so a command that runs as it is picked can clear it too.
+   * shows the change at once and writes it once a save has created the block,
+   * so a command that runs as it is picked can clear it too.
    */
   clearListStyle?: () => void
 }

@@ -10,19 +10,18 @@
  * - OPEN_SCHEDULED_DATE_PICKER
  * - TOGGLE_TODO_STATE
  * - OPEN_BLOCK_PROPERTIES
- * - INSERT_DIVIDER / INSERT_CALLOUT (#253)
- * - RESTORE_LIST_STYLE (#6156)
+ * - INSERT_DIVIDER / INSERT_CALLOUT
+ * - RESTORE_LIST_STYLE
  *
- * #1250 — these no longer install ~13 `document` CustomEvent listeners per
- * mounted BlockTree. Instead each tree registers its handler set ONCE with the
+ * Rather than a `document` CustomEvent listener per command per
+ * mounted BlockTree, each tree registers its handler set ONCE with the
  * focus-keyed block command bus (`registerBlockCommandTarget`). A producer's
  * `dispatchBlockCommand` routes the command DIRECTLY to the single tree whose
- * page store owns the global `focusedBlockId`, so the bus already performed the
- * old `storeOwnsBlock(pageStore, focusedBlockId)` gate — the resolved owning
- * `blockId` is handed to each handler. This removes the per-tree listener
- * fan-out (and the N-way ownership re-check) that the #713/#774/#1064 race
- * history traced back to, while preserving identical behaviour: exactly one
- * handler runs per command, only for the focused tree, with the same payloads.
+ * page store owns the global `focusedBlockId`, so the bus already performs the
+ * `storeOwnsBlock(pageStore, focusedBlockId)` gate — the resolved owning
+ * `blockId` is handed to each handler. There is no per-tree listener fan-out
+ * and no N-way ownership re-check to race: exactly one handler runs per
+ * command, only for the focused tree.
  */
 
 import type { TFunction } from 'i18next'
@@ -71,7 +70,7 @@ export interface UseBlockTreeEventListenersOptions {
   handleOpenEmojiPicker: () => void
   // Full handle (BlockTree passes the real `RovingEditorHandle`): the
   // date-picker handlers read `editor.state.selection`, while the structural
-  // toolbar handlers (#253) need `editor.getJSON()` + `mount` to edit content.
+  // toolbar handlers need `editor.getJSON()` + `mount` to edit content.
   rovingEditor: RovingEditorHandle
   datePickerCursorPos: RefObject<number | undefined>
   setDatePickerMode: (mode: DatePickerMode) => void
@@ -103,7 +102,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     rovingEditorRef.current = rovingEditor
   })
 
-  // #713 / #1250 — every handler below acts on the block the bus resolved as
+  // Every handler below acts on the block the bus resolved as
   // owned by THIS tree's page store: the focus-keyed `dispatchBlockCommand`
   // only routes a command to the single tree whose store contains the global
   // `focusedBlockId`, so the handler's `blockId` argument IS that focused,
@@ -136,7 +135,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       }
 
     // ── Toolbar toggle-todo-state command ─────────────────────────────
-    // #713 — computing the next state from a non-owning tree's store (where
+    // Computing the next state from a non-owning tree's store (where
     // the block doesn't exist → `current = null` → 'TODO') is exactly the
     // race the focus-keyed routing now prevents: only the owning tree's
     // `handleToggleTodo` runs, against the store that holds the block.
@@ -149,7 +148,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       handleShowProperties(blockId)
     }
 
-    // ── Toolbar / `{{` picker open-query-builder command (#215) ──────────
+    // ── Toolbar / `{{` picker open-query-builder command ──────────
     // openQueryBuilder targets the focused block itself, so the routed
     // blockId is unused here.
     const onOpenQueryBuilder: BlockCommandHandler = () => {
@@ -160,13 +159,13 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       useBlockStore.getState().setFocused(null)
     }
 
-    // #281 — toolbar emoji button opens the browse-grid dialog for the focused
+    // Toolbar emoji button opens the browse-grid dialog for the focused
     // block (targets the focused block itself, so the routed blockId is unused).
     const onOpenEmojiPicker: BlockCommandHandler = () => {
       handleOpenEmojiPicker()
     }
 
-    // ── Structural toolbar inserts: ordered-list / divider / callout (#253) ──
+    // ── Structural toolbar inserts: ordered-list / divider / callout ──
     // Wire to the SAME content-edit path the matching slash commands use
     // (`useSlashCommandStructural`): build a minimal SlashCommandContext from
     // the focused block and reuse the canonical `applyContentEdit` (which
@@ -196,7 +195,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       void applyContentEdit(buildCtx(blockId), '---', 'slash.dividerFailed')
     }
     const onCallout: BlockCommandHandler = (blockId, detail) => {
-      // #215 — the toolbar callout type picker sends the chosen variant in
+      // The toolbar callout type picker sends the chosen variant in
       // `detail.type`; fall back to `info` (slash `/callout` + the plain
       // toolbar button send no detail). Validate against the known set so a
       // stray payload can't inject arbitrary `[!TEXT]`.
@@ -204,7 +203,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       const type = raw && CALLOUT_TYPES.has(raw) ? raw : 'info'
       const ctx = buildCtx(blockId)
       void (async () => {
-        // #1960 — strip any existing block marker first so re-applying a callout
+        // Strip any existing block marker first so re-applying a callout
         // (e.g. changing an existing callout's type via the Turn-into contextual
         // picker) REPLACES the marker rather than nesting `> [!X] > [!Y] …`.
         const written = await applyContentEdit(
@@ -214,7 +213,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
         )
         if (!written) return
         try {
-          // In the edit's undo entry (#6156).
+          // In the edit's undo entry.
           notifyUndo(rootParentId, await setListStyle(blockId, listStyleForBlockType('callout')))
         } catch (err) {
           logger.error('BlockTree', 'setListStyle (callout) failed', { blockId }, err)
@@ -223,13 +222,13 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       })()
     }
 
-    // #1960 — Turn-into menu: convert the focused block to `detail.type`
+    // Turn-into menu: convert the focused block to `detail.type`
     // (a BlockTypeToken) via the shared markdown convert + content-edit path,
     // identical to the slash `/turn-*` family and the context-menu Turn-into.
-    // #4552 slice 2 — also writes the `listStyle` property `type` implies
+    // Also writes the `listStyle` property `type` implies
     // (see `useSlashCommandStructural.handleTurnInto`'s matching comment),
-    // then, for a list, clears the task state (#5691 D3), both in the edit's
-    // undo entry (#6156).
+    // then, for a list, clears the task state, both in the edit's
+    // undo entry.
     const onTurnInto: BlockCommandHandler = (blockId, detail) => {
       const type = (detail as { type?: BlockTypeToken } | undefined)?.type
       if (!type) return
@@ -249,7 +248,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       })()
     }
 
-    // #6156 — the editor's undo took back a change that left the block's list
+    // The editor's undo took back a change that left the block's list
     // (`ListStyleUndo`). The text it gave back is saved first, then the style,
     // so one entry holds both. A change not saved yet took no style off, and a
     // block made a task since gets none: a task shows no list style.
@@ -269,7 +268,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
       })()
     }
 
-    // #1439 / #5140 / #5160 D4 — a paste the editor routed to the block path:
+    // A paste the editor routed to the block path:
     // converted clipboard HTML or pasted markdown text (`detail.input`), with
     // where it goes in the block's text (`detail.splice`). `pasteIntoBlock`
     // lands it in the focused block (`blockId` is the focused, owned block —
@@ -280,7 +279,7 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
         | undefined
       const input = payload?.input
       if (!input) return
-      // #2033 — the editor's paste handler captures the focused block id
+      // The editor's paste handler captures the focused block id
       // synchronously at paste time and threads it as `targetBlockId`. The
       // HTML conversion is async, so focus may have moved by the time the bus
       // routes this command. If the resolved (now-focused) block no longer

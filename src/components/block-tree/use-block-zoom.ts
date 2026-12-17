@@ -7,7 +7,7 @@
  * - Breadcrumb trail computation
  * - Visible blocks filtered and depth-adjusted for the zoomed view
  *
- * Scope of the collapse filter (#4038): the zoomed projection is derived from
+ * Scope of the collapse filter: the zoomed projection is derived from
  * the UNFILTERED tree and re-applies collapse WITHIN the pane, instead of
  * filtering the page-wide collapse-filtered list. A zoom root is the pane's
  * root, so the collapse state of blocks at or ABOVE it is out of scope — it
@@ -31,7 +31,7 @@ export interface BreadcrumbItem {
 }
 
 /**
- * The ONLY mints of the `'view'` and `'select-all'` brands (#3344 — the types
+ * The ONLY mints of the `'view'` and `'select-all'` brands (the types
  * themselves live in `@/lib/zoom-scope`, see that module's header for why).
  * Deliberately not exported: a caller able to reach these could launder the
  * page-wide list back into a command path, which is the whole defect class
@@ -46,7 +46,7 @@ function selectAllScope(ids: readonly string[]): SelectAllScopeIds {
 }
 
 /**
- * #3253 — per-row memo for the zoomed projection's depth rebase: `id → {source
+ * Per-row memo for the zoomed projection's depth rebase: `id → {source
  * block object, depth offset it was rebased with, emitted object}`. A hit
  * (same source reference AND same offset) re-emits the previous object so an
  * unedited row keeps its identity across recomputes; anything else re-clones.
@@ -54,7 +54,7 @@ function selectAllScope(ids: readonly string[]): SelectAllScopeIds {
 type RebaseCache = Map<string, { src: FlatBlock; depthOffset: number; out: FlatBlock }>
 
 /**
- * A zoom kept outside the tree (#7455): `PageEditor` keeps it on the tab's page
+ * A zoom kept outside the tree: `PageEditor` keeps it on the tab's page
  * entry, so the navigation history records each zoom as a step and a restored
  * or reopened tab opens zoomed.
  */
@@ -73,7 +73,7 @@ export interface UseBlockZoomReturn {
    * Blocks visible in the zoomed view (depth-adjusted). Falls back to
    * `collapseVisible` when not zoomed — at the page root the page-wide
    * collapse filter IS the pane's filter. While zoomed the pane re-derives
-   * its own collapse filtering from the full tree (#4038, see below).
+   * its own collapse filtering from the full tree (see below).
    */
   zoomedVisible: ZoomedBlocks
   /**
@@ -102,9 +102,9 @@ export interface UseBlockZoomReturn {
  * @param collapsedIds The EFFECTIVE collapsed set (`useBlockCollapse`'s
  *   persisted layout minus its transient reveal overlay) — the same set
  *   `collapseVisible` was filtered by. Required, not optional: the zoomed
- *   projection re-applies collapse itself (#4038), so a caller that forgot to
+ *   projection re-applies collapse itself, so a caller that forgot to
  *   pass it would silently render a pane with every collapsed subtree open.
- * @param onZoomChange #4551 — reports every zoom transition (the new zoom
+ * @param onZoomChange Reports every zoom transition (the new zoom
  *   root's id, or `null` at the page root) so a caller outside the tree can
  *   retarget on it; a journal day points its linked-references panel at the
  *   zoomed block. Held in a ref and deliberately absent from the effect's
@@ -167,13 +167,13 @@ export function useBlockZoom(
     setZoomedBlockId(null)
   }, [setZoomedBlockId])
 
-  // #716 — while zoomed, the Android system back button should zoom out
+  // While zoomed, the Android system back button should zoom out
   // one level before any view/page navigation happens. Registering is a
   // no-op on desktop: the chain is only ever run by the Android-only
   // plugin listener (`useAndroidBackButton`). LIFO tie-breaking in the
   // registry means the most recently zoomed BlockTree wins when several
-  // are mounted (journal week/month views). A held zoom is a history step
-  // (#7455), so the press walks the history like the header's Back; only a
+  // are mounted (journal week/month views). A held zoom is a history step,
+  // so the press walks the history like the header's Back; only a
   // history with nothing behind it (a fresh launch on a zoomed tab) zooms
   // out here, replacing the entry as `navigationBackHandler`'s fallback does.
   useEffect(() => {
@@ -201,23 +201,22 @@ export function useBlockZoom(
     return trail
   }, [zoomedBlockId, blocks])
 
-  // #4038 — the pane is derived from `blocks` (unfiltered) and re-filtered by
+  // The pane is derived from `blocks` (unfiltered) and re-filtered by
   // the collapsed ids found INSIDE it, rather than by filtering the page-wide
   // `collapseVisible`. The page-wide list bakes in the collapse state of the
   // zoom root's ancestors, and those rows are not part of this pane: with
   // ancestor `A` collapsed and a zoom into its descendant `C`, `C` and
   // everything under it are absent from `collapseVisible` altogether, so the
-  // pane filtered down to `[]` and rendered breadcrumbs over nothing. That
-  // became reachable when #4002 made the navigation reveal transient — the
-  // reveal holding `A` open is released by the next focus move (a same-page
-  // search hit or backlink, which `PageEditor` applies unconditionally),
-  // which silently emptied the open pane. Resolving the pane against the
+  // pane would filter down to `[]` and render breadcrumbs over nothing. The
+  // navigation reveal is transient: the reveal holding `A` open is released
+  // by the next focus move (a same-page search hit or backlink, which
+  // `PageEditor` applies unconditionally). Resolving the pane against the
   // unfiltered tree removes the whole class: nothing above the zoom root can
   // subtract from the pane's contents, whatever releases it and whenever.
   //
   // Collapse INSIDE the pane still filters, by the same `hiddenRows` scan as
   // `useBlockCollapse`'s page-wide `visibleBlocks` (a heading's section
-  // included, #7040), over the zoom root's descendants rebased. The zoom
+  // included), over the zoom root's descendants rebased. The zoom
   // root's own collapsed flag is deliberately NOT consulted: it is the pane's
   // root, and "zoom into a block" means show its contents.
   const zoomedVisible = useMemo<ZoomedBlocks>(() => {
@@ -226,15 +225,15 @@ export function useBlockZoom(
     if (!zoomedBlock) return viewScope(collapseVisible)
     const depthOffset = zoomedBlock.depth + 1
     const descendants = getDragDescendants(blocks, zoomedBlockId)
-    // #3253 — reuse the previously-emitted rebased object whenever the SOURCE
+    // Reuse the previously-emitted rebased object whenever the SOURCE
     // block object and `depthOffset` are both unchanged. Without this every
-    // recompute (any store write to `blocks`, any collapse toggle) minted a
+    // recompute (any store write to `blocks`, any collapse toggle) would mint a
     // fresh object for every row, so each `SortableBlockWrapper`'s React.memo
-    // missed on its `block` prop and the whole pane re-rendered — throwing
-    // away the byte-for-byte reference stability the store preserves upstream
-    // (#2527). The cache is rebuilt per run so it never outgrows the pane.
+    // would miss on its `block` prop and the whole pane re-render — throwing
+    // away the byte-for-byte reference stability the store preserves upstream.
+    // The cache is rebuilt per run so it never outgrows the pane.
     //
-    // #4377 — `react/refs` (oxlint 1.79) flags the read below and the write at
+    // `react/refs` (oxlint 1.79) flags the read below and the write at
     // the end of this memo as render-phase ref access. Both are DELIBERATE and
     // safe, for a reason worth stating because it is the reason and not merely
     // "it works today":
@@ -258,7 +257,7 @@ export function useBlockZoom(
     // beside a correct unzoomed tree. `FlatBlock` is not `readonly`, so that
     // invariant is convention plus tests; the one this cache leans on hardest
     // (a depth-shifting reparent must not write `depth` through) is pinned in
-    // `page-blocks.move-reparent.test.ts` under `#4377`. Do NOT weaken the hit
+    // `page-blocks.move-reparent.test.ts`. Do NOT weaken the hit
     // condition to an id comparison, and do NOT move the write into an effect:
     // this cache is built and consumed within the same run, so a commit-time
     // write would leave it empty exactly when it is read.

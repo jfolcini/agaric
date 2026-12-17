@@ -1,11 +1,11 @@
 /**
- * useBlockZoomEmptySeed — #922 seed-a-child-under-an-empty-zoom-root effect.
+ * useBlockZoomEmptySeed — seed-a-child-under-an-empty-zoom-root effect.
  *
  * Companion to the auto-create-first-block effect
  * (`useBlockAutoCreateFirstBlock`), but for a DIFFERENT empty surface: a
  * zoomed-in LEAF block.
  *
- * Since #922 dropped the `hasChildren` gate on keyboard zoom-in, any block —
+ * Keyboard zoom-in has no `hasChildren` gate, so any block —
  * leaf or not — can be zoomed. A zoomed leaf shows an EMPTY view, because the
  * zoomed view (`useBlockZoom.zoomedVisible`) renders the zoom root's
  * DESCENDANTS, and a leaf has none. Without a child the user faces a blank pane
@@ -59,7 +59,7 @@ function hasChildrenInState(blocks: FlatBlock[], zoomRootId: string): boolean {
 }
 
 /**
- * Runs the #922 empty-zoom seed effect. No return value; this hook exists
+ * Runs the empty-zoom seed effect. No return value; this hook exists
  * purely to encapsulate the effect + its in-flight guard.
  */
 export function useBlockZoomEmptySeed({
@@ -88,7 +88,7 @@ export function useBlockZoomEmptySeed({
     }
   }, [zoomedBlockId, pageStore])
 
-  // #5415 — the seed is created in the active space; subscribing re-runs the
+  // The seed is created in the active space; subscribing re-runs the
   // effect once the space hydrates (the page load does not).
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
 

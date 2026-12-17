@@ -1,5 +1,5 @@
 /**
- * PdfSourceChip — a highlight or comment block's way back to its place (#6629):
+ * PdfSourceChip — a highlight or comment block's way back to its place:
  * the PDF's name and the page, opening the reader on that page. Drawn under
  * the block's text by `BlockMetadataRow`, in block mode and in page mode. The
  * reader opens with the PDF's owning block, so it annotates and saves as it
@@ -23,7 +23,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
 
-// pdfjs-dist loads only once a reader opens (#2035).
+// pdfjs-dist loads only once a reader opens.
 const LazyPdfViewerDialog = lazy(() =>
   import('@/components/dialogs/PdfViewerDialog').then((m) => ({ default: m.PdfViewerDialog })),
 )
@@ -81,7 +81,7 @@ export function PdfSourceChip({ attachmentId, page }: PdfSourceChipProps): React
         type="button"
         className="pdf-source-chip touch-hit-area focus-ring-visible flex min-w-0 items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-xs font-medium leading-none select-none cursor-pointer bg-muted text-muted-foreground hover:bg-accent max-sm:px-3"
         aria-label={label}
-        // #1498: keep the editor focused, its caret where it was, through the click.
+        // Keep the editor focused, its caret where it was, through the click.
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => void open(e)}
       >
