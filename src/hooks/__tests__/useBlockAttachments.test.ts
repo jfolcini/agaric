@@ -2,12 +2,11 @@
  * Tests for useBlockAttachments hook — attachment loading, deleting, and renaming.
  *
  * Validates:
- * - loads attachments on mount via listAttachments
+ * - reads attachments from the BatchAttachmentsProvider (one batched IPC)
  * - handleDeleteAttachment calls deleteAttachment IPC and notifies undo store
  * - handleDeleteAttachment does not notify undo on failure
  * - loading state transitions correctly
- * Skips the per-block listAttachments IPC when an
- *   active BatchAttachmentsProvider already holds the rows
+ * Never fires the per-block listAttachments IPC
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -47,8 +46,17 @@ const mockedToastError = vi.mocked(toast.error)
 const mockedToastSuccess = vi.mocked(toast.success)
 
 let pageStore: StoreApi<PageBlockState>
+// Every AttachmentList sits under a batch provider; BLOCK_1 is the block these tests read.
 const wrapper = ({ children }: { children: ReactNode }) =>
-  createElement(PageBlockContext.Provider, { value: pageStore }, children)
+  createElement(
+    PageBlockContext.Provider,
+    { value: pageStore },
+    // oxlint-disable-next-line react/no-children-prop -- createElement in a .ts file (no JSX); BatchAttachmentsProvider's props type requires `children`, so it must be passed in props
+    createElement(BatchAttachmentsProvider, { blockIds: ['BLOCK_1'], children }),
+  )
+
+/** The batched read answering for BLOCK_1. */
+const batchOf = (rows: AttachmentRow[]) => () => ({ BLOCK_1: rows })
 
 const originalOnNewAction = useUndoStore.getState().onNewAction
 afterEach(() => {
@@ -74,7 +82,7 @@ function makeAttachmentRow(id: string, blockId: string, filename: string): Attac
 
 beforeEach(() => {
   vi.clearAllMocks()
-  stubInvoke({ list_attachments: () => [] })
+  stubInvoke({ list_attachments_batch: () => ({}) })
   pageStore = createPageBlockStore('PAGE_1')
   _resetAttachmentInvalidationForTest()
   _resetAttachmentObjectUrlsForTest()
@@ -90,7 +98,7 @@ describe('useBlockAttachments loading', () => {
       makeAttachmentRow('ATT_1', 'BLOCK_1', 'file1.pdf'),
       makeAttachmentRow('ATT_2', 'BLOCK_1', 'file2.png'),
     ]
-    stubInvoke({ list_attachments: () => rows })
+    stubInvoke({ list_attachments_batch: batchOf(rows) })
 
     const { result } = renderHook(() => useBlockAttachments('BLOCK_1'), { wrapper })
 
@@ -100,9 +108,11 @@ describe('useBlockAttachments loading', () => {
 
     expect(result.current.attachments).toEqual(rows)
 
-    expect(mockedInvoke).toHaveBeenCalledWith('list_attachments', {
-      blockId: 'BLOCK_1',
+    expect(mockedInvoke).toHaveBeenCalledWith('list_attachments_batch', {
+      blockIds: ['BLOCK_1'],
     })
+    // One batched read answers every block; the per-block IPC never fires.
+    expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_attachments')).toHaveLength(0)
   })
 
   it('resets attachments when blockId is null', async () => {
@@ -119,16 +129,17 @@ describe('useBlockAttachments loading', () => {
 
   // #4335 review — an out-of-band mutation (a History-view revert/restore)
   // bypasses `handleDeleteAttachment`/`handleRenameAttachment` entirely, so
-  // this hook (outside a BatchAttachmentsProvider) needs the cross-tree bus
-  // to know it should refetch.
-  it('refetches when the cross-tree attachment-invalidation bus fires', async () => {
+  // the batch provider this hook reads from refetches off the cross-tree bus.
+  it('shows the refetched rows when the cross-tree attachment-invalidation bus fires', async () => {
     let callCount = 0
     stubInvoke({
-      list_attachments: () => {
+      list_attachments_batch: () => {
         callCount += 1
-        return callCount === 1
-          ? [makeAttachmentRow('ATT_1', 'BLOCK_1', 'draft.txt')]
-          : [makeAttachmentRow('ATT_1', 'BLOCK_1', 'final.txt')]
+        return {
+          BLOCK_1: [
+            makeAttachmentRow('ATT_1', 'BLOCK_1', callCount === 1 ? 'draft.txt' : 'final.txt'),
+          ],
+        }
       },
     })
 
@@ -145,26 +156,20 @@ describe('useBlockAttachments loading', () => {
     await waitFor(() => {
       expect(result.current.attachments[0]?.filename).toBe('final.txt')
     })
-
-    const listCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_attachments')
-    expect(listCalls).toHaveLength(2)
   })
 
-  it('shows toast error when loading attachments fails', async () => {
-    stubInvoke({
-      list_attachments: () => {
-        throw new Error('Network error')
-      },
-    })
+  it('never fires the per-block listAttachments IPC, even outside a provider', async () => {
+    stubInvoke({ list_attachments: () => [makeAttachmentRow('ATT_1', 'BLOCK_1', 'x.pdf')] })
+    const bare = ({ children }: { children: ReactNode }) =>
+      createElement(PageBlockContext.Provider, { value: pageStore }, children)
 
-    renderHook(() => useBlockAttachments('BLOCK_1'), { wrapper })
+    const { result } = renderHook(() => useBlockAttachments('BLOCK_1'), { wrapper: bare })
 
     await waitFor(() => {
-      expect(mockedToastError).toHaveBeenCalledWith(
-        'Failed to load attachments',
-        expect.objectContaining({ id: 'attachments-load-failed' }),
-      )
+      expect(result.current.loading).toBe(false)
     })
+    expect(result.current.attachments).toEqual([])
+    expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_attachments')).toHaveLength(0)
   })
 })
 
@@ -174,10 +179,10 @@ describe('useBlockAttachments loading', () => {
 
 describe('useBlockAttachments loading state', () => {
   it('loading starts true and becomes false after attachments load', async () => {
-    let resolveList!: (value: AttachmentRow[]) => void
+    let resolveList!: (value: Record<string, AttachmentRow[]>) => void
     stubInvoke({
-      list_attachments: () =>
-        new Promise<AttachmentRow[]>((resolve) => {
+      list_attachments_batch: () =>
+        new Promise<Record<string, AttachmentRow[]>>((resolve) => {
           resolveList = resolve
         }),
     })
@@ -188,18 +193,18 @@ describe('useBlockAttachments loading state', () => {
     expect(result.current.loading).toBe(true)
 
     await act(async () => {
-      resolveList([makeAttachmentRow('ATT_1', 'BLOCK_1', 'file1.pdf')])
+      resolveList({ BLOCK_1: [makeAttachmentRow('ATT_1', 'BLOCK_1', 'file1.pdf')] })
     })
 
     expect(result.current.loading).toBe(false)
     expect(result.current.attachments).toHaveLength(1)
   })
 
-  it('loading becomes false even when listAttachments fails', async () => {
+  it('loading becomes false even when the batched read fails', async () => {
     let rejectList!: (reason: Error) => void
     stubInvoke({
-      list_attachments: () =>
-        new Promise<AttachmentRow[]>((_resolve, reject) => {
+      list_attachments_batch: () =>
+        new Promise<Record<string, AttachmentRow[]>>((_resolve, reject) => {
           rejectList = reject
         }),
     })
@@ -239,7 +244,15 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
       makeAttachmentRow('ATT_2', 'BLOCK_1', 'file2.pdf'),
     ]
 
-    stubInvoke({ list_attachments: () => existing, delete_attachment: () => null })
+    // The backend drops the row, so the provider's refetch after the delete agrees.
+    let stored = existing
+    stubInvoke({
+      list_attachments_batch: () => ({ BLOCK_1: stored }),
+      delete_attachment: ({ attachmentId }) => {
+        stored = stored.filter((row) => row.id !== attachmentId)
+        return null
+      },
+    })
 
     const { result } = renderHook(() => useBlockAttachments('BLOCK_1'), { wrapper })
 
@@ -266,7 +279,7 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
     const existing = [makeAttachmentRow('ATT_1', 'BLOCK_1', 'pasted.png')]
     mockedInvoke.mockImplementation(
       mockInvokeCommands(
-        { list_attachments: () => existing, delete_attachment: () => null },
+        { list_attachments_batch: batchOf(existing), delete_attachment: () => null },
         {
           fallback: (command) =>
             command === 'read_attachment'
@@ -308,7 +321,7 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
     const existing = [makeAttachmentRow('ATT_1', 'BLOCK_1', 'file1.pdf')]
 
     stubInvoke({
-      list_attachments: () => existing,
+      list_attachments_batch: batchOf(existing),
       delete_attachment: () => {
         throw new Error('IPC failed')
       },
@@ -332,7 +345,7 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
   })
 
   it('does nothing when blockId is null', async () => {
-    stubInvoke({ delete_attachment: () => null })
+    stubInvoke({ list_attachments_batch: () => ({}), delete_attachment: () => null })
 
     const { result } = renderHook(() => useBlockAttachments(null), { wrapper })
 
@@ -354,8 +367,8 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
 // ---------------------------------------------------------------------------
 
 describe('useBlockAttachments error paths', () => {
-  it('listAttachments rejection shows toast and falls back to empty attachments', async () => {
-    stubInvoke({ list_attachments: () => Promise.reject(new Error('DB connection lost')) })
+  it('a failed batched read leaves the list empty', async () => {
+    stubInvoke({ list_attachments_batch: () => Promise.reject(new Error('DB connection lost')) })
 
     const { result } = renderHook(() => useBlockAttachments('BLOCK_1'), { wrapper })
 
@@ -363,10 +376,6 @@ describe('useBlockAttachments error paths', () => {
       expect(result.current.loading).toBe(false)
     })
 
-    expect(mockedToastError).toHaveBeenCalledWith(
-      'Failed to load attachments',
-      expect.objectContaining({ id: 'attachments-load-failed' }),
-    )
     expect(result.current.attachments).toEqual([])
   })
 
@@ -376,7 +385,7 @@ describe('useBlockAttachments error paths', () => {
       makeAttachmentRow('ATT_2', 'BLOCK_1', 'file2.pdf'),
     ]
     stubInvoke({
-      list_attachments: () => existing,
+      list_attachments_batch: batchOf(existing),
       delete_attachment: () => Promise.reject(new Error('FK constraint')),
     })
 
@@ -394,66 +403,5 @@ describe('useBlockAttachments error paths', () => {
     // All attachments must remain after failed deletion
     expect(result.current.attachments).toEqual(existing)
     expect(mockedToastSuccess).not.toHaveBeenCalled()
-  })
-})
-
-// ---------------------------------------------------------------------------
-// Skip per-block listAttachments IPC when batch provider
-// already has the data
-// ---------------------------------------------------------------------------
-
-describe('useBlockAttachments batch-provider seeding', () => {
-  it('uses BatchAttachmentsProvider rows and does NOT fire listAttachments IPC', async () => {
-    const seeded = [
-      makeAttachmentRow('ATT_1', 'BLOCK_BATCH_1', 'a.pdf'),
-      makeAttachmentRow('ATT_2', 'BLOCK_BATCH_1', 'b.png'),
-    ]
-
-    // Provider's `list_attachments_batch` IPC returns the seeded rows.
-    // The per-block `list_attachments` IPC must NEVER fire when the batch
-    // already holds the rows.
-    stubInvoke({
-      list_attachments_batch: () => ({ BLOCK_BATCH_1: seeded }),
-      list_attachments: () => [], // would be wrong if hit
-    })
-
-    const batchWrapper = ({ children }: { children: ReactNode }) =>
-      createElement(
-        PageBlockContext.Provider,
-        { value: pageStore },
-        // oxlint-disable-next-line react/no-children-prop -- createElement in a .ts file (no JSX); BatchAttachmentsProvider's props type requires `children`, so it must be passed in props
-        createElement(BatchAttachmentsProvider, { blockIds: ['BLOCK_BATCH_1'], children }),
-      )
-
-    const { result } = renderHook(() => useBlockAttachments('BLOCK_BATCH_1'), {
-      wrapper: batchWrapper,
-    })
-
-    // Wait until the batch fetch resolves and the hook seeds local state.
-    await waitFor(() => {
-      expect(result.current.attachments).toHaveLength(2)
-    })
-    expect(result.current.attachments).toEqual(seeded)
-    expect(result.current.loading).toBe(false)
-
-    // Critical assertion — the per-block IPC must not fire.
-    const perBlockCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_attachments')
-    expect(perBlockCalls).toHaveLength(0)
-  })
-
-  it('falls back to listAttachments IPC when no provider is mounted', async () => {
-    const rows = [makeAttachmentRow('ATT_1', 'BLOCK_NOBATCH', 'x.pdf')]
-    stubInvoke({ list_attachments: () => rows })
-
-    const { result } = renderHook(() => useBlockAttachments('BLOCK_NOBATCH'), {
-      wrapper,
-    })
-
-    await waitFor(() => {
-      expect(result.current.attachments).toHaveLength(1)
-    })
-
-    const perBlockCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_attachments')
-    expect(perBlockCalls).toHaveLength(1)
   })
 })

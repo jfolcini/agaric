@@ -20,10 +20,12 @@ const BugReportDialog = React.lazy(() =>
 function preloadBugReportDialog(): void {
   // Fire-and-forget: the import resolves into the module cache so the
   // matching `React.lazy` factory above hits the cache instantly when
-  // the user clicks "Report this crash". Errors are swallowed because
-  // we are already inside an error-handling code path; a failed preload
-  // just degrades to the normal on-click fetch.
-  void import('@/components/dialogs/BugReportDialog').catch(() => {})
+  // the user clicks "Report this crash". A failed preload only logs: we
+  // are already inside an error-handling code path and it degrades to the
+  // normal on-click fetch.
+  void import('@/components/dialogs/BugReportDialog').catch((err) => {
+    logger.warn('ErrorBoundary', 'BugReportDialog preload failed', undefined, err)
+  })
 }
 
 interface ErrorBoundaryProps {

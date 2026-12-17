@@ -53,7 +53,7 @@ export const block: Record<string, string> = {
   'block.repeats': 'Wiederholt sich {{value}}',
   'block.breadcrumb': 'Blockpfad',
   'block.zoomToRoot': 'Zur obersten Ebene',
-  'block.untitled': 'Ohne Titel',
+  'block.untitled': 'Sin nombre',
   'blockZoom.breadcrumbs': 'Zoom-Pfad',
   'blockZoom.exitZoom': 'Zoom beenden',
   'block.searchPages': 'Seiten suchen...',
