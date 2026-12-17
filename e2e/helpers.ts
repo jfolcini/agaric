@@ -795,8 +795,10 @@ export async function navigateToView(page: Page, view: string) {
     await page.getByRole('button', { name: 'Open edit history', exact: true }).click()
     return
   }
-  const hamburger = page.getByTestId('mobile-sidebar-trigger')
-  if (await hamburger.isVisible()) {
+  // Right after `setViewportSize` the layout may not have switched yet, so a
+  // phone width alone routes through the hamburger, which waits for it.
+  const phoneWidth = (page.viewportSize()?.width ?? Infinity) < 768
+  if (phoneWidth || (await page.getByTestId('mobile-sidebar-trigger').isVisible())) {
     await navigateMobile(page, view)
     return
   }
