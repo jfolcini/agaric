@@ -106,10 +106,11 @@ pub struct ReplayReport {
 /// # Interaction with the snapshot watermarks
 ///
 /// This clamp can WALK BACK the `loro_doc_state.applied_through_seq`
-/// watermarks that the snapshot pass keeps fresh. If compaction purges this device's op_log to zero surviving rows,
-/// `max_seq` is 0, so the clamp lands the cursor at 0; a row is stamped with
-/// the op-log head, so any `save_all_engines`
-/// pass firing in that window writes `applied_through_seq = 0` over a
+/// watermarks that the snapshot pass keeps fresh. If compaction purges this
+/// device's op_log to zero surviving rows, `max_seq` is 0, so the clamp lands
+/// the cursor at 0; a row is stamped with the op-log head, so any
+/// `save_all_engines` pass firing in that window writes
+/// `applied_through_seq = 0` over a
 /// previously-high watermark for every DIRTY space (the `INSERT OR REPLACE`
 /// in that pass is unconditional — unlike the stamps of the rows it does not
 /// write, which `snapshot::write_pass` moves only upward). A
@@ -118,8 +119,9 @@ pub struct ReplayReport {
 ///
 /// This is deliberately left as-is rather than clamped-with-a-floor, on two
 /// grounds. An unclamped cursor on that same vault is above `MAX(seq)` and
-/// drives the heal into the same rewind, and the walked-back watermark is an UNDER-claim, never a false one:
-/// `applied_through_seq` asserts only "this blob reflects every op with
+/// drives the heal into the same rewind, and the walked-back watermark is an
+/// UNDER-claim, never a false one: `applied_through_seq` asserts only "this blob
+/// reflects every op with
 /// `seq <= watermark`", which 0 satisfies trivially. The cost is a wasted
 /// full replay of a log that compaction just proved to be tiny, plus one
 /// spurious `error!`, on a vault that would have paid both anyway.
@@ -393,8 +395,9 @@ async fn plan_cursor_rewind(pool: &SqlitePool) -> Result<Option<RewindPlan>, App
         // Snapshots exist. Each reflects ops only up to its
         // `applied_through_seq`; the most-stale one bounds what replay must
         // re-apply. A backfilled/legacy `0` watermark forces a full rebuild
-        // for that space, which is correct and one-time: the first `save_all_engines` pass after the rebuild
-        // advances that row even if its space is never touched again.
+        // for that space, which is correct and one-time: the first
+        // `save_all_engines` pass after the rebuild advances that row even if
+        // its space is never touched again.
         Some((min_watermark, _)) => {
             if cursor <= min_watermark {
                 // Every snapshot already covers the cursor — nothing to heal.

@@ -71,7 +71,8 @@ pub struct LoroCatchupSent {
 }
 
 /// Stream full per-space **Loro snapshots** to the initiator after the
-/// responder's main loop reached [`SyncState`](crate::sync_protocol::SyncState)`::ResetRequired`.
+/// responder's main loop reached
+/// [`SyncState`](crate::sync_protocol::SyncState)`::ResetRequired`.
 ///
 /// Rather than ship SQL tables for the initiator to **wipe + replace** its
 /// core tables with — destroying any unsynced local edits — the responder

@@ -3120,9 +3120,9 @@ mod tests {
     /// cannot say is that *this* function consults it: replacing the whole body with
     /// `(127.0.0.1:0, MIN_IPV4_PREFIX_LEN, None)` — the loopback fallback,
     /// with the LAN selection deleted — would compile and leave the rest of the suite
-    /// green, on a machine whose sync would then never be reachable by any peer. This is the
-    /// only assertion in the crate that touches `session_supervisor`'s half of the
-    /// change.
+    /// green, on a machine whose sync would then never be reachable by any peer.
+    /// This is the only assertion in the crate that touches
+    /// `session_supervisor`'s half of the change.
     ///
     /// Asserted as equality with the policy's own answer rather than against a literal
     /// address, because which interface this machine should pick is the policy's
@@ -3427,8 +3427,8 @@ mod tests {
     /// `still_serving` is false the moment a peer goes away and never becomes
     /// true again, so gating on `already_reported && still_serving` alone would
     /// toast the same unchanged sentence once per resync interval for as long
-    /// as the app ran. The outage is real and durable, so it belongs on the durable surfaces (the
-    /// peer row, the status dot); the toast's job is to say it once.
+    /// as the app ran. The outage is real and durable, so it belongs on the
+    /// durable surfaces (the peer row, the status dot); the toast's job is to say it once.
     ///
     /// Pinned with two shapes, because the two ways to get the predicate wrong
     /// fail differently: `None` is the never-streamed peer (a fresh pair that
@@ -4793,9 +4793,9 @@ mod tests {
         );
     }
 
-    /// The asymmetry the unpaired-evidence write is built around. `Rejection::Unpaired` is the
-    /// ordinary answer to every stranger's probe — a joiner mid-pairing dials
-    /// every discovered device and is refused by each — so a
+    /// The asymmetry the unpaired-evidence write is built around.
+    /// `Rejection::Unpaired` is the ordinary answer to every stranger's probe — a
+    /// joiner mid-pairing dials every discovered device and is refused by each — so a
     /// refusal from a device we hold NO row for must write nothing at all.
     #[tokio::test]
     async fn an_unpaired_refusal_from_a_stranger_marks_nothing_4297() {
