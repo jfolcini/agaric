@@ -199,7 +199,7 @@ pub async fn find_missing_attachments(
 ) -> Result<Vec<MissingAttachment>, AppError> {
     // dynamic-sql: static SQL; runtime form matches this sync module's style.
     let rows = sqlx::query_as::<_, (String, String, i64, Option<String>)>(
-        "SELECT id, fs_path, size_bytes, content_hash FROM attachments WHERE deleted_at IS NULL",
+        "SELECT id, fs_path, size_bytes, content_hash FROM attachments",
     )
     .fetch_all(pool)
     .await?;

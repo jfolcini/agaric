@@ -108,23 +108,6 @@ async fn settle_attachment_gc(pool: &sqlx::SqlitePool, app_data_dir: &std::path:
         .expect("cleanup_orphaned_attachments never propagates errors");
 }
 
-/// Tombstone an `attachments` row.
-///
-/// Written directly because production has NO writer for
-/// `attachments.deleted_at` (`delete_attachment_inner` and the
-/// `DeleteAttachment` op handler both hard-delete). That is precisely why the
-/// semantics of the column had to be settled deliberately (#3654) instead of
-/// being discovered by whoever adds the first writer. `deleted_at` is still
-/// TEXT here — out of #109 Phase 2's scope, per migration 0081.
-async fn soft_delete_attachment(pool: &sqlx::SqlitePool, id: &str) {
-    // dynamic-sql: test-only fault injection (not a production query path).
-    sqlx::query("UPDATE attachments SET deleted_at = '2026-01-01T00:00:00Z' WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await
-        .expect("soft-delete attachment row");
-}
-
 // ---------------------------------------------------------------------------
 // Directed coverage: the many-to-one dedup state the artefact exists for
 // ---------------------------------------------------------------------------
@@ -288,169 +271,6 @@ async fn oracle_reports_both_blob_divergence_directions() {
     );
 }
 
-/// A soft-deleted `attachments` row is still a reference (#3654 part 3).
-///
-/// `attachments.deleted_at` has no production writer, so the tombstone arm of
-/// [`rebuild_attachment_blobs_from_base`] is unreachable through the command
-/// path and the row is written directly here. That is the point of the test:
-/// the two production writers of `attachment_blobs` used to disagree about
-/// this row, and the disagreement could only ever be discovered by whoever
-/// shipped the first writer of the column.
-///
-/// The settled semantic — the GC's, which the backfill was moved to match — is
-/// asserted end to end against BOTH production writers:
-///
-/// * `cleanup_orphaned_attachments` must keep a tombstone's bytes and its blob
-///   row, even when NO live row is left;
-/// * `backfill_attachment_blobs` must be able to rebuild that blob row from a
-///   tombstone alone. Before #3654 it scoped its candidates with
-///   `WHERE deleted_at IS NULL` and this half is red.
-#[tokio::test]
-async fn soft_deleted_attachment_row_still_holds_its_blob_and_bytes() {
-    let (pool, dir, mat, blocks) = test_env().await;
-    let app_data_dir = dir.path();
-
-    let first = add_attachment_with_bytes_inner(
-        &pool,
-        DEV,
-        &mat,
-        app_data_dir,
-        blocks[0].clone(),
-        "tomb.png".into(),
-        "image/png".into(),
-        BYTE_POOL[2].to_vec(),
-    )
-    .await
-    .expect("first add");
-    let second = add_attachment_with_bytes_inner(
-        &pool,
-        DEV,
-        &mat,
-        app_data_dir,
-        blocks[1].clone(),
-        "tomb.png".into(),
-        "image/png".into(),
-        BYTE_POOL[2].to_vec(),
-    )
-    .await
-    .expect("second add");
-    assert_eq!(
-        second.fs_path, first.fs_path,
-        "#1993 dedup precondition: both rows must share one canonical blob file"
-    );
-    let canonical = app_data_dir.join(&first.fs_path);
-
-    // Tombstone BOTH rows: the state in which "is a tombstone a reference?"
-    // is the only thing keeping the bytes alive. One tombstone plus one live
-    // row would be kept alive by the live row regardless and would prove
-    // nothing about the tombstone.
-    soft_delete_attachment(&pool, first.id.as_str()).await;
-    soft_delete_attachment(&pool, second.id.as_str()).await;
-    let coverage = oracle_coverage(&pool).await.expect("coverage");
-    assert_eq!(
-        coverage.soft_deleted_attachment_rows, 2,
-        "both rows must be tombstoned or the tombstone arm never runs, got {coverage:?}"
-    );
-    assert_eq!(
-        coverage.hashed_attachment_rows, 2,
-        "tombstones still carry their content_hash, got {coverage:?}"
-    );
-
-    settle_attachment_gc(&pool, app_data_dir).await;
-    assert_reconciled(&pool, "GC settled with only tombstone referrers").await;
-    assert!(
-        canonical.exists(),
-        "the GC must NOT unlink bytes a tombstone still names — a restore \
-         (history.rs' add_attachment reversal) re-inserts the row with this exact \
-         fs_path and nothing re-fetches the bytes"
-    );
-    let after_gc = oracle_coverage(&pool).await.expect("coverage");
-    assert_eq!(
-        after_gc.attachment_blob_rows, 1,
-        "the blob row must survive alongside the bytes it maps, got {after_gc:?}"
-    );
-
-    // The other production writer must agree. Wipe the blob store and let the
-    // boot-time backfill rebuild it from tombstones alone.
-    // dynamic-sql: test-only fixture reset (not a production query path).
-    sqlx::query("DELETE FROM attachment_blobs")
-        .execute(&pool)
-        .await
-        .expect("wipe blob store");
-    let report = crate::recovery::backfill_attachment_blobs(&pool, app_data_dir)
-        .await
-        .expect("backfill");
-    assert_eq!(
-        report.blobs_created, 1,
-        "backfill_attachment_blobs must index a hash whose only referrers are \
-         tombstones — otherwise the GC keeps bytes the blob store cannot name, \
-         got {report:?}"
-    );
-    assert_reconciled(
-        &pool,
-        "after backfill rebuilt the blob store from tombstones",
-    )
-    .await;
-
-    // Hard-delete both rows and the obligation genuinely ends: no referrer of
-    // any kind, so the blob row and the bytes must both go.
-    // dynamic-sql: test-only fixture teardown (not a production query path).
-    sqlx::query("DELETE FROM attachments")
-        .execute(&pool)
-        .await
-        .expect("hard-delete both rows");
-    settle_attachment_gc(&pool, app_data_dir).await;
-    assert_reconciled(&pool, "GC settled after hard-deleting every referrer").await;
-    assert!(
-        !canonical.exists(),
-        "with no attachments row of any kind left, the bytes must be reclaimed"
-    );
-}
-
-/// The oracle must FIRE on the tombstone arm, not merely pass on it.
-///
-/// Drops the blob row while a tombstone still carries the hash — the exact
-/// state the pre-#3654 backfill produced on any vault with a soft-deleted row.
-/// The report must name the tombstone as the referrer, so a reader is not left
-/// wondering why a "deleted" attachment imposes an obligation.
-#[tokio::test]
-async fn oracle_reports_a_blob_row_missing_for_a_tombstoned_referrer() {
-    let (pool, dir, mat, blocks) = test_env().await;
-    let app_data_dir = dir.path();
-
-    let row = add_attachment_with_bytes_inner(
-        &pool,
-        DEV,
-        &mat,
-        app_data_dir,
-        blocks[0].clone(),
-        "tomb-solo.png".into(),
-        "image/png".into(),
-        BYTE_POOL[1].to_vec(),
-    )
-    .await
-    .expect("add");
-    soft_delete_attachment(&pool, row.id.as_str()).await;
-    assert_reconciled(&pool, "tombstoned row with its blob row intact").await;
-
-    // dynamic-sql: test-only fault injection (not a production query path).
-    sqlx::query("DELETE FROM attachment_blobs")
-        .execute(&pool)
-        .await
-        .expect("drop blob row");
-    let report = reconciliation_failure(&pool, "tombstone-only missing-blob injection")
-        .await
-        .expect("oracle must report the missing blob row");
-    assert!(
-        report.contains("attachment_blobs.refcount") && report.contains("no blob row"),
-        "expected a missing-blob divergence, got:\n{report}"
-    );
-    assert!(
-        report.contains("soft-deleted") && report.contains(row.id.as_str()),
-        "the report must name the tombstoned referrer, got:\n{report}"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // Generated action sequences over the production attachment path
 // ---------------------------------------------------------------------------
@@ -509,7 +329,6 @@ async fn drive_blob_sequence(actions: &[BlobAction]) -> Result<OracleCoverage, S
         live_page_blocks: 0,
         blocks_owned_by_another_page: 0,
         hashed_attachment_rows: 0,
-        soft_deleted_attachment_rows: 0,
         attachment_blob_rows: 0,
         page_link_cache_rows: 0,
         page_link_edges: 0,
@@ -573,9 +392,6 @@ async fn drive_blob_sequence(actions: &[BlobAction]) -> Result<OracleCoverage, S
             .blocks_owned_by_another_page
             .max(now.blocks_owned_by_another_page);
         peak.hashed_attachment_rows = peak.hashed_attachment_rows.max(now.hashed_attachment_rows);
-        peak.soft_deleted_attachment_rows = peak
-            .soft_deleted_attachment_rows
-            .max(now.soft_deleted_attachment_rows);
         peak.attachment_blob_rows = peak.attachment_blob_rows.max(now.attachment_blob_rows);
     }
     Ok(peak)

@@ -833,11 +833,6 @@ async fn fetch_prior_attachment_batch(
 /// An entry is `None` when no row with that id exists — a legitimate,
 /// reachable state, not an error; see
 /// [`attachment_ops::build_reverse_add_attachment`] for the fallback it takes.
-///
-/// Deliberately NOT filtered on `deleted_at IS NULL`: nothing in production
-/// writes `attachments.deleted_at` today, and the single-op kernel's
-/// `SELECT ... WHERE id = ?` does not filter either. The two must observe the
-/// same row or the batched-vs-single parity oracle is comparing different questions.
 async fn fetch_live_attachment_state_batch(
     conn: &mut SqliteConnection,
     ops: &[OpRecord],

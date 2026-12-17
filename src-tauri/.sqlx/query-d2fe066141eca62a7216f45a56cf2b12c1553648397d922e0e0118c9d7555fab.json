@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, block_id, filename, mime_type, size_bytes, created_at, fs_path, content_hash, deleted_at FROM attachments",
+  "query": "SELECT id, block_id, filename, mime_type, size_bytes, created_at, fs_path, content_hash FROM attachments",
   "describe": {
     "columns": [
       {
@@ -90,17 +90,6 @@
             "name": "content_hash"
           }
         }
-      },
-      {
-        "name": "deleted_at",
-        "ordinal": 8,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "attachments",
-            "name": "deleted_at"
-          }
-        }
       }
     ],
     "parameters": {
@@ -114,9 +103,8 @@
       false,
       false,
       false,
-      true,
       true
     ]
   },
-  "hash": "e5dc5e3566f7788b3300477c277e2e2abf0d7f4b9c07df408392f294d368dddb"
+  "hash": "d2fe066141eca62a7216f45a56cf2b12c1553648397d922e0e0118c9d7555fab"
 }

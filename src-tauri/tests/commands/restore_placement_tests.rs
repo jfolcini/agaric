@@ -127,7 +127,7 @@ async fn property(pool: &SqlitePool, block_id: &str, key: &str) -> Option<String
 }
 
 async fn attachment_names(pool: &SqlitePool, block_id: &str) -> Vec<String> {
-    sqlx::query_scalar("SELECT filename FROM attachments WHERE block_id = ? AND deleted_at IS NULL")
+    sqlx::query_scalar("SELECT filename FROM attachments WHERE block_id = ?")
         .bind(block_id)
         .fetch_all(pool)
         .await

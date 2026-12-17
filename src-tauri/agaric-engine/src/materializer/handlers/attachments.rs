@@ -282,10 +282,8 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// in-memory pre-filter so we do not issue a query for every walked
 /// file. This bulk load replaces the historical per-file
 /// `SELECT 1 FROM attachments WHERE fs_path = ?` against the write pool
-/// as the *fast path*, which (a) contended with the foreground apply
-/// path for the single SQLite writer and (b) could not use the *partial*
-/// `fs_path` index (`WHERE deleted_at IS NULL`, migrations 0061/0081)
-/// because the predicate-less lookup forced a per-file scan.
+/// as the *fast path*, which contended with the foreground apply path
+/// for the single SQLite writer.
 ///
 /// A file that is in the set is kept immediately. A file that is NOT in
 /// the (possibly slightly stale) set is RE-CHECKED with a single
@@ -394,11 +392,8 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// mapping pruned while its file survives costs one redundant re-copy on the
 /// next ingest of those bytes, which is the self-healing direction.
 ///
-/// Semantics are preserved exactly: the old query had **no**
-/// `deleted_at IS NULL` predicate, so it matched soft-deleted rows too;
-/// the bulk `SELECT fs_path FROM attachments` likewise loads every row
-/// (active and soft-deleted). A file is an orphan iff its normalized
-/// relative path is not present in the set.
+/// A file is an orphan iff its normalized relative path is not present in
+/// the set.
 pub async fn cleanup_orphaned_attachments(
     pool: &SqlitePool,
     read_pool: Option<&SqlitePool>,
@@ -435,13 +430,10 @@ pub async fn cleanup_orphaned_attachments(
     // single SQLite writer; falling back to the write pool preserves the
     // legacy behaviour for single-pool (test / legacy) materializers.
     //
-    // The legacy per-file query had NO `deleted_at IS NULL` predicate, so
-    // it matched soft-deleted rows too — we replicate that by selecting
-    // every row's `fs_path` (no predicate). `fs_path` is stored as a
-    // relative, forward-slash path by attachment ingest, which is the
-    // exact normalized shape we compute per walked file below, so an
-    // in-memory `HashSet` membership test is byte-equivalent to the old
-    // `WHERE fs_path = ?` comparison.
+    // `fs_path` is stored as a relative, forward-slash path by attachment
+    // ingest, which is the exact normalized shape we compute per walked
+    // file below, so an in-memory `HashSet` membership test is
+    // byte-equivalent to the old `WHERE fs_path = ?` comparison.
     let lookup_pool = read_pool.unwrap_or(pool);
     let Some(referenced_paths) = load_referenced_paths(lookup_pool).await else {
         return Ok(());

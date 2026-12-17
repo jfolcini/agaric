@@ -58,30 +58,6 @@ async fn find_missing_returns_ids_for_missing_files() {
 }
 
 #[tokio::test]
-async fn find_missing_excludes_deleted_attachments() {
-    let dir = TempDir::new().unwrap();
-    let db_path = dir.path().join("test.db");
-    let pool = init_pool(&db_path).await.unwrap();
-
-    sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES ('BLK1', 'content', 'test')")
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    // Deleted attachment — should NOT appear in missing list
-    sqlx::query(
-        "INSERT INTO attachments (id, block_id, mime_type, filename, size_bytes, fs_path, created_at, deleted_at) \
-         VALUES ('ATT_DEL', 'BLK1', 'image/png', 'deleted.png', 100, 'attachments/deleted.png', 1736942400000, '2025-01-16T00:00:00Z')",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-
-    let missing = find_missing_attachments(&pool, dir.path()).await.unwrap();
-    assert!(missing.is_empty(), "deleted attachments should be excluded");
-}
-
-#[tokio::test]
 async fn find_missing_empty_db() {
     let dir = TempDir::new().unwrap();
     let db_path = dir.path().join("test.db");
@@ -3995,8 +3971,7 @@ async fn file_offer_without_content_hash_still_transfers_1993() {
 async fn assert_every_live_content_hash_has_a_blob_row(pool: &SqlitePool, when: &str) {
     let orphaned: Vec<(String, String)> = sqlx::query_as(
         "SELECT a.id, a.content_hash FROM attachments a \
-         WHERE a.deleted_at IS NULL \
-           AND a.content_hash IS NOT NULL \
+         WHERE a.content_hash IS NOT NULL \
            AND NOT EXISTS ( \
                  SELECT 1 FROM attachment_blobs b WHERE b.content_hash = a.content_hash \
              )",

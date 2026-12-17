@@ -577,11 +577,10 @@ async fn exported_page_with_files_as(
     .unwrap();
     settle(mat).await;
 
-    let rows: Vec<(String, String)> =
-        sqlx::query_as("SELECT id, filename FROM attachments WHERE deleted_at IS NULL")
-            .fetch_all(pool)
-            .await
-            .unwrap();
+    let rows: Vec<(String, String)> = sqlx::query_as("SELECT id, filename FROM attachments")
+        .fetch_all(pool)
+        .await
+        .unwrap();
     let mut md = export_page_markdown_inner(pool, page.as_str())
         .await
         .unwrap();
@@ -599,12 +598,10 @@ async fn exported_page_with_files_as(
 
 /// Each live attachment's owner and file name, sorted.
 async fn attachments(pool: &SqlitePool) -> Vec<(String, String)> {
-    sqlx::query_as(
-        "SELECT block_id, filename FROM attachments WHERE deleted_at IS NULL ORDER BY 1, 2",
-    )
-    .fetch_all(pool)
-    .await
-    .unwrap()
+    sqlx::query_as("SELECT block_id, filename FROM attachments ORDER BY 1, 2")
+        .fetch_all(pool)
+        .await
+        .unwrap()
 }
 
 /// `md` imported as a folder's note, carrying `files`.
