@@ -63,8 +63,8 @@ export interface GraphCache {
   timestamp: number
   // The combined mutation counter at the time this entry was
   // fetched. It folds two module-level signals: the block-PROPERTY counter
-  // (`block:properties-changed`) and the graph-STRUCTURE counter (#1530,
-  // bumped on local block/link/page CRUD via `page-blocks.ts` and on
+  // (`block:properties-changed`) and the graph-STRUCTURE counter
+  // (bumped on local block/link/page CRUD via `page-blocks.ts` and on
   // `sync:complete`). The structure counter is the one that actually tracks the
   // graph's axis (nodes = pages, edges = `[[links]]`): page creation, a text
   // edit that adds/removes a `[[link]]`, and block insert/delete/move all bump
