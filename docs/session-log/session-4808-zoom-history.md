@@ -1,4 +1,4 @@
-# Session 4803 — Zoom into a block is a Back / Forward step
+# Session 4808 — Zoom into a block is a Back / Forward step
 
 Set out to close #7455, a gap found in the comparison review: zoom was `useState` in `useBlockZoom`, so Back left the page instead of zooming out and a reopened tab lost the zoom.
 
