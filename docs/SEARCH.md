@@ -242,7 +242,7 @@ Bare tokens without metacharacters (e.g. `path:Journal`) wrap automatically to `
 
 | Query | Effect |
 |---|---|
-| `TODO path:Journal/2026-* tag:#urgent` | TODO mentions in 2026-Journal pages, tagged urgent. |
+| `TODO path:2026-01-* tag:#urgent` | TODO mentions in January 2026 journal pages, tagged urgent. |
 | `tag:#meeting not-path:Archive/**` | Meetings outside the archive subtree. |
 | `tag:#project not-tag:#done` | Project blocks not tagged done. |
 | `tag:#work OR tag:#home` | Blocks tagged either. |

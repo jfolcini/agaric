@@ -302,11 +302,11 @@ export const properties: Record<string, string> = {
   'propertiesView.builtinDescription.repeatUntil':
     'Le dernier jour où une tâche récurrente peut tomber.',
   'propertiesView.builtinDescription.repeatCount':
-    'Combien de fois une tâche récurrente a lieu en tout.',
+    'Combien de fois une tâche récurrente se répète après sa première occurrence.',
   'propertiesView.builtinDescription.repeatSeq':
-    'Combien de fois une tâche récurrente a été accomplie jusqu’ici. Défini par l’application.',
+    'Combien de fois une tâche récurrente s’est répétée jusqu’ici. Compté seulement si la tâche a un nombre de répétitions. Défini par l’application.',
   'propertiesView.builtinDescription.repeatOrigin':
-    'La date dont une tâche récurrente est partie. Définie par l’application.',
+    'La première tâche de cette série récurrente, vers laquelle les suivantes pointent. Définie par l’application.',
   'propertiesView.builtinDescription.space':
     'L’espace auquel le bloc appartient. Défini par l’application.',
   'propertiesView.builtinDescription.isSpace':
@@ -347,7 +347,7 @@ export const properties: Record<string, string> = {
   'propertiesView.mergePreviewFailed': 'Impossible de compter les valeurs à fusionner',
   'propertiesView.typeChangeTitle': 'Changer le type de {{key}}',
   'propertiesView.typeChangeDescription':
-    'Chaque valeur de {{key}} dans cet espace est convertie vers le nouveau type. Une valeur qui ne correspond pas est conservée en tant que texte et ne compte plus comme ce type\u00A0: l’agenda, par exemple, ignore une valeur qui n’est pas une date.',
+    'Chaque valeur de {{key}} dans cet espace est convertie vers le nouveau type. Une valeur qui ne correspond pas est conservée telle quelle et ne compte plus comme ce type\u00A0: l’agenda, par exemple, ignore une valeur qui n’est pas une date.',
   'propertiesView.typeChangeTypeLabel': 'Nouveau type',
   'propertiesView.typeChangeSplitLabel': 'Scinder chaque valeur en éléments',
   'propertiesView.typeChangeSplitComma': 'Scinder aux virgules',
@@ -360,9 +360,9 @@ export const properties: Record<string, string> = {
   'propertiesView.typeChangeConverts_one': '{{count}} valeur est convertie.',
   'propertiesView.typeChangeConverts_other': '{{count}} valeurs sont converties.',
   'propertiesView.typeChangeUnfit_one':
-    '{{count}} valeur n’est pas de type {{type}}\u00A0: elle est conservée en tant que texte et ne compte plus comme telle.',
+    '{{count}} valeur n’est pas de type {{type}}\u00A0: elle est conservée telle quelle et ne compte plus comme telle.',
   'propertiesView.typeChangeUnfit_other':
-    '{{count}} valeurs ne sont pas de type {{type}}\u00A0: elles sont conservées en tant que texte et ne comptent plus comme telles.',
+    '{{count}} valeurs ne sont pas de type {{type}}\u00A0: elles sont conservées telles quelles et ne comptent plus comme telles.',
   'propertiesView.typeChangeTrashNote': 'Les blocs dans la corbeille comptent aussi.',
   'propertiesView.typeChangeValuesLabel': 'Valeurs concernées par la modification',
   'propertiesView.typeChangeUnfitTab_one': 'Non conforme ({{count}})',

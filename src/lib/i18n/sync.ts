@@ -253,7 +253,7 @@ export const sync: Record<string, string> = {
   // conditional for the same reason. No plural forms: every interpolation is
   // a single address / single port.
   'device.internetFacingBindHint':
-    'Sync is listening on {{address}}, UDP port {{port}} — outside the private network ranges, so it may be reachable from beyond your local network. That is expected if your router hands out public addresses. On a VPS or other public host, block inbound UDP to this device or turn sync off. The port changes on every restart.',
+    'Sync is listening on {{address}}, UDP port {{port}} — outside the private network ranges, so it may be reachable from beyond your local network. That is expected if your router hands out public addresses. On a VPS or other public host, block inbound UDP to this device or turn sync off. The port stays the same across restarts.',
   'device.internetFacingBindAck': 'Got it',
   'device.internetFacingBindAckLabel':
     'Acknowledge this sync address; the notice returns if the address changes',

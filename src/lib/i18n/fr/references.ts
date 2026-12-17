@@ -345,7 +345,7 @@ export const references: Record<string, string> = {
   'search.filterHelper.back': 'Retour',
   'search.filterHelper.add': 'Ajouter',
   'search.filterHelper.tagResultsLabel': 'Suggestions d’étiquettes',
-  'search.filterHelper.pathPlaceholder': 'Journal/2026-*',
+  'search.filterHelper.pathPlaceholder': '2026-01-*',
   'search.filterHelper.matchMode': 'Mode de correspondance',
   'search.filterHelper.include': 'Inclure',
   'search.filterHelper.exclude': 'Exclure',
@@ -585,7 +585,7 @@ export const references: Record<string, string> = {
     'Les filtres glob sont <strong>insensibles à la casse</strong> et portent sur le titre de la page. Un élément simple comme <mono>path:Journal</mono> devient <mono>*Journal*</mono> (correspondance de sous-chaîne)\u00A0; ajoutez <mono>*</mono>, <mono>?</mono> ou <mono>[...]</mono> pour une syntaxe glob explicite. L’expansion d’accolades <mono>{{brace}}</mono> est prise en charge (sans imbrication).',
   'search.help.filter.examplesIntro': 'Exemples\u00A0:',
   'search.help.filter.example.todo':
-    '<mono>TODO path:Journal/2026-* tag:#urgent</mono> — les TODO étiquetés urgent dans les pages du journal de janvier 2026.',
+    '<mono>TODO path:2026-01-* tag:#urgent</mono> — les TODO étiquetés urgent dans les pages du journal de janvier 2026.',
   'search.help.filter.example.meeting':
     '<mono>tag:#meeting not-path:Archive/**</mono> — les réunions en dehors de l’archive.',
   'search.help.filter.example.brace':

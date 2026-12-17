@@ -300,11 +300,11 @@ export const properties: Record<string, string> = {
   'propertiesView.builtinDescription.repeatUntil':
     'O último dia em que uma tarefa recorrente pode cair.',
   'propertiesView.builtinDescription.repeatCount':
-    'Quantas vezes uma tarefa recorrente acontece no total.',
+    'Quantas vezes uma tarefa recorrente se repete depois da primeira ocorrência.',
   'propertiesView.builtinDescription.repeatSeq':
-    'Quantas vezes uma tarefa recorrente já foi concluída. Definido pelo aplicativo.',
+    'Quantas vezes uma tarefa recorrente já se repetiu. Só é contado quando a tarefa tem um número de repetições. Definido pelo aplicativo.',
   'propertiesView.builtinDescription.repeatOrigin':
-    'A data da qual uma tarefa recorrente partiu. Definida pelo aplicativo.',
+    'A primeira tarefa desta série recorrente, para a qual as seguintes apontam. Definida pelo aplicativo.',
   'propertiesView.builtinDescription.space':
     'O espaço ao qual o bloco pertence. Definido pelo aplicativo.',
   'propertiesView.builtinDescription.isSpace':
@@ -344,7 +344,7 @@ export const properties: Record<string, string> = {
   'propertiesView.mergePreviewFailed': 'Não foi possível contar os valores a mesclar',
   'propertiesView.typeChangeTitle': 'Alterar o tipo de {{key}}',
   'propertiesView.typeChangeDescription':
-    'Cada valor de {{key}} neste espaço é convertido para o novo tipo. Um valor que não se encaixa é mantido como texto e deixa de contar como esse tipo: a Agenda, por exemplo, ignora um valor que não seja uma data.',
+    'Cada valor de {{key}} neste espaço é convertido para o novo tipo. Um valor que não se encaixa é mantido como está e deixa de contar como esse tipo: a Agenda, por exemplo, ignora um valor que não seja uma data.',
   'propertiesView.typeChangeTypeLabel': 'Novo tipo',
   'propertiesView.typeChangeSplitLabel': 'Dividir cada valor em itens',
   'propertiesView.typeChangeSplitComma': 'Dividir nas vírgulas',
@@ -357,9 +357,9 @@ export const properties: Record<string, string> = {
   'propertiesView.typeChangeConverts_one': '{{count}} valor é convertido.',
   'propertiesView.typeChangeConverts_other': '{{count}} valores são convertidos.',
   'propertiesView.typeChangeUnfit_one':
-    '{{count}} valor não é do tipo {{type}}: é mantido como texto e deixa de contar como tal.',
+    '{{count}} valor não é do tipo {{type}}: é mantido como está e deixa de contar como tal.',
   'propertiesView.typeChangeUnfit_other':
-    '{{count}} valores não são do tipo {{type}}: são mantidos como texto e deixam de contar como tal.',
+    '{{count}} valores não são do tipo {{type}}: são mantidos como estão e deixam de contar como tal.',
   'propertiesView.typeChangeTrashNote': 'Blocos na Lixeira também contam.',
   'propertiesView.typeChangeValuesLabel': 'Valores afetados pela alteração',
   'propertiesView.typeChangeUnfitTab_one': 'Não se encaixa ({{count}})',
