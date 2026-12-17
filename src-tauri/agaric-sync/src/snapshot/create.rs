@@ -6,7 +6,7 @@ use agaric_core::error::AppError;
 /// Compute the op frontier: `device_id → max seq`, the bound
 /// [`compact_op_log`]'s DELETE runs against.
 ///
-/// Deliberately unfiltered on `is_replicated` (#2481): replicated foreign-device
+/// Deliberately unfiltered on `is_replicated`: replicated foreign-device
 /// audit rows age out under the same retention sweep as locally-authored ones.
 pub async fn collect_frontier(
     conn: &mut SqliteConnection,
@@ -28,22 +28,22 @@ pub async fn collect_frontier(
 /// Default retention period for op log compaction (90 days).
 pub const DEFAULT_RETENTION_DAYS: u64 = 90;
 
-/// #3310 — clamp `materializer_apply_cursor` down to the surviving
+/// Clamp `materializer_apply_cursor` down to the surviving
 /// `MAX(seq) WHERE is_replicated = 0`. Runs inside [`compact_op_log`]'s purge
 /// transaction.
 ///
 /// A cursor pointing past the end of the log is the impossible state the
 /// replay-cursor sanity check flags.
-/// Compaction used to reset only the log: a vault whose newest op predates the
-/// retention window is purged to zero rows while the cursor still holds e.g.
-/// 50_000, and the next boot's `read_apply_cursor` (`recovery/replay.rs`) logs
+/// Resetting only the log would leave a vault whose newest op predates the
+/// retention window purged to zero rows while the cursor still holds e.g.
+/// 50_000, and the next boot's `read_apply_cursor` (`recovery/replay.rs`) would log
 /// "impossible-state corruption" on a perfectly healthy vault. Clamping here
-/// makes that log line mean what it says again.
+/// makes that log line mean what it says.
 ///
 /// CLAMP TARGET — the surviving `MAX(seq) WHERE is_replicated = 0`,
 /// byte-for-byte the ceiling that `read_apply_cursor` and
 /// `heal_orphaned_apply_cursor` compare against. The `is_replicated = 0` scope
-/// is load-bearing (#2481): replicated audit rows are never applied and never
+/// is load-bearing: replicated audit rows are never applied and never
 /// advance the cursor, so they must not raise its legitimate ceiling either —
 /// clamping to an UNSCOPED `MAX(seq)` would leave the boot warn firing whenever
 /// a replicated row sat above the local frontier. `NULL` (log now empty)
@@ -112,7 +112,7 @@ async fn clamp_apply_cursor_to_surviving_max(conn: &mut SqliteConnection) -> Res
 /// from phase 1, so ops that were not yet visible during the read phase can
 /// never be deleted.
 ///
-/// **Cursor symmetry (#3310)**: the write transaction also runs
+/// **Cursor symmetry**: the write transaction also runs
 /// `clamp_apply_cursor_to_surviving_max`, without which purging a vault whose
 /// newest op predates the retention window leaves `cursor >> MAX(seq)` — the
 /// impossible state the replay-cursor sanity check flags.
@@ -129,7 +129,7 @@ pub async fn compact_op_log(
     let start = std::time::Instant::now();
 
     let cutoff = chrono::Utc::now() - chrono::Duration::days(retention_days.cast_signed());
-    // #109 Phase 2: op_log.created_at is INTEGER epoch-ms; compare against
+    // Op_log.created_at is INTEGER epoch-ms; compare against
     // the cutoff as milliseconds (numeric, not lexicographic RFC3339).
     let cutoff_ms = cutoff.timestamp_millis();
 
@@ -164,7 +164,7 @@ pub async fn compact_op_log(
     //
     // The BEFORE DELETE trigger on op_log (migration 0036) would ABORT
     // every per-device DELETE below without the mutation-bypass sentinel.
-    // #2895 slice 4: `op_log::prune` ENCAPSULATES the enable → delete →
+    // `op_log::prune` ENCAPSULATES the enable → delete →
     // disable bracket per call, so this loop can't forget it — each DELETE
     // runs with the sentinel present and the bypass is DISABLED again on
     // return (never escaping this tx / leaking to sibling connections).

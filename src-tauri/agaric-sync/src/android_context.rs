@@ -1,4 +1,4 @@
-//! Process-global Android `JavaVM` + Application `Context` handles (#3847).
+//! Process-global Android `JavaVM` + Application `Context` handles.
 //!
 //! ## The `ndk_context` global is tao's, not ours
 //!

@@ -1,11 +1,11 @@
-//! #3726 / #3727 — cross-session observability for the audit op-log ingest
+//! Cross-session observability for the audit op-log ingest
 //! path ([`super::ingest_replicated_batch`]).
 //!
 //! That function makes two decisions whose failure modes are silent, and this
 //! module is what makes them audible. Both are **observability only**: nothing
-//! here changes the ingest control flow, which is unchanged from #3325.
+//! here changes the ingest control flow.
 //!
-//! * **Deferral that never clears (#3727).** A transient ingest failure defers
+//! * **Deferral that never clears.** A transient ingest failure defers
 //!   the rest of that device's chain so the `MAX(seq)` frontier we advertise
 //!   cannot step over a record we did not write. `AppError::Database` is taken
 //!   as transient *unconditionally*, which is right for `SQLITE_BUSY` and
@@ -21,16 +21,16 @@
 //!   landing nothing in between". So `record_stall` keeps a per-device
 //!   *consecutive* count, retired by `note_progress` as soon as anything lands
 //!   for that device — including in the very batch that then stalls mid-chain,
-//!   which is what keeps the escalation's claim true (#3740) — and escalates to
+//!   which is what keeps the escalation's claim true — and escalates to
 //!   a single `error!` line once it crosses [`PERSISTENT_STALL_BATCHES`], the
 //!   point at which "busy writer" stops being a plausible explanation.
 //!
 //!   A run also ages out after `STALL_RUN_TTL`. A device that stalls once and
 //!   is then retired would otherwise leave its entry in the map forever, and
 //!   reappearing months later to stall again would read as `consecutive == 2`
-//!   rather than as the fresh busy writer it is (#3740).
+//!   rather than as the fresh busy writer it is.
 //!
-//! * **A precondition violated in silence (#3726).** The defer policy is
+//! * **A precondition violated in silence.** The defer policy is
 //!   correct only when each device's records are presented in ascending `seq`;
 //!   a higher seq ingested *earlier* in the same batch has already advanced the
 //!   frontier past the gap the deferral was supposed to protect. Nothing
@@ -39,7 +39,7 @@
 //!   [`super::ingest_replicated_batch`] for why a defensive sort was rejected),
 //!   it reports that the invariant the policy rests on has been broken.
 //!
-//! Shape follows the [`super::snapshot_fallback_metrics`] precedent (#1319):
+//! Shape follows the [`super::snapshot_fallback_metrics`] precedent:
 //! process-global monotonic counters plus the latest occurrence, surfaced
 //! through `StatusInfo` so the condition is answerable from the status
 //! endpoint rather than by scraping per-session log lines.
@@ -55,13 +55,13 @@ use std::time::{Duration, Instant};
 /// Three, not one: a single `SQLITE_BUSY` is the case the defer policy was
 /// designed for and is not news. Three consecutive pull sessions in which the
 /// *same* device's chain faulted on its first record and made no progress is
-/// not a busy writer any more — it is the #3727 condition (full disk,
+/// not a busy writer any more — it is a persistent stall (full disk,
 /// read-only mount, corrupt page), and the tail being re-downloaded and
 /// discarded grows with every session it persists.
 pub const PERSISTENT_STALL_BATCHES: u32 = 3;
 
 /// How long a consecutive-stall run survives without another stall before it is
-/// forgotten (#3740).
+/// forgotten.
 ///
 /// The count means "consecutive *pull sessions*", and `SyncScheduler`'s
 /// `DEFAULT_RESYNC` puts one of those roughly every 60 s while a peer is
@@ -86,7 +86,7 @@ static DEFERRED_RECORDS: AtomicU64 = AtomicU64::new(0);
 static STALLED_DEVICES: AtomicU64 = AtomicU64::new(0);
 
 /// Process-global count of audit records presented out of ascending-`seq`
-/// order for their device — the #3726 precondition violation. Monotonic.
+/// order for their device — the in-order precondition violation. Monotonic.
 ///
 /// This is expected to be zero forever. A non-zero value means something
 /// between `collect_ops_for_peer`'s `ORDER BY device_id ASC, seq ASC` and the
@@ -121,7 +121,7 @@ struct StallRun {
 }
 
 /// The record `StatusInfo::audit_ingest_last_stall` carries. Defined in
-/// `agaric-core` (#4502) so the materializer's status type does not depend on
+/// `agaric-core` so the materializer's status type does not depend on
 /// this crate.
 pub use agaric_core::sync_status::AuditIngestStall;
 
@@ -182,7 +182,7 @@ fn record_stall_at(
             // a run is "consecutive batches", and a device that has not stalled
             // for TTL has not been stalling consecutively. Done on the write
             // path rather than on a timer because this is the only place the
-            // map grows (#3740).
+            // map grows.
             map.retain(|_, run| now.duration_since(run.at) < STALL_RUN_TTL);
             let consecutive = map
                 .get(op_device_id)
@@ -246,7 +246,7 @@ fn publish_latest(latest: &Mutex<Option<AuditIngestStall>>, stall: AuditIngestSt
     {
         // Counter ordinals are allocated before this lock. Concurrent sync
         // sessions can therefore publish out of order; retain the largest
-        // ordinal so "latest" cannot move backwards (#3740).
+        // ordinal so "latest" cannot move backwards.
         *last = Some(stall);
     }
 }
@@ -261,7 +261,7 @@ pub(crate) fn record_deferred(count: usize) {
 
 /// [`record_deferred`] with its counter passed in, so exact-count and zero
 /// assertions do not race the process-global metric under plain parallel
-/// `cargo test` (#3740).
+/// `cargo test`.
 fn record_deferred_with_counter(count: usize, counter: &AtomicU64) {
     if count > 0 {
         counter.fetch_add(count as u64, Ordering::Relaxed);
@@ -276,10 +276,10 @@ fn record_deferred_with_counter(count: usize, counter: &AtomicU64) {
 /// *persistent* condition rather than a lifetime tally: an ordinary busy writer
 /// stalls once and the very next session clears it.
 ///
-/// "Something landed" and "nothing stalled" are **not** the same set, which is
-/// what #3740 corrected. A device can land three records and then stall
+/// "Something landed" and "nothing stalled" are **not** the same set. A device
+/// can land three records and then stall
 /// mid-chain on the fourth; its frontier advanced, its tail is not being
-/// re-downloaded, and it is not the #3727 condition — so the caller retires the
+/// re-downloaded, and it is not a persistent stall — so the caller retires the
 /// run *before* recording that stall, or the escalation would claim the device
 /// has been "running without landing anything" while it demonstrably landed
 /// something.
@@ -297,9 +297,9 @@ pub(crate) fn note_progress(op_device_id: &str) {
 }
 
 /// Record that `count` records arrived below the highest `seq` already presented
-/// for their device in one batch — the #3726 precondition violation.
+/// for their device in one batch — the in-order precondition violation.
 ///
-/// Called **once per device per batch**, not once per record (#3740). The
+/// Called **once per device per batch**, not once per record. The
 /// condition it detects is a reordered or parallelised batch — thousands of
 /// records over a handful of devices — so a line per record would produce
 /// thousands of long `error!` lines in a single session, and a detector that
@@ -332,7 +332,7 @@ pub(crate) fn record_out_of_order(
 
 /// [`record_out_of_order`] with its counter passed in, so unit tests can assert
 /// exact deltas without racing the process-global metric under plain parallel
-/// `cargo test` (#3740).
+/// `cargo test`.
 fn record_out_of_order_with_counter(
     remote_device_id: &str,
     op_device_id: &str,
@@ -390,14 +390,14 @@ pub fn out_of_order_records() -> u64 {
 /// accessor, and it is that recognition which puts the three counters above
 /// under the firing-test and production-emit rules. A descriptive name here
 /// would take them back out of the guard's enumeration — a silent miss, which
-/// is the exact failure mode #3727 asks this module to remove.
+/// is the exact failure mode this module exists to remove.
 pub fn last() -> Option<AuditIngestStall> {
     LAST_STALL.lock().ok().and_then(|guard| guard.clone())
 }
 
 /// The live stall run for ONE op device, or `None` if it has no run.
 ///
-/// Exists for tests (#3740). [`last`] is process-global and any other test in
+/// Exists for tests. [`last`] is process-global and any other test in
 /// the binary can overwrite it between the act and the assertion — the reason
 /// [`super::snapshot_fallback_metrics`] declines to assert on its own `last()`
 /// contents. This is keyed by device, so a test that uses an id unique to itself
@@ -525,7 +525,7 @@ mod tests {
         );
     }
 
-    /// The signal #3727 is actually about: the same device stalling batch after
+    /// The signal that matters: the same device stalling batch after
     /// batch. `consecutive` must climb to the persistent threshold, and a
     /// single successful batch must put it back to a first stall.
     #[test]
@@ -580,7 +580,7 @@ mod tests {
 
     /// One call per device per batch, so the counter has to carry the whole
     /// batch's violations — otherwise throttling the log would silently throttle
-    /// the metric with it (#3740).
+    /// the metric with it.
     #[test]
     fn record_out_of_order_counts_every_record_it_summarises() {
         let counter = AtomicU64::new(0);
@@ -604,7 +604,7 @@ mod tests {
         );
     }
 
-    /// #3740 — a run is "consecutive batches", so it must not survive an
+    /// A run is "consecutive batches", so it must not survive an
     /// arbitrary gap. A device that stalls once, is retired, and reappears much
     /// later reads as a fresh busy writer; and the entry it left behind does not
     /// sit in the map forever, which is what bounds a map whose key comes off
@@ -633,7 +633,7 @@ mod tests {
             2,
             "two stalls inside the window are consecutive"
         );
-        // Past the window: the old run is gone, this is a first stall again.
+        // Past the window: the earlier run is gone, this is a first stall again.
         assert_eq!(
             record_stall_at(
                 "peer-xyz",

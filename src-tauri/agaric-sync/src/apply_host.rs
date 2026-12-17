@@ -7,7 +7,7 @@ use agaric_core::ulid::BlockId;
 use agaric_engine::loro::shared::LoroState;
 use agaric_engine::materializer::Materializer;
 
-/// #2621 (agaric-sync inversion): the narrow apply/materialize surface the sync
+/// The narrow apply/materialize surface the sync
 /// layer needs from the app-side `Materializer` coordinator, expressed as a
 /// trait so the sync modules depend DOWN on this abstraction instead of UP on
 /// the concrete `Materializer` (which itself depends down on sync).
@@ -33,15 +33,15 @@ pub trait ApplyHost: Send + Sync + std::fmt::Debug {
     /// writes received attachments into, or `None` when the host has no
     /// registered root.
     ///
-    /// #3328 — why this belongs on the port. The sync layer writes
+    /// Why this belongs on the port. The sync layer writes
     /// attachments; the app-side `Materializer` reads them back (its
     /// `CleanupOrphanedAttachments` task walks `attachments/` and reconciles
     /// it against the `attachments` table). Those two must address the SAME
-    /// tree, yet the sync side used to derive its root independently, by
+    /// tree, so the sync side does not derive its root independently, by
     /// asking SQLite for its own database file and taking the parent
     /// directory ([`crate::sync_files::app_data_dir_from_pool`]). That
-    /// encoded `db_path.parent() == materializer.app_data_dir()` in no type
-    /// and no test — it held only because `lib.rs` happens to build the DB
+    /// would encode `db_path.parent() == materializer.app_data_dir()` in no type
+    /// and no test — it would hold only because `lib.rs` happens to build the DB
     /// path as `app_data_dir.join("notes.db")`.
     ///
     /// Anything that relocates the database relative to the app data
@@ -64,7 +64,7 @@ pub trait ApplyHost: Send + Sync + std::fmt::Debug {
     }
 }
 
-/// #4502: the production host is the engine's `Materializer`; sync owns the
+/// The production host is the engine's `Materializer`; sync owns the
 /// trait, so the impl lives here and the materializer never sees this crate.
 #[async_trait]
 impl ApplyHost for Materializer {
@@ -80,7 +80,7 @@ impl ApplyHost for Materializer {
         Materializer::enqueue_inbound_sync_rebuilds(self, changed_blocks, purged_blocks).await
     }
 
-    /// #3328: the attachment root, served from the value the app registers
+    /// The attachment root, served from the value the app registers
     /// via `Materializer::set_app_data_dir` — the same `OnceLock` the
     /// `CleanupOrphanedAttachments` task reads. Sync-received attachments and
     /// the GC that reconciles them now resolve their directory from one
@@ -88,7 +88,7 @@ impl ApplyHost for Materializer {
     ///
     /// `None` before `set_app_data_dir` runs (and in tests that never call
     /// it); the sync call sites fall back to deriving the root from the pool
-    /// in that case, which is the pre-#3328 behaviour.
+    /// in that case.
     fn app_data_dir(&self) -> Option<std::path::PathBuf> {
         Materializer::app_data_dir(self)
     }
@@ -108,8 +108,8 @@ impl ApplyHost for Materializer {
 ///
 /// `agaric-sync` ships the [`ApplyHost`] trait but no implementation — the only one is
 /// app-side, on `Materializer`. That means anything in this crate that needs a
-/// `SyncOrchestrator` needs the app crate too, which is the coupling #3120 is trying to
-/// remove. A reusable double breaks that: any test in this crate can now stand up a
+/// `SyncOrchestrator` needs the app crate too. A reusable double breaks that coupling:
+/// any test in this crate can stand up a
 /// real orchestrator without reaching up a layer.
 ///
 /// It is deliberately inert. Materialization is not what a sync test is asserting, and
@@ -232,7 +232,7 @@ pub mod test_support {
     }
 }
 
-/// #3443 — the double's contract, checked against the real host.
+/// The double's contract, checked against the real host.
 ///
 /// [`test_support::RecordingApplyHost`] stands in for [`Materializer`] across
 /// this crate's session and driver tests, and nothing checked that what the
@@ -245,7 +245,7 @@ pub mod test_support {
 ///     reads it at several points of one exchange (`session_state_machine.rs`)
 ///     and would split its own engine state otherwise;
 ///   * `flush()` resolves after `enqueue_inbound_sync_rebuilds`, including
-///     the #2264 empty import — the session awaits it at the end of every
+///     the empty import — the session awaits it at the end of every
 ///     import, so a host whose flush waited on work nothing drains would hang
 ///     the session where the double reports success;
 ///

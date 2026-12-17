@@ -5,14 +5,14 @@
 //!
 //! ```text
 //! Idle
-//!   → ExchangingHeads          (HeadExchange sent / received)
-//!   → StreamingOps             (LoroSync messages, possibly multi-message)
-//!   → ApplyingOps              (Loro engine import on each LoroSync)
-//!   → Complete                 (terminal: SyncComplete bookkeeping done)
+//! → ExchangingHeads (HeadExchange sent / received)
+//! → StreamingOps (LoroSync messages, possibly multi-message)
+//! → ApplyingOps (Loro engine import on each LoroSync)
+//! → Complete (terminal: SyncComplete bookkeeping done)
 //!
 //! plus terminal side-exits:
-//!   → ResetRequired            (responder's log compacted past our heads)
-//!   → Failed(reason)           (protocol violation or fatal error)
+//! → ResetRequired (responder's log compacted past our heads)
+//! → Failed(reason) (protocol violation or fatal error)
 //! ```
 //!
 //! ## What this module owns
@@ -60,10 +60,10 @@ use crate::apply_host::ApplyHost;
 use agaric_core::error::AppError;
 use agaric_store::peer_refs;
 
-/// The refusal a responder sends an initiator on an older engine format (#6523).
+/// The refusal a responder sends an initiator on an older engine format.
 /// Worded for the device that reads it, so a build that predates the code still
-/// shows the right advice when it shows the text as is. Wire text: a dialler from
-/// #6523 on matches it exactly, so a rewording reaches that dialler uncoded.
+/// shows the right advice when it shows the text as is. Wire text: a dialler that
+/// knows the code matches it exactly, so a rewording reaches that dialler uncoded.
 const ENGINE_REFUSAL_INITIATOR_OLDER: &str =
     "the other device runs a newer version of Agaric; update Agaric on this device";
 
@@ -157,7 +157,7 @@ pub struct SyncOrchestrator {
     /// derived caches (tags / pages / agenda / page-ids / block-tag-refs /
     /// page-links / FTS) converge to the imported state.
     ///
-    /// #2621 (agaric-sync inversion): held as `Arc<dyn ApplyHost>` (the app-side
+    /// Held as `Arc<dyn ApplyHost>` (the app-side
     /// `Materializer` impls the trait) so the sync layer depends DOWN on the
     /// abstraction instead of UP on the concrete coordinator.
     host: Arc<dyn ApplyHost>,
@@ -175,16 +175,16 @@ pub struct SyncOrchestrator {
     /// When set, the orchestrator validates that the remote device_id
     /// received in HeadExchange matches this expected peer identity.
     expected_remote_id: Option<String>,
-    /// #4230: the handshake-authenticated endpoint id of a peer whose device
+    /// The handshake-authenticated endpoint id of a peer whose device
     /// id this session could only take from its **advertised heads** — i.e. a
-    /// responder session admitted on the #855 pairing proof, where the daemon
+    /// responder session admitted on the pairing passphrase proof, where the daemon
     /// deliberately leaves [`Self::expected_remote_id`] unset because no
     /// `peer_refs` row binds the caller yet.
     ///
     /// `None` on every other session, and the guard it arms is then inert.
     /// See [`Self::with_unverified_claim_guard`] for the property it buys.
     unverified_claim_endpoint_id: Option<String>,
-    /// #4251: the `peer_refs.peer_id`s that already existed when
+    /// The `peer_refs.peer_id`s that already existed when
     /// [`Self::with_unverified_claim_guard`] armed.
     ///
     /// Empty on every session that did not arm the guard. Taken as a snapshot
@@ -195,7 +195,7 @@ pub struct SyncOrchestrator {
     preexisting_peer_ids: std::collections::BTreeSet<String>,
     /// See [`Self::with_paired_peer`].
     peer_paired_at_start: bool,
-    /// #610: `true` once we have streamed our own state to the peer this
+    /// `true` once we have streamed our own state to the peer this
     /// session (set in [`Self::head_exchange_outgoing_loro`], the
     /// responder-only path). Gates the post-session `synced_at`
     /// bookkeeping: only the side that actually **pulled** the peer's
@@ -205,22 +205,22 @@ pub struct SyncOrchestrator {
     /// starves the reverse direction (`peers_due_for_resync` never finds
     /// the initiator overdue under sustained activity).
     streamed_to_peer: bool,
-    /// #2502: the peer's per-space Loro version vectors as advertised in this
+    /// The peer's per-space Loro version vectors as advertised in this
     /// session's `HeadExchange`, stashed so the streamer can persist them to
     /// `peer_refs.loro_vv_bytes` **on session completion** (not at handshake —
     /// a session that fails mid-stream must not record a frontier the peer
     /// never actually received). Read back on the next session as the
     /// incremental-export floor when the initiator advertises no vv for a
-    /// space, retiring the every-tick full-snapshot churn (#610).
+    /// space, retiring the every-tick full-snapshot churn.
     peer_advertised_loro_vvs: Vec<crate::sync_protocol::types::SpaceVersionVector>,
     /// See [`Self::peer_holds_news`].
     peer_holds_news: bool,
-    /// #2481 phase 1: the peer's advertised per-device op-log frontiers
+    /// the peer's advertised per-device op-log frontiers
     /// (`HeadExchange.heads`), stashed so the streamer can compute which op
     /// records the peer still lacks (`seq > the peer's frontier per device`)
     /// via [`collect_ops_for_peer`] when building the streaming reply.
     peer_advertised_heads: Vec<DeviceHead>,
-    /// #2481 phase 1: audit-only op-log batches queued for the peer, drained
+    /// audit-only op-log batches queued for the peer, drained
     /// after [`pending_loro_messages`] by [`next_message`](Self::next_message)
     /// so op records ride the tail of the same streaming phase as the
     /// `LoroSync` deltas. Each entry becomes one
@@ -229,18 +229,18 @@ pub struct SyncOrchestrator {
     /// state). The final drained message overall (last op batch, or last
     /// `LoroSync` when there are none) carries `is_last: true`.
     pending_op_batches: VecDeque<Vec<OpTransfer>>,
-    /// #2481 phase 1: audit op records the puller has *received* this session,
+    /// audit op records the puller has *received* this session,
     /// buffered until session completion. They are NOT written inline in
     /// `handle_message`: `insert_replicated_op` takes the write lock, and
     /// mid-stream that contends with the materializer's background inbound-sync
     /// cache rebuild triggered by the just-applied `LoroSync` (SQLite is
     /// single-writer — an oversized-block FTS rebuild can hold the lock past
-    /// the busy_timeout, #611). Instead they are drained in
+    /// the busy_timeout). Instead they are drained in
     /// [`complete_pull_session`](Self::complete_pull_session), after it fires
     /// that rebuild and flushes the materializer, so the audit write runs
     /// uncontended.
     pending_ingest_records: Vec<OpTransfer>,
-    /// #5712: this session's claim on the registry's in-flight inbound syncs,
+    /// This session's claim on the registry's in-flight inbound syncs,
     /// taken before its first import and given up by the sweep that ends it
     /// ([`complete_pull_session`](Self::complete_pull_session)), or by the
     /// snapshot catch-up it hands off to. Pulls from different peers run at
@@ -251,7 +251,7 @@ pub struct SyncOrchestrator {
 }
 
 impl SyncOrchestrator {
-    /// #2621: takes the already-erased `Arc<dyn ApplyHost>`; since #4502 the
+    /// Takes the already-erased `Arc<dyn ApplyHost>`; the
     /// `Materializer` impl lives in [`crate::apply_host`] and callers wrap it
     /// with `Arc::new` (the orphan rule leaves no `From` to hide that).
     pub fn new(pool: SqlitePool, device_id: String, host: Arc<dyn ApplyHost>) -> Self {
@@ -293,14 +293,14 @@ impl SyncOrchestrator {
     }
 
     /// Resolve the Loro engine state for this session: the materializer's
-    /// state (#2249 — the one instance `crate::run` constructed at boot;
+    /// state (the one instance `crate::run` constructed at boot;
     /// no process global). Each device (production or a test's device)
     /// owns its `Arc<LoroState>`, so two devices in one test process use
     /// distinct engines without any override seam. Always present.
     ///
     /// `pub(crate)` for the daemon layer: `run_sync_session` threads this
     /// state into the snapshot catch-up so the post-RESET engine
-    /// reload (#607) hits the same registry the session syncs against.
+    /// reload hits the same registry the session syncs against.
     pub(crate) fn loro_state(&self) -> std::sync::Arc<agaric_engine::loro::shared::LoroState> {
         self.host.loro_state()
     }
@@ -331,7 +331,7 @@ impl SyncOrchestrator {
     /// When set, this value **wins**: the `HeadExchange` arm takes it verbatim
     /// instead of deriving an id from the peer's advertised heads. It does NOT
     /// reject anything — there is no comparison against the advertised heads
-    /// and no error path, because #2481 made the heads an unreliable identity
+    /// and no error path, because audit replication made the heads an unreliable identity
     /// (a peer advertises the frontier of *every* device it holds, so the
     /// first non-self head belongs to a third device as often as to the peer),
     /// and rejecting on a disagreement would false-fail a legitimate
@@ -368,11 +368,11 @@ impl SyncOrchestrator {
         self
     }
 
-    /// #4230: mark this session's peer identity as an **unverified claim**, and
+    /// Mark this session's peer identity as an **unverified claim**, and
     /// arm the post-session bookkeeping guard that follows from that.
     ///
     /// Set by [`crate::sync_daemon::server`] on exactly one branch: a responder
-    /// session admitted during a pairing window on the #855 passphrase proof.
+    /// session admitted during a pairing window on the pairing passphrase proof.
     /// There, `get_peer_ref_by_endpoint_id` found no row for the
     /// handshake-authenticated key, so the daemon has nothing authoritative to
     /// pass to [`Self::with_expected_remote_id`] and deliberately leaves it
@@ -394,9 +394,9 @@ impl SyncOrchestrator {
     /// whose row already names a different key — but the writes happen *during*
     /// the session, before that check runs. Arming this covers the writes too.
     ///
-    /// Since #4251 the guard is strictly TIGHTER than the bind rather than its
+    /// The guard is strictly TIGHTER than the bind rather than its
     /// equal: it also refuses a row that merely pre-existed, bound or not,
-    /// where the bind still permits an unbound one (#4380).
+    /// where the bind still permits an unbound one.
     ///
     /// Either rule is exact only while the claimed row's binding holds still
     /// between the two askings, which is all a second read of a mutable table
@@ -411,8 +411,8 @@ impl SyncOrchestrator {
     ///
     /// # What it deliberately does not do
     ///
-    /// It does not fail the session and it does not reject the claim. #2481:
-    /// a peer advertises the frontier of *every* device it holds, so a
+    /// It does not fail the session and it does not reject the claim: a
+    /// peer advertises the frontier of *every* device it holds, so a
     /// legitimate joiner that replicated a paired peer's ops advertises that
     /// peer's head first and reaches this branch with no ill intent. Its
     /// session completes exactly as before; only the write onto the other
@@ -428,7 +428,7 @@ impl SyncOrchestrator {
     /// [`crate::sync_daemon::server`], already respects that branch; the
     /// visibility just stops a future caller from getting it wrong.
     pub(crate) async fn with_unverified_claim_guard(mut self, endpoint_id: String) -> Self {
-        // #4251: snapshot who already exists. See `preexisting_peer_ids` for why
+        // Snapshot who already exists. See `preexisting_peer_ids` for why
         // this is a snapshot and not a live read, and `may_key_bookkeeping_on`
         // for the rule it feeds.
         //
@@ -458,22 +458,21 @@ impl SyncOrchestrator {
         self
     }
 
-    /// #4230: may this session key `peer_refs` bookkeeping on `peer_id`?
+    /// May this session key `peer_refs` bookkeeping on `peer_id`?
     ///
     /// `true` for every session whose identity the daemon vouched for
     /// (`unverified_claim_endpoint_id` unset — the guard is inert there, and
     /// costs not even a query). On a pairing-window session two rules run, in
     /// this order:
     ///
-    /// 1. **#4251** — refuse any id that already had a `peer_refs` row when the
+    /// 1. Refuse any id that already had a `peer_refs` row when the
     ///    guard armed. Bookkeeping may only touch a row THIS session created.
-    /// 2. **#4230** — refuse an id whose row is bound to some *other* key, the
+    /// 2. Refuse an id whose row is bound to some *other* key, the
     ///    [`crate::sync_daemon::server::peer_is_bound_to_another_key`] decision
     ///    asked with this session's authenticated key.
     ///
     /// The first is strictly tighter: that predicate permits an unbound row by
-    /// construction (`None.is_some_and(..)` is `false`), which is the hole
-    /// #4251 closed.
+    /// construction (`None.is_some_and(..)` is `false`), which rule 1 closes.
     ///
     /// A failed `list_peer_refs` under rule 2 denies, for the reason that
     /// function documents: the evidence that the row is free is exactly what a
@@ -487,13 +486,13 @@ impl SyncOrchestrator {
     /// [`Self::resolve_remote_peer_id`] resolves one `peer_id` for the whole
     /// session, and every bookkeeping call site — [`Self::record_pull_in_tx`],
     /// [`Self::record_stream_in_tx`], and `persist_peer_loro_vvs` — asks this
-    /// guard with that same id. So a #2481 joiner whose lowest-sorting
+    /// guard with that same id. So a joiner whose lowest-sorting
     /// advertised head happens to belong to a peer already bound to another
     /// key gets refused on *every* call site, not just one: its session
     /// writes no bookkeeping at all for itself — neither `synced_at` /
     /// `last_hash` nor the `loro_vv_bytes` export floor.
     ///
-    /// #4252 added the one caller that is not a write:
+    /// There is one caller that is not a write:
     /// `head_exchange_outgoing_loro` asks before READING that same export
     /// floor back, because a floor read off a row this session may not key on
     /// is a floor belonging to some other device. A refusal there is not a
@@ -506,7 +505,7 @@ impl SyncOrchestrator {
         let Some(endpoint_id) = self.unverified_claim_endpoint_id.as_deref() else {
             return true;
         };
-        // #4251: the stricter half. A row that already existed when this session
+        // The stricter half. A row that already existed when this session
         // armed belongs to somebody else by construction — this session did not
         // create it — so bookkeeping may not key on it whether or not it carries
         // a binding. That closes the hole `peer_is_bound_to_another_key` leaves
@@ -559,14 +558,14 @@ impl SyncOrchestrator {
         // Advertise our per-space Loro version vectors so the responder can
         // Ship deltas (Update) instead of full snapshots (#87 §10.5).
         let loro_vvs = self.collect_local_loro_vvs();
-        // #855: if we are mid-pairing (our pending-pairing marker holds the
+        // If we are mid-pairing (our pending-pairing marker holds the
         // expected proof), echo that proof so the responder can verify we know
         // the passphrase before it TOFU-pins us. Both devices stored the same
         // domain-separated blake3 of the passphrase, so echoing our own stored
         // value proves knowledge. `None` on any normal (non-pairing) sync — the
         // responder only consults it on the unpaired-pending-pairing path.
         let pairing_proof = agaric_store::peer_refs::get_pending_pairing_proof(&self.pool).await?;
-        // #4298: advertise what this device calls itself so the peer stops
+        // Advertise what this device calls itself so the peer stops
         // rendering us as a truncated UUID. The app writes the OS hostname into
         // `app_settings` at boot (`peer_refs::set_local_device_name`), which is
         // how the value reaches this layer without `agaric-sync` taking a
@@ -599,19 +598,19 @@ impl SyncOrchestrator {
             heads,
             loro_vvs,
             // Advertise our engine format so a peer on an incompatible format
-            // is rejected up front in the responder's HeadExchange arm (#2130).
+            // is rejected up front in the responder's HeadExchange arm.
             engine_format_version: agaric_engine::loro::engine::ENGINE_FORMAT_VERSION,
             // Released builds stream us op-log batches only when they see
             // these (see `SyncMessage::HeadExchange`).
             op_log_replication: true,
             op_log_batch_chunked: true,
-            // #855: passphrase proof, present only while mid-pairing.
+            // Passphrase proof, present only while mid-pairing.
             pairing_proof,
-            // #4298: this device's own name, so the peer can render it.
+            // This device's own name, so the peer can render it.
             device_name,
-            // #4380: state which device we are, instead of leaving the
+            // State which device we are, instead of leaving the
             // responder to infer it from the sort order of `heads`. `heads`
-            // carries every frontier this device holds (#2481), so the lowest
+            // carries every frontier this device holds, so the lowest
             // -sorting one is our own id only by luck. This is the only place
             // this device's real id is known for certain, and it costs one
             // string on the wire.
@@ -706,7 +705,7 @@ impl SyncOrchestrator {
                 | SyncMessage::FileReceived { .. }
                 | SyncMessage::FileTransferComplete,
             ) => {}
-            // OpLogBatch (#2481 phase 1) rides the tail of the streaming
+            // OpLogBatch rides the tail of the streaming
             // phase: the responder appends it after its LoroSync deltas (or,
             // for a device with no registered spaces, as the sole stream), so
             // it is valid in the same states as LoroSync — `StreamingOps`
@@ -734,11 +733,11 @@ impl SyncOrchestrator {
         sender_device_id: Option<String>,
     ) -> Result<Option<SyncMessage>, AppError> {
         // Gate raw-byte Loro merges by engine format before doing any
-        // import work (#2130). An incompatible peer is refused up front
+        // import work. An incompatible peer is refused up front
         // rather than failing mid-session on a raw-byte merge: this side
         // emits a `SyncEvent::Error` coded `EngineFormatMismatch`, and the
         // initiator gets the refusal as a frame worded for it, so both
-        // devices say which one to update (#5728, #6523).
+        // devices say which one to update.
         //
         // `engine_format_version == 0` means a legacy peer predating
         // this field — fall through to the existing import-time
@@ -769,16 +768,16 @@ impl SyncOrchestrator {
 
         // Identify the remote device.
         //
-        // #2481: the peer advertises the frontier of EVERY device it
+        // The peer advertises the frontier of EVERY device it
         // holds (its own plus any foreign device whose ops it
         // replicated as audit metadata), so the first non-self head is
         // NOT reliably the peer's own identity — a multi-device
         // advertisement would mis-attribute the session and, against
         // the daemon-supplied identity, false-fail as a "device_id
         // mismatch". When the daemon set an `expected_remote_id` from
-        // the authenticated peer row (#778, authoritative), use it.
+        // the authenticated peer row (authoritative), use it.
         //
-        // #4380: otherwise take the id the peer STATED for itself, and
+        // Otherwise take the id the peer STATED for itself, and
         // only fall back to the first-non-self head for a peer too old
         // to state one. The three sources are ordered by how much they
         // are worth, not by convenience:
@@ -786,13 +785,13 @@ impl SyncOrchestrator {
         // 1. `expected_remote_id` — resolved from the handshake-
         //    authenticated key against our own store. Not a claim.
         // 2. `sender_device_id` — a claim, but the peer's claim about
-        //    ITSELF, which is the thing being asked. This is the whole
-        //    of #4380: the responder's pairing branch has no (1), and
+        //    ITSELF, which is the thing being asked. The responder's
+        //    pairing branch has no (1), and
         //    (3) answers a different question.
         // 3. the first non-self head — the lowest-sorting device id in
         //    the peer's op log. Answers "which device's ops does this
         //    peer hold first, alphabetically", which is only the peer's
-        //    own id by coincidence. Kept solely so a pre-#4380 peer
+        //    own id by coincidence. Kept solely so an older peer
         //    still names its session; the daemon refuses to *bind* on it
         //    when the heads are provably ambiguous (`server.rs`).
         //
@@ -813,7 +812,7 @@ impl SyncOrchestrator {
                 .as_deref()
                 .and_then(crate::sync_protocol::accept_stated_device_id)
                 .filter(|id| *id != self.device_id)
-                // #4451: the fallback takes the same normaliser as the
+                // The fallback takes the same normaliser as the
                 // stated id above — it is the same untrusted wire text
                 // reaching the same `peer_refs.peer_id`, device list,
                 // and log lines. Shared with `server.rs` so the daemon
@@ -828,19 +827,18 @@ impl SyncOrchestrator {
         self.remote_device_id = Some(remote_id.clone());
         self.session.remote_device_id = remote_id;
 
-        // #2502: stash the peer's advertised per-space Loro VVs so the
+        // Stash the peer's advertised per-space Loro VVs so the
         // streamer can persist them to `peer_refs.loro_vv_bytes` on
         // session completion (churn-cutting export floor next round).
         self.peer_advertised_loro_vvs = loro_vvs.clone();
 
-        // #2481 phase 1: stash the peer's advertised op-log frontiers so
+        // Stash the peer's advertised op-log frontiers so
         // `head_exchange_outgoing_loro` can append the op records the peer
         // lacks after the LoroSync deltas.
         self.peer_advertised_heads = heads.clone();
 
         // Check whether a reset is required — own-lineage-loss in Loro
-        // VV space (#2502, retiring the op-log-seq heads check, #87
-        // §10.5). Reset iff the peer's advertised VVs claim ops WE
+        // VV space. Reset iff the peer's advertised VVs claim ops WE
         // authored (our own current-epoch Loro PeerID) that our engine
         // can no longer produce. Remote-frontier staleness (the peer
         // being ahead for OTHER peer ids) is not a reset — the receiver
@@ -854,7 +852,7 @@ impl SyncOrchestrator {
             const REASON: &str = "local engine missing own-authored ops claimed by remote";
             self.state = SyncState::ResetRequired;
             self.session.state = SyncState::ResetRequired;
-            // #4960: deciding a reset is the same side-exit as receiving
+            // Deciding a reset is the same side-exit as receiving
             // one, and the snapshot catch-up that follows usually
             // satisfies it. `Error` here toasted THIS device's user on
             // every session — and, emitted straight from the state
@@ -878,7 +876,7 @@ impl SyncOrchestrator {
             }));
         }
 
-        // #6551: a session is a pull, so what the peer holds beyond us reaches
+        // A session is a pull, so what the peer holds beyond us reaches
         // us only when we dial it. Note it now, for the daemon to act on once
         // this session has ended.
         // The floor is read only for a peer that is ahead, which is rare.
@@ -905,7 +903,7 @@ impl SyncOrchestrator {
         changed_blocks: &[agaric_core::ulid::BlockId],
         changed_page_ids: Vec<String>,
     ) {
-        // #1071: accumulate the resolved page ids (deduped) across this session's inbound
+        // Accumulate the resolved page ids (deduped) across this session's inbound
         // LoroSync messages so the terminal `SyncEvent::Complete` carries the full
         // targeted-invalidation set. A space with many touched pages, or a multi-space
         // session, contributes them all here.
@@ -914,12 +912,12 @@ impl SyncOrchestrator {
                 self.session.changed_page_ids.push(pid);
             }
         }
-        // #705: this counts inbound LoroSync *messages* (one per space, each a full CRDT
+        // This counts inbound LoroSync *messages* (one per space, each a full CRDT
         // snapshot/update), not individual CRDT operations. The UI surfaces it as "Ops
         // Received"; see the i18n tooltip, which is worded as "sync messages" to match
         // this semantics.
         self.session.ops_received = self.session.ops_received.saturating_add(1);
-        // #4305: and this is the honest count beside it — the blocks the import actually
+        // And this is the honest count beside it — the blocks the import actually
         // moved. `ops_received` is incremented once per inbound message even when that
         // message's delta was empty, which is the steady state of a converged pair, so it
         // can never answer "did anything change". The blocks the session purges are
@@ -930,10 +928,10 @@ impl SyncOrchestrator {
             .saturating_add(changed_blocks.len());
         // #4: `apply_remote` wrote the per-block SQL projection (core columns, properties
         // incl. reserved hot-path columns, direct tag edges) and refreshed
-        // `block_tag_inherited` (scoped, #2036/#2265), but NOT the read-path derived
+        // `block_tag_inherited` (scoped), but NOT the read-path derived
         // caches / FTS. Enqueue the rebuild fan-out via the materializer (background,
-        // deduped). #421: FTS is driven from `changed_blocks` (targeted per-block
-        // reindex) instead of a full O(vault) rebuild. #2264: the fan-out itself
+        // deduped). FTS is driven from `changed_blocks` (targeted per-block
+        // reindex) instead of a full O(vault) rebuild. The fan-out itself
         // short-circuits when the import changed nothing — see
         // `enqueue_inbound_sync_rebuilds`. Non-fatal: a queue-closed error must not
         // unwind the sync session — the projection already committed — so log + continue
@@ -973,7 +971,7 @@ impl SyncOrchestrator {
         );
         self.state = SyncState::ResetRequired;
         self.session.state = SyncState::ResetRequired;
-        // #4960: same side-exit as `on_head_exchange`'s
+        // Same side-exit as `on_head_exchange`'s
         // `check_reset_required` branch.
         tracing::info!(
             peer_id = %self.session.remote_device_id,
@@ -1010,12 +1008,12 @@ impl SyncOrchestrator {
             ops_received: self.session.ops_received,
             ops_sent: self.session.ops_sent,
         });
-        // #705 / #2249: a LoroSync payload we cannot import
+        // A LoroSync payload we cannot import
         // (e.g. an undecodable snapshot) must FAIL the session
         // and surface the error — never fake convergence by
         // proceeding to `SyncComplete` / recording `synced_at`.
-        // The registry is always present now (#2249 removed the
-        // process-global-`None` defensive branch), so an
+        // The registry is always present (there is no
+        // process-global `None`), so an
         // unimportable/corrupt payload is the sole failure here.
         self.inbound
             .get_or_insert_with(|| loro_state.registry.begin_inbound_sync());
@@ -1047,12 +1045,12 @@ impl SyncOrchestrator {
                 return Ok(Some(self.request_snapshot_fallback(&space_id, &reason)));
             }
         }
-        // #2249: the old "shared state not initialised" failure arm is gone —
+        // The old "shared state not initialised" failure arm is gone —
         // engine state is a constructor-threaded `&LoroState` (always present),
         // so an un-importable LoroSync payload is unrepresentable here.
 
         if !is_last {
-            // #2536: a streamer with multiple registered spaces ships
+            // A streamer with multiple registered spaces ships
             // one `LoroSync` per space (only the last `is_last: true`).
             // We just parked in `ApplyingOps` for the import above; if
             // we return still in `ApplyingOps`, the NEXT space's
@@ -1068,7 +1066,7 @@ impl SyncOrchestrator {
             return Ok(None); // wait for more LoroSync messages
         }
 
-        // Final LoroSync of the batch and no #2481 audit records follow
+        // Final LoroSync of the batch and no audit records follow
         // (the responder sets `is_last` on the very last message across
         // both queues). Transition to Complete and send our
         // SyncComplete. Loro's import has already converged the engine
@@ -1109,7 +1107,7 @@ impl SyncOrchestrator {
             return Err(AppError::InvalidOperation(msg));
         };
 
-        // #610: record `synced_at` ONLY when WE pulled this session.
+        // Record `synced_at` ONLY when WE pulled this session.
         // A normal responder reaches this arm having STREAMED its
         // state and received nothing back (`streamed_to_peer`), so it
         // must NOT advance `synced_at[initiator]` — doing so refreshes
@@ -1119,7 +1117,7 @@ impl SyncOrchestrator {
         // straight to SyncComplete); it never streamed, so it records
         // (it has synced with the peer's — empty — state).
         //
-        // #4084: the streamer is not exempt from bookkeeping, only from
+        // The streamer is not exempt from bookkeeping, only from
         // `synced_at`. It stamps `streamed_at` instead — the same event,
         // recorded in the column the scheduler does NOT read — so a
         // device that only ever succeeds as responder stops looking
@@ -1130,7 +1128,7 @@ impl SyncOrchestrator {
             self.record_pull_in_tx(&peer_id, &last_hash).await?;
         }
 
-        // #2502: the streamer persists the peer's advertised per-space
+        // The streamer persists the peer's advertised per-space
         // VVs now that the session has completed (the initiator acked
         // with this SyncComplete), so the next session can ship an
         // incremental Update from that frontier. No-op for the puller
@@ -1143,10 +1141,10 @@ impl SyncOrchestrator {
             remote_device_id: self.session.remote_device_id.clone(),
             ops_received: self.session.ops_received,
             ops_sent: self.session.ops_sent,
-            // #1071: deduped page ids accumulated from this session's
+            // Deduped page ids accumulated from this session's
             // applied ops (empty when no Imported outcome occurred).
             changed_page_ids: self.session.changed_page_ids.clone(),
-            // #4305: the honest change count. `Some(0)` here is a
+            // The honest change count. `Some(0)` here is a
             // converged no-op session and is what keeps the frontend
             // silent; `ops_received` beside it is the per-space
             // message count and is a non-zero constant on exactly
@@ -1160,7 +1158,7 @@ impl SyncOrchestrator {
     fn on_reset_required(&mut self, reason: &str) -> Result<Option<SyncMessage>, AppError> {
         self.state = SyncState::ResetRequired;
         self.session.state = SyncState::ResetRequired;
-        // #4960: a side-exit into the snapshot catch-up, not a failure
+        // A side-exit into the snapshot catch-up, not a failure
         // — the catch-up that follows usually satisfies it, and an
         // `Error` here showed the user a toast for a sync that then
         // succeeded. `reason` is the responder's diagnostic, so it
@@ -1214,7 +1212,7 @@ impl SyncOrchestrator {
         // inline here — an inline `insert_replicated_op` write contends
         // with the materializer's background inbound-sync rebuild from
         // the just-applied `LoroSync` and can lose the SQLite
-        // single-writer race (#611). Records arrive in
+        // single-writer race. Records arrive in
         // `(device_id, seq)` order and are appended in that order,
         // which the Audit profile's parent-gap relaxation relies on.
         self.pending_ingest_records.extend(records);
@@ -1250,17 +1248,17 @@ impl SyncOrchestrator {
                 // format gate sends both `true`.
                 op_log_replication: _,
                 op_log_batch_chunked: _,
-                // #855: the initiator's pairing proof is consumed by the
+                // The initiator's pairing proof is consumed by the
                 // responder daemon (`sync_daemon::server`) before it TOFU-pins
                 // an unpaired device, not by this state-machine core.
                 pairing_proof: _,
-                // #4298: the initiator's own name is likewise consumed by the
+                // The initiator's own name is likewise consumed by the
                 // responder daemon, which persists it as
                 // `peer_refs.remote_device_name` at the TOFU bind point — the
                 // first place the authoritative peer id is known. This core has
                 // no peer row to write it to and nothing to do with it.
                 device_name: _,
-                // #4380: the id the peer states for ITSELF, which is what the
+                // The id the peer states for ITSELF, which is what the
                 // heads-derived fallback below is a bad guess at.
                 sender_device_id,
             } => {
@@ -1294,9 +1292,9 @@ impl SyncOrchestrator {
             SyncMessage::Error { message } => {
                 self.state = SyncState::Failed(message.clone());
                 self.session.state = SyncState::Failed(message.clone());
-                // #6051: `Busy`, the answer when both devices dial at once, is
+                // `Busy`, the answer when both devices dial at once, is
                 // no sync failure. Every other refusal still reaches the UI in
-                // the responder's own words; an engine-format refusal (#6523)
+                // the responder's own words; an engine-format refusal
                 // in the frontend's, coded.
                 if !matches!(
                     crate::sync_daemon::Rejection::from_peer_message(&message),
@@ -1314,7 +1312,7 @@ impl SyncOrchestrator {
                 Ok(None)
             }
 
-            // ---- LoroSync header (#5761) ------------------------------------
+            // ---- LoroSync header ------------------------------------
             // `transport::session::recv_sync_message` reads the raw bytes that
             // follow this header and returns the `LoroSync`, so one here was
             // read without its bytes — fail loudly.
@@ -1324,7 +1322,7 @@ impl SyncOrchestrator {
                     .into(),
             )),
 
-            // ---- OpLogBatch (#2481 phase 1) ---------------------------------
+            // ---- OpLogBatch ---------------------------------
             // Audit-only op-log replication: the streamer appends these after
             // its LoroSync deltas (see `head_exchange_outgoing_loro` +
             // `next_message`). Each record is hash-verified and stored as
@@ -1334,7 +1332,7 @@ impl SyncOrchestrator {
             // (initiator) reaches this arm; the streamer sends OpLogBatch and
             // never receives it (single-direction, responder → initiator, in
             // one session — the reverse propagates when roles swap, exactly
-            // like state sync, #610).
+            // like state sync).
             SyncMessage::OpLogBatch { records, is_last } => {
                 self.on_op_log_batch(records, is_last).await
             }
@@ -1379,7 +1377,7 @@ impl SyncOrchestrator {
         self.dispatch_message(msg).await
     }
 
-    /// #610: resolve the remote peer id for post-session bookkeeping.
+    /// Resolve the remote peer id for post-session bookkeeping.
     ///
     /// Prefers the `remote_device_id` learned during HeadExchange; falls
     /// back to the daemon-supplied `expected_remote_id` (the QUIC/mDNS peer
@@ -1428,7 +1426,7 @@ impl SyncOrchestrator {
         }
     }
 
-    /// #610: record the post-session bookkeeping for a session in which WE
+    /// Record the post-session bookkeeping for a session in which WE
     /// pulled the peer's state — ensure the peer row exists and advance
     /// `peer_refs.synced_at` (+ `last_hash`). **Only the puller calls this.**
     /// The streamer (responder) must not, or it refreshes `synced_at` for a
@@ -1440,7 +1438,7 @@ impl SyncOrchestrator {
     /// orchestrator runs serially per peer, so lock contention is bounded;
     /// the tx exists for crash atomicity, not concurrency.
     async fn record_pull_in_tx(&self, peer_id: &str, last_hash: &str) -> Result<(), AppError> {
-        // #4230: inert unless this session's identity is an unverified claim.
+        // Inert unless this session's identity is an unverified claim.
         //
         // Today only a *responder* session can carry such a claim and only the
         // *puller* reaches here, so this particular pairing is currently
@@ -1467,12 +1465,12 @@ impl SyncOrchestrator {
         Ok(())
     }
 
-    /// #4084: record the post-session bookkeeping for a session in which WE
+    /// Record the post-session bookkeeping for a session in which WE
     /// streamed our state to the peer — ensure the peer row exists and stamp
     /// `peer_refs.streamed_at`. **Only the streamer calls this**, and it is
     /// the exact complement of [`Self::record_pull_in_tx`].
     ///
-    /// It deliberately does **not** touch `synced_at` / `last_hash`. #610: the
+    /// It deliberately does **not** touch `synced_at` / `last_hash`. The
     /// scheduler measures staleness from `synced_at`, so a streamer that
     /// refreshed it would make itself permanently not-overdue toward a peer it
     /// pulled nothing from, starving the reverse direction. Recording the
@@ -1486,16 +1484,16 @@ impl SyncOrchestrator {
     /// immediately follow this with [`Self::persist_peer_loro_vvs`] in a
     /// *second*, independent `BEGIN IMMEDIATE`, so a crash between the two
     /// calls can leave `streamed_at` stamped with no `loro_vv_bytes` written.
-    /// That is not a regression — the `SyncComplete` arm has run the same two
-    /// separate transactions back-to-back since #4084/#2502 — but the pair is
+    /// The `SyncComplete` arm runs the same two separate transactions
+    /// back-to-back, so this matches it — but the pair is
     /// not atomic with each other, only internally consistent on their own.
     ///
     /// Two callers, both the streamer: the `SyncComplete` arm when a stream
     /// actually went out, and [`Self::reply_sync_complete`] when the
-    /// empty-stream short-circuit fired (#4096) — the second is not gated on
+    /// empty-stream short-circuit fired — the second is not gated on
     /// `streamed_to_peer`, which that path never sets.
     async fn record_stream_in_tx(&self, peer_id: &str) -> Result<(), AppError> {
-        // #4230: inert unless this session's identity is an unverified claim.
+        // Inert unless this session's identity is an unverified claim.
         if !self.may_key_bookkeeping_on(peer_id).await {
             return Ok(());
         }
@@ -1522,7 +1520,7 @@ impl SyncOrchestrator {
         Ok(())
     }
 
-    /// #2502: persist the peer's advertised per-space Loro VVs to
+    /// Persist the peer's advertised per-space Loro VVs to
     /// `peer_refs.loro_vv_bytes` on session completion.
     ///
     /// Only the streamer (responder) populates `peer_advertised_loro_vvs` — it
@@ -1534,7 +1532,7 @@ impl SyncOrchestrator {
         if self.peer_advertised_loro_vvs.is_empty() {
             return Ok(());
         }
-        // #4230: inert unless this session's identity is an unverified claim.
+        // Inert unless this session's identity is an unverified claim.
         // This is the write the guard exists for — `loro_vv_bytes` is the next
         // session's export floor, so a poisoned one is a data-correctness
         // problem, not a stale timestamp.
@@ -1555,7 +1553,7 @@ impl SyncOrchestrator {
 
     /// The peer's last-session Loro frontier, used as an export floor.
     ///
-    /// #2502/#610: persisted per-peer VV floor. When the initiator advertised
+    /// Persisted per-peer VV floor. When the initiator advertised
     /// no vv for a space (an older peer, or the every-tick churn case), fall
     /// back to the frontier this peer advertised at its LAST completed session
     /// (`peer_refs.loro_vv_bytes`) so we still ship an incremental Update
@@ -1564,10 +1562,10 @@ impl SyncOrchestrator {
     /// `from_vv` and falls back to a snapshot. Empty when we have no persisted
     /// frontier for this peer (never synced, or the peer id is unresolved).
     ///
-    /// #4252: the READ asks the same question [`Self::may_key_bookkeeping_on`]
-    /// asks on every WRITE (#4230). On a pairing-window session
+    /// The READ asks the same question [`Self::may_key_bookkeeping_on`]
+    /// asks on every WRITE. On a pairing-window session
     /// `remote_device_id` is a *claim* — the first non-self advertised head —
-    /// and #2481 makes advertising a foreign device's frontier NORMAL, so a
+    /// and audit replication makes advertising a foreign device's frontier NORMAL, so a
     /// legitimate joiner routinely keys this session on an id that is not its
     /// own. Reading that row's floor computes this peer's delta from ANOTHER
     /// device's frontier: never more than it should get (a further-ahead
@@ -1593,8 +1591,8 @@ impl SyncOrchestrator {
 
     /// Build and queue outgoing [`SyncMessage::LoroSync`] messages,
     /// one per [`SpaceId`] currently held in the caller-supplied
-    /// `LoroState`'s registry (#2249: engine state is threaded in
-    /// explicitly; there is no process-global accessor anymore).
+    /// `LoroState`'s registry (engine state is threaded in
+    /// explicitly; there is no process-global accessor).
     ///
     /// Strategy:
     /// * Build one message per registered space via
@@ -1626,13 +1624,13 @@ impl SyncOrchestrator {
         use crate::sync_protocol::loro_sync_types::LoroSyncMessage;
 
         // Snapshot the registry's currently-registered space ids
-        // (#2249: engine state is always present — threaded from the
+        // (engine state is always present — threaded from the
         // materializer / test override; an empty registry simply means
         // nothing to ship).
         let loro_state = self.loro_state();
         let space_ids: Vec<agaric_store::space::SpaceId> = loro_state.registry.space_ids();
 
-        // #2481 phase 1: audit-only op records the peer still lacks, batched
+        // Audit-only op records the peer still lacks, batched
         // for the wire. Empty unless we hold op records beyond its advertised
         // per-device frontier.
         // These stream *after* the LoroSync deltas (see `next_message`), so a
@@ -1651,12 +1649,12 @@ impl SyncOrchestrator {
         let mut messages: VecDeque<LoroSyncMessage> = VecDeque::with_capacity(space_ids.len());
         let mut refused: Vec<agaric_store::space::SpaceId> = Vec::new();
         if !space_ids.is_empty() {
-            // #2040: read the vault-wide SQL-soft-deleted id set ONCE for this
+            // Read the vault-wide SQL-soft-deleted id set ONCE for this
             // whole sync round, then thread it into every per-space
-            // `prepare_outgoing`. Previously each space re-ran the identical
-            // full-vault `SELECT id FROM blocks WHERE deleted_at IS NOT NULL`, so S
-            // spaces meant S identical reads on every sync tick / debounced change /
-            // mDNS discovery. The set's content does not depend on the space, so
+            // `prepare_outgoing`, rather than each space re-running the identical
+            // full-vault `SELECT id FROM blocks WHERE deleted_at IS NOT NULL` (S
+            // identical reads on every sync tick / debounced change / mDNS
+            // discovery). The set's content does not depend on the space, so
             // sharing it across spaces is behaviour-preserving.
             let sql_deleted = loro_sync::read_sql_soft_deleted_ids(&self.pool).await?;
 
@@ -1667,14 +1665,14 @@ impl SyncOrchestrator {
                     .iter()
                     .find(|v| &v.space_id == sid)
                     .map(|v| v.vv.as_slice())
-                    // #2502/#610 fallback: the peer's last-session frontier.
+                    // Fallback: the peer's last-session frontier.
                     .or_else(|| {
                         persisted_floor
                             .iter()
                             .find(|v| &v.space_id == sid)
                             .map(|v| v.vv.as_slice())
                     });
-                // #1257 freshness gate: `prepare_outgoing` returns `None` when the
+                // Freshness gate: `prepare_outgoing` returns `None` when the
                 // engine is stale vs SQL for this space (it would export a block SQL
                 // has soft-deleted) and its one repair did not settle that. On
                 // refusal, skip the space — emit no payload for it this round, and
@@ -1707,13 +1705,13 @@ impl SyncOrchestrator {
         }
 
         // Empty-stream short-circuit. Nothing to ship — no registered spaces
-        // (or every space refused by the #1257 freshness gate) AND no audit
+        // (or every space refused by the freshness gate) AND no audit
         // records to replicate. Reply `SyncComplete` directly so we do not
         // waste a round-trip on an empty `LoroSync`; the remote's state
         // validation accepts `SyncComplete` in `ExchangingHeads` for exactly
         // this case.
         //
-        // #4096: `streamed_to_peer` is deliberately NOT set on this path — we
+        // `streamed_to_peer` is deliberately NOT set on this path — we
         // queued no stream, and the flag's job (below) is to keep the SyncComplete
         // arm from advancing `synced_at`, an arm this return never reaches. The
         // bookkeeping this session still owes lives inside `reply_sync_complete`
@@ -1723,20 +1721,20 @@ impl SyncOrchestrator {
             return self.reply_sync_complete().await;
         }
 
-        // #6524: once the peer holds these ops, a power cut that rolled their
+        // Once the peer holds these ops, a power cut that rolled their
         // commits back would leave this device behind its own history. Every
         // op the stream carries is read by now, and none is queued yet, so a
         // failed barrier sends nothing.
         agaric_store::db::make_commits_durable(&self.pool).await?;
 
-        // #705: this counts outbound LoroSync *messages* (one per registered
+        // This counts outbound LoroSync *messages* (one per registered
         // space, each a full CRDT snapshot/update), not individual CRDT
-        // operations. #2481 audit op batches are metadata, not state deltas,
+        // operations. audit op batches are metadata, not state deltas,
         // so they are deliberately not counted here. Surfaced in the UI as
         // "Ops Sent"; the i18n tooltip is worded as "sync messages" to match.
         self.session.ops_sent = messages.len();
 
-        // #610: we are streaming to the peer — this is the responder
+        // We are streaming to the peer — this is the responder
         // (pull-from-us) role. Mark it so the post-session bookkeeping does
         // NOT advance our `synced_at` for this peer (we pulled nothing from
         // them); only the puller records `synced_at`. Streaming audit-only op
@@ -1767,8 +1765,8 @@ impl SyncOrchestrator {
     }
 
     /// Reply to a `HeadExchange` with `SyncComplete` when there is nothing to
-    /// stream (empty registry, every space refused by the #1257 freshness
-    /// gate, and no #2481 audit records to replicate). Transitions to
+    /// stream (empty registry, every space refused by the freshness
+    /// gate, and no audit records to replicate). Transitions to
     /// `Complete` and emits the terminal event, mirroring the puller-side
     /// completion but from the streamer's empty-stream short-circuit.
     ///
@@ -1788,9 +1786,9 @@ impl SyncOrchestrator {
     /// received no state at all. Stamping `synced_at` here would also be a
     /// scheduling change, not just a display one — `peers_due_for_resync` reads
     /// `synced_at` and only `synced_at`, so a responder refreshing it on every
-    /// inbound session would never find the initiator overdue, which is #610's
-    /// starvation exactly. An empty stream is still a stream of zero bytes the
-    /// peer asked for and got.
+    /// inbound session would never find the initiator overdue, which is the
+    /// scheduler starvation it guards against. An empty stream is still a stream
+    /// of zero bytes the peer asked for and got.
     ///
     /// # What the stamp does and does not claim
     ///
@@ -1802,8 +1800,8 @@ impl SyncOrchestrator {
     /// session against us this recently", and that is exactly as true here.
     ///
     /// That matters because `streamed_at` has one consumer beyond the device
-    /// list's `MAX(synced_at, streamed_at)`: `peer_pulled_from_us_recently`
-    /// (#4120), which suppresses *repeat* reports of an *already-reported*
+    /// list's `MAX(synced_at, streamed_at)`: `peer_pulled_from_us_recently`,
+    /// which suppresses *repeat* reports of an *already-reported*
     /// outbound pull failure while the peer is still pulling from us. Stamping
     /// here feeds that window, and deliberately so — a peer completing sessions
     /// against us every cycle is the condition the window is asking about. The
@@ -1812,7 +1810,7 @@ impl SyncOrchestrator {
     /// still serving is withheld.
     ///
     /// The one arguable case is the *degraded* reason this branch fires: the
-    /// #1257 freshness gate refusing **every** registered space, i.e. we held
+    /// Freshness gate refusing **every** registered space, i.e. we held
     /// state and declined to export it. Stamping is still the consistent
     /// answer — a *partial* refusal already streams and already stamps, so
     /// exempting the total refusal would buy no guarantee while adding a third
@@ -1821,7 +1819,7 @@ impl SyncOrchestrator {
     /// the frontend (`loro_sync::export_refusal_report`).
     ///
     /// The peer's advertised frontier is persisted for the same reason the
-    /// normal streaming path persists it (#2502): the session completed, so the
+    /// normal streaming path persists it: the session completed, so the
     /// frontier the peer advertised is a valid export floor for next time.
     /// `persist_peer_loro_vvs` is a no-op when the stash is empty.
     ///
@@ -1833,14 +1831,14 @@ impl SyncOrchestrator {
     /// already handled by the receiver's `apply_remote` reachability gate, which
     /// falls back to a snapshot on an unbridgeable `from_vv`.
     ///
-    /// # A new failure mode (#4096)
+    /// # A new failure mode
     ///
     /// Writing bookkeeping here puts `record_stream_in_tx` and
     /// `persist_peer_loro_vvs` on the error path: a transient `SQLITE_BUSY`
-    /// acquiring either `BEGIN IMMEDIATE` now fails this reply via `?`, where
-    /// the empty-registry responder previously always completed and sent
-    /// `SyncComplete`. This matches the `SyncComplete` arm, which has
-    /// propagated the same errors for the non-empty-stream case since #4084;
+    /// acquiring either `BEGIN IMMEDIATE` fails this reply via `?` rather
+    /// than completing and sending `SyncComplete`. This matches the
+    /// `SyncComplete` arm, which propagates the same errors for the
+    /// non-empty-stream case;
     /// it fails safe (the caller's normal backoff/retry picks the session back
     /// up, and nothing recorded so far needs undoing), but it is a failure
     /// mode this branch did not have before, and no test exercises it.
@@ -1852,7 +1850,7 @@ impl SyncOrchestrator {
             .map(|h| h.hash)
             .unwrap_or_default();
 
-        // #4096: record the session before announcing it. `resolve_remote_peer_id`
+        // Record the session before announcing it. `resolve_remote_peer_id`
         // also back-fills `session.remote_device_id`, so the `Complete` event
         // below is attributable even on a session that learned the id
         // only from the advertised heads. `None` means no identity from either
@@ -1874,11 +1872,11 @@ impl SyncOrchestrator {
             remote_device_id: self.session.remote_device_id.clone(),
             ops_received: self.session.ops_received,
             ops_sent: self.session.ops_sent,
-            // #1071: empty-stream short-circuit applies no inbound ops, so the
+            // Empty-stream short-circuit applies no inbound ops, so the
             // accumulated set is empty — read it from the session uniformly
             // with the other Complete sites.
             changed_page_ids: self.session.changed_page_ids.clone(),
-            // #4305: likewise zero — this arm applied nothing by construction.
+            // Likewise zero — this arm applied nothing by construction.
             // Read from the session rather than hardcoded so the field cannot
             // drift from the accumulator the other sites report.
             changed_blocks: Some(self.session.changed_blocks),
@@ -1886,7 +1884,7 @@ impl SyncOrchestrator {
         Ok(Some(SyncMessage::SyncComplete { last_hash }))
     }
 
-    /// #2481 phase 1 — collect the audit-only op-log batches to stream to the
+    /// collect the audit-only op-log batches to stream to the
     /// peer after the LoroSync deltas: the op records the peer lacks
     /// ([`collect_ops_for_peer`], `seq > the peer's advertised per-device
     /// frontier`), partitioned by [`batch_ops_for_wire`]. A single record
@@ -1918,15 +1916,15 @@ impl SyncOrchestrator {
         Ok(batches)
     }
 
-    /// #2481: ingest the buffered audit records now that the streaming phase
+    /// Ingest the buffered audit records now that the streaming phase
     /// is done. Fire the debounced inbound-sync cache rebuild this session's
     /// `LoroSync` imports armed and flush the materializer FIRST, so this
     /// write does not race that rebuild (SQLite single-writer; an
     /// oversized-block FTS rebuild can otherwise hold the write lock past
-    /// the busy_timeout and fail the audit write, #611), and so `page_id`,
+    /// the busy_timeout and fail the audit write), and so `page_id`,
     /// which the projection leaves NULL on a synced-in block and stale on a
     /// moved one, is current when each ingested op raises its page's
-    /// `last_edited_ms` (#6048). Best-effort throughout — the op log is
+    /// `last_edited_ms`. Best-effort throughout — the op log is
     /// not load-bearing for state, so a flush error or a single corrupt
     /// record (hash mismatch, NUL byte) is logged and skipped, never
     /// faulting an otherwise-successful pull (which would re-ship + re-fault
@@ -1934,7 +1932,7 @@ impl SyncOrchestrator {
     /// data). The unresolved-parent-gap case is already handled inside
     /// `insert_replicated_op` under the Audit profile (warn-and-land).
     ///
-    /// #3325: the per-record failure policy is NOT uniform, and the ordering
+    /// The per-record failure policy is NOT uniform, and the ordering
     /// it enforces is what keeps the frontier honest — see
     /// [`ingest_replicated_batch`](crate::sync_protocol::ingest_replicated_batch),
     /// which owns it. In short: a *transient* failure defers the rest of that
@@ -1981,16 +1979,16 @@ impl SyncOrchestrator {
     ///
     /// Called from the final-message arm of the streaming phase — the last
     /// `LoroSync` when no audit records follow, or the last
-    /// [`SyncMessage::OpLogBatch`] (#2481) when they do. Only the puller
+    /// [`SyncMessage::OpLogBatch`] when they do. Only the puller
     /// reaches this path (the streamer sends the stream and never receives
-    /// it), so recording `synced_at` here is unconditional and correct (#610):
+    /// it), so recording `synced_at` here is unconditional and correct:
     /// we pulled the peer's state into our store, so the scheduler should stop
     /// marking us due every tick. Skips the write only when the peer was never
     /// identified — never fabricates a bogus empty-`peer_id` row.
     async fn complete_pull_session(&mut self) -> Result<Option<SyncMessage>, AppError> {
         self.ingest_pending_records().await;
 
-        // #5712: every space's doc this session carried has landed, so a block
+        // Every space's doc this session carried has landed, so a block
         // its imports took out of a doc that no engine holds now was purged,
         // not moved, unless another pull is still importing: the last one to
         // end sweeps. Before the bookkeeping, so a failed sweep leaves the peer
@@ -2033,10 +2031,10 @@ impl SyncOrchestrator {
             remote_device_id: self.session.remote_device_id.clone(),
             ops_received: self.session.ops_received,
             ops_sent: self.session.ops_sent,
-            // #1071: deduped page ids accumulated from this session's applied
+            // Deduped page ids accumulated from this session's applied
             // ops (empty when no Imported outcome occurred).
             changed_page_ids: self.session.changed_page_ids.clone(),
-            // #4305: blocks this pull actually moved. A pull that imported
+            // Blocks this pull actually moved. A pull that imported
             // only empty per-space deltas reports `Some(0)` and is silent.
             changed_blocks: Some(self.session.changed_blocks),
         });
@@ -2060,14 +2058,14 @@ impl SyncOrchestrator {
     }
 
     /// Whether the peer that dialled us advertised state we lack and have not
-    /// already pulled for: the responder's cue to pull back (#6551). Always
+    /// already pulled for: the responder's cue to pull back. Always
     /// `false` on the dialling side, which receives no `HeadExchange`.
     pub fn peer_holds_news(&self) -> bool {
         self.peer_holds_news
     }
 
     /// Whether the peer refused this session over the engine format, a
-    /// refusal this orchestrator has already reported in words (#6523).
+    /// refusal this orchestrator has already reported in words.
     pub fn peer_refused_engine_format(&self) -> bool {
         matches!(&self.state, SyncState::Failed(reason)
             if peer_is_older_from_engine_refusal(reason).is_some())
@@ -2095,7 +2093,7 @@ impl SyncOrchestrator {
     /// ```
     ///
     /// The stream is ordered: all per-space [`SyncMessage::LoroSync`] deltas
-    /// first, then any #2481 audit-only [`SyncMessage::OpLogBatch`] messages.
+    /// first, then any audit-only [`SyncMessage::OpLogBatch`] messages.
     /// The single final message overall — the last op batch, or the last
     /// `LoroSync` when there are no op batches — carries `is_last: true`, so
     /// the receiver transitions to `Complete` exactly once, after the whole
@@ -2139,7 +2137,7 @@ impl SyncOrchestrator {
         self.peer_paired_at_start
     }
 
-    /// #5712: hand this session's claim on the in-flight inbound syncs to the
+    /// Hand this session's claim on the in-flight inbound syncs to the
     /// snapshot catch-up that continues it. The catch-up's sweep ends the
     /// session, so the claim must not stay behind here and keep it from being
     /// the last.
@@ -2172,7 +2170,7 @@ pub(crate) fn still_paired(
 
 #[cfg(test)]
 mod tests {
-    //! #4230 finding B: `peer_is_bound_to_another_key`'s own unit tests
+    //! `peer_is_bound_to_another_key`'s own unit tests
     //! (`sync_daemon::server`) cover its `Err` arm, but only by handing it an
     //! injected `Result::Err` directly — that pins the predicate, not the wiring
     //! at THIS call site. [`SyncOrchestrator::may_key_bookkeeping_on`] hands the
@@ -2197,7 +2195,7 @@ mod tests {
             .await
     }
 
-    /// #4230 / finding B: a `list_peer_refs` read that fails for real — not an
+    /// A `list_peer_refs` read that fails for real — not an
     /// injected `Result::Err` — must still deny.
     ///
     /// The peer_refs table starts empty, so a SUCCESSFUL read finds nothing
@@ -2230,7 +2228,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // #4305 — the honest change count
+    // The honest change count
     // -----------------------------------------------------------------------
 
     /// Two space ids, because two is the number the reporting user had and the
@@ -2382,7 +2380,7 @@ mod tests {
         (pull.complete(), pull.host.inbound_rebuilds())
     }
 
-    /// #4305: a converged, idle pair still exchanges one `LoroSync` per space
+    /// A converged, idle pair still exchanges one `LoroSync` per space
     /// every resync tick, so `ops_received` is a non-zero constant on a session
     /// in which nothing whatsoever happened. The event must carry a second,
     /// honest number that says so — otherwise the only count available to a
@@ -2444,7 +2442,7 @@ mod tests {
         );
     }
 
-    /// #5712: a pull that brings a purge records it at the import and purges
+    /// A pull that brings a purge records it at the import and purges
     /// it when the session ends, after every doc has landed: the purged
     /// blocks count as changed, and the last fan-out hands them to the host
     /// as purged.
@@ -2511,7 +2509,7 @@ mod tests {
         assert_eq!(rows, 0, "the purge reached SQL by the session's end");
     }
 
-    /// #5712: pulls from two peers run at the same time. The one that ends
+    /// Pulls from two peers run at the same time. The one that ends
     /// first must not purge what the other deferred and is about to claim,
     /// and the one that ends last purges whatever nobody claimed.
     ///

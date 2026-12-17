@@ -6,8 +6,7 @@
 //!
 //! Constants scoped to a single layer (e.g. `transport::session::MAX_FRAME_SIZE`,
 //! `transport::session::RECV_TIMEOUT`) intentionally stay where they live —
-//! this module is only for values that were previously duplicated in two or more
-//! files across the sync stack.
+//! this module is only for values shared by two or more files across the sync stack.
 
 use std::time::Duration;
 
@@ -22,7 +21,7 @@ pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(120);
 // How often a wait on the peer re-reads the daemon's cancel flag, a bare
 // `AtomicBool` nothing can await: the file-transfer receive loop
 // (`sync_files`), and the dial and each session receive
-// (`transport::driver::unless_cancelled`, #5739). Short enough that a cancel
+// (`transport::driver::unless_cancelled`). Short enough that a cancel
 // lands promptly, long enough that on the common path, where the next message
 // is already in flight, a multi-gigabyte transfer wakes a handful of times.
 pub const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(150);
@@ -39,18 +38,18 @@ pub const CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(150);
 pub const BINARY_FRAME_CHUNK_SIZE: usize = 5_000_000;
 
 // ---------------------------------------------------------------------------
-// LoroSync payload transport (#5761)
+// LoroSync payload transport
 // ---------------------------------------------------------------------------
 
 // Upper bound on an announced payload size accepted from a peer before the
 // buffer is allocated, so a corrupt length cannot become an unbounded
 // allocation. It bounds `LoroSyncChunkedHeader::size_bytes`, the raw Loro
-// bytes after a `LoroSync` header (#5761), and is
+// bytes after a `LoroSync` header, and is
 // `transport::session::MAX_FRAME_SIZE`, the cap on a whole framed message.
 pub const MAX_LORO_SYNC_PAYLOAD_SIZE: u64 = 256 * 1024 * 1024;
 
 // ---------------------------------------------------------------------------
-// OpLogBatch payload transport (#2593, #2481 follow-up)
+// OpLogBatch payload transport
 // ---------------------------------------------------------------------------
 
 // Size bound `collect_op_batches_for_peer` partitions the outgoing op records
@@ -70,7 +69,7 @@ pub const OP_LOG_BATCH_INLINE_MAX_BYTES: usize = 2_400_000;
 pub const MAX_OP_LOG_BATCH_PAYLOAD_SIZE: u64 = 256 * 1024 * 1024;
 
 // ---------------------------------------------------------------------------
-// Responder connection concurrency (#1581)
+// Responder connection concurrency
 // ---------------------------------------------------------------------------
 
 // Upper bound on the number of *concurrent in-flight responder sessions* the
@@ -96,7 +95,7 @@ pub const MAX_OP_LOG_BATCH_PAYLOAD_SIZE: u64 = 256 * 1024 * 1024;
 pub const MAX_CONCURRENT_RESPONDER_SESSIONS: usize = 16;
 
 // ---------------------------------------------------------------------------
-// Connect timeout (#2027)
+// Connect timeout
 // ---------------------------------------------------------------------------
 
 // Wall-clock budget for the *initiator-side* connect — `Endpoint::connect` on

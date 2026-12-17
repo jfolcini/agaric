@@ -274,7 +274,7 @@ pub const EVENT_SYNC_EXPORT_REFUSED: &str = "sync:export_refused";
 pub const EVENT_SYNC_LOCAL_TEXT_KEPT: &str = "sync:local_text_kept";
 
 // ---------------------------------------------------------------------------
-// mDNS status (#2506) — backfill for the peers/device-management surface
+// mDNS status — backfill for the peers/device-management surface
 // ---------------------------------------------------------------------------
 
 /// #2506: durable, user-visible mDNS peer-discovery status.
@@ -306,7 +306,7 @@ pub struct MdnsStatus {
 pub struct MdnsStatusState(pub std::sync::Mutex<MdnsStatus>);
 
 // ---------------------------------------------------------------------------
-// Bind exposure status (#3864) — backfill for the same surface
+// Bind exposure status — backfill for the same surface
 // ---------------------------------------------------------------------------
 
 /// The globally-routable endpoint the sync daemon is currently listening on.
@@ -355,7 +355,7 @@ pub struct BindExposureStatus {
 pub struct BindExposureStatusState(pub std::sync::Mutex<BindExposureStatus>);
 
 // ---------------------------------------------------------------------------
-// OS network-block status (#4035) — a mount-time read of the CURRENT block
+// OS network-block status — a mount-time read of the CURRENT block
 // ---------------------------------------------------------------------------
 
 /// #4035: what the platform says about this app's network **right now**.
@@ -505,7 +505,7 @@ pub fn sync_state_label(state: &crate::sync_protocol::SyncState) -> &'static str
 // Test-only recording sink
 // ---------------------------------------------------------------------------
 
-// #2621 Sync-D: gated `test-util` (not just `test`) so the app's hosted
+// Gated `test-util` (not just `test`) so the app's hosted
 // `sync_event_sinks` tests can build against it cross-crate.
 #[cfg(any(test, feature = "test-util"))]
 pub struct RecordingEventSink(pub std::sync::Mutex<Vec<SyncEvent>>);
@@ -585,14 +585,14 @@ mod tests {
         );
         assert_eq!(json["ops_received"], 5, "ops_received should be 5");
         assert_eq!(json["ops_sent"], 2, "ops_sent should be 2");
-        // #1071: the targeted-invalidation page-id set rides on Complete.
+        // The targeted-invalidation page-id set rides on Complete.
         let pages = json["changed_page_ids"]
             .as_array()
             .expect("changed_page_ids should serialize as an array");
         assert_eq!(pages.len(), 2, "both changed page ids should be present");
         assert_eq!(pages[0], "PAGE01");
         assert_eq!(pages[1], "PAGE02");
-        // #4305: the honest change count rides the same event, distinct from
+        // The honest change count rides the same event, distinct from
         // the per-space message counters above.
         assert_eq!(
             json["changed_blocks"], 7,
@@ -804,7 +804,7 @@ mod tests {
         }
     }
 
-    // #459 — edge cases
+    // Edge cases
 
     #[test]
     fn recording_event_sink_concurrent_emission() {
@@ -910,12 +910,12 @@ mod tests {
         // Mirrored by `SYNC_ENDPOINT_BINDING_EVENT` in `src/hooks/useMdnsStatus.ts`.
         assert_eq!(EVENT_SYNC_ENDPOINT_BINDING, "sync:endpoint_binding");
         assert_eq!(EVENT_PROPERTY_CHANGED, "block:properties-changed");
-        // #3852 — mirrored by `SYNC_NETWORK_BLOCKED_EVENT` in
+        // Mirrored by `SYNC_NETWORK_BLOCKED_EVENT` in
         // `src/hooks/useOsNetworkBlock.ts`. The two sides share no type; the
         // only thing keeping the listener attached to the emitter is that this
         // string does not change.
         assert_eq!(EVENT_SYNC_NETWORK_BLOCKED, "sync:network_blocked");
-        // #6523 — mirrored by `SYNC_EXPORT_REFUSED_EVENT` in
+        // Mirrored by `SYNC_EXPORT_REFUSED_EVENT` in
         // `src/hooks/useSyncExportRefused.ts`.
         assert_eq!(EVENT_SYNC_EXPORT_REFUSED, "sync:export_refused");
     }
@@ -932,7 +932,7 @@ mod tests {
         );
     }
 
-    // ── NetworkBlockedByOs variant (#3852) ─────────────────────────
+    // ── NetworkBlockedByOs variant ─────────────────────────
 
     /// The pairing dialog reads `blocked` and `reason_key` off this payload by
     /// name. Serde renames the tag but not the fields, so a variant rename or a
@@ -1028,7 +1028,7 @@ mod tests {
         }
     }
 
-    // ── MdnsStatus / MdnsStatusState (#2506 backfill) ───────────────
+    // ── MdnsStatus / MdnsStatusState ───────────────
 
     #[test]
     fn mdns_status_default_is_not_disabled() {
@@ -1059,7 +1059,7 @@ mod tests {
         assert_eq!(json["reason"], "sandboxed platform");
     }
 
-    // ── InternetFacingBind / BindExposureStatus (#3864) ─────────────
+    // ── InternetFacingBind / BindExposureStatus ─────────────
 
     /// The frontend reads `address` and `port` off the raw event payload, so
     /// those key names are wire contract, not implementation detail.

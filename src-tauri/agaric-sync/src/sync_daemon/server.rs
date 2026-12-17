@@ -10,22 +10,22 @@
 //!
 //! * **The unpaired-device gate.** A key with no `peer_refs` row is a stranger, however
 //!   well authenticated.
-//! * **#855**, the pairing-passphrase proof. Without it the pairing window would admit
+//! * **The pairing-passphrase proof.** Without it the pairing window would admit
 //!   *and bind* any endpoint that connected during it.
 //! * **The per-peer lock**, so an inbound session cannot run concurrently with an
 //!   outbound one to the same device.
-//! * **#2537**, cancel ownership: rejection paths leave `owns == false` so a pending
+//! * **Cancel ownership:** rejection paths leave `owns == false` so a pending
 //!   user cancel is preserved for its real target.
-//! * **#1519**, the pending-pairing bridge. A first connection still arrives before any
+//! * **The pending-pairing bridge.** A first connection still arrives before any
 //!   `peer_refs` row exists; the row is keyed by `endpoint_id`.
 //!
 //! # Authorization runs before dispatch, but not before the first receive
 //!
 //! For a **paired** peer the handshake names the key and the key resolves a row. For one
-//! in the pairing window the #855 proof rides *inside* `HeadExchange`, so there is
+//! in the pairing window the passphrase proof rides *inside* `HeadExchange`, so there is
 //! nothing to authorize against until that frame arrives.
 //!
-//! So the order here is `recv` → authorize → dispatch. What makes #3324's bug class (an
+//! So the order here is `recv` → authorize → dispatch. What makes the bug class (an
 //! unauthenticated frame reaching the orchestrator) unrepresentable rather than merely
 //! guarded is that the third step is not this function's to skip: [`Role::Responder`]
 //! carries the opening frame, so [`run_session`] cannot dispatch a frame it was not
@@ -92,8 +92,8 @@ pub async fn dispatch_with_handshake_timeout<T>(
 ///
 /// Nothing in the type system connects the two declarations: this is a prose string
 /// crossing a process boundary as free text. Reword it here and every Rust and
-/// TypeScript test stays green while the dialog silently loses its failure path
-/// (#3492). `scripts/check-pairing-rejection-contract.mjs`, wired into `prek.toml`
+/// TypeScript test stays green while the dialog silently loses its failure path.
+/// `scripts/check-pairing-rejection-contract.mjs`, wired into `prek.toml`
 /// so it fires when ANY of the three files changes, is what makes that reword red.
 pub const PAIRING_PROOF_REQUIRED_MESSAGE: &str = "pairing passphrase proof required";
 
@@ -101,7 +101,7 @@ pub const PAIRING_PROOF_REQUIRED_MESSAGE: &str = "pairing passphrase proof requi
 /// string a device can meet while it is mid-pairing, and the second with a
 /// machine consumer.
 ///
-/// #3504: a joiner whose own window is still open dials a host whose window has
+/// A joiner whose own window is still open dials a host whose window has
 /// already lapsed (the host armed at dialog-open, the joiner at confirm-time, so
 /// the joiner's window outlives the host's by however long the user spent
 /// walking over and typing). The host has no marker left, the unpaired-device gate falls to its
@@ -111,15 +111,14 @@ pub const PAIRING_PROOF_REQUIRED_MESSAGE: &str = "pairing passphrase proof requi
 ///
 /// It is declared, and re-declared in `src/lib/pairing-rejections.ts`, for the
 /// same reason as the proof message and under the same guard. What the frontend
-/// does with the two is deliberately **not** the same, and the asymmetry is the
-/// whole content of #3504's review — see `isPairingWindowRejection` in that
-/// module for why matching this one as a *terminal* pairing failure would break
-/// pairing a third device into an existing pair.
+/// does with the two is deliberately **not** the same — see
+/// `isPairingWindowRejection` in that module for why matching this one as a
+/// *terminal* pairing failure would break pairing a third device into an existing pair.
 pub const PEER_NOT_PAIRED_MESSAGE: &str = "peer not paired with this device";
 
 /// Why a connection was turned away before it became a session.
 ///
-/// Every variant is a *rejection*, which in #2537's terms means `cancel_guard.owns`
+/// Every variant is a *rejection*, which means `cancel_guard.owns`
 /// stays `false` and a pending user cancel is preserved for its real target. Modelled
 /// as a type rather than five inline `return Ok(())`s so that property is one thing to
 /// check instead of five, and so the message sent to the peer and the reason logged
@@ -130,8 +129,7 @@ pub enum Rejection {
     NotHeadExchange,
     /// The key is not bound to any peer and no pairing is in progress (the unpaired-device gate).
     Unpaired,
-    /// A pairing is in progress but the peer did not prove it knows the passphrase
-    /// (#855).
+    /// A pairing is in progress but the peer did not prove it knows the passphrase.
     PairingProofMissing,
     /// The peer resolved to this very device.
     Self_,
@@ -140,8 +138,7 @@ pub enum Rejection {
 }
 
 impl Rejection {
-    /// The text sent to the peer, unchanged from the strings the old responder used so
-    /// a peer's logs read the same across the cutover.
+    /// The text sent to the peer.
     #[must_use]
     pub fn peer_message(&self) -> &'static str {
         match self {
@@ -160,7 +157,7 @@ impl Rejection {
     /// fall behind the enum — which is the failure mode that would make
     /// [`from_peer_message`](Self::from_peer_message) quietly stop recognising
     /// a rejection, and with it turn a pairing-window outcome back into a
-    /// "sync failure" (#3505).
+    /// "sync failure".
     #[must_use]
     pub fn all() -> [Self; 5] {
         let _exhaustive = |r: &Self| match r {
@@ -182,7 +179,7 @@ impl Rejection {
     /// Read a rejection back out of the text a peer sent — the inverse of
     /// [`peer_message`](Self::peer_message), and `None` for anything else.
     ///
-    /// #3505/#3547: the initiator needs to know *whether the session ended
+    /// The initiator needs to know *whether the session ended
     /// because the peer turned it away*, and the only thing it has to go on is
     /// the string the responder put on the wire, which arrives as
     /// `SyncState::Failed(message)`. Doing that comparison here — against the
@@ -204,11 +201,11 @@ impl Rejection {
     /// The text this device shows **its own** user, or `None` for a rejection the
     /// user neither caused nor can act on.
     ///
-    /// #3491: the #855 proof gate runs on the *responder*, so before this existed a
-    /// device learned of a passphrase mismatch only when it was the side that
+    /// The passphrase-proof gate runs on the *responder*, so without this a
+    /// device would learn of a passphrase mismatch only when it was the side that
     /// dialled. Which side dials first is daemon timing, not a user choice, so the
-    /// same mistyped passphrase produced a two-second error or a five-minute wrong
-    /// one depending on who won the race. Returning the *same* string
+    /// same mistyped passphrase would produce a two-second error or a five-minute
+    /// wrong one depending on who won the race. Returning the *same* string
     /// [`peer_message`](Self::peer_message) puts on the wire means the frontend's
     /// single matcher handles both origins — a locally-detected rejection and a
     /// received one are indistinguishable to the UI, which is the point.
@@ -217,7 +214,7 @@ impl Rejection {
     /// deliberately rather than by omission:
     ///
     /// * `Unpaired` fires constantly and by design — every stranger's probe, and
-    ///   (per #3502) both devices dialling and rejecting each other in the moments
+    ///   both devices dialling and rejecting each other in the moments
     ///   before a passphrase is typed. Surfacing it would make the error banner
     ///   permanent background noise.
     /// * `Busy` and `Self_` are the scheduler working correctly; there is nothing
@@ -246,9 +243,9 @@ impl Rejection {
 /// session (including nested orchestrator `sync_msg{...}` child spans) is tagged with
 /// the responder session prefix.
 ///
-/// #1605: `cancel` is the daemon's shared cancellation `AtomicBool` — the SAME flag the
+/// `cancel` is the daemon's shared cancellation `AtomicBool` — the SAME flag the
 /// initiator path and the shutdown path observe. A shutdown or user-cancel that flips it
-/// aborts this session at its next receive of the message loop (#5739: each races the
+/// aborts this session at its next receive of the message loop (each receive races the
 /// flag) and releases the per-peer lock and the concurrency permit, rather than letting a
 /// slow initiator pin both for up to `RECV_TIMEOUT` per recv.
 ///
@@ -260,9 +257,9 @@ pub async fn handle_incoming_sync(
     session: InboundSession,
     pool: sqlx::SqlitePool,
     device_id: String,
-    // #2621 (agaric-sync inversion): the already-erased `Arc<dyn ApplyHost>` is handed
+    // The already-erased `Arc<dyn ApplyHost>` is handed
     // to the responder session — the concrete coordinator is never named here (callers
-    // wrap it with `Arc::new`; since #4502 there is no `From` to hide that).
+    // wrap it with `Arc::new`; there is no `From` to hide that).
     materializer: Arc<dyn ApplyHost>,
     scheduler: Arc<SyncScheduler>,
     event_sink: Arc<dyn SyncEventSink>,
@@ -282,7 +279,7 @@ pub async fn handle_incoming_sync(
         cancel,
     ))
     .await?;
-    // #6551: a session is a pull, so serving one brought nothing in. Asked for
+    // A session is a pull, so serving one brought nothing in. Asked for
     // here, with the session's per-peer lock released, so the round this wakes
     // can take it.
     if peer_holds_news {
@@ -301,7 +298,7 @@ pub async fn handle_incoming_sync(
 /// that is told nothing retries blindly, which is the behaviour the rejection strings
 /// exist to prevent.
 ///
-/// #3491: the local emit lives HERE, next to the wire send, rather than at the one
+/// The local emit lives HERE, next to the wire send, rather than at the one
 /// call site that needs it today. Both destinations for a single rejection are then
 /// one thing to read and one thing to change, which is the same reason [`Rejection`]
 /// itself exists — and [`Rejection::user_facing_message`], not this function, decides
@@ -340,7 +337,7 @@ async fn reject(
     Ok(())
 }
 
-/// #800's surviving guarantee, as a decision rather than an expression buried in the
+/// The no-take-over guarantee, as a decision rather than an expression buried in the
 /// session's tail.
 ///
 /// `bind_endpoint_id` refuses to point one *key* at two peers, but its
@@ -349,15 +346,15 @@ async fn reject(
 /// So a device admitted on the pairing proof could otherwise take over an already-bound
 /// peer's row by naming it. `true` here means "do not re-bind".
 ///
-/// # Two callers (#4230)
+/// # Two callers
 ///
 /// The bind below is one. The other is
 /// [`SyncOrchestrator::with_unverified_claim_guard`](crate::sync_protocol::SyncOrchestrator::with_unverified_claim_guard),
 /// which asks the same question of the same claimed id *during* the session, before
-/// the `streamed_at` / `loro_vv_bytes` writes. The two used to disagree by one
-/// session: the bind refused the take-over while the bookkeeping had already been
-/// stamped on the victim's row. One predicate, asked at both moments, is what makes
-/// them agree.
+/// the `streamed_at` / `loro_vv_bytes` writes. Asked separately, the two could disagree
+/// by one session: the bind refusing the take-over while the bookkeeping had already
+/// been stamped on the victim's row. One predicate, asked at both moments, is what
+/// makes them agree.
 ///
 /// # Why a read failure denies
 ///
@@ -439,12 +436,12 @@ impl<'a> ResponderCtx<'a> {
 /// All four are copied rather than borrowed because `opening` is moved into the
 /// driver and everything between now and then needs `&mut session`.
 ///
-/// #4298: `device_name` is clamped as it is copied out, at the boundary rather
+/// `device_name` is clamped as it is copied out, at the boundary rather
 /// than at the write site further down. It is the first thing this process does
 /// with an untrusted string from the wire, so there is no window in which an
 /// unbounded value exists in a variable something else could pick up.
 ///
-/// #4380: `sender_device_id` is normalised here for the same reason — it is
+/// `sender_device_id` is normalised here for the same reason — it is
 /// untrusted wire text that ends up as a `peer_refs.peer_id`, and
 /// `accept_stated_device_id` REJECTS rather than truncates, so an unusable
 /// value becomes `None` at the boundary and every reader below sees one answer
@@ -456,7 +453,7 @@ struct OpeningParts {
     stated_device_id: Option<String>,
 }
 
-/// #4380: whether the heads ALONE identify the joiner, for the peers too old to
+/// Whether the heads ALONE identify the joiner, for the peers too old to
 /// state an id.
 ///
 /// They do not once the peer holds more than one foreign frontier: picking one is
@@ -465,15 +462,16 @@ struct OpeningParts {
 /// `bind_endpoint_id` refuses to re-point a key afterwards, and nothing in the
 /// codebase notices that the row names the wrong device.
 ///
-/// Deliberately NOT extended to "one non-self head" (the pre-#4380 case that is
-/// also wrong: a peer that has replicated one device's ops and authored none of its
-/// own advertises exactly one head, its peer's). That case is indistinguishable
-/// from the overwhelmingly common correct one — the ordinary two-device first pair,
-/// where the single non-self head IS the joiner — and refusing it would change the
-/// first-pair flow for every peer predating this field to close a corner of it.
-/// The residual is bounded and shrinking: it needs a joiner on a pre-#4380 build
-/// that has never authored an op, and the stated id closes it outright for any
-/// build that has the field.
+/// Deliberately NOT extended to "one non-self head" (the case of a peer too old to
+/// state its id that is also wrong: a peer that has replicated one device's ops
+/// and authored none of its own advertises exactly one head, its peer's). That
+/// case is indistinguishable from the overwhelmingly common correct one — the
+/// ordinary two-device first pair, where the single non-self head IS the joiner —
+/// and refusing it would change the first-pair flow for every peer predating this
+/// field to close a corner of it. The residual is bounded: it needs a joiner on a
+/// build that predates
+/// `sender_device_id` and has never authored an op, and the stated id closes it
+/// outright for any build that has the field.
 fn heads_are_ambiguous(
     heads: &[crate::sync_protocol::DeviceHead],
     local_device_id: &str,
@@ -489,7 +487,8 @@ fn heads_are_ambiguous(
             > 1
 }
 
-/// The unpaired-device gate and #855: may this key sync with us, and under what identity?
+/// The unpaired-device gate and the passphrase proof: may this key sync with us,
+/// and under what identity?
 ///
 /// `Ok(None)` means the session was rejected and the rejection already sent —
 /// the caller returns without opening a session.
@@ -504,23 +503,23 @@ async fn admit_peer(
     // connection may touch.
     let bound = peer_refs::get_peer_ref_by_endpoint_id(ctx.pool, &ctx.endpoint_id_str).await?;
 
-    // The identity the peer *claims*. #778: heads are sync state, not identity — a
+    // The identity the peer *claims*. Heads are sync state, not identity — a
     // fresh device (empty op_log) has no head of its own, so this can legitimately be
-    // empty and MUST NOT be treated as "self". #2481: a peer advertises the frontier of
+    // empty and MUST NOT be treated as "self". A peer advertises the frontier of
     // every device it holds, so the first non-self head is not reliably the peer's own
     // identity either. It is used only where there is nothing better, and never as an
     // authorization input.
     //
-    // #4380: `sender_device_id` is the peer stating which device it is, so prefer it —
+    // `sender_device_id` is the peer stating which device it is, so prefer it —
     // it is exactly as unverified as the heads (nothing signs either, and a hostile
     // peer that could state an id could equally have advertised it as a head), but it
     // answers the question actually being asked. The heads-derived value answers a
     // different one: `get_local_heads` is `ORDER BY d.device_id`, so the first non-self
     // entry is *the lowest-sorting device id in the peer's op log*. In a three-device
     // vault that is the joiner's own id about half the time, and the TOFU bind below
-    // used to make the coin flip permanent.
+    // would make the coin flip permanent.
     //
-    // #4451: and it goes through the SAME normaliser as the stated id.
+    // And it goes through the SAME normaliser as the stated id.
     // `accept_stated_device_id` is applied in `recv_opening` and not here, so the
     // value that reaches `bind_endpoint_id` — which validates only `is_empty()` —
     // could still be arbitrarily long or display-hostile wire text, on a row
@@ -536,7 +535,7 @@ async fn admit_peer(
         // is told to expect.
         Some(ref pr) => (pr.peer_id.clone(), false),
         None => {
-            // #1519: the documented pairing flow leaves the responder with NO
+            // The documented pairing flow leaves the responder with NO
             // `peer_refs` row at confirm time — `confirm_pairing_inner` only writes a
             // `set_pending_pairing` marker, because the QR carries just the passphrase
             // and the joiner's real identity is unknown until it connects. Without an
@@ -562,7 +561,7 @@ async fn admit_peer(
                 return Ok(None);
             };
 
-            // #855: admit an unpaired device during the pairing window ONLY if it
+            // Admit an unpaired device during the pairing window ONLY if it
             // proves knowledge of the pairing passphrase.
             //
             // Cryptographic identity does NOT retire this, and reading it as part of
@@ -584,7 +583,7 @@ async fn admit_peer(
                     "rejecting first sync from unpaired device: missing/mismatched pairing \
                      passphrase proof (#855)"
                 );
-                // #3491: this `reject` also raises the rejection on THIS device's own
+                // This `reject` also raises the rejection on THIS device's own
                 // event sink (see the function's docs), so the side that detected the
                 // mismatch stops depending on having been the side that dialled.
                 // `endpoint_id_str` for the same reason as the unpaired-device branch above: a
@@ -625,7 +624,7 @@ async fn admit_peer(
     Ok(Some((remote_id, pairing_pending)))
 }
 
-/// Loro-snapshot-driven catch-up (post-`ResetRequired`, #2503).
+/// Loro-snapshot-driven catch-up (after `ResetRequired`).
 ///
 /// `ResetRequired` is terminal for the FSM and simultaneously where the real work
 /// starts: we told the initiator its Loro version vector is unreachable from ours,
@@ -683,7 +682,7 @@ async fn offer_snapshot_catchup(
 
 /// File transfer phase.
 ///
-/// #1605: the daemon's REAL shared cancel flag is threaded through, so a shutdown or
+/// The daemon's REAL shared cancel flag is threaded through, so a shutdown or
 /// user-cancel aborts a multi-gigabyte transfer between files rather than running it
 /// to completion.
 ///
@@ -699,7 +698,7 @@ async fn run_file_transfer_phase(
     materializer: &dyn ApplyHost,
     cancel: &AtomicBool,
 ) -> bool {
-    // #3328: the attachment root comes from the app-side host, with the
+    // The attachment root comes from the app-side host, with the
     // DB-path derivation only as a fallback — so files received here land
     // in the same tree the app's attachment GC reconciles.
     let Ok(app_data_dir) = crate::sync_files::attachment_root(materializer, ctx.pool).await else {
@@ -742,7 +741,7 @@ async fn run_file_transfer_phase(
 /// one write here that is expensive to undo, since `bind_endpoint_id` then refuses to
 /// re-point it.
 ///
-/// #4380: which is why this asks TWO questions, not one. `already_bound_elsewhere`
+/// Which is why this asks TWO questions, not one. `already_bound_elsewhere`
 /// asks whether the row is somebody else's; `heads_are_ambiguous` asks whether we
 /// actually know whose row it is. The second is new, and it is the one that fires
 /// with no attacker present.
@@ -779,7 +778,7 @@ async fn bind_peer_to_key(
         return false;
     }
     if heads_ambiguous {
-        // #4380: the peer did not state an id and its heads name more than one
+        // The peer did not state an id and its heads name more than one
         // candidate, so `settled_remote_id` is whichever sorted lowest. Refuse.
         //
         // Refusing is the strictly better failure. A wrong bind is permanent and
@@ -793,12 +792,12 @@ async fn bind_peer_to_key(
         // responder's own initiator pass, which binds against the id the peer
         // ANNOUNCED over mDNS rather than one this frame sorted into first place —
         // the path `discovery::should_attempt_sync_with_discovered_peer` keeps open
-        // for exactly the duration of the window (#2008/#3502).
+        // for exactly the duration of the window.
         //
         // Residual, and it is not nothing. The bookkeeping this session already wrote
         // is keyed on the same wrongly-sorted id. It ran under
-        // `with_unverified_claim_guard`, and since #4251 that guard refuses an id
-        // whose row PRE-EXISTED the session, bound or not — so the residual is now
+        // `with_unverified_claim_guard`, and that guard refuses an id
+        // whose row PRE-EXISTED the session, bound or not — so the residual is
         // only the id this host has never seen at all: `record_stream_in_tx` and
         // `persist_peer_loro_vvs` upsert a row for it and stamp a `loro_vv_bytes`
         // export floor that is the JOINER's frontier, on a row named for a device
@@ -807,9 +806,8 @@ async fn bind_peer_to_key(
         // the peer advertised no vv for, and `apply_remote`'s reachability gate
         // turns an unbridgeable `from_vv` into a full snapshot — so the price is a
         // `ResetRequired` round trip and a phantom peer row, not silently dropped
-        // ops. That is #4230/#4251's residual, which
-        // this branch neither creates nor closes; it is strictly smaller than what
-        // preceded #4380 (the same row, PLUS a permanent mis-bind). Refusing here is
+        // ops. That residual is the claim guard's, which this branch neither creates
+        // nor closes; binding here would add a permanent mis-bind to it. Refusing here is
         // a refusal to create permanent state, not a claim that the session wrote
         // none.
         tracing::warn!(
@@ -832,7 +830,7 @@ async fn bind_peer_to_key(
     }
     match peer_refs::bind_endpoint_id(ctx.pool, settled_remote_id, &ctx.endpoint_id_str).await {
         Ok(()) => {
-            // #1519: a binding now exists, so the pending-pairing bridge that
+            // A binding now exists, so the pending-pairing bridge that
             // admitted this connection has done its job. Clear the marker so the
             // daemon stops advertising "accepting pairing" and a later unpaired
             // device cannot ride the same open window. Best-effort: a failure only
@@ -860,10 +858,10 @@ async fn bind_peer_to_key(
 
 /// Remember an address that reaches the peer, so this device can dial it back
 /// without mDNS: a session is a pull, and a peer that only ever dials in would
-/// otherwise never be pulled from (#6764).
+/// otherwise never be pulled from.
 ///
 /// At the bind that pairs a host this device scanned, the scanned address when
-/// the scan names the key the handshake just authenticated (#6353). The scan is
+/// the scan names the key the handshake just authenticated. The scan is
 /// never cleared, so a later session must not put it back over a newer address.
 /// Otherwise the address the session's own direct path came from; a session
 /// carried by the relay names none.
@@ -898,7 +896,7 @@ fn observed_address(conn: &iroh::endpoint::Connection) -> Option<String> {
         })
 }
 
-/// Record what the peer calls itself (#4298).
+/// Record what the peer calls itself.
 ///
 /// Here, and not earlier, for the same reason the bind is here: this is the first
 /// point at which the authoritative peer id is known. A name is worthless without an
@@ -925,8 +923,8 @@ fn observed_address(conn: &iroh::endpoint::Connection) -> Option<String> {
 /// there lets an unbound passphrase-holder relabel an already-paired device in the
 /// user's device list — and in the sync-failure toast, the unpair dialog and the
 /// rename/address labels — wherever no local `device_name` override exists, which is
-/// the default state this feature exists to improve. It is #4230's invariant applied
-/// to one more column: a session keyed on a CLAIMED device id writes nothing to the
+/// the default state this feature exists to improve. It is the claim guard's invariant
+/// applied to one more column: a session keyed on a CLAIMED device id writes nothing to the
 /// row that id names. A device that legitimately changed keys is re-paired through
 /// `delete_peer_ref`, and its name arrives with the bind that follows.
 ///
@@ -999,10 +997,10 @@ async fn recv_opening(
         },
         // Nothing dispatches until the checks below have run, and the driver cannot
         // dispatch a frame this function did not hand it. The rejection is still
-        // load-bearing: the #855 proof rides inside `HeadExchange`, so a peer that
+        // load-bearing: the passphrase proof rides inside `HeadExchange`, so a peer that
         // opens with any other variant has no way to present one, and admitting it
-        // during the pairing window would reopen #3324 (a single `ResetRequired`
-        // frame reaching a full-vault Loro export).
+        // during the pairing window would let a single unauthenticated `ResetRequired`
+        // frame reach a full-vault Loro export.
         other => {
             // Log the variant name only (`variant_name`, the convention in
             // `session_state_machine::handle_message`) — never the payload.
@@ -1030,11 +1028,11 @@ async fn recv_opening(
 /// `expected_remote_id` is set only from a *bound* row: it is authoritative there,
 /// and the FSM takes it verbatim in preference to the id it would otherwise derive
 /// from the peer's advertised heads. It does NOT reject a disagreeing `HeadExchange`
-/// — the advertised heads are never compared against it, precisely because #2481
+/// — the advertised heads are never compared against it, precisely because
 /// frontier advertisement makes the first non-self head an unreliable identity and a
 /// mismatch would false-fail a legitimate multi-device peer. It is deliberately NOT
 /// set from the claimed id for the same reason; with it unset the FSM derives the
-/// same value [`admit_peer`] did, by the same #4380 precedence — the peer's stated
+/// same value [`admit_peer`] did, by the same precedence — the peer's stated
 /// `sender_device_id` first, the first non-self head only for a peer too old to state
 /// one. The two must agree, because the caller's `heads_ambiguous` is computed from
 /// the opening frame and gates the bind on `settled_remote_id`, which is the FSM's
@@ -1047,7 +1045,7 @@ async fn build_orchestrator(
     remote_id: &str,
     pairing_pending: bool,
 ) -> SyncOrchestrator {
-    // #3328: the orchestrator takes ownership of the host, but the file-transfer
+    // The orchestrator takes ownership of the host, but the file-transfer
     // phase still needs it to resolve the attachment root. An `Arc` clone is a
     // refcount bump — the host itself is not duplicated.
     let orch = SyncOrchestrator::new(pool, ctx.device_id.to_owned(), Arc::clone(materializer))
@@ -1058,7 +1056,7 @@ async fn build_orchestrator(
             .with_paired_peer();
     }
     if pairing_pending {
-        // #4230: and because `expected_remote_id` is deliberately unset here, the id
+        // And because `expected_remote_id` is deliberately unset here, the id
         // this session ends up keyed on is whatever the peer advertised. That is fine
         // for *naming* the session — the bind later is what decides whether the name
         // sticks — but the session also writes `streamed_at` and `loro_vv_bytes`
@@ -1125,7 +1123,7 @@ async fn drive_responder_session(
 /// the log can tell apart. The only difference is a race: a wrong `false` makes this
 /// side `conn.close()` while its final frame is still undelivered, which QUIC lets
 /// the peer discard, and an in-process `quic_pair` has already read it. Mutating
-/// either phase's report to the wrong value leaves all 968 tests green (#4639).
+/// either phase's report to the wrong value leaves all 968 tests green.
 async fn finish_responder(
     ctx: &ResponderCtx<'_>,
     session: &mut InboundSession,
@@ -1155,11 +1153,10 @@ async fn finish_responder(
 /// and the initiator has it before it can dial.
 ///
 /// It is deliberately NOT `remote_id`. That is empty for a fresh joiner with an
-/// empty `op_log` — the pairing window — and the endpoint-id fallback the old code
-/// used there disagreed with the initiator's device-id key, so an inbound and an
-/// outbound session with one physical peer could overlap in exactly the window where
-/// both ends arm a dial. `remote_id` stays the *reported* identity; it is no longer
-/// the lock's spelling.
+/// empty `op_log` — the pairing window — and an endpoint-id fallback there would
+/// disagree with the initiator's device-id key, so an inbound and an outbound session
+/// with one physical peer could overlap in exactly the window where both ends arm a
+/// dial. `remote_id` stays the *reported* identity; it is not the lock's spelling.
 ///
 /// `Ok(None)` means another session already holds this peer and the rejection has
 /// been sent.
@@ -1236,18 +1233,18 @@ async fn handle_incoming_sync_inner(
         "incoming sync connection received, starting responder session"
     );
 
-    // #2537: mirror the initiator's cancel ownership (see
+    // Mirror the initiator's cancel ownership (see
     // `session_supervisor::CancelGuard`). Once identity checks pass and the per-peer
     // lock is held, THIS responder session is a legitimate consumer of a user cancel —
     // and therefore also its resetter. Rejection paths leave `owns == false` and
     // preserve a pending flag for its real target, exactly like the initiator's
-    // early-exit paths (#637).
+    // early-exit paths.
     let mut cancel_guard = super::session_supervisor::CancelGuard {
         cancel: &cancel,
         scheduler: &scheduler,
         owns: false,
     };
-    // #2537: live-session marker for `SyncScheduler::request_cancel`; armed together
+    // Live-session marker for `SyncScheduler::request_cancel`; armed together
     // with `owns` below. Declared after `cancel_guard` so the activity count drops
     // before the flag is cleared on unwind.
     let mut _session_activity = None;
@@ -1272,7 +1269,7 @@ async fn handle_incoming_sync_inner(
         return Ok(false);
     };
 
-    // #2537: identity checks passed and the per-peer lock is held — this session is now
+    // Identity checks passed and the per-peer lock is held — this session is now
     // committed. Take cancel ownership (the guard's Drop becomes the legitimate
     // post-run reset) and register live-session activity so `cancel_sync`
     // latches the flag.
@@ -1292,7 +1289,7 @@ async fn handle_incoming_sync_inner(
     let end = drive_responder_session(&ctx, &mut session, &mut orch, opening, &cancel).await?;
 
     // Any session that ended `Failed` stops here, whether this side refused it
-    // (the engine-format gate, #6523, whose refusal frame is already sent) or
+    // (the engine-format gate, whose refusal frame is already sent) or
     // the initiator sent an error frame: a session that moved nothing binds and
     // records nothing.
     if let SyncState::Failed(reason) = &end.state {
@@ -1401,12 +1398,13 @@ mod tests {
         );
     }
 
-    /// #800's guarantee must not fail **open**.
+    /// The no-take-over guarantee must not fail **open**.
     ///
-    /// `unwrap_or_default()` turned any read error into an empty list, so nothing
-    /// matched, `already_bound_elsewhere` was `false`, and the already-bound peer's row
-    /// was re-pointed at the key that just connected. `SQLITE_BUSY` is not exotic here:
-    /// the session has been writing to this pool throughout.
+    /// `unwrap_or_default()` would turn any read error into an empty list, so nothing
+    /// would match, `already_bound_elsewhere` would be `false`, and the already-bound
+    /// peer's row would be re-pointed at the key that just connected.
+    /// `SQLITE_BUSY` is not exotic here: the session has been writing to this
+    /// pool throughout.
     ///
     /// The evidence that the peer is already bound is precisely what a failed read does
     /// not have. Refusing costs one skipped bind, retried next cycle.
@@ -1420,13 +1418,13 @@ mod tests {
         );
     }
 
-    /// #3491: WHICH rejections reach this device's own user is a policy, and
+    /// WHICH rejections reach this device's own user is a policy, and
     /// `reject` consults it for all five. The end-to-end pair in
     /// `src/sync_daemon/tests.rs` drives only the passphrase case, so without this
     /// the four `None` arms are decided by a `match` nothing reads back.
     ///
     /// Both halves matter, and the negative half is the one with teeth: `Unpaired`
-    /// fires on every stranger's probe and (per #3502) on both devices dialling
+    /// fires on every stranger's probe and on both devices dialling
     /// each other in the seconds before a passphrase is typed, so flipping it to
     /// `Some` would make the error banner permanent background noise on an idle,
     /// healthy LAN — a regression no pairing test would notice, because none of
@@ -1458,9 +1456,8 @@ mod tests {
     /// `PairingDialog.tsx` has exactly one matcher for this rejection, and it is a
     /// substring test against whatever string arrives. So if the message a device
     /// raises for itself and the message it sends the peer ever diverge, one of the
-    /// two roles silently stops being handled — which is the #3491 bug re-created
-    /// one level down, inside the fix for it.
-    /// #3505: every rejection must be readable back off the wire, or the
+    /// two roles silently stops being handled.
+    /// Every rejection must be readable back off the wire, or the
     /// initiator cannot tell "the peer turned me away" from "the network broke"
     /// — and it books the first as the second, which is the whole defect.
     ///

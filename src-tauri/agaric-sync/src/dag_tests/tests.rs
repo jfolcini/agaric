@@ -2,7 +2,7 @@ use super::*;
 use agaric_core::hash::compute_op_hash;
 use agaric_store::db::ReadPool;
 use agaric_store::test_support::init_pool;
-// #2621 (dag inversion): the op / op_log names these fixtures build on used to
+// The op / op_log names these fixtures build on used to
 // arrive through `super::*` from the pre-inversion `dag.rs` production imports.
 // The core now lives in `agaric_engine::dag`, so import the store types the
 // tests construct directly from their `crate::…` re-export paths.
@@ -110,7 +110,7 @@ async fn ingest_happy_path() {
     assert_eq!(fetched.op_type, "create_block");
 }
 
-/// #5371 — an ingested peer op moves its page up "Last edited": the ingest is
+/// An ingested peer op moves its page up "Last edited": the ingest is
 /// the one place this device's op log sees it, and the op is never applied.
 #[tokio::test]
 async fn an_ingested_peer_edit_raises_its_pages_last_edited_5371() {
@@ -134,7 +134,7 @@ async fn an_ingested_peer_edit_raises_its_pages_last_edited_5371() {
         .unwrap();
 
     // As the audit ingest receives it: decoded off the wire, so without the
-    // `block_id` sidecar (#6048).
+    // `block_id` sidecar.
     let transfer = crate::sync_protocol::OpTransfer::from(make_remote_record(
         "remote-dev",
         1,
@@ -181,7 +181,7 @@ async fn ingest_duplicate_is_ignored() {
     assert_eq!(fetched.hash, record.hash);
 }
 
-/// #1572 — a second op at the SAME `(device_id, seq)` but with a
+/// A second op at the SAME `(device_id, seq)` but with a
 /// DIFFERENT hash (a fork, corruption, or device-id reuse) must be
 /// REJECTED with an integrity error, not silently dropped as if it were
 /// a benign idempotent re-delivery (which would return `Ok(false)`).
@@ -256,7 +256,7 @@ async fn ingest_hash_mismatch_rejected() {
     );
 }
 
-/// #1600 — a remote op carrying a raw NUL byte in a hashed field must be
+/// A remote op carrying a raw NUL byte in a hashed field must be
 /// REJECTED gracefully with `AppError::InvalidOperation`, never panic.
 ///
 /// The `\0` is the wire-format delimiter for the hash preimage
@@ -301,7 +301,7 @@ async fn ingest_rejects_null_byte_in_device_id() {
     );
 }
 
-/// #1600 — NUL byte anywhere in the four hashed fields is rejected.
+/// NUL byte anywhere in the four hashed fields is rejected.
 #[tokio::test]
 async fn ingest_rejects_null_byte_in_each_field() {
     let (pool, _dir) = test_pool().await;
@@ -362,7 +362,7 @@ async fn ingest_rejects_null_byte_in_each_field() {
     }
 }
 
-/// #1600 — a NUL-byte-free op with a correct hash still verifies and
+/// A NUL-byte-free op with a correct hash still verifies and
 /// lands. Guards against the rejection gate accidentally tripping on
 /// valid content. Pairs with the `compute_op_hash` known-vector
 /// regression in `hash.rs` confirming the hash value is unchanged.
@@ -415,7 +415,7 @@ async fn ingest_with_parent_seqs() {
     assert_eq!(fetched.parent_seqs, parent_seqs);
 }
 
-/// #1552 — `parse_parent_seqs_canonical` re-sorts the parsed `Vec` into the
+/// `parse_parent_seqs_canonical` re-sorts the parsed `Vec` into the
 /// writer's canonical lexicographic order regardless of the on-disk byte
 /// order, and leaves an already-canonical array untouched.
 ///
@@ -447,7 +447,7 @@ fn parse_parent_seqs_canonical_sorts_non_canonical_order() {
     assert_eq!(parsed, parsed_canonical);
 }
 
-/// #1552 — a remote merge op whose `parent_seqs` is hash-valid but stored
+/// A remote merge op whose `parent_seqs` is hash-valid but stored
 /// in NON-canonical order lands successfully (its stored bytes are preserved
 /// verbatim so the hash stays valid), yet canonicalizing the fetched row on
 /// read yields the writer's canonical order. Proves storage is left

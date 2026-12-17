@@ -318,7 +318,7 @@ impl SyncDaemon {
             cancel,
             lifecycle: LifecycleHooks::default(),
             // Test entry point (production goes through the `_with_lifecycle`
-            // variant); the internet fallback (#4549) is an app-level setting.
+            // variant); the internet fallback is an app-level setting.
             internet_relay: false,
         })
         .await
@@ -390,7 +390,7 @@ impl SyncDaemon {
         let shutdown_notify_task = shutdown_notify.clone();
         let activation = DaemonActivation::default();
         let activation_task = activation.clone();
-        // #4037: this waiter watches the RAW change counter, not
+        // This waiter watches the RAW change counter, not
         // `wait_for_debounced_change`.
         //
         // Debouncing here bought nothing and cost the pairing dialog the whole
@@ -405,8 +405,8 @@ impl SyncDaemon {
         // synchronously and can first run long after this function returned, by
         // which time a pairing command may already have called
         // `notify_change()`. Read from inside, `seen` would already include that
-        // change and the waiter would sleep to its 30 s poll — the #4025
-        // missed-wake, moved. Read here, every notify a caller can issue after
+        // change and the waiter would sleep to its 30 s poll — a missed wake.
+        // Read here, every notify a caller can issue after
         // it holds this handle is by construction above the mark.
         let mut seen = ctx.scheduler.change_count();
 
@@ -489,7 +489,7 @@ impl SyncDaemon {
             cancel,
             lifecycle: LifecycleHooks::default(),
             // Test entry point (production goes through the `_with_lifecycle`
-            // variant); the internet fallback (#4549) is an app-level setting.
+            // variant); the internet fallback is an app-level setting.
             internet_relay: false,
         })
         .await
@@ -510,16 +510,16 @@ impl SyncDaemon {
     }
 
     /// [`Self::start_with_lifecycle`] with `daemon_loop`'s discovered-peer map
-    /// pre-seeded — the #3533 seam.
+    /// pre-seeded — the test seam into Branch B.
     ///
     /// # Why this exists
     ///
     /// `daemon_loop`'s `discovered` map is written by exactly one thing: Branch
     /// A, on a real `mdns_rx.recv()`. Branch B's pairing-window round
-    /// ([`peers_for_change_round`], #3502 Part 2) is the only *reader*, so with
+    /// ([`peers_for_change_round`]) is the only *reader*, so with
     /// no way to put a peer in that map from outside, reverting Branch B's call
-    /// to the helper turned nothing red — the helper's own unit tests pass a map
-    /// they construct themselves and never enter `daemon_loop`, and #3507's
+    /// to the helper would turn nothing red — the helper's own unit tests pass a map
+    /// they construct themselves and never enter `daemon_loop`, and the
     /// two-device harness calls `process_discovery_event` and
     /// `try_sync_with_peer` directly rather than through the loop.
     ///
@@ -584,7 +584,7 @@ impl SyncDaemon {
     }
 }
 
-/// / #466: peek at the peer table from the dormant waiter.
+/// Peek at the peer table from the dormant waiter.
 ///
 /// Returns `true` if at least one paired peer row exists, OR if a
 /// pending-pairing marker is set (QR-only pairing path: no peer row exists
@@ -624,7 +624,7 @@ mod peer_lock_key_tests {
         );
     }
 
-    /// #3550 review: the storage layer's validation is *weaker* than parsing.
+    /// the storage layer's validation is *weaker* than parsing.
     ///
     /// `peer_refs::validate_endpoint_id` and migration 0107's column CHECK both
     /// test spelling only — 64 lowercase hex — while `EndpointId`'s `FromStr` also
@@ -662,7 +662,7 @@ mod peer_lock_key_tests {
     }
 }
 
-// #3120: repatriated from the app crate.
+// Repatriated from the app crate.
 #[cfg(test)]
 mod snapshot_transfer_tests;
 #[cfg(test)]

@@ -19,8 +19,8 @@
 //! # Admission control is a refusal, not a queue
 //!
 //! The cap is
-//! [`MAX_CONCURRENT_RESPONDER_SESSIONS`](crate::sync_constants::MAX_CONCURRENT_RESPONDER_SESSIONS)
-//! . Its sizing
+//! [`MAX_CONCURRENT_RESPONDER_SESSIONS`](crate::sync_constants::MAX_CONCURRENT_RESPONDER_SESSIONS).
+//! Its sizing
 //! rationale is not about connections at all — it is about what those connections
 //! contend for: headroom over any realistic paired-device count **and over the
 //! DB pool** those sessions ultimately draw on.
@@ -73,17 +73,17 @@
 //! order of magnitude.
 //!
 //! Bounding them was not enough, and what was left over is worth stating because the
-//! fix (#3485) is the shape this API now has. Driving both waits *inline* in the accept
+//! fix is the shape this API now has. Driving both waits *inline* in the accept
 //! loop made the bound a **per-queue** one rather than a per-peer one: N stalled peers
 //! ahead of you cost N budgets, not one, and while the loop sat in them the other 15
 //! slots were unreachable. Splitting the single 10 s budget into 10 s + 180 s — the
 //! right change for the *durations* — made that blast radius 18x worse, because the
 //! queue then stalls for the longer of the two.
 //!
-//! So [`SyncService::accept`] no longer performs setup. It returns an
+//! So [`SyncService::accept`] does not perform setup. It returns an
 //! [`AdmittedConnection`] as soon as a peer has been admitted (a permit taken *before*
-//! the handshake, exactly where the old accept loop took it), and the caller spawns
-//! [`AdmittedConnection::establish`] to do the waiting. One stalled peer now costs one
+//! the handshake), and the caller spawns
+//! [`AdmittedConnection::establish`] to do the waiting. One stalled peer costs one
 //! task and one slot, which is what the 16-slot cap has always claimed to bound.
 //!
 //! The permit rides in the [`AdmittedConnection`] and moves into the [`InboundSession`]
@@ -162,7 +162,7 @@ const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(180);
 #[derive(Debug)]
 pub struct SyncService {
     endpoint: Endpoint,
-    /// The relay the endpoint was bound with, if the internet fallback is on (#4549).
+    /// The relay the endpoint was bound with, if the internet fallback is on.
     /// The dial site names it in every `EndpointAddr`, because with address lookup
     /// cleared nothing else tells iroh which relay the peer is reachable through.
     relay_url: Option<RelayUrl>,
@@ -271,7 +271,7 @@ impl Drop for InboundSession {
 /// A peer that has been admitted but not yet set up: it holds a slot, and nothing has
 /// been waited on.
 ///
-/// This is the whole of #3485's fix. Admission is cheap and must stay in the accept
+/// Admission is cheap and must stay in the accept
 /// loop, because refusing an over-capacity peer *before* the handshake is what stops
 /// excess peers from costing CPU and file descriptors. Setup is not cheap and must not:
 /// a peer that completes the handshake and then says nothing legitimately holds its
@@ -434,7 +434,7 @@ impl SyncService {
     /// module proves is the posture this service gets, and re-deriving any part of it
     /// would mean re-deriving the guard too.
     ///
-    /// # `host_addrs` (#3869)
+    /// # `host_addrs`
     ///
     /// The addresses this host holds, as the caller enumerated them, for the locality gate
     /// that decides whether a publicly-routable `bind` may be claimed. It is a parameter
@@ -446,7 +446,7 @@ impl SyncService {
     /// loopback. Pass the list the bind address came from; `&[]` vouches for nothing,
     /// which refuses a publicly-routable bind and admits any other.
     ///
-    /// # `relay` (#4549)
+    /// # `relay`
     ///
     /// `Some` enables iroh's relay transport against that one relay, on top of the
     /// same confined endpoint (`transport::endpoint::lan_with_relay_with_host_addrs`);
@@ -527,7 +527,7 @@ impl SyncService {
         self.endpoint.id()
     }
 
-    /// The relay this service was bound with, `None` under the LAN-only posture (#4549).
+    /// The relay this service was bound with, `None` under the LAN-only posture.
     #[must_use]
     pub fn relay_url(&self) -> Option<&RelayUrl> {
         self.relay_url.as_ref()
@@ -568,7 +568,7 @@ impl SyncService {
                 return Ok(None);
             };
 
-            // Before the handshake, exactly as the old accept loop did it: an
+            // Before the handshake: an
             // over-capacity peer must not cost us handshake CPU or a file descriptor.
             let Ok(permit) = Arc::clone(&self.limiter).try_acquire_owned() else {
                 tracing::warn!(
@@ -1021,7 +1021,7 @@ mod tests {
     /// So this one leaves the budgets alone. With setup off the accept loop the second
     /// peer is admitted in milliseconds; with setup inline it waits 180 s, and
     /// [`ADMISSION_DEADLINE`] fails long before that. That gap is what makes the
-    /// assertion about #3485's fix rather than about the constant.
+    /// assertion about setup leaving the accept loop rather than about the constant.
     ///
     /// The load-bearing assertion is that the *second* peer is admitted. Asserting only
     /// that the stalled peer is dropped would be satisfiable by a service that had
@@ -1186,9 +1186,9 @@ mod tests {
     ///
     /// It is also the only assertion that can see such a bump at all. Every other test
     /// in this crate builds *both* ends from this one constant, so they agree with each
-    /// other whatever its value is. That is exactly why the copies that used to live in
-    /// `driver`'s and `session`'s test modules were deleted rather than left in sync by
-    /// hand: with a single definition, tests and production cannot drift apart, and with
+    /// other whatever its value is. That is exactly why `driver`'s and `session`'s test
+    /// modules hold no copy of their own: with a single definition, tests and production
+    /// cannot drift apart, and with
     /// this test, the definition cannot move silently.
     #[test]
     fn the_sync_alpn_is_the_value_on_the_wire_today() {
@@ -1306,7 +1306,7 @@ mod tests {
         );
     }
 
-    /// The locality gate reads the caller's list, not a fresh `getifaddrs(3)` (#3869).
+    /// The locality gate reads the caller's list, not a fresh `getifaddrs(3)`.
     ///
     /// This is the wiring the bind-policy race fix rests on: the daemon enumerates the
     /// host once to pick an address, and the gate that decides whether that address may
@@ -1327,15 +1327,14 @@ mod tests {
     /// this host lacks would fail identically under both shapes, which is why the address
     /// has to be one no runner can hold.
     ///
-    /// It was `240.0.0.1` (class E, RFC 1112 § 4), which is the more obviously
-    /// unassignable address and the wrong choice: whether the gate treats class E as
-    /// public is exactly what **#4106** says is a defect and will change. The moment it
-    /// does, `bind_locality_ok` short-circuits `true` for `240.0.0.1`, the `unvouched`
-    /// half below stops reaching `BindAddressNotPrivate` and gets `Socket` instead, and
-    /// this test goes red for a reason that has nothing to do with the wiring it covers.
-    /// `8.8.8.8` is public under every reading of the range table, so no fix to
-    /// [`is_publicly_routable`] can move it — and it is the same address `lan_only`'s own
-    /// docs use for "not on anyone's interface".
+    /// Not `240.0.0.1` (class E, RFC 1112 § 4), the more obviously unassignable address:
+    /// the gate treats class E as non-public, so `bind_locality_ok` short-circuits `true`
+    /// for it, the `unvouched` half below would get `Socket` instead of
+    /// `BindAddressNotPrivate`, and this test would pass or fail for a reason that has
+    /// nothing to do with the wiring it covers. `8.8.8.8` is public under every
+    /// reading of the range table, so no fix to [`is_publicly_routable`] can move
+    /// it — and it is the same address `lan_only`'s own docs use for "not on
+    /// anyone's interface".
     ///
     /// Known flake shape, cannot pass falsely: the `vouched_for` half needs the kernel to
     /// REFUSE a bind to an address this host does not hold. `net.ipv4.ip_nonlocal_bind=1`

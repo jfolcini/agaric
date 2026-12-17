@@ -77,13 +77,13 @@ use crate::transport::session::{RECV_TIMEOUT, recv_sync_message, send_sync_messa
 ///
 /// Authorization does not fully precede the first receive. It does for a *paired* peer:
 /// the QUIC handshake names the key, and the key resolves a `peer_refs` row. It does
-/// **not** for a peer in the pairing window, because the #855 pairing proof rides inside
+/// **not** for a peer in the pairing window, because the pairing proof rides inside
 /// `HeadExchange` — there is nothing to authorize against until that frame has arrived.
 /// So the responder's order is `recv` → authorize → dispatch.
 ///
 /// A driver that received *and dispatched* the opening frame collapses those three steps
 /// into two, and the frame reaches `orch.handle_message` before anyone has checked the
-/// proof. That is #3324's bug class: a single unauthenticated frame reaching the
+/// proof. That is the bug class to prevent: a single unauthenticated frame reaching the
 /// orchestrator, whose `ResetRequired` arm is terminal in any state and leads straight
 /// to a full-vault Loro export.
 ///
@@ -519,8 +519,9 @@ mod tests {
     /// `orch.handle_message`" — and negative properties are the ones that pass
     /// vacuously. Asserting that the happy path still works would not see the
     /// regression: a driver that received its own opening frame produces a *correct*
-    /// session for a well-behaved peer. What it also produces is #3324, because the
-    /// caller's authorization no longer sits between the receive and the dispatch.
+    /// session for a well-behaved peer. What it also produces is an unauthenticated
+    /// dispatch, because the caller's authorization does not sit between the receive
+    /// and the dispatch.
     ///
     /// So the fixture makes the two orders distinguishable. The peer sends exactly one
     /// frame, the caller consumes it (standing in for `server.rs`, which authorizes it
@@ -969,13 +970,12 @@ mod tests {
     }
 
     /// The dispatch clock must bound the dispatch itself, and map the elapsed case to
-    /// the error the old loops produced.
+    /// the timeout error.
     ///
     /// Driven against a future of known duration rather than a live session: a real
     /// dispatch's duration is not controllable, and asserting on it produced a flaky
     /// test (a zero budget only fires if `handle_message` returns `Pending` at least
-    /// once, which a warm pool makes untrue). This is how the old
-    /// `dispatch_with_handshake_timeout` is tested too.
+    /// once, which a warm pool makes untrue).
     #[tokio::test]
     async fn a_dispatch_that_exceeds_its_budget_is_mapped_to_a_timeout_error() {
         let err = dispatch_within(Duration::from_millis(10), async {
@@ -1072,8 +1072,8 @@ mod tests {
         connector.close().await;
     }
 
-    /// A cancel that arrives while the session waits on a silent peer ends that wait
-    /// (#5739). The flag is clear when the receive starts, so a check made only before
+    /// A cancel that arrives while the session waits on a silent peer ends that wait.
+    /// The flag is clear when the receive starts, so a check made only before
     /// each receive never sees it and the session sits out the 180 s receive clock.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_cancel_during_a_receive_ends_it_without_waiting_for_the_peer() {

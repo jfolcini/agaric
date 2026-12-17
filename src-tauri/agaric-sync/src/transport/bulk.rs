@@ -45,7 +45,7 @@
 //!
 //! A peer that stops early is an error, never a silently truncated file — the
 //! receiver has to distinguish "the stream ended" from "the payload ended", and
-//! under QUIC the stream itself no longer tells it which. A peer that keeps
+//! under QUIC the stream itself does not tell it which. A peer that keeps
 //! sending cannot overrun the writer either, and not by a check after the fact:
 //! each read is sized `min(one buffer, bytes still owed)`, so surplus bytes are
 //! never requested, never copied, and left in the stream for the session to
@@ -183,8 +183,8 @@ where
     F: FnMut(u64),
 {
     if total_size == 0 {
-        // No frames means nothing to send for an empty payload — the old
-        // transport's empty sentinel frame has no counterpart here. The tick
+        // No frames means nothing to send for an empty payload — there is no
+        // empty sentinel frame. The tick
         // survives because callers paint a 0 % state from it.
         on_progress(0);
         return Ok(());
@@ -415,7 +415,7 @@ mod tests {
     //! Three tests run over two real LAN-only iroh endpoints, because "the copy
     //! survives the transport it was written for" is not a claim a fake can
     //! make: they cover the multi-buffer path, the sub-buffer path, and the
-    //! empty payload that no longer has a wire representation.
+    //! empty payload that has no wire representation.
     //!
     //! The rest drive [`copy_exact`] and [`recv_bulk_from`] through fakes, for
     //! properties a cooperating peer will not demonstrate on request: a peer
@@ -1239,16 +1239,14 @@ mod tests {
         );
     }
 
-    /// `RecordingWriter::writes` was recorded and never read — scaffolding
-    /// wearing the costume of coverage, as the #3490 review noted.
+    /// `RecordingWriter::writes` is read, not just recorded.
     ///
     /// It gets its own test rather than another assertion on
     /// [`progress_ticks_once_per_buffer_and_totals_the_payload`], because there
     /// it was **unfalsifiable by shadowing**: every break that produces an
     /// over-sized write also perturbs the tick sequence, so the tick assertion
     /// fires first and the write assertion is never reached. An assertion that
-    /// only ever runs when it is already going to pass proves nothing, which was
-    /// the original complaint in a new costume.
+    /// only ever runs when it is already going to pass proves nothing.
     ///
     /// What it adds over the two existing memory tests: they watch the *read*
     /// side — the length this module asks for. This watches the *sink*, which is
@@ -1287,7 +1285,7 @@ mod tests {
         );
     }
 
-    /// #4638: a zero-length buffer would make `copy_exact` spin forever on
+    /// A zero-length buffer would make `copy_exact` spin forever on
     /// zero-byte reads. The assert is active in every build, so this pins the
     /// abort rather than the hang.
     #[test]

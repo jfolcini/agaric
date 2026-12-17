@@ -192,7 +192,7 @@ impl ServiceHarness {
     }
 
     /// [`Self::new`] at a chosen loopback address and key: a peer that comes up where
-    /// a dial was already aimed (#6451).
+    /// a dial was already aimed.
     ///
     /// # Panics
     /// If either bind fails — a fixture failure, not an assertion.
@@ -200,7 +200,7 @@ impl ServiceHarness {
         Self::bound(addr, secret, None).await
     }
 
-    /// [`Self::new`] with the internet fallback on against `relay` (#4549), as a
+    /// [`Self::new`] with the internet fallback on against `relay`, as a
     /// device with the setting enabled binds.
     ///
     /// # Panics
@@ -219,7 +219,7 @@ impl ServiceHarness {
             addr,
             LOOPBACK_PREFIX,
             // Loopback is never publicly routable, so the locality gate has nothing to
-            // vouch for and an empty list is the honest input here (#3869).
+            // vouch for and an empty list is the honest input here.
             &[],
             DnsResolver::custom(RecordingResolver::new()),
             secret,

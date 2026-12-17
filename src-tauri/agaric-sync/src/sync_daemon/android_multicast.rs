@@ -12,11 +12,11 @@
 //! The JNI machinery here is compiled only on Android; the guard in front of
 //! it, [`MulticastLock::acquire`]'s "is there an Android context at all?"
 //! check, is compiled on the host under `cfg(test)` too, so the degrade path
-//! can be tested off-device (#3847). It bridges into Java via JNI using the
+//! can be tested off-device. It bridges into Java via JNI using the
 //! Application context recorded by [`crate::android_context`]. An acquired
 //! lock is a `Global` reference in [`MulticastLock`]; `Drop` releases it.
 //!
-//! ### When the lock is held (#6526)
+//! ### When the lock is held
 //!
 //! Only while the daemon runs and the app is not suspended. A suspended app's
 //! packets are dropped by Android anyway, so a lock held then keeps the Wi-Fi
@@ -27,7 +27,7 @@
 //! suspended process before the tick comes round.
 //!
 //! [`Hold`] is tested on the host against a fake lock. Its three call sites
-//! are `cfg(target_os = "android")` and run only on a device (#6513).
+//! are `cfg(target_os = "android")` and run only on a device.
 //!
 //! ### Manifest permissions required
 //!
@@ -125,7 +125,7 @@ impl MulticastLock {
     ///
     /// Returns [`MulticastLockError::NoAndroidContext`] — it does **not**
     /// panic — when the Android context was never installed. That case used
-    /// to abort the process (#3847): `ndk_context::android_context()`
+    /// to abort the process: `ndk_context::android_context()`
     /// `expect()`s its global, and with `panic = "abort"` the resulting panic
     /// is a `SIGABRT`. [`crate::android_context::require`] answers the same
     /// question without ever touching the panicking accessor.
@@ -322,7 +322,7 @@ fn with_hold(change: impl FnOnce(&mut Hold<MulticastLock>)) {
 }
 
 /// A missing context degrades to no lock, and the daemon carries on without
-/// peer discovery (#3847).
+/// peer discovery.
 #[cfg(target_os = "android")]
 fn acquire_or_warn() -> Option<MulticastLock> {
     MulticastLock::acquire()
@@ -370,7 +370,7 @@ pub fn app_resumed() {
 mod tests {
     //! Host-target tests. Real JNI acquisition needs a running Android JVM
     //! and cannot be exercised here; what *can* be exercised — and is the
-    //! regression under test (#3847) — is that a missing Android context
+    //! regression under test — is that a missing Android context
     //! degrades to an `Err` instead of aborting the process.
     use std::cell::Cell;
     use std::rc::Rc;
@@ -491,10 +491,10 @@ mod tests {
 
     #[test]
     fn acquire_degrades_to_an_error_without_an_android_context() {
-        // Before #3847 this call reached `ndk_context::android_context()`,
-        // which `expect()`s a global nothing ever set: a panic, and under the
-        // release profile's `panic = "abort"` a `SIGABRT` that killed the app
-        // ~9s after launch. Reaching this assertion at all is the fix.
+        // Reaching `ndk_context::android_context()` here would `expect()` a
+        // global nothing ever set: a panic, and under the release profile's
+        // `panic = "abort"` a `SIGABRT` that kills the app. Reaching this
+        // assertion at all is the point.
         let Err(err) = MulticastLock::acquire() else {
             panic!("no Android context exists in the host test harness");
         };
