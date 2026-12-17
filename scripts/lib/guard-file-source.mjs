@@ -76,13 +76,12 @@
 // all spelled this way.
 //
 // THE EXCEPTION, also stated once, here rather than a paragraph apiece in the
-// files that take it. FIVE guards root themselves at `git rev-parse
+// files that take it. These guards root themselves at `git rev-parse
 // --show-toplevel` from the process cwd instead — every consumer of this
 // helper, and no others:
 //
 //   scripts/check-md-link-targets.mjs
 //   scripts/check-doc-code-paths.mjs
-//   scripts/check-architecture-citations.mjs
 //   scripts/check-remove-after-markers.mjs
 //
 // The self-tests that remain drive themselves through `runSourceScenarios`
@@ -92,7 +91,7 @@
 // wrong reason. The Rust-scanning guards solve the same problem by copying
 // the guard into the fixture (`scripts/check-table-ownership.test.mjs`,
 // `pr-merge-result-check.sh`), which is the better answer and the one to
-// adopt if these five ever need it.
+// adopt if these ever need it.
 //
 // They take the exception through ONE function — `repoRootFromCwd` below —
 // rather than five private copies of `execSync('git rev-parse

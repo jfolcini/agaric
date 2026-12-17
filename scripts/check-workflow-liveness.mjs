@@ -115,7 +115,7 @@
 //                 workflow, unparseable timestamps).
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { errorMessage } from './lib/error-message.mjs'
@@ -1099,12 +1099,7 @@ export function main(argv = process.argv.slice(2)) {
   console.log(`wrote ${args.out}: ${Object.keys(results).length} watched, ${red} unhealthy`)
 }
 
-// Entry-point detection in the one sanctioned form (#3373): both sides
-// realpath'd, so a symlinked scripts/ directory or repo root cannot make this
-// comparison false and turn the whole guard into a silent no-op.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   try {
     main()
   } catch (err) {

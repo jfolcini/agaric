@@ -19,7 +19,7 @@
 // Exit: 0 on success (prints the clause to stdout); 1 if the thresholds
 // block cannot be found/parsed in vitest.config.ts.
 // ─────────────────────────────────────────────────────────────────────
-import { readFileSync, realpathSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const CONFIG_PATH = join(import.meta.dirname, '..', 'vitest.config.ts')
@@ -60,15 +60,6 @@ function main() {
   process.stdout.write(`${formatClause(thresholds)}\n`)
 }
 
-// Only run the CLI when invoked directly. `extractThresholds` /
-// `formatClause` are exported, so a bare top-level `main()` call would fire
-// (and, on a malformed config, `process.exit(1)`) merely from being
-// imported. Sanctioned realpath form (#3376) — comparing
-// `import.meta.url` against a `file://${process.argv[1]}` template, or
-// comparing `process.argv[1]` to `import.meta.*` without wrapping both
-// sides in `realpathSync(...)`, silently no-ops through a symlink.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   main()
 }

@@ -88,7 +88,6 @@
 // ─────────────────────────────────────────────────────────────────────
 
 import { spawnSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -550,13 +549,7 @@ export function analyze({ root, storesDir }) {
 
 // ─── entry point ─────────────────────────────────────────────────────
 
-// Entry-point check (#3373): realpath BOTH sides — see
-// check-main-module-detection.mjs for why a naive `argv[1]` comparison
-// silently no-ops through a symlink.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-
-if (isMainModule) {
+if (import.meta.main) {
   if (process.argv.includes('--self-test')) runSelfTest()
   else runGuard()
 }
