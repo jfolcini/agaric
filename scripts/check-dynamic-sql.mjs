@@ -35,9 +35,7 @@
 // Exits 1 on a violation or a stale baseline, 2 on an invocation error.
 //
 // The judged tree is the one containing this script, never one derived from
-// the cwd: pr-merge-result-check.sh runs the MERGED worktree's own copy so its
-// location says which tree to judge (scripts/lib/guard-file-source.mjs,
-// "Which TREE is judged").
+// the cwd (scripts/lib/guard-file-source.mjs, "Which TREE is judged").
 
 import { spawnSync } from 'node:child_process'
 import { readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'

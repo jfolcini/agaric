@@ -10,7 +10,7 @@
 // (`scripts/coverage-baseline.json`). A DROP beyond a small tolerance is
 // surfaced loudly in the step summary. By default the script exits 0;
 // with `--gate` a drop beyond tolerance exits 1. CI runs both suites with
-// `--gate`, so cargo-coverage and vitest-coverage, both in validate-all's
+// `--gate`, so cargo-tests and vitest-coverage, both in validate-all's
 // needs, fail the merge gate. The NOISE_TOLERANCE_PP slack absorbs jitter.
 //
 // Two input shapes are accepted:

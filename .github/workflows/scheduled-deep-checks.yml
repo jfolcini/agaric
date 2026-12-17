@@ -3039,21 +3039,12 @@ jobs:
           retention-days: 30
 
   # ---------------------------------------------------------------------------
-  # full-suite — the WHOLE-TREE BACKSTOP that makes per-PR category gating safe.
-  #
-  # ci/path-conditional-jobs: the per-PR `_validate.yml` lint job and the local
-  # `scripts/verify-ci-equivalent.sh` Phase A now SKIP the prek hooks whose
-  # category (frontend/backend/ci/docs) a given push did not touch — trading
-  # whole-tree coverage of the ABSENT categories for a faster gate. The legs
-  # below are the counterweight: weekly (and on demand) they
-  # run the FULL, UNSKIPPED prek suite (both pre-commit and pre-push stages)
-  # plus the FULL vitest / playwright / nextest / doc-test suites over the
-  # entire tree, so a latent breach in an untouched, unchanged-category file
-  # is caught here even when no PR re-linted it. The nextest leg also runs the
-  # `real-backend` Playwright project (#6529), which a PR runs only when its
-  # diff reaches it (`_validate.yml`'s `bridge-specs`). Nothing is category-gated:
-  # every hook and every test runs. Not a required check — a maintainer
-  # triages any failure.
+  # full-suite — what `main`'s own runs do not cover. Every `main` run already
+  # takes `_validate.yml`'s full set (every lane whole: playwright, the bridge,
+  # nextest, doc-tests, an unskipped `prek --all-files` in the pre-commit and
+  # manual stages), so these legs keep what those runs lack: the pre-push
+  # stage over the whole tree, and typecheck + vitest on the `engines.node`
+  # floor. Not a required check — a maintainer triages any failure.
   #
   # #4675: one job became independent legs. As one job it grew 46 min (08-24) ->
   # 48 (08-31) -> 69 (09-03) -> the 75-minute cap on run 33823056127, and a
@@ -3255,132 +3246,12 @@ jobs:
           npm run typecheck
           npx vitest run
 
-  full-suite-playwright:
-    needs: select-lanes
-    if: needs.select-lanes.outputs.full_suite == 'true'
-    runs-on: ubuntu-24.04
-    # Sharded four ways, its own count (`_validate.yml`'s playwright job runs
-    # three); most of the 35-minute budget is the browser + apt install on a
-    # cold mirror. The composite action carries the `.deb` cache the old
-    # single-job lane lacked (#4115).
-    timeout-minutes: 35
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Playwright setup (Node, npm ci, browser, system deps)
-        uses: ./.github/actions/playwright-setup
-
-      - name: Playwright E2E tests (shard ${{ matrix.shard }}/4)
-        run: npx playwright test --pass-with-no-tests --shard ${{ matrix.shard }}/4
-
-  full-suite-nextest:
-    needs: select-lanes
-    if: needs.select-lanes.outputs.full_suite == 'true'
-    runs-on: ubuntu-24.04
-    # The dominant cost of the old lane, cut with nextest's stable hash
-    # partition.
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Free disk space on runner
-        # The full coverage-free nextest tree is heavy; drop the unused
-        # preinstalled toolchains first.
-        run: |
-          set -euo pipefail
-          echo "Before:" && df -h /
-          sudo rm -rf /usr/share/dotnet \
-                      /usr/local/lib/android \
-                      /opt/ghc \
-                      /usr/local/share/boost \
-                      /usr/local/share/powershell \
-                      /usr/share/swift \
-                      "$AGENT_TOOLSDIRECTORY"
-          echo "After:" && df -h /
-
-      - name: Toolchain (apt, mold, Rust, Node, npm ci)
-        # No rust-shared-key: a key of its own would hold a whole `target/`
-        # tree in the repo's shared cache quota for this lane alone.
-        uses: ./.github/actions/toolchain
-
-      - name: Prepare externalBin placeholder
-        # Tauri's build.rs validates externalBin paths on every cargo
-        # invocation (nextest, doc-tests).
-        run: node scripts/prepare-external-bins.mjs --placeholder-only
-
-      - name: Read pins.txt
-        id: pins
-        run: bash scripts/pins.sh github-output
-
-      - name: Install cargo-nextest via prebuilt binary
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
-        with:
-          # Versions: pins.txt, read by the "Read pins.txt" step.
-          tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
-
-      - name: Cargo nextest (full suite, shard ${{ matrix.shard }}/2)
-        working-directory: src-tauri
-        # `--workspace` (#3212): without it the command is package-scoped to
-        # `agaric` only — this "full suite" step was silently skipping every
-        # agaric-core/store/engine/sync/observability/diagnostics test, the
-        # same class of gap #2817/#2951 already fixed for the PR-gating
-        # `cargo-tests` job and the pre-push Phase D2 doc-test step.
-        run: cargo nextest run --workspace --profile ci --partition count:${{ matrix.shard }}/2
-
-      - name: Cargo doc-tests (full suite)
-        # nextest does NOT run doc-tests (they compile as their own per-example
-        # binaries), so run them to keep executable doc examples honest
-        # (#2555). Unpartitionable; shard 2 carries them: it is the shorter of
-        # the two.
-        if: matrix.shard == 2
-        working-directory: src-tauri
-        run: cargo test --doc --workspace
-
-      # #6529 — the `real-backend` Playwright project: the specs
-      # `playwright.config.ts` lists, on the real commands through the `bridge`
-      # bin. Here because this job has already compiled the workspace, so the
-      # bin costs a link and no runner of its own. Split across both legs:
-      # the config's `globalTimeout` is sized for one shard, and the whole
-      # project in one process ran out of it on a slow runner.
-      # `!cancelled()`: a red nextest must not hide a red spec.
-      - name: Build the bridge (real-backend Playwright)
-        if: ${{ !cancelled() }}
-        working-directory: src-tauri
-        run: cargo build -p agaric-diagnostics --features bridge --bin bridge
-
-      - name: Playwright setup (browser, system deps)
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/playwright-setup
-
-      - name: Playwright on the real backend
-        if: ${{ !cancelled() }}
-        env:
-          AGARIC_E2E_BRIDGE: ${{ github.workspace }}/src-tauri/target/debug/bridge
-          SHARD: ${{ matrix.shard }}
-        run: npx playwright test --shard "$SHARD/2"
-
   full-suite:
     # The one job `report-scheduled-failures` needs for this lane (#3394): it
     # folds the legs above into a single result under the lane's own name.
     # `always()` so a red leg is folded rather than skipped past; the lane
     # gate is repeated so a deselected lane still reads as `skipped`.
-    needs: [select-lanes, full-suite-prek, full-suite-frontend, full-suite-playwright, full-suite-nextest]
+    needs: [select-lanes, full-suite-prek, full-suite-frontend]
     if: always() && needs.select-lanes.outputs.full_suite == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

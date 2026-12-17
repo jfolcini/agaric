@@ -31,9 +31,7 @@
 // Exits 1 listing each `file:line: code`, 2 on an invocation error.
 //
 // The judged tree is the one containing this script, never one derived from
-// the cwd: pr-merge-result-check.sh runs the MERGED worktree's own copy so its
-// location says which tree to judge (scripts/lib/guard-file-source.mjs,
-// "Which TREE is judged").
+// the cwd (scripts/lib/guard-file-source.mjs, "Which TREE is judged").
 
 import { realpathSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'

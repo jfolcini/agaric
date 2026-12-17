@@ -98,9 +98,9 @@ setup = "iroh-no-proxy-windows"
 #   * a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761 — pushes a
 #     snapshot of about 100 MB of Loro state through a real QUIC session
 #     (#5761); 14-15s nominal in debug on a dev box, so contention and the
-#     `cargo-coverage` build's llvm-cov instrumentation (2-3× slower) reach the
+#     `cargo-tests` build's llvm-cov instrumentation (2-3× slower) reach the
 #     kill. A first-attempt termination there drops the coverage of the
-#     large-payload path, a spurious `cargo-coverage` ratchet failure; it
+#     large-payload path, a spurious coverage ratchet failure; it
 #     replaces #611's oversized-snapshot test, which needed the same leash.
 #   * loro::engine_proptest::n_way::n_way_concurrent_mixed_streams_all_to_all_converges
 #     (#4474) — 3..=5 peers each run an independent
@@ -174,10 +174,10 @@ slow-timeout = { period = "30s", terminate-after = 4 }
 # `src/reconciliation_oracle/tests.rs`.
 #
 # `profile.default` only, on purpose: `--run-ignored=only` is passed by
-# `bench-perf-gates` alone, and that lane passes no `--profile`. The three
-# `--profile ci` invocations (deep-checks `full-suite-nextest`, `_validate.yml`'s
-# `cargo llvm-cov nextest` shards, and its `--features ci-smoke` UDS
-# roundtrip) do not run ignored tests at all, so a
+# `bench-perf-gates` alone, and that lane passes no `--profile`. The two
+# `--profile ci` invocations (`_validate.yml`'s `cargo llvm-cov nextest` run
+# and its `--features ci-smoke` UDS roundtrip) do not run ignored tests at
+# all, so a
 # `profile.ci` twin of this entry would match nothing. That is the opposite of
 # the four tests above, which are not `#[ignore]`d and so need both.
 [[profile.default.overrides]]
@@ -235,7 +235,7 @@ final-status-level = "flaky"
 
 # Same headroom in CI (3×60s=180s) — see the default-profile override above.
 # Every test flagged SLOW (>30s) in a full-suite sweep is listed here so the
-# llvm-cov `cargo-coverage` build (2-3× slower) can never terminate one on the
+# llvm-cov `cargo-tests` build (2-3× slower) can never terminate one on the
 # first attempt and lose its coverage: apply_reproject_proptest,
 # replay_streams_all_rows…_1574,
 # a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761,

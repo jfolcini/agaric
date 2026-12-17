@@ -35,7 +35,7 @@ set -euo pipefail
 #   rust_tests   any backend path but the ones only `lint` reads
 #                (`rust_lint_only_re`), and any `src/lib/tauri-mock/` path,
 #                which the Rust conformance fuzz runs, and the conformance
-#                fixtures: drives cargo-tests and cargo-coverage.
+#                fixtures: drives cargo-tests.
 #   rust_build   a backend path a build compiles: neither test-only
 #                (`test_only_re`) nor lint-only; and the nextest config,
 #                whose `ci` profile mcp-tests runs. Drives mcp-tests and,
@@ -210,7 +210,7 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # `conformance-coverage.test.ts` parses for their dispatch (a Rust-only
 # refactor of one of them, #4988, reached main with the guard never run and
 # broke the 0.13.0 release run); the ratchet and its `coverage-baseline.json`
-# also to backend, since `cargo-coverage` runs it with `--gate`. Adding a
+# also to backend, since `cargo-tests` runs it with `--gate`. Adding a
 # vitest test for another script means adding that script here too. A script
 # that no suite executes is linted by `lint`'s oxlint/oxfmt, which the shared
 # SKIP list keeps on whenever `ci` is present.
