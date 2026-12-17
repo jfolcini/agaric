@@ -380,8 +380,8 @@ export function useDraftAutosave(
       // content for that block (and `readLive()` returning '' also short-circuits
       // the save below).
       const isUnmountWhileFocused = blockIdRef.current === blockId
-      // `BlockTree`'s unmount flush already left the block and saved it; the
-      // row is older than that save.
+      // The view's unmount leave (`persistUnmount`) already left the block,
+      // and it disposes of the row once its save settles.
       if (isUnmountWhileFocused && readActiveBlockId() !== blockId) return
       const latest = isUnmountWhileFocused ? readLive() : ''
       // Unchanged since the last durable commit: flushing would append an

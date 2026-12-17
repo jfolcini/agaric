@@ -74,6 +74,7 @@ import { useFindReveal } from '@/components/block-tree/use-find-reveal'
 import { BlockListRenderer } from '@/components/editor/BlockListRenderer'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 import { BlockZoomBar } from '@/components/editor/BlockZoomBar'
+import { persistUnmount } from '@/components/editor/EditableBlock'
 import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
 import { getActiveEmbed, subscribeActiveEmbed } from '@/components/editor/embed/active-embed'
 import { EmbedRowEditorContext } from '@/components/editor/embed/embed-row-editor-context'
@@ -1085,9 +1086,18 @@ export function BlockTree({
 
   // A view change taken while a block is edited (Back, Focus search) unmounts
   // the tree with no blur, so the leave runs here, while the editor is alive:
-  // a layout cleanup runs before the editor's own teardown (#7457).
-  const flushOnUnmount = dispatch.flushRef
-  useLayoutEffect(() => () => void flushOnUnmount.current(), [flushOnUnmount])
+  // a layout cleanup runs before the editor's own teardown (#7457). An
+  // embedded row is another page's and keeps its own unmount save.
+  const leaveOnUnmount = useRef(() => {})
+  useLayoutEffect(() => {
+    leaveOnUnmount.current = () => {
+      const re = rovingEditorRef.current
+      const id = re?.activeBlockId
+      if (!re || !id || !storeOwnsBlock(pageStore, id)) return
+      persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
+    }
+  })
+  useLayoutEffect(() => () => leaveOnUnmount.current(), [])
 
   // ── Draft discard callback (Discard, caret split) ─────────────────────
   const handleDiscardDraft = useCallback((blockId: string) => {

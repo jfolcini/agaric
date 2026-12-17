@@ -632,8 +632,8 @@ describe('useDraftAutosave', () => {
       expect(mockedDeleteDraft).toHaveBeenCalledExactlyOnceWith('BLOCK_1')
     })
 
-    // `BlockTree`'s unmount flush leaves the block first (#7457): its save is
-    // the newer one, so the row it left behind is not flushed over it.
+    // A view's unmount leave (`persistUnmount`) leaves the block first (#7457)
+    // and disposes of the row itself, so the row is not flushed over its save.
     it('an editor already gone from the block flushes no row on unmount', async () => {
       const { ref, state } = makeEditor({ markdown: 'hello', originalMarkdown: 'committed' })
       const { result, unmount } = renderAutosave(ref)
