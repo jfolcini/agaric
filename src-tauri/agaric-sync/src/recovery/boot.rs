@@ -403,7 +403,7 @@ async fn recover_drafts(
         // boot (after `reset_recovery_guard`/process restart) retries it.
         //
         // Retention is idempotent in both `Ok` arms and both error positions:
-        // - `Ok(true)`  — recovered: the synthetic op is committed and
+        // - `Ok(true)` — recovered: the synthetic op is committed and
         //   `blocks.content` updated; the draft is stale, delete it.
         // - `Ok(false)` — already flushed / orphan / superseded: no unflushed
         //   text is at risk, delete it.

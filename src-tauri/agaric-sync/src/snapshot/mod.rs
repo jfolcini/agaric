@@ -1,27 +1,25 @@
 //! Op-log compaction: purge ops past the retention window.
 //!
-//! # No snapshot blob (#4699)
+//! # No snapshot blob
 //!
-//! This module used to build a zstd-CBOR dump of every derived SQL table
-//! (`blocks`, `block_tags`, `block_properties`, …) into `log_snapshots` on
-//! each compaction, and could restore one over a wiped database. #3487 removed
-//! the last production reader; #4699 removed the blob. It duplicated the
+//! Compaction writes no dump of the derived SQL tables (`blocks`,
+//! `block_tags`, `block_properties`, …). Such a dump would duplicate the
 //! DERIVED view rather than `loro_doc_state` — the merge truth `db::recovery`
-//! reprojects that view from — and building it buffered the whole vault in
+//! reprojects that view from — and building it buffers the whole vault in
 //! memory, against Android's ~24 MB release heap.
 //!
-//! What is left is the purge. The `compaction_watermark` table (migration
-//! 0116) is no longer written or read (#6518); it stays because migrations
+//! What is here is the purge. The `compaction_watermark` table (migration
+//! 0116) is not written or read; it stays because migrations
 //! are append-only.
 //!
 //! The purge is worth its keep: `op_log` costs ~303 B/op against a materially
 //! smaller Loro copy of the same edits, so it is the dominant term in vault
-//! growth (#4700).
+//! growth.
 
 mod create;
 
 pub use create::{DEFAULT_RETENTION_DAYS, collect_frontier, compact_op_log};
 
-// #3120: repatriated from the app crate.
+// Repatriated from the app crate.
 #[cfg(test)]
 mod tests;

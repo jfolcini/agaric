@@ -1,4 +1,4 @@
-//! Would traffic to this peer actually leave by the interface we bound? (#4299)
+//! Would traffic to this peer actually leave by the interface we bound?
 //!
 //! # The failure this exists to name
 //!
@@ -16,7 +16,7 @@
 //!
 //! ```text
 //! $ ip route get 192.160.160.80 uid 10408
-//! 192.160.160.80 dev tun0 table 1178 src 100.64.0.1     <-- the tunnel, not the LAN
+//! 192.160.160.80 dev tun0 table 1178 src 100.64.0.1 <-- the tunnel, not the LAN
 //! ```
 //!
 //! The source address the kernel picks for a destination is the whole answer: it
@@ -162,7 +162,7 @@ pub struct EgressReport {
     pub bound: Option<IpAddr>,
     /// The prefix that bound address is confined to — the number the verdict turned
     /// on, and useless to omit: `bound` and `probed` alone do not say where the link
-    /// the two were judged against ends (#4299 review).
+    /// the two were judged against ends.
     pub bound_prefix_len: Option<u8>,
     /// The source address the system selected for `candidate`, if the probe
     /// resolved one.
@@ -190,7 +190,7 @@ impl EgressReport {
 /// `system_source_address_for` exist to feed this and nothing else, which is
 /// what lets the rules be tested without a network.
 ///
-/// # Prefixes, not addresses (#4299 review)
+/// # Prefixes, not addresses
 ///
 /// The comparison is *prefix containment*, and an earlier revision that compared
 /// addresses for equality was wrong in the one direction this module cannot afford.
@@ -210,11 +210,11 @@ impl EgressReport {
 /// the packets leave by another interface, which is the tunnel case and the whole
 /// point of the module.
 ///
-/// The docked-laptop case (Ethernet and WiFi, default route on Ethernet) used to
-/// escape only because `decide`'s route tiebreak happens to pick the default-route
-/// holder — a real mitigation, but an incidental one that says nothing about a
-/// bridge, a second NIC on the same subnet, or a tiebreak that changes. This rule
-/// covers all of them.
+/// The docked-laptop case (Ethernet and WiFi, default route on Ethernet) would
+/// otherwise escape only because `decide`'s route tiebreak happens to pick the
+/// default-route holder — a real mitigation, but an incidental one that says
+/// nothing about a bridge, a second NIC on the same subnet, or a tiebreak that
+/// changes. This rule covers all of them.
 ///
 /// # The rules, and why each answers the way it does
 ///
@@ -347,7 +347,7 @@ pub(crate) fn system_source_address_for(dest: SocketAddr) -> Option<IpAddr> {
 /// running on is policy no test can pin. With the seam, neither the rules nor the
 /// ordering depend on CI's network topology; the seam is threaded one level further
 /// up, through `sync_daemon::session_supervisor::diagnose_dial_timeout_with`, for
-/// exactly the same reason (#4299 review).
+/// exactly the same reason.
 ///
 /// # Why one `SameEgress` outranks every mismatch
 ///
@@ -364,7 +364,7 @@ pub(crate) fn system_source_address_for(dest: SocketAddr) -> Option<IpAddr> {
 /// were before this module existed. The expensive error is telling a user with a
 /// perfectly good network that it is broken.
 ///
-/// # Every same-family bind, not the first one (#4299 review)
+/// # Every same-family bind, not the first one
 ///
 /// A candidate is compared against **all** the bound sockets of its own family, and
 /// a source address inside *any* of their prefixes is a `SameEgress`. The rule is
@@ -495,7 +495,7 @@ mod tests {
         );
     }
 
-    /// The recorded #4299 failure, as numbers: the endpoint bound the LAN address
+    /// The recorded failure, as numbers: the endpoint bound the LAN address
     /// and the system would have sourced this peer's traffic from the tunnel's
     /// CGNAT address instead.
     #[test]
@@ -507,7 +507,7 @@ mod tests {
         );
     }
 
-    /// Benign multi-homing is **not** a capture (#4299 review).
+    /// Benign multi-homing is **not** a capture.
     ///
     /// The exact false positive this rule exists to prevent, as numbers: a host with
     /// WiFi on `192.168.1.5` and a `br0` bridge on `192.168.1.9`, both on the LAN.
@@ -517,9 +517,6 @@ mod tests {
     /// own link — the dial timed out because the peer is asleep — and telling this
     /// user a VPN may be eating their LAN would be worse than the bare timeout it
     /// replaces, because it is confidently wrong.
-    ///
-    /// This test asserted the opposite until the review of #4299, under the name
-    /// `a_different_address_inside_the_same_subnet_is_still_a_mismatch`.
     #[test]
     fn an_address_inside_the_bound_prefix_is_not_a_mismatch_4299() {
         assert_eq!(
@@ -576,8 +573,7 @@ mod tests {
         );
     }
 
-    /// No prefix is `Inconclusive` — never a guess in either direction (#4299
-    /// review).
+    /// No prefix is `Inconclusive` — never a guess in either direction.
     ///
     /// `None` is "nobody said where this link ends", and the two addresses below are
     /// exactly the pair a `/24` would call same-link and a `/32` would call a
@@ -746,8 +742,7 @@ mod tests {
         );
     }
 
-    /// The whole probe against the benign multi-homing case, not just [`compare`]
-    /// (#4299 review).
+    /// The whole probe against the benign multi-homing case, not just [`compare`].
     ///
     /// WiFi bound at `192.168.1.5/24`, a `br0` bridge at `192.168.1.9` holding the
     /// lower-metric route, and a peer that is simply asleep. The probe must add
@@ -840,7 +835,7 @@ mod tests {
     }
 
     /// A candidate inside the *second* same-family bind's prefix is not routed
-    /// elsewhere (#4299 review).
+    /// elsewhere.
     ///
     /// The first bind is on a different subnet from the one the system chose, so a
     /// probe that consulted only the first same-family bind would report a capture

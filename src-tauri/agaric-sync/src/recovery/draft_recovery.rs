@@ -111,7 +111,7 @@ pub(super) async fn recover_single_draft(
     // assigned via `COALESCE(MAX(seq),0)+1`), so it is immune to wall-clock
     // motion. A draft is SUPERSEDED iff a block-scoped op exists with
     //
-    //     device_id = <anchor device>  AND  seq > draft_anchor_seq
+    // device_id = <anchor device> AND seq > draft_anchor_seq
     //
     // — i.e. an op the draft's view had not yet seen. This is a pure integer
     // comparison within a single per-device seq space; no timestamps, no

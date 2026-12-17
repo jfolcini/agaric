@@ -6,7 +6,7 @@
 //!   generation, QR payload encoding ([`crate::pairing::pairing_qr_payload`];
 //!   the TS side parses it, see that function's doc comment), and
 //!   [`crate::pairing::pairing_proof`], a domain-separated hash of the
-//!   passphrase carried on the wire (#855).
+//!   passphrase carried on the wire.
 //! - `crate::commands::sync_cmds` — Tauri-IPC orchestration: generates the
 //!   QR payload via this module and arms the pending-pairing marker (see
 //!   [`agaric_store::peer_refs::set_pending_pairing`]) with
@@ -22,7 +22,7 @@
 //! `sync_daemon::session_supervisor` on the initiator side) — and
 //! `get_peer_ref_by_endpoint_id` resolves against it on every subsequent
 //! connection. A two-device `PairingMessage` exchange
-//! existed here previously but was never reachable in production (#3463)
+//! existed here previously but was never reachable in production
 //! and has been removed.
 //!
 //! Confidentiality and authenticity of the pairing exchange come from the QUIC
@@ -278,10 +278,10 @@ pub fn generate_qr_svg(data: &str) -> Result<String, AppError> {
 /// an abandoned pairing must stop driving the daemon into pairing-mode.
 pub use agaric_store::peer_refs::PAIRING_TIMEOUT;
 
-// #3463: `MAX_PASSPHRASE_ATTEMPTS` and `PairingSession::{failed_attempts,
+// `MAX_PASSPHRASE_ATTEMPTS` and `PairingSession::{failed_attempts,
 // attempts_exhausted, record_failed_attempt}` were removed here. They bounded
 // repeated *local* guesses against the local `pairing_state` slot in
-// `confirm_pairing_inner` (#1603). That comparison is gone — it made two-device
+// `confirm_pairing_inner`. That comparison is gone — it made two-device
 // pairing structurally impossible and authenticated nothing — so nothing was
 // left for the counter to count, and an unreachable counter that reads like a
 // security control is worse than none. The bound that matters is the wire-side
@@ -469,21 +469,21 @@ pub async fn start_pairing_armed(
     device_id: &str,
 ) -> Result<PairingInfo, AppError> {
     let session = PairingSession::new(device_id, "");
-    // #855: store the passphrase proof in the pending-pairing marker so the
+    // Store the passphrase proof in the pending-pairing marker so the
     // responder can require the joiner to prove knowledge of the passphrase
     // before we TOFU-pin it.
     peer_refs::set_pending_pairing(pool, &pairing_proof(&session.passphrase)).await?;
-    // #3547: the wake below is a SINGLE wake, and it is what Branch B turns into
+    // The wake below is a SINGLE wake, and it is what Branch B turns into
     // the dial a first-ever pair depends on. Backoff standing against a peer
     // would let `may_retry` skip it, and nothing would retry until the next
     // scheduled round. See `SyncScheduler::clear_backoff` for why a user-initiated
     // pairing act is new information, and why it clears every peer.
     scheduler.clear_backoff();
-    // #4297: same act, same reasoning — see `clear_unpaired_flags_on_pairing_act`.
+    // Same act, same reasoning — see `clear_unpaired_flags_on_pairing_act`.
     clear_unpaired_flags_on_pairing_act(pool).await;
     scheduler.notify_change();
 
-    // #4037: the QR is rendered *after* the arm, not before, and that ordering is
+    // The QR is rendered *after* the arm, not before, and that ordering is
     // the whole plumbing design.
     //
     // On the flow this feature exists for — a first-ever pair — this device has
@@ -512,8 +512,8 @@ pub async fn start_pairing_armed(
         );
     }
 
-    // Rendering after the arm means a QR-generation failure now leaves the marker
-    // armed where it previously would not have. That is inert: the passphrase is
+    // Rendering after the arm means a QR-generation failure leaves the marker
+    // armed. That is inert: the passphrase is
     // never shown either, so there is nothing for a peer to prove knowledge of,
     // and the marker expires with `PAIRING_TIMEOUT` regardless.
     install_pairing_session(pairing_state, session, advert.as_ref())
@@ -591,30 +591,26 @@ pub async fn confirm_pairing(
     passphrase: String,
     scanned: Option<ScannedPeerCandidate>,
 ) -> Result<(), AppError> {
-    // #3463: there is deliberately NO "a local pairing session must exist" guard
-    // here, and removing it is part of the fix rather than a relaxation of it.
+    // There is deliberately NO "a local pairing session must exist" guard
+    // here, and its absence is not a relaxation.
     //
     // A correct joiner never has a local session. It did not generate a
     // passphrase — it was handed one. Requiring a session would mean requiring
     // the joiner to first mint a competing passphrase of its own, which is
-    // exactly the role confusion that made two-device pairing impossible: both
-    // devices offering, neither accepting.
+    // exactly the role confusion that makes two-device pairing impossible: both
+    // devices offering, neither accepting. Such a guard would read like a safety
+    // check but could only ever be satisfied by a device in the *wrong* role.
     //
-    // The guard that used to live here read like a safety check but could only
-    // ever be satisfied by a device in the *wrong* role, so it was not
-    // protecting an invariant — it was enforcing the defect.
-    //
-    // Nothing security-relevant is lost. It tested state this same frontend had
+    // Nothing security-relevant is lost. It would test state this same frontend had
     // written seconds earlier via `start_pairing`, so it authenticated nothing;
     // and arming the marker is inert without a passphrase the user typed. The
     // real bound is the marker's 5-minute TTL plus the wire-side constant-time
     // proof check in `sync_daemon::server`.
     //
-    // Role exclusivity now lives where the roles actually are: the UI, which
+    // Role exclusivity lives where the roles actually are: the UI, which
     // requires an explicit host/joiner choice before either path can run. Making
     // that unrepresentable in the *backend* type (a `PairingRole` enum replacing
-    // `Option<PairingSession>`) is the right end state and is scoped into the
-    // pairing rewrite on plan #3464, where the passphrase becomes an iroh ticket.
+    // `Option<PairingSession>`) is the right end state.
 
     // The FE has no remote device_id at confirm time — the QR carries a
     // passphrase and an endpoint, never a device id, and mDNS + TOFU establish
@@ -624,26 +620,26 @@ pub async fn confirm_pairing(
     // ghost peer and linger forever). `_remote_device_id` is consequently always
     // `""` from the FE.
     //
-    // #855/#3463: the marker carries `pairing_proof` of the TYPED passphrase, so
+    // The marker carries `pairing_proof` of the TYPED passphrase, so
     // this device and the host end up holding the same proof — each can then
     // both offer it (as initiator) and require it (as responder).
     peer_refs::set_pending_pairing(pool, &pairing_proof(&passphrase)).await?;
 
     // Clear the local offer session: this device is a joiner, and leaving its
-    // own competing passphrase on display invites the role confusion of #3463.
+    // own competing passphrase on display invites role confusion.
     *lock_pairing_state(pairing_state)? = None;
 
-    // #3547: this is the confirm the whole #3502 fix exists to serve — the
+    // This is the confirm the pairing-window dial exists to serve — the
     // moment the two markers finally agree — and the wake below is the single
     // wake that turns it into a dial. Every pre-confirm dial in this window was
     // doomed by construction (the user had not typed yet), so any backoff they
     // left behind is not evidence about *this* dial; it would just make the one
     // that matters probabilistic. See `SyncScheduler::clear_backoff`.
     scheduler.clear_backoff();
-    // #4297: same act, same reasoning — see `clear_unpaired_flags_on_pairing_act`.
+    // Same act, same reasoning — see `clear_unpaired_flags_on_pairing_act`.
     clear_unpaired_flags_on_pairing_act(pool).await;
 
-    // #4037: published BEFORE the wake, so the round that wake triggers already
+    // Published BEFORE the wake, so the round that wake triggers already
     // sees the candidate. The order is the whole point — a candidate published
     // after `notify_change` would sit out the one round the user is waiting on.
     if let Some(scanned) = scanned {
@@ -700,7 +696,7 @@ mod tests {
 
     #[test]
     fn pairing_proof_is_deterministic_and_passphrase_specific() {
-        // #855: the proof is a stable, domain-separated blake3 hex of the
+        // The proof is a stable, domain-separated blake3 hex of the
         // passphrase — both devices derive the same value from the same
         // passphrase, and a different passphrase yields a different proof.
         let p1 = pairing_proof("correct horse battery staple");
@@ -831,7 +827,7 @@ mod tests {
             serde_json::json!(["192.168.1.42:59553", "10.0.0.7:59553"]),
             "every bound candidate goes in, in order — iroh races them"
         );
-        // `host`/`port` were the pre-#4037 shape and are still not it: the
+        // Not `host`/`port`: the
         // address is one `ip:port` string per candidate, not a split pair, and
         // there is more than one of them.
         for absent in ["host", "port"] {
@@ -1040,7 +1036,7 @@ mod tests {
         );
     }
 
-    // -- The scanned candidate (#4037) ---------------------------------------
+    // -- The scanned candidate ---------------------------------------
 
     /// The joiner's side of the payload above, round-tripped: what the host
     /// wrote into the QR must parse back into the same `DiscoveredPeer` an mDNS
@@ -1240,7 +1236,7 @@ mod tests {
         );
     }
 
-    // -- The plumbing (#4037) ------------------------------------------------
+    // -- The plumbing ------------------------------------------------
 
     /// `start_pairing_armed` puts the *published* endpoint into the QR.
     ///
@@ -1278,7 +1274,7 @@ mod tests {
             "…and must not be the passphrase-only code, or the assertion above \
              would hold for a build that never read the advert at all"
         );
-        // #7414: the pasteable code is the same payload, endpoint included.
+        // The pasteable code is the same payload, endpoint included.
         assert_eq!(
             info.pairing_code,
             pairing_qr_payload(&info.passphrase, Some(&advert))

@@ -56,7 +56,7 @@ pub type LoroVersionVector = Vec<u8>;
 /// # On the wire
 ///
 /// Never as JSON: `transport::session` sends it as its
-/// [`LoroSyncChunkedHeader`] frame followed by `bytes` raw (#5761). The serde
+/// [`LoroSyncChunkedHeader`] frame followed by `bytes` raw. The serde
 /// derives are here because [`SyncMessage`](super::SyncMessage) derives them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -105,7 +105,7 @@ pub enum LoroSyncMessage {
 }
 
 /// [`LoroSyncMessage`] without its bytes: what travels in the
-/// `SyncMessage::LoroSyncChunked` frame, with the bytes raw after it (#5761).
+/// `SyncMessage::LoroSyncChunked` frame, with the bytes raw after it.
 ///
 /// Field-for-field this mirrors [`LoroSyncMessage`] minus `bytes`
 /// (replaced by `size_bytes`); `from_vv` stays inline in the header —

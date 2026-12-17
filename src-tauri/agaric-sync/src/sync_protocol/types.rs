@@ -32,7 +32,7 @@ pub struct SpaceVersionVector {
 }
 
 /// Serialize a peer's advertised per-space version vectors into the opaque
-/// blob persisted in `peer_refs.loro_vv_bytes` (#2502).
+/// blob persisted in `peer_refs.loro_vv_bytes`.
 ///
 /// The persistence layer (`agaric_store::peer_refs`) stores these bytes verbatim and
 /// takes no dependency on this type; the encoding lives here so the
@@ -47,13 +47,13 @@ pub fn encode_persisted_loro_vvs(vvs: &[SpaceVersionVector]) -> Vec<u8> {
     serde_json::to_vec(vvs).unwrap_or_default()
 }
 
-/// Parse the `peer_refs.loro_vv_bytes` blob back into per-space version vectors
-/// (#2502). A malformed/legacy blob yields an empty list — the caller then
+/// Parse the `peer_refs.loro_vv_bytes` blob back into per-space version vectors.
+/// A malformed/legacy blob yields an empty list — the caller then
 /// falls back to a full snapshot per space, exactly as if nothing were
 /// persisted, so a decode failure is degraded-but-safe rather than fatal.
 ///
-/// The failure is silent in the return type by design, so it is logged instead
-/// (#4512): a row that never decodes costs this peer a full snapshot on every
+/// The failure is silent in the return type by design, so it is logged instead:
+/// a row that never decodes costs this peer a full snapshot on every
 /// session, and without the warn there is nothing to see it by (this crate
 /// wires no `tracing-test` / `TestWriter` fixture, so the warn line itself is
 /// not asserted).
@@ -74,8 +74,7 @@ pub fn decode_persisted_loro_vvs(bytes: &[u8], peer_id: &str) -> Vec<SpaceVersio
     }
 }
 
-/// The maximum length, in Unicode scalar values, of a device name on the wire
-/// (#4298).
+/// The maximum length, in Unicode scalar values, of a device name on the wire.
 ///
 /// 64, matching `MAX_RENAME_LENGTH` in
 /// `src/components/dialogs/RenameDialog.tsx` — the cap the user's own rename
@@ -90,7 +89,7 @@ pub fn decode_persisted_loro_vvs(bytes: &[u8], peer_id: &str) -> Vec<SpaceVersio
 pub const MAX_DEVICE_NAME_CHARS: usize = 64;
 
 /// The maximum length, in Unicode scalar values, of a **device id** on the
-/// wire (#4380).
+/// wire.
 ///
 /// A device id is a canonical lowercase-hyphenated v4 UUID
 /// (`device::get_or_create_device_id`), i.e. 36 characters. 64 leaves room for
@@ -107,7 +106,7 @@ pub const MAX_DEVICE_NAME_CHARS: usize = 64;
 pub const MAX_DEVICE_ID_CHARS: usize = 64;
 
 /// Normalise the device id a peer states for **itself** in
-/// [`SyncMessage::HeadExchange::sender_device_id`] (#4380).
+/// [`SyncMessage::HeadExchange::sender_device_id`].
 ///
 /// Trims, rejects empty/whitespace-only, rejects anything containing a
 /// display-hostile scalar (see `is_display_hostile` — an id reaches the
@@ -121,9 +120,9 @@ pub const MAX_DEVICE_ID_CHARS: usize = 64;
 /// display text: a truncated id is a **different id**, naming a different row,
 /// and the whole point of this field is that the responder binds the joiner's
 /// key to the right row. Silently shortening an over-long id would manufacture
-/// exactly the mis-bind #4380 exists to close, from a value that at least
+/// exactly the mis-bind the stated id exists to close, from a value that at least
 /// announced itself as malformed. So an id that is not usable whole is not
-/// usable at all, and the caller falls back to the pre-#4380 heads-derived
+/// usable at all, and the caller falls back to the heads-derived
 /// guess (and, at the bind, to refusing an ambiguous one).
 ///
 /// Applied on **receive** only. The sender's own id comes from its device-id
@@ -143,8 +142,8 @@ pub fn accept_stated_device_id(id: &str) -> Option<String> {
     Some(trimmed.to_owned())
 }
 
-/// The pre-#4380 fallback identity: the first non-self device id in the peer's
-/// advertised `heads`, normalised by [`accept_stated_device_id`] (#4451).
+/// The fallback identity: the first non-self device id in the peer's
+/// advertised `heads`, normalised by [`accept_stated_device_id`].
 ///
 /// `""` means *this peer declined to identify itself*, which is the value the
 /// callers already treat as "leave the session unbound" — a peer that has never
@@ -152,11 +151,9 @@ pub fn accept_stated_device_id(id: &str) -> Option<String> {
 ///
 /// # Why it is normalised
 ///
-/// #4380 gated the id a peer STATES for itself and left the heads-derived
-/// fallback sitting beside it taking `DeviceHead.device_id` verbatim off the
-/// wire, so the justification written for the new gate — *"untrusted wire text
-/// that ends up as a `peer_refs.peer_id`"* — applied word for word to the value
-/// next to it, which was not gated. That asymmetry is #4451. Both values arrive
+/// The id a peer STATES for itself is gated, and the justification for that
+/// gate — *"untrusted wire text that ends up as a `peer_refs.peer_id`"* —
+/// applies word for word to this heads-derived fallback. Both values arrive
 /// in the same frame, from the same peer, with the same amount of proof behind
 /// them (none), and both end up in the same places:
 ///
@@ -168,7 +165,7 @@ pub fn accept_stated_device_id(id: &str) -> Option<String> {
 /// * `tracing` fields (`peer_id = %…`) — and `is_control` is load-bearing
 ///   there, because an id containing a newline forges whole log lines, and the
 ///   bug-report path publishes ERROR/WARN lines from that log into a public
-///   GitHub issue body (#4283);
+///   GitHub issue body;
 /// * `audit_ingest_metrics`' per-peer maps, keyed by this string.
 ///
 /// # Why a rejected head does not fall through to the next one
@@ -185,10 +182,9 @@ pub fn accept_stated_device_id(id: &str) -> Option<String> {
 ///
 /// `accept_stated_device_id` **trims**, so the two questions are not the same
 /// question: a head spelled `" <our id> "` is not equal to our id before
-/// normalisation and is equal to it after. Asking only the first — which is
-/// what the pre-#4451 `find` did, because there was no normalisation to
-/// change the answer — would let this helper return the caller's OWN id, a
-/// value the pre-#4380 code could never produce. `server.rs` reads that as
+/// normalisation and is equal to it after. Asking only the first would let this
+/// helper return the caller's OWN id, a value an unnormalised lookup could
+/// never produce. `server.rs` reads that as
 /// "the peer is us" and answers `Rejection::Self_`, turning a legacy peer's
 /// odd head into a refused session; the FSM's stated-id arm has its own
 /// `.filter(|id| *id != self.device_id)` and would not. Re-asking after the
@@ -213,8 +209,7 @@ const GENERAL_CATEGORY: icu_properties::CodePointMapDataBorrowed<
     icu_properties::props::GeneralCategory,
 > = icu_properties::CodePointMapData::<icu_properties::props::GeneralCategory>::new();
 
-/// True for a character that must never survive into a stored device name
-/// (#4298).
+/// True for a character that must never survive into a stored device name.
 ///
 /// Three families, all of which make a name *render* as something other than
 /// what it says:
@@ -276,7 +271,7 @@ fn is_display_hostile(c: char) -> bool {
     GENERAL_CATEGORY.get(c) == icu_properties::props::GeneralCategory::Format
 }
 
-/// Normalise a device name for the wire (#4298): strip the characters that
+/// Normalise a device name for the wire: strip the characters that
 /// would let it render as something other than itself (see
 /// `is_display_hostile`), trim it, treat empty/whitespace-only as absent, and
 /// clamp it to [`MAX_DEVICE_NAME_CHARS`].
@@ -333,11 +328,11 @@ pub fn clamp_device_name(name: &str) -> Option<String> {
 /// `OpTransfer` and an update to both `From` impls. A `#[cfg(test)]` parity
 /// test below pins this contract for the hash-bearing columns.
 ///
-/// **`origin` is a deliberate transfer-carried, non-hashed exception (#2481).**
+/// **`origin` is a deliberate transfer-carried, non-hashed exception.**
 /// `origin` is op-log *attribution* metadata (`user` / an agent tag; migration
 /// 0033). It is NOT part of `compute_op_hash`'s preimage (see
 /// `op-log-format.md` §Validity rules), so shipping it does not affect
-/// verification — and it is exactly the cross-device attribution #2481's
+/// verification — and it is exactly the cross-device attribution the
 /// audit-only replication exists to carry. It is `#[serde(default)]` (defaults
 /// to `"user"`) so the wire change is strictly back-compatible: an older peer
 /// that omits the field deserializes as `"user"`, and an older peer that
@@ -356,7 +351,7 @@ pub struct OpTransfer {
     /// Epoch-ms (mirrors `op_log.created_at`, INTEGER since migration 0079).
     pub created_at: i64,
     /// Op-log attribution (`user` / agent tag; migration 0033). Not hashed;
-    /// `#[serde(default)]` → `"user"` for wire back-compat (#2481). See the
+    /// `#[serde(default)]` → `"user"` for wire back-compat. See the
     /// struct doc-comment.
     #[serde(default = "default_op_origin")]
     pub origin: String,
@@ -387,7 +382,7 @@ impl From<OpRecord> for OpTransfer {
             payload: r.payload,
             created_at: r.created_at,
             // `OpRecord` does not surface the `op_log.origin` column, so this
-            // bridge fills the `"user"` default. The #2481 audit send path
+            // bridge fills the `"user"` default. The audit send path
             // does NOT go through here — it builds `OpTransfer` directly from
             // an `op_log` row that SELECTs `origin`, carrying the authored
             // attribution verbatim.
@@ -401,7 +396,7 @@ impl From<OpTransfer> for OpRecord {
         // The wire transfer carries no `block_id` sidecar, and this leaves it
         // `None` rather than parse `payload` per conversion: whatever needs a
         // sync'd record's block reads it from `payload`, as the audit ingest
-        // does (`dag::ingest_replicated_record`, #6048). Fixtures that build an
+        // does (`dag::ingest_replicated_record`). Fixtures that build an
         // `OpRecord` directly populate `block_id` themselves (see
         // `dag_tests::tests::make_remote_record`).
         Self {
@@ -448,7 +443,7 @@ impl From<OpTransfer> for OpRecord {
 ///    imported the streamer's final `LoroSync` (in the normal flow that
 ///    is the initiator; in the empty-registry short-circuit the responder
 ///    sends it directly because it had nothing to stream). Carries
-///    `last_hash` (the sender's local frontier). #610: only the puller
+///    `last_hash` (the sender's local frontier). Only the puller
 ///    records `peer_refs.synced_at` for the peer — the streamer, which
 ///    pulled nothing this session, must not, or it starves the reverse
 ///    direction.
@@ -501,7 +496,7 @@ pub enum SyncMessage {
     /// rather than failing mid-session on an import. It is `#[serde(default)]`
     /// for wire back-compat: a peer predating this field omits it and
     /// deserializes as `0`, which the responder treats as "legacy peer" and
-    /// lets fall through to the import-time format guards (#2130).
+    /// lets fall through to the import-time format guards.
     /// `heads` carries every device frontier held in the sender's local
     /// op_log: its own device plus any foreign frontiers it has previously
     /// replicated as audit metadata.
@@ -527,7 +522,7 @@ pub enum SyncMessage {
         op_log_replication: bool,
         #[serde(default)]
         op_log_batch_chunked: bool,
-        /// #855 — proof that the initiator knows the pairing passphrase,
+        /// Proof that the initiator knows the pairing passphrase,
         /// present only while the initiator is mid-pairing (its
         /// pending-pairing marker holds the expected proof). The responder
         /// admits and TOFU-pins an *unpaired* device during the pairing window
@@ -537,14 +532,14 @@ pub enum SyncMessage {
         /// passphrase cannot produce a matching proof and is never pinned.
         ///
         /// `#[serde(default)]` (→ `None`) for wire back-compat: a peer predating
-        /// this field omits it (an older peer can no longer complete a *first*
-        /// pairing against a #855 responder, which is the intended security
+        /// this field omits it (an older peer cannot complete a *first*
+        /// pairing against a proof-checking responder, which is the intended security
         /// tightening — pairing is a deliberate mutual act on current builds),
         /// and an already-paired peer omits it on every normal sync (the
         /// responder only consults it on the unpaired-pending-pairing path).
         #[serde(default)]
         pairing_proof: Option<String>,
-        /// #4298 — what the initiator calls itself: its OS hostname, so the
+        /// What the initiator calls itself: its OS hostname, so the
         /// responder can render a paired device as "javier-thinkpad" instead of
         /// `e3d48f0a-45a…`. Persisted by the responder as
         /// `peer_refs.remote_device_name` (migration 0114) — **never** as
@@ -592,12 +587,12 @@ pub enum SyncMessage {
         /// first pair and the peer's first outbound dial.
         #[serde(default)]
         device_name: Option<String>,
-        /// #4380 — the device id the sender states for **itself**.
+        /// The device id the sender states for **itself**.
         ///
-        /// `heads` carries every device frontier the sender holds (#2481),
+        /// `heads` carries every device frontier the sender holds,
         /// ordered by `device_id` (`get_local_heads`'s `ORDER BY d.device_id`),
-        /// so before this field the only thing a responder could do with them
-        /// was take the first non-self entry — *the lowest-sorting device id in
+        /// so without this field the only thing a responder can do with them
+        /// is take the first non-self entry — *the lowest-sorting device id in
         /// the peer's op log*. Device ids are v4 UUIDs, so in a three-device
         /// vault that is the peer's own id only about half the time, and the
         /// responder's TOFU bind then pinned the joiner's key to another
@@ -609,14 +604,14 @@ pub enum SyncMessage {
         /// reach it did not already have: `heads` is unauthenticated wire data
         /// too, so anything a hostile peer could state here it could equally
         /// have advertised as a head. What stops a claim from doing damage is
-        /// unchanged and elsewhere — the #855 passphrase proof to get in at all,
-        /// `peer_is_bound_to_another_key` at the bind, and #4230's guard on the
-        /// session's bookkeeping. What this field changes is the *honest* case,
-        /// which is the one that was broken.
+        /// unchanged and elsewhere — the pairing passphrase proof to get in at all,
+        /// `peer_is_bound_to_another_key` at the bind, and the unverified-claim
+        /// guard on the session's bookkeeping. What this field changes is the
+        /// *honest* case.
         ///
         /// `#[serde(default)]` (→ `None`) for wire back-compat, exactly as
         /// `pairing_proof` and `device_name` above: a peer predating this field
-        /// omits it, and the responder falls back to the pre-#4380 heads-derived
+        /// omits it, and the responder falls back to the heads-derived
         /// guess — refusing the bind outright when the heads are *provably*
         /// ambiguous (more than one non-self frontier) rather than binding one
         /// at random. A peer predating this field that *receives* it ignores the
@@ -629,7 +624,7 @@ pub enum SyncMessage {
         /// need the reverse direction: the initiator dialled a peer it had
         /// already resolved to a `peer_id`, so it never had to guess.
         ///
-        /// **Not the per-peer lock key, and not a retraction of #3511.**
+        /// **Not the per-peer lock key.**
         /// `threat-model.md` records "a `#[serde(default)]` `device_id` on
         /// `HeadExchange`" as a *rejected* fix for the asymmetric per-peer lock,
         /// on the grounds that it arrives after the connection is accepted and
@@ -651,7 +646,7 @@ pub enum SyncMessage {
     /// `SyncComplete` once it processes the last one. The sole
     /// streaming-phase payload.
     LoroSync { msg: LoroSyncMessage, is_last: bool },
-    /// How a [`SyncMessage::LoroSync`] travels (#5761): this frame, then
+    /// How a [`SyncMessage::LoroSync`] travels: this frame, then
     /// exactly `header.size_bytes()` raw Loro bytes on the same stream.
     /// `transport::session` writes and reads the pair, and hands every caller
     /// the `LoroSync` back, so the orchestrator never sees this variant;
@@ -660,7 +655,7 @@ pub enum SyncMessage {
         header: LoroSyncChunkedHeader,
         is_last: bool,
     },
-    /// #2481 phase 1 — audit-only op-log replication batch. Streams op
+    /// audit-only op-log replication batch. Streams op
     /// records the peer lacks (`seq > the peer's advertised per-device
     /// frontier`) as append-only, hash-verified **audit metadata**. The
     /// receiver hands each record to
@@ -674,12 +669,12 @@ pub enum SyncMessage {
     /// batch under [`crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES`] so
     /// it travels inline. A single op record can nonetheless exceed the inline
     /// bound (a sync-applied/imported op whose `payload` carries a large block
-    /// `content`); since the iroh port (#3464) removed the chunked path such a
+    /// `content`); since the iroh port removed the chunked path such a
     /// lone-record batch simply ships as an oversized inline `OpLogBatch`,
     /// which QUIC's 256 MB frame cap accommodates. Only the hard cap
     /// [`crate::sync_constants::MAX_OP_LOG_BATCH_PAYLOAD_SIZE`] still drops one.
     ///
-    /// **Rides the streaming phase (#2481 phase 1 wiring).** The streamer
+    /// **Rides the streaming phase.** The streamer
     /// (responder) appends these to the tail of its `HeadExchange` reply,
     /// after the per-space `LoroSync` deltas — so they flow through the same
     /// [`SyncOrchestrator::next_message`](super::SyncOrchestrator::next_message)
@@ -689,7 +684,7 @@ pub enum SyncMessage {
     /// deadlock: an older responder simply never queues them, and the puller
     /// never blocks waiting for them (it processes whatever the streamer
     /// sends). The single-direction (responder → initiator per session)
-    /// mirrors state sync; the reverse propagates when roles swap (#610). The
+    /// mirrors state sync; the reverse propagates when roles swap. The
     /// final message across the whole stream — last `OpLogBatch`, or last
     /// `LoroSync` when there are none — carries `is_last: true`.
     OpLogBatch {
@@ -713,9 +708,9 @@ pub enum SyncMessage {
     ///
     /// `blake3_hash` is the blake3 hex digest of the offered file's bytes
     /// (always present; verified by the receiver on commit). It already IS the
-    /// content hash, so the #1993 content-addressed dedup keys off it.
+    /// content hash, so the content-addressed dedup keys off it.
     ///
-    /// `content_hash` (#1993 Phase 2) is an OPTIONAL, additive field carrying
+    /// `content_hash` is an OPTIONAL, additive field carrying
     /// the same content-addressed hash explicitly. It is `#[serde(default)]`
     /// so the wire change is strictly back-compatible:
     /// * an OLD daemon serializes no field → a NEW receiver deserializes
@@ -724,7 +719,7 @@ pub enum SyncMessage {
     ///
     /// A NEW sender populates it (= `blake3_hash`) so future receivers can
     /// reason about content-addressing without depending on the transfer
-    /// hash's role. The actual skip-transfer decision (#1993) is taken
+    /// hash's role. The actual skip-transfer decision is taken
     /// receiver-side in `find_missing_attachments` (a file whose hash already
     /// has a local blob is NOT requested, so it is never offered/streamed).
     FileOffer {
@@ -746,7 +741,7 @@ pub enum SyncMessage {
 impl SyncMessage {
     /// The variant's name, for logs and protocol-mismatch messages.
     ///
-    /// #4960: these sites used to print `std::mem::discriminant`, which
+    /// Not `std::mem::discriminant`, which
     /// renders as `Discriminant(<ordinal>)` — a number that shifts the moment
     /// a variant is inserted, so an archived log decodes to the wrong frame.
     /// Carries the same payload secrecy: the name only, never a field.
@@ -788,7 +783,7 @@ pub struct SyncSession {
     pub remote_device_id: String,
     pub ops_received: usize,
     pub ops_sent: usize,
-    /// #1071: deduped set of owning *page* ids (page-root block ids) touched
+    /// Deduped set of owning *page* ids (page-root block ids) touched
     /// by ops applied during this session, accumulated across the session's
     /// inbound `LoroSync` messages. Threaded out via
     /// [`crate::sync_events::SyncEvent::Complete`] so the frontend reloads
@@ -796,7 +791,7 @@ pub struct SyncSession {
     /// Empty when nothing changed (or nothing resolved) — the frontend then
     /// falls back to its full-reload behaviour.
     pub changed_page_ids: Vec<String>,
-    /// #4305: how many blocks this session's inbound imports actually changed
+    /// How many blocks this session's inbound imports actually changed
     /// or hard-purged, accumulated across the session's `LoroSync` messages.
     ///
     /// This is the session's only **honest** measure of "did anything happen".

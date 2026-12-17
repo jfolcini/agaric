@@ -1,4 +1,4 @@
-//! Property tests for the pure decision functions in `sync_protocol` (#4498).
+//! Property tests for the pure decision functions in `sync_protocol`.
 //!
 //! # Why these four
 //!
@@ -12,7 +12,7 @@
 //!   peer-supplied bytes, whether the user's graph can take a delta or must be
 //!   rebuilt from a snapshot. Getting either wrong in the permissive direction
 //!   applies an incoherent delta; getting it wrong in the strict direction
-//!   loops the device through snapshot catch-up forever (#602).
+//!   loops the device through snapshot catch-up forever.
 //! * [`batch_ops_for_wire`] partitions audit records onto the wire. A partition
 //!   that loses, duplicates or reorders a record is silent — the receiver just
 //!   sees a different op log.
@@ -227,7 +227,7 @@ fn op_transfer() -> impl Strategy<Value = OpTransfer> {
 }
 
 // ---------------------------------------------------------------------------
-// `check_reset_required` — own-lineage loss (#2502, #602)
+// `check_reset_required` — own-lineage loss
 // ---------------------------------------------------------------------------
 
 /// The independent reference: a reset is required exactly when the peer claims,
@@ -577,7 +577,7 @@ proptest! {
 }
 
 // ---------------------------------------------------------------------------
-// `batch_ops_for_wire` — the audit-record partition (#2481)
+// `batch_ops_for_wire` — the audit-record partition
 // ---------------------------------------------------------------------------
 
 proptest! {
@@ -620,7 +620,7 @@ proptest! {
             // this property targets the partitioning loop, and would hold for
             // any consistent formula. The pin lives in
             // `monotonicity_predicate_catches_a_truncating_cap` below, which
-            // asserts a literal byte count against it (#4525).
+            // asserts a literal byte count against it.
             let billed: usize = batch.iter().map(billed_bytes).sum();
             prop_assert!(
                 batch.len() == 1 || billed <= max_bytes,
@@ -824,7 +824,7 @@ fn batching_generators_reach_the_multi_record_regime() {
 }
 
 // ---------------------------------------------------------------------------
-// `peer_refs.loro_vv_bytes` — the persisted per-peer bookmark (#2502)
+// `peer_refs.loro_vv_bytes` — the persisted per-peer bookmark
 // ---------------------------------------------------------------------------
 
 proptest! {

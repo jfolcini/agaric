@@ -3,7 +3,7 @@
 //! #4699 deleted the snapshot blob and, with it, the ~6 300 lines of codec,
 //! restore and schema-version tests that covered it. What remains is the
 //! purge: its eligibility cutoff, its per-device seq bound, and the
-//! apply-cursor clamp (#3310).
+//! apply-cursor clamp.
 
 use super::*;
 use agaric_core::ulid::BlockId;
@@ -423,7 +423,7 @@ async fn compact_op_log_rolls_back_on_injected_delete_failure() {
 }
 
 // ===========================================================================
-// #3310 — compaction must clamp the apply cursor
+// Compaction must clamp the apply cursor
 // ===========================================================================
 //
 // `compact_op_log` used to reset only the log, so a vault whose newest op
@@ -512,7 +512,7 @@ async fn seed_healthy_ancient_vault(pool: &SqlitePool, device_id: &str) -> i64 {
     cursor
 }
 
-/// #3310 (the reported symptom): compact a healthy vault whose whole op_log
+/// Compact a healthy vault whose whole op_log
 /// predates the retention window, then boot. Pre-fix the purge left
 /// `cursor = 3` over an EMPTY log and `read_apply_cursor` logged
 /// "impossible-state corruption" about a vault that had never been corrupt.

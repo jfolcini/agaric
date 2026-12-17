@@ -1,6 +1,6 @@
 // Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
 // ban; production functions over the ceiling carry `#[expect]` so the marker
-// expires when the function is split (#4639).
+// expires when the function is split.
 #![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 // `recursion_depth_exceeding_limit` (rust-lang/rust#159228), a future hard
 // error the pinned nightly already reports: proving these async futures `Send`
@@ -22,15 +22,15 @@
 pub mod device;
 
 /// Foreground/background gating primitive (`LifecycleHooks`). In `agaric-core`
-/// since #4502 so the materializer can gate on it without depending on this
-/// crate; re-exported so `crate::foreground::…` paths resolve unchanged.
+/// so the materializer can gate on it without depending on this
+/// crate; re-exported so `crate::foreground::…` paths resolve.
 pub use agaric_core::foreground;
 
 /// Wire-protocol tunables (frame sizes, batch payload caps, handshake / connect
 /// timeouts) shared across the sync stack. Pure constants; no dependencies.
 pub mod sync_constants;
 
-/// Process-global Android `JavaVM` + Application `Context` (#3847). Recorded
+/// Process-global Android `JavaVM` + Application `Context`. Recorded
 /// from `JNI_OnLoad` (exported by the app crate's `android_jni` module) and
 /// read by the multicast lock and the network-block monitor. Compiles
 /// everywhere — off Android it is permanently "not installed", which is what

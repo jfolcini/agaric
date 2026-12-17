@@ -3,7 +3,7 @@
 //! The guard runs under `cargo nextest run --workspace`, so an iroh bump that
 //! re-enables relay or address-lookup publishing fails the build.
 //!
-//! `lan_with_relay_with_host_addrs` (#4549) is the one opt-in departure: the same
+//! `lan_with_relay_with_host_addrs` is the one opt-in departure: the same
 //! confined endpoint with iroh's relay transport enabled against a single pinned
 //! relay, so a LAN a VPN tunnel has captured (unicast swallowed, multicast still
 //! escaping) still has a path. Its guard asserts that the relay's hostname is the
@@ -215,7 +215,7 @@ pub fn lan_only(
 /// `lan_only_gates_on_the_addresses_this_host_actually_holds`, which is the one test that
 /// drives the public entry point against the machine's own addresses.
 ///
-/// # Not only a test seam (#3869)
+/// # Not only a test seam
 ///
 /// `SyncService::bind` calls this rather than [`lan_only`], passing the list the bind
 /// policy already enumerated (`sync_daemon::lan_interface::BindDecision::host_addrs`).
@@ -242,7 +242,7 @@ pub(crate) fn lan_only_with_host_addrs(
     confined_builder(bind, prefix_len, resolver, host_addrs, RelayMode::Disabled)
 }
 
-/// The relay the opt-in internet fallback pins (#4549): n0's NA-east production relay.
+/// The relay the opt-in internet fallback pins: n0's NA-east production relay.
 ///
 /// One URL on every device, rather than iroh's four-relay default map, because with
 /// address lookup cleared nothing tells a dialer which relay its peer is *on*: a relay
@@ -254,8 +254,7 @@ pub fn internet_relay_url() -> RelayUrl {
     iroh::defaults::prod::default_na_east_relay().url
 }
 
-/// [`lan_only_with_host_addrs`] with iroh's relay transport enabled against `relay`
-/// (#4549).
+/// [`lan_only_with_host_addrs`] with iroh's relay transport enabled against `relay`.
 ///
 /// Layers 2 and 3 are untouched — the body is [`confined_builder`], shared with
 /// `lan_only`, and the only difference is the [`RelayMode`] it is handed. The relay
@@ -317,7 +316,7 @@ fn confined_builder(
     // of it. `MIN_IPV4_PREFIX_LEN` reasons from RFC 1918 and loopback, so without this
     // second check the doc promises a guarantee the code does not deliver.
     //
-    // #3853: the locality test is "is this one of *our* addresses", not "is this in RFC
+    // The locality test is "is this one of *our* addresses", not "is this in RFC
     // 1918". Those are not the same question and the difference is not academic — the
     // reporting LAN is `192.160.160.0/24`, real public space, and it is that user's home
     // network. Rejecting it made the endpoint unbindable there, which is the same outage
@@ -346,7 +345,7 @@ fn confined_builder(
 ///
 /// The whole locality rule in one pure function, so it can be exercised against a
 /// synthetic address list. A rule that can only be tested against the interfaces of
-/// whichever machine ran the suite is a rule with no test, which is how #3853 shipped.
+/// whichever machine ran the suite is a rule with no test.
 #[must_use]
 fn bind_locality_ok(bind: SocketAddr, host_addrs: &[IpAddr]) -> bool {
     !is_publicly_routable(&bind) || is_locally_assigned(bind.ip(), host_addrs)
@@ -415,7 +414,7 @@ pub const MIN_IPV6_PREFIX_LEN: u8 = 7;
 /// Why a [`lan_only`] endpoint could not be configured.
 ///
 /// Hand-written rather than derived: `agaric-sync` does not depend on `thiserror` (it
-/// moved to `agaric-core` with `error.rs` in #2621), and pulling a dependency in for one
+/// lives in `agaric-core` with `error.rs`), and pulling a dependency in for one
 /// two-variant enum is disproportionate. The variants stay distinct rather than
 /// collapsing into `AppError::InvalidOperation` because "the prefix cannot confine
 /// egress" is a security condition a caller may want to match on, not just log.
@@ -436,7 +435,7 @@ pub enum LanBindError {
     /// sits, so a LAN-sized slice of public space would otherwise pass.
     ///
     /// A globally-routable address the OS *did* assign is accepted: it names a link this
-    /// machine is on, which is what "LAN" means here. See [`lan_only`] (#3853).
+    /// machine is on, which is what "LAN" means here. See [`lan_only`].
     BindAddressNotPrivate {
         /// The address the caller asked to bind.
         bind: SocketAddr,
@@ -512,11 +511,11 @@ fn permissive(resolver: DnsResolver) -> Builder {
 /// treated as public, so an unfamiliar range fails toward "flag it" rather than "allow
 /// it".
 ///
-/// # Reserved ranges that are not reachable from anywhere (#4106)
+/// # Reserved ranges that are not reachable from anywhere
 ///
 /// `240.0.0.0/4` (class E, RFC 1112 § 4) and `0.0.0.0/8` ("this network", RFC 1122
 /// § 3.2.1.3) are not routed on the internet and cannot be, so a host holding one is
-/// not internet-facing. They used to answer `true` here, which put the SECURITY.md
+/// not internet-facing. Answering `true` here would put the SECURITY.md
 /// "globally-routable listener" WARN and the `InternetFacingBind` user event behind an
 /// address no packet can reach — a false alarm on the one warning in this module whose
 /// only value is being believed. `is_broadcast()` covers `255.255.255.255` alone, so it
@@ -580,10 +579,10 @@ pub fn is_publicly_routable(addr: &SocketAddr) -> bool {
                 // either, and it is what CGNAT'd mobile networks hand out.
                 || (o[0] == 100 && (64..128).contains(&o[1]))
                 // 0.0.0.0/8 "this network" (RFC 1122 § 3.2.1.3) — a source-only range;
-                // `is_unspecified()` above is only the single address 0.0.0.0 (#4106).
+                // `is_unspecified()` above is only the single address 0.0.0.0.
                 || o[0] == 0
                 // 240.0.0.0/4 class E, reserved (RFC 1112 § 4) — never routed, and
-                // `is_broadcast()` above is only 255.255.255.255 (#4106).
+                // `is_broadcast()` above is only 255.255.255.255.
                 || o[0] >= 240)
         }
         IpAddr::V6(v6) => {
@@ -788,7 +787,7 @@ mod tests {
         );
     }
 
-    // -- Guard 2b (#4549): the relay constructor resolves the pinned relay, and
+    // -- Guard 2b: the relay constructor resolves the pinned relay, and
     //    nothing else ---------------------------------------------------------
     //
     // The positive half is what makes the negative half evidence: the relay
@@ -875,7 +874,7 @@ mod tests {
             "1.1.1.1:443",
             "93.184.216.34:80",
             "[2606:4700:4700::1111]:443",
-            // Bounds on #4106's new exclusions, so a clause that reaches too far
+            // Bounds on the reserved-range exclusions, so a clause that reaches too far
             // fails here rather than silently suppressing the warning for real
             // public space. `1.0.0.1` sits in `1.0.0.0/8`, the block immediately
             // above `0.0.0.0/8`, so any `o[0] <= 1` reddens it. `223.255.255.255`
@@ -928,15 +927,15 @@ mod tests {
         }
     }
 
-    /// #4106: class E and `0.0.0.0/8` are reserved, not internet-facing.
+    /// Class E and `0.0.0.0/8` are reserved, not internet-facing.
     ///
-    /// A host holding one of these used to get the SECURITY.md "globally-routable
+    /// A host holding one of these must not get the SECURITY.md "globally-routable
     /// listener" WARN and the `InternetFacingBind` event for an address that is not
     /// routable anywhere. The addresses are chosen to be unsatisfiable by the two
-    /// predicates that were already there: `255.255.255.254` is class E but not
+    /// standard-library predicates: `255.255.255.254` is class E but not
     /// `is_broadcast()` (which is only `255.255.255.255`), and `0.1.2.3` is in
     /// `0.0.0.0/8` but not `is_unspecified()` (which is only `0.0.0.0`). So this cannot
-    /// pass on the pre-#4106 predicate.
+    /// pass on those two alone.
     #[test]
     fn classifier_recognises_reserved_ranges_as_non_public() {
         for addr in [
@@ -1057,7 +1056,7 @@ mod tests {
         assert!(matches!(err, LanBindError::BindAddressNotPrivate { .. }));
     }
 
-    /// #3853: the locality test is "is it ours", not "is it RFC 1918".
+    /// The locality test is "is it ours", not "is it RFC 1918".
     ///
     /// `192.160.160.0/24` looks private and is not. It is the reporting user's home LAN,
     /// and gating on `is_private` made their endpoint unbindable — the same outage, one
@@ -1065,7 +1064,7 @@ mod tests {
     ///
     /// Pure over an explicit address list, deliberately: reading the host's real
     /// interfaces would make this assertion depend on the machine it runs on, which is
-    /// the property that let #3853 ship with no failing test.
+    /// the property that would let a wrong-interface bind ship with no failing test.
     #[test]
     fn a_locally_assigned_public_address_is_not_treated_as_foreign() {
         let host: Vec<IpAddr> = vec![
@@ -1127,7 +1126,7 @@ mod tests {
         );
     }
 
-    /// The composed gate, as `lan_only_with_host_addrs` applies it (#3853).
+    /// The composed gate, as `lan_only_with_host_addrs` applies it.
     ///
     /// Both arms, because the pair is what the change is: a public address the host
     /// **holds** must now build (it is the reporting user's LAN), and a public address it
@@ -1184,15 +1183,14 @@ mod tests {
         );
     }
 
-    /// The wiring, driven through the **public** `lan_only` against this machine (#3853).
+    /// The wiring, driven through the **public** `lan_only` against this machine.
     ///
     /// Every test above hands the address list in. That leaves one thing unpinned, and it
-    /// is the thing #3853 actually was: whether `lan_only` passes [`host_ip_addrs`] at
+    /// is the one that matters most: whether `lan_only` passes [`host_ip_addrs`] at
     /// all. Replacing that argument with `&[]` compiles, keeps every other test in this
     /// file green, and makes the public `lan_only` refuse *every* publicly-routable bind —
     /// so on the reporting hardware `lan_only("192.160.160.80:0", 24, ..)` comes back
-    /// `BindAddressNotPrivate` and the daemon cannot bind its own LAN. That is the
-    /// original bug, one layer down, reachable and previously undetected.
+    /// `BindAddressNotPrivate` and the daemon cannot bind its own LAN.
     ///
     /// # Why this one test reads the host
     ///
@@ -1478,7 +1476,7 @@ mod tests {
     /// Imported rather than copied so the guard below moves with the real bound.
     use crate::sync_constants::CONNECT_TIMEOUT;
 
-    /// What "fails fast" has to mean for the #4037 fallback ordering to hold: the
+    /// What "fails fast" has to mean for the keyed-then-mDNS fallback ordering to hold: the
     /// keyed-only dial must be over long before the joiner's dial budget is, leaving
     /// room to fall back to mDNS. Generous against a loaded runner, and still an
     /// order of magnitude under [`CONNECT_TIMEOUT`].
@@ -1553,7 +1551,7 @@ mod tests {
     /// A dial that names only an [`EndpointId`](iroh::EndpointId), with no
     /// candidate path, **fails immediately** — it does not hang.
     ///
-    /// This is the measurement the pairing-QR-v2 work rests on (#4037). The QR
+    /// This is the measurement the pairing-QR-v2 work rests on. The QR
     /// carries `endpoint_id` *and* the host's bound `ip:port` candidates
     /// precisely because the id alone is not dialable on a LAN-only endpoint:
     /// there is no relay and no discovery service to turn a key into a path, so

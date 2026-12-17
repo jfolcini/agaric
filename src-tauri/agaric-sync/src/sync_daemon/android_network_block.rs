@@ -1,4 +1,4 @@
-//! Android per-uid network-block reporting (#3852).
+//! Android per-uid network-block reporting.
 //!
 //! ## What this is for
 //!
@@ -23,7 +23,7 @@
 //!
 //! Everything the process can observe about a firewall block is *silence*, and
 //! silence is indistinguishable from a quiet LAN, a sleeping peer, or a wrong
-//! service type — #3852 was confidently misdiagnosed as each of those in turn.
+//! service type, and a firewall block is easily misdiagnosed as each of those.
 //! `ConnectivityManager.registerDefaultNetworkCallback` +
 //! `NetworkCallback.onBlockedStatusChanged(network, blocked)` is the platform
 //! stating this uid's firewall status about itself. It is the only
@@ -39,7 +39,7 @@
 //! the app crate — only the `cdylib` root reliably exports symbols; see
 //! `src-tauri/src/android_jni.rs` for that argument in full).
 //!
-//! ## Two questions, two pieces of state (#4035)
+//! ## Two questions, two pieces of state
 //!
 //! "What should I emit?" and "is it blocked now?" are different questions and
 //! this module keeps a separate answer for each.
@@ -50,12 +50,12 @@
 //! first instant of it. A frontend listener that subscribes during that
 //! silence hears nothing and has nothing to render — and subscribing during
 //! the silence is the ordinary case, because the user opens the pairing UI
-//! *because* the network already stopped working. That is the #3852 symptom
-//! exactly, on a device the daemon has already correctly diagnosed.
+//! *because* the network already stopped working: a blank banner on a device the
+//! daemon has already correctly diagnosed.
 //!
 //! `CURRENT_STATUS` answers the second: it records **every** delivery, and
 //! [`current_status`] reads it for a UI that has just started listening. That
-//! is not the stale backfill #4034 ruled out. A stale backfill replays a past
+//! is not a stale backfill. A stale backfill replays a past
 //! transition and can therefore describe a block that has ended; this reports
 //! the platform's most recent statement about the present, and the platform
 //! states the recovery too, so the value follows the block down.
@@ -109,7 +109,7 @@ pub const BLOCKED_REASON_KEY: &str = "pairing.osNetworkBlocked";
 ///   emit on every Wi-Fi roam and every VPN flap. A banner that redraws
 ///   constantly is one the user learns to ignore. The cost of the rule is that
 ///   the stream says nothing for the whole duration of a block after its first
-///   instant, which is why [`current_status`] exists (#4035).
+///   instant, which is why [`current_status`] exists.
 /// * **A first reading of "not blocked" is not news.** It is the state every
 ///   healthy device is in, so emitting it would put this event — and the
 ///   listener cost behind it — on every boot to say nothing. `false` is worth
@@ -148,13 +148,13 @@ struct Reporter {
 static REPORTER: OnceLock<Reporter> = OnceLock::new();
 
 /// The platform's most recent statement about this uid, or `None` if it has
-/// not made one (#4035).
+/// not made one.
 ///
 /// Deliberately separate from [`Reporter::last_reported`] and deliberately
 /// outside [`REPORTER`]: it is written before the sink is consulted, so a
 /// reading that lands while the daemon is still dormant — before
 /// [`install_event_sink`] — still informs [`current_status`]. That is not the
-/// buffering #4034 ruled out; nothing is replayed to a listener later, and any
+/// stale buffering; nothing is replayed to a listener later, and any
 /// change to this value arrives as its own delivery from the platform.
 static CURRENT_STATUS: Mutex<Option<bool>> = Mutex::new(None);
 
@@ -176,11 +176,11 @@ fn status_for(current: Option<bool>) -> OsNetworkBlockStatus {
     }
 }
 
-/// The OS network-block status as it stands **now** (#4035).
+/// The OS network-block status as it stands **now**.
 ///
 /// Read by the `get_os_network_block_status` command so a frontend that starts
 /// listening mid-block renders the banner the transition-only event stream can
-/// no longer tell it about.
+/// no longer tell it about, because the transition happened before it listened.
 ///
 /// A poisoned lock is recovered from rather than reported: the guarded value is
 /// a `bool` written by a single unconditional assignment, so no panic can leave
@@ -217,7 +217,7 @@ pub fn install_event_sink(sink: Arc<dyn SyncEventSink>) {
 pub fn report_blocked_status(blocked: bool) {
     // Record what the platform just said BEFORE anything below can return
     // early, and unconditionally — including for the repeats the transition
-    // rule swallows. This is what `current_status()` answers with (#4035), and
+    // rule swallows. This is what `current_status()` answers with, and
     // a listener subscribing mid-block asks what is true now, not what was
     // last emitted. Scoped so the guard is released before `REPORTER`'s is
     // taken.
@@ -436,7 +436,7 @@ mod tests {
         );
     }
 
-    // -- #4035: the mount-time read of the CURRENT status --------------------
+    // -- The mount-time read of the CURRENT status ---------------------------
 
     /// The question a dialog asks on mount, answered from a live block.
     ///
@@ -460,8 +460,7 @@ mod tests {
     /// This is the case every non-Android platform is in permanently, and the
     /// case Android is in until `ConnectivityManager` first speaks. Inventing a
     /// block here would put a "keep your screen on" banner in front of every
-    /// desktop user — the failure #3852's fix was careful not to introduce, and
-    /// the one a mount-time read is most likely to reintroduce.
+    /// desktop user — the failure a mount-time read is most likely to introduce.
     #[test]
     fn silence_from_the_platform_is_not_a_block() {
         let status = status_for(None);
@@ -476,7 +475,7 @@ mod tests {
         );
     }
 
-    /// A block that ended reads as ended — the exact case #4034's "no stale
+    /// A block that ended reads as ended — the exact case the "no stale
     /// backfill" rule is about. The platform states the recovery, so the
     /// recorded status follows it down and this query can never resurrect it.
     #[test]
@@ -520,7 +519,7 @@ mod tests {
     /// be order-dependent under a shared-process runner. The whole sequence
     /// (pre-sink → install → healthy → block → repeat → recover) lives here
     /// instead, and it asserts on BOTH globals at each step, because the whole
-    /// point of #4035 is that they answer different questions.
+    /// point of the mount-time read is that they answer different questions.
     #[test]
     fn report_blocked_status_emits_only_on_transitions_but_always_records_the_current_status() {
         // Before any sink exists. A reading here delivers no event — there is
@@ -563,7 +562,7 @@ mod tests {
         );
         assert!(blocked_flag(&typed.events()[0]));
 
-        // #4035, the whole point: the second reading produced NO event, and a
+        // The whole point: the second reading produced NO event, and a
         // dialog mounting right now sees no event either — so the only thing
         // that can tell it the network is cut is this query.
         let status = current_status();

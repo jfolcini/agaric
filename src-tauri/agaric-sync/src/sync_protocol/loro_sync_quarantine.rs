@@ -1,4 +1,4 @@
-//! #3226 — durable quarantine for permanently-stuck Loro-sync inbox slots.
+//! Durable quarantine for permanently-stuck Loro-sync inbox slots.
 //!
 //! # Why this exists
 //!
@@ -178,7 +178,7 @@ pub async fn note_unresolved_slot(
 ) -> Result<SlotDisposition, AppError> {
     // System-level crash-recovery storage, not a user-edit path: this tx writes
     // no `op_log` row and no derived cache, and exists ONLY to make the
-    // inbox→quarantine MOVE atomic (see the #535 argument above), so there is
+    // inbox→quarantine MOVE atomic (see the inbox slot rule above), so there is
     // no post-commit materializer dispatch for `CommandTx` to couple to.
     // allow-raw-tx: #110 — system-level write-ahead storage, no op_log write.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "sync_inbox_quarantine").await?;

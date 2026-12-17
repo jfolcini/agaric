@@ -7,10 +7,10 @@ use super::types::*;
 use agaric_core::error::AppError;
 use agaric_store::peer_refs;
 
-/// #2481 phase 1 — ingest a replicated op record as append-only, hash-verified
+/// ingest a replicated op record as append-only, hash-verified
 /// **audit metadata**.
 ///
-/// #2621 Sync-D: moved down from the app-side `dag.rs` — it decodes an
+/// It lives in this crate rather than the app-side `dag.rs` because it decodes an
 /// [`OpTransfer`] (an `agaric-sync` type) and threads the transfer-carried
 /// `origin` (which `OpRecord::from` drops) into the engine core
 /// [`agaric_engine::dag::ingest_replicated_record`] (blake3 hash check,
@@ -47,7 +47,7 @@ pub struct BatchIngestOutcome {
     /// written for them, so the frontier we advertise for that device still
     /// sits below them and the peer re-ships them.
     pub deferred: usize,
-    /// #3726 — records presented with a `seq` BELOW one this batch already
+    /// Records presented with a `seq` BELOW one this batch already
     /// presented for the same device, i.e. a violation of the ascending-`seq`
     /// precondition the defer policy needs (see [`ingest_replicated_batch`]).
     ///
@@ -58,7 +58,7 @@ pub struct BatchIngestOutcome {
     pub out_of_order: usize,
 }
 
-/// #3325 — ingest one pull session's buffered audit records, keeping the
+/// Ingest one pull session's buffered audit records, keeping the
 /// per-device frontier we will advertise *contiguous* with what we actually
 /// hold.
 ///
@@ -74,8 +74,8 @@ pub struct BatchIngestOutcome {
 /// re-ships next session", which holds only when the failing record happens to
 /// be the highest seq that device contributed to the batch.
 ///
-/// The two failure classes want opposite treatment, and conflating them is
-/// what made the old behaviour wrong in one direction and right in the other:
+/// The two failure classes want opposite treatment, and conflating them would
+/// be wrong in one direction and right in the other:
 ///
 /// * **Transient** ([`AppError::Database`], [`AppError::PoolTimedOut`]) — a
 ///   busy writer, a cache rebuild the pre-ingest flush did not fully settle.
@@ -86,15 +86,15 @@ pub struct BatchIngestOutcome {
 ///   the alternative is a hole in the log that nothing ever fills. Note that
 ///   `Database` is taken as transient *unconditionally*, which is right for
 ///   `SQLITE_BUSY` and wrong for a full disk or a corrupt page — those stall
-///   the device forever and re-download its tail every session. #3727 does not
-///   change that classification (see below for why) but stops it being
-///   invisible: every stall is reported to
+///   the device forever and re-download its tail every session. That
+///   classification stays (see below for why), but it is not invisible: every
+///   stall is reported to
 ///   `audit_ingest_metrics::record_stall`, which keeps a per-device
 ///   *consecutive* count and escalates to a single `error!` once a device has
 ///   deferred [`audit_ingest_metrics::PERSISTENT_STALL_BATCHES`] batches
 ///   running without landing anything — the point at which "busy writer" stops
 ///   being a plausible explanation. "Without landing anything" is meant
-///   literally (#3740): a device that lands records and only then stalls
+///   literally: a device that lands records and only then stalls
 ///   mid-chain has advanced its frontier, so its run is retired at the stall
 ///   itself and the escalation cannot claim otherwise. The deferred-record total
 ///   is surfaced through `StatusInfo` alongside it.
@@ -126,11 +126,11 @@ pub struct BatchIngestOutcome {
 /// on. Anything that reorders or parallelises the batch between those two
 /// points silently breaks this.
 ///
-/// #3726 makes that precondition **checked** rather than merely documented: the
+/// That precondition is **checked** rather than merely documented: the
 /// loop tracks the highest `seq` each device has presented and reports any
 /// record arriving below it through [`BatchIngestOutcome::out_of_order`] and
 /// `audit_ingest_metrics::record_out_of_order`, which emits **one** `error!`
-/// per offending device per batch carrying the count (#3740 — the scenario is
+/// per offending device per batch carrying the count (the scenario is
 /// thousands of records over a handful of devices, and a line each would bury
 /// the finding). Three things it deliberately is not:
 ///
@@ -191,27 +191,27 @@ struct BatchState<'a> {
     stalled: HashSet<&'a str>,
     /// Every device this batch presented at all — the complement of `stalled`
     /// is the set that made progress, which is what clears a device's
-    /// consecutive-stall count (#3727).
+    /// consecutive-stall count.
     seen: HashSet<&'a str>,
-    /// #3740: devices for which something actually LANDED in this batch —
+    /// Devices for which something actually LANDED in this batch —
     /// ingested, or found already held. Not the complement of `stalled`: a
     /// device can land three records and stall on the fourth, and its frontier
     /// has moved even though it stalled. That distinction is what the
     /// consecutive-stall run is supposed to measure.
     landed: HashSet<&'a str>,
-    /// #3726: the highest `seq` each device has presented SO FAR, which is what
+    /// The highest `seq` each device has presented SO FAR, which is what
     /// the ascending-seq precondition is about. Tracks presentation order, not
     /// what landed: a deferred record does not advance the frontier, but a
     /// record arriving below it still means the batch was reordered.
     highest_seq: HashMap<&'a str, i64>,
-    /// #3740: out-of-order violations aggregated per device, reported once at
+    /// Out-of-order violations aggregated per device, reported once at
     /// the end of the batch rather than once per record. A reordered batch is
     /// thousands of records over a handful of devices, and a log line each would
     /// bury the finding it is trying to surface.
     out_of_order: HashMap<&'a str, (i64, i64, u64)>,
 }
 
-/// #3726: note whether this record arrived below its device's high-water `seq`,
+/// Note whether this record arrived below its device's high-water `seq`,
 /// then raise that mark.
 ///
 /// Called before anything else in the loop, including the stalled
@@ -241,8 +241,7 @@ fn note_presentation_order<'a>(
 }
 
 /// A transient DB error: defer the rest of this device's chain, so our
-/// advertised frontier stays contiguous and the peer re-ships from the gap
-/// (#2481, #3325).
+/// advertised frontier stays contiguous and the peer re-ships from the gap.
 fn defer_device_chain<'a>(
     record: &'a OpTransfer,
     e: &AppError,
@@ -254,7 +253,7 @@ fn defer_device_chain<'a>(
     let device = record.device_id.as_str();
     state.stalled.insert(device);
     outcome.deferred += 1;
-    // #3740: if this device already landed a record in THIS batch, its frontier
+    // If this device already landed a record in THIS batch, its frontier
     // moved, so whatever run it was carrying is over and this stall starts a
     // new one. Retired here, before the stall is counted, and not in the
     // post-loop sweep: the escalation fires from inside `record_stall`, so a
@@ -264,7 +263,7 @@ fn defer_device_chain<'a>(
     if state.landed.contains(device) {
         audit_ingest_metrics::note_progress(device);
     }
-    // #3727: aggregate the stall before logging it, so the warn line carries how
+    // Aggregate the stall before logging it, so the warn line carries how
     // many batches running this device has now failed to make any progress. One
     // is a busy writer; a run of them is a condition that will not clear on its
     // own, and `record_stall` escalates to `error!` at that point.
@@ -287,10 +286,10 @@ fn defer_device_chain<'a>(
 /// batch is thousands of records over a handful of devices, and a line each
 /// would bury the finding these exist to surface.
 fn report_batch_metrics(state: &BatchState<'_>, remote_device_id: &str, deferred: usize) {
-    // #3727: a device that appeared in this batch and did NOT stall has made
+    // A device that appeared in this batch and did NOT stall has made
     // progress, which retires any consecutive-stall run it was carrying. The map
     // being probed is normally empty. Devices that stalled *after* landing
-    // something were already retired at the stall itself (#3740).
+    // something were already retired at the stall itself.
     for device in state.seen.difference(&state.stalled) {
         audit_ingest_metrics::note_progress(device);
     }
@@ -343,7 +342,7 @@ async fn ingest_replicated_batch_inner(
                 // f.seq`, where `f.seq` is the frontier we advertised. If the
                 // row is present by insertion time, it landed after that
                 // snapshot (for example through an earlier duplicate or a
-                // concurrent ingest), so retiring the old no-progress run is
+                // concurrent ingest), so retiring the earlier no-progress run is
                 // sound. Keep this coupled to that query's strict frontier.
                 state.landed.insert(device);
             }
@@ -388,10 +387,10 @@ async fn ingest_replicated_batch_inner(
 
 /// Get the latest `(device_id, seq, hash)` per device in the op log.
 ///
-/// #430: computed via a **loose-index-scan emulation** rather than the old
+/// Computed via a **loose-index-scan emulation** rather than
 /// `(device_id, seq) IN (SELECT device_id, MAX(seq) … GROUP BY device_id)`.
 /// SQLite cannot index-skip a `MAX`-per-group over the `(device_id, seq)` PK,
-/// so the old form did a full covering-index SCAN of `op_log` (+ a temp B-tree
+/// so that form does a full covering-index SCAN of `op_log` (+ a temp B-tree
 /// and bloom filter) on every sync session and the reset path — `O(op_log)`,
 /// which grows with vault size between compactions. The recursive CTE instead
 /// walks the *distinct* `device_id`s by index seek (`device_id > ? ORDER BY
@@ -405,10 +404,10 @@ async fn ingest_replicated_batch_inner(
 /// per device under the PK, so each device contributes exactly one head.
 pub async fn get_local_heads(pool: &SqlitePool) -> Result<Vec<DeviceHead>, AppError> {
     // dynamic-sql: not dynamic — a fixed literal with no interpolation and no
-    // bind parameters, predating #646 and untouched by #3326. It takes the
+    // bind parameters. It takes the
     // runtime form because its row type is supplied by hand
     // (`DeviceHead: FromRow`) rather than inferred by the macro. The marker
-    // exists only because the sibling #3326 site below pushes this file's
+    // exists only because the sibling site below pushes this file's
     // dynamic-site count past its baseline, at which point the hook demands a
     // marker on *every* site in the file.
     let heads = sqlx::query_as::<_, DeviceHead>(
@@ -437,7 +436,7 @@ pub async fn get_local_heads(pool: &SqlitePool) -> Result<Vec<DeviceHead>, AppEr
 }
 
 /// Check whether a full reset is required for sync with a remote peer —
-/// **own-lineage-loss detection in Loro version-vector space** (#2502).
+/// **own-lineage-loss detection in Loro version-vector space**.
 ///
 /// Returns `true` only when the peer's advertised per-space version vectors
 /// claim, for **our own current-epoch Loro `PeerID`** (`own_peer_id`), a
@@ -452,7 +451,7 @@ pub async fn get_local_heads(pool: &SqlitePool) -> Result<Vec<DeviceHead>, AppEr
 /// No foreign op is applied from the op_log, and it carries *foreign* device
 /// frontiers as append-only audit metadata, so op-log seqs are an
 /// audit/replication cursor, **not** a state-causality signal. Resetting from them
-/// conflates the two jobs (the #602 forever-backoff bug): state causality is judged
+/// conflates the two jobs (and backs off forever): state causality is judged
 /// **only** from Loro VVs. This is the streamer-side,
 /// handshake-time complement to the receiver-side
 /// [`crate::sync_protocol::loro_sync::apply_remote`] reachability gate
@@ -526,7 +525,7 @@ pub fn check_reset_required(
 }
 
 /// Whether the peer advertised, for some space, state we do not hold and have
-/// not already answered: what makes a responder pull back (#6551).
+/// not already answered: what makes a responder pull back.
 ///
 /// `answered` is what this peer advertised at its last completed session with
 /// us (`peer_refs.loro_vv_bytes`). A space whose advertisement has not moved
@@ -569,7 +568,7 @@ pub fn peer_advertises_news(
     Ok(false)
 }
 
-/// #2481 phase 1 — collect the op records to replicate to a peer as
+/// collect the op records to replicate to a peer as
 /// append-only **audit metadata** (`SyncMessage::OpLogBatch`).
 ///
 /// For every device frontier we hold in our local op_log — our own device
@@ -577,7 +576,7 @@ pub fn peer_advertises_news(
 /// every op the peer lacks, i.e. `seq > the peer's advertised frontier for
 /// that device` (or *all* of that device's ops when the peer advertised no
 /// frontier for it). The peer's advertised frontiers come from its
-/// `HeadExchange.heads` (now extended to every device it holds, #2481).
+/// `HeadExchange.heads` (every device it holds).
 ///
 /// Records are returned in `(device_id, seq)` order so the receiver ingests
 /// each device's history in seq order — the ordering
@@ -590,7 +589,7 @@ pub fn peer_advertises_news(
 /// so a frontier propagates transitively; the records are audit-only on the
 /// receiver too, so re-shipping them is safe.
 ///
-/// #3326: the frontier is applied **in SQL** (see
+/// The frontier is applied **in SQL** (see
 /// `COLLECT_OPS_FOR_PEER_SQL`). Until then this read was
 /// `SELECT … FROM op_log` with no `WHERE` — one full materialisation of the
 /// whole log, payloads included, on every head exchange, on every
@@ -602,7 +601,7 @@ pub async fn collect_ops_for_peer(
     pool: &SqlitePool,
     peer_heads: &[DeviceHead],
 ) -> Result<Vec<OpTransfer>, AppError> {
-    // dynamic-sql: not dynamic — the statement is a `const` so the #3326
+    // dynamic-sql: not dynamic — the statement is a `const` so the
     // plan-regression test (`collect_ops_for_peer_seeks_the_frontier_3326`) can
     // run `EXPLAIN QUERY PLAN` over *the exact text production executes*
     // rather than a hand-copied duplicate that could silently drift back to a
@@ -617,19 +616,19 @@ pub async fn collect_ops_for_peer(
     Ok(rows.into_iter().map(OpRow::into_transfer).collect())
 }
 
-/// The one statement [`collect_ops_for_peer`] runs. Shared with the #3326
+/// The one statement [`collect_ops_for_peer`] runs. Shared with the
 /// plan-regression test — see the `dynamic-sql` note at the call site.
 ///
-/// #3326: the frontier lives in SQL. `devices` is the same
-/// loose-index-scan emulation [`get_local_heads`] uses (#430) — the distinct
+/// The frontier lives in SQL. `devices` is the same
+/// loose-index-scan emulation [`get_local_heads`] uses — the distinct
 /// `device_id`s by covering-index seek, not a scan. `frontier` pins one
 /// `(device_id, seq)` cutoff per device we hold, defaulting to 0 for a device
-/// the peer never advertised (so all of its ops qualify, matching the old Rust
+/// the peer never advertised (so all of its ops qualify, matching the oracle's
 /// `unwrap_or(0)`). The final join is a `CROSS JOIN` **on purpose**: it fixes
 /// the loop order so the tiny `frontier` drives and `op_log` is only *sought*
 /// (`SEARCH … (device_id=? AND seq>?)` on the `(device_id, seq)` PK). Without
 /// it the planner picks `op_log` as the outer table and scans the whole log —
-/// which is precisely the pre-#3326 behaviour this replaces.
+/// which is precisely what this statement exists to avoid.
 const COLLECT_OPS_FOR_PEER_SQL: &str = "\
 WITH RECURSIVE devices(device_id) AS ( \
     SELECT (SELECT device_id FROM op_log ORDER BY device_id LIMIT 1) \
@@ -689,8 +688,8 @@ impl OpRow {
 /// JSON array [`COLLECT_OPS_FOR_PEER_SQL`]'s `json_each` expands.
 ///
 /// Routing it through a map first is not incidental: it preserves the exact
-/// tie-break the pre-#3326 Rust loop had. That loop built a `HashMap` from
-/// `peer_heads`, so a peer that advertised the same `device_id` twice was
+/// tie-break of the full-scan oracle's Rust loop. That loop builds a `HashMap`
+/// from `peer_heads`, so a peer that advertised the same `device_id` twice is
 /// resolved **last-wins**; a bare array would make `json_each` resolve it
 /// first-wins instead, i.e. a different (and lower) cutoff, i.e. a different
 /// op set on the wire.
@@ -722,7 +721,7 @@ fn peer_frontier_json(peer_heads: &[DeviceHead]) -> Result<String, AppError> {
 /// the separating commas plus the enclosing brackets).
 ///
 /// That breakdown is **reconstructed, not recovered**: `git log -S` back to
-/// the formula's introduction (#2481/#2495) shows the original comment said
+/// the formula's introduction shows the original comment said
 /// only "a small per-element envelope allowance" and never named a split. It
 /// is offered as the reading that fits the wire format, not as the author's
 /// stated intent.
@@ -746,8 +745,7 @@ fn peer_frontier_json(peer_heads: &[DeviceHead]) -> Result<String, AppError> {
 ///
 /// `pub(crate)` rather than private so `protocol_proptest`'s property tests
 /// can call the exact function `batch_ops_for_wire` bills against, instead of
-/// keeping their own copy of the formula that could silently drift from it
-/// (#4525).
+/// keeping their own copy of the formula that could silently drift from it.
 ///
 /// **The `map_or` `Err` arm is dead for today's `OpTransfer` — not merely
 /// untested, unreachable.** Every field is a `String`, `i64`, or
@@ -781,7 +779,7 @@ pub(crate) fn billed_bytes(rec: &OpTransfer) -> usize {
     serde_json::to_string(rec).map_or(0, |s| s.len()) + 2
 }
 
-/// #2481 phase 1 — partition op transfers into `OpLogBatch`-sized groups.
+/// partition op transfers into `OpLogBatch`-sized groups.
 ///
 /// Each returned batch serializes to under `max_bytes` (the caller passes
 /// [`crate::sync_constants::OP_LOG_BATCH_INLINE_MAX_BYTES`]) so it travels
@@ -888,7 +886,7 @@ mod collect_ops_for_peer_tests {
         }
     }
 
-    /// The pre-#3326 implementation, preserved verbatim as the oracle
+    /// The full-scan implementation, kept as the oracle
     /// (AGENTS.md § Performance Conventions, "CTE oracle pattern"): full
     /// `op_log` materialisation, frontier applied in a Rust loop.
     async fn full_scan_oracle(pool: &SqlitePool, peer_heads: &[DeviceHead]) -> Vec<OpTransfer> {
@@ -918,11 +916,11 @@ mod collect_ops_for_peer_tests {
             .collect()
     }
 
-    /// #3326 — the shipped statement must reach `op_log` by a
+    /// The shipped statement must reach `op_log` by a
     /// `(device_id, seq)` PK **seek** per device, never by scanning the log.
     ///
     /// This is the regression the issue is about: the plan, not the result.
-    /// Reverting `COLLECT_OPS_FOR_PEER_SQL` to the old unfiltered
+    /// Reverting `COLLECT_OPS_FOR_PEER_SQL` to an unfiltered
     /// `SELECT … FROM op_log ORDER BY …` turns the `SEARCH ol` line below into
     /// `SCAN op_log`, and this assertion fails.
     #[tokio::test]
@@ -956,7 +954,7 @@ mod collect_ops_for_peer_tests {
         );
     }
 
-    /// #3326 — pushing the frontier into SQL must not change *which* ops a
+    /// Pushing the frontier into SQL must not change *which* ops a
     /// peer receives, in any order, for any frontier shape. A miss here means
     /// a peer silently loses audit history.
     #[tokio::test]
@@ -993,7 +991,7 @@ mod collect_ops_for_peer_tests {
             ("peer advertised seq 0", vec![head("device-A", 0)]),
             ("peer advertised a negative seq", vec![head("device-A", -7)]),
             (
-                // The pre-#3326 `HashMap` collect resolved a duplicated
+                // The oracle's `HashMap` collect resolves a duplicated
                 // device_id last-wins; `json_each` alone would resolve it
                 // first-wins and ship two extra ops.
                 "peer advertised the same device twice (last-wins)",

@@ -1,4 +1,4 @@
-//! #1319 cross-session observability for the sync snapshot-fallback path.
+//! Cross-session observability for the sync snapshot-fallback path.
 //!
 //! When a peer advertises a `from_vv` the receiver can't reach,
 //! [`super::loro_sync::apply_remote`] short-circuits the engine import and
@@ -6,13 +6,13 @@
 //! the daemon layer drives a fresh snapshot catch-up. Each such
 //! occurrence is already surfaced **once per protocol session** as a
 //! `SyncMessage::ResetRequired` reply (and a `reset_required` progress
-//! event, #4960) by the orchestrator.
+//! event) by the orchestrator.
 //!
 //! That per-session line is invisible to an operator asking "why does sync
 //! keep falling back?" — there is nothing that correlates the pattern
 //! *across* sync sessions within the running process. This module adds that
 //! aggregate, mirroring the `materializer::handlers::sql_only_fallback` (app-side)
-//! counter added in #1326: a process-global monotonic count plus the latest
+//! counter: a process-global monotonic count plus the latest
 //! occurrence's reason / peer / space / occurrence-ordinal, surfaced through
 //! `StatusInfo` (`snapshot_fallback_count` + `snapshot_fallback_last`).
 //!
@@ -35,7 +35,7 @@ static SNAPSHOT_FALLBACK_COUNT: AtomicU64 = AtomicU64::new(0);
 static SNAPSHOT_FALLBACK_LAST: Mutex<Option<SnapshotFallbackLast>> = Mutex::new(None);
 
 /// The record `StatusInfo::snapshot_fallback_last` carries. Defined in
-/// `agaric-core` (#4502) so the materializer's status type does not depend on
+/// `agaric-core` so the materializer's status type does not depend on
 /// this crate.
 pub use agaric_core::sync_status::SnapshotFallbackLast;
 
@@ -72,7 +72,7 @@ pub(crate) fn record(peer_id: &str, space_id: &str, reason: &str) {
 ///
 /// The production read side is `materializer::coordinator` (app-side)'s
 /// status builder, which surfaces this through
-/// `StatusInfo::snapshot_fallback_count` (#1319); it is additionally
+/// `StatusInfo::snapshot_fallback_count`; it is additionally
 /// exercised by the unit tests.
 pub fn count() -> u64 {
     SNAPSHOT_FALLBACK_COUNT.load(Ordering::Relaxed)
@@ -80,7 +80,7 @@ pub fn count() -> u64 {
 
 /// Snapshot of the most recent snapshot-fallback occurrence, or `None` if
 /// none has happened in this process. Surfaced through
-/// `StatusInfo::snapshot_fallback_last` (#1319).
+/// `StatusInfo::snapshot_fallback_last`.
 pub fn last() -> Option<SnapshotFallbackLast> {
     SNAPSHOT_FALLBACK_LAST
         .lock()

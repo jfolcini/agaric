@@ -443,9 +443,9 @@ fn should_attempt_sync_accepts_new_paired_peer() {
     );
 }
 
-/// #2008: during a pairing window the initiator must be willing to sync with
+/// During a pairing window the initiator must be willing to sync with
 /// an UNPAIRED discovered peer — this is the initiator-side counterpart to
-/// the responder's admit-while-pending (#1519). Without it nobody initiates
+/// the responder's admit-while-pending. Without it nobody initiates
 /// the first session and pairing deadlocks.
 #[test]
 fn should_attempt_sync_accepts_unpaired_peer_while_pairing_pending() {
@@ -468,7 +468,7 @@ fn should_attempt_sync_rejects_self_even_while_pairing_pending() {
     );
 }
 
-/// #3502: the pairing-pending bypass MUST override the already-discovered
+/// The pairing-pending bypass MUST override the already-discovered
 /// guard. This test previously asserted the exact opposite and was the thing
 /// that made the deadlock look like intended behaviour; its name is now the
 /// specification of the fix.
@@ -768,7 +768,7 @@ async fn try_sync_with_peer_emits_error_event_on_connection_failure() {
     };
     // Wrap in a timeout to prevent the test from hanging if the dial blocks.
     // mDNS announces the peer, so its timeout is a failure, not a peer that is
-    // away (#6523).
+    // away.
     let was_cancelled = tokio::time::timeout(
         std::time::Duration::from_secs(60),
         try_sync_with_peer(&ctx, &peer, &refs, Some(tokio::time::Instant::now())),
@@ -854,11 +854,11 @@ async fn try_sync_with_peer_emits_error_event_on_connection_failure() {
 /// * **B — the same failure against a peer that is still pulling from us is
 ///   silent**, and the `connecting` progress event proves the run got past the
 ///   backoff gate and really dialled rather than returning early.
-/// * **C (#4305) — the same failure against a peer that has gone dark, already
+/// * **C — the same failure against a peer that has gone dark, already
 ///   reported while dark, is also silent.** This is the arm the pre-#4305 gate
 ///   fails: `already_reported && still_serving` could never close for a peer
 ///   that had stopped streaming, so this text re-toasted every 60 s forever.
-/// * **D (#4305) — a peer that goes dark after being told while it was still
+/// * **D — a peer that goes dark after being told while it was still
 ///   serving reports once more.** The signal the old `still_serving` term
 ///   existed to protect survives; only its unbounded repetition does not.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -873,7 +873,7 @@ async fn the_repeat_report_suppression_is_wired_into_try_sync_with_peer_4120() {
     async fn cycle(
         streamed_at: Option<i64>,
         already_reported: &str,
-        // #4305: the suppression key is `(text, still-serving)`, so seeding
+        // The suppression key is `(text, still-serving)`, so seeding
         // "already shown" now has to say which of the two the user was shown.
         reported_while_serving: bool,
     ) -> (Vec<SyncEvent>, u32) {
@@ -915,7 +915,7 @@ async fn the_repeat_report_suppression_is_wired_into_try_sync_with_peer_4120() {
             relay_url: None,
         };
         // mDNS announces the peer, so the timeout is a failure the suppression
-        // governs, not a peer that is away (#6523).
+        // governs, not a peer that is away.
         tokio::time::timeout(
             std::time::Duration::from_secs(60),
             try_sync_with_peer(&ctx, &peer, &refs, Some(tokio::time::Instant::now())),
@@ -1005,7 +1005,7 @@ async fn the_repeat_report_suppression_is_wired_into_try_sync_with_peer_4120() {
          ends, or the device row keeps showing the dial and its Cancel; got {fresh_events:?}"
     );
 
-    // ---- Arm C (#4305): the same failure against a peer that has gone dark,
+    // ---- Arm C: the same failure against a peer that has gone dark,
     // already reported *while dark*. Silent.
     //
     // This is the arm that was red before #4305. `still_serving` is false here
@@ -1026,7 +1026,7 @@ async fn the_repeat_report_suppression_is_wired_into_try_sync_with_peer_4120() {
         "…and the backoff is still booked on the suppressed cycle"
     );
 
-    // ---- Arm D (#4305): the peer has gone dark, but what the user was told
+    // ---- Arm D: the peer has gone dark, but what the user was told
     // was told while it was still serving us. That is a different fact about
     // the pair — "we cannot pull" became "we are not exchanging at all" — so it
     // reports once more.
@@ -1083,7 +1083,7 @@ async fn the_pinned_identity_refusal_is_wired_into_try_sync_with_peer_4203() {
 
         let apply_host: Arc<dyn crate::apply_host::ApplyHost> = Arc::new(materializer.clone());
         for (cycle, streamed) in streamed_at.iter().enumerate() {
-            // #4305: per-cycle, so an arm can move the peer from "still
+            // Per-cycle, so an arm can move the peer from "still
             // pulling from us" to "gone dark" between the two refusals — the
             // transition the key exists to keep audible.
             let mut peer_ref = peer_ref.clone();
@@ -1165,7 +1165,7 @@ async fn the_pinned_identity_refusal_is_wired_into_try_sync_with_peer_4203() {
     );
     assert_eq!(dark_failures, 2);
 
-    // ---- Arm C (#4305): the peer was still pulling from us when we told the
+    // ---- Arm C: the peer was still pulling from us when we told the
     // user, and has since gone dark. That is new information — a key mismatch
     // while the pair still works is a nuisance, a key mismatch on a pair that
     // has stopped exchanging is the loss of the device — so it reports again.
@@ -1213,8 +1213,8 @@ async fn run_sync_session_respects_cancel_flag() {
     let event_sink: Arc<dyn SyncEventSink> = Arc::new(RecordingEventSink::new());
 
     // run_sync_session:
-    // 1. orch.start() → HeadExchange  (succeeds)
-    // 2. send_sync_message(...)        (succeeds — the frame is written)
+    // 1. orch.start() → HeadExchange (succeeds)
+    // 2. send_sync_message(...) (succeeds — the frame is written)
     // 3. the driver loop's pre-recv cancel check → Err("sync cancelled by user")
     let run_session_host: std::sync::Arc<dyn crate::apply_host::ApplyHost> =
         std::sync::Arc::new(materializer.clone());
@@ -1238,7 +1238,7 @@ async fn run_sync_session_respects_cancel_flag() {
     // by user" and be produced by `run_sync_session`'s own loop; the one driver
     // that replaced both loops produces this one instead. Pinned exactly, not by
     // substring: `try_sync_with_peer` distinguishes a cancel from a failure by
-    // reading the shared flag rather than by matching this text (#2537), so this
+    // reading the shared flag rather than by matching this text, so this
     // string is what a user and a log see and nothing else keeps it honest.
     let err = result.unwrap_err();
     assert!(
@@ -1297,7 +1297,7 @@ async fn try_sync_with_peer_skips_peer_it_cannot_dial() {
     };
     try_sync_with_peer(&ctx, &peer, &refs, None).await;
 
-    // #3511: and it is skipped before the per-peer lock too, not after it. The key is
+    // And it is skipped before the per-peer lock too, not after it. The key is
     // derived from the endpoint id, so resolving that had to move above the lock —
     // which also means a peer we cannot dial at all no longer takes and releases a
     // lock on its way out. `gc_unused_peer_locks` counts the entries `try_lock_peer`
@@ -1483,7 +1483,7 @@ fn is_user_cancel(event: &SyncEvent, peer_id: &str) -> bool {
     )
 }
 
-/// #5739: a cancel while the peer has not answered the dial lands, ends the dial
+/// A cancel while the peer has not answered the dial lands, ends the dial
 /// at once, and books nothing. Before, the dial was not a live session, so
 /// `request_cancel` dropped the cancel and the dial ran out its budget into a
 /// failure. The peer never answers, so only the cancel can end the attempt
@@ -1580,7 +1580,7 @@ async fn a_cancel_during_the_dial_ends_it_and_books_nothing_5739() {
     materializer.shutdown();
 }
 
-/// #637 / #5739: a cancel reaches every session live when it was issued. An
+/// A cancel reaches every session live when it was issued. An
 /// attempt that ends on a cancel while a sibling session is still live leaves
 /// the flag set for that sibling; only the last owner out resets it (its
 /// no-sibling half is `a_cancel_during_the_dial_ends_it_and_books_nothing_5739`).
@@ -1636,7 +1636,7 @@ async fn a_dial_ended_by_a_cancel_leaves_the_flag_for_a_live_sibling_5739() {
     materializer.shutdown();
 }
 
-/// #5739: with two attempts dialling at once, one cancel ends both. Each polls the
+/// With two attempts dialling at once, one cancel ends both. Each polls the
 /// flag on its own clock, so whichever notices first must not reset it under the
 /// other — that one would dial on into a failure booked against its peer.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1706,19 +1706,19 @@ async fn a_cancel_reaches_every_dialling_peer_not_only_the_first_to_notice_5739(
 }
 
 // ======================================================================
-// #637 — Cancel flag ownership on early-exit paths
+// Cancel flag ownership on early-exit paths
 //
 // Original cancel-flag invariant ("clear the flag on every exit path") was unsafe
 // once Branch B started spawning one task per peer against a single SHARED
 // cancel flag: an early-exiting task would clear a user cancel aimed at a
-// still-running sibling (#637). The corrected invariant: only a task that
+// still-running sibling. The corrected invariant: only a task that
 // committed to a session (from its dial, #5739) OWNS the cancel and clears
 // it, and only as the last live owner; early-exit paths (backoff / lock /
 // no endpoint id / identity refusal) PRESERVE a pre-set flag so a
 // sibling-targeted cancel survives.
 // ======================================================================
 
-/// #637: the backoff-gate early return runs no session, so it must
+/// The backoff-gate early return runs no session, so it must
 /// PRESERVE a pre-set user cancel (it may be aimed at a still-running
 /// sibling) — not clear it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1764,7 +1764,7 @@ async fn cancel_preserved_on_backoff_early_exit() {
     materializer.shutdown();
 }
 
-/// #637: the already-syncing (per-peer lock held) early return runs
+/// The already-syncing (per-peer lock held) early return runs
 /// no session here, so it must PRESERVE a pre-set user cancel rather than
 /// clear a sibling's cancel.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1809,7 +1809,7 @@ async fn cancel_preserved_on_already_syncing_early_exit() {
     materializer.shutdown();
 }
 
-/// #637: the undiallable-peer early return runs no session, so it must
+/// The undiallable-peer early return runs no session, so it must
 /// PRESERVE a pre-set user cancel rather than clear a sibling's cancel.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancel_preserved_on_undiallable_peer_early_exit() {
@@ -2034,15 +2034,15 @@ async fn handle_incoming_sync_rejects_a_key_not_bound_to_the_claimed_peer_800() 
     materializer.shutdown();
 }
 
-/// #5728 — a paired peer one engine format behind (a 0.18 device dialling a
+/// A paired peer one engine format behind (a 0.18 device dialling a
 /// 0.19 one) is refused over a real QUIC session, and this device's error is
-/// coded and names the peer as the older device (#6523).
+/// coded and names the peer as the older device.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_older_engine_format_is_refused_with_a_coded_error_naming_the_peer_5728() {
     assert_engine_format_refused(agaric_engine::loro::engine::ENGINE_FORMAT_VERSION - 1).await;
 }
 
-/// #5761 — engine format 4 is the last whose Loro bytes rode inside the JSON
+/// Engine format 4 is the last whose Loro bytes rode inside the JSON
 /// frame. Such a peer would take this build's header frame for an unsupported
 /// variant and the raw bytes after it for a frame, so it is refused at the
 /// handshake with the coded mismatch instead.
@@ -2053,7 +2053,7 @@ async fn a_peer_sending_loro_bytes_inside_the_json_is_refused_with_the_coded_mis
 
 /// A paired peer advertising an older engine format `version` is refused over a
 /// real QUIC session: this device's one coded error names it as the older
-/// device, and the dialling side gets the refusal as a frame (#6523).
+/// device, and the dialling side gets the refusal as a frame.
 async fn assert_engine_format_refused(version: u32) {
     let (pool, _dir) = test_pool().await;
     let materializer = Materializer::new(pool.clone());
@@ -2279,7 +2279,7 @@ fn reported_errors(
         .collect()
 }
 
-/// #6523 — the dialling side of an engine-format refusal. The responder runs
+/// The dialling side of an engine-format refusal. The responder runs
 /// a newer format, so the refusal frame tells this device to update itself:
 /// one coded error naming the peer as the newer device, and no generic
 /// "Sync failed" after it to bury the explanation. The failure is still booked.
@@ -2320,7 +2320,7 @@ async fn an_engine_format_refusal_reaches_the_dialling_device_coded_and_once_652
     assert_eq!(failures, 1, "the refusal is booked against the peer");
 }
 
-/// #6523 — a peer that has synced with us before and ends the session without
+/// A peer that has synced with us before and ends the session without
 /// answering our `HeadExchange` is how a build without the refusal frame ends
 /// an engine-format mismatch, so the error is coded for the frontend to say
 /// "check the versions". A drop after the peer answered, or a silent end from
@@ -2367,7 +2367,7 @@ async fn a_silent_end_after_head_exchange_from_a_synced_peer_is_coded_6523() {
 /// `LOCAL_DEV` after a restore from an older database, with one block minted
 /// under its old peer id, and the frame of a peer's snapshot holding three
 /// blocks `LOCAL_DEV` made before the restore: more of its own operations than
-/// it holds itself (#792).
+/// it holds itself.
 async fn restored_device_and_its_peers_snapshot() -> (SqlitePool, TempDir, Materializer, SyncMessage)
 {
     use crate::sync_protocol::loro_sync;
@@ -2408,8 +2408,8 @@ async fn restored_device_and_its_peers_snapshot() -> (SqlitePool, TempDir, Mater
     (pool, dir, materializer, snapshot)
 }
 
-/// #6523 — the peer holds more of this device's own operations than this
-/// device does (#792): the snapshot catch-up cannot merge its snapshot. The
+/// The peer holds more of this device's own operations than this
+/// device does: the snapshot catch-up cannot merge its snapshot. The
 /// failure is coded, so the frontend says why and what to do instead of
 /// showing the raw text, and it is booked like any failure.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2450,7 +2450,7 @@ async fn a_snapshot_that_forks_this_devices_own_history_is_coded_6523() {
     assert_eq!(failures, 1, "and booked like any failure");
 }
 
-/// #7065 — the fork above fails the same way at every retry, and the whole
+/// The fork above fails the same way at every retry, and the whole
 /// snapshot crosses again for each. Once a session has failed so, the daemon's
 /// own dials (the backoff retry, the resync tick, an mDNS announcement, a
 /// local edit) all stop at the scheduler's gate, and a press on Sync, which
@@ -2532,7 +2532,7 @@ async fn a_peer_whose_session_forked_is_dialled_again_only_on_a_press_7065() {
     materializer.shutdown();
 }
 
-/// #7065 — the other side of the fork above: the peer was restored from an
+/// The other side of the fork above: the peer was restored from an
 /// older database and wrote again, so its snapshot reuses operation ids this
 /// device holds with other content and Loro refuses the merge. The peer's own
 /// responder asks for the reset and offers the snapshot. The failure is coded
@@ -2642,7 +2642,7 @@ async fn a_snapshot_from_a_peer_that_forked_its_own_history_is_coded_7065() {
     );
 }
 
-/// #6523 — a dial that times out against a paired peer mDNS is not announcing,
+/// A dial that times out against a paired peer mDNS is not announcing,
 /// and that has not pulled from us lately, is a device that is simply away: coded
 /// `PeerAway` on every attempt, since the frontend shows it as a state rather
 /// than a toast. Announced, still pulling from us, or never paired (the host a
@@ -2765,7 +2765,7 @@ async fn a_dial_timeout_is_away_only_for_a_silent_peer_not_pulling_from_us_6523(
 
 /// Per-peer lock: a second concurrent session with the same peer is refused.
 ///
-/// The per-peer lock keys on the peer's endpoint id in both roles (#3511), so an
+/// The per-peer lock keys on the peer's endpoint id in both roles, so an
 /// inbound session cannot run alongside an outbound one to the same install.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn handle_incoming_sync_rejects_busy_peer() {
@@ -2806,7 +2806,7 @@ async fn handle_incoming_sync_rejects_busy_peer() {
     materializer.shutdown();
 }
 
-/// #6051: the dialling side of that refusal. Two devices that dial each other at
+/// The dialling side of that refusal. Two devices that dial each other at
 /// once each answer the other `Busy`; that is the scheduler working, so the
 /// initiator books the failure (the backoff is what de-syncs the next two dials)
 /// and ends the attempt with a quiet terminal `Progress`, never a red
@@ -2891,7 +2891,7 @@ async fn a_busy_refusal_is_booked_and_ends_quietly_6051() {
     init_mat.shutdown();
 }
 
-/// #6353: a `Busy` refusal came from the bound key over the dialled address, so
+/// A `Busy` refusal came from the bound key over the dialled address, so
 /// that address is cached as a successful session's is. Without it, a device
 /// that mDNS never shows (QR pairing needs no multicast) has no dialable path
 /// left once its first sync after pairing collides with the peer's own.
@@ -3224,7 +3224,7 @@ async fn after_a_busy_in_the_pairing_window_only_the_lower_key_dials_again() {
     );
 }
 
-/// The per-peer lock across the two roles (#3511): an inbound session is refused while an
+/// The per-peer lock across the two roles: an inbound session is refused while an
 /// OUTBOUND session with the same physical peer is in flight — *during the
 /// pairing window*, which is the only window in which the two used to disagree.
 ///
@@ -3390,7 +3390,7 @@ async fn inbound_is_refused_while_outbound_holds_the_same_peer_3511() {
     materializer.shutdown();
 }
 
-/// #1519: the documented pairing flow leaves the responder with NO `peer_refs`
+/// The documented pairing flow leaves the responder with NO `peer_refs`
 /// row at confirm time — `confirm_pairing_inner` only writes the
 /// `set_pending_pairing` marker, because the QR carries a passphrase and not the
 /// joiner's identity. The first post-pair connection therefore arrives from a
@@ -3451,7 +3451,7 @@ async fn handle_incoming_sync_admits_first_connection_while_pairing_pending() {
     let mut client = harness.dial().await;
     send_sync_message(
         &mut client.send,
-        // #855: the matching proof is what admits the device past the unpaired-device gate.
+        // The matching proof is what admits the device past the unpaired-device gate.
         &head_exchange(vec![fake_head("JOINING_DEV")], Some(expected_proof.clone())),
     )
     .await
@@ -3496,7 +3496,7 @@ async fn run_pairing_proof_scenario_855(
         .unwrap();
 
     let harness = ServiceHarness::new().await;
-    // #3511: the responder locks on the dialling endpoint's key, so that is what has to
+    // The responder locks on the dialling endpoint's key, so that is what has to
     // be pre-held for an admitted connection to land on the busy branch.
     let _guard = scheduler.try_lock_peer(&client_key(&harness)).unwrap();
 
@@ -3534,7 +3534,7 @@ async fn run_pairing_proof_scenario_855(
     (response, victim_was_bound, still_pending)
 }
 
-/// #855 (security): an unpaired device that connects during the pairing window
+/// An unpaired device that connects during the pairing window
 /// with NO passphrase proof is REJECTED at the unpaired-device gate, is never bound, and
 /// does not consume the pairing window.
 ///
@@ -3561,7 +3561,7 @@ async fn handle_incoming_sync_rejects_pairing_without_proof_855() {
     );
 }
 
-/// #855 (security): the same, but the peer offers a WRONG proof — a value it
+/// The same, but the peer offers a WRONG proof — a value it
 /// guessed or minted without knowing the passphrase. Constant-time-mismatched →
 /// rejected, never bound, window preserved.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3579,7 +3579,7 @@ async fn handle_incoming_sync_rejects_pairing_with_wrong_proof_855() {
     );
 }
 
-/// #855 (the positive half): the SAME unbound key, during the SAME pairing
+/// The SAME unbound key, during the SAME pairing
 /// window, offering the RIGHT proof is admitted past the unpaired-device gate — landing on the
 /// pre-held lock's busy branch rather than on either rejection.
 ///
@@ -3597,7 +3597,7 @@ async fn handle_incoming_sync_admits_pairing_with_correct_proof_855() {
     );
 }
 
-/// #3463 (end-to-end): drive the real command layer on TWO devices, then feed
+/// Drive the real command layer on TWO devices, then feed
 /// the joiner's resulting proof into the responder's #855 gate.
 ///
 /// This closes a loop the unit tests can only assert half of. The host runs
@@ -3659,7 +3659,7 @@ async fn pairing_proof_from_two_device_command_flow_is_admitted_3463() {
         "precondition: the joining device must still be unpaired on the host"
     );
     let harness = ServiceHarness::new().await;
-    // #3511: pre-held on the dialling endpoint's key, the spelling both roles use.
+    // Pre-held on the dialling endpoint's key, the spelling both roles use.
     let _guard = scheduler.try_lock_peer(&client_key(&harness)).unwrap();
 
     let handle = spawn_responder(
@@ -3701,7 +3701,7 @@ async fn pairing_proof_from_two_device_command_flow_is_admitted_3463() {
     );
 }
 
-/// #1519 (control): the pending-pairing exception is gated on the marker — an
+/// The pending-pairing exception is gated on the marker — an
 /// unbound key with NO active marker is still rejected at the unpaired-device gate. This
 /// guards against the exception accidentally admitting every unknown key.
 /// Mirrors `handle_incoming_sync_admits_first_connection_while_pairing_pending`
@@ -3722,7 +3722,7 @@ async fn handle_incoming_sync_rejects_unpaired_without_pending_marker() {
     let harness = ServiceHarness::new().await;
     // Hold the lock too: if the gate were (wrongly) bypassed we would see
     // "busy"; the correct behaviour is the "not paired" rejection before it.
-    // #3511: keyed on the dialling endpoint, the key the responder locks on.
+    // Keyed on the dialling endpoint, the key the responder locks on.
     let _guard = scheduler.try_lock_peer(&client_key(&harness)).unwrap();
 
     let handle = spawn_responder(
@@ -3750,7 +3750,7 @@ async fn handle_incoming_sync_rejects_unpaired_without_pending_marker() {
     materializer.shutdown();
 }
 
-/// #1605: when the daemon's shared cancel flag is set, the responder session
+/// When the daemon's shared cancel flag is set, the responder session
 /// aborts PROMPTLY — well before the 180 s receive bound it would otherwise
 /// block on while waiting for the next message from a slow/hung initiator — and
 /// releases the per-peer lock.
@@ -3814,7 +3814,7 @@ async fn handle_incoming_sync_aborts_on_cancel_and_releases_lock() {
         "the per-peer lock must be released after the responder aborts on cancel"
     );
 
-    // #2537: the responder session that consumed the cancel is a legitimate
+    // The responder session that consumed the cancel is a legitimate
     // resetter (mirroring the initiator's CancelGuard owns-path) — the flag must
     // be cleared on teardown, not latched forever.
     assert!(
@@ -3916,7 +3916,7 @@ async fn assert_non_head_exchange_first_msg_rejected(first_msg: SyncMessage) {
     materializer.shutdown();
 }
 
-/// #3324: `SyncComplete` as a first frame is refused up front.
+/// `SyncComplete` as a first frame is refused up front.
 ///
 /// This variant is always harmless (the state table rejects it in `Idle`), which
 /// is precisely why the original version of this test did not catch #3324.
@@ -3943,7 +3943,7 @@ async fn handle_incoming_sync_rejects_reset_required_first_msg() {
     .await;
 }
 
-/// #3324 regression: `Error` is `ResetRequired`'s nearest miss — the only OTHER
+/// `Error` is `ResetRequired`'s nearest miss — the only OTHER
 /// variant the state table accepts in *any* state (`session_state_machine.rs`,
 /// the `(_, SyncMessage::Error { .. } | SyncMessage::ResetRequired { .. })` arm)
 /// and the only other one whose dispatch returns `Ok(None)` while moving the
@@ -3957,7 +3957,7 @@ async fn handle_incoming_sync_rejects_error_first_msg() {
     .await;
 }
 
-/// #3324 regression: `FileRequest` passes state-validation in any state, so
+/// `FileRequest` passes state-validation in any state, so
 /// pre-fix an unauthenticated first message reached `handle_message`'s
 /// file-transfer dispatch arm and tripped its `debug_assert!`. It must be
 /// refused before the orchestrator exists.
@@ -3969,7 +3969,7 @@ async fn handle_incoming_sync_rejects_file_request_first_msg() {
     .await;
 }
 
-/// #3324 regression: the same as `FileRequest` but for the unit variant
+/// the same as `FileRequest` but for the unit variant
 /// `FileTransferComplete`, reachable as a two-field-free frame
 /// (`{"type":"FileTransferComplete"}`) thanks to `#[serde(tag = "type")]`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4052,7 +4052,7 @@ fn resolve_peer_address_falls_back_to_cached_address() {
     assert_eq!(peer.addresses[0].to_string(), "192.168.1.42");
 }
 
-/// #6564: what the daemon dials for a paired peer mDNS does not see, such as a
+/// What the daemon dials for a paired peer mDNS does not see, such as a
 /// device that is away on another network. The resync round resolves it from
 /// `peer_refs` (key + stale cached address) and, with the internet fallback on,
 /// names the pinned relay in that dial too; with it off the dial is IP-only. The
@@ -4125,7 +4125,7 @@ fn resolve_peer_address_returns_none_when_both_unavailable() {
     );
 }
 
-/// #6764: a device that only answered its pairing session holds the peer's key
+/// A device that only answered its pairing session holds the peer's key
 /// and no address. A relay dial names the key alone, so with the fallback on
 /// the peer resolves; LAN-only there is still nothing to dial.
 #[test]
@@ -4506,7 +4506,7 @@ const BRANCH_SHUTDOWN_DEADLINE: std::time::Duration = std::time::Duration::from_
 /// [`seed_unreachable_peer`]), fire `notify_change()`, and verify a failure is
 /// recorded.
 ///
-/// #4025: the `notify_change()` deliberately lands in the startup window where
+/// The `notify_change()` deliberately lands in the startup window where
 /// Branch C's immediate first tick cancels Branch B's debounce. There is no
 /// sleep here any more — a change signalled in that window has to survive it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -4828,9 +4828,9 @@ fn process_discovery_paired_returns_some() {
     assert_eq!(discovered.len(), 1);
 }
 
-/// #2008 / #3502: an UNPAIRED discovered peer returns `None` normally but
+/// An UNPAIRED discovered peer returns `None` normally but
 /// `Some` while a pairing is pending, so Branch A initiates the first session
-/// that the responder's admit-while-pending (#1519) is waiting to accept.
+/// that the responder's admit-while-pending is waiting to accept.
 ///
 /// # Why this drives ONE map across both halves
 ///
@@ -4984,7 +4984,7 @@ async fn change_round_does_not_duplicate_a_paired_and_discovered_peer() {
     );
 }
 
-/// #4037: the network this feature exists for. Multicast never arrives, so
+/// The network this feature exists for. Multicast never arrives, so
 /// `discovered` is EMPTY and `peer_refs` is empty — every existing clause
 /// composes an empty round — and the only thing that knows a host exists is the
 /// QR the user's camera read.
@@ -5056,7 +5056,7 @@ async fn change_round_does_not_duplicate_a_scanned_host_mdns_already_found_4037(
 }
 
 // ======================================================================
-// #3533 — the same claims, through `daemon_loop` rather than the helper
+// The same claims, through `daemon_loop` rather than the helper
 // ======================================================================
 //
 // The three tests above call `peers_for_change_round` directly, so they pin
@@ -5089,7 +5089,7 @@ fn dial_started(sink: &RecordingEventSink, peer_id: &str) -> bool {
     })
 }
 
-/// #3533 (the wiring #3502 Part 2 left uncovered): with a pairing window open
+/// With a pairing window open
 /// and `peer_refs` EMPTY, Branch B must dial a peer that exists only in
 /// `daemon_loop`'s discovered map.
 ///
@@ -5374,7 +5374,7 @@ async fn daemon_branch_b_ignores_discovered_unpaired_peer_outside_pairing_window
 //
 // `SyncDaemon::start_if_peers_exist` avoids starting mDNS + the QUIC endpoint
 // when no paired peers exist. These tests exercise the peer-count helper,
-// the pending-pairing wake path (#466), and the dormant/active transition.
+// the pending-pairing wake path, and the dormant/active transition.
 
 /// How long the dormant waiter gets to reach `daemon_loop` after a pair
 /// notification.
@@ -5463,7 +5463,7 @@ async fn should_start_active_clears_pending_marker_once_a_real_peer_exists() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn peers_appeared_returns_true_on_pending_pairing_with_no_peer_rows() {
-    // #466: the dormant waiter must wake when confirm_pairing sets the
+    // The dormant waiter must wake when confirm_pairing sets the
     // pending-pairing marker even if no real peer row exists yet.
     // Before the fix, peers_appeared only checked list_peer_refs and
     // returned false here, leaving the daemon dormant forever.
@@ -5520,7 +5520,7 @@ async fn start_if_peers_exist_spawns_dormant_when_empty() {
         daemon.handle.is_some(),
         "dormant daemon must still hold a handle"
     );
-    // The other half of what `activation` means (#3533): a daemon that never
+    // The other half of what `activation` means: a daemon that never
     // left the dormant waiter reads false. Without this arm, a flag that was
     // simply always true would satisfy every "wakes on ..." assertion.
     assert!(
@@ -5617,7 +5617,7 @@ async fn start_if_peers_exist_clears_orphaned_pending_pairing_at_startup() {
 async fn start_if_peers_exist_starts_actively_when_peers_present() {
     // With at least one paired peer, `start_if_peers_exist` must call the
     // full `start` path rather than the dormant waiter. `daemon.activation`
-    // states which one ran (#3533): the active path marks it before spawning,
+    // states which one ran: the active path marks it before spawning,
     // the dormant path only after leaving its select!, so with a peer already
     // present it must read `true` the moment `start_if_peers_exist` returns —
     // no wait, and no inference from a sink the environment may or may not
@@ -5671,14 +5671,14 @@ async fn dormant_daemon_wakes_on_pair_notification() {
     // and on a periodic poll; the notify path transitions to active
     // much faster than the 30s poll.
     //
-    // What this used to assert, and why it could not fail (#3852): it slept
+    // What this used to assert, and why it could not fail: it slept
     // 200 ms and then checked only that `shutdown()` completed within 10 s.
     // The dormant `select!` has a `shutdown_notify` branch that returns
     // immediately, so a waiter that NEVER left dormant mode satisfied that
     // just as well as one that transitioned — and the 200 ms sleep was a
     // gamble against the wake rather than a wait for it.
     //
-    // It now awaits `daemon.activation` (#3533), which the waiter marks at
+    // It now awaits `daemon.activation`, which the waiter marks at
     // the point it commits to `daemon_loop`. The deadline is deliberately far
     // below `DORMANT_POLL_INTERVAL` (30 s): if the transition could only
     // happen on the periodic poll, this test would time out, so what passes
@@ -5739,7 +5739,7 @@ async fn dormant_daemon_wakes_on_pair_notification() {
     .expect("daemon must shut down within 10s after pair notification");
 }
 
-/// #4037: the dormant waiter transitions on the wake itself, not a debounce
+/// The dormant waiter transitions on the wake itself, not a debounce
 /// window later.
 ///
 /// The debounce was pure latency here and the user paid it twice over: the host
@@ -5967,7 +5967,7 @@ async fn start_with_lifecycle_accepts_backgrounded_initial_state() {
     mat.shutdown();
 }
 
-/// #4037 — the daemon publishes where it bound, and publishes the truth.
+/// The daemon publishes where it bound, and publishes the truth.
 ///
 /// This is the one line that turns the QR feature on in production, and it is
 /// the only place the two halves meet: everything downstream (the payload, the
@@ -6175,7 +6175,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     resp_mat.dispatch_op(&record).await.unwrap();
     resp_mat.flush_foreground().await.unwrap();
 
-    // #2502: mirror the op into the responder's ENGINE (dispatch_op writes only
+    // Mirror the op into the responder's ENGINE (dispatch_op writes only
     // the SQL projection) so its per-space Loro vv holds one FEAT6_RESP op —
     // the local frontier the own-lineage-loss reset check compares against.
     let resp_space = agaric_store::space::SpaceId::from_trusted("01HZFEAT6SPACEXXXXXXXXXXXX");
@@ -6196,7 +6196,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
         resp_state,
     );
 
-    // #602: NO op is hand-seeded into the responder's op_log for the
+    // NO op is hand-seeded into the responder's op_log for the
     // initiator's device any more. Post-#490-M1 inbound sync lands remote
     // state via the Loro engine + SQL projection, never as applied op_log
     // rows, so a responder holds no applied row for the initiator's
@@ -6259,7 +6259,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     // wire protocol to exercise the same code path as
     // `run_sync_session` without the full daemon scaffolding.
     //
-    // #602/#2502: the initiator advertises its own device at seq 0 (it has no
+    // The initiator advertises its own device at seq 0 (it has no
     // local ops — its DB is empty) plus a STALE op-log claim on the responder's
     // history at seq 1 (for the covering check). The head no longer doubles as
     // peer identification: that comes from the handshake now, which is why the
@@ -6282,7 +6282,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
         seq: 1, // present in snapshot's frontier; absent from compacted op_log
         hash: "fake_resp_hash".into(),
     };
-    // #2502: op-log compaction alone no longer forces a reset — state
+    // Op-log compaction alone no longer forces a reset — state
     // causality is judged from Loro VVs. Advertise a crafted vv claiming the
     // responder authored MORE ops (5) than its engine holds (1), so the
     // responder's own-lineage-loss check trips ResetRequired. The stale op-log
@@ -6330,7 +6330,7 @@ async fn end_to_end_compact_then_snapshot_catchup() {
     // the test does not depend on the mDNS / daemon scaffolding; the wiring in
     // `run_sync_session` is covered by the shorter sub-flow tests in the
     // snapshot_transfer module.
-    // #2503: the responder now streams a Loro snapshot (engine truth); the
+    // The responder now streams a Loro snapshot (engine truth); the
     // initiator MERGES it into its own engine and reprojects SQL. Thread the
     // initiator's live registry so `apply_remote` has an engine to merge into.
     let init_state = init_mat.loro_state();
@@ -6388,14 +6388,14 @@ async fn end_to_end_compact_then_snapshot_catchup() {
         peer.synced_at.is_some(),
         "synced_at must be populated after catch-up (this catch-up is a pull)"
     );
-    // #2503: the Loro-snapshot catch-up is a MERGE, not a reset — the
+    // The Loro-snapshot catch-up is a MERGE, not a reset — the
     // reset_count must NOT be bumped (that is a legacy-CBOR-only concern).
     assert_eq!(
         peer.reset_count, 0,
         "#2503: a Loro-snapshot merge catch-up must NOT bump reset_count"
     );
 
-    // #2503: the initiator's engine merged the responder's snapshot — the
+    // The initiator's engine merged the responder's snapshot — the
     // block is present in the live engine, not just SQL.
     {
         let space = agaric_store::space::SpaceId::from_trusted("01HZFEAT6SPACEXXXXXXXXXXXX");
@@ -6586,7 +6586,7 @@ async fn empty_responder_reset_is_progress_and_stamps_synced_at_4960() {
 }
 
 // ======================================================================
-// #602 — two devices with local edits must converge via normal sessions
+// Two devices with local edits must converge via normal sessions
 // ======================================================================
 
 /// Serde round-trip a message through its JSON wire encoding — exactly
@@ -6644,7 +6644,7 @@ async fn pump_full_session_602(
     }
 }
 
-/// #602: make ONE local edit on a device through the real local-edit
+/// Make ONE local edit on a device through the real local-edit
 /// pipeline: op_log append (`append_local_op_at`, the only legitimate
 /// op_log writer) → materializer SQL projection (`dispatch_op`) →
 /// engine dispatch (`merge::engine_apply` — the same dispatcher the
@@ -6654,7 +6654,7 @@ async fn pump_full_session_602(
 ///
 /// Crucially this seeds ONLY the device's own state — nothing is ever
 /// hand-written into the PEER's op_log (post-#490-M1 no real flow does).
-// #639: surfaced once clippy began linting test targets (`--all-targets`).
+// Surfaced once clippy began linting test targets (`--all-targets`).
 // This is a test fixture that mirrors the local-edit pipeline's full
 // parameter set (pool, materializer, engine state, device, space, block,
 // content, timestamp); bundling them into a struct would obscure the
@@ -6694,7 +6694,7 @@ async fn make_local_edit_602(
     );
 }
 
-/// #2129: apply an ARBITRARY local op through the SAME real local-edit
+/// Apply an ARBITRARY local op through the SAME real local-edit
 /// pipeline as `make_local_edit_602` (op_log append → materializer SQL
 /// projection → engine dispatch against THIS device's registry). Lets the
 /// real-loopback convergence test seed richer divergent state (tags, typed
@@ -6896,7 +6896,7 @@ async fn issue602_two_edited_devices_converge_without_reset_required() {
 }
 
 // ======================================================================
-// #6525 — a sync session marks only the spaces its imports changed
+// A sync session marks only the spaces its imports changed
 // ======================================================================
 
 const DEV_A_6525: &str = "DEV6525A";
@@ -6990,7 +6990,7 @@ impl ConvergedPair6525 {
     }
 }
 
-/// #6525 — a session between converged devices marks no space dirty on
+/// A session between converged devices marks no space dirty on
 /// either side, so the next snapshot pass writes nothing. Reddens if the
 /// responder's export or the puller's import goes back to marking every
 /// space it reads.
@@ -7017,7 +7017,7 @@ async fn a_session_that_changes_nothing_leaves_every_space_clean_6525() {
     pair.shutdown();
 }
 
-/// #6525 — a session that brings one space's edit leaves exactly that space
+/// A session that brings one space's edit leaves exactly that space
 /// dirty on the puller, and none on the responder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_importing_session_leaves_exactly_the_imported_space_dirty_6525() {
@@ -7054,10 +7054,10 @@ async fn an_importing_session_leaves_exactly_the_imported_space_dirty_6525() {
 }
 
 // ======================================================================
-// #2536 — multi-space delta sync must not fail on the second LoroSync
+// Multi-space delta sync must not fail on the second LoroSync
 // ======================================================================
 
-/// #2536 regression — a responder streamingLoroSync for TWO registered
+/// a responder streamingLoroSync for TWO registered
 /// spaces (the normal case in production: every vault seeds a "Personal"
 /// and a "Work" space) must not fail the puller's session.
 ///
@@ -7203,7 +7203,7 @@ async fn issue2536_multi_space_delta_sync_completes() {
     mat_b.shutdown();
 }
 
-/// #2536 (adversarial reviewer addition) — pin the INTERMEDIATE puller
+/// Pin the INTERMEDIATE puller
 /// state between the two streamed `LoroSync` messages, not just the
 /// terminal `Complete`.
 ///
@@ -7293,7 +7293,7 @@ async fn issue2536_puller_rests_in_streaming_ops_between_loro_messages() {
     while let Some(m) = resp_b.next_message() {
         streamed.push(m);
     }
-    // #2481: B authored two ops that A lacks and A advertises
+    // B authored two ops that A lacks and A advertises
     // op_log_replication, so B now streams two LoroSync (one per dirty space)
     // PLUS an OpLogBatch audit tail. The two LoroSync are therefore both
     // non-final; the OpLogBatch carries the single `is_last`.
@@ -7364,10 +7364,10 @@ async fn issue2536_puller_rests_in_streaming_ops_between_loro_messages() {
 }
 
 // ======================================================================
-// #2129 — two-instance convergence over a REAL loopback QUIC socket
+// Two-instance convergence over a REAL loopback QUIC socket
 // ======================================================================
 
-/// #2129: drive ONE full sync session — initiator → responder — over a genuine
+/// Drive ONE full sync session — initiator → responder — over a genuine
 /// loopback QUIC connection.
 ///
 /// This is the real-transport analog of #602's in-memory
@@ -7496,7 +7496,7 @@ async fn run_real_loopback_session_with(
 }
 
 /// One real session in which `puller` dials `server`. Returns how many sync
-/// rounds serving it made `server` ask for: its pull-backs (#6551).
+/// rounds serving it made `server` ask for: its pull-backs.
 async fn pull_counting_pull_backs_6551(puller: &Device2141, server: &Device2141) -> u64 {
     let server_scheduler = Arc::new(SyncScheduler::new());
     let state = run_real_loopback_session_with(
@@ -7546,7 +7546,7 @@ async fn converged_pair_6551() -> (Device2141, Device2141) {
     (a, b)
 }
 
-/// #6551 — a session is a pull, so an edit on A reaches B in two sessions: A
+/// A session is a pull, so an edit on A reaches B in two sessions: A
 /// dials and B learns A is ahead, then B pulls back and A learns nothing new.
 /// Around it, a converged pair's sessions ask for no round at all, so the
 /// periodic pulls of an idle pair stay the only sessions there are.
@@ -7603,7 +7603,7 @@ async fn an_edit_costs_one_pull_back_and_a_converged_pair_none_6551() {
     b.flush_and_shutdown().await;
 }
 
-/// #6551 — a gap a pull cannot close prompts one pull-back, not one per
+/// A gap a pull cannot close prompts one pull-back, not one per
 /// session. A holds a block its export gate refuses to send (live in the
 /// engine, deleted in SQL, with a quarantined inbound change that keeps the
 /// export's repair off the space, #6565), so B stays behind however often it
@@ -7798,7 +7798,7 @@ async fn attachment_rows_5608(pool: &SqlitePool) -> Vec<(String, String, String)
         .unwrap()
 }
 
-/// #5608 — an attachment added on A reaches B over a real loopback session:
+/// An attachment added on A reaches B over a real loopback session:
 /// the row through the engine, and the bytes through the same session's file
 /// phase, which requests the rows it finds without bytes. A rename converges,
 /// a delete removes B's row, and a delete on A against a concurrent rename on
@@ -8146,7 +8146,7 @@ async fn issue2481_op_authored_on_a_replicates_into_b_op_log_over_real_socket() 
     b.flush_and_shutdown().await;
 }
 
-/// #2593 (acceptance) — a single op record whose payload exceeds the inline
+/// A single op record whose payload exceeds the inline
 /// frame cap (a sync-applied/imported op carrying a large block `content`,
 /// bypassing the command-layer 256 KiB cap) replicates as an audit record over
 /// a REAL socket as one oversized `OpLogBatch`, and the session completes.
@@ -8653,7 +8653,7 @@ async fn two_edited_devices_converge_over_real_loopback_tls() {
     mat_b.shutdown();
 }
 
-/// #2129 (bullet 1 op-coverage completion) — MOVE, soft-delete/RESTORE, and
+/// MOVE, soft-delete/RESTORE, and
 /// soft-delete/PURGE converge over a REAL loopback TLS socket.
 ///
 /// The keystone (`two_edited_devices_converge_over_real_loopback_tls`) proves
@@ -8899,7 +8899,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
     mat_b.shutdown();
 }
 
-/// #2006 — concurrent edits to the SAME block converge deterministically.
+/// Concurrent edits to the SAME block converge deterministically.
 ///
 /// #602 covers two devices editing DISTINCT blocks. This pins the conflict
 /// case: both devices write the same block id with different content before
@@ -9051,7 +9051,7 @@ async fn issue2006_concurrent_same_block_edits_converge_deterministically() {
     mat_b.shutdown();
 }
 
-/// #2006 — interrupted-then-resumed transfer converges with no lost,
+/// Interrupted-then-resumed transfer converges with no lost,
 /// duplicated, or half-applied ops.
 ///
 /// #602 and the concurrent-edit test above cover *completed* sessions. This
@@ -9262,7 +9262,7 @@ async fn issue2006_interrupted_then_resumed_transfer_converges() {
     mat_b.shutdown();
 }
 
-/// #610 — directional `synced_at`: only the side that PULLED records it.
+/// Directional `synced_at`: only the side that PULLED records it.
 ///
 /// In a normal pull-only session the **initiator** pulls the responder's
 /// state; the **responder** streams and pulls nothing back. Therefore:
@@ -9373,7 +9373,7 @@ async fn issue610_only_the_puller_records_synced_at() {
     mat_b.shutdown();
 }
 
-/// #4084 — a responder-only device records its progress in `streamed_at`,
+/// A responder-only device records its progress in `streamed_at`,
 /// and #610's `synced_at` rule survives intact.
 ///
 /// The sibling of `issue610_only_the_puller_records_synced_at`, and the same
@@ -9500,7 +9500,7 @@ async fn issue4084_responder_only_device_records_streamed_at() {
     mat_b.shutdown();
 }
 
-/// #610 — the OTHER puller path: an initiator whose peer has an EMPTY
+/// The OTHER puller path: an initiator whose peer has an EMPTY
 /// registry still records `synced_at`.
 ///
 /// When the responder has no registered spaces, `head_exchange_outgoing_loro`
@@ -9597,7 +9597,7 @@ async fn issue610_empty_registry_initiator_records_via_synccomplete() {
     mat_b.shutdown();
 }
 
-/// #4096 — the empty-stream short-circuit is a real session, and it records
+/// The empty-stream short-circuit is a real session, and it records
 /// the bookkeeping a real session owes.
 ///
 /// Same shape as `issue610_empty_registry_initiator_records_via_synccomplete`
@@ -9609,7 +9609,7 @@ async fn issue610_empty_registry_initiator_records_via_synccomplete() {
 /// `SyncComplete`-receive arm that carries every other completion's
 /// bookkeeping, so it used to record nothing whatsoever: no `streamed_at`, no
 /// `synced_at`, no `loro_vv_bytes`. A device whose sessions all take this
-/// branch — a fresh install, or one whose spaces the #1257 freshness gate keeps
+/// branch — a fresh install, or one whose spaces the freshness gate keeps
 /// refusing — completed session after session while its `peer_refs` row stayed
 /// as blank as a peer it had never met.
 ///
@@ -9923,10 +9923,10 @@ async fn head_exchange_streams_update_when_initiator_advertises_vv() {
 }
 
 // ======================================================================
-// #778 — fresh device (empty op_log) must not be rejected as self-sync
+// Fresh device (empty op_log) must not be rejected as self-sync
 // ======================================================================
 
-/// #778 regression: a freshly paired device with ZERO local ops sends
+/// a freshly paired device with ZERO local ops sends
 /// `HeadExchange { heads: [] }` (`get_local_heads` on an empty op_log).
 /// The responder used to derive `remote_id` from the advertised heads,
 /// got `""`, and rejected the session as "cannot sync with self" —
@@ -10101,7 +10101,7 @@ async fn issue778_fresh_device_empty_heads_completes_session_against_seeded_resp
         Some(client_key(&harness).as_str()),
         "#778: the session must have been resolved through the bound key"
     );
-    // #610: the responder STREAMED its seeded block to the fresh initiator
+    // The responder STREAMED its seeded block to the fresh initiator
     // and pulled nothing back, so it must NOT advance synced_at for that
     // peer — only the puller (here the initiator) records synced_at.
     assert!(
@@ -10115,10 +10115,10 @@ async fn issue778_fresh_device_empty_heads_completes_session_against_seeded_resp
 }
 
 // ======================================================================
-// #5761 — a Loro snapshot past the old frame cap reaches the peer
+// A Loro snapshot past the old frame cap reaches the peer
 // ======================================================================
 
-/// #5761: a space whose Loro snapshot is past 64 MiB syncs, which the old JSON
+/// A space whose Loro snapshot is past 64 MiB syncs, which the old JSON
 /// frame could not carry (see the `transport::session` module docs).
 ///
 /// The responder's engine holds one block of text LZ4 cannot shrink, written
@@ -10307,10 +10307,10 @@ async fn try_sync_with_peer_returns_false_on_backoff_early_exit() {
 }
 
 // ======================================================================
-// #637 — shared cancel flag is not swallowed by an early-exiting sibling
+// Shared cancel flag is not swallowed by an early-exiting sibling
 // ======================================================================
 
-/// #637 (core regression): two peer tasks share a SINGLE cancel flag, as
+/// Two peer tasks share a SINGLE cancel flag, as
 /// Branch B spawns them (one `&AtomicBool` cloned into every task). A user
 /// cancel is set, aimed at the still-running sibling. One peer exits early
 /// (here: backoff gate, the same shape as lock contention / no endpoint id /
@@ -10397,7 +10397,7 @@ async fn cancel_637_early_exiter_does_not_swallow_sibling_cancel() {
     materializer.shutdown();
 }
 
-/// #637 / #5739: a cancel mid-session, while the peer has gone silent, ends the
+/// A cancel mid-session, while the peer has gone silent, ends the
 /// session at once instead of at the 180 s receive clock, books nothing, and
 /// leaves no live session or held lock. The task owns the cancel, so it resets
 /// the flag on the way out.
@@ -10504,7 +10504,7 @@ async fn a_cancel_mid_session_ends_the_wait_on_a_silent_peer_5739() {
     materializer.shutdown();
 }
 
-/// #5842: a session that fails after connecting, here because the peer drops it
+/// A session that fails after connecting, here because the peer drops it
 /// mid-session, ends its progress channel with exactly one terminal update. The
 /// device row clears its progress only on a terminal update, so without one it
 /// keeps showing the session and its Cancel. A cancel at the dial is
@@ -10585,7 +10585,7 @@ async fn a_failed_session_ends_its_progress_channel_5842() {
     materializer.shutdown();
 }
 
-/// #637 (normal reset): the owns-path post-run reset still happens when NO
+/// The owns-path post-run reset still happens when NO
 /// cancel is pending. A real session is reached (live loopback) with the
 /// cancel flag clear; after the session ends the flag remains clear — the
 /// legitimate reset is preserved and nothing spuriously sets it.
@@ -10674,8 +10674,8 @@ async fn cancel_637_owns_path_normal_reset_leaves_flag_clear() {
 /// `run_sequential_sync_round` would cause this test to fail.
 ///
 /// (Branch B no longer follows this shape since peers are dispatched concurrently — it dispatches
-/// peers concurrently via `JoinSet`, and each ends on a cancel by itself
-/// (#5739). The bool→break contract this test pins down is the
+/// peers concurrently via `JoinSet`, and each ends on a cancel by itself.
+/// The bool→break contract this test pins down is the
 /// authoritative shape for Branch C.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn daemon_loop_breaks_round_when_cancel_observed_during_first_peer() {
@@ -10832,10 +10832,10 @@ async fn dormant_waiter_races_pair_with_immediate_shutdown() {
 }
 
 // ======================================================================
-// #2141 — N-device convergence over a REAL loopback QUIC socket
+// N-device convergence over a REAL loopback QUIC socket
 // ======================================================================
 
-/// #2141: a single device's real-loopback fixture — its DB pool, materializer
+/// A single device's real-loopback fixture — its DB pool, materializer
 /// and per-device Loro registry (the #602 two-registry test seam: the
 /// process-global registry cannot represent more than one device in one test
 /// process).
@@ -10866,7 +10866,7 @@ impl Device2141 {
     }
 }
 
-/// #2141: build N mutually-paired devices for real-loopback convergence tests.
+/// Build N mutually-paired devices for real-loopback convergence tests.
 /// Each device gets its own DB pool, materializer and `LoroState` registry (the
 /// #602 seam). Every ORDERED pair is paired via `upsert_peer_ref` so any device
 /// can act as responder for any other (the responder rejects unknown peers); the
@@ -10882,7 +10882,7 @@ async fn make_n_devices_2141(ids: &[&str]) -> Vec<Device2141> {
     for id in ids {
         let (pool, dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
-        // #602/#2249: the device's registry is its materializer's own
+        // The device's registry is its materializer's own
         // per-instance state (the process global is gone).
         let state = std::sync::Arc::clone(mat.loro_state());
         devices.push(Device2141 {
@@ -10910,7 +10910,7 @@ async fn make_n_devices_2141(ids: &[&str]) -> Vec<Device2141> {
     devices
 }
 
-/// #2141: run one full real-loopback session with `initiator` as the
+/// Run one full real-loopback session with `initiator` as the
 /// initiator and `responder` as the responder, reusing the #2129 building
 /// block. Returns the initiator's terminal `SyncState`.
 async fn run_session_2141(
@@ -10928,7 +10928,7 @@ async fn run_session_2141(
     .await
 }
 
-/// #2141: decode a device's engine version vector for `space`.
+/// Decode a device's engine version vector for `space`.
 fn device_vv_2141(dev: &Device2141, space: &agaric_store::space::SpaceId) -> loro::VersionVector {
     let vv = {
         let mut g = dev.state.registry.for_space(space, &dev.id).expect("space");
@@ -10940,7 +10940,7 @@ fn device_vv_2141(dev: &Device2141, space: &agaric_store::space::SpaceId) -> lor
 /// #2141 keystone — N devices (N = 3, then N = 4) that each made a
 /// DIVERGENT local edit converge over a REAL loopback TLS socket.
 ///
-/// `two_edited_devices_converge_over_real_loopback_tls` (#2129) proved
+/// `two_edited_devices_converge_over_real_loopback_tls` proved
 /// real-socket convergence for exactly TWO devices. This generalises that
 /// to N > 2 to exercise the multi-peer fan-out: each device seeds a
 /// distinct content block (plus, for richer coverage, the keystone's mix
@@ -11137,7 +11137,7 @@ async fn issue2141_n_devices_converge_round_robin_over_real_loopback_tls() {
     }
 }
 
-/// #2141 — device B acts as RESPONDER (to A) and INITIATOR (to C)
+/// Device B acts as RESPONDER (to A) and INITIATOR (to C)
 /// CONCURRENTLY over two distinct real TLS connections.
 ///
 /// The round-robin test runs strictly serial sessions. This one overlaps
@@ -11245,7 +11245,7 @@ async fn issue2141_device_acts_as_responder_and_initiator_concurrently() {
 }
 
 // ======================================================================
-// #2140 — failure-mode E2E over real loopback TLS
+// Failure-mode E2E over real loopback TLS
 // ======================================================================
 
 // #2140's harness is now the `ServiceHarness` itself. The old
@@ -11256,7 +11256,7 @@ async fn issue2141_device_acts_as_responder_and_initiator_concurrently() {
 // responder and keep the client side, which is the same freedom for everything
 // they actually do: drop the connection mid-stream, or write a hand-built frame.
 
-/// #2140 — a connection dropped MID-STREAM surfaces as a bounded FAILURE,
+/// A connection dropped MID-STREAM surfaces as a bounded FAILURE,
 /// not a hang, and a fresh session afterward recovers and converges.
 ///
 /// The initiator sends its opening `HeadExchange`, then DROPS its
@@ -11381,7 +11381,7 @@ async fn issue2140_connection_drop_mid_stream_fails_then_recovers() {
     }
 }
 
-/// #2140 — an OVERSIZED frame is rejected with a bounded error, no panic and no
+/// An OVERSIZED frame is rejected with a bounded error, no panic and no
 /// hang.
 ///
 /// The cap moved with the transport: the old test wrote an over-`MAX_MSG_SIZE`
@@ -11423,7 +11423,7 @@ async fn issue2140_oversized_frame_is_rejected_with_bounded_error() {
     );
 }
 
-/// #2140 — garbage / non-`SyncMessage` bytes are rejected by the receiver with a
+/// Garbage / non-`SyncMessage` bytes are rejected by the receiver with a
 /// bounded deserialize error, no panic and no hang.
 ///
 /// The sender ships a correctly framed, in-cap payload whose body is not a
@@ -11455,7 +11455,7 @@ async fn issue2140_garbage_frame_is_rejected_with_bounded_error() {
     );
 }
 
-/// #2140 — a PARTIAL message (the peer stops mid-frame and closes) surfaces as a
+/// A PARTIAL message (the peer stops mid-frame and closes) surfaces as a
 /// bounded error, not a hang.
 ///
 /// The sender announces a frame and then writes half of it before finishing the
@@ -11492,7 +11492,7 @@ async fn issue2140_partial_message_then_close_is_bounded_error() {
     );
 }
 
-/// #2140 — a REAL `ResetRequired` → snapshot catch-up fires OVER THE REAL
+/// A REAL `ResetRequired` → snapshot catch-up fires OVER THE REAL
 /// SOCKET when the responder's op_log has compacted past the initiator's
 /// advertised frontier.
 ///
@@ -11615,7 +11615,7 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
     .await
     .unwrap();
 
-    // #2502: op-log compaction alone no longer forces a reset — state causality
+    // Op-log compaction alone no longer forces a reset — state causality
     // is judged from Loro VVs. Materialise SIX RESP-authored ops into the
     // INITIATOR's ENGINE (in the snapshot's space) so the initiator advertises a
     // Loro vv claiming more RESP-authored ops than the responder's engine holds
@@ -11673,7 +11673,7 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
          ResetRequired and snapshot catch-up over the real socket"
     );
 
-    // #2503: the own-lineage-loss merge catch-up must NOT wipe the initiator.
+    // The own-lineage-loss merge catch-up must NOT wipe the initiator.
     // Its crafted RESP-lineage engine ops survive the merge (the responder's
     // snapshot is a prefix, deduped) — proving there is no wipe-and-replace.
     {
@@ -11713,7 +11713,7 @@ async fn issue2140_snapshot_fallback_on_real_compaction_over_real_socket() {
     }
 }
 
-/// #2140 — a failed real-socket session advances per-peer backoff on a
+/// A failed real-socket session advances per-peer backoff on a
 /// `SyncScheduler`; a later successful session clears it.
 ///
 /// This exercises the scheduler's backoff state machine around real
@@ -11838,10 +11838,10 @@ async fn issue2140_backoff_advances_on_failure_and_clears_on_success() {
 }
 
 // ======================================================================
-// #2537 — cancel with no active session must not latch the flag
+// Cancel with no active session must not latch the flag
 // ======================================================================
 
-/// #2537 regression: a user cancel issued while NO sync session is active
+/// a user cancel issued while NO sync session is active
 /// must be a no-op — and a subsequent inbound responder session must
 /// SUCCEED, not instantly fail with "sync cancelled".
 ///
@@ -12025,10 +12025,10 @@ async fn cancel_2537_no_session_cancel_does_not_poison_inbound_session() {
 }
 
 // ======================================================================
-// #2539 item 1 — HANDSHAKE_TIMEOUT dispatch guard (incl. first dispatch)
+// HANDSHAKE_TIMEOUT dispatch guard (incl. first dispatch)
 // ======================================================================
 
-/// #2539 (item 1): the shared dispatch guard
+/// The shared dispatch guard
 /// [`super::server::dispatch_with_handshake_timeout`] must abort a dispatch
 /// that outlives `HANDSHAKE_TIMEOUT` with the session loops' long-standing
 /// elapsed error. The responder's FIRST-message dispatch (the heavyweight
@@ -12096,10 +12096,10 @@ async fn dispatch_guard_2539_passes_through_prompt_results() {
 }
 
 // ======================================================================
-// #2539 item 2 — exactly ONE terminal Complete per session per role
+// Exactly ONE terminal Complete per session per role
 // ======================================================================
 
-/// #2539 (item 2) regression: a full successful sync session must emit
+/// A full successful sync session must emit
 /// exactly ONE `SyncEvent::Complete` per role.
 ///
 /// Before the fix, the initiator's orchestrator emitted Complete on the
@@ -12265,7 +12265,7 @@ async fn complete_2539_snapshot_catchup_emits_single_complete() {
     let harness = ServiceHarness::new().await;
 
     // Scripted responder: force the catch-up, then stream ONE valid Loro
-    // space snapshot so the initiator's merge path (#2503) applies it.
+    // space snapshot so the initiator's merge path applies it.
     let script_space = space.clone();
     let script = {
         let service = harness.service.clone();
@@ -12385,7 +12385,7 @@ async fn complete_2539_snapshot_catchup_emits_single_complete() {
 }
 
 // ======================================================================
-// #3507 — two devices, one pairing, both sides asserted
+// Two devices, one pairing, both sides asserted
 // ======================================================================
 //
 // # Why this section exists
@@ -12415,7 +12415,7 @@ async fn complete_2539_snapshot_catchup_emits_single_complete() {
 //     `confirm_pairing_inner` on the joiner — the exact command sequence the
 //     frontend issues, on two independent pools;
 //   * `process_discovery_event` — the joiner's initiate-or-not decision, run
-//     TWICE so the peer is already known by the time it matters (#3502);
+//     TWICE so the peer is already known by the time it matters;
 //   * `try_sync_with_peer` — the real initiator, whose orchestrator sources the
 //     offered `pairing_proof` from the joiner's OWN marker
 //     (`session_state_machine::start`), rather than from a value the test read
@@ -12480,7 +12480,7 @@ struct PairingOutcome3507 {
     /// difference between "a session ran" and "these two devices are paired and
     /// converged".
     host_block_on_joiner: Option<String>,
-    /// #3505/#3547 — how many consecutive failures the joiner's scheduler booked
+    /// How many consecutive failures the joiner's scheduler booked
     /// against the host as a result of this run.
     ///
     /// Carried out of the driver rather than asserted inside it because the two
@@ -12778,7 +12778,7 @@ fn saw_error_containing_3507(events: &[SyncEvent], needle: &str) -> bool {
         .any(|e| matches!(e, SyncEvent::Error { message, .. } if message.contains(needle)))
 }
 
-/// #3507 (the success path): two devices that never met complete a pairing and
+/// Two devices that never met complete a pairing and
 /// end up holding each other — pinned to the identity the QUIC handshake
 /// authenticated, and converged on each other's content.
 ///
@@ -12827,7 +12827,7 @@ async fn two_devices_pair_bind_each_other_and_converge_3507() {
          pairing that binds rows but moves no state is not a pairing"
     );
 
-    // ── 3. BOTH devices observe the outcome (#3503) ────────────────────
+    // ── 3. BOTH devices observe the outcome ────────────────────
     assert!(
         saw_complete_3507(&out.joiner_events),
         "the joiner must observe a terminal Complete, got {:?}",
@@ -12857,7 +12857,7 @@ async fn two_devices_pair_bind_each_other_and_converge_3507() {
     //
     // What it DOES catch is the emit reaching a healthy host's sink at all: raised
     // from the session path or a future scheduler/announce path rather than from
-    // `reject`, or `reject` itself being called here because the #855 proof gate
+    // `reject`, or `reject` itself being called here because the passphrase-proof gate
     // inverted. Both are real, and both would put a "wrong code" banner on a
     // successful pair. Neither is subtle — the assertions above would also fall
     // over — so read this as a cheap second net on a specific user-visible
@@ -12870,7 +12870,7 @@ async fn two_devices_pair_bind_each_other_and_converge_3507() {
         out.host_events
     );
 
-    // ── 4. The window closes behind a completed pair (#1519) ───────────
+    // ── 4. The window closes behind a completed pair ───────────
     assert!(
         !out.host_still_pending,
         "the host must clear its pending-pairing marker once it has bound the \
@@ -12883,7 +12883,7 @@ async fn two_devices_pair_bind_each_other_and_converge_3507() {
     );
 }
 
-/// #3507 (the failure path): a mistyped passphrase pairs NEITHER device, and
+/// A mistyped passphrase pairs NEITHER device, and
 /// the device that dialled is told why.
 ///
 /// # Why this is the #3469 harness
@@ -12953,7 +12953,7 @@ async fn a_mistyped_passphrase_pairs_neither_device_3507() {
     );
 }
 
-/// #3505/#3547: a refusal received while this device is mid-pairing is the
+/// A refusal received while this device is mid-pairing is the
 /// handshake working. It must not be booked as a sync failure — neither as a
 /// "Sync failed" the user reads, nor as backoff the next dial has to wait out.
 ///
@@ -12999,7 +12999,7 @@ async fn a_pairing_window_rejection_is_not_a_sync_failure_3505() {
          …\" toast on a device whose user has not typed a passphrase yet. Got {:?}",
         out.joiner_events
     );
-    // #6051: the attempt still ends, so a device row that showed it stops.
+    // The attempt still ends, so a device row that showed it stops.
     assert_eq!(
         out.joiner_events
             .iter()
@@ -13018,7 +13018,7 @@ async fn a_pairing_window_rejection_is_not_a_sync_failure_3505() {
 ///
 /// Without this, #3505's fix would pass just as well if the pairing-window
 /// condition were dropped and every rejection excused — and the backoff exists
-/// for a real reason (#278). A peer that says we are not paired, when we are not
+/// for a real reason. A peer that says we are not paired, when we are not
 /// mid-pairing, is precisely the peer that should not be dialled flat out.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_rejection_outside_a_pairing_window_is_still_a_sync_failure_3505() {
@@ -13045,7 +13045,7 @@ async fn a_rejection_outside_a_pairing_window_is_still_a_sync_failure_3505() {
     );
 }
 
-/// #3491: the device that *rejects* a passphrase must surface the rejection to
+/// The device that *rejects* a passphrase must surface the rejection to
 /// its own user, not only to the peer.
 ///
 /// # The sibling of the assertion above, and why the pair is the point
@@ -13148,7 +13148,7 @@ async fn host_dials_joiner(
 }
 
 /// A host that completes the first pair as the initiator clears its marker, as
-/// the responder does (#1519). Left armed to its TTL, the host dials every
+/// the responder does. Left armed to its TTL, the host dials every
 /// device it discovers and admits any unknown one holding the code, so a joiner
 /// unpaired in that window is re-paired on its next announcement: it still
 /// admits the host by key.
@@ -13276,7 +13276,7 @@ async fn a_host_that_dials_the_first_pair_closes_its_pairing_window() {
     joiner_mat.shutdown();
 }
 
-/// #6353: a joiner whose host dials it first binds the host as the responder,
+/// A joiner whose host dials it first binds the host as the responder,
 /// and that bind closes the window the scanned QR peer was offered in. With no
 /// mDNS, the scan's address is the only path the joiner has back to the host,
 /// so the bind keeps it.
@@ -13374,7 +13374,7 @@ async fn a_joiner_binding_its_scanned_host_caches_the_scanned_address_6353() {
     joiner_mat.shutdown();
 }
 
-/// #6764: a host that showed its code scanned nothing, and its joiner dials it.
+/// A host that showed its code scanned nothing, and its joiner dials it.
 /// The host binds the joiner as the responder, and without the address that
 /// session came from it could never dial the joiner back to pull from it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -13469,7 +13469,7 @@ async fn a_responder_binding_a_peer_it_did_not_scan_caches_the_address_it_dialle
     responder_mat.shutdown();
 }
 
-/// #6764: the peer's address moves (a new lease, a port taken at launch), and a
+/// The peer's address moves (a new lease, a port taken at launch), and a
 /// responder mDNS does not reach learns the new one only from the sessions the
 /// peer opens. So a routine session replaces the cached address too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -13634,7 +13634,7 @@ const VICTIM_FLOOR_4230: &[u8] = b"the real VICT4230's frontier (#4230)";
 /// to record nothing, and this column is the one the device list, the
 /// sync-failure toast, the unpair dialog and the rename/address labels all fall
 /// back to when the user has set no override of their own — which is the
-/// default state (#4298).
+/// default state.
 const VICTIM_NAME_4230: &str = "the real VICT4230";
 
 /// What the claimant advertises for itself: a name chosen to be indistinguishable
@@ -13729,7 +13729,7 @@ async fn drive_pairing_claim_4230(
             .unwrap();
         tx.commit().await.unwrap();
     }
-    // #4298: and the name its real device told the host it is called. The user
+    // And the name its real device told the host it is called. The user
     // has set no override, so this is what every surface renders for it.
     peer_refs::update_remote_device_name(&host_pool, VICTIM_DEV_4230, Some(VICTIM_NAME_4230))
         .await
@@ -13773,7 +13773,7 @@ async fn drive_pairing_claim_4230(
         .await
         .unwrap();
 
-    // #4298: the joiner advertises a device name in its `HeadExchange` — read by
+    // The joiner advertises a device name in its `HeadExchange` — read by
     // the production initiator off its own `app_settings`, so the name travels
     // the real path rather than a hand-built frame. Without it the claim run
     // exercises the id-keyed writes but never reaches the name write at all, and
@@ -13847,7 +13847,7 @@ async fn drive_pairing_claim_4230(
     let joiner_cancel = AtomicBool::new(false);
     let ctx = SyncSessionContext {
         pool: &joiner_pool,
-        // #4380: the initiator states this id as its own on the wire, so it is
+        // The initiator states this id as its own on the wire, so it is
         // what the responder's session is keyed on — see `joiner_identity`.
         device_id: joiner_identity,
         materializer: &joiner_apply,
@@ -13992,7 +13992,7 @@ fn assert_victim_untouched_4230(out: &PairingClaimRun4230) {
     );
 }
 
-/// #4230 (the acceptance test): a device that proves the pairing passphrase and
+/// A device that proves the pairing passphrase and
 /// advertises an ALREADY-PAIRED peer's device id as its head must not have the
 /// session's bookkeeping stamped on that peer's row.
 ///
@@ -14065,7 +14065,7 @@ async fn a_pairing_claim_on_a_bound_peers_id_writes_no_bookkeeping_4230() {
 /// pairing window would leave the first post-pair session with no `streamed_at`
 /// and no export floor, so every subsequent session re-ships full snapshots
 /// (#2502's churn, restored) and the device list reads "never synced" for a
-/// device that just paired (#4084/#4103). This is where that hides.
+/// device that just paired. This is where that hides.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_legitimate_pairing_still_records_its_own_bookkeeping_4230() {
     let out = drive_pairing_claim_4230(JOINER_DEV_4230, None, JOINER_DEV_4230, true).await;
@@ -14113,7 +14113,7 @@ async fn a_legitimate_pairing_still_records_its_own_bookkeeping_4230() {
     assert_victim_untouched_4230(&out);
 }
 
-/// #4251 — the residual #4230 left open by construction.
+/// The residual #4230 left open by construction.
 ///
 /// #4230 gates the claimed-id bookkeeping on `peer_is_bound_to_another_key`,
 /// which is `p.endpoint_id.is_some_and(|k| k != endpoint_id)`. That is `false`
@@ -14241,7 +14241,7 @@ async fn the_bound_branch_keys_bookkeeping_on_the_authenticated_row_4230() {
     assert_victim_untouched_4230(&out);
 }
 
-/// #4298 — the responder records the name the initiator advertised, clamps it,
+/// The responder records the name the initiator advertised, clamps it,
 /// and does not touch the name the user set by hand.
 ///
 /// This is the whole user-visible fix driven through the real admission path.
@@ -14376,7 +14376,7 @@ const PASSPHRASE_4380: &str = "the pairing passphrase 4380";
 /// (`is_replicated = 1`), through the production ingest path.
 ///
 /// This is what a joiner that has already paired with a third device actually
-/// holds (#2481 phase 1): foreign ops arrive as append-only, hash-verified
+/// holds: foreign ops arrive as append-only, hash-verified
 /// audit metadata and are never applied to state. `get_local_heads` places no
 /// `is_replicated` condition on its scan, so the row contributes a frontier to
 /// the joiner's `HeadExchange` exactly as a locally-authored one would — which
@@ -14852,7 +14852,7 @@ async fn a_legacy_joiner_with_one_head_still_binds_under_it_4380() {
 const HOSTILE_HEAD_4451: &str = "JOIN\u{202E}4451";
 
 /// A pre-#4380 peer whose only head is an id the stated-id gate would refuse
-/// must not be bound under it (#4451).
+/// must not be bound under it.
 ///
 /// # Why this is a daemon test and not only an FSM one
 ///
@@ -14937,7 +14937,7 @@ async fn page_aliases_5387(pool: &SqlitePool, page_id: &str) -> Vec<String> {
         .unwrap()
 }
 
-/// #5387 (acceptance): an alias added on A is on B after an ordinary sync
+/// An alias added on A is on B after an ordinary sync
 /// session over a real socket — `Complete`, no snapshot fallback — and its
 /// removal follows the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -15008,7 +15008,7 @@ async fn page_alias_added_on_a_reaches_b_on_an_ordinary_sync_5387() {
     b.flush_and_shutdown().await;
 }
 
-/// #5841 (acceptance): a definition declared on A reaches B on an ordinary
+/// A definition declared on A reaches B on an ordinary
 /// sync session over a real socket — `Complete`, no snapshot fallback — and
 /// re-types the value B already holds under the key: B's text row of a key A
 /// declares `date` moves to `value_date`.
@@ -15204,7 +15204,7 @@ async fn contested_page_alias_5387(
     devices
 }
 
-/// #5387: two devices that give one alias to different pages before they meet
+/// Two devices that give one alias to different pages before they meet
 /// end with the same `page_aliases` rows, the lower page id holding it on both.
 /// Their engines hold both claims either way; the rows are what could differ,
 /// each device keeping the claim it projected first.
@@ -15235,7 +15235,7 @@ async fn a_contested_page_alias_goes_to_the_same_page_on_both_devices_5387() {
 const LOW_6229: &str = "01HZ6229PAGAXXXXXXXXXXXXXX";
 const HIGH_6229: &str = "01HZ6229PAGBXXXXXXXXXXXXXX";
 
-/// #6229: when A removes a contested alias from the page holding it, B's import
+/// When A removes a contested alias from the page holding it, B's import
 /// of the removal hands the alias to the other claimant.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_synced_removal_of_a_contested_alias_hands_it_to_the_other_claimant_6229() {
@@ -15268,7 +15268,7 @@ async fn a_synced_removal_of_a_contested_alias_hands_it_to_the_other_claimant_62
     b.flush_and_shutdown().await;
 }
 
-/// #6229: when A purges the page holding a contested alias, B's sweep of the
+/// When A purges the page holding a contested alias, B's sweep of the
 /// purge hands the alias to the other claimant.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_synced_purge_of_a_contested_alias_holder_hands_it_to_the_other_claimant_6229() {
@@ -15311,7 +15311,7 @@ async fn a_synced_purge_of_a_contested_alias_holder_hands_it_to_the_other_claima
     b.flush_and_shutdown().await;
 }
 
-/// #5739: a fresh device pulls a vault whose op log spans several
+/// A fresh device pulls a vault whose op log spans several
 /// `OpLogBatch` messages over real QUIC. It must hold every page and block,
 /// and the last block's op, which rides the last batch, as an audit record:
 /// the app never applies those records, so the rows alone cannot see a
@@ -15414,7 +15414,7 @@ async fn a_fresh_device_pulls_a_vault_several_op_batches_long_5739() {
     b.flush_and_shutdown().await;
 }
 
-/// #6451: a peer that does not answer the first pairing-window dial (its user is
+/// A peer that does not answer the first pairing-window dial (its user is
 /// still typing the passphrase) and is listening a few seconds later is redialled
 /// by the periodic round, with no mDNS event or local change to prompt it.
 ///

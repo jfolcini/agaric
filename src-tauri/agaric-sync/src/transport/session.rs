@@ -336,9 +336,8 @@ mod tests {
     //!
     //! The centrepiece is [`tests::two_lan_only_endpoints_complete_a_real_sync_handshake`]:
     //! two real iroh endpoints, two real `SyncOrchestrator`s over two real migrated
-    //! databases, a handshake carried end to end on a QUIC bi-stream. Plan #3464's D1
-    //! claims the protocol FSM is transport-agnostic; this is the test that can falsify
-    //! that claim, and it did not.
+    //! databases, a handshake carried end to end on a QUIC bi-stream. The protocol FSM
+    //! claims to be transport-agnostic; this is the test that can falsify that claim.
     //!
     //! It asserts [`SyncOrchestrator::is_succeeded`], never `is_terminal`. `Failed(_)`
     //! is terminal too, and a handshake test satisfied by `Failed` proves only that the
@@ -371,8 +370,8 @@ mod tests {
     // disagreeing with production.
     use crate::transport::service::SYNC_ALPN;
 
-    /// Whole-handshake budget. A LAN handshake was measured at 0.07 s in the #3462
-    /// spike; 30 s is a hang detector, not a performance bound, and exists so a
+    /// Whole-handshake budget. A LAN handshake takes well under a second; 30 s is a
+    /// hang detector, not a performance bound, and exists so a
     /// regression that deadlocks the pump fails the suite instead of wedging CI.
     const SESSION_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -955,7 +954,7 @@ mod tests {
         );
     }
 
-    // -- Loro bytes raw after a header (#5761) --------------------------------
+    // -- Loro bytes raw after a header --------------------------------
 
     const LORO_SPACE: &str = "01HZ5761SPACEXXXXXXXXXXXXX";
 

@@ -2,7 +2,7 @@
 //!
 //! Provides per-peer mutual exclusion, exponential backoff on failure,
 //! debounced change notifications, and periodic resync tracking.
-//! Designed to be consumed by a future `SyncDaemon` (issue #382).
+//! Consumed by the sync daemon.
 //!
 //! ## dual schedulers, no coordination
 //!
@@ -38,7 +38,7 @@ use tokio::sync::{Mutex, watch};
 use crate::mdns::DiscoveredPeer;
 use crate::sync_events::{SyncErrorCode, SyncEventSink};
 
-/// #2621 (agaric-sync split): a factory that wraps a base sync-event sink with
+/// A factory that wraps a base sync-event sink with
 /// a per-session progress channel.
 ///
 /// The app builds this closure with a real `tauri::ipc::Channel` (see
@@ -52,7 +52,7 @@ pub type SessionSinkWrapper =
     Box<dyn FnOnce(Arc<dyn SyncEventSink>) -> Arc<dyn SyncEventSink> + Send>;
 
 // ---------------------------------------------------------------------------
-// Per-peer sync mutex (#387)
+// Per-peer sync mutex
 // ---------------------------------------------------------------------------
 
 /// Guard returned by [`SyncScheduler::try_lock_peer`].  Releases the
@@ -64,7 +64,7 @@ pub struct PeerSyncGuard {
 
 /// RAII guard returned by [`SyncScheduler::begin_session_activity`].
 ///
-/// #2537: marks a *committed* sync session (initiator: about to dial, #5739;
+/// Marks a *committed* sync session (initiator: about to dial;
 /// responder: identity verified and the per-peer lock held). While at least one guard is
 /// alive, [`SyncScheduler::request_cancel`] will latch the shared cancel
 /// flag; with none alive it is a no-op — so a cancel issued when nothing
@@ -99,11 +99,11 @@ pub struct SyncScheduler {
     /// Per-peer progress-channel handoff. Stores an opaque
     /// [`SessionSinkWrapper`] (built app-side from a `tauri::ipc::Channel`) so
     /// the daemon can wrap the base event sink with the streaming channel
-    /// without `agaric-sync` depending on Tauri (#2621 Sync-D inversion).
+    /// without `agaric-sync` depending on Tauri.
     channels: std::sync::Mutex<HashMap<String, SessionSinkWrapper>>,
 
-    /// #2537: number of sync sessions currently *committed to run*
-    /// (initiator sessions from the moment they commit to dialling, #5739;
+    /// Number of sync sessions currently *committed to run*
+    /// (initiator sessions from the moment they commit to dialling;
     /// responder sessions past identity checks + peer lock). Incremented by
     /// [`Self::begin_session_activity`], decremented when the returned
     /// guard drops. Read by [`Self::request_cancel`] so a user cancel
@@ -113,7 +113,7 @@ pub struct SyncScheduler {
 
     /// Counts local changes signalled by [`Self::notify_change`].
     ///
-    /// #4025: a count rather than a `Notify` permit because
+    /// A count rather than a `Notify` permit because
     /// [`Self::wait_for_debounced_change`] is one arm of `daemon_loop`'s
     /// `select!` and is dropped whenever a sibling arm wins. A permit
     /// consumed by the dropped future is gone; a count is scheduler state
@@ -148,7 +148,7 @@ pub struct SyncScheduler {
     pub(crate) connect_timeout: Duration,
 
     /// This device's own dialable coordinates, published by the daemon the
-    /// moment its QUIC endpoint is bound (#4037).
+    /// moment its QUIC endpoint is bound.
     ///
     /// The scheduler is the only thing `daemon_loop` and the pairing commands
     /// both already hold, which is the whole reason the slot is here rather
@@ -164,7 +164,7 @@ pub struct SyncScheduler {
     local_endpoint: watch::Sender<Option<LocalEndpointAdvert>>,
 
     /// The peer a scanned pairing QR named, if one has been scanned this
-    /// process (#4037).
+    /// process.
     ///
     /// An alternative *discovery source*, not an alternative dial path: the
     /// daemon folds it into the same round `peers_for_change_round` composes
@@ -176,7 +176,7 @@ pub struct SyncScheduler {
 }
 
 /// Where a peer can dial this device, and who it will reach, as the pairing QR
-/// advertises it (#4037).
+/// advertises it.
 ///
 /// The same three values the mDNS TXT record carries, for the same reason: a
 /// joiner needs all three to open a session. `endpoint_id` and `addrs` are read
@@ -199,7 +199,7 @@ pub struct LocalEndpointAdvert {
     pub addrs: Vec<std::net::SocketAddr>,
 }
 
-/// #4385 — the eviction discriminator: is this peer one this vault has a
+/// The eviction discriminator: is this peer one this vault has a
 /// `peer_refs` row for?
 ///
 /// # Why membership and NOT `endpoint_id.is_some()`
@@ -234,7 +234,7 @@ pub struct LocalEndpointAdvert {
 /// losing a retry HINT during pairing is not a punishment — it lets the peer
 /// retry immediately instead of after an accumulated wait, which is the
 /// desired behaviour while a user is standing at a pairing dialog. Outside the
-/// window — the treadmill #4385 actually describes — the peer being booked is
+/// window — the eviction treadmill — the peer being booked is
 /// a `peer_refs` member and the residents are unpaired announcers, and that is
 /// where the policy pays.
 ///
@@ -278,7 +278,7 @@ impl PeerMembership {
 
 #[derive(Debug, Clone)]
 struct BackoffState {
-    /// #4385: was this peer a [`PeerMembership::Known`] device — one this
+    /// Was this peer a [`PeerMembership::Known`] device — one this
     /// vault holds a `peer_refs` row for — at the moment the most recent
     /// failure was booked for it?
     ///
@@ -298,7 +298,7 @@ struct BackoffState {
     membership: PeerMembership,
     /// When the peer may next be retried.
     next_retry_at: Instant,
-    /// The last failure was a history fork (#7065), which every retry meets
+    /// The last failure was a history fork, which every retry meets
     /// again once the whole snapshot has crossed: the wait does not run out,
     /// and ends only with the entry, on a press on Sync
     /// ([`SyncScheduler::clear_peer_backoff`]), a pairing act
@@ -312,9 +312,9 @@ struct BackoffState {
     /// The user-facing failure texts already *reported* for this peer during
     /// the current streak, oldest first, capped at [`MAX_REMEMBERED_REPORTS`].
     /// A `Busy` refusal's text is remembered too, though the supervisor never
-    /// shows it (#6051); it can only match a later `Busy`, also never shown.
+    /// shows it; it can only match a later `Busy`, also never shown.
     ///
-    /// #4120: lives here, next to the streak it belongs to, because the two
+    /// Lives here, next to the streak it belongs to, because the two
     /// places the streak resets — [`SyncScheduler::clear_peer_backoff`] (which
     /// removes the entry) and [`SyncScheduler::clear_backoff`] (which clears
     /// the map) — are exactly the two places "the user has already been told
@@ -322,26 +322,25 @@ struct BackoffState {
     /// `session_supervisor::record_initiator_failure` via
     /// [`SyncScheduler::record_failure_and_take_report`].
     ///
-    /// # Why a set and not the single slot #4120 shipped (#4201)
+    /// # Why a set and not a single slot
     ///
-    /// The original was one slot holding the most recent reported text, and
-    /// suppression engaged only on byte-equality with it. A peer failing
+    /// With one slot holding the most recent reported text, suppression
+    /// engages only on byte-equality with it. A peer failing
     /// `A, B, A, B, …` — a dial timeout one cycle, a mid-session error the
-    /// next — never matched, so the #4084 forever-toast came straight back at
-    /// half the rate. Remembering the whole streak's reported texts closes
+    /// next — would never match, so the repeat toast would come straight back
+    /// at half the rate. Remembering the whole streak's reported texts closes
     /// that, and does it without widening what a *repeat* means: the key is
     /// still the exact text, so a cause the user has never been shown is
     /// still news.
     ///
-    /// # Why the entries are keyed on more than the text (#4305)
+    /// # Why the entries are keyed on more than the text
     ///
-    /// Up to #4305 the *gate* was `already_reported && still_serving`, with
-    /// `still_serving` supplied per call and never stored. A peer that has
-    /// genuinely gone away stops streaming to us immediately, so within about
-    /// two resync intervals `still_serving` goes false, suppression stops
-    /// engaging entirely, and the same unchanged `Sync failed: …` toast fires
-    /// every sixty seconds for as long as the app runs — the #4084 shape once
-    /// more, now on the *worst* peer rather than the healthiest one.
+    /// A *gate* of `already_reported && still_serving`, with `still_serving`
+    /// supplied per call and never stored, fails on a peer that has genuinely
+    /// gone away: it stops streaming to us immediately, so within about two
+    /// resync intervals `still_serving` goes false, suppression stops engaging
+    /// entirely, and the same unchanged `Sync failed: …` toast fires every
+    /// sixty seconds for as long as the app runs.
     ///
     /// The information "and now the peer is not talking to us in either
     /// direction" is real, so it is not discarded: it is folded into the key
@@ -354,7 +353,7 @@ struct BackoffState {
 }
 
 /// One entry of a streak's report memory: what the user was told, and what was
-/// true about the pair when they were told it (#4305).
+/// true about the pair when they were told it.
 ///
 /// Deriving `PartialEq` is what makes "have we already reported this?" a
 /// lookup rather than a policy — the two fields together *are* the suppression
@@ -379,7 +378,7 @@ struct ReportedFailure {
 /// The failure count rides along rather than being fetched afterwards so the
 /// caller's log line describes the same instant the decision was taken — a
 /// second `failure_count()` call would be a second acquisition, which is the
-/// shape #4202 is about.
+/// race this closes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FailureBooking {
     /// Should the caller emit the user-facing event for this failure?
@@ -394,13 +393,13 @@ pub struct FailureBooking {
 /// Split out of [`SyncScheduler::record_failure`] so
 /// [`SyncScheduler::record_failure_and_take_report`] can book the failure and
 /// consult the report memory under **one** acquisition of the mutex, without
-/// the two paths drifting into two different ladders (#4202).
+/// the two paths drifting into two different ladders.
 ///
 /// This is the ONLY place a `backoff` entry is created, which is why the
-/// [`MAX_BACKOFF_PEERS`] cap is enforced here (#4231).
+/// [`MAX_BACKOFF_PEERS`] cap is enforced here.
 ///
 /// `membership` is the caller's answer to "does this vault hold a `peer_refs`
-/// row for `peer_id`?" (#4385). It is stored on the entry — and REFRESHED on
+/// row for `peer_id`?". It is stored on the entry — and REFRESHED on
 /// every booking, so a device that pairs mid-streak stops being first in the
 /// eviction queue on its next failure — because [`evict_for_new_peer`] ranks
 /// the residents and cannot go to the DB itself. See [`PeerMembership`].
@@ -439,11 +438,11 @@ fn book_failure<'a>(
 }
 
 /// Make room for a *new* `peer_id` in `backoff`, evicting the
-/// least-defensible entry once the map is at [`MAX_BACKOFF_PEERS`] (#4231).
+/// least-defensible entry once the map is at [`MAX_BACKOFF_PEERS`].
 ///
 /// The victim is chosen by `(membership.is_known(), next_retry_at)` ascending:
 /// [`PeerMembership::Unknown`] entries go first, and only within one
-/// membership class does the `next_retry_at` order below decide (#4385).
+/// membership class does the `next_retry_at` order below decide.
 ///
 /// A no-op when `peer_id` already has an entry (booking another failure for a
 /// peer already in the map cannot grow it) or when the map is below the cap —
@@ -481,12 +480,12 @@ fn evict_for_new_peer(backoff: &mut HashMap<String, BackoffState>, peer_id: &str
     if backoff.len() < MAX_BACKOFF_PEERS || backoff.contains_key(peer_id) {
         return;
     }
-    // #4385: membership is the PRIMARY key and `next_retry_at` only breaks ties
+    // Membership is the PRIMARY key and `next_retry_at` only breaks ties
     // within a class. `false < true`, so every `Unknown` announcer is exhausted
     // before the first `Known` peer is considered — which is what makes a flood
     // of unpaired ids unable to displace a real peer's hint, without changing
     // the cap or the ladder. With no known peers in the map the primary key is
-    // constant and the order degenerates to #4231's `min(next_retry_at)`,
+    // constant and the order degenerates to plain `min(next_retry_at)`,
     // exactly as before, so the cap keeps functioning on a vault that has
     // never paired.
     let victim = backoff
@@ -532,8 +531,8 @@ fn remember(state: &mut BackoffState, entry: ReportedFailure) {
 /// observable wait sequence on consecutive failures is therefore:
 ///
 /// ```text
-/// failure #: 1   2   3   4    5    6+
-/// backoff:   2s  4s  8s  16s  32s  60s  (capped at MAX_BACKOFF)
+/// failure #: 1 2 3 4 5 6+
+/// backoff: 2s 4s 8s 16s 32s 60s (capped at MAX_BACKOFF)
 /// ```
 ///
 /// `1s` exists only as the internal seed that produces `2s` on the first
@@ -542,8 +541,7 @@ fn remember(state: &mut BackoffState, entry: ReportedFailure) {
 /// the very first jittered retry from dipping below the seed under
 /// adverse jitter.
 pub(crate) const MIN_BACKOFF: Duration = Duration::from_secs(1);
-/// How many distinct *reported* failure texts one peer's streak remembers
-/// (#4201).
+/// How many distinct *reported* failure texts one peer's streak remembers.
 ///
 /// A bound with a safe overflow — **not** a derivation. An earlier draft of
 /// this comment claimed it was derived from the failure sites, and that claim
@@ -560,7 +558,7 @@ pub(crate) const MIN_BACKOFF: Duration = Duration::from_secs(1);
 /// bounds the memory at eight short strings per peer *in backoff* (the map is
 /// emptied by [`SyncScheduler::clear_peer_backoff`] and
 /// [`SyncScheduler::clear_backoff`]). The number of *peers* is bounded
-/// separately by `MAX_BACKOFF_PEERS` (#4231) — this const alone bounds only
+/// separately by `MAX_BACKOFF_PEERS` — this const alone bounds only
 /// the per-entry payload, which is the gap that issue names.
 ///
 /// If you are here because you added a sixth failure site: you do not need to
@@ -568,8 +566,7 @@ pub(crate) const MIN_BACKOFF: Duration = Duration::from_secs(1);
 ///
 /// Overflow evicts the **oldest** remembered text, which makes that text
 /// reportable again — the safe direction, and the same one a churning error
-/// string already degrades to: back to the pre-#4120 behaviour of reporting
-/// every cycle, never quieter than it.
+/// string already degrades to: reporting every cycle, never quieter than it.
 pub const MAX_REMEMBERED_REPORTS: usize = 8;
 /// Cap on the per-peer backoff. Once `state.backoff` reaches `60s` it
 /// stays there — every further failure schedules another retry roughly
@@ -603,7 +600,7 @@ const MAX_BACKOFF_PEERS: usize = 64;
 const DEFAULT_DEBOUNCE: Duration = Duration::from_millis(250);
 /// Longer than the editor's idle commit, so the commits of someone typing keep
 /// extending one window and a pause sends one round; short enough that the other
-/// device shows the edit while the user is still looking (#6551).
+/// device shows the edit while the user is still looking.
 const LOCAL_EDIT_DEBOUNCE: Duration = Duration::from_secs(2);
 const DEFAULT_RESYNC: Duration = Duration::from_secs(60);
 
@@ -646,7 +643,7 @@ impl SyncScheduler {
         }
     }
 
-    // -- Per-peer mutex (#387) -----------------------------------------------
+    // -- Per-peer mutex -----------------------------------------------
 
     /// Try to acquire the sync lock for `peer_id` without blocking.
     /// Returns `None` if another sync is already in progress for this peer.
@@ -689,12 +686,12 @@ impl SyncScheduler {
             .remove(peer_id)
     }
 
-    // -- Session activity + targeted cancel (#2537) ---------------------------
+    // -- Session activity + targeted cancel ---------------------------
 
     /// Mark a sync session as *live* for cancellation purposes.
     ///
-    /// #2537: called by the initiator once it commits to a session, before
-    /// the dial (#5739; the same point at which it takes ownership of the
+    /// Called by the initiator once it commits to a session, before
+    /// the dial (the same point at which it takes ownership of the
     /// shared cancel flag), and by the responder once
     /// identity checks pass and the per-peer lock is held. The returned
     /// guard decrements the count on drop.
@@ -710,7 +707,7 @@ impl SyncScheduler {
 
     /// Request cancellation of the currently-active sync session(s).
     ///
-    /// #2537: a cancel with no session running would never be reset (the only
+    /// A cancel with no session running would never be reset (the only
     /// resetter is the initiator-side `CancelGuard`, armed after an outbound
     /// connection establishes), so a stray cancel would poison every subsequent
     /// inbound session ("sync cancelled").
@@ -736,7 +733,7 @@ impl SyncScheduler {
         // `true` becomes globally visible AFTER the last owner's guard
         // stored `false`, latching the flag with zero sessions left to
         // reset it. SeqCst orders the store before the re-check load, so:
-        //   * re-check sees 0  → our own SeqCst `false` below is final;
+        // * re-check sees 0 → our own SeqCst `false` below is final;
         //   * re-check sees ≥1 → that owner's activity decrement had not
         //     run at the re-check, so the last owner out, whose
         //     `CancelGuard` reads the count after its own decrement and then
@@ -791,7 +788,7 @@ impl SyncScheduler {
             .len()
     }
 
-    // -- Exponential backoff (#387) ------------------------------------------
+    // -- Exponential backoff ------------------------------------------
 
     /// Check whether `peer_id` is allowed to retry now.
     pub fn may_retry(&self, peer_id: &str) -> bool {
@@ -842,22 +839,21 @@ impl SyncScheduler {
     /// peer with `state.backoff = 8s` may retry anywhere in
     /// `[now + 7.2s, now + 8.8s]`.
     ///
-    /// # #4385: the membership-BLIND entry point
+    /// # The membership-BLIND entry point
     ///
     /// This one books with [`PeerMembership::Unknown`], because it has not
     /// been given the `peer_refs` rows and must not claim a membership it did
-    /// not check. The consequence is stated rather than hidden: an entry
+    /// not check. The consequence: an entry
     /// booked here is the FIRST one `evict_for_new_peer` takes once the map
     /// is at `MAX_BACKOFF_PEERS`, so a real peer booked through this method
-    /// gets exactly the treadmill #4385 is about.
+    /// gets exactly the eviction treadmill.
     ///
     /// That is deliberate and it is the safe direction — losing a retry hint
     /// costs one premature retry, "noisier, never quieter" (see
     /// `evict_for_new_peer`) — but it means production code with a peer it
     /// believes in must route through
     /// [`record_failure_and_take_report`](Self::record_failure_and_take_report)
-    /// and pass [`PeerMembership::of`]. #4203 removed the last in-tree
-    /// production caller of this method; the remaining ones are tests, which
+    /// and pass [`PeerMembership::of`]. Its only callers are tests, which
     /// never reach the cap.
     pub fn record_failure(&self, peer_id: &str) {
         let mut backoff = self
@@ -870,16 +866,14 @@ impl SyncScheduler {
     /// Book a failure for `peer_id` **and** decide whether `message` is worth
     /// telling the user, under a single acquisition of the backoff mutex.
     ///
-    /// # Why this is one method and not three calls (#4202)
+    /// # Why this is one method and not three calls
     ///
-    /// The #4120 shape was `last_reported_failure(peer)` → `record_failure(peer)`
-    /// → `set_last_reported_failure(peer, msg)`: three acquisitions that read
-    /// as one critical section and were not one. Two tasks reaching it for the
-    /// same peer could both observe "not yet reported" and both emit. That
-    /// failure mode is a *duplicate* toast — the safe direction, and exactly
-    /// what the pre-#4120 code did every cycle — which is why #4202 was filed
-    /// as maintainability rather than a bug. Collapsing it here removes the
-    /// window instead of documenting it, and does so **without** holding the
+    /// Separate `last_reported_failure(peer)` → `record_failure(peer)`
+    /// → `set_last_reported_failure(peer, msg)` calls would be three
+    /// acquisitions that read as one critical section and are not one: two
+    /// tasks reaching it for the same peer could both observe "not yet
+    /// reported" and both emit a *duplicate* toast. Collapsing it here removes
+    /// the window, and does so **without** holding the
     /// lock across the event-sink call: the caller emits after this returns.
     ///
     /// # The inputs
@@ -889,20 +883,19 @@ impl SyncScheduler {
     ///   streak*; a failure whose cause changes mid-streak is never a repeat.
     /// * `peer_still_serving` — whether this peer is demonstrably still
     ///   pulling from *us* right now
-    ///   (`session_supervisor::peer_pulled_from_us_recently`). Since #4305
-    ///   this is half of the **key**, not a policy flag: the same text
+    ///   (`session_supervisor::peer_pulled_from_us_recently`). This is half of
+    ///   the **key**, not a policy flag: the same text
     ///   reported first while the pair was working and again once the peer
     ///   went dark is two different pieces of news, and the second one lands.
-    ///   What it is no longer able to do is *disable* suppression, which is
-    ///   what made an unchanged failure against a departed peer toast once a
-    ///   minute forever.
+    ///   It cannot *disable* suppression, which would make an unchanged
+    ///   failure against a departed peer toast once a minute forever.
     /// * `membership` — whether this vault holds a `peer_refs` row for the
-    ///   peer (#4385). It has nothing to do with reporting: it rides in
+    ///   peer. It has nothing to do with reporting: it rides in
     ///   because this is the one call that CREATES a backoff entry from a
     ///   caller that already has the rows, and `evict_for_new_peer` needs
     ///   the answer stored on the entry to rank it. See [`PeerMembership`] for
     ///   why the predicate is row-presence and not `endpoint_id.is_some()`.
-    /// * `code` — the failure's code, if it has one. A history fork (#7065)
+    /// * `code` — the failure's code, if it has one. A history fork
     ///   holds the peer: [`may_retry`](Self::may_retry) refuses it until its
     ///   entry goes, because a retry meets the same fork after the whole
     ///   snapshot crosses again.
@@ -947,7 +940,7 @@ impl SyncScheduler {
         }
         // Recorded whenever a report is granted, so the stored entries answer
         // "what has this user been shown about this peer?" — all but a `Busy`
-        // refusal, which the supervisor withholds after booking it (#6051).
+        // refusal, which the supervisor withholds after booking it.
         remember(state, entry);
         FailureBooking {
             report: true,
@@ -998,13 +991,13 @@ impl SyncScheduler {
 
     /// Forget every peer's accumulated backoff.
     ///
-    /// # Why a pairing act clears it, and why for *all* peers (#3547)
+    /// # Why a pairing act clears it, and why for *all* peers
     ///
     /// `confirm_pairing` (and `start_pairing`) ends with a single
     /// `notify_change()`, and that one wake is what Branch B turns into the dial
     /// that a first-ever pair depends on. If it lands inside an accumulated
     /// backoff window, [`may_retry`](Self::may_retry) skips it and nothing
-    /// retries until the next scheduled round — the original #3502 symptom
+    /// retries until the next scheduled round — the pairing symptom
     /// reached by a different route, and one that gets *more* likely the slower
     /// the user is, which is precisely the user already struggling with pairing.
     ///
@@ -1027,7 +1020,7 @@ impl SyncScheduler {
 
     /// Forget every backoff a new network can end, which a
     /// [held](Self::record_failure_and_take_report) peer's is not: the daemon
-    /// calls it when it binds its endpoint again (#6526), since what failed on
+    /// calls it when it binds its endpoint again, since what failed on
     /// the old network says nothing about the new one.
     pub fn clear_backoff_for_new_network(&self) {
         self.backoff
@@ -1039,7 +1032,7 @@ impl SyncScheduler {
     /// Forget `peer_id`'s backoff and what was reported in its streak. A
     /// successful sync calls this, and so does a press on Sync: the user
     /// asked, so the dial runs now and its failure is reported even when it
-    /// repeats an earlier one (#6523). A timer or an edit that called it would
+    /// repeats an earlier one. A timer or an edit that called it would
     /// dial an away peer forever.
     pub fn clear_peer_backoff(&self, peer_id: &str) {
         self.backoff
@@ -1087,7 +1080,7 @@ impl SyncScheduler {
             .collect()
     }
 
-    // -- Change-triggered debounce (#384) ------------------------------------
+    // -- Change-triggered debounce ------------------------------------
 
     /// Ask for a sync round now: "Sync now", the two pairing commands, and a
     /// responder that served a peer holding something it lacks.
@@ -1105,7 +1098,7 @@ impl SyncScheduler {
         });
     }
 
-    /// Ask for a sync round because a local edit committed (#6551).
+    /// Ask for a sync round because a local edit committed.
     ///
     /// The round waits out [`Self::local_edit_debounce`] of quiet, so a burst
     /// of commits is one round. A session is a pull, so this round delivers
@@ -1124,7 +1117,7 @@ impl SyncScheduler {
         self.change_count.send_modify(|count| *count += 1);
     }
 
-    /// Publish this device's dialable coordinates (#4037). Called by the daemon
+    /// Publish this device's dialable coordinates. Called by the daemon
     /// each time it binds its QUIC endpoint.
     pub fn publish_local_endpoint(&self, advert: LocalEndpointAdvert) {
         self.local_endpoint.send_replace(Some(advert));
@@ -1170,7 +1163,7 @@ impl SyncScheduler {
     }
 
     /// Record the peer a pairing QR named, so the next change round dials it
-    /// even if multicast never delivers an announcement (#4037).
+    /// even if multicast never delivers an announcement.
     ///
     /// Overwrites: a second scan replaces the first, because the QR on screen
     /// is the one the user is pairing with.
@@ -1192,7 +1185,7 @@ impl SyncScheduler {
         self.scanned_peer.borrow().clone()
     }
 
-    /// Forget the scanned peer (#4037).
+    /// Forget the scanned peer.
     ///
     /// Called when a pairing attempt is cancelled: the candidate belongs to that
     /// attempt, and the `pairing_pending` gate alone would let it ride into the
@@ -1220,7 +1213,7 @@ impl SyncScheduler {
     /// a pairing act into a dial.
     ///
     /// Level-triggered on the counter rather than edge-triggered on the
-    /// channel, for #4025's reason — a wake must be *observed*, not consumed.
+    /// channel, because a wake must be *observed*, not consumed.
     /// The caller's `seen` is what makes it so: a change that lands between two
     /// calls is still ahead of `seen` when the next one starts, so it is not
     /// missed, and a change already counted does not re-fire and spin.
@@ -1242,7 +1235,7 @@ impl SyncScheduler {
     /// Cancelling this future — which `daemon_loop` does on every round a
     /// sibling `select!` arm wins, including Branch C's first resync tick at
     /// startup — never loses a change: the count it is waiting on outlives the
-    /// future, so the next call picks the same change back up (#4025). Nor does
+    /// future, so the next call picks the same change back up. Nor does
     /// it restart the window, which runs from the last `notify_change()` rather
     /// than from the call, so a sibling arm that keeps winning cannot hold the
     /// round off.
@@ -1278,7 +1271,7 @@ impl SyncScheduler {
         self.debounced_through.store(count, Ordering::Release);
     }
 
-    // -- Periodic resync (#385) -----------------------------------------------
+    // -- Periodic resync -----------------------------------------------
 
     /// Given a slice of [`PeerRef`] rows, return the peer IDs that are
     /// overdue for a resync (`synced_at` is `None` or older than
@@ -1323,7 +1316,7 @@ impl Default for SyncScheduler {
 mod tests {
     use super::*;
 
-    /// #4638: `remember` enforces its own invariant. Re-pushing an entry that
+    /// `remember` enforces its own invariant. Re-pushing an entry that
     /// is already remembered must neither duplicate it nor evict the oldest
     /// distinct cause, in every build.
     #[test]
@@ -1479,16 +1472,16 @@ mod tests {
         assert_eq!(sched.failure_count("peer-a"), 0);
     }
 
-    /// #4385: a `peer_refs` MEMBER's retry hint must survive a flood of
+    /// A `peer_refs` MEMBER's retry hint must survive a flood of
     /// unknown announcers — even from the exact position that made the
-    /// treadmill self-sustaining under #4231's pure `min(next_retry_at)`
+    /// treadmill self-sustaining under a pure `min(next_retry_at)`
     /// order.
     ///
     /// The stamp is pinned to `Instant::now()` rather than left to the ±10 %
     /// jitter: the member is booked first, so its `now + ~2s` and a flooder's
     /// `now + ~2s` overlap and "booked earlier" would not reliably mean "sorts
     /// earlier". Pinned, it is the STRICT minimum of the map for the whole
-    /// flood — i.e. the first victim under the old key, every single time.
+    /// flood — i.e. the first victim under a time-only key, every single time.
     ///
     /// Reverting `evict_for_new_peer`'s key to `state.next_retry_at` reddens
     /// this on the first eviction.
@@ -1558,11 +1551,11 @@ mod tests {
         );
     }
 
-    /// #4385's complement, and the one a "never evict a member" policy fails:
+    /// The complement, and the one a "never evict a member" policy fails:
     /// when every resident IS a member, the cap must still evict. Otherwise
-    /// the bound #4231 exists to enforce quietly stops existing.
+    /// the bound quietly stops existing.
     ///
-    /// Within one membership class the #4231 order still decides, so the
+    /// Within one membership class the `next_retry_at` order still decides, so the
     /// pinned-minimum member is the victim.
     #[test]
     fn a_map_full_of_peer_refs_members_still_evicts_4385() {
@@ -1621,7 +1614,7 @@ mod tests {
         );
     }
 
-    /// #4385: membership is the PRIMARY key, not a tie-break.
+    /// Membership is the PRIMARY key, not a tie-break.
     ///
     /// One unknown announcer sitting an hour out must be evicted ahead of 63
     /// members that are all overdue RIGHT NOW. Ordering the key the other way
@@ -1676,7 +1669,7 @@ mod tests {
         );
     }
 
-    /// #4385: the discriminator is `peer_refs` ROW PRESENCE, not the iroh
+    /// The discriminator is `peer_refs` ROW PRESENCE, not the iroh
     /// bind.
     ///
     /// `pr()` builds rows with `endpoint_id: None` — the migrated pre-iroh
@@ -1708,10 +1701,10 @@ mod tests {
         );
     }
 
-    /// #4231: the backoff map's key set is influenced by whatever announces
+    /// The backoff map's key set is influenced by whatever announces
     /// itself on the local network, and an entry leaves only via
     /// `clear_peer_backoff` (that peer) or `clear_backoff` (all peers) — so a peer
-    /// that fails FOREVER is never evicted, and since #4201 each stuck entry
+    /// that fails FOREVER is never evicted, and each stuck entry
     /// can hold up to `MAX_REMEMBERED_REPORTS` strings rather than one.
     ///
     /// Announce four times the cap in peers that never succeed and assert the
@@ -1900,17 +1893,16 @@ mod tests {
         assert!(result.is_ok());
     }
 
-    /// #4025 — a signalled change must survive a debounce that another
+    /// A signalled change must survive a debounce that another
     /// `select!` branch cancels.
     ///
     /// `daemon_loop` waits on this future as one arm of a `select!`, and
     /// Branch C's resync interval fires its first tick the instant the loop
     /// starts. A `notify_change()` landing in that startup window opens a
-    /// debounce window that Branch C then cancels — and before #4025 the
-    /// signal died with the dropped future, because `Notify` stores one
-    /// permit and the debounce consumed it up front. `start_pairing_armed_inner`
-    /// notifies on exactly that path, so the swallowed wake was a real
-    /// pairing dialog that never dialled.
+    /// debounce window that Branch C then cancels. If the signal died with the
+    /// dropped future (`Notify` stores one permit and the debounce consumes
+    /// it up front), the wake would be swallowed, and `start_pairing_armed_inner`
+    /// notifies on exactly that path: a pairing dialog that never dials.
     #[tokio::test]
     async fn debounced_change_survives_cancelled_window_4025() {
         let sched = SyncScheduler::with_intervals(Duration::from_millis(100), DEFAULT_RESYNC);
@@ -2051,7 +2043,7 @@ mod tests {
         rounds.lock().unwrap().clone()
     }
 
-    /// #6551: commits that keep arriving inside the edit window are one round,
+    /// Commits that keep arriving inside the edit window are one round,
     /// opened one window after the last of them.
     #[tokio::test(start_paused = true)]
     async fn a_burst_of_local_edits_is_one_round_after_the_last_6551() {
@@ -2070,7 +2062,7 @@ mod tests {
         assert_eq!(rounds, vec![between_commits * 2 + LOCAL_EDIT_DEBOUNCE]);
     }
 
-    /// #6551: a round asked for now opens after its own short window whether
+    /// A round asked for now opens after its own short window whether
     /// the edit came before it or after it, and the next edit is back on the
     /// edit window.
     #[tokio::test(start_paused = true)]
@@ -2132,11 +2124,11 @@ mod tests {
         assert_eq!(due.len(), 2);
     }
 
-    /// #4084 — `streamed_at` is bookkeeping, not scheduling input.
+    /// `streamed_at` is bookkeeping, not scheduling input.
     ///
     /// A responder-only device now stamps `streamed_at` on every inbound
     /// session, and the tempting next step is to treat a fresh one as "not
-    /// due". That is #610's starvation bug wearing a new column name: under
+    /// due". That is the starvation bug wearing a new column name: under
     /// sustained one-way activity the initiator refreshes our `streamed_at`
     /// every tick, so we would never find it overdue and would never pull its
     /// state. This peer streamed to us one millisecond ago and is still due.
@@ -2199,7 +2191,7 @@ mod tests {
         assert!(due.is_empty());
     }
 
-    /// #7065 — a held peer's wait does not run out, and a new network, which
+    /// A held peer's wait does not run out, and a new network, which
     /// ends every other wait, leaves it: the fork is not the network's.
     #[test]
     fn a_held_peer_outwaits_its_backoff_and_a_new_network_7065() {
@@ -2233,7 +2225,7 @@ mod tests {
     }
 
     // ======================================================================
-    // #458 — sync_scheduler edge cases
+    // Sync_scheduler edge cases
     // ======================================================================
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2328,7 +2320,7 @@ mod tests {
     // breaking decision.
 
     fn dummy_channel() -> SessionSinkWrapper {
-        // #2621 Sync-D: the scheduler now stores an opaque `SessionSinkWrapper`
+        // the scheduler now stores an opaque `SessionSinkWrapper`
         // (built app-side from a `tauri::ipc::Channel`) rather than the Tauri
         // channel itself. The tests below only exercise register/take, so an
         // identity wrapper (returns the base sink unchanged) is enough.
@@ -2378,7 +2370,7 @@ mod tests {
         assert!(sched.take_channel("PEER1").is_none());
     }
 
-    /// #2537 teardown-race stress: `request_cancel` racing the last owning
+    /// Teardown-race stress: `request_cancel` racing the last owning
     /// session's teardown must never leave the flag latched once the system
     /// is quiescent (no live sessions).
     ///
@@ -2455,13 +2447,13 @@ mod tests {
     }
 
     // ======================================================================
-    // #4201 / #4202 — the repeat-report memory
+    // The repeat-report memory
     // ======================================================================
 
-    /// #4202: the check ("has the user been told this?") and the record
+    /// The check ("has the user been told this?") and the record
     /// ("they have now") happen under **one** acquisition of the backoff mutex.
     ///
-    /// The #4120 shape took the mutex three times — read, book, write — so two
+    /// Taking the mutex three times — read, book, write — would let two
     /// tasks reaching it for the same peer could both observe "not yet
     /// reported" and both emit. Under one acquisition exactly one caller in the
     /// whole race can be handed the report, whatever the interleaving.
@@ -2519,7 +2511,7 @@ mod tests {
              and the record are one critical section, so no interleaving can let two \
              callers both see 'not yet reported'"
         );
-        // #4231 — `ROUNDS` (300) exceeds `MAX_BACKOFF_PEERS` (64), so by the end
+        // `ROUNDS` (300) exceeds `MAX_BACKOFF_PEERS` (64), so by the end
         // the map holds only the most recent cap's worth of peers and the
         // earlier ones have been EVICTED, not mis-booked. The two mechanisms
         // are unrelated and this assertion is about the first: an "atomic"
@@ -2588,12 +2580,12 @@ mod tests {
         );
     }
 
-    /// #4201's headline shape, at the scheduler layer: a peer alternating
+    /// At the scheduler layer: a peer alternating
     /// between two causes remembers **both**, so each is reported once instead
     /// of both being reported forever.
     ///
-    /// The single slot #4120 shipped held only the most recent text, so `A` was
-    /// never in the slot when `A` came round again — #4084's toast at half the
+    /// A single slot holds only the most recent text, so `A` would never be
+    /// in the slot when `A` came round again — the repeat toast at half the
     /// rate.
     #[test]
     fn alternating_failure_texts_are_each_remembered_4201() {
@@ -2631,7 +2623,7 @@ mod tests {
     /// A set that grew with every distinct text would suppress just as well and
     /// would leak — an error string carrying a varying detail is unbounded
     /// cardinality by construction. Evicting the oldest makes that text
-    /// reportable again, which is the pre-#4120 behaviour for that one cause:
+    /// reportable again, i.e. reported every cycle for that one cause:
     /// noisier, never quieter.
     #[test]
     fn the_report_memory_is_bounded_and_evicts_the_oldest_4201() {
@@ -2702,16 +2694,16 @@ mod tests {
         );
     }
 
-    /// #4305: `peer_still_serving = false` — "this peer has gone dark in both
+    /// `peer_still_serving = false` — "this peer has gone dark in both
     /// directions" — is part of the suppression **key**, not a switch that
     /// turns suppression off.
     ///
-    /// It used to be the latter, and that is what made the second forever-toast:
-    /// a peer that has genuinely gone away stops streaming immediately, so
-    /// `false` was the permanent state of exactly the peer whose failure never
-    /// changes, and `already_reported && still_serving` could never close. The
-    /// user got `Sync failed: sync ended in terminal state: …` once every resync
-    /// interval for as long as the app ran.
+    /// As a switch it would make a second forever-toast: a peer that has
+    /// genuinely gone away stops streaming immediately, so `false` would be
+    /// the permanent state of exactly the peer whose failure never changes,
+    /// and `already_reported && still_serving` could never close. The
+    /// user would get `Sync failed: sync ended in terminal state: …` once every
+    /// resync interval for as long as the app ran.
     #[test]
     fn a_dark_peers_unchanged_failure_reports_once_not_every_cycle_4305() {
         const PEER: &str = "peer-4305-dark";
@@ -2747,7 +2739,7 @@ mod tests {
         );
     }
 
-    /// #4305: …and the fact the old `still_serving` term protected survives.
+    /// …and the fact a `still_serving` gate term would protect survives.
     ///
     /// "Our pull fails while the peer is otherwise serving us" and "the pair has
     /// stopped exchanging in both directions" are different statements about the
@@ -2793,7 +2785,7 @@ mod tests {
 
     /// The report memory rides on the backoff entry, so it resets exactly where
     /// "the user has already been told this" stops being true: a successful
-    /// pull, and a pairing act (#3547).
+    /// pull, and a pairing act.
     #[test]
     fn the_report_memory_resets_with_the_streak_4201() {
         const PEER: &str = "peer-4201-reset";
@@ -2821,7 +2813,7 @@ mod tests {
         );
     }
 
-    // -- The raw change wake, and the scanned-peer slot (#4037) --------------
+    // -- The raw change wake, and the scanned-peer slot --------------
 
     /// An undebounced wake does NOT consume the change, and is not missed when
     /// it lands before the wait starts.
@@ -2830,7 +2822,7 @@ mod tests {
     ///
     /// 1. A change signalled *before* the wait begins still resolves it. An
     ///    edge-triggered `Receiver::changed()` sleeps through that one, which
-    ///    is #4025's defect and is what a first draft of this reintroduced.
+    ///    is the defect this guards against.
     /// 2. The change is still owed to `wait_for_debounced_change`, i.e. to
     ///    Branch B — the branch that turns a pairing act into a dial. The
     ///    waiter's old `wait_for_debounced_change` consumed it, so the freshly
@@ -2897,7 +2889,7 @@ mod tests {
         );
     }
 
-    // -- The local-endpoint slot (#4037) -------------------------------------
+    // -- The local-endpoint slot -------------------------------------
 
     fn test_advert() -> LocalEndpointAdvert {
         LocalEndpointAdvert {
@@ -2916,7 +2908,7 @@ mod tests {
     ///
     /// This is the dormant→active shape. A slot that only answered values
     /// published *before* the read would leave a first-ever pair with no
-    /// address, which is precisely the pair #4037 is about.
+    /// address, which is precisely the pair this pins.
     #[tokio::test]
     async fn await_local_endpoint_returns_a_value_published_while_it_waits() {
         let sched = Arc::new(SyncScheduler::new());
@@ -2954,7 +2946,7 @@ mod tests {
         );
     }
 
-    /// #4037 review: the `pairing_pending` gate keeps a scanned candidate inert
+    /// the `pairing_pending` gate keeps a scanned candidate inert
     /// BETWEEN windows only. Without a clear, an abandoned scan is re-dialled in
     /// every later window for the process lifetime — including one this device
     /// opens as host for a different peer.

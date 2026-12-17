@@ -9,11 +9,11 @@ use agaric_store::peer_refs::PeerRef;
 /// announcement and when it arrived.
 ///
 /// Named because `daemon_loop` now *takes* this map rather than declaring it
-/// (#3533) — a bare local could only ever be filled by a real mDNS resolve,
+/// — a bare local could only ever be filled by a real mDNS resolve,
 /// which left Branch B's pairing-window round unreachable from a test. The
 /// `Instant` is the last-seen stamp Branch C's 5-minute eviction reads.
 ///
-/// #4031: this is the ONLY place the tuple shape is spelled. Every function in
+/// This is the ONLY place the tuple shape is spelled. Every function in
 /// this module that takes the map takes `&DiscoveredPeers` / `&mut
 /// DiscoveredPeers`; four of them still wrote the `HashMap<String, (…)>` out
 /// longhand, which is four places to keep in step the day the stamp changes.
@@ -22,8 +22,8 @@ pub type DiscoveredPeers = HashMap<String, (DiscoveredPeer, tokio::time::Instant
 /// How long an entry survives in [`DiscoveredPeers`] without a fresh mDNS
 /// announcement before `daemon_loop`'s periodic-resync branch evicts it.
 ///
-/// Named rather than left as the literal it was, because #4299 gave the same
-/// number a second reader: an entry that is still in the map *is* an entry mDNS
+/// Named rather than left as a literal, because the same number has a second
+/// reader: an entry that is still in the map *is* an entry mDNS
 /// has refreshed inside this window, which makes this constant the daemon's
 /// existing, in-tree definition of "this peer is still announcing itself to us".
 /// [`mdns_is_reaching_us`] gates the egress probe on exactly that definition
@@ -41,7 +41,7 @@ pub fn mdns_last_seen(discovered: &DiscoveredPeers, peer_id: &str) -> Option<tok
     discovered.get(peer_id).map(|(_, seen_at)| *seen_at)
 }
 
-/// Is mDNS *currently* reaching us from this peer? (#4299)
+/// Is mDNS *currently* reaching us from this peer?
 ///
 /// The guard on the egress probe. Multicast-in while unicast-out fails is the
 /// distinctive shape of a captured LAN — a peer that is demonstrably on the link
@@ -58,15 +58,13 @@ pub fn mdns_last_seen(discovered: &DiscoveredPeers, peer_id: &str) -> Option<tok
 /// peer that fell asleep four minutes ago still gets probed, and the probe then
 /// finds its routing perfectly healthy and says nothing.
 ///
-/// That last sentence used to hold only on a single-homed host (#4299 review).
-/// While [`crate::transport::egress_probe::compare`] tested the probed source for
-/// *equality* with the bound address, an ordinary WiFi-plus-`br0` machine could
+/// That last sentence holds on a multi-homed host too, because
+/// [`crate::transport::egress_probe::compare`] asks whether the selected source falls
+/// inside the bound interface's own prefix rather than testing it for *equality*
+/// with the bound address. With equality, an ordinary WiFi-plus-`br0` machine would
 /// answer `RoutedElsewhere` for a peer that was merely asleep: the kernel's route
-/// for that peer named the bridge's `prefsrc` while the endpoint was bound to the
+/// for that peer names the bridge's `prefsrc` while the endpoint is bound to the
 /// WiFi address — two addresses on the same LAN, both of which reach the peer.
-/// `compare` now asks whether the selected source falls inside the bound
-/// interface's own prefix, so benign multi-homing answers `SameEgress` and the
-/// sentence above is true on any host, not just an incidentally lucky one.
 #[must_use]
 pub fn mdns_is_reaching_us(seen_at: Option<tokio::time::Instant>) -> bool {
     seen_at.is_some_and(|at| at.elapsed() <= MDNS_STALE_AFTER)
@@ -75,7 +73,7 @@ pub fn mdns_is_reaching_us(seen_at: Option<tokio::time::Instant>) -> bool {
 /// Determine whether a discovered mDNS peer should trigger an immediate
 /// sync attempt.
 ///
-/// The arms are ordered, and the order is the whole content of #3502:
+/// The arms are ordered, and the order is what lets a first pair happen:
 ///
 /// 1. **Self** — never sync with the local device, pairing or not. Absolute.
 /// 2. **`pairing_pending`** — a pairing window is *exactly* the situation in
@@ -85,22 +83,21 @@ pub fn mdns_is_reaching_us(seen_at: Option<tokio::time::Instant>) -> bool {
 /// 4. Otherwise: sync iff the peer appears in `peer_refs` (already paired).
 ///
 /// The `pairing_pending` clause is the initiator-side counterpart to the
-/// responder's admit-while-pending path (`sync_daemon/server.rs`, #1519):
+/// responder's admit-while-pending path (`sync_daemon/server.rs`):
 /// during the pairing window neither device has a `peer_ref` for the other
 /// yet, so without this clause no one would ever *initiate* the first sync
-/// and pairing deadlocks (#2008). On a successful unpaired session the
+/// and pairing deadlocks. On a successful unpaired session the
 /// initiator TOFU-binds the peer's key and clears the pending marker
 /// (`record_session_success`), after which clause 4 carries it.
 ///
-/// # #3502 — why clause 2 sits above clause 3
+/// # Why clause 2 sits above clause 3
 ///
-/// The `already_discovered` guard was added later, for clause 3's legitimate
-/// job, and silently took clause 2 back: below it, an unpaired peer that had
+/// Below the `already_discovered` guard, an unpaired peer that had
 /// been resolved even once could never be re-initiated against, and a
 /// first-ever pair is *always* in that configuration by the time the user
 /// finishes typing the code (both dialogs arm on open, both devices dial and
 /// reject each other, both land in each other's `discovered` map — and only
-/// then does the passphrase arrive). The window closed with nobody dialling.
+/// then does the passphrase arrive). The window would close with nobody dialling.
 ///
 /// Re-firing on every refresh *during* the window is bounded by two
 /// mechanisms that already exist: `try_lock_peer` prevents overlapping
@@ -108,10 +105,10 @@ pub fn mdns_is_reaching_us(seen_at: Option<tokio::time::Instant>) -> bool {
 /// hammering. The window itself is TTL-bounded
 /// (`peer_refs::PENDING_PAIRING_TTL_MS`).
 ///
-/// Extracted from `daemon_loop` Branch A for independent testing. Since
-/// #3502 it is the *only* place the decision is made — [`process_discovery_event`]
+/// Extracted from `daemon_loop` Branch A for independent testing. It is the
+/// *only* place the decision is made — [`process_discovery_event`]
 /// deliberately has no short-circuit of its own, because a second copy of
-/// this rule is a second place for it to be wrong (and was).
+/// this rule is a second place for it to be wrong.
 pub fn should_attempt_sync_with_discovered_peer(
     peer_device_id: &str,
     local_device_id: &str,
@@ -229,7 +226,7 @@ fn strip_ipv6_scope_id(addr: &str) -> Option<String> {
 ///
 /// `relay` is whether dials name the internet fallback's relay. A relay dial
 /// needs only the key, so with it on a bound peer with no usable cached address
-/// still resolves, with no addresses (#6764).
+/// still resolves, with no addresses.
 pub fn resolve_peer_address(
     peer_id: &str,
     last_address: Option<&str>,
@@ -248,8 +245,8 @@ pub fn resolve_peer_address(
             // than resolving nothing, because `try_sync_with_peer` then bails before it
             // records a failure or emits an event, so the peer silently never syncs.
             //
-            // This is why `peer_refs.last_address` is still written. Plan #3464 expected
-            // iroh's own per-endpoint path state to replace it; that holds within one
+            // This is why `peer_refs.last_address` is written. iroh's own per-endpoint
+            // path state could replace it within one
             // process, and this fallback is for the case where it does not exist —
             // a fresh start with a peer that has not announced yet. The LAN-only endpoint
             // calls `clear_address_lookup()`, so mDNS is the only discovery there is, and
@@ -291,21 +288,22 @@ pub fn resolve_peer_address(
 /// `peer_refs` is **empty** and the paired-only enumeration therefore produces
 /// nothing at all.
 ///
-/// # #3502 Part 2 — why a wake is the trigger, and why not a false→true edge
+/// # Why a wake is the trigger, and why not a false→true edge
 ///
-/// Part 1 makes a *re*-discovery re-initiate during the window, but
+/// [`should_attempt_sync_with_discovered_peer`] makes a *re*-discovery re-initiate
+/// during the window, but
 /// [`process_discovery_event`] only runs on mDNS traffic. On a quiet network
 /// (both devices announced before the user reached for the code, neither
 /// re-announces after) the whole window can elapse with no event, so nothing
-/// dials and the fix only works when the network happens to help. This is the
-/// half that makes it deterministic.
+/// dials unless the network happens to help. This is the half that makes it
+/// deterministic.
 ///
 /// Both pairing commands — `start_pairing_armed_inner` and
 /// `confirm_pairing_inner` — end with `scheduler.notify_change()`, which is
 /// precisely what Branch B is parked on, so the wake already arrives at the
 /// moment the local marker is written. No new plumbing, and no second waiter
-/// competing with Branch B for the same change (#4025 replaced the `Notify`
-/// permit with a counter, so a wake is observed rather than consumed).
+/// competing with Branch B for the same change (the wake is a counter, not a
+/// `Notify` permit, so it is observed rather than consumed).
 ///
 /// The trigger is deliberately "the window is open at this wake", **not** the
 /// `pairing_pending` false→true transition, because in the failing scenario
@@ -314,10 +312,10 @@ pub fn resolve_peer_address(
 /// `confirm_pairing` **overwrite** the marker's proof with a different value.
 /// The bool never changes; only the content does, and the content is what the
 /// wire-side gate compares. An edge-triggered design would sit out the exact
-/// deadlock #3502 describes.
+/// first-pair deadlock this exists to break.
 ///
 /// Re-attempting on unrelated wakes during the window is bounded by the same
-/// two mechanisms as Part 1 (`try_lock_peer`, `may_retry`) plus the marker's
+/// two mechanisms as discovery (`try_lock_peer`, `may_retry`) plus the marker's
 /// own TTL.
 ///
 /// `discovered` never contains the local device — [`process_discovery_event`]
@@ -325,7 +323,7 @@ pub fn resolve_peer_address(
 /// filter here. The pairing tail is sorted by device id so a round's
 /// composition does not depend on `HashMap` iteration order.
 ///
-/// # `scanned` — the peer a pairing QR named (#4037)
+/// # `scanned` — the peer a pairing QR named
 ///
 /// The joiner's camera is the other way a peer can become known, and on the
 /// network this feature exists for (client isolation, a guest VLAN, an Android
@@ -334,8 +332,8 @@ pub fn resolve_peer_address(
 /// an empty round. It joins the round on the same terms as an mDNS-discovered
 /// unpaired peer — `pairing_pending` only, deduplicated against the peers
 /// already in it — because it is the same kind of thing: a candidate to race,
-/// not a decision. Everything downstream (the dial, the TOFU pin, the #855
-/// proof) cannot tell the two apart and is unchanged.
+/// not a decision. Everything downstream (the dial, the TOFU pin, the passphrase
+/// proof) cannot tell the two apart.
 ///
 /// Gating it on `pairing_pending` is what keeps a scan from an abandoned
 /// attempt inert: outside the window it is never read, and the window is
@@ -396,16 +394,15 @@ pub fn peers_for_change_round(
 ///   the map outside a pairing window (timestamp updated, no new sync), or a
 ///   peer that is neither paired nor inside a pairing window
 ///
-/// # #3502 — the map update and the decision are separate steps
+/// # The map update and the decision are separate steps
 ///
 /// The timestamp refresh happens unconditionally and *before* the decision,
 /// because keeping a visible peer out of Branch C's staleness sweep is not the
-/// same question as whether to dial it. This function used to fold the two
-/// together with an `if already_discovered { return None }` between them,
-/// which returned before the pairing bypass in
-/// [`should_attempt_sync_with_discovered_peer`] was ever consulted — making
-/// that bypass unreachable, and a first-ever pair undiallable, no matter what
-/// the bypass said. The decision now lives in exactly one function.
+/// same question as whether to dial it. Folding the two together with an
+/// `if already_discovered { return None }` between them would return before the
+/// pairing bypass in [`should_attempt_sync_with_discovered_peer`] was ever
+/// consulted — making that bypass unreachable, and a first-ever pair undiallable,
+/// no matter what the bypass said. The decision lives in exactly one function.
 pub fn process_discovery_event(
     event: ServiceEventKind,
     device_id: &str,
@@ -431,8 +428,8 @@ pub fn process_discovery_event(
                 pairing_pending,
             ) {
                 // Already known outside a pairing window, or not paired and no
-                // pairing in progress. #3502: do NOT re-add a short-circuit
-                // above this call — it is what made the pairing bypass dead.
+                // pairing in progress. Do NOT add a short-circuit above this
+                // call — it would make the pairing bypass dead.
                 return None;
             }
             Some(peer)

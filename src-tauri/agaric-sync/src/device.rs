@@ -50,7 +50,7 @@ fn unexpected_create_error(e: std::io::Error) -> agaric_core::error::AppError {
 
 /// Best-effort removal of orphaned `<file_name>.tmp.*` sibling tempfiles.
 ///
-/// #2275 — the create path writes a `<path>.tmp.<uuid>` sibling and relies on
+/// The create path writes a `<path>.tmp.<uuid>` sibling and relies on
 /// `fs::rename` to consume it. A crash between `create_new`/`write_all` and the
 /// rename orphans that tempfile, and because every invocation uses a fresh uuid
 /// suffix the code would otherwise never touch it again — orphans accumulate
@@ -156,7 +156,7 @@ pub fn get_or_create_device_id(config_path: &Path) -> Result<String, agaric_core
             {
                 let _ = dir.sync_all();
             }
-            // #2275 — the rename above consumed this boot's tempfile; best-effort
+            // The rename above consumed this boot's tempfile; best-effort
             // sweep any `<file_name>.tmp.*` orphans left by prior crashed boots
             // so they cannot accumulate.
             sweep_orphaned_temp_files(config_path);
@@ -464,7 +464,7 @@ mod tests {
         }
     }
 
-    /// I-Core-3 / #2275: a stale tempfile from a prior crashed boot (whose
+    /// A stale tempfile from a prior crashed boot (whose
     /// suffix won't collide with the freshly-generated UUID this call produces)
     /// must not block successful creation AND must be swept away. Each
     /// successful create best-effort unlinks any `<file_name>.tmp.*` sibling, so
@@ -496,7 +496,7 @@ mod tests {
             "final device-id must be the freshly-generated UUID, not the stale garbage"
         );
 
-        // #2275 — the orphaned tempfile is swept, not left to accumulate.
+        // The orphaned tempfile is swept, not left to accumulate.
         assert!(
             !stale.exists(),
             "stale orphan tempfile should be removed by the create path"

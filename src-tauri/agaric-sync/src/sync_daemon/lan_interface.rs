@@ -1,4 +1,4 @@
-//! Which local interface the sync endpoint binds, and why (#3853).
+//! Which local interface the sync endpoint binds, and why.
 //!
 //! ## What a naive bind gets wrong
 //!
@@ -46,24 +46,23 @@
 //! Giving both the same rank made that middle case turn on enumeration order: a modem
 //! holding a real subnet tied every up virtual bridge on the host and beat it, or lost to
 //! it, on ifindex alone. On a device with no Wi-Fi and no Ethernet — exactly the device
-//! whose only address is the modem's — that can bind `docker0` and reproduce #3853 from
-//! the other side. Ranking cellular strictly between physical and virtual is what makes
-//! the modem lose to a real NIC (which is the point of the list) *and* beat a bridge
-//! (which is what it did before the list existed).
+//! whose only address is the modem's — that can bind `docker0`, the wrong-interface bind
+//! from the other side. Ranking cellular strictly between physical and virtual is what
+//! makes the modem lose to a real NIC (which is the point of the list) *and* beat a
+//! bridge.
 //!
-//! A hotspot's soft-AP interface (`ap0`) stays [`LinkKind::Virtual`]: #3869 tried
-//! promoting it to physical, so a tethering phone would prefer its own hotspot over the
-//! cellular link it is sharing, and that promotion was reverted (see the note on
-//! [`VIRTUAL_NAME_PREFIXES`]) because it regressed the isolated-LAN case — the one these
-//! docs call the interesting one. A real fix for the hotspot case needs a soft-AP ranking
-//! key between the route tiebreak and the index, not a class change; that is a known
-//! limitation, not planned (#4108, closed). Note that
+//! A hotspot's soft-AP interface (`ap0`) stays [`LinkKind::Virtual`]. Promoting it to
+//! physical, so a tethering phone would prefer its own hotspot over the cellular link it
+//! is sharing, regresses the isolated-LAN case (see the note on
+//! [`VIRTUAL_NAME_PREFIXES`]) — the one these docs call the interesting one. A real fix
+//! for the hotspot case needs a soft-AP ranking key between the route tiebreak and the
+//! index, not a class change; that is a known limitation, not planned. Note that
 //! the cellular rank does **not** supply it: it moves the carrier link *up*, so `ap0` and
 //! a modem are still not ordered the way that case wants.
 //!
 //! ### Why the default route is a tiebreak and not the primary key
 //!
-//! Issue #3853 suggests "prefer the interface carrying the default route", and
+//! "Prefer the interface carrying the default route" is the obvious rule, and
 //! that is right on a desktop — but it is exactly wrong on the reporting phone.
 //! When a VPN is up the default route deliberately points **away** from the LAN,
 //! at a `tun`/`wg` interface. Making the default route the primary key would
@@ -86,8 +85,8 @@
 //! `lxdbr0` is why the deprioritisation list is load-bearing on this hardware and not
 //! only on a hypothetical one: with no default route to break the tie — an isolated
 //! LAN, the router down, Wi-Fi with no internet — or with the bridge on the lower
-//! ifindex, `10.0.6.1` wins on enumeration order alone and #3853 reproduces verbatim
-//! on the reporter's own desktop.
+//! ifindex, `10.0.6.1` wins on enumeration order alone and the wrong-interface bind
+//! reproduces verbatim on the reporter's own desktop.
 //!
 //! ## Why not `netdev`
 //!
@@ -100,8 +99,8 @@
 //!   `panic::catch_unwind(ndk_context::android_context)`. Under this repo's
 //!   `[profile.release] panic = "abort"` `catch_unwind` does not catch, so a
 //!   missing Android context is a SIGABRT — the precise hazard
-//!   [`crate::android_context`] exists to document and #3847 removed from our
-//!   own call sites. A direct `netdev` call would put one back.
+//!   [`crate::android_context`] exists to document and our own call sites avoid.
+//!   A direct `netdev` call would put one back.
 //! * Its default-route lookup is itself a UDP `connect()` probe, and it probes
 //!   `10.254.254.254` — inside RFC 1918. On a host with 10/8 virtual networks
 //!   (which is the maintainer's desktop: `10.0.6.1`, `10.0.7.1`) that probe can
@@ -115,7 +114,7 @@
 //!
 //! ## Residual coverage — what this change still does not pin
 //!
-//! Listed rather than left to look covered. The failure #3853 kept reproducing is *a
+//! Listed rather than left to look covered. The wrong-interface bind kept reproducing as *a
 //! rule that is correct but not wired in*, and it recurs at every seam that needs the
 //! real host or a live daemon; naming those seams is the only honest substitute for a
 //! test of them.
@@ -189,7 +188,7 @@ pub(crate) struct LanInterface {
     /// nothing downstream of a [`Verdict`] sees a prefix derived from a mask that does
     /// not describe a subnet.
     pub prefix_len: u8,
-    /// The netmask that came with the address, carried verbatim (#4105).
+    /// The netmask that came with the address, carried verbatim.
     ///
     /// Not redundant with [`Self::prefix_len`], because on POSIX the prefix is *derived*
     /// from this and the derivation cannot fail. `if-addrs` 0.15 computes it as
@@ -232,7 +231,7 @@ pub(crate) struct LanInterface {
     /// Measured on the reporting desktop: `lo` and `zcctun0` (`operstate unknown`) → `Up`;
     /// `docker0` and `incusbr0` (`operstate down`, NO-CARRIER) → `Unknown`. Treating
     /// `IfOperStatus::Unknown` as usable would make this field unconditionally `true` on
-    /// every POSIX host and readmit `docker0 192.168.32.1` — the exact address #3853 bound.
+    /// every POSIX host and readmit `docker0 192.168.32.1` — the exact wrong address.
     ///
     /// Windows is the exception: there the value is the adapter's real
     /// `IP_ADAPTER_ADDRESSES::OperStatus`, where `Unknown` does mean "the adapter did not
@@ -248,7 +247,7 @@ impl LanInterface {
     ///
     /// The netmask is derived from `prefix_len`, so every fixture built this way is
     /// contiguous — which is what the ordinary case is. The non-contiguous fixtures
-    /// #4105 needs are built with `tests::with_netmask`, which sets the two
+    /// are built with `tests::with_netmask`, which sets the two
     /// independently and is the only way to spell the disagreement.
     #[cfg(test)]
     fn new(name: &str, ip: &str, prefix_len: u8) -> Self {
@@ -285,7 +284,7 @@ pub(crate) fn netmask_for_prefix(prefix_len: u8) -> Ipv4Addr {
 /// A mask is contiguous iff its leading one-bits and trailing zero-bits account for all
 /// 32 of them. `255.255.255.0` gives `24 + 8`; `0.0.0.0` gives `0 + 32`;
 /// `255.255.255.255` gives `32 + 0`. The non-contiguous `255.0.255.0` gives `8 + 8`,
-/// which is the case #4105 is about — `count_ones` calls it a `/16` and nothing
+/// which is the case that matters — `count_ones` calls it a `/16` and nothing
 /// downstream can tell that the `/16` describes no subnet the interface is on.
 ///
 /// Stated as leading+trailing rather than the `!m + 1` power-of-two identity because the
@@ -337,30 +336,28 @@ fn is_contiguous_netmask(netmask: Ipv4Addr) -> bool {
 /// Adding a prefix is therefore cheap only when the name is *system-assigned*: entries
 /// that a user could plausibly have chosen for their own LAN interface do not belong here.
 ///
-/// # `ap0` is deliberately still here (#3869, reverted)
+/// # `ap0` is deliberately here
 ///
-/// `ap0` — the Android / Linux soft-AP interface — is the one name on this list that was
-/// briefly removed. #3869 promoted it to physical so that a tethering phone would prefer
-/// its own hotspot over the cellular link it is sharing, and that promotion was
-/// reverted: once `ap0` is [`LinkKind::Physical`], the only thing separating it from the
+/// `ap0` is the Android / Linux soft-AP interface. Promoting it to physical would make a
+/// tethering phone prefer its own hotspot over the cellular link it is sharing, but
+/// once `ap0` is [`LinkKind::Physical`], the only thing separating it from the
 /// LAN the device
 /// actually joined is the default-route tiebreak, and that tiebreak has nothing to say
 /// with no default route (an isolated LAN — see the module docs) or when the route hint
 /// names a *third* interface (a wired uplink or VPN carrying the route while the LAN is
 /// Wi-Fi). Either way the tiebreak falls through to enumeration order, and a soft-AP that
 /// happens to come up first wins, taking the device off the LAN it joined — the same
-/// failure shape #3853 described, with the roles reversed. See
+/// failure shape as the wrong-interface bind, with the roles reversed. See
 /// `a_hotspot_does_not_outrank_the_lan_the_device_actually_joined` for the pinned
 /// property and the mechanism in more detail.
 ///
-/// [`CELLULAR_NAME_PREFIXES`] is the other, independently correct half of #3869 and is
-/// unaffected by this revert: a carrier link is deprioritised because no LAN peer can
-/// ever be on it, which does not depend on `ap0`'s class.
+/// [`CELLULAR_NAME_PREFIXES`] is independent of this: a carrier link is deprioritised
+/// because no LAN peer can ever be on it, which does not depend on `ap0`'s class.
 ///
 /// The real fix needs a soft-AP ranking key that sits *between* the route tiebreak and
 /// the index — narrow enough to prefer `ap0` over a same-class carrier link without ever
 /// outranking a joined LAN — which is a ranking change, not a name-list edit, and is not
-/// made; the limitation is known and not planned (#4108, closed).
+/// made; the limitation is known and not planned.
 ///
 /// Vendors also name the soft-AP `wlan1`, `swlan0` or `softap0`; none of those are on
 /// this list, so they are already treated as physical and unaffected by any of this.
@@ -384,7 +381,7 @@ const VIRTUAL_NAME_PREFIXES: &[&str] = &[
     "zt",        // ZeroTier
     "p2p0",      // Android Wi-Fi Direct (a transient negotiation link, not the hotspot)
     "ap0",       // Android / Linux soft-AP: deliberately still deprioritised — see the
-                 // doc comment above (#4108)
+                 // doc comment above
 ];
 
 /// Does this name look like a virtual interface?
@@ -394,7 +391,7 @@ fn has_virtual_name(name: &str) -> bool {
         .any(|prefix| name.starts_with(prefix))
 }
 
-/// Interface-name prefixes that name a *cellular WAN* link (#3869).
+/// Interface-name prefixes that name a *cellular WAN* link.
 ///
 /// Deprioritised for a reason none of [`VIRTUAL_NAME_PREFIXES`] can claim: a carrier link
 /// is not a broadcast domain the user's other device can be on. A bridge at least has
@@ -408,17 +405,16 @@ fn has_virtual_name(name: &str) -> bool {
 /// deprioritisation and not a rejection, and why the rank it is given is
 /// [`LinkKind::Cellular`] — strictly below a physically-named NIC, strictly *above* a
 /// bridge or a tunnel. It therefore loses to any Wi-Fi or wired NIC, which is the right
-/// answer even on such an APN, and still beats `docker0`/`virbr0`/a VPN, which is what it
-/// did before this list existed. Giving it the same rank as a bridge would, on a
+/// answer even on such an APN, and still beats `docker0`/`virbr0`/a VPN. Giving it the
+/// same rank as a bridge would, on a
 /// corporate-APN device (no Wi-Fi, no Ethernet, one up bridge), leave ifindex to choose
 /// between the only link with a peer on it and a link with none.
 ///
 /// Promoting `ap0` to the physical rank, so a phone acting as a hotspot prefers its
-/// soft-AP over the cellular link it is sharing, was tried and reverted (see the note
-/// on [`VIRTUAL_NAME_PREFIXES`]) because it regressed the isolated-LAN case. `ap0`
-/// therefore stays [`LinkKind::Virtual`], which a cellular link now outranks. So the hotspot-vs-carrier case this was meant to
-/// fix is not merely unfixed, it is ordered the wrong way round; a known limitation,
-/// not planned (#4108, closed).
+/// soft-AP over the cellular link it is sharing, regresses the isolated-LAN case (see
+/// the note on [`VIRTUAL_NAME_PREFIXES`]). `ap0` therefore stays [`LinkKind::Virtual`],
+/// which a cellular link outranks, so the hotspot-vs-carrier case is ordered the wrong
+/// way round; a known limitation, not planned.
 ///
 /// This list stays regardless, because it earns its keep independently: it is the same
 /// treatment the module docs give the VPN case — the default route deliberately pointing
@@ -444,7 +440,7 @@ fn has_virtual_name(name: &str) -> bool {
 /// `a_cellular_uplink_does_not_outrank_the_lan_even_via_the_route_hint` fixtures with a
 /// `/24`. Android's own `rmnet*` shape (a `/32`, rejected before ranking runs, per the
 /// measurement above) is not this case, which is why the hotspot-vs-carrier scenario
-/// #4108 tracks is not exercised here.
+/// is not exercised here.
 ///
 /// # Both spellings of a laptop WWAN card
 ///
@@ -502,7 +498,8 @@ fn is_cgnat(ip: Ipv4Addr) -> bool {
 /// The rejection variants are the *hard* exclusions — an address for which binding
 /// cannot produce a reachable LAN endpoint. Everything else is ranked, and the
 /// `PassedOver*` variants record why a rankable candidate lost, which is what the log
-/// line needs: #3853's whole difficulty was that nothing ever said what was passed over.
+/// line needs: a wrong-interface bind is undiagnosable when nothing says what was passed
+/// over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Verdict {
     /// The address the endpoint will bind.
@@ -532,7 +529,7 @@ pub(crate) enum Verdict {
     /// anyway because it cannot confine egress to a LAN.
     PrefixTooBroad,
     /// The netmask has a gap in it, so no prefix length describes this interface's
-    /// subnet (#4105).
+    /// subnet.
     ///
     /// A rejection, for the same reason [`Self::NotUp`] is one: the alternative is
     /// binding a prefix that is *known* to be wrong. `if-addrs` derives the prefix by
@@ -548,14 +545,14 @@ pub(crate) enum Verdict {
     /// included: Linux's netlink addressing and Windows' `OnLinkPrefixLength` synthesis
     /// both yield contiguous masks by construction, so a genuinely non-contiguous mask
     /// only ever reaches [`rejection`] there. On that one platform family the gate is a
-    /// real behaviour change, not a no-op — a NIC that used to bind on its (fictitious)
-    /// bit-count prefix now falls through to the loopback fallback instead. That is the
-    /// intended trade, and it is loud, but it is worth saying plainly rather than leaving
-    /// it implied.
+    /// real behaviour change, not a no-op — a NIC with such a mask falls through to the
+    /// loopback fallback instead of binding on its (fictitious) bit-count prefix.
+    /// That is the intended trade, and it is loud, but it is worth saying plainly
+    /// rather than leaving it implied.
     NetmaskNotContiguous,
     /// Rankable, but a virtual / point-to-point interface and a better class existed.
     PassedOverVirtual,
-    /// Rankable, but a cellular WAN interface and a better class existed (#3869).
+    /// Rankable, but a cellular WAN interface and a better class existed.
     ///
     /// Distinct from [`Self::PassedOverVirtual`] because the reason text is the whole
     /// point of these variants and "virtual or point-to-point interface" is untrue about
@@ -573,7 +570,7 @@ pub(crate) enum Verdict {
     PassedOverVirtualCgnat,
     /// Rankable, but *both* cellular **and** CGNAT — the ordinary shape of a carrier
     /// interface, and the same "name both halves" argument as
-    /// [`Self::PassedOverVirtualCgnat`] (#3869).
+    /// [`Self::PassedOverVirtualCgnat`].
     PassedOverCellularCgnat,
     /// Rankable and in the winning class, but the winner carried the default route and
     /// this candidate did not.
@@ -595,11 +592,9 @@ pub(crate) enum Verdict {
     /// leaves via an address that is not in contention; or it names an address that the
     /// loser holds too (the same IP on two interfaces). The middle one is not
     /// hypothetical — it is what the measured Pixel 8 does, where the probe answers with
-    /// an `rmnet*` `/32` that [`rejection`] has already filed as [`Self::HostRoute`]. An
-    /// earlier wording said "no default route separated them", which reads as the first
-    /// situation and is false in the other two; that is the same family of untruth #3869's
-    /// item 3 removed from [`Self::PassedOverDefaultRoute`], so the reason text now names
-    /// all three.
+    /// an `rmnet*` `/32` that [`rejection`] has already filed as [`Self::HostRoute`].
+    /// "No default route separated them" would read as the first situation and be false
+    /// in the other two, so the reason text names all three.
     PassedOverEnumerationOrder,
 }
 
@@ -651,7 +646,7 @@ fn rejection(candidate: &LanInterface) -> Option<Verdict> {
     if ip.is_unspecified() || ip.is_broadcast() || ip.is_multicast() || ip.is_documentation() {
         return Some(Verdict::NotUnicast);
     }
-    // Before either prefix gate (#4105): both of those read `prefix_len`, and on a
+    // Before either prefix gate: both of those read `prefix_len`, and on a
     // non-contiguous mask that value is `count_ones` of a mask with a gap in it — a
     // number that passes or fails those gates for no reason connected to the interface's
     // actual subnet. `255.0.255.0` sails through both as a `/16`.
@@ -670,7 +665,7 @@ fn rejection(candidate: &LanInterface) -> Option<Verdict> {
 /// What kind of link a candidate sits on — the *primary* ranking key, best first.
 ///
 /// Three ranks rather than "on the LAN / off it", because the two ways of being off the
-/// LAN are not equally bad and the difference decides a real case (#3869 follow-up):
+/// LAN are not equally bad and the difference decides a real case:
 ///
 /// * [`Self::Physical`] — nothing says this is not the user's LAN, so it is the default
 ///   and the best rank. `usb0`/`rndis0` land here deliberately: they are the *receiving*
@@ -693,7 +688,7 @@ fn rejection(candidate: &LanInterface) -> Option<Verdict> {
 enum LinkKind {
     /// Nothing in the name or the flags says this is not a LAN.
     Physical,
-    /// A cellular WAN link (#3869).
+    /// A cellular WAN link.
     Cellular,
     /// A virtual-named or point-to-point link.
     Virtual,
@@ -779,7 +774,7 @@ pub(crate) struct BindDecision {
     /// minimum.
     ///
     /// And it is a prefix that genuinely came from a netmask: [`rejection`] refuses a
-    /// non-contiguous mask ([`Verdict::NetmaskNotContiguous`], #4105), so the
+    /// non-contiguous mask ([`Verdict::NetmaskNotContiguous`]), so the
     /// `count_ones` `if-addrs` performs cannot hand this field a number that describes
     /// no subnet.
     pub prefix_len: u8,
@@ -789,19 +784,20 @@ pub(crate) struct BindDecision {
     pub lan_ip: Option<Ipv4Addr>,
     /// Every candidate and what was concluded about it, in enumeration order.
     pub verdicts: Vec<(LanInterface, Verdict)>,
-    /// The chosen address is reachable from outside the LAN (#3853, SECURITY.md).
+    /// The chosen address is reachable from outside the LAN (SECURITY.md).
     ///
     /// The locality gate in `lan_only` was widened from "RFC 1918" to "an address this
     /// host holds", because the reporting user's home LAN is `192.160.160.0/24` — real
     /// public space. That is the right call for them and it has a cost: on a VPS, a
-    /// cloud box or a non-NAT ISP connection, the sync listener now starts on an
-    /// internet-facing address where it previously refused to start at all.
+    /// cloud box or a non-NAT ISP connection, the sync listener starts on an
+    /// internet-facing address where an RFC 1918 gate would refuse to start at all.
     ///
     /// There is no address-shaped signal that separates "my LAN is numbered out of
     /// public space" from "I am on a VPS" — the two look identical from inside the
     /// host — so demoting globally-routable addresses in the ranking is not available:
     /// it would put `lxdbr0 10.0.6.1` back ahead of `wlp2s0 192.160.160.80` and
-    /// reproduce #3853 on the reporting hardware. What is available is loudness, and
+    /// reproduce the wrong-interface bind on the reporting hardware. What is available
+    /// is loudness, and
     /// this flag is it: it forces [`Level::Warn`] and selects a log line that says the
     /// listener is reachable from off-LAN.
     pub internet_facing: bool,
@@ -814,7 +810,7 @@ pub(crate) struct BindDecision {
 impl BindDecision {
     /// Every IPv4 address this decision was made from, for `lan_only`'s locality gate.
     ///
-    /// # Why the bind must not enumerate the host a second time (#3869)
+    /// # Why the bind must not enumerate the host a second time
     ///
     /// `lan_only` refuses a publicly-routable bind address unless the host actually holds
     /// it. A second `getifaddrs(3)` sweep for that question can disagree with the sweep
@@ -849,7 +845,7 @@ impl BindDecision {
             .filter(|(_, verdict)| *verdict != Verdict::Chosen)
             .map(|(candidate, verdict)| {
                 // A rejected-for-contiguity candidate reports the mask instead of the
-                // prefix (#4105). Its `prefix_len` is `count_ones` of a mask with a gap
+                // prefix. Its `prefix_len` is `count_ones` of a mask with a gap
                 // in it — a number that names no subnet — so printing it would put a
                 // confident `/16` in the audit line for an interface whose whole problem
                 // is that no prefix describes it, and would hide the one value an
@@ -924,7 +920,7 @@ pub(crate) fn decide(candidates: Vec<LanInterface>, route_hint: Option<Ipv4Addr>
     // Best class first; inside a class the default-route holder first; then enumeration
     // order, which the index as the final key makes deterministic.
     //
-    // `map(…).min()` rather than `min_by_key(…)` (#4116): `min_by_key` calls its key
+    // `map(…).min()` rather than `min_by_key(…)`: `min_by_key` calls its key
     // function on *each comparison*, so `class(candidate)` — up to 26 `starts_with`
     // scans across `VIRTUAL_NAME_PREFIXES` + `CELLULAR_NAME_PREFIXES` — ran O(n log n)
     // times instead of once per candidate. Materialising the key makes it linear and
@@ -952,7 +948,7 @@ pub(crate) fn decide(candidates: Vec<LanInterface>, route_hint: Option<Ipv4Addr>
     // winner holds the minimum of `(class, off-route, idx)`, so no loser can be the one
     // on the default route. When it does not name the winner — `None`, or an address no
     // candidate holds — every same-class candidate carried the same route penalty and
-    // enumeration order is what separated them. #3869: reporting the route as the cause
+    // enumeration order is what separated them. Reporting the route as the cause
     // in that case is an audit line asserting something that did not happen.
     let route_named_the_winner = route_hint == Some(winner_ip);
     for &idx in &rankable {
@@ -1094,7 +1090,7 @@ fn host_candidates() -> Vec<LanInterface> {
                 prefix_len: v4.prefixlen,
                 // Carried, not recomputed: `prefixlen` is `count_ones` of this on POSIX,
                 // and the two disagree exactly when the mask has a gap in it — the case
-                // `rejection` refuses (#4105). See `LanInterface::netmask`.
+                // `rejection` refuses. See `LanInterface::netmask`.
                 netmask: v4.netmask,
                 is_up: iface.oper_status == if_addrs::IfOperStatus::Up,
                 is_p2p: iface.is_p2p,
@@ -1193,8 +1189,7 @@ mod tests {
         iface
     }
 
-    /// Give a candidate a netmask that does not have to agree with its `prefix_len`
-    /// (#4105).
+    /// Give a candidate a netmask that does not have to agree with its `prefix_len`.
     ///
     /// `LanInterface::new` derives one from the prefix, which is the ordinary case and
     /// cannot express the defect: on POSIX the prefix is `count_ones` of whatever mask
@@ -1208,16 +1203,15 @@ mod tests {
         iface
     }
 
-    // -- The two measured configurations from #3853 --------------------------
+    // -- The two measured configurations ---------------------------------------
 
     /// The maintainer's desktop, transcribed from `ip -4 addr` on that machine.
     ///
     /// Verbatim, in kernel enumeration (ifindex) order, including the two interfaces
-    /// that are administratively up but `state DOWN` and the point-to-point tunnel. An
-    /// earlier revision of this fixture invented `virbr0`/`virbr1` — names the
-    /// deprioritisation list already caught — while the machine actually runs `lxdbr0`
-    /// and `incusbr0`, which it did not. A fixture that is easier than the hardware
-    /// tests the hardware's easier twin.
+    /// that are administratively up but `state DOWN` and the point-to-point tunnel. The
+    /// machine runs `lxdbr0` and `incusbr0`, not the `virbr*` names the deprioritisation
+    /// list already catches. A fixture that is easier than the hardware tests the
+    /// hardware's easier twin.
     fn desktop_interfaces() -> Vec<LanInterface> {
         vec![
             LanInterface::new("lo", "127.0.0.1", 8),
@@ -1230,8 +1224,8 @@ mod tests {
     }
 
     /// The desktop as measured. Its LAN is `192.160.160.0/24`, which is **not** RFC
-    /// 1918, so the old `is_private()` gate skipped it; a bridge won instead and that
-    /// unreachable address went out over mDNS.
+    /// 1918, so an `is_private()` gate would skip it; a bridge would win instead and that
+    /// unreachable address would go out over mDNS.
     #[test]
     fn desktop_shape_picks_the_real_lan_over_every_bridge_and_tunnel() {
         let decision = decide(
@@ -1280,7 +1274,8 @@ mod tests {
 
     /// The same desktop with **no default route**, and the bridge enumerating first.
     ///
-    /// This is #3853 verbatim on the reporter's own machine, and the test the fixture
+    /// This is the wrong-interface bind verbatim on the reporter's own machine, and the
+    /// test the fixture
     /// above cannot be: with a route hint pointing at the winner, the hint decides and
     /// the deprioritisation list is never consulted. Take the hint away — an isolated
     /// LAN, the router down, Wi-Fi with no internet — or let `lxdbr0` take the lower
@@ -1390,10 +1385,10 @@ mod tests {
         );
     }
 
-    // -- The textbook case the old code also got wrong ------------------------
+    // -- The textbook case ------------------------------------------------------
 
-    /// Defect B on its own: an ordinary `192.168.1.0/24` LAN, where both candidates are
-    /// RFC 1918 so `is_private()` cannot discriminate and enumeration order decided.
+    /// An ordinary `192.168.1.0/24` LAN, where both candidates are RFC 1918 so
+    /// `is_private()` cannot discriminate and enumeration order alone would decide.
     #[test]
     fn plain_lan_beats_docker0_even_though_both_are_rfc1918() {
         let candidates = vec![
@@ -1445,13 +1440,13 @@ mod tests {
     }
 
     /// …but it is never selected *quietly*, and every other clause of the level rule is
-    /// pinned here beside it (#3853, SECURITY.md § In scope).
+    /// pinned here beside it (SECURITY.md § In scope).
     ///
-    /// **Every fixture carries loopback**, because every host does. An earlier revision
-    /// omitted it, and that single omission is what let the level rule count
-    /// `verdicts.len()` — which includes loopback — and still look pinned: the `Info` arm
-    /// was reachable *only* from a list no machine can produce, so in production the
-    /// daemon warned on every start and the internet-facing warning below meant nothing.
+    /// **Every fixture carries loopback**, because every host does. Without it a level
+    /// rule that counts `verdicts.len()` — which includes loopback — would still look
+    /// pinned: the `Info` arm would be reachable *only* from a list no machine can
+    /// produce, so in production the daemon would warn on every start and the
+    /// internet-facing warning below would mean nothing.
     /// A fixture that is easier than the hardware tests the hardware's easier twin.
     ///
     /// One assertion per clause, deliberately, so a dead clause names itself. Delete
@@ -1506,7 +1501,7 @@ mod tests {
              the whole diagnostic #3853 lacked"
         );
 
-        // WARN, clause 2: the winner is itself virtual, i.e. the #3853 symptom.
+        // WARN, clause 2: the winner is itself virtual, i.e. the wrong-interface bind.
         let bridge_only = decide(
             vec![
                 LanInterface::new("lo", "127.0.0.1", 8),
@@ -1586,7 +1581,7 @@ mod tests {
         );
     }
 
-    /// The loud failure. #3853's core complaint is that every layer reported success, so
+    /// The loud failure. A silent fallback would have every layer report success, so
     /// the fallback must be a WARN carrying the full list of what was refused.
     #[test]
     fn no_usable_interface_falls_back_to_loopback_and_warns() {
@@ -1662,7 +1657,7 @@ mod tests {
     #[test]
     fn cgnat_ranks_below_a_lan_but_is_selectable_alone() {
         // Two physical radios, so the *address* is the only thing separating them: a
-        // carrier-named interface would now be deprioritised by name too (#3869) and this
+        // carrier-named interface would now be deprioritised by name too and this
         // test would no longer be about CGNAT.
         let mixed = vec![
             LanInterface::new("wlan1", "100.64.0.1", 16),
@@ -1744,7 +1739,7 @@ mod tests {
         );
     }
 
-    /// A same-class loser must name the rule that *actually* decided (#3869).
+    /// A same-class loser must name the rule that *actually* decided.
     ///
     /// A verdict reading "does not carry the default route" when `route_hint` was `None`
     /// would state a cause that did not apply (nothing carried it; enumeration order
@@ -1874,17 +1869,16 @@ mod tests {
         );
     }
 
-    // -- The hotspot case (#3869) ---------------------------------------------
+    // -- The hotspot case ---------------------------------------------
 
     /// A cellular uplink does not outrank the LAN, even when it carries the default
-    /// route — the genuinely-passing case the surviving half of #3869 fixes.
+    /// route — the genuinely-passing case `CELLULAR_NAME_PREFIXES` fixes.
     ///
-    /// #3869 originally set out to have a phone acting as a hotspot bind `ap0` rather
-    /// than the cellular link it is sharing, by promoting `ap0` to the physical rank. That
-    /// promotion was reverted (see the note on `VIRTUAL_NAME_PREFIXES`): it regressed
-    /// the isolated-LAN case, so `ap0` stays `LinkKind::Virtual` — which a carrier link
-    /// now outranks — and this test is **not** about that scenario. The original
-    /// hotspot-vs-carrier request is a known limitation, not planned (#4108, closed).
+    /// Having a phone acting as a hotspot bind `ap0` rather than the cellular link it is
+    /// sharing would need `ap0` at the physical rank, which regresses the isolated-LAN
+    /// case (see the note on `VIRTUAL_NAME_PREFIXES`), so `ap0` stays
+    /// `LinkKind::Virtual` — which a carrier link outranks — and this test is **not**
+    /// about that scenario. The hotspot-vs-carrier case is a known limitation, not planned.
     ///
     /// What `CELLULAR_NAME_PREFIXES` fixes on its own, independent of `ap0`'s rank, is
     /// this: a laptop LTE/WWAN modem — unlike Android's `rmnet*`, which hands out a
@@ -1916,18 +1910,15 @@ mod tests {
     }
 
     /// A hotspot does not outrank the LAN the device actually joined — including with no
-    /// default route to break the tie, which was the gap left when #3869 first attempted
-    /// this by promoting `ap0` to the physical rank (see the note on
-    /// `VIRTUAL_NAME_PREFIXES`; that promotion was reverted).
+    /// default route to break the tie, which is the gap promoting `ap0` to the physical
+    /// rank would open (see the note on `VIRTUAL_NAME_PREFIXES`).
     ///
     /// This is the stronger property class gives for free once `ap0` stays
     /// deprioritised: `ap0` and a joined Wi-Fi network are never the same class, so the
-    /// route hint — or its absence — cannot matter, and the isolated-LAN gap the
-    /// promotion opened is closed. What remains genuinely open is the original #3869
-    /// item 1 request itself (a tethering phone preferring its own hotspot over the
-    /// carrier it is sharing); that needs a soft-AP ranking key between the route
-    /// tiebreak and the index, and a verdict naming it, which is a ranking change and
-    /// not made; the limitation is known and not planned (#4108, closed).
+    /// route hint — or its absence — cannot matter. What remains open is a tethering
+    /// phone preferring its own hotspot over the carrier it is sharing; that needs a
+    /// soft-AP ranking key between the route tiebreak and the index, and a verdict naming
+    /// it, which is a ranking change and not made; the limitation is known and not planned.
     #[test]
     fn a_hotspot_does_not_outrank_the_lan_the_device_actually_joined() {
         let candidates = vec![
@@ -1935,7 +1926,7 @@ mod tests {
             LanInterface::new("wlan0", "192.168.1.44", 24),
         ];
         // No route hint at all — the isolated-LAN case the module docs call the
-        // interesting one, and exactly the case where the reverted `ap0` promotion fell
+        // interesting one, and exactly the case where an `ap0` promotion would fall
         // through to enumeration order and could hand the win to the hotspot.
         let decision = decide(candidates, None);
 
@@ -1972,14 +1963,14 @@ mod tests {
         );
     }
 
-    /// A modem holding a real subnet beats a virtual bridge (#4109 review).
+    /// A modem holding a real subnet beats a virtual bridge.
     ///
-    /// The case the first cut of `CELLULAR_NAME_PREFIXES` regressed and nothing covered.
-    /// Folding cellular into the same rank as virtual made a modem tie every up bridge on
-    /// the host — `docker0`, `lxdbr0`, `virbr0`, a VPN — with nothing but ifindex between
-    /// them, where before the list existed the modem won outright. On a private or
+    /// Folding cellular into the same rank as virtual would make a modem tie every up
+    /// bridge on the host — `docker0`, `lxdbr0`, `virbr0`, a VPN — with nothing but
+    /// ifindex between them. On a private or
     /// corporate APN with no Wi-Fi and no Ethernet, that is a bind on a link no peer can
-    /// possibly be on, chosen over the one link that might have a peer: #3853's own shape.
+    /// possibly be on, chosen over the one link that might have a peer: the
+    /// wrong-interface bind's own shape.
     ///
     /// The modem enumerates **second** in every row deliberately. It is the ranking that
     /// has to decide this, not enumeration order — with the bridge second the test passes
@@ -2233,7 +2224,7 @@ mod tests {
         );
     }
 
-    // -- Non-contiguous netmasks (#4105) --------------------------------------
+    // -- Non-contiguous netmasks --------------------------------------
 
     /// The predicate itself, over masks whose shape is not in doubt.
     ///
@@ -2341,7 +2332,7 @@ mod tests {
     }
 
     /// The contiguity gate runs *before* the prefix gates, and that ordering is the
-    /// diagnostic (#4105).
+    /// diagnostic.
     ///
     /// Measured gap, not a hypothetical: moving the gate below the two `prefix_len`
     /// checks leaves the test above green, because `255.0.255.0` counts to 16 and 16
@@ -2353,9 +2344,10 @@ mod tests {
     /// [`MIN_IPV4_PREFIX_LEN`]. With the gate first the verdict names the mask; with the
     /// gate last, `PrefixTooBroad` fires first and [`BindDecision::passed_over`] prints
     /// `eth0=10.1.2.3/7` — a confident prefix for an interface whose whole problem is
-    /// that no prefix describes it, and the exact misleading audit line #4105 exists to
-    /// prevent. The bind outcome is a rejection under both orderings; only the reason
-    /// changes, which is precisely why no other test can catch this.
+    /// that no prefix describes it, and the exact misleading audit line the contiguity
+    /// check exists to prevent. The bind outcome is a rejection under both
+    /// orderings; only the reason changes, which is precisely why no other test
+    /// can catch this.
     #[test]
     fn a_mask_whose_bit_count_also_fails_the_prefix_gate_is_still_named_as_the_mask() {
         // Precondition, asserted rather than assumed: the bit count really does land
@@ -2429,7 +2421,7 @@ mod tests {
         );
     }
 
-    // -- The bind the decision feeds (#3869) ----------------------------------
+    // -- The bind the decision feeds ----------------------------------
 
     /// `host_addrs` is the whole sweep, rejected candidates included.
     ///
@@ -2462,8 +2454,8 @@ mod tests {
         );
     }
 
-    /// The invariant the "the daemon's bind can no longer be refused for locality"
-    /// claim rests on, asserted rather than argued (#3869).
+    /// The invariant the "the daemon's bind cannot be refused for locality"
+    /// claim rests on, asserted rather than argued.
     ///
     /// `bind_locality_ok` passes iff the address is not publicly routable **or** it is in
     /// the list. So the claim is exactly: for every decision, `bind` is either loopback or
@@ -2510,7 +2502,7 @@ mod tests {
         }
     }
 
-    /// The race, and the reason this is threaded at all (#3869).
+    /// The race, and the reason this is threaded at all.
     ///
     /// `select_bind_target` enumerates the host to choose an address; a second
     /// enumeration inside `lan_only` could disagree with it, because an address can go
@@ -2654,9 +2646,9 @@ mod tests {
     ///
     /// `decide`'s table pins what `is_up` and `is_p2p` *mean*; nothing pinned that they
     /// are read from the right `if_addrs` field. Hardcoding `is_up: true, is_p2p: false`
-    /// in [`host_candidates`] left the whole suite green — and `is_up: true` is not a
-    /// harmless mutation, it readmits every NO-CARRIER bridge, including the
-    /// `docker0 192.168.32.1` the old code bound on the reporting desktop.
+    /// in [`host_candidates`] would leave the rest of the suite green — and `is_up: true`
+    /// is not a harmless mutation, it readmits every NO-CARRIER bridge, including the
+    /// wrongly bound `docker0 192.168.32.1` on the reporting desktop.
     ///
     /// Linux only, because the cross-check reads `/sys/class/net`. The rule it encodes is
     /// the kernel's own: `dev_get_flags()` sets `IFF_RUNNING` iff the link is

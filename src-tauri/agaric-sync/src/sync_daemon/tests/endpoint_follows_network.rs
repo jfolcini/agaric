@@ -1,4 +1,4 @@
-//! #6526: the daemon binds its endpoint again when the bind decision moves or the
+//! The daemon binds its endpoint again when the bind decision moves or the
 //! endpoint stops, and retries a bring-up that failed.
 //!
 //! Each `/24` of the loopback `/8` stands in for one network: an endpoint bound in one
@@ -299,7 +299,7 @@ async fn the_endpoint_follows_the_bind_decision_and_then_syncs_6526() {
     for _failure in 0..8 {
         scheduler.record_failure(&b.id);
     }
-    // #7065: held for a history fork, which a new network does not end.
+    // Held for a history fork, which a new network does not end.
     scheduler.record_failure_and_take_report(
         "DEV6526FORKED",
         "forked",

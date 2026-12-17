@@ -192,7 +192,7 @@ fn tmp_siblings(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
         .collect()
 }
 
-/// #2918 — a successful write must not leave the `<final>.tmp-<ulid>`
+/// A successful write must not leave the `<final>.tmp-<ulid>`
 /// staging file behind: the atomic rename consumes it. Against the OLD
 /// `std::fs::write` implementation this test is vacuous (no temp file was
 /// ever created), so it only has teeth against the NEW atomic-rename
@@ -214,7 +214,7 @@ fn write_file_leaves_no_tmp_sibling_on_success() {
     );
 }
 
-/// #2918 — when the final rename step fails, the temp file written just
+/// When the final rename step fails, the temp file written just
 /// before it must be cleaned up rather than orphaned, and the error must
 /// still surface to the caller. We induce the rename failure by making
 /// `full_path` an existing (empty) directory: `write_all` + `sync_all` on
@@ -1456,7 +1456,7 @@ async fn an_offer_of_the_added_bytes_is_accepted_5608() {
     );
 }
 
-/// #638: an offer for an attachment with no local DB row must NOT stall
+/// An offer for an attachment with no local DB row must NOT stall
 /// the sender. The receiver drains the offered bytes and ALWAYS sends a
 /// `FileReceived` ACK on the skip path; the sender then unblocks and the
 /// *next* file in the same round still transfers. Without the fix the
@@ -1602,7 +1602,7 @@ async fn protocol_unknown_attachment_acks_and_round_continues() {
     assert_eq!(hash, blake3::hash(known_bytes).to_hex().to_string());
 }
 
-/// #638: the temp-writer reject path (writer open fails, e.g. a
+/// The temp-writer reject path (writer open fails, e.g. a
 /// `create_dir_all` collision) has the same no-ACK shape as the
 /// unknown-attachment path. It must drain the offered bytes and ACK so
 /// the sender unblocks and the round's next file still transfers, rather
@@ -1891,7 +1891,7 @@ async fn find_missing_attachments_all_files_present() {
     );
 }
 
-/// #1993 regression: a DANGLING `attachment_blobs` row (the blob is
+/// a DANGLING `attachment_blobs` row (the blob is
 /// registered but its on-disk file has vanished) must NOT suppress a transfer.
 /// `local_blob_path_if_present`'s on-disk check is what guards this — a
 /// blob whose file is gone is treated as not-present, so the row whose own
@@ -1981,7 +1981,7 @@ async fn find_missing_attachments_concurrent_probe_set_equality() {
 
     // 100 attachments total. Classification by id mod 3:
     //   0 → present on disk with matching size_bytes (NOT missing)
-    //   1 → row in DB, file absent on disk            (missing, NotFound)
+    // 1 → row in DB, file absent on disk (missing, NotFound)
     // 2 → file present but truncated (size mismatch) (missing)
     const TOTAL: usize = 100;
     let mut expected_missing: HashSet<String> = HashSet::new();
@@ -2518,7 +2518,7 @@ async fn request_receive_partial_transfer_sender_stops_short() {
     );
 }
 
-/// #5842: a transfer that fails part-way ends its progress with a `failed`
+/// A transfer that fails part-way ends its progress with a `failed`
 /// tick; no `complete` follows a failure, so without it the peer's device row
 /// keeps the last frame.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2592,12 +2592,12 @@ async fn responder_bidirectional_no_files() {
     // Mock the initiator side.
     // Responder does: receive_request_and_send_files then request_and_receive_files
     // So initiator must:
-    //   Phase 1: send FileRequest [] -> receive FileTransferComplete
-    //   Phase 2: receive FileRequest [] -> send FileTransferComplete
+    //   send FileRequest [] -> receive FileTransferComplete
+    //   receive FileRequest [] -> send FileTransferComplete
     let (client, server) = (&mut pair.client, &mut pair.server);
 
     let initiator_side = async move {
-        // Phase 1: Initiator sends FileRequest (no missing files)
+        // Initiator sends FileRequest (no missing files)
         send_sync_message(
             &mut client.send,
             &SyncMessage::FileRequest {
@@ -2610,7 +2610,7 @@ async fn responder_bidirectional_no_files() {
         let msg = recv_sync_message(&mut client.recv).await.unwrap();
         assert!(matches!(msg, SyncMessage::FileTransferComplete));
 
-        // Phase 2: Responder sends its own FileRequest (no missing files)
+        // Responder sends its own FileRequest (no missing files)
         let msg2 = recv_sync_message(&mut client.recv).await.unwrap();
         assert!(matches!(
             msg2,
@@ -2644,7 +2644,7 @@ async fn responder_bidirectional_no_files() {
 
 // ── cancel signal breaks file transfer between files ────────────
 
-/// (#317): when `cancel` is set after file 1's transfer, the
+///: when `cancel` is set after file 1's transfer, the
 /// receiver must keep file 1 (already received + ACKed) but break out
 /// before processing file 2.
 ///
@@ -2656,8 +2656,8 @@ async fn responder_bidirectional_no_files() {
 /// fully processes file 1, and observes the cancel no earlier than
 /// iteration 2. The responder then sends NOTHING further, so the
 /// receiver breaks via either the top-of-loop check (if the store is
-/// already visible) or the cancel-aware wait in `request_and_receive_files`
-/// (#317 fix): a bare `recv_sync_message` would otherwise block forever
+/// already visible) or the cancel-aware wait in `request_and_receive_files`:
+/// a bare `recv_sync_message` would otherwise block forever
 /// here because the peer never sends another message. Under QUIC that
 /// "forever" is literal — the old transport's per-receive `RECV_TIMEOUT`
 /// is gone, and the cancel-poll loop now carries the only clock.
@@ -2718,7 +2718,7 @@ async fn run_file_transfer_initiator_breaks_on_cancel() {
         // 1. Receive FileRequest for both files. `find_missing_attachments`
         //    fans the per-row metadata probe through `buffer_unordered(16)`
         //    (sync_files.rs:237) so the request order is non-deterministic
-        //    in concurrent runs — assert set membership, not order (#162).
+        //    in concurrent runs — assert set membership, not order.
         let req = recv_sync_message(&mut server.recv).await.unwrap();
         match req {
             SyncMessage::FileRequest { mut attachment_ids } => {
@@ -2768,7 +2768,7 @@ async fn run_file_transfer_initiator_breaks_on_cancel() {
             "receiver must ACK file 1 before observing cancel; got {ack:?}"
         );
 
-        // 5. (#317): store cancel ONLY after ACK1. This makes the
+        // 5.: store cancel ONLY after ACK1. This makes the
         //    cancel observation deterministic — the receiver has provably
         //    completed iteration 1, so it can only see cancel at/after
         //    iteration 2's start.
@@ -2777,7 +2777,7 @@ async fn run_file_transfer_initiator_breaks_on_cancel() {
         // 6. Send NOTHING further. file2 (`hash2`) must never be offered:
         //    the receiver breaks at iteration 2 — either at the top-of-loop
         //    cancel check (store already visible) or via the cancel-aware
-        //    wait in `request_and_receive_files` (#317). Sending a second
+        //    wait in `request_and_receive_files`. Sending a second
         //    FileOffer here would reintroduce a race, so we deliberately
         //    leave the connection idle until the receiver returns and the
         //    test drops it. Because this side is a plain future joined with
@@ -2933,7 +2933,7 @@ fn validate_windows_style_backslashes_on_current_platform() {
     );
 }
 
-/// #3370 (SECURITY) — the consequence that makes this a security bug rather
+/// The consequence that makes this a security bug rather
 /// than a tidiness one. `app_data_dir` is not a private attachment store: the
 /// SQLite database and its WAL sit directly in it. The old shape check refused
 /// `..` and absolute paths but accepted **any other relative path**, and the
@@ -2980,7 +2980,7 @@ fn a_relative_path_outside_the_attachments_root_cannot_be_read_back_3370() {
     );
 }
 
-/// #3370 — the resolver joins the *canonical* spelling, so equivalent
+/// The resolver joins the *canonical* spelling, so equivalent
 /// spellings of one file resolve to one path rather than to N distinct ones.
 #[test]
 fn equivalent_spellings_resolve_to_one_canonical_path_3370() {
@@ -3010,11 +3010,11 @@ fn shape_check_matches_full_validator() {
         ("../../etc/passwd", true),
         ("../other", true),
         ("attachments/../escape", true),
-        // #3370: rejected on every platform now, not just Windows — the rules
+        // Rejected on every platform now, not just Windows — the rules
         // are one shared parse, so they cannot differ per target.
         ("/etc/passwd", true),
         ("C:\\Windows", true),
-        // #3370: relative but outside the attachments root.
+        // Relative but outside the attachments root.
         ("notes.db", true),
         ("attachments", true),
         ("attachments/ABC", false),
@@ -3239,7 +3239,7 @@ async fn attachment_receive_writes_to_temp_then_renames() {
     assert_eq!(std::fs::read(&final_path).unwrap(), payload);
 }
 
-/// #2660 — the durable write→sync_all→rename→fsync(parent) path must
+/// The durable write→sync_all→rename→fsync(parent) path must
 /// still commit successfully end-to-end and produce the exact bytes on
 /// disk. This guards the fsync ordering added for power-loss durability:
 /// a broken ordering (e.g. fsyncing a closed/renamed handle, or fsyncing
@@ -3565,7 +3565,7 @@ async fn insert_blob_row(pool: &SqlitePool, content_hash: &str, on_disk_path: &s
     .unwrap();
 }
 
-/// #1993: when the RECEIVER already holds a local blob for the attachment's
+/// When the RECEIVER already holds a local blob for the attachment's
 /// content_hash (file present on disk + blob row), `find_missing_attachments`
 /// classifies the row as NOT missing — so no FileRequest is issued for it and
 /// no binary transfer occurs. The row is also repointed at the local blob.
@@ -4081,7 +4081,7 @@ async fn seed_stale_blob_mapping_3652(
     );
 }
 
-/// #3652 (write side) — a receive that hash-verifies bytes whose `content_hash`
+/// A receive that hash-verifies bytes whose `content_hash`
 /// is already mapped to a STALE path must repoint the mapping at the bytes it
 /// just proved present, instead of silently declining (`INSERT OR IGNORE`) and
 /// leaving the index naming a file that does not exist.
@@ -4117,7 +4117,7 @@ async fn receive_repoints_a_stale_blob_mapping_at_the_verified_bytes_3652() {
     );
 }
 
-/// #3652 (the filed drift, end to end) — the four steps from the issue:
+/// The four steps from the issue:
 ///
 ///   1. a blob row maps `H` → `A`;
 ///   2. a receive lands the SAME bytes at `B` (the mapping is stale, so the

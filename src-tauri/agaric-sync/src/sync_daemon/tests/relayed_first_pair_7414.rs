@@ -1,4 +1,4 @@
-//! #7414: a first pair between two devices that share no network carrying traffic
+//! A first pair between two devices that share no network carrying traffic
 //! between them — a laptop on a work network and a phone on mobile data, or a guest
 //! Wi-Fi that isolates its clients — through the internet fallback's relay.
 

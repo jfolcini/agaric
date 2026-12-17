@@ -5,7 +5,7 @@
 //! discovery at all. This module supplies the one lookup Agaric wants —
 //! [`MdnsAddressLookup`](iroh_mdns_address_lookup::MdnsAddressLookup) from
 //! `iroh-mdns-address-lookup`, over `swarm-discovery` — and [`attach`](crate::mdns::attach)
-//! adds it to the **bound** endpoint with `endpoint.address_lookup()?.add(..)` (#3464). It
+//! adds it to the **bound** endpoint with `endpoint.address_lookup()?.add(..)`. It
 //! is not installed in the builder, and `lan_only` does not change: the
 //! builder's `clear_address_lookup()` keeps meaning "nothing a preset installed", and
 //! the guard tests in `transport::endpoint` keep binding endpoints that never touch the
@@ -21,7 +21,7 @@
 //! dropped, because a peer with no name cannot be listed, paired with, or unpaired
 //! from. The addresses are iroh's own direct addresses, filtered by
 //! [`announce_addr_filter`](crate::mdns::announce_addr_filter). With `lan_only`'s single
-//! bound socket that is exactly the bound `ip:port`, which is #3853's requirement: a
+//! bound socket that is exactly the bound `ip:port`, which is the requirement: a
 //! record naming an address nothing listens on is indistinguishable, from the peer's
 //! side, from a device that is asleep.
 //!
@@ -47,7 +47,7 @@
 //! The crate's default `irohv1` is not used either: it is shared with every other iroh
 //! application on the link.
 //!
-//! # What the swap gave up (#3852)
+//! # What the swap gave up
 //!
 //! `mdns-sd` had a monitor channel whose `Announce` event was the one positive signal
 //! that a record had been handed to a socket. `swarm-discovery` has no send-side event,
@@ -113,7 +113,7 @@ fn mdns_err(error: &dyn std::error::Error) -> AppError {
 /// global unicast routes onto cellular / VPN / ISP-tunnel interfaces the user does not
 /// mean to be discoverable on. Deliberately **not** an RFC 1918 filter: the bind
 /// decision (`sync_daemon::lan_interface`) already chose the address and warned if it
-/// is internet-facing, and the reporting LAN of #3853 is `192.160.160.0/24` — public
+/// is internet-facing, and the reporting LAN is `192.160.160.0/24` — public
 /// space that a private-only filter would drop, announcing nothing on exactly the
 /// hardware that reported the bug.
 #[must_use]
@@ -159,9 +159,9 @@ pub struct DiscoveredPeer {
 
 /// Parsed mDNS event surface.
 ///
-/// Discovery (`Resolved`) and removal (`Removed`) used to be conflated: removals were
-/// silently dropped and the daemon's `discovered` map held stale entries for up to
-/// 5 min after a peer went offline. The enum lets `process_discovery_event` evict them
+/// Discovery (`Resolved`) and removal (`Removed`) are kept apart: dropping removals
+/// would leave stale entries in the daemon's `discovered` map for up to 5 min after
+/// a peer went offline. The enum lets `process_discovery_event` evict them
 /// the moment mDNS announces the expiry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServiceEventKind {
@@ -311,8 +311,7 @@ mod tests {
         assert_eq!(peer.port, 9443);
     }
 
-    /// The defect the old `parse_service_event` guarded against, restated for the new
-    /// carrier: a peer with no name is not a discovery. Both the absent and the empty
+    /// A peer with no name is not a discovery. Both the absent and the empty
     /// `UserData` are refused, because the crate accepts `""` as valid user data.
     #[test]
     fn discovery_event_with_no_user_data_is_not_a_discovery() {
@@ -423,7 +422,7 @@ mod tests {
     }
 
     /// The bound address is announced whatever class it is in. `192.160.160.80` is the
-    /// reporting LAN of #3853 — public space that an RFC 1918 filter drops — and a
+    /// reporting LAN — public space that an RFC 1918 filter drops — and a
     /// record that omits it announces nothing on exactly the hardware that reported the
     /// bug. Two addresses in, so the test cannot pass by an all-or-nothing filter.
     #[test]
