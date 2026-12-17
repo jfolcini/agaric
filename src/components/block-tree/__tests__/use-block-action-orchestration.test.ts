@@ -1,24 +1,17 @@
 import { act, renderHook } from '@testing-library/react'
-import { Schema } from '@tiptap/pm/model'
-import { EditorState } from '@tiptap/pm/state'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
-import {
-  createListMarkerPlugin,
-  listMarkerOf,
-  setListMarkerMeta,
-} from '@/editor/extensions/list-marker-decoration'
 import { parse } from '@/editor/markdown-serializer'
 import { announce } from '@/lib/announcer'
 import { commands } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle } from '@/lib/list-style'
-import { clearListStyle, setListStyle } from '@/lib/list-style'
+import { clearListStyle, onListStyleShown, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
@@ -58,17 +51,27 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// #4552 slice 3 — the two property writers the keyboard grain reaches. Mocked
-// at the helper layer (mirrors `useListStyleSyntax.test.ts`); the durable
-// re-queried effect is pinned by `e2e/list-style-keyboard.spec.ts`.
+// #4552 slice 3 — the two property writers the keyboard grain reaches, spied
+// on over their real bodies, which show the style before the write; the
+// durable re-queried effect is pinned by `e2e/list-style-keyboard.spec.ts`.
 vi.mock('@/lib/list-style', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/list-style')>()
   return {
     ...actual,
-    setListStyle: vi.fn(async () => {}),
-    clearListStyle: vi.fn(async () => {}),
+    setListStyle: vi.fn(actual.setListStyle),
+    clearListStyle: vi.fn(actual.clearListStyle),
   }
 })
+const setProperty = vi.spyOn(commands, 'setProperty')
+const deleteProperty = vi.spyOn(commands, 'deleteProperty')
+
+/**
+ * The page's property batch as the keyboard reads it (`listStyleOf`): the
+ * styles shown on it, a refused write's put back, as `BatchPropertiesProvider`
+ * does.
+ */
+const shownStyles = new Map<string, ListStyle>()
+let stopShowing = () => {}
 
 const mockedAnnounce = vi.mocked(announce)
 const mockedLoggerWarn = vi.mocked(logger.warn)
@@ -125,8 +128,6 @@ function makeDefaultParams(
       mount: vi.fn(function (this: { activeBlockId: string | null }, id: string) {
         this.activeBlockId = id
       }),
-      updateListMarker: vi.fn(),
-      listMarker: vi.fn(() => ({ style: 'none' as ListStyle, ordinal: undefined })),
       unmount: vi.fn(() => null as string | null),
       getMarkdown: vi.fn(() => null as string | null),
       originalMarkdown: '' as string,
@@ -135,6 +136,7 @@ function makeDefaultParams(
       readAsTyped: vi.fn(),
       markCommitted: vi.fn(),
     },
+    listStyleOf: (id: string) => shownStyles.get(id) ?? 'none',
     // The live focus, which Enter's failure path reads to see whether the user moved on.
     setFocused: vi.fn((id: string | null) => {
       useBlockStore.setState({ focusedBlockId: id })
@@ -164,6 +166,20 @@ beforeEach(() => {
   pageStore.setState({ loading: false })
   // The live focus the default params' `focusedBlockId` stands for.
   useBlockStore.setState({ focusedBlockId: 'B' })
+  setProperty.mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
+  deleteProperty.mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
+  shownStyles.clear()
+  stopShowing = onListStyleShown((id, style) => {
+    const before = shownStyles.get(id) ?? 'none'
+    shownStyles.set(id, style)
+    return (written) => {
+      if (!written) shownStyles.set(id, before)
+    }
+  })
+})
+
+afterEach(() => {
+  stopShowing()
 })
 
 describe('useBlockActionOrchestration handleFocusPrev', () => {
@@ -2224,44 +2240,17 @@ describe('useBlockActionOrchestration handleEscapeSave', () => {
 // #4552 slice 3 — list continuation on Enter, strip-then-merge on Backspace
 // ---------------------------------------------------------------------------
 
-const markerSchema = new Schema({
-  nodes: {
-    doc: { content: 'block+' },
-    paragraph: { group: 'block', content: 'text*' },
-    text: {},
-  },
-})
-
-/**
- * A roving-editor marker double backed by the REAL marker plugin, so
- * `listMarker()` returns whatever `updateListMarker()` last pushed —
- * exactly the handle contract `use-roving-editor` implements. A test can
- * therefore press the SECOND Backspace / Enter and see what the hook reads.
- */
-function markerHandle(style: ListStyle) {
-  const holder = {
-    state: EditorState.create({ schema: markerSchema, plugins: [createListMarkerPlugin()] }),
-  }
-  holder.state = holder.state.apply(setListMarkerMeta(holder.state.tr, { style, ordinal: 1 }))
-  return {
-    listMarker: vi.fn(() => listMarkerOf(holder.state)),
-    updateListMarker: vi.fn((next: ListStyle, ordinal: number | undefined) => {
-      holder.state = holder.state.apply(
-        setListMarkerMeta(holder.state.tr, { style: next, ordinal }),
-      )
-    }),
-  }
-}
-
+/** Params focused on B, holding `content` and showing `style`. */
 function styledParams(style: ListStyle, content: string) {
   const params = makeDefaultParams()
-  const { listMarker, updateListMarker } = markerHandle(style)
-  params.rovingEditor.listMarker = listMarker
-  params.rovingEditor.updateListMarker = updateListMarker
+  shownStyles.set('B', style)
   params.rovingEditor.getMarkdown = vi.fn(() => content)
   params.rovingEditor.unmount = vi.fn(() => content)
   return params
 }
+
+/** A refusal of the next `set_property` / `delete_property`. */
+const refused = { status: 'error', error: { kind: 'database', message: 'ipc failed' } } as const
 
 describe('useBlockActionOrchestration listStyle continuation (#4552 slice 3)', () => {
   it('Enter on a styled non-empty block creates the sibling with the same listStyle', async () => {
@@ -2316,7 +2305,7 @@ describe('useBlockActionOrchestration listStyle continuation (#4552 slice 3)', (
 
     expect(mockedClearListStyle).toHaveBeenCalledTimes(1)
     expect(mockedClearListStyle).toHaveBeenCalledWith('B')
-    expect(params.rovingEditor.updateListMarker).toHaveBeenCalledWith('none', undefined)
+    expect(params.listStyleOf('B')).toBe('none')
     expect(params.createBelow).not.toHaveBeenCalled()
     expect(params.handleFlush).not.toHaveBeenCalled()
     // The block stays mounted and focused — the user keeps typing in it.
@@ -2338,30 +2327,34 @@ describe('useBlockActionOrchestration listStyle continuation (#4552 slice 3)', (
     expect(mockedSetListStyle).not.toHaveBeenCalled()
   })
 
-  it('a second Enter inside the property-event window still LEAVES the list', async () => {
+  it('a second Enter while the create is in flight still LEAVES the list', async () => {
+    const answers: Array<() => void> = []
     const params = styledParams('ordered', 'Beta')
+    params.createBelow = vi.fn(
+      (_after: string, _content: string, id: string) =>
+        new Promise<string | null>((resolve) => {
+          answers.push(() => resolve(id))
+        }),
+    )
     const { result, rerender } = renderHook(() => useBlockActionOrchestration(params))
 
-    await act(async () => {
-      await result.current.handleEnterSave()
+    let first: Promise<void> = Promise.resolve()
+    act(() => {
+      first = result.current.handleEnterSave()
     })
-    expect(mockedSetListStyle).toHaveBeenCalledWith('NEW_1', 'ordered')
 
-    // What production does next, and the whole point of this case: the new
-    // block mounts, `mount()` resets its marker to 'none' (#3000), and its
-    // `EditableBlock` effect re-pushes `ListMarkerContext`'s value — still
-    // empty, because `set_property` → `block:properties-changed` → the 150 ms
-    // trailing debounce → the batch refetch has not landed yet. So the marker
-    // reads 'none' for a block this hook itself just made ordered.
-    params.rovingEditor.activeBlockId = 'NEW_1'
-    params.rovingEditor.updateListMarker('none', undefined)
+    // The new block mounted, empty.
     params.focusedBlockId = 'NEW_1'
+    params.rovingEditor.activeBlockId = 'NEW_1'
     params.rovingEditor.getMarkdown = vi.fn(() => '')
-    params.rovingEditor.unmount = vi.fn(() => '')
     rerender()
-
+    let second: Promise<void> = Promise.resolve()
+    act(() => {
+      second = result.current.handleEnterSave()
+    })
     await act(async () => {
-      await result.current.handleEnterSave()
+      for (const answer of answers) answer()
+      await Promise.all([first, second])
     })
 
     // The ordinary "double Enter to leave the list" gesture. Reading 'none'
@@ -2369,64 +2362,72 @@ describe('useBlockActionOrchestration listStyle continuation (#4552 slice 3)', (
     // ordered item with an unstyled block under it — which
     // `empty-block-cleanup.ts` guard 5 then keeps forever, because the stray
     // carries a `listStyle` property.
-    expect(mockedClearListStyle).toHaveBeenCalledTimes(1)
-    expect(mockedClearListStyle).toHaveBeenCalledWith('NEW_1')
+    expect(mockedClearListStyle).toHaveBeenCalledExactlyOnceWith('NEW_1')
     expect(params.createBelow).toHaveBeenCalledTimes(1)
   })
 
-  it('the optimistic style expires once focus leaves the block it was recorded for', async () => {
-    const params = styledParams('ordered', 'Beta')
-    const { result, rerender } = renderHook(() => useBlockActionOrchestration(params))
+  it('a refused clear shows the block styled again, so the next Enter clears again', async () => {
+    deleteProperty.mockResolvedValueOnce(refused)
+    const params = styledParams('ordered', '')
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
       await result.current.handleEnterSave()
     })
-
-    // Same stale-marker window as above, but the user clicked away to a plain
-    // block instead of pressing Enter again. The record is keyed by block id,
-    // so it must not answer for C.
-    params.rovingEditor.activeBlockId = 'C'
-    params.rovingEditor.updateListMarker('none', undefined)
-    params.focusedBlockId = 'C'
-    params.rovingEditor.getMarkdown = vi.fn(() => '')
-    params.rovingEditor.unmount = vi.fn(() => '')
-    rerender()
+    expect(params.listStyleOf('B')).toBe('ordered')
 
     await act(async () => {
       await result.current.handleEnterSave()
     })
-
-    // C is plain: Enter creates a sibling and clears nothing.
-    expect(mockedClearListStyle).not.toHaveBeenCalled()
-    expect(params.createBelow).toHaveBeenCalledTimes(2)
-    expect(mockedSetListStyle).toHaveBeenCalledTimes(1)
+    expect(mockedClearListStyle).toHaveBeenCalledTimes(2)
+    expect(params.createBelow).not.toHaveBeenCalled()
   })
 
-  it('a rejected clear puts back the exact marker it cleared, ordinal included', async () => {
-    mockedClearListStyle.mockRejectedValueOnce(new Error('ipc failed'))
-    const params = styledParams('ordered', '')
-    // The editor is mounted on the block being cleared — the restore is
-    // guarded on that, so a user who clicked away mid-write does not get the
-    // old marker painted onto whatever block they landed on.
-    params.rovingEditor.activeBlockId = 'B'
+  it('a create that fails takes back the style shown on the block it was to make', async () => {
+    let answer: (id: string | null) => void = () => undefined
+    const params = styledParams('bullet', 'Beta')
+    params.createBelow = vi.fn(
+      () =>
+        new Promise<string | null>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    let enter: Promise<void> = Promise.resolve()
+    act(() => {
+      enter = result.current.handleEnterSave()
+    })
+    expect(params.listStyleOf('NEW_1')).toBe('bullet')
+    await act(async () => {
+      answer(null)
+      await enter
+    })
+
+    expect(params.listStyleOf('NEW_1')).toBe('none')
+    expect(mockedSetListStyle).not.toHaveBeenCalled()
+  })
+
+  it('a task storing a style is keyed as a plain block: Enter writes no style', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'B', content: 'Beta', todo_state: 'TODO' })] })
+    vi.spyOn(commands, 'setTodoState').mockResolvedValue({
+      status: 'ok',
+      data: { op_refs: [] } as never,
+    })
+    const params = styledParams('bullet', 'Beta')
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
       await result.current.handleEnterSave()
     })
 
-    // The `listStyle` row is still in SQLite, so `useListStyles` projects the
-    // same map and `EditableBlock`'s marker effect never re-fires. Left
-    // cleared, the block would render AND behave as plain while it is still a
-    // list item. `markerHandle` seeds ordinal 1, so the restore has to carry
-    // it — a style-only restore would renumber the item.
-    expect(params.rovingEditor.updateListMarker).toHaveBeenNthCalledWith(1, 'none', undefined)
-    expect(params.rovingEditor.updateListMarker).toHaveBeenNthCalledWith(2, 'ordered', 1)
+    expect(params.createBelow).toHaveBeenCalledOnce()
+    expect(mockedSetListStyle).not.toHaveBeenCalled()
+    expect(params.listStyleOf('NEW_1')).toBe('none')
   })
 
-  it('a failed continuation write logs, toasts, and leaves the new block focused', async () => {
-    const failure = new Error('ipc failed')
-    mockedSetListStyle.mockRejectedValueOnce(failure)
+  it('a failed continuation write logs, toasts, shows the new block plain, and leaves it focused', async () => {
+    setProperty.mockResolvedValueOnce(refused)
     const params = styledParams('ordered', 'Beta')
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
@@ -2435,11 +2436,12 @@ describe('useBlockActionOrchestration listStyle continuation (#4552 slice 3)', (
     })
 
     expect(params.setFocused).toHaveBeenCalledWith('NEW_1')
+    expect(params.listStyleOf('NEW_1')).toBe('none')
     expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
       'useBlockActionOrchestration',
       'setListStyle (Enter continuation) failed',
       { blockId: 'NEW_1', style: 'ordered' },
-      failure,
+      expect.objectContaining({ message: 'ipc failed' }),
     )
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('blockTree.setListStyleFailed')
   })
@@ -2630,7 +2632,7 @@ describe('useBlockActionOrchestration listStyle strip-then-merge (#4552 slice 3)
 
     expect(mockedClearListStyle).toHaveBeenCalledTimes(1)
     expect(mockedClearListStyle).toHaveBeenCalledWith('B')
-    expect(params.rovingEditor.updateListMarker).toHaveBeenCalledWith('none', undefined)
+    expect(params.listStyleOf('B')).toBe('none')
     expect(params.mergeInto).not.toHaveBeenCalled()
     expect(params.remove).not.toHaveBeenCalled()
     expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
@@ -2653,6 +2655,7 @@ describe('useBlockActionOrchestration listStyle strip-then-merge (#4552 slice 3)
   it('the first block of the page can leave a list too', async () => {
     const params = styledParams('bullet', 'Alpha')
     params.focusedBlockId = 'A'
+    shownStyles.set('A', 'bullet')
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
     await act(async () => {
@@ -2691,8 +2694,7 @@ describe('useBlockActionOrchestration listStyle strip-then-merge (#4552 slice 3)
   })
 
   it('a failed clear logs and toasts', async () => {
-    const failure = new Error('ipc failed')
-    mockedClearListStyle.mockRejectedValueOnce(failure)
+    deleteProperty.mockResolvedValueOnce(refused)
     const params = styledParams('ordered', 'Beta')
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
@@ -2704,7 +2706,7 @@ describe('useBlockActionOrchestration listStyle strip-then-merge (#4552 slice 3)
       'useBlockActionOrchestration',
       'clearListStyle failed',
       { blockId: 'B' },
-      failure,
+      expect.objectContaining({ message: 'ipc failed' }),
     )
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('blockTree.clearListStyleFailed')
   })

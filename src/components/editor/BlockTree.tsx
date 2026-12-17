@@ -90,7 +90,7 @@ import { INERT_BLOCK_KEYBOARD_CALLBACKS, useBlockKeyboard } from '@/editor/use-b
 import { useEditorEventDispatch } from '@/editor/use-editor-event-dispatch'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { BatchAttachmentsProvider } from '@/hooks/useBatchAttachments'
-import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
+import { BatchPropertiesProvider, type BatchPropertiesPeek } from '@/hooks/useBatchPropertyRows'
 import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { BlockRefCountsContext, useBlockRefCounts } from '@/hooks/useBlockRefCounts'
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
@@ -105,7 +105,7 @@ import type { NavigateToPageFn } from '@/lib/block-events'
 import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
-import { listStyleForBlockType, setListStyle } from '@/lib/list-style'
+import { listStyleForBlockType, listStyleFromRows, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { foldEnd, headingLevel, outlineOf } from '@/lib/section-fold'
@@ -1189,6 +1189,12 @@ export function BlockTree({
   )
 
   // ── Keyboard handlers hook ─────────────────────────────────────────
+  // The keyboard mounts above the property batch, so it reads it through the provider's ref.
+  const batchPropertiesRef = useRef<BatchPropertiesPeek>(null)
+  const listStyleOf = useCallback(
+    (blockId: string) => listStyleFromRows(batchPropertiesRef.current?.peek(blockId)),
+    [],
+  )
   const {
     handleFocusPrev,
     handleFocusNext,
@@ -1233,6 +1239,7 @@ export function BlockTree({
       return next
     }, [uncappedZoomedVisible, zoomedVisible.length, revealIndex]),
     rovingEditor,
+    listStyleOf,
     setFocused,
     setSelected,
     handleFlush,
@@ -1742,6 +1749,7 @@ export function BlockTree({
       <EmbedRowEditorContext.Provider value={embedRowEditor}>
         <BatchAttachmentsProvider blockIds={windowedBlockIds}>
           <BatchPropertiesProvider
+            ref={batchPropertiesRef}
             blockIds={windowedBlockIds}
             invalidationKey={batchPropertiesInvalidationKey}
           >

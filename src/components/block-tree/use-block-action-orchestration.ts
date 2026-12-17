@@ -15,8 +15,8 @@ import { announce } from '@/lib/announcer'
 import type { OpRef } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { logLatencySample } from '@/lib/latency-sample'
-import type { ListStyle } from '@/lib/list-style'
-import { clearListStyle, setListStyle } from '@/lib/list-style'
+import type { ListStyle, SettleShownListStyle } from '@/lib/list-style'
+import { clearListStyle, setListStyle, shownListStyle, showListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { setTodoState } from '@/lib/repeat-utils'
@@ -260,8 +260,6 @@ export interface UseBlockActionOrchestrationParams {
     | 'editor'
     | 'activeBlockId'
     | 'mount'
-    | 'updateListMarker'
-    | 'listMarker'
     | 'unmount'
     | 'getMarkdown'
     | 'originalMarkdown'
@@ -270,6 +268,11 @@ export interface UseBlockActionOrchestrationParams {
     | 'readAsTyped'
     | 'markCommitted'
   >
+  /**
+   * A block's stored list style as it shows now, a write still in flight
+   * included: the page's property batch (`BatchPropertiesProvider`'s `peek`).
+   */
+  listStyleOf: (blockId: string) => ListStyle
   setFocused: (id: string | null) => void
   /** Replace the block selection; a non-empty one also leaves editing. */
   setSelected: (ids: string[]) => void
@@ -367,6 +370,7 @@ export function useBlockActionOrchestration({
   blocks,
   revealNextMounted,
   rovingEditor,
+  listStyleOf,
   setFocused,
   setSelected,
   handleFlush,
@@ -410,69 +414,15 @@ export function useBlockActionOrchestration({
   // while a merge settles is dropped (#6559).
   const mergeInProgress = useRef(false)
 
-  // #4552 slice 3 — the style `continueListStyle` just wrote to a freshly
-  // created sibling, held only until the marker catches up.
-  //
-  // The marker cannot answer for that block yet: `mount()` resets it to
-  // `'none'` (#3000) and the new `EditableBlock`'s effect re-pushes
-  // `ListMarkerContext`'s value, which stays empty until `set_property` →
-  // `block:properties-changed` → the 150 ms trailing debounce in
-  // `block-property-events.ts` → the batch refetch lands. Enter → Enter is the
-  // ordinary "leave the list" gesture and lands well inside that window, so
-  // without this the second Enter read `'none'`, took the plain `createBelow`
-  // path, and left a stray empty styled item with an unstyled block under it
-  // — which `empty-block-cleanup.ts` guard 5 then keeps forever.
-  const optimisticListStyle = useRef<{ blockId: string; style: ListStyle } | null>(null)
-
-  // #4552 slice 3 — the list style the focused editor is showing, read through
-  // the roving handle (what `EditableBlock` pushed from `ListMarkerContext`).
-  // This hook mounts above the property batch provider, so that is its only
-  // synchronous source; going through the handle keeps `BlockTree`'s eager
-  // import graph free of TipTap (#2939).
-  //
-  // Reading also EXPIRES a spent optimistic entry, which is what bounds it:
-  // once focus has left the block it was recorded for, or the marker shows any
-  // style at all, the marker is authoritative again. Without that expiry a
-  // later Turn-into (which clears `listStyle` through paths this hook never
-  // sees — `use-block-tree-event-listeners.ts`, `useSlashCommandStructural`)
-  // would leave the entry answering for a block that is no longer a list item.
-  // The one window it cannot cover is a style CLEARED before the marker ever
-  // showed it — under ~250 ms after the Enter that created the block, which no
-  // menu or slash command is reachable in.
-  const focusedListStyle = useCallback((): ListStyle => {
-    const shown = rovingEditorRef.current.listMarker().style
-    const optimistic = optimisticListStyle.current
-    if (!optimistic) return shown
-    if (optimistic.blockId !== rovingEditorRef.current.activeBlockId || shown !== 'none') {
-      optimisticListStyle.current = null
-      return shown
-    }
-    return optimistic.style
-  }, [])
-
-  // The "leave the list" half of the gesture: Backspace at line start and
-  // Enter on an empty styled block both clear the style and do nothing
-  // structural. The marker is cleared locally FIRST so the next keystroke
-  // reads a plain block and merges / deletes / splits, instead of clearing a
-  // second time while the property-event refetch is still in its debounce.
+  // #4552 slice 3 — the "leave the list" half of the gesture: Backspace at
+  // line start and Enter on an empty styled block both clear the style and do
+  // nothing structural. `clearListStyle` shows the block plain at once, so the
+  // next keystroke merges / deletes / splits instead of clearing again.
   const clearFocusedListStyle = useCallback(
     async (blockId: string): Promise<void> => {
-      const cleared = rovingEditorRef.current.listMarker()
-      const clearedOptimistic = optimisticListStyle.current
-      optimisticListStyle.current = null
-      rovingEditorRef.current.updateListMarker('none', undefined)
       try {
         await clearListStyle(blockId)
       } catch (err) {
-        // Put back exactly what was cleared. The property row is still in
-        // SQLite, so `useListStyles` projects the same map as before and
-        // `EditableBlock`'s marker effect never re-fires — left alone the
-        // block would render AND behave as plain while it is still a list
-        // item, until some unrelated property change forced a refetch.
-        if (rovingEditorRef.current.activeBlockId === blockId) {
-          rovingEditorRef.current.updateListMarker(cleared.style, cleared.ordinal)
-          optimisticListStyle.current = clearedOptimistic
-        }
         logger.error('useBlockActionOrchestration', 'clearListStyle failed', { blockId }, err)
         notify.error(t('blockTree.clearListStyleFailed'))
       }
@@ -482,20 +432,17 @@ export function useBlockActionOrchestration({
 
   // The "continue the list" half: the sibling Enter created carries the
   // source block's style, so a numbered procedure keeps numbering without
-  // any inheritance from a parent. `handleEnterSave` records the optimistic
-  // style when it focuses the sibling, before the create and this write: the
-  // gesture it exists for is a second Enter, which lands while they are in
-  // flight. Dropped on failure so a rejected write cannot leave the keyboard
-  // grain acting on a list the block never joined.
+  // any inheritance from a parent. `handleEnterSave` shows the style when it
+  // focuses the sibling, before the create and this write: the gesture it
+  // exists for is a second Enter, which lands while they are in flight.
   const continueListStyle = useCallback(
-    async (blockId: string, style: ListStyle): Promise<void> => {
+    async (blockId: string, style: ListStyle, shown: SettleShownListStyle): Promise<void> => {
       if (style === 'none') return
       try {
         await setListStyle(blockId, style)
+        shown(true)
       } catch (err) {
-        if (optimisticListStyle.current?.blockId === blockId) {
-          optimisticListStyle.current = null
-        }
+        shown(false)
         logger.error(
           'useBlockActionOrchestration',
           'setListStyle (Enter continuation) failed',
@@ -548,6 +495,11 @@ export function useBlockActionOrchestration({
   const taskOf = useCallback(
     (blockId: string) => pageStore.getState().blocksById.get(blockId)?.todo_state ?? null,
     [pageStore],
+  )
+  // A task shows its checkbox and is keyed as a plain block (#5691 D3).
+  const focusedListStyle = useCallback(
+    (blockId: string): ListStyle => shownListStyle(listStyleOf(blockId), taskOf(blockId) !== null),
+    [listStyleOf, taskOf],
   )
   const continueTask = useCallback(
     async (blockId: string, state: string | null): Promise<void> => {
@@ -634,7 +586,7 @@ export function useBlockActionOrchestration({
       if (mergeInProgress.current) return
       // #4552 slice 3 — Backspace on an empty styled block leaves the list
       // first; the next Backspace deletes the block.
-      if (focusedListStyle() !== 'none') {
+      if (focusedListStyle(focusedBlockId) !== 'none') {
         void clearFocusedListStyle(focusedBlockId)
         return
       }
@@ -958,7 +910,7 @@ export function useBlockActionOrchestration({
     // #4552 slice 3 — Backspace at the start of a styled block strips the
     // style first; the next Backspace merges. Checked before the first-block
     // guard so the first block of the page can leave a list too.
-    if (focusedListStyle() !== 'none') {
+    if (focusedListStyle(focusedBlockId) !== 'none') {
       await clearFocusedListStyle(focusedBlockId)
       return
     }
@@ -1112,7 +1064,7 @@ export function useBlockActionOrchestration({
       // (the exit gesture every editor shares) instead of adding another empty
       // item; on a non-empty one the sibling created below carries the style,
       // or is a task, unchecked.
-      const listStyle = focusedListStyle()
+      const listStyle = focusedListStyle(focusedBlockId)
       const task = taskOf(focusedBlockId)
       if ((listStyle !== 'none' || task !== null) && savedContent.trim() === '') {
         focusedOnSettle = focusedBlockId
@@ -1124,19 +1076,20 @@ export function useBlockActionOrchestration({
       // called, so focus moves to it then, not once the IPC answers: keys typed
       // meanwhile land in it. The store holds a write to it until it exists.
       const createdId = newBlockId()
+      let shownStyle: SettleShownListStyle = () => undefined
       const focusCreated = (createdTask: string | null) => {
         if (createdTask !== null) showTask(createdId, null, createdTask)
+        if (listStyle !== 'none') shownStyle = showListStyle(createdId, listStyle)
         flushSync(() => setFocused(createdId))
         // The commit moved the editor into the new row, which drops its focus
         // until `mount()`'s next-frame refocus: a key typed sooner hits the page.
         rovingEditorRef.current.editor?.view.focus()
-        if (listStyle !== 'none')
-          optimisticListStyle.current = { blockId: createdId, style: listStyle }
       }
       // The create failed: the user gets the block Enter left back with its
       // full text and what they typed into the new block, unless they have
       // moved on. `rejoin` puts the new block's text back into it.
       const restoreSource = (rejoin: (typed: string) => string) => {
+        shownStyle(false)
         if (useBlockStore.getState().focusedBlockId !== createdId) return
         const typed =
           rovingEditorRef.current.activeBlockId === createdId
@@ -1207,7 +1160,7 @@ export function useBlockActionOrchestration({
         announce(t('announce.blockCreated'))
         await continueTask(createdId, createdTask)
         await uncheckEmptiedTask(focusedBlockId, task, leavesSourceEmpty)
-        await continueListStyle(createdId, listStyle)
+        await continueListStyle(createdId, listStyle, shownStyle)
         return
       }
 
@@ -1254,7 +1207,7 @@ export function useBlockActionOrchestration({
       focusedOnSettle = createdId
       announce(t('announce.blockCreated'))
       await continueTask(createdId, createdTask)
-      await continueListStyle(createdId, listStyle)
+      await continueListStyle(createdId, listStyle, shownStyle)
     } finally {
       if (enterInFlight.current === enter) enterInFlight.current = null
       settle(focusedOnSettle)

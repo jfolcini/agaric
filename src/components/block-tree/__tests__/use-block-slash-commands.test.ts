@@ -79,8 +79,6 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockSlashCo
       editor: null,
       mount: vi.fn() as unknown as (blockId: string, markdown: string) => void,
       activeBlockId: 'BLOCK_1' as string | null,
-      listMarker: () => ({ style: 'none' as const, ordinal: undefined }),
-      updateListMarker: vi.fn(),
     },
     datePickerCursorPos: { current: undefined as number | undefined },
     setDatePickerMode: vi.fn(),
@@ -796,8 +794,6 @@ describe('useBlockSlashCommands handleSlashCommand stability (#)', () => {
         editor: null,
         mount: vi.fn() as unknown as (blockId: string, markdown: string) => void,
         activeBlockId: 'BLOCK_1',
-        listMarker: () => ({ style: 'none' as const, ordinal: undefined }),
-        updateListMarker: vi.fn(),
       },
     })
     rerender({ params: params4 })

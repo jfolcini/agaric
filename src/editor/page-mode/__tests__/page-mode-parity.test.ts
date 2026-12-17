@@ -11,21 +11,41 @@
  * block mode's `TaskPaste` makes it a task paragraph, which serialises back to
  * the marker, while page mode keeps it as text. Each path runs on a fresh
  * backend, so neither finds a tag the other made; a tag is compared by name.
+ *
+ * The list keys are compared the same way: `- x`, Enter, Enter on the empty
+ * item, and Backspace at the first item's start, through block mode's input
+ * rule handler and keyboard (`useListStyleSyntax`,
+ * `useBlockActionOrchestration`) and through page mode's editor.
  */
 
 import { invoke } from '@tauri-apps/api/core'
+import { act, renderHook } from '@testing-library/react'
 import { Fragment } from '@tiptap/pm/model'
+import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useBlockActionOrchestration } from '@/components/block-tree/use-block-action-orchestration'
 import { serialize } from '@/editor/markdown-serializer'
-import { openPage } from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import {
+  caret,
+  openPage,
+  press,
+  type as typeText,
+} from '@/editor/page-mode/__tests__/page-mode-fixtures'
+import { editorIn, renderPageMode } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { commitPageTyped } from '@/editor/page-mode/page-commit'
 import { createSaveState, type PageSaveApi, savePage } from '@/editor/page-mode/page-save'
 import { commitPageTags } from '@/editor/page-mode/page-tags'
 import type { DocNode } from '@/editor/types'
+import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
 import type { BlockRow, OpRef, PropertyRow } from '@/lib/bindings'
+import type { UiCopy } from '@/lib/i18n'
+import { type ListStyle, listStyleFromRows, onListStyleShown } from '@/lib/list-style'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
+import type { FlatBlock } from '@/lib/tree-utils'
+import type { MountedBlocks } from '@/lib/zoom-scope'
+import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { runUnmountFlush } from '@/stores/unmount-flush'
@@ -270,5 +290,158 @@ describe('commitPageTyped', () => {
     // A name it holds is looked up.
     await commitPageTags(BLOCK, save, api, 'buy milk #groceries')
     expect(vi.mocked(invoke)).toHaveBeenCalledWith('list_all_tags_in_space', expect.anything())
+  })
+})
+
+/** The page's blocks, in order, each as its text and its list style. */
+function pageBlocks(pageId: string): Array<[string, ListStyle]> {
+  const page = dispatch('load_page_subtree', { rootBlockId: pageId, scope: SCOPE }) as {
+    blocks: BlockRow[]
+  }
+  return page.blocks
+    .filter((b) => b.parent_id === pageId)
+    .map((b) => [
+      b.content ?? '',
+      listStyleFromRows(dispatch('get_properties', { blockId: b.id }) as PropertyRow[]),
+    ])
+}
+
+/** The page's list styles, in order. */
+const pageLists = (pageId: string): ListStyle[] => pageBlocks(pageId).map(([, style]) => style)
+const pageTexts = (pageId: string): string[] => pageBlocks(pageId).map(([content]) => content)
+
+/** The styles the backend held after each list key. */
+const LIST_KEYS: ListStyle[][] = [
+  ['bullet'],
+  ['bullet', 'bullet'],
+  ['bullet', 'none'],
+  ['none', 'none'],
+]
+
+/** Block mode: the input rule's handler and the keyboard, on the editor's text. */
+async function listKeysInBlockMode(): Promise<ListStyle[][]> {
+  const pageId = seedPage()
+  const store = createPageBlockStore(pageId)
+  await store.getState().load()
+  const shown = new Map<string, ListStyle>()
+  const stop = onListStyleShown((id, style) => {
+    const before = shown.get(id) ?? 'none'
+    shown.set(id, style)
+    return (written) => {
+      if (!written) shown.set(id, before)
+    }
+  })
+  let text = ''
+  const roving = {
+    editor: null,
+    activeBlockId: BLOCK as string | null,
+    mount: (id: string, markdown: string) => {
+      roving.activeBlockId = id
+      text = markdown
+    },
+    unmount: () => text,
+    getMarkdown: () => text,
+    originalMarkdown: '',
+    splitAtCaret: () => null,
+    storedMarkdown: '',
+    readAsTyped: vi.fn(),
+    markCommitted: vi.fn(),
+  }
+  const t = ((key: string) => key) as unknown as TFunction
+  const state = store.getState()
+  const params = {
+    focusedBlockId: BLOCK as string | null,
+    collapsedVisible: [] as unknown as MountedBlocks,
+    blocks: [] as FlatBlock[],
+    rovingEditor: roving,
+    listStyleOf: (id: string) => shown.get(id) ?? 'none',
+    setFocused: (id: string | null) => useBlockStore.setState({ focusedBlockId: id }),
+    setSelected: vi.fn(),
+    // The leave saves what the editor holds.
+    handleFlush: () => {
+      if (roving.activeBlockId !== null) void store.getState().edit(roving.activeBlockId, text)
+      return null
+    },
+    pageStore: store,
+    remove: state.remove,
+    moveBlocks: state.moveBlocks,
+    splitOff: state.splitOff,
+    mergeInto: state.mergeInto,
+    indent: state.indent,
+    dedent: state.dedent,
+    moveUp: state.moveUp,
+    moveDown: state.moveDown,
+    createBelow: state.createBelow,
+    discardDraft: vi.fn(),
+    t,
+  }
+  useBlockStore.setState({ focusedBlockId: BLOCK })
+  const keys = renderHook(() => useBlockActionOrchestration(params))
+  const listSyntax = renderHook(() =>
+    useListStyleSyntax({
+      focusedBlockId: BLOCK,
+      t: t as (key: string) => UiCopy,
+      pageStore: store,
+    }),
+  )
+  const keyed: ListStyle[][] = []
+  const step = async (key: () => unknown) => {
+    await act(async () => {
+      await key()
+    })
+    await vi.waitFor(() => expect(pageLists(pageId)).toEqual(LIST_KEYS[keyed.length]))
+    keyed.push(pageLists(pageId))
+  }
+
+  // `- x`: the rule takes the prefix out and hands the style over.
+  text = 'x'
+  await step(() => listSyntax.result.current('bullet'))
+  await step(() => keys.result.current.handleEnterSave())
+  // The block Enter made mounts, empty.
+  params.focusedBlockId = useBlockStore.getState().focusedBlockId
+  roving.mount(params.focusedBlockId as string, '')
+  keys.rerender()
+  await step(() => keys.result.current.handleEnterSave())
+  params.focusedBlockId = BLOCK
+  roving.mount(BLOCK, 'x')
+  keys.rerender()
+  await step(() => keys.result.current.handleMergeWithPrev())
+  stop()
+  await vi.waitFor(() => expect(pageTexts(pageId)).toEqual(['x', '']))
+  return keyed
+}
+
+/** Page mode: the same keys in its editor. */
+async function listKeysInPageMode(): Promise<ListStyle[][]> {
+  const pageId = seedPage()
+  const { container, unmount } = renderPageMode(pageId)
+  const pageEditor = await editorIn(container)
+  const keyed: ListStyle[][] = []
+  const step = async (key: () => void) => {
+    act(key)
+    await vi.waitFor(() => expect(pageLists(pageId)).toEqual(LIST_KEYS[keyed.length]))
+    keyed.push(pageLists(pageId))
+  }
+
+  await step(() => {
+    caret(pageEditor, 0, 0)
+    typeText(pageEditor, '- x')
+  })
+  await step(() => press(pageEditor, 'Enter'))
+  await step(() => press(pageEditor, 'Enter'))
+  await step(() => {
+    caret(pageEditor, 0, 0)
+    press(pageEditor, 'Backspace')
+  })
+  await vi.waitFor(() => expect(pageTexts(pageId)).toEqual(['x', '']))
+  unmount()
+  return keyed
+}
+
+describe('page mode and block mode key a list alike', () => {
+  it('`- x`, Enter, Enter on the empty item, Backspace at the first item’s start', async () => {
+    const blockMode = await listKeysInBlockMode()
+    expect(blockMode).toEqual(LIST_KEYS)
+    expect(await listKeysInPageMode()).toEqual(blockMode)
   })
 })

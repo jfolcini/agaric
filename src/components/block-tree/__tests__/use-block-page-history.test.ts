@@ -21,7 +21,6 @@ function makeHandle(blockId: string): RovingEditorHandle {
     editor: null,
     mount: vi.fn(),
     updateListMarker: vi.fn(),
-    listMarker: vi.fn(() => ({ style: 'none' as const, ordinal: undefined })),
     unmount: vi.fn(() => null),
     activeBlockId: blockId,
     getMarkdown: vi.fn(() => ''),
