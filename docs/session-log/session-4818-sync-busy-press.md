@@ -1,4 +1,4 @@
-# Session 4807 — A press on a peer already syncing is not a failure (#7457)
+# Session 4818 — A press on a peer already syncing is not a failure (#7457)
 
 Pressing Sync while the daemon was mid-session with that peer (a responder session, the resync round, a local-edit round) made `start_sync` return `InvalidOperation("Sync already in progress for this peer")`, which the sidebar press toasted as "Sync with <device> failed" with Retry, and Settings › Sync & devices showed as an error. `start_sync` had also registered the press's progress channel before the busy and backoff checks, so the next unrelated session with the peer streamed into that stale callback.
 
