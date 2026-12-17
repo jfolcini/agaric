@@ -1,4 +1,4 @@
-# Session 4804 — Typed dates: last and this weekday, week, month and year words
+# Session 4807 — Typed dates: last and this weekday, week, month and year words
 
 Set out to close #7456, a gap found in the comparison review: `parseDate` rejected `last friday`, `this week`, `next month`, `+1y` and kin.
 
