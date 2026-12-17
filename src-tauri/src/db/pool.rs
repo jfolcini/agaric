@@ -7,11 +7,11 @@ use super::recovery::{
     recover_derived_state_from_op_log, reproject_blocks_from_engine,
 };
 // The pure pool primitives (`DbPools`, `base_connect_options`, the acquire/begin
-// helpers, the pragma consts, `now_ms` / `next_delete_ms`) moved into
-// `agaric-store` (wave S3b-i, #2621) and are re-exported by `crate::db`. The
-// app-only wiring below (`WriteCtx`, `init_pools`, `init_pool`,
-// `clear_leaked_bypass_sentinel`) couples to `recovery` / `device` /
-// `materializer`, so it stays here and reaches the primitives via `crate::db::`.
+// helpers, the pragma consts, `now_ms` / `next_delete_ms`) live in
+// `agaric-store` and are re-exported by `crate::db`. The app-only wiring below
+// (`WriteCtx`, `init_pools`, `init_pool`, `clear_leaked_bypass_sentinel`)
+// couples to `recovery` / `device` / `materializer`, so it lives here and
+// reaches the primitives via `crate::db::`.
 use crate::db::{DbPools, base_connect_options};
 
 /// #1056 — bundled write-path context for the IPC arg ceiling.

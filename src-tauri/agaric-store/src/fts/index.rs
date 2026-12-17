@@ -56,9 +56,9 @@
 //! text is duplicated and expanded. To keep one pathological pasted block from
 //! dominating the index on memory-constrained mobile, `strip_for_fts_with_maps`
 //! caps the per-block indexed text at `FTS_MAX_INDEXED_BYTES`. Migration
-//! `0006`'s "negligible (<100k blocks)" size framing predates this cap and is
-//! superseded by it — but cannot be corrected in place (migrations are
-//! append-only / checksummed), so this note is the authoritative one.
+//! `0006`'s "negligible (<100k blocks)" size framing is superseded by it but
+//! cannot be corrected in place (migrations are append-only / checksummed),
+//! so this note is the authoritative one.
 
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
@@ -256,7 +256,7 @@ pub async fn update_fts_for_block_split_with_maps(
     page_titles: &std::collections::HashMap<String, String>,
     block_titles: &std::collections::HashMap<String, String>,
 ) -> Result<(), AppError> {
-    // Phase 1: Read — no write lock needed
+    // Read — no write lock needed
     let row = sqlx::query!(
         r#"SELECT id, content, deleted_at FROM blocks WHERE id = ?"#,
         block_id
@@ -273,17 +273,17 @@ pub async fn update_fts_for_block_split_with_maps(
     };
 
     if should_delete {
-        // Phase 2a: Delete only — minimal write lock
+        // Delete only — minimal write lock
         delete_fts_row_query(block_id).execute(write_pool).await?;
         return Ok(());
     }
 
-    // Phase 1b: Strip content using pre-loaded maps (no read pool round-trip).
+    // Strip content using pre-loaded maps (no read pool round-trip).
     let content = row.unwrap().content.unwrap();
     let stripped =
         strip_for_fts_with_maps(block_id, &content, tag_names, page_titles, block_titles);
 
-    // Phase 2b: Write — minimal transaction
+    // Write — minimal transaction
     let mut tx = crate::db::begin_immediate_logged(write_pool, "fts_update_block_write").await?;
     delete_fts_row_query(block_id).execute(&mut **tx).await?;
     sqlx::query!(
@@ -512,7 +512,7 @@ pub async fn reindex_fts_for_ids(pool: &SqlitePool, ids: &[String]) -> Result<()
     Ok(())
 }
 
-/// Full rebuild: clear fts_blocks, re-index all non-deleted, non-conflict blocks with content.
+/// Full rebuild: clear fts_blocks, re-index all non-deleted blocks with content.
 ///
 /// Batches tag/page lookups by loading all names/titles into HashMaps first.
 ///
@@ -528,12 +528,11 @@ pub async fn reindex_fts_for_ids(pool: &SqlitePool, ids: &[String]) -> Result<()
 /// runs incrementally — single-block updates go through
 /// [`update_fts_for_block`] instead.
 ///
-/// D: the rebuild is split into `FTS_REINDEX_CHUNK`-sized batches
-/// with a fresh `BEGIN…COMMIT` per chunk. Holding a single writer
-/// transaction for a 100k-block vault used to block all other writers
-/// for several seconds, which is bad for boot UX and worse on Android.
-/// Chunked transactions release the writer lock between chunks so other
-/// writers (e.g. user edits during a rebuild) can interleave.
+/// The rebuild is split into `FTS_REINDEX_CHUNK`-sized batches with a fresh
+/// `BEGIN…COMMIT` per chunk: a single writer transaction over a 100k-block
+/// vault would block all other writers for seconds, which hurts boot UX and
+/// more so on Android. Chunking releases the writer lock between chunks so
+/// user edits during a rebuild can interleave.
 ///
 /// The clear ([`clear_fts_index`]) commits on its own before the rebuild reads
 /// anything, and each chunk commits on its own, so readers see an empty index
@@ -713,19 +712,13 @@ async fn rebuild_fts_index_split_impl(
 /// this periodic merge is supplementary cleanup, not the sole mechanism.
 const FTS_MERGE_PAGES: i64 = 256;
 
-/// Periodic FTS5 segment maintenance: a **bounded incremental merge** (#422).
+/// Periodic FTS5 segment maintenance: a **bounded incremental merge**.
 ///
-/// Enqueued by `Materializer::collect_fan_out` (threshold/hourly)
-/// and run on the write pool. It previously issued the FTS5 full-merge
-/// `INSERT INTO fts_blocks(fts_blocks) VALUES('optimize')`, which rewrites the
-/// ENTIRE trigram index into one segment — `O(total index size)` while holding
-/// the writer lock, a real cost on a large, frequently-edited vault. This now
-/// issues the incremental `('merge', N)` form, which does at most
-/// `FTS_MERGE_PAGES` pages of work per run, bounding each maintenance write.
-///
-/// A full `'optimize'` remains the right tool for an explicit, user-initiated
-/// maintenance action (one-shot, foreground-acknowledged); it is intentionally
-/// no longer run on the automatic background cadence.
+/// Enqueued by `Materializer::collect_fan_out` (threshold/hourly) and run on
+/// the write pool. It issues the incremental `('merge', N)` form, which does at
+/// most `FTS_MERGE_PAGES` pages of work per run. The full `'optimize'` rewrites
+/// the ENTIRE trigram index into one segment — `O(total index size)` while
+/// holding the writer lock — so it is never run on the automatic cadence.
 #[tracing::instrument(skip(pool), err)]
 pub async fn fts_optimize(pool: &SqlitePool) -> Result<(), AppError> {
     sqlx::query!(

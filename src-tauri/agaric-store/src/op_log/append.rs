@@ -197,8 +197,8 @@ async fn append_local_op_in_tx_with_provenance(
 
     // Normalize all ULID fields to uppercase Crockford base32 before
     // serialization.  This ensures deterministic blake3 hashes regardless of
-    // the casing supplied by the caller (critical for Phase 4 cross-device
-    // sync — see ULID case normalization rule).
+    // the casing supplied by the caller (critical for cross-device sync — see
+    // ULID case normalization rule).
     op_payload.normalize_block_ids();
 
     let op_type = op_payload.op_type_str().to_owned();
@@ -231,20 +231,15 @@ async fn append_local_op_in_tx_with_provenance(
     // `super::high_water`.
     let seq = super::high_water::next_seq_for_device(tx, device_id).await?;
 
-    // Phase 1: linear chain — parent is the previous op from this device,
-    // or null for the genesis op.
+    // Linear chain — parent is the previous op from this device, or null for
+    // the genesis op.
     let parent_seqs: Option<String> = if seq > 1 {
         let prev_seq = seq - 1;
-        // Phase 1 has exactly one parent; Phase 4 multi-parent DAG will
-        // extend this to multiple entries with proper sorting.
-        //
-        // I-Core-11: previously hand-built as `format!(r#"[["{}",{}]]"#, ...)`
-        // to avoid the Vec + sort overhead. Switching to `serde_json::to_string`
-        // keeps the JSON shape byte-identical for UUID device_ids (verified by a
-        // regression test) AND removes the silent dependency on "device_id is
-        // JSON-safe", which a future migration to non-UUID identifiers would
-        // break. The Vec + heap String are negligible against the surrounding
-        // SQL transaction cost.
+        // Exactly one parent. `serde_json::to_string` (not a hand-built
+        // `format!`) avoids a silent dependency on "device_id is JSON-safe",
+        // which a future migration to non-UUID identifiers would break; the
+        // JSON shape is identical for UUID device_ids (regression-tested). The
+        // Vec + heap String are negligible against the SQL transaction cost.
         Some(serde_json::to_string(&[(device_id.to_string(), prev_seq)])?)
     } else {
         None
@@ -339,7 +334,7 @@ async fn append_local_op_in_tx_with_provenance(
 /// callers can freeze time without mocking.
 ///
 /// 1. Determines the next `seq` for this device.
-/// 2. Computes `parent_seqs` (Phase 1: single linear chain).
+/// 2. Computes `parent_seqs` (a single linear chain).
 /// 3. Serializes the payload to canonical JSON.
 /// 4. Computes the blake3 content hash.
 /// 5. Inserts the row and returns the full [`OpRecord`].
@@ -377,15 +372,13 @@ pub async fn append_local_op_at(
 }
 
 // ---------------------------------------------------------------------------
-// Remote-ingest write path (#2895 slice 5)
+// Remote-ingest write path
 // ---------------------------------------------------------------------------
 //
-// These two primitives are the store-owned homes for the `op_log` INSERTs that
-// previously lived inline in `agaric-engine`'s `dag.rs` (the remote-op ingest
-// path and the merge-op creation path). Both write `op_log`, so ownership of
-// that table's raw-write surface now lives entirely in this crate (the
-// `check-table-ownership` #2895 baseline no longer grandfathers any engine
-// `op_log` write). They deliberately stay two narrow functions rather than one
+// These two primitives are the store-owned homes for the `op_log` INSERTs of
+// the remote-op ingest path and the merge-op creation path, so ownership of
+// that table's raw-write surface lives entirely in this crate. They
+// deliberately stay two narrow functions rather than one
 // merged helper: the ingest path is `INSERT OR IGNORE` (duplicate delivery is a
 // benign no-op) over the full column set including `origin`/`is_replicated`,
 // whereas the merge path is a plain `INSERT` over the 9-column subset that
@@ -396,12 +389,11 @@ pub async fn append_local_op_at(
 //
 // Neither primitive interacts with the `_op_log_mutation_allowed` bypass. The
 // immutability triggers fire only on `BEFORE UPDATE` / `BEFORE DELETE` of
-// `op_log`; INSERTs are never gated, so — exactly as at the original engine
-// sites — no [`enable_op_log_mutation_bypass`] wrapper is needed or used.
+// `op_log`; INSERTs are never gated, so no
+// [`enable_op_log_mutation_bypass`] wrapper is needed or used.
 
 /// Ingest a hash-verified **remote** op into `op_log` within an existing
-/// transaction (#2895 slice 5; moved verbatim from `agaric-engine`'s
-/// `dag::ingest_replicated_record`).
+/// transaction (the ingest half of `agaric-engine`'s `dag`).
 ///
 /// Uses `INSERT OR IGNORE`: a duplicate delivery at the same
 /// `(device_id, seq)` composite PK is a benign no-op. Returns `true` when a

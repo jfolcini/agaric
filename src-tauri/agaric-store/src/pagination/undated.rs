@@ -6,10 +6,8 @@ use sqlx::SqlitePool;
 
 /// List blocks that have a `todo_state` but no `due_date` and no `scheduled_date`.
 ///
-/// When `space_id` is `Some`, only blocks whose owning page
-/// (`b.page_id`) carries `space = ?space_id` are returned.
-/// `None` keeps the pre-existing behaviour (no filter). See
-/// `crate::space_filter_clause` for the shared SQL fragment definition.
+/// When `space_id` is `Some`, only blocks in that space (`b.space_id`) are
+/// returned; `None` is unfiltered.
 pub async fn list_undated_tasks(
     pool: &SqlitePool,
     page: &PageRequest,
@@ -21,11 +19,8 @@ pub async fn list_undated_tasks(
         None => (None, ""),
     };
 
-    // ?4 (space_id) drives the shared space-filter clause.
-    // The literal mirrors `crate::space_filter_clause!` — kept inline here
-    // because `sqlx::query_as!` requires a string literal and does not
-    // accept `concat!()`. Mirror any change to the filter SQL across
-    // every inlined copy.
+    // The space filter (?4) is inlined: `sqlx::query_as!` needs a string
+    // literal, so it cannot be composed with `concat!()`.
     let rows = sqlx::query_as!(
         BlockRow,
         r#"SELECT b.id as "id!: agaric_core::ulid::BlockId", b.block_type, b.content,

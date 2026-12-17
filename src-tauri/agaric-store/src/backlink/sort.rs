@@ -77,8 +77,7 @@ async fn sort_by_property_column(
     // Pack the candidate IDs into a single JSON-array bind and let
     // SQLite expand them via `json_each`. This sidesteps the
     // `SQLITE_MAX_VARIABLE_NUMBER` ceiling regardless of set size, so
-    // there's no need for the small/large split that the per-column
-    // fetchers used to keep.
+    // there's no need for a small/large split.
     let id_vec: Vec<&str> = ids.iter().map(String::as_str).collect();
     let json_ids = serde_json::to_string(&id_vec)?;
 

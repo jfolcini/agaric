@@ -2194,7 +2194,7 @@ async fn global_folds_all_non_numeric_is_none() {
     assert_eq!(agg_at(&resp, 4).count, Some(0), "count: {resp:?}");
 }
 
-/// #4553 Phase 1 — `agg_target_expr` must fold `value_num`, not just
+/// `agg_target_expr` must fold `value_num`, not just
 /// `value_text`. `points` is seeded via `set_property_num` — the column a
 /// GENUINELY `number`-declared property is written to — so this is the
 /// non-vacuous version of `global_folds_skip_non_numeric`: before the fix,
@@ -2239,7 +2239,7 @@ async fn global_folds_number_declared_property_reads_value_num() {
     assert_eq!(agg_at(&resp, 4).count, Some(3), "count: {resp:?}");
 }
 
-/// #4553 Phase 1 — the `COALESCE(value_num, <coerced value_text>)` must read
+/// The `COALESCE(value_num, <coerced value_text>)` must read
 /// BOTH columns under the SAME key: two rows store a genuinely
 /// `number`-declared value (`value_num`), one row is a legacy/undeclared
 /// text-stored numeric (`value_text`). Mirrors how `property_value_column`

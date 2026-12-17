@@ -1,31 +1,15 @@
 //! `StructuralFilterBuilder`: atomic SQL-fragment + placeholder-index +
 //! ordered-bind construction for the three FTS structural-filter query
-//! builders (#348).
+//! builders (`fts::search::fts_fetch_rows`, `fts::toggle_filter::regex_mode_query`
+//! and `fts::toggle_filter::filter_only_scan`).
 //!
-//! ## The drift hazard this removes
-//!
-//! `fts::search::fts_fetch_rows`, `fts::toggle_filter::regex_mode_query`,
-//! and `fts::toggle_filter::filter_only_scan` each built their dynamic
-//! `WHERE` SQL in one pass (hand-incrementing a `next_param` index per
-//! `?N` placeholder) and then re-emitted the matching `.bind(...)` calls
-//! in a *second, physically separate* pass. The two passes had to be
-//! kept in lockstep by hand; an off-by-one between them would not be a
-//! SQL-injection (every value is bound, never interpolated) but WOULD
-//! silently misbind a value into the wrong placeholder slot.
-//!
-//! This builder couples the two: every `add_*` call appends the SQL
-//! fragment AND records its bind value(s) into a single ordered vector
-//! in the same call, so append-order and bind-order cannot diverge.
-//! The caller still controls the *call order* (the three builders emit
-//! their filters in slightly different orders — notably metadata vs
-//! `block_type`), but within a single call the fragment and its binds
-//! are atomic.
-//!
-//! The generated SQL is byte-identical to the hand-built strings it replaced
-//! (verified by the existing `fts` test suite); the indentation/`AND `
-//! glue prefix is passed in by each caller because it differs between
-//! the `search_fts` builder (11-space indent) and the toggle builders
-//! (13-space indent).
+//! Every `add_*` call appends the SQL fragment AND records its bind values into
+//! one ordered vector, so append order and bind order cannot diverge (a
+//! mismatch would misbind a value into the wrong placeholder). The caller
+//! controls the *call order* (the builders emit their filters in slightly
+//! different orders, notably metadata vs `block_type`); the indentation/`AND `
+//! glue prefix is passed in because it differs between `search_fts` (11-space
+//! indent) and the toggle builders (13-space indent).
 
 use super::metadata_filter::{DatePredicate as MetaDatePredicate, MetadataPredicates};
 use crate::filters::primitive::{
@@ -38,26 +22,13 @@ use crate::space::SpaceId;
 
 /// Dedupe + canonical-UPPERCASE-normalise a caller's `tag_ids` before they are
 /// bound into an ALL-tags predicate. Shared by the three structural-filter
-/// builders (`fts::search::fts_fetch_rows`, `fts::toggle_filter::regex_mode_query`,
-/// and `fts::toggle_filter::filter_only_scan`) so the normalisation cannot drift
-/// between them.
+/// builders so the normalisation cannot drift between them.
 ///
-/// The "ALL tags" clause compares `COUNT(DISTINCT bt.tag_id)` against the bound
-/// list length; a duplicate id (the same chip added twice, or two FE code paths
-/// appending the same id) would make the raw `len()` exceed the achievable
-/// distinct count, so the predicate could never be satisfied and the query
-/// silently returned zero rows. De-duplicating here makes the bound count match
-/// the `DISTINCT` semantics. Order is preserved so the placeholder/bind indices
-/// stay deterministic.
-///
-/// Each id is normalised to its canonical UPPERCASE ULID form BEFORE
-/// entering the dedup set (and the normalised form is what gets bound).
-/// `block_tags.tag_id` stores the canonical uppercase Crockford-base32 ULID
-/// (`BlockId`/`ActiveBlockId` both normalise via `to_ascii_uppercase`), so a
-/// mixed-case duplicate would otherwise survive byte-exact dedup, inflate the
-/// bound count past the achievable `COUNT(DISTINCT)`, and silently zero out the
-/// ALL-tags predicate. Uppercasing collapses the duplicate AND aligns the bound
-/// `IN (...)` values with the stored canonical form.
+/// `block_tags.tag_id` stores the canonical uppercase Crockford-base32 ULID,
+/// so each id is uppercased BEFORE entering the dedup set (and the uppercased
+/// form is what gets bound): a lowercase id would match nothing, and a
+/// mixed-case duplicate would survive byte-exact dedup as a redundant clause.
+/// Order is preserved so the placeholder/bind indices stay deterministic.
 pub(crate) fn normalize_tag_ids(tag_ids: Option<&[String]>) -> Vec<String> {
     match tag_ids {
         Some(ids) if !ids.is_empty() => {
@@ -127,13 +98,12 @@ fn like_case_forms(term: &str) -> Vec<String> {
     forms
 }
 
-/// #1280 B2 — bridge the search-side resolved [`MetaDatePredicate`]
+/// Bridge the search-side resolved [`MetaDatePredicate`]
 /// (`IsNull` / `Range` / `Op{DateOp}`) onto the cross-surface
-/// [`DatePredicate`] the projection compiles. The resolver oracle treats the
-/// `due_date` / `scheduled_date` columns as DATE-exact, so `Op{Eq}` maps to
-/// `On` (the projection's exact `= ?` form, NOT the half-open day expansion)
-/// and `Range` maps to the inclusive `Between` — keeping the compiled SQL
-/// result-equivalent to the legacy `append_date_predicate` fragment.
+/// [`DatePredicate`] the projection compiles. The `due_date` /
+/// `scheduled_date` columns are DATE-exact, so `Op{Eq}` maps to `On` (the
+/// projection's exact `= ?` form, NOT the half-open day expansion) and
+/// `Range` maps to the inclusive `Between`.
 fn meta_date_to_primitive(pred: &MetaDatePredicate) -> DatePredicate {
     match pred {
         MetaDatePredicate::IsNull => DatePredicate::IsNull,
@@ -154,26 +124,19 @@ fn meta_date_to_primitive(pred: &MetaDatePredicate) -> DatePredicate {
     }
 }
 
-/// #properties-typed-always — infer the most-specific [`PropertyValue`] from
-/// a `prop:KEY=VALUE` search token's raw string, selecting ONE typed column
-/// instead of the legacy untyped four-column OR.
+/// Infer the most-specific [`PropertyValue`] from a `prop:KEY=VALUE` search
+/// token's raw string, selecting ONE typed column.
 ///
-/// **Value-typing rule (the behaviour change):**
-/// 1. If the raw parses as a finite `f64` → [`PropertyValue::Num`]
-///    (compared against `block_properties.value_num`, bound as
-///    [`Bind::Real`]). Non-finite spellings (`inf`/`NaN`) are rejected by the
-///    `is_finite()` filter — mirroring the legacy `parse_prop_value` #383
-///    guard — and fall through to the next rule.
-/// 2. Else if the raw is a valid ISO `YYYY-MM-DD` date (the SAME
-///    `NaiveDate::parse_from_str(_, "%Y-%m-%d")` check the legacy
-///    `parse_prop_value` used) → [`PropertyValue::Date`] (compared against
-///    `value_date`).
+/// 1. A finite `f64` → [`PropertyValue::Num`] (compared against
+///    `block_properties.value_num`, bound as [`Bind::Real`]). Non-finite
+///    spellings (`inf`/`NaN`) fall through to the next rule.
+/// 2. A valid ISO `YYYY-MM-DD` date → [`PropertyValue::Date`] (compared
+///    against `value_date`).
 /// 3. Else → [`PropertyValue::Text`] (compared against `value_text`).
 ///
 /// [`PropertyValue::Ref`] is deliberately NOT inferred: search has no ref
-/// syntax, and a 26-char ULID-shaped string is treated as ordinary text. (The
-/// legacy untyped path matched `value_ref` opportunistically; under the typed
-/// rule a bare ULID is Text and matches `value_text` only.)
+/// syntax, so a 26-char ULID-shaped string is ordinary text and matches
+/// `value_text` only.
 fn infer_property_value(raw: &str) -> PropertyValue {
     if let Some(n) = raw.parse::<f64>().ok().filter(|n| n.is_finite()) {
         return PropertyValue::Num { value: n };
@@ -191,10 +154,8 @@ fn infer_property_value(raw: &str) -> PropertyValue {
 /// Shared `AND ` glue prefix for every projection-routed metadata clause
 /// spliced by [`StructuralFilterBuilder::add_metadata`] — `state:`,
 /// `priority:`, `due-date:`, `scheduled:`, `last-edited:`, and property
-/// predicates (#1320-C / #1280 B2). The 11-space indent matches the
-/// hand-built `AND` fragments of the `search_fts` fetch query (see
-/// `fts::search::fetch`'s `PREFIX`), preserving byte-for-byte the SQL the
-/// now-deleted legacy `append_metadata_sql` emitted there. The toggle
+/// predicates. The 11-space indent matches the other `AND` fragments of the
+/// `search_fts` fetch query (see `fts::search::fetch`'s `PREFIX`). The toggle
 /// builders glue their other fragments at 13 spaces; the mismatch is
 /// cosmetic (whitespace inside generated SQL only).
 const METADATA_AND_PREFIX: &str = "\n           AND ";
@@ -207,14 +168,11 @@ pub(super) enum ScalarBind {
     /// A text value (`parent_id`, tag id, `space_id`, glob pattern,
     /// `block_type`, `after_id`).
     Str(String),
-    /// An integer value (the `COUNT(DISTINCT)` ALL-tags target, or a
-    /// `LIMIT` cap).
+    /// An integer value (a `LIMIT` cap or an integer projection bind).
     I64(i64),
-    /// #1280 — a real (`f64`) value. Now reachable on the FTS side: the
-    /// typed `prop:KEY=VALUE` search filter routes a numeric value through
-    /// [`SearchProjection::compile_has_property`], whose `Num` variant emits
-    /// a [`Bind::Real`] (#properties-typed-always). Also used by the
-    /// `BacklinkProjection`-shaped binds.
+    /// A real (`f64`) value: the typed `prop:KEY=VALUE` search filter routes a
+    /// numeric value through [`SearchProjection::compile_has_property`], whose
+    /// `Num` variant emits a [`Bind::Real`].
     F64(f64),
 }
 
@@ -290,7 +248,7 @@ impl StructuralFilterBuilder {
             .push(ScalarBind::Str(serde_json::Value::from(ids).to_string()));
     }
 
-    /// #1320 append a pre-compiled [`crate::filters::primitive::WhereClause`]
+    /// Append a pre-compiled [`crate::filters::primitive::WhereClause`]
     /// fragment (bare `?` placeholders, ordered [`Bind`]s) into this builder,
     /// renumbering each `?` to the running `?N` index in left-to-right order
     /// and recording the matching scalar binds in declaration order.
@@ -303,10 +261,10 @@ impl StructuralFilterBuilder {
     ///
     /// Pre-condition: the fragment's `?` count MUST equal its `binds.len()`
     /// (every primitive `SearchProjection` compiles satisfies this). The
-    /// fragment is composed via a structured [`SqlFragment`] (#2255): the
+    /// fragment is composed via a structured [`SqlFragment`]: the
     /// placeholders are numbered in one arithmetic pass, and a `?`/bind-count
-    /// mismatch (e.g. a literal `?` in a string) is a HARD error active in
-    /// release too — the promotion of the former `debug_assert!`.
+    /// mismatch (e.g. a literal `?` in a string) is a HARD error in release
+    /// too.
     fn add_projection_clause(&mut self, prefix: &str, sql: &str, binds: &[Bind]) {
         let fragment = SqlFragment::new(sql, binds.to_vec());
         let rendered = fragment.render(&mut self.next_param);
@@ -321,7 +279,7 @@ impl StructuralFilterBuilder {
         }
     }
 
-    /// #1320-C — `last-edited:` window filter routed through
+    /// `last-edited:` window filter routed through
     /// [`SearchProjection`] (`compile_last_edited`, which delegates to
     /// `PagesProjection`). The projection emits a
     /// `COALESCE(<last_edited_ms_sql(b.id)>, 0) <op> ?` comparison against
@@ -339,23 +297,16 @@ impl StructuralFilterBuilder {
         self.add_projection_clause(prefix, &wc.sql, &wc.binds);
     }
 
-    /// #1280 B2 — `state:` membership filter routed through
-    /// [`SearchProjection`] (`compile_state`, which delegates to the canonical
-    /// A2 `PagesProjection` SQL). Replaces the legacy `append_metadata_sql`
-    /// emission of the `b.todo_state IN (…) / IS NULL` include clause and the
-    /// `b.todo_state IS NULL OR … NOT IN (…)` exclude clause. The A2 SQL is
-    /// byte-shape-identical to the legacy `append_text_in_or_null` /
-    /// `append_text_not_in_or_not_null` oracle, so this is a zero-behaviour-
-    /// change cutover at the result level.
+    /// `state:` membership filter routed through [`SearchProjection`]
+    /// (`compile_state`, which delegates to the canonical `PagesProjection`
+    /// SQL).
     ///
-    /// Legacy state carries BOTH an include set (`state_values`/`state_is_null`)
-    /// and an exclude set (`excluded_state_values`/`excluded_state_not_null`).
-    /// The caller emits TWO primitives — an include `State { exclude: false }`
-    /// and an exclude `State { exclude: true }` — feeding each here. Each
-    /// emits its own AND-joined fragment under `prefix`, matching the legacy
-    /// two-clause shape. An empty include (no values, not is_null) compiles to
-    /// the no-op `1=1`, matching the legacy helper's early return; we splice it
-    /// regardless (a `1=1` AND-clause is inert), keeping the call unconditional.
+    /// State carries BOTH an include set (`state_values`/`state_is_null`) and
+    /// an exclude set (`excluded_state_values`/`excluded_state_not_null`). The
+    /// caller emits TWO primitives — an include `State { exclude: false }` and
+    /// an exclude `State { exclude: true }` — feeding each here, each as its
+    /// own AND-joined fragment under `prefix`. An empty set (no values, not
+    /// is_null) emits nothing.
     pub(super) fn add_state_via_projection(
         &mut self,
         prefix: &str,
@@ -363,9 +314,8 @@ impl StructuralFilterBuilder {
         is_null: bool,
         exclude: bool,
     ) {
-        // Mirror the legacy helpers' early return: emit nothing when there is
-        // no predicate at all (empty values AND no null/not-null flag), so the
-        // generated SQL stays byte-identical to the legacy no-clause case.
+        // Emit nothing when there is no predicate at all (empty values AND no
+        // null/not-null flag).
         if values.is_empty() && !is_null {
             return;
         }
@@ -379,22 +329,10 @@ impl StructuralFilterBuilder {
     }
 
     /// `priority:` membership filter routed through [`SearchProjection`]
-    /// (`compile_priority`, which delegates to the canonical
-    /// `PagesProjection` SQL over `b.priority`). Replaces the legacy
-    /// `append_metadata_sql` emission of the `b.priority IN (…) / IS NULL`
-    /// include clause and the `b.priority IS NULL OR … NOT IN (…)` exclude
-    /// clause. That SQL is byte-shape-identical to the legacy
-    /// `append_text_in_or_null` / `append_text_not_in_or_not_null` oracle, so
-    /// this is a zero-behaviour-change cutover at the result level.
-    ///
-    /// Exactly mirrors [`add_state_via_projection`](Self::add_state_via_projection):
-    /// legacy priority carries BOTH an include set (`priority_values` /
-    /// `priority_is_null`) and an exclude set (`excluded_priority_values` /
-    /// `excluded_priority_not_null`); the caller emits TWO primitives — an
-    /// include `Priority { exclude: false }` and an exclude
-    /// `Priority { exclude: true }`, feeding each here. An empty include (no
-    /// values, not is_null) is a no-op, matching the legacy helper's early
-    /// return.
+    /// (`compile_priority`, which delegates to the canonical `PagesProjection`
+    /// SQL over `b.priority`). Mirrors
+    /// [`add_state_via_projection`](Self::add_state_via_projection): an include
+    /// and an exclude primitive, each fed here; an empty set emits nothing.
     pub(super) fn add_priority_via_projection(
         &mut self,
         prefix: &str,
@@ -402,9 +340,8 @@ impl StructuralFilterBuilder {
         is_null: bool,
         exclude: bool,
     ) {
-        // Mirror the legacy helpers' early return: emit nothing when there is
-        // no predicate at all (empty values AND no null/not-null flag), so the
-        // generated SQL stays byte-identical to the legacy no-clause case.
+        // Emit nothing when there is no predicate at all (empty values AND no
+        // null/not-null flag).
         if values.is_empty() && !is_null {
             return;
         }
@@ -417,16 +354,12 @@ impl StructuralFilterBuilder {
         self.add_projection_clause(prefix, &wc.sql, &wc.binds);
     }
 
-    /// #properties-typed-always — a `prop:KEY=VALUE` (or excluded
-    /// `not-prop:`) search filter routed through [`SearchProjection`]
-    /// (`compile_has_property`, the SAME typed compiler every other surface
-    /// — Pages browser, advanced query, backlinks — already uses).
+    /// A `prop:KEY=VALUE` (or excluded `not-prop:`) search filter routed
+    /// through [`SearchProjection`] (`compile_has_property`, the same typed
+    /// compiler every other surface uses).
     ///
-    /// Search property matching is TYPED: the user's value is parsed to the
-    /// single most-specific [`PropertyValue`] and only that one column is
-    /// compared — never an untyped four-column OR
-    /// (`value_text`/`value_num`/`value_date`/`value_ref` matched
-    /// simultaneously with one value bound four ways).
+    /// Matching is TYPED: the user's value is parsed to the single
+    /// most-specific [`PropertyValue`] and only that one column is compared.
     ///
     /// The [`SearchPropertyFilter`] → [`PropertyPredicate`] mapping:
     /// - empty value, include → `Exists` (key presence)
@@ -435,13 +368,12 @@ impl StructuralFilterBuilder {
     /// - non-empty value, exclude → `Ne { value: <typed> }`
     ///
     /// The compiled fragment emits the hardcoded `b.id` alias the three FTS
-    /// builders use (the projection's `EXISTS (SELECT 1 FROM block_properties
-    /// WHERE block_id = b.id …)` form), so it is alias-compatible verbatim.
+    /// builders use.
     pub(super) fn add_property_via_projection(&mut self, prefix: &str, pf: &SearchPropertyFilter) {
         self.add_property_predicate(prefix, pf, false);
     }
 
-    /// #properties-typed-always — excluded sibling of
+    /// Excluded sibling of
     /// [`add_property_via_projection`](Self::add_property_via_projection):
     /// empty value compiles to `NotExists`, non-empty to `Ne { value }`.
     pub(super) fn add_excluded_property_via_projection(
@@ -457,8 +389,7 @@ impl StructuralFilterBuilder {
     fn add_property_predicate(&mut self, prefix: &str, pf: &SearchPropertyFilter, exclude: bool) {
         // Bind the trimmed key so a whitespace-padded `prop:` key (which
         // the empty-key guard already trims before its is-empty check) matches
-        // the stored, un-padded key instead of silently matching nothing. This
-        // preserves the legacy `append_property_match` key-trim behaviour.
+        // the stored, un-padded key instead of silently matching nothing.
         let key = pf.key.trim();
         let predicate = if pf.value.is_empty() {
             if exclude {
@@ -482,14 +413,10 @@ impl StructuralFilterBuilder {
         self.add_projection_clause(prefix, &wc.sql, &wc.binds);
     }
 
-    /// #1280 B2 — `block-type:` equality filter routed through
-    /// [`SearchProjection`] (`compile_block_type` → canonical A2
-    /// `PagesProjection` SQL). Replaces the legacy inline `b.block_type = ?N`
-    /// fragment. The routed SQL SHAPE differs
-    /// (`b.block_type IN (?)` vs `b.block_type = ?`) but is RESULT-EQUIVALENT
-    /// for the single-value filter the FTS surface passes. `None` is a no-op;
-    /// the projection's empty-include `1=0` is never reached because we only
-    /// compile a primitive when a value is present.
+    /// `block-type:` equality filter routed through [`SearchProjection`]
+    /// (`compile_block_type` → canonical `PagesProjection` SQL). `None` is a
+    /// no-op; the projection's empty-include `1=0` is never reached because we
+    /// only compile a primitive when a value is present.
     pub(super) fn add_block_type_via_projection(&mut self, prefix: &str, block_type: Option<&str>) {
         let Some(bt) = block_type else { return };
         let prim = FilterPrimitive::BlockType {
@@ -500,13 +427,10 @@ impl StructuralFilterBuilder {
         self.add_projection_clause(prefix, &wc.sql, &wc.binds);
     }
 
-    /// #1280 B2 — `due-date:` predicate routed through [`SearchProjection`]
-    /// (`compile_due_date` → canonical A2 `PagesProjection` SQL over
-    /// `b.due_date`). Replaces the legacy `append_metadata_sql` emission of the
-    /// `b.due_date <pred>` clause. The A2 SQL is byte-shape-identical to the
-    /// legacy `append_date_predicate` oracle (guarded `IS NOT NULL`, exact `=`
-    /// for `On`). Only invoked when the predicate is present (see
-    /// [`add_metadata`](Self::add_metadata)).
+    /// `due-date:` predicate routed through [`SearchProjection`]
+    /// (`compile_due_date` → canonical `PagesProjection` SQL over
+    /// `b.due_date`; guarded `IS NOT NULL`, exact `=` for `On`). Only invoked
+    /// when the predicate is present (see [`add_metadata`](Self::add_metadata)).
     pub(super) fn add_due_date_via_projection(
         &mut self,
         prefix: &str,
@@ -519,11 +443,9 @@ impl StructuralFilterBuilder {
         self.add_projection_clause(prefix, &wc.sql, &wc.binds);
     }
 
-    /// #1280 B2 — `scheduled:` predicate routed through [`SearchProjection`]
-    /// (`compile_scheduled` → canonical A2 `PagesProjection` SQL over
-    /// `b.scheduled_date`). Replaces the legacy `append_metadata_sql` emission
-    /// of the `b.scheduled_date <pred>` clause. Same byte-shape contract as
-    /// [`add_due_date_via_projection`].
+    /// `scheduled:` predicate routed through [`SearchProjection`]
+    /// (`compile_scheduled` → canonical `PagesProjection` SQL over
+    /// `b.scheduled_date`). Same contract as [`Self::add_due_date_via_projection`].
     pub(super) fn add_scheduled_via_projection(
         &mut self,
         prefix: &str,
@@ -585,46 +507,34 @@ impl StructuralFilterBuilder {
         self.add_projection_clause(prefix, &sql, &binds);
     }
 
-    /// Page-name-glob filter routed through [`SearchProjection`] — the
-    /// sole path for this filter (#1320). Preserves the LEGACY
-    /// `LOWER(title) GLOB ?` dialect byte-for-byte at the result level
-    /// (zero behaviour change — search users keep `GLOB` + brace +
-    /// `[class]` semantics).
+    /// Page-name-glob filter routed through [`SearchProjection`]. Search keeps
+    /// the `LOWER(title) GLOB ?` dialect (`GLOB` + brace + `[class]`
+    /// semantics).
     ///
     /// `prepared_globs` are the patterns the caller already ran through
     /// [`super::glob_filter::prepare_globs`] (brace-expanded,
-    /// substring-wrapped, ASCII-lowercased) — IDENTICAL input contract to
-    /// the legacy `add_page_globs`, so the `fts_fetch_rows` swap is a pure
-    /// drop-in (the prepare happens once upstream in
-    /// `commands::queries::prepare_search_filter`; re-preprocessing here
-    /// would double-wrap). Each pattern compiles to one
+    /// substring-wrapped, ASCII-lowercased) once upstream in
+    /// `commands::queries::prepare_search_filter`; re-preprocessing here would
+    /// double-wrap. Each pattern compiles to one
     /// `SearchProjection::compile_path_glob` fragment:
     ///   `b.page_id [NOT ]IN (SELECT page_id FROM pages_cache
     ///                        WHERE LOWER(title) GLOB ?)`.
     ///
     /// ## Multiplicity (the load-bearing join semantics)
     ///
-    /// The legacy helper folds ALL patterns into ONE sub-select whose
-    /// inner `GLOB` terms are OR-joined, so a page matches if its title
-    /// matches ANY pattern:
-    ///   `b.page_id IN  (… GLOB ?a OR GLOB ?b)`  (include = set union)
-    ///   `b.page_id NOT IN (… GLOB ?a OR GLOB ?b)` (exclude = set diff)
-    ///
-    /// Routed per-pattern, that becomes:
+    /// A page matches an include if its title matches ANY pattern, and passes
+    /// an exclude if it matches NONE:
     /// - INCLUDE (`negate == false`): the per-pattern `IN`-fragments are
     ///   **OR-joined** and wrapped in parens —
-    ///   `(b.page_id IN (?a) OR b.page_id IN (?b))` ≡ `IN (… ?a OR ?b)`.
-    ///   The parens keep the OR-group atomic against the surrounding
-    ///   AND-joined builder clauses.
+    ///   `(b.page_id IN (?a) OR b.page_id IN (?b))`. The parens keep the
+    ///   OR-group atomic against the surrounding AND-joined builder clauses.
     /// - EXCLUDE (`negate == true`): the per-pattern `NOT IN`-fragments are
-    ///   **AND-joined** (each via [`add_projection_clause`] under `prefix`)
-    ///   — `b.page_id NOT IN (?a) AND b.page_id NOT IN (?b)` ≡ NONE match ≡
-    ///   `NOT IN (… ?a OR ?b)`.
+    ///   **AND-joined** (each via [`Self::add_projection_clause`] under `prefix`) —
+    ///   `b.page_id NOT IN (?a) AND b.page_id NOT IN (?b)`.
     ///
-    /// No-op on an empty slice (mirrors `add_page_globs`). Each compiled
-    /// fragment carries one `?` placeholder; `add_projection_clause`
-    /// advances `next_param` by one per call, so the running index stays
-    /// consistent regardless of the OR/AND branch.
+    /// No-op on an empty slice. Each compiled fragment carries one `?`
+    /// placeholder; `add_projection_clause` advances `next_param` by one per
+    /// call, so the running index stays consistent in either branch.
     pub(super) fn add_page_globs_via_projection(
         &mut self,
         prefix: &str,
@@ -697,17 +607,12 @@ impl StructuralFilterBuilder {
     /// differs between the FTS and the toggle builders — the caller drives
     /// that order.
     pub(super) fn add_metadata(&mut self, metadata: &MetadataPredicates, alias: &str) {
-        // #1280 B2 / #properties-typed-always — EVERY metadata leaf (`state:` /
-        // `priority:` / `due-date:` / `scheduled:` / `last-edited:` and now
-        // `prop:`) is routed through `SearchProjection` (which delegates to the
-        // canonical A2 `PagesProjection` SQL). These projections emit a
-        // hardcoded `b.` / `b.id` alias, so they require `alias == "b"` (all
-        // three FTS builders splice metadata with `"b"`). The legacy
-        // `append_metadata_sql` four-column property OR has been DELETED — its
-        // single user value was bound four ways against
-        // `value_text/num/date/ref` (untyped); property now matches a SINGLE
-        // typed column chosen from the inferred `PropertyValue`, identical to
-        // every other surface.
+        // EVERY metadata leaf (`state:` / `priority:` / `due-date:` /
+        // `scheduled:` / `last-edited:` / `prop:`) is routed through
+        // `SearchProjection`. These projections emit a hardcoded `b.` / `b.id`
+        // alias, so they require `alias == "b"` (all three FTS builders splice
+        // metadata with `"b"`). A property matches a SINGLE typed column chosen
+        // from the inferred `PropertyValue`, as on every other surface.
         assert_eq!(
             alias, "b",
             "state/due/scheduled/last_edited/property projections emit a \
@@ -716,10 +621,7 @@ impl StructuralFilterBuilder {
 
         // INCLUDE state (`state_values` / `state_is_null`) and the symmetric
         // EXCLUDE state (`excluded_state_values` / `excluded_state_not_null`)
-        // are TWO separate legacy clauses → two primitives. Each splice is a
-        // no-op when its set is empty (mirrors the legacy helpers' early
-        // return), so the generated SQL stays byte-identical to the legacy
-        // no-clause cases.
+        // are TWO primitives. Each splice is a no-op when its set is empty.
         self.add_state_via_projection(
             METADATA_AND_PREFIX,
             &metadata.state_values,
@@ -735,9 +637,7 @@ impl StructuralFilterBuilder {
 
         // INCLUDE priority (`priority_values` / `priority_is_null`) and the
         // symmetric EXCLUDE priority (`excluded_priority_values` /
-        // `excluded_priority_not_null`) mirror the state two-clause shape. Each
-        // splice is a no-op when its set is empty (mirrors the legacy helpers'
-        // early return).
+        // `excluded_priority_not_null`) mirror the state two-clause shape.
         self.add_priority_via_projection(
             METADATA_AND_PREFIX,
             &metadata.priority_values,
@@ -751,11 +651,9 @@ impl StructuralFilterBuilder {
             true,
         );
 
-        // #properties-typed-always — property includes / excludes now route
-        // through `SearchProjection::compile_has_property` (TYPED single-column
-        // match), the same way every other surface compiles them. This
-        // replaces the legacy untyped `append_metadata_sql` four-column OR.
-        // Each entry consumes its own `?N` placeholder slots via
+        // Property includes / excludes compile through
+        // `SearchProjection::compile_has_property` (TYPED single-column
+        // match). Each entry consumes its own `?N` placeholder slots via
         // `add_projection_clause`.
         for pf in &metadata.property_includes {
             self.add_property_via_projection(METADATA_AND_PREFIX, pf);
@@ -772,7 +670,7 @@ impl StructuralFilterBuilder {
             self.add_scheduled_via_projection(METADATA_AND_PREFIX, pred);
         }
 
-        // #1320-C — the `last-edited:` window is also compiled through
+        // The `last-edited:` window compiles through
         // `SearchProjection::compile_last_edited` (hardcoded `b.` alias).
         if let Some(spec) = &metadata.last_edited {
             self.add_last_edited_via_projection(METADATA_AND_PREFIX, spec);
@@ -792,7 +690,7 @@ impl StructuralFilterBuilder {
             self.add_projection_clause(METADATA_AND_PREFIX, &wc.sql, &wc.binds);
         }
 
-        // #6742 — an OR of filters, as one parenthesised clause.
+        // An OR of filters, as one parenthesised clause.
         if let Some(expr) = &metadata.filter_expr {
             let wc = SearchProjection.compile_expr(expr);
             self.add_projection_clause(METADATA_AND_PREFIX, &format!("({})", wc.sql), &wc.binds);
@@ -885,28 +783,14 @@ mod tests {
         assert_eq!(fb.bind_count(), 0);
     }
 
-    // ── #1320 SearchProjection cutover parity ──────────────────
-    //
-    // The zero-behaviour-change contract: routing the shared subset through
-    // `SearchProjection` must emit byte-identical SQL + binds to the legacy
-    // inline fragment, OR the predicate stays on the legacy path. These
-    // tests prove which predicates are byte-identical (cut over) and which
-    // are NOT (excluded, kept legacy). Modeled on `backlink/tests::complement_pushdown_parity`.
+    // ── SearchProjection routing ──────────────────
 
-    /// Tag filtering is ROUTED through `SearchProjection` in
-    /// `fts_fetch_rows` (`add_tags_via_projection`, #1320); the projection
-    /// emits N per-tag `b.id IN (SELECT block_id FROM block_tags WHERE
-    /// tag_id IN (…))` sub-selects AND-joined under the same prefix, rather
-    /// than a single `COUNT(DISTINCT bt.tag_id) = N` sub-select. The two
-    /// shapes are RESULT-EQUIVALENT (a block in every per-tag set has all
-    /// N tags), proved at the DB level by the
-    /// `tags_via_projection_matches_legacy_*` equivalence tests below.
-    ///
-    /// This test PINs the routed behaviour: it asserts the exact SQL
-    /// `add_tags_via_projection` emits, that it AND-joins per tag with
-    /// correct placeholder renumbering, and (via the shape-divergence
-    /// assertion) that the SQL never regresses to a `COUNT(DISTINCT)`
-    /// form.
+    /// Tag filtering is routed through `SearchProjection` in `fts_fetch_rows`
+    /// (`add_tags_via_projection`): N per-tag `b.id IN (SELECT block_id FROM
+    /// block_tags WHERE tag_id IN (…))` sub-selects AND-joined under the same
+    /// prefix, not a single `COUNT(DISTINCT bt.tag_id) = N` sub-select. This
+    /// test pins the exact SQL, the AND-join with placeholder renumbering, and
+    /// that the SQL never regresses to a `COUNT(DISTINCT)` form.
     /// The clause one tag adds, its id bound at `?n`.
     fn tag_leaf(n: usize) -> String {
         format!(
@@ -917,7 +801,7 @@ mod tests {
 
     #[test]
     fn tags_via_projection_routes_and_documents_shape_cutover() {
-        // Routed path (the production cutover) — two tags, ALL-semantics.
+        // Two tags, ALL-semantics.
         let mut routed = StructuralFilterBuilder::new(6);
         routed.add_tags_via_projection(
             FTS_PREFIX,
@@ -941,23 +825,20 @@ mod tests {
             matches!(routed.binds.first(), Some(ScalarBind::Str(s)) if s == "01TAG0000000000000000000A")
         );
 
-        // No live legacy builder exists to diff against (#1320), so pin the
-        // shape directly: the routed path uses per-tag `IN`-subselects, NOT
-        // a single `COUNT(DISTINCT bt.tag_id) = N` form (the two are
-        // result-equivalent, proved by the
-        // `tags_via_projection_matches_*` DB equivalence tests).
+        // Pin the shape directly: per-tag `IN`-subselects, NOT a single
+        // `COUNT(DISTINCT bt.tag_id) = N` form (the two are result-equivalent,
+        // proved by the `tags_via_projection_matches_*` DB equivalence tests).
         assert!(
             !routed.sql().contains("COUNT(DISTINCT"),
             "routed Tag is per-tag IN-subselects, not the legacy COUNT(DISTINCT) form"
         );
     }
 
-    // ── #properties-typed-always — search property is TYPED ──────────────
+    // ── search property is TYPED ──────────────
     //
     // The search property filter compiles to the SAME typed
-    // single-column SQL as `SearchProjection::compile_has_property` — the
-    // shared compiler every other surface (Pages browser, advanced query,
-    // backlinks) already uses. Each snapshot proves
+    // single-column SQL as `SearchProjection::compile_has_property`, the
+    // compiler every other surface uses. Each snapshot proves
     // `add_property_via_projection` / `add_excluded_property_via_projection`
     // splice EXACTLY the projection's `compile_has_property` output (modulo the
     // builder's `?N` renumbering + the metadata `AND ` glue prefix), for the
@@ -1193,7 +1074,7 @@ mod tests {
         assert_eq!(fb.bind_count(), 2);
     }
 
-    // ── #1280 B2 — metadata splices (state / block_type / due / scheduled) ──
+    // ── metadata splices (state / block_type / due / scheduled) ──
 
     /// State INCLUDE compiles to the canonical `(b.todo_state IN (…) OR
     /// b.todo_state IS NULL)` shape spliced under the metadata prefix, with
@@ -1243,8 +1124,8 @@ mod tests {
         assert_eq!(fb.bind_count(), 1);
     }
 
-    /// An empty, null-less state include is a no-op (mirrors the legacy
-    /// helper's early return) — no clause, no placeholder consumed.
+    /// An empty, null-less state include is a no-op — no clause, no
+    /// placeholder consumed.
     #[test]
     fn state_empty_via_projection_is_noop() {
         let mut fb = StructuralFilterBuilder::new(6);
@@ -1254,17 +1135,13 @@ mod tests {
         assert_eq!(fb.bind_count(), 0);
     }
 
-    // ── priority via projection — parity with the legacy `b.priority` oracle ──
+    // ── priority via projection ──
     //
-    // The projection-built priority SQL must be byte-shape-identical to the
-    // legacy `append_text_in_or_null` / `append_text_not_in_or_not_null`
-    // fragments over `b.priority` (the fragments `append_metadata_sql` used to
-    // emit before the multi-value `Priority` cutover). These mirror the
-    // `state_*_via_projection_*` snapshots above, on the `b.priority` column.
+    // These mirror the `state_*_via_projection_*` snapshots above, on the
+    // `b.priority` column.
 
     /// Single value: priority INCLUDE compiles to the canonical
-    /// `(b.priority IN (?))` shape, one bind, one placeholder consumed —
-    /// result-equivalent to the legacy single-value `b.priority = ?` emission.
+    /// `(b.priority IN (?))` shape, one bind, one placeholder consumed.
     #[test]
     fn priority_single_via_projection_snapshot() {
         let mut fb = StructuralFilterBuilder::new(6);
@@ -1276,8 +1153,7 @@ mod tests {
     }
 
     /// Multi value: priority INCLUDE compiles to `(b.priority IN (?,?))` with
-    /// one bind per value and contiguous renumbered placeholders — byte-shape
-    /// identical to the legacy `append_text_in_or_null` multi-value fragment.
+    /// one bind per value and contiguous renumbered placeholders.
     #[test]
     fn priority_multi_via_projection_snapshot() {
         let mut fb = StructuralFilterBuilder::new(6);
@@ -1294,8 +1170,7 @@ mod tests {
     }
 
     /// `priority:none` (IS NULL, no values) compiles to the bare
-    /// `(b.priority IS NULL)` — no placeholder consumed, matching the legacy
-    /// `append_text_in_or_null` is_null branch.
+    /// `(b.priority IS NULL)` — no placeholder consumed.
     #[test]
     fn priority_none_via_projection_snapshot() {
         let mut fb = StructuralFilterBuilder::new(6);
@@ -1324,8 +1199,8 @@ mod tests {
         assert_eq!(fb.bind_count(), 1);
     }
 
-    /// An empty, null-less priority include is a no-op (mirrors the legacy
-    /// helper's early return) — no clause, no placeholder consumed.
+    /// An empty, null-less priority include is a no-op — no clause, no
+    /// placeholder consumed.
     #[test]
     fn priority_empty_via_projection_is_noop() {
         let mut fb = StructuralFilterBuilder::new(6);
@@ -1335,8 +1210,7 @@ mod tests {
         assert_eq!(fb.bind_count(), 0);
     }
 
-    /// block_type routes to `b.block_type IN (?)` (result-equivalent to the
-    /// legacy `b.block_type = ?`); `None` is a no-op.
+    /// block_type routes to `b.block_type IN (?)`; `None` is a no-op.
     #[test]
     fn block_type_via_projection_snapshot() {
         let mut fb = StructuralFilterBuilder::new(6);
@@ -1383,11 +1257,9 @@ mod tests {
         // tags, space, globs, block_type. Indices must increase
         // monotonically with no gaps or reuse.
         //
-        // #1320 routed through the `_via_projection` tag + glob
-        // variants (the legacy `add_tags_all` / `add_page_globs` were
-        // retired). `add_tags_via_projection` consumes ONE placeholder per
-        // tag (no trailing `COUNT(DISTINCT)` count bind), so the indices are
-        // now contiguous: parent ?1, tag ?2, space ?3, glob ?4, block_type ?5.
+        // `add_tags_via_projection` consumes ONE placeholder per tag (no
+        // trailing count bind), so the indices are contiguous: parent ?1,
+        // tag ?2, space ?3, glob ?4, block_type ?5.
         let mut fb = StructuralFilterBuilder::new(1);
         fb.add_parent(TOGGLE_PREFIX, Some("p")); // ?1
         fb.add_tags_via_projection(TOGGLE_PREFIX, &["T".to_string()], false); // ?2
@@ -1406,10 +1278,9 @@ mod tests {
         assert!(p1 < p3 && p3 < p5, "placeholders must be in source order");
     }
 
-    // #2255 — assembly equivalence: the structured `SqlFragment` path (routed
-    // through every `add_*_via_projection` + `add_metadata` splice) must build
-    // a full multi-fragment FTS filter BYTE-IDENTICAL to the pre-refactor
-    // char-by-char renumber. Golden captured from `origin/main`.
+    // Assembly golden: the structured `SqlFragment` path (every
+    // `add_*_via_projection` + `add_metadata` splice) builds a full
+    // multi-fragment FTS filter with exact placeholder numbering.
     #[test]
     fn structured_assembly_is_byte_identical_to_legacy_renumber() {
         use crate::fts::metadata_filter::{DatePredicate, MetadataPredicates};
@@ -1472,9 +1343,9 @@ mod tests {
         fb.add_block_type_via_projection(FTS_PREFIX, Some("page"));
         fb.add_metadata(&metadata, "b");
 
-        // Byte-identical golden. Each fragment is spliced with `FTS_PREFIX`
+        // Golden. Each fragment is spliced with `FTS_PREFIX`
         // ("\n           AND "); the bodies + `?N` numbers below are the exact
-        // pre-refactor renumber output over this call sequence.
+        // renumber output over this call sequence.
         let last_edited_body = format!(
             "COALESCE({}, 0) >= (CAST(strftime('%s', 'now', ?33) AS INTEGER) * 1000)",
             crate::filters::last_edited_ms_sql("b.id")

@@ -131,10 +131,9 @@ fn page_from_probe_window(
     } else {
         None
     };
-    // Phase 1 — emit `SearchBlockRow` (= `ActiveBlockRow` +
-    // `snippet`). The `snippet` column from FTS5 carries #828 PUA sentinel
-    // boundaries (U+E000 / U+E001); the frontend parses them as
-    // React nodes — never as raw HTML.
+    // Emit `SearchBlockRow` (= `ActiveBlockRow` + `snippet`). The `snippet`
+    // column from FTS5 carries PUA sentinel boundaries (U+E000 / U+E001); the
+    // frontend parses them as React nodes — never as raw HTML.
     let mut block_rows: Vec<SearchBlockRow> = rows.into_iter().map(fts_row_to_block_row).collect();
 
     if has_more {

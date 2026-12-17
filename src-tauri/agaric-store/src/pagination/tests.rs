@@ -72,7 +72,7 @@ async fn insert_agenda_entry(pool: &SqlitePool, date: &str, block_id: &str, sour
 
 /// Soft-delete a block with a deterministic timestamp.
 async fn soft_delete_block(pool: &SqlitePool, id: &str, deleted_at: &str) {
-    // #109 Phase 2: blocks.deleted_at is now INTEGER epoch-ms. Callers pass
+    // `blocks.deleted_at` is INTEGER epoch-ms. Callers pass
     // ISO-8601 strings for readability; convert to ms here, preserving the
     // exact monotonic ordering those strings encode.
     let deleted_at_ms = chrono::DateTime::parse_from_rfc3339(deleted_at)
@@ -352,7 +352,7 @@ fn page_request_defaults_to_limit_50() {
 
 #[test]
 fn page_request_rejects_limits_outside_valid_range() {
-    // limit-clamp-followup Phase 1: out-of-range limits surface as
+    // Out-of-range limits surface as
     // `AppError::Validation` rather than silently clamping.
     let high = PageRequest::new(None, Some(999));
     assert!(high.is_err(), "limit above MAX_PAGE_SIZE must be rejected");
@@ -488,7 +488,7 @@ async fn list_children_last_page_has_no_cursor() {
         &pool,
         Some("PARENT01"),
         &PageRequest::new(None, Some(2)).unwrap(),
-        None, //  Phase 2: space_id unscoped
+        None, // space_id unscoped
     )
     .await
     .unwrap();
@@ -496,7 +496,7 @@ async fn list_children_last_page_has_no_cursor() {
         &pool,
         Some("PARENT01"),
         &PageRequest::new(r1.next_cursor, Some(2)).unwrap(),
-        None, //  Phase 2: space_id unscoped
+        None, // space_id unscoped
     )
     .await
     .unwrap();
@@ -504,7 +504,7 @@ async fn list_children_last_page_has_no_cursor() {
         &pool,
         Some("PARENT01"),
         &PageRequest::new(r2.next_cursor, Some(2)).unwrap(),
-        None, //  Phase 2: space_id unscoped
+        None, // space_id unscoped
     )
     .await
     .unwrap();
@@ -1573,7 +1573,7 @@ async fn cursor_stable_after_concurrent_inserts() {
         &pool,
         Some("PARENT01"),
         &PageRequest::new(None, Some(2)).unwrap(),
-        None, //  Phase 2: space_id unscoped
+        None, // space_id unscoped
     )
     .await
     .unwrap();
@@ -1612,7 +1612,7 @@ async fn cursor_stable_after_concurrent_inserts() {
         &pool,
         Some("PARENT01"),
         &PageRequest::new(saved_cursor, Some(10)).unwrap(),
-        None, //  Phase 2: space_id unscoped
+        None, // space_id unscoped
     )
     .await
     .unwrap();
@@ -2838,7 +2838,7 @@ async fn insert_op_log_entry(
     payload: &str,
     created_at: &str,
 ) {
-    // #109 Phase 2: op_log.created_at is now INTEGER epoch-ms. Callers pass
+    // `op_log.created_at` is INTEGER epoch-ms. Callers pass
     // ISO-8601 strings for readability; convert to ms here, preserving the
     // exact monotonic ordering those strings encode.
     let created_at_ms = chrono::DateTime::parse_from_rfc3339(created_at)
@@ -5330,7 +5330,7 @@ async fn test_list_page_history_multi_device_cursor() {
 }
 
 // ====================================================================
-// Phase 2 — space filtering
+// Space filtering
 // ====================================================================
 //
 // These tests exercise the `Some(space_id)` path of `list_by_type`,
@@ -5662,7 +5662,7 @@ async fn list_trash_filters_by_space() {
 }
 
 // ====================================================================
-// Phase 8 — list_page_history space scoping
+// `list_page_history` space scoping
 // ====================================================================
 //
 // `list_page_history(page_id, op_type_filter, space_id, page)` gains a new

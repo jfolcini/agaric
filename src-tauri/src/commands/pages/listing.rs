@@ -1,4 +1,4 @@
-//! Page listing / lookup command handlers (#644 split).
+//! Page listing / lookup command handlers.
 //!
 //! `get_page_inner`, `list_all_pages_in_space`,
 //! `list_template_page_ids_in_space`, `load_page_subtree` and their cores,
@@ -31,10 +31,10 @@ use super::super::*;
 pub const MCP_PAGE_LIMIT_CAP: i64 = 100;
 
 /// Response shape for [`get_page_inner`] — the page itself plus its
-/// paginated subtree of non-conflict descendants.
+/// paginated subtree of descendants.
 ///
 /// `children` is ordered `(position ASC, id ASC)` over the keyset, where
-/// the keyset walks **all** non-conflict, non-deleted blocks whose
+/// the keyset walks **all** non-deleted blocks whose
 /// `page_id` column points at the requested page (so grandchildren /
 /// deeper descendants are included, not just direct children). This
 /// Matches the tool-surface definition of
@@ -45,7 +45,7 @@ pub const MCP_PAGE_LIMIT_CAP: i64 = 100;
 pub struct PageSubtreeResponse {
     /// The page block itself (root of the subtree).
     pub page: BlockRow,
-    /// Non-conflict, non-deleted descendants under `page`, ordered by
+    /// Non-deleted descendants under `page`, ordered by
     /// `(position, id)` and paginated by [`MCP_PAGE_LIMIT_CAP`].
     pub children: Vec<BlockRow>,
     /// Opaque cursor for the next page of `children`; `None` when there
@@ -55,7 +55,7 @@ pub struct PageSubtreeResponse {
     pub has_more: bool,
 }
 
-/// Fetch a page and a paginated slice of its non-conflict subtree.
+/// Fetch a page and a paginated slice of its subtree.
 ///
 /// Composes [`get_active_block_inner`] for the root and a
 /// `page_id`-column descendant walk for the children. Validates that
@@ -64,19 +64,16 @@ pub struct PageSubtreeResponse {
 /// and [`AppError::Validation`] when the ID resolves to a non-page
 /// block, or when the page does not belong to `space_id`.
 ///
-/// Phase 7 — `space_id` is required (not optional). Pages whose
-/// `space` property does not match `space_id` are rejected with
-/// [`AppError::Validation`]. This is the policy enforcement point for
+/// `space_id` is required. A page whose `space_id` does not match is rejected
+/// with [`AppError::Validation`]. This is the policy enforcement point for
 /// "no live links between spaces, ever": deep-linking into a foreign
-/// page from inside a different space's tab stack is impossible. See
-/// .
+/// page from inside a different space's tab stack is impossible.
 ///
 /// The descendant walk intentionally uses the denormalized `page_id`
 /// column (index `idx_blocks_page_id`) rather than a recursive CTE —
 /// the materializer maintains the column on every command path, and the
 /// index makes the query O(log n + k) at any scale. Liveness is enforced
-/// solely by `deleted_at IS NULL`; the former `is_conflict` /
-/// conflict-copy exclusion was dropped in migration 0058.
+/// solely by `deleted_at IS NULL`.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn get_page_inner(
     pool: &SqlitePool,
@@ -92,9 +89,9 @@ pub async fn get_page_inner(
 
     // `get_active_block_inner` (not `get_block_inner`) so the
     // page-fetch surface never returns a soft-deleted row to the
-    // frontend / MCP. A tombstoned page now surfaces as
-    // `AppError::NotFound`, matching the unknown-id case the
-    // frontend's deep-link / journal-nav already handles.
+    // frontend / MCP. A tombstoned page surfaces as `AppError::NotFound`,
+    // matching the unknown-id case the frontend's deep-link / journal-nav
+    // already handles.
     let page = get_active_block_inner(pool, page_id.into()).await?;
     if page.block_type != "page" {
         return Err(AppError::validation(format!(
@@ -103,11 +100,10 @@ pub async fn get_page_inner(
         )));
     }
 
-    // Phase 7: enforce space membership. The page must carry a
-    // `space` property equal to `space_id`, otherwise the request crosses
-    // a space boundary — which the locked-in design forbids. Returning
-    // `Validation` keeps the error category consistent with other
-    // policy-violation rejections (e.g. wrong block_type above).
+    // Enforce space membership: the page's `space_id` must equal the
+    // requested one, otherwise the request crosses a space boundary.
+    // `Validation` matches the other policy rejections (e.g. wrong
+    // block_type above).
     let space_match = sqlx::query_scalar!(
         r#"SELECT 1 AS "ok!: i32" FROM blocks
            WHERE id = ? AND space_id = ?"#,
@@ -122,9 +118,8 @@ pub async fn get_page_inner(
         )));
     }
 
-    // limit-clamp-followup Phase 1: reject limits outside
-    // `[1, MCP_PAGE_LIMIT_CAP]` loudly (was silently clamped).
-    // #1665: on the MCP path `validate_limit` (mcp/tools_ro.rs) runs first
+    // Reject limits outside `[1, MCP_PAGE_LIMIT_CAP]` rather than clamping.
+    // On the MCP path `validate_limit` (mcp/tools_ro.rs) runs first
     // and short-circuits, so this message never reaches an MCP agent; this
     // check is the non-MCP (direct command/IPC) backstop — keep both.
     if let Some(l) = limit
@@ -142,15 +137,8 @@ pub async fn get_page_inner(
     // default cursor-position so positioned rows sort before NULL-position
     // rows, matching the ordering convention in `pagination::list_children`.
     //
-    // I-CommandsCRUD-12: previously hard-coded as a function-local
-    // `const NULL_POSITION_SENTINEL: i64 = i64::MAX;` to avoid widening
-    // `pagination::NULL_POSITION_SENTINEL`'s visibility. Now imported from
-    // `pagination` directly (still `pub(crate)`, intra-crate re-use is the
-    // intended scope), so any future change to the sentinel's value is
-    // automatically picked up here without a silent drift hazard.
-    //
-    // #1652 — the cursor-bind destructure and the page-response assembly
-    // below are the *shared* `pagination::position_keyset_binds` /
+    // The cursor-bind destructure and the page-response assembly below are
+    // the shared `pagination::position_keyset_binds` /
     // `split_position_keyset_page` helpers, so the has_more / next_cursor /
     // cursor-format logic has one source of truth across `list_children`,
     // this site, and the markdown export. The keyset SQL itself stays inlined
@@ -186,12 +174,11 @@ pub async fn get_page_inner(
     .fetch_all(pool)
     .await?;
 
-    // #1652 — shared has_more / next_cursor / truncate assembly. We can't go
+    // Shared has_more / next_cursor / truncate assembly. We can't go
     // through `build_page_response` because `PageSubtreeResponse` nests the
     // children inside the page shape rather than being a `PageResponse<T>`,
     // but `split_position_keyset_page` carries the identical (position, id)
-    // cursor logic, so the page boundary is byte-identical to
-    // `list_children`'s.
+    // cursor logic, so the page boundary matches `list_children`'s.
     let mut children = rows;
     let page_info = split_position_keyset_page(&mut children, page_req.limit)?;
 
@@ -236,13 +223,11 @@ pub struct PageHeading {
 /// intentionally excluded — mirrors the existing GraphView semantics
 /// (its previous `queryByTags(include_inherited=false)` call).
 ///
-/// #1325 — `tag_ids` is capped at [`MAX_FILTER_TAG_IDS`]: the tag-filter
-/// branch builds an `IN (?, ?, …)` clause whose placeholder count and bind
-/// loop scale 1:1 with the array length, so an unbounded array would hit
-/// SQLite's parameter limit (a cheap DoS). Tag filtering is a secondary
-/// predicate over an already-bounded (space-scoped) page set, so the cap is
-/// generous while keeping the dynamic placeholder count safely under the
-/// limit. Oversized input is rejected up-front with
+/// `tag_ids` is capped at [`MAX_FILTER_TAG_IDS`]: the tag-filter branch builds
+/// an `IN (?, ?, …)` clause whose placeholder count scales 1:1 with the array
+/// length, so an unbounded array would hit SQLite's parameter limit. The cap
+/// is generous while keeping the placeholder count safely under it. Oversized
+/// input is rejected up-front with
 /// [`AppError::Validation`]`("tag_ids.too_many")` before any SQL is built.
 #[instrument(skip(pool, tag_ids), err(level = "info"))]
 pub async fn list_all_pages_in_space_inner(
@@ -251,7 +236,7 @@ pub async fn list_all_pages_in_space_inner(
     tag_ids: Option<&[String]>,
 ) -> Result<Vec<PageHeading>, AppError> {
     if let Some(tags) = tag_ids.filter(|t| !t.is_empty()) {
-        // #1325: bound the caller-supplied filter array before building any
+        // Bound the caller-supplied filter array before building any
         // SQL placeholders or binds (count scales 1:1 with `tags.len()`).
         if tags.len() > MAX_FILTER_TAG_IDS {
             return Err(AppError::validation("tag_ids.too_many".into()));
@@ -392,17 +377,15 @@ pub struct PageSubtree {
 
 /// Load every active descendant under `root_block_id` in `space_id`,
 /// in a single SELECT against the materializer-maintained `page_id`
-/// index.  No per-parent pagination, no per-call clamp the FE can
-/// silently overrun — replaces the FE-side recursive `listBlocks`
-/// walk that was capped at the 100-row default and silently truncated
-/// any parent with >100 children.
+/// index.  No per-parent pagination and no per-call clamp the FE can
+/// silently overrun.
 ///
 /// The returned set excludes the root block itself and any soft-deleted
 /// descendant; it is bounded by [`PAGE_SUBTREE_MAX_BLOCKS`] as a safety
 /// rail against pathologically large pages. When the cap fires, the
 /// returned [`PageSubtree`] carries `truncated = true` and the true
 /// `total` count (computed independently of the LIMIT) so the FE can
-/// surface a non-blocking "showing the first N of M" notice (#1258)
+/// surface a non-blocking "showing the first N of M" notice
 /// rather than silently dropping descendants.
 ///
 /// Order is `(position, id)` ascending — the FE reassembles via
@@ -417,15 +400,14 @@ pub async fn load_page_subtree_inner(
 ) -> Result<PageSubtree, AppError> {
     BlockId::from_string(root_block_id)?;
 
-    // Phase 7 — enforce space membership. A request whose root
-    // page does not carry `space = ?space_id` is rejected with a
-    // `ValidationCode::PageNotInSpace`-coded `Validation` error (#2810),
-    // matching `get_page_inner`. The frontend heal in
+    // Enforce space membership. A request whose root page is not in
+    // `space_id` is rejected with a `ValidationCode::PageNotInSpace`-coded
+    // `Validation` error, matching `get_page_inner`. The frontend heal in
     // `src/stores/page-blocks.ts` `load()` keys on this specific code
     // (not the generic `kind: "validation"`) to distinguish "page moved
     // to another space" staleness from any other validation on this path.
     //
-    // #5243 — a trashed root is `NotFound`, as `get_page_inner` answers a
+    // A trashed root is `NotFound`, as `get_page_inner` answers a
     // tombstoned page: its descendants are cascade-tombstoned, so serving the
     // empty set made the editor seed a first block under a deleted parent. The
     // same heal keys on `kind: "not_found"` to drop the stale recents/tab entry.
@@ -468,7 +450,7 @@ pub async fn load_page_subtree_inner(
 
     let returned = i64::try_from(rows.len()).unwrap_or(i64::MAX);
 
-    // #1258 — compute the TRUE active-descendant count independently of the
+    // Compute the TRUE active-descendant count independently of the
     // cap so the FE can surface "showing the first N of M". Only worth a
     // second query when the returned set actually hit the cap; below the cap
     // the count is exactly `returned` (the LIMIT could not have fired).

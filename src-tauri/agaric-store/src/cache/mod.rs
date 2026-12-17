@@ -125,14 +125,12 @@ fn tag_ref_re() -> &'static Regex {
 /// Emits `"rebuilding"` info at entry, `"rebuilt"` info at success (with
 /// `rows_affected` and `duration_ms`), and `"rebuild failed"` warn on error.
 /// `name` is the cache identifier (e.g. `"tags"`, `"agenda"`,
-/// `"projected_agenda"`) and shows up in every emitted log line so the
-/// pre-refactor message format (`"rebuilding <name> cache"` /
-/// `"rebuilt <name> cache"` / `"rebuild failed for <name> cache"`) is
-/// preserved verbatim.
+/// `"projected_agenda"`) and shows up in every emitted log line
+/// (`"rebuilding <name> cache"` / `"rebuilt <name> cache"` /
+/// `"rebuild failed for <name> cache"`).
 ///
 /// The closure returns the rows-affected count; this helper translates that
-/// to `Result<(), AppError>` so the public rebuild functions retain their
-/// pre-refactor signature.
+/// to `Result<(), AppError>` for the public rebuild functions.
 pub(super) async fn rebuild_with_timing<F, Fut>(
     name: &'static str,
     f: F,
@@ -197,18 +195,17 @@ pub use projected_agenda::{
     rebuild_projected_agenda_cache, rebuild_projected_agenda_cache_split,
     update_projected_agenda_block,
 };
-// #2895 slice 1: physical subtree purge of the store-owned satellite /
-// derived-cache tables, extracted from the app's `block_cleanup` orchestrator.
+// Physical subtree purge of the store-owned satellite / derived-cache tables.
 pub use purge::{purge_block_satellite_caches, purge_refs_from_lists};
 // Pinned-today variant for the on-the-fly / cached parity test. Now `pub`
 // (not `#[cfg(test)]`) because the app-layer agenda command tests
 // (`src-tauri/tests/commands/agenda_cmd_tests.rs`, which stay in the app crate)
 // reach it via `crate::cache::…` — a `#[cfg(test)]` re-export is invisible
-// when the store is built as the app's dependency (#2621, wave S4c).
+// when the store is built as the app's dependency.
 pub use projected_agenda::rebuild_projected_agenda_cache_with_today;
 // Re-exported for the agenda read path's routing and the cache/fallback parity
 // + horizon tests. `pub` (not `#[cfg(test)]`) for the same cross-crate reason
-// as above (#2621, wave S4c).
+// as above.
 pub use projected_agenda::{BACKWARD_WINDOW_DAYS, HORIZON_DAYS, HORIZON_OCCURRENCES};
 #[cfg(test)]
 pub(crate) use tags::TAG_USAGE_RULE;

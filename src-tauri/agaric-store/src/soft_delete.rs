@@ -1,10 +1,8 @@
 //! Soft-delete pure query helpers: `is_deleted`, `soft_delete_block`.
 //!
-//! Wave S4e (#2621): the two pure, side-effect-free soft-delete query
-//! helpers. The materializer-coupled orchestration (`cascade_soft_delete`,
-//! `restore_block`, and the `synthesize_*_op` fan-out builders) stays in the
-//! app crate — it reaches these two helpers via `pub use` re-exports so every
-//! `crate::soft_delete::…` call site resolves unchanged.
+//! The two pure, side-effect-free soft-delete query helpers. The
+//! materializer-coupled orchestration (`cascade_soft_delete`, `restore_block`,
+//! and the `synthesize_*_op` fan-out builders) lives in the app crate.
 
 use sqlx::SqlitePool;
 

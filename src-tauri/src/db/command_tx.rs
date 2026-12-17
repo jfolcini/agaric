@@ -47,7 +47,7 @@ fn record_write_step(step: WriteStep) {
 /// `page_id` is set to `id` by `create_block_in_tx`), else `b.page_id`
 /// (an inherited reference to the page block at the top of the parent
 /// chain). The page's space comes from the page block's own
-/// `blocks.space_id` column (Phase 2, #533).
+/// `blocks.space_id` column.
 ///
 /// A read checks on the reader pool; a write checks inside its own
 /// transaction (#5402): a single-op tool through `with_space_guard`, and

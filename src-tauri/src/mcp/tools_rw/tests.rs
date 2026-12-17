@@ -1194,7 +1194,7 @@ async fn add_tag_happy_path() {
     let tag = create_block_inner(&pool, DEV, &mat, "tag".into(), "work".into(), None, None)
         .await
         .unwrap();
-    // Phase 2: tags must be in the same space as the source block
+    // Tags must be in the same space as the source block
     set_property_inner(
         &pool,
         DEV,
@@ -1366,9 +1366,8 @@ async fn create_page_without_space_rejected() {
 /// create_page call. The bug this regression-tests for is the MCP path
 /// bypassing `create_block_inner_with_space` so the page landed without
 /// its space membership and dropped out of every space-scoped query
-/// downstream. Phase 2 (#533): space membership is the `blocks.space_id`
-/// column (the sole source of truth; the `block_properties(key='space')`
-/// row was retired), so assert the page's `space_id`.
+/// downstream. Space membership is the `blocks.space_id`
+/// column (the sole source of truth), so assert the page's `space_id`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_page_writes_space_property() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
@@ -1781,7 +1780,7 @@ async fn concurrent_rw_clients_serialize_correctly() {
     )
     .await
     .unwrap();
-    // Phase 2: tags must be in the same space as the source block
+    // Tags must be in the same space as the source block
     set_property_inner(
         &pool,
         DEV,

@@ -196,10 +196,9 @@ pub async fn get_link_metadata_inner(
     link_metadata::get_cached(pool, &url).await
 }
 
-/// Check if a `fetched_at` timestamp (epoch milliseconds, #109 Phase 2) is
-/// older than `max_days`. Comparison is at whole-day resolution to preserve
-/// the pre-migration `num_days() > max_days` semantics: an age of exactly
-/// `max_days` is fresh, `max_days + 1` whole days is stale. A future
+/// Check if a `fetched_at` timestamp (epoch milliseconds) is
+/// older than `max_days`. Comparison is at whole-day resolution: an age of
+/// exactly `max_days` is fresh, `max_days + 1` whole days is stale. A future
 /// timestamp (negative age) is never stale.
 fn is_stale(fetched_at: i64, max_days: u32) -> bool {
     const MS_PER_DAY: i64 = 86_400_000;

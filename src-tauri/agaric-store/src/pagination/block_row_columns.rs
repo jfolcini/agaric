@@ -2,24 +2,14 @@
 //!
 //! ## Why a `const` and not a macro?
 //!
-//! Session 672 attempted to extract this list as a string-emitting
-//! `macro_rules!` macro analogous to `descendants_cte_purge!()`,
-//! intending consumers to write
-//! `sqlx::query_as!(BlockRow, concat!("SELECT ", block_row_select_columns!(), " FROM blocks WHERE ..."))`.
-//! That doesn't compile: `sqlx::query_as!` is a proc-macro that
-//! requires its 2nd argument to be a `LitStr` token. `concat!(...)`
-//! is just tokens to `query_as!`'s parser — it isn't expanded into a
-//! string literal before sqlx sees it. The existing macro precedents
-//! (`descendants_cte_purge!()`, `tag_inh_subtree_active!()`,
-//! `ancestors_cte_standard!()`) are used inside the dynamic
-//! `sqlx::query(...)` API, which accepts a runtime `&str`, not the
-//! compile-time `query_as!` family used at the 20 production sites.
+//! `sqlx::query_as!` is a proc-macro that needs its 2nd argument as a string
+//! literal token: `concat!(...)` or a string-emitting `macro_rules!` is not
+//! expanded before sqlx parses it. The CTE macros (`descendants_cte_purge!()`
+//! and friends) only work inside the dynamic `sqlx::query(...)` API, which
+//! takes a runtime `&str`.
 //!
-//! Trade-off chosen (Option 2): keep the canonical
-//! column list duplicated at all 20 production sites, accept the
-//! manual lockstep-update cost when `BlockRow` changes, and use the
-//! parity tests in this module's `#[cfg(test)] mod tests` to catch
-//! drift in CI.
+//! So the canonical column list is duplicated at every `query_as!` site, and
+//! the parity tests in this module's `#[cfg(test)] mod tests` catch drift.
 //!
 //! ## Two canonical forms
 //!
@@ -28,9 +18,9 @@
 //!
 //! - [`BLOCK_ROW_CANONICAL_SELECT`] — for the `sqlx::query_as!(BlockRow, …)`
 //!   compile-time macro sites.
-//! - [`BLOCK_ROW_RUNTIME_SELECT`] — for the 3 runtime
-//!   `sqlx::query_as::<_, BlockRow>(…)` sites which use sqlx's
-//!   `FromRow` for type mapping. (follow-up).
+//! - [`BLOCK_ROW_RUNTIME_SELECT`] — for the runtime
+//!   `sqlx::query_as::<_, BlockRow>(…)` sites, which use sqlx's `FromRow`
+//!   for type mapping.
 //!
 //! Both are `pub(crate) const` (not `#[cfg(test)]`-gated) so the
 //! production sites can reference them directly. The parity tests in

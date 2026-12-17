@@ -1,10 +1,9 @@
 //! App-side shim for the Logseq/Markdown import parser.
 //!
-//! #2621 (wave E4-import) — the query-free parser plus its outcome types
-//! (`ParsedBlock`, `ImportResult`, `ImportProgressUpdate`, `VaultFile`) moved
-//! into [`agaric_engine::import`]. This module re-exports that engine module so
-//! every existing `crate::import::…` path resolves unchanged, and additionally
-//! hosts the Tauri-integration seam: the [`ImportProgressSink`] trait and its
+//! The query-free parser plus its outcome types (`ParsedBlock`,
+//! `ImportResult`, `ImportProgressUpdate`, `VaultFile`) live in
+//! [`agaric_engine::import`]. This module re-exports that engine module and
+//! additionally hosts the Tauri-integration seam: the [`ImportProgressSink`] trait and its
 //! production `UiChannel<R, ImportProgressUpdate>` impl.
 //!
 //! The seam stays app-side deliberately. The parser never consumes the sink

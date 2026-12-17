@@ -1,4 +1,4 @@
-//! Phase 1: Spaces.
+//! Spaces.
 //!
 //! A "space" is a top-level page block marked with `is_space = "true"` that
 //! partitions user content into independent contexts (e.g. "Personal",
@@ -7,8 +7,7 @@
 //!
 //! This module owns the boot-time bootstrap that seeds the two default
 //! spaces (Personal + Work) with deterministic reserved ULIDs and migrates
-//! any pre-existing pages into the Personal space. Subsequent phases add
-//! query scoping, pickers, and UI for managing spaces.
+//! any pre-existing pages into the Personal space.
 //!
 //! The seeded ULIDs are hard-coded Crockford-base32 strings so every device
 //! converges on the same space block via the materializer's
@@ -17,9 +16,6 @@
 
 pub mod bootstrap;
 pub mod placement;
-// #2621 (THE INVERSION): `cross_space_validation` is store-clean blocks/spaces
-// SQL, so it moved DOWN into `agaric-store`. This re-export keeps every existing
-// `agaric_store::cross_space_validation::…` call site compiling unchanged.
 
 pub use bootstrap::{
     SPACE_PERSONAL_DEFAULT_ACCENT, SPACE_PERSONAL_ULID, SPACE_WORK_DEFAULT_ACCENT, SPACE_WORK_ULID,

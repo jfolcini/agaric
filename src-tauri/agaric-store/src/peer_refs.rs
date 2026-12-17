@@ -473,9 +473,6 @@ pub async fn upsert_peer_ref_in_tx(
 /// 1. `sync_protocol::session_state_machine`'s `record_pull_in_tx`
 ///    passes the `""` literal on every pull, because no per-peer
 ///    sent-hash delta is tracked under the loro-vv send path (#490 M1).
-///    It used to forward a `SyncOrchestrator.last_sent_hash` field that
-///    production never assigned; #4084 deleted the field and inlined the
-///    sentinel it always produced.
 /// 2. `sync_daemon::snapshot_transfer::try_receive_snapshot_catchup`
 ///    explicitly passes `""` after applying a snapshot, because the
 ///    snapshot apply path does not stream ops in either direction.
@@ -949,8 +946,7 @@ pub async fn update_loro_vv_bytes_in_tx(
 /// establish the real peer on the first connection). Honored by
 /// `sync_daemon::SyncDaemon::should_start_active` so the dormant
 /// daemon wakes to *accept* that first inbound connection, and cleared once a
-/// real peer exists. This replaces the old hack of writing a junk
-/// empty-string `peer_id` row purely to trip the activation check.
+/// real peer exists.
 const PENDING_PAIRING_KEY: &str = "sync.pending_pairing";
 
 /// #1603: time-to-live for the pending-pairing marker, in milliseconds.
@@ -1016,10 +1012,10 @@ pub async fn set_pending_pairing(pool: &SqlitePool, expected_proof: &str) -> Res
 /// driving the daemon into pairing mode. An expired marker is cleared lazily
 /// on this read so it does not linger in `app_settings`.
 ///
-/// #855: the marker `value` now holds the expected pairing proof rather than a
-/// `'1'` sentinel, so any non-empty value counts as pending. A stale pre-#855
-/// `'1'` marker still reads as pending (harmless — no real proof equals `'1'`,
-/// so it cannot admit anyone — and it expires on its TTL).
+/// The marker `value` holds the expected pairing proof, so any non-empty value
+/// counts as pending. A stale `'1'` marker from an older build still reads as
+/// pending (harmless — no real proof equals `'1'`, so it cannot admit anyone —
+/// and it expires on its TTL).
 pub async fn is_pending_pairing(pool: &SqlitePool) -> Result<bool, AppError> {
     Ok(pending_pairing_proof_if_fresh(pool).await?.is_some())
 }
@@ -1668,7 +1664,7 @@ mod tests {
 
     // `pending_pairing_set_check_clear_roundtrip` couples to the app-only
     // `crate::pairing::pairing_proof`, so it lives in the app crate
-    // (`src/peer_refs_app_tests.rs`, #2621 wave S4a) rather than here.
+    // (`src/peer_refs_app_tests.rs`) rather than here.
 
     /// #1603: a pending-pairing marker older than `PENDING_PAIRING_TTL_MS`
     /// reads as *not* pending (and is cleared lazily), while a freshly-set

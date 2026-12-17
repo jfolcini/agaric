@@ -114,9 +114,7 @@ async fn apply_agenda_diff(
 /// check vacuously.
 ///
 /// Liveness: `deleted_at IS NULL` on every block reference is the sole
-/// liveness guard. (The former `is_conflict` column / conflict-copy
-/// exclusion was dropped in migration 0058; soft-delete is now the only
-/// way a block is hidden.)
+/// liveness guard.
 ///
 /// SQL/C9(c) (#345): the `date/YYYY-MM-DD` tag projection (the second
 /// UNION arm) validates only the *digit shape* via `GLOB`
@@ -489,7 +487,7 @@ const AGENDA_CACHE_REWRITE_MARKER: &str = "repair.agenda_cache_rewrite.v1";
 
 /// One-shot rewrite of `agenda_cache` for #5074, which dropped `created_at` /
 /// `completed_at` / `repeat-until` from `DESIRED_AGENDA_SQL`: only a rebuild
-/// rewrites the rows the old projection left, and every write path since
+/// rewrites the rows the old projection left, and every write path
 /// maintains the new shape, so once per vault is enough.
 ///
 /// The marker is written only after the rewrite commits, so a pass that fails

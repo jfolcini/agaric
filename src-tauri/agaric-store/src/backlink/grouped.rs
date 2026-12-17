@@ -90,10 +90,9 @@ fn groups_after_cursor<'a>(
 /// deliberate design choice — alphabetical group ordering keeps the
 /// source-page list stable and predictable for navigation, so users can
 /// scan for a known page by name regardless of which sort they picked
-/// for blocks. See I-Search-12: option (a) (sort groups
-/// by the latest member's sort key) was considered and rejected because
-/// it makes the group list reshuffle on every edit and defeats muscle
-/// memory. The frontend mirrors this contract in
+/// for blocks. Sorting groups by the latest member's sort key was rejected
+/// because it makes the group list reshuffle on every edit and defeats
+/// muscle memory. The frontend mirrors this contract in
 /// `BacklinkGroupRenderer.tsx`.
 pub async fn eval_backlink_query_grouped(
     pool: &SqlitePool,
@@ -856,26 +855,23 @@ fn unlinked_fts_hits_sql() -> String {
     // 3. FTS5 query to find blocks mentioning the title, excluding linked blocks.
     //    Cap at FTS_ROW_CAP + 1 rows so we can detect truncation (return at most
     //    FTS_ROW_CAP). The `+ 1` literal is derived from the constant via
-    //    `format!` so the SQL stays in sync if the constant changes (I-Search-3).
+    //    `format!` so the SQL stays in sync if the constant changes.
     //    `ORDER BY fb.block_id` makes the truncation boundary deterministic
-    // Across calls — without it SQLite is free to return a different
+    //    across calls — without it SQLite is free to return a different
     //    10 001 rows on the next request, perturbing which groups appear.
-    //    #625 — the grouped cursor now resumes via `cmp_group` comparison
+    //    The grouped cursor resumes via `cmp_group` comparison
     //    (`groups_after_cursor`), so even if a different truncation window
     //    drops the cursor's group entirely, pagination resumes at the
-    //    next-greater group instead of consuming the whole list. The stable
-    //    ORDER BY still minimises group churn between pages (a nicer UX), but
-    //    pagination correctness no longer DEPENDS on the cursor group
-    //    surviving. See I-Search-13 for the cursor-side cross-reference.
+    //    next-greater group; the stable ORDER BY only minimises group churn
+    //    between pages.
     //
-    // The `(?3 IS NULL OR b.space_id = ?3)` clause filters on the first-class `b.space_id` column (#533, migration
-    //    0086) when `space_id` is `Some`. Kept inline (not via the macro)
-    //    because the FTS SQL is built with `format!` to splice in
-    //    `FTS_ROW_CAP + 1`, which precludes the `query_scalar!` macro.
+    // The `(?3 IS NULL OR b.space_id = ?3)` clause filters on `b.space_id`
+    //    when `space_id` is `Some`. The SQL is built with `format!` to splice
+    //    in `FTS_ROW_CAP + 1`, which precludes the `query_scalar!` macro.
     //    Applied at the base-set step so `total_count` /
     //    `filtered_count` reflect the post-space-filter universe.
     //
-    // Bug 2 — drop title-block hits (`block_type = 'page'`)
+    // Drop title-block hits (`block_type = 'page'`)
     //    from the unlinked-refs base set. The trigram FTS tokenizer is
     //    substring-based, so a child page like `Notes/2026` (whose
     //    title block has `content = 'Notes/2026'`) matches the

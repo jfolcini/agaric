@@ -61,7 +61,7 @@ async fn append_outside_actor_scope_stamps_origin_user() {
     );
 }
 
-// NOTE (#2621, wave S3b-ii): three origin tests that couple to the app-only
+// NOTE: three origin tests that couple to the app-only
 // `mcp::actor` scope machinery
 // (`append_inside_agent_scope_stamps_origin_agent_prefix`,
 // `origin_falls_back_to_user_after_agent_scope_ends`,

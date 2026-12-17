@@ -1,11 +1,10 @@
-//! Phase 1: `list_spaces` Tauri command.
-//! Phase 2: `create_page_in_space` Tauri command.
-//! Phase 6: `create_space` Tauri command.
+//! The space Tauri commands: `list_spaces`, `create_page_in_space`,
+//! `create_space`.
 //!
 //! A "space" is a page block marked with `is_space = "true"`. This
 //! module hosts the space-related Tauri commands:
 //!
-//! * [`list_spaces`] — read-only — returns every live, non-conflict
+//! * [`list_spaces`] — read-only — returns every live
 //!   space block as a lightweight `{ id, name }` shape for the sidebar
 //!   `SpaceSwitcher`. Ordering is alphabetical by name.
 //! * [`create_page_in_space`] — atomic page-create-and-assign-to-space.
@@ -146,10 +145,10 @@ pub async fn list_spaces_registry_inner(pool: &SqlitePool) -> Result<Vec<McpSpac
 }
 
 // ---------------------------------------------------------------------------
-// Phase 2: `create_page_in_space`
+// `create_page_in_space`
 // ---------------------------------------------------------------------------
 
-/// Reject a `space_id` that is not a live, non-conflict block carrying
+/// Reject a `space_id` that is not a live block carrying
 /// `is_space = 'true'`. Runs inside the caller's tx so it is TOCTOU-safe
 /// against a concurrent delete; every command that stamps a `space` ref
 /// validates its target through this one check.
@@ -187,7 +186,7 @@ pub(crate) async fn require_live_space_in_tx(
 /// invariant "nothing outside of spaces".
 ///
 /// Rejects (with [`AppError::Validation`]) if `space_id` does not resolve
-/// to a live, non-conflict block carrying `is_space = 'true'`. The check
+/// to a live block carrying `is_space = 'true'`. The check
 /// happens inside the transaction so the validation is TOCTOU-safe
 /// against a concurrent delete of the target space.
 ///
@@ -736,7 +735,7 @@ pub async fn create_page_in_space(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 6: `create_space`
+// `create_space`
 // ---------------------------------------------------------------------------
 
 /// Create a new space (a top-level `block_type = 'page'` block flagged
@@ -1089,7 +1088,7 @@ mod tests {
     }
 
     // ---------------------------------------------------------------------
-    // Phase 2 — `create_page_in_space_inner` tests
+    // `create_page_in_space_inner` tests
     // ---------------------------------------------------------------------
     //
     // Covers the happy path, op-log atomicity, and every validation
@@ -1138,9 +1137,8 @@ mod tests {
         .map(|r| (r.block_type, r.content, r.parent_id))
     }
 
-    /// Return the space `block_id` belongs to (Phase 2: `blocks.space_id`
-    /// is the sole source of truth — the `block_properties(key='space')`
-    /// row is no longer materialized), or `None` if it carries no space.
+    /// Return the space `block_id` belongs to (`blocks.space_id` is the sole
+    /// source of truth), or `None` if it carries no space.
     async fn get_space_property_ref(pool: &SqlitePool, block_id: &str) -> Option<String> {
         sqlx::query_scalar!(r#"SELECT space_id FROM blocks WHERE id = ?"#, block_id)
             .fetch_optional(pool)
@@ -1648,7 +1646,7 @@ mod tests {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 6 tests — `create_space_inner`
+// `create_space_inner` tests
 // ---------------------------------------------------------------------------
 //
 // Covers the happy path with + without an accent color and the

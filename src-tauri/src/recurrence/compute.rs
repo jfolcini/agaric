@@ -79,8 +79,8 @@ pub(crate) async fn handle_recurrence_in_tx(
     device_id: &str,
     block_id: &str,
 ) -> Result<agaric_engine::recurrence::RecurrenceOutcome, agaric_core::error::AppError> {
-    // #2621 THE INVERSION: the recurrence-sibling core moved down into
-    // `agaric_engine::recurrence`. This shim keeps the `CommandTx` /
+    // The recurrence-sibling core lives in `agaric_engine::recurrence`. This
+    // shim keeps the `CommandTx` /
     // `Materializer` orchestration app-side: it forwards the open
     // transaction (a `CommandTx` derefs to `sqlx::Transaction`) to the
     // neutral core, then enqueues the returned op records on the tx so the

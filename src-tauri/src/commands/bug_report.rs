@@ -2672,12 +2672,11 @@ mod tests {
 
         // Scan the app crate's `src/` PLUS every extracted workspace member
         // crate sitting alongside it (`agaric-core`, `agaric-store`, …). The
-        // #700 drift guard predates the layered-workspace split (#2621); once
-        // modules like `fts` moved into `agaric-store`, their `tracing::*!`
+        // Modules like `fts` live in `agaric-store`, so their `tracing::*!`
         // call sites — which the app still surfaces through its log capture —
-        // left this crate's `src/`. Discover sibling member `src/` dirs by
-        // structure (a subdir with both `Cargo.toml` and `src/`) so future
-        // extraction waves need no edit here.
+        // are not in this crate's `src/`. Discover sibling member `src/` dirs
+        // by structure (a subdir with both `Cargo.toml` and `src/`) so a new
+        // member crate needs no edit here.
         let mut src_roots = vec![manifest_dir.join("src")];
         for entry in std::fs::read_dir(manifest_dir)
             .expect("read_dir manifest")

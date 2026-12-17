@@ -428,7 +428,7 @@ pub fn exec_bridge_if_asked() {
 
 /// Return `true` when the MCP socket is enabled: the marker file exists in
 /// the application data directory. This mirrors the on-disk patterns used
-/// for `device-id` and `sync-cert`, so no new persistence mechanism is
+/// for `device-id` and `sync-endpoint.key`, so no new persistence mechanism is
 /// introduced. The marker lives in `app_data_dir` on every platform; only
 /// the socket transport differs.
 pub fn mcp_enabled(app_data_dir: &Path) -> bool {

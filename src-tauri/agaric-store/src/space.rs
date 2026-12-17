@@ -231,54 +231,45 @@ impl SpaceScope {
 }
 
 // ---------------------------------------------------------------------------
-// Block-space resolution helper (Phase 2 foundation)
+// Block-space resolution helper
 // ---------------------------------------------------------------------------
 
-/// Resolve a block's owning space via the canonical
-/// `COALESCE(b.page_id, b.id) → block_properties.space` lookup.
+/// Resolve a block's owning space from `blocks.space_id`, falling back to its
+/// owning page's.
 ///
-/// Phase 2 helper. Used by every same-space enforcement
-/// entry point (`set_property` ref-type validation, `edit_block`
-/// content-scan, `add_tag`, sync-ingress rejection, bulk-import
-/// scan). All enforcement points share this helper so the
-/// "what space does this block belong to?" question has exactly
+/// Used by every same-space enforcement entry point (`set_property` ref-type
+/// validation, `edit_block` content-scan, `add_tag`, sync-ingress rejection,
+/// bulk-import scan), so "what space does this block belong to?" has exactly
 /// one answer.
 ///
 /// # Returns
 ///
-/// - `Ok(Some(space_id))` — block has an owning space (a `space`
-///   ref property on its owning page, found via `COALESCE(page_id,
-///   id)` resolution).
-/// - `Ok(None)` — block has a NULL `space_id` (no owning space) or is
-///   itself soft-deleted. This is the case for (a) tag blocks not yet
-///   assigned to a space, (b) space blocks themselves (they ARE the
+/// - `Ok(Some(space_id))` — the block has an owning space.
+/// - `Ok(None)` — the block has a NULL `space_id` (and so does its page, if
+///   any) or is itself soft-deleted. This is the case for (a) tag blocks not
+///   yet assigned to a space, (b) space blocks themselves (they ARE the
 ///   space; their `space_id` is NULL — they don't point at themselves),
-///   (c) pre-spaces blocks that haven't been migrated to a space yet
-///   (rare; bootstrap fast-path normally covers this), (d) the block
-///   being soft-deleted (`deleted_at IS NOT NULL`).
-/// - `Err(AppError::Database)` — DB error (rare; would propagate
-///   from the same `query!` macros every other helper uses).
+///   (c) blocks not yet migrated to a space (rare; bootstrap fast-path
+///   normally covers this), (d) the block being soft-deleted
+///   (`deleted_at IS NULL` fails).
+/// - `Err(AppError::Database)` — DB error.
 ///
 /// # SQL
 ///
-/// Phase 2 (#533): the helper reads the block's own `blocks.space_id`
-/// column directly — every block carries its space (a content block
-/// inherits its owning page's space; a page/tag/space block carries
-/// its own). The pre-Phase-2 `COALESCE(page_id, id)` indirection into
-/// `block_properties(key='space')` is gone, along with the property
-/// rows themselves (migration 0087).
+/// Every block carries its space in `blocks.space_id` (a content block
+/// inherits its owning page's space; a page/tag/space block carries its own).
+/// The own column is preferred; the owning page's value is the fallback for a
+/// block whose own value is not yet materialised.
 ///
 /// The **input** block must be live (`deleted_at IS NULL`) to mirror
 /// AGENTS.md invariant #9 — tombstones must never participate in space
-/// resolution. A soft-deleted block resolves to `None`, matching the
-/// pre-Phase-2 behaviour where a deleted block fell through the
-/// COALESCE to an id with no `space` property.
+/// resolution. A soft-deleted block resolves to `None`.
 ///
 /// # Lifetime
 ///
 /// Generic over [`sqlx::SqliteExecutor`] so it accepts both
 /// `&SqlitePool` and `&mut SqliteConnection` (including the
-/// `&mut Transaction` form). Phase 2 enforcement points all run
+/// `&mut Transaction` form). The enforcement points all run
 /// inside the command's `BEGIN IMMEDIATE` transaction — the
 /// helper must not open a fresh connection.
 pub async fn resolve_block_space<'e, E>(
@@ -289,7 +280,7 @@ where
     E: sqlx::SqliteExecutor<'e>,
 {
     let block_id_str = block_id.as_str();
-    // #533 Phase 2: a block's space lives in `blocks.space_id`. Prefer the
+    // A block's space lives in `blocks.space_id`. Prefer the
     // block's own column, but fall back to its owning page's `space_id`
     // (`blocks.page_id` → that page) when the block's own value is not yet
     // materialised — e.g. a freshly-created block inside the same tx, whose
@@ -308,9 +299,8 @@ where
     .fetch_optional(executor)
     .await?;
 
-    // The stored `value_ref` came from a previous `SetProperty(space, …)`
-    // op that was validated at emission time. Skip the re-parse —
-    // `from_trusted` keeps the byte-stable normalisation contract
+    // The stored `space_id` was validated when it was written. Skip the
+    // re-parse — `from_trusted` keeps the byte-stable normalisation contract
     // (AGENTS.md invariant #8) without re-running `ulid::Ulid::from_str`.
     Ok(row
         .and_then(|r| r.space_id)
@@ -620,7 +610,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // Resolve_block_space — Phase 2 helper
+    // resolve_block_space
     // -----------------------------------------------------------------
 
     // Inlined from `crate::spaces::bootstrap` (app-only; stays in the app
@@ -814,7 +804,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn resolve_block_space_works_inside_transaction() {
         // Smoke: the `SqliteExecutor` generic accepts `&mut conn` from
-        // an open transaction so Phase 2 enforcement points can call
+        // an open transaction so enforcement points can call
         // the helper inside their existing `BEGIN IMMEDIATE` tx.
         let (pool, _dir) = test_pool().await;
         seed_space_block(&pool, SPACE_PERSONAL_ULID).await;

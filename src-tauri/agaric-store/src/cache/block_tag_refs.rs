@@ -54,7 +54,7 @@ pub async fn reindex_block_tag_refs(
     let mut tx = crate::db::begin_immediate_logged(pool, "cache_block_tag_refs_reindex").await?;
     let changed_tags = reindex_block_tag_refs_in_tx(&mut tx, block_id).await?;
     // Empty diff performed no writes; skip the commit (rollback-on-drop is a
-    // no-op) to match the pre-#2831 lazy-commit behaviour.
+    // no-op).
     if !changed_tags.is_empty() {
         tx.commit().await?;
     }
@@ -108,15 +108,14 @@ pub async fn reindex_block_tag_refs_in_tx(
     let to_delete: Vec<&String> = old_targets.difference(&new_targets).collect();
     let to_insert: Vec<&String> = new_targets.difference(&old_targets).collect();
 
-    // Phase 3 — filter out cross-space tag-refs before inserting.
-    // Tags are space-scoped (Path A); the write-time gate rejects
-    // cross-space tag refs, and the cache must mirror that invariant.
+    // Filter out cross-space tag-refs before inserting. Tags are
+    // space-scoped; the write-time gate rejects cross-space tag refs, and the
+    // cache must mirror that invariant.
     //
-    // P6 (#346): the source space is resolved once; the per-tag space
-    // resolution that used to run in a Rust loop is pushed into the
-    // INSERT's correlated subquery below (one set-based statement instead
-    // of N+1 round-trips). The subquery is a verbatim copy of
-    // `space::resolve_block_space`'s SQL and KEEPS both soft-delete
+    // The source space is resolved once; the per-tag space resolution is
+    // pushed into the INSERT's correlated subquery below (one set-based
+    // statement instead of N+1 round-trips). The subquery is a verbatim copy
+    // of `space::resolve_block_space`'s SQL and KEEPS both soft-delete
     // guards (invariant #9): the input-block `page_id` lookup and the
     // holder join.
     let source_space: Option<String> = if to_insert.is_empty() {
@@ -165,8 +164,8 @@ pub async fn reindex_block_tag_refs_split(
     let mut tx =
         crate::db::begin_immediate_logged(write_pool, "cache_block_tag_refs_reindex_write").await?;
     let changed_tags = reindex_block_tag_refs_split_in_tx(&mut tx, read_pool, block_id).await?;
-    // Empty diff performed no writes; skip the commit to match the pre-#2831
-    // lazy-commit behaviour (rollback-on-drop is a no-op).
+    // Empty diff performed no writes; skip the commit (rollback-on-drop is a
+    // no-op).
     if !changed_tags.is_empty() {
         tx.commit().await?;
     }
@@ -249,8 +248,7 @@ pub async fn reindex_block_tag_refs_split_in_tx(
 /// The `block_tag_refs` DELETE/INSERT half of both reindex paths. The caller
 /// keeps the transaction and the commit; this only writes. The two reindex
 /// ROOTS stay independent, but this half is handed a connection and cannot
-/// tell which of them handed it over — and #375 already required their SQL to
-/// be byte-identical.
+/// tell which of them handed it over, so their SQL must be identical.
 async fn write_block_tag_ref_diff(
     conn: &mut sqlx::SqliteConnection,
     block_id: &str,

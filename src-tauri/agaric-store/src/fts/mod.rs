@@ -44,7 +44,7 @@ pub use search::search_fts;
 pub use search::{SNIPPET_HL_CLOSE, SNIPPET_HL_OPEN};
 pub use toggle_filter::{SearchToggles, search_with_toggles};
 
-// Phase 1 — partitioned FTS scan for the multi-mode palette.
+// Partitioned FTS scan for the multi-mode palette.
 // `search_with_toggles_partitioned` is the single entry-point; it
 // dispatches into `search_fts_partitioned` or `regex_mode_query` based
 // on the toggle bundle. `pub(crate)` because the return type
@@ -64,9 +64,8 @@ pub(crate) use search::{ParsedQuery, parse_query};
 // The partitioned IPC command validates its
 // `page_limit` / `block_limit` against this ceiling and rejects an
 // over-limit request (the cursor path rejects via `PageRequest::new`).
-// `pub` (widened from `pub(crate)` in #2621, wave S4d) so the relocated
-// app-layer partitioned/cursor tests (`fts_app_tests`) can bind their
-// drift-guard assertions to the real ceiling instead of duplicating the
+// `pub` so the app-layer partitioned/cursor tests (`fts_app_tests`) can bind
+// their drift-guard assertions to the real ceiling instead of duplicating the
 // literal. `MAX_QUERY_LEN` is re-exported here for the same reason.
 pub use search::{MAX_QUERY_LEN, MAX_SEARCH_RESULTS};
 pub use strip::load_ref_maps_for_block;

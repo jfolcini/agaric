@@ -104,7 +104,7 @@ fn prefix_has_like_metachars(prefix: &str) -> bool {
 /// `resolve_expr` (here) and `BacklinkFilter::HasTagPrefix`
 /// (`backlink/filters.rs`) call it.
 ///
-/// **I-Search-10 — `tags_cache` lookup contract.** The query joins
+/// **`tags_cache` lookup contract.** The query joins
 /// `tags_cache → block_tags → blocks` and filters
 /// `b.deleted_at IS NULL` on the *associating* block
 /// (`b.id = bt.block_id`), NOT on the *tag* block (`tc.tag_id`). The
@@ -351,7 +351,7 @@ pub(crate) fn prefix_leaf_subquery_body(include_inherited: bool) -> &'static str
 ///     empty `Or` resolves to the EMPTY set.
 ///   * `Not(inner)`      → `SELECT id AS block_id FROM blocks WHERE
 ///     b.deleted_at IS NULL AND id NOT IN (<inner>)` — the complement
-///     universe is precisely "all non-deleted blocks", byte-identical to
+///     universe is precisely "all non-deleted blocks", the same as
 ///     `resolve_expr`'s `Not` (including the empty-inner case, where
 ///     `NOT IN (<empty>)` is true for every row → the whole universe).
 ///     `blocks.id` and every leaf id column are NOT NULL, so the

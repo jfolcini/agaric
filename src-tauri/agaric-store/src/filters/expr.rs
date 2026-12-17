@@ -1,4 +1,4 @@
-//! #1280 Phase 0 — composable boolean filter expressions.
+//! Composable boolean filter expressions.
 //!
 //! [`FilterExpr`] is the boolean tree over [`FilterPrimitive`] leaves that the
 //! advanced query mode (#1280) composes — `And` / `Or` / `Not` combinators with
@@ -12,9 +12,7 @@
 //! **Additive / lossless.** A flat `Vec<FilterPrimitive>` (the existing
 //! chip-row shape) is exactly `FilterExpr::And { children: [Leaf, Leaf, …] }`,
 //! so every current surface keeps its semantics; the tree only ADDS the ability
-//! to nest `Or` / `Not`. No existing query path changes in this phase — this
-//! lands as a purely additive module, mirroring how `FilterPrimitive` itself
-//! shipped (Phase 1).
+//! to nest `Or` / `Not`.
 //!
 //! **Empty-combinator identities** (matching the backlink resolver):
 //! - empty `And` is the identity TRUE (`1=1`) — vacuously satisfied;
@@ -35,9 +33,9 @@ use agaric_core::error::AppError;
 /// (`#[serde(tag = "type")]`) does not support newtype variants wrapping a
 /// non-struct, and named fields give the TS union self-describing shapes
 /// (`{ type: "Not", child }`).
-// NOTE: `Eq` is intentionally NOT derived — `FilterPrimitive` no longer
-// implements `Eq` (its `HasProperty` predicate carries an `f64` `Num` value,
-// #1280). `PartialEq` is sufficient for every use site.
+// NOTE: `Eq` is intentionally NOT derived — `FilterPrimitive` does not
+// implement `Eq` (its `HasProperty` predicate carries an `f64` `Num` value).
+// `PartialEq` is sufficient for every use site.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(tag = "type")]
 pub enum FilterExpr {

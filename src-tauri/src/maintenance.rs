@@ -386,8 +386,7 @@ pub async fn tombstone_purge(
     materializer: &crate::materializer::Materializer,
 ) -> Result<(), AppError> {
     let cutoff = chrono::Utc::now() - chrono::Duration::days(TOMBSTONE_RETENTION_DAYS);
-    // #109 Phase 2: blocks.deleted_at is INTEGER epoch-ms; compare against the
-    // cutoff as ms, not an rfc3339 string.
+    // blocks.deleted_at is INTEGER epoch-ms; compare against the cutoff as ms.
     tombstone_purge_before(pool, device_id, materializer, cutoff.timestamp_millis()).await
 }
 

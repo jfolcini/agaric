@@ -24,7 +24,7 @@ use super::tokenizer::{QueryToken, tokenize_query};
 ///    rewrite it — `NOT` is meaningful only between two operands.
 /// 3. **`OR` / `AND` operators** — preserved as bare keywords when they appear
 ///    between two other tokens.
-/// 4. **Trigram length filter (I-Search-2)** — non-operator word tokens
+/// 4. **Trigram length filter** — non-operator word tokens
 ///    shorter than 3 characters are left out of the expression. The FTS5
 ///    table uses the trigram tokenizer (migration `0006_fts5_trigram.sql`,
 ///    `tokenize = 'trigram case_sensitive 0'`); tokens with fewer than 3
@@ -155,7 +155,7 @@ pub(crate) fn parse_query(query: &str) -> ParsedQuery {
                     // Whitelisted operator — bypass the trigram length filter.
                     output_parts.push(upper);
                 } else {
-                    // I-Search-2: `chars().count()` counts unicode scalars
+                    // `chars().count()` counts unicode scalars
                     // (so a 2-character CJK token is measured as 2, not by
                     // byte length). A bare `or` outside an operator position
                     // stays dropped; quote it to search for it.

@@ -1,8 +1,8 @@
-//! #1280 — `BacklinkProjection`: routes the backlink resolver's *leaf*
+//! `BacklinkProjection`: routes the backlink resolver's *leaf*
 //! filter compilation through the shared [`Projection`] engine
 //! (`crate::filters::primitive`).
 //!
-//! This completes #1320 item 2. The leaves whose SQL is a pure
+//! The leaves whose SQL is a pure
 //! correlated boolean over the outer source-block alias `b`
 //! (`PropertyText`/`Num`/`Date`, `PropertyIsSet`/`IsEmpty`, `TodoState`,
 //! `Priority`, `DueDate`, `CreatedInRange`, `BlockType`) compile here.
@@ -12,8 +12,8 @@
 //! pre-resolve an id set rather than correlate per outer row.
 //!
 //! **Byte-identity contract:** every `compile_*` method emits the EXACT
-//! same SQL string + bind order the legacy `compile_backlink_filter` leaf
-//! arm emitted (alias `b`, the `bp` property alias, the per-op
+//! SQL string + bind order the resolver's leaf arm for that filter produces
+//! (alias `b`, the `bp` property alias, the per-op
 //! `IS NOT NULL` guards, the ULID-prefix `Created` range), the property
 //! leaves with the list half (`list_items_match`, #6741). The resolver
 //! (`resolve_filter_with_candidates`) is the parity oracle for this byte
@@ -197,10 +197,10 @@ impl Projection for BacklinkProjection {
         _alias: &str,
     ) -> WhereClause {
         // The routed backlink `Priority{level}` leaf is exactly
-        // `{ values: [level], is_null: false, exclude: false }` → the legacy
+        // `{ values: [level], is_null: false, exclude: false }` →
         // `b.priority = ?` with one text bind. The multi-value / is_null /
         // exclude generalisations mirror `compile_state` but are not on the
-        // byte-identity path the resolver exercises today.
+        // byte-identity path the resolver exercises.
         if values.is_empty() && !is_null {
             // No selection at all matches the resolver's empty-set semantics.
             return WhereClause::new("1=0", Vec::new());
@@ -236,10 +236,10 @@ impl Projection for BacklinkProjection {
         _alias: &str,
     ) -> WhereClause {
         // The routed backlink `TodoState{state}` leaf is exactly
-        // `{ values: [state], is_null: false, exclude: false }` → the legacy
+        // `{ values: [state], is_null: false, exclude: false }` →
         // `b.todo_state = ?` with one text bind. The multi-value / is_null /
-        // exclude generalisations are #1280 vocabulary the resolver does not
-        // yet exercise; they compile but are not on the byte-identity path.
+        // exclude generalisations are vocabulary the resolver does not
+        // exercise; they compile but are not on the byte-identity path.
         if values.is_empty() && !is_null {
             // No selection at all matches the resolver's empty-set semantics.
             return WhereClause::new("1=0", Vec::new());
@@ -268,9 +268,8 @@ impl Projection for BacklinkProjection {
     }
 
     fn compile_block_type(&self, values: &[String], exclude: bool, _alias: &str) -> WhereClause {
-        // Routed backlink `BlockType{block_type}` leaf is
-        // `{ values: [block_type], exclude: false }` → byte-identical
-        // `b.block_type = ?`.
+        // A backlink `BlockType{block_type}` leaf is
+        // `{ values: [block_type], exclude: false }` → `b.block_type = ?`.
         if values.is_empty() {
             return WhereClause::new("1=0", Vec::new());
         }
@@ -337,10 +336,10 @@ impl Projection for BacklinkProjection {
 /// Byte-identical reproduction of the backlink `DueDate{op,value}` leaf,
 /// parameterised by column (`due_date` / `scheduled_date`). The routed
 /// `CompareOp` → `DatePredicate` mapping (`Eq→On`, `Lt→Before`,
-/// `Lte→OnOrBefore`, `Gt→After`, `Gte→OnOrAfter`) yields the legacy SQL:
+/// `Lte→OnOrBefore`, `Gt→After`, `Gte→OnOrAfter`) yields:
 /// `Eq` has no guard (`b.due_date = ?`); every other comparison adds the
-/// `IS NOT NULL` guard. `IsNull`/`Between` are #1280 vocabulary not on the
-/// resolver byte-identity path but compile to the natural forms.
+/// `IS NOT NULL` guard. `IsNull`/`Between` are not on the resolver
+/// byte-identity path but compile to the natural forms.
 ///
 /// The column is treated as DATE-exact (the resolver oracle does the same),
 /// so `On` is `= ?` — a pure `YYYY-MM-DD` compare already matches the whole
@@ -499,10 +498,9 @@ mod tests {
         BacklinkProjection::to_compiled(BacklinkProjection.compile(prim))
     }
 
-    // ── Byte-identity: each routed leaf reproduces the PRE-REFACTOR
-    //    `compile_backlink_filter` literal SQL + bind order EXACTLY. The
-    //    expected strings are pasted verbatim from the legacy inline arms,
-    //    the property leaves with the list half (#6741) the resolver shares.
+    // ── Byte-identity: each routed leaf reproduces the resolver's literal
+    //    SQL + bind order EXACTLY. The
+    //    property leaves with the list half (#6741) the resolver shares.
 
     #[test]
     fn property_text_eq_byte_identical() {
@@ -713,8 +711,7 @@ mod tests {
 
     #[test]
     fn due_date_eq_is_exact_no_guard() {
-        // `Eq` → `On` → byte-identical exact compare (DATE-exact, NO
-        // day-range expansion).
+        // `Eq` → `On` → exact compare (DATE-exact, NO day-range expansion).
         let cf = routed(&FilterPrimitive::DueDate {
             predicate: DatePredicate::On {
                 date: "2026-03-01".into(),

@@ -557,8 +557,8 @@ fn push_bind(val: &CursorValue, next_pos: &mut usize, binds: &mut Vec<Bind>) -> 
 /// Map a SQLite error to [`AppError`], translating an FTS5 `MATCH`-syntax
 /// parse error into [`AppError::Validation`] (a user-facing "bad query")
 /// while every other database error keeps its [`AppError::Database`]
-/// discriminant. Mirrors the canonical check in `fts::search::fts_fetch_rows`
-/// (Phase 1.B5): the error must originate from the driver, carry the
+/// discriminant. Mirrors the canonical check in `fts::search::fts_fetch_rows`:
+/// the error must originate from the driver, carry the
 /// generic `SQLITE_ERROR` code, AND start with FTS5's canonical `fts5: `
 /// message prefix. Used only on the full-text path's queries.
 fn map_fts_error(e: sqlx::Error) -> AppError {
@@ -1031,7 +1031,7 @@ struct AggTerm {
 /// * [`AggregateColumn::Priority`] → `b.priority` (TEXT) numeric-coerced.
 /// * [`AggregateColumn::Position`] → `b.position` (INTEGER) numeric-coerced
 ///   (harmless for an already-numeric column; keeps one code path).
-/// * [`AggregateTarget::Property`] → #4553 Phase 1 — `COALESCE(value_num,
+/// * [`AggregateTarget::Property`] → `COALESCE(value_num,
 ///   <numeric-coerced value_text>)`, computed INSIDE one correlated
 ///   `block_properties` lookup keyed by a bound `?{pos}` (the table's PK is
 ///   `(block_id, key)`, so at most one row matches — `value_num` and

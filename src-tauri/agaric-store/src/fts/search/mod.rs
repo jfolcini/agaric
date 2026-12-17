@@ -58,7 +58,7 @@ pub(in crate::fts) use row::content_select_expr;
 pub(in crate::fts) use post_filter::fts_fetch_post_filtered_page;
 
 // Partitioned scan (used by `toggle_filter` + the `fts` facade).
-// `FtsPartitionedScan` is `pub` (widened in #2621, wave S4d) so the app-layer
+// `FtsPartitionedScan` is `pub` so the app-layer
 // partitioned IPC command (`crate::commands::queries`) can read its fields
 // across the crate boundary via the `fts` facade re-export.
 pub use partitioned::FtsPartitionedScan;

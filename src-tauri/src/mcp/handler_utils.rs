@@ -11,8 +11,7 @@
 //!    response struct into a [`serde_json::Value`] for the wire.
 //!
 //! Centralising both helpers here keeps the RO and RW surfaces in
-//! lock-step — there is no risk of drift between two byte-identical
-//! `parse_args` copies (the previous setup), and every handler ends
+//! lock-step — there is one `parse_args`, and every handler ends
 //! with a uniform `to_tool_result(&resp)` call instead of an ad-hoc
 //! `Ok(serde_json::to_value(resp)?)` line.
 //!

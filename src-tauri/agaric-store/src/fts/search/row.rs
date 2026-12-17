@@ -13,8 +13,7 @@ pub(super) struct FtsSearchRow {
     pub(super) content: Option<String>,
     pub(super) parent_id: Option<agaric_core::ulid::BlockId>,
     pub(super) position: Option<i64>,
-    // #109 Phase 2 — blocks.deleted_at is INTEGER epoch-ms (migration 0080).
-    // The FTS SQL filters `deleted_at IS NULL`, so this is always None here,
+    // blocks.deleted_at is INTEGER epoch-ms. The FTS SQL filters `deleted_at IS NULL`, so this is always None here,
     // but the type tracks the column to stay consistent with the cluster.
     pub(super) deleted_at: Option<i64>,
     pub(super) todo_state: Option<String>,
@@ -22,7 +21,7 @@ pub(super) struct FtsSearchRow {
     pub(super) due_date: Option<String>,
     pub(super) scheduled_date: Option<String>,
     pub(super) page_id: Option<String>,
-    // Phase 1 — FTS5 `snippet()` window with #828 PUA sentinel
+    // FTS5 `snippet()` window with PUA sentinel
     // boundaries (U+E000 open / U+E001 close). May be `NULL` from SQLite
     // when the matched row has `content IS NULL` (page-title hits etc.).
     pub(super) snippet: Option<String>,
@@ -38,7 +37,7 @@ pub(super) struct FtsSearchRow {
 ///   to the first `n` codepoints. `substr` on a TEXT column counts
 ///   codepoints (not bytes), so the cut never splits a multi-byte
 ///   character; the result is always valid UTF-8. Used by the MCP `search`
-///   tool so it no longer ships up to 50 full block bodies just to
+///   tool so it does not ship up to 50 full block bodies just to
 ///   `.chars().take(512)` them in Rust.
 ///
 /// `n` is a server-controlled `usize` (never user input), so formatting it

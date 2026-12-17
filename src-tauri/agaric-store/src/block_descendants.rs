@@ -821,18 +821,15 @@ pub async fn rederive_page_and_space_ids(
         new_page_id
     };
 
-    // 3+4 (#2936): a cross-parent move formerly ran TWO byte-identical
-    //    recursive descendant walks back-to-back inside the writer's IMMEDIATE
-    //    tx — one to cascade `page_id`, one to cascade `space_id` — doubling the
-    //    in-lock subtree walk. Walk the subtree ONCE here, capture its
-    //    descendant id-set, then drive BOTH column cascades from that captured
-    //    set via a `json_each` anchor (the same multi-id anchor the `crud.rs`
-    //    bulk cascades use). The captured set is invariant across the two
+    // 3+4: walk the subtree ONCE, capture its descendant id-set, then drive
+    //    BOTH column cascades (`page_id`, `space_id`) from that captured set
+    //    via a `json_each` anchor (the same multi-id anchor the `crud.rs` bulk
+    //    cascades use), so the in-lock subtree walk is not doubled inside the
+    //    writer's IMMEDIATE tx. The captured set is invariant across the two
     //    UPDATEs: the `page_id` cascade in step 3 mutates neither `parent_id`,
     //    `block_type`, nor depth — the columns the walk's anchor / recursive
     //    filters read — so re-walking after step 3 would yield an identical
-    //    set. The single walk is therefore byte-identical in *output* to the
-    //    old two walks; it just walks once instead of twice.
+    //    set.
     //
     //    The recursion carries each row's `block_type` and STOPS at a
     //    nested-page boundary (`d.block_type != 'page'`): a nested page is
@@ -840,11 +837,11 @@ pub async fn rederive_page_and_space_ids(
     //    'page'` — a page keeps its own id as page_id and its own authoritative
     //    space_id), but its subtree is NOT descended into, so a content block
     //    under a nested page keeps that nested page's `page_id`/`space_id`
-    //    rather than being flattened onto the moved root's page (#2906). This
+    //    rather than being flattened onto the moved root's page. This
     //    mirrors the canonical `DESIRED_PAGE_ID_SQL` / `rebuild_space_ids`.
     //
     // dynamic-sql: single-root recursive descendant walk captured once for both
-    // column cascades (#2936); a CTE-column's nullability isn't macro-inferable,
+    // column cascades; a CTE-column's nullability isn't macro-inferable,
     // so the walk uses the runtime `query_scalar` form like the sibling
     // multi-seed walkers in this module.
     // depth<100: DESCENDANT_DEPTH_CAP, see block_descendants
@@ -1367,10 +1364,9 @@ mod cohort_cascade_drift_guard {
     /// string), i.e. inside that arm's own `WHERE`.
     #[test]
     fn every_descendants_cte_keeps_depth_cap() {
-        // #2621 wave S4a: `descendants` cascade sites span two crates now —
-        // the store's own multi-seed walkers (this file) and the app crate's
-        // projections / crud cascades (`../src`). Walk BOTH so the guard keeps
-        // full coverage after the split.
+        // `descendants` cascade sites span two crates: the store's own
+        // multi-seed walkers (this file) and the app crate's projections /
+        // crud cascades (`../src`). Walk BOTH.
         let store_src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let app_src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src");
         let mut files = collect_rs_files(&store_src, &store_src);
@@ -1462,9 +1458,8 @@ mod cohort_cascade_drift_guard {
     /// filter there is caught.
     #[test]
     fn multi_root_crud_cascades_pin_canonical_filters() {
-        // #2895 slice 2: the cohort UPDATE shapes moved out of the app
-        // crate's `crud.rs` into the `blocks`-owning engine primitive
-        // (`block_ops::write_cohort_deleted_at_json`); pin them there.
+        // The cohort UPDATE shapes live in the `blocks`-owning engine
+        // primitive (`block_ops::write_cohort_deleted_at_json`); pin them there.
         let crud = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../agaric-engine/src/block_ops.rs");
         let norm = normalize(

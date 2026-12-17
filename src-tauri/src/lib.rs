@@ -33,38 +33,37 @@ pub mod change_feed;
 pub mod commands;
 pub mod db;
 pub mod deeplink;
-// `import` — the query-free markdown→spec parser lives in `agaric-engine`
-// (#2621, wave E4-import); consumers reach it via `agaric_engine::import::…`.
+// `import` — the query-free markdown→spec parser lives in `agaric-engine`;
+// consumers reach it via `agaric_engine::import::…`.
 // This app-side module hosts only the Tauri-integration seam
 // (`ImportProgressSink` + its `UiChannel` impl) which cannot live in
 // the framework-free engine crate.
 pub mod import;
 pub mod main_thread;
 pub mod maintenance;
-// #4502: the materializer lives in `agaric-engine`; the app-coupled half of
-// its tests stays here as `materializer_app_tests` (below).
+// The materializer lives in `agaric-engine`; the app-coupled half of
+// its tests lives here as `materializer_app_tests` (below).
 pub use agaric_engine::materializer;
 pub mod mcp;
 pub mod mirror;
-// #3120: `recovery` lives in `agaric-sync` (it needed nothing above the
-// materializer once #4502 moved that down); the app keeps the path.
+// `recovery` lives in `agaric-sync`; the app keeps the path.
 pub use agaric_sync::recovery;
 pub mod recurrence;
 pub mod reminders;
 pub mod repair;
 pub mod soft_delete;
 pub mod spaces;
-// #2621 (agaric-sync split): the Tauri-backed sinks (`TauriEventSink`,
-// `ChannelEventSink`) live here; `sync_events` (the pure event types +
-// `SyncEventSink` trait) moved into `agaric-sync` and is re-exported below.
+// The Tauri-backed sinks (`TauriEventSink`, `ChannelEventSink`) live here;
+// `sync_events` (the pure event types + `SyncEventSink` trait) lives in
+// `agaric-sync` and is re-exported below.
 pub mod sync_event_sinks;
 // #4502: the sync half of `StatusInfo`, kept out of `materializer/` so that
 // module does not depend on `agaric_sync`.
 pub mod sync_host;
 pub mod ulid;
 
-/// I-Core-7: Single source of truth for the list of Tauri commands
-/// exposed to the frontend.
+/// Single source of truth for the list of Tauri commands exposed to the
+/// frontend.
 ///
 /// Both [`run`] and `specta_tests::specta_builder` expand this macro,
 /// so the production invoke handler and the TypeScript-bindings export
@@ -84,43 +83,35 @@ macro_rules! agaric_commands {
     () => {
         ::tauri_specta::collect_commands![
             $crate::commands::blocks::crud::create_block,
-            // Atomic batch-create for templates: a
-            // 10-line journal template that previously fired 10
-            // `create_block` IPCs now fires 1, with one IMMEDIATE tx
-            // and one op_log scope covering every block + its
-            // properties.
+            // Atomic batch-create for templates: one IMMEDIATE tx and one
+            // op_log scope cover every block + its properties.
             $crate::commands::blocks::crud::create_blocks_batch,
-            // #5140: one command copies a block and its subtree, one undo.
+            // One command copies a block and its subtree, one undo.
             $crate::commands::pages::duplicate_block,
-            // #5140: the clipboard's paste, one undo.
+            // The clipboard's paste, one undo.
             $crate::commands::pages::paste_blocks,
             $crate::commands::blocks::crud::edit_block,
-            // #6608: replace across pages writes every block in one transaction.
+            // Replace across pages writes every block in one transaction.
             $crate::commands::blocks::batch_edit::edit_blocks_batch,
             $crate::commands::blocks::crud::delete_block,
-            // Multi-select batch delete: collapses
-            // the FE per-row IPC loop (50 IPCs for a 50-row delete)
-            // into one IMMEDIATE tx with a single recursive CTE
-            // seeded from every root simultaneously.
+            // Multi-select batch delete: one IMMEDIATE tx with a single
+            // recursive CTE seeded from every root.
             $crate::commands::blocks::crud::delete_blocks_by_ids,
-            // #81 / Pages multi-select bulk move-to-space:
-            // collapses the per-row `set_property(space)` IPC loop into one
-            // IMMEDIATE tx with a single op-log seq range.
+            // Pages multi-select bulk move-to-space: one IMMEDIATE tx with a
+            // single op-log seq range.
             $crate::commands::blocks::crud::move_blocks_to_space,
-            // #5841 S0.6: what a cross-space move would drop, and its values.
+            // What a cross-space move would drop, and its values.
             $crate::commands::blocks::space_move::preview_space_move,
             $crate::commands::blocks::space_move::list_property_loss_values,
             $crate::commands::blocks::crud::restore_block,
             $crate::commands::blocks::crud::purge_block,
-            // TrashView batch restore/purge: collapses
-            // the per-row IMMEDIATE-tx loop (50 IPCs for a 50-row purge)
-            // into a single tx running the cleanup chain once.
+            // TrashView batch restore/purge: a single tx runs the cleanup
+            // chain once.
             $crate::commands::blocks::crud::restore_blocks_by_ids,
             $crate::commands::blocks::crud::purge_blocks_by_ids,
             $crate::commands::blocks::move_ops::move_block,
-            // #2274 — batched multi-select drag reparent/reorder: collapses the
-            // per-root `move_block` IPC loop + full page reload into one
-            // IMMEDIATE tx (N MoveBlock ops) returning authoritative positions.
+            // Batched multi-select drag reparent/reorder: one IMMEDIATE tx
+            // (N MoveBlock ops) returning authoritative positions.
             $crate::commands::blocks::move_ops::move_blocks_batch,
             $crate::commands::blocks::split_merge::split_block,
             $crate::commands::blocks::split_merge::merge_blocks,
@@ -129,55 +120,41 @@ macro_rules! agaric_commands {
             $crate::commands::blocks::queries::get_block,
             $crate::commands::blocks::queries::batch_resolve,
             $crate::commands::tags::add_tag,
-            // #81 / Pages multi-select bulk add-tag: collapses the
-            // per-row `add_tag` IPC loop into one IMMEDIATE tx with a single
+            // Pages multi-select bulk add-tag: one IMMEDIATE tx with a single
             // op-log seq range (one `AddTag` op per newly-tagged block).
             $crate::commands::tags::add_tags_by_ids,
             $crate::commands::tags::remove_tag,
             $crate::commands::queries::get_backlinks,
             $crate::commands::get_block_history,
             $crate::commands::queries::get_status,
-            // #1255 — boot-recovery degraded-state backfill for late-mount
+            // Boot-recovery degraded-state backfill for a late-mounting
             // frontend (its `recovery:degraded` listener may register after
             // boot already emitted).
             $crate::commands::recovery::get_recovery_status,
             $crate::commands::queries::search_blocks,
-            // Phase 1 — partitioned palette search. One FTS scan
-            // returns `{ pages, blocks }` instead of the palette firing
-            // two parallel `search_blocks` calls per keystroke.
+            // Partitioned palette search: one call returns `{ pages, blocks }`.
             $crate::commands::queries::search_blocks_partitioned,
             $crate::commands::tags::query_by_tags,
             $crate::commands::queries::query_by_property,
-            // AND-intersected property + tag query
-            // resolved entirely in SQL, each filter a candidate id set.
-            // Replaces the FE `useQueryExecution.fetchFilteredQuery` shape
-            // that fanned out one IPC per sub-filter (each capped at 200
-            // rows) and intersected in JS — silently dropping any AND-set
-            // member outside the top-200 of any one sub-query.
+            // AND-intersected property + tag query resolved entirely in SQL,
+            // each filter a candidate id set.
             $crate::commands::queries::filtered_blocks_query,
             $crate::commands::queries::list_unfinished_tasks,
             $crate::commands::tags::list_tags_by_prefix,
-            // limit-clamp-followup — `TagList.tsx`'s tag-management list
-            // view used to call `list_tags_by_prefix({ prefix: '',
-            // limit: 500 })` and silently get only 200 rows (the
-            // `MAX_TAGS_PREFIX` ceiling).  `list_all_tags_in_space`
-            // returns every tag in the space with no pagination and no
-            // clamp.
+            // Every tag in the space, no pagination and no clamp (the
+            // prefix listing is capped at `MAX_TAGS_PREFIX`).
             $crate::commands::tags::list_all_tags_in_space,
             $crate::commands::tags::list_tags_for_block,
-            // #1423 — inherited (derived) tag IDs, paired with
-            // list_tags_for_block so the UI can render inherited chips
-            // distinctly from directly-applied ones.
+            // Inherited (derived) tag IDs, paired with list_tags_for_block so
+            // the UI can render inherited chips distinctly.
             $crate::commands::tags::list_inherited_tags_for_block,
             $crate::commands::properties::set_property::<tauri::Wry>,
             $crate::commands::properties::set_todo_state::<tauri::Wry>,
-            // Multi-select batch set-todo: collapses
-            // the per-row IPC loop (50 IPCs for "mark 50 done") into
-            // one IMMEDIATE tx with one op_log scope.
+            // Multi-select batch set-todo: one IMMEDIATE tx, one op_log scope.
             $crate::commands::properties::set_todo_state_batch::<tauri::Wry>,
-            // Multi-select batch set-property: generalises
-            // `set_todo_state_batch` across the four reserved column-backed
-            // keys (todo_state / priority / due_date / scheduled_date).
+            // Multi-select batch set-property across the four reserved
+            // column-backed keys (todo_state / priority / due_date /
+            // scheduled_date).
             $crate::commands::properties::set_property_batch::<tauri::Wry>,
             $crate::commands::properties::set_priority::<tauri::Wry>,
             $crate::commands::properties::set_due_date::<tauri::Wry>,
@@ -188,15 +165,15 @@ macro_rules! agaric_commands {
             $crate::commands::properties::get_batch_properties,
             $crate::commands::history::list_page_history,
             $crate::commands::history::revert_ops,
-            // #2468: ref-addressed interactive undo — the frontend submits
-            // the exact OpRef(s) captured at action time instead of a
-            // positional depth, killing the offset-shift race (#2446).
+            // Ref-addressed interactive undo: the frontend submits the exact
+            // OpRef(s) captured at action time, not a positional depth, so an
+            // offset shift cannot misdirect it.
             $crate::commands::history::undo_op,
             $crate::commands::history::undo_ops,
             $crate::commands::history::redo_page_op,
-            // #2190: batched group-undo — reverts an entire
-            // consecutive same-device, within-window undo group in one
-            // IMMEDIATE tx; the frontend's fallback when it holds no ref.
+            // Batched group-undo: reverts an entire consecutive same-device,
+            // within-window undo group in one IMMEDIATE tx; the frontend's
+            // fallback when it holds no ref.
             $crate::commands::history::undo_page_group,
             $crate::commands::history::compute_edit_diff,
             $crate::commands::history::compute_block_vs_current_diff,
@@ -226,13 +203,13 @@ macro_rules! agaric_commands {
             $crate::commands::property_unfit::convert_unfit_property_values,
             $crate::commands::property_unfit::preview_unfit_property_move,
             $crate::commands::property_unfit::move_unfit_property_values,
-            // #6755: a tag's suggested properties, and a value set on its blocks, one undo.
+            // A tag's suggested properties, and a value set on its blocks, one undo.
             $crate::commands::tag_pages::create_tag_page,
             $crate::commands::tag_pages::create_tag_page_titled,
             $crate::commands::tag_properties::list_suggested_properties,
             $crate::commands::tag_properties::preview_set_property_on_tagged_blocks,
             $crate::commands::tag_properties::set_property_on_tagged_blocks,
-            // #7214: a canvas page's marker and its cards' place, look and connectors.
+            // A canvas page's marker and its cards' place, look and connectors.
             $crate::commands::canvas::set_canvas_properties,
             // Sync
             $crate::commands::sync_cmds::list_peer_refs,
@@ -240,61 +217,60 @@ macro_rules! agaric_commands {
             $crate::commands::sync_cmds::update_peer_name,
             $crate::commands::sync_cmds::set_peer_address,
             $crate::commands::sync_cmds::get_device_id,
-            // Sync — pairing & session (#275, #278)
+            // Sync — pairing & session
             $crate::commands::sync_cmds::start_pairing,
             $crate::commands::sync_cmds::confirm_pairing,
             $crate::commands::sync_cmds::cancel_pairing,
             $crate::commands::sync_cmds::start_sync::<tauri::Wry>,
             $crate::commands::sync_cmds::cancel_sync,
-            // #2506 — mDNS-disabled status backfill for the peers/
-            // device-management surface (its `sync:mdns_disabled` listener
-            // may register after the sync daemon already emitted).
+            // mDNS-disabled status backfill for the peers/device-management
+            // surface (its `sync:mdns_disabled` listener may register after the
+            // sync daemon already emitted).
             $crate::commands::sync_cmds::get_mdns_status,
-            // #3864 — internet-facing-bind status backfill for the same
-            // surface. The endpoint binds before the webview can register a
+            // Internet-facing-bind status backfill for the same surface. The endpoint binds before the webview can register a
             // `sync:internet_facing_bind` listener, so this query is how the
             // banner gets on screen at all, not a fallback.
             $crate::commands::sync_cmds::get_bind_exposure_status,
             $crate::commands::sync_cmds::get_local_sync_address,
-            // #4035 — the OS network-block status as it stands NOW. Not a race
-            // fix like the two above: `sync:network_blocked` fires only on a
+            // The OS network-block status as it stands NOW. Not a race fix like
+            // the two above: `sync:network_blocked` fires only on a
             // transition, so a pairing dialog reopened during one continuous
             // block gets no event however early it subscribes.
             $crate::commands::sync_cmds::get_os_network_block_status,
-            // #4549 — the opt-in internet fallback (relay) preference.
+            // The opt-in internet fallback (relay) preference.
             $crate::commands::sync_cmds::get_sync_relay_settings,
             $crate::commands::sync_cmds::set_sync_relay_settings,
-            // #6057 — the sync deltas the boot replay quarantined (#3226).
+            // The sync deltas the boot replay quarantined.
             $crate::commands::sync_cmds::list_quarantined_sync_slots,
             $crate::commands::sync_cmds::readmit_quarantined_sync_slot,
-            // Batch count commands (#604)
+            // Batch count commands
             $crate::commands::agenda::count_agenda_batch_by_source,
             $crate::commands::queries::count_backlinks_batch,
             $crate::commands::queries::count_backlinks_in_page,
             $crate::commands::queries::list_outgoing_links,
-            // Page aliases (#598)
+            // Page aliases
             $crate::commands::pages::set_page_aliases,
             $crate::commands::pages::get_page_aliases,
             $crate::commands::pages::list_page_aliases_by_prefix,
             $crate::commands::pages::resolve_page_by_alias,
-            // Markdown export (#519)
+            // Markdown export
             $crate::commands::pages::export_page_markdown,
-            // #5160 A: the page's buffer with each block's id beside its text.
+            // The page's buffer with each block's id beside its text.
             $crate::commands::pages::get_page_buffer,
-            // #5140: the page saved from its source buffer, one undo.
+            // The page saved from its source buffer, one undo.
             $crate::commands::pages::apply_page_source,
             $crate::commands::pages::get_blocks_source,
-            // Agenda projection (#644)
+            // Agenda projection
             $crate::commands::agenda::list_projected_agenda,
             // Undated tasks
             $crate::commands::agenda::list_undated_tasks,
             // OS notifications for due / scheduled tasks
             $crate::commands::notifier::notify_task::<tauri::Wry>,
-            // Task reminders (#4554)
+            // Task reminders
             $crate::commands::notifier::get_reminder_settings,
             $crate::commands::notifier::set_reminder_settings,
             $crate::commands::notifier::set_reminder_text,
-            // The Markdown mirror (#5363)
+            // The Markdown mirror
             $crate::commands::mirror::pick_mirror_folder,
             $crate::commands::mirror::set_mirror_folder,
             $crate::commands::mirror::set_mirror_read_back,
@@ -306,25 +282,25 @@ macro_rules! agaric_commands {
             $crate::commands::mirror::adopt_mirror_folder,
             $crate::commands::mirror::list_adoption_folder,
             $crate::commands::mirror::read_adoption_file,
-            // The daily snapshot row (#6554)
+            // The daily snapshot row
             $crate::commands::daily_snapshot::get_last_snapshot_ms::<tauri::Wry>,
             $crate::commands::daily_snapshot::open_data_folder::<tauri::Wry>,
             $crate::commands::daily_snapshot::list_daily_snapshots::<tauri::Wry>,
             $crate::commands::daily_snapshot::request_snapshot_restore::<tauri::Wry>,
-            // Read aloud (#5745)
+            // Read aloud
             $crate::commands::speech::get_speech_status,
             $crate::commands::speech::get_speech_engine_available,
             $crate::commands::speech::speak_text,
             $crate::commands::speech::stop_speaking,
-            // Android's check for a newer release (#6546)
+            // Android's check for a newer release
             $crate::commands::release_check::check_latest_release::<tauri::Wry>,
-            // Logseq/Markdown import (#660)
+            // Logseq/Markdown import
             $crate::commands::pages::import_markdown::<tauri::Wry>,
-            // The pages an import merges its files into (#6277 G5).
+            // The pages an import merges its files into.
             $crate::commands::pages::list_import_merges,
             // The end of a folder import: links between its notes.
             $crate::commands::pages::link_import_anchors,
-            // BibTeX / CSL-JSON bibliography import (#1454 tier a)
+            // BibTeX / CSL-JSON bibliography import
             $crate::commands::pages::import_bibliography,
             // Attachments
             $crate::commands::attachments::add_attachment_with_bytes::<tauri::Wry>,
@@ -348,10 +324,9 @@ macro_rules! agaric_commands {
             $crate::commands::drafts::list_drafts,
             // Frontend logging
             $crate::commands::logging::log_frontend,
-            // #2110 M3b — ingest frontend-produced OTel spans into the local
-            // trace sink (zero egress; no-op when observability is disabled).
+            // Ingest frontend-produced OTel spans into the local trace sink (zero egress; no-op when observability is disabled).
             $crate::commands::observability::ingest_otel_spans,
-            // #2110 M5 — runtime sampling↔full-tracing toggle (both halves).
+            // Runtime sampling↔full-tracing toggle (both halves).
             $crate::commands::observability::set_trace_sampling,
             // Op log compaction
             $crate::commands::compaction::get_compaction_status,
@@ -360,11 +335,10 @@ macro_rules! agaric_commands {
             $crate::commands::history::restore_page_to_op,
             // Trash descendant counts
             $crate::commands::blocks::queries::trash_descendant_counts,
-            // Trash count badge (ViewDispatcher trash badge) — pushes the count
-            // into SQL so the badge is accurate regardless of trash size.
+            // Trash count badge — computed in SQL so the badge is accurate
+            // regardless of trash size.
             $crate::commands::blocks::queries::count_trash,
-            // First-child-per-parent batch — collapses the
-            // TemplatesView N+1 listBlocks(parentId, limit:1) preview loop.
+            // First-child-per-parent batch (TemplatesView previews).
             $crate::commands::blocks::queries::first_child_for_blocks,
             // Link metadata
             $crate::commands::link_metadata::fetch_link_metadata,
@@ -377,22 +351,22 @@ macro_rules! agaric_commands {
             // Bug report
             $crate::commands::bug_report::collect_bug_report_metadata::<tauri::Wry>,
             $crate::commands::bug_report::read_logs_for_report::<tauri::Wry>,
-            // File saves on macOS and Android, where the webview saves none (#6652, #6546)
+            // File saves on macOS and Android, where the webview saves none
             $crate::commands::downloads::save_to_downloads::<tauri::Wry>,
-            // Reconciliation oracle against the live vault (#4886)
+            // Reconciliation oracle against the live vault
             $crate::commands::reconciliation::compute_reconciliation_report,
             $crate::commands::reconciliation::rebuild_derived_state,
             // MCP — Settings "Agent access" tab
             $crate::commands::mcp::get_mcp_status::<tauri::Wry>,
             $crate::commands::mcp::mcp_set_enabled::<tauri::Wry>,
             $crate::commands::mcp::mcp_disconnect_all,
-            // MCP activity ring read surface (#695)
+            // MCP activity ring read surface
             $crate::commands::mcp::get_mcp_recent_activity,
-            // #5667 — the device-local agents Settings → Agent access manages
+            // The device-local agents Settings → Agent access manages
             $crate::commands::mcp_agents::list_mcp_agents,
             $crate::commands::mcp_agents::create_mcp_agent,
             $crate::commands::mcp_agents::revoke_mcp_agent,
-            // Spaces (Phase 1 + Phase 2 + Phase 6)
+            // Spaces
             $crate::commands::spaces::list_spaces,
             $crate::commands::spaces::create_page_in_space,
             $crate::commands::spaces::resolve_page_title,
@@ -406,22 +380,20 @@ macro_rules! agaric_commands {
             // that genuinely need every page in the space
             $crate::commands::pages::list_all_pages_in_space,
             $crate::commands::pages::list_template_page_ids_in_space,
-            // Page subtree loader — single SELECT against the `page_id` index;
-            // replaces the FE-side recursive `listBlocks` walk
+            // Page subtree loader — single SELECT against the `page_id` index
             $crate::commands::pages::load_page_subtree,
-            // Paginated page list with metadata columns
-            // (last-modified, inbound-link count, child-block count,
-            // has-property bitmask) + richer sort taxonomy.
+            // Paginated page list with metadata columns (last-modified,
+            // inbound-link count, child-block count, has-property bitmask).
             $crate::commands::pages::list_pages_with_metadata,
-            // #5371: the Pages view's device-local "Last opened" key.
+            // The Pages view's device-local "Last opened" key.
             $crate::commands::pages::record_page_open,
-            // #1280 — composable advanced query: a FilterExpr boolean tree
-            // (AND/OR/NOT across all structural dimensions) compiled to a
-            // cursor-paginated page of blocks. Structural-only (no full-text
-            // / grouping / aggregation yet).
+            // Composable advanced query: a FilterExpr boolean tree (AND/OR/NOT
+            // across all structural dimensions) compiled to a cursor-paginated
+            // page of blocks. Structural-only (no full-text / grouping /
+            // aggregation).
             $crate::commands::advanced_query::run_advanced_query,
             // Whether a package manager or store installed this copy, so the
-            // frontend's update check stands down (#2974).
+            // frontend's update check stands down.
             $crate::commands::self_update_disabled,
         ]
     };
@@ -496,7 +468,7 @@ fn has_directive_for_target(filter: &str, target: &str) -> bool {
 mod bulk_equivalence;
 #[cfg(test)]
 mod integration_tests;
-/// #4502: the materializer tests that need this crate — the command layer,
+/// The materializer tests that need this crate — the command layer,
 /// `CommandTx` + the boot reprojection, and the reconciliation oracle above.
 #[cfg(test)]
 mod materializer_app_tests;
@@ -773,9 +745,9 @@ fn is_windows_apps_path(path: &str) -> bool {
 // "clone everything before moving the originals into managed state" block.
 //
 // These helpers cut the closure at its natural seams WITHOUT changing what
-// runs when. This is a pure extraction: the order of every side-effecting
-// step (`app.manage(...)` registrations, `spawn_*` task creation, migrations,
-// materializer/sync startup) is byte-identical to the pre-#1058 inline body.
+// runs when: the order of every side-effecting step (`app.manage(...)`
+// registrations, `spawn_*` task creation, migrations, materializer/sync
+// startup) is the order they are called in.
 //
 // The clone-before-move hazard is collapsed by passing each shared piece
 // (all cheap `Arc`-backed clones) explicitly through the helper signatures:
@@ -1147,14 +1119,14 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
             .with_ansi(false)
     });
 
-    // #2110 M1a/M1b — OpenTelemetry traces + span-correlated logs to LOCAL
-    // FILES only (zero egress), gated OFF by default (AGARIC_OTEL unset).
+    // OpenTelemetry traces + span-correlated logs to LOCAL FILES only (zero
+    // egress), gated OFF by default (AGARIC_OTEL unset).
     // `obs.layers` is a `Vec<Box<dyn Layer<Registry>>>` (the trace bridge plus,
     // when its sink built, the logs bridge); an empty `Vec` is a no-op on the
     // registry, so when observability is disabled the subscriber chain is
-    // byte-identical to before.
+    // unchanged.
     let obs_config = agaric_observability::ObservabilityConfig::from_env();
-    // #2878 — wire the materializer's process-global counter readers into the
+    // Wire the materializer's process-global counter readers into the
     // observability crate so its observable counters can surface them without
     // that leaf crate depending up on the materializer.
     let obs = agaric_observability::init(
@@ -1253,7 +1225,7 @@ async fn log_build_each_day() {
 
 /// Boot-phase 3 — swap in a daily snapshot whose restore is pending (#6744),
 /// open the read/write SQLite pools and resolve the persistent device UUID +
-/// sync TLS certificate.
+/// sync endpoint identity.
 ///
 /// Returns the owned `(pools, device_id, endpoint_secret)` triple; the caller
 /// threads these (by reference, via cheap `Arc` clones) through the rest of
@@ -1284,19 +1256,9 @@ fn init_persistence(
     );
     tauri::async_runtime::spawn(log_build_each_day());
 
-    // The self-signed TLS certificate this used to load is gone with the transport that
-    // needed it (#3464). Nothing reads it any more: the QUIC handshake authenticates the
-    // peer's ed25519 key, so there is no CN to check and no hash to pin. The file itself
-    // is left on disk rather than deleted — removing a key file is not something a
-    // version bump should do silently, and the PR that retires `sync_net` is where that
-    // decision belongs.
-
-    // This device's iroh identity (#78, plan #3464). Loaded rather than generated: it
-    // is what `peer_refs.endpoint_id` pins, so a key that changed at boot would make
-    // every paired peer stop recognising this device.
-    //
-    // Its own file rather than another field in the cert, because the cert is deleted
-    // by the PR that retires `sync_net` and an identity must not outlive its file.
+    // This device's iroh identity. Loaded rather than generated: it is what
+    // `peer_refs.endpoint_id` pins, so a key that changed at boot would make every
+    // paired peer stop recognising this device.
     let endpoint_key_path = app_data_dir.join("sync-endpoint.key");
     let endpoint_secret =
         agaric_sync::transport::get_or_create_endpoint_secret(&endpoint_key_path)?;
@@ -1337,7 +1299,7 @@ fn build_materializer(
     // later passed into the sync daemon below so its periodic
     // resync tick short-circuits when backgrounded.
     let lifecycle = LifecycleHooks::new();
-    // #4502: `setup` runs outside any tokio runtime, so the materializer
+    // `setup` runs outside any tokio runtime, so the materializer
     // binds its startup tasks to Tauri's stored handle.
     let materializer = Materializer::with_read_pool_and_lifecycle(
         pools.write.clone(),
@@ -1502,7 +1464,7 @@ fn bootstrap_spaces_and_sweep(
     materializer: &materializer::Materializer,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let started = std::time::Instant::now();
-    // Phase 1: seed the two default spaces (Personal + Work) and
+    // Seed the two default spaces (Personal + Work) and
     // migrate every pre-existing page into Personal. Idempotent across
     // boots via an internal fast-path check. Failure is boot-fatal:
     // the app's "every page belongs to a space" invariant cannot be
@@ -1836,8 +1798,7 @@ fn spawn_boot_maintenance(
     materializer: &materializer::Materializer,
     report: &recovery::RecoveryReport,
 ) {
-    // startup-latency-backend Phase 1: move the best-effort boot
-    // items off the synchronous critical path. These don't gate
+    // Move the best-effort boot items off the synchronous critical path. These don't gate
     // any user IPC — link-metadata GC is purely cleanup and the
     // FTS / `block_tag_refs` gating is a one-shot "schedule the
     // rebuild if the table is empty" check (the rebuild itself
@@ -1845,13 +1806,7 @@ fn spawn_boot_maintenance(
     // version check queues rebuilds the same way. Releasing the
     // foreground queue earlier means the first user action (a
     // `list_blocks` for the journal) doesn't compete with these
-    // maintenance reads.
-    //
-    // #3282: this spawn used to carry a fourth item, the one-shot
-    // personal→work page migration, which had to run after
-    // `bootstrap_spaces`. That migration is deleted, so the ordering
-    // constraint it imposed on this spawn is gone with it — nothing
-    // here depends on `bootstrap_spaces` any more.
+    // maintenance reads. Nothing here depends on `bootstrap_spaces`.
     tauri::async_runtime::spawn(boot_cache_gating(
         pools.write.clone(),
         pools.read.clone(),
@@ -2211,7 +2166,7 @@ fn spawn_background_tasks(
         pools.write.clone(),
         agaric_engine::draft::ORPHAN_DRAFTS_SWEEP_INTERVAL,
         orphan_drafts_shutdown,
-        // #2621 (wave E2): `draft` is tauri-free, so the app injects Tauri's
+        // `draft` is tauri-free, so the app injects Tauri's
         // runtime spawner (mirrors `agaric_engine::loro::snapshot::spawn_periodic_compaction`).
         |fut| {
             tauri::async_runtime::spawn(fut);
@@ -2257,7 +2212,7 @@ fn spawn_background_tasks(
         snapshot_shutdown,
         agaric_engine::loro::snapshot::COMPACTION_CHECK_INTERVAL_SECS,
         materializer.clone(),
-        // `agaric-engine` stays tauri-free (#2621, wave E1): the app injects the
+        // `agaric-engine` stays tauri-free: the app injects the
         // Tauri async runtime as the executor here.
         |fut| {
             tauri::async_runtime::spawn(fut);
@@ -2614,7 +2569,7 @@ fn wire_sync_daemon(w: SyncDaemonWiring) {
             agaric_sync::sync_daemon::SyncDaemonContext {
                 pool: w.pool,
                 device_id: w.device_id,
-                // #2621 (agaric-sync inversion): erase the concrete coordinator
+                // Erase the concrete coordinator
                 // to `Arc<dyn ApplyHost>` at the app→sync boundary so the daemon
                 // context never names `Materializer`.
                 materializer: Arc::new(w.materializer),
@@ -3271,7 +3226,7 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // event the listener missed before it was registered.
     deeplink::register_deeplink_handlers(app.handle());
 
-    // Open the read/write pools and resolve device-id + sync cert.
+    // Open the read/write pools and resolve device-id + sync endpoint identity.
     let (pools, device_id, endpoint_secret) = init_persistence(&db_path, &app_data_dir)?;
 
     // Build the materializer BEFORE recovery so the boot-time
@@ -3546,7 +3501,7 @@ pub fn run() {
     // subscriber is installed in `setup()`.
     install_panic_hook();
 
-    // I-Core-7: command list lives in the `agaric_commands!` macro near the
+    // The command list lives in the `agaric_commands!` macro near the
     // top of this file. Edit that macro to add or remove a command.
     let builder = Builder::<tauri::Wry>::new().commands(agaric_commands!());
 
@@ -3616,7 +3571,7 @@ mod specta_tests {
     /// Build the tauri-specta [`Builder`] with every registered command.
     ///
     /// Shared between the export test and (potentially) runtime setup so the
-    /// command list stays in sync. I-Core-7: the command list itself lives
+    /// command list stays in sync. The command list itself lives
     /// in the `agaric_commands!` macro near the top of `lib.rs`; this
     /// function and `run()` both expand it so they cannot drift.
     fn specta_builder() -> Builder<tauri::Wry> {

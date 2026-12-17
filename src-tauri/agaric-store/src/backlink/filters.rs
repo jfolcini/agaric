@@ -87,7 +87,7 @@ pub(crate) fn ms_to_ulid_prefix(ms: u64) -> String {
         chars[i] = CROCKFORD_ENCODE[(value & 0x1F) as usize];
         value >>= 5;
     }
-    // I-Search-17 SAFETY: every byte in `chars` is sourced from
+    // SAFETY: every byte in `chars` is sourced from
     // `CROCKFORD_ENCODE`, which is a `&[u8; 32]` of ASCII characters by
     // construction (`b"0123456789ABCDEFGHJKMNPQRSTVWXYZ"`). ASCII is a
     // strict subset of UTF-8, so `from_utf8` cannot fail. The `unwrap` is
@@ -569,7 +569,7 @@ async fn resolve_block_type(
     block_type: &str,
     candidates: Option<&FxHashSet<String>>,
 ) -> Result<FxHashSet<String>, AppError> {
-    // I-Search-9: when a candidate set is provided, scope the
+    // When a candidate set is provided, scope the
     // query to those IDs via json_each() instead of loading
     // every active block of the given type into memory.  For
     // common types like "content" the unscoped path can return
@@ -929,9 +929,9 @@ fn route_property(
     Ok(route_has_property(key, &pred))
 }
 
-/// #1280 — map a comparison `CompareOp` (NOT `Neq`/`Contains`/`StartsWith`)
+/// Map a comparison `CompareOp` (NOT `Neq`/`Contains`/`StartsWith`)
 /// to the projection's [`DatePredicate`] for the `DueDate` leaf. `Eq → On`
-/// (exact, matching the legacy DATE-exact `= ?`), `Lt → Before`,
+/// (the DATE-exact `= ?`), `Lt → Before`,
 /// `Lte → OnOrBefore`, `Gt → After`, `Gte → OnOrAfter`. Returns `None` for
 /// the unsupported ops (the caller handles `Neq` inline + rejects the rest).
 fn compare_op_to_date_predicate(op: &CompareOp, value: &str) -> Option<DatePredicate> {
@@ -981,10 +981,9 @@ pub(crate) fn compile_backlink_filter<'a>(
             ));
         }
         match filter {
-            // ── Routed leaves (#1280) — compiled via `BacklinkProjection`
-            // through the shared `Projection` engine. Each produces SQL +
-            // binds BYTE-IDENTICAL to the legacy inline arm (proven by the
-            // `projection` byte-identity tests + the parity battery oracle).
+            // ── Routed leaves — compiled via `BacklinkProjection` through the
+            // shared `Projection` engine, pinned by the `projection`
+            // byte-identity tests + the parity battery oracle.
             BacklinkFilter::PropertyText { key, op, value } => {
                 route_property(key, op, value.clone(), PropValueKind::Text)
             }
@@ -1095,9 +1094,9 @@ fn compile_due_date(op: &CompareOp, value: &str) -> Result<CompiledFilter, AppEr
     // `Eq`/`Lt`/`Gt`/`Lte`/`Gte` route through the projection's
     // `DatePredicate`. `Neq` has NO `DatePredicate` counterpart
     // (the vocabulary is `On/Before/After/OnOrBefore/OnOrAfter/
-    // Between/IsNull`), so it stays inline — byte-identical to the
-    // legacy `(b.due_date != ? AND b.due_date IS NOT NULL)`.
-    // `Contains`/`StartsWith` keep the legacy loud rejection.
+    // Between/IsNull`), so it stays inline as
+    // `(b.due_date != ? AND b.due_date IS NOT NULL)`.
+    // `Contains`/`StartsWith` are rejected loudly.
     match op {
         CompareOp::Neq => Ok(CompiledFilter {
             sql: "(b.due_date != ? AND b.due_date IS NOT NULL)".to_string(),
@@ -1271,9 +1270,9 @@ async fn fetch_descendants_of(
 /// Resolve an optional `CreatedInRange` bound into an optional ULID prefix,
 /// rejecting a present-but-unparseable bound loudly.
 ///
-/// #670 — the old `bound.as_ref().and_then(parse_iso_to_ms).map(...)` chain
-/// silently swallowed a malformed bound (`and_then` → `None`), degrading the
-/// range filter to "all blocks" — the opposite of the user's intent. The
+/// A malformed bound is rejected rather than swallowed (`and_then` → `None`),
+/// which would degrade the range filter to "all blocks" — the opposite of the
+/// user's intent. The
 /// metadata date filter (`fts/metadata_filter.rs`) already rejects the same
 /// input loudly with an `InvalidDateFilter`-coded validation error; this mirrors
 /// that contract. `None` (bound absent) stays `Ok(None)`; only a present,

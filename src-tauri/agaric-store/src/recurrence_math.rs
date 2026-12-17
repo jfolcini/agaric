@@ -3,12 +3,11 @@
 //! `chrono` math (the `.+`/`++` modes take `today` as a parameter rather
 //! than consulting the clock, so even those are pure here).
 //!
-//! Lives BELOW the store layer (#2621) so `cache::projected_agenda` (store)
+//! Lives BELOW the store layer so `cache::projected_agenda` (store)
 //! can project recurrence dates without reaching *up* into the app-layer
 //! `recurrence` module, whose `compute` half is `CommandTx` / `LoroState` /
 //! materializer-coupled. The `recurrence` module re-exports
-//! [`shift_date_once`] and [`project_block_dates`] so
-//! `crate::recurrence::…` call sites resolve unchanged; the `AppError`-typed
+//! [`shift_date_once`] and [`project_block_dates`]; the `AppError`-typed
 //! string wrapper `recurrence::parser::shift_date` stays up in `recurrence`
 //! and calls [`shift_date_once`] downward.
 

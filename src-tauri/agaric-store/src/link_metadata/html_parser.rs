@@ -287,7 +287,7 @@ pub(super) fn extract_meta_refresh_url(html: &str) -> Option<String> {
             // `content`. `url=` is ASCII, so this is behaviour-preserving. (#2958)
             let content_lower = content.to_ascii_lowercase();
             let url_start = content_lower.find("url=")? + "url=".len();
-            // I-Search-8: some servers wrap the URL inside quotes within the
+            // Some servers wrap the URL inside quotes within the
             // `content` attribute (e.g. `content="0;url='https://example.com'"`).
             // The outer trim() left the inner quotes; strip them so downstream
             // `extract_domain` and `detect_auth_required` see a clean URL.
@@ -407,7 +407,7 @@ pub(super) fn resolve_url(base: &str, href: &str) -> String {
 
 /// Decode common HTML entities.
 ///
-/// **Known limitation (I-Search-16):** this is a chained `replace`
+/// **Known limitation:** this is a chained `replace`
 /// pipeline, not a single-pass decoder. Inputs that contain entity
 /// escapes which themselves decode into another entity sequence
 /// (chained / double-escaped entities, e.g. `&amp;lt;` — which is the
@@ -425,8 +425,7 @@ pub(super) fn resolve_url(base: &str, href: &str) -> String {
 /// failure mode is benign (slightly mangled title text, never a panic
 /// or security issue).
 ///
-/// See GitHub issue tracker (I-Search-16) for the full discussion. The
-/// regression test `parse_title_chained_entity_known_limitation` in
+/// The regression test `parse_title_chained_entity_known_limitation` in
 /// `link_metadata/tests.rs` pins the current over-decoding behaviour so
 /// that a future fix is recognised the moment it lands (the test will
 /// start failing and need to be updated).

@@ -4354,7 +4354,7 @@ async fn reindex_block_links_cross_space_pushdown_preserves_soft_delete() {
             .execute(pool)
             .await
             .unwrap();
-        // Phase 2 (#533): space membership is read from `blocks.space_id`.
+        // Space membership is read from `blocks.space_id`.
         // Set the denormalized column on the block and any block paged to it.
         sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?")
             .bind(space_id)
@@ -4391,7 +4391,7 @@ async fn reindex_block_links_cross_space_pushdown_preserves_soft_delete() {
 
     // Source content block under src_page links to all three targets.
     let src_block = "01SRCBLOK000000000000000EE";
-    // Phase 2 (#533): `resolve_block_space` reads the SOURCE block's own
+    // `resolve_block_space` reads the SOURCE block's own
     // `blocks.space_id`, so set it directly here (production sets the
     // denormalized column on content blocks in a space).
     sqlx::query("INSERT INTO blocks (id, block_type, content, parent_id, page_id, space_id) VALUES (?, 'content', ?, ?, ?, ?)")
@@ -4535,7 +4535,7 @@ async fn cs375_set_space(pool: &SqlitePool, block_id: &str, space_id: &str) {
         .execute(pool)
         .await
         .unwrap();
-    // Phase 2 (#533): space membership is read from `blocks.space_id`.
+    // Space membership is read from `blocks.space_id`.
     // Set the denormalized column on the block and any block paged to it.
     sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?")
         .bind(space_id)
@@ -4569,7 +4569,7 @@ async fn reindex_block_links_split_excludes_cross_space_375() {
     cs375_set_space(&pool, tgt_cross, space2).await;
 
     let src_block = "01SRCBLOK000000000000000EE";
-    // Phase 2 (#533): `resolve_block_space` reads the SOURCE block's own
+    // `resolve_block_space` reads the SOURCE block's own
     // `blocks.space_id`, so set it directly here.
     sqlx::query("INSERT INTO blocks (id, block_type, content, parent_id, page_id, space_id) VALUES (?, 'content', ?, ?, ?, ?)")
         .bind(src_block)
@@ -4723,7 +4723,7 @@ async fn reindex_block_tag_refs_split_excludes_cross_space_and_deleted_tag_375()
     soft_delete_block(&pool, tag_deleted).await;
 
     let src_block = "01SRCBLOK000000000000000E2";
-    // Phase 2 (#533): `resolve_block_space` reads the SOURCE block's own
+    // `resolve_block_space` reads the SOURCE block's own
     // `blocks.space_id`, so set it directly here.
     sqlx::query("INSERT INTO blocks (id, block_type, content, parent_id, page_id, space_id) VALUES (?, 'content', ?, ?, ?, ?)")
         .bind(src_block)
@@ -4777,7 +4777,7 @@ async fn rebuild_block_tag_refs_cache_excludes_cross_space_375() {
     cs375_set_space(&pool, tag_cross, space2).await;
 
     let src_block = "01SRCBLOK000000000000000E3";
-    // Phase 2 (#533): the full rebuild reads each block's own
+    // The full rebuild reads each block's own
     // `blocks.space_id`, so set the SOURCE block's column directly here.
     sqlx::query("INSERT INTO blocks (id, block_type, content, parent_id, page_id, space_id) VALUES (?, 'content', ?, ?, ?, ?)")
         .bind(src_block)

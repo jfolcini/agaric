@@ -81,7 +81,7 @@ pub(crate) async fn add_tag_in_tx(
     block_id: &BlockId,
     tag_id: &BlockId,
 ) -> Result<(), AppError> {
-    // I-CommandsCRUD-2 / AGENTS.md invariant #8: both ids reference
+    // AGENTS.md invariant #8: both ids reference
     // `blocks.id` and are already canonical uppercase — the `BlockId`
     // newtype normalises on construction (`Deserialize` / `from_trusted` /
     // `From`), so no separate `to_ascii_uppercase()` pass is needed for
@@ -158,7 +158,7 @@ pub(crate) async fn add_tag_in_tx(
 /// inheritance-propagation logic has ONE source of truth.
 ///
 /// Performs, in order:
-/// 1. Phase 2 cross-space guard with orphan adoption —
+/// 1. Cross-space guard with orphan adoption —
 ///    a tag with no space is adopted into the source block's space (emitting
 ///    a `SetProperty(space)` op + materialising the row); a genuine
 ///    cross-space pairing is rejected with [`AppError::Validation`].
@@ -250,7 +250,7 @@ pub(crate) async fn apply_tag_to_block_in_tx(
 /// appending any op (the bulk path pre-fetches the whole dup set in one query).
 ///
 /// Performs, in order:
-/// 1. Phase 2 cross-space guard with orphan adoption.
+/// 1. Cross-space guard with orphan adoption.
 /// 2. Duplicate short-circuit (`already_tagged` → `Ok(None)`).
 /// 3. Appends the supplied `AddTag` `payload` to the op_log.
 /// 4. `block_tags` insert + inherited-tag fan-out via `apply_add_tag_via_loro`.
@@ -266,7 +266,7 @@ async fn apply_tag_to_block_resolved(
     tag_space: &mut Option<agaric_store::space::SpaceId>,
     already_tagged: bool,
 ) -> Result<Option<op_log::OpRecord>, AppError> {
-    // Phase 2 (Path A) — tags are space-scoped; a tag may not be
+    // Tags are space-scoped; a tag may not be
     // applied across spaces.
     //
     // A tag with no space yet (an orphan — e.g. one created
@@ -425,7 +425,7 @@ pub(crate) async fn remove_tag_inner_in_tx(
     block_id: &BlockId,
     tag_id: &BlockId,
 ) -> Result<(), AppError> {
-    // I-CommandsCRUD-2 / AGENTS.md invariant #8: both ids reference
+    // AGENTS.md invariant #8: both ids reference
     // `blocks.id` and are already canonical uppercase — the `BlockId`
     // newtype normalises on construction, so no separate
     // `to_ascii_uppercase()` pass is needed for the byte-exact ULID
@@ -673,7 +673,7 @@ pub async fn list_tags_for_block_inner(
     pool: &SqlitePool,
     block_id: BlockId,
 ) -> Result<Vec<String>, AppError> {
-    // I-CommandsCRUD-2 / AGENTS.md invariant #8: `block_id` references
+    // AGENTS.md invariant #8: `block_id` references
     // `blocks.id` and the `BlockId` newtype already normalises to canonical
     // uppercase on construction, so the byte-exact ULID membership probe in
     // `list_tags_for_block` matches regardless of caller casing.
@@ -766,7 +766,7 @@ pub async fn add_tags_by_ids_inner(
     }
     crate::commands::ensure_batch_within_cap("block_ids", block_ids.len())?;
 
-    // I-CommandsCRUD-2 / AGENTS.md invariant #8 — every id (block ids + tag
+    // AGENTS.md invariant #8 — every id (block ids + tag
     // id) is a `BlockId`, already normalised to canonical uppercase on
     // construction, so the byte-exact ULID membership probes match
     // regardless of caller casing without an explicit normalise pass.

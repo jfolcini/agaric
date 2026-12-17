@@ -49,22 +49,15 @@ fn history_cursor(last: &HistoryEntry) -> Cursor {
 /// `created_at` in the reused `deleted_at` slot, `seq`, and `device_id` in
 /// `id`.
 ///
-/// #4964 — this used to order on `(seq DESC, device_id DESC)` alone, which
-/// is not a time order in a multi-device vault: `seq` is allocated per
-/// device (the op_log PK is `(device_id, seq)`), so a peer's replicated
-/// rows — which reach this query unfiltered — were ranked by that device's
-/// lifetime op count. A device paired last week sorted below every op of a
-/// long-lived one regardless of when either happened.
+/// `created_at` leads the order because `seq` is allocated per device (the
+/// op_log PK is `(device_id, seq)`), so it is not a time order across the
+/// replicated rows of several devices.
 ///
-/// B.2: queries the native `block_id` column (migration 0030)
-/// directly, replacing the old `LIKE` pre-filter + `json_extract`
-/// fallback. The `idx_op_log_block_created` index makes this O(log N) instead
-/// of a full op_log scan with per-row JSON parsing.
+/// Queries the native `block_id` column (migration 0030), served by
+/// `idx_op_log_block_created`.
 ///
-/// Optional `op_type_filter` pushes the FE-side
-/// `op_type` filter into SQL, mirroring `list_page_history`. Without
-/// this the FE applied the filter post-pagination, so a 50-row cursor
-/// page could yield 0 visible rows and "Load more" would appear empty.
+/// `op_type_filter` is applied in SQL, mirroring `list_page_history`, so a
+/// filtered cursor page is never short.
 ///
 /// Note: When `op_type_filter` is `None`, this queries ALL op types for
 /// a block (create, edit, add_tag, remove_tag, move, set_property, etc.).
@@ -83,20 +76,15 @@ fn history_cursor(last: &HistoryEntry) -> Cursor {
 /// such sentinel: like the sibling, a cursor that carries no `created_at`
 /// is refused rather than defaulted.
 ///
-/// # Attachment ops (#4336)
+/// # Attachment ops
 ///
-/// `delete_attachment` and `rename_attachment` carry no `block_id`, so
-/// `op_log.block_id` is NULL on those rows and a bare `block_id = ?1` never
-/// matched them — the per-block History sheet omitted the delete and the
-/// rename for the very block that owned the attachment. The disjunct below
-/// is the one `list_page_history` and `undo_page_group_inner` share, scoped to
-/// this one block instead of a page subtree; see `list_page_history`'s doc
-/// block for why both probes exist and for the divergence this scoping
-/// creates.
-///
-/// The inner `op_type = 'delete_attachment'` gate comes off here (#4336):
-/// this query names the block it is asking about, so its paired-add probe
-/// settles "is this MY attachment" where a page subtree cannot.
+/// `delete_attachment` and `rename_attachment` carry no `block_id`, so a bare
+/// `block_id = ?1` would miss them. The disjunct below is the one
+/// `list_page_history` and `undo_page_group_inner` share, scoped to this one
+/// block instead of a page subtree; `list_page_history`'s doc explains both
+/// probes and the divergence this scoping creates. The inner
+/// `op_type = 'delete_attachment'` gate is dropped here: the query names the
+/// block, so its paired-add probe settles "is this MY attachment".
 ///
 /// The probes also key on `ol.attachment_id` rather than the sibling's
 /// `json_extract(payload, …)`: the column is indexed
@@ -167,88 +155,51 @@ pub async fn list_block_history(
 /// The cursor stores `created_at` (in the `deleted_at` field, reused for
 /// this timestamp purpose) and `seq` for correct keyset pagination.
 ///
-/// Phase 8 — when `page_id == "__all__"` and `space_id` is `Some`,
-/// the global query is additionally filtered to only ops whose
-/// `payload.block_id` belongs to the requested space (via the
-/// `blocks.space_id` column — #533). When `space_id` is `None`, behaviour
-/// is identical
-/// to before — every op in `op_log` is returned. When `page_id` is a real
-/// ULID (per-page mode), `space_id` is ignored: a page is itself
-/// space-bound, so the existing recursive CTE already scopes correctly.
+/// When `page_id == "__all__"` and `space_id` is `Some`, the global query is
+/// restricted to ops whose `payload.block_id` belongs to the requested space
+/// (via `blocks.space_id`); with `space_id` `None` every op in `op_log` is
+/// returned. When `page_id` is a real ULID (per-page mode), `space_id` is
+/// ignored: a page is itself space-bound, so the recursive CTE already
+/// scopes correctly.
 ///
-/// # Attachment ops (#4277)
+/// # Attachment ops
 ///
-/// `delete_attachment` and `rename_attachment` carry no `block_id` in
-/// their payload (`OpPayload::block_id()` returns `None` for both), so the
-/// indexed `op_log.block_id` column is NULL on those rows and neither the
-/// per-page `page_blocks` predicate nor the space-scoped `blocks.space_id`
-/// predicate can ever match them. Before this fix both branches simply
-/// omitted every attachment delete/rename from the History view.
+/// `delete_attachment` and `rename_attachment` carry no `block_id`, so the
+/// indexed `op_log.block_id` column is NULL on those rows. Both branches
+/// therefore add the two-probe disjunct shared with `find_undo_group_inner`
+/// and `undo_page_group_inner`, scoped to the block set the branch uses:
 ///
-/// Both branches therefore carry the SAME two-probe disjunct #4278 added
-/// to the positional-undo queries (`find_undo_group_inner`,
-/// `undo_page_group_inner`), scoped to whichever block set that branch
-/// already uses:
+///   1. the live-`attachments` probe, which resolves a `rename_attachment`'s
+///      owning block from the row it renamed;
+///   2. the paired-`add_attachment` probe over `op_log.attachment_id`
+///      (migration 0064), which resolves a `delete_attachment`'s owning
+///      block without the row, which the delete hard-DELETEs in the
+///      transaction that appends the op.
 ///
-///   1. the live-`attachments` probe, which resolves a
-///      `rename_attachment`'s owning block from the row it renamed;
-///   2. the paired-`add_attachment` probe over the indexed
-///      `op_log.attachment_id` column (migration 0064), which resolves a
-///      `delete_attachment`'s owning block WITHOUT the row — the delete
-///      hard-DELETEs it inside the transaction that appends the op.
+/// The `ol.op_type = 'delete_attachment'` gate stays INSIDE the outer
+/// `op_type IN (...)` predicate so an orphaned rename (`add → rename →
+/// delete`, row already gone) stays out; it reappears when the delete is
+/// undone. The probe has no `src_add.is_replicated = 0` filter: a replicated
+/// `add_attachment` carries `block_id` like a local one, and the filter would
+/// hide the delete of a peer-added attachment.
 ///
-/// The idiom keeps that family's `ol.op_type = 'delete_attachment'` gate
-/// INSIDE the outer `op_type IN (...)` predicate: it keeps an ORPHANED
-/// rename (`add → rename → delete`, row already gone) out — #4278 narrowed
-/// the probe for exactly that reason, and the rename's live-row probe is
-/// correct whenever the row exists, so the orphan self-heals the moment the
-/// delete is undone.
+/// `list_block_history` drops the inner gate because it names the block, so
+/// its paired-add probe settles "is this MY attachment"; an `add → rename →
+/// delete` sequence therefore lists the rename on the block's sheet but not
+/// here. Same op, two sheets, two answers: the asymmetry is deliberate.
 ///
-/// It drops that family's `src_add.is_replicated = 0` (#4627): a replicated
-/// `add_attachment` carries `block_id` exactly as a local one does
-/// (`ingest_remote_op_in_tx` fills the column from the payload), so the
-/// filter only hid the delete of a peer-added attachment. The three undo
-/// queries drop it too since #5608, which lets that delete reverse from the
-/// peer's add.
+/// If `compact_op_log` reclaimed the paired `add_attachment`, the owning page
+/// is not recoverable (`DeleteAttachmentPayload` has no `block_id`), both
+/// probes are false and the row is omitted rather than attributed to an
+/// arbitrary page.
 ///
-/// `list_block_history` drops the inner gate too (#4336), because that
-/// query names the block it is asking about, so its paired-add probe
-/// settles "is this MY attachment" where a page subtree cannot (#4278); an
-/// `add → rename → delete` sequence therefore leaves the rename listed on
-/// the owning block's sheet while this one still omits it.
-///
-/// Same op, two sheets, two answers, and the asymmetry is the point.
-///
-/// Known caveat, tracked as option 1 in #4247/#4278: if `compact_op_log`
-/// has reclaimed the paired `add_attachment`, the owning page is NOT
-/// recoverable from the delete alone — `DeleteAttachmentPayload` carries
-/// no `block_id` to fall back on. Both probes are then false and the row
-/// is simply omitted. That degradation is deliberate and safe: the op
-/// disappears from the list rather than being attributed to an arbitrary
-/// page, which is why the second probe resolves the owner instead of
-/// guessing one.
-///
-/// Residual divergence NOT closed here, and no longer load-bearing
-/// (#4328): this query has no `is_undo = 0` / `is_replicated = 0` filter
-/// while the undo queries do, so reverse ops and foreign audit rows
-/// (migration 0099) are listed here but are not implicit-undo targets.
-/// That is now a statement about two queries answering two different
-/// questions — "what happened to this page" vs "what may Ctrl+Z reverse" —
-/// rather than a bug, because nothing maps a position in one onto a
-/// position in the other any more.
-///
-/// The population of that skew grew with #4277/#4335: reversing an
-/// `add_attachment` op appends an `is_undo = 1` `delete_attachment` row
-/// (`reverse_add_attachment`, `agaric-engine/src/reverse/attachment_ops.rs`), and probe 2
-/// above admits that row into this list — via `src_add.block_id IN (...)`,
-/// which the reverse row itself satisfies once its `add_attachment` source
-/// is resolved — while `undo_page_group_inner` excludes it via its own `AND
-/// ol.is_undo = 0`. Before #4328 each such reversal added +1 to a skew
-/// `undoDeleteOfImpl` could only absorb ONE of (its retry window was
-/// `[index, index + 1]`); that is what made #4328 urgent. It is now
-/// unbounded and harmless. Keep it that way: a new consumer of this list
-/// must address ops by `(device_id, seq)` — both are on `HistoryEntry` —
-/// and never by position.
+/// This list has no `is_undo = 0` / `is_replicated = 0` filter, unlike the
+/// undo queries: it answers "what happened to this page", they answer "what
+/// may Ctrl+Z reverse". Reversing an `add_attachment` appends an `is_undo = 1`
+/// `delete_attachment` row (`reverse_add_attachment`,
+/// `agaric-engine/src/reverse/attachment_ops.rs`) that probe 2 admits here and
+/// `undo_page_group_inner` excludes. A consumer of this list must address ops
+/// by `(device_id, seq)`, both on `HistoryEntry`, never by position.
 pub async fn list_page_history(
     pool: &SqlitePool,
     page_id: &str,

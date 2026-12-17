@@ -2685,7 +2685,7 @@ async fn recover_reprojects_remote_content_from_engine_2504() {
     .await
     .unwrap();
 
-    // Phase 1 — the pre-#2504 op-log rebuild: local survives, remote absent.
+    // The op-log rebuild: local survives, remote absent.
     let mut conn = pool.acquire().await.unwrap();
     recover_blocks_from_op_log(&mut conn, /* deleted_at_is_ms */ true)
         .await
@@ -2702,7 +2702,7 @@ async fn recover_reprojects_remote_content_from_engine_2504() {
         "pre-fix: the device-local op-log rebuild cannot see remote-authored content"
     );
 
-    // Phase 2 — the #2504 engine-first reprojection restores remote content.
+    // The engine-first reprojection restores remote content.
     let fired = reproject_blocks_from_engine(&pool).await.unwrap();
     assert!(
         fired,

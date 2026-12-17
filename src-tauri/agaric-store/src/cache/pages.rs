@@ -107,19 +107,14 @@ async fn rederive_page_rows_of(
         .execute(&mut *write_conn)
         .await?;
 
-    // #417: the count recompute was REMOVED from this title/orphan
-    // rebuild. It used to run an UNCONDITIONAL full-table correlated-
-    // subquery UPDATE here on every `RebuildPagesCache` task — which is
-    // enqueued on every per-op page mutation (create / edit-title /
-    // delete / restore / purge / move), i.e. O(pages) correlated
-    // subqueries on every page edit. For ordinary per-op rebuilds the
-    // affected pages' counts are now maintained in-tx (sync `ApplyOp`
-    // via `maintain_pages_cache_counts_after_op`; local command paths
-    // via `recompute_pages_cache_counts_for_pages`), so the full-table
-    // pass was pure redundant work. It is only genuinely required after
-    // a snapshot/sync RESET that wiped `pages_cache` (counts default to
-    // 0), which now enqueues the dedicated `RebuildPagesCacheCounts`
-    // task (-> [`rebuild_pages_cache_counts`]) separately.
+    // No count recompute here: `RebuildPagesCache` is enqueued on every
+    // per-op page mutation, so a full-table correlated-subquery UPDATE would
+    // be O(pages) on every page edit. The affected pages' counts are
+    // maintained in-tx (sync `ApplyOp` via
+    // `maintain_pages_cache_counts_after_op`; local command paths via
+    // `recompute_pages_cache_counts_for_pages`). The full pass is the
+    // dedicated `RebuildPagesCacheCounts` task
+    // (-> [`rebuild_pages_cache_counts`]).
     Ok(upserted + delete.rows_affected())
 }
 
@@ -1080,19 +1075,14 @@ mod tests {
             .execute(&mut *write_conn)
             .await?;
 
-            // #417: the count recompute was REMOVED from this title/orphan
-            // rebuild. It used to run an UNCONDITIONAL full-table correlated-
-            // subquery UPDATE here on every `RebuildPagesCache` task — which is
-            // enqueued on every per-op page mutation (create / edit-title /
-            // delete / restore / purge / move), i.e. O(pages) correlated
-            // subqueries on every page edit. For ordinary per-op rebuilds the
-            // affected pages' counts are now maintained in-tx (sync `ApplyOp`
-            // via `maintain_pages_cache_counts_after_op`; local command paths
-            // via `recompute_pages_cache_counts_for_pages`), so the full-table
-            // pass was pure redundant work. It is only genuinely required after
-            // a snapshot/sync RESET that wiped `pages_cache` (counts default to
-            // 0), which now enqueues the dedicated `RebuildPagesCacheCounts`
-            // task (-> [`rebuild_pages_cache_counts`]) separately.
+            // No count recompute here: `RebuildPagesCache` is enqueued on
+            // every per-op page mutation, so a full-table correlated-subquery
+            // UPDATE would be O(pages) on every page edit. The affected pages'
+            // counts are maintained in-tx (sync `ApplyOp` via
+            // `maintain_pages_cache_counts_after_op`; local command paths via
+            // `recompute_pages_cache_counts_for_pages`). The full pass is the
+            // dedicated `RebuildPagesCacheCounts` task
+            // (-> [`rebuild_pages_cache_counts`]).
             Ok(upserted + delete.rows_affected())
         }
 

@@ -14,21 +14,15 @@ use agaric_core::error::AppError;
 // single SQL statement handles both the first-page (no cursor) and subsequent
 // (with cursor) cases.  When `cursor_flag` is NULL the keyset condition
 // short-circuits; when it is 1 the condition is evaluated normally.
-// This eliminates the duplicated if/else branches that the original code had.
+// This avoids duplicated if/else branches.
 
 /// List children of `parent_id` (or top-level blocks when `None`), paginated.
 ///
-/// Ordered by `(position ASC, id ASC)`.  Blocks that formerly had `NULL`
-/// position (e.g. tag children) now store `NULL_POSITION_SENTINEL` and sort
-/// *after* all positioned blocks.
+/// Ordered by `(position ASC, id ASC)`.  A `NULL` position sorts at
+/// `NULL_POSITION_SENTINEL`, after all positioned blocks.
 ///
-/// When `space_id` is `Some`, the result set is restricted to blocks whose
-/// owning page (`b.page_id`) carries a `space` property pointing at
-/// `space_id`. `None` is the unscoped (pre-) behaviour — every
-/// existing callsite that hasn't migrated yet passes `None` and sees
-/// identical results. The filter uses bare `b.page_id` (migration 0066
-/// dropped the old `COALESCE(page_id, id)` form for sargability; 0073's
-/// `page_id_self_for_pages` CHECK makes the fallback unnecessary).
+/// When `space_id` is `Some`, the result set is restricted to blocks in that
+/// space (`b.space_id`); `None` is unfiltered.
 ///
 /// Uses index `idx_blocks_parent_covering(parent_id, deleted_at, position, id)`.
 pub async fn list_children(
@@ -39,20 +33,16 @@ pub async fn list_children(
 ) -> Result<PageResponse<ActiveBlockRow>, AppError> {
     let fetch_limit = page.limit + 1;
 
-    // #1652 — shared `(position, id)` cursor-bind destructure (the single
-    // source of truth shared with `get_page_inner` / the markdown export).
+    // Shared `(position, id)` cursor-bind destructure, also used by
+    // `get_page_inner` and the markdown export.
     let (cursor_flag, cursor_pos, cursor_id) = position_keyset_binds(page.after.as_ref());
 
-    // Phase 2 — ?6 (space_id) drives the shared space-filter
-    // clause. ?7 is `NULL_POSITION_SENTINEL`: the keyset comparison and
-    // `ORDER BY` wrap `position` in `COALESCE(position, ?7)` so a genuine
-    // NULL position sorts at the sentinel rather than mis-ordering or being
-    // dropped across a pagination boundary — mirroring `get_page_inner`.
-    // The space filter is kept inline here
-    // because `sqlx::query_as!` requires a string literal
-    // directly and does not accept `concat!()`. Any change to the filter
-    // SQL must touch every inlined copy (list_children, list_by_type,
-    // list_trash, fts::search_fts).
+    // ?7 is `NULL_POSITION_SENTINEL`: the keyset comparison and `ORDER BY`
+    // wrap `position` in `COALESCE(position, ?7)` so a NULL position sorts at
+    // the sentinel instead of mis-ordering or vanishing across a page
+    // boundary, as in `get_page_inner`.
+    // The space filter (?6) is inlined: `sqlx::query_as!` needs a string
+    // literal, so it cannot be composed with `concat!()`.
     let rows = sqlx::query_as!(
         ActiveBlockRow,
         r#"SELECT id as "id: agaric_core::ulid::ActiveBlockId", block_type, content, parent_id as "parent_id: agaric_core::ulid::BlockId", position,
@@ -90,11 +80,8 @@ pub async fn list_children(
 ///
 /// Ordered by `id ASC` (ULID ≈ chronological).
 ///
-/// When `space_id` is `Some`, only blocks whose owning page (bare
-/// `b.page_id`; migration 0066 dropped the old `COALESCE(page_id, id)`
-/// form for sargability, 0073's `page_id_self_for_pages` CHECK makes the
-/// fallback unnecessary) carries `space = ?space_id` are returned. `None`
-/// Keeps the pre-existing behaviour (no filter).
+/// When `space_id` is `Some`, only blocks in that space (`b.space_id`) are
+/// returned; `None` is unfiltered.
 ///
 /// Uses index `idx_blocks_type(block_type, deleted_at)`.
 ///
@@ -114,8 +101,7 @@ pub async fn list_by_type(
         None => (None, ""),
     };
 
-    // Phase 2 — ?5 (space_id) drives the space filter. See the
-    // header note on `list_children` for why the clause is inlined.
+    // The space filter (?5) is inlined, as in `list_children`.
     let rows = sqlx::query_as!(
         ActiveBlockRow,
         r#"SELECT id as "id: agaric_core::ulid::ActiveBlockId", block_type, content, parent_id as "parent_id: agaric_core::ulid::BlockId", position,

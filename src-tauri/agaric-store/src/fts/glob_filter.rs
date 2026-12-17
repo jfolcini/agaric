@@ -347,10 +347,10 @@ mod tests {
 
     #[test]
     fn brace_expansion_preserves_non_ascii_literals_624() {
-        // #624: the old `bytes[i] as char` cursor reinterpreted each UTF-8
-        // byte of `é` as Latin-1, mojibake-ing the literal (`Café` → `CafÃ©`).
-        // The expanded GLOBs then re-encoded as 4 garbage bytes and silently
-        // never matched a title. A char walk keeps the literal intact: ASCII
+        // A byte-wise walk would reinterpret each UTF-8 byte of `é` as
+        // Latin-1, mojibake-ing the literal (`Café` → `CafÃ©`) so the expanded
+        // GLOBs silently never match a title. A char walk keeps the literal
+        // intact: ASCII
         // folds (C→c), the non-ASCII `é` is preserved verbatim (matches #381).
         let out = prepare_globs(&["Café{1,2}".to_string()]).unwrap();
         assert_eq!(
@@ -375,8 +375,7 @@ mod tests {
     #[test]
     fn every_glob_emit_site_uses_the_shared_invalid_glob_code_1061() {
         // #1061 / #2251 — every glob validation error must carry the shared
-        // structured `ValidationCode::InvalidGlob` (formerly an `InvalidGlob:`
-        // message prefix). Each tuple drives one distinct emit site.
+        // structured `ValidationCode::InvalidGlob`. Each tuple drives one distinct emit site.
         let cases: &[&str] = &[
             &"a".repeat(MAX_GLOB_LEN + 1), // pattern length cap (line ~58)
             "\\{",                         // escapes not supported (~123)

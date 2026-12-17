@@ -61,7 +61,7 @@ const TYPE_TAG: &str = "tag";
 /// Far-future timestamp — ensures no existing op can match (used for draft simulation).
 const FAR_FUTURE_TS: i64 = 4_070_908_800_000;
 /// Far-past timestamp — ensures any real op will be newer (used for already-flushed drafts).
-// #109 Phase 2: `block_drafts.updated_at` is INTEGER epoch-ms. 2000-01-01T00:00:00Z.
+// `block_drafts.updated_at` is INTEGER epoch-ms. 2000-01-01T00:00:00Z.
 const PAST_TS: i64 = 946_684_800_000;
 
 // ---------------------------------------------------------------------------
@@ -996,7 +996,7 @@ async fn pagination_on_empty_database_returns_no_items() {
         None,
         None,
         Some(50),
-        TEST_SPACE_ID.into(), //  Phase 2: space_id unscoped
+        TEST_SPACE_ID.into(), // space_id unscoped
     )
     .await
     .unwrap();
@@ -1060,7 +1060,7 @@ async fn list_excludes_soft_deleted_blocks_and_trash_shows_only_deleted() {
         None,
         None,
         Some(50),
-        TEST_SPACE_ID.into(), //  Phase 2: space_id unscoped
+        TEST_SPACE_ID.into(), // space_id unscoped
     )
     .await
     .unwrap();
@@ -1124,7 +1124,7 @@ async fn cursor_pagination_walks_all_blocks_without_duplicates() {
             None,
             cursor,
             Some(PAGE_SIZE),
-            TEST_SPACE_ID.into(), //  Phase 2: space_id unscoped
+            TEST_SPACE_ID.into(), // space_id unscoped
         )
         .await
         .unwrap();
@@ -1176,7 +1176,7 @@ async fn pagination_with_exact_page_boundary_terminates_correctly() {
         None,
         None,
         Some(PAGE_SIZE),
-        TEST_SPACE_ID.into(), //  Phase 2: space_id unscoped
+        TEST_SPACE_ID.into(), // space_id unscoped
     )
     .await
     .unwrap();
@@ -1250,7 +1250,7 @@ async fn list_by_type_filters_to_matching_block_type() {
         None,
         None,
         Some(50),
-        TEST_SPACE_ID.into(), //  Phase 2: space_id unscoped
+        TEST_SPACE_ID.into(), // space_id unscoped
     )
     .await
     .unwrap();
@@ -1268,7 +1268,7 @@ async fn list_by_type_filters_to_matching_block_type() {
         None,
         None,
         Some(50),
-        TEST_SPACE_ID.into(), //  Phase 2: space_id unscoped
+        TEST_SPACE_ID.into(), // space_id unscoped
     )
     .await
     .unwrap();
@@ -1286,7 +1286,7 @@ async fn list_by_type_filters_to_matching_block_type() {
         None,
         None,
         Some(50),
-        TEST_SPACE_ID.into(), //  Phase 2: space_id unscoped
+        TEST_SPACE_ID.into(), // space_id unscoped
     )
     .await
     .unwrap();
@@ -1360,7 +1360,7 @@ async fn children_listed_in_position_order() {
         None,
         None,
         Some(50),
-        TEST_SPACE_ID.into(), //  Phase 2: space_id unscoped
+        TEST_SPACE_ID.into(), // space_id unscoped
     )
     .await
     .unwrap();
@@ -1946,7 +1946,7 @@ async fn compute_page_id_via_cte(pool: &SqlitePool, block_id: &str) -> Option<St
 /// (e.g. the owning page IS itself a space block — spaces have
 /// `is_space='true'` and never carry their own `space_id`).
 ///
-/// Phase 2 (#533): `blocks.space_id` is the sole source of truth for
+/// `blocks.space_id` is the sole source of truth for
 /// space membership; the `block_properties(key='space')` row was retired
 /// in migration 0087 and is no longer consulted by reads.
 async fn resolve_space_via_page_id(pool: &SqlitePool, block_id: &str) -> Option<String> {
@@ -1979,7 +1979,7 @@ async fn resolve_space_via_page_id(pool: &SqlitePool, block_id: &str) -> Option<
 /// non-space page). Returns `None` only for blocks completely
 /// disconnected from any space.
 ///
-/// Phase 2 (#533): the per-block `blocks.space_id` column is the source
+/// The per-block `blocks.space_id` column is the source
 /// of truth; the `block_properties(key='space')` row was retired in
 /// migration 0087.
 async fn resolve_space_via_ancestor_chain(pool: &SqlitePool, block_id: &str) -> Option<String> {
@@ -2041,7 +2041,7 @@ async fn run_drift_audit(pool: &SqlitePool, label: &str) {
         // B: space membership (pages only). Spaces have
         // `is_space='true'` and a NULL `space_id` (they ARE the space);
         // non-space pages carry exactly one non-null `blocks.space_id`.
-        // Phase 2 (#533): `blocks.space_id` replaces the retired
+        // `blocks.space_id` replaces the retired
         // `block_properties(key='space')` row as the source of truth.
         if btype == "page" {
             let is_space: Option<String> = sqlx::query_scalar!(
@@ -2310,9 +2310,8 @@ async fn page_id_space_drift_audit_after_lifecycle_ops() {
     settle_bg_tasks(&mat).await;
     run_drift_audit(&pool, "after_set_property_space").await;
 
-    // Spot-check: the work page's space_id is now Personal. Phase 2
-    // (#533): membership lives in `blocks.space_id`, not the retired
-    // `block_properties(key='space')` row.
+    // Spot-check: the work page's space_id is now Personal;
+    // membership lives in `blocks.space_id`, not a `block_properties` row.
     let w1_id = w1.as_str().to_owned();
     let w1_space: Option<String> = sqlx::query_scalar!(
         r#"SELECT space_id AS "space_id?: String" FROM blocks WHERE id = ?"#,

@@ -6,14 +6,12 @@ use agaric_core::error::AppError;
 /// List blocks that carry a specific tag, paginated.
 ///
 /// Ordered by `bt.block_id ASC` (≡ `b.id`, ULID ≈ chronological).  Excludes
-/// soft-deleted and conflict blocks, consistent with `eval_tag_query`.
+/// soft-deleted blocks, consistent with `eval_tag_query`.
 /// Uses covering index `idx_block_tags_tag_block(tag_id, block_id)`, so the
 /// order is index-supplied and no temp B-tree is built (audit #425).
 ///
-/// `space_id` — when `Some`, restricts the result set to blocks
-/// whose owning page (`b.page_id`) carries `space = ?space_id`.
-/// `None` keeps the pre-existing behaviour (no filter). See
-/// `crate::space_filter_clause` for the shared SQL fragment definition.
+/// `space_id` — when `Some`, restricts the result set to blocks in that
+/// space (`b.space_id`); `None` is unfiltered.
 pub async fn list_by_tag(
     pool: &SqlitePool,
     tag_id: &str,
@@ -27,9 +25,8 @@ pub async fn list_by_tag(
         None => (None, ""),
     };
 
-    // ?5 (space_id) drives the shared space-filter clause.
-    // Mirrors `crate::space_filter_clause!` — kept inline because
-    // `sqlx::query_as!` requires a string literal directly.
+    // The space filter (?5) is inlined: `sqlx::query_as!` needs a string
+    // literal, so it cannot be composed with `concat!()`.
     let rows = sqlx::query_as!(
         ActiveBlockRow,
         r#"SELECT b.id as "id: agaric_core::ulid::ActiveBlockId", b.block_type, b.content, b.parent_id as "parent_id: agaric_core::ulid::BlockId", b.position,

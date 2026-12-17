@@ -2162,10 +2162,10 @@ fn sanitize_mixed_operators_and_terms() {
 
 #[test]
 fn sanitize_all_operator_query_documents_current_behaviour() {
-    // Phase 5.T1c — pin the sanitiser's behaviour on an
+    // Pin the sanitiser's behaviour on an
     // all-operator query so a future change can't silently move it.
     //
-    // The desired contract Phase 5.T1c reads:
+    // The desired contract, once the sanitiser strips operators:
     //     assert_eq!(sanitize_fts_query("AND OR NOT"), "");
     //     assert_eq!(sanitize_fts_query("AND"), "");
     // …treating an orphan operator (one that fails the operator-context
@@ -5062,7 +5062,7 @@ async fn reindex_fts_references_multi_row_insert_no_duplicates() {
 }
 
 // ======================================================================
-// Phase 1 — `snippet()` column tests
+// `snippet()` column tests
 // ======================================================================
 //
 // These tests pin the wire shape of `SearchBlockRow.snippet` to the
@@ -5369,12 +5369,12 @@ async fn snippet_window_constant_produces_readable_output_on_representative_samp
 }
 
 // ======================================================================
-// Phase 1 — `search_blocks_partitioned` fixture helpers
+// `search_blocks_partitioned` fixture helpers
 // ======================================================================
 //
 // The command-coupled partitioned / cursor tests that drove
 // `search_blocks_partitioned_inner` end-to-end relocated to the app crate
-// (`src/fts_app_tests.rs`, #2621 wave S4d) because that inner function lives
+// (`src/fts_app_tests.rs`) because that inner function lives
 // above the store layer. The `pt_block_id` id generator below is retained
 // here for the pure FTS tests that still seed `01HQPART…` rows.
 
@@ -5754,7 +5754,7 @@ async fn fts_index_stays_consistent_under_writes() {
 
 #[tokio::test]
 async fn fts_index_consistency_check_flags_missing_rows() {
-    // Phase 5.T1d — confirm the helper itself catches drift.
+    // Confirm the helper itself catches drift.
     // Insert a block WITHOUT calling rebuild_fts_index → the FTS row
     // is missing → the helper must surface it.
     let (pool, _dir) = test_pool().await;

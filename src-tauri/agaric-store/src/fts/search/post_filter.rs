@@ -131,11 +131,9 @@ where
         fts_exhausted: false,
     };
 
-    // #2282 — assemble the invariant FTS query (MATCH + every structural filter
+    // Assemble the invariant FTS query (MATCH + every structural filter
     // + LIMIT + snippet projection) ONCE. `scan_post_filtered_windows` re-executes it
-    // per window, rebinding ONLY the advancing cursor — it no longer rebuilds
-    // the SQL string and recompiles the filters up to POST_FILTER_MAX_WINDOWS
-    // times. `with_snippet = false` (the toggle post-filter clears `row.snippet`
+    // per window, rebinding ONLY the advancing cursor. `with_snippet = false` (the toggle post-filter clears `row.snippet`
     // and prefers offsets) and `snippet_len = None` (the `keep` predicate runs
     // the toggle regex against full `content`, so no DB-side truncation).
     let prepared = build_fts_fetch(

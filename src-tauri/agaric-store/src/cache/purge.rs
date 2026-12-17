@@ -1,9 +1,6 @@
-//! Physical subtree purge of the store-owned satellite / derived-cache tables
-//! (#2895 slice 1).
+//! Physical subtree purge of the store-owned satellite / derived-cache tables.
 //!
-//! Extracted verbatim from the app crate's
-//! `commands::block_cleanup::purge_subtree_tables` so the store — the owning
-//! crate for the derived caches (`agenda_cache`, `block_links`,
+//! The store — the owning crate for the derived caches (`agenda_cache`, `block_links`,
 //! `block_tag_inherited`, `pages_cache`, `projected_agenda_cache`,
 //! `tags_cache`) and for the block-satellite tables (`block_tags`,
 //! `block_properties`, `fts_blocks`, `page_aliases`) — is the single home for
@@ -30,8 +27,7 @@ use sqlx::SqliteConnection;
 /// id array for the multi-root variant); pass `None` for the "all
 /// soft-deleted" variant, whose member set carries no placeholder.
 ///
-/// The table list, order, and per-table column predicates match the store-side
-/// slice of the pre-refactor purge chain byte-for-byte (block_tags →
+/// The store-side purge chain is, in order (block_tags →
 /// block_tag_inherited → two block_properties sweeps → block_links →
 /// agenda_cache → tags_cache → pages_cache → fts_blocks → page_aliases →
 /// projected_agenda_cache). The app-owned `attachments` / `block_drafts`
@@ -255,7 +251,7 @@ pub async fn purge_refs_from_lists(
 
 /// Execute one dynamic statement, optionally binding a single placeholder.
 async fn exec(conn: &mut SqliteConnection, bind: Option<&str>, sql: &str) -> Result<u64, AppError> {
-    // dynamic-sql: #664/#2895 — one purge chain emitted against three runtime
+    // dynamic-sql: one purge chain emitted against three runtime
     // membership shapes (single-root CTE / json_each CTE / flat deleted-set);
     // the macro form cannot take a runtime query string.
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.to_string()));

@@ -1,8 +1,7 @@
 //! Soft-delete: `cascade_soft_delete`.
 //!
-//! The pure single-block `soft_delete_block` helper moved to
-//! `agaric_store::soft_delete` in wave S4e (#2621); it is re-exported from the
-//! parent `mod.rs` so `agaric_store::soft_delete::soft_delete_block` still resolves.
+//! The pure single-block `soft_delete_block` helper lives in
+//! `agaric_store::soft_delete`.
 
 use sqlx::SqlitePool;
 
@@ -73,9 +72,8 @@ pub async fn cascade_soft_delete(
     // enqueued below).
     let mut tx = CommandTx::begin_immediate(pool, "soft_delete_cascade").await?;
 
-    // #2895 slice 2: the raw cascade soft-delete UPDATE now lives behind the
-    // `blocks`-owning engine crate (`cascade_soft_delete_subtree` — same
-    // inline depth-100 recursive CTE, same binds, byte-identical SQL).
+    // The raw cascade soft-delete UPDATE lives behind the `blocks`-owning
+    // engine crate (`cascade_soft_delete_subtree`).
     let count =
         agaric_engine::block_ops::cascade_soft_delete_subtree(&mut tx, block_id, now).await?;
 

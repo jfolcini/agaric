@@ -2127,7 +2127,7 @@ async fn no_backlinks_returns_empty() {
 }
 
 // ======================================================================
-// Deleted/conflict blocks excluded from base set
+// Deleted blocks excluded from base set
 // ======================================================================
 
 #[tokio::test]

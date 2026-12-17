@@ -432,10 +432,9 @@ const FTS_MAX_INDEXED_BYTES: usize = 128 * 1024;
 
 /// Truncate `s` to at most [`FTS_MAX_INDEXED_BYTES`] on a UTF-8 char boundary.
 ///
-/// #1321 — the cap was previously silent: a multi-MB block was truncated with no
-/// log, flag, or signal, so search over the unindexed tail simply missed with no
-/// trace of why. Emit a `tracing::warn!` (naming `block_id` and the original vs
-/// indexed byte counts) before truncating so the loss is at least observable.
+/// Emits a `tracing::warn!` (naming `block_id` and the original vs indexed byte
+/// counts) before truncating, so a search miss over the unindexed tail of a
+/// multi-MB block has a trace.
 fn cap_indexed_text(block_id: &str, mut s: String) -> String {
     if s.len() <= FTS_MAX_INDEXED_BYTES {
         return s;
@@ -454,9 +453,8 @@ fn cap_indexed_text(block_id: &str, mut s: String) -> String {
     s
 }
 
-// NFC normalisation helper moved into `agaric-core` (#2621). Re-exported
-// here so existing `crate::fts::strip::nfc_normalise` call sites (this
-// module, `fts::search::sanitizer`, `fts::toggle_filter`) resolve unchanged.
+// NFC normalisation helper, shared via `agaric-core`; re-exported for this
+// module, `fts::search::sanitizer` and `fts::toggle_filter`.
 pub(crate) use agaric_core::text_utils::nfc_normalise;
 
 // ---------------------------------------------------------------------------
@@ -544,9 +542,8 @@ where
 /// Tag names, page titles and block-ref first lines scoped to ONLY the
 /// references that appear in `block_id`'s own content.
 ///
-/// Audit #418 — the per-block `UpdateFtsBlock` path previously called
-/// `load_ref_maps`, which scans every `page` and `tag` block in the vault
-/// into a `HashMap` on *every single edited block* (O(pages + tags) per
+/// The per-block `UpdateFtsBlock` path uses this instead of `load_ref_maps`,
+/// which scans every `page` and `tag` block in the vault (O(pages + tags) per
 /// edit). A block only references the handful of tags/pages in its own
 /// content, so this extracts those ids (via [`TAG_REF_RE`] / [`PAGE_LINK_RE`],
 /// the same patterns `strip_for_fts_with_maps` resolves) and fetches only
@@ -555,7 +552,7 @@ where
 /// The block refs go through `load_block_ref_titles`.
 ///
 /// The returned maps plug into [`strip_for_fts_with_maps`] unchanged, so NFC
-/// normalisation and conflict-row filtering are preserved. Extracting the ids
+/// normalisation is preserved. Extracting the ids
 /// from the raw content (before markup stripping) yields a superset of the
 /// refs the strip pass resolves — a token inside code or behind an escape is
 /// fetched and never looked up — and a superset is harmless.

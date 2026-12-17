@@ -1,16 +1,14 @@
-//! `db` — pure, sqlx-free SQLite pool primitives for the layered-workspace
-//! split (#2621).
+//! `db` — pure, sqlx-free SQLite pool primitives.
 //!
 //! Holds the connection-pool value types (`DbPools`, `WritePool`, `ReadPool`),
 //! the slow-acquire/begin logging helpers, the shared connect-options builder +
 //! its platform-gated pragma constants, and the two epoch-ms clocks (`now_ms`,
 //! `next_delete_ms`). These have **zero** `sqlx::query!` macros, so they carry
 //! no `.sqlx` offline-cache dependency; [`make_commits_durable`], the barrier
-//! sync runs before it sends (#6524), has the one. The app-only wiring that couples to
+//! sync runs before it sends, has the one. The app-only wiring that couples to
 //! `recovery` / `device` / `materializer` (`WriteCtx`, `init_pools`,
-//! `init_pool`, `clear_leaked_bypass_sentinel`) stays in the `agaric` crate,
-//! which re-exports this module (`pub use agaric_store::db::*;`) so every
-//! existing `crate::db::…` path resolves unchanged.
+//! `init_pool`, `clear_leaked_bypass_sentinel`) lives in the `agaric` crate,
+//! which re-exports this module.
 
 use sqlx::pool::PoolConnection;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
@@ -51,11 +49,10 @@ pub const SLOW_SEARCH_ACQUIRE_WARN_MS: u128 = 50;
 /// the value the snapshot/restore path has used since launch. Callers
 /// derive a per-table chunk size as `MAX_SQL_PARAMS / num_columns`.
 ///
-/// I-Cache-3: lifted from `cache/block_tag_refs.rs` and `snapshot/restore.rs`
-/// so the chunking constant has a single source of truth.
+/// Single source of truth for the chunking constant.
 pub const MAX_SQL_PARAMS: usize = 999;
 
-/// Issue #109 Phase 1 — return the current UTC time as milliseconds
+/// Return the current UTC time as milliseconds
 /// since the Unix epoch.
 ///
 /// This is the **canonical timestamp encoding for new tables** in
@@ -71,16 +68,9 @@ pub const MAX_SQL_PARAMS: usize = 999;
 /// - SQLite INTEGER columns sort and range-scan natively without
 ///   relying on every writer producing the same `YYYY-MM-DDTHH:MM:SS.sssZ`
 ///   shape.
-///   The tables (`loro_doc_state.updated_at` and
-///   `app_settings.updated_at`, migrations 0052 / 0053) already use
-///   this encoding; this helper formalises what was previously a
-///   per-callsite `chrono::Utc::now().timestamp_millis()` open-code.
 ///
-/// The former TEXT ISO-8601 columns (`materializer_retry_queue.created_at`,
-/// `op_log.created_at`, `blocks.deleted_at`) have now been migrated to
-/// INTEGER ms and write via this helper (migrations 0077 / 0079 / 0080,
-/// Phase 2 of #109). `agaric_core::time::now_rfc3339` remains only for columns
-/// that were never milliseconds-encoded (e.g. genuinely TEXT/display uses).
+/// `agaric_core::time::now_rfc3339` remains only for columns that were never
+/// milliseconds-encoded (genuinely TEXT/display uses).
 ///
 /// Returns `i64` so the value lands directly in `sqlx`'s `INTEGER`
 /// binding without a `try_from` step. `i64` covers ±292M years around
@@ -411,11 +401,9 @@ pub fn base_connect_options(db_path: &Path) -> SqliteConnectOptions {
 /// internal literal — never user input — so it is safe to interpolate into
 /// the projection / recovery `UPDATE` statements.
 ///
-/// Lives here in `agaric-store::db` (#2621, wave E1) because both the app's
-/// `db::recovery` replay and `agaric-engine`'s loro `projection` writer route
-/// column-backed properties through this single helper; the app re-exports it
-/// (`pub(crate) use agaric_store::db::reserved_key_blocks_column;`) so its
-/// existing `crate::db::reserved_key_blocks_column` path resolves unchanged.
+/// Lives here because both the app's `db::recovery` replay and
+/// `agaric-engine`'s loro `projection` writer route column-backed properties
+/// through this single helper.
 pub fn reserved_key_blocks_column(key: &str) -> Option<&'static str> {
     // #589: membership is decided by the single source of truth
     // (`op::COLUMN_BACKED_PROPERTY_KEYS`); this function only adds the

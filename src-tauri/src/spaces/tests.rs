@@ -66,7 +66,7 @@ async fn count_rows(pool: &SqlitePool, table: &str) -> i64 {
 }
 
 async fn space_property(pool: &SqlitePool, block_id: &str) -> Option<String> {
-    // Phase 2: `blocks.space_id` is the sole source of truth for space
+    // `blocks.space_id` is the sole source of truth for space
     // membership (the `block_properties(key='space')` row is no longer
     // materialized). Read the column directly.
     sqlx::query_scalar!(r#"SELECT space_id FROM blocks WHERE id = ?"#, block_id,)
@@ -138,7 +138,7 @@ async fn bootstrap_on_fresh_db_creates_two_spaces_and_no_other_state() {
     );
 
     // No pre-existing pages, so no block should carry a `space_id`
-    // (Phase 2: membership lives on `blocks.space_id`; the seeded space
+    // (membership lives on `blocks.space_id`; the seeded space
     // blocks themselves do not carry their own space_id).
     let space_member_count: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(*) as "n!: i64" FROM blocks WHERE space_id IS NOT NULL"#,
@@ -282,7 +282,7 @@ async fn bootstrap_skips_pages_that_already_have_space_property() {
     insert_page(&pool, "01JABCD0000000000000000001", "Already Scoped").await;
     // Simulate a page that was previously assigned to the Work space
     // (e.g. via a sync from another device that ran bootstrap first).
-    // Phase 2: membership is the `blocks.space_id` column.
+    // Membership is the `blocks.space_id` column.
     sqlx::query!(
         "UPDATE blocks SET space_id = ? WHERE id = ?",
         SPACE_WORK_ULID,
@@ -759,7 +759,7 @@ async fn bootstrap_appends_one_space_op_per_placed_page() {
 
 /// Helper: assert the invariant holds for the entire pool.
 async fn assert_every_page_has_space_or_is_space(pool: &SqlitePool) {
-    // Phase 2: a page is "scoped" iff it carries a `blocks.space_id`
+    // A page is "scoped" iff it carries a `blocks.space_id`
     // (the sole source of truth); a space block itself carries
     // `is_space = "true"` and no own space_id.
     let leaks: Vec<String> = sqlx::query_scalar!(

@@ -1,16 +1,9 @@
-//! Phase 1 — shared filter primitives module.
+//! Shared filter primitives module.
 //!
 //! Defines the cross-surface `FilterPrimitive` enum + a `Projection`
-//! trait that per-surface back-ends (Pages, Search) implement to compile
-//! a primitive into a `WhereClause` fragment. Future phases (
-//! Phase 2–5) consume this module to deliver the Pages compound-filter
-//! chip row and the corresponding Search vocabulary unification.
-//!
-//! **Scope of Phase 1 (this commit):** types + trait + per-surface stubs
-//! with `ALLOWED_KEYS` discipline + unit tests. Wire-up against the
-//! existing `SearchFilter` SQL composition is intentionally deferred to
-//! a follow-up so this lands as a purely additive module — every
-//! existing search / pages query continues to use today's SQL paths.
+//! trait that per-surface back-ends (Pages, Search, Backlinks) implement to
+//! compile a primitive into a `WhereClause` fragment, each under its own
+//! `ALLOWED_KEYS` discipline.
 //!
 //! The shared cross-surface vocabulary today: `tag:`, `path:`,
 //! `has-property:`, `last-edited:`, `space:`, `priority:`. Pages adds

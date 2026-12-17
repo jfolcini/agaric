@@ -61,7 +61,7 @@ pub async fn count_agenda_batch_by_source_inner(
     .await?;
     let mut result: HashMap<String, HashMap<String, usize>> = HashMap::new();
     for row in rows {
-        // cnt is a non-negative count from SQL; safe to convert (I-CommandsCRUD-11)
+        // cnt is a non-negative count from SQL; safe to convert
         result.entry(row.date).or_default().insert(
             row.source,
             usize::try_from(row.cnt)
@@ -110,10 +110,9 @@ fn parse_projected_agenda_query(
         None => None,
     };
 
-    // Per-page limit must be in `[1, 500]` (limit-clamp-followup Phase 1:
-    // silent clamp converted to a loud `AppError::Validation` so a caller
-    // asking for >500 fails synchronously instead of silently truncating
-    // to 500).  `None` falls through to the historical default of 200.
+    // Per-page limit must be in `[1, 500]`: a caller asking for >500 gets
+    // `AppError::Validation` rather than a silent truncation.  `None` falls
+    // through to the default of 200.
     let limit_i64 = match limit {
         Some(l) if (1..=500).contains(&l) => l,
         Some(l) => {
@@ -347,7 +346,7 @@ fn cached_rows_to_projected_page(
     cap: usize,
 ) -> Result<PageResponse<ActiveProjectedAgendaEntry>, AppError> {
     // Boundary cast: the cache query above joins
-    // `blocks` filtered to live, non-conflict rows, so every surviving
+    // `blocks` filtered to live rows, so every surviving
     // block id is active. `from_trusted_active` records the claim in
     // the type system without re-running the predicate.
     let mut entries: Vec<ActiveProjectedAgendaEntry> = cached
