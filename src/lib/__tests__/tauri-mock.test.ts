@@ -1498,7 +1498,7 @@ describe('restore_block', () => {
   })
 
   it('refuses to restore a block that is not deleted', () => {
-    // `verify_restorable_in_tx` refuses a live target; the block stays live.
+    // `load_restore_roots_in_tx` refuses a live target; the block stays live.
     expect(() => invoke('restore_block', { blockId: SEED_IDS.BLOCK_GS_1 })).toThrow(
       expect.objectContaining({ kind: 'invalid_operation' }),
     )

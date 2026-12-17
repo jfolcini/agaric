@@ -1,43 +1,21 @@
-//! #3346 — batch-vs-fold equivalence for the GENUINELY FORKED block
-//! lifecycle bulk paths.
+//! #3346 — batch-vs-fold equivalence for the block lifecycle bulk paths.
 //!
-//! * [`delete_blocks_by_ids_inner`] vs a loop of [`delete_block_inner`]
-//! * [`restore_blocks_by_ids_inner`] vs a loop of [`restore_block_inner`]
-//! * [`purge_blocks_by_ids_inner`] vs a loop of [`purge_block_inner`]
+//! * [`delete_blocks_by_ids_inner`] vs a loop of [`delete_block_inner`]: a
+//!   genuine fork. The bulk path stamps the UNION of its per-root cohorts in
+//!   one `write_cohort_deleted_at_json` call instead of routing each root
+//!   through the apply projection, a documented, permanent exception
+//!   (#2325/#2250).
+//! * [`restore_blocks_by_ids_inner`] and [`purge_blocks_by_ids_inner`] vs a
+//!   loop of their single-id siblings, which are the same body run with one
+//!   id. These pin that N roots in one transaction leave what N one-root runs
+//!   leave, across two delete cohorts.
 //!
-//! The delete and restore bulk paths capture a per-root cohort and stamp the
-//! UNION in one `write_cohort_deleted_at_json` call, instead of routing each
-//! root through the single-entry-point apply projection the way the single-row
-//! paths do. For delete that fork is a documented, permanent exception
-//! (#2325/#2250 — fanning out into N `apply_op_projected` calls would lose the
-//! single-pass combined cascade). For restore the SAME fork exists with no such
-//! comment; see `restore_blocks_by_ids_omits_the_1884_ancestor_chain_restore`
-//! and `restore_blocks_by_ids_skips_a_live_block_the_single_path_refuses` for
-//! what that costs.
-//!
-//! Three tests at the end of this file are NOT oracle scenarios: the
-//! #3834/#3856 trio asserts an ABSOLUTE invariant (the per-space Loro engine
-//! agrees with SQL about the whole restored subtree — ancestor chain, seed and
-//! descendant cohort — after a local restore) rather than arm equality. On
-//! #3834 batch and fold were equally wrong, so `batch ≡ fold` held while both
-//! diverged from the CRDT; on #3856 they were UNEQUALLY wrong (the fold left
-//! the seed and its cohort tombstoned where the batch did not) and `batch ≡
-//! fold` STILL held, because the divergence lives in the LoroDoc and this
-//! harness snapshots SQL + op_log. They live here for the fixture, which is the
-//! one that seeds every block into the engine.
-//!
-//! Purge is a THIRD fork, and a less obvious one. Its satellite-table DELETE
-//! chain really is converged — all three purge variants call the one
-//! `block_cleanup::purge_subtree_tables` helper. But the MEMBER SET that chain
-//! is pointed at is not: `purge_block_inner` passes
-//! `agaric_store::descendants_cte_purge!()` (`WHERE id = ?`), while
-//! `purge_blocks_by_ids_inner` passes a hand-written multi-root copy of that
-//! CTE seeded from `json_each(?1)`, plus a batch-only `MAX(depth) >= 99`
-//! saturation guard. A shared cascade aimed at two independently-written member
-//! sets is exactly the fork shape #3280 was, so it gets an oracle rather than a
-//! `converged` note — see `purge_blocks_by_ids_matches_per_block_fold`, and
-//! `purge_blocks_by_ids_purges_a_live_block_the_single_path_refuses` for what
-//! the first run of that oracle turned up.
+//! The tests after the scenarios are not oracles. The #3834/#3856 pair asserts
+//! an ABSOLUTE invariant (the per-space Loro engine agrees with SQL about the
+//! whole restored subtree — ancestor chain, seed and descendant cohort — after
+//! a local restore): that divergence lives in the LoroDoc, and this harness
+//! snapshots SQL + op_log. They live here for the fixture, which is the one
+//! that seeds every block into the engine.
 
 use std::sync::Arc;
 
@@ -196,24 +174,6 @@ async fn deleted_at_of(pool: &SqlitePool, label: &str) -> i64 {
         .expect("block must be soft-deleted at this point")
 }
 
-/// Like [`deleted_at_of`], but tolerates a LIVE block instead of panicking.
-///
-/// Needed by the #3838 mixed-batch scenario: its fold arm feeds a LIVE id to
-/// `restore_block_inner`, which demands a `deleted_at_ref` positionally but
-/// checks "is this block deleted at all?" FIRST and refuses before the ref is
-/// ever compared. `0` is therefore an honest stand-in — no live block can
-/// carry it — and using it keeps the fold arm exercising the refusal rather
-/// than the fixture's own `expect`.
-async fn deleted_at_or_zero(pool: &SqlitePool, label: &str) -> i64 {
-    // dynamic-sql: test-only oracle readback (not a production query path)
-    sqlx::query_scalar::<_, Option<i64>>("SELECT deleted_at FROM blocks WHERE id = ?")
-        .bind(id(label))
-        .fetch_one(pool)
-        .await
-        .expect("read deleted_at")
-        .unwrap_or(0)
-}
-
 fn block_ids(labels: &[&str]) -> Vec<BlockId> {
     labels
         .iter()
@@ -302,14 +262,10 @@ async fn seed_tree_with_two_delete_cohorts(env: Arc<ArmEnv>) {
     env.settle().await;
 }
 
-/// **Fork #2.** `restore_blocks_by_ids_inner([R1, R2])` vs
-/// `restore_block_inner(R1, ref1); restore_block_inner(R2, ref2)`.
-///
-/// Unlike delete's fork, this one carries no documented exception. The two
-/// roots were trashed in two DIFFERENT delete operations, so each carries its
-/// own `deleted_at` cohort id — a bulk path that keyed the restore on the
-/// wrong root's timestamp, or that cleared the union unconditionally where the
-/// single path clears `WHERE deleted_at = ref`, diverges here.
+/// `restore_blocks_by_ids_inner([R1, R2])` vs
+/// `restore_block_inner(R1, ref1); restore_block_inner(R2, ref2)`. The two
+/// roots were trashed in two DIFFERENT delete operations, so a batch that keyed
+/// a root's restore on the other root's timestamp diverges here.
 #[tokio::test]
 async fn restore_blocks_by_ids_matches_per_block_fold() {
     let roots = [R1, R2];
@@ -357,15 +313,8 @@ async fn restore_blocks_by_ids_matches_per_block_fold() {
 // Scenario 3 — purge
 // ---------------------------------------------------------------------------
 
-/// Render a purge outcome into the compared surface.
-///
-/// Both purge paths can legitimately REFUSE (a live root, a subtree past the
-/// depth cap), and a refusal on one arm against a success on the other is the
-/// most interesting divergence there is — so the arms must not `expect()` the
-/// happy path away. Only the error KIND is rendered, never the message: the
-/// batch path deliberately cannot name the offending root ("we can't cheaply
-/// name it without re-walking"), so comparing message text would report a
-/// wording difference as a divergence and drown the real signal.
+/// Render a purge outcome into the compared surface, a refusal included, so
+/// a refusal on one arm against a success on the other shows as a divergence.
 fn purge_outcome(count: Result<u64, AppError>) -> String {
     match count {
         Ok(n) => format!("rows_purged={n}"),
@@ -373,20 +322,11 @@ fn purge_outcome(count: Result<u64, AppError>) -> String {
     }
 }
 
-/// **Fork #3.** `purge_blocks_by_ids_inner([R1, R2])` must leave exactly the
-/// state `purge_block_inner(R1); purge_block_inner(R2)` leaves.
-///
-/// The satellite-table DELETE chain is genuinely shared
-/// (`block_cleanup::purge_subtree_tables`, one body across all three purge
-/// variants) — but the MEMBER SET handed to that chain is not. The single path
-/// passes `agaric_store::descendants_cte_purge!()` (`WHERE id = ?`); the batch
-/// path passes an inline hand-written copy seeded from `json_each(?1)`. Two
-/// independently-written recursive CTEs feeding one cascade is a fork whether or
-/// not the cascade itself is shared, and this is the test that makes their
-/// agreement falsifiable.
-///
-/// The two roots are trashed in two SEPARATE delete operations, so the fixture
-/// does not accidentally reward a batch path that assumed one cohort.
+/// `purge_blocks_by_ids_inner([R1, R2])` vs
+/// `purge_block_inner(R1); purge_block_inner(R2)`: one multi-root cascade must
+/// erase what two single-root cascades erase. The two roots are trashed in two
+/// SEPARATE delete operations, so the fixture does not reward a batch that
+/// assumed one cohort.
 #[tokio::test]
 async fn purge_blocks_by_ids_matches_per_block_fold() {
     let roots = [R1, R2];
@@ -470,408 +410,31 @@ async fn seed_tree_with_a_saturating_chain(env: Arc<ArmEnv>) {
     env.settle().await;
 }
 
-/// The batch-ONLY `MAX(depth) >= 99` saturation guard, compared against the
-/// single path's per-root `cascade_depth_saturated` probe.
-///
-/// These are two different implementations of one rule: the single path
-/// re-walks `descendants_cte_standard!()` under ONE root and tests
-/// `MAX(depth) >= DESCENDANT_DEPTH_CAP - 1`; the batch path folds the probe into
-/// its own multi-root `json_each` CTE and tests `MAX(depth) >= 99` over the
-/// UNION. A hard delete has to be all-or-nothing — a saturating cascade leaves
-/// rows below depth 100 dangling — so a batch path that lost the guard would
-/// silently orphan them.
-///
-/// **This scenario does discriminate**, and it was checked by mutation rather
-/// than assumed: neutering the batch guard's threshold (`>= 99` → `>= i64::MAX`)
-/// turns it RED with
-///
-/// ```text
-///   [output] row index 0 column `<returned value>`
-///       batch = rows_purged=ERR(Database)
-///       fold  = rows_purged=ERR(Validation)
-/// ```
-///
-/// The un-guarded batch does not silently orphan rows here — it gets as far as
-/// the cascade and the deferred FK check kills the transaction, which is the
-/// same dangling-descendant condition the guard exists to pre-empt, arriving as
-/// an unactionable `Database` error instead of the actionable "purge in chunks"
-/// one. Rendering the error KIND into the compared surface ([`purge_outcome`])
-/// is what makes that visible; an arm that `expect()`ed its way to a count
-/// would only have shown a panic.
-///
-/// What this does NOT pin is the guard's threshold in isolation. Both paths
-/// test `>= 99` against a `depth < 100`-bounded walk, so a fixture seeded at
-/// exactly the boundary would re-derive that arithmetic rather than test it,
-/// and a batch guard mis-set to (say) `>= 98` would refuse a tree the single
-/// path also refuses — equal outputs, green oracle. Off-by-one inside the
-/// shared threshold is out of this scenario's reach; guard PRESENCE is not.
+/// A hard delete is all-or-nothing: a subtree past the depth cap is refused
+/// with `Validation`, before anything is written, instead of reaching the
+/// cascade and dying on the deferred FK check as an unactionable `Database`
+/// error.
 #[tokio::test]
-async fn purge_blocks_by_ids_refuses_a_saturating_subtree_like_the_single_path() {
-    let roots = [DEEP];
-    assert_batch_equals_fold(
-        "purge_blocks_by_ids/depth_cap",
-        &Normalisation::default(),
-        |env| Box::pin(seed_tree_with_a_saturating_chain(env)),
-        move |env| {
-            Box::pin(async move {
-                vec![purge_outcome(
-                    purge_blocks_by_ids_inner(
-                        &env.pool,
-                        ARM_DEVICE,
-                        &env.materializer,
-                        block_ids(&roots),
-                    )
-                    .await
-                    .map(|r| r.affected_count),
-                )]
-            })
-        },
-        move |env| {
-            Box::pin(async move {
-                vec![purge_outcome(
-                    purge_block_inner(
-                        &env.pool,
-                        ARM_DEVICE,
-                        &env.materializer,
-                        BlockId::from_trusted(&id(DEEP)),
-                    )
-                    .await
-                    .map(|r| r.purged_count),
-                )]
-            })
-        },
+async fn purge_refuses_a_subtree_past_the_depth_cap() {
+    let env = Arc::new(ArmEnv::new().await);
+    seed_tree_with_a_saturating_chain(Arc::clone(&env)).await;
+
+    let err = purge_block_inner(
+        &env.pool,
+        ARM_DEVICE,
+        &env.materializer,
+        BlockId::from_trusted(&id(DEEP)),
     )
-    .await;
-}
-
-// ---------------------------------------------------------------------------
-// What the purge oracle turned up
-// ---------------------------------------------------------------------------
-
-/// **#3819 — a FIXED divergence. This is now its regression guard.**
-///
-/// Before the fix, `purge_blocks_by_ids_inner` filtered its input to
-/// actually-soft-deleted rows when it picked the ROOTS it appends
-/// `PurgeBlock` ops for:
-///
-/// ```sql
-/// SELECT b.id, b.block_type FROM blocks b
-///  WHERE b.id IN (SELECT value FROM json_each(?1)) AND b.deleted_at IS NOT NULL
-/// ```
-///
-/// …and then seeded the MEMBER-SET CTE it hands to the physical cascade from
-/// the RAW input list instead, `SELECT id, 0 FROM blocks WHERE id IN (SELECT
-/// value FROM json_each(?1))`, with no `deleted_at` predicate anywhere. A LIVE
-/// block id in the input was therefore physically erased — it and its whole
-/// subtree, out of every satellite table — while contributing NO `PurgeBlock`
-/// op, no engine fan-out, and nothing to the returned count's provenance. The
-/// doc comment's claim that "non-deleted or missing ids in the input are
-/// silently dropped" held for the op log only; the cascade did not drop them.
-///
-/// `purge_block_inner` refuses the same id outright
-/// (`AppError::InvalidOperation`, "must be soft-deleted before purging"), which
-/// is what made this a batch-vs-fold divergence and not a product decision.
-///
-/// The consequence was unsynced local data loss: the rows gone from SQL, no
-/// op describing their removal, so no peer ever learns of it and the next sync
-/// re-materialises a tree the local device no longer has. The command is an IPC
-/// entry point; "the TrashView only surfaces deleted rows" is a caller-side
-/// convention, and a TrashView holding a selection while the block is restored
-/// in another window (or by an inbound sync) hands it exactly this input.
-///
-/// **The fix, and why this scenario feeds the LIVE id FIRST.**
-///
-/// The batch path now REFUSES a live input id (`AppError::InvalidOperation`,
-/// the same refusal `purge_block_inner` raises) instead of seeding its cascade
-/// from the raw list. Seeding the cascade from the already-filtered root set
-/// would have stopped the data loss too, but it could never make this oracle
-/// green: the batch would then SKIP what the single path REFUSES, i.e. it
-/// would trade a silent hard delete for a silent no-op and keep diverging from
-/// the fold. Refusal is what makes the two agree.
-///
-/// The id ORDER is load-bearing and was changed with the fix. The batch is ONE
-/// transaction: refusing rolls the whole call back. The fold is N transactions
-/// and cannot roll back the ones that already committed — with the deleted id
-/// first it purges R1's subtree, THEN refuses, so it ends in a state no atomic
-/// batch can reproduce (verified: that ordering leaves 5 divergences, all of
-/// them the fold's own partial commit, with both arms already agreeing on the
-/// returned `ERR(InvalidOperation)`). Feeding the LIVE id first makes the
-/// refusal precede any commit on BOTH arms, which is the comparison this
-/// scenario is actually about. It loses no teeth: against the pre-fix code
-/// this ordering diverges HARDER than the original (the batch purged all 5
-/// rows and returned a count while the fold refused and purged nothing).
-///
-/// Run with: `cargo nextest run -E 'test(purge_blocks_by_ids_purges_a_live)'`
-#[tokio::test]
-async fn purge_blocks_by_ids_purges_a_live_block_the_single_path_refuses() {
-    // R1 is soft-deleted by the seed; R3 is the untouched CONTROL block and is
-    // still LIVE. Both are handed to the batch call, LIVE id first (see above).
-    let inputs = [R3, R1];
-    assert_batch_equals_fold(
-        "purge_blocks_by_ids/live_input_id",
-        &Normalisation::default(),
-        |env| {
-            Box::pin(async move {
-                seed_tree(Arc::clone(&env)).await;
-                delete_block_inner(
-                    &env.pool,
-                    ARM_DEVICE,
-                    &env.materializer,
-                    BlockId::from_trusted(&id(R1)),
-                )
-                .await
-                .expect("fixture soft-delete");
-                env.settle().await;
-            })
-        },
-        move |env| {
-            Box::pin(async move {
-                vec![purge_outcome(
-                    purge_blocks_by_ids_inner(
-                        &env.pool,
-                        ARM_DEVICE,
-                        &env.materializer,
-                        block_ids(&inputs),
-                    )
-                    .await
-                    .map(|r| r.affected_count),
-                )]
-            })
-        },
-        move |env| {
-            Box::pin(async move {
-                let mut total: u64 = 0;
-                for target in inputs {
-                    match purge_block_inner(
-                        &env.pool,
-                        ARM_DEVICE,
-                        &env.materializer,
-                        BlockId::from_trusted(&id(target)),
-                    )
-                    .await
-                    {
-                        Ok(r) => total += r.purged_count,
-                        // The single path REFUSES the live id. Rendering the
-                        // refusal (rather than unwrapping it) is what puts the
-                        // divergence in the compared surface.
-                        Err(e) => return vec![purge_outcome(Err(e))],
-                    }
-                }
-                vec![purge_outcome(Ok(total))]
-            })
-        },
-    )
-    .await;
-}
-
-// ---------------------------------------------------------------------------
-// The undocumented half of fork #2
-// ---------------------------------------------------------------------------
-
-/// Render a restore outcome into the compared surface.
-///
-/// Unlike [`purge_outcome`] this renders the error MESSAGE as well as the
-/// kind. That is deliberate and specific to #3838: the fix is not merely
-/// "the batch also fails", it is that the batch raises `restore_block_inner`'s
-/// refusal *byte-for-byte*, so the message is part of the contract under test.
-/// The purge pair could not do this — the batch there explicitly declines to
-/// name the offending root — but both restore paths name it, and with the LIVE
-/// id fed FIRST (see below) both arms refuse on the SAME id, so the two
-/// messages are comparable rather than incidentally different.
-fn restore_outcome(count: Result<u64, AppError>) -> String {
-    match count {
-        Ok(n) => format!("rows_restored={n}"),
-        Err(e) => format!("rows_restored=ERR({:?}: {e})", e.kind()),
-    }
-}
-
-/// **#3838 — a FIXED divergence. This is now its regression guard.**
-///
-/// The mirror image of the asymmetry #3819/#3832 closed for purge, which sat
-/// one function away for as long.
-///
-/// `restore_block_inner` REFUSES a live (non-deleted) id:
-/// `AppError::InvalidOperation("block '<id>' is not deleted")`.
-/// `restore_blocks_by_ids_inner` selected its roots with
-///
-/// ```sql
-/// SELECT b.id, b.deleted_at, b.block_type FROM blocks b
-///  WHERE b.id IN (SELECT value FROM json_each(?1)) AND b.deleted_at IS NOT NULL
-/// ```
-///
-/// …so a live id simply fell out of the root set and was SILENTLY SKIPPED. The
-/// batch skipped what the single path refuses: a permanent, deliberate-looking
-/// output divergence between `batch` and `fold`, i.e. exactly the class of
-/// drift this oracle exists to detect.
-///
-/// This is strictly less severe than the purge case and was filed rather than
-/// hot-fixed: skipping a restore is NON-DESTRUCTIVE (the block stays
-/// tombstoned) where the purge bug physically erased live rows. But the
-/// argument that decided the purge fix — filtering trades a silent wrong for a
-/// silent no-op and keeps diverging; only refusal makes the two agree — applies
-/// verbatim, so the batch now refuses too.
-///
-/// **Why it was not caught before.** No committed scenario fed a live id to the
-/// restore pair, so `batch ≡ fold` held over what was actually exercised, and
-/// the baseline's `restore_blocks_by_ids_inner` entry did not list it — the
-/// record overstated the coverage. That entry now names this asymmetry too.
-///
-/// **Why the LIVE id goes FIRST.** Same reason as the purge scenario: the batch
-/// is ONE transaction and refusing rolls the whole call back, while the fold is
-/// N transactions and cannot roll back what already committed. With the deleted
-/// id first the fold would restore R1's subtree and THEN refuse, ending in a
-/// state no atomic batch can reproduce — the diff would then be about
-/// transactionality rather than about the refusal. Live-first makes the refusal
-/// precede any commit on BOTH arms. It loses no teeth: against the pre-fix code
-/// this ordering diverges on the returned value AND on every row R1's subtree
-/// owns (the batch restored them; the fold refused before restoring anything).
-///
-/// Run with: `cargo nextest run -E 'test(restore_blocks_by_ids_skips_a_live)'`
-#[tokio::test]
-async fn restore_blocks_by_ids_skips_a_live_block_the_single_path_refuses() {
-    // R1 is soft-deleted by the seed; R3 is the untouched CONTROL block and is
-    // still LIVE. Both are handed to the batch call, LIVE id first (see above).
-    let inputs = [R3, R1];
-    assert_batch_equals_fold(
-        "restore_blocks_by_ids/live_input_id",
-        &Normalisation::default(),
-        |env| {
-            Box::pin(async move {
-                seed_tree(Arc::clone(&env)).await;
-                delete_block_inner(
-                    &env.pool,
-                    ARM_DEVICE,
-                    &env.materializer,
-                    BlockId::from_trusted(&id(R1)),
-                )
-                .await
-                .expect("fixture soft-delete");
-                env.settle().await;
-            })
-        },
-        move |env| {
-            Box::pin(async move {
-                vec![restore_outcome(
-                    restore_blocks_by_ids_inner(
-                        &env.pool,
-                        ARM_DEVICE,
-                        &env.materializer,
-                        block_ids(&inputs),
-                    )
-                    .await
-                    .map(|r| r.affected_count),
-                )]
-            })
-        },
-        move |env| {
-            Box::pin(async move {
-                let mut total: u64 = 0;
-                for label in inputs {
-                    let deleted_at_ref = deleted_at_or_zero(&env.pool, label).await;
-                    match restore_block_inner(
-                        &env.pool,
-                        ARM_DEVICE,
-                        &env.materializer,
-                        BlockId::from_trusted(&id(label)),
-                        deleted_at_ref,
-                    )
-                    .await
-                    {
-                        Ok(r) => total += r.restored_count,
-                        // The single path REFUSES the live id. Rendering the
-                        // refusal (rather than unwrapping it) is what puts the
-                        // divergence in the compared surface.
-                        Err(e) => return vec![restore_outcome(Err(e))],
-                    }
-                }
-                vec![restore_outcome(Ok(total))]
-            })
-        },
-    )
-    .await;
-}
-
-/// **#3818 — a FIXED divergence. This is now its regression guard.**
-///
-/// `restore_block_inner` calls
-/// `block_descendants::restore_deleted_ancestor_chain` (#1884): after clearing
-/// the target's own subtree it walks UP the contiguous soft-deleted ancestor
-/// chain and restores that too. Without it, restoring a child whose parent is
-/// separately tombstoned makes the child LIVE under an invisible parent —
-/// absent from the tree AND from trash.
-///
-/// `restore_blocks_by_ids_inner` did not call it. The batch's doc comment
-/// claimed it "mirrors `restore_all_deleted_inner`'s body"; nothing claimed it
-/// mirrors `restore_block_inner`, and the #2325-style "documented deliberate
-/// exception" comment that delete's fork carries is absent here. Mirroring the
-/// *all* variant is exactly the trap: that variant restores EVERY tombstone,
-/// so an upward walk is vacuous there and load-bearing here. It now calls the
-/// helper once per root (idempotent + op-free, so overlapping chains collapse).
-///
-/// This test drives the shape that separates them: delete the CHILD first,
-/// then delete the PARENT (whose cascade skips the already-tombstoned child,
-/// making the child its own trash root), then restore the CHILD.
-///
-/// Run with: `cargo nextest run -E 'test(restore_blocks_by_ids_omits)'`
-#[tokio::test]
-async fn restore_blocks_by_ids_omits_the_1884_ancestor_chain_restore() {
-    let targets = [R1C1];
-    assert_batch_equals_fold(
-        "restore_blocks_by_ids/ancestor_chain",
-        &Normalisation::default(),
-        |env| {
-            Box::pin(async move {
-                seed_tree(Arc::clone(&env)).await;
-                // Child first, THEN the parent: the parent's cascade skips the
-                // already-deleted child, so R1C1 becomes its own trash root
-                // under a still-tombstoned R1.
-                for label in [R1C1, R1] {
-                    delete_block_inner(
-                        &env.pool,
-                        ARM_DEVICE,
-                        &env.materializer,
-                        BlockId::from_trusted(&id(label)),
-                    )
-                    .await
-                    .expect("fixture soft-delete");
-                }
-                env.settle().await;
-            })
-        },
-        move |env| {
-            Box::pin(async move {
-                let resp = restore_blocks_by_ids_inner(
-                    &env.pool,
-                    ARM_DEVICE,
-                    &env.materializer,
-                    block_ids(&targets),
-                )
-                .await
-                .expect("bulk restore");
-                vec![format!("rows_restored={}", resp.affected_count)]
-            })
-        },
-        move |env| {
-            Box::pin(async move {
-                let mut total: u64 = 0;
-                for label in targets {
-                    let deleted_at_ref = deleted_at_of(&env.pool, label).await;
-                    total += restore_block_inner(
-                        &env.pool,
-                        ARM_DEVICE,
-                        &env.materializer,
-                        BlockId::from_trusted(&id(label)),
-                        deleted_at_ref,
-                    )
-                    .await
-                    .expect("single restore")
-                    .restored_count;
-                }
-                vec![format!("rows_restored={total}")]
-            })
-        },
-    )
-    .await;
+    .await
+    .expect_err("a saturating subtree must be refused");
+    assert!(
+        matches!(err, AppError::Validation { .. }),
+        "the depth refusal must be a Validation error, got {err:?}"
+    );
+    assert!(
+        sql_deleted_at(&env.pool, DEEP).await.is_some(),
+        "the refused purge must leave the trashed root in place"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1050,12 +613,10 @@ fn assert_subtree_tombstoned_in_engine(env: &ArmEnv) {
     }
 }
 
-/// #3834 + #3856, single path. `restore_block_inner` discarded
-/// `restore_deleted_ancestor_chain`'s returned `chain`, citing an `apply_op`
-/// arm that never fires locally (#3834) — and, beyond that, performed no engine
-/// work of ANY kind: it never routes through `apply_op_projected` the way
-/// `delete_block_inner` does, so the seed it was handed and that seed's whole
-/// descendant cohort stayed tombstoned in the CRDT too (#3856).
+/// #3834 + #3856, the by-ids restore and its single-id wrapper. The restore
+/// once kept `restore_deleted_ancestor_chain`'s `chain` off the engine (#3834)
+/// and, on the single path, did no engine work at all, so the seed and its
+/// descendant cohort stayed tombstoned in the CRDT (#3856).
 ///
 /// Run with: `cargo nextest run -E 'test(restore_block_inner_fans_the_restored_subtree)'`
 #[tokio::test]
@@ -1077,33 +638,6 @@ async fn restore_block_inner_fans_the_restored_subtree_to_the_engine() {
     env.settle().await;
 
     assert_restored_subtree_converged(&env, "restore_block_inner").await;
-}
-
-/// #3834 + #3856, batch path. `restore_blocks_by_ids_inner` had the ANCESTOR
-/// defect too — and was internally inconsistent about it, since it already
-/// hand-rolls the `dispatch_restore_descendants` fan-out for
-/// exactly this reason and simply did not do the symmetric upward one.
-///
-/// The seed/cohort half of this assertion is a REGRESSION GUARD rather than a
-/// reproducer: this path has fanned its descendant cohort out since #1257, and
-/// #3856's measured probe found it already converged where the single path was
-/// not. It is asserted here anyway, through the same helper — the fix for the
-/// single path is the batch path's own mechanism, so a change that moved the
-/// shared fan-out could converge one and break the other.
-///
-/// Run with: `cargo nextest run -E 'test(restore_blocks_by_ids_inner_fans_the_restored_subtree)'`
-#[tokio::test]
-async fn restore_blocks_by_ids_inner_fans_the_restored_subtree_to_the_engine() {
-    let env = Arc::new(ArmEnv::new().await);
-    seed_tree_with_a_tombstoned_ancestor(Arc::clone(&env)).await;
-    assert_subtree_tombstoned_in_engine(&env);
-
-    restore_blocks_by_ids_inner(&env.pool, ARM_DEVICE, &env.materializer, block_ids(&[R1C1]))
-        .await
-        .expect("bulk restore");
-    env.settle().await;
-
-    assert_restored_subtree_converged(&env, "restore_blocks_by_ids_inner").await;
 }
 
 /// #3856, restore-ALL path. `restore_all_deleted_inner` had the TOTAL gap: no

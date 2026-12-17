@@ -1715,46 +1715,6 @@ pub async fn move_blocks_to_space(
     .map_err(sanitize_internal_error)
 }
 
-/// [`restore_block_inner`]'s validation phase, inside its IMMEDIATE tx
-/// (TOCTOU-safe): the block exists, is deleted, and its `deleted_at` matches
-/// `deleted_at_ref`. Returns its `block_type`.
-async fn verify_restorable_in_tx(
-    tx: &mut CommandTx,
-    block_id: &str,
-    deleted_at_ref: i64,
-) -> Result<String, AppError> {
-    // #2037 pt2: also read `block_type` so the post-commit dispatch can
-    // narrow the cache-rebuild fan-out for a CONTENT block.
-    let row = sqlx::query!(
-        "SELECT deleted_at, block_type FROM blocks WHERE id = ?",
-        block_id
-    )
-    .fetch_optional(&mut ***tx)
-    .await?;
-
-    let block_type = match row {
-        None => {
-            return Err(AppError::NotFound(format!("block '{block_id}'")));
-        }
-        Some(ref r) if r.deleted_at.is_none() => {
-            return Err(AppError::InvalidOperation(format!(
-                "block '{block_id}' is not deleted"
-            )));
-        }
-        Some(r) => {
-            if let Some(ref actual_deleted_at) = r.deleted_at
-                && *actual_deleted_at != deleted_at_ref
-            {
-                return Err(AppError::InvalidOperation(format!(
-                    "block '{block_id}' deleted_at mismatch: expected '{deleted_at_ref}', got '{actual_deleted_at}'"
-                )));
-            }
-            r.block_type
-        }
-    };
-    Ok(block_type)
-}
-
 /// One restored root's engine fan-out, in the restore's transaction (#6521):
 /// the seed cohort and the ancestor chain onto the per-space Loro engine. The
 /// command's `loro_doc_delta` row holds it, and a rollback rewinds it.
@@ -1787,39 +1747,11 @@ async fn restore_root_onto_engine(
     crate::materializer::dispatch_restore_ancestors(tx, op_record, restored_chain, state).await;
 }
 
-/// [`restore_block_inner`]'s post-commit repair: the link and FTS re-index of
-/// the restored seed cohort and ancestor chain.
-async fn repair_restored_links_and_fts(
-    pool: &SqlitePool,
-    restore_cohort: &[String],
-    restored_chain: &[String],
-) {
-    // #4285 POST-COMMIT LINK repair. The caller's `commit_and_dispatch`
-    // enqueued a `ReindexBlockLinks` for the SEED (#4209's fix, via
-    // `invalidations_for_op`) and could not enqueue one for anything else:
-    // that function is a pure function of the `OpRecord` and never sees the
-    // cohort, which is walked inside the transaction. So a referrer waiting
-    // on a restored DESCENDANT — and that descendant's own outbound edges,
-    // which a deleted-window reindex diffed away — stayed stranded on the
-    // path most users are actually on. The seed is repeated (idempotent)
-    // rather than filtered out.
-    crate::materializer::reindex_restored_cohort_links(pool, restore_cohort, restored_chain).await;
-    // #4733: the FTS half of the same two sets — `UpdateFtsBlock` reached the
-    // seed alone, and the delete's cohort removal is what created the debt.
-    let restored_fts: Vec<&str> = restore_cohort
-        .iter()
-        .chain(restored_chain.iter())
-        .map(String::as_str)
-        .collect();
-    crate::materializer::reindex_restored_cohort_fts(pool, &restored_fts).await;
-}
-
 /// Restore a soft-deleted block and its descendants.
 ///
-/// Validates the block exists and is deleted with the expected `deleted_at`
-/// timestamp (optimistic concurrency guard), appends a `RestoreBlock` op,
-/// clears `deleted_at` on matching descendants, and dispatches background
-/// cache tasks.
+/// [`restore_blocks_by_ids_inner`] with one id, plus the optimistic
+/// concurrency guard: the block's `deleted_at` must still equal
+/// `deleted_at_ref`, checked in the same IMMEDIATE tx as the restore.
 ///
 /// # Errors
 ///
@@ -1834,179 +1766,27 @@ pub async fn restore_block_inner(
     block_id: BlockId,
     deleted_at_ref: i64,
 ) -> Result<RestoreResponse, AppError> {
-    // #107: BlockId normalises to uppercase on construction; re-derive owned
-    // String form for sqlx binds / format! below.
     let block_id = block_id.into_string();
-
-    // Single IMMEDIATE transaction: validation + op_log + restore.
-    // BEGIN IMMEDIATE eagerly acquires the write lock, preventing
-    // SQLITE_BUSY_SNAPSHOT and fixing the TOCTOU window between validation
-    // and the actual mutation.
-    //
-    // Slow-acquire timed via `begin_immediate_logged`.
-    // + CommandTx inherits slow-acquire tracing from
-    // begin_immediate_logged AND couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "cmd_restore_block").await?;
     // #2604 — rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
-    let block_type = verify_restorable_in_tx(&mut tx, &block_id, deleted_at_ref).await?;
-
-    let payload = OpPayload::RestoreBlock(RestoreBlockPayload {
-        block_id: BlockId::from_trusted(&block_id),
-        deleted_at_ref,
-    });
-
-    // Append to op_log within transaction
-    let op_record =
-        op_log::append_local_op_in_tx(&mut tx, device_id, payload, crate::db::now_ms()).await?;
-
-    // Restore within same transaction.
-    //
-    // Cohort-contiguous, depth-UNBOUNDED walk (batched capped CTEs,
-    // re-anchored at the depth-100 boundary) + json_each UPDATE — the SAME
-    // shape as `project_restore_block_to_sql` and `collect_restore_cohort`,
-    // so the SQL rows this command clears, the replay projection, and the
-    // engine fan-out all consume one walk definition and cannot
-    // diverge on a merged tree deeper than the cap. Cohort identity stays
-    // structural (#1055): each batch's recursive arm only descends through
-    // `deleted_at = ?` children, which also keeps conflict copies (independent
-    // lifecycles) out of the bulk restore.
-    let restore_cohort = agaric_store::block_descendants::collect_subtree_ids_unbounded(
-        &mut tx,
-        &block_id,
-        agaric_store::block_descendants::DescendantWalkFilter::Cohort(deleted_at_ref),
-    )
-    .await?;
-    // #3856: the walked cohort is KEPT (it used to be CONSUMED building this
-    // JSON payload) — it is exactly the set the engine fan-out
-    // below must drive, and re-deriving it after the UPDATE is impossible: the
-    // `deleted_at = ?` filter no longer identifies a cohort whose rows are all
-    // NULL again. `to_string(&…)` serialises the same JSON array the consuming
-    // `Value::from` did, and is the form the batch path already uses.
-    let restore_cohort_json = serde_json::to_string(&restore_cohort)?;
-    // #2895 slice 2: the json_each cohort restore UPDATE now lives behind the
-    // `blocks`-owning engine crate (byte-identical SQL).
-    let restored_rows = agaric_engine::block_ops::write_cohort_deleted_at_json(
-        &mut tx,
-        &restore_cohort_json,
-        agaric_engine::block_ops::CohortDeletedAt::ClearWhereRef(deleted_at_ref),
-    )
-    .await?;
-
-    // #1884: also restore UPWARD. The downward CTE above only clears
-    // `deleted_at` on the block and its descendants, but the block's PARENT
-    // may itself be soft-deleted (delete child → later delete parent: the
-    // parent's cascade SKIPS the already-deleted child, so the child becomes
-    // a trash root). Restoring the child alone would make it LIVE under a
-    // still-tombstoned, invisible parent — absent from both tree and trash.
-    // Walk up the contiguous soft-deleted ancestor chain to the nearest live
-    // ancestor (or root) and restore it, reconnecting the block to the live
-    // tree. Done BEFORE the page/space re-derivation below so it sees the
-    // restored ancestors. Returns the TOPMOST restored ancestor id (or `None`
-    // when the parent chain was already live), used below as the re-derivation
-    // root so the whole reconnected subtree is refreshed.
-    // #3834: keep the FULL restored chain, not just `topmost`. The engine
-    // fan-out for it runs below (`dispatch_restore_ancestors`), in
-    // this command — NOT, as this comment used to claim, in the materializer
-    // replay arm (`apply_op` → `dispatch_restore_ancestors`). That arm runs
-    // for a locally authored op only if boot replays it (the snapshot pass
-    // moves the cursor past LOCAL ops, #5418), and by then the chain is already
-    // live in SQL and `project_restore_block_to_sql` walks up onto a LIVE
-    // parent and returns an EMPTY chain, so the replay fans nothing out. The
-    // ancestors would therefore stay live in SQL and still tombstoned in the
-    // per-space CRDT, and the next `reproject_block_deleted_at_from_engine`
-    // would read the stale engine tombstone and RE-DELETE them in SQL — the
-    // self-perpetuating divergence #2017 documents.
-    let restored_chain =
-        agaric_store::block_descendants::restore_deleted_ancestor_chain(&mut tx, &block_id).await?;
-    let restored_ancestor_top = restored_chain.topmost.clone();
-
-    // The pre-fix #2268 `MAX(depth)` saturation probe is gone — the
-    // batched walk above no longer truncates at the depth-100 cap (crossing
-    // it warns loudly inside `collect_subtree_ids_unbounded` instead).
-
-    // Refresh `page_id` for the restored subtree synchronously,
-    // mirroring the recursive-CTE UPDATE in `move_block_inner` (see
-    // `move_ops.rs:177-234`). No vault-wide `RebuildPageIds` follows a
-    // restore (#6522), so the restore's own re-derivation is what keeps
-    // callers from reading a stale `page_id`, and it has to hold
-    // against drift from ANY source (a replayed remote move, a crash between
-    // two writes, a repaired-but-not-yet-swept row). This comment used to
-    // name ONE such source — "`move_block_inner`'s recursive UPDATE skips
-    // deleted descendants, so a soft-deleted block keeps its pre-move
-    // `page_id` until restore" — which #3919 removed: the move's in-tx walk
-    // no longer filters `deleted_at`, so it re-derives tombstoned
-    // descendants too. That narrowed the sources of drift; it did not remove
-    // the requirement, so this call stays.
-    //
-    // Invariant #9: the recursive CTE bounds `depth < 100`. It does NOT
-    // filter `deleted_at` (#3919) — ownership is structural, and the
-    // vault-wide `RebuildPageIds` it mirrors has never filtered tombstones
-    // either. (The `deleted_at IS NULL` filter this paragraph used to
-    // describe was justified by "conflict copies inherit `parent_id` from
-    // the original"; the `blocks.is_conflict` column and the whole
-    // conflict-copy concept were deleted long before, so that justification
-    // had outlived its subject.)
-    //
-    // #664: recompute `page_id` AND `space_id` for the restored subtree,
-    // synchronously (callers read space-scoped lists right after commit, so
-    // both columns must be re-derived in-tx). Shared helper lives in
-    // `crate::commands::block_cleanup`.
-    agaric_store::block_descendants::rederive_page_and_space_ids(&mut tx, &block_id).await?;
-
-    // #1884: when an ancestor chain was also restored above, drive the
-    // re-derivation / inheritance / cache recompute from the TOPMOST restored
-    // ancestor, so the entire reconnected subtree — not just `block_id`'s —
-    // gets correct `page_id`/`space_id`, inherited tags, and page counts. When
-    // no ancestor was restored this resolves to `block_id` (unchanged
-    // behaviour).
-    let inheritance_root = restored_ancestor_top
-        .clone()
-        .unwrap_or_else(|| block_id.clone());
-    if inheritance_root != block_id {
-        agaric_store::block_descendants::rederive_page_and_space_ids(&mut tx, &inheritance_root)
-            .await?;
+    let roots = load_restore_roots_in_tx(&mut tx, &serde_json::to_string(&[&block_id])?).await?;
+    let Some(root) = roots.first() else {
+        return Err(AppError::NotFound(format!("block '{block_id}'")));
+    };
+    if let Some(actual_deleted_at) = root.deleted_at
+        && actual_deleted_at != deleted_at_ref
+    {
+        return Err(AppError::InvalidOperation(format!(
+            "block '{block_id}' deleted_at mismatch: expected '{deleted_at_ref}', got '{actual_deleted_at}'"
+        )));
     }
 
-    // Recompute inherited tags for restored subtree
-    agaric_store::tag_inheritance::recompute_subtree_inheritance(&mut tx, &inheritance_root)
-        .await?;
-
-    let restored: Vec<&String> = restore_cohort.iter().chain(&restored_chain.chain).collect();
-    reject_taken_names(&mut tx, &restored).await?;
-    // #5371: the rebuild swept a trashed page's `pages_cache` row, and the
-    // Pages list reads its rows from there.
-    agaric_store::cache::insert_missing_pages_cache_rows(&mut tx, &restored).await?;
-
-    // #2042: pages_cache counts for the restored subtree's pages are recomputed
-    // by the background `RebuildPagesCacheCounts` task (enqueued via
-    // `enqueue_lifecycle_background` below), not synchronously here — see
-    // `delete_block_inner`. Counts are briefly stale until the background drain.
-
-    // Commit + fire-and-forget background cache dispatch. #2037 pt2: thread
-    // the block's type so the materializer narrows the rebuild fan-out for a
-    // content-block restore.
-    //
-    // Wrapped once in `Arc` so the dispatch queue borrows the record by
-    // refcount AND the engine fan-out below can still reference it.
-    let op_record = Arc::new(op_record);
-    tx.enqueue_lifecycle_background(Arc::clone(&op_record), block_type);
-    restore_root_onto_engine(
-        &mut tx,
-        materializer.loro_state(),
-        &op_record,
-        &restore_cohort,
-        &restored_chain.chain,
-    )
-    .await;
-    tx.commit_and_dispatch(materializer).await?;
-
-    repair_restored_links_and_fts(pool, &restore_cohort, &restored_chain.chain).await;
-
+    let restored_count = restore_roots(pool, device_id, materializer, tx, &roots).await?;
     Ok(RestoreResponse {
         block_id,
-        restored_count: restored_rows,
+        restored_count,
     })
 }
 
@@ -2034,9 +1814,8 @@ type PurgeEngineFanout = (
 /// `depth < 100` cap). The root is soft-deleted, so the canonical
 /// `resolve_block_space` (which filters `deleted_at IS NULL`) would return
 /// `None`; the denormalized `blocks.space_id` column (which survives a
-/// soft-delete) is read directly instead. Shared by all three purge
-/// variants (`purge_block_inner`, `purge_all_deleted_inner`,
-/// `purge_blocks_by_ids_inner`) so their engine handling cannot drift.
+/// soft-delete) is read directly instead. Shared by both purge bodies
+/// ([`purge_roots`] and `purge_all_deleted_inner`).
 ///
 /// The root's PAGE is read with it for the op (#7394), not for the engine. A
 /// page's `page_id` is itself, which says nothing: left out.
@@ -2151,17 +1930,15 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
     }
 }
 
-/// Permanently purge a soft-deleted block and all its descendants.
-///
-/// Validates the block exists and is already soft-deleted, appends a
-/// `PurgeBlock` op, then physically deletes the block, its descendants,
-/// and all related rows (tags, properties, links, caches, FTS, drafts,
-/// attachments) in a single deferred-FK transaction.
+/// Permanently purge a soft-deleted block and all its descendants:
+/// [`purge_blocks_by_ids_inner`] with one id, where a missing id is an error
+/// rather than skipped.
 ///
 /// # Errors
 ///
 /// - [`AppError::NotFound`] — block does not exist
 /// - [`AppError::InvalidOperation`] — block is not soft-deleted
+/// - [`AppError::Validation`] — the subtree is too deep to purge whole
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn purge_block_inner(
     pool: &SqlitePool,
@@ -2169,134 +1946,21 @@ pub async fn purge_block_inner(
     materializer: &Materializer,
     block_id: BlockId,
 ) -> Result<PurgeResponse, AppError> {
-    // #107: BlockId normalises to uppercase on construction; re-derive owned
-    // String form for sqlx binds / format! below.
     let block_id = block_id.into_string();
-
-    // Single IMMEDIATE transaction for validation + op_log + physical purge.
-    // Previously the op_log write and the physical purge were split across two
-    // transactions, meaning a crash between them left the op_log recording a
-    // purge that never happened.  Now everything is in one atomic tx.
-    //
-    // Slow-acquire timed via `begin_immediate_logged`. Purge is
-    // the most cascade-heavy write path and the most likely to show
-    // contention under load.
-    // + CommandTx inherits slow-acquire tracing from
-    // begin_immediate_logged AND couples commit + post-commit dispatch.
+    let ids_json = serde_json::to_string(&[&block_id])?;
     let mut tx = CommandTx::begin_immediate(pool, "cmd_purge_block").await?;
     // #2604 — rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
-    // Validate inside transaction (TOCTOU-safe). #2037 pt2: also read
-    // `block_type` so the post-commit dispatch can narrow the cache-rebuild
-    // fan-out for a CONTENT block.
-    let row = sqlx::query!(
-        "SELECT deleted_at, block_type FROM blocks WHERE id = ?",
-        block_id
-    )
-    .fetch_optional(&mut **tx)
-    .await?;
-
-    let block_type = match row {
-        None => {
-            return Err(AppError::NotFound(format!("block \'{block_id}\'")));
-        }
-        Some(ref r) if r.deleted_at.is_none() => {
-            return Err(AppError::InvalidOperation(format!(
-                "block \'{block_id}\' must be soft-deleted before purging"
-            )));
-        }
-        Some(r) => r.block_type, // block is deleted, proceed with purge
-    };
-
-    // Refuse to purge a tree that is so deep the cascade
-    // would saturate the depth-100 cap. Hard delete must be
-    // all-or-nothing — a saturating cascade leaves dangling rows past
-    // depth 100. Checked BEFORE the physical delete so the abort is
-    // a clean rollback (op_log entry not yet appended; tx not yet
-    // committed). Standard-variant under-detection of pure-conflict
-    // chains is acceptable: the cap is preserved either way and the
-    // operator gets a clear error on the common case.
-    if agaric_store::block_descendants::cascade_depth_saturated(&mut **tx, &block_id).await? {
-        return Err(AppError::validation(format!(
-            "block '{block_id}' subtree is too deep to purge (>=99 levels); \
-             the recursive cascade would hit the depth-100 cap and leave \
-             descendants below depth 100 dangling. Purge in chunks instead.",
-        )));
+    let roots = load_purge_roots_in_tx(&mut tx, &ids_json).await?;
+    if roots.is_empty() {
+        return Err(AppError::NotFound(format!("block '{block_id}'")));
     }
 
-    // #1257 PRE-CASCADE capture: the purge cohort + space must be read
-    // BEFORE the physical delete below erases them — see
-    // `capture_purge_engine_fanout`. Drives the engine fan-out
-    // that keeps the per-space LoroDoc in lockstep with the SQL purge
-    // (mirroring `purge_blocks_by_ids_inner`).
-    let (purge_cohort, purge_space_id, purge_page_id) =
-        capture_purge_engine_fanout(&mut tx, &block_id).await?;
-
-    // Append to op_log within transaction
-    let payload = purge_op_payload(
-        &block_id,
-        &purge_cohort,
-        purge_space_id.as_ref(),
-        purge_page_id.as_deref(),
-    );
-    let op_record = Arc::new(
-        op_log::append_local_op_in_tx(&mut tx, device_id, payload, crate::db::now_ms()).await?,
-    );
-
-    // --- Inline physical purge (previously soft_delete::purge_block) ---
-    // Defer FK checks until commit — the entire subtree will be gone by then
-    // so no constraints will be violated.
-    sqlx::query("PRAGMA defer_foreign_keys = ON")
-        .execute(&mut **tx)
-        .await?;
-
-    // #2042: pages_cache counts for surviving pages that lose an inbound edge
-    // (or a child) from this purged subtree are recomputed by the background
-    // `RebuildPagesCacheCounts` task (enqueued via `enqueue_lifecycle_background`
-    // below), not synchronously here — a large-subtree purge must not hold the
-    // single-writer lock for the O(descendants) count walk. See
-    // `delete_block_inner`.
-
-    // PURGE: erase every row descended from the purged block. The
-    // single-root `descendants_cte_purge!()` walks the subtree without
-    // filters, bounded only by `depth < 100` against corrupted parent_id
-    // chains. #664: the satellite-table chain (block_tags … blocks) lives in
-    // the shared `crate::commands::block_cleanup::purge_subtree_tables`
-    // helper — the single source of truth across all three purge variants.
-    // The materializer's `OpType::PurgeBlock` handler mirrors this sequence
-    // for remote ops.
-    let purge_counts = crate::commands::block_cleanup::purge_subtree_tables(
-        &mut tx,
-        agaric_store::descendants_cte_purge!(),
-        "SELECT id FROM descendants",
-        Some(&block_id),
-    )
-    .await?;
-    let count = purge_counts.blocks;
-
-    // #2042: see the note above — surviving pages' counts are recomputed by the
-    // background `RebuildPagesCacheCounts` task, not synchronously here.
-
-    // Commit + fire-and-forget background cache dispatch. #2037 pt2: thread
-    // the block's type so the materializer narrows the rebuild fan-out for a
-    // content-block purge.
-    tx.enqueue_lifecycle_background(Arc::clone(&op_record), block_type);
-    // #1257: drop the purged subtree from the per-space Loro engine (see
-    // `dispatch_purge_engine_fanout`).
-    dispatch_purge_engine_fanout(materializer, &[(op_record, purge_cohort, purge_space_id)]);
-    tx.commit_and_dispatch(materializer).await?;
-
-    // #85 F2 / #3259: reclaim any bytes this purge orphaned via the
-    // refcount-aware GC pass — never by unlinking the purged rows' own
-    // `fs_path`s, which may be shared with surviving rows.
-    enqueue_purged_attachment_gc(materializer, purge_counts.attachment_rows);
-    // #6843: a `((ref))` to a purged block no longer shows its text.
-    crate::materializer::reindex_purge_referrers_fts(pool, &purge_counts.fts_referrers).await;
-
+    let purged_count = purge_roots(pool, device_id, materializer, tx, &roots, &ids_json).await?;
     Ok(PurgeResponse {
         block_id,
-        purged_count: count,
+        purged_count,
     })
 }
 
@@ -2633,28 +2297,10 @@ async fn load_restore_roots_in_tx(
     tx: &mut CommandTx,
     ids_json: &str,
 ) -> Result<Vec<TrashCascadeRoot>, AppError> {
-    // #3838: REFUSE a LIVE input id, mirroring `restore_block_inner`'s
-    // "block '<id>' is not deleted" guard byte-for-byte. The root query below
-    // filters to soft-deleted rows, so a live id used to fall out of the batch
-    // silently — the batch SKIPPED what the single path REFUSES, which is the
-    // permanent batch-vs-fold divergence the equivalence oracle exists to
-    // detect (and the exact argument that decided the #3819 purge fix, left
-    // standing one function away). Nothing is destroyed by the old behaviour —
-    // a skipped restore just leaves the block tombstoned — but the two paths
-    // must agree on what a live id MEANS. Runs INSIDE the IMMEDIATE tx, so the
-    // check cannot race a concurrent delete. Missing ids are NOT refused (see
-    // the doc comment) — only rows that exist and are alive.
-    //
-    // Driving the join from `json_each` (not `blocks`) is what makes
-    // "byte-for-byte" true rather than incidental. The fold refuses the FIRST
-    // live id in INPUT order; the original `FROM blocks b WHERE b.id IN
-    // (SELECT … json_each)` planned as `SEARCH b` + `LIST SUBQUERY`, so
-    // `LIMIT 1` returned the lowest id by PK index and named a different id
-    // than the fold whenever a batch held two or more live ids in non-ascending
-    // order — a batch-vs-fold OUTPUT divergence inside the very guard added to
-    // remove one. `ORDER BY je.key` (the array index) then pins the input order
-    // explicitly rather than leaving it to the planner's choice of driving
-    // table, which nothing else here would notice changing.
+    // #3838: a LIVE input id is refused, not skipped: the caller's selection
+    // disagrees with the world. Inside the IMMEDIATE tx, so it cannot race a
+    // concurrent delete. `ORDER BY je.key` names the first live id in INPUT
+    // order, whichever table the planner drives from.
     let live_id: Option<String> = sqlx::query_scalar!(
         "SELECT b.id AS \"id!\" FROM json_each(?1) je \
          JOIN blocks b ON b.id = je.value \
@@ -2694,16 +2340,13 @@ async fn restore_ancestor_chains_in_tx(
     roots: &[TrashCascadeRoot],
     restore_fanout: &mut [(Arc<op_log::OpRecord>, Vec<String>, Vec<String>)],
 ) -> Result<Vec<String>, AppError> {
-    // #1884 / #3818: also restore UPWARD, exactly as
-    // `restore_block_inner` does. The caller's cohort UPDATE only clears
+    // #1884 / #3818: also restore UPWARD. The caller's cohort UPDATE only clears
     // `deleted_at` DOWNWARD, so a root whose PARENT was tombstoned in a
     // SEPARATE delete event (delete child, then delete parent — the parent's
     // cascade skips the already-deleted child, making the child its own trash
     // root) comes back LIVE under a still-tombstoned, invisible parent:
-    // absent from the tree render AND from `list_trash`. Mirroring
-    // `restore_all_deleted_inner` is what hid this — the "all" variant
-    // restores everything, so an upward walk is vacuous THERE and load-bearing
-    // here.
+    // absent from the tree render AND from `list_trash`. (The "all" variant
+    // restores everything, so an upward walk is vacuous there.)
     //
     // Resolved per root rather than once for the batch, which is both correct
     // and cheap: the helper is a bounded (`depth < 100`) upward CTE that emits
@@ -2717,10 +2360,9 @@ async fn restore_ancestor_chains_in_tx(
     // snapshot pass moves the cursor past LOCAL ops (#5418) — and by then the
     // chain is already live in SQL and the projection returns an EMPTY chain).
     // It is stashed on this root's `restore_fanout` entry and driven onto the
-    // engine alongside the descendant cohort, which
-    // `restore_blocks_by_ids_inner` hand-rolls for exactly this reason.
+    // engine alongside the descendant cohort.
     //
-    // `topmost` becomes the inheritance root, mirroring the single path: when
+    // `topmost` becomes the inheritance root: when
     // a chain came back with the root, the whole RECONNECTED subtree needs its
     // inherited tags recomputed, not just the root's own. With no chain it
     // resolves to the root itself (unchanged behaviour).
@@ -2855,42 +2497,19 @@ async fn repair_restored_batch_links_and_fts(
     crate::materializer::reindex_restored_cohort_fts(pool, &restored_union).await;
 }
 
-/// Restore N soft-deleted blocks (and their cascaded
-/// descendants) in a single IMMEDIATE transaction.
+/// Restore N soft-deleted blocks (and their cascaded descendants) in a
+/// single IMMEDIATE transaction, one `RestoreBlock` op per root.
+/// [`restore_block_inner`] is this with one id.
 ///
-/// Mirrors [`restore_all_deleted_inner`]'s body but scopes the work to the
-/// supplied id list via `WHERE id IN (SELECT value FROM json_each(?1))`.
-/// The TrashView batch-restore action loops `restore_block_inner` once per
-/// selected row today (50 IMMEDIATE txs for a 50-row selection); this
-/// command collapses that to a single round trip and a single op_log
-/// scope.
+/// Each input id is treated as the *root* of a soft-delete cascade (the
+/// TrashView sources its selection from `listTrash`, which returns roots).
+/// A root restores only its own delete cohort, the descendants sharing its
+/// `deleted_at` (C3, #345), so a peer replaying the op restores the same rows;
+/// and its tombstoned ancestor chain (#1884), so it does not come back live
+/// under an invisible parent.
 ///
-/// #3818: mirroring the *all* variant is not sufficient on its own. That
-/// variant restores EVERY tombstone, so the #1884 upward ancestor-chain
-/// restore is vacuous there; scoped to an id list it is not, and this
-/// path runs [`block_descendants::restore_deleted_ancestor_chain`](agaric_store::block_descendants::restore_deleted_ancestor_chain)
-/// per root exactly as [`restore_block_inner`] does.
-///
-/// Each input id is treated as a *root* of a soft-delete cascade —
-/// the frontend's batch action is sourced from
-/// `listTrash` which already returns roots only.
-///
-/// C3 (#345): the descendant walk is a cohort-scoped recursive CTE — it
-/// only restores descendants that share their seed root's exact
-/// `deleted_at` timestamp, matching the single-row path's
-/// `AND deleted_at = deleted_at_ref` guard per-root (NOT "any tombstoned
-/// descendant"). A child trashed in a different delete event keeps its
-/// tombstone, and the emitted `RestoreBlock(deleted_at_ref)` op restores
-/// the same cohort a peer's replay would — no sync divergence.
-///
-/// #3838: a LIVE (not soft-deleted) input id is REFUSED — the whole batch
-/// aborts with [`AppError::InvalidOperation`] carrying the same
-/// `block '<id>' is not deleted` message [`restore_block_inner`] raises for
-/// the same id. It is NOT filtered out: filtering would leave the batch
-/// silently *skipping* what the single path *refuses*, a permanent
-/// batch-vs-fold output divergence (the mirror image of the asymmetry
-/// #3819/#3832 closed for purge). MISSING ids stay silently dropped, exactly
-/// as on the purge path: nothing is restored by naming an id that no longer
+/// A LIVE input id is refused and the whole batch aborts (#3838). MISSING ids
+/// are silently dropped: nothing is restored by naming an id that no longer
 /// exists, and the chunked "restore all in this space" flow legitimately
 /// races a concurrent purge.
 ///
@@ -2932,9 +2551,24 @@ pub async fn restore_blocks_by_ids_inner(
         return Ok(BulkTrashResponse { affected_count: 0 });
     }
 
+    let affected_count = restore_roots(pool, device_id, materializer, tx, &roots).await?;
+    Ok(BulkTrashResponse { affected_count })
+}
+
+/// The restore of `roots`, resolved in `tx` by [`load_restore_roots_in_tx`]:
+/// one op per root, the cohort UPDATE, the ancestor chains, the re-derivations
+/// and the engine fan-out, then the commit and the post-commit repair. Returns
+/// the number of rows restored.
+async fn restore_roots(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    mut tx: CommandTx,
+    roots: &[TrashCascadeRoot],
+) -> Result<u64, AppError> {
     let now = crate::db::now_ms();
 
-    let mut restore_fanout = append_restore_ops_in_tx(&mut tx, device_id, &roots, now).await?;
+    let mut restore_fanout = append_restore_ops_in_tx(&mut tx, device_id, roots, now).await?;
 
     // C3 (#345): restore each root's EXACT delete cohort, not "any
     // tombstoned descendant" — a child trashed at T1 that later sits under
@@ -2972,7 +2606,7 @@ pub async fn restore_blocks_by_ids_inner(
     .await?;
 
     let inheritance_roots =
-        restore_ancestor_chains_in_tx(&mut tx, &roots, &mut restore_fanout).await?;
+        restore_ancestor_chains_in_tx(&mut tx, roots, &mut restore_fanout).await?;
 
     // Recompute tag inheritance for each restored root subtree (from the
     // topmost restored ancestor where the #1884 walk above reconnected one).
@@ -3004,9 +2638,7 @@ pub async fn restore_blocks_by_ids_inner(
 
     repair_restored_batch_links_and_fts(pool, &restore_fanout).await;
 
-    Ok(BulkTrashResponse {
-        affected_count: count,
-    })
+    Ok(count)
 }
 
 /// [`purge_blocks_by_ids_inner`]'s validation phase, inside its IMMEDIATE
@@ -3016,23 +2648,12 @@ async fn load_purge_roots_in_tx(
     tx: &mut CommandTx,
     ids_json: &str,
 ) -> Result<Vec<(String, String)>, AppError> {
-    // #3819: REFUSE a LIVE input id before anything is destroyed, mirroring
-    // `purge_block_inner`'s "must be soft-deleted before purging" guard.
-    // The root query below filters to soft-deleted rows, but the physical
-    // cascade in the caller is seeded from the RAW `ids_json` — so a live id
-    // was hard-deleted (whole subtree, every satellite table) while
-    // contributing NO `PurgeBlock` op and no engine fan-out: unsynced local
-    // data loss no peer ever hears about. Filtering the live id out of the
-    // cascade instead would fix the loss but keep the batch path silently
-    // ignoring part of its argument where the single path errors; refusing
-    // is what makes the two agree. Runs INSIDE the IMMEDIATE tx, so the
-    // check cannot race a concurrent restore. Missing ids are NOT refused
-    // (see the doc comment) — only rows that exist and are alive.
-    //
-    // `ORDER BY je.key` for the same reason as the restore guard above: the
-    // fold refuses the first live id in INPUT order, and an unordered `LIMIT 1`
-    // names an index-order id instead. Shipped unordered in #3819; corrected
-    // here so both guards spell the same contract.
+    // #3819: a LIVE input id is refused before anything is destroyed. The
+    // caller's cascade is seeded from the RAW `ids_json`, so a live id would
+    // be hard-deleted with no `PurgeBlock` op and no engine fan-out: local
+    // data loss no peer ever hears about. Inside the IMMEDIATE tx, so it
+    // cannot race a concurrent restore. `ORDER BY je.key` as in
+    // `load_restore_roots_in_tx`.
     let live_id: Option<String> = sqlx::query_scalar!(
         "SELECT b.id AS \"id!\" FROM json_each(?1) je \
          JOIN blocks b ON b.id = je.value \
@@ -3119,29 +2740,17 @@ async fn append_purge_ops_in_tx(
     Ok(purge_fanout)
 }
 
-/// Permanently purge N soft-deleted blocks (and their
-/// cascaded descendants) in a single IMMEDIATE transaction.
+/// Permanently purge N soft-deleted blocks (and their cascaded descendants)
+/// in a single IMMEDIATE transaction, one `PurgeBlock` op per root and one
+/// run of the cleanup chain over every root's subtree.
+/// [`purge_block_inner`] is this with one id.
 ///
-/// Mirrors [`purge_all_deleted_inner`]'s ~13-table cleanup chain but
-/// scopes each `DELETE` to descendants of the input id list via a
-/// multi-root recursive CTE. The TrashView batch-purge action loops
-/// `purge_block_inner` once per selected row today (50 IMMEDIATE txs,
-/// each running the full cleanup chain); this command collapses that to
-/// a single round trip and runs each cleanup-chain query exactly once.
-///
-/// Each input id must already be soft-deleted (the TrashView only
-/// surfaces deleted rows). A LIVE id is REFUSED — the whole batch
-/// aborts with [`AppError::InvalidOperation`], exactly as
-/// [`purge_block_inner`] refuses the same id (#3819). It is not
-/// filtered out: the physical cascade below is seeded from the raw
-/// input list, so a live id that merely fell out of the *op* root set
-/// used to be erased — subtree, satellite rows and all — with no
-/// `PurgeBlock` op, no engine fan-out and nothing for a peer to
-/// replay. MISSING ids stay silently dropped: nothing is destroyed by
-/// naming an id that no longer exists, and the chunked
-/// "empty trash in this space" flow legitimately races a concurrent
-/// purge. The descendant walk uses the purge variant of the recursive
-/// CTE — every trace of the subtree is erased.
+/// Each input id must already be soft-deleted. A LIVE id is refused and the
+/// whole batch aborts (#3819): the physical cascade is seeded from the raw
+/// input list, so a live id would otherwise be erased with no op for a peer
+/// to replay. MISSING ids are silently dropped: nothing is destroyed by
+/// naming an id that no longer exists, and the chunked "empty trash in this
+/// space" flow legitimately races a concurrent purge.
 ///
 /// Returns the number of `blocks` rows physically removed.
 ///
@@ -3149,6 +2758,7 @@ async fn append_purge_ops_in_tx(
 ///
 /// - [`AppError::Validation`] — empty input list, or > [`MAX_BATCH_BLOCK_IDS`](agaric_store::pagination::MAX_BATCH_BLOCK_IDS) entries
 /// - [`AppError::InvalidOperation`] — an input id names a block that is not soft-deleted
+/// - [`AppError::Validation`] — a root's subtree is too deep to purge whole
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn purge_blocks_by_ids_inner(
     pool: &SqlitePool,
@@ -3179,9 +2789,24 @@ pub async fn purge_blocks_by_ids_inner(
         return Ok(BulkTrashResponse { affected_count: 0 });
     }
 
+    let affected_count = purge_roots(pool, device_id, materializer, tx, &roots, &ids_json).await?;
+    Ok(BulkTrashResponse { affected_count })
+}
+
+/// The purge of `roots`, resolved in `tx` by [`load_purge_roots_in_tx`] from
+/// `ids_json`: the depth refusal, one op per root, the cascade over every
+/// root's subtree and the engine fan-out, then the commit and the post-commit
+/// GC and re-index. Returns the number of `blocks` rows removed.
+async fn purge_roots(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    mut tx: CommandTx,
+    roots: &[(String, String)],
+    ids_json: &str,
+) -> Result<u64, AppError> {
     // Multi-root descendant CTE — variant of `descendants_cte_purge!()`
-    // seeded from `json_each(?1)`. Like the single-root purge CTE this
-    // does NOT filter `deleted_at` (PURGE is the documented exception to
+    // seeded from `json_each(?1)`. Like that CTE this does NOT filter `deleted_at` (PURGE is the documented exception to
     // invariant #9). `depth < 100` still bounds runaway recursion. Kept
     // inline as a `&str` so each `sqlx::query(...)` call can `concat!`
     // against per-table tail clauses without macro expansion gymnastics.
@@ -3195,21 +2820,14 @@ pub async fn purge_blocks_by_ids_inner(
              WHERE d.depth < 100 \
          ) ";
 
-    // + R5 (#347) — refuse to purge if ANY root's subtree
-    // saturates the depth-100 cap; mirroring the single-row guard. The
-    // prior implementation ran `cascade_depth_saturated` once per root (up
-    // to `MAX_BATCH_BLOCK_IDS` separate recursive walks). Collapse it
-    // into a single `SELECT MAX(depth)` over the SAME multi-root CTE the
-    // deletes below already use: one walk covers every root's subtree, and
-    // `MAX(depth) >= 99` flags saturation exactly as
-    // `cascade_depth_saturated` does (the recursive arm's `d.depth < 100`
-    // lets the walk step from 99 to 100, so >= 99 is the conservative
-    // boundary). When saturated we can't cheaply name the offending root
-    // without re-walking, so the message points at the batch.
+    // R5 (#347) — refuse to purge if ANY root's subtree saturates the
+    // depth-100 cap: one `MAX(depth)` over the same multi-root CTE the deletes
+    // below use. `>= 99` because the recursive arm's `d.depth < 100` lets the
+    // walk step from 99 to 100. When saturated we can't cheaply name the
+    // offending root without re-walking, so the message points at the batch.
     //
     // #4018 — why this probe did NOT follow the unbounded-walk rewrite that deleted the
-    // equivalent probes on the delete and restore paths (see the notes in
-    // `delete_blocks_by_ids_inner` and `restore_block_inner`). That rewrite replaced a
+    // equivalent probes on the delete and restore paths. That rewrite replaced a
     // saturation probe with `collect_subtree_ids_unbounded` because those
     // cascades are BEST-EFFORT: a capped walk truncated them silently, leaving
     // live orphans under tombstoned ancestors, so reaching further was
@@ -3230,9 +2848,8 @@ pub async fn purge_blocks_by_ids_inner(
     // exceed depth 100 (that rewrite's premise), and on such a vault this refusal
     // turns "empty the trash" into a permanently un-clearable action. The fix
     // at that point is to seed `block_cleanup::purge_subtree_tables` from an
-    // unbounded cohort rather than from `cte`, not to weaken the refusal — in
-    // BOTH CTE-seeded variants (here and `purge_block_inner`, which carries
-    // the same `>= 99` refusal). `purge_all_deleted_inner` is unaffected: its
+    // unbounded cohort rather than from `cte`, not to weaken the refusal.
+    // `purge_all_deleted_inner` is unaffected: its
     // roots come from its own op-log-derived query (structural fallback and
     // all, see the comment above it), but the satellite-table cascade it
     // hands to `purge_subtree_tables` is seeded from a flat "every
@@ -3241,7 +2858,7 @@ pub async fn purge_blocks_by_ids_inner(
     let max_depth: Option<i64> = sqlx::query_scalar::<_, Option<i64>>(sqlx::AssertSqlSafe(
         format!("{cte}SELECT MAX(depth) FROM descendants"),
     ))
-    .bind(&ids_json)
+    .bind(ids_json)
     .fetch_one(&mut **tx)
     .await?;
     if max_depth.unwrap_or(0) >= 99 {
@@ -3254,7 +2871,7 @@ pub async fn purge_blocks_by_ids_inner(
     }
 
     let now = crate::db::now_ms();
-    let purge_fanout = append_purge_ops_in_tx(&mut tx, device_id, &roots, now).await?;
+    let purge_fanout = append_purge_ops_in_tx(&mut tx, device_id, roots, now).await?;
 
     // Defer FK checks until commit — the entire subtree(s) will be gone
     // by then so no constraints will be violated.
@@ -3271,7 +2888,7 @@ pub async fn purge_blocks_by_ids_inner(
         &mut tx,
         cte,
         "SELECT id FROM descendants",
-        Some(&ids_json),
+        Some(ids_json),
     )
     .await?;
     let count = purge_counts.blocks;
@@ -3296,9 +2913,7 @@ pub async fn purge_blocks_by_ids_inner(
     // #6843: a `((ref))` to a purged block no longer shows its text.
     crate::materializer::reindex_purge_referrers_fts(pool, &purge_counts.fts_referrers).await;
 
-    Ok(BulkTrashResponse {
-        affected_count: count,
-    })
+    Ok(count)
 }
 
 /// Delete (or clear) a property on a block inside an existing transaction.
@@ -4282,20 +3897,6 @@ mod saturation_probe_tests {
     }
 
     #[tokio::test]
-    async fn restore_blocks_by_ids_inner_brings_back_the_restored_page_cache_row_5295() {
-        let (pool, _dir) = test_pool().await;
-        let mat = Materializer::new(pool.clone());
-        trash_block_then_its_page(&pool, &mat).await;
-
-        restore_blocks_by_ids_inner(&pool, DEV, &mat, vec![BlockId::from_trusted(PC_BLOCK)])
-            .await
-            .unwrap();
-
-        assert_eq!(page_cache_rows(&pool).await, 1);
-        mat.shutdown();
-    }
-
-    #[tokio::test]
     async fn restore_all_deleted_inner_brings_back_the_restored_page_cache_row_5371() {
         let (pool, _dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
@@ -4321,26 +3922,6 @@ mod saturation_probe_tests {
             fts_ids(&pool).await,
             vec![FTS_X.to_owned()],
             "delete_blocks_by_ids_inner: only the untouched root may keep its row"
-        );
-        mat.shutdown();
-    }
-
-    #[tokio::test]
-    async fn restore_blocks_by_ids_inner_re_indexes_the_cohort_and_chain_4733() {
-        let (pool, _dir) = test_pool().await;
-        let mat = Materializer::new(pool.clone());
-        seed_fts_subtree(&pool).await;
-        delete_p_and_assert_de_indexed(&pool, &mat).await;
-
-        // The grandchild, so the ancestor pair is exercised on this site too.
-        restore_blocks_by_ids_inner(&pool, DEV, &mat, vec![BlockId::from_trusted(FTS_G)])
-            .await
-            .unwrap();
-        mat.flush().await.unwrap();
-        assert_eq!(
-            fts_ids(&pool).await,
-            all_four(),
-            "restore_blocks_by_ids_inner: cohort and un-deleted chain must be searchable"
         );
         mat.shutdown();
     }

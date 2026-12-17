@@ -1898,7 +1898,7 @@ export const blocksHandlers = {
   restore_block: (args) => {
     const a = args as Record<string, unknown>
     const blockId = a['blockId'] as string
-    // `verify_restorable_in_tx`, less its `deleted_at_ref` match: the mock's
+    // `restore_block_inner`'s guards, less its `deleted_at_ref` match: the mock's
     // cohort marker is not the backend's timestamp.
     const target = blocks.get(blockId)
     if (!target) throw notFoundRejection(`block '${blockId}'`)
@@ -1937,13 +1937,13 @@ export const blocksHandlers = {
       throw invalidOperationRejection(`block '${rootId}' must be soft-deleted before purging`)
     }
     const { cohort, maxDepth } = collectPurgeCohort([rootId])
-    // #3091 — depth-cap guard, mirroring `purge_block_inner`'s
-    // `cascade_depth_saturated` check (`MAX(depth) >= 99`): refuse a subtree
-    // so deep the backend cascade would saturate the depth-100 cap and strand
-    // descendants. Same `validation` kind + message text as the backend.
+    // #3091 — depth-cap guard, mirroring the backend purge's `MAX(depth) >= 99`
+    // check: refuse a subtree so deep the backend cascade would saturate the
+    // depth-100 cap and strand descendants. Same `validation` kind + message
+    // text as the backend.
     if (maxDepth >= PURGE_DEPTH_SATURATION) {
       throw validationRejection(
-        `block '${rootId}' subtree is too deep to purge (>=99 levels); ` +
+        `a selected block's subtree is too deep to purge (>=99 levels); ` +
           `the recursive cascade would hit the depth-100 cap and leave ` +
           `descendants below depth 100 dangling. Purge in chunks instead.`,
       )
