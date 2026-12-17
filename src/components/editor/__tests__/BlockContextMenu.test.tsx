@@ -518,7 +518,7 @@ describe('BlockContextMenu', () => {
   // ── Shortcut hints ──────────────────────────────────────────────
 
   it('renders shortcut hints for top-level items', async () => {
-    // #976 (items 16-19) — wire the actions whose hints were previously missing
+    // Wire the actions whose hints were previously missing
     // (merge, zoom-in) so we can assert their newly-added shortcut hints too.
     const user = userEvent.setup()
     renderMenu({ onMerge: vi.fn(), onZoomIn: vi.fn(), onShowHistory: vi.fn() })

@@ -260,7 +260,7 @@ function headingMarker(state: EditorState, start: number, level: number): Headin
 }
 
 /**
- * A range of text, by a drag or Shift (decision 19): it reveals
+ * A range of text, by a drag or Shift: it reveals
  * nothing, so the text being selected holds still. Only a caret, or a selected
  * atom (a chip, math), shows the syntax it is at.
  */

@@ -1,4 +1,4 @@
-//! `set_canvas_properties` (#7214): a canvas page's marker and its cards'
+//! `set_canvas_properties`: a canvas page's marker and its cards'
 //! place, shape, colour and connectors, written in one transaction.
 
 use super::prelude::*;

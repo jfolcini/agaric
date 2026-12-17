@@ -13,18 +13,18 @@ use super::*;
 /// untouched (it is already an internal `[[ULID]]` ref) — the resolver checks
 /// the captured body against [`agaric_store::cache::PAGE_LINK_RE`] before rewriting.
 ///
-/// #1920 — this regex (`\[\[([^\]\n]+?)\]\]`) is the one source of the inbound
-/// wiki-link grammar. Import and paste ([`paste_blocks_inner`], #1484) both
+/// This regex (`\[\[([^\]\n]+?)\]\]`) is the one source of the inbound
+/// wiki-link grammar. Import and paste ([`paste_blocks_inner`]) both
 /// resolve through it: `[[Page]]` → ULID, create-if-missing, a title several
-/// pages share links the lowest id (#6278). `page_link_re_parity_*` pins it
+/// pages share links the lowest id. `page_link_re_parity_*` pins it
 /// over the fixture `conformance/reference-tokens.vectors.json`.
 pub(super) static HUMAN_PAGE_LINK_RE: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| {
         regex::Regex::new(r"\[\[([^\]\n]+?)\]\]").expect("invalid human page-link regex")
     });
 
-/// Matches a HUMAN-readable bare/nested/hyphenated inline tag `#tag` on import
-/// (#1924). Group 1 is the whitespace before the `#` (empty at the start of the
+/// Matches a HUMAN-readable bare/nested/hyphenated inline tag `#tag` on import.
+/// Group 1 is the whitespace before the `#` (empty at the start of the
 /// text); group 2 is the tag NAME — a run of `[\p{L}\p{N}_]` then
 /// `[\p{L}\p{N}\p{M}_/-]*` (Unicode letters/digits/underscore plus combining
 /// marks, with `/` and `-` allowed after the first char for nested +
@@ -38,7 +38,7 @@ pub(super) static HUMAN_PAGE_LINK_RE: std::sync::LazyLock<regex::Regex> =
 /// rule; [`is_tag_name`] and [`tag_guard_spans`] are the other half, and every
 /// reader applies all three.
 ///
-/// #3367 — `\p{M}` belongs in the name's CONTINUATION class, because a
+/// `\p{M}` belongs in the name's CONTINUATION class, because a
 /// combining mark is part of the grapheme cluster its base char starts:
 /// without it `#café` in NFD (`caf` + `e` + U+0301) minted a tag `cafe` and
 /// stranded the acute, and `#हिन्दी` (Devanagari has no precomposed forms) was
@@ -51,8 +51,7 @@ pub(super) static HUMAN_PAGE_LINK_RE: std::sync::LazyLock<regex::Regex> =
 ///
 /// `pub(super)` so the sibling `inline_query_md` test that asserts a
 /// neutralized ref name cannot re-parse as a tag consumes THIS definition
-/// instead of a hand-copied literal — a copy is exactly what let the two drift
-/// (#3367).
+/// instead of a hand-copied literal — a copy is exactly what let the two drift.
 pub(in crate::commands::pages) static HUMAN_TAG_RE: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| {
         regex::Regex::new(r"(^|\p{White_Space})#([\p{L}\p{N}_][\p{L}\p{N}\p{M}_/-]*)")
@@ -61,14 +60,14 @@ pub(in crate::commands::pages) static HUMAN_TAG_RE: std::sync::LazyLock<regex::R
 
 /// A bare URL (`scheme://` up to whitespace) or a markdown link destination
 /// (`](…)`): a `#` inside either is a fragment, never a tag, and the text is
-/// left byte for byte (#5160 N1).
+/// left byte for byte.
 static TAG_GUARD_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
     regex::Regex::new(r"[A-Za-z][A-Za-z0-9+.-]*://\S+|\]\([^)\n]*\)")
         .expect("invalid tag guard regex")
 });
 
 /// Whether `#name` names a tag: the name holds a non-digit, so `#42` and `#1`
-/// stay text (#5160 N1). The vectors in `reference-tokens.vectors.json` pin
+/// stay text. The vectors in `reference-tokens.vectors.json` pin
 /// it for the mock too.
 pub(super) fn is_tag_name(name: &str) -> bool {
     name.chars().any(|c| !c.is_numeric())
@@ -116,7 +115,7 @@ fn bare_tag_is_token(
 }
 
 /// Matches a HUMAN-readable multi-word inline tag `#[[Tag With Space]]` on
-/// import (#1950). A `#` immediately followed by a `[[...]]` body. Group 1 is
+/// import. A `#` immediately followed by a `[[...]]` body. Group 1 is
 /// the inner tag name (any run that is neither `]` nor a newline, non-greedy).
 /// Distinct from a bare `[[Page]]` wiki-link by the leading `#` — the wiki-link
 /// pre-pass skips any `[[...]]` immediately preceded by `#` (see
@@ -149,14 +148,14 @@ pub fn folder_path_to_namespace_title(path: &str) -> String {
 /// may address a heading (`[[Page#Heading]]`) or a block id
 /// (`[[Page#^blockId]]`) INSIDE a page; the name pass resolves/creates the base
 /// `page` exactly like a plain `[[page]]`, then links the block the anchor
-/// names when it finds one (#2510, #2567, #5160 D10).
+/// names when it finds one.
 ///
 /// Returns `(base, Some(anchor))` when a `#` is present — `base` is the text
 /// before the first `#` with leading/trailing whitespace TRIMMED (matching the
 /// existing page-name handling), and `anchor` is the raw text after the first
 /// `#` (which may itself begin with `^` for a block id, or contain further
 /// `#`). Returns `(name_trimmed, None)` when there is no `#` — a plain
-/// `[[Page]]` link, byte-for-byte the pre-#1282 behaviour so Logseq / plain
+/// `[[Page]]` link, so Logseq / plain
 /// Markdown (whose page links carry no `#`) are unaffected. An anchor-only link
 /// like `[[#heading]]` yields an EMPTY base; the caller MUST treat that as "no
 /// page target" and leave the token literal (it must never create an
@@ -169,7 +168,7 @@ pub(super) fn split_wikilink_anchor(name: &str) -> (&str, Option<&str>) {
 }
 
 /// The ways a wiki-link body reads as a name and a label, in the order the
-/// name pass tries them (#5160 D9, D10): the whole body with no label, then
+/// name pass tries them: the whole body with no label, then
 /// each prefix ending before a `|`, longest first, labelled with the text after
 /// that `|`. Names and labels are trimmed, and an empty label is none. The last
 /// reading splits on the first `|`; its name is what [`split_wikilink_anchor`]
@@ -183,7 +182,7 @@ pub(super) fn link_body_readings(body: &str) -> Vec<(&str, Option<&str>)> {
     readings
 }
 
-/// How a wiki-link body reads (#5160 D10): the first of its
+/// How a wiki-link body reads: the first of its
 /// [`link_body_readings`] whose name names a page in `matches`, else the split
 /// on its first `|`, which the name pass resolves or creates.
 pub(super) fn read_link_body<'a>(
@@ -199,8 +198,7 @@ pub(super) fn read_link_body<'a>(
 }
 
 /// Write the stored link to `ulid`: labelled unless the label is empty or the
-/// target's own title, which the link shows anyway and follows through renames
-/// (#5160 D9).
+/// target's own title, which the link shows anyway and follows through renames.
 pub(super) fn stored_page_link(ulid: &str, label: Option<&str>, title: Option<&str>) -> String {
     match label.filter(|l| Some(*l) != title) {
         Some(label) => format!("[[{ulid}|{label}]]"),
@@ -208,7 +206,7 @@ pub(super) fn stored_page_link(ulid: &str, label: Option<&str>, title: Option<&s
     }
 }
 
-/// #2510 — true when a wiki-link sub-anchor (the text after the first `#`, as
+/// True when a wiki-link sub-anchor (the text after the first `#`, as
 /// returned by [`split_wikilink_anchor`]) is an Obsidian BLOCK anchor
 /// (`^block-id`) rather than a heading anchor. Obsidian marks a block
 /// reference with a leading `^`; the id after it must be non-empty (a bare
@@ -218,12 +216,12 @@ pub(super) fn obsidian_block_anchor_id(anchor: &str) -> Option<&str> {
     anchor.strip_prefix('^').filter(|id| !id.is_empty())
 }
 
-/// #2567 — extract the heading TEXT from a block whose (first line of) content
+/// Extract the heading TEXT from a block whose (first line of) content
 /// is a Markdown/Obsidian ATX heading (`# Heading` … `###### Heading`). Returns
 /// the trimmed heading label WITHOUT the leading `#` run when the block's first
 /// line is a valid ATX heading (1–6 `#` followed by whitespace and non-empty
 /// text), else `None`. Only the FIRST line is inspected: a heading block may
-/// carry soft-wrapped continuation body (#682), but the heading is always its
+/// carry soft-wrapped continuation body, but the heading is always its
 /// first line. A `#tag`-style token (no space after the `#`) is deliberately
 /// NOT a heading. Used to build the per-document heading-anchor map so an
 /// Obsidian `[[Page#Heading]]` / `[[#Heading]]` wiki-link can resolve to the
@@ -246,7 +244,7 @@ pub(super) fn obsidian_heading_text(content: &str) -> Option<&str> {
     Some(text)
 }
 
-/// The text a link names the heading `content` by (#6277 F4): its
+/// The text a link names the heading `content` by: its
 /// [`obsidian_heading_text`], where `[[Title#text]]` carries it as written;
 /// none for a text holding link, anchor, escape or inline markup syntax, or a
 /// `:`, which Obsidian leaves out of the heading links it writes.
@@ -257,7 +255,7 @@ pub(super) fn heading_link_text(content: &str) -> Option<&str> {
     obsidian_heading_text(content).filter(|text| !text.contains(SYNTAX) && !text.contains("(("))
 }
 
-/// #2567 — normalize an Obsidian heading label for anchor matching. Obsidian
+/// Normalize an Obsidian heading label for anchor matching. Obsidian
 /// `[[Page#Some Heading]]` links match the heading TEXT; matching is made robust
 /// to incidental whitespace/case differences by trimming, collapsing internal
 /// whitespace runs to a single space, and lowercasing. Used to key BOTH the
@@ -270,7 +268,7 @@ pub(super) fn normalize_heading_anchor(s: &str) -> String {
         .to_lowercase()
 }
 
-/// #2567 — a deferred Obsidian heading-anchor wiki-link (`[[Page#Heading]]` /
+/// A deferred Obsidian heading-anchor wiki-link (`[[Page#Heading]]` /
 /// `[[#Heading]]`) awaiting resolution in the post-block-creation pass, once
 /// every heading block has a real ULID. `norm` is the NORMALIZED heading label
 /// (`normalize_heading_anchor`) to look up in the per-document heading map;
@@ -287,13 +285,13 @@ pub(super) struct PendingHeading {
 /// Collect the DISTINCT trimmed bodies of the human-readable `[[Page Name]]`
 /// links across every parsed block's content (#1446 Part B), Logseq's
 /// `[label]([[Page]])` read as `[[Page|label]]`. A body holding a `|` is read
-/// later, once the pages it may name are known (#5160 D10). A token whose body
+/// later, once the pages it may name are known. A token whose body
 /// is already a canonical `[[ULID]]` ref is skipped (it needs no resolution).
 /// Used to drive the create-if-missing pre-pass before the block-write loop,
 /// so each distinct name is resolved/created exactly once regardless of how
 /// many blocks cite it.
 ///
-/// #3605 — a link inside CODE is literal text and resolves to nothing. A
+/// A link inside CODE is literal text and resolves to nothing. A
 /// `is_code` block (born inside a ```` ``` ```` fence) is skipped wholesale and
 /// inline-code spans are skipped within a block, exactly as
 /// `collect_inbound_tag_names` already does for `#tag`. Before this, the same
@@ -308,7 +306,7 @@ pub(super) fn collect_inbound_page_link_bodies(blocks: &[import::ParsedBlock]) -
         if block.is_code {
             continue;
         }
-        // #1921 — skip the regex scan for link-free blocks (the common case).
+        // Skip the regex scan for link-free blocks (the common case).
         if !block.content.contains("[[") {
             continue;
         }
@@ -316,14 +314,14 @@ pub(super) fn collect_inbound_page_link_bodies(blocks: &[import::ParsedBlock]) -
         let code_spans = import::inline_code_spans(&content);
         for cap in HUMAN_PAGE_LINK_RE.captures_iter(&content) {
             let whole = cap.get(0).expect("group 0 always present");
-            // #3605 — inside an inline-code span: literal, never resolved.
-            // #1950 — a `[[...]]` immediately preceded by `#` is the multi-word
+            // Inside an inline-code span: literal, never resolved.
+            // A `[[...]]` immediately preceded by `#` is the multi-word
             // tag form `#[[Tag With Space]]`, NOT a page link. Leave it for the
             // tag pre-pass: do not collect it as a page name (so no page is
             // created) and the matching rewrite guard below leaves the token in
             // place for the tag rewrite. The check is byte-safe — a `#` is a
             // single ASCII byte, so `[..start]` ending with `'#'` is exact.
-            // #1925 — a `[[...]]` immediately preceded by `!` is an Obsidian
+            // A `[[...]]` immediately preceded by `!` is an Obsidian
             // EMBED `![[file]]` (an attachment ref), NOT a page link. Skip it
             // here so no page is created and the embed token survives intact for
             // the attachment detection/ingest pass.
@@ -343,7 +341,7 @@ pub(super) fn collect_inbound_page_link_bodies(blocks: &[import::ParsedBlock]) -
 }
 
 /// Logseq's labelled link, `[label]([[Page]])`: group 1 the label, group 2
-/// the link body (#5160 D9).
+/// the link body.
 static LOGSEQ_LABELLED_LINK_RE: std::sync::LazyLock<regex::Regex> =
     std::sync::LazyLock::new(|| {
         regex::Regex::new(r"\[([^\]\n]*)\]\(\[\[([^\]\n]+?)\]\]\)")
@@ -351,7 +349,7 @@ static LOGSEQ_LABELLED_LINK_RE: std::sync::LazyLock<regex::Regex> =
     });
 
 /// `content` with each Logseq `[label]([[Page]])` outside code written as
-/// `[[Page|label]]`, the one labelled form the name pass reads (#5160 D9). The
+/// `[[Page|label]]`, the one labelled form the name pass reads. The
 /// link body goes over whole, so a page titled `A | B` is still its reading.
 fn rewrite_logseq_labelled_links(content: &str) -> std::borrow::Cow<'_, str> {
     if !content.contains("]([[") {
@@ -378,14 +376,14 @@ fn rewrite_logseq_labelled_links(content: &str) -> std::borrow::Cow<'_, str> {
 /// token — nothing is dropped.
 /// Canonical `[[ULID]]` tokens already in the content are left untouched.
 /// Code blocks (`is_code`) are handled by the CALLER (skipped before this
-/// runs); inline-code spans are skipped here (#3605) — the exact split
+/// runs); inline-code spans are skipped here — the exact split
 /// `rewrite_inbound_tags` uses.
 ///
 /// A `[[Page|label]]` keeps its label as `[[ULID|label]]` unless the label is
-/// the target's title in `titles` (#5160 D9). Logseq's `[label]([[Page]])` is
+/// the target's title in `titles`. Logseq's `[label]([[Page]])` is
 /// normalised to that token first, whether or not `Page` resolves, so one that
 /// stays text stays as `[[Page|label]]`. A name with a block in `links` is a
-/// `((ULID))` ref, which has no label (D10).
+/// `((ULID))` ref, which has no label.
 pub(super) fn rewrite_inbound_page_links(
     content: &str,
     links: &PageLinks,
@@ -405,8 +403,8 @@ pub(super) fn rewrite_inbound_page_links(
             let m = caps.get(0).expect("group 0 always present");
             let whole = m.as_str();
             // IDENTICAL guard to `collect_inbound_page_link_bodies`: a link
-            // inside an inline-code span (#3605), the `#[[Tag]]` multi-word tag
-            // form (#1950), the `![[file]]` embed (#1925) and an escaped token
+            // inside an inline-code span, the `#[[Tag]]` multi-word tag
+            // form, the `![[file]]` embed and an escaped token
             // stay byte-identical.
             if !page_link_is_token(&content, m.start(), &code_spans) || is_internal_page_link(whole)
             {
@@ -499,7 +497,7 @@ pub(super) fn is_in_span(pos: usize, spans: &[(usize, usize)]) -> bool {
     spans.iter().any(|&(s, e)| pos >= s && pos < e)
 }
 
-/// #3598 — byte ranges of `content` covered by a HUMAN wiki-link token
+/// Byte ranges of `content` covered by a HUMAN wiki-link token
 /// (`[[...]]`, per [`HUMAN_PAGE_LINK_RE`]), delimiters included.
 ///
 /// A `#` INSIDE such a token is part of the link, never an inline tag: it is
@@ -524,11 +522,11 @@ fn human_page_link_spans(content: &str) -> Vec<(usize, usize)> {
 }
 
 /// Collect the DISTINCT human-readable inline-tag names referenced across every
-/// TAG-ELIGIBLE block's content (#1924/#1950), in both forms:
+/// TAG-ELIGIBLE block's content, in both forms:
 ///   * bare/nested/hyphenated `#tag` (`HUMAN_TAG_RE`, group 2 is the name), and
 ///   * multi-word `#[[Tag With Space]]` (`HUMAN_MULTIWORD_TAG_RE`, group 1).
 ///
-/// #3599 — CANONICAL RULE, for import and paste alike: a `#tag` inside a
+/// CANONICAL RULE, for import and paste alike: a `#tag` inside a
 /// PROTECTED span is never resolved and never rewritten. The protected spans
 /// are (a) fenced code — a block flagged `is_code` is skipped entirely here,
 /// (b) inline-code spans (`` `...` ``) within a non-code block, and (c) the body
@@ -554,7 +552,7 @@ pub(super) fn collect_inbound_tag_names(blocks: &[import::ParsedBlock]) -> Vec<S
         if !block.content.contains('#') {
             continue;
         }
-        // Read as the page pass rewrites it (#5160 D9): a `#tag` in a Logseq
+        // Read as the page pass rewrites it: a `#tag` in a Logseq
         // `[label]([[Page]])` label lands inside `[[Page|label]]`, where the tag
         // rewrite leaves it, so collecting it would mint a tag nothing links.
         let content = rewrite_logseq_labelled_links(&block.content);
@@ -584,7 +582,7 @@ pub(super) fn collect_inbound_tag_names(blocks: &[import::ParsedBlock]) -> Vec<S
 }
 
 /// Rewrite human-readable inline tags in `content` to internal `#[ULID]` refs
-/// using the resolved `name → ULID` map (#1924/#1950). Both `#tag` and
+/// using the resolved `name → ULID` map. Both `#tag` and
 /// `#[[Tag With Space]]` forms become `#[ULID]`. A name absent from the map
 /// (creation failure) keeps its original literal token — nothing is dropped.
 /// Code blocks (`is_code`) are handled by the CALLER (skipped before this runs);
@@ -616,7 +614,7 @@ pub(super) fn rewrite_inbound_tags(content: &str, resolved: &HashMap<String, Str
     // reusing spans computed over `content` would mis-align — and for the
     // wiki-link spans that mis-alignment is not merely defensive. `#[[a b]]
     // [[Project #alpha]]` shifts the link 10 bytes right, moving `#alpha`
-    // clean out of the stale span and back into the corrupting rewrite (#3598).
+    // clean out of the stale span and back into the corrupting rewrite.
     let guards2 = tag_guard_spans(&after_multi);
     let link_spans2 = human_page_link_spans(&after_multi);
     HUMAN_TAG_RE
@@ -638,13 +636,13 @@ pub(super) fn rewrite_inbound_tags(content: &str, resolved: &HashMap<String, Str
 
 /// Replace `#[ULID]` with `#tagname`, `[[ULID]]` with `[[Page Title]]`, and
 /// `((ULID))` block references with a human-readable, roundtrip-safe Obsidian
-/// block-anchor wiki-link (#2963), preserving all other markdown formatting.
+/// block-anchor wiki-link, preserving all other markdown formatting.
 ///
 /// `block_refs` maps a referenced block ULID to the exact token to emit in
 /// place of `((ULID))` — precomputed by the caller (which has the target's
 /// page + title in scope): a same-page target yields an anchor-only
 /// `[[#^ULID]]` link (which the importer resolves back to a real block ref via
-/// the #2510 intra-note anchor pass — see `export_page_markdown_inner`), a
+/// the intra-note anchor pass — see `export_page_markdown_inner`), a
 /// cross-page target yields `[[Target Page#^ULID]]`. A `((ULID))` whose target
 /// is missing from the map (deleted / dangling) is NOT left as a raw ULID: it
 /// degrades to a clearly-marked, human-readable `(unresolved block reference)`
@@ -659,7 +657,7 @@ pub(super) fn resolve_ulids_for_export(
 ) -> String {
     let result = humanise_tag_and_page_refs(content, tag_names, page_titles);
 
-    // #2963 — Replace ((ULID)) block references with the precomputed
+    // Replace ((ULID)) block references with the precomputed
     // human-readable, roundtrip-safe token (same-page `[[#^ULID]]` /
     // cross-page `[[Page#^ULID]]`), falling back to a clearly-marked literal
     // for a dangling target rather than leaking an opaque `((ULID))` that no
@@ -683,7 +681,7 @@ pub(super) fn resolve_ulids_for_export(
 /// `named`, a block's text with its names written, as Obsidian's embed
 /// `![[target]]` when it is one embed block `{{embed [[target]]}}` that the
 /// embed reader ([`import::rewrite_obsidian_note_embeds`]) reads back as
-/// `named` (#6277 F1); else `named`. An embed among other text, or one whose
+/// `named`; else `named`. An embed among other text, or one whose
 /// target would read as a file, a label or other text, stays as it is.
 pub(super) fn as_obsidian_embed(named: String) -> String {
     let Some(target) = named
@@ -702,19 +700,19 @@ pub(super) fn as_obsidian_embed(named: String) -> String {
 
 /// Replace `#[ULID]` with `#tagname` and `[[ULID]]` with `[[Page Title]]`; an
 /// id missing from its map stays raw, and so does an escaped `\#[ULID]` or
-/// `\[[ULID]]`, after which no name reads back as the ref (#5160 N3).
+/// `\[[ULID]]`, after which no name reads back as the ref.
 pub(super) fn humanise_tag_and_page_refs(
     content: &str,
     tag_names: &HashMap<String, String>,
     page_titles: &HashMap<String, String>,
 ) -> String {
-    // #1920 — `agaric_store::cache` is the canonical definition site for both regexes;
+    // `agaric_store::cache` is the canonical definition site for both regexes;
     // `agaric_store::fts::strip` imports them for FTS stripping. Reference the
     // canonical cache path here rather than going through `fts`.
     use agaric_store::cache::{PAGE_LINK_RE, TAG_REF_RE};
 
     // Replace #[ULID] → #tagname, or `#[[name]]` when the bare form would not
-    // read back as the same tag (#5160 N8): `#deep work` stops at the space,
+    // read back as the same tag: `#deep work` stops at the space,
     // `#C++` at the `+`, `#v1.2` at the `.`, `#42` is not a tag at all, and
     // `[#work]` or `#works` reads the neighbours as part of the token. The
     // text written so far is the reader's left context, so two refs in a row
@@ -747,7 +745,7 @@ pub(super) fn humanise_tag_and_page_refs(
     }
     result.push_str(tail);
 
-    // Replace [[ULID]] → [[Page Title]], a label riding along (#5160 D9)
+    // Replace [[ULID]] → [[Page Title]], a label riding along
     PAGE_LINK_RE
         .replace_all(&result, |caps: &regex::Captures| {
             let m = caps.get(0).expect("group 0 always present");
@@ -802,7 +800,7 @@ pub(super) fn tag_reads_back_bare(before: &str, name: &str, after: &str) -> bool
 /// named text, with `is_code` as the parser will read the block; only the
 /// resolution comes from `names` instead of the database, and nothing is
 /// created. A name can be the page's own and still not come back: `[[Foo|Bar]]`
-/// reads as the page `Foo|Bar` when one exists (#5160 D10), and `#v1.2` as the
+/// reads as the page `Foo|Bar` when one exists, and `#v1.2` as the
 /// tag `v1`. A block that is one embed whose name reads back is written as
 /// Obsidian's `![[Page]]`, `![[Page#Heading]]`, `![[Page#^id]]` or `![[#^id]]`
 /// ([`as_obsidian_embed`]).
@@ -843,7 +841,7 @@ pub(super) fn humanise_refs_for_source(
 }
 
 /// `content` with each `((ULID))` whose block `names` holds written as the
-/// Obsidian block link a save reads back (#6277 F2): `[[Title#Heading]]` for a
+/// Obsidian block link a save reads back: `[[Title#Heading]]` for a
 /// heading `names` holds by its text (F4), on any page, since a paste
 /// elsewhere has no page to read an anchor-only heading on; `[[#^ULID]]` for
 /// a block of [`LinkMatches::own_page`] when `own_page`, the text being that
@@ -875,7 +873,7 @@ fn name_block_refs(content: &str, names: &LinkMatches, own_page: bool) -> String
 /// The in-space names the importer resolves against, as its snapshots read
 /// them: the pages every reading of the link bodies the render writes may name
 /// (`snapshot_page_link_matches`), and each normalised tag name with its
-/// smallest-id tag (`snapshot_tags_by_norm`, #1990).
+/// smallest-id tag (`snapshot_tags_by_norm`).
 #[derive(Default)]
 pub(super) struct NameSnapshot {
     pub(super) pages: LinkMatches,
@@ -885,8 +883,8 @@ pub(super) struct NameSnapshot {
 impl NameSnapshot {
     /// What the importer's page-link pass would make of each link body
     /// without creating a page: its reading ([`read_link_body`]) and the page
-    /// the name read names, the lowest id holding it (#6278), or the block its
-    /// `^id` anchor names there ([`LinkMatches::anchored_block`], #6277 F2).
+    /// the name read names, the lowest id holding it, or the block its
+    /// `^id` anchor names there ([`LinkMatches::anchored_block`]).
     pub(super) fn page_links(&self, bodies: impl IntoIterator<Item = String>) -> PageLinks {
         let mut links = PageLinks::default();
         for body in bodies {

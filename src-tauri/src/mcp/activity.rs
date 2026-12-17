@@ -4,7 +4,7 @@
 //! the `mcp:activity` Tauri event surface. The frontend subscribes
 //! to the event stream and maintains its own 100-entry render buffer; the
 //! ring lets late subscribers / diagnostics inspect the recent history via
-//! the `get_mcp_recent_activity` command (#695). Production threads ONE
+//! the `get_mcp_recent_activity` command. Production threads ONE
 //! shared, Tauri-managed ring ([`McpActivityRing`]) through both the RO and
 //! RW serve tasks via [`ActivityContext::from_app_handle_with_ring`], so
 //! the history survives enable/disable cycles and is readable on demand.
@@ -338,7 +338,7 @@ impl ActivityContext {
     /// Build a production context from a Tauri `AppHandle`. Shorthand for
     /// `ActivityContext::new(Arc::new(Mutex::new(ActivityRing::new())), ...)`.
     ///
-    /// #695 — allocates a FRESH ring, invisible to the
+    /// Allocates a FRESH ring, invisible to the
     /// `get_mcp_recent_activity` command. Production wiring must use
     /// [`from_app_handle_with_ring`](Self::from_app_handle_with_ring)
     /// with the shared [`McpActivityRing`] managed state instead; this
@@ -348,7 +348,7 @@ impl ActivityContext {
         Self::from_app_handle_with_ring(handle, Arc::new(Mutex::new(ActivityRing::new())))
     }
 
-    /// #695 — production constructor: bundle the Tauri emitter with the
+    /// Production constructor: bundle the Tauri emitter with the
     /// caller-supplied **shared** ring (the Tauri-managed
     /// [`McpActivityRing`]), so the ring the serve loops write is the
     /// same ring `get_mcp_recent_activity` reads, and the history
@@ -361,7 +361,7 @@ impl ActivityContext {
     }
 }
 
-/// #695 — newtype around the shared activity ring for Tauri's managed-
+/// Newtype around the shared activity ring for Tauri's managed-
 /// state resolver (which keys on type). One instance is created at app
 /// setup, threaded into both the RO and RW serve tasks, and read by
 /// the `get_mcp_recent_activity` command.

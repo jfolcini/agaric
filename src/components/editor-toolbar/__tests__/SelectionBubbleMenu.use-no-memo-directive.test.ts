@@ -48,7 +48,7 @@ import { findMatchingBracket } from '../../../../scripts/lib/js-scanner.mjs'
  * hardening: `matchBracket` wasn't comment-aware like its sibling loop
  * (note 2), the literal scan ignored backslash escapes (note 3), the name
  * `isDirectiveFirstStatement` contradicted the semantics note 4 above
- * established — renamed to `isDirectiveInPrologue` (note 4), and the two
+ * established — renamed to `isDirectiveInPrologue`, and the two
  * helpers were exported with no importer (note 5, addressed by dropping the
  * exports). Note 1 (a generic-wrapped return type such as
  * `Promise<{ node: X }>`) is recorded as a known limit on
@@ -60,7 +60,7 @@ import { findMatchingBracket } from '../../../../scripts/lib/js-scanner.mjs'
  * parameter-list loop, were reachable by no fixture — the live component's
  * return type is brace-free so `matchBracket` never runs on it, the fixtures
  * that do reach it contain no quote character, and none put a string literal
- * in a parameter list (note 1). Four fixtures below close that: a bracketed
+ * in a parameter list. Four fixtures below close that: a bracketed
  * default value and an escaped quote inside one, each in both a parameter
  * list (the paren-matching loop) and a string-literal return type
  * (`matchBracket`).

@@ -8,7 +8,7 @@
 //! `lifecycle` module, which depends *down* on this module. Keeping the
 //! primitive here means the sync/store layers gate periodic work on a
 //! foundation type rather than reaching up into app wiring (part of the
-//! layered-workspace split, #2621).
+//! layered-workspace split).
 //!
 //! On mobile (Android) the app can be alive-but-backgrounded for several
 //! minutes before the OS suspends it (Doze, App Standby). During that
@@ -34,7 +34,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::Notify;
 
-/// #704: the two genuinely distinct lifecycle states the shell must
+/// The two genuinely distinct lifecycle states the shell must
 /// tell apart.
 ///
 /// Tauri emits `WindowEvent::Focused(false)` both when the window
@@ -95,7 +95,7 @@ pub struct WindowStateFlags {
     pub os_suspended: bool,
 }
 
-/// #704: pure discrimination between mere focus-loss and genuine
+/// Pure discrimination between mere focus-loss and genuine
 /// backgrounding.
 ///
 /// Rules (first match wins):
@@ -166,7 +166,7 @@ impl LifecycleHooks {
         // foreground, not when we leave.
     }
 
-    /// #704: apply a [`derive_app_state`] result to the shared flag.
+    /// Apply a [`derive_app_state`] result to the shared flag.
     /// `Foreground` marks foreground (and wakes waiters); `Background`
     /// marks backgrounded. The window-event listener feeds its derived
     /// [`AppState`] through here so the foreground/background decision

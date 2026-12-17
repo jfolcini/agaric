@@ -55,7 +55,7 @@ const PNG_1X1 = Buffer.from(
 
 /**
  * An image's resize hint and corner handle, which touch shows faintly at rest
- * and a mouse only on hover (decision 44).
+ * and a mouse only on hover.
  */
 async function imageCues(
   page: Page,

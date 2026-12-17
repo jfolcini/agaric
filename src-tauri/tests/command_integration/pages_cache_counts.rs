@@ -1,4 +1,4 @@
-//! #417/#432 — pages_cache counts must be maintained via the LOCAL command
+//! Pages_cache counts must be maintained via the LOCAL command
 //! path (create/edit/move/delete of content under a page), not only via the
 //! sync `ApplyOp` path or a full rebuild.
 
@@ -118,8 +118,8 @@ async fn local_content_create_maintains_pages_cache_counts() {
     );
 }
 
-/// #432/#417 — the dedicated `rebuild_pages_cache_counts` pass (the RESET-path
-/// count recompute, #417) must persist the recomputed counts even when the
+/// The dedicated `rebuild_pages_cache_counts` pass (the RESET-path
+/// count recompute) must persist the recomputed counts even when the
 /// `pages_cache` rows already exist and the title/orphan rebuild is a no-op.
 /// It previously rolled back when `changed == 0`, discarding the count UPDATE;
 /// #417 split the count recompute into its own `changed == 0 → rollback` guard
@@ -221,7 +221,7 @@ async fn local_move_updates_both_pages_child_counts() {
     );
 }
 
-/// #2344 — moving a block that carries an inline `[[B]]` link INTO page B via
+/// Moving a block that carries an inline `[[B]]` link INTO page B via
 /// the LOCAL move path must refresh page B's `inbound_link_count` to 0: once the
 /// linking block's `page_id` follows it onto B, the edge is a same-page link and
 /// no longer counts as inbound. This pins that the MoveBlock slice's routing
@@ -386,7 +386,7 @@ async fn local_delete_of_linking_block_decrements_target_inbound() {
     );
 }
 
-/// #461 / #2042 — `delete_blocks_by_ids_inner` (batch soft-delete) must keep
+/// `delete_blocks_by_ids_inner` (batch soft-delete) must keep
 /// `pages_cache.child_block_count` correct. #2042 moved the page-wide count
 /// recompute off the foreground tx onto the background `RebuildPagesCacheCounts`
 /// task, so the count is now correct after the background drain (`settle`),
@@ -431,7 +431,7 @@ async fn batch_delete_maintains_pages_cache_counts() {
     delete_blocks_by_ids_inner(&pool, DEV, &mat, vec![c1.id.clone(), c2.id.clone()])
         .await
         .unwrap();
-    // #2042: the page-wide count recompute is deferred to the background
+    // The page-wide count recompute is deferred to the background
     // RebuildPagesCacheCounts task — drain it before asserting.
     settle(&mat).await;
 
@@ -442,7 +442,7 @@ async fn batch_delete_maintains_pages_cache_counts() {
     );
 }
 
-/// #461 / #2042 — `restore_blocks_by_ids_inner` (batch restore) must keep
+/// `restore_blocks_by_ids_inner` (batch restore) must keep
 /// `pages_cache.child_block_count` correct. #2042 defers the page-wide count
 /// recompute to the background `RebuildPagesCacheCounts` task, so the count is
 /// correct after the background drain (`settle`), not synchronously in-tx.
@@ -484,7 +484,7 @@ async fn batch_restore_maintains_pages_cache_counts() {
     delete_blocks_by_ids_inner(&pool, DEV, &mat, vec![c1.id.clone(), c2.id.clone()])
         .await
         .unwrap();
-    // #2042: counts are deferred to the background recompute — drain it.
+    // Counts are deferred to the background recompute — drain it.
     settle(&mat).await;
     let (_in0, ch0) = read_counts(&pool, p.id.as_str()).await;
     assert_eq!(ch0, 0, "baseline after batch delete: P owns 0 children");
@@ -493,7 +493,7 @@ async fn batch_restore_maintains_pages_cache_counts() {
     restore_blocks_by_ids_inner(&pool, DEV, &mat, vec![c1.id.clone(), c2.id.clone()])
         .await
         .unwrap();
-    // #2042: the page-wide count recompute is deferred to the background
+    // The page-wide count recompute is deferred to the background
     // RebuildPagesCacheCounts task — drain it before asserting.
     settle(&mat).await;
 
@@ -504,7 +504,7 @@ async fn batch_restore_maintains_pages_cache_counts() {
     );
 }
 
-/// #461 — `purge_blocks_by_ids_inner` (batch purge) must call the in-tx
+/// `purge_blocks_by_ids_inner` (batch purge) must call the in-tx
 /// `recompute_pages_cache_counts_for_pages` so non-purged pages that had
 /// inbound links from the purged subtrees get their `inbound_link_count`
 /// decremented immediately after the batch commit.
@@ -578,7 +578,7 @@ async fn batch_purge_updates_inbound_link_count() {
     purge_blocks_by_ids_inner(&pool, DEV, &mat, vec![linker.id.clone()])
         .await
         .unwrap();
-    // No settle — the recompute must happen synchronously in-tx (#461).
+    // No settle — the recompute must happen synchronously in-tx.
 
     let (t_in1, _t_ch1) = read_counts(&pool, target.id.as_str()).await;
     assert_eq!(
@@ -587,11 +587,11 @@ async fn batch_purge_updates_inbound_link_count() {
     );
 }
 
-/// #446 (review of #417) — purging a soft-deleted subtree that still owns an
+/// Purging a soft-deleted subtree that still owns an
 /// ACTIVE descendant must recompute the SURVIVING owning page's
 /// `child_block_count`. The purge affected-page set previously captured only
 /// outbound link targets, omitting the ownership branch that delete/restore/
-/// move include; once the full-table recompute was gated out (#417), the owner
+/// move include; once the full-table recompute was gated out, the owner
 /// page's count was left permanently stale. This reproduces the reachable
 /// inconsistent state (active grandchild under a soft-deleted child) that the
 /// purge cascade removes.
@@ -652,7 +652,7 @@ async fn local_purge_recomputes_surviving_owner_child_count() {
     assert_eq!(ch1, 1, "baseline: P owns only the active grandchild GC");
 
     // Purge the soft-deleted C — the cascade also removes the still-active GC,
-    // so P must drop to 0. Without the #446 ownership branch P stays stale at 1.
+    // so P must drop to 0. Without the ownership branch P stays stale at 1.
     let _ = gc;
     purge_block_inner(&pool, DEV, &mat, c.id.clone())
         .await
@@ -943,7 +943,7 @@ async fn batch_delete_multi_root_varying_depth_cascades_all() {
 }
 
 // ======================================================================
-// #2700 — same-page moves skip the three page_id-derived background
+// Same-page moves skip the three page_id-derived background
 // rebuilds (RebuildPagesCache / RebuildPageLinkCache /
 // RebuildProjectedAgendaCache) via the `same_page` dispatch hint. These
 // tests prove the skip leaves NO stale state: after the reduced fan-out
@@ -1149,7 +1149,7 @@ async fn assert_no_stale_page_caches(pool: &sqlx::SqlitePool, ctx: &str) {
     );
 }
 
-/// #2700 — a SAME-PARENT sibling reorder (page_id provably unchanged) skips the
+/// A SAME-PARENT sibling reorder (page_id provably unchanged) skips the
 /// three page_id-derived rebuilds without leaving stale cache state.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn same_page_reorder_skips_three_rebuilds_without_stale_state_2700() {
@@ -1183,7 +1183,7 @@ async fn same_page_reorder_skips_three_rebuilds_without_stale_state_2700() {
     assert_no_stale_page_caches(&s.pool, "a same-parent sibling reorder").await;
 }
 
-/// #2700 — a SAME-PAGE indent (parent changes, but the block stays on the same
+/// A SAME-PAGE indent (parent changes, but the block stays on the same
 /// page so page_id is unchanged) skips the three page_id-derived rebuilds
 /// without leaving stale cache state. This is the case #2200's same-parent
 /// early-out does NOT cover, so it exercises the page_id before/after check.
@@ -1218,8 +1218,8 @@ async fn same_page_indent_skips_three_rebuilds_without_stale_state_2700() {
     assert_no_stale_page_caches(&s.pool, "a same-page indent").await;
 }
 
-/// #4200 — a LOCAL same-page indent that trips #4112's
-/// `sweep_move_under_tombstoned_ancestor` must NOT claim the #2700 narrowing,
+/// A LOCAL same-page indent that trips #4112's
+/// `sweep_move_under_tombstoned_ancestor` must NOT claim the narrowing,
 /// and must leave `tags_cache.usage_count` correct.
 ///
 /// This is the one shape where the local command can sweep: the target parent
@@ -1452,7 +1452,7 @@ async fn same_page_indent_with_nested_page_stays_consistent_2906() {
     );
 
     // Indent R under S. Both are content on page P, so R.page_id stays P; and
-    // because the in-tx rederive stops at Q's page boundary (#2906), B stays on
+    // because the in-tx rederive stops at Q's page boundary, B stays on
     // Q. The move is correctly same-page, so the reduced fan-out skips the
     // page_id-derived rebuilds.
     move_block_inner(&pool, DEV, &mat, r.id.clone(), Some(s.id.clone()), 0)
@@ -1468,7 +1468,7 @@ async fn same_page_indent_with_nested_page_stays_consistent_2906() {
     assert_no_stale_page_caches(&pool, "a same-page indent dragging a nested page").await;
 }
 
-/// #3886 — a same-page reparent INSIDE a PAGE-LESS subtree must NOT take the
+/// A same-page reparent INSIDE a PAGE-LESS subtree must NOT take the
 /// #2700 fast path.
 ///
 /// The `page_link_cache` roll-up key is `COALESCE(page_id, parent_id, id)`, not

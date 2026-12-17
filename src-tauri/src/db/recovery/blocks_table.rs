@@ -12,7 +12,7 @@ use crate::db::now_ms;
 // Recovery helpers for corrupted databases (missing blocks table)
 // ======================================================================
 
-/// #3269: the HEAD shape of `blocks`, mirroring the rebuild in
+/// The HEAD shape of `blocks`, mirroring the rebuild in
 /// `migrations/0089_spaces_registry.sql` (`_new_blocks`, renamed to `blocks` by
 /// that migration). 0089 is the last migration that touches this table: nothing
 /// in 0090..head `ALTER`s `blocks` or adds/removes a `blocks` index, so 0089's
@@ -63,7 +63,7 @@ pub(super) const HEAD_BLOCKS_TABLE_DDL: &str = "CREATE TABLE blocks (
     )
 ) STRICT";
 
-/// #3269: the head index set for `blocks`, verbatim from
+/// The head index set for `blocks`, verbatim from
 /// `migrations/0089_spaces_registry.sql`. Same single-source-of-truth argument
 /// (and the same drift-detecting test) as [`HEAD_BLOCKS_TABLE_DDL`].
 ///
@@ -93,7 +93,7 @@ pub(super) const HEAD_BLOCKS_INDEXES: &[&str] = &[
     ON blocks(space_id, block_type, deleted_at, id)",
 ];
 
-/// #3269: the lowest `_sqlx_migrations` stamp for which [`HEAD_BLOCKS_TABLE_DDL`]
+/// The lowest `_sqlx_migrations` stamp for which [`HEAD_BLOCKS_TABLE_DDL`]
 /// is the correct table to create.
 ///
 /// 0089 is the migration that produced the head shape, and it is also the LAST
@@ -142,7 +142,7 @@ const _: () = assert!(
      head_shape_applies, so this floor must stay at or above 86"
 );
 
-/// #3269: which shape [`rebuild_blocks_table`] should give the replacement
+/// Which shape [`rebuild_blocks_table`] should give the replacement
 /// `blocks` table's columns and constraints.
 #[derive(Clone, Copy)]
 enum BlocksTableShape {
@@ -176,7 +176,7 @@ impl BlocksTableShape {
     }
 }
 
-/// #3269: the full instruction for one [`rebuild_blocks_table`] attempt.
+/// The full instruction for one [`rebuild_blocks_table`] attempt.
 #[derive(Clone, Copy)]
 struct RecoveredBlocksShape {
     table: BlocksTableShape,
@@ -184,7 +184,7 @@ struct RecoveredBlocksShape {
     head_indexes: bool,
 }
 
-/// [`ensure_blocks_table_exists`]'s constrained attempt (#3269): rebuild
+/// [`ensure_blocks_table_exists`]'s constrained attempt: rebuild
 /// `blocks` in the head shape when its FK target table is still there.
 /// `Ok(true)` iff that attempt committed and emitted its diagnostics;
 /// `Ok(false)` sends the caller to the constraint-free scaffold.
@@ -209,10 +209,10 @@ async fn try_head_shape_rebuild(pool: &SqlitePool) -> Result<bool, agaric_core::
         };
         match rebuild_blocks_table(pool, head_shape).await {
             Ok(diagnostics) => {
-                // #3269 R5: emitted HERE, by the attempt that actually
-                // committed. The replay used to log from inside itself, so
-                // the retry below double-reported the `DISASTER RECOVERY
-                // DATA LOSS (#2504)` error and every per-op warning — a
+                // Emitted HERE, by the attempt that actually
+                // committed. Were the replay to log from inside itself,
+                // the retry below would double-report the `DISASTER RECOVERY
+                // DATA LOSS` error and every per-op warning — a
                 // post-mortem reading the log would double-count the damage.
                 diagnostics.emit();
                 return Ok(true);
@@ -245,10 +245,10 @@ async fn try_head_shape_rebuild(pool: &SqlitePool) -> Result<bool, agaric_core::
 /// *after* migrations run via [`recover_derived_state_from_op_log`]
 /// because migration 73's DROP TABLE blocks would CASCADE-delete them.
 ///
-/// #616: returns `true` iff block recovery actually fired this boot (the
+/// Returns `true` iff block recovery actually fired this boot (the
 /// temp table was created and ops replayed). The caller threads this
 /// positive corruption signal into [`recover_derived_state_from_op_log`],
-/// which no longer infers corruption from empty derived tables alone (a
+/// which does not infer corruption from empty derived tables alone (a
 /// reserved-key-only vault legitimately keeps `block_properties` and
 /// `block_tags` empty forever post-0088). For crash-retry coverage the
 /// same signal is also persisted as the [`DERIVED_RECOVERY_PENDING_KEY`]
@@ -256,7 +256,7 @@ async fn try_head_shape_rebuild(pool: &SqlitePool) -> Result<bool, agaric_core::
 pub(crate) async fn ensure_blocks_table_exists(
     pool: &SqlitePool,
 ) -> Result<bool, agaric_core::error::AppError> {
-    // R4 (#347): propagate probe errors with `?` rather than masking a
+    // R4: propagate probe errors with `?` rather than masking a
     // transient failure as `0`/false. A swallowed error here would skip
     // recovery entirely and let migrations run against a missing `blocks`
     // table — far worse than surfacing the boot error.
@@ -283,7 +283,7 @@ pub(crate) async fn ensure_blocks_table_exists(
         return Ok(false);
     }
 
-    // #618: the highest applied migration version determines the era-correct
+    // The highest applied migration version determines the era-correct
     // temp-table schema and `deleted_at` encoding below. `IFNULL(MAX(…), 0)`
     // doubles as the fresh-DB gate: 0 rows ⇒ no migration ever ran ⇒ this is
     // a fresh database, not a corrupted one — skip recovery.
@@ -296,7 +296,7 @@ pub(crate) async fn ensure_blocks_table_exists(
         return Ok(false);
     }
 
-    // #618: era switches — `ensure_blocks_table_exists` fires for ANY
+    // Era switches — `ensure_blocks_table_exists` fires for ANY
     // missing-blocks state (every rebuild migration DROPs `blocks`, and
     // external corruption can hit a fully-migrated DB), so the temp schema
     // must match what the migrations still pending a (re-)run expect:
@@ -310,7 +310,7 @@ pub(crate) async fn ensure_blocks_table_exists(
     //   this recovery tx commits before migrations run, so the next boot
     //   finds `blocks` present, skips recovery, and fails the same rebuild
     //   again (SQLITE_CONSTRAINT_DATATYPE).
-    // * `space_id` (#605) exists iff 0086 is recorded. With 0086 applied no
+    // * `space_id` exists iff 0086 is recorded. With 0086 applied no
     //   later migration re-adds the column, and the post-migration
     //   `set_property(space)` replay needs it ("no such column" otherwise);
     //   WITHOUT 0086 recorded, `ALTER TABLE blocks ADD COLUMN space_id`
@@ -319,7 +319,7 @@ pub(crate) async fn ensure_blocks_table_exists(
     let deleted_at_is_ms = max_applied_migration >= 80;
     let has_space_id_column = max_applied_migration >= 86;
 
-    // #3269: will any PENDING migration rebuild `blocks` after this recovery?
+    // Will any PENDING migration rebuild `blocks` after this recovery?
     // That, not "is this vault exactly at head", is what decides whether the
     // table created here is temporary or permanent.
     //
@@ -330,7 +330,7 @@ pub(crate) async fn ensure_blocks_table_exists(
     //    both the migration that produced the head shape and the last one that
     //    does DDL on `blocks`. So from 0089 upward the head DDL is already the
     //    era-correct shape AND nothing pending will rebuild the table — the
-    //    scaffold would be permanent. A strict `== head` here was the #3269 bug
+    //    scaffold would be permanent. A strict `== head` here was the bug
     //    in its most likely form: a vault damaged while running an older app
     //    and upgraded afterwards is stamped somewhere in 0090..head, and got a
     //    constraint-free, zero-index table that nothing ever repairs.
@@ -356,14 +356,14 @@ pub(crate) async fn ensure_blocks_table_exists(
          Creating replacement table and recovering from op_log."
     );
 
-    // #3269: when the head shape applies, TRY it first — but only try. This
+    // When the head shape applies, TRY it first — but only try. This
     // table is fed straight from raw op-log payloads, and the pre-fix behaviour
     // (a constraint-free table) is guaranteed to accept them; the constrained
     // one is not (a STRICT type mismatch, or a deferred FK whose target table
     // was destroyed by the same external damage that took `blocks`, aborts at
     // COMMIT). Wedging boot on the disaster path would be strictly worse than
     // today's degraded-but-live table, so any failure logs loudly and falls back
-    // to exactly the pre-#3269 scaffold. The head index set is issued on BOTH
+    // to the plain scaffold. The head index set is issued on BOTH
     // paths: it is pure DDL that cannot reject data, so a fallback vault is
     // still index-complete even when it is constraint-incomplete.
     if head_shape_applies && try_head_shape_rebuild(pool).await? {
@@ -379,7 +379,7 @@ pub(crate) async fn ensure_blocks_table_exists(
     // has already established the vault is damaged AND that the preferred
     // rebuild failed, and `try_head_shape_rebuild`'s pre-flight removes the one failure mode
     // known to be reachable. The DIAGNOSTICS, which is what a post-mortem
-    // reads, are no longer duplicated: the replay reports rather than logs, and
+    // reads, are not duplicated: the replay reports rather than logs, and
     // only the attempt that commits emits.
     let diagnostics = rebuild_blocks_table(
         pool,
@@ -396,7 +396,7 @@ pub(crate) async fn ensure_blocks_table_exists(
     Ok(true)
 }
 
-/// #3269: create the replacement `blocks` table in the requested shape, replay
+/// Create the replacement `blocks` table in the requested shape, replay
 /// the op_log into it, and (at head) issue the head index set — all in ONE
 /// transaction, so a failed attempt leaves no half-built table behind and the
 /// caller can retry with a laxer shape.
@@ -470,7 +470,7 @@ async fn rebuild_blocks_table(
     // Replay create / edit / move / delete / restore / purge ops into blocks.
     let diagnostics = recover_blocks_from_op_log(&mut tx, shape.table.deleted_at_is_ms()).await?;
 
-    // #3269: restore the head index set. Without this a recovered vault whose
+    // Restore the head index set. Without this a recovered vault whose
     // stamp is at or above `HEAD_BLOCKS_SHAPE_MIN_MIGRATION` — i.e. one no
     // pending migration will rebuild — full-scans `blocks` on every paginated
     // read (`page_id`, `parent_id`, date ranges, the journal-date lookup) for
@@ -487,7 +487,7 @@ async fn rebuild_blocks_table(
         }
     }
 
-    // #616: persist the "derived recovery still pending" marker in the SAME
+    // Persist the "derived recovery still pending" marker in the SAME
     // tx, so a crash between this commit and the post-migration derived-state
     // replay leaves a durable retry signal (the next boot sees `blocks`
     // present and would otherwise never re-run the derived recovery).

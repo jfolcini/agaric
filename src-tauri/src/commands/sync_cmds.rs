@@ -134,7 +134,7 @@ pub struct QuarantinedSlotList {
 }
 
 /// List the sync deltas the boot replay gave up on and moved to
-/// `loro_sync_quarantine` (#3226), across every space.
+/// `loro_sync_quarantine`, across every space.
 ///
 /// Returns [`AppError::Validation`] when `limit` is outside
 /// `[1, MAX_QUARANTINED_SYNC_SLOTS]`.
@@ -154,7 +154,7 @@ pub async fn list_quarantined_sync_slots_inner(
     })
 }
 
-/// Move quarantined sync delta `id` back into the boot replay's inbox (#6057).
+/// Move quarantined sync delta `id` back into the boot replay's inbox.
 /// The next start retries it once and quarantines it again if it still fails.
 ///
 /// Returns [`AppError::NotFound`] when no quarantined row has that id, as for a
@@ -170,7 +170,7 @@ pub async fn readmit_quarantined_sync_slot_inner(
         .ok_or_else(|| AppError::NotFound(format!("quarantined sync slot {id}")))
 }
 
-/// `app_settings` key: `'1'` when the opt-in internet fallback is on (#4549),
+/// `app_settings` key: `'1'` when the opt-in internet fallback is on,
 /// anything else off. Read by the daemon once at start, so a change takes
 /// effect at the next app launch.
 const INTERNET_RELAY_KEY: &str = "sync.internet_relay";
@@ -252,7 +252,7 @@ pub fn get_device_id_inner(device_id: &DeviceId) -> String {
 }
 
 /// Start a new pairing session. The logic lives in
-/// [`agaric_sync::pairing::start_pairing`] (#3120); this keeps the command's
+/// [`agaric_sync::pairing::start_pairing`]; this keeps the command's
 /// `_inner` shape.
 pub fn start_pairing_inner(
     pairing_state: &Mutex<Option<PairingSession>>,
@@ -260,7 +260,7 @@ pub fn start_pairing_inner(
 ) -> Result<PairingInfo, AppError> {
     // `None`: this variant does not arm the pairing window, so it never wakes a
     // dormant daemon and has nothing to resolve an address from. Its QR is the
-    // passphrase-only shape (#4037). The command the frontend actually calls is
+    // passphrase-only shape. The command the frontend actually calls is
     // `start_pairing_armed_inner`.
     agaric_sync::pairing::start_pairing(pairing_state, device_id)
 }
@@ -334,21 +334,15 @@ pub async fn confirm_pairing_inner(
 /// connection, so a handshake already in flight can still complete. This is
 /// inherent — cancel is a local state change, not a wire abort — and it is
 /// bounded by a single in-flight handshake rather than the full 5-minute TTL,
-/// which is the whole of what #3493 removes.
+/// which is the whole of what the unconditional clear buys.
 ///
-/// # Behaviour change (review, not a bug): closing the host dialog now genuinely cancels
+/// # Closing the host dialog genuinely cancels
 ///
-/// The frontend already called `cancel_pairing` when the *host* dialog
-/// closed, before this fix existed — but the marker clear used to be gated
-/// (or, pre-#3493, simply absent in the ways described above), so that call
-/// was effectively a no-op on the marker: a joiner mid-attempt could still
-/// complete pairing after the host had closed its dialog. Now that the
-/// clear is unconditional, that same call genuinely disarms the marker, so
-/// a joiner submitting a passphrase after the host closes its dialog can no
-/// longer complete against it. This follows directly from the fix above
-/// rather than being a bug in its own right, but it regresses a flow that
-/// used to work (by accident) and is worth knowing before assuming "host
-/// closed its dialog" is harmless to an in-flight joiner.
+/// The frontend calls `cancel_pairing` when the *host* dialog closes, and
+/// the clear is unconditional, so that call disarms the marker: a joiner
+/// submitting a passphrase after the host closes its dialog cannot complete
+/// against it. Worth knowing before assuming "host closed its dialog" is
+/// harmless to an in-flight joiner.
 #[instrument(skip(pool, pairing_state, scheduler), err(level = "info"))]
 pub async fn cancel_pairing_inner(
     pool: &SqlitePool,
@@ -357,7 +351,7 @@ pub async fn cancel_pairing_inner(
 ) -> Result<(), AppError> {
     *lock_pairing_state(pairing_state)? = None;
     peer_refs::clear_pending_pairing(pool).await?;
-    // #4037: the scanned candidate belongs to the attempt being cancelled. The
+    // The scanned candidate belongs to the attempt being cancelled. The
     // `pairing_pending` gate keeps it inert only BETWEEN windows, so without
     // this it would be re-dialled in every later window for the process
     // lifetime — including one this device opens as host for a different peer.
@@ -374,10 +368,10 @@ pub async fn cancel_pairing_inner(
 /// only for that queued session.
 ///
 /// A peer in backoff is dialled only when `user_initiated`: a press clears the
-/// backoff, so it reports that dial's result (#6523). A scheduled call leaves
+/// backoff, so it reports that dial's result. A scheduled call leaves
 /// the backoff alone and returns "backoff", which is the peer waiting, not a
 /// failure. A peer the daemon is mid-session with returns "in_progress": that
-/// session is the sync asked for, so it is not a failure either (#7457).
+/// session is the sync asked for, so it is not a failure either.
 ///
 /// It takes a pool because the daemon keys its per-peer lock on the peer's
 /// bound `endpoint_id`, which only `peer_refs` knows; the key comes from
@@ -442,16 +436,15 @@ pub async fn start_sync_inner(
 /// Cancel an active sync session.
 ///
 /// Sets the cancel flag that the dial and every receive of the sync message
-/// exchange loops (initiator and responder) race against (#5739).
+/// exchange loops (initiator and responder) race against.
 ///
-/// #2537: the flag is only latched while a session is actually live
+/// The flag is only latched while a session is actually live
 /// ([`SyncScheduler::request_cancel`] gates on the scheduler's
-/// live-session count). With nothing running the call is a no-op —
-/// previously the flag was stored unconditionally, and since the only
-/// resetter was the initiator-side session guard, a cancel with no active
-/// session latched `true` forever, instantly failing every inbound
-/// responder session and burning the next outbound one (recorded as a
-/// backoff-doubling failure) just to clear it.
+/// live-session count). With nothing running the call is a no-op: the only
+/// resetter is the initiator-side session guard, so a flag stored with no
+/// active session would latch `true` forever, instantly failing every
+/// inbound responder session and burning the next outbound one (recorded as
+/// a backoff-doubling failure) just to clear it.
 #[instrument(skip(cancel_flag, scheduler), err(level = "info"))]
 pub fn cancel_sync_inner(
     cancel_flag: &AtomicBool,
@@ -546,7 +539,7 @@ pub async fn start_pairing(
 #[specta::specta]
 pub async fn confirm_pairing(
     passphrase: String,
-    // #4037: the host a scanned QR named, or `None` when the passphrase was
+    // The host a scanned QR named, or `None` when the passphrase was
     // typed. A candidate to race mDNS with, never a substitute for it.
     scanned_peer: Option<ScannedPeerCandidate>,
     pool: State<'_, WritePool>,
@@ -604,7 +597,7 @@ pub async fn start_sync<R: tauri::Runtime>(
             channel: crate::main_thread::UiChannel::new(app, progress),
         })
     });
-    // #3550: the read pool is here so the busy probe can resolve the peer's bound
+    // The read pool is here so the busy probe can resolve the peer's bound
     // `endpoint_id` and take the per-peer lock key the daemon actually locks under. Read
     // rather than write — this only ever `SELECT`s a `peer_refs` row.
     start_sync_inner(
@@ -794,9 +787,9 @@ mod relay_settings_tests {
 
 #[cfg(test)]
 mod peer_address_tests {
-    //! `set_peer_address_inner` previously rejected hostnames despite
-    //! advertising "host:port" semantics. The validator now accepts arbitrary
-    //! `host:port` (host opaque, port a non-zero u16), so mDNS `*.local`
+    //! `set_peer_address_inner` advertises "host:port" semantics, so the
+    //! validator accepts arbitrary `host:port` (host opaque, port a non-zero
+    //! u16), and mDNS `*.local`
     //! hosts and other DNS names round-trip without resolution at the
     //! command layer. Resolution is deferred to the daemon.
     use super::{AppError, validate_host_port};

@@ -329,7 +329,7 @@ describe('Enter', () => {
         [1, 'foo', B],
         [1, 'bar', null],
       ])
-      // The sibling is a `+` item, its text past the marker (decision 2).
+      // The sibling is a `+` item, its text past the marker.
       expect(ed.state.selection.from).toBe(at(ed, 4, 4))
     })
 
@@ -417,7 +417,7 @@ describe('Enter', () => {
       ])
     })
 
-    // A plain child's sibling is a `+` item (decision 2).
+    // A plain child's sibling is a `+` item.
     it.each([
       ['a top-level heading', '', '', '## foo bar'],
       ['a child heading', '  ', '  + ', '### foo bar'],

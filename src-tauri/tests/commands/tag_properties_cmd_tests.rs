@@ -1,4 +1,4 @@
-//! #6755 — a tag's suggested properties: the keys it lists under
+//! A tag's suggested properties: the keys it lists under
 //! `tag_properties`, offered on the blocks tagged with it, and a value set on
 //! all of them as one undo.
 //!

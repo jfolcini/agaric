@@ -1,4 +1,4 @@
-//! #5707 — the boot rehydrate's two halves at 10K and 100K blocks.
+//! The boot rehydrate's two halves at 10K and 100K blocks.
 //!
 //! Boot rehydrate (`rehydrate_registry`) imports each space's snapshot, then
 //! rebuilds that engine's `block_id → TreeID` index; `scripts/measure-boot.mjs`

@@ -168,7 +168,7 @@ pub enum AppError {
     #[error("Database error: {0}")]
     Database(#[source] sqlx::Error),
 
-    /// Issue #106 — `sqlx::Error::RowNotFound` lifted out of
+    /// `sqlx::Error::RowNotFound` lifted out of
     /// `Database` so the frontend can discriminate "the row you
     /// asked about does not exist" from a generic SQL failure.
     /// Serializes as `kind: "not_found"`.  Carries a `String`
@@ -180,7 +180,7 @@ pub enum AppError {
     #[error("Not found: {0}")]
     NotFound(String),
 
-    /// Issue #106 — `sqlx::Error::PoolTimedOut`, or SQLite's own
+    /// `sqlx::Error::PoolTimedOut`, or SQLite's own
     /// `SQLITE_BUSY`: the wait for a connection or for the write lock ran
     /// out.  Distinct from `Database` because the frontend retries it: the
     /// writer is genuinely busy, not broken.
@@ -188,7 +188,7 @@ pub enum AppError {
     #[error("Database pool timed out (writer busy)")]
     PoolTimedOut,
 
-    /// Issue #106 — UNIQUE-constraint / primary-key violation.
+    /// UNIQUE-constraint / primary-key violation.
     /// `From<sqlx::Error>` inspects `db_err.is_unique_violation()`
     /// and routes to this variant when true; the payload is the
     /// driver's display string (which already includes the
@@ -215,7 +215,7 @@ pub enum AppError {
     #[error("Channel error: {0}")]
     Channel(String),
 
-    /// #1664 — internal / unexpected invariant failure (e.g. a spawned
+    /// Internal / unexpected invariant failure (e.g. a spawned
     /// worker task panicked, surfacing as a `tokio::task::JoinError`).
     /// Distinct from [`AppError::Channel`], which means a channel/receiver
     /// was dropped, so log triage keyed on `kind` is not muddied by
@@ -231,8 +231,7 @@ pub enum AppError {
 
     /// Business-rule / input rejection. `message` is the human-readable
     /// reason; `code` optionally carries a machine-discriminable
-    /// [`ValidationCode`] sub-kind (#2251 — previously packed into the
-    /// message as a `"<Code>: <reason>"` prefix). Construct via
+    /// [`ValidationCode`] sub-kind, kept out of the message. Construct via
     /// [`AppError::validation`] / [`AppError::validation_coded`].
     #[error("Validation error: {message}")]
     Validation {
@@ -256,7 +255,7 @@ pub enum AppError {
     /// The disk holding the vault is full. Like the two variants below, built
     /// only by [`AppError::storage_failure`] from the cause a `Database` or
     /// `Io` error carries, so the frontend can say what to fix once instead of
-    /// one generic failure per action (#6554).
+    /// one generic failure per action.
     #[error("The disk is full")]
     StorageFull,
 
@@ -395,7 +394,7 @@ fn sqlite_primary_code(db_err: &dyn sqlx::error::DatabaseError) -> Option<i32> {
     Some(db_err.code()?.parse::<i32>().ok()? & 0xFF)
 }
 
-/// Manual `From<sqlx::Error>` (issue #106).
+/// Manual `From<sqlx::Error>`.
 ///
 /// Replaces the previous `#[from] sqlx::Error` blanket conversion so
 /// the IPC layer can discriminate three call-site-recoverable cases
@@ -549,7 +548,7 @@ mod tests {
 
     #[test]
     fn serialize_internal_variant_has_internal_kind() {
-        // #1664 — a panicked worker must serialize as `kind: "internal"`,
+        // A panicked worker must serialize as `kind: "internal"`,
         // NOT `kind: "channel"`, so log triage keyed on `kind` is not
         // muddied by overloading the channel/receiver-error variant.
         let err = AppError::Internal(MSG_INTERNAL.into());
@@ -723,7 +722,7 @@ mod tests {
 
     #[test]
     fn serialize_coded_validation_carries_code_and_raw_reason() {
-        // #2251 — coded validation errors promote the old `"<Code>: …"`
+        // Coded validation errors promote the old `"<Code>: …"`
         // message prefix to a structured `code` field. The message carries
         // ONLY the human reason (no `Validation error:` decoration, no
         // machine prefix).
@@ -736,13 +735,12 @@ mod tests {
 
     // --- #2251: wire-format pins (typed AppErrorKind / ValidationCode) ---
     //
-    // The `kind` discriminant used to be a hand-written `&str` match inside
-    // the manual `Serialize` impl. It is now the `AppErrorKind` enum (so the
-    // specta binding is a string-literal union); these tests pin every
+    // The `kind` discriminant is the `AppErrorKind` enum (so the specta
+    // binding is a string-literal union); these tests pin every
     // variant's wire string byte-for-byte against the legacy table so the
     // type-level promotion can never drift the JSON reaching the webview.
     //
-    // #3674 — the two tables below are EXHAUSTIVE BY CONSTRUCTION. Each is
+    // The two tables below are EXHAUSTIVE BY CONSTRUCTION. Each is
     // written once as a list of rows and expanded by a `macro_rules!` into
     // *two* items: the list the test sweeps, and a WILDCARD-FREE `match` that
     // supplies that row's expected value. The `match` is what the compiler
@@ -759,12 +757,12 @@ mod tests {
     //
     // What is deliberately NOT done here: snapshotting. The expectations stay
     // INDEPENDENT of the production mapping — the strings are transcribed
-    // from the pre-#2251 hand-written match, and the envelope is rebuilt from
+    // from the legacy hand-written table, and the envelope is rebuilt from
     // scratch with `serde_json::json!` — so re-blessing one means editing a
     // literal and justifying it, not pressing `cargo insta accept`.
 
     /// Expands the `AppErrorKind` wire-string rows into the sweep list and a
-    /// wildcard-free expectation `match` over the same rows (#3674).
+    /// wildcard-free expectation `match` over the same rows.
     macro_rules! kind_wire_rows {
         ($( $variant:ident => $wire:literal ),+ $(,)?) => {
             /// Every `AppErrorKind` the sweep visits — one entry per row.
@@ -802,7 +800,7 @@ mod tests {
     }
 
     /// Expands the `AppError` envelope rows into the sweep list and a
-    /// wildcard-free expectation `match` over the same rows (#3674).
+    /// wildcard-free expectation `match` over the same rows.
     ///
     /// Each row spells the variant's PATTERN, a constructed SAMPLE of it, and
     /// the legacy `kind` string. The sweep asserts the sample really matches
@@ -883,7 +881,7 @@ mod tests {
     #[test]
     fn wire_format_pinned_for_every_variant() {
         // Full-envelope pin: for every variant, the serialized JSON string
-        // must be IDENTICAL to what the pre-#2251 implementation emitted
+        // must be IDENTICAL to the legacy wire format
         // (`{"kind":"<legacy kind>","message":"<Display output>"}` with that
         // exact field order). Coded validation is the ONE deliberate
         // exception, pinned separately above.
@@ -947,7 +945,7 @@ mod tests {
         }
     }
 
-    /// #3674 / #3647 — make the table in `validation_code_wire_strings_pinned`
+    /// Make the table in `validation_code_wire_strings_pinned`
     /// exhaustive by construction.
     ///
     /// That table is an array LITERAL: adding a `ValidationCode` variant does
@@ -1133,7 +1131,7 @@ mod tests {
 
     #[test]
     fn from_sqlx_configuration_routes_to_database_variant() {
-        // #655: the read-pool `query_only` boot assertion surfaces a
+        // The read-pool `query_only` boot assertion surfaces a
         // *configuration* failure (read pool not write-protected). It is
         // raised as `sqlx::Error::Configuration` so it routes to the
         // `database` domain instead of being misattributed to `snapshot`.

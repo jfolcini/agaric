@@ -1,4 +1,4 @@
-//! #3346 — batch-vs-fold equivalence for the batch REVERSE-EDIT kernel.
+//! Batch-vs-fold equivalence for the batch REVERSE-EDIT kernel.
 //!
 //! `reverse::batch::compute_reverse_batch` is the third genuine fork: six
 //! hand-copied prior-state SQL kernels (`fetch_prior_text_batch`,
@@ -98,7 +98,7 @@ fn fixed_id(label: &str) -> BlockId {
 /// reconstructable without a round trip.
 ///
 /// Half the eligible edits are left at `prev_edit: None` on purpose: that is
-/// the shape production still emits for pre-#1526 ops, and it is the only way
+/// the shape production still emits for ops without a `prev_edit`, and it is the only way
 /// the TIMESTAMP-fallback arm of `resolve_prior_text` gets exercised. Stamping
 /// all of them would swap the harness's original blindness for its mirror
 /// image.
@@ -164,7 +164,7 @@ async fn append_replicated(
 /// timestamp give DIFFERENT answers. Without these the oracle cannot see the
 /// #3280 class of bug at all.
 ///
-/// **1. Cross-device clock skew (#1526).**
+/// **1. Cross-device clock skew.**
 /// ```text
 ///   dev-a seq1  create  "v0"                    @ T
 ///   dev-a seq2  edit    "CORRECT-causal-prev"   @ T+5
@@ -174,9 +174,9 @@ async fn append_replicated(
 /// The causal pointer names `(a, 2)`; the timestamp-nearest prior edit is
 /// dev-b's intruder at T+8. Only the pointer gives the correct undo text.
 ///
-/// **2. Peer-originated block (#3644).**
+/// **2. Peer-originated block.**
 /// The block's ONLY prior op_log row is a replicated audit row. The timestamp
-/// scan is barred from replicated rows (#2549) and finds nothing at all; only
+/// scan is barred from replicated rows and finds nothing at all; only
 /// the pointer resolves. Ignoring the pointer turns a reversible op into a
 /// `NonReversible` error — a divergence in the error class, which this oracle
 /// compares because it renders `Err` arms too.

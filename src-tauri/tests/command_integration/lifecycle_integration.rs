@@ -116,7 +116,7 @@ async fn full_lifecycle_create_edit_delete_restore_edit() {
 ///    OPPOSITE direction ("the deleted leaf must still point at
 ///    page_a, because the recursive UPDATE skips soft-deleted
 ///    descendants"), which is precisely the staleness #3919 fixed:
-///    `MoveBlock` enqueues no `RebuildPageIds` (#2200), so nothing
+///    `MoveBlock` enqueues no `RebuildPageIds`, so nothing
 ///    repaired the row until an unrelated lifecycle event happened to
 ///    fan one out.
 /// 5. Plant that stale value back by hand and restore the leaf. With
@@ -211,7 +211,7 @@ async fn restore_block_synchronously_refreshes_page_id() {
     .await
     .unwrap();
 
-    // #3919: the deleted leaf follows the move. Ownership is
+    // The deleted leaf follows the move. Ownership is
     // structural — a tombstoned block still has an owning page, and
     // the vault-wide RebuildPageIds (which has never filtered
     // `deleted_at`) says it is page_b — so the in-tx rederive must
@@ -593,7 +593,7 @@ async fn full_lifecycle_create_tag_move_remove_tag() {
 
     let moved = get_block_inner(&pool, block.id.clone()).await.unwrap();
     assert!(moved.parent_id.is_none(), "block moved to root");
-    // #400: new_index 99 ⇒ provisional dense 1-based rank = new_index + 1 = 100.
+    // New_index 99 ⇒ provisional dense 1-based rank = new_index + 1 = 100.
     assert_eq!(moved.position, Some(100), "new_index 99 ⇒ rank 100");
 
     // 5. Remove tag
@@ -643,13 +643,13 @@ async fn full_lifecycle_create_tag_move_remove_tag() {
 }
 
 // ======================================================================
-// #400: index-based create/move — slot 0 and negative slots are valid
+// Index-based create/move — slot 0 and negative slots are valid
 // (the old 1-based "position must be positive" validation is gone).
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_create_block_index_zero_creates_as_first_child() {
-    // #400: `index` is a 0-based sibling slot. Slot 0 ("first child") is
+    // `index` is a 0-based sibling slot. Slot 0 ("first child") is
     // valid — the old "position must be positive" rejection is gone. The
     // optimistic write carries the provisional dense 1-based rank = index + 1.
     let (pool, _dir) = test_pool().await;
@@ -676,7 +676,7 @@ async fn test_create_block_index_zero_creates_as_first_child() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_create_block_negative_index_clamps_to_first() {
-    // #400: a stray negative `index` is silently clamped to 0 (first child)
+    // A stray negative `index` is silently clamped to 0 (first child)
     // rather than rejected — the old "position must be positive" error is gone.
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
@@ -702,7 +702,7 @@ async fn test_create_block_negative_index_clamps_to_first() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_move_block_index_zero_moves_to_top() {
-    // #400: `new_index` is a 0-based slot. Slot 0 ("move to top") is valid —
+    // `new_index` is a 0-based slot. Slot 0 ("move to top") is valid —
     // the old "position must be positive" rejection is gone. This is the whole
     // point of #400. Provisional dense 1-based rank = new_index + 1.
     let (pool, _dir) = test_pool().await;
@@ -732,7 +732,7 @@ async fn test_move_block_index_zero_moves_to_top() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_move_block_negative_index_clamps_to_top() {
-    // #400: a stray negative `new_index` is silently clamped to 0 (top)
+    // A stray negative `new_index` is silently clamped to 0 (top)
     // rather than rejected — the old "position must be positive" error is gone.
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
@@ -1057,14 +1057,14 @@ async fn create_block_with_none_position_appends_after_siblings() {
 }
 
 // ======================================================================
-// #1248 — apply-cursor semantics: the LOCAL command path does NOT advance
+// Apply-cursor semantics: the LOCAL command path does NOT advance
 // the materializer apply cursor.
 //
 // `materializer_apply_cursor.materialized_through_seq` tracks ENGINE-apply
 // progress, not SQL-materialization progress. It advances inside `apply_op` /
 // the `BatchApplyOps` arm (`advance_apply_cursor`), reached by boot replay /
 // the test-only `dispatch_op` helper / remote apply, and in the snapshot pass
-// once the engine state holding the LOCAL ops is persisted (#5418).
+// once the engine state holding the LOCAL ops is persisted.
 //
 // #1257 routed the LOCAL create path's ENGINE-apply + dense-position
 // projection INTO the CommandTx (`create_block_inner` →
@@ -1154,7 +1154,7 @@ async fn local_command_path_does_not_advance_apply_cursor_1248() {
 
     // ...but the apply cursor is UNCHANGED: the local command path tracks no
     // engine-apply progress, so `materialized_through_seq` stays pinned even
-    // though `op_log.seq` advanced. This is the #1248 semantics this test pins.
+    // though `op_log.seq` advanced. This is the semantics this test pins.
     assert_eq!(
         cursor_after, cursor_before,
         "local command path must NOT advance the apply cursor \
@@ -1167,7 +1167,7 @@ async fn local_command_path_does_not_advance_apply_cursor_1248() {
 }
 
 // ======================================================================
-// #6522 — delete and restore leave `page_id` / `space_id` alone
+// Delete and restore leave `page_id` / `space_id` alone
 // ======================================================================
 
 async fn page_and_space_ids_6522(
@@ -1205,7 +1205,7 @@ async fn create_6522(
     .id
 }
 
-/// Neither a delete nor a restore enqueues `RebuildPageIds` (#6522), on the
+/// Neither a delete nor a restore enqueues `RebuildPageIds`, on the
 /// premise that neither can move a block's `page_id` or `space_id` away from
 /// what that rebuild derives. Deleting and restoring a subtree that holds a
 /// nested page in another space, the full rebuild run after each must find
@@ -1286,7 +1286,7 @@ async fn delete_then_restore_leaves_page_and_space_ids_at_the_full_rebuild_6522(
     mat.shutdown();
 }
 
-/// The narrowing itself (#6522): a stale `page_id` planted on a block no op
+/// The narrowing itself: a stale `page_id` planted on a block no op
 /// touches survives a delete and a restore, because neither runs the
 /// vault-wide rebuild, and is repaired by a purge, which still does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1433,7 +1433,7 @@ async fn assert_restore_rederived_ids_6522(t: &DriftedTrash6522, restore: &str) 
 }
 
 /// Batch restore re-derives `page_id` and `space_id` for its cohort and the
-/// ancestor chain it brings back, as single restore does (#6522).
+/// ancestor chain it brings back, as single restore does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn batch_restore_rederives_page_and_space_ids_6522() {
     let t = drifted_trash_6522().await;
@@ -1447,7 +1447,7 @@ async fn batch_restore_rederives_page_and_space_ids_6522() {
     assert_restore_rederived_ids_6522(&t, "batch restore").await;
 }
 
-/// Restore-all re-derives `space_id` as well as `page_id` (#6522).
+/// Restore-all re-derives `space_id` as well as `page_id`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn restore_all_rederives_page_and_space_ids_6522() {
     let t = drifted_trash_6522().await;
@@ -1459,7 +1459,7 @@ async fn restore_all_rederives_page_and_space_ids_6522() {
 }
 
 // ======================================================================
-// #6522 — the premise under random command sequences
+// The premise under random command sequences
 // ======================================================================
 
 /// xorshift64*: a seeded op sequence, so a failure names the seed that made it.

@@ -1,7 +1,7 @@
 // Bench helpers cast small loop indices between usize/i64 freely.
 #![allow(clippy::cast_possible_wrap)]
 
-//! Resource-envelope benchmark at 100K blocks (#1231 Phase 3).
+//! Resource-envelope benchmark at 100K blocks.
 //!
 //! We bench *latency* everywhere else; this captures the **resource envelope**
 //! of a full vault, which had no coverage: how big is the on-disk DB and what
@@ -46,7 +46,7 @@ use tokio::runtime::Runtime;
 // Constants
 // ---------------------------------------------------------------------------
 
-/// 100K-block vault — the realistic ceiling (#1231).
+/// 100K-block vault — the realistic ceiling.
 const VAULT_SIZE: usize = 100_000;
 
 /// ~1 page per 100 content blocks → 1000 pages at 100K total.

@@ -1,4 +1,4 @@
-//! A tag's suggested properties (#6755): the keys a tag lists under
+//! A tag's suggested properties: the keys a tag lists under
 //! `tag_properties` ([`agaric_store::op::TAG_PROPERTIES_KEY`]), offered as empty rows on the blocks tagged with it,
 //! and a value set on all of them at once.
 //!

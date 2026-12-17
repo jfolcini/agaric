@@ -1,6 +1,6 @@
 // Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
 // ban; production functions over the ceiling carry `#[expect]` so the marker
-// expires when the function is split (#4639).
+// expires when the function is split.
 #![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 //! `agaric-store` — persistence + read/query layer. Sits between
 //! `agaric-core` (pure foundation) and the `agaric` app crate.
@@ -54,7 +54,7 @@ pub mod recurrence_math;
 pub mod cache;
 
 // `derivations` — the version of each rule a cache stores the output of, and
-// the record a vault-wide rebuild leaves of it (#6488).
+// the record a vault-wide rebuild leaves of it.
 pub mod derivations;
 
 // The search/query cluster — `fts`, `filters`, `backlink`, `query` — plus the

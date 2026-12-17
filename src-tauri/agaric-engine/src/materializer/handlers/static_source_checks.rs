@@ -17,7 +17,7 @@
 /// (the canonical static-source regression pattern in this repo).
 #[test]
 fn apply_tx_uses_begin_immediate_not_deferred() {
-    // The handlers module was split (#644) from a single `handlers.rs`
+    // The handlers module was split from a single `handlers.rs`
     // into a `handlers/` directory; the apply-tx sites moved into
     // `apply.rs` (single-op) and `task_handlers.rs` (batch arm). Scan
     // the production submodule sources so the guard tracks the code

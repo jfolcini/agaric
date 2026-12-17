@@ -1,4 +1,4 @@
-//! The OTel metrics provider + instruments (#2110, M6).
+//! The OTel metrics provider + instruments.
 //!
 //! [`build_meter_provider`] owns an [`SdkMeterProvider`] driving a
 //! **`PeriodicReader`** (a `std::thread` + `mpsc` collector that calls the
@@ -13,7 +13,7 @@
 //! existing process-global materializer atomics on each collection cycle, plus
 //! the two **latency histograms** (`record_ipc_duration` /
 //! `record_op_apply_duration`), which it builds from the OWNED provider so they
-//! bind to the real meter regardless of global-set ordering (#2275 — a lazy
+//! bind to the real meter regardless of global-set ordering (a lazy
 //! `opentelemetry::global::meter` lookup on first record could otherwise pin the
 //! default no-op meter forever if a record fired before `init`).
 //! `record_op_apply_duration` is unconditional but no-ops until the histograms
@@ -57,7 +57,7 @@ const EXPORT_INTERVAL: Duration = Duration::from_secs(30);
 const METER_SCOPE: &str = "agaric";
 
 /// Readers for the process-global materializer atoms this crate surfaces as
-/// observable counters, injected by the app at [`super::init`] time (#2878).
+/// observable counters, injected by the app at [`super::init`] time.
 ///
 /// Inverting the dependency this way keeps `agaric-observability` a leaf crate:
 /// the metrics pipeline reports the counts without depending *up* on the
@@ -68,10 +68,10 @@ const METER_SCOPE: &str = "agaric";
 /// into the metrics branch without moving out of a borrow.
 #[derive(Clone, Copy)]
 pub struct MaterializerCounters {
-    /// #1057 — cumulative SQL-only fallback total
+    /// Cumulative SQL-only fallback total
     /// (`materializer::handlers::sql_only_fallback::count`).
     pub sql_only_fallback: fn() -> u64,
-    /// #2031 — cumulative descendant fan-out drop total
+    /// Cumulative descendant fan-out drop total
     /// (`materializer::handlers::descendant_fanout_dropped::count`).
     pub descendant_fanout_dropped: fn() -> u64,
 }
@@ -114,13 +114,13 @@ pub fn build_meter_provider(
 ///
 /// # Counters wired
 ///
-/// - `agaric.materializer.sql_only_fallback` — the #1057 SQL-only fallback
+/// - `agaric.materializer.sql_only_fallback` — the SQL-only fallback
 ///   total (read via `counters.sql_only_fallback`).
-/// - `agaric.materializer.descendant_fanout_dropped` — the #2031 descendant
+/// - `agaric.materializer.descendant_fanout_dropped` — the descendant
 ///   fan-out drop total (read via `counters.descendant_fanout_dropped`).
 ///
 /// The two readers arrive via [`MaterializerCounters`] rather than a direct
-/// `crate::materializer::…` call so this crate stays a leaf (#2878).
+/// `crate::materializer::…` call so this crate stays a leaf.
 ///
 /// # Counter deliberately NOT wired
 ///
@@ -134,7 +134,7 @@ pub fn build_meter_provider(
 pub fn register_instruments(meter_provider: &SdkMeterProvider, counters: MaterializerCounters) {
     let meter = meter_provider.meter(METER_SCOPE);
 
-    // #1057 — SQL-only fallback total. Each collection reads the monotonic
+    // SQL-only fallback total. Each collection reads the monotonic
     // process-global atomic and reports it as the current cumulative value.
     let sql_only_fallback = counters.sql_only_fallback;
     let _sql_only_fallback = meter
@@ -153,7 +153,7 @@ pub fn register_instruments(meter_provider: &SdkMeterProvider, counters: Materia
         })
         .build();
 
-    // #2031 — descendant fan-out drops that left the engine potentially
+    // Descendant fan-out drops that left the engine potentially
     // divergent from SQL. Same monotonic process-global atomic shape.
     let descendant_fanout_dropped = counters.descendant_fanout_dropped;
     let _descendant_fanout_dropped = meter
@@ -168,7 +168,7 @@ pub fn register_instruments(meter_provider: &SdkMeterProvider, counters: Materia
         })
         .build();
 
-    // #2275 — build the latency histograms from the OWNED provider here, right
+    // Build the latency histograms from the OWNED provider here, right
     // after it is installed, and cache them process-globally. Previously they
     // were built lazily from `opentelemetry::global::meter` on first `record`;
     // an unconditional `record_op_apply_duration` (or an enabled
@@ -201,7 +201,7 @@ pub fn register_instruments(meter_provider: &SdkMeterProvider, counters: Materia
 /// Handles to the two latency histograms, built from the real provider by
 /// [`register_instruments`] at [`super::init`] time.
 ///
-/// #2275 — these are installed once from the OWNED [`SdkMeterProvider`], never
+/// These are installed once from the OWNED [`SdkMeterProvider`], never
 /// resolved lazily from `opentelemetry::global::meter`. Until they are
 /// installed the record helpers below no-op, so a record that fires before the
 /// provider is set can neither export nor pin the global no-op meter.
@@ -221,7 +221,7 @@ static HISTOGRAMS: std::sync::OnceLock<Histograms> = std::sync::OnceLock::new();
 /// The installed histogram handles, or `None` until [`register_instruments`]
 /// builds them from the real provider at [`super::init`] time. The record
 /// helpers no-op while `None`, so a record before init can neither export nor
-/// pin the global no-op meter (#2275).
+/// pin the global no-op meter.
 fn histograms() -> Option<&'static Histograms> {
     HISTOGRAMS.get()
 }
@@ -273,7 +273,7 @@ pub fn record_ipc_duration(ms: f64, cmd: &str) {
 /// Record one materializer `apply_op` duration (milliseconds).
 ///
 /// No-op until [`register_instruments`] installs the histograms at
-/// [`super::init`] time; free when observability is off (#2275).
+/// [`super::init`] time; free when observability is off.
 pub fn record_op_apply_duration(ms: f64) {
     if let Some(h) = histograms() {
         h.op_apply_duration.record(ms, &[]);
@@ -394,14 +394,14 @@ mod tests {
         set_ipc_metrics_enabled(false);
     }
 
-    /// #2275 — the latency histograms are built from the OWNED provider at
+    /// The latency histograms are built from the OWNED provider at
     /// `register_instruments` time, not lazily from the global meter on first
     /// record. So a `record_op_apply_duration` that fires with no real provider
     /// installed is a safe no-op that CANNOT pin the no-op meter, and once
     /// instruments are registered against a real provider the record reaches it.
-    /// Under the old lazy-from-global design the first record populated the
-    /// OnceLock with the no-op meter forever — this test asserts that no longer
-    /// happens (nextest runs each test in its own process, so the process-global
+    /// A lazy-from-global design would populate the OnceLock with the no-op
+    /// meter forever on the first record — this test asserts that does not
+    /// happen (nextest runs each test in its own process, so the process-global
     /// HISTOGRAMS OnceLock is fresh here).
     #[test]
     fn record_before_register_does_not_pin_noop_meter() {

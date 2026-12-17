@@ -22,7 +22,7 @@
 //! guards.
 //! For why that read is sound under `cargo nextest run` and NOT under
 //! concurrent plain `cargo test` — see `crate::loro::shared`'s module
-//! docs (the canonical statement, #3983); this file does not restate the
+//! docs (the canonical statement); this file does not restate the
 //! mechanism.
 //! (The engine state is not a concern — #2249 deleted the process-global
 //! `OnceLock` registry; `LoroState` is an ordinary per-instance value now.)
@@ -390,7 +390,7 @@ async fn batch_import_prepend_defers_to_final_order_not_stale_snapshot() {
 }
 
 /// The single-op path (a chunk-of-one each) produces the IDENTICAL final ranks
-/// and count as the deferred batch path — proving the #2200 deferral changed
+/// and count as the deferred batch path — proving the deferral changed
 /// only WHEN the work runs, not the result. Here the reproject/recompute spies
 /// fire once PER op (N each), the pre-refactor cadence.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -504,7 +504,7 @@ async fn apply_as_batch(
         .expect("batch apply");
 }
 
-/// #2208: a mixed-op batch containing a create AND a move of an existing sibling
+/// A mixed-op batch containing a create AND a move of an existing sibling
 /// must leave the SAME final dense ranks as applying those ops one-at-a-time
 /// INLINE.
 ///

@@ -9,8 +9,7 @@
 //
 // `detect_auth_required` scans the response body for two ladders of fingerprints
 // that strongly suggest a login wall: form action paths and title keywords.
-// Both ladders used to be hand-unrolled `if … || …` chains; they are now
-// data-driven so adding a new heuristic (e.g. `/oauth`, "verify your email")
+// Both ladders are data-driven so adding a new heuristic (e.g. `/oauth`, "verify your email")
 // is a one-line array push rather than a control-flow edit.
 
 /// Path roots seen on form `action="…"` attributes that indicate the form
@@ -156,7 +155,7 @@ pub fn detect_auth_required(status: u16, original_url: &str, final_url: &str, bo
 fn extract_title_tag(html: &str) -> Option<String> {
     // ASCII-only lowercasing keeps byte offsets aligned with `html`, so a
     // range found in `lower` reads the same text out of `html`. Tag names
-    // are ASCII, so this is behaviour-preserving. (#2958)
+    // are ASCII, so this is behaviour-preserving.
     let lower = html.to_ascii_lowercase();
     let (_, from_tag) = lower.split_once("<title")?;
     let (_, after_open) = from_tag.split_once('>')?;
@@ -192,7 +191,7 @@ where
 {
     // ASCII-only lowercasing keeps byte offsets aligned with `html`, so a
     // tag's range in `lower` reads the same tag out of `html`. Tag names are
-    // ASCII, so this is behaviour-preserving. (#2958)
+    // ASCII, so this is behaviour-preserving.
     let lower = html.to_ascii_lowercase();
     let mut search_pos = 0;
     while let Some(rel_start) = lower.get(search_pos..)?.find(tag_open) {
@@ -252,7 +251,7 @@ fn extract_link_icon_href(html: &str) -> Option<String> {
 fn extract_attribute_value(tag: &str, attr: &str) -> Option<String> {
     // ASCII-only lowercasing keeps byte offsets aligned with `tag`, so an
     // offset found in `lower` reads the same text out of `tag`. Attribute
-    // names are ASCII, so this is behaviour-preserving. (#2958)
+    // names are ASCII, so this is behaviour-preserving.
     let lower = tag.to_ascii_lowercase();
     for quote in ['"', '\''] {
         let pattern = format!("{attr}={quote}");
@@ -284,7 +283,7 @@ pub(super) fn extract_meta_refresh_url(html: &str) -> Option<String> {
             let content = extract_attribute_value(tag_orig, "content")?;
             // ASCII-only lowercasing keeps byte offsets aligned with `content`,
             // so an offset found in `content_lower` reads the same text out of
-            // `content`. `url=` is ASCII, so this is behaviour-preserving. (#2958)
+            // `content`. `url=` is ASCII, so this is behaviour-preserving.
             let content_lower = content.to_ascii_lowercase();
             let url_start = content_lower.find("url=")? + "url=".len();
             // Some servers wrap the URL inside quotes within the
@@ -304,10 +303,9 @@ pub(super) fn extract_meta_refresh_url(html: &str) -> Option<String> {
 
 /// Strip the userinfo (`user:pwd@`) prefix from a URL authority slice.
 ///
-/// `extract_origin` / `extract_domain` previously preserved
-/// userinfo, surfacing the user's own credentials in cached
+/// Kept, userinfo would surface the user's own credentials in cached
 /// `link_metadata.favicon_url` rows and tracing output. This helper
-/// removes them at the parse step before any caller can persist them.
+/// removes it at the parse step before any caller can persist them.
 ///
 /// The authority proper ends at the first `/`, `?`, or `#`. Userinfo,
 /// if present, is everything before the rightmost `@` in that
@@ -371,10 +369,9 @@ pub(super) fn extract_domain(url: &str) -> Option<String> {
 ///
 /// The joined result has its userinfo stripped, so the
 /// credential-stripping policy `extract_origin` applies (see
-/// `strip_userinfo` above) no longer depends on which branch fired:
+/// `strip_userinfo` above) does not depend on which branch fired:
 /// `Url::join` carries a base's `user:pwd@` into every resolved form,
-/// including plain relative paths, which the previous hand-rolled
-/// relative-path arm never stripped at all.
+/// including plain relative paths.
 ///
 /// The strip goes through [`url::Url::set_username`] /
 /// [`url::Url::set_password`] rather than the string-surgery

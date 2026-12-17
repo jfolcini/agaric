@@ -1,7 +1,7 @@
 //! A seeded stream of raw-SQL writes over the tables the whole-vault rebuilds
 //! read (`blocks`, `block_tags`, `block_properties`, `block_links`) and the caches they
-//! write, for the tests that hold a rebuild against the form it replaced
-//! (#6522): the same writes go to two databases, each rebuild runs on one,
+//! write, for the tests that hold a rebuild against the form it replaced:
+//! the same writes go to two databases, each rebuild runs on one,
 //! and the caches must stay equal.
 //!
 //! The writes are not what commands produce. A rebuild is a function of the

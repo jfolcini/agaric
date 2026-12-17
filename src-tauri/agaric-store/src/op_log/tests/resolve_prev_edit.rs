@@ -1,4 +1,4 @@
-//! `resolve_prev_edit_target` (#3443).
+//! `resolve_prev_edit_target`.
 //!
 //! The causal `prev_edit` pointer resolver is called only from the app crate's
 //! `reverse::block_ops`, so nothing in the crate that provides it pinned what
@@ -82,7 +82,7 @@ async fn resolve_prev_edit_target_returns_none_for_missing_row_3443() {
 
 /// Reddens if an `is_replicated = 0` predicate is added: a peer-originated
 /// block's first local edit points at its audit row, and refusing that
-/// pointer leaves undo with no reconstruction source at all (#3644).
+/// pointer leaves undo with no reconstruction source at all.
 #[tokio::test]
 async fn resolve_prev_edit_target_resolves_replicated_audit_row_3443() {
     let (pool, _dir) = test_pool().await;

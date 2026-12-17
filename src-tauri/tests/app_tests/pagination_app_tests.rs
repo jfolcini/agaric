@@ -1,5 +1,5 @@
 //! App-layer pagination tests — the phase-7 cross-space link-enforcement
-//! suite relocated out of `agaric_store::pagination`'s `tests.rs` (#2621, wave
+//! suite relocated out of `agaric_store::pagination`'s `tests.rs` (wave
 //! S4b). These call the app-only command inner functions
 //! (`batch_resolve_inner`, `get_page_inner`) in `agaric_lib::commands`, which live
 //! above the store layer and cannot move down with the read module. Behaviour
@@ -116,7 +116,7 @@ mod space_scope_tests {
     /// column directly. Bypasses `set_property_in_tx` intentionally — these
     /// tests target the filter SQL, not the command layer.
     async fn assign_to_space(pool: &SqlitePool, block_id: &str, space_id: &str) {
-        // #533: stamp the denormalized `blocks.space_id` column — every block
+        // Stamp the denormalized `blocks.space_id` column — every block
         // whose owning page is `block_id` (pages carry `page_id = id`) is in
         // this space. Equivalent to the old `b.page_id IN (...)` filter.
         sqlx::query("UPDATE blocks SET space_id = ? WHERE page_id = ?")
@@ -154,7 +154,7 @@ mod space_scope_tests {
         .execute(pool)
         .await
         .unwrap();
-        // #533: a block inherits the denormalized `space_id` of its owning
+        // A block inherits the denormalized `space_id` of its owning
         // page (mirrors production `set_block_space_id_from_parent`), so tests
         // that assign the page's space before inserting children still resolve.
         sqlx::query("UPDATE blocks SET space_id = (SELECT p.space_id FROM blocks p WHERE p.id = ?) WHERE id = ?")
@@ -298,7 +298,7 @@ mod space_scope_tests {
         );
     }
 
-    /// Test 3b (#1652) — `get_page_inner` subtree walk across a page
+    /// Test 3b — `get_page_inner` subtree walk across a page
     /// boundary. The subtree path assembles `has_more` / `next_cursor` /
     /// truncate via the shared `split_position_keyset_page` helper (rather
     /// than `build_page_response`, because `PageSubtreeResponse` is not a
@@ -478,7 +478,7 @@ mod space_scope_tests {
 // ====================================================================
 //
 // Relocated from `agaric_store::pagination::block_row_columns`'s test module
-// (#2621, wave S4b). These scan the whole `src-tauri` source tree — both the
+// (wave S4b). These scan the whole `src-tauri` source tree — both the
 // `agaric` app crate and the `agaric-store` crate — for `query_as!(BlockRow,
 // …)` / runtime `format!("SELECT {} FROM blocks …")` sites and assert every
 // one uses the canonical column list. Because they `include_str!` app-only
@@ -545,7 +545,7 @@ mod block_row_canonical_conformance {
     /// import it directly) and `agaric_core::ulid::BlockId` at the `agaric` app sites
     /// (which reach it via the app crate's `pub use agaric_core::ulid` re-export)
     /// — both must compare equal, so fold the store spelling onto the app one
-    /// (#2621, wave S4b).
+    /// (wave S4b).
     fn canonicalize_select(s: &str) -> String {
         normalize_whitespace(&strip_blocks_alias(s)).replace("agaric_core::ulid::", "crate::ulid::")
     }
@@ -568,13 +568,13 @@ mod block_row_canonical_conformance {
         // module file (`src-tauri/tests/app_tests/pagination_app_tests.rs`),
         // so the app sites reach back into the crate via `../../src/…` and the
         // `agaric-store` / `agaric-engine` sites via `../../<crate>/src/…`
-        // (#2621, wave S4b; #4499 phase 0d moved this file out of `src/`).
+        // (wave S4b; #4499 phase 0d moved this file out of `src/`).
         let sources: &[(&str, &str)] = &[
             (
                 "commands/blocks/crud.rs",
                 include_str!("../../src/commands/blocks/crud.rs"),
             ),
-            // #882: the `set_property_in_tx` core (with its
+            // The `set_property_in_tx` core (with its
             // `query_as!(BlockRow, …)` existence probe) moved here from
             // `commands/blocks/crud.rs`. #2621 (inversion): the block_ops
             // writers then moved into `agaric-engine`, so the site now lives
@@ -694,7 +694,7 @@ mod block_row_canonical_conformance {
         // removed), this assertion fails — bump the constant
         // deliberately and confirm the new site uses the canonical
         // SELECT.
-        // #660: export_page_markdown_inner inlined its page-row lookup as a
+        // Export_page_markdown_inner inlined its page-row lookup as a
         // canonical-column `query_as!(BlockRow, …)` (snapshot-isolation fix),
         // adding one site in commands/pages/markdown_export.rs → 16.
         const EXPECTED_HITS: usize = 16;

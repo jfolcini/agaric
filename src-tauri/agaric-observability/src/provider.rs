@@ -75,7 +75,7 @@ pub fn build_tracer_provider<E>(config: &ObservabilityConfig, exporter: E) -> Sd
 where
     E: SpanExporter + 'static,
 {
-    // #2110 M5 — seed the process-global runtime ratio from config, then install
+    // Seed the process-global runtime ratio from config, then install
     // the runtime-adjustable `ParentBased(TraceIdRatioBased(ratio))` sampler.
     // Identical sampling semantics to the previous fixed sampler, except the
     // ratio is read live on each root decision so the `set_trace_sampling`

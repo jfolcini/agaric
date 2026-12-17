@@ -90,7 +90,7 @@ const NO_TOKEN_REFUSAL: &str = "this connection sent no agent token. Update \
 const UNKNOWN_TOKEN_REFUSAL: &str = "no agent has this token: it was revoked, or \
      made on another device. Copy this client's config from Settings → Agent access";
 
-/// #636 — maximum back-off for consecutive `accept()` failures.
+/// Maximum back-off for consecutive `accept()` failures.
 ///
 /// 30 s is the ceiling because the failure this bounds is the app's own
 /// (FD exhaustion, a sysctl limit, address-family weirdness), not a
@@ -101,11 +101,11 @@ const UNKNOWN_TOKEN_REFUSAL: &str = "no agent has this token: it was revoked, or
 /// minute instead of a spinning core.
 ///
 /// The sync daemon's accept loop carried the identical schedule for the
-/// identical reason. That module has been deleted (#3464), so the
+/// identical reason. That module has been deleted, so the
 /// rationale is stated here rather than cross-referenced.
 const ACCEPT_BACKOFF_CAP: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// #636 — back-off duration before the *next* accept attempt after a
+/// Back-off duration before the *next* accept attempt after a
 /// run of consecutive `accept()` failures.
 ///
 /// Schedule: `100ms × 2^(n-1)` capped at [`ACCEPT_BACKOFF_CAP`], where
@@ -116,9 +116,9 @@ const ACCEPT_BACKOFF_CAP: std::time::Duration = std::time::Duration::from_secs(3
 /// cap in nine failures rather than logging thousands of times.
 ///
 /// Rationale: a transient `accept()` error (EMFILE / ENFILE /
-/// ECONNABORTED) used to propagate out of the serve loop via `?`,
-/// permanently killing the socket until the user toggled the setting
-/// off and on. The loop now logs, backs off, and retries; the back-off
+/// ECONNABORTED) propagated out of the serve loop via `?` would
+/// permanently kill the socket until the user toggled the setting
+/// off and on. The loop logs, backs off, and retries; the back-off
 /// is CPU protection against a runaway error, never a DoS guard
 /// (single-user local socket — see AGENTS.md threat model).
 pub(crate) fn compute_accept_backoff_duration(failure_count: u32) -> std::time::Duration {
@@ -264,7 +264,7 @@ where
 /// can kick every in-flight client at once. The accept loop itself
 /// also consults `lifecycle.enabled` on every iteration and races
 /// `accept().await` against the level-triggered `shutdown_signal` watch
-/// channel (#2824) so a `mcp_set_enabled(false)` wakes the loop —
+/// channel so a `mcp_set_enabled(false)` wakes the loop —
 /// even if the disable fired while the loop was mid-FFI — whereupon it
 /// observes the cleared gate and returns, releasing the listener so the
 /// OS port / socket file is freed and a subsequent re-enable can re-bind
@@ -294,13 +294,13 @@ fn lifecycle_disabled(lifecycle: Option<&McpLifecycle>) -> bool {
     lifecycle.is_some_and(|lc| !lc.is_enabled())
 }
 
-/// #2824 — level-triggered shutdown wake for the accept loops.
+/// Level-triggered shutdown wake for the accept loops.
 ///
 /// Resolves as soon as [`McpLifecycle::shutdown`] has flipped the
 /// `shutdown_signal` `watch` channel to `true`, **including the case
 /// where the flip happened before this future was first polled**. That
-/// is the whole point: `watch` stores the level, so unlike the
-/// edge-triggered `Notify::notify_waiters` used previously, a shutdown
+/// is the whole point: `watch` stores the level, so unlike an
+/// edge-triggered `Notify::notify_waiters`, a shutdown
 /// that fires while the accept loop is mid-FFI (not parked in this
 /// future) is not lost — the first poll observes the stored level and
 /// returns immediately. The caller then re-checks [`lifecycle_disabled`]
@@ -331,7 +331,7 @@ where
     RO: ToolRegistry,
     RW: ToolRegistry,
 {
-    // #636 — consecutive accept-failure counter driving the
+    // Consecutive accept-failure counter driving the
     // exponential back-off. Reset to zero by every successful accept.
     let mut accept_failure_count: u32 = 0;
 
@@ -357,7 +357,7 @@ where
         let outcome: Option<std::io::Result<(tokio::net::UnixStream, _)>> = match lifecycle.as_ref()
         {
             Some(lc) => {
-                // #2824 — race `accept()` against the level-triggered
+                // Race `accept()` against the level-triggered
                 // shutdown wake, not the edge-triggered disconnect signal,
                 // so a `shutdown` that fired while we were mid-FFI is still
                 // observed here and cannot be missed.
@@ -375,7 +375,7 @@ where
                 accepted
             }
             Some(Err(e)) => {
-                // #636 — a transient accept error (EMFILE / ENFILE /
+                // A transient accept error (EMFILE / ENFILE /
                 // ECONNABORTED) must NOT kill the serve loop: the old
                 // `res?` propagated it out, leaving the socket dead
                 // until the user toggled the setting off and on. Log,
@@ -394,7 +394,7 @@ where
                 );
                 match lifecycle.as_ref() {
                     Some(lc) => {
-                        // #2824 — race the back-off `sleep` against the
+                        // Race the back-off `sleep` against the
                         // level-triggered shutdown wake so a disable during
                         // back-off tears the loop down promptly (the wake
                         // cannot be missed even mid-FFI).
@@ -448,7 +448,7 @@ where
     // instance is created on the namespace that was bound.
     let pipe_path = pipe_path.as_str();
 
-    // #636 — consecutive connect-failure counter; see `serve_unix`.
+    // Consecutive connect-failure counter; see `serve_unix`.
     let mut accept_failure_count: u32 = 0;
 
     loop {
@@ -463,7 +463,7 @@ where
 
         let outcome: Option<std::io::Result<()>> = match lifecycle.as_ref() {
             Some(lc) => {
-                // #2824 — race `connect()` against the level-triggered
+                // Race `connect()` against the level-triggered
                 // shutdown wake (see `serve_unix`).
                 tokio::select! {
                     res = pipe.connect() => Some(res),
@@ -478,7 +478,7 @@ where
                 accept_failure_count = 0;
             }
             Some(Err(e)) => {
-                // #636 — same hardening as `serve_unix`: a transient
+                // Same hardening as `serve_unix`: a transient
                 // `connect()` error must not kill the loop. Log, back
                 // off, retry against the same pipe instance (the
                 // instance stays listenable; if it is permanently
@@ -495,7 +495,7 @@ where
                 );
                 match lifecycle.as_ref() {
                     Some(lc) => {
-                        // #2824 — race the back-off `sleep` against the
+                        // Race the back-off `sleep` against the
                         // level-triggered shutdown wake so a disable during
                         // back-off tears the loop down promptly (the wake
                         // cannot be missed even mid-FFI).
@@ -525,19 +525,19 @@ where
         // Prepare the next server instance before handing off the current
         // connection. Without this, the second client would fail to connect.
         //
-        // #2720: create the successor with the SAME explicit per-user
+        // Create the successor with the SAME explicit per-user
         // security descriptor as the initial bind (via
         // `create_secured_pipe_instance`) — never fall back to the default
         // (Everyone/Anonymous-readable) named-pipe DACL on the successor
         // path.
         //
-        // #2727: retry transient creation failures with the SAME
+        // Retry transient creation failures with the SAME
         // log -> capped-backoff -> retry pattern used for `connect()` above,
         // racing the disconnect signal. The previous code used `?`, so a
         // single transient `CreateNamedPipe` failure propagated out of the
         // loop and permanently killed the surface (the marker still reads
         // "enabled" -> Settings shows the toggle on, yet nothing is
-        // listening). Mirrors the #636 hardening applied to `connect()`.
+        // listening). Mirrors the hardening applied to `connect()`.
         //
         // `first_pipe_instance(false)` — the initial bind in
         // `bind_socket` (`mcp/mod.rs`) claimed namespace ownership with
@@ -572,7 +572,7 @@ where
                     );
                     match lifecycle.as_ref() {
                         Some(lc) => {
-                            // #2824 — race the back-off `sleep` against the
+                            // Race the back-off `sleep` against the
                             // level-triggered shutdown wake so a disable during
                             // successor-pipe back-off tears the loop down
                             // promptly (the wake cannot be missed even mid-FFI,
@@ -668,7 +668,7 @@ async fn run_connection<S, RO, RW>(
 }
 
 // ---------------------------------------------------------------------------
-// #636 — accept-loop back-off tests
+// Accept-loop back-off tests
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -726,10 +726,9 @@ mod tests_rmcp;
 // Regression tests
 // ---------------------------------------------------------------------------
 //
-// `serve_pipe` previously hard-coded the successor pipe path to a
-// constant, which re-bound a second server's successor named-pipe
-// instances onto the first one's namespace. The fix threads the
-// bound pipe path through the `SocketKind::Pipe { server, path }` variant
+// A successor pipe path hard-coded to a constant would re-bind a second
+// server's successor named-pipe instances onto the first one's namespace,
+// so `serve_pipe` threads the bound pipe path through the `SocketKind::Pipe { server, path }` variant
 // so the type system makes the correct path available to the accept loop.
 //
 // Linux / macOS see no behaviour change — Windows named pipes are the

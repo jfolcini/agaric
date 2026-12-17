@@ -98,7 +98,7 @@ pub async fn list_spaces(pool: State<'_, ReadPool>) -> Result<Vec<SpaceRow>, App
 }
 
 /// A space row returned by [`list_spaces_registry_inner`] — the MCP
-/// `list_spaces` tool's wire shape (#633). `is_default` marks the
+/// `list_spaces` tool's wire shape. `is_default` marks the
 /// seeded "Personal" space ([`crate::spaces::SPACE_PERSONAL_ULID`]),
 /// which is the space the boot backfill assigns orphaned pages to —
 /// the natural pick for an agent that has no out-of-band space
@@ -113,7 +113,7 @@ pub struct McpSpaceRow {
 /// Return every live space as `{ id, name, is_default }`, ordered
 /// alphabetically by name (id as tiebreak).
 ///
-/// #633 / #804 — reads the first-class `spaces` registry table (the
+/// Reads the first-class `spaces` registry table (the
 /// canonical "is a space" definition since migration 0089) joined
 /// against `blocks` for liveness (`deleted_at IS NULL`, the standard
 /// live-space predicate per the 0089 migration notes) and the
@@ -193,12 +193,12 @@ pub(crate) async fn require_live_space_in_tx(
 /// A live page in `space_id` already titled `content` under
 /// [`name_key`](agaric_core::tag_norm::name_key) (trim, case, NFC) is
 /// returned as-is (nothing created, no op appended): page titles are unique
-/// per space (#4723, #6278). A `content` another page holds as an alias is
+/// per space. A `content` another page holds as an alias is
 /// refused.
 ///
 /// A `content` in `YYYY-MM-DD` form names a journal day, so the space's
-/// journal template is copied under the new page in the same transaction
-/// (#5395), as it is for a day Quick Capture or an agent creates.
+/// journal template is copied under the new page in the same transaction,
+/// as it is for a day Quick Capture or an agent creates.
 ///
 /// Returns the new page's `BlockId`. The Tauri wrapper serialises that
 /// via `BlockId`'s transparent `Serialize` impl — the frontend receives
@@ -234,12 +234,12 @@ pub async fn create_page_in_space_inner(
 }
 
 /// [`create_page_in_space_inner`] with an optional client-chosen id for the
-/// page, as a tag takes one (#6529). `None` mints one. An id a block already
+/// page, as a tag takes one. `None` mints one. An id a block already
 /// holds is refused by [`create_block_in_tx`]; a title the space already
 /// holds answers with that page and leaves `client_id` unused.
 ///
 /// A new page under `Tag/` is refused with
-/// [`ValidationCode::ReservedTagPageTitle`] (#6755): its tag makes it
+/// [`ValidationCode::ReservedTagPageTitle`]: its tag makes it
 /// (`create_tag_page_inner`). One that exists is answered as any other.
 #[instrument(skip(pool, materializer, content), err(level = "info"))]
 pub async fn create_page_in_space_inner_with_id(
@@ -255,7 +255,7 @@ pub async fn create_page_in_space_inner_with_id(
     // from MCP tools and scripted imports are not uppercase by construction.
     let space_id = space_id.to_ascii_uppercase();
     let mut tx = CommandTx::begin_immediate(pool, "create_page_in_space").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let page = Box::pin(create_user_page_in_space_in_tx(
         &mut tx,
@@ -310,7 +310,7 @@ impl PageInSpace {
 
 /// [`create_page_in_space_in_tx`] for a page its caller titles, not a tag's:
 /// a new page under `Tag/` is refused with
-/// [`ValidationCode::ReservedTagPageTitle`] (#6755). One that exists is
+/// [`ValidationCode::ReservedTagPageTitle`]. One that exists is
 /// answered as any other.
 pub(crate) async fn create_user_page_in_space_in_tx(
     tx: &mut CommandTx,
@@ -343,7 +343,7 @@ pub(crate) async fn create_user_page_in_space_in_tx(
 /// [`create_page_in_space_inner`] inside the caller's rollback-armed
 /// transaction, for an uppercase `space_id`. It does not refuse a title under
 /// `Tag/`: [`create_user_page_in_space_in_tx`] does, and the tag's page is
-/// made here (#6755).
+/// made here.
 pub(crate) async fn create_page_in_space_in_tx(
     tx: &mut CommandTx,
     device_id: &str,
@@ -360,7 +360,7 @@ pub(crate) async fn create_page_in_space_in_tx(
         require_parent_in_space_in_tx(tx, parent, space_id).await?;
     }
 
-    // #4723 — a title is unique among live pages of one space, and a caller
+    // A title is unique among live pages of one space, and a caller
     // asking for an existing title (`[[name]]`) means that page: resolve to
     // it, create nothing, append nothing. Another page's alias is refused
     // instead: a caller that stamps the page it gets back (a template) would
@@ -373,7 +373,7 @@ pub(crate) async fn create_page_in_space_in_tx(
         None => {}
     }
 
-    // #5395 — a page titled as a date IS that day's journal page (the journal
+    // A page titled as a date IS that day's journal page (the journal
     // looks a day up by its title), so it is born with the space's journal
     // template as a day the journal or Quick Capture creates is.
     let journal_day = crate::commands::validate_date_format(&content)
@@ -402,7 +402,7 @@ pub(crate) async fn create_page_in_space_in_tx(
     //    (create → set) so a sync peer materializes them in the same
     //    order and never observes a page without its space property in
     //    steady state. Not dispatched: a fresh block has nothing to
-    //    re-scope (#5275, the `space` arm of `push_property_op_invalidations`).
+    //    re-scope (the `space` arm of `push_property_op_invalidations`).
     let (_block, space_op_record) = set_property_in_tx(
         &mut *tx,
         materializer.loro_state(),
@@ -467,7 +467,7 @@ async fn require_parent_in_space_in_tx(
     }
 }
 
-/// How a live page holds a name in its space (#6278), with the page's id.
+/// How a live page holds a name in its space, with the page's id.
 pub(crate) enum PageNameHolder {
     Title(String),
     Alias(String),
@@ -491,8 +491,8 @@ impl PageNameHolder {
 }
 
 /// Every name the live pages of one space hold, titles and aliases, each with
-/// its [`name_key`](agaric_core::tag_norm::name_key) (#6278). A saved view
-/// (#6544) holds none, and has no aliases to leave out. SQLite cannot
+/// its [`name_key`](agaric_core::tag_norm::name_key). A saved view
+/// holds none, and has no aliases to leave out. SQLite cannot
 /// apply the fold, so they are all read and folded here, each list as one
 /// `json_group_array` row because sqlx hands rows over one at a time
 /// (`page_name_check_cost_at_10k_pages` measures the check).
@@ -554,7 +554,7 @@ impl SpacePageNames {
 
     /// The page other than `exclude_id` that holds `name`, as its title before
     /// as an alias, the smallest id first. A rename excludes the page it
-    /// renames, so it may respell its own title (#4723).
+    /// renames, so it may respell its own title.
     pub(crate) fn holder(&self, name: &str, exclude_id: Option<&str>) -> Option<PageNameHolder> {
         let key = agaric_core::tag_norm::name_key(name);
         held_by(&self.titles, &key, exclude_id)
@@ -567,7 +567,7 @@ impl SpacePageNames {
 
     /// The first of `Untitled`, `Untitled 2`, `Untitled 3`, … that no page
     /// holds as its title: a blank create would otherwise reopen the Untitled
-    /// page the user left un-renamed (#4723).
+    /// page the user left un-renamed.
     fn free_untitled_title(&self) -> String {
         let taken: std::collections::HashSet<&str> =
             self.titles.iter().map(|held| held.key.as_str()).collect();
@@ -595,7 +595,7 @@ impl SpacePageNames {
     }
 
     /// Every title several live pages share under `name_key`, as `(page_id,
-    /// title)` in id order, so the holder comes first (#6278).
+    /// title)` in id order, so the holder comes first.
     pub(crate) fn title_ties(&self) -> Vec<Vec<(String, String)>> {
         let mut by_key: std::collections::BTreeMap<&str, Vec<(String, String)>> =
             std::collections::BTreeMap::new();
@@ -639,7 +639,7 @@ pub struct ResolvedPageTitle {
 }
 
 /// What creating a page titled `title` in `space_id` comes to, so a caller
-/// need not list every page of the space to find out (#6527): the live page
+/// need not list every page of the space to find out: the live page
 /// that already holds `title` as its title, under the rule
 /// [`create_page_in_space_inner`] resolves a title by, or the trimmed title a
 /// new page takes. A blank `title` takes the first free `Untitled N`.
@@ -715,7 +715,7 @@ pub async fn create_page_in_space(
     content: String,
     space_id: SpaceId,
 ) -> Result<String, AppError> {
-    // b2 (#2248): required-target-space commands take the `SpaceId` newtype at
+    // b2: required-target-space commands take the `SpaceId` newtype at
     // the wire boundary. The lenient `Deserialize` only uppercases, so reject a
     // malformed id here rather than letting a never-matching filter reach the
     // TOCTOU space-existence check with an opaque error.
@@ -752,7 +752,7 @@ pub async fn create_page_in_space(
 ///
 /// The space starts with the built-in property definitions and the editable
 /// [`DEFAULT_PROPERTY_DEFS`](crate::commands::DEFAULT_PROPERTY_DEFS), not a
-/// copy of another space's (#5841).
+/// copy of another space's.
 ///
 /// If `accent_color` is `Some(...)`, an additional
 /// `SetProperty(key = "accent_color")` op is appended in the same
@@ -777,10 +777,9 @@ pub async fn create_space_inner(
 ) -> Result<BlockId, AppError> {
     // CommandTx couples commit + post-commit dispatch. See
     // `create_page_in_space_inner` for the rationale — enqueuing
-    // during the transaction removes the post-commit re-fetch helper
-    // this function previously required.
+    // during the transaction removes the need for a post-commit re-fetch.
     let mut tx = CommandTx::begin_immediate(pool, "create_space").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     // 1. Create the page block. The space's display name lives in
@@ -796,7 +795,7 @@ pub async fn create_space_inner(
         // (append after last sibling).
         None,
         None,
-        // #2849 PR2: server-generated id.
+        // Server-generated id.
         None,
     )
     .await?;
@@ -820,7 +819,7 @@ pub async fn create_space_inner(
     .await?;
     tx.enqueue_background(is_space_op);
 
-    // #4775: the block now registers a space; seed it into that space's own
+    // The block now registers a space; seed it into that space's own
     // doc so it reaches peers (and so the accent below takes the doc path).
     hydrate_space_block_into_own_engine(
         &mut tx,
@@ -1013,7 +1012,7 @@ mod tests {
         assert!(!rows[1].is_default, "Work is not the default space");
     }
 
-    /// #633: the registry inner agrees with the property-backed
+    /// The registry inner agrees with the property-backed
     /// `list_spaces_inner` on the live-space id set (the registry rows
     /// are trigger-derived from the same `is_space` property writes).
     #[tokio::test]
@@ -1222,7 +1221,7 @@ mod tests {
         );
     }
 
-    /// #4723 — a live page already titled `content` in the target space is
+    /// A live page already titled `content` in the target space is
     /// the answer: same id back, no new row, no new op.
     #[tokio::test]
     async fn create_page_in_space_resolves_to_existing_title_in_same_space() {
@@ -1267,7 +1266,7 @@ mod tests {
         assert_eq!(pages_before, 1);
     }
 
-    /// #4723 — uniqueness is per space: the same title in another space is a
+    /// Uniqueness is per space: the same title in another space is a
     /// legitimate second page.
     #[tokio::test]
     async fn create_page_in_space_same_title_in_other_space_creates() {
@@ -1306,7 +1305,7 @@ mod tests {
         );
     }
 
-    /// #4723 — only LIVE pages hold a title: after the page is soft-deleted the
+    /// Only LIVE pages hold a title: after the page is soft-deleted the
     /// title is free again and a create makes a fresh page.
     #[tokio::test]
     async fn create_page_in_space_reuses_title_of_deleted_page() {
@@ -1704,7 +1703,7 @@ mod space_command_tests {
         .map(|r| (r.block_type, r.content))
     }
 
-    /// #708: `create_space` must leave the new block registered in the
+    /// `create_space` must leave the new block registered in the
     /// `spaces` table (the `is_space` property write fires the 0089
     /// `spaces_register_is_space` trigger in the same tx), so the new
     /// space is immediately a valid `blocks.space_id` FK target.
@@ -1825,7 +1824,7 @@ mod space_command_tests {
 
         // Op log rows reflect "no third op": exactly two ops scoped to
         // the new block id (CreateBlock + SetProperty(is_space)), beside the
-        // space's one SetPropertyDef per default (#5841).
+        // space's one SetPropertyDef per default.
         let ops = sqlx::query_scalar!(
             r#"SELECT COUNT(*) as "n!: i64" FROM op_log WHERE block_id = ?"#,
             id
@@ -1965,7 +1964,7 @@ mod space_command_tests {
             .fetch_one(&pool)
             .await
             .unwrap();
-        // One SetPropertyDef per default rides in the same transaction (#5841).
+        // One SetPropertyDef per default rides in the same transaction.
         let defaults = i64::try_from(crate::commands::DEFAULT_PROPERTY_DEFS.len()).unwrap();
         assert_eq!(
             after - before,

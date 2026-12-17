@@ -1,4 +1,4 @@
-//! `e2e_sync_peer` — the second device of the real-backend e2e lane (#5365).
+//! `e2e_sync_peer` — the second device of the real-backend e2e lane.
 //!
 //! The lane drives one app through tauri-driver; this is the other device. It
 //! opens a vault in the directory named by its one argument and runs the app's
@@ -20,13 +20,13 @@
 //! `sync_refused` wake the daemon as a press on Sync does (`pull_now`); they
 //! never run a session themselves.
 //!
-//! A session is a pull by the device that dials (#610), so each direction has
+//! A session is a pull by the device that dials, so each direction has
 //! its own wait: `sync` for this vault's pull from the app (`synced_at`), and
 //! `wait_pulled` for the app's pull from this vault (`streamed_at`). Both mark
 //! the end of the op phase; attachment bytes travel in the file phase after it.
 //!
 //! The app also asks for a round by itself after each of its own writes, and
-//! this vault pulls back once it has served one (#6551). `hold_sync` keeps this
+//! this vault pulls back once it has served one. `hold_sync` keeps this
 //! vault out of every session until `release_sync`, for a write here that must
 //! not have seen the app's.
 
@@ -469,7 +469,7 @@ impl Peer {
     async fn sync(&self) -> Result<Reply, AppError> {
         let app_id = self.paired_app()?;
         // A pull already running was not asked for here: this vault pulls back
-        // by itself once it has served the app (#6551), and such a pull may
+        // by itself once it has served the app, and such a pull may
         // have read the app before the write this `sync` is for.
         while self.scheduler.has_active_session() {
             tokio::time::sleep(POLL).await;

@@ -138,7 +138,7 @@ pub async fn compact_op_log_cmd_inner(
 }
 
 /// Save the engines, then purge: what [`compact_op_log_cmd`] and the daily
-/// job (`maintenance::op_log_compact`) both run (#6518).
+/// job (`maintenance::op_log_compact`) both run.
 ///
 /// The purge deletes ops above the apply cursor too, the ones boot replay
 /// restores an engine from, so a snapshot pass puts them in `loro_doc_state`

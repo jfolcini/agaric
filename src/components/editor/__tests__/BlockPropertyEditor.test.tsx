@@ -712,7 +712,7 @@ describe('BlockPropertyEditor', () => {
       expect(mockSetProperty).not.toHaveBeenCalled()
     })
 
-    // #3275 (review finding 2) — when `getProperties` cannot produce the old
+    // When `getProperties` cannot produce the old
     // key's row (empty/stale cache, concurrent delete, key mismatch, IPC
     // failure) every `oldRow?.value_X ?? null` collapsed to null and the
     // rename wrote an ALL-NULL row under the new key, destroying the value.

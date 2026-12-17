@@ -5,7 +5,7 @@
 //!
 //! The pure interval-shift math it builds on ([`shift_date_once`] and the
 //! calendar-rail helpers) lives one layer down in
-//! [`agaric_store::recurrence_math`] (#2621) so the store-layer projection path
+//! [`agaric_store::recurrence_math`] so the store-layer projection path
 //! can reuse it without depending on this engine-layer module.
 //!
 //! (#2621 THE INVERSION) — moved down from the app crate's
@@ -21,7 +21,7 @@ use agaric_store::recurrence_math::{
     shift_date_once, split_repeat_rule, try_shift_date_once, validate_repeat_rule_shape,
 };
 
-/// The accepted `repeat` vocabulary, for the rejection message (#3647). Kept
+/// The accepted `repeat` vocabulary, for the rejection message. Kept
 /// next to [`shift_date`], the function whose grammar it describes. The UI
 /// shows its translation instead, `errorCode.invalidRepeatRule` in
 /// `src/lib/i18n/errors.ts`, so a grammar change edits both.
@@ -34,7 +34,7 @@ pub const REPEAT_RULE_HELP: &str = "accepted: `daily`, `weekly`, `monthly`, `yea
 /// into a debug-mode toast.
 const MAX_ECHOED_RULE_CHARS: usize = 48;
 
-/// Validate a `repeat` property value at the point the user sets it (#3647).
+/// Validate a `repeat` property value at the point the user sets it.
 ///
 /// # Why here
 ///
@@ -88,7 +88,7 @@ pub fn validate_repeat_rule(rule: &str) -> Result<(), AppError> {
 /// - `weekly` — every 7 days
 /// - `monthly` — every month (same day-of-month, clamped)
 /// - `yearly` — every year (same month/day, clamped on Feb 29 → Feb 28).
-///   #3281: written by the `/repeat-yearly` slash command as the bare
+///   Written by the `/repeat-yearly` slash command as the bare
 ///   keyword; note the keyword arms match the BARE form only, so `+yearly`
 ///   is not accepted (exactly like `+daily` / `+weekly` / `+monthly`).
 /// - `+Nd` / `Nd` — every N days
@@ -106,7 +106,7 @@ pub fn validate_repeat_rule(rule: &str) -> Result<(), AppError> {
 ///   `rule`, zero/negative count, unknown unit). These are user-input
 ///   shape errors that the caller already treats as "skip the shift
 ///   silently"; preserving the `None` channel keeps that contract.
-///   #3281: this now covers ALL THREE prefixes, including `++`. A
+///   This now covers ALL THREE prefixes, including `++`. A
 ///   malformed interval under `++` (e.g. `++2weeks`, a typo for `++2w`)
 ///   used to return `Err`, which propagated through
 ///   `build_recurrence_sibling_in_tx` → `handle_recurrence_in_tx` before
@@ -115,17 +115,15 @@ pub fn validate_repeat_rule(rule: &str) -> Result<(), AppError> {
 ///   blamed "arithmetic overflow" for a typo. Three prefixes, one
 ///   behaviour for one bad input.
 /// * `Err(AppError::Validation)` — the `++` arm hit one of two
-///   distinct dead-ends that previously returned silent garbage:
+///   distinct dead-ends that must not return silent garbage:
 ///   **overflow:** [`try_shift_date_once`] reported
 ///   [`ShiftFailure::Overflow`] mid-loop — a genuine `NaiveDate` / i64
 ///   arithmetic overflow, or a result outside the calendar guard rail.
-///   The pre-fix `?` propagation surfaced as `Ok(None)`, which the
-///   compute caller treated as "no recurrence requested" and created
-///   a sibling with no due date.
+///   Surfaced as `Ok(None)`, the compute caller would treat it as "no
+///   recurrence requested" and create a sibling with no due date.
 ///   **cap:** the 10 000-iteration safety budget elapsed
 ///   without `current > today` (e.g. `+1d` against an `original` ~30
-///   years in the past). The pre-fix loop returned the stale past
-///   date silently.
+///   years in the past); returning the stale past date would be silent.
 pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
     let parts: Vec<&str> = date.split('-').collect();
     if parts.len() != 3 {
@@ -148,7 +146,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
 
     let trimmed = normalize_repeat_rule(rule);
 
-    // Determine mode and strip prefix. (#3647) The normalization and the
+    // Determine mode and strip prefix. The normalization and the
     // split are the shared `agaric_store::recurrence_math` helpers, so the
     // write-time validator (`validate_repeat_rule`) resolves a rule to the
     // exact same `(mode, interval)` pair this shifter does.
@@ -167,18 +165,17 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
         REPEAT_MODE_PLUS_PLUS => {
             // Keep shifting from original until result > today.
             //
-            // Two dead-ends that previously returned silent garbage now
-            // surface as `Err(AppError::Validation)`:
+            // Two dead-ends surface as `Err(AppError::Validation)` rather
+            // than silent garbage:
             //
             // * `shift_date_once` returns `None` mid-loop
-            //   (single-step `NaiveDate` arithmetic overflow). The
-            //   pre-fix `?` propagated `None` out of `shift_date`,
-            //   which the compute caller treated as "no recurrence"
-            //   and created a sibling with no due date.
+            //   (single-step `NaiveDate` arithmetic overflow). `None` out of
+            //   `shift_date` would read to the compute caller as "no
+            //   recurrence" and create a sibling with no due date.
             // * the 10 000-iteration safety budget
             //   elapses without `current > today` (e.g. `+1d` from an
-            //   `original` ~30 years in the past). The pre-fix loop
-            //   returned the stale past date silently.
+            //   `original` ~30 years in the past), where a stale past date
+            //   would come back silently.
             //
             // Both errors carry `original`/`interval`/`today` so the
             // operator can reproduce the input that tripped the guard
@@ -191,7 +188,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
             for _ in 0..10_000 {
                 let next = match try_shift_date_once(current, interval) {
                     Ok(next) => next,
-                    // #3281: a MALFORMED interval is user-input shape, not an
+                    // A MALFORMED interval is user-input shape, not an
                     // arithmetic dead-end. Rejoin the `Ok(None)` channel the
                     // other two prefix arms already use, so a typo like
                     // `++2weeks` is skipped rather than aborting the enclosing
@@ -202,7 +199,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
                         // the only trace a typo leaves is a sibling with no
                         // due date. Leave a diagnostic rather than nothing;
                         // rejecting the rule at `set_property`, where the
-                        // user could see it, is the real fix (#3281).
+                        // user could see it, is the real fix.
                         tracing::warn!(
                             original = %original,
                             interval = %interval,
@@ -228,7 +225,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
             }
             if hit_cap {
                 // Cap exhausted without catching up to
-                // today; previously returned a stale past date.
+                // today; never return a stale past date.
                 return Err(AppError::validation(format!(
                     "recurrence ++ cap exceeded: original={original} interval={interval} today={today}"
                 )));
@@ -326,7 +323,7 @@ mod yearly_recurrence_tests {
 
 #[cfg(test)]
 mod repeat_rule_validation_tests_3647 {
-    //! (#3647) The write-time `repeat` gate, tested where BOTH downstream
+    //! The write-time `repeat` gate, tested where BOTH downstream
     //! consumers of the grammar are visible: the completion-time string
     //! shifter ([`shift_date`]) and the read-time projector
     //! ([`project_block_dates`]).
@@ -398,7 +395,7 @@ mod repeat_rule_validation_tests_3647 {
         "+-3w",
         "3.5d",
         "5x",
-        // a last character wider than one byte (#5110)
+        // a last character wider than one byte
         "1é",
         ".+1¶",
         "12q",

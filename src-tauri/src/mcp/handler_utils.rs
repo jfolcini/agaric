@@ -64,7 +64,7 @@ pub(crate) fn parse_args<T: serde::de::DeserializeOwned>(
 /// or `SpaceId::from_string`, which uppercase the same way and then reject
 /// what this helper waves through. A waved-through id binds a string that
 /// matches nothing; where the query answers with an empty list instead of
-/// `NotFound`, an agent reads that as an answer and does not retry (#3301).
+/// `NotFound`, an agent reads that as an answer and does not retry.
 pub(crate) fn normalize_ulid_arg(s: &str) -> String {
     // Crockford base32 alphabet (no I/L/O/U) — but accepting all base32
     // ASCII-alpha+digit here is fine: any stricter check would just
@@ -77,7 +77,7 @@ pub(crate) fn normalize_ulid_arg(s: &str) -> String {
     }
 }
 
-/// What an id-or-name argument names when it is a name (#5397).
+/// What an id-or-name argument names when it is a name.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Named {
     /// A page, by title or alias.
@@ -86,10 +86,10 @@ pub(crate) enum Named {
     Tag,
 }
 
-/// Each of `args` as an id (#5397): one that parses as a ULID is that id, as it
+/// Each of `args` as an id: one that parses as a ULID is that id, as it
 /// always was; any other names a page or tag in `space_id`, matched as a
 /// pasted `[[Name]]` or `#name` is, so a name several pages share is the
-/// lowest id (#6278). A name that matches nothing is a Validation error naming
+/// lowest id. A name that matches nothing is a Validation error naming
 /// `field`.
 pub(crate) async fn resolve_id_args(
     pool: &SqlitePool,
@@ -151,7 +151,7 @@ pub(crate) async fn resolve_id_arg(
 /// Run `write` so that every `CommandTx` it opens refuses, inside that
 /// transaction, a block of `block_ids` whose owning page is not in `space_id`
 /// ([`crate::db::validate_block_in_space`]). The check and the write then share one
-/// `BEGIN IMMEDIATE`, so no other write lands between them (#5402).
+/// `BEGIN IMMEDIATE`, so no other write lands between them.
 ///
 /// A write that returns `Ok` without opening a `CommandTx` in this task never
 /// ran the check, so it fails with [`AppError::Internal`]. Its write has
@@ -229,7 +229,7 @@ pub(crate) fn to_tool_result<T: serde::Serialize>(value: &T) -> Result<Value, Ap
     Ok(value)
 }
 
-/// Leave out the null fields of every block row in `value` (#5401): an unset
+/// Leave out the null fields of every block row in `value`: an unset
 /// `due_date`, a live row's `deleted_at` and the like cost an agent tokens and
 /// say nothing. A block row is an object with a `block_type`; other objects
 /// keep their nulls, which some tools document (`get_journal`'s
@@ -247,7 +247,7 @@ fn omit_null_block_fields(value: &mut Value) {
     }
 }
 
-/// A journal tool's `date` (#5396): `"today"` (also when omitted),
+/// A journal tool's `date`: `"today"` (also when omitted),
 /// `"yesterday"` or `YYYY-MM-DD`, read against `today`, the device's local
 /// date, which the caller passes so a test can fix it.
 pub(crate) fn resolve_journal_date(
@@ -544,7 +544,7 @@ mod tests {
             .expect("missing block must defer (Ok) to downstream NotFound");
     }
 
-    /// #5402: a write's space check runs inside the transaction the write
+    /// A write's space check runs inside the transaction the write
     /// opens, and a refusal there releases the writer lock with it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn space_guard_refuses_inside_the_write_transaction_5402() {

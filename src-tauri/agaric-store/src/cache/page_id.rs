@@ -196,7 +196,7 @@ fn warn_if_extended(extended: u64) {
     }
 }
 
-/// Diff-based rebuild of `page_id` for all blocks (#2668).
+/// Diff-based rebuild of `page_id` for all blocks.
 ///
 /// Computes the desired `block_id → page_id` mapping (the recursive
 /// ancestor walk plus the depth-cap extension), diffs it against the
@@ -275,7 +275,7 @@ async fn rebuild_page_ids_split_impl(
     Ok(written)
 }
 
-/// Outcome of one [`set_block_page_id_from_parent_in_tx`] write (#3842).
+/// Outcome of one [`set_block_page_id_from_parent_in_tx`] write.
 ///
 /// `changed` is the "the column actually moved" signal; `previous` and
 /// `current` are the values it moved BETWEEN, which the caller needs to decide
@@ -299,7 +299,7 @@ pub struct PageIdWrite {
     ///
     /// `None` means the write landed on a block with no owning page at all:
     /// no parent row, a parent whose own `page_id` is still unstamped, or a
-    /// missing block — AND the row did not already carry a real page. #3908
+    /// missing block — AND the row did not already carry a real page.
     /// removed the fourth case: a `Some(P) → NULL` DEMOTION (a retried
     /// `SetBlockPageId` whose parent's stamp is still pending, or whose parent
     /// was purged) is now REFUSED rather than performed, and reports
@@ -318,7 +318,7 @@ pub struct PageIdWrite {
 /// fresh block has no descendants, so only one row ever changes.
 ///
 /// Reports whether the write actually CHANGED `blocks.page_id`, and the values
-/// it moved between (#3842). The caller needs that signal because `page_id` is
+/// it moved between. The caller needs that signal because `page_id` is
 /// the first term of the `page_link_cache` roll-up key
 /// `COALESCE(page_id, parent_id, id)`: a block whose owning page was
 /// unresolved at op-apply time (the in-tx `resolve_owning_page` returned
@@ -381,14 +381,14 @@ pub struct PageIdWrite {
 /// (plus its own retry-queue rehydration), i.e. a block whose `page_id` was
 /// just derived authoritatively by `resolve_owning_page`. A future enqueue
 /// site on the move or delete path — where NULL IS the intended outcome —
-/// would invalidate it. Nothing in the TYPE system pins that, so a test does
-/// (#3920): `set_block_page_id_is_enqueued_only_by_the_create_arm_3920` sweeps
+/// would invalidate it. Nothing in the TYPE system pins that, so a test does:
+/// `set_block_page_id_is_enqueued_only_by_the_create_arm_3920` sweeps
 /// every `OpType` × `block_type_hint` × `move_same_page` combination through
 /// `invalidations_for_op` and fails the moment a second site appears. The
 /// `SetBlockPageId` handler's own guard watches the different `P1 → P2` shape,
 /// and logs rather than asserts it, because the retry sweeper is a second
 /// ENQUEUE site (re-running the task after the parent may have moved on) even
-/// though it is not a second dispatch site (#3909).
+/// though it is not a second dispatch site.
 ///
 /// The refusal is reported as `changed: false` with `previous == current ==
 /// the preserved page`, because that is what the row now holds — no key was
@@ -398,12 +398,12 @@ pub struct PageIdWrite {
 /// and the `UPDATE` share the caller's connection inside a `BEGIN IMMEDIATE`
 /// transaction, so no other writer can move `page_id` between them.
 ///
-/// Caller-transaction-only by design (#3894): the `SetBlockPageId` handler
+/// Caller-transaction-only by design: the `SetBlockPageId` handler
 /// must commit the `page_id` write and the durable "the roll-up owes a repair"
 /// retry-queue obligation in ONE transaction. Without that atomicity the
 /// repair signal is transient — the write commits, the follow-up reindex fails
 /// or the process dies, and the re-run's null-safe guard matches zero rows, so
-/// `changed` is `false` and the repair is skipped forever (the #2831 defect
+/// `changed` is `false` and the repair is skipped forever (the defect
 /// class, applied to the roll-up). There is deliberately no autocommit
 /// wrapper: an unused `pub` one is invisible to the dead-code lint and free to
 /// drift from the form it delegates to.
@@ -430,7 +430,7 @@ pub async fn set_block_page_id_from_parent_in_tx(
     .await?;
     let previous = before.as_ref().and_then(|r| r.previous.clone());
     let inherited = before.as_ref().and_then(|r| r.inherited.clone());
-    // #3908: refuse the `Some(P) → NULL` demotion. See the doc comment — a
+    // Refuse the `Some(P) → NULL` demotion. See the doc comment — a
     // NULL inherited value is "the parent cannot tell me yet", never "this
     // block has no page", and only `rebuild_page_ids` may act on the latter.
     if inherited.is_none() && previous.is_some() {
@@ -462,7 +462,7 @@ pub async fn set_block_page_id_from_parent_in_tx(
     })
 }
 
-/// Full rebuild of the denormalized `space_id` column on `blocks` (#533).
+/// Full rebuild of the denormalized `space_id` column on `blocks`.
 ///
 /// `space_id` is a derived cache: a block belongs to the space named by
 /// the `space` property attached to its owning page. The owning page is
@@ -495,7 +495,7 @@ pub async fn rebuild_space_ids_split(
 // NULL page_id) likewise keeps its last value rather than being cleared.
 // `IS NOT` is SQLite's null-safe distinct operator, so a NULL owning-page
 // value matches a NULL current `space_id` and an up-to-date vault writes zero
-// rows (#2668).
+// rows.
 async fn rebuild_space_ids_impl(
     write_pool: &SqlitePool,
     read_pool: &SqlitePool,
@@ -546,7 +546,7 @@ pub async fn rederive_space_ids_in_tx(
 }
 
 /// Set `space_id` for a single newly created block by inheriting from its
-/// parent (#533). A fresh block lives in the same space as its parent's
+/// parent. A fresh block lives in the same space as its parent's
 /// page, so it copies the parent's already-materialized `space_id`. Used
 /// alongside [`set_block_page_id_from_parent_in_tx`] on `create_block` — only
 /// the one new row ever changes, so the full `rebuild_space_ids` is
@@ -573,7 +573,7 @@ pub async fn set_block_space_id_from_parent(
 
 #[cfg(test)]
 mod tests {
-    //! Issue #111 — regression tests for migration 0073's
+    //! Regression tests for migration 0073's
     //! `page_id_self_for_pages` CHECK constraint on `blocks`. The
     //! constraint promotes the invariant "every `block_type = 'page'`
     //! row carries `page_id = id`" from a Rust-side write-time check
@@ -677,7 +677,7 @@ mod tests {
     }
 
     /// `set_block_page_id_from_parent_in_tx` inherits `page_id` from the
-    /// parent row — the O(1) incremental path used on `create_block` (#460).
+    /// parent row — the O(1) incremental path used on `create_block`.
     ///
     /// Drives the `_in_tx` form directly.
     #[tokio::test]
@@ -742,7 +742,7 @@ mod tests {
         );
     }
 
-    /// #3908 — the `Some(P) → NULL` DEMOTION is REFUSED, not performed.
+    /// The `Some(P) → NULL` DEMOTION is REFUSED, not performed.
     ///
     /// `resolve_owning_page` stamps `page_id` by walking the `parent_id`
     /// chain, while this function copies only the PARENT's `page_id` column.
@@ -828,7 +828,7 @@ mod tests {
         .execute(&pool)
         .await
         .expect("seed space block");
-        // #708: register SPACE01 (blocks.space_id REFERENCES spaces(id)).
+        // Register SPACE01 (blocks.space_id REFERENCES spaces(id)).
         sqlx::query("INSERT INTO spaces (id) VALUES ('SPACE01')")
             .execute(&pool)
             .await
@@ -875,7 +875,7 @@ mod tests {
         .execute(&pool)
         .await
         .expect("seed space block");
-        // #708: register SPACE01 (blocks.space_id REFERENCES spaces(id)).
+        // Register SPACE01 (blocks.space_id REFERENCES spaces(id)).
         sqlx::query("INSERT INTO spaces (id) VALUES ('SPACE01')")
             .execute(&pool)
             .await
@@ -929,7 +929,7 @@ mod tests {
         );
     }
 
-    /// #533: `set_block_space_id_from_parent` is the O(1) incremental path
+    /// `set_block_space_id_from_parent` is the O(1) incremental path
     /// used on `create_block` — a fresh child copies its parent's
     /// already-materialized `space_id`.
     #[tokio::test]
@@ -943,7 +943,7 @@ mod tests {
         .execute(&pool)
         .await
         .expect("seed space block");
-        // #708: register SPACE01 (blocks.space_id REFERENCES spaces(id)).
+        // Register SPACE01 (blocks.space_id REFERENCES spaces(id)).
         sqlx::query("INSERT INTO spaces (id) VALUES ('SPACE01')")
             .execute(&pool)
             .await
@@ -1100,7 +1100,7 @@ mod tests {
     }
 
     // ===================================================================
-    // #2668 — diff-based rebuilds write ONLY changed rows.
+    // Diff-based rebuilds write ONLY changed rows.
     //
     // `rebuild_page_ids_impl` / `rebuild_space_ids_impl` return the number
     // of `blocks` rows actually written; the assertions below drive that
@@ -1122,7 +1122,7 @@ mod tests {
         .expect("seed tree");
     }
 
-    /// #2668: a rebuild over an already-correct `page_id` column writes ZERO
+    /// A rebuild over an already-correct `page_id` column writes ZERO
     /// `blocks` rows (the whole point of the diff-based rewrite).
     #[tokio::test]
     async fn rebuild_page_ids_writes_zero_when_unchanged_2668() {
@@ -1137,7 +1137,7 @@ mod tests {
         );
     }
 
-    /// #2668: only the blocks whose `page_id` is stale get written, and the
+    /// Only the blocks whose `page_id` is stale get written, and the
     /// final state equals a from-scratch recompute.
     #[tokio::test]
     async fn rebuild_page_ids_writes_only_changed_rows_2668() {
@@ -1188,7 +1188,7 @@ mod tests {
         assert_eq!(again, 0, "second rebuild must be a no-op (#2668)");
     }
 
-    /// #2668: a stale non-NULL value on an orphaned block (no page ancestor)
+    /// A stale non-NULL value on an orphaned block (no page ancestor)
     /// is NULLed — but only that row, and only because it changed.
     #[tokio::test]
     async fn rebuild_page_ids_nulls_only_stale_orphans_2668() {
@@ -1230,7 +1230,7 @@ mod tests {
         );
     }
 
-    /// #2668: `rebuild_space_ids` writes zero rows when every `space_id` is
+    /// `rebuild_space_ids` writes zero rows when every `space_id` is
     /// already correct, and only the changed rows otherwise.
     #[tokio::test]
     async fn rebuild_space_ids_writes_only_changed_rows_2668() {
@@ -1348,7 +1348,7 @@ mod tests {
             .unwrap()
     }
 
-    /// #6522: the split rebuild leaves every `space_id` where the
+    /// The split rebuild leaves every `space_id` where the
     /// one-statement rebuild it replaced does, and writes the same rows.
     #[tokio::test]
     async fn rebuild_space_ids_split_matches_the_one_statement_rebuild_6522() {
@@ -1372,7 +1372,7 @@ mod tests {
         assert_eq!(space_of("ORPHAN").as_deref(), Some("SPA"));
     }
 
-    /// #6522: the statement that runs under the writer lock seeks the stale
+    /// The statement that runs under the writer lock seeks the stale
     /// rows by id; it never scans `blocks`.
     #[tokio::test]
     async fn rebuild_space_ids_write_never_scans_blocks_6522() {
@@ -1398,7 +1398,7 @@ mod tests {
         );
     }
 
-    /// #3919 — a moved root's SOFT-DELETED descendants are re-derived too, so
+    /// A moved root's SOFT-DELETED descendants are re-derived too, so
     /// the in-tx rederive really does reach the full rebuild's fixpoint.
     ///
     /// `rederive_page_and_space_ids` is the whole of `MoveBlock`'s `page_id`
@@ -1416,13 +1416,13 @@ mod tests {
     /// (The `pages_cache` count and `page_link_cache` roll-ups do NOT see it:
     /// both filter `deleted_at IS NULL` on the source row.)
     ///
-    /// The test asserts the property that the #2200 skip actually rests on,
+    /// The test asserts the property that the skip actually rests on,
     /// not merely the symptom: after the rederive, [`compute_page_id_diff`]
     /// must be EMPTY and `rebuild_space_ids_impl` must write ZERO rows — i.e.
     /// the vault-wide rebuilds have nothing left to correct. Both arms of the
     /// pair are pinned: the live descendants (which always worked) and the
     /// soft-deleted ones (which did not), including a descendant reached only
-    /// by recursing THROUGH a tombstone. The nested-page boundary (#2906) is
+    /// by recursing THROUGH a tombstone. The nested-page boundary is
     /// pinned on a soft-deleted nested page, because widening the walk must
     /// not start flattening a nested page's subtree onto the moved root.
     #[tokio::test]

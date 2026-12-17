@@ -13,7 +13,7 @@ mod purge_derived_tables_tests {
     use agaric_store::op::PurgeBlockPayload;
     use agaric_store::test_support::init_pool;
 
-    /// #1583: `purge_block_sql_cascade` must EXPLICITLY clear
+    /// `purge_block_sql_cascade` must EXPLICITLY clear
     /// `block_tag_refs` and `page_link_cache` for the purged subtree
     /// rather than relying on FK `ON DELETE CASCADE`. Seed a block with
     /// an inline tag-ref row and a page-link edge, purge it, and assert
@@ -127,7 +127,7 @@ mod purge_derived_tables_tests {
         assert_eq!(post_links.0, 0, "purge must clear page_link_cache rows");
     }
 
-    /// #6741: the cascade takes every block of the purged subtree out of the
+    /// The cascade takes every block of the purged subtree out of the
     /// lists of refs holding it, as it deletes their `value_ref` rows; a list
     /// the subtree emptied loses its row.
     #[tokio::test]

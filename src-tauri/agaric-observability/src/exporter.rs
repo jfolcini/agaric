@@ -29,7 +29,7 @@
 //! decision has already been made. The format below faithfully serializes the
 //! attribute keys/values it is given.
 //!
-//! #3317 — "enforced at the instrumentation sites" was a convention with no
+//! "enforced at the instrumentation sites" was a convention with no
 //! mechanism behind it until that issue, and it had already been broken
 //! (`import_markdown_with_progress` recorded the user's page title into a
 //! `page_title` attribute, which this exporter duly wrote to `traces/*.log`).
@@ -186,15 +186,14 @@ pub fn build_file_exporter(log_dir: &Path) -> Option<FileSpanExporter> {
 /// op-types, counts, durations, and the attribute key/values the
 /// instrumentation chose to attach appear — there is no app content here.
 ///
-/// # Sanitization (#3975, #4128)
+/// # Sanitization
 ///
 /// The name, every attribute KEY, and every attribute value are routed
 /// through [`sanitize_inline`], the same escape [`format_log_record`] applies
 /// to its own fields (including its attribute keys), so a `\n`/`\t`/`\\`
 /// embedded in any of those positions cannot split or misalign a record —
 /// matching that function's "no field can ever split a record" guarantee,
-/// which previously held only for logs, not spans (#3975), and which
-/// previously excluded attribute keys in both writers (#4128).
+/// for spans as for logs, and for attribute keys as for values.
 fn format_span(span: &SpanData) -> String {
     use std::fmt::Write as _;
 
@@ -295,7 +294,7 @@ fn any_value_to_string(value: &opentelemetry::logs::AnyValue) -> String {
 /// Escape the characters that would break the one-line-per-record format.
 ///
 /// A tab (the FIELD separator) or a newline (the RECORD separator) in any
-/// field — a name, a body, an attribute value, or an attribute KEY (#4128) —
+/// field — a name, a body, an attribute value, or an attribute KEY —
 /// would split or misalign a record, so all three of `\n`/`\r`/`\t` are
 /// escaped to literal two-char forms; everything else is kept verbatim (the
 /// body is the same text already written to `agaric.log`).
@@ -329,18 +328,15 @@ pub(crate) fn sanitize_inline(s: &str) -> String {
 /// — this is the log↔trace correlation. Bodies/attributes mirror what already
 /// goes to `agaric.log`.
 ///
-/// # Redaction (#3317 — this doc used to be wrong)
+/// # Redaction
 ///
-/// It previously claimed "the same redaction pass that covers the human log
-/// covers this file, for defense-in-depth". It did not. The bug-report
-/// redactor dispatched per line on "does this parse as JSON?": `agaric.log` is
-/// JSON so it took the deny-by-default path, while these tab-separated
-/// `key=value` records fell through to a four-needle allow-list that passes all
-/// other text verbatim. A `tracing::info!(page = %page_title, …)` that was
-/// redacted in `agaric.log` was bundled here in the clear. The bundle now
-/// declares this format (`LineFormat::OtelSignal` in `commands::bug_report`)
-/// and applies a deny-by-default pass over every VALUE on the line, so the
-/// claim holds — but note the file itself is still written verbatim: redaction
+/// These tab-separated `key=value` records are not JSON, so a redactor that
+/// sniffs "does this parse as JSON?" would send them to a four-needle
+/// allow-list that passes all other text verbatim, and bundle in the clear a
+/// `tracing::info!(page = %page_title, …)` that `agaric.log` redacts. The
+/// bundle declares this format (`LineFormat::OtelSignal` in `commands::bug_report`)
+/// and applies a deny-by-default pass over every VALUE on the line. The file
+/// itself is still written verbatim: redaction
 /// is a property of the BUNDLE, not of this sink.
 fn format_log_record(record: &SdkLogRecord) -> String {
     use std::fmt::Write as _;
@@ -384,7 +380,7 @@ fn format_log_record(record: &SdkLogRecord) -> String {
         "end={end}\tlevel={level}\ttrace={trace}\tspan={span}\ttarget={target}\tbody={body}"
     );
     for (key, value) in record.attributes_iter() {
-        // #4128: attribute KEYS are `tracing` field names, which are
+        // Attribute KEYS are `tracing` field names, which are
         // compile-time literals in every reachable caller (`tracing`'s
         // macros accept no other kind), so no untrusted byte reaches this
         // position today. Sanitizing anyway — the same escape already
@@ -444,7 +440,7 @@ mod tests {
         }
     }
 
-    /// #3975 — `format_span` must sanitize the span name and every attribute
+    /// `format_span` must sanitize the span name and every attribute
     /// value exactly like `format_log_record` does, so a `\n` embedded in
     /// either position cannot forge an extra line in `traces/*.log`.
     ///
@@ -492,7 +488,7 @@ mod tests {
         );
     }
 
-    /// #4128 — attribute KEYS were the one field neither writer sanitized,
+    /// Attribute KEYS were the one field neither writer sanitized,
     /// despite the doc comment on [`format_log_record`] claiming "no field
     /// can ever split a record". Not reachable through `tracing`'s macros
     /// (a `#[instrument(fields(...))]`/`info_span!` field name is a
@@ -540,7 +536,7 @@ mod tests {
         );
     }
 
-    /// #4128 — the same defect and fix as
+    /// The same defect and fix as
     /// `format_span_sanitizes_attribute_keys_so_a_newline_cannot_forge_a_line`,
     /// for [`format_log_record`]. `tracing`'s field-name literals mean no
     /// caller can reach this through the normal logging API either, so the
@@ -626,7 +622,7 @@ mod tests {
         out
     }
 
-    /// #4128 — "handles `\n`" is not the property that matters; INJECTIVITY
+    /// "handles `\n`" is not the property that matters; INJECTIVITY
     /// is.
     ///
     /// Rendering a real newline as the two characters `\` + `n` is only safe

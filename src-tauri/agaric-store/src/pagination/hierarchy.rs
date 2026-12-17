@@ -85,7 +85,7 @@ pub async fn list_children(
 ///
 /// Uses index `idx_blocks_type(block_type, deleted_at)`.
 ///
-/// Saved views (#6544, pages carrying `saved_view`) are left out, as from
+/// Saved views (pages carrying `saved_view`) are left out, as from
 /// every page list; `query_by_property` on the key still lists them, and
 /// `count_blocks_by_type` leaves them out too so the count matches.
 pub async fn list_by_type(

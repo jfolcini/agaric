@@ -5,7 +5,7 @@
 //! (`agaric_engine::recurrence`), and the app command surface
 //! (`crate::commands::{journal, agenda, properties, blocks::queries}`). They
 //! depend only on [`crate::error::AppError`] + `chrono`, so they sit at the
-//! bottom of the DAG (#2633) rather than in the engine layer where they used
+//! bottom of the DAG rather than in the engine layer where they used
 //! to live (`agaric_engine::block_ops`). `agaric_engine::block_ops` re-exports
 //! both (`pub use agaric_core::date_validation::…`) so every existing
 //! `block_ops::validate_date_format` / `crate::domain::block_ops::…` call site
@@ -15,19 +15,9 @@ use crate::error::AppError;
 
 /// Validate that `s` parses as a calendar-valid `YYYY-MM-DD` date.
 ///
-/// I-CommandsCRUD-6: previously did only structural validation (month
-/// 01–12, day 01–31) and explicitly accepted impossible combinations
-/// (Feb 30, Apr 31), relying on downstream callers to handle them. The
-/// agenda path (`list_projected_agenda_inner`) re-parsed via
-/// `NaiveDate::parse_from_str` and rejected with a different error
-/// shape — inconsistent failure for the same input depending on which
-/// command consumed it.
-///
-/// Now uses `NaiveDate::parse_from_str` directly so impossible dates
-/// are rejected at the boundary with a single canonical error message.
-/// The agenda re-parse becomes redundant and can be removed in a
-/// follow-up; this change keeps the validator's return type stable so
-/// existing callers don't need updating.
+/// Uses `NaiveDate::parse_from_str` directly so impossible dates (Feb 30,
+/// Apr 31) are rejected at the boundary with a single canonical error
+/// message, whichever command consumes the input.
 ///
 /// Chrono's `%Y-%m-%d` accepts non-zero-padded forms like
 /// `2025-1-1` and 2-digit years like `25-1-1`. Pre-validate the strict
@@ -57,9 +47,8 @@ fn parse_iso_date(s: &str) -> Option<chrono::NaiveDate> {
         .flatten()
 }
 
-/// I-CommandsCRUD-8: previously a separate structural validator that
-/// drifted from `validate_date_format`. Now delegates so there is one
-/// source of truth for ISO-date validation across the commands surface.
+/// Delegates to `validate_date_format` so there is one source of truth for
+/// ISO-date validation across the commands surface.
 pub fn is_valid_iso_date(s: &str) -> bool {
     validate_date_format(s).is_ok()
 }
@@ -74,7 +63,7 @@ pub struct ReadDatetime {
     pub seconds_dropped: bool,
 }
 
-/// Read a `datetime` property value (#6758) from user or file text:
+/// Read a `datetime` property value from user or file text:
 /// `YYYY-MM-DD`, then `T` or one space, then `HH:MM` or `HH:MM:SS`, then
 /// nothing, `Z`, `±HH:MM` or `±HHMM`. A text with no zone is a local time in
 /// `tz`; one in a daylight-saving gap is no instant, and one a clock showed
@@ -181,8 +170,8 @@ mod tests {
 
     #[test]
     fn rejects_impossible_calendar_dates() {
-        // Feb 30 / Apr 31 are structurally shaped but calendar-invalid; the
-        // pre-#642 structural-only validator accepted them.
+        // Feb 30 / Apr 31 are structurally shaped but calendar-invalid; a
+        // structural-only validator accepts them.
         assert!(validate_date_format("2025-02-30").is_err());
         assert!(validate_date_format("2025-04-31").is_err());
     }

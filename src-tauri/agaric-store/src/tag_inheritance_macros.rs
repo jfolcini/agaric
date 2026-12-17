@@ -25,7 +25,7 @@
 //!   up). The depth bound is kept.
 //! * `tag_inh_ancestors_walk!(seed_depth)` — walks the parent chain
 //!   starting from `?1`'s `parent_id`, stopping at the first soft-deleted
-//!   ancestor (#3926). The seed depth is parameterised because two
+//!   ancestor. The seed depth is parameterised because two
 //!   call-sites use depth=1 (so `nearest_ancestor` can rank by distance)
 //!   and one uses depth=0.
 //! * `tag_inh_descendant_tags_full!()` — full-database descendant-tags
@@ -276,7 +276,7 @@ macro_rules! tag_inh_subtree_unfiltered {
 /// it.
 ///
 /// Note this filters the SUBJECT, not the emitted ancestor: the seed still
-/// emits `parent_id` unfiltered, so the #3926 property above (the first
+/// emits `parent_id` unfiltered, so the property above (the first
 /// deleted ancestor is emitted as a row; only the climb stops) is unchanged,
 /// as is each consumer's own `JOIN blocks … WHERE deleted_at IS NULL`
 /// rejecting that ancestor as a tag source.
@@ -427,7 +427,7 @@ macro_rules! tag_inh_rebuild_nearest {
 /// `A` emits `C` from both `B` at depth 0 and `A` at depth 1). Under the
 /// `(block_id, tag_id)` PK only one survives an `INSERT OR IGNORE`, and
 /// which one is whichever the recursive-CTE queue happened to emit first —
-/// a query-planner property, not something the SQL states (#3925).
+/// a query-planner property, not something the SQL states.
 ///
 /// Keeping the MIN-`depth` row makes the nearest in-subtree tagger win by
 /// construction, which is what [`crate::tag_inheritance::rebuild_all`] —
@@ -527,16 +527,16 @@ mod tests {
         );
     }
 
-    /// #3944 / #4121 — the two INSERT-only root-seeded walks
+    /// The two INSERT-only root-seeded walks
     /// (`ancestors_walk`, `descendants_active`) must refuse to START at a
     /// soft-deleted `?1`, and the two SUBTREE walks' seeds must NOT.
     ///
     /// `active_walks_filter_deleted_at` above deliberately inspects only the
     /// RECURSIVE member, because for `ancestors_walk` the seed's emitted
-    /// ancestor must stay unfiltered (#3926). That check therefore cannot see
-    /// the #3944 gap: a seed that admits the subject `?1` unconditionally, so
+    /// ancestor must stay unfiltered. That check therefore cannot see
+    /// the gap: a seed that admits the subject `?1` unconditionally, so
     /// a remove rooted at a tombstone climbs to ancestors `rebuild_all` says
-    /// it cannot reach. It is equally blind to the #4121 gap on
+    /// it cannot reach. It is equally blind to the gap on
     /// `descendants_active`, whose recursive member has always filtered
     /// `b.deleted_at IS NULL` while its seed admitted a tombstoned tagger.
     ///
@@ -640,7 +640,7 @@ mod tests {
         }
     }
 
-    /// #3925 — `rebuild_nearest` and `subtree_nearest` are the SAME
+    /// `rebuild_nearest` and `subtree_nearest` are the SAME
     /// nearest-ancestor collapse over two differently-named source CTEs.
     /// `tag_inh_subtree_nearest`'s docstring claims they "mirror byte for
     /// byte so the two cannot drift"; this is what makes that true. If one

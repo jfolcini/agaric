@@ -1,4 +1,4 @@
-//! Shared command-test fixture (#4499 phase 0d).
+//! Shared command-test fixture.
 //!
 //! The 25 domain suites that used to live here moved to the `commands`
 //! integration-test binary (`src-tauri/tests/commands/`). Only [`common`]

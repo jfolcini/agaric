@@ -91,7 +91,7 @@ fn bench_set_property(c: &mut Criterion) {
     let mut group = c.benchmark_group("set_property");
 
     // Size axis = total block count, which scales with the vault, so this
-    // sweeps to the realistic 100K-block ceiling (#1231). `seed_properties`
+    // sweeps to the realistic 100K-block ceiling. `seed_properties`
     // puts a handful (3) of props per block — property cost grows with the
     // number of property-bearing blocks, not with props-per-block.
     for size in [100, 1_000, 10_000, 100_000] {
@@ -144,7 +144,7 @@ fn bench_set_property(c: &mut Criterion) {
 fn bench_get_properties(c: &mut Criterion) {
     let mut group = c.benchmark_group("get_properties");
 
-    // 100K = vault-scale ceiling (#1231); see `bench_set_property`.
+    // 100K = vault-scale ceiling; see `bench_set_property`.
     for size in [100, 1_000, 10_000, 100_000] {
         let rt = Runtime::new().unwrap();
         let dir = TempDir::new().unwrap();
@@ -179,7 +179,7 @@ fn bench_get_properties(c: &mut Criterion) {
 fn bench_delete_property(c: &mut Criterion) {
     let mut group = c.benchmark_group("delete_property");
 
-    // 100K = vault-scale ceiling (#1231); see `bench_set_property`.
+    // 100K = vault-scale ceiling; see `bench_set_property`.
     for size in [100, 1_000, 10_000, 100_000] {
         let rt = Runtime::new().unwrap();
         let dir = TempDir::new().unwrap();
@@ -255,7 +255,7 @@ fn bench_delete_property(c: &mut Criterion) {
 fn bench_set_todo_state(c: &mut Criterion) {
     let mut group = c.benchmark_group("set_todo_state");
 
-    // 100K = vault-scale ceiling (#1231); see `bench_set_property`.
+    // 100K = vault-scale ceiling; see `bench_set_property`.
     for size in [100, 1_000, 10_000, 100_000] {
         let rt = Runtime::new().unwrap();
         let dir = TempDir::new().unwrap();
@@ -300,7 +300,7 @@ fn bench_set_todo_state(c: &mut Criterion) {
 fn bench_set_priority(c: &mut Criterion) {
     let mut group = c.benchmark_group("set_priority");
 
-    // 100K = vault-scale ceiling (#1231); see `bench_set_property`.
+    // 100K = vault-scale ceiling; see `bench_set_property`.
     for size in [100, 1_000, 10_000, 100_000] {
         let rt = Runtime::new().unwrap();
         let dir = TempDir::new().unwrap();
@@ -345,7 +345,7 @@ fn bench_set_priority(c: &mut Criterion) {
 fn bench_set_due_date(c: &mut Criterion) {
     let mut group = c.benchmark_group("set_due_date");
 
-    // 100K = vault-scale ceiling (#1231); see `bench_set_property`.
+    // 100K = vault-scale ceiling; see `bench_set_property`.
     for size in [100, 1_000, 10_000, 100_000] {
         let rt = Runtime::new().unwrap();
         let dir = TempDir::new().unwrap();
@@ -390,7 +390,7 @@ fn bench_set_due_date(c: &mut Criterion) {
 fn bench_set_scheduled_date(c: &mut Criterion) {
     let mut group = c.benchmark_group("set_scheduled_date");
 
-    // 100K = vault-scale ceiling (#1231); see `bench_set_property`.
+    // 100K = vault-scale ceiling; see `bench_set_property`.
     for size in [100, 1_000, 10_000, 100_000] {
         let rt = Runtime::new().unwrap();
         let dir = TempDir::new().unwrap();
@@ -429,7 +429,7 @@ fn bench_set_scheduled_date(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// 8. A property filter over list rows (#6741)
+// 8. A property filter over list rows
 // ===========================================================================
 
 const FILTER_SPACE: &str = "01BENCHSPACE00000000000000";

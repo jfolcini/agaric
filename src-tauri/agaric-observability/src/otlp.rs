@@ -1,4 +1,4 @@
-//! Opt-in, loopback-only OTLP/HTTP span exporter (#2110, #2121, M8) — the ONLY
+//! Opt-in, loopback-only OTLP/HTTP span exporter — the ONLY
 //! network-egress path in this crate.
 //!
 //! # Off by default, loopback-validated upstream (hard invariant)
@@ -31,7 +31,7 @@
 //!    policy follows up to 10 redirects, which would let a `3xx` from the
 //!    (loopback-validated) collector bounce the span batch to an OFF-host
 //!    `Location`.
-//! 2. **The system proxy** (`.no_proxy()`, #3317). `ClientConfig::auto_sys_proxy`
+//! 2. **The system proxy** (`.no_proxy()`). `ClientConfig::auto_sys_proxy`
 //!    defaults to `true`, so `build()` installs a matcher over `HTTP_PROXY` /
 //!    `http_proxy` / `ALL_PROXY` unless `.no_proxy()` or an explicit `.proxy()`
 //!    clears it — and hyper-util's matcher has **no** automatic loopback
@@ -70,7 +70,7 @@
 //! metrics `PeriodicReader`. A bounded [`EXPORT_TIMEOUT`] keeps a down collector
 //! from stalling that worker indefinitely.
 //!
-//! # PII discipline — what this actually carries (#3317)
+//! # PII discipline — what this actually carries
 //!
 //! This exporter adds nothing to a span; it serializes the same `SpanData` the
 //! file exporter receives. But "the same as the file" is NOT "opaque ids only",
@@ -143,7 +143,7 @@ fn traces_endpoint(base: &str) -> String {
 /// collector, so the decision is made here rather than left to the environment.
 ///
 /// Split out of [`build_otlp_span_exporter`] so the egress guard test can build
-/// the production client and prove it against a fake proxy (#3317).
+/// the production client and prove it against a fake proxy.
 fn build_export_http_client() -> reqwest::Result<reqwest::blocking::Client> {
     reqwest::blocking::Client::builder()
         .redirect(reqwest::redirect::Policy::none())

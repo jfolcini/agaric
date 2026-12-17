@@ -53,7 +53,7 @@ async fn add_tag_success() {
 /// The content-lifecycle invalidation narrowing drops the page-row
 /// `RebuildPagesCache` rebuild but DELIBERATELY keeps `RebuildTagsCache`,
 /// because `usage_count` counts the live blocks referencing each tag —
-/// overwhelmingly CONTENT blocks. The #2172 review caught that an earlier
+/// overwhelmingly CONTENT blocks. The review caught that an earlier
 /// revision dropped `RebuildTagsCache` for content blocks, which would leave
 /// the count stale at 1 after the only referencing content block was
 /// deleted. This drives the real command path (`delete_block_inner` /
@@ -689,7 +689,7 @@ async fn add_tag_adopts_orphan_tag_into_source_space() {
     .unwrap();
     assert!(tagged.is_some(), "block_tags row must be written");
 
-    // #533 Phase 2: the tag was adopted into the source block's space via
+    // The tag was adopted into the source block's space via
     // the `blocks.space_id` column (the sole source of truth).
     let space_ref: Option<String> =
         sqlx::query_scalar::<_, Option<String>>("SELECT space_id FROM blocks WHERE id = ?")
@@ -707,7 +707,7 @@ async fn add_tag_adopts_orphan_tag_into_source_space() {
 /// #2674 regression: orphan-tag adoption must route its `SetProperty(space)`
 /// through the SHARED projection (`apply_op_projected` →
 /// `apply_set_property_via_loro`), so the adopted tag block is HYDRATED into the
-/// target space's Loro engine (#2326) — not merely stamped into
+/// target space's Loro engine — not merely stamped into
 /// `blocks.space_id` by a hand-rolled inline UPDATE.
 ///
 /// Before the fix the adoption arm wrote SQL only, so the tag block never
@@ -1012,7 +1012,7 @@ async fn add_tags_by_ids_rejects_bad_tag() {
 }
 
 // ======================================================================
-// #2191 — batched space resolution + dup lookup (no behavior change)
+// Batched space resolution + dup lookup (no behavior change)
 // ======================================================================
 
 /// #2191 happy path: ONE tag applied across blocks living in DIFFERENT spaces
@@ -1113,7 +1113,7 @@ async fn add_tags_by_ids_reapply_is_idempotent() {
     assert_eq!(count, 2, "no duplicate block_tags rows after re-apply");
 }
 
-/// #2191: a genuine cross-space pairing in a bulk batch STILL aborts the whole
+/// A genuine cross-space pairing in a bulk batch STILL aborts the whole
 /// tx (the batched resolution must not weaken cross-space validation). The
 /// tag is space-B; a space-A block in the batch is a hard cross-space error.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -1,4 +1,4 @@
-//! Renaming a property key and merging one key into another (#5841 S2).
+//! Renaming a property key and merging one key into another.
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
@@ -760,8 +760,7 @@ async fn merge_refuses_a_stale_acknowledgement_and_a_type_mismatch_5841() {
 
 /// The merge reads the doc, not SQL: a value SQL does not hold moves with the
 /// rest, rather than staying under a key no longer declared. Text under a
-/// number key lands as text under the target, which does not take it either
-/// (#6206).
+/// number key lands as text under the target, which does not take it either.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn merge_moves_a_value_only_the_doc_holds_and_keeps_it_as_text_6206() {
     let (pool, _dir) = test_pool().await;

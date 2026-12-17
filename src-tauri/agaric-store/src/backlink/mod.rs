@@ -34,7 +34,7 @@ pub(crate) const SMALL_IN_LIMIT: usize = 500;
 ///
 /// `eval_unlinked_references` (`grouped.rs`) has always capped its trigram
 /// scan at this many rows (querying `LIMIT FTS_ROW_CAP + 1` to detect
-/// truncation). #672 — the `Contains` filter resolver (`filters.rs`) ran the
+/// truncation). The `Contains` filter resolver (`filters.rs`) ran the
 /// same kind of trigram `MATCH` with NO limit, so a short common token could
 /// materialise every matching id into a `FxHashSet` (and, downstream, a JSON
 /// bind). Both sites now share this constant so the cap can never drift.
@@ -43,7 +43,7 @@ pub(crate) const FTS_ROW_CAP: usize = 10_000;
 /// Per-group ceiling on the number of backlink blocks materialised and
 /// fetched for a single source page in the grouped/unlinked responses.
 ///
-/// #380: the grouped paths paginate on *groups* (source pages) but placed
+/// The grouped paths paginate on *groups* (source pages) but placed
 /// no cap on the blocks *within* a group, so one busy source page could
 /// force `fetch_block_rows_by_ids` to load thousands of rows for a single
 /// group. The vault-wide FTS ceiling is `FTS_ROW_CAP = 10_000`

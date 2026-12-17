@@ -208,7 +208,7 @@ pub enum PropertyPredicate {
 /// Internally-tagged on `"type"` (PascalCase) so the TS union reads
 /// `{ type: "Text", value } | { type: "Ref", value }`.
 // NOTE: `Eq` is intentionally NOT derived — the `Num` variant carries an
-// `f64` (#1280), and `f64` is not `Eq`.
+// `f64`, and `f64` is not `Eq`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "type")]
 pub enum PropertyValue {
@@ -231,7 +231,7 @@ pub enum PropertyValue {
     Date {
         value: String,
     },
-    /// #6758 — a calendar day against a `datetime` key, which each row reads
+    /// A calendar day against a `datetime` key, which each row reads
     /// by its form ([`LocalDay::test`]). Built by
     /// [`read_datetime_operands`](crate::filters::datetime_operand::read_datetime_operands),
     /// never sent by a client.
@@ -314,12 +314,12 @@ impl LastEditedSpec {
     /// Reject a `Range` bound the compiler cannot parse. Every surface that
     /// accepts a spec from IPC or a persisted query runs this at its boundary,
     /// because `compile_last_edited_against` panics on a malformed
-    /// bound (#383) rather than silently matching nothing.
+    /// bound rather than silently matching nothing.
     ///
     /// Bounds compare against `op_log.created_at` (full ISO timestamps), so a
     /// bare calendar date (`YYYY-MM-DD`) or a full RFC 3339 timestamp is
     /// accepted. The error carries `ValidationCode::InvalidDateFilter`, the
-    /// code the frontend keys on (#2251).
+    /// code the frontend keys on.
     ///
     /// This runs `last_edited_bound_ms` — the same parse the compiler runs,
     /// on the same derived string — so anything this accepts, the compiler can
@@ -420,7 +420,7 @@ pub fn ulid_created_ms_sql(id_expr: &str) -> String {
 
 /// SQL for a block's last-edited time (epoch-ms): its newest op, else its
 /// creation time. Op-log compaction deletes old ops, so the op log alone would
-/// make every block untouched for 90 days read as never edited (#5286).
+/// make every block untouched for 90 days read as never edited.
 pub fn last_edited_ms_sql(id_expr: &str) -> String {
     format!(
         "COALESCE((SELECT MAX(created_at) FROM op_log WHERE block_id = {id_expr}), {})",
@@ -443,7 +443,7 @@ pub fn last_edited_ms_sql(id_expr: &str) -> String {
 /// `CAST(strftime('%s','now',?) AS INTEGER) * 1000` (the `?` is the
 /// `-N days` modifier), matching the column's units.
 fn compile_last_edited_against(spec: &LastEditedSpec, last_edited: &str) -> WhereClause {
-    // #383: every surface runs `LastEditedSpec::validate` at its boundary,
+    // Every surface runs `LastEditedSpec::validate` at its boundary,
     // against this same function, so `None` here means a validation bypass.
     // An epoch-0 bound matches nothing, so the user's filter would quietly
     // return the wrong rows — fail loudly in every build instead.
@@ -543,7 +543,7 @@ impl WhereClause {
 pub enum Bind {
     Text(String),
     Int(i64),
-    /// #1280 — a real (`f64`) value. Emitted by the property `Num`-valued
+    /// A real (`f64`) value. Emitted by the property `Num`-valued
     /// predicates routed through `BacklinkProjection` so a numeric property
     /// value keeps its native SQLite affinity rather than being stringified.
     Real(f64),
@@ -557,7 +557,7 @@ pub enum Bind {
 /// `has-parent-matching` path is the only caller that supplies a different
 /// alias (`p1`, `p2`, … for successive parent levels) so a compiled sub-
 /// expression references the parent row directly at COMPILE time, instead of
-/// a byte-rewrite of already-emitted SQL (#2320).
+/// a byte-rewrite of already-emitted SQL.
 pub const DEFAULT_ROW_ALIAS: &str = "b";
 
 /// Per-surface compiler. Implementations decide which primitives are
@@ -600,7 +600,7 @@ pub trait Projection {
         WhereClause::unsupported()
     }
 
-    // #1280 — shared metadata primitives; default to `unsupported` so a
+    // Shared metadata primitives; default to `unsupported` so a
     // projection only opts in by overriding (currently `BacklinkProjection`).
     fn compile_state(
         &self,
@@ -637,12 +637,12 @@ pub trait Projection {
     fn compile_linked_from(&self, _source: &str, _alias: &str) -> WhereClause {
         WhereClause::unsupported()
     }
-    /// #1455 — compile `has-parent-matching`. The boxed sub-expression must be
+    /// Compile `has-parent-matching`. The boxed sub-expression must be
     /// compiled against the PARENT row (alias `p`), not the outer `b`, so this
     /// needs `Self: Sized` to recurse through `compile_expr`. The default is
     /// `unsupported()`; only `QueryProjection` overrides it. The recursion is
     /// bounded by the caller's `FilterExpr::validate_depth` gate, which now
-    /// descends into the boxed matcher (#1455).
+    /// descends into the boxed matcher.
     fn compile_has_parent_matching(
         &self,
         _matcher: &crate::filters::FilterExpr,
@@ -690,7 +690,7 @@ pub trait Projection {
     }
 
     /// Compile a single primitive so its column references are emitted against
-    /// `alias` (#2320). This is the alias-parameterised form of [`compile`](Projection::compile);
+    /// `alias`. This is the alias-parameterised form of [`compile`](Projection::compile);
     /// the advanced-query `has-parent-matching` path calls it with a per-level
     /// parent alias (`p1`, `p2`, …) so a compiled sub-expression references the
     /// parent row directly, rather than post-hoc rewriting the emitted SQL.
@@ -768,8 +768,8 @@ impl FilterPrimitive {
     /// - **2 (GLOB):** `PathGlob`, always. It compiles to
     ///   `LOWER(title) GLOB ?` (#1320-A — the SAME dialect as Search;
     ///   `GLOB` + brace + `[class]` semantics). On Pages a pattern with a
-    ///   literal head adds a range on `idx_pages_cache_title_nocase`
-    ///   (#5426), but an unanchored one (every bare word, which
+    ///   literal head adds a range on `idx_pages_cache_title_nocase`,
+    ///   but an unanchored one (every bare word, which
     ///   `prepare_globs` wraps as `*word*`) and every Search pattern still
     ///   scan `pages_cache`, so `PathGlob` ranks last among the SQL
     ///   primitives and never runs before a SARGable clause.
@@ -807,7 +807,7 @@ impl FilterPrimitive {
             | FilterPrimitive::Space { .. }
             | FilterPrimitive::Stub
             | FilterPrimitive::HasNoInboundLinks
-            // #1280 — `DueDate`/`Scheduled` hit the partial indexes
+            // `DueDate`/`Scheduled` hit the partial indexes
             // `idx_blocks_due` / `idx_blocks_scheduled`; `Created` is a
             // `b.id` (PK) range — all genuinely index-backed.
             | FilterPrimitive::DueDate { .. }
@@ -816,12 +816,12 @@ impl FilterPrimitive {
             // `Priority` is a per-row equality; `LastEdited` is at worst a
             // per-row correlated `MAX()` subquery (served via
             // `idx_op_log_block_created`) — both rank above a full LIKE scan.
-            // #1280 — `State`/`BlockType` are per-row column membership
+            // `State`/`BlockType` are per-row column membership
             // tests with no dedicated index, ranking with `Priority`.
             FilterPrimitive::Priority { .. }
             | FilterPrimitive::LastEdited { .. }
             | FilterPrimitive::State { .. }
-            // #1455 — `LinksTo`/`LinkedFrom` are `EXISTS` subqueries served
+            // `LinksTo`/`LinkedFrom` are `EXISTS` subqueries served
             // by the `block_links` primary key / `idx_block_links_target`
             // (`LinkedFrom` adds a primary-key lookup of the source row to
             // read its page); cheap, but a correlated `EXISTS`
@@ -837,7 +837,7 @@ impl FilterPrimitive {
             // No materialised counterpart — expensive tier,
             // emitted after any index-backed clause that can pre-narrow.
             FilterPrimitive::Orphan
-            // #1455 — `HasParentMatching` is a correlated `EXISTS` over a
+            // `HasParentMatching` is a correlated `EXISTS` over a
             // re-scan of `blocks` whose body is itself an arbitrary compiled
             // sub-tree (potentially nested); emit it after any index-backed
             // clause that can pre-narrow the candidate rows.
@@ -890,7 +890,7 @@ impl FilterPrimitive {
 
 // ── Property-value column mapping ─────────────────────────────────────────
 
-/// Map a [`PropertyValue`] to the `block_properties` column (#1280)
+/// Map a [`PropertyValue`] to the `block_properties` column
 /// it compares against plus the bound operand (carrying its native
 /// affinity via [`Bind`]). The 4-column mapping:
 ///
@@ -920,7 +920,7 @@ fn property_value_column(value: &PropertyValue) -> (&'static str, Bind) {
 /// `LIKE ? ESCAPE '\'`). Only the items of the compared value's kind count:
 /// numbers for a `numeric` value, strings otherwise. That guard is the list's
 /// `{col} IS NOT NULL`: SQLite orders every number below every text, so
-/// without it `<` would match a number item against a text bound (#6741).
+/// without it `<` would match a number item against a text bound.
 #[must_use]
 pub fn any_list_item(list: &str, numeric: bool, test: &str) -> String {
     any_list_item_where(list, numeric, &format!("li.value {test}"))
@@ -963,7 +963,7 @@ fn compile_property_day(
 }
 
 /// `Eq` (`negate = false`) or `Ne` (`negate = true`): a row of the key whose
-/// scalar equals the value, or whose list holds an item that does (#6741).
+/// scalar equals the value, or whose list holds an item that does.
 /// `Ne` is its `NOT EXISTS`, so a block without the key matches it.
 fn compile_property_eq(key: &str, value: &PropertyValue, negate: bool, alias: &str) -> WhereClause {
     let exists = if negate { "NOT EXISTS" } else { "EXISTS" };
@@ -985,7 +985,7 @@ fn compile_property_eq(key: &str, value: &PropertyValue, negate: bool, alias: &s
     )
 }
 
-/// #1280 — compile an ordered comparison (`<`/`>`/`<=`/`>=`) over a single
+/// Compile an ordered comparison (`<`/`>`/`<=`/`>=`) over a single
 /// property column, guarding the column `IS NOT NULL` so a row missing the
 /// value never spuriously matches (mirrors the backlink `PropertyNum`/
 /// `PropertyDate`/`PropertyText` resolver semantics, which only consider
@@ -1015,7 +1015,7 @@ fn compile_property_compare(
     )
 }
 
-/// #1280 — compile a substring (`Contains`) or prefix (`StartsWith`) match
+/// Compile a substring (`Contains`) or prefix (`StartsWith`) match
 /// as `LIKE ? ESCAPE '\'`, on the scalar column or on any string item of the
 /// row's list. On a `Num` value the predicate is meaningless
 /// (a numeric column has no substring), so it short-circuits to `1=0` —
@@ -1103,7 +1103,7 @@ pub(crate) fn compile_column_property(column: &str, predicate: &PropertyPredicat
     }
 }
 
-/// #1280 — canonical Pages SQL for a multi-value text-membership leaf
+/// Canonical Pages SQL for a multi-value text-membership leaf
 /// (`state:` over `b.todo_state`), byte-shape identical to the legacy FTS
 /// metadata oracle. INCLUDE mirrors
 /// `fts::metadata_filter::append_text_in_or_null`; EXCLUDE mirrors
@@ -1120,7 +1120,7 @@ fn in_or_null(column: &str, values: &[String], is_null: bool, exclude: bool) -> 
         .join(", ");
     let mut parts: Vec<String> = Vec::new();
     if exclude {
-        // EXCLUDE semantics (#2019). The shape depends on `is_null`:
+        // EXCLUDE semantics. The shape depends on `is_null`:
         //
         // - `is_null == false` (plain `not-state:DONE`): keep NULL-state rows
         //   (they "are not in the excluded set"), so the NULL branch lives
@@ -1166,7 +1166,7 @@ fn in_or_null(column: &str, values: &[String], is_null: bool, exclude: bool) -> 
     )
 }
 
-/// #1280 — canonical Pages SQL for a [`DatePredicate`] over a TEXT-ISO date
+/// Canonical Pages SQL for a [`DatePredicate`] over a TEXT-ISO date
 /// `column` (`b.due_date` / `b.scheduled_date`), byte-shape identical to the
 /// legacy `fts::metadata_filter::append_date_predicate` oracle. Every
 /// comparison (`On`/`Before`/`After`/`OnOrBefore`/`OnOrAfter`/`Between`)
@@ -1280,7 +1280,7 @@ impl PagesProjection {
         //
         // A pattern with a literal head also gets a `title COLLATE NOCASE`
         // range, so the sub-select searches `idx_pages_cache_title_nocase`
-        // instead of scanning `pages_cache` (#5426); the GLOB stays the
+        // instead of scanning `pages_cache`; the GLOB stays the
         // predicate.
         let op = if exclude { "NOT IN" } else { "IN" };
         let glob = Bind::Text(pattern.to_string());
@@ -1305,7 +1305,7 @@ impl PagesProjection {
 
 /// The tag ids a `Tag` leaf matches: the tag, and every live tag of its space
 /// named under it (`projects` finds `projects/web`, in any case). The names
-/// are the only hierarchy (#6760).
+/// are the only hierarchy.
 pub(crate) const TAG_AND_NESTED_IDS_SQL: &str = "SELECT n.id FROM blocks p JOIN blocks n \
      ON n.id = p.id OR (n.block_type = 'tag' AND n.deleted_at IS NULL \
      AND n.space_id IS p.space_id \
@@ -1366,7 +1366,7 @@ impl Projection for PagesProjection {
         // - Eq / Ne over `Ref` compare `block_properties.value_ref` (a
         //   column that has existed since migration 0001).
         // - Every value comparison also holds when one item of the row's
-        //   `value_list` satisfies it, and `Ne` when none is equal (#6741).
+        //   `value_list` satisfies it, and `Ne` when none is equal.
         if let Some(column) = crate::db::reserved_key_blocks_column(key) {
             return compile_column_property(&format!("{alias}.{column}"), predicate);
         }
@@ -1449,7 +1449,7 @@ impl Projection for PagesProjection {
         exclude: bool,
         alias: &str,
     ) -> WhereClause {
-        // #1280 — canonical Pages SQL for the `state:` leaf, byte-shape
+        // Canonical Pages SQL for the `state:` leaf, byte-shape
         // identical to the LEGACY FTS metadata oracle
         // (`fts::metadata_filter::append_text_in_or_null` /
         // `append_text_not_in_or_not_null`, column `b.todo_state`) so
@@ -1469,14 +1469,14 @@ impl Projection for PagesProjection {
         //   `NOT IN (…, NULL)` trap. When the `is_null` flag is set
         //   (`not-state:DONE,none`) the user is excluding the listed values AND
         //   the NULL bucket, so the two conditions are AND-joined:
-        //   `(col IS NOT NULL AND col NOT IN (?,…))` (#2019 — the previous
+        //   `(col IS NOT NULL AND col NOT IN (?,…))` (the previous
         //   OR-join was a tautology that matched every row). With only the
         //   `none` sentinel (no values) → `(col IS NOT NULL)`. Empty values +
         //   `!is_null` emits a no-op `1=1`.
         in_or_null(&format!("{alias}.todo_state"), values, is_null, exclude)
     }
     fn compile_block_type(&self, values: &[String], exclude: bool, alias: &str) -> WhereClause {
-        // #1280 — `b.block_type` is NOT NULL, so there is no `none`/NULL
+        // `b.block_type` is NOT NULL, so there is no `none`/NULL
         // sentinel. Empty `values` degenerates to the identity of the join:
         // an empty INCLUDE matches nothing (`1=0`), an empty EXCLUDE excludes
         // nothing (`1=1`) — mirroring `BacklinkProjection::compile_block_type`'s
@@ -1505,7 +1505,7 @@ impl Projection for PagesProjection {
         before: Option<&str>,
         alias: &str,
     ) -> WhereClause {
-        // #1280 — ULID-prefix range over `b.id`, reusing the SAME
+        // ULID-prefix range over `b.id`, reusing the SAME
         // `parse_iso_to_ms` + `ms_to_ulid_prefix` conversion as
         // `BacklinkProjection::compile_created` so the two surfaces agree
         // byte-for-byte on the `Created` leaf. Each present bound becomes a
@@ -1671,8 +1671,8 @@ impl Projection for SearchProjection {
         // and AND-joins the exclude fragments to reproduce the legacy
         // set-union / set-difference semantics.
         //
-        // Pages (`PagesProjection::compile_path_glob`) adds a title range
-        // (#5426); Search does not.
+        // Pages (`PagesProjection::compile_path_glob`) adds a title range;
+        // Search does not.
         let op = if exclude { "NOT IN" } else { "IN" };
         WhereClause::new(
             format!(
@@ -1694,7 +1694,7 @@ impl Projection for SearchProjection {
     fn compile_last_edited(&self, spec: &LastEditedSpec, alias: &str) -> WhereClause {
         // A block's own newest op, else its ULID creation time. Only a
         // non-ULID id with no op leaves that NULL; COALESCE it to the epoch
-        // (`0`, #109) in every variant, so Rolling and Range exclude it and
+        // (`0`) in every variant, so Rolling and Range exclude it and
         // OlderThan includes it rather than NULL dropping it from all three.
         let last_edited = format!(
             "COALESCE({}, 0)",
@@ -1714,7 +1714,7 @@ impl Projection for SearchProjection {
     ) -> WhereClause {
         PagesProjection.compile_priority(values, is_null, exclude, alias)
     }
-    // #1280 B2 — the search metadata leaves (`state:` / `block-type:` /
+    // The search metadata leaves (`state:` / `block-type:` /
     // `due-date:` / `scheduled:`) DELEGATE to the canonical `PagesProjection`
     // SQL (merged in A2), exactly as `compile_space` / `compile_has_property`
     // already delegate. The A2 SQL was authored byte-shape-identical to the
@@ -1933,7 +1933,7 @@ mod tests {
                 PAGES_ALLOWED_KEYS.contains(key)
                     || SEARCH_ALLOWED_KEYS.contains(key)
                     || crate::backlink::projection::BACKLINK_ALLOWED_KEYS.contains(key)
-                    // #1455 — the relational predicates (`links-to` /
+                    // The relational predicates (`links-to` /
                     // `linked-from` / `has-parent-matching`) live ONLY on the
                     // advanced-query surface (QUERY_ALLOWED_KEYS); they are not
                     // (yet) offered on Pages / Search / Backlink.
@@ -2249,7 +2249,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "must be a timestamp `LastEditedSpec::validate` accepts")]
     fn last_edited_range_unvalidated_bound_hard_errors_in_release() {
-        // #383 — reaching `compile_last_edited` with a bound
+        // Reaching `compile_last_edited` with a bound
         // `LastEditedSpec::validate` would have rejected means a validation
         // bypass; an epoch-0 fallback would silently match nothing.
         let _ = PagesProjection.compile(&FilterPrimitive::LastEdited {
@@ -2265,7 +2265,7 @@ mod tests {
         // A bare `YYYY-MM-DD` end is extended to the last
         // instant of that day so daytime edits on the end day are INCLUDED.
         // Bounds are converted to INTEGER epoch-ms (matching
-        // `op_log.created_at`, #109); a bare `start` is anchored at
+        // `op_log.created_at`); a bare `start` is anchored at
         // midnight. The clause is `>= start_ms AND <= end_ms`.
         let p = PagesProjection;
         let bare = p.compile(&FilterPrimitive::LastEdited {
@@ -2310,7 +2310,7 @@ mod tests {
     fn last_edited_all_variants_coalesce_no_op_log_to_common_epoch() {
         // The "no op-log ⇒ epoch" rule must be uniform: ALL
         // three variants COALESCE the block's last-edited expression to the
-        // SAME epoch sentinel — the INTEGER epoch-ms `0` (#109) — so a
+        // SAME epoch sentinel — the INTEGER epoch-ms `0` — so a
         // no-op-log block is handled consistently (excluded by
         // Rolling/Range, included by OlderThan). Omitting the COALESCE in
         // Rolling/Range would silently drop such blocks (NULL → false)
@@ -2618,7 +2618,7 @@ mod tests {
 
         // Exclude values + none-sentinel (`not-state:DONE,none`) → AND-join
         // `col IS NOT NULL` with the `NOT IN` test so the listed values AND the
-        // NULL bucket are BOTH excluded (#2019 — the previous OR-join was a
+        // NULL bucket are BOTH excluded (the previous OR-join was a
         // tautology that matched every row).
         let w = p.compile(&FilterPrimitive::State {
             values: vec!["DONE".into()],
@@ -2897,7 +2897,7 @@ mod tests {
 
     #[test]
     fn pages_typed_property_predicates_compile() {
-        // #1280 — the typed comparisons (Lt/Gt/Lte/Gte) + Contains +
+        // The typed comparisons (Lt/Gt/Lte/Gte) + Contains +
         // Num/Date values compile to real SQL on the Pages surface (the
         // shared `compile_property_compare` / `compile_property_like`
         // helpers, guarding `IS NOT NULL`).
@@ -2977,7 +2977,7 @@ mod tests {
         assert!(contains_num.binds.is_empty());
     }
 
-    /// #5286 — SQLite decodes a ULID's creation ms exactly as the Rust
+    /// SQLite decodes a ULID's creation ms exactly as the Rust
     /// decoder does, and anything that is not a 26-char ULID decodes to NULL.
     #[tokio::test]
     async fn ulid_created_ms_sql_matches_rust_decoder() {
@@ -3261,7 +3261,7 @@ mod explain_query_plan_tests {
         );
     }
 
-    /// The pre-#5426 `PagesProjection::compile_path_glob`: the GLOB alone,
+    /// The plain `PagesProjection::compile_path_glob`: the GLOB alone,
     /// scanning `pages_cache`. The oracle the title-range form must agree with.
     fn compile_path_glob_scan_oracle(pattern: &str, exclude: bool, alias: &str) -> WhereClause {
         let op = if exclude { "NOT IN" } else { "IN" };
@@ -3305,7 +3305,7 @@ mod explain_query_plan_tests {
         assert_eq!(glob_literal_prefix_range("\u{d7ff}*"), None);
     }
 
-    /// #5426 — the `title COLLATE NOCASE` range never changes the page set:
+    /// The `title COLLATE NOCASE` range never changes the page set:
     /// over a corpus mixing ASCII case, `@`/`A`/`a` around a bumped char,
     /// non-ASCII case (`é`/`É`), DEL, emoji and a literal `[`, every pattern
     /// selects the same pages as the scan oracle, included and excluded.

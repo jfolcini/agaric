@@ -11,7 +11,7 @@
 //! reverse semantics) and derived-column fix-ups (`block_cleanup`, e.g.
 //! `rederive_page_and_space_ids` run in-tx after a move/restore apply). No
 //! command path advances the apply cursor: the snapshot pass moves it past
-//! local ops once the engine snapshots hold them (#5418), and boot replay
+//! local ops once the engine snapshots hold them, and boot replay
 //! re-applies the ops after the last pass. Cursor-advancing apply is owned by the
 //! materializer (sync / boot replay via `dispatch_op`). After commit, the
 //! command enqueues background cache work (tags, pages, agenda,
@@ -38,7 +38,7 @@ use agaric_sync::pairing::PairingSession;
 
 // Domain sub-modules. `pub` rather than `pub(crate)` so the command tests can
 // address them from an integration-test binary, which links the lib as an
-// external crate (#4499). Every item inside keeps its own visibility.
+// external crate. Every item inside keeps its own visibility.
 pub mod advanced_query;
 pub mod agenda;
 pub mod attachments;
@@ -93,7 +93,7 @@ pub use agenda::{
 // directly with a fixed `today`. Production callers use
 // `list_projected_agenda_inner` (above) — they do not need `_on_the_fly`.
 pub use agenda::list_projected_agenda_on_the_fly;
-// #2601 — pinned-`today` reader variant, used by the agenda cache/fallback
+// Pinned-`today` reader variant, used by the agenda cache/fallback
 // parity + prefilter tests so a fixture's future-dated repeat rules and the
 // horizon fallback anchor to an injected reference date, not the wall clock.
 // The non-test wrapper `list_projected_agenda_inner` calls it directly, so
@@ -265,7 +265,7 @@ pub use tags::{
 };
 
 // pub(crate) helpers used by other crate modules (e.g. recurrence.rs)
-// #882: `create_block_in_tx` / `set_property_in_tx` moved to the neutral
+// `create_block_in_tx` / `set_property_in_tx` moved to the neutral
 // `agaric_engine::block_ops` layer (removing the residual
 // `recurrence → commands` / `spaces → commands` upward edges). Re-export
 // keeps `crate::commands::{create_block_in_tx, set_property_in_tx}` and the
@@ -274,7 +274,7 @@ pub use tags::{
 // `commands::blocks`.
 pub(crate) use agaric_engine::block_ops::{create_block_in_tx, set_property_in_tx};
 pub(crate) use blocks::delete_property_in_tx;
-// #642: `is_valid_iso_date` (+ its delegate `validate_date_format`) moved to
+// `is_valid_iso_date` (+ its delegate `validate_date_format`) moved to
 // the neutral `agaric_engine::block_ops` layer. Re-export keeps the
 // `crate::commands::is_valid_iso_date` / `crate::commands::validate_date_format`
 // paths and every unqualified command-internal caller (via the `super::*`
@@ -282,7 +282,7 @@ pub(crate) use blocks::delete_property_in_tx;
 // from `agaric_engine::block_ops`.
 pub(crate) use agaric_engine::block_ops::{is_valid_iso_date, validate_date_format};
 
-// #882: `MAX_CONTENT_LENGTH` / `MAX_BLOCK_DEPTH` moved alongside
+// `MAX_CONTENT_LENGTH` / `MAX_BLOCK_DEPTH` moved alongside
 // `create_block_in_tx` into `agaric_engine::block_ops`. Re-export keeps
 // `crate::commands::MAX_CONTENT_LENGTH` (MCP #699, tests) and every
 // glob-internal caller (`move_ops.rs`, `drafts.rs`) resolving unchanged.
@@ -300,14 +300,14 @@ pub(crate) use agaric_store::pagination::ensure_batch_within_cap;
 
 /// Maximum allowed attachment size (50 MB).
 ///
-/// #1925 — visible beyond this module so the markdown importer can pre-check a
+/// Visible beyond this module so the markdown importer can pre-check a
 /// referenced vault file's size (warn + skip oversized) before handing it to
 /// the bytes-based attachment ingest, which re-checks against the same
 /// constant; `pub` since #4499 phase 0d, for the moved attachment tests.
 pub const MAX_ATTACHMENT_SIZE: i64 = 50 * 1024 * 1024;
 
 /// Maximum AGGREGATE size (bytes) of ALL attachment bytes accepted in a single
-/// `import_markdown` call (#2724).
+/// `import_markdown` call.
 ///
 /// The per-file [`MAX_ATTACHMENT_SIZE`] (50 MB) cap bounds ONE attachment, but
 /// the importer receives the whole `Vec<VaultFile>` over IPC with every
@@ -324,7 +324,7 @@ pub const MAX_ATTACHMENT_SIZE: i64 = 50 * 1024 * 1024;
 pub(crate) const MAX_TOTAL_ATTACHMENT_BYTES: i64 = 512 * 1024 * 1024;
 
 /// Maximum NUMBER of attachment files accepted in a single `import_markdown`
-/// call (#2724). Independent of the byte budget: a pathological payload of very
+/// call. Independent of the byte budget: a pathological payload of very
 /// many tiny files still costs per-file ingest work (a fresh writer tx, blake3
 /// hash, disk write) and unbounded `Vec` capacity even while well under the
 /// byte cap. 10_000 comfortably exceeds any real vault's referenced-asset set
@@ -347,7 +347,7 @@ const ALLOWED_MIME_PATTERNS: &[&str] = &[
 // Response types
 // ---------------------------------------------------------------------------
 
-// #642: `validate_date_format` moved to `agaric_engine::block_ops` (pure;
+// `validate_date_format` moved to `agaric_engine::block_ops` (pure;
 // `AppError` + `chrono` only) and is re-exported above so the unqualified
 // command-internal callers (agenda / journal / blocks::queries) keep
 // resolving it via the `super::*` glob unchanged.
@@ -491,7 +491,7 @@ pub struct WithOps<T> {
     pub op_refs: Vec<agaric_store::op::OpRef>,
 }
 
-/// #2468: run a mutating command future inside a
+/// Run a mutating command future inside a
 /// [`agaric_store::task_locals::LAST_APPEND`] capture scope and attach the
 /// harvested `OpRef`s to the response.
 ///
@@ -922,7 +922,7 @@ struct ResolvedBlockRow {
 /// `op_type_filter` is pushed into SQL so the FE no
 /// longer drops rows post-pagination. Mirrors `list_page_history_inner`.
 ///
-/// #663 — takes a [`BlockId`] (not a raw `String`) so the ULID is
+/// Takes a [`BlockId`] (not a raw `String`) so the ULID is
 /// normalised to canonical uppercase before it reaches SQL, matching every
 /// other `BlockId`-typed sibling command. A lowercase id from a caller used
 /// to miss the (uppercase) `op_log.block_id` rows and return an empty
@@ -945,7 +945,7 @@ pub async fn get_block_history_inner(
 /// lifecycle-key guard before delegating here. Callers that already hold a
 /// transaction must use `delete_property_in_tx` instead.
 ///
-/// A key the block does not hold appends no op (#5898): its reverse would
+/// A key the block does not hold appends no op: its reverse would
 /// have no prior value to restore, and that failure aborts the page's whole
 /// undo group.
 async fn delete_property_core(
@@ -959,11 +959,11 @@ async fn delete_property_core(
     //    commit + post-commit dispatch so a failed commit never leaks
     //    an op_record to the materializer).
     let mut tx = CommandTx::begin_immediate(pool, "delete_property_core").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     // 2. Validate block exists and is not deleted (TOCTOU-safe).
-    //    #1627: authoritative activeness gate now that the redundant
+    //    Authoritative activeness gate now that the redundant
     //    pre-tx `verify_active` round-trip on the pool has been dropped
     //    from the command wrappers. Fetch `deleted_at` (no WHERE filter)
     //    so this one read reproduces `verify_active`'s EXACT distinct
@@ -979,7 +979,7 @@ async fn delete_property_core(
         )));
     }
 
-    // #5378 — read before the delete: the stamps it clears depend on the
+    // Read before the delete: the stamps it clears depend on the
     // state being left.
     let prior_task = if key == "todo_state" {
         Some(properties::prior_task_state_in_tx(&mut tx, &block_id).await?)
@@ -1012,13 +1012,13 @@ async fn delete_property_core(
         // IDENTICAL per-key SQL (reserved → column NULL; `space` → the `space_id`
         // page-group clear; non-reserved → `DELETE FROM block_properties`). We do NOT
         // call `apply_op_tx` / `advance_apply_cursor`: the snapshot pass, not the
-        // command, moves the apply cursor past LOCAL ops (#5418; see
+        // command, moves the apply cursor past LOCAL ops (see
         // `apply_op_projected`). If the block's space can't be resolved (#2250:
         // `SpaceUnresolved`, the only remaining sql_only trigger), the helper FALLS
         // BACK to `apply_delete_property_sql_only`, which runs the SAME projection —
         // so the clear is never skipped and we never crash.
-        // #2325/#2250: route through the collapsed single-entry-point projection
-        // (`advance_cursor = false`, #1257). It re-derives the
+        // Route through the collapsed single-entry-point projection
+        // (`advance_cursor = false`). It re-derives the
         // `DeletePropertyPayload` from `op_record.payload` and runs the SAME
         // `apply_delete_property_via_loro` (DeleteProperty is `PreOpState::None`, so
         // `apply_op_tx`'s count maintenance is a no-op and the effects are empty).
@@ -1144,7 +1144,7 @@ impl RepeatingBlockRow {
 // ---------------------------------------------------------------------------
 
 /// Generate a short correlation id that ties a sanitized, user-facing
-/// error back to the full error logged backend-side (#1987).
+/// error back to the full error logged backend-side.
 ///
 /// Five uppercase hex chars (20 bits, ~1M space). NOT security-sensitive
 /// and collisions are tolerable: the id only has to be unique enough to
@@ -1166,16 +1166,16 @@ fn new_error_id() -> String {
 /// which serialises with wire `kind: "internal"` — deliberately distinct
 /// from `invalid_operation`, the kind real business-rule rejections use, so
 /// masked infrastructure failures are never conflated with validation
-/// rejections on the wire (#2045),
-/// where `<id>` is a short correlation id (#1987). The original error is
+/// rejections on the wire,
+/// where `<id>` is a short correlation id. The original error is
 /// logged backend-side via `tracing::error!` keyed by the same id, so the
 /// full cause stays recoverable from the daily log without ever being
 /// serialized to the UI. The id travels inside the `message` (not a new
 /// wire field) to keep the `{ kind, message }` envelope — and its specta
 /// binding — unchanged.
 ///
-/// A full disk, a read-only vault and a damaged database are the exception
-/// (#6554): [`AppError::storage_failure`] reads them off the collapsed error
+/// A full disk, a read-only vault and a damaged database are the exception:
+/// [`AppError::storage_failure`] reads them off the collapsed error
 /// and they reach the wire as `storage_full` / `storage_read_only` /
 /// `storage_corrupt`, because the user is the one who can fix them.
 ///
@@ -1251,7 +1251,7 @@ mod sanitize_internal_error_tests {
         // id must be present so the full error stays grep-able in the log.
         let sanitized = sanitize_internal_error(AppError::Io(std::io::Error::other("disk full")));
         match sanitized {
-            // #2045 — masked infra failures surface as `Internal` (wire
+            // Masked infra failures surface as `Internal` (wire
             // `kind:"internal"`), NOT `InvalidOperation`, so the frontend can
             // tell a suppressed internal error apart from a validation reject.
             AppError::Internal(msg) => {
@@ -1435,7 +1435,7 @@ pub async fn get_block_history(
     cursor: Option<String>,
     limit: Option<i64>,
 ) -> Result<PageResponse<HistoryEntry>, AppError> {
-    // #663 — normalise the IPC-boundary `String` to a canonical-case
+    // Normalise the IPC-boundary `String` to a canonical-case
     // `BlockId` before it reaches SQL. The command signature stays `String`
     // so the generated TS bindings are unchanged.
     get_block_history_inner(
@@ -1472,7 +1472,7 @@ pub fn self_update_disabled() -> Result<bool, AppError> {
 // `crate::mcp::tools_ro::tests` consume it from inside the lib; the `commands`
 // and `app_tests` binaries under `src-tauri/tests/` consume it as
 // `agaric_lib::commands::tests::common`, which needs it visible to an external
-// crate — hence `test-util` alongside `test` (#4499 phase 0d). Neither
+// crate — hence `test-util` alongside `test`. Neither
 // condition holds for a production build, so no release binary sees it.
 #[cfg(any(test, feature = "test-util"))]
 pub mod tests;

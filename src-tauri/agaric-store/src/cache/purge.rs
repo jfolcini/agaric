@@ -10,7 +10,7 @@
 //!
 //! Operates on a borrowed `&mut SqliteConnection` (never a pool): it opens no
 //! transaction of its own and runs inside the caller's IMMEDIATE tx, preserving
-//! the #110 raw-write-tx convention. FK checks are assumed already deferred by
+//! the raw-write-tx convention. FK checks are assumed already deferred by
 //! the caller (`PRAGMA defer_foreign_keys = ON`); this chain relies on it.
 
 use agaric_core::error::AppError;
@@ -206,8 +206,8 @@ async fn purge_cache_and_lookup_rows(
     Ok(())
 }
 
-/// Take the member set out of every list of refs holding one of its blocks
-/// (#6741): the `value_ref` delete of a list, which no foreign key reaches
+/// Take the member set out of every list of refs holding one of its blocks:
+/// the `value_ref` delete of a list, which no foreign key reaches
 /// inside. A list under a key its block's space declares `ref` loses the
 /// members, and its row when no item is left. `cte_prefix`, `member_subquery`
 /// and `bind` are [`purge_block_satellite_caches`]'s.
@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(block_count, 2, "purge fn must not delete blocks rows");
     }
 
-    /// #6741: a purged block leaves the lists of refs holding it, as its
+    /// A purged block leaves the lists of refs holding it, as its
     /// `value_ref` rows go. A list it was the only item of loses its row; a
     /// list under a key that is no `ref` keeps a string that reads as its id.
     #[tokio::test]

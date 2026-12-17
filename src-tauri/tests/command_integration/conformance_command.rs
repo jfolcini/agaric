@@ -1,9 +1,9 @@
-//! #4670 — the MUTATING-command leg of the #763 conformance harness (Rust
+//! The MUTATING-command leg of the conformance harness (Rust
 //! side / source of truth). TS twin:
 //! `src/lib/tauri-mock/__tests__/conformance-command.ts`.
 //!
 //! A fixture op carrying `"via": "command"` is sent through the app's IPC
-//! surface (`conformance_ipc.rs`, #6529) instead of the payload replay, and
+//! surface (`conformance_ipc.rs`) instead of the payload replay, and
 //! its response or refusal (the `AppErrorKind` wire string plus, for
 //! `validation`, the `ValidationCode`) lands as one record in the fixture's
 //! `expected_ops`, authored by `CONFORMANCE_UPDATE=1` and asserted by both
@@ -15,7 +15,7 @@
 //! ```
 //!
 //! An op whose wrapper emits `block:properties-changed` also records those
-//! events, in emission order, under `events` (#6054):
+//! events, in emission order, under `events`:
 //! `["block:properties-changed#block_id=B2#changed_keys=[\"todo_state\"]"]`.
 //! They are the payloads the wrapper emitted, so the mock is held to what the
 //! app emits. An op that emits none records no `events` key.
@@ -32,7 +32,7 @@
 //!     one `<field>-><id>` token per element, in the order returned.
 //!
 //! A refusal must be declared (`expect_error`, plus `expect_code` when it
-//! carries a `ValidationCode`) under the #3946 discipline of `run_query_steps`;
+//! carries a `ValidationCode`) under the discipline of `run_query_steps`;
 //! see [`check_declaration`].
 
 use super::conformance::label_created_ids;
@@ -51,7 +51,7 @@ const HEADED_ID_KEY: &str = "<headed>";
 /// `(command, id key, attributes, list-valued fields)` — how each mutating
 /// command's response becomes tokens. MUST match `RETURN_SHAPE` in the TS
 /// twin, which reads the mock's response through the same keys. The importers
-/// are the exception: their fixture pins the backend alone (#5071), so the TS
+/// are the exception: their fixture pins the backend alone, so the TS
 /// twin has no entry for them.
 const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     (
@@ -61,8 +61,8 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["affected_page_ids"],
     ),
     ("purge_block", "block_id", &["purged_count"], &[]),
-    // #3830 — the `property_definitions` writers answer with the row (a
-    // delete with the row it deleted, #5841), so their shape is
+    // The `property_definitions` writers answer with the row (a
+    // delete with the row it deleted), so their shape is
     // `PROPERTY_DEF_ATTRS` read off a response instead of a SELECT.
     // `created_at` stays off it for the reason the token gives.
     ("create_property_def", "key", PROPERTY_DEF_ATTRS, &[]),
@@ -79,15 +79,15 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         PROPERTY_DEF_ATTRS,
         &[],
     ),
-    // #5841 S2 — a rename answers the definition under its new key, a merge
+    // A rename answers the definition under its new key, a merge
     // the target's after the union.
     ("rename_property_key", "key", PROPERTY_DEF_ATTRS, &[]),
     ("merge_property_key", "key", PROPERTY_DEF_ATTRS, &[]),
-    // #5841 S3 — a type change answers the definition after it.
+    // A type change answers the definition after it.
     ("change_property_type", "key", PROPERTY_DEF_ATTRS, &[]),
-    // #5841 S4 — an option rename answers the definition after it.
+    // An option rename answers the definition after it.
     ("rename_property_option", "key", PROPERTY_DEF_ATTRS, &[]),
-    // #6206 — a removal or a conversion answers how many values it replaced;
+    // A removal or a conversion answers how many values it replaced;
     // adding to the options answers the definition after.
     (
         "remove_unfit_property_values",
@@ -101,7 +101,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["unfit", "unfit_in_trash"],
         &[],
     ),
-    // #6206 — a move answers what it moved and what it left.
+    // A move answers what it moved and what it left.
     (
         "move_unfit_property_values",
         HEADED_ID_KEY,
@@ -114,7 +114,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         PROPERTY_DEF_ATTRS,
         &[],
     ),
-    // #6755 — a set on a tag's blocks answers how many got the value and how
+    // A set on a tag's blocks answers how many got the value and how
     // many changed.
     (
         "set_property_on_tagged_blocks",
@@ -122,7 +122,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["added", "changed"],
         &[],
     ),
-    // #5057 — the undo family all answer `UndoResult`, singly or in a list, so
+    // The undo family all answer `UndoResult`, singly or in a list, so
     // they share one shape: the `OpRef`s it carries are dropped because the two
     // runners' device ids differ, leaving the two op_type fields and `is_redo`.
     // `is_redo` is what tells a redo's result from an undo's; on a redo,
@@ -152,7 +152,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["reversed_op_type", "new_op_type", "is_redo"],
         &[],
     ),
-    // #5057 — a COUNT envelope over a list. The per-op detail rides in
+    // A COUNT envelope over a list. The per-op detail rides in
     // `results`, which the snapshot and the two counts already pin between
     // them, so the shape names the counts rather than re-projecting the list.
     (
@@ -161,7 +161,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["ops_reverted", "non_reversible_skipped"],
         &[],
     ),
-    // #5057 — a LIST of the same shape: one headed row per `UndoResult`, in
+    // A LIST of the same shape: one headed row per `UndoResult`, in
     // the order the group reversed them. That ORDER is the point — a group
     // undo that reversed the right ops in the wrong sequence would pass a
     // set-wise check and fail this one.
@@ -171,7 +171,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["reversed_op_type", "new_op_type", "is_redo"],
         &[],
     ),
-    // #5057 — the draft writers answer with `()`, so their whole record is the
+    // The draft writers answer with `()`, so their whole record is the
     // refusal declaration plus a head naming which one ran. `flush_all_drafts`
     // adds the one field a caller can see: how many rows it CONSUMED, which
     // counts a draft dropped by a guard as well as one actually flushed.
@@ -179,7 +179,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     ("delete_draft", HEADED_ID_KEY, &[], &[]),
     ("flush_draft", HEADED_ID_KEY, &[], &[]),
     ("flush_all_drafts", HEADED_ID_KEY, &["flushed"], &[]),
-    // #5057 — the trash-lifecycle batch trio answers with a COUNT envelope and
+    // The trash-lifecycle batch trio answers with a COUNT envelope and
     // no row identity, so each is headed by its own command name. The counts
     // are what separates them from their single-block siblings: they report
     // the whole cohort the cascade reached, not the ids the caller listed.
@@ -201,11 +201,11 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["affected_count"],
         &[],
     ),
-    // #5160 D11 — the row the property was set on; the snapshot pins the
+    // The row the property was set on; the snapshot pins the
     // value, and a text value under a `ref` definition is read as the block
     // it names, which only the command does.
     ("set_property", "id", &[], &[]),
-    // #5074 — the row the state was set on. The `completed_at` it stamps or
+    // The row the state was set on. The `completed_at` it stamps or
     // clears carries a clock date, so the snapshot drops it and a
     // `query_by_property` step reads which blocks hold one. A completed repeat
     // with no date to shift says so.
@@ -215,18 +215,18 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["todo_state", "repeat_needs_date?"],
         &[],
     ),
-    // #6054 — the three single-column setters, each the row it set.
+    // The three single-column setters, each the row it set.
     ("set_priority", "id", &["priority"], &[]),
     ("set_due_date", "id", &["due_date"], &[]),
     ("set_scheduled_date", "id", &["scheduled_date"], &[]),
-    // #5057 — the three batch COUNTERS answer with a bare `i64`, which carries
+    // The three batch COUNTERS answer with a bare `i64`, which carries
     // no field to name it. The shape's single attribute names the scalar, so
     // the token reads `set_property_batch#updated=3` instead of exposing a
     // synthetic key. See `project_return`.
     ("set_property_batch", HEADED_ID_KEY, &["updated"], &[]),
     ("set_todo_state_batch", HEADED_ID_KEY, &["updated"], &[]),
     ("add_tags_by_ids", HEADED_ID_KEY, &["tagged"], &[]),
-    // #5057 — the two batch commands that answer with a LIST OF ROWS. Each
+    // The two batch commands that answer with a LIST OF ROWS. Each
     // element becomes its own row token in the order returned, so the returned
     // ORDER is pinned as well as the rows: a batch that answers with the right
     // set in the wrong order reds. The wire nests the list ([`ROWS_KEY`]). A
@@ -238,7 +238,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["block_type", "content", "parent_id", "position"],
         &[],
     ),
-    // #5236 — the single create answers with the one row, under the batch's
+    // The single create answers with the one row, under the batch's
     // attributes. The id is the record: a tag create that resolves to an
     // existing same-name tag answers that tag's label and no new block.
     (
@@ -247,23 +247,23 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["block_type", "content", "parent_id", "position"],
         &[],
     ),
-    // #5281 — the renamed row; a rename onto a name its space already holds
+    // The renamed row; a rename onto a name its space already holds
     // is refused, which only the command sees.
     ("edit_block", "id", &["content"], &[]),
-    // #6755 — the tag's page: the one under its path already, or a new one.
+    // The tag's page: the one under its path already, or a new one.
     ("create_tag_page", "id", &["block_type", "content"], &[]),
-    // #6755 — the page a `[[Tag/x]]` link names, with its tag.
+    // The page a `[[Tag/x]]` link names, with its tag.
     (
         "create_tag_page_titled",
         "id",
         &["block_type", "content"],
         &[],
     ),
-    // #6608 — the blocks the batch left alone; the snapshot pins the rest.
+    // The blocks the batch left alone; the snapshot pins the rest.
     ("edit_blocks_batch", HEADED_ID_KEY, &[], &["skipped"]),
-    // #7214 — answers `()`; the snapshot pins what it wrote.
+    // Answers `()`; the snapshot pins what it wrote.
     ("set_canvas_properties", HEADED_ID_KEY, &[], &[]),
-    // #6054 — the four the differential fuzz drives as commands, so it compares
+    // The four the differential fuzz drives as commands, so it compares
     // what each returns or refuses, not only the state it leaves.
     (
         "move_block",
@@ -280,7 +280,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["new_parent_id", "new_position"],
         &[],
     ),
-    // #6531 — the block a split creates, and the block a merge writes.
+    // The block a split creates, and the block a merge writes.
     (
         "split_block",
         "id",
@@ -288,7 +288,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &[],
     ),
     ("merge_blocks", "id", &["content"], &[]),
-    // #5140 — the same row list as `create_blocks_batch`: the root copy, then
+    // The same row list as `create_blocks_batch`: the root copy, then
     // its descendants depth-first, so the order is pinned with the rows.
     (
         "duplicate_block",
@@ -296,7 +296,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["block_type", "content", "parent_id", "position"],
         &[],
     ),
-    // #5140 — the same row list again: the pages and tags the paste created,
+    // The same row list again: the pages and tags the paste created,
     // then the pasted blocks in document order.
     (
         "paste_blocks",
@@ -304,7 +304,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["block_type", "content", "parent_id", "position"],
         &[],
     ),
-    // #5140 — a COUNT envelope with no row identity. `moved` stays off it:
+    // A COUNT envelope with no row identity. `moved` stays off it:
     // the fewest moves a reorder needs is the backend's placement to pin, not
     // the mock's, and the snapshot pins where the blocks landed.
     (
@@ -313,7 +313,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["created", "edited", "deleted"],
         &[],
     ),
-    // #5057 — writers whose table is OUTSIDE the snapshot's five arrays
+    // Writers whose table is OUTSIDE the snapshot's five arrays
     // (`peer_refs`, `app_settings`), so what they wrote is pinned by the read
     // that follows them in the same fixture rather than by the settled state.
     // Each answers with `()`, so the record is the refusal declaration plus a
@@ -323,18 +323,18 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     ("set_peer_address", HEADED_ID_KEY, &[], &[]),
     ("set_reminder_settings", HEADED_ID_KEY, &[], &[]),
     ("set_reminder_text", HEADED_ID_KEY, &[], &[]),
-    // #4549 — same shape: one `app_settings` row, observed by the
+    // Same shape: one `app_settings` row, observed by the
     // `get_sync_relay_settings` step that follows.
     ("set_sync_relay_settings", HEADED_ID_KEY, &[], &[]),
     // Its `(block_id, key)` echo is the caller's own args; the row it removed
     // is the snapshot's to pin.
     ("delete_property", HEADED_ID_KEY, &[], &[]),
-    // #5057 — the two attachment writers that need no blob. Both answer `()`,
+    // The two attachment writers that need no blob. Both answer `()`,
     // and `attachments` is outside the snapshot's five arrays, so the
     // `list_attachments` step is what observes them.
     ("delete_attachment", HEADED_ID_KEY, &[], &[]),
     ("rename_attachment", HEADED_ID_KEY, &[], &[]),
-    // #5057 — the bytes writer, whose `AttachmentRow` is HALF stack-local:
+    // The bytes writer, whose `AttachmentRow` is HALF stack-local:
     // `id`, `fs_path` and `content_hash` are minted per stack (two fresh
     // ULIDs and a real blake3) and `created_at` is `now_ms()`. The shape names
     // the four fields that are not — the ones the caller supplied and the row
@@ -347,7 +347,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["block_id", "filename", "mime_type", "size_bytes"],
         &[],
     ),
-    // #5364 — the meeting's ids, which both stacks mint as created blocks the
+    // The meeting's ids, which both stacks mint as created blocks the
     // relabel names; its attachments are observed by a `list_attachments`
     // step, since each row is half stack-local as above.
     (
@@ -356,29 +356,29 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["recording_block_id", "link_block_id"],
         &[],
     ),
-    // #5057 — `page_aliases` is outside the snapshot's five arrays too, so the
+    // `page_aliases` is outside the snapshot's five arrays too, so the
     // `get_page_aliases` step observes the table. The RETURN is its own
     // evidence: a LIST OF BARE STRINGS naming the aliases the page holds after
     // the write, which is narrower than what the caller passed — an entry that
     // trims to nothing, and a second spelling of one alias, are dropped.
     ("set_page_aliases", HEADED_ID_KEY, &["alias"], &[]),
-    // #5057 — op-log maintenance. `CompactionResult` is one count, and on this
+    // Op-log maintenance. `CompactionResult` is one count, and on this
     // corpus it is deterministically zero: the cutoff is `now() - retention`
     // with a seven-day floor, and every op a fixture replays is minted during
     // the run. What the record pins is therefore the no-op path and, through
     // the refusals beside it, the `retention_days` floor itself.
     ("compact_op_log_cmd", HEADED_ID_KEY, &["ops_deleted"], &[]),
-    // #5057 — the joiner half of pairing answers `()`. Its durable write that
+    // The joiner half of pairing answers `()`. Its durable write that
     // anything READS is the `unpaired_by_peer_at_ms` clear across `peer_refs`,
     // so the `list_peer_refs` step beside it is the observation.
     ("confirm_pairing", HEADED_ID_KEY, &[], &[]),
-    // #5057 — the HOST half, and the attrs are empty for a different reason
+    // The HOST half, and the attrs are empty for a different reason
     // than the unit returns above: `PairingInfo` HAS two fields and neither is
     // nameable. `passphrase` is `generate_passphrase()`, minted fresh per
     // stack, and `qr_svg` is rendered from it. The write anything READS is the
     // same `unpaired_by_peer_at_ms` clear, observed by the step beside it.
     ("start_pairing", HEADED_ID_KEY, &[], &[]),
-    // #5057 — the two space CREATORS answer with the new block's id, which
+    // The two space CREATORS answer with the new block's id, which
     // `relabel_token` maps to its canonical label like any other id-valued
     // attribute, so the return names WHICH block was made rather than a
     // stack-local ULID. Both also land in the snapshot (the projection excludes
@@ -387,15 +387,15 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     // snapshot says what was written.
     ("create_space", HEADED_ID_KEY, &["space_id"], &[]),
     ("create_page_in_space", HEADED_ID_KEY, &["page_id"], &[]),
-    // #5057 — the batch MOVER answers with a bare `i64` like the three
+    // The batch MOVER answers with a bare `i64` like the three
     // counters above, so its single attribute names the scalar. The count is
     // narrower than the input list: an id that no longer resolves to a live
     // block is skipped, not refused.
     ("move_blocks_to_space", HEADED_ID_KEY, &["moved"], &[]),
-    // #5371 — answers `()`; `page_opens` is outside the snapshot, so a
+    // Answers `()`; `page_opens` is outside the snapshot, so a
     // `last-opened` query step observes it.
     ("record_page_open", HEADED_ID_KEY, &[], &[]),
-    // #5667 — `mcp_agents` is outside the snapshot, so the `list_mcp_agents`
+    // `mcp_agents` is outside the snapshot, so the `list_mcp_agents`
     // step observes both writers. A created agent's `id`, `token` and
     // `created_at_ms` are minted per stack, so the return names what the
     // caller chose; each granted space is a `space_ids-><id>` token, which
@@ -407,7 +407,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &["space_ids"],
     ),
     ("revoke_mcp_agent", HEADED_ID_KEY, &[], &[]),
-    // #5071 — the two imports, whose blocks the snapshot pins. `warnings` stay
+    // The two imports, whose blocks the snapshot pins. `warnings` stay
     // off: they are prose that may carry `#`. The grammar has one
     // implementation, in Rust, so `markdown_imports` is backend-only on the mock
     // (`DRIFT_SKIP`); the TS twin carries `import_markdown` alone, for
@@ -432,8 +432,8 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
 
 /// `(command, key)`: the key a command's rows ride under. A LIST OF ROWS is
 /// nested because the wrapper answers `WithOps<{ <key>: T[] }>` (a `Vec`
-/// cannot be flattened beside `op_refs`, #5140); a split and a merge nest the
-/// one row their record is (#6531). MUST match `rows` in the TS twin's
+/// cannot be flattened beside `op_refs`); a split and a merge nest the
+/// one row their record is. MUST match `rows` in the TS twin's
 /// `RETURN_SHAPE`.
 const ROWS_KEY: &[(&str, &str)] = &[
     ("create_blocks_batch", "blocks"),
@@ -527,7 +527,7 @@ fn declared(at: &str, op: &Value, key: &str) -> Option<String> {
     }
 }
 
-/// The #3946 declaration discipline over a command outcome: both arms or
+/// The declaration discipline over a command outcome: both arms or
 /// neither, for the kind AND for the `ValidationCode`.
 pub(super) fn check_declaration(
     at: &str,
@@ -578,9 +578,9 @@ pub(super) fn check_declaration(
 /// Whether a `via: "command"` op's refusal must be declared in the fixture.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Declarations {
-    /// A committed fixture: every refusal is declared (#3946).
+    /// A committed fixture: every refusal is declared.
     Enforced,
-    /// A generated chain (#6054): the backend's record IS the declaration the
+    /// A generated chain: the backend's record IS the declaration the
     /// fuzzer then hands the mock.
     Recorded,
 }

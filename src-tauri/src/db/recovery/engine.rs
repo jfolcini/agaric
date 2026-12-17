@@ -5,7 +5,7 @@ use sqlx::SqlitePool;
 
 use crate::db::now_ms;
 
-/// #2920: `app_settings` key marking that the engine-first reprojection
+/// `app_settings` key marking that the engine-first reprojection
 /// ([`reproject_blocks_from_engine`]) skipped at least one space or block and is
 /// therefore INCOMPLETE. Written whenever a reprojection commits with skips (or
 /// every snapshot failed to decode), cleared ONLY by a fully-clean reprojection.
@@ -23,7 +23,7 @@ use crate::db::now_ms;
 /// never silently dropping the recovery.
 pub(crate) const ENGINE_REPROJECT_PENDING_KEY: &str = "recovery.engine_reproject_pending";
 
-/// #2920: set (`pending = true`) or clear (`pending = false`) the
+/// Set (`pending = true`) or clear (`pending = false`) the
 /// [`ENGINE_REPROJECT_PENDING_KEY`] retry marker. Generic over the executor so
 /// the caller can write it atomically inside the reprojection transaction
 /// (`&mut *tx`) or standalone against the pool. `app_settings` (migration 0053)
@@ -52,7 +52,7 @@ where
     Ok(())
 }
 
-/// #2920: is an engine-first reprojection retry pending from a prior boot that
+/// Is an engine-first reprojection retry pending from a prior boot that
 /// skipped some spaces/blocks? Gates the boot re-attempt of
 /// [`reproject_blocks_from_engine`] independently of the this-boot-only
 /// `blocks_recovered` signal. Guards on `app_settings` existence so an
@@ -76,7 +76,7 @@ pub(crate) async fn engine_reproject_pending(
     Ok(pending > 0)
 }
 
-/// #2504: count the per-space Loro engine snapshots persisted in
+/// Count the per-space Loro engine snapshots persisted in
 /// `loro_doc_state`. Returns `0` when the table is absent (an ancient pre-0052
 /// database) or empty.
 ///
@@ -163,8 +163,8 @@ fn read_engine_core_rows(
     skipped: &mut [bool],
 ) -> Vec<Option<agaric_engine::loro::engine::BlockSnapshot>> {
     let n = block_ids.len();
-    // Engine core read: fast O(N) bulk path, with a per-block fallback
-    // (#2920). If the bulk read fails because ONE block's engine metadata is
+    // Engine core read: fast O(N) bulk path, with a per-block fallback.
+    // If the bulk read fails because ONE block's engine metadata is
     // corrupt, re-read block-by-block so only the bad block(s) are skipped
     // instead of aborting the entire space.
     let id_refs: Vec<&str> = block_ids
@@ -203,7 +203,7 @@ fn read_engine_core_rows(
 }
 
 /// [`reproject_space_from_engine`]'s per-block derived reads (properties /
-/// tags / deleted_at / page aliases / attachments), each non-fatal (#2920). Aligned with `block_ids` by
+/// tags / deleted_at / page aliases / attachments), each non-fatal. Aligned with `block_ids` by
 /// index; a skipped block holds `None`.
 fn read_engine_block_states(
     engine: &agaric_engine::loro::engine::LoroEngine,
@@ -292,7 +292,7 @@ async fn project_engine_core_rows(
     skipped: &mut [bool],
 ) -> Result<(), agaric_core::error::AppError> {
     use agaric_engine::loro::projection::project_block_full_to_sql;
-    // #2920: `tx.begin()` on the shared transaction opens a nested SAVEPOINT so a
+    // `tx.begin()` on the shared transaction opens a nested SAVEPOINT so a
     // per-block projection failure rolls back only that block, not the whole
     // recovery. Requires the `Acquire` trait in scope.
     use sqlx::Acquire;
@@ -300,7 +300,7 @@ async fn project_engine_core_rows(
     // Pass A — core columns + properties. FIRST upsert EVERY (non-skipped)
     // block's core row (incl. tag blocks) so all `blocks` rows a later
     // `block_tags.tag_id` FK references exist before Pass B/C. Each block
-    // runs under its OWN savepoint (#2920): a failing INSERT (e.g. an
+    // runs under its OWN savepoint: a failing INSERT (e.g. an
     // unrecognised `block_type` the local schema's CHECK rejects) rolls back
     // only that block and flags it skipped, leaving the shared tx intact so
     // the remaining blocks and spaces still commit.
@@ -347,7 +347,7 @@ async fn project_engine_derived_rows(
 
     // Pass B/C/D — properties, then tags, page aliases and attachments (FK-ordered after
     // every Pass A core row exists), then soft-delete state. Grouped per block under one
-    // savepoint (#2920): all Pass A rows are already present, so the
+    // savepoint: all Pass A rows are already present, so the
     // intra-block grouping preserves the cross-block FK ordering while still
     // isolating a per-block failure.
     for (i, block_id) in block_ids.iter().enumerate() {
@@ -421,8 +421,8 @@ async fn reproject_space_from_engine(
     if !project_engine_property_defs(tx, space_id_str, &engine).await? {
         return Ok(None);
     }
-    // The space's definitions, the doc's just projected, type its string values
-    // (#5841), as on the live inbound-sync path; loaded once per space.
+    // The space's definitions, the doc's just projected, type its string values,
+    // as on the live inbound-sync path; loaded once per space.
     let value_types = agaric_engine::block_ops::load_value_types(tx, space_id_str).await?;
 
     let space_id = agaric_store::space::SpaceId::from_trusted(space_id_str);
@@ -455,7 +455,7 @@ async fn reproject_space_from_engine(
     Ok(Some((n, space_skipped, engine)))
 }
 
-/// [`reproject_space_from_engine`]'s definitions pass (#5841): upsert every
+/// [`reproject_space_from_engine`]'s definitions pass: upsert every
 /// definition the doc holds. A row the doc lacks is kept: the boot backfill
 /// gives it its op. `false` when the doc's definitions do not read, which skips
 /// the space as an undecodable snapshot does.
@@ -487,11 +487,11 @@ async fn project_engine_property_defs(
     Ok(true)
 }
 
-/// [`reproject_blocks_from_engine`]'s ref pass (#6236): it projects the spaces
+/// [`reproject_blocks_from_engine`]'s ref pass: it projects the spaces
 /// in id order, so the FK guard dropped each ref into a space projected after
 /// the holder's, and every block has its row now. `false` when a space's
 /// holders do not read, which leaves its refs dropped and the rebuild
-/// incomplete, as a block whose properties do not read does (#2920): recovery
+/// incomplete, as a block whose properties do not read does: recovery
 /// runs at pool init, and a `?` here would fail every boot on one bad map. No
 /// engine write makes a map that does not read, so that arm has no test.
 async fn project_engine_dropped_refs(
@@ -518,7 +518,7 @@ async fn project_engine_dropped_refs(
     Ok(!unread.get())
 }
 
-/// [`reproject_blocks_from_engine`]'s tag pass (#6236), beside its ref pass
+/// [`reproject_blocks_from_engine`]'s tag pass, beside its ref pass
 /// [`project_engine_dropped_refs`]: the spaces project in id order, so the FK
 /// guard dropped each tag into a space projected after the holder's. `false`
 /// when a space's tag maps do not read, which leaves its tags dropped and the
@@ -551,7 +551,7 @@ async fn project_engine_dropped_tags(
 /// [`reproject_blocks_from_engine`]'s post-commit rebuild of the
 /// visibility-critical derived caches.
 async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
-    // #2504: the passes above restore the PRIMARY state (blocks / properties /
+    // The passes above restore the PRIMARY state (blocks / properties /
     // tags / deleted_at) for the remote-authored content, but NOT the derived
     // caches the live inbound-sync path rebuilds via its post-projection fan-out
     // (`Materializer::enqueue_inbound_sync_rebuilds`). That fan-out is
@@ -593,7 +593,7 @@ async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
     }
 }
 
-/// #2504: engine-first disaster rebuild of the SQL primary state.
+/// Engine-first disaster rebuild of the SQL primary state.
 ///
 /// [`recover_blocks_from_op_log`] rebuilds `blocks` by replaying only the
 /// locally-authored op_log rows (a foreign device's are `is_replicated = 1`
@@ -629,7 +629,7 @@ async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
 ///   never saw), and the property/tag reprojections DELETE-then-reinsert per
 ///   block, so the engine's complete set (local + remote) overwrites the op-log
 ///   pass's local-only rows. Attachment rows the engine holds entries for are
-///   reprojected too (#5608).
+///   reprojected too.
 /// * #3268: [`recover_attachments_from_op_log`] runs AFTER this pass, not
 ///   before, for the ids no engine holds. Its rows are FK-guarded on the owning
 ///   block, and a peer-authored owning block exists only once THIS pass has
@@ -647,7 +647,7 @@ async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
 /// snapshots; they are replayed on top from the op_log tail by the boot replay
 /// (`recovery::replay::replay_unmaterialized_ops`), so no op-log tail replay is
 /// needed here. That replay runs only on a boot that builds the engines from
-/// the snapshots alone (#6521), so this pass clears the marker that would have
+/// the snapshots alone, so this pass clears the marker that would have
 /// boot build them from their `loro_doc_delta` rows as well.
 ///
 /// ## Derived caches
@@ -671,7 +671,7 @@ pub(crate) async fn reproject_blocks_from_engine(
     let mut tx = pool.begin().await?;
     let mut spaces_reprojected = 0usize;
     let mut blocks_reprojected = 0usize;
-    // #2920: per-space AND per-block failures are NON-FATAL. Every space shares
+    // Per-space AND per-block failures are NON-FATAL. Every space shares
     // this ONE transaction (committed by the boot path), so a single
     // un-readable / un-projectable block must NOT `?`-abort the whole rebuild
     // and roll back the spaces and blocks that projected cleanly. Track what was
@@ -702,7 +702,7 @@ pub(crate) async fn reproject_blocks_from_engine(
     if spaces_reprojected == 0 {
         // Every snapshot failed to DECODE — nothing rebuilt. Roll back the
         // (empty) tx and let the op-log pass's local content stand. Arm the
-        // engine-reproject retry marker (#2920) so a subsequent boot re-attempts
+        // engine-reproject retry marker so a subsequent boot re-attempts
         // instead of the blocks-table-present gate silently skipping recovery
         // forever (the decode may succeed on a later boot, e.g. after a re-sync).
         tx.rollback().await?;
@@ -715,7 +715,7 @@ pub(crate) async fn reproject_blocks_from_engine(
         return Ok(false);
     }
 
-    // #2920: arm-or-clear the engine-reproject retry marker ATOMICALLY with the
+    // Arm-or-clear the engine-reproject retry marker ATOMICALLY with the
     // reprojected content. If any space or block was skipped the reprojection is
     // INCOMPLETE, so leave the marker SET — the boot path re-attempts whenever it
     // is present, even though `blocks` is present again on the next boot (the
@@ -729,7 +729,7 @@ pub(crate) async fn reproject_blocks_from_engine(
     rebuild_caches_after_engine_reproject(pool).await;
 
     if anything_skipped {
-        // #2920: partial recovery. Good content is durably committed above, but
+        // Partial recovery. Good content is durably committed above, but
         // some spaces/blocks were skipped — the retry marker is armed so the
         // next boot re-attempts. Log a greppable summary of what was lost this
         // boot at error severity so the partial recovery is observable.

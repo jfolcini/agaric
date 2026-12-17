@@ -1,4 +1,4 @@
-//! #6741 — a property that holds a list: one value in the one row, taken only
+//! A property that holds a list: one value in the one row, taken only
 //! by a key its space declares `multiple`.
 //!
 //! Every fixture is built through the production commands, and every write is
@@ -374,7 +374,7 @@ async fn a_list_is_taken_only_by_a_definition_that_holds_one_6741() {
 }
 
 /// An undeclared key takes any value shape, a list of text or number items
-/// too (#6741): an imported YAML list needs no definition. It reads back item
+/// too: an imported YAML list needs no definition. It reads back item
 /// for item.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_undeclared_key_takes_a_list_6741() {
@@ -723,7 +723,7 @@ async fn an_option_rename_reaches_the_items_of_a_list_6741() {
 }
 
 /// Undoing a set after an option rename restores the list with that option
-/// under its new name, as undo restores a single select value (#5841).
+/// under its new name, as undo restores a single select value.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_of_a_set_follows_an_option_rename_into_the_list_6741() {
     let f = fixture().await;

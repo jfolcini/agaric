@@ -4,9 +4,9 @@
 //!
 //! - `collect_bug_report_metadata` — gathers app version, OS, arch, device ID,
 //!   and the last `RECENT_ERRORS_CAP` distinct error/warn lines from the recent
-//!   daily log files (#4216 — the newest days back to
+//!   daily log files (the newest days back to
 //!   `MAX_ROLLED_AGE_DAYS`, not just the current UTC day's).
-//!   #609: the recent-error lines are ALWAYS redacted (same pipeline as the
+//!   The recent-error lines are ALWAYS redacted (same pipeline as the
 //!   ZIP path) because the frontend embeds them into the prefilled public
 //!   GitHub issue body.
 //! - `read_logs_for_report` — enumerates rolled log files, capping per-file
@@ -21,7 +21,7 @@
 //! tail plus the explicit user-visible preview + confirmation checkbox +
 //! ZIP-on-disk flow.
 //!
-//! #4283 — and on both paths reading only the log directory's OWN regular
+//! And on both paths reading only the log directory's OWN regular
 //! files. Every read here goes through `open_confined_log_file`, which opens
 //! with symlink resolution of the final component disabled and proves the
 //! result is a regular file from the open handle. Redaction is tuned for this
@@ -31,7 +31,7 @@
 //! for the hard-link residual it deliberately leaves. Two parts are path checks
 //! rather than properties of an open, and so are mitigations with a race left
 //! in them rather than closed holes: the OTel *directory* guard in
-//! `read_logs_for_report_inner` (#4487), and the mtime ranking in
+//! `read_logs_for_report_inner`, and the mtime ranking in
 //! `plain_log_outranks_dated`. Neither can exfiltrate — the open re-decides —
 //! but both can suppress. Each says so where it stands.
 
@@ -60,7 +60,7 @@ use agaric_core::error::AppError;
 // inverse of the allow-list scrub, which scrubbed SPECIFIC values (`$HOME`, `device_id`, peer
 // IDs) and let everything else through.
 //
-// **Two formats, declared not sniffed** (#3317). Every file in the bundle
+// **Two formats, declared not sniffed**. Every file in the bundle
 // declares its [`LineFormat`] at the call site that read it: `agaric.log`
 // (and its rolled siblings) is `TracingLog`; the OpenTelemetry signal files
 // under [`OTEL_SUBDIRS`] are `OtelSignal` — tab-separated `key=value`, one
@@ -258,12 +258,12 @@ const STABLE_MESSAGES: &[&str] = &[
     // sync_daemon — protocol lifecycle.
     "incoming sync connection received, starting responder session",
     "SyncDaemon started successfully",
-    // #3852: "attached" says the lookup was added to the bound endpoint, not that a record
+    // "attached" says the lookup was added to the bound endpoint, not that a record
     // reached the wire — `swarm-discovery` has no send-side event, so no line here may
     // claim "announced" (the `mdns-sd` line that did was logged on a Pixel 8 that answered
     // nothing on the wire).
     "mDNS discovery attached",
-    // #3852 — Android's per-uid background firewall, as reported by the platform itself.
+    // Android's per-uid background firewall, as reported by the platform itself.
     // Whether this line is present is the difference between "the LAN was quiet" and "the
     // OS was dropping our packets", which is the question that took three days to answer.
     "the OS is blocking this app's network traffic; sync and pairing cannot reach the network until it is restored",
@@ -558,7 +558,7 @@ struct RecentError {
 
 /// A line without its timestamp: two lines with the same key are one error
 /// logged twice. A warning repeated every tick would otherwise take every
-/// slot of [`RECENT_ERRORS_CAP`] and push out each other line (#6764).
+/// slot of [`RECENT_ERRORS_CAP`] and push out each other line.
 fn repeat_key(line: &str) -> String {
     if let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(line) {
         fields.remove("timestamp");
@@ -618,7 +618,7 @@ fn extract_recent_errors<'a, I: Iterator<Item = &'a str>>(lines: I) -> Vec<Recen
 /// Walks the rolled `agaric.log.YYYY-MM-DD` family from the newest day
 /// backwards, stopping as soon as [`RECENT_ERRORS_CAP`] distinct lines have
 /// been collected; an older day's repeat of a newer line adds to its count.
-/// #4216 — reading only the current UTC day made this field
+/// Reading only the current UTC day made this field
 /// blind by the calendar rather than by recency: a report filed at 00:10
 /// UTC saw nothing from the incident twenty minutes earlier, because the
 /// appender had already rolled to a near-empty current-day file and the
@@ -626,7 +626,7 @@ fn extract_recent_errors<'a, I: Iterator<Item = &'a str>>(lines: I) -> Vec<Recen
 /// report bundle (`should_include_log_file` accepts them); they just never
 /// reached the summary field a triager reads first.
 ///
-/// The cap is by distinct-line count, not by file, so a day boundary is no longer a
+/// The cap is by distinct-line count, not by file, so a day boundary is not a
 /// cliff. Two bounds, both taken from constants this module already
 /// enforces rather than invented for this walk:
 ///
@@ -699,7 +699,7 @@ fn recent_errors_from_log_dir(log_dir: &Path) -> Vec<RecentError> {
 /// because the test straddled a UTC midnight between building the fixture
 /// and calling the function.
 fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Vec<RecentError> {
-    // #4127 — `build_log_file_appender` (`lib.rs`) configures
+    // `build_log_file_appender` (`lib.rs`) configures
     // `tracing_appender`'s `RollingFileAppender` with `Rotation::DAILY` and
     // `filename_prefix("agaric.log")` and no suffix. `RollingWriter::join_date`
     // (the crate's own naming logic) then always names the file
@@ -722,8 +722,8 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
             if !is_within_log_retention(file_date, today) {
                 continue;
             }
-            // #4283 — `entry.metadata()` is `lstat`, unlike the `Path::is_file`
-            // this used to call: a symlink is classified as a symlink here
+            // `entry.metadata()` is `lstat`, unlike `Path::is_file`: a
+            // symlink is classified as a symlink here
             // instead of as whatever it points at. Dropping it now, rather than
             // relying on the open in `read_capped_file` to refuse it, keeps a
             // planted link from influencing `plain_log_outranks_dated`'s mtime
@@ -739,25 +739,23 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
     // never writes one, but `Rotation::NEVER` DOES (it yields the bare
     // prefix, no date), and hand-written test fixtures use it.
     //
-    // #4290 — which family wins is decided by RECENCY, not by the mere
-    // ABSENCE of the other. The pre-#4290 rule (read the plain file only
-    // when no usable in-window dated file exists) defeated the very
-    // scenario the fallback was justified by: on the day the rotation
+    // Which family wins is decided by RECENCY, not by the mere
+    // ABSENCE of the other. Reading the plain file only when no usable
+    // in-window dated file exists would defeat the very scenario the
+    // fallback is for: on the day the rotation
     // policy is switched to `Rotation::NEVER`, the dated files written
     // BEFORE the switch stay inside [`MAX_ROLLED_AGE_DAYS`] for a whole
     // week, so `days` stays non-empty for that whole week and the live
     // plain file — the only one still being appended to — is ignored. The
     // summary then stops on the day of the switch, which is the "silently
-    // going blind" the fallback exists to prevent, and is a regression
-    // against the pre-#4216 code (that read `agaric.log` whenever
-    // `agaric.log.<today>` was absent).
+    // going blind" the fallback exists to prevent.
     //
-    // #4127's guarantee survives because it is the SAME comparison read the
-    // other way: a stale plain leftover is, by definition, older than the
+    // A stale plain leftover is never preferred, by the SAME comparison read
+    // the other way: it is, by definition, older than the
     // dated files production is still writing, so it loses and can neither
     // be preferred over nor mixed into them. Only the inverse shape — a
     // plain file NEWER than every in-window dated file — changes behaviour.
-    // #4283 — `is_regular_file_no_follow`, not `Path::is_file`: this name is
+    // `is_regular_file_no_follow`, not `Path::is_file`: this name is
     // as plantable as any dated one, and it wins outright when it outranks the
     // dated family, so a link here would be the whole of `recent_errors`.
     let plain_path = log_dir.join("agaric.log");
@@ -798,10 +796,10 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
 /// Does a plain, undated `agaric.log` outrank the dated `agaric.log.<date>`
 /// family — i.e. is it the file the app is currently writing?
 ///
-/// #4290. The question is answered by RECENCY (mtime) because the two
+/// The question is answered by RECENCY (mtime) because the two
 /// shapes that matter are indistinguishable by CATEGORY:
 ///
-/// - a stale plain leftover sitting next to live dated files (#4127 — the
+/// - a stale plain leftover sitting next to live dated files (the
 ///   dated family must win), and
 /// - a live plain file sitting next to dated files frozen by a
 ///   `Rotation::NEVER` switch (the plain file must win),
@@ -810,8 +808,7 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
 /// clock separates them.
 ///
 /// `days` being empty is the one case needing no comparison: there is
-/// nothing to outrank. That is the pre-#4290 fallback condition, kept
-/// exactly — an out-of-window, future-dated, or non-regular-file dated
+/// nothing to outrank. An out-of-window, future-dated, or non-regular-file dated
 /// entry still leaves the plain file as the only readable log.
 ///
 /// Everything else resolves toward #4127's conservative default:
@@ -825,7 +822,7 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
 ///
 /// # The ranking `stat` does not follow, and the residual that leaves
 ///
-/// #4283 — both sides are read with `symlink_metadata`, not `fs::metadata`.
+/// Both sides are read with `symlink_metadata`, not `fs::metadata`.
 /// Every candidate reaching here was classified by an `lstat` back at
 /// `read_dir` time (or, for the plain file, by [`is_regular_file_no_follow`]),
 /// so it is a proven regular file and the two calls return the same stamp for
@@ -836,7 +833,7 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
 /// decide which log family is read.
 ///
 /// Stated plainly, because it is the same TOCTOU class as the OTel-directory
-/// residual (#4487) and was previously unmentioned: this narrows the window's
+/// residual: this narrows the window's
 /// value, it does not close the window. An attacker who still wins it gets a
 /// candidate stamped with the LINK's own mtime, which they also control (it is
 /// the moment they create the link), and the open that follows then refuses
@@ -917,7 +914,7 @@ fn read_errors_from_path(path: &Path) -> Vec<RecentError> {
 /// that is the *application* version, not the OS version, and the plugin
 /// has no equivalent for it.
 ///
-/// #609: `home` / `peer_device_ids` are the same redaction
+/// `home` / `peer_device_ids` are the same redaction
 /// inputs `read_logs_for_report_inner` consumes. The recent-error tail is
 /// run through the SAME per-line pipeline as the ZIP export
 /// (`redact_line_with_redactor`) — unconditionally, because the frontend
@@ -940,7 +937,7 @@ pub fn collect_bug_report_metadata_inner(
     let log_dir = log_dir_for_app_data(app_data_dir);
     let raw_recent_errors = recent_errors_from_log_dir(&log_dir);
 
-    // #609: same redaction pipeline as `read_logs_for_report_inner` —
+    // Same redaction pipeline as `read_logs_for_report_inner` —
     // build the Aho-Corasick matcher once, then redact line-by-line
     // exactly like `redact_log` does for the ZIP bundle.
     let ctx = RedactionContext {
@@ -992,7 +989,7 @@ pub async fn collect_bug_report_metadata<R: tauri::Runtime>(
     pool: tauri::State<'_, crate::db::ReadPool>,
     device_id: tauri::State<'_, agaric_sync::device::DeviceId>,
 ) -> Result<BugReport, AppError> {
-    // #3334 — the `app_paths` seam, so a bug report describes the vault this
+    // The `app_paths` seam, so a bug report describes the vault this
     // process actually opened rather than the one it would have opened by default.
     let data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
     let home = home_dir_string();
@@ -1056,21 +1053,20 @@ fn parse_rolled_log_date(name: &str) -> Option<chrono::NaiveDate> {
 ///
 /// The single definition of the window, so the `recent_errors` summary
 /// reaches back exactly as far as the bundle that accompanies it and no
-/// further (#4216).
+/// further.
 fn is_within_log_retention(file_date: chrono::NaiveDate, today: chrono::NaiveDate) -> bool {
     let age = today.signed_duration_since(file_date).num_days();
     (0..=MAX_ROLLED_AGE_DAYS).contains(&age)
 }
 
 // ---------------------------------------------------------------------------
-// #4283 — containment: what the report is allowed to read
+// Containment: what the report is allowed to read
 // ---------------------------------------------------------------------------
 
 /// `true` iff `path` names a **regular file** without resolving a symlink at
-/// its final component (#4283).
+/// its final component.
 ///
-/// `Path::is_file` — what every enumeration site here used to call — follows
-/// symlinks, so it answers "is the thing this name eventually resolves to a
+/// `Path::is_file` follows symlinks, so it answers "is the thing this name eventually resolves to a
 /// regular file", which is the wrong question when the name lives in a
 /// directory an attacker may be able to write to. `symlink_metadata` is
 /// `lstat`: a symlink reports `FileType::is_symlink()`, so `is_file()` is
@@ -1127,7 +1123,7 @@ compile_error!(
 
 /// Open `path` for reading with symlink resolution of the final component
 /// **disabled**, then prove from the open handle that what was opened is a
-/// regular file (#4283).
+/// regular file.
 ///
 /// # What this confines, and why it is the whole of the confinement
 ///
@@ -1154,7 +1150,7 @@ compile_error!(
 ///    separate guarantee and it is not this function's — it comes from the
 ///    `lstat` on `<subdir>` at the enumeration site, which is a check-then-read
 ///    pair rather than a property of the open, and is a mitigated residual
-///    rather than a closed hole (#4487).
+///    rather than a closed hole.
 ///
 /// So a new caller of shape 2 needs its own directory guard: nothing in here
 /// supplies one, and shape 1's "directly inside the log dir" conclusion is
@@ -1185,7 +1181,7 @@ compile_error!(
 ///   retarget an already-open descriptor.
 /// * `read_capped_file` then sizes, seeks and reads that same descriptor, so
 ///   the size the cap is computed from and the bytes returned are the same
-///   file too (the old code `stat`ed the path and then re-opened it).
+///   file too, where a `stat` of the path then a re-open could see two files.
 /// * `O_NONBLOCK` is there because opening first and classifying second means
 ///   a FIFO planted under a log name would otherwise block the open until a
 ///   writer appeared. With it the open returns immediately and the `fstat`
@@ -1278,7 +1274,7 @@ fn open_confined_log_file(path: &Path) -> std::io::Result<fs::File> {
 /// exceeds the cap, the tail is returned with a leading truncation marker so
 /// the last (most-recent) lines are preserved.
 ///
-/// #4283 — the open goes through [`open_confined_log_file`], so this is also
+/// The open goes through [`open_confined_log_file`], so this is also
 /// the single choke point at which "may the report read these bytes?" is
 /// answered. Every byte that reaches either the ZIP bundle or the
 /// `recent_errors` summary published into a public GitHub issue comes through
@@ -1402,7 +1398,7 @@ static REDACTION_TAG_KEY: LazyLock<[u8; 32]> = LazyLock::new(rand::random);
 
 /// What replaces a value the deny-list does not keep. Equal values get the
 /// same tag and different values different ones, so a reader can tell one peer
-/// logged repeatedly from several peers (#6764).
+/// logged repeatedly from several peers.
 ///
 /// The key is drawn per process, not per call: the issue body and the ZIP are
 /// two IPC calls and must give one value the same tag. The hash is keyed at
@@ -1630,14 +1626,13 @@ fn redact_line(line: &str, ctx: &RedactionContext<'_>) -> String {
 /// file's PROVENANCE at the two [`read_logs_for_report_inner`] call sites,
 /// never sniffed from the bytes.
 ///
-/// #3317 — the dispatch used to be a per-line content sniff: "parses as a JSON
-/// object" took the deny-by-default [`redact_json_value`] path and EVERYTHING
-/// ELSE fell through to [`apply_allow_list`], which passes all text verbatim
-/// except four known needles and an email regex. `agaric.log` is JSON, so it
-/// took the strong path; the OpenTelemetry signal files are tab-separated
-/// `key=value` (see `agaric_observability::exporter`), so they silently took
-/// the weak one — a page title that was redacted in `agaric.log` was
-/// bundled verbatim from `otel-logs/`. Making the format an explicit input
+/// A per-line content sniff would not do: "parses as a JSON object" takes the
+/// deny-by-default [`redact_json_value`] path and EVERYTHING ELSE falls
+/// through to [`apply_allow_list`], which passes all text verbatim except
+/// four known needles and an email regex. The OpenTelemetry signal files are
+/// tab-separated `key=value` (see `agaric_observability::exporter`), so a
+/// sniff sends them down the weak path and bundles verbatim a page title that
+/// `agaric.log` redacts. Making the format an explicit input
 /// means a file cannot get the wrong (weaker) treatment by looking like
 /// something it is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1701,7 +1696,7 @@ fn redact_line_with_redactor(line: &str, redactor: &Redactor, format: LineFormat
 /// `format_log_record` line's 7th field happening to be named `name` is an
 /// instrumentation-site attribute, not the format's own `name`.
 /// [`redact_kv_line`] walks this table position-by-position so that
-/// collision cannot borrow the allowance (#3712).
+/// collision cannot borrow the allowance.
 const SKELETON_SEQUENCES: &[&[&str]] = &[
     &["end", "name", "trace", "span", "parent", "dur_ms", "status"],
     &["end", "level", "trace", "span", "target", "body"],
@@ -1856,8 +1851,8 @@ fn redact_kv_line(line: &str) -> String {
 ///
 /// It carries no `=`, so on the `OtelSignal` branch [`redact_kv_line`] would
 /// otherwise deny-by-default it to `[REDACTED:<tag>]` — the marker exists to tell
-/// the reader content was DROPPED, and collapsing it erases that notice
-/// (#3712). This only brings `OtelSignal` to the `TracingLog` branch's
+/// the reader content was DROPPED, and collapsing it erases that notice.
+/// This only brings `OtelSignal` to the `TracingLog` branch's
 /// behaviour, which already round-trips this exact line unchanged (a
 /// non-JSON, non-needle-matching line falls through [`apply_allow_list`]
 /// as-is).
@@ -1982,7 +1977,7 @@ fn read_log_files_newest_first(log_dir: &Path) -> Result<Vec<(PathBuf, String)>,
             // Out-of-window or unrecognised filename — common, not noteworthy.
             continue;
         }
-        // #4283 — `entry.metadata()` is `lstat` (`Path::is_file` follows), so a
+        // `entry.metadata()` is `lstat` (`Path::is_file` follows), so a
         // symlink planted under a valid log name is classified as a symlink
         // rather than as its target. The bundle is uploaded by hand rather than
         // pasted into an issue body, but it is uploaded to the same public
@@ -2024,7 +2019,7 @@ fn read_log_files_newest_first(log_dir: &Path) -> Result<Vec<(PathBuf, String)>,
 /// `<subdir>/<filename>` so the OTel files are distinguishable from the
 /// top-level `agaric.log*` entries in the bundle listing.
 ///
-/// #3317 — these lines are NOT PII-safe by construction, and this comment used
+/// These lines are NOT PII-safe by construction, and this comment used
 /// to claim they were. They are tab-separated `key=value` records whose
 /// attribute values are whatever the instrumentation site attached: the import
 /// span really did carry the user's page title, and every `tracing` event
@@ -2044,7 +2039,7 @@ fn otel_signal_entries(
     let mut out = Vec::new();
     for subdir in OTEL_SUBDIRS {
         let dir = log_dir.join(subdir);
-        // #4283 — the same escape one level up. `newest_otel_file` already
+        // The same escape one level up. `newest_otel_file` already
         // refuses a symlinked *file*, and `read_capped_file` refuses to follow
         // one, but neither says anything about the DIRECTORY: `read_dir` on a
         // symlinked `traces/` enumerates whatever it points at, and the file
@@ -2158,7 +2153,7 @@ pub fn read_logs_for_report_inner(
         });
     }
 
-    // #2110 (M7) — the live OpenTelemetry signal files ride in the same bundle,
+    // The live OpenTelemetry signal files ride in the same bundle,
     // appended AFTER the `agaric.log` block so the newest-first
     // `apply_bundle_cap` walk prioritises `agaric.log`: if the 10 MiB cap trims
     // anything, the OTel files (the supplementary signal) are dropped before the
@@ -2229,7 +2224,7 @@ async fn fetch_retry_queue_summary(pool: &SqlitePool) -> Option<RetryQueueSummar
     )
     .fetch_one(pool)
     .await;
-    // #4854 review — the VARIANT, not the column. Every `RetryKind` renders as
+    // The VARIANT, not the column. Every `RetryKind` renders as
     // a static literal except one: `ApplyOp { device_id, seq }` is stored as
     // `ApplyOp:<seq>:<device_id>` (`materializer/retry_queue.rs`), and those are
     // exactly the rows AGENTS.md calls the correctness backstop, so they are
@@ -2348,7 +2343,7 @@ pub async fn read_logs_for_report<R: tauri::Runtime>(
     device_id: tauri::State<'_, agaric_sync::device::DeviceId>,
     redact: bool,
 ) -> Result<Vec<LogFileEntry>, AppError> {
-    // #3334 — the `app_paths` seam, so a bug report describes the vault this
+    // The `app_paths` seam, so a bug report describes the vault this
     // process actually opened rather than the one it would have opened by default.
     let data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
     let log_dir = log_dir_for_app_data(&data_dir);
@@ -2377,7 +2372,7 @@ mod tests {
     const DEV: &str = "device-abc-123";
     const HOME: &str = "/home/alice";
 
-    // -- materializer_retry_queue summary (#4854) ------------------------
+    // -- materializer_retry_queue summary ------------------------
 
     async fn retry_queue_pool() -> (SqlitePool, TempDir) {
         let dir = TempDir::new().unwrap();
@@ -2563,7 +2558,7 @@ mod tests {
         );
     }
 
-    // -- op_log size breakdown (#6563) -----------------------------------
+    // -- op_log size breakdown -----------------------------------
 
     async fn append_raw_op(pool: &SqlitePool, seq: i64, op_type: &str, payload: &str) {
         sqlx::query(
@@ -2638,7 +2633,7 @@ mod tests {
         assert!(fetch_op_log_summary(&pool).await.is_none());
     }
 
-    // -- STABLE_MESSAGES drift guard (#700) ------------------------------
+    // -- STABLE_MESSAGES drift guard ------------------------------
 
     /// #700 drift guard: every [`STABLE_MESSAGES`] entry is meant to pin a
     /// real `tracing::*!("…")` call site so the redaction deny-list keeps
@@ -2865,7 +2860,7 @@ mod tests {
         errors.into_iter().map(|error| error.line).collect()
     }
 
-    /// #6764: one warning logged every tick filled every slot, so the issue
+    /// One warning logged every tick filled every slot, so the issue
     /// body carried it twenty times and nothing else.
     #[test]
     fn extract_recent_errors_folds_a_repeated_json_warning_into_one_counted_line() {
@@ -2951,7 +2946,7 @@ mod tests {
     /// false positives whenever an INFO/DEBUG payload happened to mention
     /// the word " ERROR " in the message body. Bounding the substring
     /// search to the first 40 bytes (where the level always lives) means
-    /// such body matches no longer trigger.
+    /// such body matches do not trigger.
     #[test]
     fn is_error_or_warn_line_rejects_body_match() {
         let info_with_error_in_body = "2026-04-28T10:23:45.123456Z  INFO  agaric::module: this contains ERROR somewhere in the message body but level is INFO";
@@ -3042,7 +3037,7 @@ mod tests {
         assert_eq!(md.recent_errors.len(), 2);
     }
 
-    /// #4127 — pins that `recent_errors_from_log_dir` treats the file the
+    /// Pins that `recent_errors_from_log_dir` treats the file the
     /// real appender actually writes (`agaric.log.YYYY-MM-DD`, per
     /// `build_log_file_appender` in `lib.rs`) as PRIMARY, not merely as a
     /// fallback it happens to reach.
@@ -3119,7 +3114,7 @@ mod tests {
 
     // -- #4216: recent_errors must not be blind to prior log days ---------
 
-    /// A synthetic "today" for the #4216 fixtures. Deliberately unrelated to
+    /// A synthetic "today" for the fixtures. Deliberately unrelated to
     /// the real calendar: every one of these tests drives
     /// `recent_errors_from_log_dir_at` with this date, so none of them
     /// depends on the day the suite happens to run (or on the suite not
@@ -3147,7 +3142,7 @@ mod tests {
             .expect("fixture date arithmetic must not overflow")
     }
 
-    /// A synthetic mtime for the #4290 fixtures: `secs` seconds after the
+    /// A synthetic mtime for the fixtures: `secs` seconds after the
     /// Unix epoch. Absolute values are irrelevant — only their ORDER is
     /// read — but they are far enough apart that no filesystem's timestamp
     /// granularity can collapse two of them together.
@@ -3326,7 +3321,7 @@ mod tests {
         );
     }
 
-    /// #6764 — an older day's repeat of a newer line adds to its count
+    /// An older day's repeat of a newer line adds to its count
     /// instead of taking a second slot.
     #[test]
     fn recent_errors_folds_a_repeat_across_the_day_boundary() {
@@ -3587,7 +3582,7 @@ mod tests {
     }
 
     /// A symlink wearing a valid DATED log name must not be read, and the real
-    /// dated file beside it must still be (#4283).
+    /// dated file beside it must still be.
     ///
     /// Fails on pre-fix `main`: `path.is_file()` resolves the link to a
     /// regular file, `read_capped_file` reads it, and `M4283_EXFILTRATED_SECRET`
@@ -3644,7 +3639,7 @@ mod tests {
         );
     }
 
-    /// The same, for the undated `agaric.log` name (#4283).
+    /// The same, for the undated `agaric.log` name.
     ///
     /// A separate guard: the plain name is not enumerated through `read_dir`,
     /// it is probed by `log_dir.join("agaric.log")`, and when it outranks the
@@ -3698,7 +3693,7 @@ mod tests {
         );
     }
 
-    /// A planted link must not be able to SUPPRESS the live log either (#4283).
+    /// A planted link must not be able to SUPPRESS the live log either.
     ///
     /// This is the assertion the enumeration filter alone answers, and the
     /// reason that filter is not redundant with the `O_NOFOLLOW` open. A dated
@@ -3711,7 +3706,7 @@ mod tests {
     /// Read as a discriminator, this pins the ENUMERATION filter specifically:
     /// the link never reaches the ranking at all, because `entry.metadata()` is
     /// an `lstat` and drops it. The second, independent reason the same attack
-    /// now fails — the ranking's own `stat` no longer follows either — is
+    /// fails (the ranking's own `stat` does not follow either) is
     /// exercised on its own by
     /// `ranking_a_swapped_in_link_reads_its_own_mtime_not_its_targets_4283`,
     /// because an assertion that would pass for either reason cannot tell you
@@ -3759,7 +3754,7 @@ mod tests {
         );
     }
 
-    /// The ranking `stat` must not follow a link either (#4283, review of #4488).
+    /// The ranking `stat` must not follow a link either (review of #4488).
     ///
     /// The enumeration filter drops symlinks from `days` before ranking ever
     /// sees them, so the state under test is reachable only by winning the
@@ -3808,7 +3803,7 @@ mod tests {
         );
     }
 
-    /// The ZIP bundle takes the same rule (#4283).
+    /// The ZIP bundle takes the same rule.
     ///
     /// It is uploaded by hand rather than pasted into the issue body, but it is
     /// uploaded to the same public issue; the issue's option 2 (fix only the
@@ -3856,7 +3851,7 @@ mod tests {
         );
     }
 
-    /// The OTel escape is one level up: a symlinked SUBDIR (#4283).
+    /// The OTel escape is one level up: a symlinked SUBDIR.
     ///
     /// Found while checking the rest of the bug-report payload for the same
     /// exposure. `newest_otel_file` already refuses a symlinked *file* and the
@@ -3924,7 +3919,7 @@ mod tests {
         );
     }
 
-    /// The gate itself, both arms (#4283).
+    /// The gate itself, both arms.
     ///
     /// `recent_errors_*` and `read_logs_*` each hold TWO guards over the same
     /// symlink — the `lstat` enumeration filter and this open — so a test that
@@ -4017,8 +4012,7 @@ mod tests {
         }
     }
 
-    /// The enumeration filter's answer is never *inherited* by the read
-    /// (#4283).
+    /// The enumeration filter's answer is never *inherited* by the read.
     ///
     /// Both selectors classify an entry once at `read_dir` time and then read
     /// it later through a path. That gap is where this bug class lives: the
@@ -4088,7 +4082,7 @@ mod tests {
         );
     }
 
-    /// #4216 — the early exit must drop only OLDER lines, never newer ones.
+    /// The early exit must drop only OLDER lines, never newer ones.
     ///
     /// Three days, with the MIDDLE one carrying more errors than the cap:
     /// today has 5, yesterday has `RECENT_ERRORS_CAP + 10`, and the day
@@ -4210,9 +4204,7 @@ mod tests {
 
         // Characterisation: with every dated file OUT of the retention
         // window, `days` is empty and the plain fallback does fire. This is
-        // unchanged from pre-#4216 (which also fell through whenever
-        // `agaric.log.<today>` was absent), and it is why the fallback
-        // comment says "no usable in-window dated file" rather than "no
+        // why the fallback comment says "no usable in-window dated file" rather than "no
         // dated file".
         let dir2 = TempDir::new().unwrap();
         let log_dir2 = dir2.path().join("logs");
@@ -4240,11 +4232,11 @@ mod tests {
         );
     }
 
-    /// #4290 — a plain `agaric.log` NEWER than every in-window dated file
+    /// A plain `agaric.log` NEWER than every in-window dated file
     /// is the live log, and must win.
     ///
     /// This is the `Rotation::NEVER` switch the fallback's own comment
-    /// justified itself by, and the shape the pre-#4290 predicate got
+    /// justified itself by, and the shape a "no dated file" predicate gets
     /// backwards: the dated files written before the switch stay inside
     /// [`MAX_ROLLED_AGE_DAYS`], so `days` is non-empty for the whole
     /// retention window and the "no usable in-window dated file" condition
@@ -4349,7 +4341,7 @@ mod tests {
         );
     }
 
-    /// #4290 — an mtime TIE resolves toward the dated family.
+    /// An mtime TIE resolves toward the dated family.
     ///
     /// The comparison is strictly-newer, not newer-or-equal, and that is
     /// load-bearing rather than incidental: it is what keeps every
@@ -4473,7 +4465,7 @@ mod tests {
 
     // -- #609: recent_errors redaction (issue-body path) ------------------
 
-    /// #609 — the recent-error tail is embedded verbatim into the
+    /// The recent-error tail is embedded verbatim into the
     /// prefilled PUBLIC GitHub issue body by `formatReportBody`
     /// (`src/lib/bug-report.ts`), so it must go through the SAME
     /// redaction pipeline as the ZIP export. Happy path: `$HOME`, the
@@ -4550,7 +4542,7 @@ mod tests {
         );
     }
 
-    /// #609 — redaction must be applied even when the optional redaction
+    /// Redaction must be applied even when the optional redaction
     /// inputs are unknown (`None` / `&[]`): JSON-format lines still take
     /// the deny-list path, so free-text PII the needle list never
     /// knew about (a name, an arbitrary path) collapses to `[REDACTED:<tag>]`
@@ -4588,7 +4580,7 @@ mod tests {
         );
     }
 
-    /// #6764 — the count is prefixed after redaction, so a repeated JSON line
+    /// The count is prefixed after redaction, so a repeated JSON line
     /// still takes the deny-list path.
     #[test]
     fn collect_metadata_prefixes_a_repeated_line_with_its_count_after_redaction() {
@@ -5001,9 +4993,9 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let log_dir = dir.path();
         fs::write(log_dir.join("agaric.log"), "today content\n").unwrap();
-        // Realistic signal lines (tab-separated `key=value`) — #3317 made the
-        // OTel branch parse that shape, so a prose fixture would no longer
-        // exercise the production path.
+        // Realistic signal lines (tab-separated `key=value`): the OTel branch
+        // parses that shape, so a prose fixture would not exercise the
+        // production path.
         for (subdir, file, body) in [
             (
                 "traces",
@@ -5117,7 +5109,7 @@ mod tests {
             "home path must be scrubbed in OTel file, got: {}",
             traces.contents
         );
-        // #3317 — deny-by-default now fires FIRST: an attribute value that is
+        // Deny-by-default now fires FIRST: an attribute value that is
         // not a safe token never reaches the allow-list needle pass, so the path
         // collapses whole rather than surviving as `~/notes.db`. That is
         // strictly stronger; the needle pass still covers safe-token-shaped
@@ -5994,7 +5986,7 @@ mod tests {
     }
 
     // =================================================================
-    // #3317 — OTel signal files take the deny-by-default kv path
+    // OTel signal files take the deny-by-default kv path
     // =================================================================
 
     /// A realistic `otel-logs/agaric-otel.log` line: the bridged form of
@@ -6125,7 +6117,7 @@ mod tests {
         );
     }
 
-    /// #3712 — the skeleton allowance must be bound to one format's EXACT
+    /// The skeleton allowance must be bound to one format's EXACT
     /// key sequence, not to `SKELETON_KEYS` set membership. This line is a
     /// `format_log_record` skeleton (`end level trace span target body`,
     /// six fields) followed directly by an attribute named `name` — `name`
@@ -6170,9 +6162,9 @@ mod tests {
         );
     }
 
-    /// #3712 — the whole-line truncation marker `read_capped_file` prepends
+    /// The whole-line truncation marker `read_capped_file` prepends
     /// to an oversized file's tail carries no `=`, so on the `OtelSignal`
-    /// branch `redact_kv_line`'s deny-by-default fallback used to collapse
+    /// branch `redact_kv_line`'s deny-by-default fallback would collapse
     /// it to `[REDACTED:<tag>]`, erasing the notice that content was dropped.
     ///
     /// Deleting `is_truncation_marker_line`'s early return in `redact_kv_line`
@@ -6357,7 +6349,7 @@ mod tests {
     }
 
     // =================================================================
-    // #6764 — a redacted value carries a tag
+    // A redacted value carries a tag
     // =================================================================
 
     static TAGGED_MARKER: LazyLock<Regex> =

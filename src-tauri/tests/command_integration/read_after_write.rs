@@ -1,4 +1,4 @@
-//! #6567 — the views a local write keeps fresh inside its own transaction,
+//! The views a local write keeps fresh inside its own transaction,
 //! read the moment the command returns, with no `settle`.
 //!
 //! The frontend refetches a view when the write command answers, not when the

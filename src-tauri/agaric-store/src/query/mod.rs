@@ -1,4 +1,4 @@
-//! #1280 — the advanced-query engine: a composable boolean-tree query over
+//! The advanced-query engine: a composable boolean-tree query over
 //! all structural filter dimensions, compiled via the shared
 //! [`crate::filters`] vocabulary and returned as a cursor-paginated page of
 //! blocks.
@@ -223,7 +223,7 @@ pub enum DateBucketUnit {
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-// Aggregation (#1280 C4)
+// Aggregation
 // ───────────────────────────────────────────────────────────────────────────
 
 /// One requested aggregate: an operator over an optional target.
@@ -280,7 +280,7 @@ pub enum AggregateTarget {
     Property {
         // `agg_target_expr` folds `COALESCE(value_num,
         // <numeric-coerced value_text>)` read off the single `(block_id, key)`
-        // row, `value_text` only for an undeclared or text-like key (#6206).
+        // row, `value_text` only for an undeclared or text-like key.
         //
         // Deliberately a `//` comment and not part of the `///` below:
         // tauri-specta copies doc comments verbatim into

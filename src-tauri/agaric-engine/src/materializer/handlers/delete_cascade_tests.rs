@@ -35,7 +35,7 @@ async fn seed_alive_subtree(pool: &SqlitePool) {
     .execute(pool)
     .await
     .expect("seed space block");
-    // #708: register in the `spaces` table — `blocks.space_id`
+    // Register in the `spaces` table — `blocks.space_id`
     // REFERENCES spaces(id) since migration 0089.
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
         .bind(SPACE)
@@ -64,7 +64,7 @@ async fn seed_alive_subtree(pool: &SqlitePool) {
         .await
         .expect("seed child");
     }
-    // Phase 2 (#533): space membership is read from `blocks.space_id`.
+    // Phase 2: space membership is read from `blocks.space_id`.
     // Set the denormalized column on the page and every block paged to it.
     sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?")
         .bind(SPACE)
@@ -76,7 +76,7 @@ async fn seed_alive_subtree(pool: &SqlitePool) {
 }
 
 fn fresh_loro_state() -> LoroState {
-    // #2249: per-test isolated state (no process global).
+    // Per-test isolated state (no process global).
     LoroState::new()
 }
 

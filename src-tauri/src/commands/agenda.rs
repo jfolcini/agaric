@@ -45,7 +45,7 @@ pub async fn count_agenda_batch_by_source_inner(
     let dates_json = serde_json::to_string(&dates)?;
     let scope_param = scope.space_id().as_str();
     // ?2 (space filter) drives the shared space-filter clause.
-    // Filters on the first-class `b.space_id` column (#533, migration 0086).
+    // Filters on the first-class `b.space_id` column (migration 0086).
     let rows = sqlx::query!(
         "SELECT ac.date, ac.source, COUNT(*) AS \"cnt!: i64\" \
          FROM agenda_cache ac \
@@ -155,7 +155,7 @@ async fn read_projected_agenda_horizon(
     pool: &SqlitePool,
     end_date: &str,
 ) -> Result<(bool, Option<chrono::NaiveDate>), AppError> {
-    // #2601 — bounded materialization horizon guard. `projected_agenda_cache`
+    // Bounded materialization horizon guard. `projected_agenda_cache`
     // holds only the next `HORIZON_OCCURRENCES` occurrences per repeating
     // block per source, so it is authoritative only up to the
     // guaranteed-complete `horizon_date` advertised (in the same transaction
@@ -180,10 +180,10 @@ async fn read_projected_agenda_horizon(
     let horizon_date = horizon_row.as_ref().map(|(h, _)| h.clone());
     let cache_covers_range = horizon_date.as_deref().is_some_and(|h| end_date <= h);
 
-    // #3160 — the *lower* end of the same guarantee, plus its freshness.
+    // The *lower* end of the same guarantee, plus its freshness.
     //
     // Lower end: the rebuild materializes from
-    // `today - BACKWARD_WINDOW_DAYS` (#5421), so the guaranteed-complete span
+    // `today - BACKWARD_WINDOW_DAYS`, so the guaranteed-complete span
     // is the closed interval
     // `[rebuild_today - BACKWARD_WINDOW_DAYS, horizon_date]`, and
     // `rebuild_today` is read straight off the row the rebuild wrote
@@ -231,7 +231,7 @@ struct ProjectedAgendaCursorBinds<'a> {
 fn projected_agenda_cursor_binds(after: Option<&Cursor>) -> ProjectedAgendaCursorBinds<'_> {
     // Cursor parts for SQL bind. ?cursor_flag NULL → no cursor filter.
     //
-    // #3206 — three parts, not two. `(projected_date, block_id)` is not a
+    // Three parts, not two. `(projected_date, block_id)` is not a
     // unique key over `projected_agenda_cache` (its PK is
     // `(block_id, projected_date, source)`), so a strictly-greater keyset on
     // that pair skips the second of any two rows a page boundary lands
@@ -263,8 +263,7 @@ fn projected_agenda_cursor_binds(after: Option<&Cursor>) -> ProjectedAgendaCurso
 
 /// One `projected_agenda_cache` x `blocks` join row as
 /// [`fetch_cached_projected_agenda`] decodes it — positional, no `FromRow`
-/// struct. Named so the query helper and its caller share one spelling
-/// (#4639).
+/// struct. Named so the query helper and its caller share one spelling.
 #[allow(clippy::type_complexity)]
 type CachedProjectedAgendaRow = (
     String,
@@ -298,7 +297,7 @@ async fn fetch_cached_projected_agenda(
         // ?7 (space_id) drives the shared space-filter clause.
         // Kept inline because this
         // query uses dynamic-typed `query_as`. Filters on the first-class
-        // `b.space_id` column (#533, migration 0086).
+        // `b.space_id` column (migration 0086).
         "SELECT pac.block_id, pac.projected_date, pac.source,
                 b.id, b.block_type, b.content, b.parent_id, b.position,
                 b.deleted_at,
@@ -403,7 +402,7 @@ fn cached_rows_to_projected_page(
 /// or the range reaches outside the span the last rebuild guarantees complete
 /// — falls back to the original on-the-fly computation. Inside that guaranteed
 /// span the cache is authoritative, so an empty result is returned as an empty
-/// page rather than triggering a full recurrence expansion (#3160).
+/// page rather than triggering a full recurrence expansion.
 ///
 /// Returns a [`PageResponse`] of at most `limit` entries (default 200,
 /// max 500). When more pages remain, `next_cursor` is populated and
@@ -418,7 +417,7 @@ fn cached_rows_to_projected_page(
 /// `Cursor::id` (block_id + source) and base64-encoded JSON.
 ///
 /// `source` is part of the key because `(projected_date, block_id)` is
-/// **not** unique (#3206): `projected_agenda_cache`'s primary key is
+/// **not** unique: `projected_agenda_cache`'s primary key is
 /// `(block_id, projected_date, source)`, so a block carrying both a
 /// `due_date` and a `scheduled_date` that land on the same day produces two
 /// rows differing only in `source`. A strictly-greater keyset on the
@@ -453,7 +452,7 @@ pub async fn list_projected_agenda_inner(
 /// Pinned-`today` variant of [`list_projected_agenda_inner`]. Production reads
 /// `chrono::Local::now()` via the wrapper above; tests inject a deterministic
 /// `today` so fixtures with future-dated (`.+` / `++` today-anchored) repeat
-/// rules — and the #2601 horizon fallback, which threads `today` into
+/// rules — and the horizon fallback, which threads `today` into
 /// [`list_projected_agenda_on_the_fly`] — stay stable across the wall clock.
 pub async fn list_projected_agenda_inner_with_today(
     pool: &SqlitePool,
@@ -475,18 +474,18 @@ pub async fn list_projected_agenda_inner_with_today(
     let (cache_covers_range, rebuild_today) =
         read_projected_agenda_horizon(pool, &end_date).await?;
 
-    // #3260 — route on BOTH ends of the guarantee. The cache holds nothing
+    // Route on BOTH ends of the guarantee. The cache holds nothing
     // before its backward window, so a range that starts earlier and ends
     // inside the horizon would be served with its past part silently
     // missing: non-empty, `has_more: false`, and the empty-window probe below
     // never fires. Reachable through the MCP `get_agenda` tool, which
     // forwards its dates verbatim.
     //
-    // #5421 — the floor is the stored `rebuild_today`, not `today`: it is the
+    // The floor is the stored `rebuild_today`, not `today`: it is the
     // date the rows were projected from, so a rebuild still pending after
     // midnight keeps the window it actually wrote. A pre-0105 row has no
     // `rebuild_today` and keeps the forward-only floor of `today`. A row
-    // written by a pre-#5421 binary claims a backward window it never
+    // written by an older binary claims a backward window it never
     // materialized until the boot rebuild replaces it.
     let cache_floor = rebuild_today.map_or(today, |r| {
         r - chrono::Duration::days(agaric_store::cache::BACKWARD_WINDOW_DAYS)
@@ -528,7 +527,7 @@ pub async fn list_projected_agenda_inner_with_today(
     // an empty cache result with a cursor means the caller paged past the
     // last entry, NOT that the cache is unpopulated.
     //
-    // #3160 — …and only when the cache is NOT known to be complete for this
+    // …and only when the cache is NOT known to be complete for this
     // range. This probe answers "is the cache unpopulated?", and it answers
     // it by proxy: *this window* came back empty. That proxy is wrong for
     // the very common case of a populated cache whose window genuinely holds
@@ -536,11 +535,10 @@ pub async fn list_projected_agenda_inner_with_today(
     // this week — and the price of being wrong is the whole point of the
     // cache: an O(repeating blocks × horizon) recurrence expansion over the
     // entire vault, run to produce an empty page. At the 100K tier that
-    // measured 217 ms against a 200 ms SLO (#3160), and it was the *only*
+    // measured 217 ms against a 200 ms SLO, and it was the *only*
     // thing the SLO probe was measuring.
     //
-    // Since #2601 there is a direct signal, so the proxy is no longer
-    // needed: `cache_is_fresh` means today's rebuild wrote the span this
+    // A direct signal makes the proxy unnecessary: `cache_is_fresh` means today's rebuild wrote the span this
     // range lies inside. An empty result over a complete range is a true
     // empty, and the projector — which is exhaustive over the same range —
     // would return exactly the same empty page, just slowly.
@@ -599,9 +597,9 @@ async fn fetch_repeating_blocks(
     // ?1 (space_id) drives the shared space-filter clause.
     // Kept inline because
     // `sqlx::query_as!` requires a string literal directly. Filters on the
-    // first-class `b.space_id` column (#533, migration 0086).
+    // first-class `b.space_id` column (migration 0086).
     //
-    // #2069: superset date-overlap PREFILTER (`?2 = range_end`). The Rust
+    // Superset date-overlap PREFILTER (`?2 = range_end`). The Rust
     // expansion below is O(blocks × horizon); at 100K repeating blocks the
     // whole-table scan + expand-then-paginate path runs ~620ms, blowing the
     // 200ms SLO. A block can only project an occurrence into
@@ -705,7 +703,7 @@ struct ProjectedPageBounds<'a> {
 // cursor predicate and the `max_entries` size cap. Returns `true` if
 // the entry was accepted (so the caller can update `projected_count`).
 //
-// #2040: the cursor/cap decision depends ONLY on the cheap key
+// The cursor/cap decision depends ONLY on the cheap key
 // `(projected_date, block_id, source)` — never on the full block row.
 // So the key is taken eagerly while the heavy `ActiveProjectedAgendaEntry`
 // (which clones the block row's content `String`) is produced via the
@@ -727,7 +725,7 @@ fn try_insert_projected_entry(
     // Cursor predicate: keep only entries strictly AFTER the
     // cursor's `(date, id, source)`. Mirrors the cache path's
     // three-disjunct keyset `WHERE`, including its NULL-`source`
-    // (pre-#3206 cursor) degradation to the two-term test.
+    // (older cursor) degradation to the two-term test.
     if let Some((cd, ci, cs)) = bounds.cursor_key {
         let at_or_before = match cs {
             Some(cs) => (projected_date.as_str(), block_id, source) <= (cd, ci, cs),
@@ -872,12 +870,12 @@ fn project_repeating_block_into_map(
         window.range_end,
         // On-the-fly clips strictly by the caller's query range — no
         // occurrence-count horizon (that bound belongs to the cache
-        // rebuild, #2601). `None` keeps this path exhaustive within
+        // rebuild). `None` keeps this path exhaustive within
         // `[range_start, range_end]` so cursor pagination sees every
         // occurrence.
         None,
         |projected, source_name| {
-            // #2040: format the date (cheap) for the cursor/cap key, but
+            // Format the date (cheap) for the cursor/cap key, but
             // defer the block-row clone (heavy: clones `content`) to the
             // `build` closure, which `try_insert_projected_entry` calls only on
             // acceptance.
@@ -902,8 +900,8 @@ fn project_repeating_block_into_map(
 ///
 /// Used as a fallback when `projected_agenda_cache` is empty (e.g. first boot
 /// before the materializer has populated the cache) OR when the query reaches
-/// past the bounded materialization horizon (#2601) or starts before its
-/// backward window (#5421) — see the horizon guard
+/// past the bounded materialization horizon or starts before its
+/// backward window — see the horizon guard
 /// in [`list_projected_agenda_inner`]. This path applies no occurrence-count
 /// cap, so it is exhaustive within `[range_start, range_end]` for any range.
 ///
@@ -917,7 +915,7 @@ fn project_repeating_block_into_map(
 /// out before the page is built. The same `(date, id, source)` keyset that
 /// the cache path uses is honoured here so the two branches stay swappable
 /// mid-pagination if the materializer populates the cache between calls
-/// (#3206 — `(date, id)` alone is not unique, see
+/// (`(date, id)` alone is not unique, see
 /// [`list_projected_agenda_inner`]).
 ///
 /// `pub` so the regression test in
@@ -947,16 +945,14 @@ pub async fn list_projected_agenda_on_the_fly(
     // the cache path applies in SQL. Source is part of the key because
     // `(projected_date, block_id)` is not unique — the cache table's primary
     // key `(block_id, projected_date, source)` admits both a `due_date` and a
-    // `scheduled_date` row for one block on one day, and since #3206 that
+    // `scheduled_date` row for one block on one day, so that
     // third term is load-bearing rather than merely deterministic: it is the
     // term that makes the keyset cursor total, so a page boundary falling
-    // between the pair no longer drops the second row.
+    // between the pair does not drop the second row.
     //
-    // The previous post-hoc `entries.sort_by(...)` and `entries.retain(...)`
-    // are eliminated: ordering happens at insertion time, and the cursor
-    // predicate is checked inline before each insert. This mirrors the
-    // SQL `ORDER BY` + keyset-cursor `WHERE` clause the cache path uses
-    // (line ~270-275).
+    // Ordering happens at insertion time, and the cursor predicate is checked
+    // inline before each insert. This mirrors the SQL `ORDER BY` +
+    // keyset-cursor `WHERE` clause the cache path uses.
     //
     // NOTE on "push LIMIT into SQL": the projected dates here are computed
     // in Rust via `crate::recurrence::shift_date_once`, which parses
@@ -968,13 +964,13 @@ pub async fn list_projected_agenda_on_the_fly(
     // + limit invariants at the generation stage instead of as Rust
     // post-processing on a fully-materialised vector.
     //
-    // #3206 — the cursor keyset is the full `(projected_date, block_id,
+    // The cursor keyset is the full `(projected_date, block_id,
     // source)` triple, matching the BTreeMap key below and the cache path's
     // `ORDER BY`. Keying on `(projected_date, block_id)` alone dropped the
     // second of any two same-day/same-block rows (one `due_date`, one
     // `scheduled_date`) that a page boundary fell between.
     //
-    // A pre-#3206 cursor carries no `source`; that page falls back to the old
+    // An older cursor carries no `source`; that page falls back to the
     // two-term test, matching what the cache path's SQL does when it binds a
     // NULL `?8`, so the two branches stay swappable mid-pagination.
     let after = after.cloned();
@@ -996,7 +992,7 @@ pub async fn list_projected_agenda_on_the_fly(
         range_end,
     };
 
-    // #5421 — the expansion is O(repeating blocks × range) CPU work; on the
+    // The expansion is O(repeating blocks × range) CPU work; on the
     // async worker it would stall every other command sharing that thread.
     let entries_map = tokio::task::spawn_blocking(move || {
         let cursor_key: Option<(&str, &str, Option<&str>)> = after.as_ref().map(|c| {

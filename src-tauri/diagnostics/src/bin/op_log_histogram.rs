@@ -1,6 +1,5 @@
 // Test bodies are exempt from the 70-code-line ceiling; production functions
-// over it carry `#[expect]` so the marker expires when the function is split
-// (#4639).
+// over it carry `#[expect]` so the marker expires when the function is split.
 #![cfg_attr(test, allow(clippy::too_many_lines))]
 //! `op_log_histogram` — read-only diagnostic.
 //!

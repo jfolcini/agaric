@@ -2,7 +2,7 @@
 #![allow(clippy::cast_possible_wrap)]
 
 //! Criterion benchmark for MCP tool dispatch with and without the agent gate
-//! (#5667) on a 100K-block vault.
+//! on a 100K-block vault.
 //!
 //! `with_gate` is what every `tools/call` pays since agents: the agent's row
 //! re-read by id, the space check on its arguments, and the throttled

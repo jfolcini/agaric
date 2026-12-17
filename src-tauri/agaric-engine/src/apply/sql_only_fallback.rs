@@ -99,7 +99,7 @@ static SQL_ONLY_FALLBACK_COUNT: AtomicU64 = AtomicU64::new(0);
 
 /// Record that `op` took a SQL-only outcome for `reason` — either an
 /// `apply_*_via_loro` handler falling back to its `apply_*_sql_only`
-/// projection in-transaction, or (since #4472) a cohort fan-out skipping
+/// projection in-transaction, or a cohort fan-out skipping
 /// one cohort member's engine mirror. Increments the global counter and emits
 /// a `warn!`. Purely additive — does not alter control flow.
 ///
@@ -127,8 +127,8 @@ pub fn record(op: &'static str, reason: SqlOnlyFallbackReason) {
 /// Current process-global SQL-only fallback count. Monotonic.
 ///
 /// The production read side is the app crate's `materializer::coordinator`'s status
-/// builder, which surfaces this through `StatusInfo::sql_only_fallback_count`
-/// (#1326); it is additionally exercised by the unit + integration tests.
+/// builder, which surfaces this through `StatusInfo::sql_only_fallback_count`;
+/// it is additionally exercised by the unit + integration tests.
 pub fn count() -> u64 {
     SQL_ONLY_FALLBACK_COUNT.load(Ordering::Relaxed)
 }
@@ -149,7 +149,7 @@ mod tests {
         );
     }
 
-    /// #2250 — compile-time-ish pin that the fallback reasons stay
+    /// Compile-time-ish pin that the fallback reasons stay
     /// confined to the genuinely-legitimate triggers: the retired
     /// `EngineUninit` arm ("the process-global registry was never
     /// initialised") must NOT come back. The match is exhaustive, so

@@ -691,7 +691,7 @@ async fn purge_all_deleted_succeeds_when_tag_is_deleted_but_still_inherited_by_l
 }
 
 // ======================================================================
-// C3 (#345) — batch restore must restore only the root's exact cohort,
+// C3 — batch restore must restore only the root's exact cohort,
 // not "any tombstoned descendant".
 // ======================================================================
 
@@ -815,7 +815,7 @@ async fn batch_restore_restores_only_root_cohort_not_unrelated_trashed_child() {
     );
 }
 
-/// #1884 — live-orphan regression (command path). Delete a CHILD as its own
+/// Live-orphan regression (command path). Delete a CHILD as its own
 /// trash root (T1), then delete its PARENT (T2; the cascade SKIPS the
 /// already-deleted child). Restoring the CHILD via `restore_block_inner` must
 /// also restore the soft-deleted PARENT — the contiguous tombstoned ancestor
@@ -959,7 +959,7 @@ async fn restore_child_under_deleted_parent_restores_parent_chain() {
 }
 
 // ======================================================================
-// C9 (#345) — same-epoch-ms collision must not conflate two cascade roots.
+// C9 — same-epoch-ms collision must not conflate two cascade roots.
 // ======================================================================
 
 /// Two distinct delete events whose roots land on the SAME epoch-ms used to

@@ -6,7 +6,7 @@
 use super::*;
 
 /// Copy `source_page_id`'s blocks under `dest_page_id` as Duplicate copies a
-/// subtree (#5395): rendered as a Document buffer and parsed back, so the copy
+/// subtree: rendered as a Document buffer and parsed back, so the copy
 /// carries content with its raw refs, list markers, task states, dates and
 /// custom properties, nesting included; a nested page is not copied. `expand`
 /// rewrites each block's content before it is written, or drops the block
@@ -64,7 +64,7 @@ pub(crate) async fn copy_page_blocks_in_tx(
     let blocks = expand_or_drop(parsed.blocks, expand);
     let dest = BlockId::from_trusted(dest_page_id);
     let mut lines = PropertyLines::load_for_block(tx, &dest, PropertyWrite::Copy).await?;
-    // #6741 — a copy writes back each list its blocks held, declared or not.
+    // A copy writes back each list its blocks held, declared or not.
     for (block, key, text) in held_lists(&data) {
         lines.note_list(HeldBy::Block(Some(&block)), key, text);
     }
@@ -177,7 +177,7 @@ impl PasteSplice {
     /// own at its depth, so the fence keeps its closing line.
     pub(super) fn join(self, blocks: &mut Vec<import::ParsedBlock>) {
         let Self { before, after } = self;
-        // A comment read as a callout (#6751) joins text as the comment it was
+        // A comment read as a callout joins text as the comment it was
         // pasted as: a callout mid-text is no callout.
         if let Some(first) = blocks.first_mut()
             && !before.is_empty()
@@ -209,7 +209,7 @@ impl PasteSplice {
 }
 
 /// `content` as inline math when it is a `$$` block of one line of LaTeX, for
-/// a block joined to text (#6033): mid-text a `$$` line opens no block, so the
+/// a block joined to text: mid-text a `$$` line opens no block, so the
 /// editor would show both fences as text. A digit first is braced, as import
 /// writes `\(2x\)`, since `$2` reads as currency. LaTeX of several lines stays
 /// a `$$` block: joined onto one line, a `%` comment on any line but the last
@@ -226,7 +226,7 @@ fn display_math_as_inline(content: &str) -> Option<String> {
     })
 }
 
-/// `block` as the text it was pasted as, for a paste after text (#5160 D4):
+/// `block` as the text it was pasted as, for a paste after text:
 /// the list marker and checkbox the parse read into properties back before
 /// its text, and its other properties back as `key:: value` lines. Text that
 /// `starts_line` is escaped as a block's text escapes a list marker or a
@@ -271,7 +271,7 @@ fn pasted_as_text(block: &import::ParsedBlock, starts_line: bool) -> String {
 
 /// [`append_markdown_inner`] inside the caller's rollback-armed transaction,
 /// for a caller that writes the parent in the same transaction (MCP
-/// `capture`, #5396).
+/// `capture`).
 pub(crate) async fn append_markdown_in_tx(
     mut tx: CommandTx,
     materializer: &Materializer,
@@ -333,7 +333,7 @@ pub(crate) async fn append_block_resolving_names(
     index: Option<i64>,
 ) -> Result<(BlockRow, Vec<String>), AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "append_block").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let (tx, block, warnings) = Box::pin(append_block_resolving_names_in_tx(
         tx,
@@ -349,7 +349,7 @@ pub(crate) async fn append_block_resolving_names(
 }
 
 /// [`append_block_resolving_names`] inside the caller's rollback-armed
-/// transaction (MCP `batch`, #5399).
+/// transaction (MCP `batch`).
 pub(crate) async fn append_block_resolving_names_in_tx(
     tx: CommandTx,
     materializer: &Materializer,
@@ -382,7 +382,7 @@ pub(crate) async fn append_block_resolving_names_in_tx(
 }
 
 /// Replace `block_id`'s content, as one transaction (MCP
-/// `update_block_content`, #5397). A content block's `[[Name]]` and `#name`
+/// `update_block_content`). A content block's `[[Name]]` and `#name`
 /// are resolved as [`append_block_resolving_names`] resolves them; a page's
 /// title and a tag's name are kept as written. Returns the block and the
 /// warnings the name pass gave.
@@ -394,7 +394,7 @@ pub(crate) async fn edit_block_resolving_names(
     content: String,
 ) -> Result<(BlockRow, Vec<String>), AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "edit_block").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let (tx, row, warnings) = Box::pin(edit_block_resolving_names_in_tx(
         tx,
@@ -409,7 +409,7 @@ pub(crate) async fn edit_block_resolving_names(
 }
 
 /// [`edit_block_resolving_names`] inside the caller's rollback-armed
-/// transaction (MCP `batch`, #5399).
+/// transaction (MCP `batch`).
 pub(crate) async fn edit_block_resolving_names_in_tx(
     mut tx: CommandTx,
     materializer: &Materializer,
@@ -495,8 +495,8 @@ pub(super) async fn read_pasted_blocks(
     Ok((tx, lines, warnings, created))
 }
 
-/// Read the property lines of `blocks`, pasted after `anchor`, in its space
-/// (#5160 D11, D13): each key canonical, and each value a definition refuses
+/// Read the property lines of `blocks`, pasted after `anchor`, in its space:
+/// each key canonical, and each value a definition refuses
 /// kept as text, named in the returned warnings.
 async fn read_pasted_properties(
     tx: &mut CommandTx,
@@ -519,7 +519,7 @@ async fn read_pasted_properties(
     Ok((lines, warnings))
 }
 
-/// Write the first of `blocks` into the anchor (#5160 D4): its content and
+/// Write the first of `blocks` into the anchor: its content and
 /// properties, with the task stamps its state change implies, and its children
 /// after the anchor's own. Returns the anchor, then those children: one row for
 /// each block it took.
@@ -630,7 +630,7 @@ async fn resolve_pasted_names(
 }
 
 /// The `todo_state` whose stamps writing a parsed block takes: none for a done
-/// task that brings its `completed_at`, a Tasks `✅` date (#6277 D2), which is
+/// task that brings its `completed_at`, a Tasks `✅` date, which is
 /// the stamp a move into DONE would write as today.
 fn stamped_todo_state(block: &import::ParsedBlock) -> Option<&str> {
     let completed = block
@@ -642,7 +642,7 @@ fn stamped_todo_state(block: &import::ParsedBlock) -> Option<&str> {
 
 /// Write each raw `[[ULID]]`, `#[ULID]` and `((ULID))` of `blocks` that the
 /// create would refuse, its target being in another space than `space`, as
-/// the text its chip shows (#6277 B2), with one warning counting them: a link
+/// the text its chip shows, with one warning counting them: a link
 /// as `[[Title]]` and a tag as `#name`, which the paste then resolves in
 /// `space` as any name, and a block ref as its target's first line. That line
 /// may hold refs of its own, so the pass repeats over what it wrote: a link or

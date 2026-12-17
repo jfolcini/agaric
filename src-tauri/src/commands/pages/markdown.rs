@@ -62,7 +62,7 @@ pub async fn export_page_markdown_inner(
     // that the SQL `WHERE id = ?` lookup would otherwise produce.
     BlockId::from_string(page_id)?;
 
-    // #660 — open ONE read transaction and run every read below through
+    // Open ONE read transaction and run every read below through
     // it so the entire export observes a single, consistent WAL
     // snapshot. Pre-fix the keyset descendant walk issued N independent
     // `fetch_all(pool)` calls, each taking its own snapshot; a
@@ -77,7 +77,7 @@ pub async fn export_page_markdown_inner(
     let mut tx = pool.begin().await?;
     let data = load_page_export_data(&mut tx, page_id, PageRead::Export).await?;
 
-    // #660 — all reads are done; release the snapshot tx. A read-only
+    // All reads are done; release the snapshot tx. A read-only
     // `BEGIN DEFERRED` tx takes no writer lock, so the `commit` here is
     // effectively a rollback (nothing was written); committing rather
     // than letting the tx drop makes the snapshot-release point explicit
@@ -85,12 +85,11 @@ pub async fn export_page_markdown_inner(
     tx.commit().await?;
 
     // 5. Render. The read half above is the only thing that touches the
-    //    database; everything below is a pure function of what it resolved
-    //    (#4639).
+    //    database; everything below is a pure function of what it resolved.
     Ok(render_page_markdown(page_id, &data))
 }
 
-/// The page as the MCP `get_page_markdown` tool returns it (#5375, #6277 E4).
+/// The page as the MCP `get_page_markdown` tool returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentPage {
     /// The page's title, which the Markdown has no line for.
@@ -103,7 +102,7 @@ pub struct AgentPage {
 }
 
 /// The page's buffer, the text Edit as Markdown edits and `edit_page_markdown`
-/// takes as its base, a stretch at a time (#5402): from `cursor`'s block, or
+/// takes as its base, a stretch at a time: from `cursor`'s block, or
 /// from the top, cut at a block boundary within `max_bytes` but never short of
 /// one block. Read in turn, the stretches are the buffer.
 ///
@@ -145,7 +144,7 @@ pub struct PageBuffer {
     pub line_ids: Vec<Option<String>>,
 }
 
-/// The page's buffer (#5140), in the Document dialect (#5691), with each
+/// The page's buffer, in the Document dialect, with each
 /// block's id beside its text rather than in it (#5160 A): the page's front
 /// matter and block tree, every block with its `^ID`, and the same buffer less
 /// its anchors, with the id each line carries. The page and tag names it may
@@ -172,7 +171,7 @@ pub async fn get_page_buffer_inner(
     })
 }
 
-/// The page as the Markdown mirror writes its file (#5363), read in one
+/// The page as the Markdown mirror writes its file, read in one
 /// snapshot as the buffer is, with the names the buffer may write.
 ///
 /// # Errors
@@ -187,8 +186,8 @@ pub async fn get_page_file_inner(pool: &SqlitePool, page_id: &str) -> Result<Pag
     Ok(render_page_file(&data))
 }
 
-/// The blocks `block_ids` names as the clipboard carries them (#5140): the
-/// page's buffer in the Document dialect (#6190), which a paste reads back,
+/// The blocks `block_ids` names as the clipboard carries them: the
+/// page's buffer in the Document dialect, which a paste reads back,
 /// for just those blocks, each with its subtree unless `with_children` is
 /// false, in document order, and with a `^ID` only where a block needs one to
 /// read back. The page is the first live content block's;
@@ -229,12 +228,12 @@ pub async fn get_blocks_source_inner(
     Ok(render_clipboard_source(&data, &ids, with_children))
 }
 
-/// Copy a content block and its content subtree to right after the original
-/// (#5140), as one transaction and so one undo. The subtree is rendered as a
-/// Document buffer (#6190) and parsed back, so the copy carries what that
+/// Copy a content block and its content subtree to right after the original,
+/// as one transaction and so one undo. The subtree is rendered as a
+/// Document buffer and parsed back, so the copy carries what that
 /// buffer carries: content verbatim with its raw refs, the list marker, the
 /// task state, priority and dates, and the custom properties. A task has no
-/// list style there (#5691 D3), so the copy of a block holding both is a task
+/// list style there, so the copy of a block holding both is a task
 /// without one. A nested page is not copied. Returns every created row, the
 /// root copy first, then its descendants depth-first.
 ///
@@ -255,7 +254,7 @@ pub async fn duplicate_block_inner(
 ) -> Result<Vec<BlockRow>, AppError> {
     let block_id = BlockId::from_string(block_id.into_string())?;
     let mut tx = CommandTx::begin_immediate(pool, "duplicate_block").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let root = agaric_engine::block_ops::fetch_live_block_in_tx(&mut tx, block_id.as_str()).await?;
     if root.block_type != "content" {
@@ -281,7 +280,7 @@ pub async fn duplicate_block_inner(
         )));
     }
     let mut lines = PropertyLines::load_for_block(&mut tx, &page_id, PropertyWrite::Copy).await?;
-    // #6741 — a copy writes back each list its blocks held, declared or not.
+    // A copy writes back each list its blocks held, declared or not.
     for (block, key, text) in held_lists(&data) {
         lines.note_list(HeldBy::Block(Some(&block)), key, text);
     }
@@ -309,18 +308,18 @@ pub async fn duplicate_block_inner(
     Ok(created)
 }
 
-/// Paste `input` right after the anchor block (#5140), as one transaction and
+/// Paste `input` right after the anchor block, as one transaction and
 /// so one undo. Text is read by [`import::parse_pasted_text`]. A page link or
 /// tag written as a name is resolved in the anchor's space as an import
 /// resolves it, creating the page or tag when no name there matches; ids and
 /// block refs stay as written, but one whose target is in another space is
-/// written as the text its chip shows (#6277 B2), and an `^anchor` in the text
+/// written as the text its chip shows, and an `^anchor` in the text
 /// never pairs with a block. The top-level blocks land in order right after the
 /// anchor among its siblings, each deeper one under its parsed parent, with its
 /// task state, priority, dates, list style and properties. Returns the pages
 /// and tags the names created, then the pasted blocks in document order.
 ///
-/// With a `splice`, the paste goes into the anchor's text (#5160 D4). The
+/// With a `splice`, the paste goes into the anchor's text. The
 /// anchor becomes the first block, `before` + its content, and keeps its id,
 /// place, other properties and children: with nothing before the cursor, as
 /// at the start of a plain paragraph, it takes the first block's properties;
@@ -332,7 +331,7 @@ pub async fn duplicate_block_inner(
 /// returned. The names in `before` and `after` are left as they are.
 ///
 /// A property line a definition refuses stays text at the end of its block,
-/// and the reply's warnings name each (#5160 D11) and count the refs
+/// and the reply's warnings name each and count the refs
 /// written as text.
 ///
 /// # Errors
@@ -363,7 +362,7 @@ pub async fn paste_blocks_inner(
         splice.inline_joined_blocks(&mut blocks);
     }
     let mut tx = CommandTx::begin_immediate(pool, "paste_blocks").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let anchor =
         agaric_engine::block_ops::fetch_live_block_in_tx(&mut tx, anchor_id.as_str()).await?;
@@ -423,7 +422,7 @@ pub async fn paste_blocks_inner(
     })
 }
 
-/// Append `markdown` under `parent_id` (#5376) exactly as a paste lands it,
+/// Append `markdown` under `parent_id` exactly as a paste lands it,
 /// as one transaction and so one undo: read by [`import::parse_pasted_text`],
 /// names resolved in the parent's space, creating the page or tag no name
 /// there matches, and property lines read as [`paste_blocks_inner`] reads
@@ -450,7 +449,7 @@ pub async fn append_markdown_inner(
 ) -> Result<PastedBlocks, AppError> {
     let parent_id = BlockId::from_string(parent_id.into_string())?;
     let mut tx = CommandTx::begin_immediate(pool, "append_markdown").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let (tx, appended) = Box::pin(append_markdown_in_tx(
         tx,
@@ -466,14 +465,14 @@ pub async fn append_markdown_inner(
 }
 
 /// Import a Markdown file as a page with block hierarchy, read as a paste
-/// reads text (`ImportDialect::Markdown`, #6277 decision 1).
+/// reads text (`ImportDialect::Markdown`).
 ///
 /// Creates a page from the filename (or first heading), then creates
 /// blocks following the indentation hierarchy, or merges into the page of
 /// that title ([`import_markdown_with_progress`]). Properties are set via
 /// SetProperty ops. Returns import statistics.
 ///
-/// #662 — Chunked, atomic-subtree semantics (relaxes the original
+/// Chunked, atomic-subtree semantics (relaxes the original
 /// single-transaction contract). The import is split into a sequence of
 /// `BEGIN IMMEDIATE` transactions so the single SQLite writer lock is
 /// acquired and released per chunk rather than held for the whole
@@ -497,8 +496,7 @@ pub async fn import_markdown_inner(
     content: String,
     filename: Option<String>,
     space_id: String,
-    // #1925 — referenced sibling files' bytes. `None`/empty ⇒ exactly the
-    // pre-#1925 behaviour (no attachment ingest).
+    // Referenced sibling files' bytes. `None`/empty ⇒ no attachment ingest.
     vault_files: Option<Vec<VaultFile>>,
 ) -> Result<ImportResult, AppError> {
     // Progress-free path (MCP tools, sync replay, scripted imports, tests
@@ -520,7 +518,7 @@ pub async fn import_markdown_inner(
     .await
 }
 
-/// Progress-streaming core of [`import_markdown_inner`] (#128).
+/// Progress-streaming core of [`import_markdown_inner`].
 ///
 /// # #662 — chunked writer-lock release
 ///
@@ -593,7 +591,7 @@ pub async fn import_markdown_inner(
 /// sent with no vault, merges into that page as an Edit as Markdown save
 /// writes its buffer, in one transaction ([`ImportResult::merged`], #6277
 /// decision 7); any other is a new page `Title (n)`. A page with no blocks is
-/// filled (#5160 D12).
+/// filled.
 #[allow(clippy::too_many_arguments)]
 pub async fn import_markdown_with_progress(
     pool: &SqlitePool,
@@ -604,10 +602,10 @@ pub async fn import_markdown_with_progress(
     filename: Option<String>,
     space_id: String,
     dialect: ImportDialect,
-    // #1925 — referenced sibling files' bytes. `None`/empty ⇒ no attachment
-    // ingest (exact pre-#1925 behaviour).
+    // Referenced sibling files' bytes. `None`/empty ⇒ no attachment
+    // ingest.
     vault_files: Option<Vec<VaultFile>>,
-    // #5740 — the folder pick's `.md` paths a `[[Name]]` here may name.
+    // The folder pick's `.md` paths a `[[Name]]` here may name.
     vault_notes: Option<Vec<String>>,
     progress: Option<&dyn ImportProgressSink>,
 ) -> Result<ImportResult, AppError> {
@@ -630,14 +628,14 @@ pub async fn import_markdown_with_progress(
 
 /// [`import_markdown_with_progress`] for one file of an import run, after the
 /// files that wrote `run_pages`: a file whose title names one of them is a
-/// new page `Title (n)` rather than merging into it (#6277 G5).
-// #1934 — declare identifying span fields up front so the import span can be
+/// new page `Title (n)` rather than merging into it.
+// Declare identifying span fields up front so the import span can be
 // filtered/grouped by target space and size. `content`, `progress`, and the
 // heavy handles are `skip`-ped; `space_id` is recorded here (it is an arg)
 // while `blocks_total` is derived inside and back-filled via
 // `Span::current().record(...)` once known.
 //
-// #3317 — `page_title` used to be a third span field here. It is user content:
+// `page_title` is deliberately not a span field here. It is user content:
 // the title is derived from the imported filename, so it is a real name (often
 // a real vault path) out of the user's notes. A span attribute has NO redaction
 // boundary in front of it — `agaric_observability::exporter::format_span`
@@ -678,7 +676,7 @@ pub async fn import_markdown_in_run(
     run_pages: &[String],
     progress: Option<&dyn ImportProgressSink>,
 ) -> Result<ImportResult, AppError> {
-    // #1934 — wall-clock measurement of the whole import so duration is
+    // Wall-clock measurement of the whole import so duration is
     // observable in the field. Paired with the completion summary log below.
     let started_at = std::time::Instant::now();
 
@@ -820,7 +818,7 @@ async fn finish_merged_import(
     Ok(result)
 }
 
-/// The import's phases once its page is open in `tx` (#662): the document's
+/// The import's phases once its page is open in `tx`: the document's
 /// references, the chunked block insertion, then, once it has committed, the
 /// anchors and the attachments.
 async fn write_import(
@@ -832,12 +830,12 @@ async fn write_import(
     let mut counters = ImportCounters::default();
     let (tx, refs) = resolve_document_refs(&mut ctx, tx, parse_output, &mut counters).await?;
 
-    // #2724 — the post-commit ingest (`ingest_attachments`) takes ownership of
+    // The post-commit ingest (`ingest_attachments`) takes ownership of
     // these files so it can MOVE each single-attempt file's bytes out
     // (`std::mem::take`) on its last ingest instead of cloning them.
     let vault_files: Vec<VaultFile> = vault_files.unwrap_or_default();
 
-    // #662 — chunked block insertion.
+    // Chunked block insertion.
     let (created_block_ids, pending_attachments) = insert_blocks(
         &mut ctx,
         tx,
@@ -848,14 +846,14 @@ async fn write_import(
     )
     .await?;
 
-    // #2510 / #2567 — post-commit anchor resolution + block-ref rewrite.
+    // Post-commit anchor resolution + block-ref rewrite.
     resolve_anchor_links(&mut ctx, parse_output, &created_block_ids, &refs).await;
 
-    // #1925 — post-commit attachment ingest + content rewrite.
+    // Post-commit attachment ingest + content rewrite.
     ingest_attachments(&mut ctx, vault_files, pending_attachments).await;
 
     let (collapsed, anchors) = marked_blocks(&ctx.page_id, parse_output, &created_block_ids);
-    // #128 / #1932 / #1934 — completion event + diagnostics/telemetry logging.
+    // Completion event + diagnostics/telemetry logging.
     Ok(finish(ctx, &counters, collapsed, anchors))
 }
 
@@ -1059,21 +1057,21 @@ pub async fn import_markdown<R: tauri::Runtime>(
     content: String,
     filename: Option<String>,
     space_id: SpaceId,
-    // Which reading the source is for (#6277 E1).
+    // Which reading the source is for.
     dialect: ImportDialect,
     // `None`/omitted ⇒ no attachment ingest and no note names (a plain pick).
     vault: Option<VaultImport>,
-    // The pages earlier files of this run created or merged into (#6277 G5).
+    // The pages earlier files of this run created or merged into.
     run_pages: Vec<PageId>,
     progress: tauri::ipc::Channel<ImportProgressUpdate>,
     ctx: State<'_, WriteCtx>,
 ) -> Result<ImportResult, AppError> {
-    // b2 (#2248): required-target-space commands take the `SpaceId` newtype at
+    // b2: required-target-space commands take the `SpaceId` newtype at
     // the wire boundary. The lenient `Deserialize` only uppercases, so reject a
     // malformed id here rather than letting a never-matching filter reach the
     // in-transaction space-existence check with an opaque error.
     space_id.validate_shape()?;
-    // #3334 — the `app_paths` seam: imported vault files' bytes must land in
+    // The `app_paths` seam: imported vault files' bytes must land in
     // the same directory this process opened `notes.db` in.
     let app_data_dir = crate::app_paths::resolve_app_data_dir(&app).map_err(AppError::Io)?;
     let (vault_files, vault_notes) =
@@ -1187,7 +1185,7 @@ mod source_tests;
 mod tests {
     use super::*;
 
-    /// #2724 — the aggregate attachment-budget check rejects an over-cap file
+    /// The aggregate attachment-budget check rejects an over-cap file
     /// COUNT or aggregate BYTE total and accepts anything within budget,
     /// including the exact boundary. Exercised against fabricated numbers so
     /// the byte cap is verified WITHOUT allocating hundreds of MB.
@@ -1231,7 +1229,7 @@ mod tests {
         heading_anchors: HeadingAnchors,
     }
 
-    /// #6033 — whether the anchor of `[[Page#anchor]]` names a page's block,
+    /// Whether the anchor of `[[Page#anchor]]` names a page's block,
     /// `block_id`, holding `content`. `reference-tokens-conformance.test.ts`
     /// drives the editor's matcher for a typed anchor over the same rows.
     #[derive(serde::Deserialize)]
@@ -1249,8 +1247,8 @@ mod tests {
         matches: bool,
     }
 
-    /// #6052 — whether `[[link]]` names the one page, titled `title`, when the
-    /// two differ by case, normalisation or edge whitespace (#6278).
+    /// Whether `[[link]]` names the one page, titled `title`, when the
+    /// two differ by case, normalisation or edge whitespace.
     /// `names.test.ts` drives the mock's paste and
     /// `block-link-picker-match.test.ts` the editor's match over the same rows.
     #[derive(serde::Deserialize)]
@@ -1261,7 +1259,7 @@ mod tests {
         resolves: bool,
     }
 
-    /// #6278 — the page `[[link]]` names when several pages hold the name: the
+    /// The page `[[link]]` names when several pages hold the name: the
     /// lowest id under the first rule that matches. `names.test.ts` drives the
     /// mock's paste and `block-link-picker-match.test.ts` the editor's match
     /// over the same rows.
@@ -1281,7 +1279,7 @@ mod tests {
         aliases: Vec<String>,
     }
 
-    /// #5160 — what the name pass of import, paste and the buffer does with
+    /// What the name pass of import, paste and the buffer does with
     /// one block of text. The page names are the titles it looks up or
     /// creates: the whole link text when a page of that title exists, else
     /// the text before its first `#`. A row that still differs from the
@@ -1298,7 +1296,7 @@ mod tests {
         transformed: String,
     }
 
-    /// #3599 — a PARSER-DRIVEN vector. `cases` supplies `is_code` itself, so it
+    /// A PARSER-DRIVEN vector. `cases` supplies `is_code` itself, so it
     /// cannot pin how the parser decides it. These vectors feed the raw text to
     /// `parse_logseq_markdown` and compare the SET of page and tag names the
     /// resolvers are asked to create. Rewrite output is not compared, because
@@ -1309,7 +1307,7 @@ mod tests {
     struct CodeFenceCase {
         name: String,
         input: String,
-        /// #3605 — the page-link resolver's side effects, on the same footing
+        /// The page-link resolver's side effects, on the same footing
         /// as the tag ones. `default` so a vector that omits it asserts ZERO
         /// page requests, which is the truth for every vector predating it.
         #[serde(default)]
@@ -1331,7 +1329,7 @@ mod tests {
     struct ReferenceTokenCase {
         name: String,
         input: String,
-        /// #3599 — drive the vector through the CODE-BLOCK path: fenced code is
+        /// Drive the vector through the CODE-BLOCK path: fenced code is
         /// protected at BLOCK granularity, as a block the parser flagged
         /// `is_code`.
         #[serde(default)]
@@ -1349,7 +1347,7 @@ mod tests {
         transformed: String,
     }
 
-    /// #1920/#3261 — the regexes, collectors, and rewriters import and paste
+    /// The regexes, collectors, and rewriters import and paste
     /// share, pinned over one golden fixture. This pins the prefix-sensitive
     /// distinction between `[[page]]`, `#[[tag]]`,
     /// and `![[embed]]`, as well as canonical-ULID exclusion and final output.
@@ -1376,7 +1374,7 @@ mod tests {
             );
         }
 
-        // #3599 — the code-fence mechanism vectors, driven through the REAL
+        // The code-fence mechanism vectors, driven through the REAL
         // importer parser so the fixture never has to be told what is code.
         for vector in &vectors.code_fence_cases {
             let parsed = import::parse_logseq_markdown(&vector.input);
@@ -1386,7 +1384,7 @@ mod tests {
                  would be vacuous",
                 vector.name
             );
-            // #3605 — the page-link resolver is held to the same contract as
+            // The page-link resolver is held to the same contract as
             // the tag one: a link inside a protected code range is never even
             // looked up, so no page is created for it.
             let requested_pages = requested_page_names(&parsed.blocks);
@@ -1432,7 +1430,7 @@ mod tests {
         }
 
         for vector in vectors.cases {
-            // #3599 — `isCode` is a routing hint the fixture supplies, so pin it
+            // `isCode` is a routing hint the fixture supplies, so pin it
             // to what the REAL parser says: an unchecked hint would let a vector
             // assert each side against its own expectations instead of a shared
             // truth. (A future vector whose text parses to MIXED flags trips
@@ -1483,7 +1481,7 @@ mod tests {
                 block_anchor: None,
                 line: None,
             }];
-            // #3599 — the contract is the SET of distinct names each side asks
+            // The contract is the SET of distinct names each side asks
             // its resolver for, not an encounter order. Rust collects through a
             // sorted `BTreeSet` and the frontend resolves in first-occurrence
             // order; asserting the ordered vectors only ever passed because the
@@ -1539,9 +1537,9 @@ mod tests {
         }
     }
 
-    /// #5160 — the name rules each text surface applies, with the names
+    /// The name rules each text surface applies, with the names
     /// resolved from the fixture's maps as `resolve_link_names` keys them: by
-    /// the whole name a body reads as, to the page the whole title names (D10)
+    /// the whole name a body reads as, to the page the whole title names
     /// or else its base names.
     #[test]
     fn name_rule_vectors_pin_the_name_pass() {
@@ -1685,7 +1683,7 @@ mod tests {
     }
 
     /// The names the name pass asks for when no page holds a longer reading
-    /// of a body: each body's split on its first `|` (#5160 D10).
+    /// of a body: each body's split on its first `|`.
     fn requested_page_names(blocks: &[import::ParsedBlock]) -> Vec<String> {
         let names: std::collections::BTreeSet<String> = collect_inbound_page_link_bodies(blocks)
             .iter()
@@ -1771,8 +1769,8 @@ mod tests {
         );
     }
 
-    /// #5160 D10 — the first reading that names a page wins, a tie included
-    /// (#6278), a `|` after a `#` starts the label, and with no page the body
+    /// The first reading that names a page wins, a tie included,
+    /// a `|` after a `#` starts the label, and with no page the body
     /// splits on its first `|`.
     #[test]
     fn a_link_body_reads_as_the_longest_name_a_page_has() {
@@ -1802,7 +1800,7 @@ mod tests {
         assert_eq!(read("X | Y|see"), ("X | Y", Some("see")));
     }
 
-    /// #5160 D9 — the stored token keeps a label unless it is the target's
+    /// The stored token keeps a label unless it is the target's
     /// title, and the writers put it back on the title.
     #[test]
     fn a_label_is_stored_unless_it_is_the_title_and_written_back() {
@@ -1889,7 +1887,7 @@ mod tests {
         );
     }
 
-    /// #6841 — refs among multi-byte text are named in place, the text around
+    /// Refs among multi-byte text are named in place, the text around
     /// them kept byte for byte, a table cell's `\|` included.
     #[test]
     fn refs_among_multi_byte_text_are_named_in_place() {
@@ -1917,7 +1915,7 @@ mod tests {
         );
     }
 
-    /// #6841 — vault and relative note links among multi-byte text are
+    /// Vault and relative note links among multi-byte text are
     /// rewritten in place, the text around them kept byte for byte.
     #[test]
     fn note_links_among_multi_byte_text_are_rewritten_in_place() {
@@ -1944,7 +1942,7 @@ mod tests {
         assert!(!is_in_span(content.find("#real").unwrap(), &guards));
     }
 
-    /// #5160 D10 — the whole token of an anchored link is looked up as well as
+    /// The whole token of an anchored link is looked up as well as
     /// its base; an anchor-only link looks up nothing.
     #[test]
     fn link_lookup_names_add_the_whole_anchored_token() {
@@ -1998,7 +1996,7 @@ mod tests {
         );
     }
 
-    /// #6032 — a link to a note of any extension, `<…>` or titled, is a page
+    /// A link to a note of any extension, `<…>` or titled, is a page
     /// link; its `#fragment`, split off before decoding, is its anchor.
     #[test]
     fn a_relative_link_to_any_note_extension_keeps_its_anchor() {
@@ -2029,7 +2027,7 @@ mod tests {
         );
     }
 
-    /// #5740 — a folder import writes a bare `[[Name]]` naming one of its notes
+    /// A folder import writes a bare `[[Name]]` naming one of its notes
     /// as that note's title, and so the link a note embed among text reads as;
     /// a name no note has, a title, and a token in code (inline or fenced), a
     /// file embed, a tag or an escape stay as written.
@@ -2063,7 +2061,7 @@ mod tests {
     /// an anchor-only link (`[[#heading]]`) so the caller leaves it literal.
     #[test]
     fn split_wikilink_anchor_splits_on_first_hash_1282() {
-        // Base only (no `#`) — plain `[[Page]]`, unchanged pre-#1282 behaviour.
+        // Base only (no `#`) — plain `[[Page]]`.
         assert_eq!(split_wikilink_anchor("Page"), ("Page", None));
         assert_eq!(
             split_wikilink_anchor("Project/Backend/API"),
@@ -2087,7 +2085,7 @@ mod tests {
         assert_eq!(split_wikilink_anchor(" Page #h1"), ("Page", Some("h1")));
     }
 
-    /// #2510 — `obsidian_block_anchor_id` recognizes a `^`-prefixed sub-anchor
+    /// `obsidian_block_anchor_id` recognizes a `^`-prefixed sub-anchor
     /// as an Obsidian BLOCK anchor and returns the id (without the `^`);
     /// returns `None` for a heading anchor (no `^`) or a bare `^` with
     /// nothing after it (not a valid block id).
@@ -2104,7 +2102,7 @@ mod tests {
         assert_eq!(obsidian_block_anchor_id("^"), None);
     }
 
-    /// #2567 — `obsidian_heading_text` recognizes a block whose first line is an
+    /// `obsidian_heading_text` recognizes a block whose first line is an
     /// ATX heading (1–6 `#` + whitespace + text) and returns the trimmed label;
     /// a `#tag` (no space), an over-deep `#######`, an empty heading, and plain
     /// text all return `None`. Only the first line is inspected.
@@ -2128,7 +2126,7 @@ mod tests {
         assert_eq!(obsidian_heading_text("just text"), None);
     }
 
-    /// #2567 — `normalize_heading_anchor` trims, collapses internal whitespace,
+    /// `normalize_heading_anchor` trims, collapses internal whitespace,
     /// and lowercases so a heading block's label and a wiki-link's `#…`
     /// sub-anchor compare equal despite incidental case/whitespace differences.
     #[test]
@@ -2141,7 +2139,7 @@ mod tests {
         assert_eq!(normalize_heading_anchor("A\tB"), "a b");
     }
 
-    /// #2567 — the inline-tag pass must NOT treat a `[[#Heading]]` wikilink
+    /// The inline-tag pass must NOT treat a `[[#Heading]]` wikilink
     /// heading anchor as a tag: no tag name is collected and the token is left
     /// verbatim by the rewrite, so the heading-anchor resolution pass can match
     /// it. A genuine `#tag` elsewhere in the same block is still collected.
@@ -2174,7 +2172,7 @@ mod tests {
         );
     }
 
-    /// #3598 — a bare `#tag` inside an UNRESOLVED human wiki link is part of the
+    /// A bare `#tag` inside an UNRESOLVED human wiki link is part of the
     /// page NAME, not a tag. It must be skipped by BOTH the collector (no
     /// spurious tag is created) and the rewriter (the token stays
     /// byte-identical, instead of being corrupted into `[[Project #[ULID]]]`).
@@ -2210,12 +2208,12 @@ mod tests {
         );
     }
 
-    /// #3598 — the wiki-link span guard in `rewrite_inbound_tags` pass 2 must be
+    /// The wiki-link span guard in `rewrite_inbound_tags` pass 2 must be
     /// computed against the POST-multi-word-rewrite string. `#[[Tag With Space]]`
     /// (19 bytes) collapses to `#[ULID]` (29 bytes), sliding the following
     /// `[[Project #alpha]]` ten bytes to the right; spans computed over the
     /// original content would no longer cover `#alpha`, and the rewrite would
-    /// corrupt the link exactly as it did before the fix.
+    /// corrupt the link.
     #[test]
     fn tag_rewrite_recomputes_wiki_link_spans_after_multiword_pass_3598() {
         let mut resolved: HashMap<String, String> = HashMap::new();
@@ -2235,7 +2233,7 @@ mod tests {
         );
     }
 
-    /// #3599 — a bare `#tag` inside a MULTI-WORD tag name (`#[[Alpha #b]]`) is
+    /// A bare `#tag` inside a MULTI-WORD tag name (`#[[Alpha #b]]`) is
     /// part of that name: the collector must not create a stray tag `b` for it,
     /// even when the rendered output would not show one. Both
     /// the resolved and the unresolved multi-word name are pinned, because only
@@ -2283,7 +2281,7 @@ mod tests {
         );
     }
 
-    /// #1950 — the page-link collect/rewrite guard skips a `[[...]]` that is
+    /// The page-link collect/rewrite guard skips a `[[...]]` that is
     /// immediately preceded by `#` (the `#[[Tag]]` multi-word tag form), so it
     /// is neither collected as a page name nor rewritten as a page ref. A plain
     /// `[[...]]` (no `#`) is still collected/rewritten as a page.
@@ -2316,7 +2314,7 @@ mod tests {
         );
     }
 
-    /// #1924 — `collect_inbound_tag_names` gathers both bare and multi-word
+    /// `collect_inbound_tag_names` gathers both bare and multi-word
     /// tags, skips `is_code` blocks entirely, skips inline-code spans, ignores
     /// `# heading`, and never collects a canonical `#[ULID]` ref.
     #[test]
@@ -2351,7 +2349,7 @@ mod tests {
         );
     }
 
-    /// #1924 — `rewrite_inbound_tags` rewrites resolved tokens to `#[ULID]`,
+    /// `rewrite_inbound_tags` rewrites resolved tokens to `#[ULID]`,
     /// leaves unresolved tokens literal, and never touches a `#[ULID]` already
     /// present.
     #[test]
@@ -2372,7 +2370,7 @@ mod tests {
         );
     }
 
-    /// #1921 — a block with no `[[` is returned UNCHANGED by
+    /// A block with no `[[` is returned UNCHANGED by
     /// `rewrite_inbound_page_links` (the fast path), with no allocation-visible
     /// difference in the result.
     #[test]
@@ -2398,7 +2396,7 @@ mod tests {
         );
     }
 
-    /// #3605 — a `[[Page]]` inside a protected code range is literal on the
+    /// A `[[Page]]` inside a protected code range is literal on the
     /// IMPORTER side too: never collected (so never created) and never
     /// rewritten. The fenced half is a `is_code` block, the inline half an
     /// `inline_code_spans` range — the same two mechanisms `#tag` has used
@@ -2457,7 +2455,7 @@ mod tests {
         );
     }
 
-    /// #3605 — the `is_code` half of the guard lives at the CALL SITE (as it
+    /// The `is_code` half of the guard lives at the CALL SITE (as it
     /// does for tags), so pin it through the real importer: a fenced block
     /// whose `#tag`s the importer already leaves literal must keep its
     /// `[[Page]]` text literal too.

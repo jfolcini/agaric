@@ -172,7 +172,7 @@ fn now_ms_returns_plausible_epoch_ms_109() {
     );
 }
 
-/// #1549 — `next_delete_ms()` is strictly increasing across rapid
+/// `next_delete_ms()` is strictly increasing across rapid
 /// successive calls, even when wall-clock `now_ms()` would repeat within
 /// the same millisecond. This is the property that gives every distinct
 /// delete a distinct `deleted_at` cohort key, so the restore-cohort
@@ -194,7 +194,7 @@ fn next_delete_ms_is_strictly_increasing_1549() {
     }
 }
 
-/// #1549 — concurrent callers never observe a torn read or a duplicate:
+/// Concurrent callers never observe a torn read or a duplicate:
 /// across N threads each pulling many values, every value handed out is
 /// unique (the CAS loop is the single linearization point).
 #[test]
@@ -463,7 +463,7 @@ async fn init_pools_read_pool_rejects_writes() {
     );
 }
 
-/// R2 (#347): `init_pools` asserts `PRAGMA query_only == 1` on the read
+/// R2: `init_pools` asserts `PRAGMA query_only == 1` on the read
 /// pool at boot. A correctly-wired pool passes the assertion (init
 /// succeeds) AND every read connection reports `query_only = 1`, so the
 /// structural guard against accidental writes through the read pool is
@@ -674,8 +674,8 @@ async fn init_pools_wal_autocheckpoint_configured() {
 async fn init_pool_sets_performance_pragmas() {
     let (pool, _dir) = test_pool().await;
 
-    // cache_size: stored as a negative value meaning KB. Platform-gated
-    // (#420): 64 MB desktop / 8 MB Android. Assert against the source const.
+    // cache_size: stored as a negative value meaning KB. Platform-gated:
+    // 64 MB desktop / 8 MB Android. Assert against the source const.
     let cache_size = sqlx::query_scalar::<_, i64>("PRAGMA cache_size")
         .fetch_one(&pool)
         .await
@@ -686,7 +686,7 @@ async fn init_pool_sets_performance_pragmas() {
         "cache_size should match CACHE_SIZE_PRAGMA"
     );
 
-    // mmap_size: memory-mapped read region. Platform-gated (#420):
+    // mmap_size: memory-mapped read region. Platform-gated:
     // 256 MB desktop / 64 MB Android.
     let mmap_size = sqlx::query_scalar::<_, i64>("PRAGMA mmap_size")
         .fetch_one(&pool)
@@ -706,8 +706,8 @@ async fn init_pool_sets_performance_pragmas() {
     assert_eq!(temp_store, 2, "temp_store should be 2 (MEMORY)");
 }
 
-// ======================================================================
-// (issue #103): after migration 0072 dropped the redundant
+// ======================================================================:
+// after migration 0072 dropped the redundant
 // idx_block_links_source, `WHERE source_id = ?` lookups must fall
 // through to the PK autoindex (sqlite_autoindex_block_links_1). Lock
 // that planner choice so a future schema change can't silently
@@ -902,7 +902,7 @@ async fn two_writer_pool(busy_timeout: std::time::Duration) -> (SqlitePool, Temp
 
 const WRITE_HOLD: std::time::Duration = std::time::Duration::from_millis(30);
 
-/// Writers get the lock in the order they asked for it (#6567). Each is
+/// Writers get the lock in the order they asked for it. Each is
 /// polled once while the first holds the lock, which is when it joins the
 /// queue. Left to SQLite's polling, the writer that takes the connection a
 /// commit just freed begins before the one already waiting on the lock.
@@ -941,7 +941,7 @@ async fn writers_are_served_in_the_order_they_asked() {
 }
 
 /// A writer that begins again the moment it commits does not keep another
-/// out (#6567): the other is next in line, where polling for the lock it
+/// out: the other is next in line, where polling for the lock it
 /// lost every time and gave up at the busy timeout.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_writer_that_begins_again_at_once_does_not_starve_another() {
@@ -1303,7 +1303,7 @@ async fn init_pool_recover_blocks_from_op_log_73() {
         .unwrap();
 
     // Seed op_log with create_block ops so recovery has something to replay.
-    // created_at is INTEGER ms in the migrated schema (Issue #109).
+    // created_at is INTEGER ms in the migrated schema.
     let ts = chrono::Utc::now().timestamp_millis();
     sqlx::query(
             "INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, origin) \
@@ -1431,7 +1431,7 @@ async fn init_pool_recover_blocks_from_op_log_73() {
 
 /// Seed a fully-migrated pool with a space page, a content page, and a child
 /// of that page (all `space_id` NULL), plus the given op_log rows, then run
-/// `recover_derived_state_from_op_log` directly with the #616 positive
+/// `recover_derived_state_from_op_log` directly with the positive
 /// corruption signal forced `true` (op_log non-empty + empty derived tables
 /// keep the secondary gate open), so this exercises the real production
 /// Replay path against a real schema — without the temp-table path
@@ -1459,7 +1459,7 @@ async fn seed_space_recovery_pool(ops: &[(i64, &str, &str)]) -> (SqlitePool, Tem
     .execute(&pool)
     .await
     .unwrap();
-    // #708: `blocks.space_id` REFERENCES `spaces(id)` (0089), and the
+    // `blocks.space_id` REFERENCES `spaces(id)` (0089), and the
     // recovery `space` arm skips targets missing from the registry.
     // Register SPACE1 directly (not via an `is_space` property row —
     // that would close the derived-recovery gate, which requires
@@ -1682,11 +1682,11 @@ async fn recovery_set_space_dangling_target_skips_not_aborts_605() {
     );
 }
 
-/// #708: a `set_property(space)` op whose target EXISTS as a block but
-/// was never flagged as a space (the #612 mis-stamp class) must also be
+/// A `set_property(space)` op whose target EXISTS as a block but
+/// was never flagged as a space (the mis-stamp class) must also be
 /// skipped — the rebuilt `blocks.space_id REFERENCES spaces(id)` FK
 /// would otherwise abort recovery (permanent boot failure), exactly
-/// like the #605 dangling case.
+/// like the dangling case.
 #[tokio::test]
 async fn recovery_set_space_unregistered_target_skips_708() {
     let (pool, _dir) = seed_space_recovery_pool(&[
@@ -1751,7 +1751,7 @@ async fn init_pool_recovery_dangling_space_ref_boots_605() {
             "create_block",
             r#"{"block_id":"PAGE2","block_type":"page","content":"Page B","parent_id":null,"position":3}"#,
         ),
-        // #708: flag SPACE1 as a space, exactly as `create_space` logs it.
+        // Flag SPACE1 as a space, exactly as `create_space` logs it.
         // Replaying this property INSERT fires the 0089
         // `spaces_register_is_space` trigger, registering SPACE1 in the
         // `spaces` table — which the `space` arm's registry guard (and
@@ -1797,7 +1797,7 @@ async fn init_pool_recovery_dangling_space_ref_boots_605() {
     drop(pool);
 
     // Boot 1: must NOT abort — neither with "no such column: space_id"
-    // (temp-table schema) nor FK 787 (dangling ref) — the #605 regression.
+    // (temp-table schema) nor FK 787 (dangling ref) — the regression.
     let pool = init_pool(&db_path)
         .await
         .expect("boot must survive set_property(space) replay incl. a dangling ref (#605)");
@@ -1919,7 +1919,7 @@ async fn init_pool_recovery_cascades_delete_and_keeps_op_timestamp_429() {
     // is the 2020 op instant — not boot-time `now`. This DB is at head
     // (`_sqlx_migrations` records ≥ 0080 and post-DROP no later migration
     // re-runs to convert anything), so recovery writes INTEGER epoch-ms
-    // (#618) — the encoding every at-head reader (`list_trash`,
+    // — the encoding every at-head reader (`list_trash`,
     // `restore_block`) decodes as i64.
     let stamps: Vec<i64> =
         sqlx::query_scalar("SELECT deleted_at FROM blocks WHERE id IN ('P429','C429','G429')")
@@ -2016,7 +2016,7 @@ async fn init_pool_recovery_restore_cascades_cohort_613() {
     )
     .await;
     // A restore aimed at X613 with a NON-matching token must not
-    // resurrect it (the #613 unrelated-restore hazard).
+    // resurrect it (the unrelated-restore hazard).
     insert_op(
         &pool,
         8,
@@ -2302,7 +2302,7 @@ async fn init_pool_recovery_sanitizes_peer_traversal_filename_3029() {
         "peer traversal rename must be replayed as a sanitized single component"
     );
 
-    // #3370: the same replay carries a peer-supplied `fs_path` — `/tmp/evil.sh`
+    // The same replay carries a peer-supplied `fs_path` — `/tmp/evil.sh`
     // here — and unlike `filename` that value reaches the filesystem. It must
     // land confined and canonical, not verbatim.
     let fs_path: String =
@@ -2371,7 +2371,7 @@ async fn derived_recovery_requires_positive_corruption_signal_616() {
         .execute(&pool)
         .await
         .unwrap();
-    // #3268: the recovery is now TWO passes (state, then attachments after the
+    // The recovery is now TWO passes (state, then attachments after the
     // engine reprojection), and the marker is the whole sequence's — retired by
     // the LAST pass, so a crash in between still retries. Drive both, as
     // `init_pool` does.
@@ -2424,7 +2424,7 @@ async fn init_pool_does_not_replay_derived_state_every_boot_616() {
     }
     // History where the tag was added then removed — live tables
     // correctly hold no row. The old every-boot replay would re-add it
-    // (the missing remove_tag arm, #614) or at best burn a full replay.
+    // (the missing remove_tag arm) or at best burn a full replay.
     insert_op(
         &pool,
         1,
@@ -2495,7 +2495,7 @@ async fn op_created_at_rfc3339_reads_text_and_integer_created_at() {
     assert_eq!(op_created_at_rfc3339(&row, "FALLBACK"), "FALLBACK");
 }
 
-/// #618: `op_created_at_ms` must read every `created_at` era to epoch-ms —
+/// `op_created_at_ms` must read every `created_at` era to epoch-ms —
 /// INTEGER ms (post-0079, the population the ms delete arm actually
 /// serves), the defensive all-digit-TEXT case, TEXT rfc3339 (converted
 /// to the exact instant via chrono), and fallback when unreadable.
@@ -2550,7 +2550,7 @@ async fn op_created_at_ms_reads_integer_text_digit_and_rfc3339_618() {
     );
 }
 
-/// #618: seed a real `_sqlx_migrations` bookkeeping table recording every
+/// Seed a real `_sqlx_migrations` bookkeeping table recording every
 /// migration with `version <= through` as applied. Checksums come from the
 /// same `sqlx::migrate!` expansion production uses, so a subsequent
 /// `init_pool` boot validates the applied set and resumes at
@@ -2596,7 +2596,7 @@ async fn seed_sqlx_migrations_through(pool: &SqlitePool, through: i64) {
 /// fail — its bulk copy moves `deleted_at` RAW into the
 /// `_new_blocks … deleted_at INTEGER … STRICT` column with no julianday()
 /// conversion (only 0080 converts), so SQLite raises
-/// SQLITE_CONSTRAINT_DATATYPE. With INTEGER epoch-ms (the #618 recovery
+/// SQLITE_CONSTRAINT_DATATYPE. With INTEGER epoch-ms (the recovery
 /// output) the same re-run succeeds and preserves the instant.
 #[tokio::test]
 async fn text_deleted_at_wedges_0085_rerun_integer_ms_passes_618() {
@@ -2653,7 +2653,7 @@ async fn text_deleted_at_wedges_0085_rerun_integer_ms_passes_618() {
     );
     tx.rollback().await.unwrap();
 
-    // Same era, INTEGER epoch-ms deleted_at (the #618 recovery output):
+    // Same era, INTEGER epoch-ms deleted_at (the recovery output):
     // the re-run succeeds (apply_migrations_through panics on failure)
     // and the instant survives to the rebuilt STRICT table.
     sqlx::query("DROP TABLE blocks")
@@ -2836,11 +2836,11 @@ async fn init_pool_recovery_pre_0080_era_text_deleted_at_converts_via_0080_618()
     );
 }
 
-/// #618 sibling wedge (the #605 space_id column, era-inverted): on a DB
+/// #618 sibling wedge (the space_id column, era-inverted): on a DB
 /// whose `_sqlx_migrations` records exactly 0085 (0086 unapplied), the
 /// recovery temp table must NOT carry `space_id` — 0086's
 /// `ALTER TABLE blocks ADD COLUMN space_id` re-runs at boot and would
-/// abort with "duplicate column name". (The #605 era — 0086 recorded, no
+/// abort with "duplicate column name". (The era — 0086 recorded, no
 /// re-run — keeps the column; that path is pinned by the #605/#708 tests.)
 #[tokio::test]
 async fn init_pool_recovery_at_0086_era_omits_space_id_so_rerun_adds_it_618() {
@@ -3118,7 +3118,7 @@ async fn init_pool_recovery_handles_clear_property_op() {
     assert_eq!(prio, 1, "an unrelated set property must still be recovered");
 }
 
-/// Regression (#374): the `blocks`-table rebuild in migrations 0073/0080
+/// Regression: the `blocks`-table rebuild in migrations 0073/0080
 /// runs `DROP TABLE blocks` under `foreign_keys = ON`, which cascade-
 /// deletes every `attachments` row (migration 0061 gave
 /// `attachments.block_id` an `ON DELETE CASCADE`). `attachments` is the
@@ -3254,14 +3254,14 @@ async fn init_pool_recovery_restores_attachments_374() {
 }
 
 // ======================================================================
-// Issue #376 — data-preservation across destructive migrations.
+// Data-preservation across destructive migrations.
 //
 // Every other db-level test runs `sqlx::migrate!` against an EMPTY
 // database (see `test_pool` above), so no existing test seeds
 // pre-existing rows and migrates them forward. The two destructive
 // classes that were previously unvalidated:
 //   1. The `blocks` table rebuild in 0073 / 0080 (DROP/RENAME under
-//      `foreign_keys = ON`; the class that caused the #374 attachments
+//      `foreign_keys = ON`; the class that caused the attachments
 //      data loss).
 //   2. The TEXT->INTEGER millisecond backfills in 0074-0082 that convert
 //      legacy RFC-3339 timestamps via
@@ -3453,7 +3453,7 @@ async fn julianday_cast_matches_chrono_376() {
 }
 
 // ----------------------------------------------------------------------
-// Deliverable 2: the `blocks` rebuilds and the #374 cascade, observed
+// Deliverable 2: the `blocks` rebuilds and the cascade, observed
 // through the REAL migration SQL via the seed-then-migrate harness.
 //
 // After migration 0061, `attachments.block_id` carries
@@ -3477,11 +3477,11 @@ async fn julianday_cast_matches_chrono_376() {
 //     logic), AND
 //   * the parent `blocks` row and the authoritative `op_log` record both
 //     SURVIVE the rebuild — i.e. nothing the recovery depends on is lost,
-//     so the #374 restoration remains possible.
+//     so the restoration remains possible.
 // ----------------------------------------------------------------------
 
 /// Seed one page block, one attachment child, and the op-log
-/// `add_attachment` record (the authoritative source the #374 recovery
+/// `add_attachment` record (the authoritative source the recovery
 /// replays) into the post-0061 intermediate schema. At seed time both
 /// `attachments.created_at` and `op_log.created_at` are still legacy
 /// `TEXT` (their ms cutovers are 0081/0079), so the timestamps are
@@ -3547,7 +3547,7 @@ async fn seed_add_attachment_op(
 }
 
 /// Seed before the FIRST blocks rebuild (0073) and migrate all the way to
-/// head through BOTH rebuilds (0073 and 0080). Pins the #374 cascade:
+/// head through BOTH rebuilds (0073 and 0080). Pins the cascade:
 /// the attachment is destroyed by the DROP, while the parent block and
 /// the op-log record (the recovery source) both survive.
 #[tokio::test]
@@ -3564,7 +3564,7 @@ async fn blocks_rebuild_cascade_deletes_attachment_but_keeps_recovery_source_376
     // Migrate through 0073, 0080, and the ms cutovers to head.
     apply_migrations_to_head(&pool, 72).await;
 
-    // #374: the ON DELETE CASCADE child is destroyed by the blocks DROP.
+    // The ON DELETE CASCADE child is destroyed by the blocks DROP.
     let att_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM attachments WHERE id = 'ATT376A'")
             .fetch_one(&pool)
@@ -3587,7 +3587,7 @@ async fn blocks_rebuild_cascade_deletes_attachment_but_keeps_recovery_source_376
         "the parent block must survive both blocks rebuilds (bulk-copy, not cascade)"
     );
 
-    // The authoritative op-log record survives, so the #374 recovery can
+    // The authoritative op-log record survives, so the recovery can
     // restore the attachment at the next startup.
     let op_count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM op_log WHERE device_id = 'dev376' AND op_type = 'add_attachment'",
@@ -3752,11 +3752,11 @@ async fn attachment_blobs_backfill_dedups_pre_0094_rows_1993() {
 }
 
 // ----------------------------------------------------------------------
-// Issue #708 — the 0089 `spaces` registry + `blocks` rebuild.
+// The 0089 `spaces` registry + `blocks` rebuild.
 //
-// 0089 is the FIRST blocks rebuild after the #606 lesson (DROP TABLE
+// 0089 is the FIRST blocks rebuild after the lesson (DROP TABLE
 // blocks under foreign_keys=ON cascade-wipes children immediately —
-// pinned by the #376 tests above), so these tests assert the new
+// pinned by the tests above), so these tests assert the new
 // contract: the authoritative satellites `page_aliases` / `block_drafts`
 // are PRESERVED across the rebuild, the registry is backfilled from
 // `is_space = 'true'` property rows (live AND soft-deleted), valid
@@ -3878,7 +3878,7 @@ async fn spaces_0089_backfill_preserves_satellites_and_repairs_orphans_708() {
     .await
     .unwrap();
 
-    // The #606 satellites — authoritative, NOT op-log-recoverable.
+    // The satellites — authoritative, NOT op-log-recoverable.
     sqlx::query("INSERT INTO page_aliases (page_id, alias) VALUES ('P1708', 'alias-708')")
         .execute(&pool)
         .await
@@ -3905,7 +3905,7 @@ async fn spaces_0089_backfill_preserves_satellites_and_repairs_orphans_708() {
 /// Fresh-DB (head) contract: the `spaces_register_is_space` trigger
 /// registers a block the moment its `is_space = 'true'` property row
 /// lands, and the rebuilt FK rejects stamping `blocks.space_id` with
-/// anything that is not registered — the #612 bug class made
+/// anything that is not registered — the bug class made
 /// unrepresentable.
 #[tokio::test]
 async fn spaces_0089_trigger_registers_and_fk_rejects_non_spaces_708() {
@@ -4141,7 +4141,7 @@ async fn blocks_deleted_at_ms_backfill_handles_null_and_value_376() {
 }
 
 // ======================================================================
-// Issue #606 — blocks rebuilds cascade-wipe AUTHORITATIVE satellites.
+// Blocks rebuilds cascade-wipe AUTHORITATIVE satellites.
 //
 // `page_aliases.page_id` (0061) and `block_drafts.block_id` (0038) carry
 // `REFERENCES blocks(id) ON DELETE CASCADE`. NEITHER re-materializes at
@@ -4151,7 +4151,7 @@ async fn blocks_deleted_at_ms_backfill_handles_null_and_value_376() {
 // device-local. So the `DROP TABLE blocks` in each shipped rebuild
 // (0073, 0080, 0085) permanently destroyed both tables for upgrading
 // users — the cascade fires as part of the DROP itself, inside the
-// migration transaction (see the #376 section above). 0085's header
+// migration transaction (see the section above). 0085's header
 // comment claiming the rebuild is safe for referencing FK rows is FALSE
 // for cascade children; migrations are append-only so the correction
 // lives in migrations/AGENTS.md §Table-rebuild and in these tests.
@@ -4298,7 +4298,7 @@ async fn legacy_satellite_counts(pool: &SqlitePool, block_id: &str) -> (i64, i64
 /// Seed the complete authoritative-state fixture. Its registry and membership
 /// halves are available from 0089, but the fixture as a whole requires **0092**:
 /// it binds `block_drafts.draft_anchor_seq`/`draft_anchor_device`, which 0092
-/// adds (#3438 — this said "available after 0089", which is the wrong boundary).
+/// adds (this said "available after 0089", which is the wrong boundary).
 /// Register through the canonical `is_space` property trigger and assert the
 /// precondition before stamping the member. It also gives the member one row
 /// in every other child the rebuild must restore (attachments, page_opens,
@@ -4364,7 +4364,7 @@ async fn seed_registered_space_with_member_and_satellites(
         .await
         .unwrap();
     sqlx::query(
-        // NON-DEFAULT anchor values on purpose (#3271). `draft_anchor_seq`
+        // NON-DEFAULT anchor values on purpose. `draft_anchor_seq`
         // defaults to 0 and `draft_anchor_device` to NULL, so seeding the
         // defaults would let a rebuild that snapshots or restores only
         // (block_id, content, updated_at) reproduce them by accident and pass.
@@ -4482,7 +4482,7 @@ async fn assert_registered_space_state(
     // The anchor columns (0092) are read back too: a rebuild whose scratch
     // snapshot or whose restore projection drops them silently resets every
     // draft to seq 0 / device NULL, which recovery reads as "no local op
-    // preceded this draft" — the #3271 loss class, invisible if this only
+    // preceded this draft" — the loss class, invisible if this only
     // asserted (content, updated_at).
     let draft: Option<(String, i64, i64, Option<String>)> = sqlx::query_as(
         "SELECT content, updated_at, draft_anchor_seq, draft_anchor_device \
@@ -4856,7 +4856,7 @@ async fn agents_md_table_rebuild_recipe_preserves_authoritative_state_606() {
 }
 
 // ----------------------------------------------------------------------
-// #3226 — migration 0106 against a POPULATED `loro_sync_inbox`.
+// Migration 0106 against a POPULATED `loro_sync_inbox`.
 //
 // Every other test in this file reaches 0106 through `sqlx::migrate!` on an
 // EMPTY database, which only proves the DDL parses. The claim 0106 actually
@@ -4868,7 +4868,7 @@ async fn agents_md_table_rebuild_recipe_preserves_authoritative_state_606() {
 // Uses the seed-then-migrate harness so the REAL migration SQL runs.
 // ----------------------------------------------------------------------
 
-/// #3226 / #535: a `loro_sync_inbox` row seeded before 0106 survives the
+/// A `loro_sync_inbox` row seeded before 0106 survives the
 /// migration byte-for-byte and backfills to `unresolved_boots = 0`.
 #[tokio::test]
 async fn loro_sync_inbox_rows_survive_0106_with_a_full_boot_budget_3226() {
@@ -5145,7 +5145,7 @@ async fn peer_refs_0107_endpoint_id_check_rejects_non_canonical_encodings_3464()
 }
 
 // ----------------------------------------------------------------------
-// 0108 — attachments.fs_path shape triggers (#3370)
+// 0108 — attachments.fs_path shape triggers
 // ----------------------------------------------------------------------
 
 /// The triggers are the backstop for a writer that skips
@@ -5199,8 +5199,7 @@ async fn attachments_0108_fs_path_shape_triggers_refuse_unsafe_writes_3370() {
         .await
         .expect("a dotted single component is a legal file name");
     // The digest fallback `for_storage_id` mints when the id is not a
-    // component `parse` accepts verbatim — hex, so it cannot be refused
-    // (#3370 review).
+    // component `parse` accepts verbatim — hex, so it cannot be refused.
     insert(
         "ATT3370OK4",
         format!("attachments/id-{}", blake3::hash(b"C:X").to_hex()),
@@ -5263,7 +5262,7 @@ async fn attachments_0108_fs_path_shape_triggers_refuse_unsafe_writes_3370() {
 }
 
 // ----------------------------------------------------------------------
-// #3839 — migration 0110: the one-shot `page_link_cache` backfill.
+// Migration 0110: the one-shot `page_link_cache` backfill.
 //
 // A vault upgrading past 0065 holds `block_links` rows the roll-up never
 // saw, and nothing rebuilds `page_link_cache` on read: 0110 is what brings
@@ -5305,7 +5304,7 @@ async fn seed_pre_0110_vault(pool: &SqlitePool, page_a: &str, page_b: &str, chil
 }
 
 /// Migration 0110 must populate `page_link_cache` from the vault's existing
-/// `block_links` rows at upgrade time, with the #2070 denormalised flags set
+/// `block_links` rows at upgrade time, with the denormalised flags set
 /// the same way a full `rebuild_page_link_cache` sets them.
 #[tokio::test]
 async fn page_link_cache_backfill_populates_upgrading_vault_3839() {
@@ -5397,7 +5396,7 @@ async fn upgraded_vault_page_links_reach_the_graph_read_3839() {
     );
 }
 
-/// #3894 — migration 0110 must not be able to ABORT on a dirty vault.
+/// Migration 0110 must not be able to ABORT on a dirty vault.
 ///
 /// `page_link_cache.source_page_id` / `target_page_id` are `NOT NULL
 /// REFERENCES blocks(id)` (0065) and foreign keys are ON for every connection
@@ -5500,7 +5499,7 @@ async fn page_link_cache_backfill_skips_dangling_rollup_keys_3894() {
     );
 }
 
-/// #3894 — the TARGET side needs no guard, and this pins WHY.
+/// The TARGET side needs no guard, and this pins WHY.
 ///
 /// `target_page_id` is `bl.target_id`, which the `JOIN blocks tb ON tb.id =
 /// bl.target_id` INNER join already constrains to a live `blocks` row, so a
@@ -5550,7 +5549,7 @@ async fn page_link_cache_backfill_drops_edges_with_a_purged_target_3894() {
     );
 }
 
-/// #3894 — the INCREMENTAL upsert must carry the same FK guard as the three
+/// The INCREMENTAL upsert must carry the same FK guard as the three
 /// rebuild sites, or guarding the rebuilds only moves the abort somewhere
 /// worse.
 ///
@@ -5660,7 +5659,7 @@ async fn page_link_cache_incremental_skips_dangling_rollup_keys_3894() {
 }
 
 // ----------------------------------------------------------------------
-// 0111 — peer_refs.streamed_at (#4084)
+// 0111 — peer_refs.streamed_at
 // ----------------------------------------------------------------------
 
 /// The sibling of `peer_refs_0107_endpoint_id_add_preserves_existing_rows_3464`,
@@ -5937,7 +5936,7 @@ async fn peer_refs_0113_unpaired_by_peer_at_add_preserves_existing_rows_4297() {
     let endpoint_id = "d".repeat(64);
     // Single-quoted with a doubled apostrophe: a double-quoted token is an
     // *identifier* in SQL, and relying on SQLite's DQS fallback makes the seed
-    // depend on the schema never growing a column of that name (see #4197).
+    // depend on the schema never growing a column of that name.
     sqlx::query(
         "INSERT INTO peer_refs \
              (peer_id, last_hash, last_sent_hash, synced_at, streamed_at, reset_count, \
@@ -6102,7 +6101,7 @@ async fn peer_refs_0114_remote_device_name_add_preserves_existing_rows_4298() {
     let endpoint_id = "e".repeat(64);
     // Single-quoted with a doubled apostrophe: a double-quoted token is an
     // *identifier* in SQL, and relying on SQLite's DQS fallback makes the seed
-    // depend on the schema never growing a column of that name (see #4197).
+    // depend on the schema never growing a column of that name.
     sqlx::query(
         "INSERT INTO peer_refs \
              (peer_id, last_hash, last_sent_hash, synced_at, streamed_at, reset_count, \
@@ -6303,7 +6302,7 @@ async fn agenda_cache_0115_block_id_index_serves_block_id_lookup_3270() {
 }
 
 // ----------------------------------------------------------------------
-// Migration 0116 — `log_snapshots` blob → `compaction_watermark` row (#4699)
+// Migration 0116 — `log_snapshots` blob → `compaction_watermark` row
 // ----------------------------------------------------------------------
 
 /// **The carry-forward.** Nothing has read or written the table since #6518,
@@ -6537,7 +6536,7 @@ async fn agenda_cache_0117_date_source_index_covers_the_by_source_count_4770() {
 }
 
 // ----------------------------------------------------------------------
-// #4904 — migration 0118: sweep the `fts_blocks` rows whose block can no
+// Migration 0118: sweep the `fts_blocks` rows whose block can no
 // longer be indexed.
 //
 // #4733 stopped a delete from leaving a descendant's row behind, but nothing
@@ -6721,7 +6720,7 @@ async fn block_links_0119_kind_derives_from_content_4551() {
     );
 }
 
-/// #4710 — 0120 recreates `property_definitions` to widen the `value_type`
+/// 0120 recreates `property_definitions` to widen the `value_type`
 /// CHECK. Every pre-existing declaration survives the copy, the table stays
 /// STRICT, `url` becomes insertable, and the set stays closed.
 #[tokio::test]
@@ -6813,7 +6812,7 @@ async fn property_definitions_0120_allow_url_preserves_rows_and_admits_url_4710(
     .expect_err("0120 keeps the value_type set closed");
 }
 
-/// #5237 — 0121 rebuilds `tags_cache` as `UNIQUE (space_id, name)` and
+/// 0121 rebuilds `tags_cache` as `UNIQUE (space_id, name)` and
 /// recomputes it from the live blocks: the same name in two spaces is two rows
 /// (the old vault-wide UNIQUE could hold only one), a byte-identical same-space
 /// duplicate keeps the smallest id, `usage_count` counts live holders, the
@@ -6967,7 +6966,7 @@ async fn tags_cache_0121_unique_per_space_recomputes_rows_5237() {
     .expect_err("0121 keeps a name unique WITHIN a space");
 }
 
-/// #5371 — 0123 adds the two Pages sort keys unfilled, and the page-row
+/// 0123 adds the two Pages sort keys unfilled, and the page-row
 /// rebuild (scheduled at boot while a row is unfilled) is their backfill:
 /// SQLite cannot compute the NFKD `title_sort_key`. `last_edited_ms` is the
 /// newest op on any block of the page, the child's here.
@@ -7039,7 +7038,7 @@ async fn pages_cache_0123_sort_keys_fill_from_the_page_row_rebuild_5371() {
     );
 }
 
-/// #5371 — `page_opens` is STRICT, rejects a negative stamp, and goes with
+/// `page_opens` is STRICT, rejects a negative stamp, and goes with
 /// its page on a hard delete.
 #[tokio::test]
 async fn page_opens_0123_is_strict_checked_and_cascades_5371() {
@@ -7081,7 +7080,7 @@ async fn page_opens_0123_is_strict_checked_and_cascades_5371() {
         .unwrap();
     assert_eq!(left, 0, "the open goes with its page (ON DELETE CASCADE)");
 }
-/// #5426 — 0122 adds `page_link_cache.space_id` and backfills it on an
+/// 0122 adds `page_link_cache.space_id` and backfills it on an
 /// upgrading vault's rows with the writers' rule: the space both pages share,
 /// NULL for an edge between spaces, an edge with a space-less end, or an end
 /// that is not a page (a tag source, a content target). Edge counts survive,
@@ -7251,7 +7250,7 @@ async fn page_link_cache_0122_space_id_backfills_the_shared_space_5426() {
     );
 }
 
-/// #5371 — 0124 adds `pages_cache.space_id` and backfills it from each row's
+/// 0124 adds `pages_cache.space_id` and backfills it from each row's
 /// page (NULL for a space-less page), adds the per-sort indexes, and the
 /// Pages list, which now reads the space from the cache row, lists each
 /// upgraded page in its own space.
@@ -7367,7 +7366,7 @@ async fn pages_cache_0124_space_id_backfills_from_the_page_5371() {
     }
 }
 
-/// #5667 — `mcp_agents` is STRICT and round-trips an agent; a name another
+/// `mcp_agents` is STRICT and round-trips an agent; a name another
 /// agent holds in a different letter case, a token another agent holds, a
 /// mode outside the two, a space list that is not a JSON array and a negative
 /// stamp are refused.
@@ -7467,7 +7466,7 @@ async fn mcp_agents_0125_round_trips_an_agent_5667() {
     assert_eq!(count, 1, "only the first agent was stored");
 }
 
-/// #5712 — `sync_deferred_purges` is STRICT, takes only an id `blocks` holds,
+/// `sync_deferred_purges` is STRICT, takes only an id `blocks` holds,
 /// and goes with its block on a hard delete.
 #[tokio::test]
 async fn sync_deferred_purges_0126_is_strict_and_cascades_with_its_block_5712() {
@@ -7508,7 +7507,7 @@ async fn sync_deferred_purges_0126_is_strict_and_cascades_with_its_block_5712() 
     assert_eq!(left, 0, "the row goes with its block (ON DELETE CASCADE)");
 }
 
-/// #5371 — 0127 raises each `pages_cache.last_edited_ms` below its page's
+/// 0127 raises each `pages_cache.last_edited_ms` below its page's
 /// newest op to that op, whichever block of the page it is on. A row already
 /// above it keeps its value, since the column only ever rises, and a row still
 /// at 0123's unfilled 0 stays there for the boot-scheduled rebuild to fill.
@@ -7602,7 +7601,7 @@ async fn pages_cache_0127_last_edited_rises_to_the_newest_op_on_the_page_5371() 
     );
 }
 
-/// #5841 — 0128 deletes every built-in definition row and the seeded `due`.
+/// 0128 deletes every built-in definition row and the seeded `due`.
 /// A vault that customised `priority` keeps the level a block holds, the
 /// fixed options then refuse writing it again, and a value held under `due`
 /// stays as an undeclared property.
@@ -7806,7 +7805,7 @@ async fn property_definitions_0129_copies_every_row_into_every_space_5841() {
     .expect_err("(space_id, key) is the key");
 }
 
-/// #6522 — 0130 drops `idx_op_log_block_id`, a prefix of
+/// 0130 drops `idx_op_log_block_id`, a prefix of
 /// `idx_op_log_block_created`, and `idx_loro_doc_state_updated_at`, which no
 /// query reads. Every row stays, and a block's ops are still found by
 /// `block_id`.
@@ -7864,7 +7863,7 @@ async fn op_log_0130_drops_redundant_indexes_and_keeps_rows_6522() {
     );
 }
 
-/// #6534 — 0131 indexes the block-id column of the search index's shadow
+/// 0131 indexes the block-id column of the search index's shadow
 /// table in place: an upgrading vault keeps every row, a duplicate included
 /// (nothing in the schema forbids one, so the index cannot be unique), and
 /// search still finds them. Removing one block then takes that block's rows
@@ -7926,7 +7925,7 @@ async fn fts_blocks_0131_block_id_index_keeps_existing_rows_6534() {
     );
 }
 
-/// #6521 — `loro_doc_delta` is STRICT, reads its rows back in the order they
+/// `loro_doc_delta` is STRICT, reads its rows back in the order they
 /// were saved, and never hands a deleted id out again: a snapshot pass names
 /// the rows it covers as "every id up to the one I read", so a reused id would
 /// let it delete a row saved after it read.
@@ -8032,7 +8031,7 @@ async fn property_table_shape_6741(
     (indexes, foreign_keys)
 }
 
-/// #6741 — 0133 rebuilds `block_properties` to add `value_list`. Over a
+/// 0133 rebuilds `block_properties` to add `value_list`. Over a
 /// populated vault every row, index and foreign key survives, 0089's
 /// `spaces_register_is_space` trigger (which the DROP removes) registers a
 /// new space again, and the new column holds only a non-empty JSON array that
@@ -8209,7 +8208,7 @@ async fn block_properties_0133_value_list_preserves_rows_and_is_space_trigger_67
     assert_eq!(held, 0, "block_id cascades");
 }
 
-/// #6758 — 0134 recreates `property_definitions` to widen the `value_type`
+/// 0134 recreates `property_definitions` to widen the `value_type`
 /// CHECK. Every definition survives column for column (`multiple` among
 /// them), the table stays STRICT with its `(space_id, key)` key, `datetime`
 /// becomes insertable, and the set stays closed.
@@ -8279,7 +8278,7 @@ async fn property_definitions_0134_allow_datetime_preserves_rows_and_admits_date
         .expect_err("multiple is still 0 or 1");
 }
 
-/// #4335 — 0135 indexes the attachment ops an upgrading vault already holds:
+/// 0135 indexes the attachment ops an upgrading vault already holds:
 /// the lookup a page-scoped query makes for the `delete_attachment` and
 /// `rename_attachment` rows it cannot find by `block_id` goes through the new
 /// index and finds the existing ones.
@@ -8318,7 +8317,7 @@ async fn op_log_0135_attachment_ops_index_finds_existing_attachment_rows_4335() 
     assert_eq!(indexed, [2, 4]);
 }
 
-/// #7343 — 0138 indexes the purge ops an upgrading vault already holds: the
+/// 0138 indexes the purge ops an upgrading vault already holds: the
 /// lookup the History view makes for them goes through the new index and
 /// finds the existing ones.
 #[tokio::test]
@@ -8475,7 +8474,7 @@ async fn link_metadata_0137_issue_status_columns_keep_existing_rows() {
     );
 }
 
-/// #7457 — 0139 drops `attachments.deleted_at`, which nothing wrote: every
+/// 0139 drops `attachments.deleted_at`, which nothing wrote: every
 /// existing row survives column for column and the column is gone.
 #[tokio::test]
 async fn attachments_0139_drop_deleted_at_keeps_rows_7457() {

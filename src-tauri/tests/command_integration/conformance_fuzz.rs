@@ -1,4 +1,4 @@
-//! #4669 — differential fuzzing of the tauri mock against the real backend.
+//! Differential fuzzing of the tauri mock against the real backend.
 //!
 //! The committed `conformance/fixtures/*.json` corpus is an excellent
 //! *specification* mechanism and a poor *regression net*: every divergence it
@@ -46,7 +46,7 @@
 //! `PROPTEST_MAX_SHRINK_TIME=0` lifts [`SHRINK_BUDGET_MS`] to shrink it fully.
 //!
 //! The same body over [`FIXED_SEED`] and [`FIXED_SEED_CASES`] chains is an
-//! ordinary test (#6567): the chains are the same on every run, so it reddens
+//! ordinary test: the chains are the same on every run, so it reddens
 //! only on a change to the mock, the backend, or the generator. It runs with
 //! the Rust tests, which `scripts/classify-changes.sh` also runs for a change
 //! under `src/lib/tauri-mock/`.
@@ -60,13 +60,13 @@
 //! `add_attachment_with_bytes` return and by whether each `delete_attachment`
 //! finds it, never by its row or its bytes on disk, which each stack mints
 //! (see [`chain_to_fixture`]). The texts carry `[[…]]`, `((…))` and `#[…]`
-//! tokens ([`weave_tokens`], #6054) naming the seed page, the seed tag,
+//! tokens ([`weave_tokens`]) naming the seed page, the seed tag,
 //! [`MOVED_PAGE`] or an earlier block, live, trashed, purged, in no space or,
 //! in an edit, in another space, so `page_links`, `list_page_links` and the
 //! backlink, tag-ref and inherited-tag reads compare, the links the backend
 //! declines included. The write gate refuses a text that
-//! names a block of another space unless its page already holds the token
-//! (#5272), so a seed-tag move first puts a block naming the tag on the seed
+//! names a block of another space unless its page already holds the token,
+//! so a seed-tag move first puts a block naming the tag on the seed
 //! page ([`Invalid::SpaceMove`]); a later edit may then name the tag from its
 //! new space. The space moves are the seed tag's and
 //! [`MOVED_PAGE`]'s, each into a new space ([`Invalid::SpaceMove`]), and the
@@ -110,7 +110,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 /// default 2x30s window.
 const DEFAULT_CASES: u32 = 256;
 
-/// The per-PR run's chains (#6567): few enough to fit a PR lane, and the same
+/// The per-PR run's chains: few enough to fit a PR lane, and the same
 /// ones every run. Changing either constant reshuffles them.
 const FIXED_SEED_CASES: u32 = 64;
 const FIXED_SEED: [u8; 32] = [0x67; 32];
@@ -142,7 +142,7 @@ const SEED_TAG: &str = "S2";
 /// The seeded page an [`Invalid::SpaceMove`] can move out of the harness
 /// space, and the only page a woven token can link from the seed page's tree,
 /// so `list_page_links` answers. Once it has moved, no create names it: the
-/// write gate refuses a token to another space (#5272).
+/// write gate refuses a token to another space.
 const MOVED_PAGE: &str = "S3";
 
 /// The most refused commands one chain splices in: enough to interleave them
@@ -232,7 +232,7 @@ fn chain_to_fixture(
     // What a created text may not name: a block of another space. A create
     // refused for a cross-space token makes no `Cn` and shifts every later
     // label. An edit may name one, and is refused unless its page already
-    // holds the token (#5272), when the link is declined instead.
+    // holds the token, when the link is declined instead.
     let mut elsewhere: Vec<String> = Vec::new();
     // The space a generated `SetProperty(space)` moves its block into.
     let mut last_space: Option<String> = None;
@@ -410,7 +410,7 @@ fn chain_to_fixture(
     json!({ "name": name, "seed": seed(), "ops": ops, "expected": null })
 }
 
-/// The three link tokens a block's text can carry (#6054).
+/// The three link tokens a block's text can carry.
 #[derive(Debug, Clone, Copy)]
 enum TokenKind {
     /// `[[id]]`, a page link.
@@ -470,7 +470,7 @@ fn weave_tokens(
     out
 }
 
-/// A command the generator's model never emits (#6054), mostly one the
+/// A command the generator's model never emits, mostly one the
 /// backend refuses. Spliced into a chain so the lane compares refusals as well
 /// as successes. Each is rendered with the ops that put its target in that
 /// state, so its outcome does not depend on the chain around it.
@@ -620,7 +620,7 @@ fn render_invalid(invalid: Invalid, creates: &mut usize) -> Vec<Value> {
         Invalid::SpaceMove(mover, via) => {
             if matches!(mover, Mover::SeedTag) {
                 // The seed page holds the tag's token before the tag moves, so
-                // a later edit may name it from another space (#5272) and the
+                // a later edit may name it from another space and the
                 // link that edit writes is declined.
                 *creates += 1;
                 ops.push(json!({ "command": "create_block", "args": {
@@ -705,7 +705,7 @@ const LIMIT_CAPS: &[(&str, i64)] = &[
     ("list_unfinished_tasks", 200),
 ];
 
-/// The read steps every generated chain ends with (#6054): the derived views
+/// The read steps every generated chain ends with: the derived views
 /// the snapshot does not hold, through the corpus's own query vocabulary.
 ///
 /// `created` is how many blocks the backend's ops made (`C1..`), and `dates`
@@ -972,7 +972,7 @@ fn diverging_reads(backend: &Value, mock: &Value) -> Vec<usize> {
 }
 
 /// Each op declares the refusal the backend recorded for it, so the mock's own
-/// declaration check fails on a refusal that differs (#6054), and a written
+/// declaration check fails on a refusal that differs, and a written
 /// counter-example is a fixture the corpus accepts as it stands.
 fn declare_refusals(fixture: &mut Value, records: &[Value]) {
     let ops = fixture["ops"].as_array_mut().expect("rendered ops");

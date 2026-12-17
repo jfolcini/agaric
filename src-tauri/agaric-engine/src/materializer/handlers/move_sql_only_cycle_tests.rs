@@ -15,7 +15,7 @@ async fn fresh_pool() -> (SqlitePool, TempDir) {
     (pool, dir)
 }
 
-/// #383: the SQL-only MoveBlock fallback must refuse to write a
+/// The SQL-only MoveBlock fallback must refuse to write a
 /// `parent_id` cycle. Seed A → B (B is a child of A); a replayed/malformed
 /// op that tries to move A *under* B would make B (A's descendant) A's
 /// parent — a cycle. The fallback must detect it and skip the UPDATE,

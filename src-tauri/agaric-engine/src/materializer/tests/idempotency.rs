@@ -1,4 +1,4 @@
-//! #1329 — dedup idempotency-equivalence tests.
+//! Dedup idempotency-equivalence tests.
 //!
 //! `dedup::dedup_tasks` collapses duplicate global-cache rebuild tasks
 //! within a single background drain (see `metrics_dedup.rs::dedup_cache`
@@ -236,7 +236,7 @@ async fn rebuild_pages_cache_dedup_equals_single() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rebuild_pages_cache_counts_dedup_equals_single() {
-    // `RebuildPagesCacheCounts` (#417) recomputes ONLY the two count
+    // `RebuildPagesCacheCounts` recomputes ONLY the two count
     // columns of pre-existing `pages_cache` rows — so the rows must
     // already exist before the count task runs. Seed the page rows via a
     // `RebuildPagesCache` baked into the fixture, then assert the

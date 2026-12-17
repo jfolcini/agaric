@@ -1774,7 +1774,7 @@ fn snapshot_parse_output_malformed_input() {
     insta::assert_yaml_snapshot!(parse_output_shape(&md));
 }
 
-/// The #5160 findings each corpus snapshot still pins, where its reading
+/// The findings each corpus snapshot still pins, where its reading
 /// differs from the decided grammar; `""` once it matches. A change that
 /// fixes one flips these snapshots and drops its id here. The corpus
 /// reads with no file name, so an export's own `# Title` stays a heading

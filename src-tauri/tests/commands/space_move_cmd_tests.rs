@@ -749,7 +749,7 @@ async fn the_detail_lists_exactly_the_values_the_preview_counts() {
 }
 
 // ======================================================================
-// #6099 — a move brings no page title or tag name into a space where a live
+// A move brings no page title or tag name into a space where a live
 // page or tag holds it, and neither does the move's undo.
 // ======================================================================
 

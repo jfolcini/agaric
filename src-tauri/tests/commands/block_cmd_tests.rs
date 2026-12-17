@@ -22,7 +22,7 @@ async fn add_attachment_for_test(
     let source_path = app_data_dir.join(fs_path);
     let bytes = tokio::fs::read(&source_path).await?;
     let actual_size = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
-    // #3435: this is a FIXTURE consistency assertion, not a guard. It used to
+    // This is a FIXTURE consistency assertion, not a guard. It used to
     // return an `AppError::Validation` carrying production's exact "attachment
     // size mismatch" wording, which meant a future size-mismatch test routed
     // through this helper would have asserted against the helper's own copy and
@@ -83,7 +83,7 @@ async fn create_block_returns_correct_fields_and_persists() {
         "content should match input"
     );
     assert!(resp.parent_id.is_none(), "top-level block has no parent");
-    // #400: index 0 (first child) ⇒ provisional dense 1-based rank 1.
+    // Index 0 (first child) ⇒ provisional dense 1-based rank 1.
     assert_eq!(resp.position, Some(1), "index 0 ⇒ position 1");
     assert!(resp.deleted_at.is_none(), "new block should not be deleted");
 
@@ -440,7 +440,7 @@ async fn create_block_accepts_content_at_max_length() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_block_index_zero_creates_as_first_child() {
-    // #400: `index` is a 0-based sibling slot. Slot 0 ("first child") is valid
+    // `index` is a 0-based sibling slot. Slot 0 ("first child") is valid
     // — the old "position must be positive" rejection is gone. The optimistic
     // write carries the provisional dense 1-based rank = index + 1.
     let (pool, _dir) = test_pool().await;
@@ -467,7 +467,7 @@ async fn create_block_index_zero_creates_as_first_child() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_block_negative_index_clamps_to_first() {
-    // #400: a stray negative `index` is silently clamped to 0 (first child)
+    // A stray negative `index` is silently clamped to 0 (first child)
     // rather than rejected — the old "position must be positive" error is gone.
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -598,7 +598,7 @@ async fn create_block_with_page_and_space_id_emits_two_ops_atomically() {
         &SpaceScope::Active(SpaceId::from_trusted(
             agaric_lib::spaces::bootstrap::SPACE_PERSONAL_ULID,
         )),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -636,7 +636,7 @@ async fn create_block_with_page_and_space_id_emits_two_ops_atomically() {
         "both appended ops must reference the new page id"
     );
 
-    // Phase 2 (#533): space membership is materialized inline onto
+    // Phase 2: space membership is materialized inline onto
     // `blocks.space_id` by `set_property_in_tx` (the sole source of truth;
     // the `block_properties(key='space')` row was retired in migration 0087).
     let space_ref: Option<String> =
@@ -701,7 +701,7 @@ async fn create_block_non_page_ignores_space_id() {
         &SpaceScope::Active(SpaceId::from_trusted(
             agaric_lib::spaces::bootstrap::SPACE_PERSONAL_ULID,
         )),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -717,7 +717,7 @@ async fn create_block_non_page_ignores_space_id() {
         Some(page.id.clone()),
         None,
         &test_space_scope(),
-        // #2849 PR2: server-generated id (test).
+        // Server-generated id (test).
         None,
     )
     .await
@@ -727,8 +727,8 @@ async fn create_block_non_page_ignores_space_id() {
 }
 
 // ----------------------------------------------------------------------
-// #5236 — a tag name is unique per space at creation, mirroring the page
-// title rule (#4723): the header's "Create" and the `#name` input rule must
+// A tag name is unique per space at creation, mirroring the page
+// title rule: the header's "Create" and the `#name` input rule must
 // land on ONE tag, whichever cache each of them consulted.
 // ----------------------------------------------------------------------
 
@@ -871,7 +871,7 @@ async fn create_block_tag_reuses_name_of_deleted_tag_5236() {
 }
 
 // ----------------------------------------------------------------------
-// #5281 — the same per-space tag-name rule on rename and restore: either one
+// The same per-space tag-name rule on rename and restore: either one
 // leaving two live tags under one normalized name hides one of them from the
 // tags cache, so both are refused with `DuplicatePageTitle`.
 // ----------------------------------------------------------------------
@@ -1137,7 +1137,7 @@ async fn restore_tag_without_a_live_namesake_succeeds_5281() {
 }
 
 // ----------------------------------------------------------------------
-// #6278 I4 — a new tag name holds no whitespace: a create or a rename onto
+// A new tag name holds no whitespace: a create or a rename onto
 // one is refused with `TagNameWhitespace`, and a tag named before the rule
 // keeps resolving, restoring and undoing under its name.
 // ----------------------------------------------------------------------
@@ -1335,7 +1335,7 @@ async fn trashed_page(
     (page, deleted.deleted_at)
 }
 
-/// #6051 — page titles are unique per space too (#4723), so restoring a page
+/// Page titles are unique per space too, so restoring a page
 /// whose title a live page has taken since is refused the way a tag is. Once
 /// the title is free again the same restore goes through.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1374,7 +1374,7 @@ async fn restore_block_rejects_page_whose_title_a_live_page_holds_6051() {
     assert!(!is_deleted(&pool, &trashed).await);
 }
 
-/// #6051 — the batch, which "Restore all" drains in chunks, refuses whole: the
+/// The batch, which "Restore all" drains in chunks, refuses whole: the
 /// bystander listed beside the clashing page stays in the trash too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn restore_blocks_by_ids_rejects_page_whose_title_a_live_page_holds_6051() {
@@ -1490,7 +1490,7 @@ async fn stored_and_logged_text(pool: &SqlitePool, id: &BlockId) -> (Option<Stri
     (stored, logged)
 }
 
-/// #6533 — an editor that started from text the block no longer holds has its
+/// An editor that started from text the block no longer holds has its
 /// change replayed on the current text: the row, the answer and the op all
 /// carry both edits.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1517,7 +1517,7 @@ async fn edit_block_rebases_a_stale_edit_onto_the_current_text_6533() {
     );
 }
 
-/// #6533 — undoing a rebased edit gives back the text the block held before
+/// Undoing a rebased edit gives back the text the block held before
 /// it, the peer's, not the text the editor started from.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undoing_a_rebased_edit_restores_the_peers_text_6533() {
@@ -1547,7 +1547,7 @@ async fn undoing_a_rebased_edit_restores_the_peers_text_6533() {
     assert_eq!(stored.as_deref(), Some("HELLO world"));
 }
 
-/// #6533 — changes that share text are not merged: the text sent is written.
+/// Changes that share text are not merged: the text sent is written.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_block_writes_an_overlapping_stale_edit_as_sent_6533() {
     let (pool, _dir) = test_pool().await;
@@ -1572,7 +1572,7 @@ async fn edit_block_writes_an_overlapping_stale_edit_as_sent_6533() {
     );
 }
 
-/// #6533 — the length cap applies to the text written: two appends that each
+/// The length cap applies to the text written: two appends that each
 /// fit can exceed it together, and then nothing is written.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_block_refuses_a_rebased_text_over_the_length_cap_6533() {
@@ -1597,7 +1597,7 @@ async fn edit_block_refuses_a_rebased_text_over_the_length_cap_6533() {
     );
 }
 
-/// #656 — an edit only changes `content`; the returned `BlockRow` must
+/// An edit only changes `content`; the returned `BlockRow` must
 /// carry the block's existing task metadata (todo_state / priority /
 /// due_date / scheduled_date) rather than hardcoding them to `None`. A
 /// consumer applying the response optimistically must not wipe task state.
@@ -1816,7 +1816,7 @@ async fn page_content(pool: &SqlitePool, id: &BlockId) -> Option<String> {
         .unwrap()
 }
 
-/// #4723 — renaming a page to a title another live page of the same space
+/// Renaming a page to a title another live page of the same space
 /// carries is refused with `DuplicatePageTitle`, and nothing is written.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_block_rejects_duplicate_page_title_in_space() {
@@ -1842,7 +1842,7 @@ async fn edit_block_rejects_duplicate_page_title_in_space() {
     assert_eq!(page_content(&pool, &other).await.as_deref(), Some("Other"));
 }
 
-/// #4723 — the page being renamed is not its own clash.
+/// The page being renamed is not its own clash.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_block_allows_page_rename_to_own_title() {
     let (pool, _dir) = test_pool().await;
@@ -1857,7 +1857,7 @@ async fn edit_block_allows_page_rename_to_own_title() {
     assert_eq!(row.content.as_deref(), Some("Home"));
 }
 
-/// #4723 — two pre-existing duplicates are legacy state; renaming one of
+/// Two pre-existing duplicates are legacy state; renaming one of
 /// them to a fresh title must still go through.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_block_allows_renaming_one_of_two_duplicates_to_fresh_title() {
@@ -1874,7 +1874,7 @@ async fn edit_block_allows_renaming_one_of_two_duplicates_to_fresh_title() {
     assert_eq!(page_content(&pool, &second).await.as_deref(), Some("Fresh"));
 }
 
-/// #4723 — uniqueness is per space: a title held in another space is free.
+/// Uniqueness is per space: a title held in another space is free.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn edit_block_allows_page_title_held_in_other_space() {
     let (pool, _dir) = test_pool().await;
@@ -2255,8 +2255,8 @@ async fn delete_block_normalises_lowercase_block_id() {
     );
 }
 
-/// #4523 — the SINGLE-block trash cascade crosses a nested-page boundary
-/// exactly as the batch one does (#4480, pinned by
+/// The SINGLE-block trash cascade crosses a nested-page boundary
+/// exactly as the batch one does (pinned by
 /// `delete_blocks_by_ids_reports_cascaded_nested_pages_4480` further down this
 /// file), so this command must hand back the page ids it swept too.
 ///
@@ -2406,7 +2406,7 @@ async fn delete_block_reports_cascaded_nested_pages_4523() {
     );
 }
 
-/// #4523 — `DeleteResponse.block_id` echoes the CANONICAL seed id, not the
+/// `DeleteResponse.block_id` echoes the CANONICAL seed id, not the
 /// spelling the caller used.
 ///
 /// `usePageDeleteAction` unions the reply's seed with `affected_page_ids` and
@@ -2657,7 +2657,7 @@ async fn restore_block_restores_block_and_descendants() {
     );
 }
 
-/// #5691 — the `#[tauri::command]` wrapper runs `restore_block_inner` under
+/// The `#[tauri::command]` wrapper runs `restore_block_inner` under
 /// `capture_op_refs`; the one ref it harvests names the restore, and undoing it
 /// trashes the block again, so a page-level undo after a restore undoes the
 /// restore rather than the delete before it.
@@ -2795,9 +2795,9 @@ async fn purge_block_physically_removes_from_db() {
 }
 
 // ======================================================================
-// #3259 — purge must never unlink bytes a SURVIVING row still references
+// Purge must never unlink bytes a SURVIVING row still references
 //
-// Since the #1993 content-hash dedup, N `attachments` rows legitimately
+// Since the content-hash dedup, N `attachments` rows legitimately
 // share ONE canonical file: `add_attachment_with_bytes_inner` points a new row at the
 // existing `attachment_blobs.on_disk_path` when the hash matches, and
 // `backfill_attachment_blobs` repoints every duplicate-hash row onto one
@@ -3219,7 +3219,7 @@ async fn purge_block_inner_cleans_projected_agenda_cache() {
 }
 
 // ======================================================================
-// #664 — shared block_cleanup helpers: purge satellite-table cascade +
+// Shared block_cleanup helpers: purge satellite-table cascade +
 // page_id/space_id rederive (pins the drift fix where the history.rs
 // reverse arms used to skip the space_id step).
 // ======================================================================
@@ -3368,8 +3368,7 @@ async fn purge_block_cascades_all_satellite_tables() {
 /// `space_id` for the whole subtree SYNCHRONOUSLY (before the async
 /// `RebuildPageIds` chain lands). Assertions read state WITHOUT
 /// `flush_background`, so they observe only the in-tx rederive, pinning the
-/// drift fix. Undoing it is refused: the prior parent is in another space
-/// (#6047).
+/// drift fix. Undoing it is refused: the prior parent is in another space.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused() {
     let (pool, _dir) = test_pool().await;
@@ -3504,7 +3503,7 @@ async fn snapshot_page_space_ids(
     .unwrap()
 }
 
-/// #2906 — a cross-parent move of a subtree that CONTAINS a nested page must
+/// A cross-parent move of a subtree that CONTAINS a nested page must
 /// NOT flatten that nested page's descendants onto the outer page. The in-tx
 /// `rederive_page_and_space_ids` cascade stops at nested-page boundaries, so a
 /// content block under the nested page keeps the nested page's `page_id` and
@@ -3908,10 +3907,10 @@ async fn restore_blocks_by_ids_skips_missing() {
     assert_eq!(resp.affected_count, 0, "missing ids skip; count must be 0");
 }
 
-/// #3838: a LIVE id is REFUSED, not skipped — `restore_block_inner` refuses
+/// A LIVE id is REFUSED, not skipped — `restore_block_inner` refuses
 /// the same id with `block '<id>' is not deleted`, and a batch that silently
 /// skipped it left a permanent batch-vs-fold output divergence (the mirror
-/// image of the #3819 purge asymmetry, one function away).
+/// image of the purge asymmetry, one function away).
 ///
 /// This test previously asserted the OPPOSITE (`restore_blocks_by_ids_skips_
 /// non_deleted`, "alive + missing ids both skip"). The two halves of that
@@ -3990,8 +3989,8 @@ async fn restore_blocks_by_ids_refuses_a_live_id() {
 /// luck: it is not free to depend on which table SQLite chooses to drive, and
 /// nothing here would notice if a future index or SQLite release flipped it.
 ///
-/// Both batch paths are covered: the restore probe (#3838) and the purge probe
-/// (#3819, which shipped unordered). Pinning only one would leave the identical
+/// Both batch paths are covered: the restore probe and the purge probe
+/// (which shipped unordered). Pinning only one would leave the identical
 /// defect standing in its twin — the exact shape of the divergence #3838 exists
 /// to close.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4223,7 +4222,7 @@ async fn purge_blocks_by_ids_skips_missing() {
     assert_eq!(resp.affected_count, 0, "missing ids skip; count must be 0");
 }
 
-/// #3819: a LIVE id is REFUSED, not skipped — `purge_block_inner` refuses the
+/// A LIVE id is REFUSED, not skipped — `purge_block_inner` refuses the
 /// same id, and the pre-fix "silently drop it" reading was only ever true of
 /// the OP LOG: the physical cascade was seeded from the raw input list and
 /// hard-deleted the live block's whole subtree with no op and no sync.
@@ -4286,7 +4285,7 @@ async fn purge_blocks_by_ids_empty_input_returns_validation_error() {
     );
 }
 
-// #2049 / #501 — delete_blocks_by_ids atomic-abort, verified against the
+// Delete_blocks_by_ids atomic-abort, verified against the
 // ACTUAL production seam.
 //
 // The audit asked for a "genuine mid-tx rollback" where a valid block's
@@ -4960,7 +4959,7 @@ async fn move_block_basic_reparent() {
         Some("MV_PAR_B".into()),
         "new_parent_id should be parent B"
     );
-    // #400: new_index 5 ⇒ provisional dense 1-based rank = new_index + 1 = 6.
+    // New_index 5 ⇒ provisional dense 1-based rank = new_index + 1 = 6.
     assert_eq!(
         resp.new_position, 6,
         "new_index 5 ⇒ provisional dense rank 6"
@@ -5026,7 +5025,7 @@ async fn move_block_to_root() {
         resp.new_parent_id.is_none(),
         "new_parent_id should be None for root move"
     );
-    // #400: new_index 10 ⇒ provisional dense 1-based rank = new_index + 1 = 11.
+    // New_index 10 ⇒ provisional dense 1-based rank = new_index + 1 = 11.
     assert_eq!(
         resp.new_position, 11,
         "new_index 10 ⇒ provisional dense rank 11"
@@ -5590,7 +5589,7 @@ async fn add_attachment_creates_row() {
     mat.shutdown();
 }
 
-/// #1453 Phase 1: attaching a file persists a `content_hash` equal to the
+/// Attaching a file persists a `content_hash` equal to the
 /// blake3 hex digest of the bytes — and equal to the value the file-sync
 /// hasher (`read_attachment_file`) computes for the same bytes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -6033,7 +6032,7 @@ async fn apply_attachment_sanitizes_peer_traversal_filename_3029() {
     mat.shutdown();
 }
 
-/// #4250 — push every `delete_attachment` op past the GC's undo-retention
+/// Push every `delete_attachment` op past the GC's undo-retention
 /// horizon.
 ///
 /// `cleanup_orphaned_attachments` now keeps the bytes a recent
@@ -6120,7 +6119,7 @@ async fn delete_attachment_removes_row() {
     .unwrap();
     assert!(maybe.is_none(), "attachment should be deleted from DB");
 
-    // #1993: byte reclamation is deferred to GC. The row is gone, but the
+    // Byte reclamation is deferred to GC. The row is gone, but the
     // file survives until `cleanup_orphaned_attachments` runs (delete no
     // longer unlinks eagerly — see `delete_attachment_inner`).
     assert!(
@@ -6129,7 +6128,7 @@ async fn delete_attachment_removes_row() {
     );
 
     // Run the GC pass → the now-unreferenced file is reclaimed.
-    // #4250: the sweep keeps a recently-deleted attachment's bytes for undo,
+    // The sweep keeps a recently-deleted attachment's bytes for undo,
     // so reach the ordinary reclamation case by aging the delete op past the
     // retention window first.
     age_delete_attachment_ops_past_the_undo_horizon(&pool).await;
@@ -6215,7 +6214,7 @@ async fn delete_attachment_unlinks_file_and_records_fs_path_in_op_log() {
         "attachment file at {} must still be present immediately after delete (GC reclaims it)",
         full_path.display()
     );
-    // #4250: the sweep keeps a recently-deleted attachment's bytes for undo,
+    // The sweep keeps a recently-deleted attachment's bytes for undo,
     // so reach the ordinary reclamation case by aging the delete op past the
     // retention window first.
     age_delete_attachment_ops_past_the_undo_horizon(&pool).await;
@@ -6249,7 +6248,7 @@ async fn delete_attachment_unlinks_file_and_records_fs_path_in_op_log() {
         parsed.fs_path, att.fs_path,
         "op-log payload fs_path must match the original add_attachment fs_path"
     );
-    // #4262: the PERSISTED shape carries the delete-time `filename` too — this
+    // The PERSISTED shape carries the delete-time `filename` too — this
     // is what remote peers and the reverse read back. The post-rename case is
     // covered end-to-end by
     // `materializer::tests::attachments_gc::undo_of_delete_attachment_restores_the_name_the_row_held_at_delete_time_4262`;
@@ -6567,7 +6566,7 @@ async fn add_attachment_with_bytes_verifies_stored_size_against_disk() {
 }
 
 // ----------------------------------------------------------------------
-// Guard INVOCATION (#3435)
+// Guard INVOCATION
 //
 // The three tests above call `verify_written_attachment` themselves, so they
 // prove the guard bodies are correct and nothing more: delete the
@@ -6999,7 +6998,7 @@ async fn list_attachments_batch_empty_input_returns_empty_map() {
     );
 }
 
-/// #2542 — `list_attachments_batch_inner` must share the
+/// `list_attachments_batch_inner` must share the
 /// [`agaric_store::pagination::MAX_BATCH_BLOCK_IDS`] cap with the rest of the batch
 /// family: an over-cap `block_ids` list rejects with Validation before
 /// serialising the whole array into a single `json_each(?1)` scan.
@@ -7258,7 +7257,7 @@ async fn add_attachment_with_bytes_dedups_identical_bytes_1993() {
         .unwrap();
     assert_eq!(blobs, 1, "identical bytes → one blob");
 
-    // #1993: the ingest dedup repoints row B at row A's blob and leaves the
+    // The ingest dedup repoints row B at row A's blob and leaves the
     // freshly-written redundant duplicate on disk — byte reclamation is
     // deferred to the GC pass (no racy eager unlink). So two files exist now.
     let count_files = |dir: std::path::PathBuf| async move {
@@ -7393,7 +7392,7 @@ async fn delete_attachment_keeps_shared_blob_1993() {
     );
 
     // Run GC → file + orphaned blob row are reclaimed race-free.
-    // #4250: the sweep keeps a recently-deleted attachment's bytes for undo,
+    // The sweep keeps a recently-deleted attachment's bytes for undo,
     // so reach the ordinary reclamation case by aging the delete op past the
     // retention window first.
     age_delete_attachment_ops_past_the_undo_horizon(&pool).await;
@@ -7665,7 +7664,7 @@ async fn flush_all_drafts_writes_one_op_log_row_per_draft() {
     mat.shutdown();
 }
 
-/// #3262: one oversized draft is skipped — every other draft in the batch
+/// One oversized draft is skipped — every other draft in the batch
 /// still flushes, and the offender's row survives so its text is not lost.
 ///
 /// Trigger: oversized content (oversized-content check) on one of three drafts. The two
@@ -8063,7 +8062,7 @@ async fn delete_blocks_by_ids_cascades_descendants() {
     }
 }
 
-/// #4480 — the batch trash cascade DOES cross a nested-page boundary (unlike
+/// The batch trash cascade DOES cross a nested-page boundary (unlike
 /// `move_blocks_to_space`, pinned not to further up this file), so the command
 /// must hand back the page ids it swept.
 ///
@@ -8209,7 +8208,7 @@ async fn delete_blocks_by_ids_reports_cascaded_nested_pages_4480() {
     );
 }
 
-/// #2201 item 2a: a single batch that mixes a PAGE root and a CONTENT
+/// A single batch that mixes a PAGE root and a CONTENT
 /// root must delete both correctly. The per-root fan-out reads each
 /// root's `block_type` (now carried on the `live_roots` probe rather
 /// than a per-root `SELECT block_type`) to narrow the rebuild fan-out
@@ -8680,7 +8679,7 @@ async fn move_blocks_to_space_moves_all_in_one_tx() {
     let mut ids = Vec::new();
     for i in 0..4 {
         let id = format!("MBS_BLK_{i}");
-        // Titled apart: the space they move into holds a title once (#6099).
+        // Titled apart: the space they move into holds a title once.
         insert_block(&pool, &id, "page", &id, None, Some(i + 1)).await;
         ids.push(id);
     }
@@ -8719,7 +8718,7 @@ async fn move_blocks_to_space_moves_all_in_one_tx() {
     );
 
     for id in &ids {
-        // Phase 2 (#533): space membership lives in `blocks.space_id` (the
+        // Phase 2: space membership lives in `blocks.space_id` (the
         // sole source of truth; the `block_properties(key='space')` row was
         // retired in migration 0087).
         let space_ref: Option<String> =
@@ -8736,7 +8735,7 @@ async fn move_blocks_to_space_moves_all_in_one_tx() {
         );
     }
 
-    // #2201: the `space` key's `property_definitions` declaration is now
+    // The `space` key's `property_definitions` declaration is now
     // fetched ONCE before the loop and fed to every per-block write via
     // `set_property_in_tx_with_declaration`. Behaviour must be identical:
     // EXACTLY the 4 moved blocks carry the target space_id, proving the
@@ -8779,7 +8778,7 @@ async fn move_blocks_to_space_rehomes_existing_member() {
     .unwrap();
     assert_eq!(moved, 1);
 
-    // Phase 2 (#533): the single `blocks.space_id` column is rehomed to B
+    // Phase 2: the single `blocks.space_id` column is rehomed to B
     // (the sole source of truth; the `block_properties(key='space')` row was
     // retired in migration 0087). A column UPDATE is inherently single-valued,
     // so "exactly one space pointing at B" maps to the column equalling B.
@@ -8894,7 +8893,7 @@ fn doc_parent(mat: &Materializer, space: &str, id: &str) -> Option<String> {
     guard.engine_mut().read_parent(id).expect("read_parent")
 }
 
-/// #4480 — the counterpart of the #533 test above, and the fact that decides
+/// The counterpart of the test above, and the fact that decides
 /// what a batch move owes the `[[` picker's ORIGIN-space name cache.
 ///
 /// #533 pins that a *content* descendant follows its page across
@@ -9067,7 +9066,7 @@ async fn move_blocks_to_space_leaves_nested_pages_in_the_origin_space_4480() {
          moved (got {after_b:?})"
     );
 
-    // #5239 — the per-space docs agree with the columns above. Before the fix
+    // The per-space docs agree with the columns above. Before the fix
     // the old-doc prune deleted the whole LoroTree subtree, nested page
     // included, and the hydration seeded it into B's doc: the nested page's
     // edits then fell back to SQL-only and peers showed it in B.
@@ -9116,7 +9115,7 @@ async fn move_blocks_to_space_leaves_nested_pages_in_the_origin_space_4480() {
     );
 }
 
-/// #5275 — the Pages-view link counts and the Tags-view usage counts stop
+/// The Pages-view link counts and the Tags-view usage counts stop
 /// counting a page's blocks once it moves to another space. The
 /// `block_links` / `block_tags` / `block_tag_refs` rows survive the move by
 /// design, so this is the count statements' space predicate plus the
@@ -9235,7 +9234,7 @@ async fn move_blocks_to_space_rescopes_link_and_tag_counts_5275() {
     );
 }
 
-/// #5426 — the graph follows a page between spaces. `page_link_cache.space_id`
+/// The graph follows a page between spaces. `page_link_cache.space_id`
 /// holds the space an edge's two pages share, and the scoped graph read filters
 /// on it alone, so the `space` op's dispatch must rebuild the cache: without
 /// that, a moved page's edges keep answering for the space it left.
@@ -9322,7 +9321,7 @@ async fn move_blocks_to_space_moves_the_graph_edges_5426() {
     );
 }
 
-/// #6209 — `block_tag_refs` drops a ref from a source in another space than
+/// `block_tag_refs` drops a ref from a source in another space than
 /// its tag only when it indexes the source, so the tag's own `space` move must
 /// re-index the blocks that name it: moving the tag away drops the ref, moving
 /// it back re-admits it.
@@ -9406,7 +9405,7 @@ async fn moving_a_tag_to_another_space_rescopes_its_inline_refs_6209() {
     );
 }
 
-/// #5275 — a page or tag create stamps `space` too, but that op is not
+/// A page or tag create stamps `space` too, but that op is not
 /// dispatched: the `space` arm enqueues the vault-wide rebuilds a move
 /// needs, and a fresh block has nothing to re-scope.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -9496,7 +9495,7 @@ async fn move_blocks_to_space_skips_missing_and_deleted() {
     .unwrap();
     assert_eq!(moved, 1, "only the live block is moved");
 
-    // Phase 2 (#533): assert membership via `blocks.space_id`.
+    // Phase 2: assert membership via `blocks.space_id`.
     let space_ref: Option<String> =
         sqlx::query_scalar::<_, Option<String>>("SELECT space_id FROM blocks WHERE id = ?")
             .bind(&live.id)
@@ -9594,7 +9593,7 @@ async fn move_blocks_to_space_rejects_non_space_target() {
         "non-space target must be rejected, got {result:?}"
     );
 
-    // #533 Phase 2: nothing was written by the aborted batch — the block's
+    // Nothing was written by the aborted batch — the block's
     // `space_id` column stays NULL.
     let space_id: Option<String> = sqlx::query_scalar("SELECT space_id FROM blocks WHERE id = ?")
         .bind("MBS7_BLK")
@@ -9604,7 +9603,7 @@ async fn move_blocks_to_space_rejects_non_space_target() {
     assert_eq!(space_id, None, "aborted batch must not set space_id");
 }
 
-/// #2049 — `move_blocks_to_space` atomic abort, with a positive control that
+/// `move_blocks_to_space` atomic abort, with a positive control that
 /// makes the rollback assertion non-trivial.
 ///
 /// Honest scope note (the heart of #2049): `move_blocks_to_space_inner`
@@ -9820,7 +9819,7 @@ async fn create_blocks_batch_inserts_n_blocks_in_one_tx() {
     );
 }
 
-/// #5140 — the `#[tauri::command]` wrapper runs `create_blocks_batch_inner`
+/// The `#[tauri::command]` wrapper runs `create_blocks_batch_inner`
 /// under `capture_op_refs`; the refs it harvests are one per spec, in append
 /// order, each naming that spec's `create_block` op, and `undo_ops` over them
 /// reverts the whole batch.
@@ -10131,7 +10130,7 @@ async fn create_blocks_batch_with_properties() {
     );
 }
 
-/// #623 — a `due_date` property in a batch spec must be stored/validated
+/// A `due_date` property in a batch spec must be stored/validated
 /// as a date on `blocks.due_date`, not rejected. Before the fix the caller
 /// passed the value as `value_text`, which `validate_property_value` step 3
 /// rejects ("requires value_date"), aborting the whole all-or-nothing tx.
@@ -10194,7 +10193,7 @@ async fn create_blocks_batch_with_due_date_stores_as_date() {
     );
 }
 
-/// #6530 — a template insert as `/template` sends it: one batch whose nested
+/// A template insert as `/template` sends it: one batch whose nested
 /// specs name their parent by its index in the batch, with a typed property
 /// of every kind beside the text ones.
 fn template_spec(
@@ -10395,7 +10394,7 @@ async fn create_blocks_batch_lands_a_nested_template_with_typed_properties_6530(
     );
 }
 
-/// #6530 — the whole template is one transaction: a property the last spec
+/// The whole template is one transaction: a property the last spec
 /// cannot hold refuses the batch, and nothing before it lands.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_blocks_batch_failing_last_spec_lands_nothing_6530() {
@@ -10434,7 +10433,7 @@ async fn create_blocks_batch_failing_last_spec_lands_nothing_6530() {
     );
 }
 
-/// #6530 — a `parent_index` must name an earlier spec, and never beside a
+/// A `parent_index` must name an earlier spec, and never beside a
 /// `parent_id`; either mistake is refused before the first write.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn create_blocks_batch_refuses_a_bad_parent_index_before_writing_6530() {
@@ -10620,7 +10619,7 @@ async fn seed_link_made_cross_space_5272(
     (page, target, block)
 }
 
-/// #5272 — after "Move to space" a block holding a link whose target moved
+/// After "Move to space" a block holding a link whose target moved
 /// renders a broken chip and must stay editable: only a token the page did
 /// not already hold is a new cross-space reference.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -10680,7 +10679,7 @@ async fn edit_block_keeps_link_made_cross_space_by_move_5272() {
     );
 }
 
-/// #5272 — the create-side rule the recurrence sibling and the page-source
+/// The create-side rule the recurrence sibling and the page-source
 /// save rely on: a new block may carry a cross-space token a live block of
 /// its page already holds. The scope is the page: another page in the same
 /// space that never held the token still refuses it.
@@ -10804,7 +10803,7 @@ async fn add_attachment_with_bytes_writes_persists_and_reads_back() {
         "read_attachment must return the uploaded bytes"
     );
 
-    // #2654: the `read_attachment` command wraps those bytes in a
+    // The `read_attachment` command wraps those bytes in a
     // `tauri::ipc::Response`, which MUST resolve to a raw octet-stream body
     // (`InvokeResponseBody::Raw`) — not a JSON `number[]`. That raw body is
     // what makes `invoke` resolve an ArrayBuffer on the frontend with zero
@@ -10825,7 +10824,7 @@ async fn add_attachment_with_bytes_writes_persists_and_reads_back() {
     mat.shutdown();
 }
 
-/// #2192: the bytes path hashes the in-memory buffer instead of re-reading
+/// The bytes path hashes the in-memory buffer instead of re-reading
 /// the file from disk. The stored `content_hash` must be byte-identical to
 /// BOTH `blake3::hash(&bytes).to_hex()` (the precomputed hash) AND the hash
 /// the disk-read helper (`read_attachment_file`) produces for the same
@@ -10883,7 +10882,7 @@ async fn add_attachment_with_bytes_stores_in_memory_hash_matching_disk_2192() {
     mat.shutdown();
 }
 
-/// #2192: pasting the SAME bytes twice must content-address-dedup to exactly
+/// Pasting the SAME bytes twice must content-address-dedup to exactly
 /// one `attachment_blobs` row (the in-memory hash is the dedup key, so the
 /// second paste's hash matches the first and reuses its blob).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -11043,7 +11042,7 @@ fn attachments_dir_has_files(app_data_dir: &std::path::Path) -> bool {
 }
 
 // ======================================================================
-// move_blocks_batch (#2274)
+// move_blocks_batch
 // ======================================================================
 
 /// Snapshot the canonical layout `(id, parent_id, position)` for every block,
@@ -11134,7 +11133,7 @@ async fn move_blocks_batch_reparents_k_blocks_positions_and_ops_in_order() {
     );
 }
 
-/// #5140 — the `#[tauri::command]` wrapper runs `move_blocks_batch_inner`
+/// The `#[tauri::command]` wrapper runs `move_blocks_batch_inner`
 /// under `capture_op_refs`; the refs it harvests are one per moved root, in
 /// input order, each naming that root's `move_block` op, and `undo_ops` over
 /// them restores the exact pre-move layout.
@@ -11451,7 +11450,7 @@ async fn move_blocks_batch_cross_page_rederives_descendant_page_ids() {
     .unwrap();
 
     // Moved subtree (child + grandchild) now owned by page B — synchronous in-tx
-    // rederive, mirroring single move_block (#664).
+    // rederive, mirroring single move_block.
     let pb = page_b.id.clone().into_string();
     let child_page: Option<String> =
         sqlx::query_scalar::<_, Option<String>>("SELECT page_id FROM blocks WHERE id = ?")
@@ -11478,7 +11477,7 @@ async fn move_blocks_batch_cross_page_rederives_descendant_page_ids() {
 }
 
 // ======================================================================
-// #5155 — an append records the slot it resolved to
+// An append records the slot it resolved to
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -11582,7 +11581,7 @@ async fn append_on_sql_only_fallback_lands_after_live_tail_past_tombstones() {
 }
 
 // ======================================================================
-// Page mode's batches (#6559): client ids, and a batch delete as N deletes
+// Page mode's batches: client ids, and a batch delete as N deletes
 // ======================================================================
 
 /// A content spec under `parent`, at `position` (1-based), named `block_id`.

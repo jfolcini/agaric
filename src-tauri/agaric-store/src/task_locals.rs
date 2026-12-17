@@ -298,7 +298,7 @@ impl Actor {
     /// The `"agent:"` prefix is deliberate: it keeps the column
     /// filterable by a simple `LIKE 'agent:%'` query in the activity
     /// feed and reserves the un-prefixed namespace for non-agent
-    /// origins without a schema change. `"housekeeping"` (#4741) is the
+    /// origins without a schema change. `"housekeeping"` is the
     /// first of those; `"import"` / `"migration"` remain available.
     ///
     /// The interactive positional undo queries in
@@ -494,7 +494,7 @@ mod actor_tests {
         assert_eq!(Actor::User.origin_tag(), "user");
     }
 
-    /// #4741: the housekeeping tag is un-prefixed (the namespace the
+    /// The housekeeping tag is un-prefixed (the namespace the
     /// `"agent:"` prefix reserved for exactly this) and matches neither
     /// arm of the positional-undo allow-list in `commands::history`.
     #[test]

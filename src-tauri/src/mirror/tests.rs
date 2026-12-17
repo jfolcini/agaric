@@ -845,7 +845,7 @@ async fn a_marker_lost_mid_pass_stops_it_before_any_folder_is_created() {
     assert!(fx.mirror.full_due, "and resumes with a full pass");
 }
 
-/// A block ref is written as `[[Title#^ID]]` (#6277 F2), so it resolves only
+/// A block ref is written as `[[Title#^ID]]`, so it resolves only
 /// while the target's file carries `^ID` and the link names the target's
 /// page: a new ref rewrites the target's page, and the target's page rename
 /// or move rewrites the referring page.
@@ -1137,7 +1137,7 @@ async fn a_copy_that_cannot_be_written_is_listed_while_copying_is_on() {
 }
 
 /// A record of copies written when one was kept for every folder,
-/// `mirror/copies.json` (#6963), is the record of the folder mirrored when it
+/// `mirror/copies.json`, is the record of the folder mirrored when it
 /// is found: a copy changed there is still left as the user made it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_record_of_copies_kept_for_every_folder_becomes_the_mirrored_folder_s_6963() {
@@ -1175,7 +1175,7 @@ async fn a_record_of_copies_kept_for_every_folder_becomes_the_mirrored_folder_s_
     );
 }
 
-// ── A vault older than its folder (#6887) ───────────────────────────────
+// ── A vault older than its folder ───────────────────────────────
 
 impl Fx {
     /// The vault as it is now, as a backup holds it.
@@ -1531,7 +1531,7 @@ async fn a_restored_vault_whose_op_log_was_compacted_stays_paused() {
     assert!(fx.paused_as_older().await, "{:?}", fx.status().await);
 }
 
-// ── A restore from a daily snapshot (#6744) ─────────────────────────────
+// ── A restore from a daily snapshot ─────────────────────────────
 
 /// What a restore leaves newer in the folder than in the notes: paths below
 /// the folder, and the text of each page's file.
@@ -1553,7 +1553,7 @@ impl NewerThanTheNotes {
 }
 
 impl Fx {
-    /// #6744: mirror a vault, snapshot it, change it and its folder, then
+    /// Mirror a vault, snapshot it, change it and its folder, then
     /// restore the snapshot and open the vault as the next launch does, the
     /// mirror's task not yet opened. To the states kept from before, the
     /// file of each page made since is one to remove, each file edited since
@@ -1686,7 +1686,7 @@ fn saved_heads(data: &Path) -> usize {
 }
 
 /// A file holding a block that reads as other text than its render, as one
-/// adopted from another editor (#6540): an edit to another block in Agaric
+/// adopted from another editor: an edit to another block in Agaric
 /// keeps its lines, since its render is still the one the file was written
 /// from.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

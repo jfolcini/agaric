@@ -1,4 +1,4 @@
-//! #5423: a property op on one block refreshes only that block's
+//! A property op on one block refreshes only that block's
 //! `projected_agenda_cache` rows. Each shape applies its ops through
 //! `dispatch_op` (the foreground apply, then the production dispatch table),
 //! drains the materializer, and asserts the cache equals a full rebuild at the

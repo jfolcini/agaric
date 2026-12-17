@@ -2908,7 +2908,7 @@ describe('export_page_markdown', () => {
     expect(() => invoke('export_page_markdown', { pageId: 'NONEXISTENT' })).toThrow('not found')
   })
 
-  // #5160 follow-up, item 9: a fenced code block's blank line and tab come back
+  // A fenced code block's blank line and tab come back
   // through export and import as written, as the backend keeps them.
   it('round-trips a fenced code block with a blank line and a tab through import_markdown', () => {
     const content = '```\none\n\n\ttwo\n```'
@@ -2991,7 +2991,7 @@ describe('get_page_buffer', () => {
       deleted_at: '2026-04-15T12:00:00Z',
     })
 
-    // A plain child is a `+` item (decision 2).
+    // A plain child is a `+` item.
     expect(source('SRC_PAGE')).toBe('b ^SRC_B\n\na ^SRC_A\n\n  + a1 ^SRC_A1\n')
   })
 

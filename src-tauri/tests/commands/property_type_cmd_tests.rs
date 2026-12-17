@@ -1,4 +1,4 @@
-//! Changing a property's type (#5841 S3).
+//! Changing a property's type.
 
 use super::prelude::*;
 use agaric_core::error::ValidationCode;
@@ -306,7 +306,7 @@ async fn list_pages_each_kind_by_block_id_5841() {
     }
 }
 
-/// #6206 — a value the new type does not take is kept, unwritten, as text in
+/// A value the new type does not take is kept, unwritten, as text in
 /// `value_text`, where the type's own readers do not see it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn change_converts_keeps_unfit_values_as_text_and_writes_one_op_on_the_space_6206() {
@@ -531,7 +531,7 @@ async fn undo_restores_the_values_and_the_definition_and_redo_changes_again_5841
 /// Undo of a type change after values were written under the new type: the
 /// change's own values come back, and a value written since re-reads under
 /// the old type. A number keeps its column; a string lands in the old type's
-/// column if it takes it, and is kept as text if not (#6206).
+/// column if it takes it, and is kept as text if not.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_after_later_writes_rereads_them_under_the_old_type_5841() {
     let (pool, _dir) = test_pool().await;
@@ -633,7 +633,7 @@ async fn every_type_pair_change_then_undo_restores_the_rows_5841() {
 
 /// Undo of a set made before the key changed type: a value the type takes is
 /// converted to it, under the same key; one it does not take is restored as
-/// text, as the projection keeps it (#6206).
+/// text, as the projection keeps it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undoing_an_older_set_converts_it_or_restores_it_as_text_6206() {
     let (pool, _dir) = test_pool().await;
@@ -662,7 +662,7 @@ async fn undoing_an_older_set_converts_it_or_restores_it_as_text_6206() {
     );
 }
 
-/// #6206 — a kept misfit fixed by hand, then the fix undone: the misfit is
+/// A kept misfit fixed by hand, then the fix undone: the misfit is
 /// back as text, not refused, and a redo puts the fix back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undoing_a_fix_of_a_kept_misfit_restores_it_as_text_6206() {

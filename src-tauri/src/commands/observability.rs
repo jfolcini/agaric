@@ -1,4 +1,4 @@
-//! OpenTelemetry observability command handlers (#2110, M3b).
+//! OpenTelemetry observability command handlers (M3b).
 //!
 //! Hosts [`ingest_otel_spans`], the single IPC entry point the frontend tracer
 //! uses to ship its interaction spans to the backend's local trace sink. The
@@ -192,13 +192,13 @@ mod tests {
     /// code. Never returns `Some(0)`.
     ///
     /// This is what makes [`balanced`] and [`top_level_parts`] literal-aware,
-    /// and the first of the two mattered for correctness in the direction
-    /// that counts (#3980 round-three notes 1 and 5). A `)` inside the span
-    /// NAME — `info_span!("n)", page_title = t)` — used to truncate the group
-    /// at the wrong byte, after which `span_macro_field_keys` saw no fields
-    /// at all and `page_title` went UNSCANNED. The comma case only ever
-    /// over-flagged: `info_span!("n", k = "a,b")` split mid-literal and
-    /// invented a `b"` key, which reddens CI at an innocent site.
+    /// and the first of the two matters for correctness in the direction
+    /// that counts. A `)` inside the span
+    /// NAME — `info_span!("n)", page_title = t)` — must not truncate the group
+    /// at the wrong byte, or `span_macro_field_keys` sees no fields
+    /// at all and `page_title` goes UNSCANNED. The comma case only ever
+    /// over-flags: `info_span!("n", k = "a,b")` split mid-literal would
+    /// invent a `b"` key, which reddens CI at an innocent site.
     ///
     /// `'x'` is a char literal but `'a` alone is a LIFETIME, and the two are
     /// told apart by what follows the char — get that wrong and every generic
@@ -566,7 +566,7 @@ mod tests {
         rest.iter().filter_map(|p| entry_key(p)).collect()
     }
 
-    /// #3317 — the PII leak-guard that actually looks at the codebase.
+    /// The PII leak-guard that actually looks at the codebase.
     ///
     /// `agaric_observability`'s in-crate leak guard
     /// (`span_pipeline_emits_safe_attributes_only`) asserts an allowlist over a
@@ -664,7 +664,7 @@ mod tests {
     /// the name-generic allowlist entries called out on
     /// [`ALLOWED_SPAN_FIELDS`].
     ///
-    /// What the guard no longer depends on: what the span binding is called;
+    /// What the guard does not depend on: what the span binding is called;
     /// which of the three delimiters the invocation is spelled with (#3980
     /// note 2 — `find('(')` skipped past a `!{…}` or `![…]` invocation to an
     /// unrelated paren group and the real fields went unscanned); whether a
@@ -675,7 +675,7 @@ mod tests {
     /// note 1); whether rustfmt has wrapped a `.record(` onto the next line
     /// or a comment sits between its paren and its key ([`record_keys`], note
     /// 2 and its review); and — for every file but the one reviewed —
-    /// what a non-span `.record` receiver happens to be called (note 3).
+    /// what a non-span `.record` receiver happens to be called.
     ///
     /// Scope note: this covers span ATTRIBUTES. Span EVENTS — the `tracing`
     /// events `tracing-opentelemetry` folds into the enclosing span, including
@@ -1081,11 +1081,11 @@ mod tests {
             (vec![], vec![name])
         );
 
-        // The entry is marked USED by the receiver, not by the argument. The
-        // exclusion check used to sit behind the string-literal test, so an
-        // excused call rewritten to a non-literal argument marked nothing —
+        // The entry is marked USED by the receiver, not by the argument. Were
+        // the exclusion check behind the string-literal test, an excused call
+        // rewritten to a non-literal argument would mark nothing —
         // and the staleness assertion in
-        // [`span_fields_stay_on_the_pii_allowlist`] then fired with "the file
+        // [`span_fields_stay_on_the_pii_allowlist`] would fire with "the file
         // moved or the call went away" at a call site that had done neither.
         assert_eq!(
             record_keys(file, &format!("{name}.record(&format!(\"{{x}}\"), v);")),

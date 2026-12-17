@@ -2,17 +2,15 @@
 //! "the vault": `notes.db`, `attachments/`, `logs/`, the device id, the sync
 //! endpoint key, and the MCP socket all live under it.
 //!
-//! # Why this exists (#3334)
+//! # Why this exists
 //!
-//! Every resolution used to be a direct `app.path().app_data_dir()`, scattered
-//! across seven call sites. That call derives a fixed OS location from the
+//! `app.path().app_data_dir()` derives a fixed OS location from the
 //! bundle identifier in `tauri.conf.json` (`com.agaric.app`), so on Linux it is
 //! always `$XDG_DATA_HOME/com.agaric.app`, i.e. the developer's REAL vault —
 //! with no way to point a test run somewhere else. The WebdriverIO lane
-//! (`wdio.conf.ts`) drives the real debug binary, creates journal blocks and
-//! tags, and never cleaned up; on a developer machine every local run wrote
-//! into that real vault, and a repeat run could pass green against the previous
-//! run's leftovers.
+//! (`wdio.conf.ts`) drives the real debug binary and creates journal blocks and
+//! tags; without a redirect every local run would write into that real vault,
+//! and a repeat run could pass green against the previous run's leftovers.
 //!
 //! # The contract
 //!

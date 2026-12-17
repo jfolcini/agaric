@@ -374,7 +374,7 @@ fn prefix_has_like_metachars_detects_specials() {
 /// (a) No-metacharacter prefix uses the plain `LIKE 'prefix%'` path and
 /// still matches exactly the tags it should (and nothing more). This
 /// guards the branch that drops `ESCAPE '\'` for the index-range fast
-/// path (#1891 item 1).
+/// path.
 #[tokio::test]
 async fn resolve_prefix_plain_path_matches_only_intended_tags() {
     let (pool, _dir) = test_pool().await;

@@ -1,4 +1,4 @@
-//! The definition ops' apply (#5841): the space's doc, then its
+//! The definition ops' apply: the space's doc, then its
 //! `property_definitions` rows, then the values they move. `SetPropertyDef`
 //! re-types a key's values when the definition moves them to another column;
 //! `RenamePropertyKey` and `RewriteProperties` move values between keys,
@@ -112,7 +112,7 @@ fn new_type(write: &PropertyDefWrite) -> Option<&str> {
 /// definition that moves its key's `Str` values to another column
 /// (`retype_moves_str_values`) re-types every value of the space under the key from the
 /// engine afterwards, as `SetPropertyDef` does: a type change writes only the
-/// values whose engine form it changes (#5841).
+/// values whose engine form it changes.
 pub async fn apply_rewrite_properties_via_loro(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,

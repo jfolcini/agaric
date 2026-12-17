@@ -1,4 +1,4 @@
-//! [`shown_text`] against the string-only strip it replaced (#6795), kept as
+//! [`shown_text`] against the string-only strip it replaced, kept as
 //! the oracle for the text it shows.
 
 use super::*;

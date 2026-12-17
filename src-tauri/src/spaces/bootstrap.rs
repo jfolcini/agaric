@@ -29,7 +29,7 @@ use agaric_store::space::SpaceId;
 // `crate::spaces::bootstrap::…` paths (`crate::spaces::SPACE_*`, the
 // `spaces/mod.rs` `pub use bootstrap::{…}` surface, and `commands/tags.rs`'s
 // doc references to `migrate_orphan_tags_to_space`).
-// kept (#2897): bootstrap seeded-ULID seam — the deterministic Personal/Work
+// kept: bootstrap seeded-ULID seam — the deterministic Personal/Work
 // space constants live in `agaric-engine`; this module re-exports them so the
 // app-side bootstrap stays their single canonical `crate::spaces::…` entry.
 pub use agaric_engine::spaces::{
@@ -78,15 +78,15 @@ pub async fn bootstrap_spaces(
     let state = materializer.loro_state();
     let seeded_blocks_already_done = is_bootstrap_complete(pool).await?;
 
-    // (#110) — `CommandTx` so the op records emitted below
+    // — `CommandTx` so the op records emitted below
     // are coupled to a post-commit materializer dispatch instead of
     // being discarded. Helpers append the `OpRecord`s into `records`,
     // which we drain into the tx's pending queue before commit.
     let mut tx = CommandTx::begin_immediate(pool, "bootstrap_spaces").await?;
-    // #2604 — rollback-safe engine apply. The page backfill hydrates each
-    // space-less page into Personal's LoroDoc (#5418), and the misfiled-tag
+    // Rollback-safe engine apply. The page backfill hydrates each
+    // space-less page into Personal's LoroDoc, and the misfiled-tag
     // repair below prunes a tag out of one space's LoroDoc and hydrates it
-    // into another (#2907), both inside this tx; if the commit then fails, the
+    // into another, both inside this tx; if the commit then fails, the
     // in-memory docs must be rewound so they never sit ahead of the
     // rolled-back SQL. Same
     // arming as `move_blocks_to_space_inner`, the canonical cross-space move.
@@ -104,7 +104,7 @@ pub async fn bootstrap_spaces(
     };
 
     // Always run, even when the seeded-block fast-path skipped above; the
-    // same pass runs after every inbound sync (#4717, `place_space_less_blocks`).
+    // same pass runs after every inbound sync (`place_space_less_blocks`).
     let (migrated, tags_migrated) =
         backfill_space_less_in_tx(&mut tx, state, device_id, &mut records).await?;
 
@@ -125,7 +125,7 @@ pub async fn bootstrap_spaces(
 
     hydrate_user_space_blocks(&mut tx, state, device_id).await?;
 
-    // (#110) — couple every emitted op record to a
+    // — couple every emitted op record to a
     // post-commit cache rebuild. Mirrors `flush_all_drafts_inner`.
     for record in records {
         tx.enqueue_background(record);
@@ -149,7 +149,7 @@ pub async fn bootstrap_spaces(
 /// properties. Each writer short-circuits when its row already exists, so a
 /// re-run / partial-resume never piles up duplicate ops. A fresh vault's
 /// Personal and Work get the default property definitions, as a space
-/// `create_space` makes does (#5841).
+/// `create_space` makes does.
 ///
 /// Returns `(spaces_created, is_space_props_set, accent_props_set)`.
 async fn ensure_seeded_space_blocks(
@@ -201,7 +201,7 @@ async fn ensure_seeded_space_blocks(
 }
 
 /// [`ensure_space_block`], and a block that did not exist at all gets the
-/// default property definitions (#5841). A soft-deleted one it restores keeps
+/// default property definitions. A soft-deleted one it restores keeps
 /// its own: re-adding a default its user deleted could declare a type over
 /// values that contradict it.
 async fn ensure_seeded_space_block(
@@ -226,7 +226,7 @@ async fn ensure_seeded_space_block(
     Ok(created)
 }
 
-/// #4775: every user-created space's own block lives in the space's doc, which
+/// Every user-created space's own block lives in the space's doc, which
 /// is how the space reaches peers. Spaces created before that held true have
 /// no such block in their doc; seed it. Idempotent (the engine skips a block
 /// it already holds), so a steady-state boot costs one SELECT plus one engine
@@ -274,7 +274,7 @@ async fn backfill_space_less_in_tx(
     Ok((pages, tags))
 }
 
-/// #4717: place every space-less block NOW, in its own transaction.
+/// Place every space-less block NOW, in its own transaction.
 ///
 /// The boot pass above catches a block that arrived without a space while
 /// the app was closed; a peer on an older build can deliver one mid-session,
@@ -335,7 +335,7 @@ pub async fn place_space_less_blocks(
     Ok(placed)
 }
 
-/// (#110) test helper: run [`bootstrap_spaces`] with a
+/// test helper: run [`bootstrap_spaces`] with a
 /// throwaway [`Materializer`] that is shut down immediately after the
 /// call. The seeded-space + page-migration tests assert on the
 /// resulting DB rows / op_log, not on cache dispatch, so a transient
@@ -347,7 +347,7 @@ pub async fn bootstrap_spaces_for_test(pool: &SqlitePool, device_id: &str) -> Re
     let result = bootstrap_spaces(pool, device_id, &mat).await;
     mat.shutdown();
     // The engines this bootstrap wrote go with its materializer, and the
-    // caller's own starts from empty ones: the deltas go too (#6521).
+    // caller's own starts from empty ones: the deltas go too.
     agaric_engine::loro::delta::clear_deltas(pool).await?;
     result
 }
@@ -361,7 +361,7 @@ mod tests {
 
     const DEV: &str = "test-device";
 
-    /// #708: a from-scratch bootstrap must leave both seeded spaces
+    /// A from-scratch bootstrap must leave both seeded spaces
     /// registered in the `spaces` table — the `ensure_is_space_property`
     /// writes fire the 0089 `spaces_register_is_space` trigger — so the
     /// page/tag migrators' `space_id` stamps satisfy the rebuilt
@@ -397,7 +397,7 @@ mod tests {
         );
     }
 
-    /// #681 — a soft-deleted seeded space block makes `is_bootstrap_complete`
+    /// A soft-deleted seeded space block makes `is_bootstrap_complete`
     /// report `false` forever (slow transactional path every boot) while
     /// `ensure_space_block`'s bare-existence check never re-creates it. The
     /// fix aligns the predicates (`deleted_at IS NULL`) and restores the
@@ -747,7 +747,7 @@ mod tests {
         mat.shutdown();
     }
 
-    /// #5418: a snapshot pass moves the apply cursor past the backfill's
+    /// A snapshot pass moves the apply cursor past the backfill's
     /// `SetProperty(space)` ops, so boot no longer replays them. A page the
     /// backfill places in Personal must already be in Personal's engine with
     /// its children, or they never sync and a reprojection from the engine
@@ -872,7 +872,7 @@ mod tests {
         (placed, held)
     }
 
-    /// #2604: the boot backfill hydrates each page into Personal's engine in
+    /// The boot backfill hydrates each page into Personal's engine in
     /// its transaction, so a failure part-way must rewind the engine with the
     /// SQL, or the pages it hydrated stay in Personal's doc while SQL says
     /// they have no space.
@@ -902,7 +902,7 @@ mod tests {
         );
     }
 
-    /// The same failure through the sync entry (#4717).
+    /// The same failure through the sync entry.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_failed_sync_placement_leaves_no_page_in_the_engine() {
         let (pool, mat, _tmp) = boot_pool().await;

@@ -113,7 +113,7 @@ fn bench_resolve_tag_no_inheritance(c: &mut Criterion) {
     let mut group = c.benchmark_group("resolve_tag_no_inheritance");
 
     // Size axis = blocks under the tagged tree, which scales with the vault,
-    // so this sweeps to the realistic 100K-block ceiling (#1231). Distinct-tag
+    // so this sweeps to the realistic 100K-block ceiling. Distinct-tag
     // count stays at 1 (one tagged root) and depth at 3 — only the block count
     // grows, matching how a large vault accumulates blocks under a tag.
     for count in [100, 1_000, 10_000, 100_000] {
@@ -142,7 +142,7 @@ fn bench_resolve_tag_with_inheritance(c: &mut Criterion) {
     let rt = Runtime::new().unwrap();
     let mut group = c.benchmark_group("resolve_tag_with_inheritance");
 
-    // Block-count axis = vault scale; sweep to 100K (#1231). Tag count (1) and
+    // Block-count axis = vault scale; sweep to 100K. Tag count (1) and
     // depth (3) stay realistic — only the block count grows.
     for count in [100, 1_000, 10_000, 100_000] {
         let dir = TempDir::new().unwrap();
@@ -277,7 +277,7 @@ fn bench_cte_vs_materialized(c: &mut Criterion) {
     let rt = Runtime::new().unwrap();
     let mut group = c.benchmark_group("cte_vs_materialized");
 
-    // Block-count axis = vault scale; sweep to 100K (#1231) so the
+    // Block-count axis = vault scale; sweep to 100K so the
     // materialized-vs-recursive-CTE gap is measured at the realistic ceiling.
     for count in [1_000, 10_000, 100_000] {
         let dir = TempDir::new().unwrap();
@@ -365,7 +365,7 @@ fn bench_list_tags_by_prefix(c: &mut Criterion) {
 
     // `count` = number of DISTINCT tags, which is schema-like / human-bounded
     // (nobody defines 100K distinct tags); 10K is already generous, so this
-    // cap is intentional and NOT extended to 100K (#1231).
+    // cap is intentional and NOT extended to 100K.
     for count in [100, 1_000, 10_000] {
         let dir = TempDir::new().unwrap();
         let pool = make_pool(&rt, &dir);
@@ -437,7 +437,7 @@ fn bench_list_tags_for_block(c: &mut Criterion) {
     let rt = Runtime::new().unwrap();
     let mut group = c.benchmark_group("list_tags_for_block");
 
-    // `count` = filler block count (vault scale); sweep to 100K (#1231). The
+    // `count` = filler block count (vault scale); sweep to 100K. The
     // target block keeps a realistic 5 tags — only the surrounding vault grows.
     for count in [100, 1_000, 10_000, 100_000] {
         let dir = TempDir::new().unwrap();
@@ -455,7 +455,7 @@ fn bench_list_tags_for_block(c: &mut Criterion) {
 
 // ---------------------------------------------------------------------------
 // N. not_pushdown — #2602 B1: `Not` compiles to `b.id NOT IN (<subquery>)` and
-//    the cursor/`LIMIT` keyset applies in SQL (#1622), so a `Not` over a large
+//    the cursor/`LIMIT` keyset applies in SQL, so a `Not` over a large
 //    tag set returns one page WITHOUT materialising the entire
 //    all-blocks-minus-matched complement into Rust (the pre-pushdown cost that
 //    `queries.md` once deferred profiling on).

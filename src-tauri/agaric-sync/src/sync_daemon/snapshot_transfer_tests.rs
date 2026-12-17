@@ -564,7 +564,7 @@ fn fallback_lines(logged: &str) -> Vec<&str> {
 /// ever reaches a catch-up, so a session id sourced from the authenticated peer
 /// identity rather than from the wire is routine, not an anomaly. This site
 /// logged it at `warn!` — a per-session warning on a healthy path, which is
-/// precisely the shape of alert that trains people to ignore the level. #4085
+/// precisely the shape of alert that trains people to ignore the level.
 /// demoted the structurally identical fallback in the session state machine;
 /// leaving this one shouting made the pair inconsistent as well as wrong.
 ///
@@ -1313,7 +1313,7 @@ async fn loro_snapshot_catchup_empty_registry_offers_nothing_2503() {
     );
 }
 
-/// The catch-up offer skips a space the #1257 gate refuses, as the
+/// The catch-up offer skips a space the gate refuses, as the
 /// ordinary export does, and names it to the frontend the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
@@ -1338,7 +1338,7 @@ async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
     .execute(&resp_pool)
     .await
     .expect("insert soft-deleted block");
-    // An unprojected inbound change keeps the #6565 repair off the space.
+    // An unprojected inbound change keeps the repair off the space.
     sqlx::query("INSERT INTO loro_sync_inbox (space_id, bytes, created_at) VALUES (?, x'00', 0)")
         .bind(space.as_str())
         .execute(&resp_pool)

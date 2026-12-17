@@ -367,7 +367,7 @@ async fn list_tags_for_nonexistent_block_returns_empty() {
 }
 
 // ======================================================================
-// #3081 — a tag created in an active space is stamped with its space
+// A tag created in an active space is stamped with its space
 // membership ATOMICALLY (in the same command), so it survives create →
 // re-query via `list_all_tags_in_space`. These tests drive the REAL
 // `create_block_inner_with_space` + projection path and assert the DURABLE

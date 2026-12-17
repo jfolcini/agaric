@@ -63,7 +63,7 @@ pub async fn cascade_soft_delete(
     block_id: &str,
 ) -> Result<(i64, u64), AppError> {
     tracing::debug!(seed_block_id = %block_id, "cascade soft-delete starting");
-    // #1549: monotonic-per-process delete clock so this cascade's cohort
+    // Monotonic-per-process delete clock so this cascade's cohort
     // `deleted_at` never collides with another same-ms delete's cohort.
     let now = crate::db::next_delete_ms();
     // `CommandTx::begin_immediate` inherits the slow-acquire

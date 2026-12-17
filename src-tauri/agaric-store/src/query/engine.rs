@@ -1,10 +1,10 @@
-//! #1280 — the advanced-query engine: compile a [`FilterExpr`] tree into a
+//! The advanced-query engine: compile a [`FilterExpr`] tree into a
 //! keyset-paginated `SELECT … FROM blocks b` and run it.
 //!
 //! ## Pipeline
 //!
 //! 1. **Depth gate** — [`FilterExpr::validate_depth`] rejects pathological
-//!    nesting BEFORE the unbounded `compile_expr` recursion (#1396).
+//!    nesting BEFORE the unbounded `compile_expr` recursion.
 //! 2. **Allow-list gate** — every leaf key in the tree must be in
 //!    [`QUERY_ALLOWED_KEYS`]; an unsupported key (e.g. `orphan`) is rejected
 //!    with [`AppError::Validation`] before compilation.
@@ -25,7 +25,7 @@
 //!    the structural WHERE. The MATCH takes the `?1` slot and the space +
 //!    filter binds shift one slot right. A term under the trigram floor is
 //!    the search box's substring test, AND-ed after the filter; a text of
-//!    only such terms has no MATCH and keeps the plain FROM (#6752).
+//!    only such terms has no MATCH and keeps the plain FROM.
 //! 5. **Sort + keyset** — the default keyset is `b.id DESC` (or, with a
 //!    `fulltext` term, `fts.rank ASC` relevance-first) terminating in
 //!    `b.id`; each requested [`SortKey`] maps to a literal column / the
@@ -236,7 +236,7 @@ fn resolve_sort(
                     // WHERE. NOT a pre-aggregated derived-table join: that form
                     // MATERIALIZEs the whole op_log per statement regardless of
                     // candidate selectivity (~100ms vs ~0.3ms on a 100-block
-                    // set), the #2269 cliff reverted in the grouped path.
+                    // set), the cliff reverted in the grouped path.
                     SortColumn::LastEdited => (LAST_EDITED_EXPR.as_str(), CursorKind::LastEditedMs),
                     SortColumn::Position => ("b.position", CursorKind::Position),
                     SortColumn::Priority => ("b.priority", CursorKind::Priority),
@@ -358,8 +358,8 @@ fn gate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
                     format!("`{key}` is not a valid filter on the advanced-query surface"),
                 ));
             }
-            // A malformed `last-edited` bound would panic in the compiler
-            // (#383); reject it here like the Pages and Search surfaces do.
+            // A malformed `last-edited` bound would panic in the compiler;
+            // reject it here like the Pages and Search surfaces do.
             // The compiler drops a malformed `created` bound, widening the
             // match, and compares due/scheduled dates lexically.
             match primitive {
@@ -372,7 +372,7 @@ fn gate_leaves(expr: &FilterExpr) -> Result<(), AppError> {
                 }
                 _ => {}
             }
-            // #1455 — `has-parent-matching` carries a nested FilterExpr (the
+            // `has-parent-matching` carries a nested FilterExpr (the
             // parent matcher); its leaves must be gated too, or an unsupported
             // key could slip in via the sub-expression.
             if let FilterPrimitive::HasParentMatching { matcher } = primitive {
@@ -515,7 +515,7 @@ fn strict_clause(
 ) -> String {
     match val {
         CursorValue::Null => "1=0".to_string(),
-        // #671 — the `bm25` rank's strict comparison must CLEAR the epsilon
+        // The `bm25` rank's strict comparison must CLEAR the epsilon
         // band, not just beat the bare value: a boundary rank that drifts
         // into the band must fall through to the `b.id` tiebreak (via
         // `eq_clause`) rather than satisfy this strict arm and re-emit. So
@@ -589,7 +589,7 @@ pub async fn compile_and_run(
     // 2. Leaf gate — reject unsupported keys and malformed values before compiling.
     gate_leaves(&request.filter)?;
 
-    // 2b. Operands on the space's `datetime` keys, as stored instants (#6758).
+    // 2b. Operands on the space's `datetime` keys, as stored instants.
     crate::filters::datetime_operand::read_datetime_operands(
         pool,
         Some(std::slice::from_ref(&request.space_id)),
@@ -680,7 +680,7 @@ fn parse_fulltext(raw: Option<&str>) -> Result<Option<ParsedQuery>, AppError> {
 /// `?1` is the MATCH expression and `?2` the space id, so the filter's binds
 /// start at `?3`; without it `?1` is the space id and the filter binds start
 /// at `?2`. The compiled fragment is composed via a structured [`SqlFragment`]
-/// (#2255) whose placeholders are numbered in a single arithmetic pass, and a
+/// whose placeholders are numbered in a single arithmetic pass, and a
 /// `?`/bind-count drift is a release-active hard error.
 fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppError> {
     let where_clause = QueryProjection.compile_expr(&request.filter);
@@ -699,7 +699,7 @@ fn compile_query_ctx(request: &AdvancedQueryRequest) -> Result<QueryCtx, AppErro
     // The `bm25` rank (`fts.rank`) becomes the per-row `score` and the
     // relevance sort source.
     // A term under the trigram floor is the search box's substring test on
-    // the block's indexed text, AND-ed after the filter (#6752). A query of
+    // the block's indexed text, AND-ed after the filter. A query of
     // only such terms has no MATCH, so it runs on the structural path.
     let text = parse_fulltext(request.fulltext.as_deref())?;
     let (match_sanitized, short_terms) = match text {
@@ -879,7 +879,7 @@ async fn fetch_flat_page(
         // `last_edited` is always the correlated per-candidate seek on
         // `op_log(block_id, created_at)` — the SAME expression the `LastEdited`
         // sort emits in ORDER BY and the keyset WHERE (see `SortJoins`). The
-        // pre-aggregated derived-table join was removed (#2304): it MATERIALIZEd
+        // pre-aggregated derived-table join was removed: it MATERIALIZEd
         // the whole op_log per statement regardless of candidate selectivity.
         last_edited_select = LAST_EDITED_EXPR.as_str(),
         title_select = if sort_joins.title {
@@ -986,7 +986,7 @@ fn flat_page_response(
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-// Aggregation (#1280 C4)
+// Aggregation
 // ───────────────────────────────────────────────────────────────────────────
 
 /// The numeric-skip GLOB guard. A `value_text` / TEXT column is treated as
@@ -1041,8 +1041,8 @@ struct AggTerm {
 ///   `value_num`, a text-stored numeric from `value_text`. `value_text` folds
 ///   only where it is the key's own column, under an undeclared or text-like
 ///   type: under a type with a column of its own (the built-in definition's,
-///   else the row's space's) it holds the strings that type does not take
-///   (#6206), which the guard can pass (`"2026-02-30"`).
+///   else the row's space's) it holds the strings that type does not take,
+///   which the guard can pass (`"2026-02-30"`).
 fn agg_target_expr(target: &AggregateTarget, pos: usize) -> (String, Option<Bind>) {
     match target {
         AggregateTarget::Column { name } => {
@@ -1315,7 +1315,7 @@ fn canonical_number(expr: &str) -> String {
 /// key appears (SELECT / GROUP BY / PARTITION BY / IN). The
 /// `block_properties` lookup is materialised in the JOIN clause (a PK seek,
 /// one row per list item), so it is evaluated ONCE per candidate row instead
-/// of re-run at every occurrence (#2269); the op_log MIN/MAX date buckets
+/// of re-run at every occurrence; the op_log MIN/MAX date buckets
 /// deliberately stay correlated scalar subqueries — see the comment on the
 /// `Created`/`LastEdited` arms for the measured reason.
 ///
@@ -1342,14 +1342,13 @@ fn group_key_expr(key: &GroupKey, pos: usize) -> (String, String, Option<Bind>) 
             // the key stays a bound `?{pos}` in the ON clause, never an
             // interpolated identifier. A list row joins one `gi` row per item,
             // so its block sits in each item's group, as `Tag` puts a block in
-            // each of its tags' groups (#6741); an item the list repeats joins
+            // each of its tags' groups; an item the list repeats joins
             // at its first place only, so the block sits in its group once. Exactly one value column is
             // non-NULL, so the COALESCE yields whichever is set, rendered as
             // `propertyRowDisplay` shows it: a number (`value_num` or a number
             // item) in canonical form (`3`, not REAL `3.0`; `3.5` stays) and
             // `value_bool` as `true`/`false`, where a stored 0 is a value, not
-            // an absence. An absent key falls through to the `none` bucket
-            // (#4607).
+            // an absence. An absent key falls through to the `none` bucket.
             format!(
                 "COALESCE(gp.value_text, {}, gp.value_date, gp.value_ref, \
                  CASE gp.value_bool WHEN 1 THEN 'true' WHEN 0 THEN 'false' END, \
@@ -1374,7 +1373,7 @@ fn group_key_expr(key: &GroupKey, pos: usize) -> (String, String, Option<Bind>) 
                     String::new(),
                 ),
                 // Created is the ULID's embedded epoch-ms (as the Created sort);
-                // LastEdited is the newest op, else that creation time (#5286).
+                // LastEdited is the newest op, else that creation time.
                 //
                 // DELIBERATELY a correlated scalar subquery, NOT a pre-aggregated
                 // `LEFT JOIN (SELECT block_id, MIN|MAX(created_at) … GROUP BY
@@ -1389,7 +1388,7 @@ fn group_key_expr(key: &GroupKey, pos: usize) -> (String, String, Option<Bind>) 
                 // op_log USING COVERING INDEX … (block_id=?)`), so even repeated
                 // up to 3× per row (SELECT / PARTITION BY / IN in the member
                 // preview) it is orders of magnitude cheaper for the filtered
-                // candidate sets grouped queries run over (#2269 review).
+                // candidate sets grouped queries run over.
                 // NULL only for a non-ULID id with no op → the `none` bucket.
                 DateField::Created => (
                     format!(
@@ -1462,7 +1461,7 @@ struct GroupBucketRow {
 /// on `(gcount, gkey)` and only ever reads each member's block + relevance
 /// score, so the preview projection omits `__last_edited` / `__title` (the two
 /// correlated sort-key subqueries [`EngineRow`] carries for the flat keyset).
-/// Not selecting them saves two correlated lookups per previewed row (#2269).
+/// Not selecting them saves two correlated lookups per previewed row.
 #[derive(sqlx::FromRow)]
 struct GroupMemberRow {
     #[sqlx(flatten)]

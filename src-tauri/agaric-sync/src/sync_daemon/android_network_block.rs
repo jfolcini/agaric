@@ -244,7 +244,7 @@ pub fn report_blocked_status(blocked: bool) {
     *last = Some(blocked);
     if blocked {
         // One line and byte-identical to its `STABLE_MESSAGES` entry in
-        // `commands::bug_report`: the #700 drift guard scans for the quoted literal, so
+        // `commands::bug_report`: the drift guard scans for the quoted literal, so
         // a `\`-continued one would be redacted out of exactly the bug reports filed
         // about this failure.
         tracing::warn!(

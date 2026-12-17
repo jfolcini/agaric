@@ -1,4 +1,4 @@
-//! On-disk metric exporter (#2110, M6) — the ONLY module that knows the
+//! On-disk metric exporter — the ONLY module that knows the
 //! metrics file format.
 //!
 //! # Zero egress (hard invariant)

@@ -318,7 +318,7 @@ describe('shouldSplitOnBlur', () => {
     expect(mockedParse).toHaveBeenCalledTimes(1)
   })
 
-  // #5160 follow-up, item 35 — one call parses `changed` then `loaded`, so a
+  // One call parses `changed` then `loaded`, so a
   // one-entry memo evicted each with the other and the second call parsed
   // both again. Two entries hold the pair.
   it('parses changed and loaded once each across back-to-back calls', () => {

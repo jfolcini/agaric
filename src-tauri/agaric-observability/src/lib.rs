@@ -1,6 +1,6 @@
 // Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
 // ban; production functions over the ceiling carry `#[expect]` so the marker
-// expires when the function is split (#4639).
+// expires when the function is split.
 #![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 //! OpenTelemetry observability for the Agaric backend (issue #2110, M1a + M1b).
 //!
@@ -102,9 +102,9 @@
 //!    #3712 widened it three times over: span-macro inline fields were not
 //!    scanned at all, `.record` matched only a binding named exactly `span`,
 //!    and the generic `span!` the shorthands expand to was still missed.
-//!    Both scans are now deny-by-default — the `.record` scan checks every
+//!    Both scans are deny-by-default — the `.record` scan checks every
 //!    receiver and skips only an explicit list confirmed not to be spans, so
-//!    the guard no longer rests on what a span binding is called. It is
+//!    the guard does not rest on what a span binding is called. It is
 //!    still a text scan, so a non-literal key and `.record_all(...)` are
 //!    outside it.
 //!
@@ -124,7 +124,7 @@
 // The submodules cross-referenced from module docs (here + in the app crate's
 // `bug_report` collector, which documents the on-disk sink layout) are `pub mod`
 // so those intra-doc links resolve; the rest stay private (their public items
-// are re-exported at the crate root below). #2878.
+// are re-exported at the crate root below).
 pub mod config;
 pub mod exporter;
 pub mod guard;
@@ -132,7 +132,7 @@ mod ingest;
 mod layer;
 pub mod metrics;
 pub mod metrics_exporter;
-// M8 (#2110, #2121) — the opt-in, off-by-default, loopback-only OTLP/HTTP span
+// M8 — the opt-in, off-by-default, loopback-only OTLP/HTTP span
 // exporter. The ONLY network-egress path in this crate; built only when
 // `AGARIC_OTEL_ENDPOINT` resolves to a loopback collector (validated in
 // `config::validate_loopback_endpoint`) and additive to the file sink.
@@ -145,11 +145,11 @@ pub use config::{ObservabilityConfig, from_env};
 pub use guard::ObservabilityGuard;
 pub use ingest::{FrontendSpan, FrontendSpanIngestor, build_frontend_ingestor};
 pub use metrics::MaterializerCounters;
-// #2110 M5 — runtime head-sampling toggle. `set_sampling_ratio` is driven by the
+// Runtime head-sampling toggle. `set_sampling_ratio` is driven by the
 // `set_trace_sampling` command (one call toggles backend + frontend); the
 // tracer provider uses `RuntimeSampler` (re-exported to `provider`).
 pub use sampling::{sampling_ratio, set_sampling_ratio};
-// #2110 M6 — the two latency-histogram record helpers. Unconditional + free at
+// The two latency-histogram record helpers. Unconditional + free at
 // every call site: when observability is off (the default) the global meter is
 // a no-op, so these compile to a couple of moves into a no-op instrument. The
 // IPC helper is called from the `lib.rs` invoke wrapper; the apply helper from
@@ -211,7 +211,7 @@ impl Observability {
 ///
 /// `counters` carries the process-global materializer atom readers this crate
 /// surfaces as observable counters; the app wires them in so this crate stays a
-/// leaf that never depends up on the materializer (#2878). See
+/// leaf that never depends up on the materializer. See
 /// [`MaterializerCounters`].
 ///
 /// This function never touches the network and never panics.
@@ -257,7 +257,7 @@ pub fn init(
             let meter_provider = metrics::build_meter_provider(config, metric_exporter);
             opentelemetry::global::set_meter_provider(meter_provider.clone());
             metrics::register_instruments(&meter_provider, counters);
-            // #2282 — flip the process-global IPC-metrics gate now that the
+            // Flip the process-global IPC-metrics gate now that the
             // meter is installed and `agaric.ipc.duration` is actually
             // captured. Until this point (and in the default observability-off
             // build) the `lib.rs` invoke wrapper + `record_ipc_duration` skip
@@ -351,7 +351,7 @@ mod tests {
     /// asserts (a) the span landed with the expected name and (b) every
     /// attribute key is on a PII-safe allowlist.
     ///
-    /// SCOPE (#3317): the allowlist assertion covers the span THIS TEST
+    /// SCOPE: the allowlist assertion covers the span THIS TEST
     /// BUILDS, so it proves the pipeline preserves attribute keys end-to-end —
     /// it does NOT see real `#[instrument]` sites and never did. The comment
     /// here used to claim "if any future `#[instrument]` adds a
@@ -549,7 +549,7 @@ mod tests {
         );
 
         // PII leak-guard on log attribute keys — same discipline as spans, and
-        // the same scope caveat (#3317): these are the keys THIS TEST emitted.
+        // the same scope caveat: these are the keys THIS TEST emitted.
         // Real bridged records carry arbitrary `tracing` event fields; the
         // boundary that covers those is the bug-report bundle's
         // deny-by-default `LineFormat::OtelSignal` pass, not this assertion.

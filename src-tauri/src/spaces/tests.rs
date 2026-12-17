@@ -266,7 +266,7 @@ async fn bootstrap_skips_pages_that_already_have_space_property() {
     .execute(&pool)
     .await
     .unwrap();
-    // #708: register Work in the `spaces` table so the membership stamp
+    // Register Work in the `spaces` table so the membership stamp
     // below satisfies the 0089 `blocks.space_id REFERENCES spaces(id)` FK.
     // (A registry row without the `is_space` property mirrors a
     // post-recovery mid-state: registry rows persist while property rows
@@ -445,7 +445,7 @@ async fn property_def_keys(pool: &SqlitePool, space_id: &str) -> Vec<String> {
         .unwrap()
 }
 
-/// #5841 — a fresh vault's Personal and Work start as a space `create_space`
+/// A fresh vault's Personal and Work start as a space `create_space`
 /// makes does: the default property definitions, exactly, as ordinary rows.
 #[tokio::test]
 async fn bootstrap_gives_personal_and_work_the_default_property_defs_5841() {
@@ -479,7 +479,7 @@ async fn bootstrap_gives_personal_and_work_the_default_property_defs_5841() {
     }
 }
 
-/// #5841 — a seeded space bootstrap RESTORES keeps its own definitions: a
+/// A seeded space bootstrap RESTORES keeps its own definitions: a
 /// default its user deleted is not added back.
 #[tokio::test]
 async fn bootstrap_restoring_a_seeded_space_does_not_re_add_a_deleted_default_5841() {
@@ -626,7 +626,7 @@ async fn bootstrap_re_runs_pages_without_space_after_marker_set() {
     );
 }
 
-/// #5371 — the backfill's `space` projection moves the page's `pages_cache`
+/// The backfill's `space` projection moves the page's `pages_cache`
 /// row with the page: the Pages list reads the space from that row, and no
 /// rebuild of it is queued.
 #[tokio::test]
@@ -890,7 +890,7 @@ async fn property_every_page_has_space_after_bootstrap_under_mixed_create_paths(
     );
 }
 
-/// #533: the universal "every block maps to a space" invariant — NO
+/// The universal "every block maps to a space" invariant — NO
 /// non-deleted block may have a NULL `space_id`, the sole legitimate
 /// exception being a space block itself (`is_space = 'true'`). Covers all
 /// block types, not just pages.
@@ -914,7 +914,7 @@ async fn assert_every_block_maps_to_a_space(pool: &SqlitePool) {
     );
 }
 
-/// #533: drive a realistic workflow (bootstrap → page in a space → nested
+/// Drive a realistic workflow (bootstrap → page in a space → nested
 /// content children → an adopted tag) and assert EVERY resulting block
 /// maps to a space. Guards against any creation path leaving a block
 /// space-less (which would make it vanish from every space-filtered read).
@@ -1138,7 +1138,7 @@ async fn count_set_property_ops_for_key(pool: &SqlitePool, key: &str) -> i64 {
     .unwrap()
 }
 
-/// #4775: a space created on device A reaches device B through the ordinary
+/// A space created on device A reaches device B through the ordinary
 /// per-space snapshot catch-up. B registers it — the `spaces` row and the
 /// `is_space` / `accent_color` rows `list_spaces` reads — and a page A created
 /// in it lands in that space on B, where the boot backfill leaves it alone
@@ -1270,7 +1270,7 @@ async fn a_space_created_on_one_device_reaches_its_peer_4775() {
         "the page moved into the space must land in it on B"
     );
 
-    // The boot backfill (and the #4717 post-sync pass that shares its helper)
+    // The boot backfill (and the post-sync pass that shares its helper)
     // finds nothing to place.
     super::bootstrap::bootstrap_spaces(&pool_b, DEV_B, &mat_b)
         .await
@@ -1344,7 +1344,7 @@ async fn deleted_at_of(pool: &SqlitePool, block_id: &str) -> Option<i64> {
         .unwrap()
 }
 
-/// #4775: the space block's later ops route through the space's own doc, so
+/// The space block's later ops route through the space's own doc, so
 /// a rename and a delete on A reach B. The re-projection of the renamed block
 /// must leave its `space_id` NULL (a space is not a page of itself), and the
 /// engine-side delete keeps A's engine and SQL agreeing, so the freshness
@@ -1429,7 +1429,7 @@ async fn renaming_and_deleting_a_space_reach_its_peer_4775() {
     mat_b.shutdown();
 }
 
-/// #4775: a space created before its block had a doc (the pre-fix shape: a
+/// A space created before its block had a doc (the pre-fix shape: a
 /// registered `is_space` block in no engine, pages already in the space's
 /// doc) is seeded into its doc by the boot pass, and arrives on B with its
 /// pages in it — the space block is projected first even though it joined
@@ -1500,7 +1500,7 @@ async fn a_space_created_before_it_had_a_doc_reaches_its_peer_4775() {
     mat_b.shutdown();
 }
 
-/// #6236: a page holds a ref to a page A then moves to another space. A
+/// A page holds a ref to a page A then moves to another space. A
 /// fresh B keeps the ref whichever space's doc it imports first. Imported
 /// first, the holder's doc finds no row for the target, so the FK guard drops
 /// the ref, and the target's import must give it back.
@@ -1628,7 +1628,7 @@ async fn a_ref_into_another_space_lands_whichever_space_arrives_first_6236() {
     mat_a.shutdown();
 }
 
-/// #6236: a page carries a tag, then the tag moves to another space. A fresh
+/// A page carries a tag, then the tag moves to another space. A fresh
 /// B keeps the page's tag, and the page's child inherits it, whichever space's
 /// doc B imports first. Imported first, the page's doc finds no row for the
 /// tag, so the FK guard drops the edge, and the tag's import must give it
@@ -1779,7 +1779,7 @@ async fn a_tag_into_another_space_lands_whichever_space_arrives_first_6236() {
     mat_a.shutdown();
 }
 
-/// #4801: a page moved to another space keeps its tasks' reserved columns
+/// A page moved to another space keeps its tasks' reserved columns
 /// (`todo_state`, `due_date`, …) on the paired device. The move hydrates the
 /// page's subtree into the target space's doc; the doc must carry the reserved
 /// keys too, because the peer's import replaces all four `blocks` columns from
@@ -1900,7 +1900,7 @@ async fn a_moved_page_keeps_its_task_dates_on_its_peer_4801() {
 }
 
 // ---------------------------------------------------------------------------
-// #5712 — a page moved to another space keeps every row on its peer, whatever
+// A page moved to another space keeps every row on its peer, whatever
 // order the two spaces' docs arrive in
 // ---------------------------------------------------------------------------
 
@@ -2152,7 +2152,7 @@ async fn move_fixture() -> MoveFixture {
     add_tag_inner(&pool_a, "device-A", &mat_a, note.clone(), tag.clone())
         .await
         .unwrap();
-    // Definitions are per space (#5841): each device declares `related` in
+    // Definitions are per space: each device declares `related` in
     // both spaces the note lives in before the devices first meet.
     for space in [&old, &new] {
         create_property_def_inner(
@@ -2269,7 +2269,7 @@ async fn move_fixture() -> MoveFixture {
 impl MoveFixture {
     /// B pulls `spaces`' docs from A in that order, with the cache fan-out
     /// the session runs after each import, then ends the session. Returns the
-    /// titles of the Trash pages the imports kept local text under (#6561).
+    /// titles of the Trash pages the imports kept local text under.
     async fn pull(&self, spaces: &[&BlockId], end: SessionEnd) -> Vec<String> {
         use agaric_sync::sync_protocol::loro_sync::{ApplyOutcome, apply_remote};
         let mut kept_titles = Vec::new();
@@ -2428,7 +2428,7 @@ impl MoveFixture {
     }
 }
 
-/// #5712: A moves the page and the tag from `old` to `new`; B pulls both
+/// A moves the page and the tag from `old` to `new`; B pulls both
 /// docs in one session, in the given order. Whichever lands first, B ends
 /// with A's rows and keeps its own.
 async fn a_move_reaches_b_whole(old_space_first: bool) {
@@ -2499,7 +2499,7 @@ async fn title_of(pool: &SqlitePool, page: &BlockId) -> String {
         .unwrap()
 }
 
-/// #6561: A deletes the page and empties its Trash while B, out of contact,
+/// A deletes the page and empties its Trash while B, out of contact,
 /// writes a block under that page. After B pulls, the page is gone on B and
 /// the block B wrote is in B's Trash under a page of the same title, from
 /// which *Restore* brings it back.
@@ -2579,7 +2579,7 @@ async fn a_synced_purge_keeps_the_block_b_wrote_under_the_page_in_bs_trash_6561(
     fx.shutdown();
 }
 
-/// #6561: the kept page reaches A as ordinary changes. A's Trash shows it,
+/// The kept page reaches A as ordinary changes. A's Trash shows it,
 /// both devices hold the same rows and docs, and further rounds in either
 /// direction keep nothing more. A purging it then purges it on B for good.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2683,7 +2683,7 @@ fn doc_deleted_at(
         .then(|| engine.read_deleted_at(id).unwrap())
 }
 
-/// #6080: A trashes `first`, which takes `nested` with it, and B pulls; then
+/// A trashes `first`, which takes `nested` with it, and B pulls; then
 /// A moves the page to `new` and B pulls both docs, the old one first or not.
 /// Returns `first` and `nested`, and the trash's `deleted_at`.
 async fn trash_then_move(fx: &MoveFixture, old_space_first: bool) -> ([String; 2], i64) {
@@ -2713,7 +2713,7 @@ async fn trash_then_move(fx: &MoveFixture, old_space_first: bool) -> ([String; 2
     ([fx.first.as_str().to_owned(), nested], deleted_at)
 }
 
-/// #6080: blocks in the Trash move with their page. On both devices they stay
+/// Blocks in the Trash move with their page. On both devices they stay
 /// in the Trash at the same `deleted_at`, and the new doc holds them
 /// tombstoned, so no sync purges them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2753,7 +2753,7 @@ async fn a_trashed_block_moves_with_its_page_and_stays_in_the_trash_on_both_devi
     }
 }
 
-/// #6080: restoring the block after the move reaches the peer. Both devices
+/// Restoring the block after the move reaches the peer. Both devices
 /// hold it and its child live, under the same parents, in the new doc.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn restoring_a_block_trashed_before_a_move_reaches_the_peer_6080() {
@@ -2956,7 +2956,7 @@ async fn a_lossy_move_reaches_its_peer_without_the_dropped_values_when_the_old_s
     a_lossy_move_reaches_b_without_the_dropped_values(true).await;
 }
 
-/// #5712: A moves the page to `new` and back. B pulls in between or not,
+/// A moves the page to `new` and back. B pulls in between or not,
 /// and in either order each time; it ends with A's rows and its own.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_page_moved_there_and_back_survives_on_its_peer_in_every_order_5712() {
@@ -2991,11 +2991,11 @@ async fn a_page_moved_there_and_back_survives_on_its_peer_in_every_order_5712() 
     }
 }
 
-/// #5712: A moves the page and then purges it, or purges it where it is.
+/// A moves the page and then purges it, or purges it where it is.
 /// Either way the session that brings B the docs purges it there too, with
 /// B's own rows on it, in both orders. The tag stays put: A's purge rebuilds
 /// A's `block_tag_refs` whole, which drops a tag ref across spaces, while an
-/// inbound import never rebuilds that cache whole (#2667).
+/// inbound import never rebuilds that cache whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_purge_reaches_the_peer_after_a_move_or_without_one_5712() {
     for move_first in [true, false] {
@@ -3020,7 +3020,7 @@ async fn a_purge_reaches_the_peer_after_a_move_or_without_one_5712() {
     }
 }
 
-/// #5712: a session that brings only the old space's doc and stops before
+/// A session that brings only the old space's doc and stops before
 /// its end deletes nothing; the next one brings the new doc, which claims
 /// every deferred block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3055,7 +3055,7 @@ async fn an_interrupted_session_keeps_the_rows_for_the_next_one_5712() {
 /// #5712, the documented gap: a session that completes with the old space's
 /// doc but not the new one sweeps the moved blocks, as a purge. The new doc
 /// brings the blocks back next time, and with them the ref and the tag on
-/// `notes`, which the old doc still holds (#6236). B's own rows stay lost, and
+/// `notes`, which the old doc still holds. B's own rows stay lost, and
 /// so does the link on `notes`: nothing re-projects it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_session_without_the_new_doc_sweeps_the_moved_page_5712() {
@@ -3295,7 +3295,7 @@ async fn crossing_moves_reach_the_peer_whole_over_quic_5712() {
 }
 
 // ---------------------------------------------------------------------------
-// #6048: "Last edited" on the device that receives a block by sync
+// "Last edited" on the device that receives a block by sync
 // ---------------------------------------------------------------------------
 
 /// Two vaults holding the space `space`, which A created and B pulled over
@@ -3428,7 +3428,7 @@ async fn last_edited_ms(pool: &SqlitePool, pages: &[&BlockId]) -> Vec<Option<i64
     times
 }
 
-/// #6048: A adds a block to a page B holds. B projects the block with
+/// A adds a block to a page B holds. B projects the block with
 /// `page_id` NULL, so its op raises the page only once the rebuild has
 /// filled it in.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -3445,7 +3445,7 @@ async fn a_peers_new_block_raises_its_pages_last_edited_6048() {
     fx.shutdown();
 }
 
-/// #6048: A moves a block to another page. B keeps the block's old
+/// A moves a block to another page. B keeps the block's old
 /// `page_id` until the rebuild; the move raises the new page and, as a local
 /// move does, leaves the old one alone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -3473,7 +3473,7 @@ async fn a_peers_cross_page_move_raises_the_new_page_6048() {
     fx.shutdown();
 }
 
-/// #6048: A creates a page with blocks under it. B gives the page its row
+/// A creates a page with blocks under it. B gives the page its row
 /// before the blocks have their `page_id`, so the blocks' ops still have to
 /// raise it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -3495,12 +3495,12 @@ async fn a_peers_new_page_takes_its_newest_blocks_time_6048() {
     fx.shutdown();
 }
 
-// #6229: an alias two devices gave to different pages moves to the other
+// An alias two devices gave to different pages moves to the other
 // page when the device that pulled both claims drops it from its holder
 // ---------------------------------------------------------------------------
 
-/// #6229: B aliases its page, A gives its newer page the same alias, and B
-/// pulls the claim: B's older page holds the alias (#5387). B then drops it
+/// B aliases its page, A gives its newer page the same alias, and B
+/// pulls the claim: B's older page holds the alias. B then drops it
 /// from that page, and its commit hands the alias to A's page.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn dropping_a_pulled_contested_alias_hands_it_to_the_peers_page_6229() {
@@ -3581,7 +3581,7 @@ async fn dropping_a_pulled_contested_alias_hands_it_to_the_peers_page_6229() {
 }
 
 // ---------------------------------------------------------------------------
-// #6242: a mention of a page or tag in another space is indexed by the
+// A mention of a page or tag in another space is indexed by the
 // target's real name, so the incremental FTS path must find the mentioner
 // when the target arrives or is renamed.
 
@@ -3834,7 +3834,7 @@ async fn a_cross_space_mention_follows_its_targets_rename_6242() {
 }
 
 /// A note moved away from the tag it mentions loses its `block_tag_refs`
-/// row (#6209); a later rename of the tag must still re-strip it. The page
+/// row; a later rename of the tag must still re-strip it. The page
 /// note is the control: its `block_links` row survives the move.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_moved_notes_tag_mention_follows_the_tags_rename_6242() {
@@ -3962,7 +3962,7 @@ async fn a_synced_edit_of_a_block_ref_target_re_strips_the_ref_6277() {
         );
     }
 
-    // #6843: a purged target has no first line, so the note loses it: on A
+    // A purged target has no first line, so the note loses it: on A
     // through the purge command, on B through the sweep that ends a pull.
     crate::commands::purge_block_inner(&fx.pool_a, "device-A", &fx.mat_a, target)
         .await
@@ -3996,9 +3996,9 @@ async fn a_synced_edit_of_a_block_ref_target_re_strips_the_ref_6277() {
     fx.mat_a.shutdown();
 }
 
-/// #6243: deleting a page or tag drops its name from the notes that mention
+/// Deleting a page or tag drops its name from the notes that mention
 /// it, and restoring it gives the name back: locally on A, and on B through
-/// sync, which heals through `changed_ref_targets` (#5241).
+/// sync, which heals through `changed_ref_targets`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_deleted_and_restored_target_leaves_no_stale_mention_on_either_device_6243() {
     use crate::commands::{delete_block_inner, restore_block_inner};

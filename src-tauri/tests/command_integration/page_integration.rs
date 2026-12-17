@@ -849,7 +849,7 @@ async fn restore_page_to_op_op_log_chain_valid_after_restore() {
     mat.shutdown();
 }
 
-/// #2020: a point-in-time restore whose swept suffix contains a
+/// A point-in-time restore whose swept suffix contains a
 /// non-reversible op (here a position-less `move_block` whose only prior
 /// placement is an ancient `create_block` carrying neither `index` nor
 /// `position`) interleaved with a reversible op (an `edit_block`) must
@@ -991,7 +991,7 @@ async fn restore_page_to_op_skips_non_reversible_and_completes() {
 
 /// [`assign_all_to_test_space`] for a graph fixture whose links are already
 /// cached: the raw space stamp skips the `RebuildPageLinkCache` a `space` op
-/// dispatches, and the graph read filters on the cached `space_id` (#5426).
+/// dispatches, and the graph read filters on the cached `space_id`.
 async fn assign_all_to_test_space_for_graph(pool: &SqlitePool) {
     assign_all_to_test_space(pool).await;
     agaric_store::cache::rebuild_page_link_cache(pool)

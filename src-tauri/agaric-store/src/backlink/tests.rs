@@ -533,7 +533,7 @@ async fn filter_property_num_gte() {
 }
 
 // ======================================================================
-// #6741: a property that holds a list
+// A property that holds a list
 // ======================================================================
 
 /// Insert a list property: the JSON array text `value_list` holds.
@@ -547,7 +547,7 @@ async fn insert_list_property(pool: &SqlitePool, block_id: &str, key: &str, json
         .unwrap();
 }
 
-/// #6741: on the References panel a comparison holds for a list when it holds
+/// On the References panel a comparison holds for a list when it holds
 /// for one of its items. `Neq` needs the key, as on a scalar row: a list row
 /// matches when it has an item of the value's kind and none of them is equal.
 /// The resolver and the compiler (through `eval_backlink_query`) agree.
@@ -953,7 +953,7 @@ async fn filter_contains_no_match() {
     assert!(set.is_empty(), "nonexistent term should match no blocks");
 }
 
-/// #6752 — a term under three characters is a substring of the block's
+/// A term under three characters is a substring of the block's
 /// indexed text, alone or beside a longer word, as in the search box.
 #[tokio::test]
 async fn filter_contains_matches_a_short_term() {
@@ -1069,7 +1069,7 @@ async fn filter_created_in_range_both() {
     );
 }
 
-/// #670 — an unparseable `after`/`before` bound must be rejected loudly
+/// An unparseable `after`/`before` bound must be rejected loudly
 /// (Validation), NOT silently dropped (which widens the filter to all blocks).
 /// Reproduction: a malformed bound used to resolve to `None` and return the
 /// whole non-deleted set. Fix proof: it now errors, in BOTH the resolver and
@@ -1596,7 +1596,7 @@ async fn sort_ids_reserved_key_orders_by_blocks_column_both_directions() {
     );
 }
 
-/// #6051: a property filter on a column-backed key reads its `blocks` column,
+/// A property filter on a column-backed key reads its `blocks` column,
 /// as the sort above does, instead of matching no `block_properties` row.
 #[tokio::test]
 async fn property_filter_on_a_column_backed_key_reads_its_blocks_column() {
@@ -2185,7 +2185,7 @@ async fn list_property_keys_returns_distinct_by_usage_then_key() {
     insert_property(&pool, "BLK_B", "status", Some("done"), None, None).await;
     insert_property(&pool, "BLK_B", "due", None, None, Some("2025-01-01")).await;
 
-    // #1424: the `::` picker orders by usage frequency, most-used first,
+    // The `::` picker orders by usage frequency, most-used first,
     // with `key ASC` as a stable tiebreaker. `status` is used twice;
     // `due` and `effort` are used once each and tie-break alphabetically.
     let keys = list_property_keys(&pool, "SPACE").await.unwrap();
@@ -2910,7 +2910,7 @@ fn parse_iso_invalid_returns_none() {
 }
 
 // ======================================================================
-// #246 — PropertyNum / PropertyDate Desc sort with missing values
+// PropertyNum / PropertyDate Desc sort with missing values
 // ======================================================================
 
 #[tokio::test]
@@ -2976,7 +2976,7 @@ async fn sort_property_date_desc_order() {
 }
 
 // ======================================================================
-// #248 — Snapshot tests for BacklinkQueryResponse
+// Snapshot tests for BacklinkQueryResponse
 // ======================================================================
 
 #[tokio::test]
@@ -3080,7 +3080,7 @@ fn ms_to_ulid_prefix_zero() {
 }
 
 // ======================================================================
-// #249 — Recursion depth limit test
+// Recursion depth limit test
 // ======================================================================
 
 #[tokio::test]
@@ -3109,7 +3109,7 @@ async fn resolve_filter_rejects_excessive_nesting() {
 }
 
 // ======================================================================
-// #409 — Not filter json_each path (>500 items)
+// Not filter json_each path (>500 items)
 // ======================================================================
 
 #[tokio::test]
@@ -3159,7 +3159,7 @@ async fn not_filter_large_set_uses_json_each() {
 }
 
 // ======================================================================
-// #410 — Not(Not(filter)) double negation is identity
+// Not(Not(filter)) double negation is identity
 // ======================================================================
 
 #[tokio::test]
@@ -3202,7 +3202,7 @@ async fn not_not_is_identity() {
 }
 
 // ======================================================================
-// #411 — Non-finite f64 in PropertyNum filter (defense in depth)
+// Non-finite f64 in PropertyNum filter (defense in depth)
 // ======================================================================
 
 #[tokio::test]
@@ -3265,7 +3265,7 @@ async fn filter_property_num_non_finite_values() {
 }
 
 // ======================================================================
-// #412 — HasTagPrefix LIKE escape chars (%, _, \)
+// HasTagPrefix LIKE escape chars (%, _, \)
 // ======================================================================
 
 #[tokio::test]
@@ -3331,7 +3331,7 @@ async fn filter_has_tag_prefix_with_special_chars() {
 }
 
 // ======================================================================
-// #413 — FTS Contains with mixed operators and valid terms
+// FTS Contains with mixed operators and valid terms
 // ======================================================================
 
 #[tokio::test]
@@ -3439,7 +3439,7 @@ async fn insert_block_with_parent(
 }
 
 // ======================================================================
-// #539 — total_count + filtered_count tests
+// Total_count + filtered_count tests
 // ======================================================================
 
 #[tokio::test]
@@ -3557,7 +3557,7 @@ async fn eval_backlink_query_excludes_self_reference() {
 }
 
 // ======================================================================
-// #538 — resolve_root_pages tests
+// Resolve_root_pages tests
 // ======================================================================
 
 #[tokio::test]
@@ -3700,7 +3700,7 @@ async fn resolve_root_pages_oracle_cte_vs_page_id() {
     );
 }
 
-/// #467 — large-set branch: when `block_ids.len() > SMALL_IN_LIMIT` (500),
+/// Large-set branch: when `block_ids.len() > SMALL_IN_LIMIT` (500),
 /// `resolve_root_pages` must switch to `json_each` and not panic or fail.
 /// Only two real blocks exist in the DB; the remaining phantom IDs simply
 /// produce no rows, which is the correct behaviour. The test confirms the
@@ -3742,7 +3742,7 @@ async fn resolve_root_pages_large_set_json_each_branch() {
 }
 
 // ======================================================================
-// #538 — eval_backlink_query_grouped tests
+// Eval_backlink_query_grouped tests
 // ======================================================================
 
 #[tokio::test]
@@ -3760,7 +3760,7 @@ async fn eval_grouped_empty() {
     assert!(!resp.has_more, "should not have more pages");
 }
 
-/// #4551 — the `kind` argument narrows grouped backlinks to one link shape,
+/// The `kind` argument narrows grouped backlinks to one link shape,
 /// in the groups, their members AND both counts. Every `block_links`-reading
 /// query in `eval_backlink_query_grouped` has to carry the predicate: the
 /// no-filter run pins the total-count, group and member queries, the filtered
@@ -4003,7 +4003,7 @@ async fn eval_grouped_pagination() {
     assert!(resp2.next_cursor.is_none(), "no cursor on last page");
 }
 
-/// #2201 item 1b — the grouped COUNT queries run on the FIRST page only.
+/// The grouped COUNT queries run on the FIRST page only.
 /// The first page reports the true `total_count` / `filtered_count`; a
 /// non-first page (cursor set) skips both COUNTs and reports 0 for each,
 /// while STILL returning the correct groups / rows / cursor. The FE keeps
@@ -4082,7 +4082,7 @@ async fn eval_grouped_counts_only_on_first_page_2201() {
     assert!(resp2.next_cursor.is_none(), "no cursor on the last page");
 }
 
-/// #2201 item 1b — non-first-page count-skip must hold WITH an active filter
+/// Non-first-page count-skip must hold WITH an active filter
 /// too: the first page runs the narrowing `filtered_count` COUNT, a later page
 /// skips it and reports `filtered_count: 0` while still paginating correctly.
 #[tokio::test]
@@ -4154,7 +4154,7 @@ async fn eval_grouped_counts_only_on_first_page_with_filter_2201() {
     assert!(!resp2.has_more);
 }
 
-/// #625 — grouped pagination must NOT silently terminate when the cursor's
+/// Grouped pagination must NOT silently terminate when the cursor's
 /// own group vanishes between page requests. Reproduction: page through with
 /// limit=1, delete the cursor group's only backlink (so it disappears from the
 /// freshly rebuilt group_list), then the tail must still paginate. The old
@@ -4282,7 +4282,7 @@ async fn eval_grouped_respects_filters() {
 }
 
 // ======================================================================
-// #2201 — grouped `filtered_count` short-circuit when there is NO filter.
+// Grouped `filtered_count` short-circuit when there is NO filter.
 // With `compiled_filter == None` the extra COUNT(DISTINCT bl.source_id)
 // query is skipped and `filtered_count` is set to `total_count` directly.
 // The two are provably equal (same predicates; `block_links` PK collapses
@@ -4622,7 +4622,7 @@ async fn eval_backlink_query_grouped_total_count_matches_visible_results() {
 }
 
 // ======================================================================
-// #540 — SourcePage filter tests
+// SourcePage filter tests
 // ======================================================================
 
 #[tokio::test]
@@ -5204,7 +5204,7 @@ async fn filter_due_date_ne_returns_not_equal() {
 }
 
 // ======================================================================
-// #576 — eval_unlinked_references tests
+// Eval_unlinked_references tests
 // ======================================================================
 
 #[tokio::test]
@@ -6354,7 +6354,7 @@ async fn eval_unlinked_references_truncates_at_fts_row_cap() {
     );
 
     // All 10 000 blocks share PARENT_PAGE, so we get exactly one group.
-    // #380: the group's materialised blocks are now capped at
+    // The group's materialised blocks are now capped at
     // MAX_BLOCKS_PER_GROUP (the response-level total_count/filtered_count
     // above still reflect the full FTS_ROW_CAP set, counted before the
     // per-group truncation), and the group is flagged `truncated`.
@@ -6408,7 +6408,7 @@ async fn eval_unlinked_references_does_not_truncate_at_exactly_fts_row_cap() {
         1,
         "all matches share PARENT_PAGE => exactly one group"
     );
-    // #380: FTS-level truncation is false (exactly at FTS_ROW_CAP), but the
+    // FTS-level truncation is false (exactly at FTS_ROW_CAP), but the
     // single group still exceeds the per-group cap, so its blocks are
     // truncated to MAX_BLOCKS_PER_GROUP and the group is flagged truncated.
     // The response-level total_count/filtered_count remain the full match
@@ -6425,7 +6425,7 @@ async fn eval_unlinked_references_does_not_truncate_at_exactly_fts_row_cap() {
 }
 
 // ======================================================================
-// #5422 — `count_unlinked_references`, the collapsed panel's count-only
+// `count_unlinked_references`, the collapsed panel's count-only
 // read. The list path is its oracle: every case asserts the count path
 // answers the list path's unfiltered counts, and that the list path saw the
 // shape the case claims, so the two cannot agree on an empty fixture.
@@ -7179,7 +7179,7 @@ async fn eval_backlink_query_grouped_paginates_correctly() {
     );
 }
 
-/// #2042 — per-page cost must be bounded by the page, not the full
+/// Per-page cost must be bounded by the page, not the full
 /// post-filter source set. Seed N source pages each owning K backlinks,
 /// request page size P, and assert:
 ///   * every full page returns exactly P groups (the SQL keyset slices to
@@ -7224,7 +7224,7 @@ async fn eval_grouped_keyset_per_page_cost_is_bounded_2042() {
             .await
             .unwrap();
 
-        // #2201 item 1b: counts are computed on the FIRST page only (the header
+        // Counts are computed on the FIRST page only (the header
         // total is page-invariant and the FE keeps it across load-more). On a
         // later page both COUNTs are skipped and reported as 0.
         if is_first_page {
@@ -7291,7 +7291,7 @@ async fn eval_grouped_keyset_per_page_cost_is_bounded_2042() {
 }
 
 // ======================================================================
-// #346 P1 — SQL-pushdown parity battery
+// SQL-pushdown parity battery
 //
 // Proves the new `compile_backlink_filter` path (`eval_backlink_query`'s
 // correlated SQL WHERE fragment) returns IDENTICAL `items` (as an id set),
@@ -7698,7 +7698,7 @@ mod complement_pushdown_parity {
         }
     }
 
-    /// #6906 — a `PropertyDate` leaf on `starts` against the day 2026-11-14.
+    /// A `PropertyDate` leaf on `starts` against the day 2026-11-14.
     fn on_day(op: CompareOp) -> BacklinkFilter {
         BacklinkFilter::PropertyDate {
             key: "starts".into(),
@@ -7707,7 +7707,7 @@ mod complement_pushdown_parity {
         }
     }
 
-    /// #6906 — the References panel's day filter reads each `starts` row by
+    /// The References panel's day filter reads each `starts` row by
     /// its form: the instants against the local day, the day as written, a
     /// list's instant as a scalar's. `Neq` needs the key, so S4 (no
     /// `starts`) is never found. The battery holds the compiler to the same.
@@ -8315,7 +8315,7 @@ mod complement_pushdown_parity {
     }
 
     /// Focused regression for the three-valued-logic bug the randomised
-    /// battery surfaced (#346 P1): `Not(Priority="low")` must INCLUDE a row
+    /// battery surfaced: `Not(Priority="low")` must INCLUDE a row
     /// whose `priority` column is NULL (it does not match the positive
     /// filter, so it belongs in the complement). Raw SQL `NOT (b.priority =
     /// ?)` yields NULL (→ false in WHERE) on a NULL column and would wrongly
@@ -8616,7 +8616,7 @@ mod complement_pushdown_parity {
     }
 
     // ------------------------------------------------------------------
-    // #2195 — DIFFERENTIAL: grouped / unlinked SQL-pushdown vs the RETAINED
+    // DIFFERENTIAL: grouped / unlinked SQL-pushdown vs the RETAINED
     // `resolve_filter_with_candidates` Rust-resolver ORACLE.
     //
     // The grouped + unlinked surfaces now compile filters to the SAME
@@ -8912,7 +8912,7 @@ mod complement_pushdown_parity {
         }
     }
 
-    /// #2195 — DISCRIMINATING bind-order test for the group-keyset site.
+    /// DISCRIMINATING bind-order test for the group-keyset site.
     ///
     /// The differential battery above runs the grouped surface with a large
     /// limit and NO cursor, so it never exercises the keyset clause — whose
@@ -9067,7 +9067,7 @@ mod complement_pushdown_parity {
 }
 
 // ======================================================================
-// #379 — nested `And { BlockType, … }` must thread the candidate set
+// Nested `And { BlockType, … }` must thread the candidate set
 // through its conjuncts WITHOUT changing the result set.
 //
 // Before the fix, `And` recursed via the no-candidate `resolve_filter`
@@ -9287,7 +9287,7 @@ async fn eval_unlinked_compound_and_blocktype_is_behaviour_preserving() {
 }
 
 // ======================================================================
-// #380 — grouped/unlinked responses cap blocks PER GROUP, set the
+// Grouped/unlinked responses cap blocks PER GROUP, set the
 // per-group `truncated` flag, and keep total/filtered counts accurate
 // (counted BEFORE truncation).
 // ======================================================================

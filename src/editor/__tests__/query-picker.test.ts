@@ -27,7 +27,7 @@ vi.mock('@/editor/extensions/picker-plugin', () => ({
 }))
 
 // A distinguishing marker rather than real English strings, so a REGRESSION
-// to a hardcoded literal (review note 4) fails this file's
+// to a hardcoded literal fails this file's
 // assertions instead of passing vacuously — the real `t()` would resolve
 // 'embed.pickerItem' back to the same 'Insert embed…' text the old hardcoded
 // literal used, which would prove nothing.

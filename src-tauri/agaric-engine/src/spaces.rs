@@ -12,11 +12,7 @@
 //! the returned op records into the tx's pending queue, and drives commit +
 //! post-commit materializer dispatch exactly as before.
 //!
-//! #3282: the one-shot Personal→Work migration's selector helpers
-//! (`migration_marker_set`, `pages_to_migrate`, `MIGRATION_THRESHOLD_ULID`)
-//! used to live here too. They were deleted with their app-side caller,
-//! whose doc block had said to delete them once `0.3.0` was cut.
-//!
+
 //! Every helper here takes an already-open executor (a `&mut sqlx::Transaction`,
 //! a generic `Executor`, or a `&SqlitePool`) — none of them touch `CommandTx`
 //! or the `Materializer`.
@@ -82,7 +78,7 @@ pub async fn is_bootstrap_complete(pool: &SqlitePool) -> Result<bool, AppError> 
 /// appended, `false` when the block already existed (live) and the step was
 /// skipped.
 ///
-/// #681: the existence check filters `deleted_at IS NULL` to match
+/// The existence check filters `deleted_at IS NULL` to match
 /// [`is_bootstrap_complete`]. A seeded Personal/Work space is undeletable
 /// state — if it has been soft-deleted, bootstrap must restore it rather
 /// than (a) treat bootstrap as incomplete forever (slow transactional path
@@ -130,7 +126,7 @@ pub async fn ensure_space_block(
     // same transaction (ensure_is_space_property, set_property_in_tx for
     // migration) can satisfy their "block exists and is not deleted"
     // TOCTOU checks. Mirrors the materializer's `apply_op_tx` CreateBlock
-    // arm but as an UPSERT: #681 — when the seed block already exists but
+    // arm but as an UPSERT: When the seed block already exists but
     // was soft-deleted, clear `deleted_at` to RESTORE it (a plain
     // `INSERT OR IGNORE` would silently no-op on the existing tombstoned
     // row, leaving bootstrap stuck). The conflict target is the primary
@@ -245,13 +241,13 @@ pub async fn ensure_accent_color_property(
 /// `SetProperty(space)` op per page, applied in this transaction through the
 /// shared projection like any other op. For the `space` key that stamps
 /// `blocks.space_id` on the page group and hydrates the page's subtree into
-/// Personal's engine (#2326). The apply has to happen here: once a snapshot
-/// pass moves the apply cursor past these ops (#5418), boot no longer replays
+/// Personal's engine. The apply has to happen here: once a snapshot
+/// pass moves the apply cursor past these ops, boot no longer replays
 /// them, and a page missing from the engine never syncs and is lost to a
 /// reprojection from the engine.
 ///
 /// [`pages_without_space`] selects pages with no `space_id`, so the apply has
-/// no old space to prune (#2907) and the op no `prior` to record.
+/// no old space to prune and the op no `prior` to record.
 pub async fn migrate_pages_to_personal_space(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &LoroState,
@@ -291,7 +287,7 @@ pub async fn pages_without_space(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
 ) -> Result<Vec<String>, AppError> {
     let rows = sqlx::query!(
-        // #533 Phase 2: space membership is `blocks.space_id` (the old
+        // Space membership is `blocks.space_id` (the old
         // `block_properties(key='space')` rows are gone). "Without a space"
         // is now `space_id IS NULL`. `is_space` remains a property flag
         // (it marks a block AS a space; it was not migrated to a column).
@@ -439,7 +435,7 @@ pub async fn migrate_orphan_tags_to_space(
     // Step 1 — find every live, non-conflict tag block that has no
     // `space` property.
     let orphan_tags = sqlx::query!(
-        // #533 Phase 2: an unassigned tag is `space_id IS NULL`.
+        // An unassigned tag is `space_id IS NULL`.
         r#"SELECT b.id as "id!: String" FROM blocks b
            WHERE b.block_type = 'tag'
              AND b.deleted_at IS NULL
@@ -505,7 +501,7 @@ pub async fn migrate_orphan_tags_to_space(
         // hand-rolled column write would do, and THEN the hydrate of the tag
         // into the space's `LoroDoc`. The old UPDATE skipped the hydrate, so
         // the column said Work while Work's engine had never heard of the
-        // block — invisible to a peer, and absent from a reprojection (#4743).
+        // block — invisible to a peer, and absent from a reprojection.
         // `old_space` is `None` for every candidate, so #2907's prune is a
         // no-op by construction.
         crate::apply::kernel::apply_op_projected(tx, &record, state, false).await?;
@@ -784,7 +780,7 @@ mod tests {
             .execute(&mut *tx)
             .await
             .unwrap();
-            // #708: flag the seeded blocks as spaces, exactly as the
+            // Flag the seeded blocks as spaces, exactly as the
             // production bootstrap does. The `is_space` INSERT fires the
             // 0089 `spaces_register_is_space` trigger, registering them in
             // the `spaces` table — required by the rebuilt
@@ -875,7 +871,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(space, Some(SPACE_WORK_ULID.to_string()));
-        // #4743 — the column saying Work is half of it: Work's engine must
+        // The column saying Work is half of it: Work's engine must
         // hold the block too, or a peer never learns the tag is there and a
         // reprojection from Loro loses it.
         let mut work = state
@@ -1018,12 +1014,12 @@ mod tests {
         // `reindex_block_tag_refs` refuses to record a ref whose tag is in a
         // different space from the source block ("Phase 3 — filter out
         // cross-space tag-refs"). A tag with NO space matches nothing, so it
-        // can never earn a cache row *before* it has been placed — and the
-        // placement used to be decided by reading that very cache. Every
-        // orphan tag therefore scored zero references and fell back to
-        // Personal, no matter where it was actually used; once parked there,
-        // a Work-space reference stayed permanently cross-space and the ref
-        // was dropped forever.
+        // can never earn a cache row *before* it has been placed, so a
+        // placement decided by reading that very cache would score every
+        // orphan tag zero references and fall back to Personal, no matter
+        // where it was actually used; once parked there,
+        // a Work-space reference would stay permanently cross-space and the
+        // ref would be dropped forever.
         //
         // Seeding `block_tag_refs` (as the sibling tests do) hides this
         // completely: the fixture hands the migration the very row the
@@ -1193,7 +1189,7 @@ mod tests {
         );
     }
 
-    /// #6014: the repair records the space it moves the tag out of, so
+    /// The repair records the space it moves the tag out of, so
     /// reverting it (History or a point-in-time restore) puts the tag back.
     /// A space like this one was stamped with no op behind it, so the op log
     /// has nothing to offer.

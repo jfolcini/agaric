@@ -1,4 +1,4 @@
-//! Repair 1 (#4728) — re-home orphaned content under an `Unreachable` page.
+//! Repair 1 — re-home orphaned content under an `Unreachable` page.
 //!
 //! The recovery orphan cleanup (`db/recovery/op_log_replay.rs`) NULLs the `parent_id` of a
 //! block whose parent row is missing, which promotes a damaged block to a

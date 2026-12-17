@@ -1,4 +1,4 @@
-//! Where the Markdown mirror writes each page (#5363): `<space folder>/<title
+//! Where the Markdown mirror writes each page: `<space folder>/<title
 //! path>.md` below the mirror's folder.
 //!
 //! A port of the ZIP export's mapping (`src/lib/export-graph.ts`), which gives
@@ -205,7 +205,7 @@ fn namespace(title: &str) -> &str {
         .map_or("", |(namespace, _)| namespace)
 }
 
-/// Each page's file below a folder adopted as one space's (#6540). A page
+/// Each page's file below a folder adopted as one space's. A page
 /// pinned, by id, to the path its file had when adopted and its title then
 /// keeps that path while it keeps that title; renamed within the same
 /// namespace, its file is `<leaf>.md` in the pinned file's folder. Every other

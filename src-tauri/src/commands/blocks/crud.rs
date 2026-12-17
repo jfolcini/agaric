@@ -9,7 +9,7 @@ use std::sync::Arc;
 use tracing::instrument;
 
 use super::super::*;
-// #882: the create-block / set-property tx cores moved to the neutral
+// The create-block / set-property tx cores moved to the neutral
 // `agaric_engine::block_ops` layer. The `*_inner` wrappers below (which own
 // the transaction + post-commit dispatch) stay here and call into domain.
 use agaric_engine::apply::loro_apply::engine_block_content;
@@ -18,20 +18,20 @@ use agaric_store::space::{SpaceId, SpaceScope};
 
 /// What an edit of `block_id` records about the text it overwrites, read on
 /// the caller's transaction: the `prev_edit` pointer and, when no op holds
-/// that text, the text itself as `prior_text` (#6046).
+/// that text, the text itself as `prior_text`.
 ///
 /// The pointer names the newest row whose text is the block's live content,
 /// so its undo restores what the block held. Causal order alone cannot pick
 /// it: `seq` is per device, so a peer's edit at a lower `seq` would lose to
-/// this device's older one (#3655). No row holds the live content after a
+/// this device's older one. No row holds the live content after a
 /// Loro merge, or for a block whose ops never reached this log; the pointer
 /// then falls back to causal order and the edit carries the text. An ordinary
 /// edit carries none.
 ///
 /// Neither scan filters `is_replicated = 0`: a peer's edit that arrived
 /// through Loro is the live value, and for a peer-born block its audit row is
-/// the only one there is (#3644).
-// `pub` so `tests/app_tests/reverse_tests.rs` can pin the #3644 stamping site.
+/// the only one there is.
+// `pub` so `tests/app_tests/reverse_tests.rs` can pin the stamping site.
 pub async fn find_prev_edit_in_tx(
     conn: &mut sqlx::SqliteConnection,
     block_id: &str,
@@ -67,7 +67,7 @@ pub async fn create_block_inner(
     parent_id: Option<BlockId>,
     index: Option<i64>,
 ) -> Result<BlockRow, AppError> {
-    // #2849 PR2: the legacy 7-arg entry point — a thin wrapper that mints a
+    // The legacy 7-arg entry point — a thin wrapper that mints a
     // server id (`client_id = None`). Kept signature-stable so the dozens of
     // existing callers (tests + the recurrence/journal/space paths) are
     // unaffected; the optimistic-create path uses the `_with_id` variant.
@@ -84,7 +84,7 @@ pub async fn create_block_inner(
     .await
 }
 
-/// #2849 PR2: `create_block_inner` plus an OPTIONAL client-generated block id.
+/// `create_block_inner` plus an OPTIONAL client-generated block id.
 ///
 /// `client_id = Some(ulid)` is used verbatim iff it is a well-formed ULID that
 /// does not collide with an existing block (else a hard error — see
@@ -105,7 +105,7 @@ pub async fn create_block_inner_with_id(
     // CommandTx couples commit + post-commit dispatch.
     let parent_id = parent_id.map(BlockId::into_string);
     let mut tx = CommandTx::begin_immediate(pool, "create_block").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let (block, op_record) = create_block_in_tx(
         &mut tx,
@@ -179,7 +179,7 @@ pub async fn create_block_inner_with_space(
     parent_id: Option<BlockId>,
     index: Option<i64>,
     scope: &SpaceScope,
-    // #2849 PR2: optional client-generated block id.
+    // Optional client-generated block id.
     client_id: Option<BlockId>,
 ) -> Result<BlockRow, AppError> {
     let sid = scope.space_id();
@@ -226,12 +226,12 @@ pub async fn create_block_inner_with_space(
         return get_active_block_inner(pool, new_page_id).await;
     }
 
-    // #3081 — a `tag` block is stamped with its space membership ATOMICALLY
+    // A `tag` block is stamped with its space membership ATOMICALLY
     // (CreateBlock + SetProperty(space) in one `BEGIN IMMEDIATE`
     // transaction), mirroring the page path above. This
     // replaces the old frontend pattern of a bare `createBlock` followed by a
     // best-effort, catch-swallowed `setProperty({ key: 'space' })`: when that
-    // second, separate op failed (or was skipped by the #708 registration
+    // second, separate op failed (or was skipped by the registration
     // gate), the tag was left with `blocks.space_id = NULL` — an ORPHAN that
     // `list_all_tags_in_space` (WHERE `space_id = ?`) hides, so a freshly
     // created tag vanished on the next visit to the Tags view.
@@ -265,7 +265,7 @@ pub async fn create_block_inner_with_space(
     .await
 }
 
-/// #3081 — create a `tag` block and atomically stamp its space membership.
+/// Create a `tag` block and atomically stamp its space membership.
 ///
 /// Mirrors [`crate::commands::create_page_in_space_inner`]: both the
 /// `CreateBlock` and the `SetProperty(space = <space_id>)` ops are appended
@@ -274,7 +274,7 @@ pub async fn create_block_inner_with_space(
 /// materializes the two ops in emit order (create → set) and never observes a
 /// tag without its `blocks.space_id`.
 ///
-/// This closes the vanishing-tag window (#3081): the previous two-step pattern
+/// This closes the vanishing-tag window: the previous two-step pattern
 /// (bare `create_block` + a separate best-effort `set_property(space)`) could
 /// leave `blocks.space_id = NULL` when the follow-up op failed or was silently
 /// skipped, hiding the tag from `list_all_tags_in_space`.
@@ -282,7 +282,7 @@ pub async fn create_block_inner_with_space(
 /// The `space_id` is validated up front as a live, registered space (the same
 /// check the page helper performs). This makes a bogus / unregistered space a
 /// LOUD [`AppError::Validation`] rather than a silently-skipped stamp: the
-/// projection's #708 registration gate (`project_set_property_to_sql`) drops a
+/// projection's registration gate (`project_set_property_to_sql`) drops a
 /// `SetProperty(space)` whose target is not in the `spaces` registry, so
 /// validating registration here guarantees the subsequent stamp lands (a
 /// legitimately-active space is always registered — the `is_space` INSERT fires
@@ -290,8 +290,8 @@ pub async fn create_block_inner_with_space(
 ///
 /// A live tag in `space_id` already named `content` is returned as-is
 /// (nothing created, no op appended, `client_id` unused): tag names are
-/// unique per space under `name_key` (#5236, #6278; mirrors the page-title
-/// rule of #4723). Any other name holding whitespace is refused (#6278 I4).
+/// unique per space under `name_key` (#6278; mirrors the page-title
+/// rule of #4723). Any other name holding whitespace is refused.
 ///
 /// Unlike the page helper there is no parent/child cross-space check: manually
 /// created tags are top-level (`parent_id = None`). `parent_id` / `index` are
@@ -312,7 +312,7 @@ async fn create_tag_in_space_inner(
     let space_id = space_id.as_str().to_ascii_uppercase();
 
     let mut tx = CommandTx::begin_immediate(pool, "create_tag_in_space").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     match Box::pin(create_tag_in_space_in_tx(
         &mut tx,
@@ -348,7 +348,7 @@ pub(crate) enum TagInSpace {
 }
 
 /// [`create_tag_in_space_inner`] inside the caller's rollback-armed
-/// transaction (`add_meeting_inner`'s `#meeting`, #5364).
+/// transaction (`add_meeting_inner`'s `#meeting`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn create_tag_in_space_in_tx(
     tx: &mut CommandTx,
@@ -367,10 +367,10 @@ pub(crate) async fn create_tag_in_space_in_tx(
     //    gate instead of being silently skipped.
     crate::commands::spaces::require_live_space_in_tx(tx, space_id).await?;
 
-    // #5236 — the header's "Create" and the `#name` input rule both land
+    // The header's "Create" and the `#name` input rule both land
     // here, each trusting its own picker cache; the backend is the one place
     // that sees both. An existing live same-name tag in the space (the
-    // smallest-id one under `name_key`, the key a rename compares by, #6278)
+    // smallest-id one under `name_key`, the key a rename compares by)
     // IS the answer: resolve to it, create nothing, append nothing.
     let key = agaric_core::tag_norm::name_key(&content);
     let existing = space_tag_names(tx, space_id)
@@ -401,7 +401,7 @@ pub(crate) async fn create_tag_in_space_in_tx(
 
     // 3. Stamp the space membership in the SAME tx. Emitted after the create
     //    so peers materialize (create → set) in order. Not dispatched: a fresh
-    //    block has nothing to re-scope (#5275, the `space` arm of
+    //    block has nothing to re-scope (the `space` arm of
     //    `push_property_op_invalidations`).
     let (_block, _space_op_record) = set_property_in_tx(
         tx,
@@ -455,7 +455,7 @@ pub async fn edit_block_inner_with_base(
     to_text: String,
     base_text: Option<String>,
 ) -> Result<BlockRow, AppError> {
-    // #107: BlockId newtype already normalises to canonical uppercase on
+    // BlockId newtype already normalises to canonical uppercase on
     // construction (AGENTS.md invariant #8 — ULID uppercase for blake3 hash
     // determinism). Re-derive the owned String form the rest of this body
     // binds for sqlx/format!.
@@ -469,7 +469,7 @@ pub async fn edit_block_inner_with_base(
     // + post-commit dispatch via `enqueue_edit_background` (the
     // block-type-aware variant that restricts the cache rebuild fan-out).
     let mut tx = CommandTx::begin_immediate(pool, "edit_block").await?;
-    // #2604 — arm rollback-safe engine apply: if this tx aborts after the
+    // Arm rollback-safe engine apply: if this tx aborts after the
     // in-place `apply_op_projected` engine mutation below, the engine is rewound.
     tx.arm_engine_rollback(materializer.loro_state());
     let row = edit_block_in_tx(
@@ -487,7 +487,7 @@ pub async fn edit_block_inner_with_base(
 
 /// Apply ONE edit inside an already-open [`CommandTx`], WITHOUT committing.
 ///
-/// Extracted from [`edit_block_inner`] (#5140) so a multi-op command can run
+/// Extracted from [`edit_block_inner`] so a multi-op command can run
 /// an edit inside ITS transaction with identical validation, op-log append,
 /// engine apply and background enqueue. The caller owns the transaction
 /// lifecycle (BEGIN / arm / COMMIT); this helper only enqueues the op via
@@ -496,7 +496,7 @@ pub async fn edit_block_inner_with_base(
 ///
 /// A tag and its page are renamed together, a second `EditBlock` in the same
 /// transaction, and a page is not renamed into or out of a tag's path
-/// (#6755, [`crate::commands::tag_pages`]).
+/// ([`crate::commands::tag_pages`]).
 #[instrument(skip(tx, state, device_id, to_text, base_text), err(level = "info"))]
 pub(crate) async fn edit_block_in_tx(
     tx: &mut CommandTx,
@@ -522,7 +522,7 @@ pub(crate) async fn edit_block_in_tx(
     Ok(row)
 }
 
-/// [`edit_block_in_tx`] without the rules of a tag's path (#6755), for a
+/// [`edit_block_in_tx`] without the rules of a tag's path, for a
 /// repair renaming the later page of a name tie, which is no user's rename.
 pub(crate) async fn edit_block_off_tag_path_in_tx(
     tx: &mut CommandTx,
@@ -630,18 +630,18 @@ async fn write_edit_in_tx(
     // 4. #2344/#2325 route the just-appended `op_record` through the SINGLE
     // collapsed apply-projection entry point (`apply_op_projected`), IN this
     // CommandTx, INSTEAD of the direct `apply_edit_block_via_loro` call — the
-    // EditBlock arm of the #2325 apply-path collapse. This is the SAME
+    // EditBlock arm of the apply-path collapse. This is the SAME
     // engine-apply + SQL projection the boot-replay / sync `ApplyOp` path uses
     // (via `apply_op_tx`), so the LOCAL and REMOTE edit paths now share one
     // entry point. `apply_op_projected` re-derives the `EditBlockPayload` from
     // `op_record.payload` and runs the SAME `apply_edit_block_via_loro`
     // (resolve space → per-space Loro engine apply → IDENTICAL
-    // `UPDATE blocks SET content = ? WHERE id = ?`, with no `deleted_at` filter, #2909),
+    // `UPDATE blocks SET content = ? WHERE id = ?`, with no `deleted_at` filter),
     // PLUS the in-tx `reindex_block_links` + `inbound_link_count` recompute the
-    // Edit arm of `apply_op_tx` runs (previously deferred to the background
-    // `enqueue_edit_background` fan-out on the LOCAL path). We pass
+    // Edit arm of `apply_op_tx` runs, in this tx rather than the background
+    // `enqueue_edit_background` fan-out. We pass
     // `advance_cursor = false`: the snapshot pass, not the command, moves the
-    // apply cursor past LOCAL ops (#5418; see `apply_op_projected`). If the
+    // apply cursor past LOCAL ops (see `apply_op_projected`). If the
     // block's space can't be resolved
     // (#2250: `SpaceUnresolved`), the helper internally FALLS BACK to
     // `apply_edit_block_sql_only`, so the row is never skipped and we never
@@ -674,7 +674,7 @@ async fn write_edit_in_tx(
         parent_id,
         position,
         deleted_at: None,
-        // #656: an edit only changes `content`; the task metadata is
+        // An edit only changes `content`; the task metadata is
         // untouched, so thread the existing values through rather than
         // hardcoding `None` (which would wipe task state for any consumer
         // that applies this row optimistically).
@@ -706,7 +706,7 @@ fn reject_overlong_content(text: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-/// #4723 — page titles are unique per space under `name_key` (trim, case,
+/// Page titles are unique per space under `name_key` (trim, case,
 /// NFC; #6278): renaming a page to a title another live page of its space
 /// holds, as its title or an alias, is refused with
 /// [`ValidationCode::DuplicatePageTitle`]. The page itself is excluded, so a
@@ -723,7 +723,7 @@ async fn reject_duplicate_page_title(
     )
     .fetch_one(&mut *conn)
     .await?;
-    // A page with no space (pre-#3081 backfill leftovers) has no namespace to
+    // A page with no space (a vault the space backfill missed) has no namespace to
     // clash in; the per-space rule does not apply to it.
     let Some(space_id) = space_id else {
         return Ok(());
@@ -737,7 +737,7 @@ async fn reject_duplicate_page_title(
     }
 }
 
-/// #5281 — tag names are unique per space under `name_key` (#6278: the
+/// Tag names are unique per space under `name_key` (#6278: the
 /// trimmed `normalize_tag_name`, the identity `tags_cache` keeps ONE row per):
 /// a second live tag holding a name vanishes from every tag surface while its
 /// blocks keep the chip. Refused with [`ValidationCode::DuplicatePageTitle`] —
@@ -809,7 +809,7 @@ fn reject_spaced_tag_name(name: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-/// The name rule for a page (#4723) or a tag (#5281), refusing `name` when
+/// The name rule for a page or a tag, refusing `name` when
 /// another live page or tag of its space holds it. No other block type has a
 /// name.
 pub(crate) async fn reject_duplicate_name(
@@ -826,10 +826,10 @@ pub(crate) async fn reject_duplicate_name(
 }
 
 /// [`reject_duplicate_name`] for every page and tag among `blocks`, and for
-/// each alias such a page brings (#6278), run after the writes of a restore,
+/// each alias such a page brings, run after the writes of a restore,
 /// an undo or a move into a space, so two names one batch brings into a space
-/// see each other (#5281, #6051, #6099). Each space's names are read once for
-/// the batch. A saved view (#6544) holds no name, so it clashes with none.
+/// see each other. Each space's names are read once for
+/// the batch. A saved view holds no name, so it clashes with none.
 pub(crate) async fn reject_taken_names(
     conn: &mut sqlx::SqliteConnection,
     blocks: &[impl serde::Serialize],
@@ -849,7 +849,7 @@ pub(crate) async fn reject_taken_names(
     let mut page_names = HashMap::new();
     let mut tag_names = HashMap::new();
     for block in named {
-        // A block with no space (pre-#3081 leftovers) has no namespace to clash in.
+        // A block with no space (missed by the space backfill) has no namespace to clash in.
         let Some(space_id) = block.space_id else {
             continue;
         };
@@ -928,11 +928,11 @@ async fn verify_deletable_in_tx(
     Ok((row.block_type, views))
 }
 
-/// The saved views (#6544) of the space `space_id`, which a delete of the
+/// The saved views of the space `space_id`, which a delete of the
 /// space takes with it: the Spaces tab, like every page list, does not show
 /// them, so a space holding nothing else reads as empty. Any other live page
 /// refuses the delete, counted as the Spaces tab counts. Pages in a space
-/// carry `blocks.space_id` (#533).
+/// carry `blocks.space_id`.
 async fn saved_views_of_space_in_tx(
     tx: &mut CommandTx,
     space_id: &str,
@@ -964,13 +964,13 @@ async fn saved_views_of_space_in_tx(
 /// `DeleteBlock` op, sets `deleted_at` on the block and all descendants
 /// via recursive CTE, and dispatches background cache tasks.
 ///
-/// **Return shape (#4523)**: [`DeleteResponse`] now also carries
+/// **Return shape**: [`DeleteResponse`] now also carries
 /// `affected_page_ids`, the `block_type = 'page'` members of the cohort this
 /// call tombstoned. The cascade has no page-boundary stop, so a deleted page's
 /// nested PAGE children go with it; only this command knows their ids, and the
 /// `[[` picker's name cache needs them to stop offering rows that are now in
 /// the trash. Mirrors [`delete_blocks_by_ids_inner`]'s
-/// [`BatchDeleteResponse::affected_page_ids`] (#4480/#4521) one command over.
+/// [`BatchDeleteResponse::affected_page_ids`] one command over.
 /// See the type's own docs.
 ///
 /// # Errors
@@ -984,7 +984,7 @@ pub async fn delete_block_inner(
     materializer: &Materializer,
     block_id: BlockId,
 ) -> Result<DeleteResponse, AppError> {
-    // #107: BlockId normalises to uppercase on construction. Re-derive the
+    // BlockId normalises to uppercase on construction. Re-derive the
     // owned String form for sqlx binds / format! below.
     let block_id = block_id.into_string();
 
@@ -997,7 +997,7 @@ pub async fn delete_block_inner(
     // slow-acquire tracing from `begin_immediate_logged` AND couples
     // commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "cmd_delete_block").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let deleted = delete_block_in_tx(
@@ -1022,7 +1022,7 @@ pub async fn delete_block_inner(
             .clone()
             .map(|d| d.effects.deleted_cohort.len() as u64)
             .sum(),
-        // #4523 — the PAGE subset of that same cohort; see above.
+        // The PAGE subset of that same cohort; see above.
         affected_page_ids: all
             .flat_map(|d| d.affected_page_ids.iter().cloned())
             .collect(),
@@ -1035,14 +1035,14 @@ pub(crate) struct DeleteInTx {
     pub(crate) effects: agaric_engine::apply::kernel::ApplyEffects,
     pub(crate) affected_page_ids: Vec<String>,
     pub(crate) deleted_at: i64,
-    /// The saved views (#6544) a deleted space took with it, one delete each.
+    /// The saved views a deleted space took with it, one delete each.
     pub(crate) swept: Vec<DeleteInTx>,
 }
 
 /// Soft-delete ONE block (cascade) inside an already-open [`CommandTx`],
 /// WITHOUT committing.
 ///
-/// Extracted from [`delete_block_inner`] (#5140) so a multi-op command can run
+/// Extracted from [`delete_block_inner`] so a multi-op command can run
 /// a delete inside ITS transaction with identical validation, op-log append,
 /// engine apply (the cohort's with the seed's) and background enqueue. The
 /// caller owns the transaction lifecycle (BEGIN / arm / COMMIT) and, after
@@ -1068,7 +1068,7 @@ pub(crate) async fn delete_block_in_tx(
     // Single timestamp for both op_log and blocks — reverse_delete_block uses
     // record.created_at as deleted_at_ref, so they must match exactly.
     //
-    // #1549: source the delete timestamp from the monotonic-per-process
+    // Source the delete timestamp from the monotonic-per-process
     // delete clock, NOT wall-clock `now_ms()`. The value is the cohort
     // identity for restore (`WHERE deleted_at = ?`) and for cascade-root
     // detection (`op.created_at = blocks.deleted_at`); two independent
@@ -1084,33 +1084,32 @@ pub(crate) async fn delete_block_in_tx(
     // #2344/#2325 route the just-appended `op_record` through the SINGLE
     // collapsed apply-projection entry point (`apply_op_projected`), IN this
     // CommandTx, INSTEAD of the hand-rolled `descendants_cte_active!()` cascade
-    // UPDATE — the DeleteBlock arm of the #2325 apply-path collapse. This runs
+    // UPDATE — the DeleteBlock arm of the apply-path collapse. This runs
     // the SAME engine-apply + SQL projection the boot-replay / sync `ApplyOp`
     // path uses (via `apply_op_tx`'s DeleteBlock arm): the seed's per-space
     // Loro `apply_delete_block`, the IDENTICAL `project_delete_block_to_sql`
     // cascade (stamping `deleted_at = op_record.created_at = now` on the seed
     // AND every active descendant via `descendants_cte_active!()`), the
-    // `remove_subtree_inherited` tag sweep — all previously hand-rolled here —
-    // and the cohort's tombstones on the engine (#6521).
+    // `remove_subtree_inherited` tag sweep, and the cohort's tombstones on the
+    // engine.
     // `apply_op_projected` re-derives the `DeleteBlockPayload` from
     // `op_record.payload`. We pass `advance_cursor = false`: the snapshot pass,
-    // not the command, moves the apply cursor past LOCAL ops (#5418; see
-    // `apply_op_projected`). If the block's space can't be resolved (#2250), the
+    // not the command, moves the apply cursor past LOCAL ops (see
+    // `apply_op_projected`). If the block's space can't be resolved, the
     // helper internally FALLS BACK to `apply_delete_block_sql_only` (same
     // cascade + sweep), so the row is never skipped and we never crash.
     // `apply_op_projected` borrows `&op_record` here, BEFORE the enqueue
     // moves it below. The returned `ApplyEffects` carries the pre-UPDATE
     // `deleted_cohort` (seed + descendants) for the caller's post-commit FTS
-    // removal and its reply. The #1582/#2268 depth-cap
-    // saturation warn that used to live here now runs (still gated on the
-    // cascade's affected-row count >= SATURATION_PROBE_MIN_ROWS) inside
+    // removal and its reply. The depth-cap saturation warn (gated on the
+    // cascade's affected-row count >= SATURATION_PROBE_MIN_ROWS) lives in
     // `project_delete_block_to_sql`, so it also covers the sql_only/replay paths.
     let effects = crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
 
-    // #4523 — the PAGE subset of the cohort we just tombstoned, reported back
+    // The PAGE subset of the cohort we just tombstoned, reported back
     // so the caller can evict exactly those rows from the `[[` picker's
     // per-space name cache. Mirrors the `delete_blocks_by_ids_inner` half
-    // (#4480/#4521) both in shape and in its one load-bearing property: the id
+    // both in shape and in its one load-bearing property: the id
     // list read here is the SAME list the soft-delete consumed, not a second
     // walk that could drift from it. `effects.deleted_cohort` is
     // `collect_delete_cohort`'s pre-UPDATE capture, which
@@ -1136,7 +1135,7 @@ pub(crate) async fn delete_block_in_tx(
     .fetch_all(&mut ***tx)
     .await?;
 
-    // #2042: `pages_cache.{child_block_count,inbound_link_count}` for the pages
+    // `pages_cache.{child_block_count,inbound_link_count}` for the pages
     // this subtree owned / linked into are recomputed by the background
     // `RebuildPagesCacheCounts` task (enqueued by `enqueue_lifecycle_background`
     // below, via `dispatch`'s lifecycle rebuild set) — NOT synchronously here.
@@ -1170,7 +1169,7 @@ pub(crate) async fn remove_deleted_fts(pool: &SqlitePool, deletes: &[DeleteInTx]
         // enqueued a `RemoveFtsBlock` for the SEED alone (`invalidations_for_op`
         // never sees the cohort), so every descendant kept its `fts_blocks` row
         // until the next full rebuild. Same list the soft-delete consumed, same
-        // site argument as the #4285 link repair on the restore path.
+        // site argument as the link repair on the restore path.
         crate::materializer::remove_deleted_cohort_fts(pool, &deleted.effects.deleted_cohort).await;
     }
 }
@@ -1188,7 +1187,7 @@ async fn load_deletable_roots_in_tx(
     // Resolve the live root set INSIDE the tx so a row that was
     // soft-deleted between FE selection and this call drops out
     // cleanly.
-    // #2201 item 2a: carry `block_type` alongside `id` in the live-root
+    // Carry `block_type` alongside `id` in the live-root
     // probe so the per-root op-append loop (`append_delete_ops_in_tx`) no
     // longer needs a separate `SELECT block_type` per root (N+1).
     // `block_type` is `TEXT NOT NULL` (0001_initial + 0005 CHECK trigger),
@@ -1220,7 +1219,7 @@ async fn load_deletable_roots_in_tx(
     // roots go first, as the single delete takes a space's views before it.
     let mut roots = Vec::with_capacity(live_roots.len());
     for (root, _root_block_type) in &live_roots {
-        // #708: registry-backed "is a space" check — see the single-row
+        // Registry-backed "is a space" check — see the single-row
         // path above.
         let is_space_block =
             sqlx::query_scalar!("SELECT 1 AS \"flag!: i64\" FROM spaces WHERE id = ?", root,)
@@ -1265,7 +1264,7 @@ async fn append_delete_ops_in_tx(
     // soft-delete UPDATE runs: `resolve_block_space` filters
     // `deleted_at IS NULL`, so a post-UPDATE resolve returns `None` for
     // every (now-deleted) cohort row → the engine would never see the
-    // cascade and the #1257 phantom (engine-live-but-SQL-deleted) appears.
+    // cascade and the phantom (engine-live-but-SQL-deleted) appears.
     // This mirrors `apply_op_tx`'s DeleteBlock arm exactly: capture cohort +
     // space per root here, then drive the WHOLE captured cohort onto the
     // engine via the fan-out (`dispatch_delete_descendants`, run by the
@@ -1276,7 +1275,7 @@ async fn append_delete_ops_in_tx(
     // hit the same dead-space-resolution wall if run after it — the
     // pre-captured space sidesteps both. The op-log shape (one op per root)
     // and the apply cursor are untouched: the snapshot pass, not the command,
-    // moves the cursor past LOCAL ops (#5418).
+    // moves the cursor past LOCAL ops.
     let mut delete_fanout: Vec<DeleteEngineFanout> = Vec::with_capacity(live_roots.len());
     for (root, root_block_type) in live_roots {
         let payload = DeleteBlockPayload {
@@ -1292,7 +1291,7 @@ async fn append_delete_ops_in_tx(
         let op_record = Arc::new(op_record);
         // #2037 pt2: the root's `block_type` (used to narrow the rebuild
         // fan-out for a CONTENT root) now rides along on the `live_roots`
-        // probe (#2201 item 2a), dropping the former per-root
+        // probe, dropping the former per-root
         // `SELECT block_type` N+1 lookup.
         tx.enqueue_lifecycle_background(Arc::clone(&op_record), root_block_type.clone());
 
@@ -1311,11 +1310,9 @@ async fn append_delete_ops_in_tx(
 ///
 /// Soft-deletes every block in `block_ids` plus all their descendants
 /// (via a single recursive CTE seeded from every root) inside one
-/// `BEGIN IMMEDIATE` transaction. Replaces the per-row IPC loop the
-/// FE used to drive in `useBlockMultiSelect.handleBatchDelete` —
-/// 50 selected rows previously took 50 round-trips, 50 writer-lock
-/// acquisitions, and 50 op_log append windows. The new path is one
-/// of each.
+/// `BEGIN IMMEDIATE` transaction, so deleting 50 selected rows costs one
+/// round-trip, one writer-lock acquisition and one op_log append window
+/// instead of 50 of each.
 ///
 /// **CTE shape**: a `WITH RECURSIVE` whose seed selects every id from
 /// the input list (via `json_each`) that resolves to a non-deleted
@@ -1336,7 +1333,7 @@ async fn append_delete_ops_in_tx(
 /// returned `deleted_count` is the number of `blocks` rows whose
 /// `deleted_at` flipped from NULL to non-NULL.
 ///
-/// **Return shape (#4480)**: [`BatchDeleteResponse`] — `deleted_count` plus
+/// **Return shape**: [`BatchDeleteResponse`] — `deleted_count` plus
 /// `affected_page_ids`, the `block_type = 'page'` members of the cohort this
 /// call tombstoned. The cascade walks `parent_id` WITHOUT a page-boundary
 /// stop, so a selected page's nested PAGE children are deleted alongside it;
@@ -1359,7 +1356,7 @@ async fn append_delete_ops_in_tx(
 /// "delete everything but skip the space" outcome would silently
 /// surface as data the user thought they deleted).
 ///
-/// #2325/#2250 — INTENTIONAL EXCEPTION to the single-entry-point apply collapse.
+/// INTENTIONAL EXCEPTION to the single-entry-point apply collapse.
 /// The MULTI-ROOT batch delete soft-deletes several roots in ONE combined
 /// cascade CTE (`json_each(?1)` seeds every root at once). It is deliberately
 /// NOT routed through `apply_op_projected` (which projects a single
@@ -1381,13 +1378,13 @@ pub async fn delete_blocks_by_ids_inner(
     }
     crate::commands::ensure_batch_within_cap("block_ids", block_ids.len())?;
 
-    // #107: BlockId already normalises to uppercase on construction; re-derive
+    // BlockId already normalises to uppercase on construction; re-derive
     // owned String form for the SQL membership probe below.
     let block_ids: Vec<String> = block_ids.into_iter().map(BlockId::into_string).collect();
     let ids_json = serde_json::to_string(&block_ids)?;
 
     let mut tx = CommandTx::begin_immediate(pool, "delete_blocks_by_ids").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let live_roots = load_deletable_roots_in_tx(&mut tx, &ids_json, &block_ids).await?;
@@ -1406,7 +1403,7 @@ pub async fn delete_blocks_by_ids_inner(
     // Single timestamp for op_log + cascade UPDATE so reverse_delete_block
     // can match `op_record.created_at` against `blocks.deleted_at`.
     //
-    // #1549: monotonic-per-process delete clock, NOT wall-clock `now_ms()`.
+    // Monotonic-per-process delete clock, NOT wall-clock `now_ms()`.
     // Each root in this batch is stamped from the SAME `now` (one cohort per
     // batch), but distinct delete *operations* (separate command invocations)
     // get distinct timestamps even within the same wall-clock ms, so a
@@ -1447,7 +1444,7 @@ pub async fn delete_blocks_by_ids_inner(
     )
     .await?;
 
-    // #4480 — the PAGE subset of the cohort we just tombstoned, reported back
+    // The PAGE subset of the cohort we just tombstoned, reported back
     // so the caller can evict exactly those rows from the `[[` picker's
     // per-space name cache. Read from the SAME `union_cohort_json` the UPDATE
     // above consumed, so the reported set and the tombstoned set are the same
@@ -1475,13 +1472,13 @@ pub async fn delete_blocks_by_ids_inner(
         agaric_store::tag_inheritance::remove_subtree_inherited(&mut tx, root).await?;
     }
 
-    // #2042: pages_cache counts are recomputed by the background
+    // Pages_cache counts are recomputed by the background
     // `RebuildPagesCacheCounts` task (enqueued per root via
     // `enqueue_lifecycle_background` above), not synchronously here — a
     // multi-root subtree delete must not hold the single-writer lock for the
     // O(descendants) count walk. See `delete_block_inner`.
 
-    // #1257 engine fan-out, in this transaction (#6521): the command's
+    // #1257 engine fan-out, in this transaction: the command's
     // `loro_doc_delta` row holds it, and a rollback rewinds it. Drive each
     // root's pre-captured cohort (seed + active descendants) onto the
     // per-space Loro engine using the PRE-UPDATE-captured space id. Mirrors
@@ -1505,7 +1502,7 @@ pub async fn delete_blocks_by_ids_inner(
 
     tx.commit_and_dispatch(materializer).await?;
 
-    // #4733: ONE removal over the union the cohort UPDATE consumed, not one
+    // ONE removal over the union the cohort UPDATE consumed, not one
     // per root. `remove_fts_for_blocks` is a single batched DELETE, so a
     // per-root call would repeat it over overlapping id sets for no gain —
     // and `union_cohort` is already the deduped list the SQL cascade used, so
@@ -1514,7 +1511,7 @@ pub async fn delete_blocks_by_ids_inner(
 
     // `deleted_count` is the number of blocks the cascade soft-deleted (roots
     // + descendants combined) — callers can compare against `block_ids.len()`
-    // to compute "skipped because missing". `affected_page_ids` (#4480) is the
+    // to compute "skipped because missing". `affected_page_ids` is the
     // page subset of that same cascade; see [`BatchDeleteResponse`].
     Ok(BatchDeleteResponse {
         deleted_count: deleted_rows.cast_signed(),
@@ -1611,7 +1608,7 @@ pub async fn move_blocks_to_space_inner(
     }
     crate::commands::ensure_batch_within_cap("block_ids", block_ids.len())?;
 
-    // #107: BlockId normalises to uppercase on construction; re-derive owned
+    // BlockId normalises to uppercase on construction; re-derive owned
     // String form. `space_id` (SpaceId, separate type) is still a String arg
     // and needs explicit normalisation.
     let block_ids: Vec<String> = block_ids.into_iter().map(BlockId::into_string).collect();
@@ -1619,12 +1616,12 @@ pub async fn move_blocks_to_space_inner(
 
     // One IMMEDIATE tx covers space validation + every per-block move.
     let mut tx = CommandTx::begin_immediate(pool, "move_blocks_to_space").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     crate::commands::spaces::require_live_space_in_tx(&mut tx, &space_id).await?;
 
-    // #2038: resolve the live target set in ONE membership query instead of a
+    // Resolve the live target set in ONE membership query instead of a
     // per-block existence SELECT inside the loop (N+1). Skip-on-miss preserved:
     // a row deleted between FE selection and this call is absent from `alive`.
     let block_ids_json = serde_json::to_string(&block_ids)?;
@@ -1677,7 +1674,7 @@ pub async fn move_blocks_to_space_inner(
         tx.enqueue_background(op_record);
         moved += 1;
     }
-    // #6099: as a rename is refused, a move brings no page title or tag name
+    // As a rename is refused, a move brings no page title or tag name
     // into a space where another live page or tag holds it; the tx rolls back.
     reject_taken_names(&mut tx, &alive.iter().collect::<Vec<_>>()).await?;
 
@@ -1698,7 +1695,7 @@ pub async fn move_blocks_to_space(
     space_id: SpaceId,
     acknowledged_loss: Option<Vec<super::PropertyLoss>>,
 ) -> Result<i64, AppError> {
-    // b2 (#2248): required-target-space commands take the `SpaceId` newtype at
+    // b2: required-target-space commands take the `SpaceId` newtype at
     // the wire boundary. The lenient `Deserialize` only uppercases, so reject a
     // malformed id here rather than letting a never-matching filter reach the
     // space-existence check with an opaque error.
@@ -1715,23 +1712,23 @@ pub async fn move_blocks_to_space(
     .map_err(sanitize_internal_error)
 }
 
-/// One restored root's engine fan-out, in the restore's transaction (#6521):
+/// One restored root's engine fan-out, in the restore's transaction:
 /// the seed cohort and the ancestor chain onto the per-space Loro engine. The
 /// command's `loro_doc_delta` row holds it, and a rollback rewinds it.
 ///
 /// The restore commands do no other engine work: unlike `delete_block_inner`
 /// they do not route through `apply_op_projected`, so without this every
 /// block they un-delete stays tombstoned in the per-space CRDT and the next
-/// `reproject_block_deleted_at_from_engine` re-deletes it in SQL (#3856), or,
-/// for the #1884 ancestor chain alone, re-deletes a PARENT over its now-live
-/// child (#3834, #2017).
+/// `reproject_block_deleted_at_from_engine` re-deletes it in SQL, or,
+/// for the ancestor chain alone, re-deletes a PARENT over its now-live
+/// child.
 ///
 /// It runs after the command's own cohort UPDATE and upward walk, because
 /// the fan-out resolves the space from the seed, which
 /// `resolve_block_space` answers only once the row is live again.
 /// `apply_restore_block_via_loro` could not have carried the write for the
 /// same reason: it resolves BEFORE the rows are alive, so it anchors on the
-/// seed's PARENT — and in the #1884 shape (child trashed first, parent
+/// seed's PARENT — and in the shape (child trashed first, parent
 /// trashed after) that parent is itself tombstoned and the apply degrades to
 /// the `sql_only` fallback. Engine `apply_restore_block` is idempotent, so
 /// re-applying an already-live member is a no-op. Infallible / log-only,
@@ -1757,7 +1754,7 @@ async fn restore_root_onto_engine(
 ///
 /// - [`AppError::NotFound`] — block does not exist
 /// - [`AppError::InvalidOperation`] — block is not deleted, or `deleted_at` timestamp mismatch
-/// - [`AppError::Validation`] — a restored page's title or tag's name is held by another live page or tag of its space (#5281, #6051)
+/// - [`AppError::Validation`] — a restored page's title or tag's name is held by another live page or tag of its space
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn restore_block_inner(
     pool: &SqlitePool,
@@ -1768,7 +1765,7 @@ pub async fn restore_block_inner(
 ) -> Result<RestoreResponse, AppError> {
     let block_id = block_id.into_string();
     let mut tx = CommandTx::begin_immediate(pool, "cmd_restore_block").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let roots = load_restore_roots_in_tx(&mut tx, &serde_json::to_string(&[&block_id])?).await?;
@@ -1817,7 +1814,7 @@ type PurgeEngineFanout = (
 /// soft-delete) is read directly instead. Shared by both purge bodies
 /// ([`purge_roots`] and `purge_all_deleted_inner`).
 ///
-/// The root's PAGE is read with it for the op (#7394), not for the engine. A
+/// The root's PAGE is read with it for the op, not for the engine. A
 /// page's `page_id` is itself, which says nothing: left out.
 async fn capture_purge_engine_fanout(
     tx: &mut CommandTx,
@@ -1831,7 +1828,7 @@ async fn capture_purge_engine_fanout(
     AppError,
 > {
     let cohort = sqlx::query_scalar::<_, String>(concat!(
-        // #1655: single-root purge cohort walk via the shared
+        // Single-root purge cohort walk via the shared
         // `descendants_cte_purge!()` macro (no `deleted_at` filter,
         // `depth < 100` cap) instead of re-inlining the CTE body.
         agaric_store::descendants_cte_purge!(),
@@ -1854,7 +1851,7 @@ async fn capture_purge_engine_fanout(
 /// The op a purge of `root_id` appends. It carries what
 /// [`capture_purge_engine_fanout`] read before the cascade: the root's space
 /// and page and the rest of the cohort, which History places the purged
-/// blocks' ops by once their rows are gone (#7343, #7394).
+/// blocks' ops by once their rows are gone.
 fn purge_op_payload(
     root_id: &str,
     cohort: &[String],
@@ -1877,7 +1874,7 @@ fn purge_op_payload(
 }
 
 /// #1257 engine fan-out shared by all three purge variants, run in the
-/// purge's transaction (#6521): the command's `loro_doc_delta` row holds it,
+/// purge's transaction: the command's `loro_doc_delta` row holds it,
 /// and a rollback rewinds it. The purge commands do no other engine work.
 ///
 /// Drops each purged subtree from the per-space Loro engine using the
@@ -1949,7 +1946,7 @@ pub async fn purge_block_inner(
     let block_id = block_id.into_string();
     let ids_json = serde_json::to_string(&[&block_id])?;
     let mut tx = CommandTx::begin_immediate(pool, "cmd_purge_block").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let roots = load_purge_roots_in_tx(&mut tx, &ids_json).await?;
@@ -1972,7 +1969,7 @@ struct TrashCascadeRoot {
     block_type: String,
 }
 
-/// C9 (#345) — derive cascade roots from the op-log when one exists,
+/// C9 — derive cascade roots from the op-log when one exists,
 /// falling back to the structural heuristic only for op-less tombstones.
 ///
 /// Production deletes go through `delete_block_inner`, which appends one
@@ -2062,7 +2059,7 @@ pub async fn restore_all_deleted_inner(
 ) -> Result<BulkTrashResponse, AppError> {
     // CommandTx couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "bulk_restore_trash").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let roots = select_trash_cascade_roots_in_tx(&mut tx).await?;
@@ -2072,7 +2069,7 @@ pub async fn restore_all_deleted_inner(
     }
 
     let now = crate::db::now_ms();
-    // #3856: per-root (op record, PRE-UPDATE cohort) pairs for the engine
+    // Per-root (op record, PRE-UPDATE cohort) pairs for the engine
     // fan-out below. Like the other two restore paths, this command does
     // no other engine work, so without it every block it un-deletes stays
     // tombstoned in the per-space CRDT and the next
@@ -2087,7 +2084,7 @@ pub async fn restore_all_deleted_inner(
     for root in &roots {
         // The selecting query filters `WHERE deleted_at IS NOT NULL`, so this
         // is a structural invariant. Return a graceful AppError instead of
-        // panicking if a schema/migration bug ever violates it (#542).
+        // panicking if a schema/migration bug ever violates it.
         let deleted_at_ref = root.deleted_at.ok_or_else(|| {
             AppError::InvalidOperation(format!(
                 "restore: block {} selected as deleted but has NULL deleted_at",
@@ -2124,23 +2121,18 @@ pub async fn restore_all_deleted_inner(
     // `blocks`-owning engine crate).
     let count = agaric_engine::block_ops::clear_all_deleted_at(&mut tx).await?;
 
-    // (a) + P7 (#346): refresh `page_id` for every restored block
-    // synchronously. No vault-wide `RebuildPageIds` follows a restore
-    // (#6522), so without this sync update callers would read a stale
-    // `page_id`. (This used to cite the move as the source — "a
-    // soft-deleted block keeps its pre-move `page_id` because
-    // `move_block_inner`'s recursive UPDATE skips deleted descendants".
-    // #3919 dropped that filter, so the move is no longer a source of the
-    // drift; the backfill below is NOT thereby dead, because it is a
+    // (a) + P7: refresh `page_id` for every restored block
+    // synchronously. No vault-wide `RebuildPageIds` follows a restore,
+    // so without this sync update callers would read a stale
+    // `page_id`. A move updates deleted descendants too, so it is not a
+    // source of drift; the backfill below still earns its place because it is a
     // whole-table fixpoint that also covers drift the in-tx walk cannot
     // reach — subtrees deeper than its `depth < 100` cap, rows repaired by
-    // a replayed remote op, and anything a crash left half-written.)
+    // a replayed remote op, and anything a crash left half-written.
     //
-    // The prior implementation looped ~4 single-row queries per root
-    // (SELECT parent_id, SELECT parent page_id, SELECT block_type, UPDATE
-    // self, then a per-root recursive UPDATE). Because `restore_all_deleted_inner`
-    // clears `deleted_at` on the ENTIRE table above, every block is now
-    // alive, so `page_id` can be recomputed for the whole tree set-based in
+    // Because `restore_all_deleted_inner` clears `deleted_at` on the ENTIRE
+    // table above, every block is now alive, so `page_id` is recomputed for
+    // the whole tree set-based in
     // two statements regardless of root count:
     //   1. pages self-reference (`page_id = id`);
     //   2. a single recursive CTE walks parent→child from the page roots,
@@ -2159,11 +2151,11 @@ pub async fn restore_all_deleted_inner(
     for root in &roots {
         agaric_store::tag_inheritance::recompute_subtree_inheritance(&mut tx, &root.id).await?;
     }
-    // #5371: as in `restore_block_inner`. The roots' cohorts are every
+    // As in `restore_block_inner`. The roots' cohorts are every
     // tombstone the UPDATE cleared.
     let restored: Vec<&String> = restore_fanout.iter().flat_map(|(_, c)| c).collect();
     // After the `page_id` backfill above, which it reads. As in
-    // `restore_block_inner`, nothing vault-wide follows to do it (#6522).
+    // `restore_block_inner`, nothing vault-wide follows to do it.
     agaric_store::cache::rederive_space_ids_in_tx(&mut tx, &restored).await?;
     agaric_store::cache::insert_missing_pages_cache_rows(&mut tx, &restored).await?;
 
@@ -2171,7 +2163,7 @@ pub async fn restore_all_deleted_inner(
     // single and batch restores run. The ancestor chain is EMPTY here and
     // that is not an omission: this variant clears EVERY tombstone, so an
     // ancestor chain is either inside a root's cohort or is a root of its own,
-    // so the #1884 upward walk is vacuous on this path (which is what hid
+    // so the upward walk is vacuous on this path (which is what hid
     // #3818 on the batch path that copied it). Overlapping cohorts are
     // harmless: engine `apply_restore_block` is idempotent.
     for (op_record, cohort) in &restore_fanout {
@@ -2181,12 +2173,12 @@ pub async fn restore_all_deleted_inner(
     // Commit + drain enqueued background dispatches in FIFO order.
     tx.commit_and_dispatch(materializer).await?;
 
-    // #4285: the link repair of each root's cohort, as the single restore
+    // The link repair of each root's cohort, as the single restore
     // runs it.
     for (_, cohort) in &restore_fanout {
         crate::materializer::reindex_restored_cohort_links(pool, cohort, &[]).await;
     }
-    // #4733: the FTS rows of every restored cohort, in ONE pass. Unlike the
+    // The FTS rows of every restored cohort, in ONE pass. Unlike the
     // link repair above, `reindex_fts_for_ids` pays a
     // `load_ref_maps` — a full scan of every tag and page block — per CALL,
     // so a per-root call would cost N of them to reach the same answer. The
@@ -2224,7 +2216,7 @@ pub async fn purge_all_deleted_inner(
 ) -> Result<BulkTrashResponse, AppError> {
     // CommandTx couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "purge_all_deleted").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let roots = select_trash_cascade_roots_in_tx(&mut tx).await?;
@@ -2268,7 +2260,7 @@ pub async fn purge_all_deleted_inner(
     )
     .await?;
     let count = purge_counts.blocks;
-    // #1257: drop every purged subtree from the per-space Loro engine (see
+    // Drop every purged subtree from the per-space Loro engine (see
     // `dispatch_purge_engine_fanout`).
     dispatch_purge_engine_fanout(materializer, &purge_fanout);
     // Commit + drain the queued PurgeBlock op records for background
@@ -2280,9 +2272,9 @@ pub async fn purge_all_deleted_inner(
     // refcount-aware `CleanupOrphanedAttachments` GC pass. "Empty trash"
     // typically strands the most bytes, so the enqueue matters most here —
     // but the paths those rows held may still be referenced by surviving
-    // rows via the #1993 dedup, so only the GC may decide to unlink.
+    // rows via the dedup, so only the GC may decide to unlink.
     enqueue_purged_attachment_gc(materializer, purge_counts.attachment_rows);
-    // #6843: a `((ref))` to a purged block no longer shows its text.
+    // A `((ref))` to a purged block no longer shows its text.
     crate::materializer::reindex_purge_referrers_fts(pool, &purge_counts.fts_referrers).await;
 
     Ok(BulkTrashResponse {
@@ -2297,7 +2289,7 @@ async fn load_restore_roots_in_tx(
     tx: &mut CommandTx,
     ids_json: &str,
 ) -> Result<Vec<TrashCascadeRoot>, AppError> {
-    // #3838: a LIVE input id is refused, not skipped: the caller's selection
+    // A LIVE input id is refused, not skipped: the caller's selection
     // disagrees with the world. Inside the IMMEDIATE tx, so it cannot race a
     // concurrent delete. `ORDER BY je.key` names the first live id in INPUT
     // order, whichever table the planner drives from.
@@ -2340,7 +2332,7 @@ async fn restore_ancestor_chains_in_tx(
     roots: &[TrashCascadeRoot],
     restore_fanout: &mut [(Arc<op_log::OpRecord>, Vec<String>, Vec<String>)],
 ) -> Result<Vec<String>, AppError> {
-    // #1884 / #3818: also restore UPWARD. The caller's cohort UPDATE only clears
+    // Also restore UPWARD. The caller's cohort UPDATE only clears
     // `deleted_at` DOWNWARD, so a root whose PARENT was tombstoned in a
     // SEPARATE delete event (delete child, then delete parent — the parent's
     // cascade skips the already-deleted child, making the child its own trash
@@ -2354,11 +2346,11 @@ async fn restore_ancestor_chains_in_tx(
     // do not double-restore or double-emit — the second walk finds the chain
     // already live and returns an empty result.
     //
-    // #3834: the returned `chain` is KEPT (it used to be dropped on the floor
-    // in favour of the `apply_op` → `dispatch_restore_ancestors` replay arm,
-    // which runs for a locally authored op only if boot replays it — the
-    // snapshot pass moves the cursor past LOCAL ops (#5418) — and by then the
-    // chain is already live in SQL and the projection returns an EMPTY chain).
+    // The returned `chain` is KEPT rather than left to the `apply_op` →
+    // `dispatch_restore_ancestors` replay arm, which runs for a locally
+    // authored op only if boot replays it (the snapshot pass moves the cursor
+    // past LOCAL ops), and by then the chain is already live in SQL and the
+    // projection returns an EMPTY chain.
     // It is stashed on this root's `restore_fanout` entry and driven onto the
     // engine alongside the descendant cohort.
     //
@@ -2397,7 +2389,7 @@ async fn restore_ancestor_chains_in_tx(
             .clone()
             .unwrap_or_else(|| root.id.clone());
         // As in `restore_block_inner`: no vault-wide `RebuildPageIds` follows
-        // a restore (#6522), so this is what repairs ids that drifted in the
+        // a restore, so this is what repairs ids that drifted in the
         // trash.
         agaric_store::block_descendants::rederive_page_and_space_ids(&mut *tx, &root.id).await?;
         if inheritance_root != root.id {
@@ -2427,7 +2419,7 @@ async fn append_restore_ops_in_tx(
     // `restore_all_deleted_inner`).
     //
     // #1257 CASCADE engine routing. Capture each root's connected
-    // delete cohort (the #1055 `deleted_at_ref`-scoped subtree) BEFORE the
+    // delete cohort (the `deleted_at_ref`-scoped subtree) BEFORE the
     // UPDATE clears `deleted_at` — once the rows are alive again the
     // `deleted_at = deleted_at_ref` filter no longer identifies the cohort.
     // We drive the captured cohort onto the engine via the
@@ -2438,7 +2430,7 @@ async fn append_restore_ops_in_tx(
     // `ApplyEffects`). Engine `apply_restore_block` is idempotent, so the
     // seed re-apply is harmless. The op-log shape (one op per root) and the
     // apply cursor are untouched.
-    // #3834: the third element is the restored ANCESTOR chain, filled in by the
+    // The third element is the restored ANCESTOR chain, filled in by the
     // caller's upward-restore loop (which runs after the cohort UPDATE) and
     // fanned out alongside the cohort.
     let mut restore_fanout: Vec<(Arc<op_log::OpRecord>, Vec<String>, Vec<String>)> =
@@ -2446,7 +2438,7 @@ async fn append_restore_ops_in_tx(
     for root in roots {
         // The selecting query filters `WHERE deleted_at IS NOT NULL`, so this
         // is a structural invariant. Return a graceful AppError instead of
-        // panicking if a schema/migration bug ever violates it (#542).
+        // panicking if a schema/migration bug ever violates it.
         let deleted_at_ref = root.deleted_at.ok_or_else(|| {
             AppError::InvalidOperation(format!(
                 "restore: block {} selected as deleted but has NULL deleted_at",
@@ -2485,7 +2477,7 @@ async fn repair_restored_batch_links_and_fts(
     for (_, cohort, ancestors) in restore_fanout {
         crate::materializer::reindex_restored_cohort_links(pool, cohort, ancestors).await;
     }
-    // #4733: the FTS rows of every restored cohort AND ancestor chain, in ONE
+    // The FTS rows of every restored cohort AND ancestor chain, in ONE
     // pass — same reason as `restore_all_deleted_inner`: `reindex_fts_for_ids`
     // loads the tag and page reference maps per call, so N roots would pay N
     // full scans.
@@ -2505,10 +2497,10 @@ async fn repair_restored_batch_links_and_fts(
 /// TrashView sources its selection from `listTrash`, which returns roots).
 /// A root restores only its own delete cohort, the descendants sharing its
 /// `deleted_at` (C3, #345), so a peer replaying the op restores the same rows;
-/// and its tombstoned ancestor chain (#1884), so it does not come back live
+/// and its tombstoned ancestor chain, so it does not come back live
 /// under an invisible parent.
 ///
-/// A LIVE input id is refused and the whole batch aborts (#3838). MISSING ids
+/// A LIVE input id is refused and the whole batch aborts. MISSING ids
 /// are silently dropped: nothing is restored by naming an id that no longer
 /// exists, and the chunked "restore all in this space" flow legitimately
 /// races a concurrent purge.
@@ -2520,7 +2512,7 @@ async fn repair_restored_batch_links_and_fts(
 ///
 /// - [`AppError::Validation`] — empty input list, or > [`MAX_BATCH_BLOCK_IDS`](agaric_store::pagination::MAX_BATCH_BLOCK_IDS) entries
 /// - [`AppError::InvalidOperation`] — an input id names a block that is not soft-deleted
-/// - [`AppError::Validation`] — a restored page's title or tag's name is held by another live page or tag of its space (#5281, #6051)
+/// - [`AppError::Validation`] — a restored page's title or tag's name is held by another live page or tag of its space
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn restore_blocks_by_ids_inner(
     pool: &SqlitePool,
@@ -2535,14 +2527,14 @@ pub async fn restore_blocks_by_ids_inner(
     }
     crate::commands::ensure_batch_within_cap("block_ids", block_ids.len())?;
 
-    // #107: BlockId normalises to uppercase on construction; re-derive owned
+    // BlockId normalises to uppercase on construction; re-derive owned
     // String form for the JSON membership probe below.
     let block_ids: Vec<String> = block_ids.into_iter().map(BlockId::into_string).collect();
     let ids_json = serde_json::to_string(&block_ids)?;
 
     // CommandTx couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "restore_blocks_by_ids").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let roots = load_restore_roots_in_tx(&mut tx, &ids_json).await?;
@@ -2570,7 +2562,7 @@ async fn restore_roots(
 
     let mut restore_fanout = append_restore_ops_in_tx(&mut tx, device_id, roots, now).await?;
 
-    // C3 (#345): restore each root's EXACT delete cohort, not "any
+    // C3: restore each root's EXACT delete cohort, not "any
     // tombstoned descendant" — a child trashed at T1 that later sits under
     // a root cascade-deleted at T2 must NOT be restored with the T2 root
     // (the per-root op emitted above carries the root's own `deleted_at`,
@@ -2609,7 +2601,7 @@ async fn restore_roots(
         restore_ancestor_chains_in_tx(&mut tx, roots, &mut restore_fanout).await?;
 
     // Recompute tag inheritance for each restored root subtree (from the
-    // topmost restored ancestor where the #1884 walk above reconnected one).
+    // topmost restored ancestor where the walk above reconnected one).
     for inheritance_root in &inheritance_roots {
         agaric_store::tag_inheritance::recompute_subtree_inheritance(&mut tx, inheritance_root)
             .await?;
@@ -2620,10 +2612,10 @@ async fn restore_roots(
         .flat_map(|(_, cohort, chain)| cohort.iter().chain(chain))
         .collect();
     reject_taken_names(&mut tx, &restored).await?;
-    // #5371: as in `restore_block_inner`.
+    // As in `restore_block_inner`.
     agaric_store::cache::insert_missing_pages_cache_rows(&mut tx, &restored).await?;
 
-    // #2042: pages_cache counts for the restored subtrees' pages are recomputed
+    // Pages_cache counts for the restored subtrees' pages are recomputed
     // by the background `RebuildPagesCacheCounts` task (enqueued per root via
     // `enqueue_lifecycle_background` above), not synchronously here — see
     // `delete_block_inner`.
@@ -2648,7 +2640,7 @@ async fn load_purge_roots_in_tx(
     tx: &mut CommandTx,
     ids_json: &str,
 ) -> Result<Vec<(String, String)>, AppError> {
-    // #3819: a LIVE input id is refused before anything is destroyed. The
+    // A LIVE input id is refused before anything is destroyed. The
     // caller's cascade is seeded from the RAW `ids_json`, so a live id would
     // be hard-deleted with no `PurgeBlock` op and no engine fan-out: local
     // data loss no peer ever hears about. Inside the IMMEDIATE tx, so it
@@ -2746,7 +2738,7 @@ async fn append_purge_ops_in_tx(
 /// [`purge_block_inner`] is this with one id.
 ///
 /// Each input id must already be soft-deleted. A LIVE id is refused and the
-/// whole batch aborts (#3819): the physical cascade is seeded from the raw
+/// whole batch aborts: the physical cascade is seeded from the raw
 /// input list, so a live id would otherwise be erased with no op for a peer
 /// to replay. MISSING ids are silently dropped: nothing is destroyed by
 /// naming an id that no longer exists, and the chunked "empty trash in this
@@ -2773,14 +2765,14 @@ pub async fn purge_blocks_by_ids_inner(
     }
     crate::commands::ensure_batch_within_cap("block_ids", block_ids.len())?;
 
-    // #107: BlockId normalises to uppercase on construction; re-derive owned
+    // BlockId normalises to uppercase on construction; re-derive owned
     // String form for the JSON membership probe below.
     let block_ids: Vec<String> = block_ids.into_iter().map(BlockId::into_string).collect();
     let ids_json = serde_json::to_string(&block_ids)?;
 
     // CommandTx couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "purge_blocks_by_ids").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let roots = load_purge_roots_in_tx(&mut tx, &ids_json).await?;
@@ -2820,13 +2812,13 @@ async fn purge_roots(
              WHERE d.depth < 100 \
          ) ";
 
-    // R5 (#347) — refuse to purge if ANY root's subtree saturates the
+    // R5 — refuse to purge if ANY root's subtree saturates the
     // depth-100 cap: one `MAX(depth)` over the same multi-root CTE the deletes
     // below use. `>= 99` because the recursive arm's `d.depth < 100` lets the
     // walk step from 99 to 100. When saturated we can't cheaply name the
     // offending root without re-walking, so the message points at the batch.
     //
-    // #4018 — why this probe did NOT follow the unbounded-walk rewrite that deleted the
+    // Why this probe did NOT follow the unbounded-walk rewrite that deleted the
     // equivalent probes on the delete and restore paths. That rewrite replaced a
     // saturation probe with `collect_subtree_ids_unbounded` because those
     // cascades are BEST-EFFORT: a capped walk truncated them silently, leaving
@@ -2879,7 +2871,7 @@ async fn purge_roots(
         .execute(&mut **tx)
         .await?;
 
-    // #664: the satellite-table chain (block_tags … blocks) lives in the
+    // The satellite-table chain (block_tags … blocks) lives in the
     // shared `crate::commands::block_cleanup::purge_subtree_tables` helper —
     // the single source of truth across all three purge variants. Here the
     // member set is the multi-root `json_each`-seeded `descendants` CTE
@@ -2893,13 +2885,13 @@ async fn purge_roots(
     .await?;
     let count = purge_counts.blocks;
 
-    // #2042: pages_cache counts for surviving pages that had inbound links from
+    // Pages_cache counts for surviving pages that had inbound links from
     // the purged subtrees are recomputed by the background
     // `RebuildPagesCacheCounts` task (enqueued per root via
     // `enqueue_lifecycle_background` above), not synchronously here — see
     // `delete_block_inner`.
 
-    // #1257: drop each purged subtree from the per-space Loro engine using
+    // Drop each purged subtree from the per-space Loro engine using
     // the PRE-CASCADE-captured cohort + space (see
     // `dispatch_purge_engine_fanout` — shared by all three purge variants).
     dispatch_purge_engine_fanout(materializer, &purge_fanout);
@@ -2910,7 +2902,7 @@ async fn purge_roots(
     // + #85 F2 / #3259: post-commit byte reclamation via the refcount-aware
     // GC pass (mirrors `purge_all_deleted_inner`).
     enqueue_purged_attachment_gc(materializer, purge_counts.attachment_rows);
-    // #6843: a `((ref))` to a purged block no longer shows its text.
+    // A `((ref))` to a purged block no longer shows its text.
     crate::materializer::reindex_purge_referrers_fts(pool, &purge_counts.fts_referrers).await;
 
     Ok(count)
@@ -2976,12 +2968,12 @@ pub(crate) async fn delete_property_in_tx(
     // IDENTICAL per-key SQL (reserved → column NULL; `space` → the
     // `space_id` page-group clear; non-reserved → `DELETE FROM block_properties`).
     // We do NOT call `apply_op_tx` / `advance_apply_cursor`: the snapshot pass,
-    // not the command, moves the apply cursor past LOCAL ops (#5418; see
+    // not the command, moves the apply cursor past LOCAL ops (see
     // `apply_op_projected`). If the block's space cannot be resolved the helper
     // internally FALLS BACK to `apply_delete_property_sql_only`, which runs the
     // SAME projection — so the clear is never skipped and we never crash.
-    // #2325/#2250: route through the collapsed single-entry-point projection
-    // (`advance_cursor = false`, #1257). It re-derives the
+    // Route through the collapsed single-entry-point projection
+    // (`advance_cursor = false`). It re-derives the
     // `DeletePropertyPayload` from `op_record.payload` and runs the SAME
     // `apply_delete_property_via_loro` (DeleteProperty is `PreOpState::None`, so
     // `apply_op_tx`'s count maintenance is a no-op and the effects are empty).
@@ -3004,10 +2996,10 @@ pub async fn create_block(
     block_type: String,
     content: String,
     parent_id: Option<BlockId>,
-    // #400: 0-based sibling slot among `parent_id`'s children; `None` appends.
+    // 0-based sibling slot among `parent_id`'s children; `None` appends.
     index: Option<i64>,
     scope: SpaceScope,
-    // #2849 PR2: optional client-generated ULID for optimistic create. `None`
+    // Optional client-generated ULID for optimistic create. `None`
     // (all legacy callers) keeps the server-generated id — backwards-compatible.
     block_id: Option<BlockId>,
 ) -> Result<WithOps<BlockRow>, AppError> {
@@ -3217,7 +3209,7 @@ pub struct CreateBlockSpec {
 /// - `specs.len()` > [`MAX_BATCH_BLOCK_IDS`](agaric_store::pagination::MAX_BATCH_BLOCK_IDS) → [`AppError::Validation`].
 ///
 /// **Nesting:** a spec's `parent_index` names an EARLIER spec whose block
-/// is its parent, so a whole tree lands in one batch (`/template`, #6530).
+/// is its parent, so a whole tree lands in one batch (`/template`).
 #[instrument(skip(pool, device_id, materializer, specs), err(level = "info"))]
 pub async fn create_blocks_batch_inner(
     pool: &SqlitePool,
@@ -3237,7 +3229,7 @@ pub async fn create_blocks_batch_inner(
     validate_spec_shapes(&specs)?;
 
     let mut tx = CommandTx::begin_immediate(pool, "create_blocks_batch").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
     let mut created: Vec<BlockRow> = Vec::with_capacity(specs.len());
@@ -3298,7 +3290,7 @@ async fn create_spec_in_tx(
     spec: CreateBlockSpec,
     parent_id: Option<String>,
 ) -> Result<BlockRow, AppError> {
-    // #400: the spec keeps its stable 1-based `position` wire field;
+    // The spec keeps its stable 1-based `position` wire field;
     // `create_block` takes a 0-based `index` (position 1 → index 0).
     // `None` appends.
     let index = spec.position.map(|p| (p - 1).max(0));
@@ -3316,7 +3308,7 @@ async fn create_spec_in_tx(
     tx.enqueue_background(block_op);
 
     // A flat value is typed by its key: the reserved date keys need the
-    // `value_date` shape, not `value_text`, to validate (#623).
+    // `value_date` shape, not `value_text`, to validate.
     let text = spec.properties.into_iter().map(|(key, value)| {
         let (value_text, value_num, value_date, value_ref, value_bool) =
             agaric_engine::block_ops::typed_property_args_for_string_value(&key, value);
@@ -3330,7 +3322,7 @@ async fn create_spec_in_tx(
         };
         (key, value)
     });
-    // A template's list block keeps its list (#6741).
+    // A template's list block keeps its list.
     let typed = spec.typed_properties.into_iter().map(|(key, v)| {
         let value = PropertyValueFields {
             value_text: v.value_text,
@@ -3389,28 +3381,20 @@ pub async fn create_blocks_batch(
     .map_err(sanitize_internal_error)
 }
 
-// #3259: `anonymize_attachment_path` lived here to render a purged
-// attachment's path into the unlink warn-logs without leaking the user's
-// filename. The purge paths no longer unlink anything (byte reclamation
-// belongs to the refcount-aware `cleanup_orphaned_attachments` GC pass — see
-// `enqueue_purged_attachment_gc`), so there is no longer a call site and the
-// helper is gone with the code it served.
-
 /// Post-commit byte reclamation for a purge, delegated to the refcount-aware
 /// `CleanupOrphanedAttachments` GC pass.
 ///
-/// # Why not unlink the purged rows' files directly (#3259)
+/// # Why not unlink the purged rows' files directly
 ///
-/// All three purge paths used to capture
-/// `SELECT fs_path FROM attachments WHERE block_id IN (<member>)` before the
-/// DELETE and `remove_file` each captured path post-commit, checking only the
-/// path's SHAPE. Since #1993, N `attachments` rows legitimately share ONE
+/// Capturing `SELECT fs_path FROM attachments WHERE block_id IN (<member>)`
+/// before the DELETE and calling `remove_file` on each captured path
+/// post-commit is wrong: N `attachments` rows legitimately share ONE
 /// canonical file — attachment ingest points a new row at an existing
 /// `attachment_blobs.on_disk_path` when the content hash matches, and
 /// `backfill_attachment_blobs` repoints every duplicate-hash row in the vault
 /// onto one canonical path at boot (markdown import makes this the norm: one
 /// banner embedded on 20 notes is 20 rows over 1 file). That unfiltered
-/// capture therefore deleted bytes surviving rows on non-purged blocks still
+/// capture deletes bytes surviving rows on non-purged blocks still
 /// referenced: broken images, `read_attachment_inner` failures, and sync
 /// `MissingAttachment` reports for a file the user never deleted.
 ///
@@ -3458,7 +3442,7 @@ fn enqueue_purged_attachment_gc(materializer: &Materializer, attachment_rows: u6
 
 #[cfg(test)]
 mod saturation_probe_tests {
-    //! #2268: the depth-saturation probe on the single-block delete/restore and
+    //! The depth-saturation probe on the single-block delete/restore and
     //! batch-delete paths is now gated behind a cheap `rows_affected` threshold
     //! so the common (shallow) case does ZERO extra `MAX(depth)` walks. These
     //! tests assert the gate still SURFACES the `>=99`-level warn on a genuinely
@@ -3691,11 +3675,11 @@ mod saturation_probe_tests {
     }
 
     // ------------------------------------------------------------------
-    // #4733 — every LOCAL delete / restore site must move the whole cohort
+    // Every LOCAL delete / restore site must move the whole cohort
     // out of and back into `fts_blocks`, not just the seed. The remote /
     // replay shapes (`apply_op`, `BatchApplyOps`) are pinned in
     // `materializer/tests/agenda_fts_misc.rs`; these are the command sites,
-    // which never route through `apply_op` (#1257) and run their own
+    // which never route through `apply_op` and run their own
     // post-commit fan-out.
     // ------------------------------------------------------------------
 
@@ -3793,8 +3777,8 @@ mod saturation_probe_tests {
         mat.shutdown();
     }
 
-    /// Restoring the GRANDCHILD un-deletes the contiguous ancestor chain
-    /// (#1884); those come back live and must come back searchable.
+    /// Restoring the GRANDCHILD un-deletes the contiguous ancestor chain;
+    /// those come back live and must come back searchable.
     #[tokio::test]
     async fn restore_block_inner_re_indexes_the_un_deleted_ancestor_chain_4733() {
         let (pool, _dir) = test_pool().await;
@@ -3823,8 +3807,8 @@ mod saturation_probe_tests {
         mat.shutdown();
     }
 
-    // #5295 — a block trashed BEFORE its page lists as its own trash root, and
-    // restoring it brings the page back through the #1884 chain walk. The
+    // A block trashed BEFORE its page lists as its own trash root, and
+    // restoring it brings the page back through the chain walk. The
     // page's own delete dropped its `pages_cache` row; the restore must put it
     // back, or the page shows no counts and misses path filters. #5371: in the
     // restore's own transaction, since the Pages list reads its rows from the
@@ -3926,7 +3910,7 @@ mod saturation_probe_tests {
         mat.shutdown();
     }
 
-    // #6243 — deleting or restoring a page or tag re-strips the blocks that
+    // Deleting or restoring a page or tag re-strips the blocks that
     // mention it, so their index text drops the deleted name and gets it back.
 
     const MENTION_PAGE: &str = "01HQPAGEMENT10N00000000001";
@@ -4083,7 +4067,7 @@ mod saturation_probe_tests {
         mat.shutdown();
     }
 
-    // #6843 — a purge takes a `((ref))` target's first line out of the index
+    // A purge takes a `((ref))` target's first line out of the index
     // text of the blocks that reference it, wherever in the subtree it sits.
 
     const REF_ROOT: &str = "01HQREFR00T000000000000001";

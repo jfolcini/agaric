@@ -2,7 +2,7 @@
 //!
 //! Inbound sync lands remote state through the Loro engine import and its
 //! SQL projection. A peer's op records reach `op_log` only as
-//! `is_replicated = 1` audit rows (#2481), through
+//! `is_replicated = 1` audit rows, through
 //! [`ingest_replicated_record`](crate::dag::ingest_replicated_record):
 //! hash-verified, stored for cross-device History and attribution, never
 //! applied to state.
@@ -29,7 +29,7 @@ pub fn parse_parent_seqs_canonical(parent_seqs_json: &str) -> Result<Vec<(String
     Ok(parents)
 }
 
-/// #2481 phase 1 — ingest an already-decoded replicated op record as
+/// Ingest an already-decoded replicated op record as
 /// append-only, hash-verified **audit metadata**.
 ///
 /// The app-level `insert_replicated_op` shim decodes the wire `OpTransfer`
@@ -49,7 +49,7 @@ pub async fn ingest_replicated_record(
 ) -> Result<bool, AppError> {
     verify_remote_record_integrity(record)?;
 
-    // #2275 — run the parent-existence check, the #1572 divergence probe, and
+    // Run the parent-existence check, the divergence probe, and
     // the INSERT inside ONE `BEGIN IMMEDIATE` transaction. Previously each ran
     // as an independent autocommitted statement against `pool`, so a concurrent
     // inserter could land a row between the divergence probe (which classifies
@@ -60,10 +60,10 @@ pub async fn ingest_replicated_record(
     // inserters so the probe → insert decision cannot be raced. A pure-CPU
     // validation failure above returns before the lock is taken; any `Err`
     // below drops `tx`, rolling the transaction back.
-    // TOCTOU fix (#2275 item 5): parent-check, divergence probe, and the op
+    // TOCTOU fix: parent-check, divergence probe, and the op
     // INSERT must be one atomic unit; sync-ingestion-only (no materializer
     // dispatch), so a raw immediate tx is the correct scope.
-    // allow-raw-tx: atomic parent-check + insert for sync ingestion (#2275)
+    // allow-raw-tx: atomic parent-check + insert for sync ingestion
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "ingest_replicated_record").await?;
 
     verify_parent_seqs_exist(&mut tx, record).await?;
@@ -75,15 +75,15 @@ pub async fn ingest_replicated_record(
     // (migration 0030) / attachment_id (migration 0064) columns from the JSON
     // payload for fast block-scoped and reverse-attachment lookups.
     //
-    // #2481: `origin` carries cross-device attribution and `is_replicated` is
+    // `origin` carries cross-device attribution and `is_replicated` is
     // the isolation boundary — audit records (migration 0099) are skipped by
     // boot replay / materializer / apply-cursor bookkeeping.
     let inserted =
         agaric_store::op_log::ingest_remote_op_in_tx(&mut tx, record, origin, true).await?;
-    // #5371: a peer's edit moves its page up "Last edited" here, the one
+    // A peer's edit moves its page up "Last edited" here, the one
     // place its op reaches this device's op log; it is never applied. The
     // block comes from the payload, as the indexed column's does: a record
-    // decoded off the wire carries no `block_id` sidecar (#6048).
+    // decoded off the wire carries no `block_id` sidecar.
     if inserted
         && let (Some(block_id), _) =
             agaric_store::op_log::extract_indexed_ids_from_payload(&record.payload)
@@ -102,7 +102,7 @@ pub async fn ingest_replicated_record(
 /// Runs before the ingest transaction is opened, so a rejected record never
 /// takes the write lock.
 fn verify_remote_record_integrity(record: &OpRecord) -> Result<(), AppError> {
-    // #1600 — Reject any raw NUL byte in a hashed field *before* the op
+    // Reject any raw NUL byte in a hashed field *before* the op
     // reaches the hash recipe. The `\0` delimiter is the wire-format
     // contract for the hash preimage (see `compute_op_hash`); a NUL in a
     // field would make the preimage ambiguous. `compute_op_hash` only
@@ -137,14 +137,13 @@ fn verify_remote_record_integrity(record: &OpRecord) -> Result<(), AppError> {
         ));
     }
 
-    // #2026 — Enforce the SetProperty domain invariants on the remote
+    // Enforce the SetProperty domain invariants on the remote
     // ingest path. The local append path
     // (`append_local_op_in_tx_with_provenance`) runs every SetProperty
     // payload through `agaric_store::op::validate_set_property` (key format,
     // exactly-one-value, finite num, non-empty string fields) before it
-    // can land. Remote ingest previously validated only null
-    // bytes / hash / parents, so a peer or a buggy/older client could
-    // land a hash-valid SetProperty with an empty/oversized/special-char
+    // can land. Checking only null bytes / hash / parents would let a peer
+    // or a buggy/older client land a hash-valid SetProperty with an empty/oversized/special-char
     // key, an empty value, or multiple value fields — all rejected
     // locally — which then flow into `engine_apply` and downstream (e.g.
     // agenda ISO-date parsing). We re-decode the inner payload (the
@@ -167,7 +166,7 @@ fn verify_remote_record_integrity(record: &OpRecord) -> Result<(), AppError> {
 /// load-bearing for state, and per-device ordered delivery (sort by seq) makes
 /// the gap attributable to compaction only, so the row lands with a `warn!`
 /// breadcrumb instead of being rejected (`op-log-format.md` §Validity rules).
-/// Runs on the caller's ingest transaction (#2275).
+/// Runs on the caller's ingest transaction.
 async fn verify_parent_seqs_exist(
     conn: &mut sqlx::SqliteConnection,
     record: &OpRecord,
@@ -179,7 +178,7 @@ async fn verify_parent_seqs_exist(
     if parents.is_empty() {
         return Ok(());
     }
-    // One query for every parent (#112). The IN's set semantics collapse
+    // One query for every parent. The IN's set semantics collapse
     // duplicates, so `parents` is deduped before comparing the count.
     let unique_parents: HashSet<&(String, i64)> = parents.iter().collect();
     let found: i64 = sqlx::query_scalar(
@@ -209,7 +208,7 @@ async fn verify_parent_seqs_exist(
     Ok(())
 }
 
-/// #1572 — distinguish a benign idempotent re-delivery from a fork /
+/// Distinguish a benign idempotent re-delivery from a fork /
 /// corruption / device-id reuse at the same composite PK.
 ///
 /// The caller's bare `INSERT OR IGNORE` collapses BOTH cases into the same

@@ -43,7 +43,7 @@ pub(crate) fn normalize_tag_ids(tag_ids: Option<&[String]>) -> Vec<String> {
 }
 
 /// `EXISTS (…)`: the indexed text of the block aliased `b`, the stripped text
-/// the editor shows, holds every term in any letter case (#6752). It reads
+/// the editor shows, holds every term in any letter case. It reads
 /// FTS5's content table by `block_id` (`idx_fts_blocks_content_block`), so a
 /// walk of `blocks` in its own order can test one block at a time; a `LIKE` on
 /// `fts_blocks` itself would scan the whole index before the first row.
@@ -1011,7 +1011,7 @@ mod tests {
         );
     }
 
-    /// #383 — a non-finite numeric spelling (`inf`/`NaN`) is NOT inferred as
+    /// A non-finite numeric spelling (`inf`/`NaN`) is NOT inferred as
     /// `Num` (the `is_finite()` filter rejects it); it falls through to Text,
     /// so it compiles to a `value_text` match rather than `value_num`.
     #[test]
@@ -1096,7 +1096,7 @@ mod tests {
     /// the `NOT IN` list (3-valued trap guard). With `is_null=true`
     /// (`not-state:DONE,none`) the listed values AND the NULL bucket are
     /// excluded, so the conditions are AND-joined into `(b.todo_state IS NOT
-    /// NULL AND b.todo_state NOT IN (…))` (#2019 — the previous OR-join was a
+    /// NULL AND b.todo_state NOT IN (…))` (the previous OR-join was a
     /// tautology matching every row).
     #[test]
     fn state_exclude_via_projection_snapshot() {
@@ -1185,7 +1185,7 @@ mod tests {
     /// OUTSIDE the `NOT IN` list (3-valued trap guard). With `is_null=true`
     /// (`not-priority:A,none`) the listed values AND the NULL bucket are
     /// excluded, so the conditions are AND-joined into `(b.priority IS NOT NULL
-    /// AND b.priority NOT IN (…))` (#2019 — the previous OR-join was a
+    /// AND b.priority NOT IN (…))` (the previous OR-join was a
     /// tautology matching every row).
     #[test]
     fn priority_exclude_via_projection_snapshot() {

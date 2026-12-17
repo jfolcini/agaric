@@ -1,4 +1,4 @@
-//! Fuzz target (#2945): `html_parser`'s four entry points over arbitrary
+//! Fuzz target: `html_parser`'s four entry points over arbitrary
 //! HTML.
 //!
 //! `parse_title` / `parse_description` / `parse_favicon` /

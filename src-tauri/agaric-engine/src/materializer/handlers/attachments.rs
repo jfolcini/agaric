@@ -86,8 +86,8 @@ pub const TRANSFER_TEMP_REAP_AFTER: std::time::Duration = std::time::Duration::f
 /// the byte-existence guard refusing the undo the user reopened the app to
 /// perform.
 ///
-/// Seven days is a product decision, not a derivation — the maintainer's
-/// (#4250). The horizon undo is *actually* bounded by is the op log, which
+/// Seven days is a product decision, not a derivation — the maintainer's.
+/// The horizon undo is *actually* bounded by is the op log, which
 /// compaction keeps for `agaric_sync::snapshot::DEFAULT_RETENTION_DAYS`
 /// (90); honouring that would hold every deleted attachment's bytes for a
 /// quarter, an unbounded-disk cost. Seven days covers "I deleted the wrong file and
@@ -347,8 +347,8 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// already-first-class state: `find_missing_attachments` detects a row whose
 /// file is absent (or whose length disagrees) and re-requests the bytes from a
 /// peer on the next sync. This function's contract is the one it can actually
-/// keep — it never contradicts its own answer — and the doc no longer implies
-/// a race-freedom it cannot have.
+/// keep — it never contradicts its own answer — and implies no race-freedom
+/// it cannot have.
 ///
 /// The cost is one extra `rename` and one extra write-pool `SELECT` per
 /// *orphan candidate* — files that miss the bulk snapshot, not every walked

@@ -1,4 +1,4 @@
-//! #6277 F2 — a block ref is written as an Obsidian block link, `[[#^id]]` to
+//! A block ref is written as an Obsidian block link, `[[#^id]]` to
 //! a block of its own page and `[[Title#^id]]` to another page's, and a block
 //! that is one block embed as `![[#^id]]` or `![[Title#^id]]`, on the surfaces
 //! that come back to Agaric; each reads them back as the refs it stored: the

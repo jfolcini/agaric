@@ -1,4 +1,4 @@
-//! Repair 3 (#5074) — `completed_at` present iff `todo_state = 'DONE'`.
+//! Repair 3 — `completed_at` present iff `todo_state = 'DONE'`.
 //!
 //! `set_todo_state` maintained `completed_at` on only some of the edges into
 //! and out of DONE, so it drifted both ways: `CANCELLED → DONE` and
@@ -398,7 +398,7 @@ mod tests {
         );
     }
 
-    /// #5918: the clear records the stamp it removed, so reverting it (History
+    /// The clear records the stamp it removed, so reverting it (History
     /// or a point-in-time restore) brings the stamp back. Stamps like these
     /// have no local op behind them, so the op log has nothing to offer.
     #[tokio::test]

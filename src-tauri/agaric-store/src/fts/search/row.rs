@@ -29,7 +29,7 @@ pub(super) struct FtsSearchRow {
     pub(super) search_rank: f64,
 }
 
-/// P4 (#346) — build the `content` SELECT expression for the search SQL.
+/// P4 — build the `content` SELECT expression for the search SQL.
 ///
 /// - `None` → `b.content` (full column, unchanged behaviour; the FE/IPC
 ///   path always passes `None`).

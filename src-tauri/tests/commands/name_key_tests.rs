@@ -1,4 +1,4 @@
-//! #6278 I1 — one name key (`agaric_core::tag_norm::name_key`: trim, Unicode
+//! One name key (`agaric_core::tag_norm::name_key`: trim, Unicode
 //! case, NFC) on every write path that names a page or a tag in a space. A
 //! create resolves to the page that holds the name; a rename, restore, undo
 //! or move onto it is refused; and a page title and another page's alias in
@@ -414,7 +414,7 @@ async fn undo_of_a_rename_onto_another_spelling_of_a_title_is_refused() {
 
 /// A tag name compares trimmed too, whichever spelling the tag was stored
 /// under: a create of either spelling resolves to the other's tag, and a
-/// rename onto it is refused. A new name holds no whitespace (#6278 I4), so
+/// rename onto it is refused. A new name holds no whitespace, so
 /// the padded tag is one from before that rule, seeded below the name checks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_tag_name_is_one_name_with_its_padded_spelling() {
@@ -444,7 +444,7 @@ async fn a_tag_name_is_one_name_with_its_padded_spelling() {
     }
 }
 
-/// #6527 — `resolve_page_title` answers what the New page dialog found by
+/// `resolve_page_title` answers what the New page dialog found by
 /// listing every page of the space and taking the first titled under the
 /// name's key: the page and its title as written, or no page and the trimmed
 /// name. An alias, a trashed title and another space's title are no page.
@@ -529,7 +529,7 @@ async fn resolve_page_title_answers_the_page_a_create_opens_among_tied_titles_65
     assert_eq!(resolved.title, v.content(&opened).await);
 }
 
-/// #6527 — a blank title takes the first free `Untitled N` under the key a
+/// A blank title takes the first free `Untitled N` under the key a
 /// create resolves a title by, numbered as the New page dialog numbered it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn resolve_page_title_numbers_a_blank_title_past_the_taken_untitled_6527() {
@@ -566,7 +566,7 @@ async fn resolve_page_title_numbers_a_blank_title_past_the_taken_untitled_6527()
     }
 }
 
-/// Measurement (#6278): what the name check costs a page rename and a page
+/// Measurement: what the name check costs a page rename and a page
 /// create in a space of `PAGES` pages, some holding aliases. Each is timed
 /// against the same command on a block that pays no name check: a content
 /// edit, and a content block's create. Then a batch restore of `BATCH` pages,

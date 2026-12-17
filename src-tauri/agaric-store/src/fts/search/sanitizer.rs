@@ -53,7 +53,7 @@ use super::tokenizer::{QueryToken, tokenize_query};
 ///
 /// [`search_fts`]: super::cursor::search_fts
 #[must_use]
-// #2945 — widened `pub(crate)` → `pub` so the libFuzzer `fts_strip` harness
+// Widened `pub(crate)` → `pub` so the libFuzzer `fts_strip` harness
 // (src-tauri/fuzz/fuzz_targets/fts_strip.rs) can reach this via the
 // `agaric_store::fts::sanitize_fts_query` re-export.
 pub fn sanitize_fts_query(query: &str) -> String {
@@ -70,7 +70,7 @@ pub(crate) struct ParsedQuery {
     /// empty when the query has none.
     pub(crate) match_expr: String,
     /// The terms under [`TRIGRAM_MIN_LEN`] characters, which the index cannot
-    /// hold: each is a required substring of the block's indexed text (#6752).
+    /// hold: each is a required substring of the block's indexed text.
     pub(crate) short_terms: Vec<String>,
     /// Every term as typed, for highlighting.
     pub(in crate::fts) terms: Vec<String>,
@@ -127,7 +127,7 @@ pub(crate) fn parse_query(query: &str) -> ParsedQuery {
                 if trimmed.is_empty() {
                     continue;
                 }
-                // #673 — a phrase under a trigram emits no trigram token, so
+                // A phrase under a trigram emits no trigram token, so
                 // its MATCH clause would AND-collapse the query to nothing.
                 // `chars().count()` counts unicode scalars, so a 2-char CJK
                 // phrase is measured as 2.
@@ -173,7 +173,7 @@ pub(crate) fn parse_query(query: &str) -> ParsedQuery {
         }
     }
 
-    // R5 (#347) — second pass: drop dangling boolean operators.
+    // R5 — second pass: drop dangling boolean operators.
     //
     // The first pass decides operator-vs-literal from *token positions*
     // (`NOT` is an operator when a token follows it). But the operand it
@@ -194,7 +194,7 @@ pub(crate) fn parse_query(query: &str) -> ParsedQuery {
     //     dropped, leaving the trailing operator's operand intact.
     // We do NOT drop a *leading* bare operator: the first pass only ever
     // emits a leading bare `NOT` (OR/AND require a preceding emitted
-    // operand to be promoted). #669 — this leading `NOT term` is NOT a
+    // operand to be promoted). This leading `NOT term` is NOT a
     // valid form: FTS5 `NOT` is binary (`A NOT B`), so a leading bare
     // `NOT` produces an FTS5 syntax error that `search_fts` maps to
     // `AppError::Validation` (pinned by `fts/tests.rs`). We deliberately

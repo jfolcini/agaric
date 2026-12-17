@@ -1,4 +1,4 @@
-//! Fuzz target (#5363): the Markdown mirror's read of a file edited outside
+//! Fuzz target: the Markdown mirror's read of a file edited outside
 //! Agaric, over arbitrary bytes.
 //!
 //! The mirror reads whatever another tool saved into its folder: any bytes,

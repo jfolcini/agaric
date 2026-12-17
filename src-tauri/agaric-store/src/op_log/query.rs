@@ -57,7 +57,7 @@ pub struct BlockEditRow {
 ///   walk — "whatever row happens to sort just under this bound". Letting it
 ///   land on a replicated audit row means reconstructing prior state from a
 ///   row nobody named, and that guess can surface content this device never
-///   applied. It keeps the guard (#2549/#2495).
+///   applied. It keeps the guard.
 /// * [`LatestHolding`](BlockEditScan::LatestHolding),
 ///   [`LatestCausal`](BlockEditScan::LatestCausal) and
 ///   [`AtOrBefore`](BlockEditScan::AtOrBefore) are ANCHORED. The first two
@@ -66,7 +66,7 @@ pub struct BlockEditRow {
 ///   genuinely IS part of the live value, so excluding it would stamp the
 ///   pointer at superseded text. The third snaps to the op the user picked
 ///   out of the history list, which `get_block_history` deliberately shows
-///   replicated rows in (#2481). Filtering any of them does not prevent a bad
+///   replicated rows in. Filtering any of them does not prevent a bad
 ///   guess; it discards the answer.
 #[derive(Debug, Clone, Copy)]
 pub enum BlockEditScan<'a> {
@@ -74,7 +74,7 @@ pub enum BlockEditScan<'a> {
     /// rows, replicated included.
     ///
     /// Used to STAMP `EditBlockPayload::prev_edit` at the row that holds the
-    /// block's live content, which its undo restores (#6046). Which device
+    /// block's live content, which its undo restores. Which device
     /// wrote that row, and at what `seq`, does not matter: two rows holding
     /// the same text restore the same text. So it orders by `created_at`, the
     /// order of `idx_op_log_block_created`, and the walk stops at the first
@@ -90,7 +90,7 @@ pub enum BlockEditScan<'a> {
     /// found none). #1526: `seq` is the per-device causal counter, which is
     /// what makes the pointer trustworthy under cross-device clock skew.
     ///
-    /// #3655: `seq` being PER-DEVICE is also this variant's limit. Ordering
+    /// `seq` being PER-DEVICE is also this variant's limit. Ordering
     /// by `seq DESC` compares counters that are only comparable within a
     /// device, so across devices the ordering is a convention, not a causal
     /// fact: a peer's op with a numerically larger `seq` outranks a local one
@@ -99,15 +99,15 @@ pub enum BlockEditScan<'a> {
     /// `latest_block_edit_before_latest_causal_tie_breaks_on_device_id_3655`)
     /// — deterministic, not causally correct. That is why the stamp asks
     /// `LatestHolding` first, and records the overwritten text itself when no
-    /// row holds it (#6046).
+    /// row holds it.
     LatestCausal,
     /// Strictly before `(created_at, seq, device_id)` in the canonical
     /// `(created_at, seq, device_id)` total order.
-    /// Provenance: LOCALLY-AUTHORED ONLY (`is_replicated = 0`, #2549).
+    /// Provenance: LOCALLY-AUTHORED ONLY (`is_replicated = 0`).
     ///
     /// Used to reconstruct the state IMMEDIATELY BEFORE a given op — the
     /// timestamp-ordered fallback when no causal pointer is available.
-    /// #382: the op_log PK is `(device_id, seq)` and `seq` is per-device, so
+    /// The op_log PK is `(device_id, seq)` and `seq` is per-device, so
     /// the bound must carry `device_id` or an equal-`(created_at, seq)` op
     /// could fall on either side of the boundary.
     StrictlyBefore {
@@ -121,7 +121,7 @@ pub enum BlockEditScan<'a> {
     /// Used to snap to the state PRODUCED by a historical op (rather than
     /// the one before it) — the restore-preview diff.
     ///
-    /// # The bound is narrower than the sort key (#3646)
+    /// # The bound is narrower than the sort key
     ///
     /// Unlike [`StrictlyBefore`](BlockEditScan::StrictlyBefore), the bound
     /// carries NO `device_id` while the `ORDER BY` still tie-breaks on one.
@@ -147,13 +147,13 @@ pub enum BlockEditScan<'a> {
     AtOrBefore { created_at: i64, seq: i64 },
 }
 
-/// The single block-edit scan primitive (#3280 / #3281 / #3644).
+/// The single block-edit scan primitive.
 ///
 /// Every caller that reconstructs "what this block's text was" goes through
 /// here, so the policies that must never drift apart are stated once:
 ///
 /// * **Provenance, scoped per variant** — see the [`BlockEditScan`]
-///   type-level note. `is_replicated = 0` (#2549/#2495) belongs to the blind
+///   type-level note. `is_replicated = 0` belongs to the blind
 ///   [`StrictlyBefore`](BlockEditScan::StrictlyBefore) walk, not to the two
 ///   anchored variants. #3281 originally prescribed the guard everywhere;
 ///   #3644 narrowed it after a uniform guard broke Ctrl+Z on every block
@@ -161,7 +161,7 @@ pub enum BlockEditScan<'a> {
 /// * **The canonical `(created_at, seq, device_id)` total order** for the
 ///   bounded variants, including the `device_id` tie-break that makes an
 ///   equal-`(created_at, seq)` cross-device collision resolve
-///   deterministically (#382). #3646 seeded that collision — no fixture
+///   deterministically. #3646 seeded that collision — no fixture
 ///   anywhere did before — so the tie-break is now load-bearing on every
 ///   variant here; see the `*_tie_breaks_on_device_id_*` tests in
 ///   `op_log::tests::read`.
@@ -270,7 +270,7 @@ where
 
 /// Resolve an `EditBlockPayload::prev_edit` pointer to the pointed-at op's
 /// `(op_type, payload)`, or `None` when the row is gone — op-log compaction
-/// being the only way that happens (#3280 / #3281 / #3644).
+/// being the only way that happens.
 ///
 /// # Why this does NOT filter `is_replicated = 0`
 ///
@@ -286,7 +286,7 @@ where
 ///   value only ever existed as an audit row plus Loro state
 ///   (`insert_replicated_op`), so refusing the pointer does not protect the
 ///   user from foreign content — it just leaves the edit with no
-///   reconstruction source at all and turns Ctrl+Z into a hard error (#3644).
+///   reconstruction source at all and turns Ctrl+Z into a hard error.
 ///
 /// The blind `StrictlyBefore` walk keeps its guard precisely because it has
 /// no such anchor: it takes whatever sorts nearest, which really can be a

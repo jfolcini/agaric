@@ -626,7 +626,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
   })
 
-  // #5160 follow-up, item 13 — the splice cuts the block's doc at the cursor,
+  // The splice cuts the block's doc at the cursor,
   // which would leave two tables with rows short of the header's cells, or two
   // lists. Inside one, a multi-line paste takes the literal path instead.
   const cell = (type: 'tableHeader' | 'tableCell', text: string) => ({
@@ -723,7 +723,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(table.child(1).child(0).textContent).toBe('oneTitle')
   })
 
-  // #5160 follow-up, item 21 — `text/html` with no `text/plain`: the literal
+  // `text/html` with no `text/plain`: the literal
   // path inserts the blocks' text, one per line, over the selection, rather
   // than replacing it by nothing or dropping the paste.
   it('pastes the blocks’ text into a table cell when the HTML paste has no plain text', async () => {
@@ -862,7 +862,7 @@ describe('handlePaste — pasted text goes to the block path, spliced (#5160 D4)
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
   })
 
-  // Inside a table or a list the splice would cut it in two (item 13).
+  // Inside a table or a list the splice would cut it in two.
   it.each([
     ['a table cell', () => TABLE_DOC],
     ['a list item', () => LIST_DOC],

@@ -7,7 +7,7 @@
 //! (`pub use agaric_engine::block_ops::*;`) at `crate::domain::block_ops` so the
 //! recurrence / bootstrap / command call sites resolve unchanged.
 //!
-//! Neutral tx-scoped / domain helpers (#642, #882).
+//! Neutral tx-scoped / domain helpers.
 //!
 //! Holds the cleanly-movable block-domain helpers that lower layers need
 //! without reaching up into `crate::commands`: the pure ISO-date validators
@@ -17,11 +17,11 @@
 //! ## What lives here
 //!
 //! - [`validate_date_format`](crate::block_ops::validate_date_format) and
-//!   [`is_valid_iso_date`](crate::block_ops::is_valid_iso_date) (#642) — both pure
+//!   [`is_valid_iso_date`](crate::block_ops::is_valid_iso_date) — both pure
 //!   (only `AppError` + `chrono`), no DB / op_log / payload coupling; moved
-//!   DOWN into `agaric_core::date_validation` (#2633) and re-exported here.
+//!   DOWN into `agaric_core::date_validation` and re-exported here.
 //! - [`create_block_in_tx`](crate::block_ops::create_block_in_tx) and
-//!   [`set_property_in_tx`](crate::block_ops::set_property_in_tx) (#882) — the
+//!   [`set_property_in_tx`](crate::block_ops::set_property_in_tx) — the
 //!   tx-scoped create-block / set-property cores, moved verbatim from
 //!   `commands::blocks::crud`. Despite the `…_in_tx` names they are the
 //!   *command cores*: they build `OpPayload` / `CreateBlockPayload` /
@@ -47,7 +47,7 @@ use agaric_store::pagination::BlockRow;
 
 /// Maximum block-content size (bytes) enforced at the IPC layer
 /// (`create_block_in_tx`, `edit_block_inner`, drafts). `pub(crate)` so
-/// the MCP boundary (#699) reuses the same cap for `set_property`'s
+/// the MCP boundary reuses the same cap for `set_property`'s
 /// `value_text` instead of inventing a second number.
 pub const MAX_CONTENT_LENGTH: usize = 256 * 1024;
 
@@ -62,8 +62,8 @@ pub const MAX_CONTENT_LENGTH: usize = 256 * 1024;
 /// `crate::domain::block_ops::MAX_BLOCK_DEPTH` call site resolves unchanged.
 pub use agaric_store::block_descendants::MAX_BLOCK_DEPTH;
 
-/// The pure ISO-date (`YYYY-MM-DD`) validators moved DOWN into `agaric-core`
-/// (#2633): [`validate_date_format`] and its `.is_ok()` delegate
+/// The pure ISO-date (`YYYY-MM-DD`) validators moved DOWN into `agaric-core`:
+/// [`validate_date_format`] and its `.is_ok()` delegate
 /// [`is_valid_iso_date`] depend only on `AppError` + `chrono`, so they belong
 /// at the bottom of the DAG rather than in this engine module. Re-exported so
 /// the block write-path (`validate_property_value`), the recurrence projector
@@ -87,7 +87,7 @@ pub type TypedPropertyArgs = (
 );
 
 /// Typed field-shape for [`set_property_in_tx`] from a flat string-valued
-/// property entry (import / batch-create). (#623)
+/// property entry (import / batch-create).
 ///
 /// Callers that build properties from a parsed `key:: value` map (Logseq
 /// import, `create_blocks_batch`) only have a `String` value, but
@@ -111,7 +111,7 @@ pub fn typed_property_args_for_string_value(key: &str, value: String) -> TypedPr
     }
 }
 
-/// Registry-aware typed field-shape for [`set_property_in_tx`] (#1432).
+/// Registry-aware typed field-shape for [`set_property_in_tx`].
 ///
 /// Like [`typed_property_args_for_string_value`], but consults the declared
 /// `value_type` from `property_definitions` (passed by the caller, which has
@@ -138,7 +138,7 @@ pub fn typed_property_args_for_string_value(key: &str, value: String) -> TypedPr
 /// falls back to `value_text`, which the declared type then refuses, as a
 /// `select` refuses a value outside its options and a `date` one that is not
 /// `YYYY-MM-DD`. A surface that must not fail on one such line checks it with
-/// [`check_property_value`] before writing (#5160 D11).
+/// [`check_property_value`] before writing.
 pub fn typed_property_args_for_registry_value(
     key: &str,
     value: String,
@@ -155,7 +155,7 @@ pub fn typed_property_args_for_registry_value(
             _ => (Some(value), None, None, None, None),
         },
         Some("date") => (None, None, Some(value), None, None),
-        // A time with no zone is the device's local time (#6758).
+        // A time with no zone is the device's local time.
         Some("datetime") => match read_datetime(value.trim(), &chrono::Local) {
             Some(read) => (None, None, Some(read.canonical), None, None),
             None => (Some(value), None, None, None, None),
@@ -248,7 +248,7 @@ async fn validate_parent_in_tx(
         return Err(AppError::NotFound(format!("parent block '{pid}'")));
     };
 
-    // #4725 — a tag holds the blocks tagged with it, never children of
+    // A tag holds the blocks tagged with it, never children of
     // its own, so a create under one only leaves a block nothing renders.
     if parent.block_type == "tag" {
         return Err(AppError::validation(format!(
@@ -313,7 +313,7 @@ async fn validate_parent_in_tx(
     Ok(())
 }
 
-/// Live children of `parent_id`: the slot an append records (#5155).
+/// Live children of `parent_id`: the slot an append records.
 pub(crate) async fn live_child_count(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     parent_id: &str,
@@ -329,10 +329,10 @@ pub(crate) async fn live_child_count(
 
 /// #1257 engine-absent append position parity. The engine path ranks the whole
 /// sibling group densely, so an append lands at `MAX(live position) + 1`. The
-/// SQL-only fallback (space unresolved, #2250) instead writes the payload's
+/// SQL-only fallback (space unresolved) instead writes the payload's
 /// provisional rank: `index + 1`, or the sentinel `i64::MAX` for a top-level
 /// append, which carries no `index`. With tombstoned siblings ahead of the live
-/// tail, `index + 1` (`index` being the live-child count, #5155) sorts before a
+/// tail, `index + 1` (`index` being the live-child count) sorts before a
 /// live sibling, so both shapes — the sentinel, or a rank below the live tail —
 /// are lifted to the concrete rank here. When the engine ran, its rank is
 /// already past every live sibling it knows, so this is a no-op, except in the
@@ -376,7 +376,7 @@ async fn restore_bare_append_position_in_tx(
 /// Returns the new [`BlockRow`] and the [`op_log::OpRecord`] so the caller
 /// can commit the transaction and dispatch background work afterward.
 ///
-/// # Position contract (#383)
+/// # Position contract
 ///
 /// `position` is **NOT unique** among siblings. The canonical sibling
 /// ordering is `(position ASC, id ASC)` — `id` (a monotonically increasing
@@ -399,10 +399,10 @@ pub async fn create_block_in_tx(
     block_type: String,
     content: String,
     parent_id: Option<String>,
-    // #400: 0-based sibling slot among `parent_id`'s children; `None` appends
+    // 0-based sibling slot among `parent_id`'s children; `None` appends
     // after the last sibling. (Was a legacy 1-based `position`.)
     index: Option<i64>,
-    // #2849 PR2: an OPTIONAL client-supplied block id. `Some(id)` is used
+    // An OPTIONAL client-supplied block id. `Some(id)` is used
     // verbatim iff it is a well-formed ULID that does not collide with an
     // existing block (else a hard error — never a silent fallback, which would
     // defeat the stable-id optimistic-create UX). `None` (every non-optimistic
@@ -468,8 +468,8 @@ pub async fn create_block_in_chunk(
     // 3b. Build CreateBlockPayload (#400: carries the 0-based `index`; only a
     // top-level append leaves it `None`, which the engine resolves to the end
     // of the root list). The engine derives the authoritative DENSE 1-based
-    // `position` from the fractional sibling order, so this payload no longer
-    // carries a provisional SQL position.
+    // `position` from the fractional sibling order, so this payload carries
+    // no provisional SQL position.
     let parent_block_id = parent_id.as_ref().map(|s| BlockId::from_trusted(s));
     let create_payload = CreateBlockPayload {
         block_id: block_id.clone(),
@@ -492,7 +492,7 @@ pub async fn create_block_in_chunk(
     // what the collapsed apply-projection entry point (`apply_op_projected`)
     // runs when it does not advance the cursor, IN this transaction, INSTEAD
     // of the direct `apply_create_block_via_loro` call — the CreateBlock arm
-    // of the #2325 apply-path collapse. This is the SAME engine-apply + SQL
+    // of the apply-path collapse. This is the SAME engine-apply + SQL
     // projection the boot-replay / sync `ApplyOp` path uses, so the LOCAL and
     // REMOTE create paths share one entry point. `apply_op_tx` re-derives the
     // `CreateBlockPayload` from `op_record.payload` and runs the SAME
@@ -502,13 +502,11 @@ pub async fn create_block_in_chunk(
     // `inherit_parent_tags`), PLUS the in-tx maintenance the Create arm of
     // `apply_op_tx` runs via `maintain_pages_cache_counts_after_op`: the #2349
     // non-page `page_id`/`space_id` stamp AND the owning-page `pages_cache`
-    // count recompute + `reindex_block_links`. Those two used to be duplicated
-    // inline on this LOCAL path (the old (a) re-stamp UPDATE and (d) count
-    // recompute) and are now REMOVED as redundant — #2349 proved LOCAL and
-    // REMOTE create commit identical state (the `..._identical_rows_2250` pin
-    // now compares page_id/space_id too). The apply cursor stays put: the
+    // count recompute + `reindex_block_links`, so LOCAL and REMOTE create
+    // commit identical state (the `..._identical_rows_2250` pin compares
+    // page_id/space_id too). The apply cursor stays put: the
     // snapshot pass, not the command, moves it past LOCAL ops
-    // (#5418; see `apply_op_projected`). If the block's space
+    // (see `apply_op_projected`). If the block's space
     // can't be resolved (#2250: `SpaceUnresolved` — e.g. a brand-new top-level
     // page before its `SetProperty(space)`), the helper internally FALLS BACK
     // to the SQL-only projection, so the row is never skipped and we never
@@ -518,17 +516,15 @@ pub async fn create_block_in_chunk(
     // `apply_op_tx` borrows `&op_record` here (it is returned to the
     // caller unmoved, for commit + dispatch). Create has no cascade,
     // so the returned `ApplyEffects` is empty and discarded.
-    // #2200: with no `chunk` the dense-position reprojection and the count
+    // With no `chunk` the dense-position reprojection and the count
     // recompute run inline here; with one they wait for its flush.
     crate::apply::kernel::apply_op_tx(&mut *tx, &op_record, chunk, state).await?;
 
-    // #2344: the `page_id`/`space_id` in-tx re-stamp that used to live here (old
-    // step (a)) is now performed by the routed `apply_op_tx` maintenance
-    // step — the #2349 `PreOpState::Create` arm of
-    // `maintain_pages_cache_counts_after_op` runs the IDENTICAL
+    // The `page_id`/`space_id` in-tx re-stamp is the routed `apply_op_tx`
+    // maintenance step — the `PreOpState::Create` arm of
+    // `maintain_pages_cache_counts_after_op` runs
     // `UPDATE blocks SET page_id = ?, space_id = (SELECT space_id ...)` for
-    // non-page blocks, shared with the REMOTE `ApplyOp` path. The redundant
-    // LOCAL copy is gone; `block_id_str` is retained for the fixups below.
+    // non-page blocks, shared with the REMOTE `ApplyOp` path.
     let block_id_str = block_id.as_str();
 
     // #1257 engine-absent append position parity.
@@ -536,7 +532,7 @@ pub async fn create_block_in_chunk(
         restore_bare_append_position_in_tx(tx, parent_id.as_deref(), block_id_str).await?;
     }
 
-    // #2344: the owning-page `pages_cache` count recompute that used to run here
+    // The owning-page `pages_cache` count recompute that used to run here
     // (old step (d)) is now performed by the routed `apply_op_tx`
     // maintenance step — the `recompute_pages_cache_counts_for_pages` at the
     // tail of `maintain_pages_cache_counts_after_op` (inline, or at the
@@ -602,7 +598,7 @@ impl From<&BuiltinPropertyDef> for PropertyDeclaration {
     }
 }
 
-/// The declaration `key` has in `space_id`: its built-in definition (#5841),
+/// The declaration `key` has in `space_id`: its built-in definition,
 /// else that space's `property_definitions` row, else `None` for a key the
 /// space does not declare. With no space, only a built-in is declared.
 ///
@@ -680,7 +676,7 @@ pub async fn load_value_types(
     .collect())
 }
 
-/// [`validate_property_value`]'s list check (#6741): a list is taken by a
+/// [`validate_property_value`]'s list check: a list is taken by a
 /// definition that holds several values, which takes nothing else, and by an
 /// undeclared key, which takes any shape, but one the app keeps for itself
 /// ([`agaric_store::op::is_internal_property_key`]) other than
@@ -741,7 +737,7 @@ fn validate_list_value(
     Ok(())
 }
 
-/// A tag's [`TAG_PROPERTIES_KEY`] (#6755): a list, each item the text of a
+/// A tag's [`TAG_PROPERTIES_KEY`]: a list, each item the text of a
 /// key a user can set, so neither a built-in nor one the app keeps for itself.
 fn validate_tag_properties(list: Option<&PropertyList>) -> Result<(), AppError> {
     let Some(list) = list else {
@@ -854,7 +850,7 @@ pub(crate) fn validate_property_value(
     validate_set_property(payload)?;
 
     // 2. Format check on `value_date`: a stored datetime under a `datetime`
-    //    key (#6758), an ISO date under any other.
+    //    key, an ISO date under any other.
     let datetime = declaration.is_some_and(|decl| decl.value_type == "datetime");
     match &payload.value_date {
         Some(value) if datetime && !is_canonical_datetime(value) => {
@@ -928,7 +924,7 @@ pub(crate) fn validate_property_value(
 
 /// Whether [`set_property_in_tx_with_declaration`] would accept `args` under
 /// `key` and `declaration`, checked before anything is written so a surface
-/// can keep a refused `key:: value` line as text (#5160 D11). The block is not
+/// can keep a refused `key:: value` line as text. The block is not
 /// looked at, so a ref target's space is not checked here.
 pub fn check_property_value(
     key: &str,
@@ -948,7 +944,7 @@ pub fn check_property_value(
 }
 
 /// [`check_property_value`] for a value in any of its six slots, a list among
-/// them (#6741).
+/// them.
 pub fn check_property_fields(
     key: &str,
     value: PropertyValueFields,
@@ -979,7 +975,7 @@ pub async fn set_property_in_tx(
     value_ref: Option<String>,
     value_bool: Option<bool>,
 ) -> Result<(BlockRow, op_log::OpRecord), AppError> {
-    // Thin wrapper (#1921): look up the key's declaration in the block's space
+    // Thin wrapper: look up the key's declaration in the block's space
     // and delegate. A "clear" (all-null) write needs no declaration, so the
     // lookup is skipped. Callers that ALREADY hold the declaration (e.g. the
     // batched import frontmatter path) call
@@ -1014,7 +1010,7 @@ pub async fn set_property_in_tx(
 /// [`set_property_in_tx_with_declaration`]'s target lookup, inside its tx
 /// (TOCTOU-safe): the block exists and is not deleted.
 ///
-/// #1627: this single in-tx read is also the authoritative activeness gate
+/// This single in-tx read is also the authoritative activeness gate
 /// now that the redundant pre-tx `verify_active` round-trip on the pool has
 /// been dropped from the command wrappers. The `deleted_at IS NULL` filter is
 /// removed from the WHERE clause so the fetched `deleted_at` lets us
@@ -1046,7 +1042,7 @@ pub async fn fetch_live_block_in_tx(
 /// column-backed key is read from its `blocks` column, in the slot
 /// `project_set_property_to_sql` writes it from; any other key from its
 /// `block_properties` row. A set or a delete records it as the `prior` its
-/// undo restores (#5918, #6014); a set that finds none records every slot
+/// undo restores; a set that finds none records every slot
 /// empty.
 pub async fn held_property_value(
     conn: &mut sqlx::SqliteConnection,
@@ -1097,13 +1093,13 @@ pub async fn held_property_value(
     }))
 }
 
-/// #533/#612/#708: `space` key registration backstop for
+/// `space` key registration backstop for
 /// [`set_property_in_tx_with_declaration`]. The `project_set_property_to_sql`
 /// projection only LOGS+SKIPS an unregistered space target (the sync/replay
 /// degrade contract), but the LOCAL command boundary must reject it loudly
 /// (the generic `set_property` IPC/MCP path reaches this unvalidated). Keep
 /// this TOCTOU-safe Validation check on the LOCAL path BEFORE the engine
-/// helper runs, preserving the pre-#1257 behaviour. (The helper's projection
+/// helper runs. (The helper's projection
 /// then performs the identical `UPDATE blocks SET space_id = ? WHERE id = ?
 /// OR page_id = ?` fan-out.)
 async fn validate_space_target_in_tx(
@@ -1154,7 +1150,7 @@ async fn validate_space_target_in_tx(
 }
 
 /// Core of [`set_property_in_tx`] with the `property_definitions` declaration
-/// supplied by the caller (#1921).
+/// supplied by the caller.
 ///
 /// Extracted so a caller that has ALREADY fetched the declaration — e.g. the
 /// import frontmatter loop, which batches every key's `(value_type, options)`
@@ -1216,7 +1212,7 @@ fn ref_targets(
 }
 
 /// [`set_property_in_tx_with_declaration`] for a value in any of its six
-/// slots, a list among them (#6741).
+/// slots, a list among them.
 pub async fn set_property_value_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     state: &crate::loro::shared::LoroState,
@@ -1286,14 +1282,14 @@ pub async fn set_property_value_in_tx(
     // `space_id` page-group fan-out; non-reserved → `INSERT OR REPLACE INTO
     // block_properties`). We do NOT call `apply_op_tx` / `advance_apply_cursor`:
     // the snapshot pass, not the command, moves the apply cursor past LOCAL ops
-    // (#5418; see `apply_op_projected`). If the block's space can't be resolved
+    // (see `apply_op_projected`). If the block's space can't be resolved
     // (#2250: `SpaceUnresolved`, the only remaining sql_only trigger), the
     // helper internally FALLS BACK
     // to `apply_set_property_sql_only`, which runs the SAME projection — so the
     // row is never skipped and we never crash. The up-front `space`-registration
     // Validation above is preserved regardless.
-    // #2325/#2250: route through the collapsed single-entry-point projection
-    // (`advance_cursor = false`, #1257). It re-derives the `SetPropertyPayload`
+    // Route through the collapsed single-entry-point projection
+    // (`advance_cursor = false`). It re-derives the `SetPropertyPayload`
     // from `op_record.payload` and runs the SAME `apply_set_property_via_loro`
     // (SetProperty is `PreOpState::None`, so `apply_op_tx`'s count maintenance
     // is a no-op and the returned `ApplyEffects` is empty).
@@ -1347,7 +1343,7 @@ pub async fn set_property_value_in_tx(
 ///
 /// Operates on a borrowed `&mut SqliteConnection` (never a pool): it opens no
 /// transaction of its own and runs inside the caller's IMMEDIATE tx, preserving
-/// the #110 raw-write-tx convention. Deferred FK checks (PRAGMA set by the
+/// the raw-write-tx convention. Deferred FK checks (PRAGMA set by the
 /// caller) let this single DELETE sweep the whole subtree.
 pub async fn delete_blocks_in_subtree(
     conn: &mut sqlx::SqliteConnection,
@@ -1371,7 +1367,7 @@ pub async fn delete_blocks_in_subtree(
 }
 
 // ===========================================================================
-// #2895 slice 2 — narrow `blocks` write primitives migrated from the app
+// Narrow `blocks` write primitives migrated from the app
 // crate's non-recovery command paths (blocks CRUD, history/undo, soft-delete,
 // draft recovery). Each reproduces its former app-crate statement
 // BYTE-FOR-BYTE (same SQL text, same predicates, same bind order) so moving a
@@ -1547,7 +1543,7 @@ pub async fn set_block_content(
 /// Restore a single seed's connected same-cohort subtree (downward only): the
 /// shared `descendants_cte_cohort!` walk + `UPDATE ... deleted_at = NULL WHERE
 /// id IN (SELECT id FROM descendants) AND deleted_at = ?`. Byte-identical to
-/// `soft_delete::restore`'s former statement (#1119). Binds: seed id, then the
+/// `soft_delete::restore`'s former statement. Binds: seed id, then the
 /// cohort timestamp twice (recursive-arm filter + outer filter). Returns rows
 /// affected.
 pub async fn restore_cohort_subtree(
@@ -1774,7 +1770,7 @@ mod validate_property_value_tests {
         }
     }
 
-    // --- url-typed declarations (#4710) ------------------------------------
+    // --- url-typed declarations ------------------------------------
 
     #[test]
     fn validate_property_value_url_with_text_payload_succeeds() {
@@ -1871,7 +1867,7 @@ mod validate_property_value_tests {
         validate_property_value(&p, None).expect("all-null reserved-key clear should pass");
     }
 
-    // --- datetime-typed declarations (#6758) --------------------------------
+    // --- datetime-typed declarations --------------------------------
 
     fn validation_message(result: Result<(), AppError>) -> String {
         match result.expect_err("must be refused") {

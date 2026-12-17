@@ -1,7 +1,7 @@
-//! #3347 — post-op READ-command query steps for the #763 conformance harness
+//! Post-op READ-command query steps for the conformance harness
 //! (Rust side / source of truth).
 //!
-//! The #763 harness pins MUTATING behaviour: it replays a fixture's op
+//! The harness pins MUTATING behaviour: it replays a fixture's op
 //! sequence and diffs the resulting raw table state (`conformance_snapshot`).
 //! It never calls a read command, so every `get_` / `list_` / `query_` /
 //! `search_` command the UI actually renders from was outside the differential
@@ -27,7 +27,7 @@
 //! SAME steps through the tauri-mock and asserts the SAME recorded values. One
 //! backend-authored expectation therefore binds both implementations, except
 //! for the markdown renders: the mock has no renderer, so those steps compare
-//! a sibling document on this side alone (`document_result`, #5071).
+//! a sibling document on this side alone (`document_result`).
 //!
 //! A row may carry ATTRIBUTES (`B2#page_id=B1#deleted_at=DELETED`) when the
 //! ids alone cannot see the command's projection; the grammar and its two
@@ -67,7 +67,7 @@
 //! empty `rows` and fails, instead of being normalised into agreement by a
 //! shape-tolerant extractor.
 //!
-//! ## Ordering — ORDERED by default (#4670)
+//! ## Ordering — ORDERED by default
 //!
 //! `rows` is compared in the order the command returned it. A step that cannot
 //! be compared that way opts OUT with `"unordered": "<reason>"`, and the reason
@@ -192,7 +192,7 @@ fn ids_in(rows: &[Value], id_key: &str) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// Row tokens (#3826)
+// Row tokens
 // ---------------------------------------------------------------------------
 //
 // A row token is
@@ -209,7 +209,7 @@ fn ids_in(rows: &[Value], id_key: &str) -> Vec<String> {
 //
 //   * NEVER attach a clock-derived column verbatim. `deleted_at` is an
 //     epoch-ms stamp that differs on every run, so it is normalised to the
-//     `DELETED` sentinel the #763 snapshot already uses.
+//     `DELETED` sentinel the snapshot already uses.
 //   * An attribute value is percent-escaped where it holds `%`, `#` or `->`
 //     (`escape_separators`), so text such as a `#[id]` tag reference cannot
 //     split into a second segment. A head is refused instead (`token_head`).
@@ -222,11 +222,11 @@ const DELETED_SENTINEL: &str = "DELETED";
 
 /// Attributes carried by every `BlockRow`-shaped row. `parent_id` / `page_id`
 /// are relabeled ids, so a command that serves the right blocks with the wrong
-/// tree links (the #1775 class) still reddens; `deleted_at` says whether the
+/// tree links (the class) still reddens; `deleted_at` says whether the
 /// command's SQL filters tombstones. MUST match `BLOCK_ATTRS` in the TS twin.
 const BLOCK_ATTRS: &[&str] = &["parent_id", "page_id", "position", "deleted_at"];
 
-/// An `OutgoingLinkRow` (#6749) after its `source_id` head: every field the
+/// An `OutgoingLinkRow` after its `source_id` head: every field the
 /// section reads but the source's text, which carries `#` and `[[`.
 const OUTGOING_LINK_ATTRS: &[&str] = &["target_id", "kind", "target_page_id", "target_page_title"];
 
@@ -234,9 +234,9 @@ const OUTGOING_LINK_ATTRS: &[&str] = &["target_id", "kind", "target_page_id", "t
 /// clock and stays off the token.
 const TAG_ATTRS: &[&str] = &["name", "usage_count"];
 
-/// A `PropertyDefinition` (#3830), whose token head is the registry `key`.
+/// A `PropertyDefinition`, whose token head is the registry `key`.
 /// `created_at` is a wall clock and stays off the token; `value_type`,
-/// `options`, `builtin` (#5841), `multiple` (#6741) and `description` are the
+/// `options`, `builtin`, `multiple` and `description` are the
 /// whole of what the declaration says. `multiple?` and `description?` are on
 /// the token only when the row carries them, as the wire leaves them out of a
 /// definition that holds one value or has no description. MUST match
@@ -249,7 +249,7 @@ pub(super) const PROPERTY_DEF_ATTRS: &[&str] = &[
     "description?",
 ];
 
-/// An `AttachmentRow` (#3830), whose token head is the attachment id and whose
+/// An `AttachmentRow`, whose token head is the attachment id and whose
 /// attributes are every other column. `created_at` rides along VERBATIM,
 /// against the "never a clock" rule, because a seeded attachment's stamp is
 /// fixture-authored epoch-ms rather than `now_ms()` — it is what the
@@ -286,7 +286,7 @@ fn attachment_token(row: &Value, added: &[String]) -> String {
     }
 }
 
-/// A `LinkMetadata` (#3830), whose token head is the url and whose attributes
+/// A `LinkMetadata`, whose token head is the url and whose attributes
 /// are every other column. `fetched_at` is fixture-authored epoch-ms on a
 /// seeded row, not `now_ms()`, so it is comparable. MUST match
 /// `LINK_METADATA_TOKEN` in the TS twin.
@@ -299,7 +299,7 @@ const LINK_METADATA_ATTRS: &[&str] = &[
     "not_found",
 ];
 
-/// A `PeerRef` (#3830), whose token head is the `peer_id` and whose attributes
+/// A `PeerRef`, whose token head is the `peer_id` and whose attributes
 /// are the other twelve columns `list_peer_refs` selects, in SELECT order. The
 /// three timestamps are fixture-authored epoch-ms on a seeded row, not a
 /// clock, so they are comparable. MUST match `PEER_REF_TOKEN` in the TS twin.
@@ -318,7 +318,7 @@ const PEER_REF_ATTRS: &[&str] = &[
     "unpaired_by_peer_at_ms",
 ];
 
-/// An `McpAgent` (#5667), whose token head is its name: the id, token and
+/// An `McpAgent`, whose token head is its name: the id, token and
 /// `created_at_ms` of a created agent are minted per stack. `space_ids`
 /// follows as [`list_segments`]. MUST match `MCP_AGENT_TOKEN` in the TS twin.
 const MCP_AGENT_ATTRS: &[&str] = &["mode", "last_used_ms"];
@@ -338,7 +338,7 @@ fn list_segments(mut token: String, row: &Value, key: &str) -> String {
     token
 }
 
-/// A `HistoryEntry` (#3824), whose token head is the `op_type` rather than an
+/// A `HistoryEntry`, whose token head is the `op_type` rather than an
 /// id. MUST match `HISTORY_TOKEN` in the TS twin.
 ///
 /// This is the whole comparable vocabulary a history row has, and the reason
@@ -346,7 +346,7 @@ fn list_segments(mut token: String, row: &Value, key: &str) -> String {
 /// `created_at` are op identities each stack generates independently — the
 /// blocker `compute_edit_diff` and `compute_block_vs_current_diff` still carry,
 /// on the INPUT side. `payload` is a JSON blob holding stack-local block ids,
-/// which no stack could match. What is left is `op_type`, which the #763 op-log digest ALREADY
+/// which no stack could match. What is left is `op_type`, which the op-log digest ALREADY
 /// compares across the stacks (`{ count, ops }` in `conformance_snapshot.rs`),
 /// plus `is_replicated` — the other per-entry column both stacks fill
 /// (migration 0099) and the one `undoDeleteOf` filters on — and `agent`, which
@@ -501,7 +501,7 @@ pub(super) fn row_token(row: &Value, id_key: &str, attrs: &[&str]) -> String {
     token
 }
 
-/// Build `<row[0]>#<name[1]>=<row[1]>…` for one serialized Rust TUPLE (#3830).
+/// Build `<row[0]>#<name[1]>=<row[1]>…` for one serialized Rust TUPLE.
 ///
 /// A tuple crosses the wire as a JSON ARRAY, so there is no key for
 /// [`row_token`]'s `id_key` to name: the projection is positional, element 0
@@ -525,7 +525,7 @@ fn tuple_token(row: &Value, names: &[&str]) -> String {
 /// Build `<key>#<ValueType>=<value>` for one serialized `PropertyRow`.
 ///
 /// The `(value_type, value)` derivation is the SAME first-non-null-column
-/// precedence the #763 snapshot uses (`property_typed_value` in
+/// precedence the snapshot uses (`property_typed_value` in
 /// `conformance_snapshot.rs`), so a property read and the snapshot row it comes
 /// from disagree only when the command's own projection is wrong. `Bool` keeps
 /// SQLite's raw `0` / `1` INTEGER — both stacks store the integer. A list is
@@ -603,7 +603,7 @@ fn map_rows_tokens(v: &Value, token: &dyn Fn(&Value) -> String) -> Vec<String> {
 /// (`HashMap<page_id, usize>`), `trash_descendant_counts`
 /// (`HashMap<root_id, u64>`) and `count_agenda_batch_by_source` (the nested
 /// `HashMap<date, HashMap<source, usize>>`) — into one `<key>#count=<n>` token
-/// per entry, `<key>-><subkey>#count=<n>` for the nested form (#3830).
+/// per entry, `<key>-><subkey>#count=<n>` for the nested form.
 ///
 /// These three were waived from the read differential for one shared reason:
 /// "a keyed count map, not the canonical block-id rows the query projection
@@ -759,7 +759,7 @@ fn group_tokens(v: &Value) -> Vec<String> {
 }
 
 /// One `#agg<i>=<op>/<value>/<count>` segment per entry of a bucket's
-/// `aggregates`, appended to that bucket's count token (#3833 item 2 — see
+/// `aggregates`, appended to that bucket's count token (see
 /// [`group_tokens`] for why this field is bound).
 ///
 /// All three cells are recorded rather than "whichever is non-null", because
@@ -804,7 +804,7 @@ fn ids_at(v: &Value, rows_key: &str, id_key: &str) -> Vec<String> {
         .map_or_default(|rows| ids_in(rows, id_key))
 }
 
-/// One step's args, carrying WHO is asking (#3833 item 5).
+/// One step's args, carrying WHO is asking.
 ///
 /// Every accessor below fires on exactly one person: the author of a brand-new
 /// fixture, who has just mistyped a key or given it the wrong JSON shape. Until
@@ -845,7 +845,7 @@ impl StepArgs<'_> {
     }
 }
 
-/// THE phrasing of the #3833 item 5 context. One function so the accessor
+/// THE phrasing of the context. One function so the accessor
 /// panics (which reach it through [`StepArgs::at`]) and the token-grammar
 /// panics (which reach it through [`PROJECTING_STEP`]) cannot drift apart.
 fn step_context(fixture: &str, step: &str, command: &str) -> String {
@@ -855,7 +855,7 @@ fn step_context(fixture: &str, step: &str, command: &str) -> String {
 tokio::task_local! {
     /// The step whose response is currently being PROJECTED, for the #3833
     /// item 5 panics that fire inside the token grammar rather than in an
-    /// accessor (#3980 follow-up).
+    /// accessor.
     ///
     /// [`StepArgs`] gives the accessors their context by REPLACING the `&Value`
     /// they already took, which is why threading it there cost no call-site
@@ -887,7 +887,7 @@ fn projecting_at() -> String {
         .unwrap_or_default()
 }
 
-/// A type change step's `key`, `valueType` and `options` (#5841 S3).
+/// A type change step's `key`, `valueType` and `options`.
 fn type_change_target(args: &StepArgs<'_>) -> PropertyTypeTarget {
     PropertyTypeTarget {
         key: arg_req(args, "key"),
@@ -926,7 +926,7 @@ fn arg_req<T: serde::de::DeserializeOwned>(args: &StepArgs<'_>, key: &str) -> T 
         .unwrap_or_else(|e| panic!("{}: query arg '{key}': {e}", args.at()))
 }
 
-/// #5071 — a rendered markdown document as one row: the name of the sibling
+/// A rendered markdown document as one row: the name of the sibling
 /// file beside the fixture that holds it, and the blake3 of its bytes. The row
 /// grammar cannot carry the document itself: `#` is its attribute separator,
 /// and every export opens `# Title`. `CONFORMANCE_UPDATE=1` writes the file;
@@ -974,7 +974,7 @@ fn document_result(args: &StepArgs<'_>, document: &str) -> RawResult {
 /// a fixture cannot silently skip the backend leg (a differential that never
 /// reaches one stack looks exactly like agreement).
 ///
-/// ## Why this returns `Result` rather than `expect`ing (#3928)
+/// ## Why this returns `Result` rather than `expect`ing
 ///
 /// A read command REFUSING is behaviour, not a harness failure — `get_block`
 /// answers `NotFound` for a tombstone, and that refusal is the whole thing its
@@ -1028,7 +1028,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             .await?;
             page_result(&serde_json::to_value(&resp).expect("serialize PageResponse"))
         }
-        // ── Boundary steps over the property and tag filters (#3827) ──
+        // ── Boundary steps over the property and tag filters ──
         "query_by_property" => {
             let QueryByPropertyRequest {
                 key,
@@ -1180,14 +1180,14 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Backlinks (#4667) ──
+        // ── Backlinks ──
         //
         // Reads the materialized `block_links` join, `ORDER BY bl.source_id
         // ASC` with an `{id}` keyset (`pagination::list_backlinks`). Block
         // attributes on every token because a backlink row IS the source
         // block: served under the wrong `page_id` it would still carry the
         // right id.
-        // The two GROUPED siblings of `get_backlinks` (#4667): both answer
+        // The two GROUPED siblings of `get_backlinks`: both answer
         // with a `GroupedBacklinkResponse`, so they share one projection.
         "list_backlinks_grouped" => {
             let resp = list_backlinks_grouped_inner(
@@ -1245,7 +1245,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 &|row| row_token(row, "id", BLOCK_ATTRS),
             )
         }
-        // The backlink BADGE's counts (#3830): `HashMap<page_id, count>` over
+        // The backlink BADGE's counts: `HashMap<page_id, count>` over
         // the same `block_links JOIN blocks` the listings read, `GROUP BY
         // bl.target_id` with the source's `deleted_at IS NULL` and the space
         // filter applied to the SOURCE block. A page with no surviving
@@ -1260,7 +1260,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             .await?;
             count_map_result(&serde_json::to_value(&counts).expect("serialize count map"))
         }
-        // #6746 — the reference counts of a page's blocks: the same keyed
+        // The reference counts of a page's blocks: the same keyed
         // count map as `count_backlinks_batch`, keyed by the page's blocks.
         "count_backlinks_in_page" => {
             let counts = count_backlinks_in_page_inner(
@@ -1271,7 +1271,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             .await?;
             count_map_result(&serde_json::to_value(&counts).expect("serialize count map"))
         }
-        // #6749 — a page's outgoing links: one row per (source, target), head
+        // A page's outgoing links: one row per (source, target), head
         // the source block, its target, kind and the page it groups under.
         "list_outgoing_links" => {
             let resp = list_outgoing_links_inner(
@@ -1288,7 +1288,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 &|row| row_token(row, "source_id", OUTGOING_LINK_ATTRS),
             )
         }
-        // ── Op-log history (#3824) ──
+        // ── Op-log history ──
         //
         // `list_page_history` runs one of two queries: a real `page_id` walks
         // the `page_blocks` recursive CTE and IGNORES `space_id` (a page is
@@ -1328,7 +1328,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 &|row| row_token(row, "op_type", HISTORY_ATTRS),
             )
         }
-        // ── Journal reads (#3347) ──
+        // ── Journal reads ──
         //
         // Neither of these touches a clock. `get_journal_page_by_date_inner` is
         // `WHERE block_type = 'page' AND content = ?date AND space_id = ?` and
@@ -1379,7 +1379,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── The calendar's per-day agenda counts (#3830) ──
+        // ── The calendar's per-day agenda counts ──
         //
         // NOT wall-clock dependent, which is what the old waiver hid behind:
         // `dates` is an explicit argument and the command is a `GROUP BY date,
@@ -1402,7 +1402,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             .await?;
             count_map_result(&serde_json::to_value(&counts).expect("serialize count map"))
         }
-        // ── Trash roots and the unpaginated page listings (#3829) ──
+        // ── Trash roots and the unpaginated page listings ──
         "list_trash" => {
             let scope: SpaceScope = arg_req(args, "scope");
             let space_id = scope.space_id().as_str().to_owned();
@@ -1438,7 +1438,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // The trash listing's per-root cascade badge (#3830): a per-root
+        // The trash listing's per-root cascade badge: a per-root
         // recursive CTE that follows `parent_id` edges sharing the ROOT's
         // `deleted_at`, `COUNT(*) - 1` to drop the root itself
         // (`pagination::trash_descendant_counts`). Two omissions carry the
@@ -1484,7 +1484,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             let rows = list_template_page_ids_in_space_inner(pool, space_id.as_str()).await?;
             bare_scalars(&rows)
         }
-        // #5057 — bare `Vec<Draft>`. Only `block_id` and `content` are
+        // Bare `Vec<Draft>`. Only `block_id` and `content` are
         // comparable: `updated_at` is a wall clock, and the two anchor columns
         // carry an op-log `(device_id, seq)` coordinate each stack mints for
         // itself. Their SEMANTICS are pinned by outcome instead — a superseded
@@ -1505,7 +1505,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── The space registry (#5057) ──
+        // ── The space registry ──
         //
         // Bare `Vec<SpaceRow>`, no envelope. `name` and `accent_color` ride as
         // attributes because the id alone cannot see either property write,
@@ -1527,7 +1527,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Tag and property listings (#3827, the four listing commands) ──
+        // ── Tag and property listings (the four listing commands) ──
         "list_all_tags_in_space" => {
             let scope: SpaceScope = arg_req(args, "scope");
             let space_id = scope.space_id();
@@ -1549,7 +1549,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             let scope: SpaceScope = arg_req(args, "scope");
             bare_scalars(&list_property_values_inner(pool, &key, scope.space_id().as_str()).await?)
         }
-        // ── The property-definition registry (#3830) ──
+        // ── The property-definition registry ──
         //
         // The registry is not projected block state, which is why these two
         // were waived — but the fixture `seed.property_defs` section declares
@@ -1589,11 +1589,11 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Per-space usage count (#5841 S0) ──
+        // ── Per-space usage count ──
         //
         // `key#count=<n>#unfit=<n>#unfit_in_trash=<n>` per key of the space's
         // vocabulary, ordered by key: the live blocks using it, and its values
-        // that don't fit it, live and trashed (#6206).
+        // that don't fit it, live and trashed.
         "count_property_usage" => {
             let rows =
                 count_property_usage_inner(pool, &arg_req::<String>(args, "spaceId")).await?;
@@ -1609,7 +1609,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── What a property merge moves and drops (#5841 S2) ──
+        // ── What a property merge moves and drops ──
         //
         // One headed row, `property_merge_counts#moved=<n>#dropped=<n>`.
         "preview_property_merge" => {
@@ -1632,7 +1632,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── What moving a key's values that don't fit moves and leaves (#6206) ──
+        // ── What moving a key's values that don't fit moves and leaves ──
         //
         // One headed row, `unfit_move_counts#moved=<n>#occupied=<n>#unfit_there=<n>`.
         "preview_unfit_property_move" => {
@@ -1656,7 +1656,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── What a type change converts and leaves unfit (#5841 S3) ──
+        // ── What a type change converts and leaves unfit ──
         //
         // One headed row, `property_type_change_counts#converted=<n>#unfit=<n>`;
         // then one kind's values, paged by block id, each with its page,
@@ -1701,7 +1701,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 },
             )
         }
-        // ── A key's values that don't fit it (#6206) ──
+        // ── A key's values that don't fit it ──
         //
         // Paged by block id, each with its page, whether it is trashed, the
         // value as text and the column it is stored in.
@@ -1719,7 +1719,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 &|row| row_token(row, "block_id", &["page_id", "deleted", "value", "form"]),
             )
         }
-        // ── A tag's suggested properties (#6755) ──
+        // ── A tag's suggested properties ──
         //
         // `key#tag_id=<id>#tag_name=<name>` per key the block is offered, in
         // the order offered.
@@ -1805,7 +1805,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 &|row| row_token(row, "block_id", &["page_id", "deleted", "value_text"]),
             )
         }
-        // ── Attachment metadata (#3830) ──
+        // ── Attachment metadata ──
         //
         // Waived as "blob store outside the snapshot scope" until the fixture
         // `seed.attachments` section put the same ROWS on both stacks (see
@@ -1856,7 +1856,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Link metadata cache (#3830) ──
+        // ── Link metadata cache ──
         //
         // Waived as "cache outside the snapshot scope" until the fixture
         // `seed.link_metadata` section put the same rows on both stacks (see
@@ -1878,14 +1878,14 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Device-local state (#3830) ──
+        // ── Device-local state ──
         //
         // Waived as "outside the conformance snapshot scope" until the fixture
         // `seed.app_settings` / `seed.peer_refs` sections put the same rows on
         // both stacks (see `replay_fixture`). Both arms call what the shipped
         // command calls.
         //
-        // #4549 — same shape as the reminder pair: one `app_settings` row,
+        // Same shape as the reminder pair: one `app_settings` row,
         // `'1'` = on, projected as a bare struct under a fixed head.
         "get_sync_relay_settings" => {
             let settings = get_sync_relay_settings_inner(pool).await?;
@@ -1919,7 +1919,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Op-log maintenance counters (#5057) ──
+        // ── Op-log maintenance counters ──
         //
         // Waived as "not projected block state" until the op-log digest made
         // the point moot: the snapshot already compares the op log across the
@@ -1947,7 +1947,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // #5667 — `ORDER BY name, id` over a NOCASE name. Keyed by name, which
+        // `ORDER BY name, id` over a NOCASE name. Keyed by name, which
         // is unique in any letter case, because a created agent's id is minted
         // per stack; `token` and `created_at_ms` are too. Each granted space is
         // its own `space_ids` segment so the relabel reaches it.
@@ -1983,7 +1983,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Page aliases (#3830) ──
+        // ── Page aliases ──
         //
         // Waived as "page-alias table outside the conformance snapshot scope"
         // until the fixture `seed.page_aliases` section put the same rows on
@@ -2025,7 +2025,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // The import dialog's pages (#6277 G5): each page's id, its title the
+        // The import dialog's pages: each page's id, its title the
         // attribute, since a mock matching another spelling lists that one.
         "list_import_merges" => {
             let merges = list_import_merges_inner(
@@ -2046,7 +2046,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Rendered documents (#5071) ──
+        // ── Rendered documents ──
         //
         // The two renders of the markdown grammar, each compared out of band
         // against the sibling file `document_result` names.
@@ -2142,9 +2142,9 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
                 next_cursor: None,
             }
         }
-        // ── Point reads over blocks / properties / tags (#3826) ──
+        // ── Point reads over blocks / properties / tags ──
         //
-        // The #763 snapshot already diffs the ROWS these serve. What it does
+        // The snapshot already diffs the ROWS these serve. What it does
         // NOT diff is each command's own projection, filtering and pagination
         // of them, which is where a reimplementation drifts — so every step
         // below is aimed at a specific decision the SQL makes: tombstones in
@@ -2191,7 +2191,7 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             )
         }
         "get_block" => {
-            // #3928 — this arm used to call `get_block_inner`, the PERMISSIVE
+            // This arm used to call `get_block_inner`, the PERMISSIVE
             // reader, which SERVES a soft-deleted row. The shipped
             // `#[tauri::command] get_block` calls `get_active_block_inner`
             // (`commands/blocks/queries.rs`), whose SQL carries
@@ -2378,7 +2378,7 @@ fn page_result_with(v: &Value, token: &dyn Fn(&Value) -> String) -> RawResult {
 }
 
 /// Project a response made of several `PageResponse<T>` partitions under
-/// `keys` (#3823 — `search_blocks_partitioned`'s `{ pages, blocks }`). Every
+/// `keys` (`search_blocks_partitioned`'s `{ pages, blocks }`). Every
 /// row carries its partition as an attribute, and each partition closes with
 /// its own `<key>#has_more=<bool>` token, so two independently-capped
 /// envelopes become one comparable row list; the step-level `has_more` and
@@ -2408,7 +2408,7 @@ fn partitioned_result(v: &Value, keys: &[&str]) -> RawResult {
 }
 
 /// Project a serialized `GroupedBacklinkResponse` — the shape
-/// `list_backlinks_grouped` and `list_unlinked_references` share (#4667): a
+/// `list_backlinks_grouped` and `list_unlinked_references` share: a
 /// `groups[]` of `BacklinkGroup` and no flat row list, so neither
 /// [`page_result_with`] nor [`group_tokens`] (which binds
 /// `run_advanced_query`'s `key`/`count`/`members` bucket) can read it. Mirror
@@ -2494,7 +2494,7 @@ fn backlink_groups_result(v: &Value) -> RawResult {
 /// `"cursor_from": "<earlier step name>"` and BOTH runners feed that step's own
 /// `next_cursor` back in — so each stack paginates through its own cursor and
 /// the recorded comparison is between the ROWS the second page contains, which
-/// is what a keyset-ordering divergence changes (#3821).
+/// is what a keyset-ordering divergence changes.
 fn cursor_path(command: &str) -> &'static [&'static str] {
     match command {
         // `list_blocks`, `run_advanced_query` and `query_by_property` nest
@@ -2510,7 +2510,7 @@ fn cursor_path(command: &str) -> &'static [&'static str] {
 }
 
 // ---------------------------------------------------------------------------
-// Cursor shape (#3893)
+// Cursor shape
 // ---------------------------------------------------------------------------
 
 /// Decode a `next_cursor` and render its keyset SHAPE, or `None` when the step
@@ -2537,7 +2537,7 @@ fn cursor_path(command: &str) -> &'static [&'static str] {
 ///   * `v<version>` — the schema version both codecs stamp and check.
 ///   * for the engine's tuple cursor (`QueryCursor`, `values: [CursorValue]`):
 ///     the ORDERED list of `#[serde(tag = "t")]` type tags, one per resolved
-///     sort term. This is the #3863 class exactly — a mock that encoded only
+///     sort term. This is the class exactly — a mock that encoded only
 ///     `{id}` where the engine carries the whole tagged tuple differs in
 ///     arity, and one that mistags a term differs in a tag.
 ///   * for the pagination cursor (`Cursor`, `agaric-store/src/pagination`):
@@ -2660,7 +2660,7 @@ fn inject_cursor(command: &str, args: &mut Value, cursor: Option<String>) {
             node[*key] = json!({});
         }
         // Unreachable as written — the branch above has just made `node[key]`
-        // an object. It carries the fixture context anyway (#3833 item 5),
+        // an object. It carries the fixture context anyway,
         // because "unreachable" is precisely the kind of claim that decays: it
         // holds only while `cursor_path` returns paths whose intermediate
         // segments are objects, which is a property of a table three hundred
@@ -2777,7 +2777,7 @@ fn assert_unique_step_names(fixture_name: &str, steps: &[Value]) {
 }
 
 /// A content digest of the DERIVED CACHES, for the read-phase purity guard in
-/// [`run_query_steps`] (#3833 item 8).
+/// [`run_query_steps`].
 ///
 /// ## Why these three tables and not all of them
 ///
@@ -2850,7 +2850,7 @@ pub async fn run_query_steps(
         return Value::Null;
     };
 
-    // #3833 item 5 — every failure below names the fixture. `<unnamed>` mirrors
+    // Every failure below names the fixture. `<unnamed>` mirrors
     // the caller's own fallback (`conformance.rs`'s `run_fixture`), so the two
     // never disagree about what an unnamed fixture is called.
     let fixture_name = fixture
@@ -2865,7 +2865,7 @@ pub async fn run_query_steps(
     // (#3980 note 5).
     assert_unique_step_names(fixture_name, steps);
 
-    // #3833 item 8 — the read phase must leave the backend exactly as the
+    // The read phase must leave the backend exactly as the
     // snapshot found it. A read command that rebuilt a derived cache for
     // itself would hand every later step in the fixture state the mock never
     // produces — a divergence that would present as a mock bug.
@@ -2883,7 +2883,7 @@ pub async fn run_query_steps(
         let command = step["command"]
             .as_str()
             .unwrap_or_else(|| panic!("fixture '{fixture_name}' query step '{name}': no command"));
-        // #3833 item 5 — the context the token-grammar panics read. Built once
+        // The context the token-grammar panics read. Built once
         // per step and shared with `StepArgs::at` through `step_context`, so
         // the two families of failure carry the identical prefix.
         let at = step_context(fixture_name, &name, command);
@@ -2894,7 +2894,7 @@ pub async fn run_query_steps(
             });
             PROJECTING_STEP.sync_scope(at.clone(), || inject_cursor(command, &mut args, cursor));
         }
-        // #4670 — ordered is the DEFAULT; a step opts out by NAMING why the two
+        // Ordered is the DEFAULT; a step opts out by NAMING why the two
         // stacks cannot be compared in sequence. A bare `true` is refused for
         // the same reason `expect_error: true` is: an unjustified escape hatch
         // from an assertion is the cheapest thing in the file to reach for.
@@ -2911,7 +2911,7 @@ pub async fn run_query_steps(
         };
 
         // A command that REFUSES has behaved, and the refusal is recorded like
-        // any other answer (#3928): `error` carries the `AppErrorKind` wire
+        // any other answer: `error` carries the `AppErrorKind` wire
         // string and the rest of the projection reads as an empty result, so a
         // mock that serves the row a command 404s — or 404s where the command
         // serves — reddens on the `error` field alone.
@@ -2938,7 +2938,7 @@ pub async fn run_query_steps(
                 serde_json::to_value(e.kind()).expect("serialize AppErrorKind"),
             ),
         };
-        // #3946 — a refusal must be DECLARED. `?`-propagation (#3928) is what
+        // A refusal must be DECLARED. `?`-propagation is what
         // made an intended refusal expressible, but it also removed the
         // authoring safety net it replaced: before it, a fixture-authoring
         // mistake that made a command fail — an out-of-range `limit`, a bad
@@ -3016,7 +3016,7 @@ pub async fn run_query_steps(
         }));
     }
 
-    // #3833 item 8 — see the `cache_before` capture above.
+    // See the `cache_before` capture above.
     assert_eq!(
         cache_before,
         derived_cache_digest(pool).await,
@@ -3031,7 +3031,7 @@ pub async fn run_query_steps(
 }
 
 mod reader_delegation_tests {
-    /// #3928 — pin that the harness arm and the SHIPPED command reach the same
+    /// Pin that the harness arm and the SHIPPED command reach the same
     /// reader.
     ///
     /// The issue's acceptance criterion is "changing `get_block` to call the
@@ -3073,7 +3073,7 @@ mod reader_delegation_tests {
     ///   1. `list_blocks` hand-picks fields out of `args["request"]` instead of
     ///      deserialising `ListBlocksRequest`, and builds its parent id with
     ///      `BlockId::from(&str)` (ASCII-uppercase only) where the DTO's
-    ///      `Deserialize` runs the #1558 Crockford canonicalisation.
+    ///      `Deserialize` runs the Crockford canonicalisation.
     ///   2. `load_page_subtree` types `rootBlockId` as `String`; the command
     ///      takes a `BlockId` and calls `.as_str()`, so the same
     ///      canonicalisation is skipped here too.
@@ -3113,7 +3113,7 @@ mod reader_delegation_tests {
     // #3827 (listings) wired `list_all_tags_in_space`, `list_tags_by_prefix`,
     // `list_property_keys` and `list_property_values`: SELECTs over
     // `tags_cache` / `block_properties` (`tag_query::query`,
-    // `backlink::query`); the prefix scan's #768 exact-match reads are
+    // `backlink::query`); the prefix scan's exact-match reads are
     // SELECTs too. Writer set unchanged.
     // #3823 wired `search_blocks_partitioned`: the same FTS scan
     // `search_blocks` runs, twice (`fts::search_with_toggles_partitioned`), a
@@ -3263,7 +3263,7 @@ mod reader_delegation_tests {
     // `set_property_on_tagged_blocks`, not a read arm. Writer set unchanged.
     const SWEPT_ARM_COUNT: usize = 73;
 
-    /// #3833 item 8 — the WRITE sweep, recorded where its conclusion is cited.
+    /// The WRITE sweep, recorded where its conclusion is cited.
     ///
     /// [`super::derived_cache_digest`] scopes the read-phase purity guard to
     /// three tables on the strength of "no wired read command writes". That
@@ -3640,7 +3640,7 @@ mod cursor_shape_tests {
 
     /// The tuple is ORDERED, so a reordered sort key is a different shape.
     /// A sorted/set rendering here would make the reorder invisible, which is
-    /// half of the #3893 failure class.
+    /// half of the failure class.
     #[test]
     fn a_reordered_sort_tuple_is_a_different_shape() {
         assert_ne!(
@@ -3951,7 +3951,7 @@ mod step_name_uniqueness_tests {
     }
 }
 
-/// #3833 item 2 — the GROUPED projection.
+/// The GROUPED projection.
 ///
 /// [`group_tokens`] is a pure function over the serialized response, so its
 /// grammar is pinned here; the CALL SITE — the concatenation inside the
@@ -4002,7 +4002,7 @@ mod group_token_tests {
     }
 
     /// Every bucket contributes, and the buckets keep the order the engine
-    /// paged them in, which a step pins by default (#4670).
+    /// paged them in, which a step pins by default.
     #[test]
     fn every_bucket_contributes() {
         assert_eq!(
@@ -4065,7 +4065,7 @@ mod group_token_tests {
     }
 }
 
-/// #4667 — the `GroupedBacklinkResponse` projection, Rust half. The TS twin
+/// The `GroupedBacklinkResponse` projection, Rust half. The TS twin
 /// runs the same cases in `conformance-query-backlink-groups.test.ts`; the
 /// grammar is the half that has to agree byte-for-byte.
 mod backlink_group_token_tests {
@@ -4193,7 +4193,7 @@ mod query_runner_context_tests {
         );
     }
 
-    /// #3833 item 5. `list_page_links` requires `scope`; the message must name
+    /// `list_page_links` requires `scope`; the message must name
     /// the fixture and the step, because the suite runs every fixture under one
     /// `#[tokio::test]` and the arg name alone identifies ~150 sites.
     #[tokio::test]
@@ -4324,7 +4324,7 @@ mod query_runner_context_tests {
         let _ = run_query_steps(&pool, &fixture, &BTreeMap::new()).await;
     }
 
-    /// #4670 — `"unordered": true` must not buy the weaker comparison. The
+    /// `"unordered": true` must not buy the weaker comparison. The
     /// whole point of inverting the default is that opting out costs a stated
     /// reason; a truthy flag is the escape hatch reappearing under a new name.
     #[tokio::test]
@@ -4402,7 +4402,7 @@ mod query_runner_context_tests {
         .expect("seed a block_properties row");
     }
 
-    /// #3833 item 5 — the panics inside the TOKEN GRAMMAR name the fixture too,
+    /// The panics inside the TOKEN GRAMMAR name the fixture too,
     /// not only the arg accessors.
     ///
     /// These two are the ones a NEW fixture is likeliest to meet, because they
@@ -4455,7 +4455,7 @@ mod query_runner_context_tests {
         let _ = run_query_steps(&pool, &fixture, &BTreeMap::new()).await;
     }
 
-    /// #3833 item 5 — the unwired-command panic is the FIRST thing a fixture
+    /// The unwired-command panic is the FIRST thing a fixture
     /// author extending the harness meets, so it names them too.
     #[tokio::test]
     #[should_panic(
@@ -4471,7 +4471,7 @@ mod query_runner_context_tests {
         let _ = run_query_steps(&pool, &fixture, &BTreeMap::new()).await;
     }
 
-    /// #3833 item 8 — a `list_page_links` step reads `page_link_cache` as it
+    /// A `list_page_links` step reads `page_link_cache` as it
     /// stands. `block_links` holds an edge the cache lacks (a direct INSERT,
     /// outside the materializer): the step answers no edge and writes none,
     /// or the read-phase purity guard in `run_query_steps` would redden.

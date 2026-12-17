@@ -1,4 +1,4 @@
-//! Conformance tests for the Pages `PathGlob` filter primitive (#1910),
+//! Conformance tests for the Pages `PathGlob` filter primitive,
 //! driven by the SHARED golden fixture
 //! `conformance/pages-metadata/path-glob.vectors.json`.
 //!

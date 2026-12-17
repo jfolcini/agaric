@@ -218,7 +218,7 @@ async fn test_global_task_dropped_on_queue_full() {
     );
 
     // The persistence side-effect happens via spawn_task. Await it on a
-    // real completion edge (#3482) rather than polling the table against a
+    // real completion edge rather than polling the table against a
     // wall-clock deadline; once the gate drains, the UPSERT has committed
     // and one un-retried SELECT is authoritative.
     mat.wait_for_pending_shed_persists().await;
@@ -334,7 +334,7 @@ async fn test_global_task_re_enqueued_after_backoff() {
     .await
     .unwrap();
 
-    // #2187: the row was planted via raw SQL, bypassing `record_failure`, so
+    // The row was planted via raw SQL, bypassing `record_failure`, so
     // the incremental pending-retry gauge is still 0. Seed it from the real
     // COUNT (mirrors the production boot seed in `spawn_sweeper`) or the
     // consumer's `clear_on_success` fast-path would correctly SKIP the DELETE
@@ -348,7 +348,7 @@ async fn test_global_task_re_enqueued_after_backoff() {
         "the due global rebuild row must be re-enqueued by the sweeper"
     );
 
-    // Issue #378: the sweeper now LEASES the row instead of deleting it
+    // The sweeper now LEASES the row instead of deleting it
     // on enqueue — the row is cleared only once the re-enqueued task
     // completes durably and the consumer calls `clear_on_success`. The
     // live background consumer (spawned by `Materializer::new`) drains
@@ -493,7 +493,7 @@ async fn shutdown_aborts_in_flight_tasks() {
     }
 }
 
-/// #665: `shutdown()` must cancel an in-flight *handler attempt* running
+/// `shutdown()` must cancel an in-flight *handler attempt* running
 /// inside [`super::super::consumer::retry_with_backoff`], not just the
 /// consumer loop that awaits it.
 ///

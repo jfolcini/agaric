@@ -1,4 +1,4 @@
-//! #6758 — a `datetime` property: its definition and the stored form a write
+//! A `datetime` property: its definition and the stored form a write
 //! takes, a type change into and out of it, a day converted to a time, the
 //! Markdown surfaces reading and writing local time, and search.
 //!

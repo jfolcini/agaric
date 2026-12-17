@@ -1,10 +1,10 @@
-//! Change a property's type (#5841): one `RewriteProperties` op, in the space
+//! Change a property's type: one `RewriteProperties` op, in the space
 //! whose definition it is, converting each value the space's blocks hold
 //! under the key, the Trash's included, and keeping the ones the new type
-//! does not take as they are, after the user has seen which (#6206).
+//! does not take as they are, after the user has seen which.
 //!
-//! A change may also turn the key into one that holds a list, or back
-//! (#6741): `ConversionRule::convert` is the one rule for what each held value becomes.
+//! A change may also turn the key into one that holds a list, or back:
+//! `ConversionRule::convert` is the one rule for what each held value becomes.
 //!
 //! Preview, list and write read the values from the `block_properties` rows.
 //! A value only the space's doc holds (a ref whose block is gone) is left
@@ -147,7 +147,7 @@ impl ConversionRule<'_> {
     }
 
     /// What a held `value` becomes under the new definition, or `None` when it
-    /// does not fit (#6741): a single value becomes a list of one item, or of
+    /// does not fit: a single value becomes a list of one item, or of
     /// the parts its text splits into at the separator; a list of one item
     /// becomes that item, and a longer one only a text or URL, joined by the
     /// separator.
@@ -288,7 +288,7 @@ fn counts_of(conversions: &[Conversion]) -> PropertyTypeChangeCounts {
 }
 
 /// What changing `space_id`'s property to `target`'s type would convert and
-/// leave unfit (#5841), which [`change_property_type_inner`] takes as its
+/// leave unfit, which [`change_property_type_inner`] takes as its
 /// acknowledgement. Refused as the change is.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn preview_property_type_change_inner(
@@ -393,7 +393,7 @@ pub async fn list_property_type_change_values_inner(
 /// The value writes of a type change: one per held value the change converts
 /// to another engine form, recording the value it replaces. A value whose
 /// form stays, or that does not fit the new type, is not written; the apply
-/// moves it to the column the new type gives it (#6206).
+/// moves it to the column the new type gives it.
 fn type_change_writes(key: &str, conversions: Vec<Conversion>) -> Vec<PropertyValueWrite> {
     conversions
         .into_iter()
@@ -409,12 +409,12 @@ fn type_change_writes(key: &str, conversions: Vec<Conversion>) -> Vec<PropertyVa
         .collect()
 }
 
-/// Change `space_id`'s property `target.key` to `target.value_type` (#5841),
+/// Change `space_id`'s property `target.key` to `target.value_type`,
 /// in one `RewriteProperties` op: the definition, and every value the
 /// space's blocks hold under the key, the Trash's included, converted to the
-/// new type, or, when it does not take it, kept as it is (#6206). A select
+/// new type, or, when it does not take it, kept as it is. A select
 /// takes only values among its options. With `target.multiple` the key starts
-/// or stops holding a list (#6741). Returns the definition after the change.
+/// or stops holding a list. Returns the definition after the change.
 ///
 /// `acknowledged` is what [`preview_property_type_change_inner`] answered;
 /// the change counts again in its transaction and refuses when the answer

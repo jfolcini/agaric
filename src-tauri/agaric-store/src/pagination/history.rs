@@ -97,7 +97,7 @@ pub async fn list_block_history(
 ) -> Result<PageResponse<HistoryEntry>, AppError> {
     let fetch_limit = page.limit + 1;
 
-    // #663 — the canonical (uppercase) ULID. `op_log.block_id` is always
+    // The canonical (uppercase) ULID. `op_log.block_id` is always
     // stored canonical, so a lowercase caller id is normalised here via the
     // `BlockId` newtype rather than missing every row.
     let block_id = block_id.as_str();
@@ -219,7 +219,7 @@ pub async fn list_page_history(
 /// which is why this branch and [`list_single_page_history`] share their
 /// cursor shape and nothing else.
 ///
-/// #5424 — both statements walk `idx_op_log_created` newest-first and stop
+/// Both statements walk `idx_op_log_created` newest-first and stop
 /// once `LIMIT` rows match, so a page costs the rows it passes over, not the
 /// size of the op log. The keyset is a range seek only as a bare row value:
 /// behind a `cursor IS NULL OR` switch, or spelled as the equivalent OR-chain,
@@ -228,9 +228,9 @@ pub async fn list_page_history(
 /// list materialised every block id of the space on every call. The
 /// `?N IS NULL` switches on the two filters stay: neither has an index to
 /// lose. A definition op (a definition write, a rename or a merge) belongs to
-/// the space its `block_id` names, whose block is in no space (#5841).
+/// the space its `block_id` names, whose block is in no space.
 ///
-/// #7343 — a purge deletes its subtree's rows, so an op whose block has no row
+/// A purge deletes its subtree's rows, so an op whose block has no row
 /// is listed unless a `purge_block` records another space for that block: as
 /// its root, or among the `descendants` purged with it
 /// (`PurgeBlockPayload`). That keeps a purge and its subtree's earlier ops in
@@ -245,7 +245,7 @@ pub async fn list_page_history(
 /// alone, so rows that share a millisecond still sort in a temp B-tree, one
 /// tie group at a time
 /// (`LAST 2 TERMS OF ORDER BY`). `pagination::tests::global_history_keyset_5424`
-/// pins both plans, and keeps the pre-#5424 query as the oracle for the rows.
+/// pins both plans, and keeps the plain query as the oracle for the rows.
 /// The first page names the index: from SQLite 3.54 the planner otherwise
 /// scans the whole log and sorts it, even with `ANALYZE` statistics.
 async fn list_global_history(
@@ -397,7 +397,7 @@ async fn global_history_after(
 /// attachment ops the two probes documented on [`list_page_history`] attribute
 /// back to it.
 ///
-/// #7394 — a purge deletes its subtree's rows, so the walk from the page's
+/// A purge deletes its subtree's rows, so the walk from the page's
 /// rows cannot reach a purged block. `purged_blocks` adds the blocks a
 /// `purge_block` records with this page (`PurgeBlockPayload::page_id`): its
 /// root, which carries the purge op itself, and the `descendants` purged with
@@ -414,7 +414,7 @@ async fn list_single_page_history(
     let (cursor_flag, cursor_created_at, cursor_seq, cursor_device_id) =
         history_cursor_binds(page)?;
 
-    // IX3 (#4335): the plan is a `MULTI-INDEX OR`, with or without `ANALYZE`.
+    // IX3: the plan is a `MULTI-INDEX OR`, with or without `ANALYZE`.
     // The block arm seeks `idx_op_log_block_created`; the attachment arm,
     // whose rows carry no `block_id`, seeks the partial
     // `idx_op_log_attachment_ops` (migration 0135), which this arm's

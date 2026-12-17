@@ -1,5 +1,5 @@
-//! [`pair_unanchored_lines`] over hand-written texts and generated edits
-//! (#6277 G4). A block here is `(text, id, anchored)`: a text is written one
+//! [`pair_unanchored_lines`] over hand-written texts and generated edits.
+//! A block here is `(text, id, anchored)`: a text is written one
 //! block per paragraph or `- ` item, a blank line between, and its line ids
 //! carry only the anchored blocks' ids, as a file's anchors give them.
 

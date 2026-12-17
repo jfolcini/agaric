@@ -1,6 +1,6 @@
 //! Payload serialization, ULID normalization, validation, snapshots, parent-seq parsing, and canonical JSON ordering.
 //!
-//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block (#1659).
+//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block.
 
 use super::*;
 
@@ -454,7 +454,7 @@ fn canonical_json_deterministic_across_all_payload_types() {
     }
 }
 
-// ── Single-pass indexed-id extraction (#2071) ───────────────────────
+// ── Single-pass indexed-id extraction ───────────────────────
 
 /// `extract_indexed_ids_from_payload` parses the payload once and must agree,
 /// field-for-field, with the two single-field helpers it replaces at the

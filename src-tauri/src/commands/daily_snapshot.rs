@@ -1,6 +1,6 @@
-//! The commands behind the Settings › Data snapshot row (#6554): when the
+//! The commands behind the Settings › Data snapshot row: when the
 //! last daily snapshot was taken, opening the folder that holds it, and
-//! restoring one at the next launch (#6744). Opening the folder has no test:
+//! restoring one at the next launch. Opening the folder has no test:
 //! it starts the system's file manager.
 
 use std::path::Path;

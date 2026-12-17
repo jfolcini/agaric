@@ -60,7 +60,7 @@ fn continuation_line_escapes_cover_every_block_start() {
 }
 
 /// A code line that would end its fence in a buffer is escaped: the
-/// anchor line, and a bullet carrying a block's anchor (D5).
+/// anchor line, and a bullet carrying a block's anchor.
 #[test]
 fn a_code_line_shaped_like_an_anchored_bullet_is_escaped_and_read_back() {
     const A: &str = "01J0000000000000000000000A";

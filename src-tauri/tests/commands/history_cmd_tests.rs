@@ -39,14 +39,14 @@ async fn get_block_history_returns_ops_for_block() {
         resp.items[1].op_type, "create_block",
         "oldest op should be create_block"
     );
-    // #2481 phase 2: locally-authored ops are not flagged replicated.
+    // Locally-authored ops are not flagged replicated.
     assert!(
         resp.items.iter().all(|e| !e.is_replicated),
         "local-authored ops must have is_replicated = false"
     );
 }
 
-/// #2481 phase 2: ingest a REPLICATED (audit-only) CreateBlock from a foreign
+/// Ingest a REPLICATED (audit-only) CreateBlock from a foreign
 /// device through the real sync-ingest core, so it lands with `is_replicated = 1`
 /// and a populated `block_id`, exactly as a synced audit row would.
 async fn append_replicated_create(
@@ -84,7 +84,7 @@ async fn append_replicated_create(
         .expect("replicated audit op must ingest");
 }
 
-/// #2481 phase 2: a foreign-device op replicated as audit metadata surfaces in
+/// A foreign-device op replicated as audit metadata surfaces in
 /// the History view flagged `is_replicated = true` (so the UI can attribute it
 /// and gate revert), while local-authored ops read `false`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -131,7 +131,7 @@ async fn get_block_history_flags_replicated_foreign_ops_2481() {
     assert_eq!(foreign_hist.items[0].device_id, "FOREIGN_DEV");
 }
 
-/// #663 — `get_block_history` used to pass the raw, un-normalised id to
+/// `get_block_history` used to pass the raw, un-normalised id to
 /// SQL. `op_log.block_id` is stored canonical (uppercase) ULID, so a
 /// lowercase caller id matched zero rows and the history came back EMPTY
 /// silently. The fix normalises the id via `BlockId` before it reaches SQL,
@@ -585,7 +585,7 @@ async fn compute_block_vs_current_diff_picks_latest_created_at_on_seq_tie() {
     // ORDER BY `created_at DESC, seq DESC` tie-break picked the newer
     // op even though dev1 was inserted first.
     //
-    // #382: the selected point is dev2's `(created_at, seq) =
+    // The selected point is dev2's `(created_at, seq) =
     // (4_102_444_800_500, 5)`. dev1's op (smaller created_at) clears the
     // `created_at < ?c` arm; dev2's op clears `created_at = ?c AND
     // seq <= ?s`. Both are in range, and the canonical ORDER BY tie-break
@@ -767,7 +767,7 @@ async fn seed_page_with_ops(
             prev_edit: None,
             prior_text: None,
         });
-        // #109 Phase 2: op_log.created_at is INTEGER epoch-ms; pass the
+        // Op_log.created_at is INTEGER epoch-ms; pass the
         // millisecond value directly (numeric ordering replaces the old
         // Lex-monotonic RFC3339 invariant).
         let total_ms = base_secs * 1000 + offset_ms;
@@ -962,7 +962,7 @@ async fn find_undo_group_returns_zero_when_seed_missing() {
 /// This test inserts that production-realistic shape (plain `edit_block`
 /// op_type + `is_undo = 1`) so the SQL filter is exercised against the
 /// value production actually emits, not a synthetic prefix production
-/// never writes (#1688).
+/// never writes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn find_undo_group_skips_reverse_ops() {
     let (pool, _dir) = test_pool().await;
@@ -1004,14 +1004,14 @@ async fn find_undo_group_skips_reverse_ops() {
     );
 }
 
-/// #3644: the restore PREVIEW must not hide replicated rows.
+/// The restore PREVIEW must not hide replicated rows.
 ///
-/// `get_block_history` deliberately LISTS replicated foreign ops (#2481), so
+/// `get_block_history` deliberately LISTS replicated foreign ops, so
 /// the panel offers them as history points. Selecting one — or any point at
 /// or before the first local edit of a synced block — must render that row's
 /// content, not `NotFound`. The preview's contract is to state what a
 /// restore to this point would do, and the restore kernels follow the causal
-/// pointer into replicated rows (#3644), so a provenance filter here would
+/// pointer into replicated rows, so a provenance filter here would
 /// both break the panel and make the preview lie about the restore.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn compute_block_vs_current_diff_previews_replicated_rows_3644() {
@@ -1078,7 +1078,7 @@ async fn compute_block_vs_current_diff_previews_replicated_rows_3644() {
     );
 }
 
-/// #3644: the preview must not ERROR for a block that arrived via sync.
+/// The preview must not ERROR for a block that arrived via sync.
 ///
 /// A peer-originated block's only `op_log` rows are replicated audit rows.
 /// With a `is_replicated = 0` filter on the at-or-before scan, every history
@@ -1158,7 +1158,7 @@ async fn compute_block_vs_current_diff_does_not_error_for_synced_block_3644() {
     );
 }
 
-/// #3281: with two rows colliding on an identical `(created_at, seq)` across
+/// With two rows colliding on an identical `(created_at, seq)` across
 /// devices, `ORDER BY created_at DESC, seq DESC` alone leaves the `LIMIT 1`
 /// winner up to SQLite's row order. The canonical total order breaks the tie
 /// on `device_id DESC`, exactly like `find_prior_text`.
@@ -1222,7 +1222,7 @@ async fn compute_block_vs_current_diff_tie_breaks_on_device_id_3281() {
 }
 
 // ======================================================================
-// #4335 — positional undo's group enumeration seeks both arms of its OR
+// Positional undo's group enumeration seeks both arms of its OR
 // ======================================================================
 
 /// `enumerate_undo_group_in_tx`'s production SQL, pinned to `history.rs`
@@ -1350,7 +1350,7 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
 }
 
 // ======================================================================
-// #7343 — a purge records its block's space, so History can list it
+// A purge records its block's space, so History can list it
 // ======================================================================
 
 /// The `(op_type, payload)` of every row the space's History lists for
@@ -1474,7 +1474,7 @@ async fn history_lists_a_purge_and_the_purged_blocks_ops_in_its_space_7343() {
     }
 }
 
-/// #7394: each purge command records the page its root sat on, and that
+/// Each purge command records the page its root sat on, and that
 /// page's own History then lists the purge and the earlier ops of the root and
 /// of the blocks purged with it, and nothing purged off another page. A purged
 /// page records none: it sat on itself.

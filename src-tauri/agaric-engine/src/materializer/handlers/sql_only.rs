@@ -28,7 +28,7 @@ mod tests {
         }
     }
 
-    /// #1324: the engine-less fallback must stamp `page_id = id` for a page
+    /// The engine-less fallback must stamp `page_id = id` for a page
     /// block. Before the fix this INSERT left `page_id` NULL (the CHECK accepts
     /// NULL), and the deferred `SetBlockPageId` task is skipped for pages, so a
     /// replayed / space-unresolved page create stayed NULL-owned.

@@ -2197,7 +2197,7 @@ export const pagesHandlers = {
   //     under a block is its property, neither a block, as on import.
   //   - Names: `[[Page]]` and `#tag` resolve in the target space through
   //     `resolveInboundNames`, and a file whose title names an
-  //     empty page of the space fills that page (D12).
+  //     empty page of the space fills that page.
   //
   // It intentionally does NOT model (and tests MUST NOT rely on the mock for
   // any of these — the Rust tests own the import contract):

@@ -29,7 +29,7 @@ async fn fresh_pool_with_page() -> (SqlitePool, TempDir) {
     .execute(&pool)
     .await
     .unwrap();
-    // #708: register in the `spaces` table — `blocks.space_id`
+    // Register in the `spaces` table — `blocks.space_id`
     // REFERENCES spaces(id) since migration 0089.
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
         .bind(SPACE_ID)
@@ -45,7 +45,7 @@ async fn fresh_pool_with_page() -> (SqlitePool, TempDir) {
     .execute(&pool)
     .await
     .unwrap();
-    // Phase 2 (#533): space membership is read from `blocks.space_id`.
+    // Phase 2: space membership is read from `blocks.space_id`.
     // Set the denormalized column on the page and every block paged to it.
     sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?")
         .bind(SPACE_ID)
@@ -64,7 +64,7 @@ async fn fresh_pool_with_page() -> (SqlitePool, TempDir) {
 #[tokio::test]
 async fn apply_op_tx_create_block_engine_path() {
     let (pool, _dir) = fresh_pool_with_page().await;
-    // #2249: engine state is an ordinary per-test value, threaded into
+    // Engine state is an ordinary per-test value, threaded into
     // `apply_op_tx` as `&state` below — there is no global to install.
     let state = crate::loro::shared::LoroState::new();
     // Phase 3: the parent page must exist in the engine tree.
@@ -98,7 +98,7 @@ async fn apply_op_tx_create_block_engine_path() {
     assert_eq!(row.0, "loro-path content");
     assert_eq!(row.1, "content");
     assert_eq!(row.2, Some(PAGE_ID.into()));
-    // #400: the engine projects the authoritative DENSE 1-based rank from
+    // The engine projects the authoritative DENSE 1-based rank from
     // the fractional sibling order, not the legacy sparse `position`. This
     // is the only child of PAGE_ID, so its dense rank is 1 (was 7).
     assert_eq!(row.3, 1);
@@ -116,7 +116,7 @@ async fn apply_op_tx_create_block_engine_path() {
         .expect("engine state has the block");
     drop(guard);
     assert_eq!(engine_snap.content, "loro-path content");
-    // #400: the engine's projected position is the dense 1-based rank from
+    // The engine's projected position is the dense 1-based rank from
     // the fractional sibling order; sole child of PAGE_ID ⇒ rank 1.
     assert_eq!(engine_snap.position, 1);
 
@@ -167,8 +167,8 @@ async fn apply_op_tx_edit_block_engine_path() {
 
     // Production sets `blocks.page_id` / `blocks.space_id` via background
     // rebuild (`cache::rebuild_page_ids` + `rebuild_space_ids`) or
-    // per-command updaters; the projection helper does not. Phase 2
-    // (#533): `resolve_block_space` reads `blocks.space_id` directly, so
+    // per-command updaters; the projection helper does not. Phase 2:
+    // `resolve_block_space` reads `blocks.space_id` directly, so
     // without it the EditBlock engine path falls back to the SQL-only
     // fallback and the engine never sees the edit. Mirror the rebuild's
     // effect inline so the EditBlock path resolves to SPACE_ID cleanly.
@@ -282,7 +282,7 @@ async fn seed_block_via_loro(pool: &SqlitePool, state: &crate::loro::shared::Lor
         .execute(pool)
         .await
         .expect("set page_id");
-    // Phase 2 (#533): a fresh block inherits its parent page's space via
+    // Phase 2: a fresh block inherits its parent page's space via
     // the post-commit `SetBlockPageId` materialize task, which this
     // op-log-only seed does not run. Set `blocks.space_id` directly so
     // `resolve_block_space(BLOCK_ID)` routes subsequent ops to SPACE_ID's
@@ -470,7 +470,7 @@ async fn apply_op_tx_move_block_engine_path() {
             .await
             .expect("fetch row");
     assert_eq!(row.0.as_deref(), Some(PAGE_ID));
-    // #400: the engine projects the authoritative DENSE 1-based rank from
+    // The engine projects the authoritative DENSE 1-based rank from
     // the fractional sibling order, not the legacy sparse `new_position`.
     // The moved block is the only child of PAGE_ID ⇒ dense rank 1 (was 42).
     assert_eq!(row.1, 1);
@@ -488,7 +488,7 @@ async fn apply_op_tx_move_block_engine_path() {
         .expect("engine has block");
     drop(guard);
     assert_eq!(engine_snap.parent_id.as_deref(), Some(PAGE_ID));
-    // #400: the engine's projected position is the dense 1-based rank from
+    // The engine's projected position is the dense 1-based rank from
     // the fractional sibling order; sole child of PAGE_ID ⇒ rank 1.
     assert_eq!(engine_snap.position, 1);
 }
@@ -711,7 +711,7 @@ async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_
         .expect("fetch count");
     assert_eq!(count.0, 0, "purge must remove the SQL row");
 
-    // ENGINE (the #2868 fix): the tombstone is CLEARED — the block is fully
+    // ENGINE (the fix): the tombstone is CLEARED — the block is fully
     // gone from the per-space Loro engine, not left soft-deleted to
     // resurrect on a snapshot-syncing peer.
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
@@ -978,7 +978,7 @@ async fn apply_op_tx_delete_property_engine_path() {
 }
 
 // -----------------------------------------------------------------
-// #2017: RestoreBlock upward ANCESTOR-chain engine fan-out
+// RestoreBlock upward ANCESTOR-chain engine fan-out
 // -----------------------------------------------------------------
 
 /// #2017 regression — the live-orphan ancestor restore must reach the
@@ -987,7 +987,7 @@ async fn apply_op_tx_delete_property_engine_path() {
 ///
 /// Topology under PAGE_ID:  PAGE_ID → B1 (intermediate) → B2 (grandchild).
 ///
-/// Scenario reproducing the #1884 live-orphan setup:
+/// Scenario reproducing the live-orphan setup:
 ///   1. Delete B2  → B2 tombstoned at T1 (engine + SQL).
 ///   2. Delete B1  → B1 tombstoned at T2. The descendant cascade SKIPS the
 ///      already-deleted B2 (it has a different `deleted_at`), so B2 becomes
@@ -1183,7 +1183,7 @@ async fn apply_op_restore_fans_ancestor_chain_out_to_engine_no_reproject_redelet
     );
 
     // (c) pages_cache child_block_count counts both restored blocks again.
-    // #2042: RestoreBlock defers the page-wide count recompute to the background
+    // RestoreBlock defers the page-wide count recompute to the background
     // `RebuildPagesCacheCounts` task (no longer synchronous in the apply tx), so
     // drive that recompute here before asserting the settled count.
     agaric_store::cache::rebuild_pages_cache_counts(&pool)
@@ -1271,7 +1271,7 @@ async fn apply_op_tx_move_records_into_the_replay_sink_2896() {
     );
 }
 
-/// #5418 — the chunk arm threads the replay sink: a create inside a
+/// The chunk arm threads the replay sink: a create inside a
 /// `ReplayApplyOps` chunk records its sibling group into the sink, the same
 /// deferral a `ReplayApplyOp` makes, and the chunk advances the cursor. Pinned
 /// here because the driver's end-of-replay reproject makes a chunk applied in
@@ -1320,7 +1320,7 @@ async fn replay_apply_ops_chunk_records_into_the_replay_sink_5418() {
     assert_eq!(cursor, seq, "the chunk advances the cursor to its last seq");
 }
 
-/// #5418 — a chunk is one transaction: when its second op fails, the first
+/// A chunk is one transaction: when its second op fails, the first
 /// op's row, its engine node and the cursor advance all roll back with it, so
 /// the per-op fallback starts from the pre-chunk state.
 #[tokio::test]
@@ -1386,10 +1386,10 @@ async fn failed_replay_chunk_rolls_back_every_op_5418() {
     );
 }
 
-/// #5418 — a chunk that applies clears each op's retry row left by the
+/// A chunk that applies clears each op's retry row left by the
 /// previous boot; a surviving row would make the sweeper re-apply the op after
 /// every op that followed it. The row is in the plain `ApplyOp` spelling an
-/// older binary wrote for a replayed op (#5647).
+/// older binary wrote for a replayed op.
 #[tokio::test]
 async fn successful_replay_chunk_clears_its_ops_retry_rows_5418() {
     use crate::apply::kernel::ReplayDirtyParents;
@@ -1438,7 +1438,7 @@ async fn successful_replay_chunk_clears_its_ops_retry_rows_5418() {
     assert_eq!(rows, 0, "a chunk that applies clears its ops' retry rows");
 }
 
-/// #2896 — soundness by construction: the reprojection-suppression decision now
+/// Soundness by construction: the reprojection-suppression decision now
 /// travels per-op as an explicit `ApplyMode`, never as ambient shared state.
 ///
 /// This pins the exact bug class the retired boot-replay suppression global on
@@ -1501,7 +1501,7 @@ async fn apply_op_tx_normal_mode_ignores_active_replay_sink_2896() {
         "normal-mode creates must be densely reprojected inline, even while a replay sink is live"
     );
     // Critically: the sink is STILL EMPTY. A normal-mode apply carries no sink,
-    // so it can never defer into replay's set — the #2896 soundness guarantee.
+    // so it can never defer into replay's set — the soundness guarantee.
     let leaked = sink.drain();
     assert!(
         leaked.is_empty(),

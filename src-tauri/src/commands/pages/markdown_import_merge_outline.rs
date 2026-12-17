@@ -1,4 +1,4 @@
-//! #6277 G5 — a Logseq or Org file merged into the page of its title. The
+//! A Logseq or Org file merged into the page of its title. The
 //! outline reader's blocks are rendered as the page's buffer writes a page
 //! (the Document writer), and that text is paired and saved as any other
 //! merge (the maintainer's decision, 2026-11-11). Each block carries a minted

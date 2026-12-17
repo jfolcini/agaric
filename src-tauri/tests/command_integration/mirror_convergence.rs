@@ -1,4 +1,4 @@
-//! The Markdown mirror under edits from both sides (#5363): a page edited in
+//! The Markdown mirror under edits from both sides: a page edited in
 //! Agaric and its file edited outside it, interleaved with the mirror's ticks
 //! in any order, settles on a file that reads as the page. No block is
 //! duplicated, and undoing an ingest, with nothing done since, puts the page

@@ -1,4 +1,4 @@
-//! #2603 — crash-injection convergence test for the engine↔SQL boundary on
+//! Crash-injection convergence test for the engine↔SQL boundary on
 //! REMOTE ops.
 //!
 //! ## What this pins
@@ -20,11 +20,11 @@
 //! - **LOCAL** ops live in the device op_log and apply with `advance_cursor =
 //!   false`, so boot replay (`recovery::replay`) re-applies the ones committed
 //!   after the last snapshot pass idempotently → self-healing. The pass moves
-//!   the cursor past the rest once the engine snapshots hold them (#5418).
+//!   the cursor past the rest once the engine snapshots hold them.
 //! - **REMOTE** ops reach the local op_log only as audit records
-//!   (`is_replicated = 1`, #2481) and advance the apply cursor
+//!   (`is_replicated = 1`) and advance the apply cursor
 //!   (`advance_cursor = true`), so boot replay cannot see them. The
-//!   only net is the #2504 disaster-recovery reprojection
+//!   only net is the disaster-recovery reprojection
 //!   (`reproject_blocks_from_engine`), which rebuilds SQL from the persisted
 //!   engine snapshot.
 //!
@@ -62,7 +62,7 @@ const REMOTE_CONTENT: &str = "authored on a remote peer";
 /// SQL and the per-space engine tree. The page must exist in SQL (with its
 /// denormalized `space_id`) so `resolve_block_space` resolves a space for the
 /// child create, and in the engine tree so the child create resolves its parent
-/// there rather than cascading into the #2250 parent-absent SQL-only fallback.
+/// there rather than cascading into the parent-absent SQL-only fallback.
 /// Returns the constructed `LoroState`.
 async fn seed_space_and_page() -> (SqlitePool, TempDir, agaric_engine::loro::shared::LoroState) {
     let dir = TempDir::new().expect("tempdir");
@@ -71,7 +71,7 @@ async fn seed_space_and_page() -> (SqlitePool, TempDir, agaric_engine::loro::sha
         .expect("init_pool");
 
     // space tag block + its `is_space` row, whose 0089 trigger writes the
-    // `spaces` registry row (blocks.space_id FK target, #708).
+    // `spaces` registry row (blocks.space_id FK target).
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
          VALUES (?, 'tag', 'space', NULL, 0)",
@@ -105,7 +105,7 @@ async fn seed_space_and_page() -> (SqlitePool, TempDir, agaric_engine::loro::sha
 
     // Seed the page directly into the per-space engine tree (bypassing the
     // create pipeline, which would SQL-only-fallback for a brand-new page with no
-    // space at create time, #2250). Now the child create takes the engine path.
+    // space at create time). Now the child create takes the engine path.
     let space = agaric_store::space::SpaceId::from_trusted(SPACE_ID);
     let mut guard = state
         .registry
@@ -121,8 +121,7 @@ async fn seed_space_and_page() -> (SqlitePool, TempDir, agaric_engine::loro::sha
 }
 
 /// Panic unless `block_tags`, `page_aliases`, `block_properties`,
-/// `property_definitions` and the `spaces` registry agree with their sources
-/// (#6207, #6206).
+/// `property_definitions` and the `spaces` registry agree with their sources.
 async fn assert_projected_tables(
     pool: &SqlitePool,
     state: &agaric_engine::loro::shared::LoroState,
@@ -141,7 +140,7 @@ async fn assert_projected_tables(
 
 /// Build a REMOTE `CreateBlock` op record. Modelled as remote: constructed
 /// in-memory from a *different* device with NO local op_log row (remote ops never
-/// reach the local op_log, #490-M1), so boot replay cannot re-materialize it.
+/// reach the local op_log), so boot replay cannot re-materialize it.
 fn remote_create_record() -> agaric_store::op_log::OpRecord {
     let payload = OpPayload::CreateBlock(CreateBlockPayload {
         block_id: BlockId::from_trusted(REMOTE_B),
@@ -196,7 +195,7 @@ async fn sql_block_count(pool: &SqlitePool, id: &str) -> i64 {
 
 /// A COMMIT failure between `engine.apply` and SQL COMMIT on a REMOTE op leaves
 /// the in-memory engine ahead of SQL; the op-log path cannot heal it (remote ops
-/// are absent from the local op_log); and `reproject_blocks_from_engine` (#2504)
+/// are absent from the local op_log); and `reproject_blocks_from_engine`
 /// converges SQL back to the engine.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2603() {
@@ -356,10 +355,10 @@ async fn remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2
     assert_projected_tables(&pool, &state, "after the reprojection").await;
 }
 
-/// #2604 — the SAME REMOTE-op commit-failure as above, but WITH the rollback
+/// The SAME REMOTE-op commit-failure as above, but WITH the rollback
 /// wiring armed: a [`RevertScope`](agaric_engine::loro::revert::RevertScope) rewinds the
 /// engine on abort so it never gets ahead of committed SQL. This is the
-/// transactional-by-construction counterpart to the divergence the #2603 test
+/// transactional-by-construction counterpart to the divergence the test
 /// pins — no `reproject_blocks_from_engine` recovery is needed because the
 /// engine and SQL roll back together.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -370,7 +369,7 @@ async fn remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604() 
     let cursor_before = cursor(&pool).await;
 
     // ── Crash injection UNDER an armed #2604 revert scope ────────────────────
-    // Same shape as the #2603 injection (apply in place, then roll back before
+    // Same shape as the injection (apply in place, then roll back before
     // commit), except an armed `RevertScope` is held across it. The mutation
     // handler's `for_space_recording` captured the space's pre-op checkpoint
     // into the armed log; dropping the scope on the abort path rewinds the

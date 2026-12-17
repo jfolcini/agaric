@@ -1,4 +1,4 @@
-//! Versioned derivations (#6488).
+//! Versioned derivations.
 //!
 //! A derived cache stores the OUTPUT of a rule: the FTS strip, the link and
 //! tag-ref token regexes, the agenda projection, the Pages title sort key, the
@@ -470,7 +470,7 @@ mod tests {
         );
     }
 
-    /// #6659: the whole-vault tags rebuild records the count rule's version,
+    /// The whole-vault tags rebuild records the count rule's version,
     /// so boot runs it once for a vault whose counts an older rule wrote.
     #[tokio::test]
     async fn the_tags_rebuild_records_the_tag_count_rule() {

@@ -1,6 +1,6 @@
 //! App-crate home for the op_log tests that couple to app-only modules.
 //!
-//! `op_log` moved into `agaric-store` (#2621, wave S3b-ii), but four of its
+//! `op_log` moved into `agaric-store` (wave S3b-ii), but four of its
 //! tests exercise machinery that stays in the app crate and therefore cannot
 //! compile down in the store:
 //!
@@ -20,7 +20,7 @@ use agaric_store::op_log::{append_local_op, append_local_op_at};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
-// 2025-01-15T12:00:00Z in epoch-ms (op_log.created_at INTEGER, #109).
+// 2025-01-15T12:00:00Z in epoch-ms (op_log.created_at INTEGER).
 const TEST_DEVICE: &str = "test-device";
 
 /// Create a temp-file-backed SQLite pool with migrations applied (the app's

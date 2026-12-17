@@ -1079,7 +1079,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
     expect(assets).toEqual([`assets/${id}/zip-image.png`])
     expect(files[`assets/${id}/zip-image.png`]?.toString('base64')).toBe(PNG.toString('base64'))
     const leaf = files['zip-ns/zip-leaf.md']?.toString('utf8') ?? ''
-    // The file opens with the block, a paragraph, its title line dropped (decision 8).
+    // The file opens with the block, a paragraph, its title line dropped.
     expect(leaf.startsWith(`zip-marker![zip-image.png](../assets/${id}/zip-image.png)`)).toBe(true)
     expect(leaf).not.toContain('attachment:')
     // The report lists what an export skipped; a clean export has none.

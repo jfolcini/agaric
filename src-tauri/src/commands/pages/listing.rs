@@ -208,7 +208,7 @@ pub struct PageHeading {
     pub scheduled_date: Option<String>,
 }
 
-/// Return every live page in `space_id` but its saved views (#6544), ordered
+/// Return every live page in `space_id` but its saved views, ordered
 /// by content (case-insensitive) then id.  No pagination, no clamp.  A saved
 /// view carries no tag, so the tag-filter branch needs no exclusion.
 ///

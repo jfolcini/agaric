@@ -25,7 +25,7 @@
 //! per Phase 2's "each new bench gets a row in interactive_slo.rs"
 //! convention.
 //!
-//! `list_global_history` (#5424) covers the History view itself
+//! `list_global_history` covers the History view itself
 //! (`page_id = "__all__"`): pages 1 and 10 at 100K and 1M op-log rows, in
 //! the active space (what the view opens with) and across all spaces.
 
@@ -54,7 +54,7 @@ const BENCH_DEVICE: &str = "bench-device";
 const SWEEP_SIZES: [usize; 3] = [1_000, 10_000, 100_000];
 
 /// Base `op_log.created_at` value, epoch milliseconds (2025-01-15T12:00:00Z).
-/// `created_at` is INTEGER-NOT-NULL since migration 0079 (#109 Phase 2); the
+/// `created_at` is INTEGER-NOT-NULL since migration 0079; the
 /// STRICT table rejects the RFC-3339 TEXT this bench used to bind. Seeders add
 /// a monotonic per-op offset so ordering matches the old string ordering.
 const BASE_TS_MS: i64 = 1_736_942_400_000;
@@ -412,7 +412,7 @@ fn bench_redo_page_op(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// Bench 5: list_page_history_inner("__all__") — the History view (#5424)
+// Bench 5: list_page_history_inner("__all__") — the History view
 // ===========================================================================
 
 /// Op-log sizes for the History view sweep.

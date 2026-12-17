@@ -1,15 +1,15 @@
-//! #1683 — B2/B3/B4/B5 property tests over the materializer apply / reproject
+//! B2/B3/B4/B5 property tests over the materializer apply / reproject
 //! pipeline (op-log entry → engine apply → `project_*_to_sql` →
 //! `reproject_dense_positions`).
 //!
 //! The existing convergence proptests (`loro::engine_proptest`) stop at the
 //! engine read-back and never reproject SQL, so a post-merge reprojection bug
-//! (the #891 class) slips through them. These tests close that gap by driving
+//! (the class) slips through them. These tests close that gap by driving
 //! randomly generated, structurally valid op chains (from the shared
 //! `proptest_db_harness`) all the way through the **production engine apply
 //! path** and asserting on the **settled materialized SQL state**.
 //!
-//! ## Why the engine path is guaranteed (the #891 false-green trap)
+//! ## Why the engine path is guaranteed (the false-green trap)
 //!
 //! A test that never confirms the engine path ran can silently pass on the
 //! `apply_*_sql_only` FALLBACK, whose provisional positions differ from
@@ -29,8 +29,8 @@
 //! * stamps `parent_id` / `page_id` after each create (mirroring
 //!   `move_convergence_tests`) so the NEXT op's space resolves in-line — via
 //!   `resolve_block_space`'s owning-page fallback — without waiting on the
-//!   deferred `SetBlockPageId` background task. `space_id` is NOT stamped
-//!   (#4679): it is a derived column production fills from that task, and a
+//!   deferred `SetBlockPageId` background task. `space_id` is NOT stamped:
+//!   it is a derived column production fills from that task, and a
 //!   harness write to it would make any oracle over it self-confirming; B6
 //!   settles it through production's own fan-out instead; and
 //! * asserts `sql_only_fallback::count()` did NOT advance across the whole chain
@@ -41,7 +41,7 @@
 //! test running in the SAME process. For why that read is still sound under
 //! `cargo nextest run` and NOT under concurrent plain `cargo test` — see
 //! `agaric_engine::loro::shared`'s module docs (the
-//! canonical statement, #3983); this file does not restate the mechanism.
+//! canonical statement); this file does not restate the mechanism.
 //!
 //! ## Properties
 //!
@@ -113,7 +113,7 @@ const CHAIN_LEN: std::ops::RangeInclusive<usize> = 1..=14;
 /// The space ids are the harness's own ([`HARNESS_SPACE_IDS`]) so a generated
 /// `SetProperty(space)` always names a space these suites registered.
 const SPACE_ID: &str = HARNESS_SPACE_IDS[0];
-/// #4679: the SECOND registered space. B5 and B6 register it so a generated
+/// The SECOND registered space. B5 and B6 register it so a generated
 /// `SetProperty(space)` (remapped onto [`PAGE_ID`] by [`prepare_chain_b5`]) is
 /// a real page-group migration — the only reachable way for `blocks.space_id`
 /// to CHANGE on a chain block, and therefore the only thing that makes an
@@ -166,8 +166,8 @@ async fn seed_space_row(pool: &SqlitePool, space_id: &str) {
 }
 
 /// Fail the case unless `block_tags`, `page_aliases`, `block_properties`,
-/// `property_definitions` and the `spaces` registry agree with their sources
-/// (#6207, #6206): the engines in `registry` and the `is_space` rows.
+/// `property_definitions` and the `spaces` registry agree with their sources:
+/// the engines in `registry` and the `is_space` rows.
 async fn assert_projected_tables(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -233,7 +233,7 @@ async fn seed_page_via_engine(
 /// [`PAGE_ID`] so `resolve_block_space` always succeeds and the op routes
 /// through `apply_*_via_loro` rather than the SQL-only fallback.
 ///
-/// **#2681 — delete/restore are no longer dropped.** They used to be excluded
+/// Delete/restore are no longer dropped.** They used to be excluded
 /// because the harness minted `RestoreBlock` with a placeholder
 /// `deleted_at_ref = 0` (a no-op un-delete) and a restore could drop to the
 /// SQL-only fallback when its space failed to resolve. The harness now (a)
@@ -280,9 +280,9 @@ async fn seed_page_via_engine(
 ///   affect `parent_id` / `position` / `block_links` / `block_properties`, so it
 ///   is orthogonal to the reprojection pipeline these tests target. Attachment
 ///   coverage lives in the inverse-law property.
-/// * `SetProperty(space)` (#4679) — a page-group space migration prunes the
+/// * `SetProperty(space)` — a page-group space migration prunes the
 ///   group from one per-space engine and re-seeds it into another
-///   (`apply_set_property_via_loro`'s #2907 arm), while B2's rank check and
+///   (`apply_set_property_via_loro`'s arm), while B2's rank check and
 ///   B4's snapshot exchange read ONE engine, `for_space(SPACE_ID)`. Retained
 ///   only by [`prepare_chain_b5`], whose LOCAL/REMOTE parity and B6 oracle
 ///   read the resolved SQL state instead.
@@ -313,9 +313,9 @@ fn prepare_chain(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
         .collect()
 }
 
-/// #2325/#2250 — the B5 + B6 variant of [`prepare_chain`] that RETAINS
+/// The B5 + B6 variant of [`prepare_chain`] that RETAINS
 /// `AddTag`/`RemoveTag` so the LOCAL-vs-REMOTE parity property covers the tag
-/// projection + inheritance fan-out, and (#4679) the B6 oracle sees tag edges.
+/// projection + inheritance fan-out, and the B6 oracle sees tag edges.
 ///
 /// Each tag edge's `tag_id` is remapped to the seeded [`TAG_ID`] (the harness
 /// draws `tag_id` from the block-id pool, so an un-remapped edge would
@@ -353,7 +353,7 @@ fn prepare_chain_b5(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
                     | OpPayload::AddAttachment(_)
                     | OpPayload::DeleteAttachment(_)
             )
-            // #3345: `SetProperty(space)` is RE-TARGETED onto `PAGE_ID` below,
+            // `SetProperty(space)` is RE-TARGETED onto `PAGE_ID` below,
             // but `DeleteProperty` cannot be — `project_delete_property_to_sql`
             // clears `WHERE id = ? OR page_id = ?`, so re-targeting it would
             // null the whole page group's space and trip B5's own zero
@@ -393,7 +393,7 @@ fn prepare_chain_b5(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
         .collect()
 }
 
-/// #2325/#2250 — seed the single real `tag` block ([`TAG_ID`]) into `pool`'s
+/// Seed the single real `tag` block ([`TAG_ID`]) into `pool`'s
 /// SQL so the remapped `AddTag`/`RemoveTag` edges satisfy the
 /// `block_tags.tag_id REFERENCES blocks(id)` FK.
 ///
@@ -407,11 +407,11 @@ fn prepare_chain_b5(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
 /// #4789 a tag may not be a tree parent, it is a LEAF the generator can never
 /// pick as a `parent_id` (only pool ids are candidates).
 ///
-/// #4679: its name is a `date/YYYY-MM-DD` tag — the exact shape
+/// Its name is a `date/YYYY-MM-DD` tag — the exact shape
 /// `agaric_store::cache::agenda`'s tag arm selects (`LIKE 'date/%'`, length
 /// 15) — so a generated tag edge is an `agenda_cache` source, not just a
 /// `block_tags` row. Nothing here audits `agenda_cache`; `reconcile_all`
-/// does (#3345).
+/// does.
 async fn seed_tag(pool: &SqlitePool) {
     // dynamic-sql: test-only harness seed/readback (not a production query path)
     sqlx::query(
@@ -432,7 +432,7 @@ struct ChainDriver {
     /// peers distinct Loro op-spaces so their independent edits merge cleanly
     /// (a shared device id would fork — #792 — and request snapshot fallback).
     device_id: String,
-    /// #2681: per-op chain step, incremented on every `drive` / `drive_local`
+    /// Per-op chain step, incremented on every `drive` / `drive_local`
     /// call. Each op is appended with `ts_for(step)` so its `created_at` — and,
     /// for `DeleteBlock`, the `deleted_at` it stamps — is DETERMINISTIC and
     /// identical across boots (B3) and across the LOCAL/REMOTE drives (B5). This
@@ -445,7 +445,7 @@ struct ChainDriver {
     /// `deleted_at_ref` is patched at drive time from [`Self::delete_ts`] rather
     /// than trusted from the payload.
     step: usize,
-    /// #2681: the deterministic `deleted_at` (`ts_for(step)`) the driver stamped
+    /// The deterministic `deleted_at` (`ts_for(step)`) the driver stamped
     /// for the most recent `DeleteBlock` of each block id. A following
     /// `RestoreBlock` for that id has its `deleted_at_ref` OVERWRITTEN with this
     /// value so the SQL cohort restore's `WHERE deleted_at = ?` guard matches
@@ -522,7 +522,7 @@ impl ChainDriver {
             .expect("apply op");
         tx.commit().await.expect("commit apply");
 
-        // #4733: `apply_op`'s THREE post-commit FTS cohort fan-outs, mirrored
+        // `apply_op`'s THREE post-commit FTS cohort fan-outs, mirrored
         // because the dispatch
         // table's `RemoveFtsBlock` / `UpdateFtsBlock` reach the seed alone, and
         // its `MoveBlock` arm enqueues nothing at all. Without these the oracle
@@ -551,7 +551,7 @@ impl ChainDriver {
             // and `resolve_block_space` falls back to the owning page's
             // `space_id`, so the NEXT op takes the engine path.
             //
-            // #4679: `space_id` is deliberately NOT stamped. It is derived
+            // `space_id` is deliberately NOT stamped. It is derived
             // state the same deferred task fills (`set_block_space_id_from_parent`);
             // a harness write would be the thing an oracle over the column
             // diffs against. B6 settles it through production's fan-out table.
@@ -570,8 +570,8 @@ impl ChainDriver {
     /// Drive `payload` through the LOCAL command path: call the matching
     /// `apply_*_via_loro` helper DIRECTLY inside a tx — exactly as the command
     /// handlers do inside their `CommandTx` — instead of dispatching through
-    /// `apply_op_tx`, and deliberately WITHOUT advancing the apply cursor
-    /// (#1257). The op is still appended to the op_log (as the LOCAL path does
+    /// `apply_op_tx`, and deliberately WITHOUT advancing the apply cursor.
+    /// The op is still appended to the op_log (as the LOCAL path does
     /// in production) so both drivers see an identical log, but the projection
     /// is driven by the direct helper call. The post-create page stamp is
     /// identical to [`ChainDriver::drive`], so the two entry points resolve
@@ -598,7 +598,7 @@ impl ChainDriver {
 
         // Append for parity with the REMOTE driver (keeps the op_log identical);
         // the LOCAL path does not consult the cursor and does not advance it.
-        // #2681: same deterministic `ts_for(step)` as `drive`, so a `DeleteBlock`
+        // Same deterministic `ts_for(step)` as `drive`, so a `DeleteBlock`
         // stamps an IDENTICAL `deleted_at` on both the LOCAL and REMOTE pools
         // (B5 compares that column byte-for-byte). `ts` was assigned (and the
         // restore ref patched) by `next_ts` above.
@@ -611,7 +611,7 @@ impl ChainDriver {
         // handlers that call the via_loro helpers directly on the LOCAL path.
         match &payload {
             OpPayload::CreateBlock(p) => {
-                // #2896: `None` reprojection sink = `ApplyMode::Normal` (inline
+                // `None` reprojection sink = `ApplyMode::Normal` (inline
                 // reproject), matching the LOCAL command path these mirror.
                 loro_apply::apply_create_block_via_loro(
                     &mut tx,
@@ -658,7 +658,7 @@ impl ChainDriver {
                 .await
                 .expect("local delete_property");
             }
-            // #2681: delete/restore on the LOCAL command path are bare
+            // Delete/restore on the LOCAL command path are bare
             // `apply_*_via_loro` calls too. `DeleteBlock` stamps `deleted_at`
             // from the passed `now` (the same deterministic `ts` the REMOTE
             // `apply_op_tx` reads off `record.created_at`), and `RestoreBlock`
@@ -675,7 +675,7 @@ impl ChainDriver {
                     .await
                     .expect("local restore_block");
             }
-            // #2325/#2250: the LOCAL AddTag/RemoveTag command path IS a bare
+            // The LOCAL AddTag/RemoveTag command path IS a bare
             // `apply_*_via_loro` call (now routed via `apply_op_projected`,
             // which for these `PreOpState::None` ops is exactly the via_loro
             // call + a no-op cursor/maintenance step), so driving the bare
@@ -734,7 +734,7 @@ async fn read_block_links(pool: &SqlitePool) -> Vec<(String, String)> {
     .expect("read block_links")
 }
 
-/// #2325/#2250 — read every `block_tags` edge, ordered. Used by B5 to compare
+/// Read every `block_tags` edge, ordered. Used by B5 to compare
 /// direct tag projection across the LOCAL and REMOTE apply paths.
 async fn read_block_tags(pool: &SqlitePool) -> Vec<(String, String)> {
     // dynamic-sql: test-only harness seed/readback (not a production query path)
@@ -746,7 +746,7 @@ async fn read_block_tags(pool: &SqlitePool) -> Vec<(String, String)> {
     .expect("read block_tags")
 }
 
-/// #2325/#2250 — read every `block_tag_inherited` row (the tag-inheritance
+/// Read every `block_tag_inherited` row (the tag-inheritance
 /// fan-out that propagates a parent's tag onto its descendant subtree),
 /// ordered. Used by B5 to compare the inheritance fan-out across the LOCAL and
 /// REMOTE apply paths.
@@ -848,7 +848,7 @@ proptest! {
     /// real apply+settle path, SQL `blocks.position` equals the engine's
     /// `children_ordered_block_ids` ranks within each sibling group (dense,
     /// gap-free, matching order). Proves the materializer's projected position
-    /// is the engine's authoritative dense rank — the #891 invariant.
+    /// is the engine's authoritative dense rank — the invariant.
     #[test]
     fn b2_apply_round_trip_position_matches_engine_rank(
         sketches in op_chain_strategy(CHAIN_LEN),
@@ -869,7 +869,7 @@ proptest! {
                 driver.drive(&pool, state, payload).await;
             }
 
-            // ENGINE-PATH GUARD (#891): no op silently degraded to sql_only.
+            // ENGINE-PATH GUARD: no op silently degraded to sql_only.
             prop_assert_eq!(
                 sql_only_fallback::count() - fallback_before,
                 0,
@@ -928,7 +928,7 @@ proptest! {
 }
 
 // ---------------------------------------------------------------------------
-// B6 — reconciliation oracle over the same generated op chains (#3345)
+// B6 — reconciliation oracle over the same generated op chains
 // ---------------------------------------------------------------------------
 
 /// A SECOND page, seeded into SQL only, used purely as a LINK TARGET.
@@ -1026,7 +1026,7 @@ async fn block_page_id(pool: &SqlitePool, block_id: &str) -> Option<String> {
         .flatten()
 }
 
-/// #4200: whether a block is currently tombstoned. B6's move driver reads this
+/// Whether a block is currently tombstoned. B6's move driver reads this
 /// AFTER the apply, exactly as the LOCAL move command does, so the hint it
 /// feeds `move_same_page_hint` carries the same "did #4112's sweep fire?" proof
 /// production carries — rather than hard-coding `false` and modelling a
@@ -1058,8 +1058,8 @@ async fn page_link_cache_rows(pool: &SqlitePool) -> i64 {
 /// `RebuildPagesCacheCounts` task?
 ///
 /// `maintain_pages_cache_counts_after_op` returns early for every COHORT op
-/// (#2042) and `materializer::dispatch` enqueues the rebuild instead; a
-/// `space` op re-homes the whole page group the same way (#5275). A driver
+/// and `materializer::dispatch` enqueues the rebuild instead; a
+/// `space` op re-homes the whole page group the same way. A driver
 /// that skipped the deferred pass would be asserting against an un-settled
 /// state; one that ran it after EVERY op would let the full-table rebuild
 /// repair the synchronous arms and mask their bugs. So it runs exactly where
@@ -1076,7 +1076,7 @@ fn defers_pages_cache_counts(payload: &OpPayload) -> bool {
 proptest! {
     #![proptest_config(ProptestConfig { cases: B6_CASES, .. ProptestConfig::default() })]
 
-    /// **B6 — reconciliation oracle (#3345).** After EVERY op of a random
+    /// **B6 — reconciliation oracle.** After EVERY op of a random
     /// chain driven through the production apply path, the derived state must
     /// equal an independent from-base rebuild.
     ///
@@ -1099,7 +1099,7 @@ proptest! {
 
             let (pool, _dir) = fresh_pool("b6").await;
             seed_space_row(&pool, SPACE_ID).await;
-            // #4679: the second space a generated `SetProperty(space)` can
+            // The second space a generated `SetProperty(space)` can
             // migrate the page group into, and the `date/…` tag the retained
             // tag edges point at.
             seed_space_row(&pool, SPACE_2_ID).await;
@@ -1131,7 +1131,7 @@ proptest! {
 
             let fallback_before = sql_only_fallback::count();
 
-            // #4679: `prepare_chain_b5` — tags retained (remapped onto the
+            // `prepare_chain_b5` — tags retained (remapped onto the
             // seeded date tag) and `SetProperty(space)` retained (re-targeted
             // onto PAGE_ID), so the chain can reach `block_tags`, the date
             // columns and a `blocks.space_id` migration.
@@ -1143,7 +1143,7 @@ proptest! {
                 .iter()
                 .filter(|p| matches!(p, OpPayload::CreateBlock(_)))
                 .count();
-            // #4679: a link token written while the page group sits in
+            // A link token written while the page group sits in
             // SPACE_2_ID can never become an edge — LINK_PAGE_ID stays in
             // SPACE_ID and `reindex_block_links_conn` drops cross-space
             // targets — so only tokens written while the group is in SPACE_ID
@@ -1193,7 +1193,7 @@ proptest! {
                 .iter()
                 .filter(|p| matches!(p, OpPayload::MoveBlock(_)))
                 .count();
-            // #4679: what the chain can drive on the artefacts that still have
+            // What the chain can drive on the artefacts that still have
             // no oracle — a date column write and a tag edge.
             let chain_date_sets = payloads
                 .iter()
@@ -1221,7 +1221,7 @@ proptest! {
             for (index, payload) in payloads.into_iter().enumerate() {
                 let op_type = payload.op_type().as_str();
                 let deferred = defers_pages_cache_counts(&payload);
-                // #3886: model the LOCAL move command's `move_same_page` hint
+                // Model the LOCAL move command's `move_same_page` hint
                 // instead of always passing `None`. Until now B6 drove every op
                 // with `None`/`None`, so the `Some(true)` branch — the one that
                 // actually SKIPS work — was never audited by the oracle at all,
@@ -1278,7 +1278,7 @@ proptest! {
                         .map_err(|e| settle_failed("deferred pages_cache count pass", e))?;
                 }
 
-                // #3296/#3345: `page_link_cache` has NO synchronous arm — its
+                // `page_link_cache` has NO synchronous arm — its
                 // only maintainers are background tasks the DISPATCH TABLE
                 // decides to enqueue. Ask production's table which ones this op
                 // needs and run exactly those, with the hints this driver's
@@ -1307,7 +1307,7 @@ proptest! {
                         .await
                         .map_err(|e| settle_failed("fts_blocks fan-out", e))?;
 
-                // #4679/#3345: the driver no longer stamps `blocks.space_id`,
+                // The driver no longer stamps `blocks.space_id`,
                 // so production's own writers are the only ones: the apply
                 // kernel's in-tx stamp from the owning page
                 // (`maintain_pages_cache_counts_after_op`'s Create arm) and
@@ -1333,7 +1333,7 @@ proptest! {
                 peak_inbound_count =
                     peak_inbound_count.max(page_count_column(&pool, LINK_PAGE_ID, "inbound_link_count").await);
                 peak_page_link_rows = peak_page_link_rows.max(page_link_cache_rows(&pool).await);
-                // #4679: peaks, not end-of-chain values — a later
+                // Peaks, not end-of-chain values — a later
                 // DeleteProperty / RemoveTag / migration back can undo each.
                 // `TestCaseError` for the same reason as the three settles
                 // above: a failure here shrinks to the op that caused it
@@ -1353,7 +1353,7 @@ proptest! {
                 derived_spaces_seen.extend(derived.into_values().filter_map(|d| d.space_id));
             }
 
-            // ENGINE-PATH GUARD (#891): no op silently degraded to sql_only.
+            // ENGINE-PATH GUARD: no op silently degraded to sql_only.
             prop_assert_eq!(
                 sql_only_fallback::count() - fallback_before,
                 0,
@@ -1424,7 +1424,7 @@ proptest! {
             //  2. the from-base rebuild folded at least one edge (a zero here
             //     means the key-set diff compared `{}` against `{}`);
             //  3. the maintained table actually held rows at some point (a zero
-            //     while (2) is non-zero is the #3296 bug itself, not vacuity —
+            //     while (2) is non-zero is the bug itself, not vacuity —
             //     and it fails as a DIVERGENCE above, before reaching here).
             //
             // Two honest limits on what (1)-(3) prove, measured rather than
@@ -1516,7 +1516,7 @@ proptest! {
             );
             // #4679 non-vacuity for the two inputs it made reachable. What is
             // pinned is that the GENERATOR produces them, so the oracles over
-            // them (`block_tags` against the engine, #6207) cannot pass
+            // them (`block_tags` against the engine) cannot pass
             // unconditionally the way they would have before:
             //
             //  * a date op leaves a non-NULL `due_date` / `scheduled_date`
@@ -1680,7 +1680,7 @@ proptest! {
             // Both peers start from this same base snapshot so the page node has
             // ONE Loro identity across peers. Without a shared base, each peer
             // would create its own page node with the same id but a different
-            // (peer, counter) — an own-peer fork (#792) that `apply_remote`
+            // (peer, counter) — an own-peer fork that `apply_remote`
             // answers with SnapshotFallbackRequested instead of merging.
             let base = build_base_snapshot(state).await;
 
@@ -1871,7 +1871,7 @@ proptest! {
     /// projected to SQL through two entry points that MUST stay byte-identical:
     ///
     /// * the **LOCAL** command path calls `apply_*_via_loro` directly inside a
-    ///   `CommandTx` and deliberately does NOT advance the apply cursor (#1257);
+    ///   `CommandTx` and deliberately does NOT advance the apply cursor;
     /// * the **REMOTE** / boot-replay path (`apply_op_tx`) dispatches by op_type
     ///   (deserializing an `OpRecord`), advances the cursor, and does
     ///   count-maintenance / cohort capture around the SAME helpers.
@@ -1902,7 +1902,7 @@ proptest! {
             // payloads (same block ULIDs). `resolve_chain` mints a fresh ULID
             // pool per call, so resolving twice would make the comparison
             // meaningless.
-            // #2325/#2250: `prepare_chain_b5` RETAINS AddTag/RemoveTag (remapped
+            // `prepare_chain_b5` RETAINS AddTag/RemoveTag (remapped
             // to the seeded TAG_ID) so this property covers the tag projection +
             // inheritance fan-out too.
             let payloads = prepare_chain_b5(resolve_chain(&sketches));
@@ -1972,7 +1972,7 @@ proptest! {
                 remote_links,
                 "LOCAL vs REMOTE apply diverged on block_links"
             );
-            // #2325/#2250: tag projection (`block_tags`) + the inheritance
+            // Tag projection (`block_tags`) + the inheritance
             // fan-out (`block_tag_inherited`, which propagates a parent's tag to
             // its descendant subtree) must be byte-identical between the LOCAL
             // command path and the REMOTE `apply_op_tx` path.
@@ -1992,7 +1992,7 @@ proptest! {
 }
 
 // ---------------------------------------------------------------------------
-// #2325/#2250 — delete/restore LOCAL-vs-REMOTE parity fixture.
+// Delete/restore LOCAL-vs-REMOTE parity fixture.
 // ---------------------------------------------------------------------------
 
 /// A `read_blocks_full` row: `(id, parent_id, position, content, deleted_at)`.
@@ -2190,11 +2190,11 @@ async fn run_delete_restore(
     }
 }
 
-/// #2325/#2250 — the delete/restore half of the LOCAL-vs-REMOTE collapse guard
+/// The delete/restore half of the LOCAL-vs-REMOTE collapse guard
 /// (the B5 proptest cannot mint a valid runtime `deleted_at_ref`, so this
 /// fixture owns delete/restore parity). Drives an identical PAGE->PARENT->CHILD
 /// tree through `apply_op_projected` on two independently-seeded pools+engines —
-/// `advance_cursor = true` (REMOTE/single-op) on one, `false` (LOCAL, #1257) on
+/// `advance_cursor = true` (REMOTE/single-op) on one, `false` (LOCAL) on
 /// the other, running the returned `ApplyEffects` cohort fan-out on both — and
 /// asserts:
 ///   * identical `blocks` (incl. the `deleted_at` cascade over CHILD) +
@@ -2246,7 +2246,7 @@ async fn delete_restore_local_matches_remote() {
     );
 
     // Neither drive may touch the sql_only fallback — delete/restore must stay on
-    // the engine path (the whole point of the collapse; the #891 failure mode).
+    // the engine path (the whole point of the collapse; the failure mode).
     assert_eq!(
         remote.fallback_delta, 0,
         "REMOTE delete/restore took an sql_only fallback"
@@ -2258,7 +2258,7 @@ async fn delete_restore_local_matches_remote() {
 
     // The cursor is the ONE thing that differs: REMOTE advances to the restore
     // seq (4); LOCAL leaves it at the migration seed (0) so boot replay stays
-    // idempotent (#1257).
+    // idempotent.
     assert_eq!(
         remote.cursor, 4,
         "REMOTE (advance_cursor=true) must advance the apply cursor"

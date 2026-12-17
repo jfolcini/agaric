@@ -23,7 +23,7 @@ use agaric_core::error::AppError;
 /// re-application safely (a descendant might already inherit the same tag from
 /// a closer ancestor — the PK constraint keeps the existing row).
 ///
-/// #4121 — a soft-deleted `block_id` propagates NOTHING. This is #3944's
+/// A soft-deleted `block_id` propagates NOTHING. This is #3944's
 /// deleted-SUBJECT direction on the AddTag side: for `R(soft-deleted, #T) >
 /// D(live)` this helper used to write `(D, T, R)`, attributing the tag to a
 /// tombstoned tagger, while [`crate::tag_inheritance::rebuild_all`]'s
@@ -38,7 +38,7 @@ use agaric_core::error::AppError;
 /// remote/replay shape where the local command path's own liveness guard does
 /// not apply. Materially less severe than #3944 because AddTag keeps its
 /// whole-vault `RebuildTagInheritanceCache` fan-out, so the bad row self-heals
-/// rather than persisting the way a `RemoveTag`-written one does (#2669) —
+/// rather than persisting the way a `RemoveTag`-written one does —
 /// but a window in which the incremental path disagrees with the arbiter is a
 /// window in which the oracle cannot be trusted as a gate, which is the reason
 /// the whole family gets closed. Pinned by
@@ -77,21 +77,21 @@ pub async fn propagate_tag_to_descendants(
 /// Step 3 handles the case where grandparent and parent both have the same tag:
 /// removing it from the parent re-attributes inheritance to the grandparent.
 /// Step 2 handles the symmetric case where a tagger lives strictly INSIDE the
-/// removed subtree (#675): without it, that tagger's descendants would silently
+/// removed subtree: without it, that tagger's descendants would silently
 /// lose the tag.
 ///
-/// #3923 — like [`recompute_subtree_inheritance`] (#3876), none of the three
+/// Like [`recompute_subtree_inheritance`], none of the three
 /// inserts excludes a block that holds the tag DIRECTLY. The inheritance
 /// relation is independent of `block_tags`, which is
 /// [`crate::tag_inheritance::rebuild_all`]'s definition and therefore the one
 /// every incremental maintainer must converge on. This path matters more than
-/// the #3876 one: the RemoveTag materializer fan-out carries NO
+/// the one: the RemoveTag materializer fan-out carries NO
 /// `RebuildTagInheritanceCache` (#2669 dropped it), so a row missed here is
 /// never healed. `remove_tag_incremental_matches_full_rebuild_2669` and
 /// `remove_tag_keeps_direct_holder_descendant_inheriting_3923` pin the
 /// convergence.
 ///
-/// #3944 — a soft-deleted `block_id`. Step 1's `DELETE … WHERE
+/// A soft-deleted `block_id`. Step 1's `DELETE … WHERE
 /// inherited_from = ?1` is unconditional and stays so (dropping rows
 /// attributed to a tombstoned tagger is what the arbiter wants). Steps 2
 /// and 3 must NOT re-attribute anything, though: for
@@ -107,29 +107,28 @@ pub async fn propagate_tag_to_descendants(
 /// is a chain the arbiter propagates through. Pinned by
 /// `remove_tag_rooted_at_soft_deleted_block_matches_rebuild_3944`.
 ///
-/// #4121 — step 3's `descendants` CTE gained the same subject filter, and
+/// Step 3's `descendants` CTE gained the same subject filter, and
 /// that is a NON-change here by construction: step 3 CROSS JOINs
 /// `descendants` with `nearest_ancestor`, which comes from
 /// `tag_inh_ancestors_walk!(1)` and has been empty for a tombstoned `?1`
 /// since #3944, so the step already inserted nothing in that case. The
 /// filter removes the second, redundant reason rather than an outcome.
 /// Step 1's `DELETE` is keyed on `inherited_from = ?1` and never touched the
-/// CTE, so no repair scope narrows — the #3944 trap (filtering a seed that
+/// CTE, so no repair scope narrows — the trap (filtering a seed that
 /// also scopes a `DELETE`) does not apply to `descendants_active` at either
 /// call-site. Step 2 hand-rolls its own copy of the descendants walk and is
 /// untouched.
 ///
-/// ## No backfill for pre-#3923 vaults — and why none is needed
+/// ## No backfill for older vaults — and why none is needed
 ///
-/// This PR does not migrate existing rows. A vault that hit the bug before
-/// upgrading is still missing whatever `(descendant, tag, ancestor)` rows the
-/// old exclusions refused to (re-)insert, and nothing here retroactively
-/// scans `block_tag_inherited` for that shape.
+/// A vault written by an older build may be missing `(descendant, tag,
+/// ancestor)` rows that a `NOT IN block_tags` exclusion refused to
+/// (re-)insert, and nothing here retroactively scans `block_tag_inherited`
+/// for that shape.
 ///
-/// It doesn't need to: every row this bug could drop belongs to a
-/// descendant that ALSO holds the tag DIRECTLY (all three removed
-/// exclusions were `NOT IN block_tags`-shaped — a descendant with no direct
-/// row of its own was never excluded). For such a descendant the missing
+/// It doesn't need to: every such row belongs to a descendant that ALSO
+/// holds the tag DIRECTLY (a descendant with no direct row of its own was
+/// never excluded). For such a descendant the missing
 /// row is provably silent: every "does this block have tag T, including
 /// inherited" read (`resolve_tag_leaves` & friends) is a `UNION` of
 /// `block_tags` with `block_tag_inherited`, and the inherited-chip UI
@@ -180,7 +179,7 @@ pub async fn remove_inherited_tag(
     Ok(())
 }
 
-/// Step 2 (#675): re-seed inheritance from direct taggers INSIDE the subtree.
+/// Step 2: re-seed inheritance from direct taggers INSIDE the subtree.
 async fn reseed_from_subtree_taggers(
     conn: &mut SqliteConnection,
     block_id: &str,
@@ -310,7 +309,7 @@ async fn reseed_descendants_from_outer_ancestors(
         // dropped `(C, T, A)` for the issue's `A[#T] > B[#T] > C[#T]` fixture:
         // C's row was attributed to B, step 1 deleted it, and C was then
         // refused a replacement purely because it holds T directly. RemoveTag
-        // carries no `RebuildTagInheritanceCache` (#2669), so that missing row
+        // carries no `RebuildTagInheritanceCache`, so that missing row
         // was durable. Pinned by
         // `remove_tag_keeps_direct_holder_descendant_inheriting_3923`.
         "INSERT OR IGNORE INTO block_tag_inherited (block_id, tag_id, inherited_from) \
@@ -353,7 +352,7 @@ async fn reseed_block_itself(
         // rule, so it goes with the other two rather than being left as a trap
         // for whoever next reads this function.
         //
-        // #3944: this insert names ?1 as a literal rather than selecting it
+        // This insert names ?1 as a literal rather than selecting it
         // from `blocks`, so it used to write a row on a soft-deleted subject —
         // `rebuild_all` never emits a row whose `block_id` is a tombstone. The
         // `blocks` join makes the projection state that rule locally. It is
@@ -386,7 +385,7 @@ async fn reseed_block_itself(
 /// "nuclear option" — deletes all inherited entries for the subtree, then
 /// recomputes from scratch by walking up ancestors for each block.
 ///
-/// #3876 — the result must equal what [`crate::tag_inheritance::rebuild_all`]
+/// The result must equal what [`crate::tag_inheritance::rebuild_all`]
 /// would produce for the same tree: in particular a block that holds a tag
 /// BOTH directly and by inheritance keeps its inherited row. The
 /// `*_converges_with_rebuild_3876` tests pin that both paths agree.
@@ -417,7 +416,7 @@ async fn reseed_block_itself(
 ///   `project_move_block_to_sql` has no `deleted_at` filter.
 ///
 ///   Both wrong writes came from step 3's ancestor walk, and both are
-///   closed by [`crate::tag_inh_ancestors_walk`]'s #3944 seed filter: with
+///   closed by [`crate::tag_inh_ancestors_walk`]'s seed filter: with
 ///   `root_id` deleted the walk is empty, so `ancestor_tags_nearest` is
 ///   empty and step 3's CROSS JOIN inserts nothing — neither for the
 ///   tombstone nor for anything under it. Step 2 was never a source: its
@@ -451,7 +450,7 @@ pub async fn recompute_subtree_inheritance(
 ) -> Result<(), AppError> {
     // Step 1: Delete all inherited entries where block_id is in the subtree
     //
-    // #3944: this scope is UNCHANGED, and `tag_inh_subtree_active!`'s seed is
+    // This scope is UNCHANGED, and `tag_inh_subtree_active!`'s seed is
     // left admitting a soft-deleted `?1` precisely so that it can stay that
     // way — `subtree` must still contain the root and its LIVE descendants
     // when the root is a tombstone, or this sweep silently stops running for
@@ -470,7 +469,7 @@ pub async fn recompute_subtree_inheritance(
     // (other blocks outside the subtree shouldn't be affected, but entries
     // inherited FROM a subtree block that has been moved need cleanup)
     //
-    // #3944: unchanged for the same reason as the sweep above — a row
+    // Unchanged for the same reason as the sweep above — a row
     // attributed to a block inside the subtree is stale whether or not the
     // subtree's ROOT is a tombstone, and `rebuild_all` never attributes a row
     // to a soft-deleted tagger at all.
@@ -489,7 +488,7 @@ pub async fn recompute_subtree_inheritance(
     // a block in the subtree has a direct tag, propagate to all its descendants
     // within the subtree.
     //
-    // #3925: `tagged_descendants` emits one row per tagging ancestor, so a
+    // `tagged_descendants` emits one row per tagging ancestor, so a
     // block under TWO in-subtree taggers appears twice with different
     // `inherited_from`. Collapsing to the MIN-depth row makes the nearest
     // tagger win by construction; inserting straight from the walk let the
@@ -516,7 +515,7 @@ pub async fn recompute_subtree_inheritance(
     // Walk up ancestors of root_id to find all tags that root_id and its
     // descendants should inherit from above.
     //
-    // #3876: a block that ALSO holds the tag directly still gets its
+    // A block that ALSO holds the tag directly still gets its
     // inherited row. The inheritance relation is true independently of
     // whether a direct `block_tags` row exists, this is what `rebuild_all`
     // has always produced (as did migration 0021's backfill), and it is
@@ -533,7 +532,7 @@ pub async fn recompute_subtree_inheritance(
     // `blocks` to reject the deleted ancestor the walk stopped ON as a tag
     // source.
     //
-    // #3925: `ancestor_tags` carries `depth` and is collapsed to the NEAREST
+    // `ancestor_tags` carries `depth` and is collapsed to the NEAREST
     // tagging ancestor per tag before the CROSS JOIN. Cross-joining the whole
     // set and letting `INSERT OR IGNORE` + the `(block_id, tag_id)` PK pick a
     // winner made the attribution depend on the order the planner happened to

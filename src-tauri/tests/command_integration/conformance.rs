@@ -1,4 +1,4 @@
-//! #763 — mock-vs-backend conformance harness (Rust side / source of truth).
+//! Mock-vs-backend conformance harness (Rust side / source of truth).
 //!
 //! The Rust backend is the SOURCE OF TRUTH for the expected resulting state of
 //! every shared fixture in `conformance/fixtures/*.json`. This module:
@@ -18,7 +18,7 @@
 //! `expected` back into each fixture JSON. This is how the source-of-truth
 //! expected is authored; never hand-write `expected`.
 //!
-//! ## Engine path (#891 — production parity)
+//! ## Engine path (production parity)
 //!
 //! Production constructs the Loro engine state unconditionally at boot
 //! (#2249: an `Arc<LoroState>` built at the top of `agaric_lib::run` setup and
@@ -34,7 +34,7 @@
 //! test-only `Materializer::dispatch_op` helper (`ApplyOp` in normal mode plus
 //! background fan-out). Validation that exists only in the command layer, and
 //! the value a command returns, never reach that boundary — so an op may opt
-//! in to the OTHER leg with `"via": "command"` (#4670): that op alone crosses
+//! in to the OTHER leg with `"via": "command"`: that op alone crosses
 //! the app's IPC surface, and its response or refusal, with the events its
 //! wrapper emits, is recorded in `expected_ops` (`conformance_command.rs`).
 //! Every other op keeps the payload replay.
@@ -43,12 +43,12 @@
 //! materializer's per-space Loro tree (mirroring the raw-SQL seed insert) so
 //! replayed ops resolve their space and route through the engine, not the
 //! SQL-only fallback — whose provisional `index+1` positions DIFFER from
-//! production, producing the spurious `position_reproject_drift` (#763).
+//! production, producing the spurious `position_reproject_drift`.
 //! Both live fallback reasons remain relevant: `SpaceUnresolved`, and
 //! `EngineMissingTarget` when a block (or a move's target parent) is absent
 //! from the resolved space's engine. The fixture-local parity checks below run
 //! after setup and after every op, catching a fallback whenever its SQL result
-//! diverges from the isolated engine — in particular the #763 position drift —
+//! diverges from the isolated engine — in particular the position drift —
 //! without consulting the process-global fallback metric.
 //!
 //! The TS runner (`src/lib/tauri-mock/__tests__/conformance.test.ts`) builds
@@ -70,7 +70,7 @@
 //! tests below read the PROCESS-GLOBAL
 //! `agaric_lib::materializer::sql_only_fallback_count()` before and after their op
 //! and assert the DELTA is 0 ("took the engine path, not the SQL-only
-//! fallback", #891). That counter is a monotonic `AtomicU64` shared by
+//! fallback"). That counter is a monotonic `AtomicU64` shared by
 //! the whole process, so under plain `cargo test` — which runs a crate's tests
 //! as threads in one process — a *sibling* test's fallback event lands inside
 //! the window and flips the delta nonzero for a test that never touched the
@@ -115,7 +115,7 @@ pub fn seed_label_to_id(label: &str) -> String {
 /// Resolve one id-shaped fixture op arg.
 ///
 /// `Sn` (and any label under 26 chars) expands through [`seed_label_to_id`].
-/// `Cn` (#4669) names the **n-th block the ops created so far**, 1-based, read
+/// `Cn` names the **n-th block the ops created so far**, 1-based, read
 /// from the op log's `create_block` sidecar — the only way a fixture can
 /// address a block that did not exist when it was authored, because BOTH
 /// runners mint their own ULID for a `create_block` and reconcile through the
@@ -156,8 +156,8 @@ static CONTENT_LABEL_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock
         .expect("content label regex")
 });
 
-/// Resolve the labels inside the link tokens of a `content` or `toText` arg
-/// (#6054). The grammar is documented once, on the TS twin
+/// Resolve the labels inside the link tokens of a `content` or `toText` arg.
+/// The grammar is documented once, on the TS twin
 /// `expandContentLabels` in `conformance-replay.ts`.
 pub fn expand_content_labels(text: &str, created_ids: &[String]) -> String {
     CONTENT_LABEL_RE
@@ -186,7 +186,7 @@ pub fn label_created_ids(text: &str, created_ids: &[String]) -> String {
 
 /// Resolve an `On` fixture op arg into the op-log coordinate it names.
 ///
-/// `On` (#5057) names the **n-th op this fixture has appended so far**,
+/// `On` names the **n-th op this fixture has appended so far**,
 /// 1-based, read from the op log in `seq` order — the `OpRef` analogue of
 /// `Cn`, and for the same reason. An `OpRef` is `(device_id, seq)` and the two
 /// runners' device ids differ, so a fixture cannot spell one literally; the
@@ -271,7 +271,7 @@ async fn insert_seed_block(pool: &SqlitePool, b: &Value) {
     // `page_id` is the ROOT page, as production stamps it and as the TS
     // loader's `resolveRootPageId` does; `insert_block` writes the parent id,
     // which only agrees for a depth-one block. The seed array is parent-first,
-    // so the parent's own `page_id` is already the root (#4667).
+    // so the parent's own `page_id` is already the root.
     if block_type != "page" {
         sqlx::query(
             "UPDATE blocks SET page_id = (SELECT page_id FROM blocks WHERE id = ?1) WHERE id = ?2",
@@ -284,8 +284,8 @@ async fn insert_seed_block(pool: &SqlitePool, b: &Value) {
     }
 }
 
-/// Seed one definition of the harness space into its row and its engine root
-/// (#5841), the state a `create_property_def` leaves, without its op.
+/// Seed one definition of the harness space into its row and its engine root,
+/// the state a `create_property_def` leaves, without its op.
 async fn seed_property_def(
     pool: &SqlitePool,
     state: &agaric_engine::loro::shared::LoroState,
@@ -321,7 +321,7 @@ async fn seed_property_def(
         .expect("seed def root");
 }
 
-/// Seed one block into the per-space Loro ENGINE tree (#891), mirroring the
+/// Seed one block into the per-space Loro ENGINE tree, mirroring the
 /// raw-SQL `insert_seed_block` so the engine and SQL stay in lockstep BEFORE any
 /// op runs. Production never seeds blocks out-of-band (every block is born from
 /// a `CreateBlock` op → engine), but the conformance seed is a synthetic
@@ -346,7 +346,7 @@ fn seed_block_into_engine(state: &agaric_engine::loro::shared::LoroState, b: &Va
         .expect("seed apply_create_block into engine");
 }
 
-/// Dispatch one fixture op through the durable-op test path (#891).
+/// Dispatch one fixture op through the durable-op test path.
 ///
 /// The op is appended to the op-log (`append_local_op`) and applied via the
 /// materializer's test-only `dispatch_op` helper — the foreground `ApplyOp`
@@ -782,7 +782,7 @@ fn parity_property_key(key: &str) -> bool {
 /// The parent groups a structural op will leave gapped, read BEFORE it runs —
 /// afterwards the rows may be gone. Empty for an op that gaps nothing.
 ///
-/// #3429: this was inlined in `run_fixture` as
+/// This was inlined in `run_fixture` as
 /// `fetch_one(…).expect("read structural op parent")`, so a fixture whose op
 /// list moves or purges a block that has no `blocks` row at that point — a
 /// double purge, a typo'd `blockId`, an op ordered before the create that makes
@@ -829,7 +829,7 @@ async fn verify_fixture_engine_parity(
     state: &agaric_engine::loro::shared::LoroState,
     fixture_name: &str,
     known_ids: &[String],
-    // #3429: `&mut` because the guard RE-TIGHTENS this allowance (see the pass
+    // `&mut` because the guard RE-TIGHTENS this allowance (see the pass
     // after the order comparison below) instead of letting it stand for the rest
     // of the fixture.
     gapped_parents: &mut BTreeSet<Option<String>>,
@@ -878,7 +878,7 @@ async fn verify_fixture_engine_parity(
             _ => {}
         }
     }
-    // #5057 — per BLOCK, not one space for the whole fixture. A block's engine
+    // Per BLOCK, not one space for the whole fixture. A block's engine
     // doc is the space it belongs to (`blocks.space_id`); a block that IS a
     // space carries no membership of its own, so its doc is keyed by its own id
     // — which is why `ensure_test_space` leaves the harness space unstamped and
@@ -1026,7 +1026,7 @@ async fn verify_fixture_engine_parity(
         }
     }
 
-    // #3429: RE-TIGHTEN the allowance. A purge grants it for a parent group and,
+    // RE-TIGHTEN the allowance. A purge grants it for a parent group and,
     // before this pass, nothing ever took it back — the caller only drops it when
     // a later create/move happens to name that group, so for every other fixture
     // shape the group's exact positions went unchecked for the remainder of the
@@ -1337,7 +1337,7 @@ fn set_property_clear_detection_matches_fixture_payload_projection() {
 /// snapshot, the canonical relabel order the `queries` leg projects through,
 /// and the live pool those queries run against.
 ///
-/// #4669: two drivers share this replay — [`run_fixture`] (the committed
+/// Two drivers share this replay — [`run_fixture`] (the committed
 /// corpus) and `conformance_fuzz` (generated chains). A private second copy of
 /// the seed + apply loop would be a second backend implementation, which is the
 /// drift this harness exists to catch.
@@ -1345,7 +1345,7 @@ pub struct FixtureReplay {
     pub snapshot: Value,
     pub canonical_order: Vec<String>,
     pub pool: SqlitePool,
-    /// #4670 — one record per `via: "command"` op, with raw ids.
+    /// One record per `via: "command"` op, with raw ids.
     pub op_records: Vec<Value>,
     /// Held so the temp DB and the per-instance engine state outlive the
     /// `queries` leg, exactly as they did when this was one function.
@@ -1365,7 +1365,7 @@ pub async fn replay_fixture(
     let (pool, app_data_dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #2249: every fresh Materializer owns a fresh per-instance LoroState. The
+    // Every fresh Materializer owns a fresh per-instance LoroState. The
     // fixture therefore has an isolated engine tree even when plain
     // `cargo test` runs this module concurrently with other tests.
     let state = mat.loro_state();
@@ -1379,11 +1379,11 @@ pub async fn replay_fixture(
             insert_seed_block(&pool, b).await;
         }
     }
-    // #891: scope the seed blocks to TEST_SPACE_ID NOW (before any property/tag
+    // Scope the seed blocks to TEST_SPACE_ID NOW (before any property/tag
     // seed op or fixture op) so `resolve_block_space` returns a space and the
     // engine path engages instead of the SQL-only fallback.
     assign_all_to_test_space(&pool).await;
-    // #891: replay each seed block into the per-space engine tree so the engine
+    // Replay each seed block into the per-space engine tree so the engine
     // and SQL agree on the pre-op state. Page-first seed order satisfies the
     // engine's parent-before-child requirement.
     if let Some(blocks) = seed["blocks"].as_array() {
@@ -1391,7 +1391,7 @@ pub async fn replay_fixture(
             seed_block_into_engine(state, b);
         }
     }
-    // Seed the harness space's property definitions (#3830, per space since
+    // Seed the harness space's property definitions (per space since
     // #5841). A fresh vault holds no rows (a space gets its defaults when it
     // is created), so the section is the WHOLE set of the space's user rows,
     // on both stacks. The built-ins are constants on both and never rows.
@@ -1403,7 +1403,7 @@ pub async fn replay_fixture(
             seed_property_def(&pool, state, d).await;
         }
     }
-    // Seed attachment rows (#3830), verbatim: every column is fixture-authored
+    // Seed attachment rows, verbatim: every column is fixture-authored
     // (`created_at` included, so it is comparable across the stacks) and
     // `block_id` expands like every other seed reference. Raw SQL rather than
     // `add_attachment_with_bytes_inner`, which hashes and writes bytes to disk
@@ -1431,7 +1431,7 @@ pub async fn replay_fixture(
             .expect("seed attachment");
         }
     }
-    // Seed link metadata rows (#3830), verbatim: `fetched_at` is
+    // Seed link metadata rows, verbatim: `fetched_at` is
     // fixture-authored epoch-ms so it is comparable across the stacks, and the
     // two flags land as the 0/1 INTEGERs `link_metadata::upsert` writes. The
     // TS twin's `loadSeed` copies the same columns into the mock's map.
@@ -1466,7 +1466,7 @@ pub async fn replay_fixture(
             .expect("seed link_metadata");
         }
     }
-    // Seed device-local `app_settings` rows (#3830), verbatim: the reminder
+    // Seed device-local `app_settings` rows, verbatim: the reminder
     // reader (`reminders::get_settings`) reads `reminders.enabled` (`'1'` = on)
     // and `reminders.time` as stored. `updated_at` is never projected, so it
     // takes the clock. The TS twin's `loadSeed` copies the same `(key, value)`
@@ -1482,7 +1482,7 @@ pub async fn replay_fixture(
                 .expect("seed app_settings");
         }
     }
-    // Seed peer registry rows (#3830), verbatim: every column `list_peer_refs`
+    // Seed peer registry rows, verbatim: every column `list_peer_refs`
     // selects is fixture-authored (the three timestamps included, so they are
     // comparable across the stacks); `loro_vv_bytes` is not selected and stays
     // NULL. The TS twin's `loadSeed` copies the same thirteen columns into the
@@ -1518,7 +1518,7 @@ pub async fn replay_fixture(
             .expect("seed peer_refs");
         }
     }
-    // Seed MCP agent rows (#5667), verbatim: a seeded id is what lets
+    // Seed MCP agent rows, verbatim: a seeded id is what lets
     // `revoke_mcp_agent` name the same row on both stacks, since a created
     // agent's id is minted per stack. `space_ids` is stored as the JSON array
     // `insert_agent` writes. The TS twin's `loadSeed` copies the same row
@@ -1550,7 +1550,7 @@ pub async fn replay_fixture(
             .expect("seed mcp_agents");
         }
     }
-    // Seed page-alias rows (#3830), verbatim: `page_id` expands through
+    // Seed page-alias rows, verbatim: `page_id` expands through
     // `seed_label_to_id` like `seed.attachments.block_id`, and `alias` is
     // stored exactly as authored — the column is `COLLATE NOCASE`, so the
     // readers fold case at compare time, never at write time. The TS twin's
@@ -1657,11 +1657,11 @@ pub async fn replay_fixture(
     // exact raw SQL positions except for the one parent group a successful
     // purge is known to leave gapped. A later create/move touching that group
     // owes a dense reproject, so it removes the allowance before comparison.
-    // #4669: the ids of blocks created by the ops SO FAR, in op order — what a
+    // The ids of blocks created by the ops SO FAR, in op order — what a
     // `Cn` op-arg label resolves against. Refreshed after every op, so an op
     // can only name a block an EARLIER op created.
     let mut created_ids: Vec<String> = Vec::new();
-    // #5057: the same idea for op-log coordinates — what an `On` label resolves
+    // The same idea for op-log coordinates — what an `On` label resolves
     // against. Refreshed alongside `created_ids`, so an op can only name an op an
     // EARLIER one appended.
     //
@@ -1707,7 +1707,7 @@ pub async fn replay_fixture(
                     .collect(),
                 _ => Vec::new(),
             };
-            // #6054 — a command refuses an absent target and so gaps nothing;
+            // A command refuses an absent target and so gaps nothing;
             // only the payload replay reaching one means the fixture is wrong.
             let old_parents =
                 match read_gapped_parent_candidates(&pool, &name, command, &structural_targets)
@@ -1717,7 +1717,7 @@ pub async fn replay_fixture(
                     Err(_) if via_command => Vec::new(),
                     Err(message) => panic!("{message}"),
                 };
-            // #4670 — a REJECTED command changed nothing, so the structural
+            // A REJECTED command changed nothing, so the structural
             // bookkeeping and the removed-value check below only apply to an
             // op that ran; the engine-parity guard after them stays
             // unconditional, which is what proves the refusal was atomic.
@@ -1840,14 +1840,14 @@ async fn run_fixture(path: &PathBuf) {
     let replay = replay_fixture(&fixture, &name, Declarations::Enforced).await;
     let snapshot_value = replay.snapshot.clone();
 
-    // 5. #3347 — optional post-op READ steps. Each runs one query command
+    // 5. Optional post-op READ steps. Each runs one query command
     // against the real backend and projects its response into the same
     // canonical `Bn` vocabulary the snapshot uses. Authored by the SAME
     // `CONFORMANCE_UPDATE=1` flow, asserted by the SAME two runners.
     let labels = super::conformance_snapshot::canonical_label_map(&replay.canonical_order);
     let queries_value =
         super::conformance_query::run_query_steps(&replay.pool, &fixture, &labels).await;
-    // #4670 — the mutating-command leg, same contract as the two above.
+    // The mutating-command leg, same contract as the two above.
     let ops_value = relabel_records(&replay.op_records, &labels);
 
     if update_mode() {
@@ -1895,7 +1895,7 @@ async fn run_fixture(path: &PathBuf) {
          re-author with CONFORMANCE_UPDATE=1 if the backend behaviour changed intentionally)",
     );
 
-    // #3347 — the read-command leg. Same contract as the snapshot: the backend
+    // The read-command leg. Same contract as the snapshot: the backend
     // authors, both runners assert.
     let expected_queries = &fixture["expected_queries"];
     if queries_value.is_null() {
@@ -1949,12 +1949,12 @@ async fn conformance_fixtures_match_backend() {
     }
 }
 
-/// #3333 — the engine-path guard must cover a real fixture whose op list has
+/// The engine-path guard must cover a real fixture whose op list has
 /// no `create_block`: move_dedent taking the SQL-only arm changes the target row
 /// while this fixture's isolated engine does not, and the SAME state capture +
 /// comparator `run_fixture` uses must fail on that.
 ///
-/// #3429: the divergence is now produced by CALLING
+/// The divergence is now produced by CALLING
 /// `apply_move_block_sql_only` — the exact function `apply_move_block_via_loro`
 /// dispatches to when a block's space cannot be resolved — instead of the
 /// hand-rolled `UPDATE blocks SET parent_id = ?, position = ?` this test used
@@ -2169,7 +2169,7 @@ async fn structural_op_parent_read_names_an_absent_target() {
         "the diagnostic must name the fixture, the command and the block: {message}"
     );
 
-    // #5057 — the other arm of that pair: the BATCH purge is the one command
+    // The other arm of that pair: the BATCH purge is the one command
     // whose backend skips an id it cannot find, so an absent id there gaps no
     // group rather than failing the fixture. Without this arm the tolerance
     // could widen to every command and nothing would redden.
@@ -2216,7 +2216,7 @@ async fn move_same_parent_tail_clamp_matches_fe_new_index() {
     // Install the process-global engine so ops route through the production
     // `apply_*_via_loro` ENGINE path (dense reproject), not the SQL-only
     // fallback. `registry.clear()` gives this test a fresh per-space tree.
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -2349,7 +2349,7 @@ async fn move_same_parent_tail_clamp_matches_fe_new_index() {
 /// `apply_create_block_via_loro` inside the same `CommandTx` — engine apply +
 /// `project_create_block_to_sql` + `reproject_dense_positions` — but
 /// deliberately does NOT advance `materializer_apply_cursor` (the snapshot pass
-/// does, #5418; #1248).
+/// does).
 ///
 /// This test drives the REAL command path (`create_block_inner` + `settle()`)
 /// for an insert at index 0 BETWEEN two existing siblings and asserts, WITHOUT
@@ -2376,7 +2376,7 @@ async fn local_create_is_engine_fresh_and_dense_1257() {
     // Install the process-global engine so the LOCAL create routes through the
     // production `apply_create_block_via_loro` ENGINE path (dense reproject), not
     // the SQL-only fallback. `registry.clear()` gives this test a fresh tree.
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -2498,7 +2498,7 @@ async fn local_create_is_engine_fresh_and_dense_1257() {
     );
 
     // (c) Apply cursor must NOT advance: the LOCAL path engine-applies, and the
-    //     snapshot pass, not the command, moves the cursor (#5418). The op DID
+    //     snapshot pass, not the command, moves the cursor. The op DID
     //     land in the op_log.
     let cursor_after = apply_cursor(&pool).await;
     let seq_after = max_seq(&pool).await;
@@ -2515,7 +2515,7 @@ async fn local_create_is_engine_fresh_and_dense_1257() {
     mat.shutdown();
 }
 
-/// #2250 — LOCAL and SYNC apply of the SAME op project byte-identical SQL.
+/// LOCAL and SYNC apply of the SAME op project byte-identical SQL.
 ///
 /// The two op-projection entry points — the LOCAL command path
 /// (`create_block_inner`, which engine-applies in-tx and does NOT advance
@@ -2526,7 +2526,7 @@ async fn local_create_is_engine_fresh_and_dense_1257() {
 /// CreateBlock op down BOTH entry points, on two identically-seeded
 /// databases, and asserts the projected `blocks` rows (content, type,
 /// parent, dense position) are identical for the new block AND for the two
-/// reprojected siblings. If the paths ever diverge (the #2250 risk), the
+/// reprojected siblings. If the paths ever diverge (the risk), the
 /// row comparison fails instead of a drift counter silently ticking.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_and_sync_apply_project_identical_rows_2250() {
@@ -2654,9 +2654,9 @@ async fn local_and_sync_apply_project_identical_rows_2250() {
     mat_s.shutdown();
 }
 
-/// #2344/#2325 — LOCAL `edit_block_inner` ≡ REMOTE `apply_op` link-parity.
+/// LOCAL `edit_block_inner` ≡ REMOTE `apply_op` link-parity.
 ///
-/// The EditBlock arm of the #2325 apply-path collapse: `edit_block_inner` now
+/// The EditBlock arm of the apply-path collapse: `edit_block_inner` now
 /// routes its just-appended op through `apply_op_projected(advance_cursor=false)`
 /// — the SAME entry point the REMOTE/boot-replay path drives via
 /// `apply_op → apply_op_projected(advance_cursor=true)`. Before this, the LOCAL
@@ -2842,9 +2842,9 @@ async fn local_edit_block_link_parity_local_matches_remote_2344() {
     mat_s.shutdown();
 }
 
-/// #2344/#2325 — LOCAL `move_block_inner` ≡ REMOTE `apply_op` move-parity.
+/// LOCAL `move_block_inner` ≡ REMOTE `apply_op` move-parity.
 ///
-/// The MoveBlock arm of the #2325 apply-path collapse: `move_block_in_tx` now
+/// The MoveBlock arm of the apply-path collapse: `move_block_in_tx` now
 /// routes its just-appended op through `apply_op_projected(advance_cursor=false)`
 /// — the SAME entry point the REMOTE/boot-replay path drives via
 /// `apply_op → apply_op_projected(advance_cursor=true)`. This test pins that the
@@ -3144,7 +3144,7 @@ async fn local_move_block_parity_local_matches_remote_2344() {
     mat_s.shutdown();
 }
 
-/// #2397 — pins the **Option A** contract for the denormalised
+/// Pins the **Option A** contract for the denormalised
 /// `page_link_cache` `(source_page_id, target_page_id, edge_count)` rollup read
 /// by `list_page_links_inner`.
 ///
@@ -3163,17 +3163,17 @@ async fn local_move_block_parity_local_matches_remote_2344() {
 ///   * post-`settle` the `(S2, S1, 1)` row is present on LOCAL;
 ///   * the REMOTE replay of the captured op converges to the SAME rows;
 ///   * both sides equal exactly `[(S2, S1, 1)]` (the one cross-page edge);
-///   * per-drive `sql_only_fallback` delta 0 on BOTH sides (engine path, #891).
+///   * per-drive `sql_only_fallback` delta 0 on BOTH sides (engine path).
 ///
 /// The `ReindexBlockLinks` task is the SOLE writer of `page_link_cache`, so this
 /// guards against that background enqueue being dropped as "redundant" now that
-/// the in-tx apply covers the other link-derived caches (#2397).
+/// the in-tx apply covers the other link-derived caches.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_edit_page_link_cache_converges_local_matches_remote_2397() {
     let s1 = seed_label_to_id("S1"); // link TARGET page
     let s2 = seed_label_to_id("S2"); // link SOURCE page (owns BA)
     let ba = seed_label_to_id("BA"); // link SOURCE content block (owned by S2)
-    // Same seed as the #2344 edit pin: two pages (S1, S2) + a content block BA
+    // Same seed as the edit pin: two pages (S1, S2) + a content block BA
     // under S2. Editing BA to contain `[[S1]]` creates a cross-page link edge
     // BA -> S1, which rolls up to the page-level edge S2 -> S1.
     let seed = [
@@ -3195,7 +3195,7 @@ async fn local_edit_page_link_cache_converges_local_matches_remote_2397() {
         .unwrap()
     }
     // Seed `pages_cache` rows for both pages so the in-tx count recompute has
-    // rows to touch — mirrors the #2344 edit pin (which seeds S1); S2 is the
+    // rows to touch — mirrors the edit pin (which seeds S1); S2 is the
     // source page for the rollup and is seeded here for symmetry.
     async fn seed_pages_cache_row(pool: &SqlitePool, page_id: &str) {
         sqlx::query(
@@ -3436,12 +3436,12 @@ async fn remote_apply_op_create_stamps_page_id_and_inbound_in_tx_2344() {
     mat.shutdown();
 }
 
-/// #2344 — command-level LOCAL `DeleteBlock` cascade + engine-fan-out
+/// Command-level LOCAL `DeleteBlock` cascade + engine-fan-out
 /// correctness, proving the REAL command path (not just the
 /// `apply_op_projected`-direct fixture).
 ///
 /// Drives the REAL `delete_block_inner` (now routed through
-/// `apply_op_projected(false)` — the DeleteBlock arm of the #2325 collapse) on a
+/// `apply_op_projected(false)` — the DeleteBlock arm of the collapse) on a
 /// PAGE(S1) -> PARENT(BP) -> CHILD(BC) tree, deleting the PARENT so the cascade
 /// has a genuine descendant to fan out. The CHILD's content holds a `[[S1]]`
 /// page link (fidelity — a linked, deleted subtree). Asserts, WITHOUT any boot
@@ -3592,10 +3592,10 @@ async fn local_delete_block_cohort_engine_fanout_2344() {
 //   (c) the apply cursor (`materialized_through_seq`) did NOT advance while
 //       `op_log.seq` DID — proving the local path is the
 //       engine-apply-without-cursor-advance shape and leaves the cursor to the
-//       snapshot pass (#5418).
+//       snapshot pass.
 //
 // Each test constructs its OWN materializer (`test_materializer`) and thus its
-// OWN `Arc<LoroState>` / engine registry (#2249 — no process global), so tests
+// OWN `Arc<LoroState>` / engine registry (no process global), so tests
 // are isolated by construction and run safely under BOTH `cargo nextest`
 // (process-per-test) and plain `cargo test` (one process, many threads).
 // ---------------------------------------------------------------------------
@@ -3629,7 +3629,7 @@ async fn local_edit_block_is_engine_fresh_1257() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -3719,7 +3719,7 @@ async fn local_set_property_is_engine_fresh_1257() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -3819,7 +3819,7 @@ async fn local_add_tag_is_engine_fresh_1257() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -3908,7 +3908,7 @@ async fn local_add_tag_is_engine_fresh_1257() {
 /// `CommandTx` — engine apply + `project_move_block_to_sql` +
 /// `reproject_dense_positions` over BOTH the old and new parent sibling groups —
 /// but deliberately does NOT advance `materialized_through_seq` (the snapshot
-/// pass does, #5418; #1248).
+/// pass does).
 ///
 /// This test drives the REAL command path (`move_block_inner` + `settle()`) to
 /// move a block from parent A into parent B at a MIDDLE index and asserts,
@@ -3944,7 +3944,7 @@ async fn local_move_is_engine_fresh_and_dense_1257() {
     // Install the process-global engine so the LOCAL move routes through the
     // production `apply_move_block_via_loro` ENGINE path (dense reproject of both
     // parents), not the SQL-only fallback. `registry.clear()` gives a fresh tree.
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -4139,7 +4139,7 @@ async fn local_move_is_engine_fresh_and_dense_1257() {
 ///   (b) SQL `deleted_at` is set on the whole cohort;
 ///   (c) the apply cursor (`materialized_through_seq`) did NOT advance while
 ///       `op_log.seq` did;
-/// (d) the #1257 gate sees NO phantom — `live_block_ids()` ∩
+/// (d) the gate sees NO phantom — `live_block_ids()` ∩
 ///       SQL-deleted is empty (no block is engine-live yet SQL-deleted).
 /// Then drives `restore_blocks_by_ids_inner` on the root and asserts the cohort
 /// is restored in BOTH the engine (`read_deleted` false) and SQL (`deleted_at`
@@ -4158,7 +4158,7 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
     // Install the process-global engine so the LOCAL delete/restore route
     // through the ENGINE path (not the SQL-only fallback). `registry.clear()`
     // gives this test a fresh tree.
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -4249,7 +4249,7 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
 
     // (c) Apply cursor must NOT advance while op_log.seq did. The LOCAL path
     //     engine-applies, and the snapshot pass, not the command, moves the
-    //     cursor (#5418).
+    //     cursor.
     let cursor_after = apply_cursor(&pool).await;
     let seq_after = max_seq(&pool).await;
     assert!(
@@ -4327,7 +4327,7 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
 }
 
 // ---------------------------------------------------------------------------
-// #1549 — restore must NOT over-restore an independently-deleted nested
+// Restore must NOT over-restore an independently-deleted nested
 // subtree, EVEN when both deletes land in the same wall-clock millisecond.
 //
 // Tree: S1 > P > C > G. The grandchild G is soft-deleted INDEPENDENTLY first
@@ -4357,7 +4357,7 @@ async fn restore_does_not_over_restore_independently_deleted_nested_subtree_1549
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -4434,7 +4434,7 @@ async fn restore_does_not_over_restore_independently_deleted_nested_subtree_1549
         restored.restored_count,
     );
 
-    // SQL — P and C are alive; G STAYS deleted (the #1549 acceptance assertion).
+    // SQL — P and C are alive; G STAYS deleted (the acceptance assertion).
     assert!(
         deleted_at_of(&pool, &p).await.is_none(),
         "parent P must be restored",
@@ -4471,7 +4471,7 @@ async fn restore_does_not_over_restore_independently_deleted_nested_subtree_1549
 }
 
 // ---------------------------------------------------------------------------
-// #1392 — move tag-inheritance recompute is owned by the engine helper on BOTH
+// Move tag-inheritance recompute is owned by the engine helper on BOTH
 // arms.
 //
 // `move_block_inner` USED to call `recompute_subtree_inheritance` explicitly
@@ -4498,7 +4498,7 @@ async fn restore_does_not_over_restore_independently_deleted_nested_subtree_1549
 /// Seed the shared #1392 fixture into SQL; `assign_space` scopes every block
 /// to the test space (the engine arm needs it so `resolve_block_space`
 /// succeeds; the fallback arm passes `false` so the move hits the
-/// `SpaceUnresolved` sql_only arm, #2250). Returns `(pa, pb, xx, tg)` literal
+/// `SpaceUnresolved` sql_only arm). Returns `(pa, pb, xx, tg)` literal
 /// ids. Does NOT touch the
 /// engine — callers seed the engine themselves on the engine arm only.
 async fn seed_move_inheritance_fixture_1392(
@@ -4557,7 +4557,7 @@ async fn local_move_inheritance_engine_arm_1392() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -4685,7 +4685,7 @@ async fn local_move_inheritance_sql_fallback_arm_1392() {
 ///   S1 > [A, B, C, D]; batch-move [A, C] at base position 2:
 ///     non-selected = [B, D]; base position 2 == append past D ⇒ B, D, A, C
 ///
-/// The old sequential per-move slots produced B, A, D, C (the #2305 bug — a
+/// The old sequential per-move slots produced B, A, D, C (the bug — a
 /// non-contiguous run that violated #914's promise). The FE's
 /// `reconcileBatchMove` and the tauri-mock handler must reproduce THIS order;
 /// mirrored FE-side in `page-blocks.test.ts` ("interleaved same-parent
@@ -4702,7 +4702,7 @@ async fn move_blocks_batch_interleaved_same_parent_engine_ground_truth_2274() {
     let mat = test_materializer(&pool);
 
     // Production ENGINE path (dense reproject), not the SQL-only fallback.
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -4777,7 +4777,7 @@ async fn move_blocks_batch_interleaved_same_parent_engine_ground_truth_2274() {
 /// original layout again. The full Ctrl+Z / Ctrl+Y / Ctrl+Z trace with settled
 /// layout assertions, on the INTERLEAVED fixture whose contiguous-run ground
 /// truth is pinned above (B, D, A, C). Each `move_block` op, forward or
-/// reverse, records the slot it left (#6046), so each grouped undo restores
+/// reverse, records the slot it left, so each grouped undo restores
 /// the exact layout before the group INDEPENDENT of how the forward batch
 /// computed slots (Closes #2305 undo story).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4786,7 +4786,7 @@ async fn batched_move_undo_group_redo_undo_roundtrip_engine_2274() {
 
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry — the very state the command/apply pipeline mutates. A
     // fresh materializer means a fresh, isolated per-test tree (no
     // process-global registry, no `registry.clear()` cross-talk, and
@@ -5100,7 +5100,7 @@ async fn move_blocks_batch_cross_parent_selection_contiguous_2305() {
 
 /// #2305 (Refs #914) — grouped undo of a contiguous-run batch restores the
 /// EXACT pre-batch layout (ids AND dense positions). Each `move_block` op
-/// records the slot it left (#6046) and the group reverts newest-first, so undo
+/// records the slot it left and the group reverts newest-first, so undo
 /// is independent of the forward slot arithmetic. ENGINE path, non-contiguous
 /// downward fixture.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5404,9 +5404,9 @@ async fn undo_group_cross_parent_swap_restores_exact_layout_2305() {
     mat.shutdown();
 }
 
-/// #2344/#2325 — LOCAL `create_block_inner` ≡ REMOTE `apply_op` link-parity.
+/// LOCAL `create_block_inner` ≡ REMOTE `apply_op` link-parity.
 ///
-/// The CreateBlock arm of the #2325 apply-path collapse: `create_block_in_tx`
+/// The CreateBlock arm of the apply-path collapse: `create_block_in_tx`
 /// now routes its just-appended op through
 /// `apply_op_projected(advance_cursor=false)` — the SAME entry point the
 /// REMOTE/boot-replay path drives via `apply_op → apply_op_projected(true)`.
@@ -5597,7 +5597,7 @@ async fn local_create_block_link_parity_local_matches_remote_2344() {
 }
 
 // ===========================================================================
-// #2934 — lifecycle-op tag-inheritance equivalence (extends the #2669 class).
+// Lifecycle-op tag-inheritance equivalence (extends the class).
 //
 // A local `delete_block` / `restore_block` / `purge_block` maintains
 // `block_tag_inherited` SYNCHRONOUSLY, inside the command transaction, scoped
@@ -5798,7 +5798,7 @@ async fn delete_content_subtree_inheritance_matches_full_rebuild_2934() {
 /// `*_converges_with_rebuild_3876` unit tests pin directly in `agaric-store`.
 ///
 /// `RebuildTagInheritanceCache` is still RETAINED for restore, which takes the
-/// full rebuild set (#5295): it is now redundant rather than load-bearing here.
+/// full rebuild set: it is now redundant rather than load-bearing here.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn restore_content_subtree_inheritance_matches_rebuild_3876() {
     let (pool, _dir) = test_pool().await;
@@ -5875,7 +5875,7 @@ async fn restore_content_subtree_inheritance_matches_rebuild_3876() {
         "#2934: the full rebuild must include CC's inherited T1-from-AA row",
     );
 
-    // #3876: the scoped recompute now KEEPS (CC,T1,AA) — a block that holds
+    // The scoped recompute now KEEPS (CC,T1,AA) — a block that holds
     // the tag directly still inherits it from the ancestor that also holds it.
     assert!(
         scoped.contains(&(cc.clone(), t1.clone(), aa.clone())),

@@ -127,7 +127,7 @@ describe('a leaked empty block', () => {
   })
 
   it('is deleted as HOUSEKEEPING — the delete does not take the user’s undo slot', async () => {
-    // #4729 follow-up. The user clicked away from a blank block; they did not
+    // The user clicked away from a blank block; they did not
     // ask for a delete. Routing it through the normal undo notification made
     // it the top undo entry, so their next Ctrl+Z reverted an invisible
     // cleanup instead of their own last action — and `onNewAction` also clears

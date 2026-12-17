@@ -3,10 +3,10 @@
 //! / query-length ceilings.
 
 // ---------------------------------------------------------------------------
-// #828 — FTS5 snippet() highlight sentinels
+// FTS5 snippet() highlight sentinels
 // ---------------------------------------------------------------------------
 
-/// #828 — FTS5 snippet() highlight sentinels. PUA codepoints that cannot
+/// FTS5 snippet() highlight sentinels. PUA codepoints that cannot
 /// occur in user content, so a literal `<mark>` typed into a block is never
 /// mistaken for a highlight boundary. The web UI parser (parseSnippet in
 /// src/components/search/SnippetHighlight.tsx) reads these directly; the MCP

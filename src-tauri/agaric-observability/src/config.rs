@@ -12,10 +12,9 @@
 /// Constructed once at startup (see [`from_env`]) and threaded into
 /// [`crate::init`]. Cheap to clone.
 ///
-/// Note: this no longer derives `Copy` — the opt-in OTLP `endpoint`
-/// (`Option<String>`) owns a heap allocation, so the struct is move/clone
-/// only. It is constructed once and borrowed (`&ObservabilityConfig`)
-/// everywhere, so dropping `Copy` is invisible at the call sites.
+/// Not `Copy`: the opt-in OTLP `endpoint` (`Option<String>`) owns a heap
+/// allocation. It is constructed once and borrowed (`&ObservabilityConfig`)
+/// everywhere.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ObservabilityConfig {
     /// Master on/off switch for the entire trace pipeline.

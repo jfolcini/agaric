@@ -127,7 +127,7 @@ pub fn mcp_disconnect_all_inner(lifecycle: &McpLifecycle) {
     lifecycle.disconnect_all();
 }
 
-/// #695 — snapshot the shared activity ring, oldest first. Pure read;
+/// Snapshot the shared activity ring, oldest first. Pure read;
 /// tolerates a poisoned lock the same way `emit_activity` does (a
 /// panicked tool-call task must not brick the diagnostics surface).
 pub fn get_mcp_recent_activity_inner(ring: &McpActivityRing) -> Vec<ActivityEntry> {
@@ -214,7 +214,7 @@ pub fn mcp_set_enabled_inner(
 fn app_data_dir_from_handle<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> Result<PathBuf, AppError> {
-    // #3334 — the `app_paths` seam. The MCP sockets and their enable markers
+    // The `app_paths` seam. The MCP sockets and their enable markers
     // live in the app-data directory, so an agent connecting to a sandboxed
     // run must reach that run's socket, not the developer's.
     crate::app_paths::resolve_app_data_dir(app).map_err(AppError::Io)
@@ -250,7 +250,7 @@ impl Default for McpToggleGate {
     }
 }
 
-/// #2721 — bounded wait for the accept loop to actually exit (and
+/// Bounded wait for the accept loop to actually exit (and
 /// release its listener) after a disable.
 ///
 /// [`McpLifecycle::shutdown`] (fired inside the inner disable toggle)
@@ -268,12 +268,10 @@ impl Default for McpToggleGate {
 /// Holding the toggle gate across this wait forces the next enable to
 /// see `is_running() == false` and spawn a fresh, bound listener. The
 /// wait is **bounded** (`MAX_WAIT`) so a wedged serve loop can never
-/// block the command indefinitely — on timeout we log and proceed, no
-/// worse off than the pre-fix behaviour.
+/// block the command indefinitely — on timeout we log and proceed.
 ///
-/// Mirrors what `mcp/server/tests.rs`'s rebind test already does by hand
-/// (waits for `task_running == false` before re-enabling); production
-/// previously lacked that wait.
+/// Mirrors what `mcp/server/tests.rs`'s rebind test does by hand
+/// (waits for `task_running == false` before re-enabling).
 async fn await_accept_loop_exit(lifecycle: &McpLifecycle) {
     const POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(10);
     const MAX_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
@@ -414,7 +412,7 @@ pub async fn mcp_set_enabled<R: tauri::Runtime>(
     let changed =
         mcp_set_enabled_inner(&app_data_dir, &lc, enabled).map_err(sanitize_internal_error)?;
 
-    // #2721: on disable, block (bounded) until the accept loop has
+    // On disable, block (bounded) until the accept loop has
     // actually exited and dropped its listener before releasing the
     // toggle gate. Otherwise a rapid disable→enable observes a still-set
     // `task_running`, skips the re-spawn, and strands the surface
@@ -436,7 +434,7 @@ pub async fn mcp_set_enabled<R: tauri::Runtime>(
             write_pool.inner().0.clone(),
             materializer.inner().clone(),
             device_id.inner().as_str().to_string(),
-            // #695 — re-spawns reuse the shared managed ring so the
+            // Re-spawns reuse the shared managed ring so the
             // activity history survives the enable/disable cycle.
             activity_ring.inner().0.clone(),
             Some((*lc).clone()),
@@ -747,7 +745,7 @@ mod tests {
         assert_eq!(entries[1].tool_name, "append_block");
     }
 
-    /// #695: the read surface tolerates a poisoned ring lock — a
+    /// The read surface tolerates a poisoned ring lock — a
     /// panicked tool-call task must not brick the diagnostics command.
     #[test]
     fn get_mcp_recent_activity_survives_poisoned_lock() {

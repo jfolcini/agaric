@@ -11,7 +11,7 @@ async fn snapshot_create_block_response() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // #400: index 0 (first child) ⇒ provisional dense 1-based rank 1.
+    // Index 0 (first child) ⇒ provisional dense 1-based rank 1.
     let resp = create_block_inner(
         &pool,
         DEV,
@@ -96,7 +96,7 @@ async fn snapshot_list_blocks_response() {
 
 /// Snapshot a StatusInfo from get_status_inner.
 ///
-/// #2582: this test runs on a `multi_thread` runtime (2 workers), so
+/// This test runs on a `multi_thread` runtime (2 workers), so
 /// `flush_background()`'s `notify.notified().await` can resume on a
 /// *different* OS thread than the background consumer that calls
 /// `notify_one()`. Under `cargo llvm-cov nextest`'s much heavier per-line
@@ -148,20 +148,20 @@ async fn snapshot_status_info_response() {
     insta::assert_yaml_snapshot!(status, {
         ".last_materialize_at" => "[TIMESTAMP]",
         ".time_since_last_materialize_secs" => "[SECS]",
-        // #1326: `sql_only_fallback_count` is a *process-global* monotonic
+        // `sql_only_fallback_count` is a *process-global* monotonic
         // counter — other tests in this binary may have recorded fallbacks
         // before this snapshot samples it, so the value is non-deterministic
         // across runs. Redact it to keep the snapshot stable; its live wiring
         // is asserted by the delta test in `materializer::tests::fifo_status`.
         ".sql_only_fallback_count" => "[FALLBACK_COUNT]",
-        // #2031: `descendant_fanout_dropped` is the same process-global
+        // `descendant_fanout_dropped` is the same process-global
         // monotonic shape as `sql_only_fallback_count` — other tests in
         // this binary may bump it before this snapshot samples it. Redact
         // it; the live wiring is asserted by the delta test in
         // `materializer::handlers::descendant_fanout_dropped` and the
         // fan-out skip test in the apply handler module.
         ".descendant_fanout_dropped" => "[DESCENDANT_FANOUT_DROPPED]",
-        // #1319: same process-global, cross-session non-determinism as
+        // Same process-global, cross-session non-determinism as
         // `sql_only_fallback_count` — other tests in this binary may have
         // recorded a snapshot-fallback before this snapshot samples it.
         // Redact both the count and the last-occurrence struct; the live
@@ -169,7 +169,7 @@ async fn snapshot_status_info_response() {
         // `sync_protocol::snapshot_fallback_metrics`.
         ".snapshot_fallback_count" => "[SNAPSHOT_FALLBACK_COUNT]",
         ".snapshot_fallback_last" => "[SNAPSHOT_FALLBACK_LAST]",
-        // #3726 / #3727: the audit op-log ingest aggregates are the same
+        // The audit op-log ingest aggregates are the same
         // process-global, monotonic shape — the sync ingest tests in this
         // binary defer records and record stalls before this snapshot samples
         // them. Redact all four; the live wiring is asserted by the delta tests

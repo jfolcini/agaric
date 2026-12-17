@@ -242,7 +242,7 @@ async fn canvas_rows(pool: &SqlitePool) -> Vec<(String, String, String)> {
     .unwrap()
 }
 
-/// A canvas's keys are the app's (#7214): the page's file does not show them,
+/// A canvas's keys are the app's: the page's file does not show them,
 /// so an edit read in from it keeps the marker, a card's place and look, and
 /// its connector, whose label holds `, ` and `"`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -888,7 +888,7 @@ async fn a_new_file_titled_as_a_page_of_the_space_is_refused_and_left_alone() {
     );
 }
 
-/// #6755 — a page under `Tag/` is made through its tag, a file included.
+/// A page under `Tag/` is made through its tag, a file included.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_file_under_the_tag_path_is_refused_and_left_alone() {
     let mut fx = Fx::new().await;
@@ -1706,7 +1706,7 @@ proptest! {
     }
 }
 
-/// #6506: an editor saves an empty page's empty file with a final newline or
+/// An editor saves an empty page's empty file with a final newline or
 /// a BOM. A page with no blocks has nothing such a file could delete.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_empty_pages_file_saved_with_only_a_newline_or_bom_keeps_mirroring() {
@@ -2898,7 +2898,7 @@ async fn a_hold_ended_by_a_file_put_back_reads_the_other_edits_within_two_ticks(
 
 /// A hold is told as it starts, naming its space's folder, and not again each
 /// tick it lasts; its end is told too, here the user reading the files in,
-/// so no notice of it outlives it (#6964).
+/// so no notice of it outlives it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_hold_is_told_once_as_it_starts_and_once_as_it_ends() {
     let mut fx = Fx::new().await;

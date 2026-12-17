@@ -38,7 +38,7 @@ async fn recover_at_boot_test(
     result
 }
 
-/// #3312 finding 3: variant of [`recover_at_boot_test`] that also wires an
+/// Variant of [`recover_at_boot_test`] that also wires an
 /// app-data directory onto the `Materializer` via `set_app_data_dir` BEFORE
 /// calling `recover_at_boot` — the one thing every other caller in this
 /// suite (and `integration_tests.rs`) skips. Production sets it in `lib.rs`
@@ -98,7 +98,7 @@ async fn insert_test_block(pool: &SqlitePool, block_id: &str, content: &str) {
     .unwrap();
 }
 
-/// #3312 finding 3: `recover_at_boot`'s Step 3 attachment-backfill block
+/// `recover_at_boot`'s Step 3 attachment-backfill block
 /// (`boot.rs`) is dead under every OTHER test in this suite because none of
 /// them call `set_app_data_dir` — `materializer.app_data_dir()` always
 /// returns `None`, so the block always takes the `None` arm and neither
@@ -2603,7 +2603,7 @@ async fn draft_recovery_at_10k_ops() {
     // mutually exclusive templates — "SEARCH TABLE ... USING INDEX ..." or
     // "SCAN TABLE ...". A trailing `!plan_detail.contains("SCAN op_log")`
     // check here would be unreachable dead code: verified by construction
-    // (issue #3618) that dropping all three block_id-related indexes makes
+    // that dropping all three block_id-related indexes makes
     // `plan_detail` exactly `"SCAN op_log"`, which already fails the SEARCH
     // check below before any second assertion could run.
     assert!(
@@ -3492,7 +3492,7 @@ async fn seed_space_and_page(
         .unwrap();
 }
 
-/// One `blocks` row as the #5418 oracle compares it: id, parent, content,
+/// One `blocks` row as the oracle compares it: id, parent, content,
 /// position, page, space, deleted.
 type ProjectedRow = (String, String, String, i64, String, String, bool);
 
@@ -3555,7 +3555,7 @@ async fn seed_oracle_workload(
     }
 }
 
-/// Every `blocks` row, as the #5418 oracle compares them.
+/// Every `blocks` row, as the oracle compares them.
 async fn projected_rows(pool: &SqlitePool) -> Vec<ProjectedRow> {
     sqlx::query_as::<_, ProjectedRow>(
         "SELECT id, COALESCE(parent_id, ''), content, COALESCE(position, -1), \
@@ -3719,7 +3719,7 @@ async fn apply_like_a_command_at(
     record
 }
 
-/// One block as the #5418 crash test compares engines: what the engine reads
+/// One block as the crash test compares engines: what the engine reads
 /// back for it, its tombstone, its tags and its properties.
 type EngineBlock = (
     String,
@@ -5144,7 +5144,7 @@ async fn bad_op_inside_a_chunk_keeps_the_per_op_outcome_5418() {
         .unwrap();
     assert_eq!(orphans, 0, "the bad op never lands");
 
-    // Apply-op rows only: the #3298 background fan-out for the bad record may
+    // Apply-op rows only: the background fan-out for the bad record may
     // persist its own per-block rows, and its timing is not this test's.
     let retry_rows: Vec<String> = sqlx::query_scalar::<_, String>(
         "SELECT task_kind FROM materializer_retry_queue WHERE task_kind LIKE '%ApplyOp:%'",
@@ -6057,7 +6057,7 @@ async fn end_of_replay_reproject_continues_past_poisoned_group_2541() {
 // the abort in `RecoveryReport::replay_errors`, and `replay_failed()` /
 // `to_status()` expose a durable, user-visible signal (the
 // `recovery:degraded` event payload). These tests assert the SIGNAL is
-// produced — not merely a log line — by driving the #412 multi-device
+// produced — not merely a log line — by driving the multi-device
 // abort (`replay.rs:336-349`, the loudest replay failure) and checking the
 // returned report rather than scraping `tracing` output.
 

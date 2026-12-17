@@ -1,7 +1,7 @@
 //! Phase 1 — tests for `list_pages_with_metadata_inner`.
 //!
 //! Covers: the four metadata columns, all six sort modes (each across a
-//! cursor boundary against an oracle over the full set, #5371),
+//! cursor boundary against an oracle over the full set),
 //! `record_page_open`, the has-property bitmask, space filtering, and strict
 //! limit validation.
 
@@ -26,7 +26,7 @@ use agaric_store::filters::{FilterPrimitive, LastEditedSpec, PropertyPredicate, 
 /// Seed a page with the given id and content into [`TEST_SPACE_ID`].
 ///
 /// Also seeds the `pages_cache` row that the materializer
-/// would write in production. The IPC lists pages from this row (#5371)
+/// would write in production. The IPC lists pages from this row
 /// and reads `pc.{inbound_link_count, child_block_count}` from it. The row
 /// carries the title's sort key and the page's space, and `last_edited_ms`
 /// stays 0 until [`seed_op_log`] raises it.
@@ -99,7 +99,7 @@ async fn refresh_page_cache_counts(pool: &SqlitePool, page_id: &str) {
 /// op_log immutability triggers guard UPDATE / DELETE only — INSERT is
 /// unguarded — so the bypass dance was both wrong and unnecessary.
 async fn seed_op_log(pool: &SqlitePool, block_id: &str, created_at: &str) {
-    // #109 Phase 2: `op_log.created_at` is now INTEGER epoch-ms (STRICT
+    // `op_log.created_at` is now INTEGER epoch-ms (STRICT
     // table). Tests still express timestamps as RFC 3339 strings (literals
     // and `now_minus_days_iso` output), so parse to epoch-ms here. The
     // conversion is exact and monotonic, preserving every ordering the
@@ -295,7 +295,7 @@ async fn list_pages_with_metadata_returns_pages_in_space_with_metadata_columns()
         .find(|p| p.id == "01PAGE000000000000000000A1")
         .unwrap();
     assert_eq!(alpha.content.as_deref(), Some("Alpha"));
-    // #109 Phase 2: last_modified_at is INTEGER epoch-ms.
+    // Last_modified_at is INTEGER epoch-ms.
     // 2026-01-01T00:00:00Z == 1_767_225_600_000.
     assert_eq!(alpha.last_modified_at, Some(1_767_225_600_000));
     assert_eq!(alpha.inbound_link_count, 0);
@@ -683,7 +683,7 @@ async fn space_filter_excludes_pages_in_other_space() {
     ensure_test_space(&pool).await;
     ensure_test_space_b(&pool).await;
     seed_page(&pool, "01PAGE000000000000000000A1", "InA").await;
-    // Seeded in A, then moved: its cache row moves with it (#5371).
+    // Seeded in A, then moved: its cache row moves with it.
     seed_page(&pool, "01PAGE000000000000000000B1", "InB").await;
     assign_to_space(&pool, "01PAGE000000000000000000B1", TEST_SPACE_B_ID).await;
 
@@ -879,7 +879,7 @@ async fn recently_modified_paginates_through_no_op_log_pages() {
 // ── #5286: op-log compaction must not erase "last modified" ───────────────
 
 /// `pages_cache.last_edited_ms`, which the sort and the `LastEdited` filter
-/// both read, keeps the value compaction takes from the op log (#5371).
+/// both read, keeps the value compaction takes from the op log.
 #[tokio::test]
 async fn compacted_pages_fall_back_to_their_ulid_creation_time_5286() {
     let (pool, _dir) = test_pool().await;
@@ -1186,7 +1186,7 @@ async fn bulk_seed_op_log_depth(pool: &SqlitePool, page_ids: &[String], depth: u
         for d in 0..depth {
             seq += 1;
             // Spread timestamps so the MAX picks a non-trivial latest row.
-            // #109 Phase 2: op_log.created_at is INTEGER epoch-ms; convert the
+            // Op_log.created_at is INTEGER epoch-ms; convert the
             // spread ISO timestamp to ms, preserving its ordering.
             let created_at = chrono::DateTime::parse_from_rfc3339(&format!(
                 "2026-{:02}-{:02}T{:02}:00:00Z",
@@ -1441,7 +1441,7 @@ async fn filtered_query_perf_gate_20k_pages() {
     );
 }
 
-/// #424 — perf gate for the sort modes the gates above do not time:
+/// Perf gate for the sort modes the gates above do not time:
 /// `Created` (`ORDER BY b.id DESC`), `Alphabetical` (`pc.title_sort_key`) and
 /// `LastOpened` (`po.opened_ms`). The audit's finding is that the
 /// space-filter IN-subquery forces the planner to drive off the membership
@@ -1570,7 +1570,7 @@ async fn most_content_query_plan_uses_pages_cache_not_blocks_subquery() {
     );
 }
 
-/// #5371 — `RecentlyModified` reads `pages_cache.last_edited_ms`; the
+/// `RecentlyModified` reads `pages_cache.last_edited_ms`; the
 /// per-page `MAX(op_log.created_at)` subquery it replaced never reappears.
 #[tokio::test]
 async fn recently_modified_query_plan_reads_pages_cache_not_op_log() {
@@ -1595,7 +1595,7 @@ async fn recently_modified_query_plan_reads_pages_cache_not_op_log() {
     );
 }
 
-/// #5371 — every sort reads its rows in order from an index led by the space
+/// Every sort reads its rows in order from an index led by the space
 /// (migration 0124), so a page costs `LIMIT` rows, not a sort of the space.
 /// Last-opened merges two index-ordered arms: its only temp B-trees order an
 /// arm's `LIMIT`ed rows, each right after that arm's `SCAN (subquery…)`.
@@ -1777,7 +1777,7 @@ async fn filtered_query_plan_explains_real_composed_ipc_sql() {
     );
 }
 
-/// #5426 — `PagesTreeSection`'s `<title>/*` lookup (default sort, as it
+/// `PagesTreeSection`'s `<title>/*` lookup (default sort, as it
 /// sends none) searches `idx_pages_cache_title_nocase` instead of scanning
 /// every `pages_cache` row.
 #[tokio::test]
@@ -2594,7 +2594,7 @@ async fn has_property_ne_ref_excludes_matching_value_ref() {
     );
 }
 
-/// #6051: `HasProperty` on a column-backed key reads its `blocks` column,
+/// `HasProperty` on a column-backed key reads its `blocks` column,
 /// where migration 0088 keeps it, instead of matching no `block_properties`
 /// row.
 #[tokio::test]

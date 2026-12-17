@@ -1,6 +1,6 @@
 //! [`merge_outlines`] over hand-written buffers, one per row of its table, and
-//! over generated ones (#5140). A buffer here is written in the Document
-//! dialect as `+ ` items, which carry no list style (#5691 D4); `^X` is the
+//! over generated ones. A buffer here is written in the Document
+//! dialect as `+ ` items, which carry no list style; `^X` is the
 //! anchor of block X, a ULID ending in `X`, and an item without one is new in
 //! the buffer.
 
@@ -282,7 +282,7 @@ fn properties_and_lines_merge_field_by_field() {
     );
 }
 
-/// A merged block names its line in the buffer, so a refusal can (#5160 X3);
+/// A merged block names its line in the buffer, so a refusal can;
 /// a block only the page holds has none, whatever line of the page's source
 /// it came from.
 #[test]

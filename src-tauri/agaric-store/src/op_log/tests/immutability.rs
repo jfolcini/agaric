@@ -1,6 +1,6 @@
 //! Immutability-trigger and compaction-bypass tests.
 //!
-//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block (#1659).
+//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block.
 
 use super::*;
 
@@ -268,8 +268,8 @@ async fn compaction_bypass_does_not_leak_to_sibling_connection() {
 /// remaining query sites in `pagination/history.rs` and
 /// `commands/history.rs` now read the native `op_log.block_id` column
 /// (added by migration 0030). Migration 0130 then dropped the column's own
-/// index `idx_op_log_block_id`, a prefix of `idx_op_log_block_created`
-/// (#6522). This test guards that both are gone and the composite stays.
+/// index `idx_op_log_block_id`, a prefix of `idx_op_log_block_created`.
+/// This test guards that both are gone and the composite stays.
 #[tokio::test]
 async fn op_log_block_id_indexes_post_migration_0048() {
     let (pool, _dir) = test_pool().await;

@@ -94,7 +94,7 @@ pub const PAIRING_QR_VERSION: u32 = 2;
 /// would promise a joiner fields it does not carry.
 pub const PAIRING_QR_VERSION_PASSPHRASE_ONLY: u32 = 1;
 
-/// How many address candidates the QR will carry (#4037).
+/// How many address candidates the QR will carry.
 ///
 /// `ip_addrs()` is a `Vec` with no bound the user controls, and the QR is read
 /// by a phone camera out of a 200 px box, so payload bytes are a scannability
@@ -125,7 +125,7 @@ pub const MAX_QR_ADDR_CANDIDATES: usize = 2;
 /// device fails fast on a payload it cannot parse — a stale QR or an
 /// unrecognised future shape — rather than silently dropping fields.
 ///
-/// # Why the addresses are here (#4037)
+/// # Why the addresses are here
 ///
 /// They are additive, and mDNS is untouched: it remains the re-discovery path
 /// and the staleness fallback, because a DHCP lease that turns over between the
@@ -208,7 +208,7 @@ impl ScannedPeerCandidate {
     /// `bind_endpoint_id` will not later re-point. So the device id goes
     /// through [`crate::sync_protocol::accept_stated_device_id`] — the same
     /// normaliser the wire's `sender_device_id` takes, for the same reasons
-    /// (#4380/#4451) — which rejects rather than truncates, and a candidate
+    /// — which rejects rather than truncates, and a candidate
     /// with no parseable key or no parseable address is dropped whole. A
     /// dropped candidate costs nothing: mDNS is untouched and still owns
     /// discovery.
@@ -282,12 +282,12 @@ pub use agaric_store::peer_refs::PAIRING_TIMEOUT;
 // [`PAIRING_TIMEOUT`], so a remote guesser has 5 minutes, one connection per
 // try, against ~51.7 bits.
 
-/// Domain-separation tag for [`pairing_proof`] (#855). Bumping it invalidates
+/// Domain-separation tag for [`pairing_proof`]. Bumping it invalidates
 /// every proof from an older peer, so keep it stable across compatible releases.
 const PAIRING_PROOF_DOMAIN: &[u8] = b"agaric-pairing-proof-v1";
 
 /// Proof that a peer knows the pairing passphrase, carried in
-/// [`crate::sync_protocol::SyncMessage::HeadExchange::pairing_proof`] (#855).
+/// [`crate::sync_protocol::SyncMessage::HeadExchange::pairing_proof`].
 ///
 /// Both devices independently store this value in their pending-pairing marker
 /// when they arm ([`start_pairing_armed`]) or confirm ([`confirm_pairing`]) a
@@ -298,7 +298,7 @@ const PAIRING_PROOF_DOMAIN: &[u8] = b"agaric-pairing-proof-v1";
 ///
 /// Anyone can generate a keypair and dial, but an endpoint that does not know the
 /// out-of-band passphrase cannot produce this value, so the responder never pins
-/// it (#855). The proof travels only over the QUIC-encrypted stream; a full
+/// it. The proof travels only over the QUIC-encrypted stream; a full
 /// man-in-the-middle relay is out of the paired-device threat model (AGENTS.md
 /// §"Threat Model").
 ///
@@ -363,11 +363,11 @@ pub fn lock_pairing_state(
         .map_err(|_| AppError::InvalidOperation("pairing state lock poisoned".into()))
 }
 
-/// Clear the #4297 "this peer says we are not paired" flag from every peer row,
+/// Clear the "this peer says we are not paired" flag from every peer row,
 /// on a user-initiated pairing act.
 ///
 /// The companion to [`SyncScheduler::clear_backoff`] at the same two call sites,
-/// and clears every peer for the same #3547 reason: a pairing act is new
+/// and clears every peer for the same reason: a pairing act is new
 /// information about the whole device list, and neither pairing role has a peer
 /// id at this point — the flow carries a passphrase, and which peer it resolves
 /// to is only known once the first authenticated connection lands.
@@ -435,7 +435,7 @@ fn install_pairing_session(
 }
 
 /// How long [`start_pairing_armed`] waits for this device's bound endpoint
-/// before rendering the pairing QR (#4037).
+/// before rendering the pairing QR.
 ///
 /// Covers the interface sweep and the bind that follow the wake. No debounce
 /// window is in it: the dormant waiter watches the raw counter, so the wake
@@ -445,7 +445,7 @@ const QR_ENDPOINT_BIND_BUDGET: std::time::Duration = std::time::Duration::from_s
 /// Start pairing AND arm the pairing window so the host's dormant daemon
 /// activates for the duration.
 ///
-/// #2008: a first-ever pair has zero peers, so on the host
+/// A first-ever pair has zero peers, so on the host
 /// [`crate::sync_daemon::SyncDaemon::should_start_active`] would return
 /// `false` and the daemon would stay dormant — not announcing over mDNS,
 /// not listening — so the joining device could neither discover nor connect
@@ -533,13 +533,13 @@ pub async fn start_pairing_armed(
 /// slot" is a statement about this device only. The check that actually gates
 /// trust is on the wire and is untouched — `sync_daemon::server` admits an
 /// unpaired device during the pairing window only if the `pairing_proof` it
-/// offers constant-time-matches the proof in the responder's own marker (#855),
+/// offers constant-time-matches the proof in the responder's own marker,
 /// and the initiator sources that offered proof from its own marker
 /// (`session_state_machine::start`). The protocol's precondition is thus
 /// "both devices hold a marker for the SAME passphrase", and establishing that
 /// is exactly this function's job.
 ///
-/// # Attempt limiting (#1603) is gone — deliberately
+/// # Attempt limiting is gone — deliberately
 ///
 /// `MAX_PASSPHRASE_ATTEMPTS` / `pairing.attempts_exhausted` bounded repeated
 /// *local* guesses against the local slot. With no local comparison there is no
@@ -568,7 +568,7 @@ pub async fn start_pairing_armed(
 /// signalled so a dormant sync daemon transitions to active mode without
 /// waiting for its next poll interval.
 ///
-/// # `scanned` — the host the QR named (#4037)
+/// # `scanned` — the host the QR named
 ///
 /// `Some` when the passphrase arrived by camera rather than by keyboard. It is
 /// published to the scheduler so the daemon's next change round dials it
@@ -791,8 +791,7 @@ mod tests {
 
     /// The v2 shape, pinned exactly: four keys, no more and no fewer.
     ///
-    /// This replaces the "exactly {{v, passphrase}}" assertion that encoded the
-    /// pre-#4037 decision. It is deliberately just as tight — a payload that
+    /// It is deliberately tight — a payload that
     /// grows a fifth field is a schema change a joiner has to be told about,
     /// which is what `v` is for.
     #[test]

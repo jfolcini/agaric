@@ -116,7 +116,7 @@ fn plus_plus_boundary_success_under_cap() {
 }
 
 // ==================================================================
-// #680: projection ++ catch-up cap-exhaustion must NOT emit a stale date
+// Projection ++ catch-up cap-exhaustion must NOT emit a stale date
 // ==================================================================
 
 #[test]
@@ -197,7 +197,7 @@ fn projection_plus_plus_overflow_emits_no_stale_date() {
 
 #[test]
 fn projection_plus_plus_caught_up_still_emits() {
-    // Regression guard for the #680 fix: a `++1d` rule whose catch-up
+    // Regression guard for the fix: a `++1d` rule whose catch-up
     // DOES reach a future date must still emit normally. Confirms the
     // `caught_up` skip does not suppress the happy path.
     let today = chrono::Local::now().date_naive();
@@ -239,13 +239,13 @@ fn projection_plus_plus_caught_up_still_emits() {
 }
 
 // ==================================================================
-// #1550: `remaining` (repeat-count) budget must count the TRUE series,
+// `remaining` (repeat-count) budget must count the TRUE series,
 // not only in-range emits.
 // ==================================================================
 
 #[test]
 fn projection_remaining_counts_pre_range_occurrences() {
-    // #1550: a recurrence whose base sits far BEFORE `range_start`, with a
+    // A recurrence whose base sits far BEFORE `range_start`, with a
     // small `remaining` (= repeat_count - repeat_seq). The first `remaining`
     // occurrences of the true series all fall before `range_start`, so they
     // are filtered out of the emitted set — but they STILL consume the
@@ -1297,7 +1297,7 @@ async fn plus_plus_cap_exceeded_propagates_through_handle_recurrence() {
     mat.shutdown();
 }
 
-/// Property-based tests for `parser.rs`'s pure date arithmetic (#1887).
+/// Property-based tests for `parser.rs`'s pure date arithmetic.
 ///
 /// `parser.rs` is the invariant-rich, DB-free core of recurrence: it does
 /// nothing but parse a rule string and shift a `NaiveDate`. The existing
@@ -1536,7 +1536,7 @@ mod parser_proptest {
             // pathological huge counts that must be rejected by the checked
             // arithmetic + calendar-year guard (→ `None`), never a panic. The
             // day/week pathological counts (`+Nd`/`+Nw`, including `n * 7`
-            // overflow) exercise the #1899 fix directly.
+            // overflow) exercise the fix directly.
             interval in prop_oneof![
                 // Keyword arms.
                 Just("daily".to_string()),
@@ -1585,7 +1585,7 @@ mod parser_proptest {
         }
     }
 
-    /// REGRESSION / BUG REPRODUCTION (#1887 / #1899).
+    /// REGRESSION / BUG REPRODUCTION.
     ///
     /// These property tests discovered a real production bug in
     /// `parser.rs::shift_date_once`: originally only the `+Nm`/`+Ny` arms (via

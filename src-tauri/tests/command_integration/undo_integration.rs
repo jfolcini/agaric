@@ -9,7 +9,7 @@
 //! That clean bill is for THIS file only, and does not extend to a run that
 //! selects the whole module: the sibling `conformance.rs` asserts on a
 //! before/after delta of the process-global
-//! `agaric_lib::materializer::sql_only_fallback_count()` (#891), which races under
+//! `agaric_lib::materializer::sql_only_fallback_count()`, which races under
 //! plain `cargo test`. Run `command_integration::` under
 //! `cargo nextest`. See `conformance.rs`'s isolation contract and
 //! `src-tauri/tests/AGENTS.md` § "Process-global state".
@@ -21,7 +21,7 @@ use super::common::*;
 // ======================================================================
 
 // ----------------------------------------------------------------------
-// #928 — undo-of-move reprojection (engine path)
+// Undo-of-move reprojection (engine path)
 // ----------------------------------------------------------------------
 
 /// Seed one pre-existing block into BOTH SQL and the per-space Loro engine tree,
@@ -53,7 +53,7 @@ async fn seed_block_both(
     drop(guard);
 }
 
-/// Drive a single op through the production ENGINE path (#891 / #928): append it
+/// Drive a single op through the production ENGINE path: append it
 /// to the op-log, then run the foreground `ApplyOp` (`dispatch_op` →
 /// `apply_op_tx` → `apply_*_via_loro` + `reproject_dense_positions`) and settle
 /// the background fan-out. This is the SAME pipeline the conformance harness
@@ -79,7 +79,7 @@ async fn dispatch_via_engine(
 /// `S2`; the engine reprojects `S1`'s survivors to `A=1, C=2`. Then undo the
 /// move: the reverse `MoveBlock` re-homes `B` back under `S1` at a PROVISIONAL
 /// `index_to_provisional_position(idx)` rank via a raw `UPDATE` in
-/// `apply_reverse_in_tx`. Before the #928 fix that raw write was the whole story
+/// `apply_reverse_in_tx`. Before the fix that raw write was the whole story
 /// — the reverse-apply path enqueues only a background CACHE rebuild and never
 /// runs the foreground engine reproject — so `S1` ended with duplicate/gapped
 /// positions that never converged. The fix reprojects both affected groups in
@@ -99,7 +99,7 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #891/#928/#2249: route the move through `apply_*_via_loro` (dense
+    // Route the move through `apply_*_via_loro` (dense
     // reproject) by seeding the materializer's own per-instance engine
     // state — the very registry the command pipeline mutates. Fresh and
     // isolated per test; no process global.
@@ -187,7 +187,7 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
     );
 
     // Undo the move. The reverse op re-homes B under S1; `apply_reverse_in_tx`
-    // writes a provisional rank then (with the #928 fix) reprojects S1.
+    // writes a provisional rank then (with the fix) reprojects S1.
     // move_block ops journal against the NEW parent's page, so undo targets S2.
     let undo = undo_op_inner(
         &pool,
@@ -203,7 +203,7 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
         "undo target must be the move_block op"
     );
 
-    // CORE ASSERTION (#928): S1 is dense 1-based with no duplicates/gaps and B is
+    // CORE ASSERTION: S1 is dense 1-based with no duplicates/gaps and B is
     // restored to its prior slot (0 ⇒ rank 1), so the order is B,A,C ⇒ 1,2,3.
     let restored: Vec<(String, i64)> = sqlx::query_as(
         "SELECT id, position FROM blocks WHERE parent_id = ? AND deleted_at IS NULL \
@@ -236,7 +236,7 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
         "undo restores B to its original middle slot; dense order A,B,C; got {restored:?}"
     );
 
-    // ENGINE-PATH GUARD (#891/#928): the moved block must exist in the per-space
+    // ENGINE-PATH GUARD: the moved block must exist in the per-space
     // engine tree. The SQL-only fallback never touches the engine, so this
     // proves the forward ops genuinely ran the production `apply_*_via_loro`
     // path; if a future change drops the engine seeding / space assignment
@@ -259,7 +259,7 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
     }
 }
 
-/// #1553: Undo of a cross-parent move must persist the SETTLED (reprojected)
+/// Undo of a cross-parent move must persist the SETTLED (reprojected)
 /// position in BOTH affected sibling groups, never the raw PROVISIONAL
 /// `new_position` the reverse `MoveBlock` arm writes before densifying.
 ///
@@ -290,7 +290,7 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry (fresh + isolated per test; no process global).
     let state = mat.loro_state();
 
@@ -832,7 +832,7 @@ async fn undo_move_block_synchronously_refreshes_page_id() {
     );
 }
 
-/// #1543: reversing a `CreateBlock` is a SOFT delete by design — undo-of-create
+/// Reversing a `CreateBlock` is a SOFT delete by design — undo-of-create
 /// leaves a RECOVERABLE tombstone (the row stays in `blocks` with `deleted_at`
 /// set and the engine node tombstoned), it does NOT hard-purge the row. This
 /// pins that documented behaviour (see the comment on `reverse_create_block`)
@@ -852,7 +852,7 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
-    // #2249: the engine state is the materializer's own per-instance
+    // The engine state is the materializer's own per-instance
     // registry (fresh + isolated per test; no process global).
     let state = mat.loro_state();
 
@@ -948,14 +948,14 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
 }
 
 // ======================================================================
-// #2655 — reverse ops must drive the per-space Loro ENGINE, not just SQL
+// Reverse ops must drive the per-space Loro ENGINE, not just SQL
 // ======================================================================
 //
 // The undo/redo/revert family applied reverse ops via bespoke reverse SQL only
 // (`apply_reverse_in_tx`) and never told the per-space engine (what sync
 // exports), so the engine went stale after an undo. The worst case: an
 // undo-of-create tombstoned the row in SQL but left the engine node LIVE, which
-// trips the #1257 sync-export freshness gate. These tests drive
+// trips the sync-export freshness gate. These tests drive
 // create/edit/delete/property undo+redo through the production engine pipeline
 // and assert the engine converges with SQL.
 
@@ -1039,7 +1039,7 @@ async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
     }
 }
 
-/// #2655 — undo AND redo of an edit must drive the engine's `LoroText` so the
+/// Undo AND redo of an edit must drive the engine's `LoroText` so the
 /// exported CRDT content matches SQL in both directions.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_redo_edit_converges_engine_2655() {
@@ -1133,7 +1133,7 @@ async fn undo_redo_edit_converges_engine_2655() {
     );
 }
 
-/// #2655 — undo of a delete (RestoreBlock) must un-tombstone the engine node,
+/// Undo of a delete (RestoreBlock) must un-tombstone the engine node,
 /// and a subsequent redo (DeleteBlock) must re-tombstone it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_redo_delete_converges_engine_2655() {
@@ -1226,7 +1226,7 @@ async fn undo_redo_delete_converges_engine_2655() {
     );
 }
 
-/// #2655 — undo of a property change must write the prior value into the engine
+/// Undo of a property change must write the prior value into the engine
 /// property map so the exported CRDT carries it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_property_converges_engine_2655() {
@@ -1314,7 +1314,7 @@ async fn undo_property_converges_engine_2655() {
 }
 
 // ======================================================================
-// #2838 — engine-convergence tests for AddTag / RemoveTag / DeleteProperty
+// Engine-convergence tests for AddTag / RemoveTag / DeleteProperty
 // undo (follow-up to #2655, which covered DeleteBlock / RestoreBlock /
 // EditBlock / SetProperty). The AddTag/RemoveTag/DeleteProperty reverse
 // arms in `apply_reverse_in_tx` (`drive_reverse_engine(..., "add_tag", ...)`
@@ -1322,7 +1322,7 @@ async fn undo_property_converges_engine_2655() {
 // `apply_add_tag_via_loro` / `apply_remove_tag_via_loro` /
 // `apply_delete_property_via_loro` engine paths — these tests lock in that
 // undo (and, for AddTag, redo) converges the engine's `block_tags` map /
-// property map with the SQL projection, the same way the #2655 tests do
+// property map with the SQL projection, the same way the tests do
 // for the other reverse arms.
 // ======================================================================
 
@@ -1354,7 +1354,7 @@ async fn sql_property_value_text(pool: &SqlitePool, block_id: &str, key: &str) -
     .expect("sql_property_value_text query")
 }
 
-/// #2838 — undo of an `add_tag` must remove the tag from the engine's
+/// Undo of an `add_tag` must remove the tag from the engine's
 /// `block_tags` map (reverse `RemoveTag`), and a subsequent redo (the
 /// reverse of THAT undo is `AddTag` again) must re-add it — in BOTH the
 /// engine and SQL.
@@ -1471,7 +1471,7 @@ async fn undo_redo_add_tag_converges_engine_2838() {
     );
 }
 
-/// #2838 — undo of a `remove_tag` must restore the tag in the engine's
+/// Undo of a `remove_tag` must restore the tag in the engine's
 /// `block_tags` map (reverse `AddTag`), converging with SQL.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_remove_tag_converges_engine_2838() {
@@ -1579,7 +1579,7 @@ async fn undo_remove_tag_converges_engine_2838() {
     );
 }
 
-/// #2838 — undo of a `delete_property` must restore the prior value into the
+/// Undo of a `delete_property` must restore the prior value into the
 /// engine's property map (reverse `SetProperty`), converging with SQL.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_delete_property_converges_engine_2838() {

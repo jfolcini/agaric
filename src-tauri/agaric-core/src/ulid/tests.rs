@@ -76,7 +76,7 @@ fn from_string_accepts_owned_string() {
     assert_eq!(id.as_str(), FIXTURE_ULID);
 }
 
-/// #2849 PR2 — REAL outputs of the frontend `newBlockId()` generator
+/// REAL outputs of the frontend `newBlockId()` generator
 /// (`src/lib/block-id.ts`), captured verbatim from `node` runs of the actual
 /// implementation. The optimistic-create path feeds these straight into the
 /// backend `create_block(blockId)` → `BlockId::from_string`, and the FE unit
@@ -385,7 +385,7 @@ fn deserialize_accepts_any_string_and_uppercases() {
 
 // --- #1558: untrusted Deserialize canonicalizes valid ULIDs ---
 
-/// #1558 — The genuinely-untrusted entry point (`Deserialize`, reached by
+/// The genuinely-untrusted entry point (`Deserialize`, reached by
 /// remote op-log payloads / sync messages / IPC) must canonicalize a valid
 /// ULID through the SAME Crockford path as `from_string`, so the bytes fed to
 /// the blake3 hash preimage are identical no matter how the id was encoded on
@@ -404,7 +404,7 @@ fn deserialize_canonicalizes_valid_ulid_like_from_string() {
     assert_eq!(de.as_str(), FIXTURE_ULID);
 }
 
-/// #1558 — Two valid encodings of the *same* logical ULID (here: case
+/// Two valid encodings of the *same* logical ULID (here: case
 /// variants) must deserialize to byte-identical `BlockId`s, so they hash
 /// identically in the op-log preimage. Untrusted input cannot inject a
 /// non-canonical id that would diverge from its canonical sibling.
@@ -439,7 +439,7 @@ fn deserialize_case_variants_of_valid_ulid_hash_identically() {
     );
 }
 
-/// #1558 — A round-tripped, already-canonical ULID is unchanged by
+/// A round-tripped, already-canonical ULID is unchanged by
 /// `Deserialize` (idempotent canonicalization).
 #[test]
 fn deserialize_canonical_ulid_is_unchanged() {
@@ -448,7 +448,7 @@ fn deserialize_canonical_ulid_is_unchanged() {
     assert_eq!(de.as_str(), FIXTURE_ULID);
 }
 
-/// #1558 — Test ergonomics preserved: `from_trusted` still accepts a synthetic
+/// Test ergonomics preserved: `from_trusted` still accepts a synthetic
 /// (non-ULID) id without validating, and such an id still deserializes (lenient
 /// fallback) so the wire form a trusted path stored round-trips.
 #[test]
@@ -470,7 +470,7 @@ fn from_trusted_and_deserialize_still_accept_synthetic_ids_1558() {
 
 // --- #3794: SENTINEL_ID cross-language safety depends on this normalization ---
 
-/// #3794 — The frontend's drag-and-drop sentinel (`SENTINEL_ID` in
+/// The frontend's drag-and-drop sentinel (`SENTINEL_ID` in
 /// `src/lib/tree-utils.ts`, literal string `"__drop-after-last__"`) is safe
 /// against collision with a peer-supplied block id ONLY because every
 /// untrusted ingest path (`from_trusted`, used by `restore.rs` /
@@ -486,7 +486,7 @@ fn from_trusted_and_deserialize_still_accept_synthetic_ids_1558() {
 /// (`__DROP-AFTER-LAST__`), swapping ASCII-uppercasing for some other
 /// mangling reddens it too, rather than sliding through on "not verbatim".
 /// See
-/// `SENTINEL_ID preconditions (#3794)` in
+/// `SENTINEL_ID preconditions` in
 /// `src/lib/__tests__/tree-utils.mutants-drop.test.ts` for the other half
 /// of the same precondition (SENTINEL_ID itself must stay lowercase, which
 /// is pinned on the TypeScript side).
@@ -821,7 +821,7 @@ fn active_block_id_partial_eq_against_str() {
 }
 
 // ============================================================================
-// UlidInline (#2371)
+// UlidInline
 // ============================================================================
 
 #[test]
@@ -863,7 +863,7 @@ fn ulid_inline_rejects_over_capacity_without_panic() {
 /// no overflow check, so this used to decode — to `2T00…`, a DIFFERENT id.
 const OVERFLOWING_ULID: &str = "TT000000000000000000000000";
 
-/// #4284 — the acceptance. The VALIDATING constructor must refuse an id it
+/// The acceptance. The VALIDATING constructor must refuse an id it
 /// cannot return unchanged.
 ///
 /// Before the fix it returned `Ok` holding `2T000000000000000000000000`: a
@@ -885,7 +885,7 @@ fn from_string_rejects_a_ulid_that_overflows_128_bits_4284() {
     );
 }
 
-/// #4284 — the same string through the `Deserialize` impl, whose own doc
+/// The same string through the `Deserialize` impl, whose own doc
 /// comment names it "the genuinely-UNTRUSTED entry point: remote op-log
 /// payloads, sync messages and IPC parameters".
 ///
@@ -906,7 +906,7 @@ fn deserialize_rejects_a_ulid_that_overflows_128_bits_4284() {
     );
 }
 
-/// #4284 — the property behind both assertions above, stated once over a
+/// The property behind both assertions above, stated once over a
 /// mixed corpus: `from_string` either FAILS or returns EXACTLY what it was
 /// given (modulo the pure case fold). It must never return a different id.
 ///
@@ -953,7 +953,7 @@ fn from_string_round_trip_is_an_error_or_an_exact_identity_4284() {
     );
 }
 
-/// #4284 — the aliasing is what made the defect dangerous rather than merely
+/// The aliasing is what made the defect dangerous rather than merely
 /// wrong: two DISTINCT 26-character strings collapsed onto one `BlockId`.
 /// Whatever the boundary does with them now, it must not be that.
 #[test]
@@ -970,7 +970,7 @@ fn two_distinct_ulid_shaped_strings_never_collapse_to_one_block_id_4284() {
     }
 }
 
-/// #4284 — the shared validator, exercised directly so the two boundary types
+/// The shared validator, exercised directly so the two boundary types
 /// (`BlockId` here, `agaric_store::space::SpaceId` in its own module) are
 /// pinned to one definition of "canonical".
 #[test]

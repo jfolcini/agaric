@@ -13,7 +13,7 @@ use agaric_lib::commands::{
     get_batch_properties_inner, get_block_history_inner, get_block_inner, list_blocks_inner,
     set_property_inner,
 };
-// #4499: every bench requires `test-util`, so the shared fixture is reachable
+// Every bench requires `test-util`, so the shared fixture is reachable
 // and the inline copies are gone.
 use agaric_lib::commands::tests::common::{
     DEV, TEST_SPACE_ID, append_child, assign_all_to_test_space, space_page,
@@ -21,7 +21,7 @@ use agaric_lib::commands::tests::common::{
 use agaric_store::pagination::MAX_BATCH_BLOCK_IDS;
 
 /// Base `op_log.created_at` value, epoch milliseconds (2025-01-15T12:00:00Z).
-/// `created_at` is INTEGER-NOT-NULL since migration 0079 (#109 Phase 2); the
+/// `created_at` is INTEGER-NOT-NULL since migration 0079; the
 /// STRICT table rejects the RFC-3339 TEXT this bench used to bind. Seeders add
 /// a monotonic per-op offset so ordering matches the old string ordering.
 const BASE_TS_MS: i64 = 1_736_942_400_000;
@@ -584,7 +584,7 @@ fn bench_batch_resolve(c: &mut Criterion) {
             .execute(&pool)
             .await
             .unwrap();
-            // Register in the `spaces` registry (#708, migration 0089):
+            // Register in the `spaces` registry (migration 0089):
             // `blocks.space_id` REFERENCES spaces(id).
             sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
                 .bind(BENCH_SPACE_ID)
@@ -801,7 +801,7 @@ fn bench_edit_block_at_scale(c: &mut Criterion) {
     group.finish();
 }
 
-/// One `edit_blocks_batch` of `MAX_BATCH_BLOCK_IDS` blocks (#6608): how long the
+/// One `edit_blocks_batch` of `MAX_BATCH_BLOCK_IDS` blocks: how long the
 /// largest replace across pages holds the writer. The blocks are made through
 /// the commands, so each edit takes the engine path a real one takes.
 fn bench_edit_blocks_batch_at_cap(c: &mut Criterion) {

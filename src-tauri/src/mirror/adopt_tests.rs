@@ -1,4 +1,4 @@
-//! Adopting a folder of notes in place (#6540), against a test pool and a
+//! Adopting a folder of notes in place, against a test pool and a
 //! temporary folder: each note imported with the folder import, then the
 //! folder adopted as the space's mirror folder.
 
@@ -447,7 +447,7 @@ async fn a_page_trashed_in_agaric_sends_its_adopted_file_to_the_os_trash() {
 /// and some in a subfolder, none past the limit alone, hold reading back, as
 /// a mass change in a space's folder does, instead of trashing every page.
 /// The hold names the space, as a space folder's does, in the status and the
-/// notice alike (#6964).
+/// notice alike.
 #[tokio::test]
 async fn many_notes_removed_from_an_adopted_folder_ask_before_trashing_their_pages() {
     let notes: Vec<(String, String)> = (0..=MASS_CHANGE)
@@ -499,7 +499,7 @@ async fn many_notes_removed_from_an_adopted_folder_ask_before_trashing_their_pag
     );
 }
 
-/// Logseq is import-only (#6540): its graph is never adopted in place.
+/// Logseq is import-only: its graph is never adopted in place.
 #[tokio::test]
 async fn a_logseq_graph_is_refused_with_the_way_to_import_it() {
     for marker in ["logseq/config.edn", "pages/A.md"] {
@@ -591,9 +591,9 @@ async fn a_refused_folder_leaves_the_adopted_one_adopted() {
     assert!(fx.vault.join(store::MARKER_NAME).exists());
 }
 
-/// What the importer is served of a folder picked to adopt (#6540): every
+/// What the importer is served of a folder picked to adopt: every
 /// file but the hidden ones, by path and size, and one file's bytes at a
-/// time. The folder import is served the hidden ones too (#7201), as a
+/// time. The folder import is served the hidden ones too, as a
 /// browser folder pick gives them.
 #[tokio::test]
 async fn a_folder_offered_for_adoption_is_listed_and_read_file_by_file() {

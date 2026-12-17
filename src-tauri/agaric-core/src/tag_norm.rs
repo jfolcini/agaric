@@ -1,11 +1,11 @@
 //! Tag-name normalization — #709 Phase 0 (normalization spec), landed
-//! with the #622 tag-convergence fix.
+//! with the tag-convergence fix.
 //!
-//! A tag's identity IS its (normalized) name (#709): the Loro engine
+//! A tag's identity IS its (normalized) name: the Loro engine
 //! keys each block's tag set by the output of [`normalize_tag_name`],
 //! so two peers concurrently adding "#Project" and "#project" converge
 //! to one entry by construction. This module is the **single source of
-//! truth** for those rules — the SQL re-key (#709 Phase 2), autocomplete
+//! truth** for those rules — the SQL re-key, autocomplete
 //! and inheritance surfaces (Phase 4) must call this helper rather than
 //! re-implementing folding.
 //!
@@ -55,7 +55,7 @@ pub fn normalize_tag_name(name: &str) -> String {
         .collect()
 }
 
-/// The key two names of one space compare by (#6278): a page title against
+/// The key two names of one space compare by: a page title against
 /// another page's title or alias, a tag name against another tag's.
 /// [`normalize_tag_name`] of the trimmed name, so `Foo`, `foo `, and an NFD
 /// spelling of a name are one name. Compared, never stored: the stability
@@ -79,7 +79,7 @@ pub fn name_key(name: &str) -> String {
     }
 }
 
-/// The path a tag's page lives under (#6755): tag `x` of a space is paired
+/// The path a tag's page lives under: tag `x` of a space is paired
 /// with the page titled `Tag/x` of that space, found under [`name_key`].
 pub const TAG_PAGE_PREFIX: &str = "Tag/";
 

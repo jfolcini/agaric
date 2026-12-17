@@ -6,8 +6,7 @@
 use super::*;
 use crate::commands::spaces::find_live_page_by_name;
 
-/// What the wiki-link bodies and inline-query page names of a text resolve to
-/// (#5160 D9, D10).
+/// What the wiki-link bodies and inline-query page names of a text resolve to.
 #[derive(Default)]
 pub(super) struct PageLinks {
     /// Each trimmed link body's reading: the name it links and its label. A
@@ -17,7 +16,7 @@ pub(super) struct PageLinks {
     /// hold.
     pub(super) ids: HashMap<String, String>,
     /// Each anchored name's block on another page, which the link refs
-    /// instead of the page (#5160 D10).
+    /// instead of the page.
     pub(super) blocks: HashMap<String, String>,
     /// A folder import's anchored names whose anchor names no block of the
     /// page yet, each with its anchor: the link carries it to
@@ -60,13 +59,12 @@ impl PageLinks {
 #[derive(Default)]
 pub(super) struct InboundLinks {
     pub(super) page_links: PageLinks,
-    /// Each resolved page's title by id, so a label equal to it is not stored
-    /// (#5160 D9).
+    /// Each resolved page's title by id, so a label equal to it is not stored.
     pub(super) titles: HashMap<String, String>,
     pub(super) pending_block_anchors: HashMap<String, String>,
     pub(super) pending_heading_anchors: HashMap<String, PendingHeading>,
     /// Labels on links into another page that became block refs, which carry
-    /// none (#5160 D9): the caller warns, once, with any it drops itself.
+    /// none: the caller warns, once, with any it drops itself.
     pub(super) dropped_labels: usize,
 }
 
@@ -90,7 +88,7 @@ impl InboundLinks {
     }
 }
 
-/// #2510 / #2567 — the deferred resolution a same-document `#…` sub-anchor
+/// The deferred resolution a same-document `#…` sub-anchor
 /// needs. A block's ULID is not known until it is created in the write loop, so
 /// the token is left literal here and rewritten to a real `((block ULID))` ref —
 /// or to a link to the importing page, mirroring #1282's dropped-anchor
@@ -116,7 +114,7 @@ fn deferred_anchor(
 
 /// The in-space pages a set of link names may resolve to, read once for the
 /// whole pass (#2200: one query per map, never one per name). Where several
-/// pages hold a key, the lowest id holds it (#6278), so each map keeps that one.
+/// pages hold a key, the lowest id holds it, so each map keeps that one.
 /// The importing page (created in this tx) is visible, so a self-reference
 /// resolves to it.
 #[derive(Default)]
@@ -130,14 +128,14 @@ pub(super) struct LinkMatches {
     pub(super) titles: HashMap<String, String>,
     /// The blocks a `^id` anchor may name, each with its page, as the anchor
     /// pass reads them ([`load_anchor_candidates`]): a render's snapshot holds
-    /// those of the pages its block refs name (#6277 F2). An import's pass
+    /// those of the pages its block refs name. An import's pass
     /// reads its own.
     pub(super) blocks: HashMap<String, String>,
     /// The page a render's snapshot was read for, whose blocks an anchor-only
     /// `[[#^id]]` names.
     pub(super) own_page: Option<String>,
     /// The headings a render's block refs name, each by id with the text a
-    /// link names it by ([`unique_headings`], #6277 F4).
+    /// link names it by ([`unique_headings`]).
     pub(super) headings: HashMap<String, String>,
 }
 
@@ -150,7 +148,7 @@ impl LinkMatches {
         }
     }
 
-    /// The page a link's `name` names (#5160 D10): the page titled with the
+    /// The page a link's `name` names: the page titled with the
     /// whole name, else, when an anchor holding no `|` follows its first `#`,
     /// the page its base names. A `|` after the `#` starts a label, so it
     /// never makes an anchor.
@@ -161,10 +159,10 @@ impl LinkMatches {
             .or_else(|| anchored.then(|| self.find(base)).flatten())
     }
 
-    /// The page `name` resolves to (#5160 N4): the title under
+    /// The page `name` resolves to: the title under
     /// [`name_key`](agaric_core::tag_norm::name_key), else an alias under it,
-    /// else none. Where several pages hold the name, the lowest id does
-    /// (#6278), however `name` is spelled. Titles are compared whole,
+    /// else none. Where several pages hold the name, the lowest id does,
+    /// however `name` is spelled. Titles are compared whole,
     /// namespace included.
     pub(super) fn find(&self, name: &str) -> Option<&str> {
         let key = agaric_core::tag_norm::name_key(name);
@@ -178,7 +176,7 @@ impl LinkMatches {
     /// save reads it: the block of a `^id` on the page the base names, or, for
     /// an anchor-only `#^id`, on [`Self::own_page`]; or the heading of
     /// [`Self::headings`] whose text the anchor is on the page the base names,
-    /// compared as [`anchor_block`] compares it (#6277 F4). A page titled with
+    /// compared as [`anchor_block`] compares it. A page titled with
     /// the whole name is a page link instead ([`Self::find`]).
     pub(super) fn anchored_block(&self, name: &str) -> Option<(&str, &str)> {
         let (base, anchor) = split_wikilink_anchor(name);
@@ -209,7 +207,7 @@ impl LinkMatches {
     }
 }
 
-/// The names [`LinkMatches`] looks up for `link_names` (#5160 D10): the name
+/// The names [`LinkMatches`] looks up for `link_names`: the name
 /// of each of their [`link_body_readings`], so a title holding a `|` or a `#`
 /// wins first, and each anchor-stripped base. An anchor-only link like
 /// `[[#heading]]` has an empty base and looks up nothing.
@@ -230,7 +228,7 @@ pub(super) fn link_lookup_names(link_names: &[String]) -> Vec<String> {
 
 /// Resolve `names` an MCP agent writes in place of ids to pages of `space_id`
 /// by the rule a pasted `[[Name]]` follows ([`LinkMatches::find`]), in one
-/// snapshot: the page each names, in order (#5397).
+/// snapshot: the page each names, in order.
 pub(crate) async fn match_page_names(
     conn: &mut sqlx::SqliteConnection,
     space_id: &str,
@@ -263,7 +261,7 @@ pub(crate) async fn match_tag_names(
 
 /// Read the [`LinkMatches`] for `link_names` in `space_id`: the live pages
 /// whose title keys like one of the names, then the live pages one of the names
-/// is an alias of. A saved view (#6544) is named by none. SQLite cannot apply
+/// is an alias of. A saved view is named by none. SQLite cannot apply
 /// the fold, so every page and alias of the space is read and folded here;
 /// with no index on `content`, SQLite reads every page row for a title filter
 /// anyway.
@@ -377,7 +375,7 @@ async fn resolve_or_create_link_target(
         title,
         None,
         None,
-        // #2849 PR2: server-generated id.
+        // Server-generated id.
         None,
     )
     .await?;
@@ -399,7 +397,7 @@ async fn resolve_or_create_link_target(
 /// Resolve every collected wiki-link token against the pre-loop snapshot,
 /// creating missing target pages in this chunk's transaction.
 ///
-/// #1282 — a token may carry a `#…` sub-anchor (`[[Page#Heading]]`,
+/// A token may carry a `#…` sub-anchor (`[[Page#Heading]]`,
 /// `[[Page#^blockId]]`) addressing a heading/block INSIDE the target page. A
 /// page titled with the whole token wins first (#5160 D10: `[[C# Notes]]` is
 /// that page, not `C`). Otherwise only the BASE page is resolved: the returned
@@ -422,7 +420,7 @@ async fn resolve_link_names(
     let mut cross_page = Vec::new();
     for name in link_names {
         let (base, anchor) = split_wikilink_anchor(&name);
-        // #2510 — the `^block-id` sub-anchor id, when this is an Obsidian
+        // The `^block-id` sub-anchor id, when this is an Obsidian
         // BLOCK anchor (as opposed to a heading anchor).
         let block_anchor_id = anchor.and_then(obsidian_block_anchor_id);
         if let Some(anchor) = anchor
@@ -437,7 +435,7 @@ async fn resolve_link_names(
             links.defer_anchor(name, deferred);
             continue;
         }
-        // #5160 D10 — a page titled with the whole token wins.
+        // A page titled with the whole token wins.
         if anchor.is_some()
             && let Some(id) = link_matches.find(name.trim())
         {
@@ -491,7 +489,7 @@ async fn resolve_link_names(
 
 /// Link each anchor-only `[[#^id]]` among `names` to the live block of that id
 /// in the space, where no file of its own holds the text, as in a paste or an
-/// append (#6277 F2): a block id is global, so the link names that block
+/// append: a block id is global, so the link names that block
 /// wherever the text lands. Returns the other names, for the name pass.
 async fn link_global_block_anchors(
     conn: &mut sqlx::SqliteConnection,
@@ -548,9 +546,9 @@ async fn link_global_block_anchors(
 /// alongside the importing page itself (before the block loop opens a new
 /// chunk).
 ///
-/// Resolution is [`LinkMatches::find`]'s rule (#5160 N4), scoped to the name
+/// Resolution is [`LinkMatches::find`]'s rule, scoped to the name
 /// context's space: the title under `name_key`, else an alias, else the page is
-/// created; where several pages hold the name, the lowest id does (#6278).
+/// created; where several pages hold the name, the lowest id does.
 ///
 /// A name we cannot resolve or create is simply absent from the map, so the
 /// rewrite leaves its original `[[Name]]` token untouched — nothing is lost.
@@ -559,7 +557,7 @@ pub(super) async fn resolve_inbound_page_links(
     tx: CommandTx,
     blocks: &[import::ParsedBlock],
 ) -> Result<(CommandTx, InboundLinks), AppError> {
-    // #2968 — also resolve/create the PAGE names referenced by structured
+    // Also resolve/create the PAGE names referenced by structured
     // `{{query v2n:…}}` inline queries, so a query's page/structural refs remap
     // to this vault's page ids (create-if-missing) on re-import, exactly like an
     // inbound `[[Page]]` link.
@@ -574,8 +572,8 @@ pub(super) async fn resolve_inbound_page_links(
 }
 
 /// Resolve wiki-link `bodies` and inline-query page `names` against one
-/// snapshot of the pages they may name: each body reads by [`read_link_body`]
-/// (#5160 D10), and the names read and `names` resolve by
+/// snapshot of the pages they may name: each body reads by [`read_link_body`],
+/// and the names read and `names` resolve by
 /// [`resolve_link_names`], so only a name no page matches is created. A label
 /// on a link that became a block ref is dropped, counted for the caller to
 /// warn of.
@@ -609,7 +607,7 @@ pub(super) async fn resolve_page_refs(
 }
 
 /// Warn of `n` link labels dropped with links that became block refs, which
-/// carry no label (#5160 D9), when there are any.
+/// carry no label, when there are any.
 pub(super) fn warn_dropped_labels(warnings: &mut Vec<String>, n: usize) {
     if n > 0 {
         warnings.push(format!(
@@ -618,7 +616,7 @@ pub(super) fn warn_dropped_labels(warnings: &mut Vec<String>, n: usize) {
     }
 }
 
-/// #1990 — snapshot the in-space live tag blocks ONCE, indexed by normalized
+/// Snapshot the in-space live tag blocks ONCE, indexed by normalized
 /// name → smallest-id winner, instead of re-scanning every in-space tag per
 /// token. The resolve pass only CREATES tags (never mutates existing tag
 /// content), so a single pre-loop snapshot stays valid; within-pass creations
@@ -657,7 +655,7 @@ pub(crate) async fn snapshot_tags_by_norm(
 }
 
 /// The spelling an inbound tag `token` (`#[[multi word]]`, a front-matter
-/// item) is stored under (#6278 I4): as written when the space already holds
+/// item) is stored under: as written when the space already holds
 /// that name, as a tag named before the rule may; else with each whitespace
 /// run a `-`, named in `warnings`, since a new tag name holds none.
 pub(super) fn inbound_tag_spelling(
@@ -686,7 +684,7 @@ type ResolvedTags = (
     HashMap<String, String>,
 );
 
-/// #1924 / #1950 — resolve inbound inline tags (`#tag`, `#[[Tag With Space]]`)
+/// Resolve inbound inline tags (`#tag`, `#[[Tag With Space]]`)
 /// to `#[ULID]` refs (resolve-or-create), returning the transaction plus the
 /// per-pass tag state reused by the block loop and the frontmatter-tag pass.
 pub(super) async fn resolve_inbound_tags(
@@ -694,7 +692,7 @@ pub(super) async fn resolve_inbound_tags(
     tx: CommandTx,
     blocks: &[import::ParsedBlock],
 ) -> Result<ResolvedTags, AppError> {
-    // #2968 — also resolve/create the TAG names referenced by structured
+    // Also resolve/create the TAG names referenced by structured
     // `{{query v2n:…}}` inline queries so a query's tag refs remap to this
     // vault's tag ids (create-if-missing) on re-import, exactly like an inbound
     // `#tag`.
@@ -714,13 +712,13 @@ pub(super) async fn resolve_tag_names(
     let materializer = ctx.materializer;
     let device_id = ctx.device_id;
     let space_id = ctx.space_id;
-    // #1924 / #1950 — resolve inbound inline tags (`#tag` and `#[[Tag With
+    // Resolve inbound inline tags (`#tag` and `#[[Tag With
     // Space]]`) to internal `#[ULID]` refs, creating any missing tag block
     // (resolve-or-create). This mirrors the wiki-link pre-pass above: resolve a
     // tag by its NORMALIZED name
     // (`tag_norm::normalize_tag_name` — the engine's tag identity key) else
     // create a new `block_type='tag'` block whose content is the display name
-    // (each whitespace run a `-`, #6278 I4), and return its ULID. NO explicit
+    // (each whitespace run a `-`), and return its ULID. NO explicit
     // `block_tags` association is written:
     // typing/pasting `#tag` in the editor creates an INLINE ref (materialized
     // into `block_tag_refs` from the `#[ULID]` content by the `CreateBlock`
@@ -775,7 +773,7 @@ pub(super) async fn resolve_tag_names(
             name,
             None,
             None,
-            // #2849 PR2: server-generated id.
+            // Server-generated id.
             None,
         )
         .await

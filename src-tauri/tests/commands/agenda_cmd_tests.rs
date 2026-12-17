@@ -452,7 +452,7 @@ async fn count_agenda_batch_by_source_empty_dates_returns_empty() {
     );
 }
 
-/// #2542 — `count_agenda_batch_by_source_inner` must share the
+/// `count_agenda_batch_by_source_inner` must share the
 /// [`agaric_store::pagination::MAX_BATCH_BLOCK_IDS`] cap: an over-cap `dates` list
 /// rejects with Validation (checked before per-date format validation).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1698,7 +1698,7 @@ async fn projected_agenda_limit_caps_results() {
     mat.shutdown();
 }
 
-// #2040: the on-the-fly emit closure was restructured so the heavy
+// The on-the-fly emit closure was restructured so the heavy
 // block-row clone happens only for ACCEPTED entries (after the cursor/cap
 // decision), not for every one of the up-to-10k projected occurrences. This
 // is a pure perf refactor; the accepted page — entries, order, and cursor —
@@ -3222,7 +3222,7 @@ async fn projected_agenda_cached_equals_on_the_fly() {
 
     // 2. Page through the cached path collecting all results. The range
     //    end sits at the bounded materialization's guaranteed-complete
-    //    horizon (`pinned_today + HORIZON_DAYS`, #2601) so
+    //    horizon (`pinned_today + HORIZON_DAYS`) so
     //    `list_projected_agenda_inner` serves the query FROM THE CACHE
     //    (a query past the horizon would route to on-the-fly, defeating
     //    the head-to-head). Within this window every fixture block has
@@ -3317,7 +3317,7 @@ async fn projected_agenda_cached_equals_on_the_fly() {
     mat.shutdown();
 }
 
-/// #2601 — a query reaching PAST the bounded materialization horizon must
+/// A query reaching PAST the bounded materialization horizon must
 /// return complete results by falling back to on-the-fly projection, not a
 /// truncated read of the count-capped cache.
 #[tokio::test]
@@ -3457,7 +3457,7 @@ async fn projected_agenda_beyond_horizon_falls_back_to_on_the_fly() {
 }
 
 // ======================================================================
-// #3160 — the empty-result probe is bounded by the guaranteed span
+// The empty-result probe is bounded by the guaranteed span
 // ======================================================================
 //
 // `list_projected_agenda_inner` used to answer ANY empty first page by
@@ -3555,7 +3555,7 @@ async fn projected_agenda_empty_window_inside_horizon_does_not_expand() {
     assert!(page.next_cursor.is_none());
 }
 
-/// #3260 — a range that STRADDLES the rebuild's reference date. The upper
+/// A range that STRADDLES the rebuild's reference date. The upper
 /// bound is inside the horizon, so the old routing served it from the cache,
 /// which holds nothing before `today`: the past half went missing from a
 /// non-empty page with `has_more: false`, and the empty-window probe never
@@ -3605,7 +3605,7 @@ async fn projected_agenda_range_straddling_rebuild_today_keeps_the_past_half_326
 }
 
 // ======================================================================
-// #5421 — the backward window: past days read the cache
+// The backward window: past days read the cache
 // ======================================================================
 
 /// Insert a non-DONE repeating block with the given date columns and rule.
@@ -4040,7 +4040,7 @@ async fn projected_agenda_empty_window_with_null_rebuild_today_still_expands() {
 }
 
 // ======================================================================
-// #2069 — on-the-fly prefilter superset parity
+// On-the-fly prefilter superset parity
 // ======================================================================
 //
 // `list_projected_agenda_on_the_fly` now carries a date-overlap PREFILTER
@@ -4159,7 +4159,7 @@ async fn projected_agenda_prefilter_is_superset_2069() {
         Some(3.0),
     )
     .await;
-    // F8: leading TAB before `.+` (the #2069 review-nit discriminator). The
+    // F8: leading TAB before `.+` (the review-nit discriminator). The
     // base is AFTER range_end so the old `LOWER(TRIM(...)) LIKE '.+%'` clause
     // would classify it base-anchored and drop it; the new `LIKE '%.+%'`
     // substring test keeps it.
@@ -4171,7 +4171,7 @@ async fn projected_agenda_prefilter_is_superset_2069() {
     let range_end_str = range_end.format("%Y-%m-%d").to_string();
 
     // 1. Build the cache with the pinned `today`, then page through the
-    //    public read path. This 365-day query reaches past the #2601 bounded
+    //    public read path. This 365-day query reaches past the bounded
     //    horizon (`pinned_today + 90`), so the read routes to the on-the-fly
     //    (prefiltered) projector — `pinned_today` is threaded via the
     //    `_with_today` variant so the future-dated `.+`/`++` fixtures anchor to
@@ -4705,7 +4705,7 @@ async fn list_projected_agenda_fallback_respects_cursor() {
 }
 
 // =====================================================================
-// #3206 — the projected-agenda keyset cursor must be TOTAL.
+// The projected-agenda keyset cursor must be TOTAL.
 //
 // `projected_agenda_cache`'s primary key is
 // `(block_id, projected_date, source)`, so `(projected_date, block_id)` —
@@ -4764,7 +4764,7 @@ fn entry_key(
     )
 }
 
-/// The three blocks the #3206 tests seed, in `block_id` order.
+/// The three blocks the tests seed, in `block_id` order.
 const PA3206_IDS: [&str; 3] = [
     "PA3206A0000000000000000000",
     "PA3206B0000000000000000000",
@@ -5377,7 +5377,7 @@ async fn projected_agenda_rejects_or_survives_hostile_cursors_3206() {
 }
 
 // ======================================================================
-// list_blocks with exclude_todo_states (#5074)
+// list_blocks with exclude_todo_states
 // ======================================================================
 
 /// Seed one agenda day: `(id, todo_state)` pairs, all on `date`, all in
@@ -5549,7 +5549,7 @@ async fn list_blocks_rejects_exclude_todo_states_off_the_agenda_date_branch() {
 
 // =====================================================================
 // agenda_range_inner — MCP `get_agenda`: dated blocks + projected repeats
-// (#5393)
+//
 // =====================================================================
 
 /// Seed a block straight into `blocks`, bypassing the materializer, so the

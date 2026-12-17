@@ -1,5 +1,5 @@
 //! App-layer cache tests — the three cache oracle/parity suites relocated out
-//! of `agaric_store::cache`'s `tests.rs` (#2621, wave S4c). These call the
+//! of `agaric_store::cache`'s `tests.rs` (wave S4c). These call the
 //! app-only command inner functions (`agaric_lib::commands::{
 //! list_projected_agenda_on_the_fly, list_page_links_inner}`), which live above
 //! the store layer and cannot move down with the cache read/rebuild module.
@@ -179,7 +179,7 @@ async fn seed_page_link_fixture(
     children
 }
 
-/// #2070: the legacy 3-JOIN oracle for the page-link read path. Mirrors
+/// The legacy 3-JOIN oracle for the page-link read path. Mirrors
 /// the SQL frozen in `page_link_cache_read_path_matches_legacy_query` —
 /// it joins `blocks` live on both endpoints to enforce
 /// `src.deleted_at IS NULL`, `tgt.deleted_at IS NULL`, and
@@ -398,7 +398,7 @@ async fn page_link_cache_read_path_matches_legacy_query() {
     .await;
     rebuild_page_link_cache(&pool).await.unwrap();
 
-    // #2298: the read path orders by `edge_count DESC` (strongest edges
+    // The read path orders by `edge_count DESC` (strongest edges
     // first, count-then-cap); re-sort to the legacy `(source, target)`
     // order for the positional zip below.
     let mut new_rows = agaric_lib::commands::list_page_links_inner(
@@ -448,7 +448,7 @@ async fn page_link_cache_read_path_matches_legacy_query() {
     }
 }
 
-/// #2070: denormalised `src_deleted` / `tgt_deleted` / `tgt_is_page`
+/// Denormalised `src_deleted` / `tgt_deleted` / `tgt_is_page`
 /// flags must keep the read path identical to the legacy live-join
 /// oracle after a soft-delete (full rebuild), an incremental source
 /// edit, and against a non-page target. Without the flags the read would

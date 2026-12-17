@@ -1,4 +1,4 @@
-//! #6529 — the real command surface, served to a browser over a WebSocket.
+//! The real command surface, served to a browser over a WebSocket.
 //!
 //! One bridge process holds one [`HeadlessApp`] and belongs to one Playwright
 //! worker. The page's `invoke()` calls arrive as requests, the app's events

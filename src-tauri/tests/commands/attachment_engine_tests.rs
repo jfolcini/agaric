@@ -1,4 +1,4 @@
-//! Attachment metadata through the engine (#5608): the commands write the
+//! Attachment metadata through the engine: the commands write the
 //! space's Loro doc and the `attachments` row in one transaction, so the
 //! metadata reaches other devices on an ordinary sync.
 
@@ -125,7 +125,7 @@ async fn attachment_commands_write_the_engine_entry_with_the_row_5608() {
     assert_eq!(rows, 0, "and removes the row");
 }
 
-/// A second copy of the same bytes stores the first copy's path (#1993); the
+/// A second copy of the same bytes stores the first copy's path; the
 /// op and the engine name that stored path, so a peer and an undo resolve the
 /// file the row holds.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

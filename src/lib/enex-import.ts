@@ -15,7 +15,7 @@
  * folder→namespace, and YAML frontmatter, so we only PRODUCE markdown here and
  * never reimplement any of that.
  *
- * ATTACHMENTS (part 1): ENEX embeds attachments as base64 `<resource>`
+ * ATTACHMENTS: ENEX embeds attachments as base64 `<resource>`
  * blocks referenced from the note body by `<en-media hash=… type=…/>`, where
  * `hash` is the lowercase MD5 hex of the resource's raw (decoded) bytes. We
  * decode each `<resource>`, index them by that MD5, match `en-media` refs to
@@ -28,7 +28,7 @@
  * hash matches no resource is dropped (graceful, no crash); a resource nobody
  * references is simply never shipped.
  *
- * ADVANCED ENML FIDELITY (part 3): nested `<table>`s are flattened to
+ * ADVANCED ENML FIDELITY: nested `<table>`s are flattened to
  * an inline representation inside the outer cell (GFM pipe tables can't nest,
  * and a raw nested table corrupts the outer one); undecryptable `<en-crypt>`
  * blocks become a `> [!warning]` callout placeholder (ciphertext never leaked);

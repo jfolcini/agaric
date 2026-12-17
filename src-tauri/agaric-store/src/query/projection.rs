@@ -1,4 +1,4 @@
-//! #1280 — [`QueryProjection`]: the advanced-query surface's
+//! [`QueryProjection`]: the advanced-query surface's
 //! [`Projection`] impl.
 //!
 //! The advanced query runs over `FROM blocks b` (the `b` alias), exactly
@@ -16,7 +16,7 @@
 //! * **Shared:** `tag`, `tag-under` (search's `under:`), `path`, `has-property` (incl. typed Num/Date and the
 //!   ordered/`Contains`/`StartsWith` predicates), `last-edited`, `space`,
 //!   `priority`.
-//! * **Metadata (#1280):** `state`, `block-type`, `due-date`, `scheduled`,
+//! * **Metadata:** `state`, `block-type`, `due-date`, `scheduled`,
 //!   `created`.
 //!
 //! What it does NOT support (kept as the trait default `unsupported()`):
@@ -163,7 +163,7 @@ impl Projection for QueryProjection {
     // `?N`-index collision between the outer query and these subqueries.
     fn compile_links_to(&self, target: &str, alias: &str) -> WhereClause {
         // Outbound: this block authored a link whose target is `target`.
-        // Concrete-id form (the FilterExpr-target form is a #1455 follow-up).
+        // Concrete-id form (the FilterExpr-target form is a follow-up).
         WhereClause::new(
             format!(
                 "EXISTS (SELECT 1 FROM block_links l \
@@ -185,11 +185,11 @@ impl Projection for QueryProjection {
         )
     }
     fn compile_has_parent_matching(&self, matcher: &FilterExpr, alias: &str) -> WhereClause {
-        // #1455 — `EXISTS (SELECT 1 FROM blocks p1 WHERE p1.id = <alias>.parent_id
+        // `EXISTS (SELECT 1 FROM blocks p1 WHERE p1.id = <alias>.parent_id
         // AND (<matcher compiled directly against the parent row>))`.
         //
         // The matcher is compiled AT COMPILE TIME against the parent alias
-        // (#2320 — every `compile_*` leaf now takes the row alias, so no
+        // (every `compile_*` leaf now takes the row alias, so no
         // post-hoc byte-rewrite of emitted SQL is needed). Nested
         // `has-parent-matching` is handled by `compile_parent_matching` (below)
         // with a per-LEVEL alias (`p1`, `p2`, …) so an inner parent-row never
@@ -206,7 +206,7 @@ impl Projection for QueryProjection {
     // allow-list gate rejects their keys before they reach `compile`.
 }
 
-/// #1455 — compile the `has-parent-matching` EXISTS subquery at nesting
+/// Compile the `has-parent-matching` EXISTS subquery at nesting
 /// `level` (1 = the immediate parent). Returns the `EXISTS (…)` fragment that
 /// tests whether the row referenced by the `outer` alias's `parent_id` matches
 /// `matcher`. The caller (`compile_has_parent_matching`) supplies the outer
@@ -288,7 +288,7 @@ fn combine_on_alias(
     WhereClause::new(sql, binds)
 }
 
-// #2255 — assembly equivalence: the structured `SqlFragment` path must render
+// Assembly equivalence: the structured `SqlFragment` path must render
 // a multi-fragment advanced-query filter to BYTE-IDENTICAL SQL as the former
 // char-by-char `?`→`?N` renumber. The golden string below was captured from
 // `origin/main`'s renumber over the exact same tree.
@@ -361,7 +361,7 @@ mod assembly_equivalence {
         let wc = QueryProjection.compile_expr(&expr);
         assert!(!wc.is_unsupported());
         let bind_count = wc.binds.len();
-        // The production assembly path (#2255): structured fragment, arithmetic
+        // The production assembly path: structured fragment, arithmetic
         // renumber in one pass.
         let fragment = SqlFragment::from_where_clause(wc);
         let mut next = 3usize;

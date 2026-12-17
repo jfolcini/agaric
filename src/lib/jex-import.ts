@@ -1,5 +1,5 @@
 /**
- * Frontend-only Joplin `.jex` importer (part 2).
+ * Frontend-only Joplin `.jex` importer.
  *
  * A Joplin export (`.jex`) is a plain **tar archive** (USTAR) whose members are:
  *  - one `<id>.md` file per Joplin *item* — a note, notebook (folder), resource,
@@ -47,7 +47,7 @@
  * Other known-but-unimported item kinds are ignored silently. The caller
  * degrades per-note failures like the `.md`/`.enex` path.
  *
- * OUT OF SCOPE: advanced ENML fidelity (part 3).
+ * OUT OF SCOPE: advanced ENML fidelity.
  */
 
 import {

@@ -1,6 +1,6 @@
 /**
- * Which import units may merge into the page of their title (#6277 decision
- * 7): a Markdown file sent with no vault, named by the path it imports as. A
+ * Which import units may merge into the page of their title:
+ * a Markdown file sent with no vault, named by the path it imports as. A
  * folder's note, a note with attachments and an Org file never merge, so the
  * import dialog never asks about them.
  */

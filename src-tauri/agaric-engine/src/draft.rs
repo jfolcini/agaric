@@ -50,12 +50,12 @@ pub struct Draft {
 ///
 /// Called by the frontend every ~2 s during active typing.
 ///
-/// #1256: alongside `content`/`updated_at`, this records the MONOTONIC
+/// Alongside `content`/`updated_at`, this records the MONOTONIC
 /// supersession anchor — the local device's op-log high-water (`MAX(seq)`) at
 /// save time (migration 0092). `updated_at` (a `now_ms()` wall-clock) is kept
-/// for display/ordering, but recovery's supersession check now keys on the
+/// for display/ordering, but recovery's supersession check keys on the
 /// clock-independent `(draft_anchor_device, draft_anchor_seq)` pair so a
-/// backward clock step can no longer resurrect a stale draft.
+/// backward clock step cannot resurrect a stale draft.
 #[tracing::instrument(skip(pool, device_id, content), fields(content_len = content.len()), err)]
 pub async fn save_draft(
     pool: &SqlitePool,
@@ -64,7 +64,7 @@ pub async fn save_draft(
     content: &str,
 ) -> Result<(), AppError> {
     let updated_at = now_ms();
-    // #2282 — one round-trip instead of two. The op-log high-water for THIS
+    // One round-trip instead of two. The op-log high-water for THIS
     // device (`COALESCE(MAX(seq), 0)` over `op_log WHERE device_id = ?`) is
     // computed as a scalar subquery INLINE in the INSERT rather than a separate
     // SELECT followed by a bound value. It means the same thing: "every op with
@@ -203,7 +203,7 @@ pub const ORPHAN_DRAFTS_SWEEP_INTERVAL: std::time::Duration = std::time::Duratio
 /// fire-and-forget, polls the shared shutdown flag on each tick.
 ///
 /// `spawn` injects the async executor so `agaric-engine` stays tauri-free
-/// (#2621, wave E2, mirroring `loro::snapshot::spawn_periodic_snapshot`): the
+/// (wave E2, mirroring `loro::snapshot::spawn_periodic_snapshot`): the
 /// app passes `|fut| { tauri::async_runtime::spawn(fut); }` (so the task is
 /// owned by Tauri's runtime), tests pass `|fut| { tokio::spawn(fut); }`.
 ///
@@ -263,7 +263,7 @@ async fn run_sweep_once(pool: &SqlitePool, phase: &'static str) {
 /// so the entire flush is atomic.
 ///
 /// `overwrites` is the edit's `prev_edit` and `prior_text`, as
-/// `commands::blocks::find_prev_edit_in_tx` reads them (#6046).
+/// `commands::blocks::find_prev_edit_in_tx` reads them.
 pub async fn flush_draft_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     device_id: &str,
@@ -314,7 +314,7 @@ pub async fn flush_draft(
     // command path is `commands::drafts::flush_draft_inner`, an app-layer
     // CommandTx — so it opens its own BEGIN IMMEDIATE and commits directly with
     // no op_log dispatch to couple.
-    // allow-raw-tx: test-/bench-only flush wrapper, no production caller (#3110)
+    // allow-raw-tx: test-/bench-only flush wrapper, no production caller
     let mut tx = begin_immediate_logged(pool, "flush_draft").await?;
     let record =
         flush_draft_in_tx(&mut tx, device_id, block_id, content, (prev_edit, None)).await?;

@@ -1,6 +1,6 @@
 //! Read-helper and timestamp-determinism tests.
 //!
-//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block (#1659).
+//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block.
 
 use super::*;
 
@@ -188,7 +188,7 @@ async fn seed_cross_device_collision(pool: &SqlitePool, block_id: &str, at: i64,
     }
 }
 
-/// #382/#3646: `StrictlyBefore` tie-breaks an equal-`(created_at, seq)`
+/// `StrictlyBefore` tie-breaks an equal-`(created_at, seq)`
 /// cross-device collision on `device_id DESC`.
 ///
 /// The anchor op is `dev-z`'s, itself at the SAME `(created_at, seq)` as the
@@ -242,7 +242,7 @@ async fn latest_block_edit_before_strictly_before_tie_breaks_on_device_id_382() 
     }
 }
 
-/// #3646: `AtOrBefore`'s bound is expressed over `(created_at, seq)` only
+/// `AtOrBefore`'s bound is expressed over `(created_at, seq)` only
 /// while its `ORDER BY` tie-breaks on `device_id` — so when two rows collide
 /// the bound cannot name one of them, and the tie-break decides.
 ///
@@ -286,7 +286,7 @@ async fn latest_block_edit_before_at_or_before_resolves_collision_on_device_id_3
     }
 }
 
-/// #3655: `LatestCausal` orders on the PER-DEVICE `seq`, so two devices'
+/// `LatestCausal` orders on the PER-DEVICE `seq`, so two devices'
 /// first edits tie at `seq = 1`. The tie is broken on `device_id DESC` —
 /// deterministic, though (as the variant's doc says) not causally meaningful.
 /// Pin the determinism; a stamped `prev_edit` that varied with row order
@@ -331,7 +331,7 @@ async fn latest_block_edit_before_latest_causal_tie_breaks_on_device_id_3655() {
     }
 }
 
-/// #6046: `LatestHolding` names the newest row, by `created_at`, whose text is
+/// `LatestHolding` names the newest row, by `created_at`, whose text is
 /// the one asked for: an edit's `to_text` or a create's `content`, whichever
 /// device wrote it. The two rows holding "v1" tie on the text, and the one
 /// with the LOWER `seq` is newer, so neither the causal key nor insertion
@@ -397,7 +397,7 @@ async fn latest_block_edit_before_latest_holding_names_the_newest_holder_6046() 
     assert_eq!(holder("v3").await, None, "no row holds it");
 }
 
-/// #6046: the walk stops at the newest holder, so an edit commit does not
+/// The walk stops at the newest holder, so an edit commit does not
 /// decode the payload of every row the block ever had. The older row's payload
 /// is not JSON, which `json_extract` refuses: only a scan that goes past the
 /// newest holder reaches it.

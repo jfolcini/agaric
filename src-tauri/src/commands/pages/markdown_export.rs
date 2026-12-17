@@ -6,9 +6,9 @@
 use super::*;
 
 /// One projected `block_properties` row destined for the exported YAML
-/// frontmatter (#384). A row stores its value in exactly one of the typed
+/// frontmatter. A row stores its value in exactly one of the typed
 /// columns; the emit loop in [`export_page_markdown_inner`] picks the populated
-/// one. Lifted to module scope (#1920) from the function body for readability.
+/// one. Lifted to module scope from the function body for readability.
 pub(super) struct FrontmatterRow {
     pub(super) key: String,
     pub(super) value_text: Option<String>,
@@ -21,23 +21,23 @@ pub(super) struct FrontmatterRow {
     /// items are block ids.
     pub(super) list_of_refs: bool,
     /// The key is declared `datetime` in the block's space, so `value_list`'s
-    /// items are stored datetimes (#6758).
+    /// items are stored datetimes.
     pub(super) list_of_datetimes: bool,
     /// `value_text` is a single text under a key the block's space declares
-    /// to hold a list: a value that doesn't fit it (#6741).
+    /// to hold a list: a value that doesn't fit it.
     pub(super) text_under_list: bool,
 }
 
-/// Render a [`FrontmatterRow`]'s single populated value column as plain text
-/// (#2962). Shared by the page-frontmatter emit loop and the descendant
+/// Render a [`FrontmatterRow`]'s single populated value column as plain text.
+/// Shared by the page-frontmatter emit loop and the descendant
 /// `key:: value` property emit loop in [`export_page_markdown_inner`] so both
 /// paths resolve a `block_properties` row identically.
 ///
-/// A list is one line of text (`import::write_property_list`, #6741) of the
+/// A list is one line of text (`import::write_property_list`) of the
 /// items [`frontmatter_row_items`] gives. Otherwise the precedence is date
 /// (a stored datetime as [`local_datetime`] writes it),
 /// then text, then ref (`[[Title]]` where `link` gives the target's title,
-/// else the raw id, #6277 F3), then numeric, then bool. A
+/// else the raw id), then numeric, then bool. A
 /// `block_properties` row stores its value in exactly one column (enforced by
 /// the `exactly_one_value` CHECK), so at most one branch ever fires; the
 /// ordering is a defensive fallback, not a real precedence rule.
@@ -71,7 +71,7 @@ fn frontmatter_row_value<'a>(
 }
 
 /// The items a [`FrontmatterRow`] is written as, each as a single value of
-/// its kind is, when it is written as a list (#6741): a list, and a text
+/// its kind is, when it is written as a list: a list, and a text
 /// under a key that holds a list as a list of one, so its line reads back as
 /// one item, not as the parts its commas would split it into.
 fn frontmatter_row_items<'a>(
@@ -92,7 +92,7 @@ fn frontmatter_row_items<'a>(
     Some(items.collect())
 }
 
-/// A `datetime` property's stored value as Markdown writes it (#6758): the
+/// A `datetime` property's stored value as Markdown writes it: the
 /// device's local time with its offset, `2026-11-14T09:30+01:00`. A day, the
 /// other thing `value_date` holds, is written as it is.
 fn local_datetime(stored: &str) -> String {
@@ -102,7 +102,7 @@ fn local_datetime(stored: &str) -> String {
 
 /// Each list of text or numbers `data`'s blocks hold, as `(block, key, the
 /// text its line writes)`, declared or not: a copy notes them all
-/// (`PropertyLines::note_list`, #6741), and its read takes one as a list only
+/// (`PropertyLines::note_list`), and its read takes one as a list only
 /// under a key no definition says holds several values.
 pub(super) fn held_lists(data: &PageExportData) -> Vec<(String, String, String)> {
     let blocks = data.descendant_properties.iter();
@@ -115,8 +115,8 @@ pub(super) fn held_lists(data: &PageExportData) -> Vec<(String, String, String)>
         .collect()
 }
 
-/// The title `names` writes the ref-typed value `id` with, as `[[Title]]`
-/// (#6277 F3): the target page's under [`Names::Always`], and under
+/// The title `names` writes the ref-typed value `id` with, as `[[Title]]`:
+/// the target page's under [`Names::Always`], and under
 /// [`Names::ReadBack`] only where the link reads back as that page, both as a
 /// ref value is read (`ref_name`, then the link rule in the page's space) and
 /// as one link: so not for a title two pages share and the lower id holds, a
@@ -142,7 +142,7 @@ fn ref_link<'a>(data: &'a PageExportData, names: Names, id: &str) -> Option<&'a 
 /// Everything [`export_page_markdown_inner`] reads from the database, resolved
 /// under the single #660 snapshot transaction before any rendering starts.
 ///
-/// A struct rather than a dozen parameters: the split of this function (#4639)
+/// A struct rather than a dozen parameters: the split of this function
 /// separates "read the vault" from "render the markdown", and the seam between
 /// them is exactly this set. Grouping it also keeps the ordering guarantee
 /// visible — every field is read inside one `BEGIN DEFERRED` snapshot, so the
@@ -154,7 +154,7 @@ pub(super) struct PageExportData {
     pub(super) tag_names: HashMap<String, String>,
     pub(super) page_titles: HashMap<String, String>,
     pub(super) block_ref_replacement: HashMap<String, String>,
-    /// The page's blocks a file anchors with their `^ID` (#6277): those a
+    /// The page's blocks a file anchors with their `^ID`: those a
     /// block ref or embed from any page, a ref-typed property value or an
     /// attachment addresses, so a link to one reads back as the block. Read
     /// under [`Anchors::Addressed`] only.
@@ -178,7 +178,7 @@ pub(super) enum PageRead {
     /// tags, and the titles of the pages ref-typed property values name.
     Export,
     /// The buffer, the clipboard and a buffer save: the page's own
-    /// properties, aliases and tags (#5160 S8), and the names a block and a
+    /// properties, aliases and tags, and the names a block and a
     /// ref-typed value may be written with.
     Buffer,
     /// A duplicate, which writes every id raw: nothing more.
@@ -189,13 +189,13 @@ pub(super) enum PageRead {
 }
 
 /// How a render writes a page's block tree, each block laid out as a Document
-/// buffer lays it out (#5691), which `import::parse_document_outline` reads
+/// buffer lays it out, which `import::parse_document_outline` reads
 /// back as exactly this tree: a plain block is its own paragraph, a list block
-/// carries its marker and a task is `- [ ] x`, which has no list style (D3), or
+/// carries its marker and a task is `- [ ] x`, which has no list style, or
 /// a `todo_state::` line for a state outside the checkbox alphabet; a blank
-/// line separates blocks but neighbouring list lines (D1), a plain block under
-/// another block is a `+` item and a line holding only `\` an empty line (D4).
-/// Two policies tell the renderings apart (#6277 E4): which ids it writes as
+/// line separates blocks but neighbouring list lines, a plain block under
+/// another block is a `+` item and a line holding only `\` an empty line.
+/// Two policies tell the renderings apart: which ids it writes as
 /// names, and which blocks carry their `^ID`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct RenderMode {
@@ -208,7 +208,7 @@ pub(super) struct RenderMode {
 pub(super) enum Names {
     /// Every id that resolves, and a ref-typed value as a link to its page:
     /// an export, for other tools, which a `Markdown` file import reads as a
-    /// paste does (#6277 decision 1).
+    /// paste does.
     Always,
     /// Only a name that reads back as the same id ([`humanise_refs_for_source`],
     /// [`ref_link`]): text that comes back to Agaric, the buffer, the
@@ -221,7 +221,7 @@ pub(super) enum Names {
 /// a block id does, carries it under every policy.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Anchors {
-    /// Those something addresses (#6277 decision 6), so a link to one reads
+    /// Those something addresses, so a link to one reads
     /// back as the block: the files, an export and the mirror's, which an
     /// import reads with its title rules ([`DocumentLayout::place`]).
     Addressed,
@@ -241,7 +241,7 @@ impl RenderMode {
     };
 }
 
-/// A page as the Markdown mirror writes its file (#5363): the text, and for
+/// A page as the Markdown mirror writes its file: the text, and for
 /// each of its lines the id of the block that starts there, `None` on every
 /// other line, both from one render.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -341,7 +341,7 @@ fn render_block(
     push_bullet(output, block, markers, task.as_ref(), data, mode);
     let written = task.as_ref().map_or(&[][..], |task| task.keys.as_slice());
 
-    // #1916 — task metadata (TODO/DONE state, priority, scheduled/due
+    // Task metadata (TODO/DONE state, priority, scheduled/due
     // dates) lives in the reserved `blocks` columns, not in
     // `block_properties`, so it is invisible to the content render above.
     // Emit each populated column as a `key:: value` property line at the
@@ -358,14 +358,14 @@ fn render_block(
         written,
     );
 
-    // #2962 — custom `block_properties` on this block (anything NOT one
+    // Custom `block_properties` on this block (anything NOT one
     // of the 4 reserved `blocks` columns above) round-trip the same way:
     // one `key:: value` line per property at the block's text column, which
     // the readers read back into `block.properties`. `descendant_properties` was
     // batch-read once for the whole subtree, so this is a HashMap lookup,
     // not a per-block query. A ref-typed value is a link where `mode` writes
     // its name ([`ref_link`]). Every mode quotes a value its line cannot carry
-    // as it is (#5160 X5, #6277 A2).
+    // as it is.
     let link = |id: &str| ref_link(data, mode.names, id);
     // `completed_at` is the app's: only a done task's `✅` writes it.
     for prop in props
@@ -376,8 +376,8 @@ fn render_block(
         output.push_str(&format!("{prop_indent}{}:: {value}\n", prop.key));
     }
 
-    // #6277 G3 — the block's own files, those its text does not link, as
-    // one `attachments::` line (decision 9), which an import reads back as
+    // The block's own files, those its text does not link, as
+    // one `attachments::` line, which an import reads back as
     // the block's attachments.
     let links = scoped_attachment_links(&id, content, data);
     if !links.is_empty() {
@@ -426,7 +426,7 @@ fn push_column_lines(
     }
 }
 
-/// Where a Document buffer's walk stands (#5691): for each open depth, the
+/// Where a Document buffer's walk stands: for each open depth, the
 /// column its block's children are written at, and whether the block before
 /// opens with a marker.
 #[derive(Default)]
@@ -437,12 +437,12 @@ struct DocumentLayout {
 
 impl DocumentLayout {
     /// Place `block`, at `depth`, in a Document buffer: write the blank line
-    /// before it, unless it and the block before both open with a marker
-    /// (#5691 D1), and return its indent, its marker and the indent of its property
+    /// before it, unless it and the block before both open with a marker,
+    /// and return its indent, its marker and the indent of its property
     /// lines and children. A block with a task state in the checkbox alphabet
-    /// is a task, whatever its `list_marker` (#5691 D3), and one with another state
+    /// is a task, whatever its `list_marker`, and one with another state
     /// has no marker. A plain block is bare at the top, but a `+` item under
-    /// any block, where an indented bare line would continue a list block (#5691 D4)
+    /// any block, where an indented bare line would continue a list block
     /// and read as code to other tools past four columns (decision 2, #6277),
     /// where it opens the buffer with `---`, which would open front matter,
     /// and where it is the first block of a `file` (an export or the mirror's)
@@ -494,7 +494,7 @@ pub(super) fn task_marker(block: &BlockRow) -> String {
         .map_or_default(|marker| format!("[{marker}] "))
 }
 
-/// How a checkbox task's first line is written (#6277 D3): its fields as the
+/// How a checkbox task's first line is written: its fields as the
 /// Tasks signifiers at its end, and its own signifiers escaped where they
 /// would not read back as its text ([`import::write_task_fields`]).
 struct TaskLine {
@@ -557,7 +557,7 @@ pub(super) fn named_block_text(content: &str, data: &PageExportData) -> String {
         &data.page_titles,
         &data.block_ref_replacement,
     );
-    // #2968 — rewrite structured `{{query v2:…}}` payloads to the readable,
+    // Rewrite structured `{{query v2:…}}` payloads to the readable,
     // roundtrip-safe `v2n:` names form (resolving embedded tag/page ULIDs).
     super::inline_query_md::rewrite_inline_queries_for_export(
         &resolved,
@@ -694,7 +694,7 @@ fn render_frontmatter(output: &mut String, data: &PageExportData, names: Names) 
         tag_names_fm,
         ..
     } = data;
-    // #6277 G3 — the page's own files, those its title does not link.
+    // The page's own files, those its title does not link.
     let attachments = scoped_attachment_links(
         page.id.as_str(),
         page.content.as_deref().unwrap_or(""),
@@ -702,7 +702,7 @@ fn render_frontmatter(output: &mut String, data: &PageExportData, names: Names) 
     );
     // Frontmatter (if properties, aliases, or tags exist)
     //
-    // (#1433) `aliases`/`tags` are emitted as YAML *flow sequences*
+    // `aliases`/`tags` are emitted as YAML *flow sequences*
     // (`[a, b]`). An item is emitted *bare* only when it is unambiguously a
     // plain string in flow context — i.e. it does not look like a YAML
     // scalar token (`true`/`null`/a number/etc.), does not start with a YAML
@@ -711,7 +711,7 @@ fn render_frontmatter(output: &mut String, data: &PageExportData, names: Names) 
     // YAML double-quoted scalar with `\`, `"` and all control characters
     // (`\n`, `\t`, `\r`, and `\xNN` for the rest) escaped, which is valid for
     // *any* string. Legacy scalar property values keep their verbatim
-    // emission below. #1920 — the emit helpers now live in `markdown_yaml`;
+    // emission below. The emit helpers now live in `markdown_yaml`;
     // the import side unquotes a flow item in `import::flow_item`.
     use super::markdown_yaml::{yaml_flow_sequence, yaml_scalar_emit};
 
@@ -729,14 +729,14 @@ fn render_frontmatter(output: &mut String, data: &PageExportData, names: Names) 
         }
         for prop in properties {
             let link = |id: &str| ref_link(data, names, id);
-            // #6741 — a list as a YAML list, as `aliases` and `tags` are.
+            // A list as a YAML list, as `aliases` and `tags` are.
             if let Some(items) = frontmatter_row_items(prop, link) {
                 let items = yaml_flow_sequence(&items);
                 output.push_str(&format!("{}: {items}\n", prop.key));
                 continue;
             }
             let value = frontmatter_row_value(prop, link);
-            // #2715 — route the scalar through the YAML emit helper so a value
+            // Route the scalar through the YAML emit helper so a value
             // carrying a newline, a leading `---`, quotes, or other
             // YAML-significant content is quoted / block-scalar-encoded instead
             // of written verbatim (which could inject keys or break out of the
@@ -795,7 +795,7 @@ fn group_children_by_parent<'a>(
 }
 
 /// Render the resolved export data as markdown. Pure — no database access, so
-/// the whole document is built from one consistent snapshot (#660).
+/// the whole document is built from one consistent snapshot.
 ///
 /// The block tree is laid out on its own, as if it opened the file: an import
 /// drops the `# Title` line before it (`import::strip_title_heading`), and so
@@ -803,7 +803,7 @@ fn group_children_by_parent<'a>(
 /// too, not front matter or the title ([`DocumentLayout::place`]).
 pub(super) fn render_page_markdown(page_id: &str, data: &PageExportData) -> String {
     // The front matter, at byte 0 where Obsidian and GitHub read it, then the
-    // `# Title` line (#6277 A1).
+    // `# Title` line.
     let mut output = String::new();
     render_frontmatter(&mut output, data, Names::Always);
     let title = data.page.content.as_deref().unwrap_or("Untitled");
@@ -821,7 +821,7 @@ pub(super) fn render_page_markdown(page_id: &str, data: &PageExportData) -> Stri
 /// The stretch of `markdown` that starts at `cursor`'s block, or at the top,
 /// and ends at the last block start that keeps it within `max_bytes`, never
 /// short of one block; with the id of the block the next stretch starts at,
-/// or `None` when this one reaches the end (#5402). `starts` is each block's
+/// or `None` when this one reaches the end. `starts` is each block's
 /// id and start offset, in order. Read in turn, the stretches are `markdown`.
 pub(super) fn agent_markdown_stretch(
     markdown: &str,
@@ -875,7 +875,7 @@ pub(super) fn agent_markdown_stretch(
 /// is no block id, stays. Public so the command tests can write an edited
 /// buffer as the source it was loaded from, anchors and all. CRLF and CR line
 /// ends, as some clients send text, are read as the parser reads them, or a
-/// line keeps its anchor behind a `\r` (#6277 B1); the parser drops a BOM.
+/// line keeps its anchor behind a `\r`; the parser drops a BOM.
 pub fn anchor_free(source: &str) -> (String, Vec<Option<String>>) {
     let (text, ids, _) = anchor_free_kept(source);
     (text, ids)
@@ -883,7 +883,7 @@ pub fn anchor_free(source: &str) -> (String, Vec<Option<String>>) {
 
 /// [`anchor_free`], with the line of `source`, line ends normalised, that each
 /// line of the text was kept from: the mirror maps the ids of one onto the
-/// lines of the other (#5363).
+/// lines of the other.
 pub fn anchor_free_kept(source: &str) -> (String, Vec<Option<String>>, Vec<usize>) {
     let source = source.replace("\r\n", "\n").replace('\r', "\n");
     let mut lines: Vec<(&str, Option<String>)> =
@@ -934,7 +934,7 @@ pub(super) fn render_block_tree(
     mode: RenderMode,
 ) -> Vec<(String, usize)> {
     let children_by_parent = group_children_by_parent(page_id, &data.descendants);
-    // #4552 slice 4 — positional ordinals for `ordered` blocks. Computed HERE,
+    // Positional ordinals for `ordered` blocks. Computed HERE,
     // once `children_by_parent` is grouped and sibling-sorted, because an
     // ordinal is a function of a block's NEIGHBOURS, which only this assembler
     // knows (`markdown-serialize.ts` sees one block in isolation). Nothing
@@ -1051,7 +1051,7 @@ async fn load_page_row(
     // already filters `deleted_at IS NULL`, so prior to this fix the page
     // row itself was the only row that could leak. Inlined here (rather
     // than calling `get_active_block_inner`, which takes `&SqlitePool`)
-    // so the page read shares the #660 snapshot tx with the walk below.
+    // so the page read shares the snapshot tx with the walk below.
     let page = sqlx::query_as!(
         BlockRow,
         r#"SELECT id as "id!: agaric_core::ulid::BlockId", block_type, content,
@@ -1166,7 +1166,7 @@ async fn load_attachments(
     page_id: &str,
     descendants: &[BlockRow],
 ) -> Result<HashMap<String, Vec<(String, String)>>, AppError> {
-    // 2b. (#2961) Batch-fetch block-scoped attachments for the page block
+    // 2b. Batch-fetch block-scoped attachments for the page block
     //     and every descendant, grouped by owning `block_id`.
     //
     //     `attachments` has no "inline" flag: an inline image leaves BOTH a
@@ -1177,7 +1177,7 @@ async fn load_attachments(
     //     below dedups on that token — via a plain substring check against
     //     `attachment:<id>`, which is reliable because ULIDs are unique —
     //     so inline images and links aren't double-emitted while block-file
-    //     attachments (previously invisible in export) get a link line.
+    //     attachments get a link line.
     //
     //     Mirrors `list_attachments_batch_inner`'s `json_each(?)` batching
     //     and the tag/page-reference batching just below: one query for
@@ -1208,7 +1208,7 @@ async fn load_attachments(
     Ok(attachments_by_block)
 }
 
-/// The page's blocks something addresses (#6277 decision 6): the target of a
+/// The page's blocks something addresses: the target of a
 /// block ref or embed from any live block, a ref-typed property value of one,
 /// or an attachment's owner. With them, those a value or an attachment holds,
 /// which no link names by heading ([`resolve_heading_refs`] reads the same).
@@ -1266,7 +1266,7 @@ struct PageReferences {
 /// a tag/page link names its own block, a block reference names its block's
 /// PAGE.
 fn collect_reference_ulids(descendants: &[BlockRow]) -> (HashSet<String>, HashSet<String>) {
-    // #1920 — canonical path (`agaric_store::cache` defines these; `agaric_store::fts::strip`
+    // Canonical path (`agaric_store::cache` defines these; `agaric_store::fts::strip`
     // imports them for its own use).
     use agaric_store::cache::{BLOCK_REF_RE, PAGE_LINK_RE, TAG_REF_RE};
 
@@ -1282,7 +1282,7 @@ fn collect_reference_ulids(descendants: &[BlockRow]) -> (HashSet<String>, HashSe
     //    preserving the existing maps' semantics (tags drop NULL
     //    content; pages substitute `"Untitled"`).
     //
-    //    #2963 — `((ULID))` block references are collected into a SEPARATE set
+    //    `((ULID))` block references are collected into a SEPARATE set
     //    (`block_ref_ulids`): unlike a tag / page link they can target a block
     //    of ANY type, and export resolves them against the target's PAGE (title
     //    + same-page-vs-cross-page classification), not the block-type fan-out
@@ -1300,7 +1300,7 @@ fn collect_reference_ulids(descendants: &[BlockRow]) -> (HashSet<String>, HashSe
             for cap in BLOCK_REF_RE.captures_iter(content) {
                 block_ref_ulids.insert(cap[1].to_string());
             }
-            // #2968 — also load the tag/page ULIDs embedded inside a structured
+            // Also load the tag/page ULIDs embedded inside a structured
             // `{{query v2:…}}` payload (invisible to the plaintext-token regexes
             // above) so they resolve to names in the readable export below.
             super::inline_query_md::collect_export_ref_ulids(content, &mut ulid_set);
@@ -1371,7 +1371,7 @@ async fn resolve_block_refs(
     block_ref_ulids: HashSet<String>,
     refs: &mut PageReferences,
 ) -> Result<(), AppError> {
-    // 3b. (#2963) Resolve `((ULID))` block references to a human-readable,
+    // 3b. Resolve `((ULID))` block references to a human-readable,
     //     roundtrip-safe token, and record which TARGET blocks (those on THIS
     //     page) must carry an Obsidian `^<ULID>` block-anchor marker on their
     //     own exported line so the emitted `[[#^<ULID>]]` link re-imports back
@@ -1381,15 +1381,15 @@ async fn resolve_block_refs(
     //     same-page vs cross-page and, when cross-page, to name it). One
     //     `json_each(?)` query joins each target block to its page block:
     //       * target on THIS page  → emit an anchor-only `[[#^<ULID>]]` link.
-    //         The importer's #2510 intra-note anchor pass rewrites it back to a
+    //         The importer's intra-note anchor pass rewrites it back to a
     //         real `((<new ULID>))` block ref (base is empty ⇒ implicitly this
     //         page), and the `^<ULID>` marker we stamp on the target's line
     //         (see the emit loop) is what that pass matches on.
     //       * target on ANOTHER page → emit `[[<Target Page>#^<ULID>]]`. This
     //         renders as a block link in Obsidian. Read back into a space
     //         where that block still lives on that page, or by a folder import
-    //         beside that page's export, which anchors the block (#6277), it
-    //         is the block ref again (#5160 D10); anywhere else it degrades to
+    //         beside that page's export, which anchors the block, it
+    //         is the block ref again; anywhere else it degrades to
     //         a page link + a warning. Still strictly better than the opaque
     //         `((ULID))` (which no external tool renders and which the
     //         importer strips entirely).
@@ -1457,20 +1457,20 @@ async fn load_page_properties(
 ) -> Result<Vec<FrontmatterRow>, AppError> {
     // 4. Get page properties for frontmatter.
     //
-    // #384: exclude internal/system-managed keys so they don't leak into the
+    // Exclude internal/system-managed keys so they don't leak into the
     // exported frontmatter. The explicit list is required because it is not
     // `op::is_builtin_property_key`'s set: the repeat rule is built in but
-    // exported, and so is `template`, which is not built in (#6277 G3). The
+    // exported, and so is `template`, which is not built in. The
     // list below is `space` / `is_space` plus the lifecycle keys stored in
     // `block_properties` (the reserved-column keys —
     // todo_state/priority/due_date/scheduled_date — live on the `blocks`
     // table, never in `block_properties`, so they never appear here).
     //
-    // #384: also project value_ref and value_num so numeric and
+    // Also project value_ref and value_num so numeric and
     // page-reference properties render instead of silently dropping to
     // empty (the old query only selected value_text + value_date).
     //
-    // DRIFT WARNING (#3797) — the `key NOT IN (…)` list below is duplicated in
+    // DRIFT WARNING — the `key NOT IN (…)` list below is duplicated in
     // FOUR places and nothing checks them against each other. Change one,
     // change all four: (1) here; (2) the descendant-property query further
     // down this function; (3) `FRONTMATTER_RESERVED_KEYS` in
@@ -1530,11 +1530,11 @@ async fn load_page_properties(
 
     let properties: Vec<FrontmatterRow> = property_rows
         .into_iter()
-        // #2722 — never emit a `block_properties` row named `aliases`/`tags` as
+        // Never emit a `block_properties` row named `aliases`/`tags` as
         // a property line: those keys are emitted as frontmatter from their OWN
         // sources (`page_aliases` rows / `block_tags` associations, read in step
         // 4b below). A page carrying a legacy stale `aliases`/`tags` TEXT
-        // property (left by a pre-#2722 re-import) would otherwise DOUBLE-emit
+        // property (left by an older re-import) would otherwise DOUBLE-emit
         // the key (a duplicate YAML key). Filtered in Rust — not the SQL `NOT
         // IN` — so the query string (and its offline `.sqlx` entry) is
         // unchanged. New imports intercept both keys and never create such rows,
@@ -1568,7 +1568,7 @@ async fn load_descendant_properties(
     conn: &mut sqlx::SqliteConnection,
     descendants: &[BlockRow],
 ) -> Result<DescendantProperties, AppError> {
-    // 4a. (#2962) Batch-read `block_properties` for EVERY descendant block in
+    // 4a. Batch-read `block_properties` for EVERY descendant block in
     // ONE query — mirrors the page-property batch read directly above — so
     // custom `key:: value` properties on descendant blocks round-trip
     // through export instead of being silently dropped (pre-fix, only the 4
@@ -1577,7 +1577,7 @@ async fn load_descendant_properties(
     // import faithfully parses and persists it).
     //
     // The exclusion list is the page-property query's above, plus `template`,
-    // which only a page's front matter writes and reads (#6277 G3): the
+    // which only a page's front matter writes and reads: the
     // import parser (`FRONTMATTER_RESERVED_KEYS` in
     // `agaric-engine::import::parse_logseq_markdown`) filters this exact key
     // set from EVERY block's body `key:: value` lines — page AND
@@ -1586,7 +1586,7 @@ async fn load_descendant_properties(
     // therefore belt-and-braces symmetry with the page query, not new
     // behavior. The recurrence rule (`repeat`, `repeat-until`,
     // `repeat-count`) is emitted, so a duplicate, a copy and an export keep a
-    // repeating task repeating (#5160 P4); `repeat-seq` and `repeat-origin`
+    // repeating task repeating; `repeat-seq` and `repeat-origin`
     // describe one occurrence and stay out.
     //
     // The 4 reserved `blocks` columns (todo_state/priority/scheduled_date/
@@ -1596,7 +1596,7 @@ async fn load_descendant_properties(
     // be emitted from the `blocks` columns in the descendant walk below,
     // exactly as before.
     //
-    // DRIFT WARNING (#3797) — the `key NOT IN (…)` list below is duplicated in
+    // DRIFT WARNING — the `key NOT IN (…)` list below is duplicated in
     // FOUR places and nothing checks them against each other. Change one,
     // change all four: (1) here; (2) the page-property query above; (3)
     // `FRONTMATTER_RESERVED_KEYS` in `agaric-engine/src/import/properties.rs`; (4)
@@ -1604,7 +1604,7 @@ async fn load_descendant_properties(
     // Copies (1) and (2) are literal SQL, so grepping for either constant name
     // will NOT find them.
     //
-    // #6277 D3 — `completed_at` is read HERE, unlike the other three copies:
+    // `completed_at` is read HERE, unlike the other three copies:
     // a done task writes it as its `✅` signifier (`TaskLine`), and no block
     // writes it as a line.
     //
@@ -1750,7 +1750,7 @@ async fn load_frontmatter_lists(
     conn: &mut sqlx::SqliteConnection,
     page_id: &str,
 ) -> Result<(Vec<String>, Vec<String>), AppError> {
-    // 4b. (#1433) Read the page's aliases and tag names for frontmatter.
+    // 4b. Read the page's aliases and tag names for frontmatter.
     //
     // Aliases come straight from `page_aliases`, sorted alphabetically so
     // the exported sequence is deterministic (mirrors
@@ -1829,9 +1829,9 @@ pub(super) fn render_clipboard_source(
 }
 
 /// Leave out of the blocks' properties the app's keys `read` does not write. A
-/// PDF highlight's place in its file (#6629): the buffer and the mirror's file
+/// PDF highlight's place in its file: the buffer and the mirror's file
 /// leave it out, so their save keeps it, while a duplicate points back to the
-/// same page and the export writes it. A canvas's keys (#7214): only a
+/// same page and the export writes it. A canvas's keys: only a
 /// duplicate writes them.
 fn drop_app_keys(properties: &mut HashMap<String, Vec<FrontmatterRow>>, read: PageRead) {
     let pdf = matches!(read, PageRead::Buffer | PageRead::File);
@@ -1880,9 +1880,9 @@ pub(super) async fn load_page_export_data(
         Vec::new()
     };
     // Only an export writes the template flag, so a restore makes a template
-    // page again (#6277 G3); the buffer keeps it the app's, and so the page's
-    // bookmark, which the sidebar orders by, and a saved view's payload (#6544).
-    // No read writes the canvas marker (#7214).
+    // page again; the buffer keeps it the app's, and so the page's
+    // bookmark, which the sidebar orders by, and a saved view's payload.
+    // No read writes the canvas marker.
     if !export {
         properties
             .retain(|prop| !matches!(prop.key.as_str(), "template" | "bookmark" | "saved_view"));
@@ -1971,7 +1971,7 @@ async fn resolve_heading_refs(
 }
 
 /// Take out of `addressed` the headings of the page, its `descendants`, that
-/// every link names by text (#6277 F4): those [`resolve_heading_refs`] names,
+/// every link names by text: those [`resolve_heading_refs`] names,
 /// a heading no ref-typed value or attachment `held`s. Their lines are written
 /// bare, as Obsidian puts no block id on a heading, so no line both carries
 /// `^ULID` and is named `[[Title#Heading]]`. Read from the rows the render
@@ -2042,7 +2042,7 @@ async fn load_name_snapshot(
 }
 
 /// Fill `pages` with the blocks a block link to one of `titles`' targets may
-/// name (#6277 F2): those an anchor names on the page its title names, as the
+/// name: those an anchor names on the page its title names, as the
 /// anchor pass reads them, and on `page_id`, the page an anchor-only link
 /// names. With no block ref, none.
 async fn read_ref_blocks(
@@ -2086,7 +2086,7 @@ fn rendered_link_bodies(
         .collect()
 }
 
-/// #2961 — sanitize an attachment's `filename` for use as markdown link
+/// Sanitize an attachment's `filename` for use as markdown link
 /// TEXT (the `[label]` half of `[label](attachment:<id>)`).
 ///
 /// Strips `[`, `]`, `\r` and `\n`: unescaped brackets would prematurely
@@ -2115,7 +2115,7 @@ pub(super) fn attachment_link_label(filename: &str) -> String {
 /// `(position, id)` — the same order the DFS emits them in — so a single pass
 /// per group is enough. Blocks with no entry in the returned map are not
 /// `ordered` and take no number. A block with a task state is written as a
-/// task whatever its style (#5691 D3), so it ends a run.
+/// task whatever its style, so it ends a run.
 fn compute_list_ordinals(
     children_by_parent: &HashMap<String, Vec<&BlockRow>>,
     list_styles: &HashMap<String, String>,
@@ -2161,8 +2161,8 @@ fn list_marker_for(
     }
 }
 
-/// #2716 — append a block's (already ULID-resolved) `content` as a Document
-/// buffer writes it (#5691): its markers, `"+ "` among them
+/// Append a block's (already ULID-resolved) `content` as a Document
+/// buffer writes it: its markers, `"+ "` among them
 /// ([`DocumentLayout::place`]), and the first line, or the text alone, then
 /// every further line at the text's column, each escaped that would read as
 /// anything but that line of the block ([`import::needs_document_line_escape`]):
@@ -2178,7 +2178,7 @@ fn list_marker_for(
 ///
 /// #4552 slice 4 — `list_marker` (from [`list_marker_for`]) is the block's
 /// `listStyle` marker: `""`, `"- "`, `"+ "` or `"<n>. "`. `task_marker`
-/// (`"[x] "`, or `""`) follows it (#5160 D6). A first line that would itself
+/// (`"[x] "`, or `""`) follows it. A first line that would itself
 /// read as a marker the block does not write is backslash-escaped
 /// ([`first_line_needs_escape`]).
 ///
@@ -2261,7 +2261,7 @@ pub(super) struct CodeLines {
 /// rather than as a marker the block does not write.
 ///
 /// A Document buffer reads one list marker, so after one it escapes only a
-/// checkbox (#5160 D6, `import::needs_task_marker_escape`), and a line with
+/// checkbox (`import::needs_task_marker_escape`), and a line with
 /// none, `followed` by the block's other lines or not, as
 /// [`import::needs_bare_line_escape`] says: unescaped, `- foo` would read back
 /// as a bulleted block whose text is `foo` (#4552 slice 4).

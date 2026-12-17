@@ -1,4 +1,4 @@
-//! Editing many blocks in one transaction (#6608): [`edit_blocks_batch`].
+//! Editing many blocks in one transaction: [`edit_blocks_batch`].
 //!
 //! Replace across pages computes each block's new text in the frontend, from
 //! the content a search returned, and writes them all here. An `EditBlock` is

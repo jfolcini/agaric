@@ -1,32 +1,26 @@
-//! Shared subtree-cleanup helpers (#664).
+//! Shared subtree-cleanup helpers.
 //!
-//! Two SQL chains used to be hand-duplicated across the block command
-//! handlers, and the duplication had already drifted:
+//! Two SQL chains are needed by several block command handlers, and
+//! hand-copied versions drift:
 //!
-//! * The ~13-table **physical purge** chain (every `DELETE FROM
-//!   <satellite>` for a subtree's block ids) appeared three times in
-//!   `commands/blocks/crud.rs` — the `purge_descendants_table!` macro
-//!   variant (`purge_block_inner`), the `query!` variant
-//!   (`purge_all_deleted_inner`), and the `format!("{cte}…")` variant
-//!   (`purge_blocks_by_ids_inner`). Adding a new satellite table meant
-//!   hand-editing all three; this is the exact bug class #417/#446/#533
-//!   kept patching.
-//! * The **`page_id` + `space_id` rederive** CTE appeared four times
-//!   (`move_ops.rs`, `crud.rs` restore, and the two reverse arms in
-//!   `history.rs`). The two `history.rs` arms had drifted to rederive
-//!   only `page_id` and skip `space_id` (the #533 step), so a moved /
-//!   restored subtree read stale space membership after an undo until
-//!   the async `RebuildPageIds` chain landed.
+//! * The **physical purge** chain (every `DELETE FROM <satellite>` for a
+//!   subtree's block ids) serves `purge_block_inner`,
+//!   `purge_all_deleted_inner` and `purge_blocks_by_ids_inner`; a new
+//!   satellite table must reach all three.
+//! * The **`page_id` + `space_id` rederive** CTE serves `move_ops.rs`,
+//!   `crud.rs` restore, and the two reverse arms in `history.rs`; a copy
+//!   that skips `space_id` leaves a moved / restored subtree reading stale
+//!   space membership after an undo until the async `RebuildPageIds` chain
+//!   lands.
 //!
-//! Collapsing every call site onto [`rederive_page_and_space_ids`](agaric_store::block_descendants::rederive_page_and_space_ids) makes
-//! the complete (both-column) behaviour structurally impossible to drift
-//! again, and [`purge_subtree_tables`] gives the satellite-table list one
-//! home.
+//! Every call site goes through [`rederive_page_and_space_ids`](agaric_store::block_descendants::rederive_page_and_space_ids),
+//! so the complete (both-column) behaviour cannot drift, and
+//! [`purge_subtree_tables`] gives the satellite-table list one home.
 //!
 //! Both helpers operate on a borrowed `&mut SqliteConnection` (obtained by
 //! the callers via `&mut **tx` from their existing `CommandTx` /
 //! `Transaction`). They open no transaction of their own — they run inside
-//! the caller's IMMEDIATE tx, preserving the #110 raw-write-tx convention.
+//! the caller's IMMEDIATE tx, preserving the raw-write-tx convention.
 
 use sqlx::SqliteConnection;
 
@@ -54,11 +48,11 @@ use agaric_core::error::AppError;
 /// pass is worth enqueuing), the row count of the final `blocks` DELETE, and
 /// the referrers whose index text the caller re-strips after its commit.
 ///
-/// # Byte reclamation is NOT done here (#3259)
+/// # Byte reclamation is NOT done here
 ///
 /// This helper used to `SELECT fs_path FROM attachments WHERE block_id IN
 /// (<member>)` before the DELETE and hand those paths back for a post-commit
-/// `remove_file`. Since the #1993 content-hash dedup landed, N `attachments`
+/// `remove_file`. Since the content-hash dedup landed, N `attachments`
 /// rows legitimately SHARE one canonical file (attachment ingest reuses
 /// an existing `attachment_blobs.on_disk_path`, and
 /// `backfill_attachment_blobs` repoints duplicate-hash rows onto one canonical
@@ -96,7 +90,7 @@ pub async fn purge_subtree_tables(
     // `agaric_store::cache::purge_block_satellite_caches`, threading the SAME
     // borrowed connection so the caller's IMMEDIATE tx is preserved. FK checks
     // remain deferred by the caller; `blocks` is deleted last (below).
-    // #6843: before the satellite purge deletes the `block_links` rows into it.
+    // Before the satellite purge deletes the `block_links` rows into it.
     let fts_referrers =
         agaric_store::cache::unresolve_links_into_purged(conn, cte_prefix, member_subquery, bind)
             .await?;
@@ -106,7 +100,7 @@ pub async fn purge_subtree_tables(
     // attachments (keyed on block_id) — app-owned, fs-backed satellite. Only
     // the ROWS go here: the bytes they point at may be shared with rows on
     // blocks outside the member set (#1993 dedup), so unlinking them is the
-    // GC's refcount-aware job (#3259 — see the doc comment above). The
+    // GC's refcount-aware job (see the doc comment above). The
     // rows-affected count is returned purely as a "was any attachment
     // involved?" hint so the caller can skip the GC enqueue on the common
     // attachment-free purge.
@@ -131,7 +125,7 @@ pub async fn purge_subtree_tables(
     )
     .await?;
 
-    // #6521: a purged space's saved engine, its snapshot and deltas, keyed by
+    // A purged space's saved engine, its snapshot and deltas, keyed by
     // the space block's id with no FK, as the applied purge drops them.
     for table in ["loro_doc_state", "loro_doc_delta"] {
         exec(
@@ -169,7 +163,7 @@ pub struct PurgeSubtreeCounts {
     /// nothing for the GC to reclaim and the enqueue is skipped.
     ///
     /// Deliberately a COUNT, not the list of `fs_path`s: a path list would
-    /// invite the caller to unlink it, which is exactly the #3259 data-loss
+    /// invite the caller to unlink it, which is exactly the data-loss
     /// bug (those paths may be shared with surviving rows).
     pub attachment_rows: u64,
     /// Rows affected by the final `blocks` DELETE — the purge's headline
@@ -177,7 +171,7 @@ pub struct PurgeSubtreeCounts {
     pub blocks: u64,
     /// The live blocks left behind whose `((ref))` or `[[link]]` named a member
     /// ([`agaric_store::cache::unresolve_links_into_purged`]). The caller
-    /// re-strips their `fts_blocks` rows once the purge commits (#6843).
+    /// re-strips their `fts_blocks` rows once the purge commits.
     pub fts_referrers: Vec<String>,
 }
 

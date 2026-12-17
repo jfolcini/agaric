@@ -1,4 +1,4 @@
-//! The durability barrier (#6524): make every commit so far survive a power cut.
+//! The durability barrier: make every commit so far survive a power cut.
 //!
 //! The pools commit under `synchronous = NORMAL`
 //! ([`base_connect_options`](super::base_connect_options)), which in WAL mode

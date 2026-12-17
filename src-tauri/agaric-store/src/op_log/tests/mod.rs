@@ -32,7 +32,7 @@ pub(super) use tempfile::TempDir;
 
 // ── Test fixture constants ──────────────────────────────────────────
 
-// 2025-01-15T12:00:00Z in epoch-ms (op_log.created_at INTEGER, #109).
+// 2025-01-15T12:00:00Z in epoch-ms (op_log.created_at INTEGER).
 pub(super) const FIXED_TS: i64 = 1_736_942_400_000;
 pub(super) const TEST_DEVICE: &str = "test-device";
 
@@ -186,7 +186,7 @@ pub(super) fn all_op_payloads() -> Vec<(&'static str, OpPayload)> {
                 filename: "readme.txt".into(),
             }),
         ),
-        // #652: keep RenameAttachment exercised through the append /
+        // Keep RenameAttachment exercised through the append /
         // Sidecar / canonical-JSON-ordering harnesses too.
         (
             "rename_attachment",
@@ -196,7 +196,7 @@ pub(super) fn all_op_payloads() -> Vec<(&'static str, OpPayload)> {
                 new_filename: "manual.txt".into(),
             }),
         ),
-        // #5387: an alias op names its page as `page_id`, not `block_id`.
+        // An alias op names its page as `page_id`, not `block_id`.
         (
             "add_page_alias",
             OpPayload::AddPageAlias(AddPageAliasPayload {
@@ -211,7 +211,7 @@ pub(super) fn all_op_payloads() -> Vec<(&'static str, OpPayload)> {
                 alias: "plans".into(),
             }),
         ),
-        // #5841: a definition op names its space as `space_id`.
+        // A definition op names its space as `space_id`.
         (
             "set_property_def",
             OpPayload::SetPropertyDef(SetPropertyDefPayload {

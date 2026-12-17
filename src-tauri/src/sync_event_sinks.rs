@@ -32,7 +32,7 @@ impl<R: tauri::Runtime> SyncEventSink for TauriEventSink<R> {
             SyncEvent::MdnsDisabled { .. } => EVENT_SYNC_MDNS_DISABLED,
             SyncEvent::InternetFacingBind { .. } => EVENT_SYNC_INTERNET_FACING_BIND,
             SyncEvent::EndpointBinding => EVENT_SYNC_ENDPOINT_BINDING,
-            // #3852 — the OS says it is dropping this app's packets. Goes on
+            // The OS says it is dropping this app's packets. Goes on
             // the legacy `app.emit` bus, like the other two "why is discovery
             // not working" events: its audience is the pairing dialog and the
             // device-management surface, not an active sync's progress stream.
@@ -48,7 +48,7 @@ impl<R: tauri::Runtime> SyncEventSink for TauriEventSink<R> {
             SyncEvent::FileProgress { .. } => return,
         };
 
-        // #2506: persist the mDNS status into managed state BEFORE emitting
+        // Persist the mDNS status into managed state BEFORE emitting
         // so `get_mdns_status` backfills a frontend whose `sync:mdns_disabled`
         // listener registers after this emission (the daemon can start
         // before the webview finishes mounting, same race `recovery:degraded`
@@ -66,7 +66,7 @@ impl<R: tauri::Runtime> SyncEventSink for TauriEventSink<R> {
             };
         }
 
-        // #3864: same backfill, same reason, sharper race. The endpoint binds
+        // Same backfill, same reason, sharper race. The endpoint binds
         // in the opening moments of `daemon_loop` — well before a webview that
         // is still mounting could have registered a
         // `sync:internet_facing_bind` listener — so without this write the
@@ -165,14 +165,14 @@ impl<R: tauri::Runtime> SyncEventSink for ChannelEventSink<R> {
                 remote_device_id,
                 ops_received,
                 ops_sent,
-                // #1071: the channel `Sync` progress envelope is the
+                // The channel `Sync` progress envelope is the
                 // per-state-transition stream consumed by `useSyncTrigger`;
                 // it carries no page-invalidation set. The targeted reload
                 // is driven from the inner-sink `sync:complete` event (the
                 // dual-emit above clones the full SyncEvent, page ids and
                 // all), so the channel deliberately ignores this field.
                 changed_page_ids: _,
-                // #4305: same reasoning — the channel envelope is the
+                // Same reasoning — the channel envelope is the
                 // per-transition progress stream. The honest change count
                 // rides the inner-sink `sync:complete` event, which is where
                 // the reload decision is taken.

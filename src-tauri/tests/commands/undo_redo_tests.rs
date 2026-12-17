@@ -7,7 +7,7 @@ use agaric_store::op_log;
 
 /// #2549 regression-test helper: insert a REPLICATED (audit-only,
 /// `is_replicated = 1`) op from a foreign device — a row ingested for
-/// provenance that is NEVER applied to local state (#2481/#2495). Goes
+/// provenance that is NEVER applied to local state. Goes
 /// through the real sync-ingest core (`dag::insert_replicated_op`) so the
 /// denormalized `block_id` column is populated and `is_replicated = 1` is
 /// stamped exactly as a synced audit row would be. Mirrors
@@ -570,7 +570,7 @@ async fn revert_ops_appends_op_log_entry() {
     );
 }
 
-/// #659 / #851: a batch revert is undo-producing — its reverse op rows must
+/// A batch revert is undo-producing — its reverse op rows must
 /// carry `op_log.is_undo = 1` (via `append_local_undo_op_in_tx`) so they are
 /// legitimate redo targets and the activity feed / point-in-time restore can
 /// distinguish them from ordinary forward edits. Pins the `is_undo` flag on
@@ -700,7 +700,7 @@ async fn revert_ops_rejects_non_reversible_op() {
     );
 }
 
-/// #7388: a block created, edited, deleted and purged, so it has no `blocks`
+/// A block created, edited, deleted and purged, so it has no `blocks`
 /// row left. Returns its id.
 async fn purged_block_7388(pool: &SqlitePool, mat: &Materializer) -> String {
     let doomed = create_block_inner(
@@ -734,7 +734,7 @@ async fn op_count_7388(pool: &SqlitePool) -> i64 {
         .unwrap()
 }
 
-/// #7388: reverting an op of a purged block used to answer success for
+/// Reverting an op of a purged block used to answer success for
 /// `create_block` / `delete_block` (appending a reverse that changed nothing)
 /// and fail with "not found" for `edit_block`. Each is refused as
 /// non-reversible, and no op is appended.
@@ -760,7 +760,7 @@ async fn revert_ops_refuses_ops_of_a_purged_block_7388() {
     }
 }
 
-/// #7388: a whole-vault point-in-time restore sweeps a purged block's ops.
+/// A whole-vault point-in-time restore sweeps a purged block's ops.
 /// It skips and counts them (with the static `purge_block`) and still reverts
 /// the live block's edit, where it used to abort on the purged block's edit.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -810,7 +810,7 @@ async fn restore_all_skips_and_counts_ops_of_a_purged_block_7388() {
     );
 }
 
-/// #7388: redo of an undone create, after the block was purged from Trash,
+/// Redo of an undone create, after the block was purged from Trash,
 /// is refused as non-reversible instead of appending a restore that changes
 /// nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1184,7 +1184,7 @@ async fn restore_page_to_op_purged_block_ops_not_in_cte_scope() {
     );
 }
 
-/// #2201: the materialized page-subtree walk must include DELETED
+/// The materialized page-subtree walk must include DELETED
 /// descendants. The restore's ops-to-revert scan intentionally does NOT
 /// filter `deleted_at IS NULL` (see the NOTE in `restore_page_to_op_inner`):
 /// restoring to a point before a delete means un-deleting that block, so
@@ -2069,7 +2069,7 @@ async fn undo_page_group_finds_delete_attachment_op() {
     assert_eq!(restored, 1, "attachment should be restored after undo");
 }
 
-// Regression for the #571 review fix: undo of a rename must restore the
+// Regression for the review fix: undo of a rename must restore the
 // ORIGINAL filename. `reverse_rename_attachment` swaps old/new, so the
 // reverse-apply path must read `new_filename` (the restore target); reading
 // `old_filename` made undo a silent no-op.
@@ -2982,7 +2982,7 @@ async fn revert_delete_property_restores_value() {
     );
 }
 
-/// C7 (#345): reverting an `add_attachment` must HARD-delete the row,
+/// C7: reverting an `add_attachment` must HARD-delete the row,
 /// matching the runtime / materializer model
 /// (`materializer::handlers::apply_delete_attachment_tx` runs
 /// `DELETE FROM attachments`). Undo was previously the only producer of
@@ -4355,7 +4355,7 @@ async fn apply_reverse_delete_attachment_on_nonexistent_is_idempotent() {
     // its forward counterpart (AddAttachment) is already idempotent (INSERT OR
     // REPLACE), and a strict NotFound here would abort `revert_ops_inner`
     // batches when an attachment had been manually purged between the
-    // original op and the undo. C7 (#345): the reverse now hard-DELETEs;
+    // original op and the undo. C7: the reverse now hard-DELETEs;
     // `DELETE ... WHERE id = ?` on a missing row is a 0-row no-op, so it
     // stays idempotent.
     assert!(
@@ -4365,7 +4365,7 @@ async fn apply_reverse_delete_attachment_on_nonexistent_is_idempotent() {
 }
 
 // ======================================================================
-// #604 — apply_reverse_in_tx must route column-backed property keys to
+// Apply_reverse_in_tx must route column-backed property keys to
 // their `blocks` columns, never into `block_properties` (which would be
 // aborted by the migration-0088 `key_not_reserved` CHECK for reserved
 // keys, or silently desync `blocks.space_id` for `space`).
@@ -4945,9 +4945,9 @@ async fn list_page_history_scope_parity() {
 }
 
 // ======================================================================
-// #657 — reverse RestoreBlock must refresh `space_id` in step with
+// Reverse RestoreBlock must refresh `space_id` in step with
 // `page_id` (#533 parity with the forward path it mirrors). A reverse
-// MoveBlock into another space is refused instead (#6047).
+// MoveBlock into another space is refused instead.
 // ======================================================================
 
 /// Seed two registered spaces, a page in each, and a child subtree under
@@ -5015,7 +5015,7 @@ async fn page_and_space_of(pool: &SqlitePool, id: &str) -> (Option<String>, Opti
     (row.get("page_id"), row.get("space_id"))
 }
 
-/// #657: undoing a delete restores the subtree into a
+/// Undoing a delete restores the subtree into a
 /// page whose space assignment changed while the subtree was tombstoned —
 /// the reverse arm must stamp the CURRENT space, not resurrect the stale one.
 #[tokio::test]
@@ -5069,10 +5069,10 @@ async fn apply_reverse_restore_block_refreshes_space_id_657() {
 }
 
 // ======================================================================
-// #659 — redo_page_op must verify its target is an undo op.
+// Redo_page_op must verify its target is an undo op.
 // ======================================================================
 
-/// #659: handing redo a FORWARD op ref (here: the original edit, not the
+/// Handing redo a FORWARD op ref (here: the original edit, not the
 /// undo) must be rejected with `Validation` — before the fix it happily
 /// reversed the forward op and labelled the result `is_redo: true`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5124,7 +5124,7 @@ async fn redo_rejects_forward_op_ref_659() {
     mat.shutdown();
 }
 
-/// #659: the legitimate path still works — undo stamps `is_undo = 1` and
+/// The legitimate path still works — undo stamps `is_undo = 1` and
 /// redo accepts the ref. (The end-to-end behaviour is covered by the
 /// existing redo tests; this pins the flag itself.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5176,7 +5176,7 @@ async fn undo_ops_are_flagged_is_undo_659() {
 }
 
 // ======================================================================
-// undo_page_group tests (#2190)
+// undo_page_group tests
 //
 // The batched group-undo command resolves the page subtree + the group's
 // op refs ONCE and reverts them in a single IMMEDIATE transaction. These
@@ -5334,7 +5334,7 @@ async fn undo_page_group_reverts_multi_op_group_newest_first() {
     mat.shutdown();
 }
 
-/// #5898 — deleting keys the block never held, a freeform one and a
+/// Deleting keys the block never held, a freeform one and a
 /// column-backed one, appends nothing, so the page's undo group still reverts
 /// the edit beside them. Each delete used to append an op whose reverse is
 /// `NotFound`, aborting the whole group.
@@ -5425,7 +5425,7 @@ async fn peer_values(pool: &SqlitePool, block: &BlockId) -> PeerValues {
     )
 }
 
-/// #5918 — device B sets a freeform key, a column-backed one and a `repeat`
+/// Device B sets a freeform key, a column-backed one and a `repeat`
 /// rule with its `repeat-count` bound on a block, and ships the space to A as
 /// the catch-up does. The values reach A through the engine, so A's op log
 /// holds no op that set them: the lookup a delete's undo used to rely on finds
@@ -5535,7 +5535,7 @@ async fn peer_set_properties_synced_to_a() -> PeerSetProperties {
     }
 }
 
-/// #5918 — A deletes the values B set, then undoes the page's group: every
+/// A deletes the values B set, then undoes the page's group: every
 /// value comes back and the group reverts whole. Each delete's undo used to
 /// look for a local `set_property` to restore, find none, and answer
 /// `NotFound`, which aborted the group. Covers both writers (the command's
@@ -5575,7 +5575,7 @@ async fn undo_page_group_restores_properties_a_peer_set_5918() {
     a.mat.shutdown();
 }
 
-/// #6014 — A changes the values B set, then undoes the page's group: every
+/// A changes the values B set, then undoes the page's group: every
 /// value B set is back. Each set's undo used to look for a local op that set
 /// the key before it, find none, and clear the key instead. Covers a freeform
 /// key, a column-backed one, and the batch kernel the group undo runs.
@@ -5633,7 +5633,7 @@ async fn undo_page_group_restores_values_a_peer_set_6014() {
     a.mat.shutdown();
 }
 
-/// #6014 — clearing a date is a `set_property` with no value, so clearing the
+/// Clearing a date is a `set_property` with no value, so clearing the
 /// date B set and undoing it brings the date back the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_op_restores_a_date_a_peer_set_after_a_clear_6014() {
@@ -6213,7 +6213,7 @@ async fn revert_of_move_rejects_tombstoned_prior_parent() {
 
 /// Reverting an old delete (History view / ActivityFeed single-op revert)
 /// AFTER the parent was separately deleted must restore the tombstoned
-/// ancestor chain too (#1884), exactly like the forward restore command
+/// ancestor chain too, exactly like the forward restore command
 /// (`restore_block_inner`) and the materializer projection
 /// (`project_restore_block_to_sql`) — otherwise the block comes back LIVE
 /// under a still-tombstoned parent, invisible in both the tree and trash.
@@ -6267,7 +6267,7 @@ async fn revert_of_delete_restores_tombstoned_ancestor_chain_1884() {
 
     // Revert D1 alone: the reverse RestoreBlock must clear B's cohort AND
     // restore the contiguous tombstoned ancestor chain (here: A), mirroring
-    // the #1884 behaviour of every other restore writer.
+    // the behaviour of every other restore writer.
     revert_ops_inner(
         &pool,
         DEV,
@@ -7068,7 +7068,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
 }
 
 // ======================================================================
-// #2481 phase 2 — implicit undo is scoped to locally-authored ops
+// Implicit undo is scoped to locally-authored ops
 // (`op_log.is_replicated = 0`); explicit `revert_ops` stays unfiltered.
 // ======================================================================
 
@@ -7296,7 +7296,7 @@ async fn undo_page_group_skips_replicated_ops_2481() {
 }
 
 // ======================================================================
-// #2468 — ref-addressed interactive undo (`undo_op` / `undo_ops`)
+// Ref-addressed interactive undo (`undo_op` / `undo_ops`)
 // ======================================================================
 
 /// Helper: seq of the newest op of `op_type` authored by `device` for
@@ -7369,8 +7369,8 @@ async fn undo_op_reverses_captured_ref_2468() {
     let after = get_block_inner(&pool, created.id.clone()).await.unwrap();
     assert_eq!(after.content, Some("v0".into()), "edit reversed");
 
-    // Reverse-op provenance: is_undo = 1 (#659), reverses_* = the captured
-    // ref (#2468, migration 0101).
+    // Reverse-op provenance: is_undo = 1, reverses_* = the captured
+    // ref (migration 0101).
     let (is_undo, rev_dev, rev_seq): (i64, Option<String>, Option<i64>) = sqlx::query_as(
         "SELECT is_undo, reverses_device_id, reverses_seq FROM op_log \
          WHERE device_id = ? AND seq = ?",
@@ -7386,7 +7386,7 @@ async fn undo_op_reverses_captured_ref_2468() {
     mat.shutdown();
 }
 
-/// The #2446 race pinned dead: an op landing AFTER the ref was captured
+/// The race pinned dead: an op landing AFTER the ref was captured
 /// (the swipe-delete toast-undo racing a dirty editor flush) must not
 /// shift the target — the ref-addressed undo reverses the CAPTURED op,
 /// not the newest one, no matter what appended in between.
@@ -7421,7 +7421,7 @@ async fn undo_op_ignores_newer_op_race_2446() {
 
     // The racing flush: a NEW op lands between ref capture and the undo
     // IPC. Under positional addressing this shifted the offset and undid
-    // the wrong op (#2446).
+    // the wrong op.
     edit_block_inner(
         &pool,
         DEV,
@@ -7454,7 +7454,7 @@ async fn undo_op_ignores_newer_op_race_2446() {
 }
 
 /// A replicated foreign ref is rejected (Validation): the interactive
-/// stack is scoped to locally-authored ops (#2481 phase 2); explicit
+/// stack is scoped to locally-authored ops; explicit
 /// `revert_ops` remains the sanctioned path for foreign ops.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_op_rejects_replicated_foreign_ref_2468() {
@@ -7514,7 +7514,7 @@ async fn undo_op_rejects_replicated_foreign_ref_2468() {
 }
 
 /// A ref pointing at an UNDO op is rejected (Validation): reversing an
-/// undo op is redo's job (#659) — `undo_op` must never masquerade as redo.
+/// undo op is redo's job — `undo_op` must never masquerade as redo.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_op_rejects_undo_op_ref_2468() {
     let (pool, _dir) = test_pool().await;
@@ -8152,7 +8152,7 @@ async fn undo_ops_empty_returns_empty_2468() {
 }
 
 // ======================================================================
-// #2549 — reviewer-added completeness fixes.
+// Reviewer-added completeness fixes.
 //
 // The original #2549 fix filtered `find_prior_*` prior-state walks and
 // added `reject_replicated_targets` to `revert_ops_in_tx`. It missed the
@@ -8169,7 +8169,7 @@ async fn undo_ops_empty_returns_empty_2468() {
 // (see `commands/history.rs`). These tests cover the two gaps.
 // ======================================================================
 
-/// #2549: `restore_page_to_op_inner`'s sweep must exclude replicated audit
+/// `restore_page_to_op_inner`'s sweep must exclude replicated audit
 /// rows so an unrelated foreign op does not trip `reject_replicated_targets`
 /// and abort an otherwise legitimate point-in-time restore.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -8284,7 +8284,7 @@ async fn restore_page_to_op_ignores_replicated_op_in_sweep_2549() {
     );
 }
 
-/// #2549: `undo_page_group_inner` (and by construction the identical
+/// `undo_page_group_inner` (and by construction the identical
 /// `find_undo_group_inner` CTE) must exclude replicated audit rows from
 /// `ordered_ops`. A replicated row that is NEWER than every local op would
 /// otherwise seed the walk (rn = 1 for depth = 0), flow into
@@ -8377,10 +8377,10 @@ async fn undo_page_group_skips_replicated_rows_2549() {
 }
 
 // ======================================================================
-// #3644 — Ctrl+Z on a block that ARRIVED VIA SYNC.
+// Ctrl+Z on a block that ARRIVED VIA SYNC.
 // ======================================================================
 
-/// #3644: the ref-addressed undo (Ctrl+Z) of the first LOCAL edit of a
+/// The ref-addressed undo (Ctrl+Z) of the first LOCAL edit of a
 /// block that arrived via sync must restore the peer's content.
 ///
 /// A peer-originated block is materialized locally through Loro, but the only
@@ -8485,7 +8485,7 @@ async fn undo_op_restores_peer_content_for_synced_block_3644() {
 }
 
 // ---------------------------------------------------------------------------
-// #4328 — a `list_page_history` position is NOT a positional undo depth
+// A `list_page_history` position is NOT a positional undo depth
 //
 // `list_page_history` carries no `is_undo = 0` and no `is_replicated = 0`
 // filter; the positional-undo queries carry both. The two walks
@@ -8505,7 +8505,7 @@ async fn undo_op_restores_peer_content_for_synced_block_3644() {
 //     by history and skipped by the undo walk;
 //   * a sync burst — a peer op whose `created_at` is ahead of this device's
 //     clock sorts above the delete and is `is_replicated = 1`, skipped by the
-//     undo walk for a different reason (#2481). No user action needed at all;
+//     undo walk for a different reason. No user action needed at all;
 //     pinned separately by
 //     `undo_op_refuses_a_replicated_foreign_delete_listed_by_history_4328`.
 //
@@ -8645,7 +8645,7 @@ async fn swipe_delete_undo_targets_the_delete_by_ref_after_one_undo_4328() {
 /// The `is_replicated = 1` half of the same divergence, isolated. A foreign
 /// audit `delete_block` for a block on this page IS listed by
 /// `list_page_history` (correct — it happened on a peer) and IS refused by
-/// `undo_op` (#2481). That refusal is why `undoDeleteOfImpl`'s scan skips
+/// `undo_op`. That refusal is why `undoDeleteOfImpl`'s scan skips
 /// replicated entries rather than merely tolerating them: picking one would
 /// make the toast a guaranteed error.
 ///
@@ -8723,7 +8723,7 @@ async fn undo_op_refuses_a_replicated_foreign_delete_listed_by_history_4328() {
     );
 }
 
-/// #5074 — a bulk *Clear* over blocks that never carried `completed_at` must
+/// A bulk *Clear* over blocks that never carried `completed_at` must
 /// stay undoable.
 ///
 /// `write_todo_timestamp_transitions_in_tx` clears the lifecycle stamps on the
@@ -8871,7 +8871,7 @@ async fn undo_page_group_survives_a_bulk_clear_of_never_completed_blocks_5074() 
 }
 
 // ======================================================================
-// #5155 — a move of a block created by an append is undoable
+// A move of a block created by an append is undoable
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -8913,7 +8913,7 @@ async fn undo_ops_reverses_move_of_appended_block() {
 }
 
 // ======================================================================
-// #5238 / #5240 / #5252 / #5259 — reverse-path parity with the forward path
+// Reverse-path parity with the forward path
 // ======================================================================
 
 /// Is `id` a node of `space`'s per-space doc right now?
@@ -8929,7 +8929,7 @@ fn in_doc(state: &agaric_engine::loro::shared::LoroState, space: &str, id: &str)
     present
 }
 
-/// #5238 — undoing a "Move to space" must re-home the page's subtree between
+/// Undoing a "Move to space" must re-home the page's subtree between
 /// the per-space docs exactly as the forward op did: out of the destination
 /// doc, back into the source doc. The SQL-only reverse left it in the
 /// destination doc, so every later edit took the SQL-only fallback and never
@@ -9084,7 +9084,7 @@ async fn assert_homed_in(
     }
 }
 
-/// #6047 — two pages in A, and a block moved from the first to the second
+/// Two pages in A, and a block moved from the first to the second
 /// (by an agent, in the issue). Returns `(from, to, block, the move's ref)`.
 async fn block_moved_between_pages_6047(
     pool: &SqlitePool,
@@ -9149,7 +9149,7 @@ async fn assert_next_edit_takes_the_engine(
     );
 }
 
-/// #6047 — reverting a move after the destination page moved to another space
+/// Reverting a move after the destination page moved to another space
 /// is refused: putting the block back under its old parent would land it in a
 /// space whose doc no longer holds it, and every later edit would skip the
 /// engine and never sync.
@@ -9222,7 +9222,7 @@ async fn revert_of_a_move_refuses_a_prior_parent_in_another_space_6047() {
     mat.shutdown();
 }
 
-/// #6047 — the other half: within one space the revert still puts the block
+/// The other half: within one space the revert still puts the block
 /// back, in SQL and in the engine.
 ///
 /// Counter-delta test: reads the process-global `sql_only_fallback::count()`
@@ -9265,7 +9265,7 @@ async fn revert_of_a_move_within_one_space_puts_the_block_back_6047() {
     mat.shutdown();
 }
 
-/// #6047 — the redo is the other way into the same stranding: the move is
+/// The redo is the other way into the same stranding: the move is
 /// undone (both pages are in A, so it applies), the destination page moves to
 /// B, and the redo would put the block back under it. Refused as the revert
 /// is, through `apply_reverse_in_tx` rather than `apply_reverses_in_order`.
@@ -9329,7 +9329,7 @@ async fn redo_of_a_move_refuses_a_target_parent_in_another_space_6047() {
     mat.shutdown();
 }
 
-/// #5262 — a page in A with one block, born on a peer: the root's
+/// A page in A with one block, born on a peer: the root's
 /// `create_block` + `set_property(space)` and the block's `create_block` are
 /// replicated audit rows. Then moved A → B here: the page's first LOCAL
 /// `set_property(space)`, whose only prior is the replicated birth.
@@ -9382,7 +9382,7 @@ async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (Bl
     (page, block)
 }
 
-/// #5262 — the group path shares the row universe: the move seeds a group of
+/// The group path shares the row universe: the move seeds a group of
 /// one (the replicated birth rows neither join nor break it) and the group
 /// undo re-homes the page the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -9417,7 +9417,7 @@ async fn page_undo_group_restores_the_space_of_a_peer_born_page_5262() {
     mat.shutdown();
 }
 
-/// #5262 — the ref-addressed undo (History view, `undo_op` / `undo_ops`) runs
+/// The ref-addressed undo (History view, `undo_op` / `undo_ops`) runs
 /// the batch kernel: same outcome, and the redo moves the page back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_ops_restores_the_space_of_a_peer_born_page_5262() {
@@ -9471,7 +9471,7 @@ async fn undo_ops_restores_the_space_of_a_peer_born_page_5262() {
 }
 
 // ======================================================================
-// #5267 — undoing a space move re-nests the pages the move detached
+// Undoing a space move re-nests the pages the move detached
 // ======================================================================
 
 /// `(parent_id, position)` of a block's SQL row.
@@ -9563,7 +9563,7 @@ async fn inherited_tag_count(pool: &SqlitePool, block: &BlockId, tag: &BlockId) 
         .unwrap()
 }
 
-/// #5267 — moving P to B re-rooted K (nested under P) and K2 (nested under
+/// Moving P to B re-rooted K (nested under P) and K2 (nested under
 /// P's block C) in A, and no op recorded that, so undoing the move left them
 /// roots. The undo must put each back under its parent at the slot its
 /// LATEST placement op recorded, in A's doc and in SQL, with the tags
@@ -9703,7 +9703,7 @@ async fn undo_ops_renests_the_pages_a_space_move_detached_5267() {
     mat.shutdown();
 }
 
-/// #5267 — the same through the Pages view's batch move.
+/// The same through the Pages view's batch move.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn page_undo_of_move_blocks_to_space_renests_the_detached_page_5267() {
     let (pool, _dir) = test_pool().await;
@@ -9756,7 +9756,7 @@ async fn page_undo_of_move_blocks_to_space_renests_the_detached_page_5267() {
     mat.shutdown();
 }
 
-/// #5267 — a detached page the user placed since keeps that placement: K
+/// A detached page the user placed since keeps that placement: K
 /// was moved under another page Q, K2 to the root by an explicit move. Both
 /// latest placement ops point away from P, so the undo leaves them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -9804,7 +9804,7 @@ async fn undo_leaves_a_detached_page_placed_elsewhere_since_5267() {
     mat.shutdown();
 }
 
-/// #5267 — the placement consulted is the latest op on the page whoever
+/// The placement consulted is the latest op on the page whoever
 /// authored it: a peer's `move_block` audit row (ingested, never applied
 /// locally) is the latest here and names slot 0, so the undo puts K first,
 /// not at the slot its own local create recorded.
@@ -9859,7 +9859,7 @@ async fn undo_renests_by_a_peer_placement_op_5267() {
     mat.shutdown();
 }
 
-/// #5267 — only an undo re-nests: moving P back to A by hand is a fresh
+/// Only an undo re-nests: moving P back to A by hand is a fresh
 /// forward move, and K stays the root the first move made it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn moving_a_page_back_by_hand_does_not_renest_5267() {
@@ -9933,7 +9933,7 @@ async fn tagged_fixture(
     (page, x, y, tag)
 }
 
-/// #5240 — undoing an add-tag must drop the tag the children inherited from it.
+/// Undoing an add-tag must drop the tag the children inherited from it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_add_tag_clears_the_inherited_tag_on_children_5240() {
     let (pool, _dir) = test_pool().await;
@@ -9965,7 +9965,7 @@ async fn undo_add_tag_clears_the_inherited_tag_on_children_5240() {
     mat.shutdown();
 }
 
-/// #5240 — undoing an indent (a move under a tagged block) must drop the tag
+/// Undoing an indent (a move under a tagged block) must drop the tag
 /// the block inherited while indented.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_indent_clears_the_tag_inherited_while_indented_5240() {
@@ -10004,7 +10004,7 @@ async fn undo_indent_clears_the_tag_inherited_while_indented_5240() {
     mat.shutdown();
 }
 
-/// #5240 — undoing an outdent (a move out from under a tagged block) must
+/// Undoing an outdent (a move out from under a tagged block) must
 /// restore the tag the block inherits there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_outdent_restores_the_inherited_tag_5240() {
@@ -10047,9 +10047,9 @@ async fn undo_outdent_restores_the_inherited_tag_5240() {
     mat.shutdown();
 }
 
-/// #5252 — undoing a delete must re-link references written to a restored
+/// Undoing a delete must re-link references written to a restored
 /// DESCENDANT while it was trashed, as the Trash restore does for the whole
-/// cohort (#4285). The undo path reindexed the seed alone.
+/// cohort. The undo path reindexed the seed alone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_delete_relinks_references_to_restored_children_5252() {
     let (pool, _dir) = test_pool().await;
@@ -10104,7 +10104,7 @@ async fn undo_delete_relinks_references_to_restored_children_5252() {
     mat.shutdown();
 }
 
-/// #5259 — positional undo stops at the page's birth: the root's own
+/// Positional undo stops at the page's birth: the root's own
 /// `create_block` and its first `set_property(space)` are never seeds or group
 /// members, so a Ctrl+Z past the page's content is a no-op instead of
 /// trashing the page (or stripping its space) while it stays open.
@@ -10177,7 +10177,7 @@ async fn page_undo_stops_at_the_pages_birth_5259() {
     mat.shutdown();
 }
 
-/// #5608: a peer's attachment reaches this device through the engine, so its
+/// A peer's attachment reaches this device through the engine, so its
 /// only `add_attachment` here is the peer's replicated op. Undoing this
 /// device's delete of it rebuilds the row from that op, under the name and at
 /// the path the row held when it was deleted.
@@ -10351,7 +10351,7 @@ async fn seed_values_no_op_set(pool: &SqlitePool, target: &str, ref_target: &str
     }
 }
 
-/// #5918 — a delete records the value it removes in the slot that value lives
+/// A delete records the value it removes in the slot that value lives
 /// in, so its undo restores every column-backed key and every typed
 /// `block_properties` slot exactly. The values are written to the tables
 /// directly: no local op set them, as when a peer's sync projected them, so the
@@ -10403,7 +10403,7 @@ async fn undo_restores_every_value_slot_of_a_deleted_property_5918() {
     mat.shutdown();
 }
 
-/// #5918 — the same for `space`, which `held_property_value` reads from
+/// The same for `space`, which `held_property_value` reads from
 /// `blocks.space_id`: a page a peer placed in a space is in it again once the
 /// delete is undone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -10448,7 +10448,7 @@ async fn undo_restores_the_space_a_peer_placed_a_page_in_5918() {
     a.mat.shutdown();
 }
 
-/// #6156 — a done task made bulleted is two writes, the list style's set and
+/// A done task made bulleted is two writes, the list style's set and
 /// the task's clear, and the frontend undoes the refs they return as one entry,
 /// newest first. That gives back the task and the stamps cleared with it (their
 /// refs are among those the clear returns) and drops the style; redone in the
@@ -10546,7 +10546,7 @@ async fn undo_and_redo_of_a_task_made_bulleted_by_the_refs_of_its_two_writes_615
     mat.shutdown();
 }
 
-/// #6156 — the refs of setting each of `ids` to `style`, or of taking its
+/// The refs of setting each of `ids` to `style`, or of taking its
 /// style off for `None`.
 async fn set_list_styles(
     pool: &SqlitePool,
@@ -10593,7 +10593,7 @@ async fn set_list_styles(
     refs
 }
 
-/// #6156 — bullets made tasks are the batch's set and the styles' clears, and
+/// Bullets made tasks are the batch's set and the styles' clears, and
 /// the frontend undoes the refs they return as one entry, newest first. That
 /// gives back the bullets and takes the tasks and their stamps off, while a
 /// priority written after them stays: an undo by position would take it too.
@@ -10658,7 +10658,7 @@ async fn undo_of_bullets_made_tasks_by_the_batch_refs_keeps_a_later_priority_615
     mat.shutdown();
 }
 
-/// #6156 — the other direction: tasks made bulleted are the styles' sets and
+/// The other direction: tasks made bulleted are the styles' sets and
 /// the batch's clear, which records each task's state, so the undo of their
 /// refs gives back the tasks and their stamps and takes the bullets off, while
 /// a later priority stays. One task is done, so the clear also takes its
@@ -10725,7 +10725,7 @@ async fn undo_of_tasks_made_bulleted_by_the_batch_refs_keeps_a_later_priority_61
     mat.shutdown();
 }
 
-/// #6156 — one bullet made a task is `set_todo_state`'s writes and the style's
+/// One bullet made a task is `set_todo_state`'s writes and the style's
 /// clear, and the frontend undoes the refs they return as one entry, newest
 /// first. That gives back the bullet and takes the task and its stamp off,
 /// while a priority written after stays: an undo by position would take it.
@@ -10780,7 +10780,7 @@ async fn undo_of_a_bullet_made_a_task_by_the_refs_of_set_todo_state_keeps_a_late
     mat.shutdown();
 }
 
-/// #6156 — completing a repeating task also makes its next occurrence, in the
+/// Completing a repeating task also makes its next occurrence, in the
 /// same transaction, so the refs `set_todo_state` returns cover that block's
 /// creation and its properties too: one undo of them gives the block back as it
 /// was, with no state and no `completed_at`, and takes the occurrence away, as
@@ -10869,7 +10869,7 @@ async fn undo_of_a_repeating_task_completed_by_the_refs_of_set_todo_state_takes_
     mat.shutdown();
 }
 
-/// #6014 — a set records the value it overwrites in the slot that value lives
+/// A set records the value it overwrites in the slot that value lives
 /// in, so its undo restores every column-backed key and every typed
 /// `block_properties` slot exactly. The values are written to the tables
 /// directly: no local op set them, as when a peer's sync projected them, so the
@@ -10986,7 +10986,7 @@ async fn set_note_over_a_peer_delete(pool: &SqlitePool, mat: &Materializer, bloc
     );
 }
 
-/// #6014 — a set over a key a peer has since deleted records that the key was
+/// A set over a key a peer has since deleted records that the key was
 /// absent, so its undo deletes the key instead of restoring the older local
 /// value the op log still holds, through `undo_op` and `revert_ops`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -11027,7 +11027,7 @@ async fn undo_of_a_set_over_a_key_a_peer_deleted_deletes_it_6014() {
 }
 
 // ======================================================================
-// #6046 — undo on a device that syncs with another. Foreign state arrives
+// Undo on a device that syncs with another. Foreign state arrives
 // through the engine; its op rows, when any arrive, are audit-only, so an
 // undo rebuilt from this device's op log alone misses it.
 // ======================================================================
@@ -11140,7 +11140,7 @@ async fn indent(on: &Peer, z: &BlockId, x: &BlockId) {
     );
 }
 
-/// #6046 — B makes the blocks, A indents one and undoes it. A's op log holds
+/// B makes the blocks, A indents one and undoes it. A's op log holds
 /// no create for a block born on B, so the undo found no slot to restore and
 /// refused; the move now records the slot it left. The group undo and the ref
 /// undo each run on a block that no earlier move or undo on A has placed.
@@ -11193,7 +11193,7 @@ async fn undo_of_moving_a_peer_born_block_restores_its_slot_6046() {
     a.mat.shutdown();
 }
 
-/// #6046 — A makes the blocks, B moves "z" to the top, and A indents it and
+/// A makes the blocks, B moves "z" to the top, and A indents it and
 /// undoes that. B's move reached A through the engine alone, so the undo
 /// rebuilt the slot from A's own create of "z" and put it back at the end,
 /// reverting B's move. The move now records the slot it left: the top.
@@ -11307,7 +11307,7 @@ async fn peer_edit_at_a_lower_seq(with_peer_row: bool) -> (Peer, BlockId) {
     (a, x)
 }
 
-/// #6046 — A edits a block B edited and undoes it: B's text comes back. B's
+/// A edits a block B edited and undoes it: B's text comes back. B's
 /// edit has the lower `seq`, so the causal order the edit stamped its
 /// predecessor by put A's own older edit first, and the undo brought back
 /// "v1", erasing "v2" on every device. The edit now points at the row that
@@ -11341,7 +11341,7 @@ async fn text_undo_after_a_peer_edit_at_a_lower_seq_restores_the_peers_text_6046
     a.mat.shutdown();
 }
 
-/// #6046 — the same with no op row from B, as after a Loro merge: no row
+/// The same with no op row from B, as after a Loro merge: no row
 /// holds the text the edit overwrites, so the edit records it. The ref undo
 /// runs the batch kernel.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -11381,7 +11381,7 @@ async fn status_of(pool: &SqlitePool, block: &BlockId) -> Option<String> {
     peer_values(pool, block).await.0
 }
 
-/// #6046 — every undo and redo records the value it overwrites, so each
+/// Every undo and redo records the value it overwrites, so each
 /// restores what was live when the one it reverses ran, a value a peer set in
 /// between included. Undoing a redo used to restore the last value this
 /// device's op log held, over the peer's. Covers both places a reverse is
@@ -11469,7 +11469,7 @@ async fn undo_and_redo_keep_a_value_a_peer_set_in_between_6046() {
 }
 
 // ======================================================================
-// #6051 — an undo that would revive a tag name or page title another live
+// An undo that would revive a tag name or page title another live
 // tag or page of its space now holds is refused whole, as the rename is,
 // and changes nothing.
 // ======================================================================
@@ -11675,7 +11675,7 @@ async fn undo_of_a_rename_onto_a_taken_name_is_refused_6051() {
     mat.shutdown();
 }
 
-/// #6976 — a page's undo reads through its own transaction: with the other
+/// A page's undo reads through its own transaction: with the other
 /// writer of a two-writer pool held, it completes instead of waiting out the
 /// pool's acquire timeout.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

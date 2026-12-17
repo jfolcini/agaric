@@ -16,7 +16,7 @@ use agaric_core::error::AppError;
 /// folded per page, and is only computed for a row whose `last_edited_ms` is
 /// unfilled. A row is born with `last_edited_ms` = its page's newest op, else
 /// the page's ULID creation time, floored at 1; an existing row only ever has
-/// it raised (#5371).
+/// it raised.
 macro_rules! stale_page_rows {
     () => {
         stale_page_rows!(@scoped "")
@@ -178,7 +178,7 @@ async fn upsert_page_rows(
 }
 
 /// Give each live, titled page among `ids` that has no `pages_cache` row its
-/// row, in the caller's transaction (#5371). The page-row rebuild sweeps a
+/// row, in the caller's transaction. The page-row rebuild sweeps a
 /// trashed page's row and the Pages list reads its rows from `pages_cache`,
 /// so every restore path calls this over the blocks it brought back, or a
 /// restored page stays off the list until the debounced rebuild lands. The
@@ -234,7 +234,7 @@ fn ulid_created_ms(id: &str) -> i64 {
 
 /// Raise `last_edited_ms` for the page each `(block_id, created_at)` op
 /// touched: the block's own `page_id`, which is the page itself for a page
-/// block. Never lowers it, so a replayed or out-of-order op is a no-op (#5371).
+/// block. Never lowers it, so a replayed or out-of-order op is a no-op.
 /// One statement per call; every path that lands an op in `op_log` calls it
 /// once in the same transaction: a local command's commit, the
 /// materializer's single-op and batch apply, and a peer's replicated op.
@@ -267,7 +267,7 @@ pub async fn raise_pages_last_edited_ms(
 
 /// Copy each page's `blocks.space_id` onto its `pages_cache` row, in the
 /// caller's transaction, so a page a `space` write re-homes lists in its new
-/// space at commit (#5371). Ids without a cache row touch nothing; the
+/// space at commit. Ids without a cache row touch nothing; the
 /// page-row rebuild repairs every path that does not call this.
 pub async fn sync_pages_cache_space_ids(
     conn: &mut sqlx::SqliteConnection,
@@ -339,9 +339,9 @@ macro_rules! with_computed_page_counts {
 /// sorts, Orphan / HasNoInboundLinks filters, and the ↗N badge. The
 /// `RebuildPagesCacheCounts` task is that RESET-path repair.
 ///
-/// # Why these two columns exist — KEEP (#2508, measured; drop rejected)
+/// # Why these two columns exist — KEEP (measured; drop rejected)
 ///
-/// The #2508 audit flagged the `inbound_link_count` / `child_block_count`
+/// The audit flagged the `inbound_link_count` / `child_block_count`
 /// columns as a possible drop ("read the canonical live SELECT instead").
 /// They are **not** droppable: they are the sort keys for `MostLinked` /
 /// `MostContent`, each read in order from its own index (migration 0124),
@@ -354,14 +354,14 @@ macro_rules! with_computed_page_counts {
 /// `most_linked_perf_gate_20k_pages` +
 /// `most_linked_query_plan_uses_pages_cache_not_block_links`).
 ///
-/// The #2508 `interactive_slo` probe measured the direct count query at
+/// The `interactive_slo` probe measured the direct count query at
 /// **0.96 ms @ 100K**, but only over a **50-page sample** (`WHERE page_id
 /// IN (…50 ids…)`) — that is the badge-render cost for one visible Pages
 /// page, NOT the sort/filter cost across the whole space. It does not
 /// justify a drop; the justification for keeping is the O(N)-subquery
 /// avoidance at sort/filter time. Verdict: **keep, justified.**
 ///
-/// #432: the guard `WHERE inbound_link_count != (<subq>) OR
+/// The guard `WHERE inbound_link_count != (<subq>) OR
 /// child_block_count != (<subq>)` makes the UPDATE touch ONLY rows whose
 /// materialised value actually differs, so `rows_affected()` is exactly
 /// the number of pages whose counts changed. This also keeps
@@ -467,8 +467,8 @@ async fn rebuild_pages_cache_impl(
 /// transaction, and record
 /// [`Derivation::TitleSortKey`](crate::derivations::Derivation). The page-row
 /// rebuild keys only a row whose title changed, so a change to
-/// `title_sort_key` reaches the rows already cached only through this pass
-/// (#6488). Returns the rows rewritten.
+/// `title_sort_key` reaches the rows already cached only through this pass.
+/// Returns the rows rewritten.
 ///
 /// # Errors
 /// Returns [`AppError`] if any statement fails; nothing is recorded then.
@@ -503,7 +503,7 @@ pub async fn rekey_title_sort_keys(pool: &SqlitePool) -> Result<u64, AppError> {
 /// Raise every `pages_cache.last_edited_ms` below the newest op on its page's
 /// blocks to that op's time, in one statement. The op-landing paths raise it
 /// as ops land and the page-row rebuild fills only unfilled rows, so a row
-/// that missed a raise (before 0.22.0 a synced op never raised one, #6048)
+/// that missed a raise (before 0.22.0 a synced op never raised one)
 /// is repaired only here. Returns the rows raised.
 ///
 /// # Errors
@@ -527,10 +527,10 @@ pub async fn raise_pages_last_edited_to_op_floor(pool: &SqlitePool) -> Result<u6
 }
 
 // ---------------------------------------------------------------------------
-// rebuild_pages_cache_counts (#417 — RESET-only full count recompute)
+// rebuild_pages_cache_counts (RESET-only full count recompute)
 // ---------------------------------------------------------------------------
 
-/// #417: full-table recompute of `pages_cache.{inbound_link_count,
+/// Full-table recompute of `pages_cache.{inbound_link_count,
 /// child_block_count}`. Background entry point for the dedicated
 /// `MaterializeTask::RebuildPagesCacheCounts`.
 ///
@@ -540,9 +540,9 @@ pub async fn raise_pages_last_edited_to_op_floor(pool: &SqlitePool) -> Result<u6
 /// on
 ///   - every local `delete` / `restore` / `purge` lifecycle op
 ///     (`FULL_CACHE_REBUILD_TASKS` / `CONTENT_LIFECYCLE_REBUILD_TASKS`),
-///     now coalesced per burst by the #2935 local-lifecycle trailing
+///     now coalesced per burst by the local-lifecycle trailing
 ///     debounce rather than fired inline per op;
-///   - the #2291 debounced inbound-sync fan-out
+///   - the debounced inbound-sync fan-out
 ///     (`INBOUND_SYNC_CACHE_REBUILD_TASKS`); and
 ///   - the snapshot / sync RESET path (after `RebuildPagesCache` re-inserts
 ///     the page rows).
@@ -718,7 +718,7 @@ mod tests {
         .unwrap()
     }
 
-    /// #6522: the split rebuild leaves `pages_cache` where the whole-vault
+    /// The split rebuild leaves `pages_cache` where the whole-vault
     /// recompute it replaced does, and changes the same rows.
     #[tokio::test]
     async fn rebuild_pages_cache_counts_split_matches_the_whole_vault_recompute_6522() {
@@ -750,7 +750,7 @@ mod tests {
         );
     }
 
-    /// #6522: the write half recounts only the pages it is handed, so the
+    /// The write half recounts only the pages it is handed, so the
     /// writer lock is not held for the rest of the vault.
     #[tokio::test]
     async fn recompute_pages_cache_counts_of_leaves_other_pages_alone_6522() {
@@ -971,7 +971,7 @@ mod tests {
             .unwrap()
     }
 
-    /// #5371 — a page row with no op is born at its ULID creation time; an
+    /// A page row with no op is born at its ULID creation time; an
     /// op on the page or any of its blocks then raises it, and an older op
     /// never lowers it.
     #[tokio::test]
@@ -1027,8 +1027,7 @@ mod tests {
 
     /// The rebuild [`rebuild_pages_cache_split`] replaced, as it was: it took
     /// the writer lock, then found the stale and the orphaned rows over the
-    /// whole vault and wrote them. The oracle the split is tested against
-    /// (#6522).
+    /// whole vault and wrote them. The oracle the split is tested against.
     mod replaced {
         use super::super::*;
 
@@ -1143,7 +1142,7 @@ mod tests {
         clear_page_content(pool, "BLANK").await;
     }
 
-    /// #6522: the split rebuild leaves the `pages_cache` rows where the
+    /// The split rebuild leaves the `pages_cache` rows where the
     /// rebuild it replaced does, and changes the same rows.
     #[tokio::test]
     async fn rebuild_pages_cache_split_matches_the_rebuild_it_replaced_6522() {
@@ -1179,7 +1178,7 @@ mod tests {
         );
     }
 
-    /// #6522: the same, after every round of random writes to the tables the
+    /// The same, after every round of random writes to the tables the
     /// rebuild reads and to the cache itself.
     #[tokio::test]
     async fn rebuild_pages_cache_split_matches_the_rebuild_it_replaced_on_random_vaults_6522() {
@@ -1192,7 +1191,7 @@ mod tests {
         .await;
     }
 
-    /// #6522: the split count rebuild and the whole-vault recompute it
+    /// The split count rebuild and the whole-vault recompute it
     /// replaced agree after every round of random writes. Both are built from
     /// one count text, so this holds the read half's choice of pages, not the
     /// counts, to the oracle.
@@ -1217,7 +1216,7 @@ mod tests {
         .await;
     }
 
-    /// #6522: the write half rewrites only the rows it is handed, from what
+    /// The write half rewrites only the rows it is handed, from what
     /// the tables hold when it runs.
     #[tokio::test]
     async fn rederive_page_rows_of_touches_only_the_rows_named_6522() {
@@ -1252,7 +1251,7 @@ mod tests {
         );
     }
 
-    /// #6522: with nothing stale neither rebuild asks for the writer lock, so
+    /// With nothing stale neither rebuild asks for the writer lock, so
     /// both finish while another connection holds it.
     #[tokio::test]
     async fn rebuild_pages_cache_takes_no_writer_lock_when_nothing_is_stale_6522() {
@@ -1272,7 +1271,7 @@ mod tests {
         .expect("the rebuilds must not wait for the writer lock");
     }
 
-    /// #6522: what runs under the writer lock seeks the stale and the
+    /// What runs under the writer lock seeks the stale and the
     /// orphaned rows by id; it never scans `blocks` or `pages_cache`.
     #[tokio::test]
     async fn rederive_page_rows_of_never_scans_a_table_6522() {

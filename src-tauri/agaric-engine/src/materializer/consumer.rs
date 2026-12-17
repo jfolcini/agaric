@@ -264,7 +264,7 @@ where
                 // about to be retried again (or escalated below), so `debug`.
                 log_consumer_result(&retry_label, &retry, tracing::Level::DEBUG);
             }
-            // Unwind-only, exactly as the first-attempt arm above (#3295).
+            // Unwind-only, exactly as the first-attempt arm above.
             Err(e) => {
                 outcome.last_error_msg = Some(format!("panic: {e:?}"));
                 outcome.contended = false;
@@ -729,7 +729,7 @@ fn unpack_into(batch: &mut Vec<MaterializeTask>, task: MaterializeTask) {
     }
 }
 
-// #647: background consumer loop (cache fan-out, FTS). Same
+// Background consumer loop (cache fan-out, FTS). Same
 // rationale + `skip_all` privacy guard as `run_foreground`.
 #[instrument(
     name = "materializer.run_background",

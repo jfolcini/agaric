@@ -5,7 +5,7 @@
 //! parses each entry into one or more SQL-ready `GLOB` patterns and
 //! validates them; mismatched brackets, nested braces, and escape
 //! sequences are surfaced as typed `AppError::Validation` errors with
-//! an `InvalidGlob`-coded validation error the frontend keys on (#2251).
+//! an `InvalidGlob`-coded validation error the frontend keys on.
 //!
 //! Brace expansion is bounded: each input entry may not produce more
 //! than [`EXPANSION_CAP`] expanded patterns (the plan caps at ~64 to
@@ -42,7 +42,7 @@ pub const MAX_GLOB_LEN: usize = 1024;
 ///   6. ASCII-lowercased (`to_ascii_lowercase`) so it folds identically to
 ///      the SQL `LOWER(title) GLOB ?` clause (SQLite's `LOWER` is ASCII-only).
 ///      Matching is therefore case-insensitive for ASCII and exact for
-///      non-ASCII letters — symmetric on both sides (#381).
+///      non-ASCII letters — symmetric on both sides.
 ///
 /// An empty input list yields an empty result (the caller short-
 /// circuits the IN clause when the result is empty).
@@ -70,7 +70,7 @@ pub fn prepare_globs(entries: &[String]) -> Result<Vec<String>, AppError> {
             }
             for pat in expanded {
                 let with_substring = wrap_substring(&pat);
-                // #381: fold with `to_ascii_lowercase`, NOT `to_lowercase`.
+                // Fold with `to_ascii_lowercase`, NOT `to_lowercase`.
                 // The column side is SQLite's `LOWER(title)`, which folds
                 // ASCII A–Z only (no ICU compiled in). Rust's full-Unicode
                 // `to_lowercase` folded the PATTERN's accented/Cyrillic/Greek
@@ -197,7 +197,7 @@ fn expand_braces(input: &str) -> Result<Vec<String>, AppError> {
 fn parse_brace_segments(input: &str) -> Result<Vec<Segment>, AppError> {
     let mut segments: Vec<Segment> = Vec::new();
     let mut buf = String::new();
-    // #624: walk chars, not bytes, so non-ASCII literals (`Café{1,2}`) stay
+    // Walk chars, not bytes, so non-ASCII literals (`Café{1,2}`) stay
     // intact instead of mojibake-ing into GLOBs that never match a title.
     let mut chars = input.chars();
     while let Some(ch) = chars.next() {
@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn ascii_fold_preserves_non_ascii_case_381() {
-        // #381: fold ASCII only (to match SQLite's ASCII-only LOWER on the
+        // Fold ASCII only (to match SQLite's ASCII-only LOWER on the
         // column side). An uppercase accented letter is left as-is — `É`
         // stays `É` — exactly as `LOWER(title)` leaves it, so `CAFÉ` matches.
         // Full-Unicode `to_lowercase` would fold the PATTERN's `É`→`é` while
@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn every_glob_emit_site_uses_the_shared_invalid_glob_code_1061() {
-        // #1061 / #2251 — every glob validation error must carry the shared
+        // Every glob validation error must carry the shared
         // structured `ValidationCode::InvalidGlob`. Each tuple drives one distinct emit site.
         let cases: &[&str] = &[
             &"a".repeat(MAX_GLOB_LEN + 1), // pattern length cap (line ~58)
@@ -470,7 +470,7 @@ mod tests {
 
     #[test]
     fn literal_segment_after_large_alts_stays_capped() {
-        // #1599: a `Literal` segment trailing a wide `{...}` group must keep
+        // A `Literal` segment trailing a wide `{...}` group must keep
         // the result `<= EXPANSION_CAP`. Note the prior `Alts` segment already
         // truncates `results` to exactly the cap, so the `Literal` branch runs
         // over a `<= cap` working set and produces exactly one entry per

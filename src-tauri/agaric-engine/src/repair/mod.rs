@@ -1,34 +1,33 @@
-//! Boot-time repairs of damage a since-closed write-side defect left behind
-//! (#4728, #4715, #5074, #5387, #5670, #5608, #5841).
+//! Boot-time repairs of damage a since-closed write-side defect left behind.
 //!
 //! The populations it repairs:
 //!
 //! * [`orphans`](crate::repair::orphans) — live `content` blocks with neither a parent nor a page,
-//!   promoted to top level by the recovery orphan cleanup (#4728). They are in
+//!   promoted to top level by the recovery orphan cleanup. They are in
 //!   the FTS index but no view can open them. The ones that carry something
 //!   are re-homed under an `Unreachable` page in their space.
 //! * [`journal_duplicates`](crate::repair::journal_duplicates) — several live journal pages for one date in one
-//!   space, minted while the journal lookup could not see a space-less page
-//!   (#4715), or by two devices that each created the day (#6278, which also
+//!   space, minted while the journal lookup could not see a space-less page,
+//!   or by two devices that each created the day (which also
 //!   runs this after each sync). Their children are folded onto the oldest
 //!   page and the emptied duplicates are soft-deleted.
 //! * [`completed_at`](crate::repair::completed_at) — blocks on the wrong side
 //!   of "`completed_at` present iff DONE", left there by an edge the
-//!   timestamp writer did not cover (#5074). A DONE task with no stamp gets
+//!   timestamp writer did not cover. A DONE task with no stamp gets
 //!   its `created_at`, or the day its ULID was minted; a block that is not
 //!   DONE loses the stamp it kept.
 //! * [`page_aliases`](crate::repair::page_aliases) — `page_aliases` rows
-//!   written before aliases were ops (#5387), which no other device and no
+//!   written before aliases were ops, which no other device and no
 //!   engine reprojection can see. Each gets its `AddPageAlias`.
 //! * [`property_definitions`](crate::repair::property_definitions) —
-//!   `property_definitions` rows written before definitions were ops (#5841).
+//!   `property_definitions` rows written before definitions were ops.
 //!   Each gets its `SetPropertyDef`.
 //! * [`engine_missing_blocks`](crate::repair::engine_missing_blocks) — live
 //!   blocks this device created that their space's Loro engine does not hold:
-//!   lost to a purge after a pre-#5418 boot replay (#5670), or created under
-//!   a peer's page the engine lacked (#6525). Each is hydrated from its rows.
+//!   lost to a purge after an older build's boot replay, or created under
+//!   a peer's page the engine lacked. Each is hydrated from its rows.
 //! * [`attachments`](crate::repair::attachments) — `attachments` rows written
-//!   before attachments were in the engine (#5608). Each row's fields enter its
+//!   before attachments were in the engine. Each row's fields enter its
 //!   block's doc.
 //!
 //! # Every change is an op
@@ -49,7 +48,7 @@
 //!
 //! # Housekeeping, not the user's edits
 //!
-//! Every op is appended under [`Actor::Housekeeping`](agaric_store::task_locals::Actor::Housekeeping) (#4741), so
+//! Every op is appended under [`Actor::Housekeeping`](agaric_store::task_locals::Actor::Housekeeping), so
 //! `op_log.origin = 'housekeeping'`. The positional undo in
 //! `commands::history` admits only `'user'` / `'agent:%'` rows, so a Ctrl+Z
 //! after boot cannot revert a repair. The ops still replay, sync, list in
@@ -113,7 +112,7 @@ pub enum RepairOp {
     },
 }
 
-/// The [`ActorContext`] every repair runs under (#4741). Set inside each
+/// The [`ActorContext`] every repair runs under. Set inside each
 /// repair rather than in the boot driver, so any caller gets it.
 fn housekeeping(label: &str) -> ActorContext {
     ActorContext {
@@ -147,7 +146,7 @@ async fn destination_space(
     Ok(SPACE_PERSONAL_ULID.to_owned())
 }
 
-/// The `Unreachable` page of one space (#4728), found or created this run and
+/// The `Unreachable` page of one space, found or created this run and
 /// stamped after its moves either way (see [`UnreachablePage::finish`]).
 #[derive(Debug)]
 struct UnreachablePage {

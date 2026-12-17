@@ -450,7 +450,7 @@ async fn turning_copying_off_removes_unchanged_copies_and_lists_a_changed_one() 
     );
 }
 
-/// Each folder has its own record of copies (#6963): what another folder's
+/// Each folder has its own record of copies: what another folder's
 /// copy at the same path came to says nothing of this one's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copy_changed_in_a_folder_is_kept_when_that_folder_is_chosen_again_6963() {
@@ -515,7 +515,7 @@ async fn a_folder_chosen_again_finds_its_unchanged_copies_unchanged_6963() {
 }
 
 /// A copy the folder's record lacks, as in a folder last mirrored before
-/// each kept its own record and whose record went to another (#6963), is
+/// each kept its own record and whose record went to another, is
 /// never written over: one holding its attachment is taken as written, any
 /// other is kept as changed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

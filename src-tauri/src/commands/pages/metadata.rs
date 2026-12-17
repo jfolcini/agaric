@@ -28,7 +28,7 @@ use super::super::*;
 // Returns the same column shape as `BlockRow` PLUS four metadata columns:
 //
 //   - `last_modified_at`: `pages_cache.last_edited_ms`, the newest op on the
-//     page or any block on it, else its ULID creation time (#5371).
+//     page or any block on it, else its ULID creation time.
 //   - `inbound_link_count`: COUNT of distinct source blocks linking to
 //     this page OR any of its descendants, EXCLUDING same-page/self links
 //     (a source on this same page) and deleted/orphan sources — matching
@@ -216,7 +216,7 @@ enum SqlBind<'a> {
     Str(&'a str),
     OwnedStr(String),
     I64(i64),
-    /// #1280 — a real (`f64`) value, emitted by a `has-property` predicate
+    /// A real (`f64`) value, emitted by a `has-property` predicate
     /// over a numeric `PropertyValue::Num` operand.
     F64(f64),
 }
@@ -591,7 +591,7 @@ fn compile_pages_filters(
                 format!("filter shape is not supported on the Pages surface: {prim:?}"),
             ));
         }
-        // Compose the fragment via a structured `SqlFragment` (#2255): its bare
+        // Compose the fragment via a structured `SqlFragment`: its bare
         // `?` placeholders are numbered `?{next_pos}` in a single arithmetic
         // pass and a `?`/bind-count drift is a release-active hard error,
         // replacing the former char-by-char scan.
@@ -617,7 +617,7 @@ fn compile_pages_filters(
 /// primitive before anything compiles. The allowed-keys gate is
 /// defence-in-depth against a non-Pages token arriving on the wire; the
 /// `LastEdited::Range` bounds are checked here because the compiler panics on
-/// a malformed bound (#383).
+/// a malformed bound.
 fn validate_pages_filters(filters: &[FilterPrimitive]) -> Result<(), AppError> {
     let allowed = PagesProjection::allowed_keys();
     for prim in filters {
@@ -639,8 +639,8 @@ fn validate_pages_filters(filters: &[FilterPrimitive]) -> Result<(), AppError> {
 
 /// Compile ONE `PathGlob` primitive into a single multi-`?` fragment.
 ///
-/// #1320-A — `PathGlob` no longer compiles via `proj.compile`: the
-/// Pages surface now uses the SAME `LOWER(title) GLOB ?` dialect as
+/// `PathGlob` does not compile via `proj.compile`: the
+/// Pages surface uses the SAME `LOWER(title) GLOB ?` dialect as
 /// Search (`GLOB` + brace + `[class]`), so the raw user pattern must
 /// first be run through `prepare_globs` (brace-expanded,
 /// substring-wrapped, ASCII-lowercased — the SAME preprocessing the
@@ -649,7 +649,7 @@ fn validate_pages_filters(filters: &[FilterPrimitive]) -> Result<(), AppError> {
 /// OR-joins (include) / AND-joins (exclude) a per-pattern
 /// `PagesProjection::compile_path_glob_on` sub-select. The SELECT body is
 /// single-sourced through that method so the two surfaces stay in
-/// lockstep on the GLOB; Pages differs by its title-range narrowing (#5426).
+/// lockstep on the GLOB; Pages differs by its title-range narrowing.
 ///
 /// Each pattern tests `pc.page_id`, not `b.id`: SQLite carries the join's
 /// `b.id = pc.page_id` into a single `IN` but not into an OR of them, and
@@ -724,7 +724,7 @@ const PAGES_METADATA_COLUMNS: &str = r"SELECT
 /// after this opens with the space term (`?1`, [`SPACE_TERM`]), its own `?`
 /// binds renumbered from `?2`; then the keyset / ORDER BY / LIMIT.
 ///
-/// # One index range per sort (#5371, migration 0124)
+/// # One index range per sort (migration 0124)
 ///
 /// The query drives from `pages_cache`, which carries its page's `space_id`,
 /// and each sort orders by an index whose prefix is `space_id`. So the plan
@@ -787,7 +787,7 @@ struct KeyedPageRow {
 /// The error path (invalid filter / date) surfaces verbatim so a test can
 /// also assert rejection. The space_id, filter binds, and `limit` are
 /// supplied by the caller via the bound `?N` placeholders at execution.
-// #4499 phase 0d: its only caller, `list_pages_with_metadata_tests`, is now an
+// Its only caller, `list_pages_with_metadata_tests`, is now an
 // integration-test binary, which links this crate without `cfg(test)`.
 #[cfg(any(test, feature = "test-util"))]
 pub fn compose_list_pages_with_metadata_sql(
@@ -816,7 +816,7 @@ pub fn compose_list_pages_with_metadata_sql(
 /// frontend can render a "Sort changed — refresh to continue" toast
 /// (acceptance criterion #3).
 ///
-/// **materialised keys (#5371):** `title_sort_key` and `last_edited_ms`
+/// **materialised keys:** `title_sort_key` and `last_edited_ms`
 /// are read from `pages_cache` the same way, and `opened_ms` from the
 /// device-local `page_opens`.
 ///
@@ -870,7 +870,7 @@ pub async fn list_pages_with_metadata_inner(
     // keyset then numbers its own placeholders from `base` so SQLite's
     // positional binding stays aligned. Gate + cost-order + AND-join all
     // happen in `compile_pages_filters`, after an operand on one of the
-    // space's `datetime` keys is read as the stored instants compare (#6758).
+    // space's `datetime` keys is read as the stored instants compare.
     agaric_store::filters::datetime_operand::read_datetime_operands_of(
         pool,
         Some(std::slice::from_ref(&filter.space_id)),

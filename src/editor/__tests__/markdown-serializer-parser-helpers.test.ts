@@ -131,7 +131,7 @@ describe('parseHeading', () => {
     expect(block?.type === 'heading' ? block.attrs.level : null).toBe(6)
   })
 
-  // #5160 follow-up, item 17 — CommonMark lets a tab follow the `#` run, and
+  // CommonMark lets a tab follow the `#` run, and
   // the Rust grammar reads `#\tH` as a heading, so the editor must too.
   it('accepts a tab after the # run', () => {
     expect(parseHeading(['#\tTitle'], 0, 0)).toEqual({

@@ -1,4 +1,4 @@
-//! #6545 — the change feed (`agaric_lib::change_feed::run`): one
+//! The change feed (`agaric_lib::change_feed::run`): one
 //! `blocks:changed` for the local commits since the last, sent after their
 //! background rebuilds.
 
@@ -197,7 +197,7 @@ async fn a_delete_waits_for_its_debounced_rebuild_instead_of_forcing_it_6545() {
         json!([notes.as_str()]),
         "the delete names its page"
     );
-    // A settle would fire the #2935 debounce at once, so a burst of deletes
+    // A settle would fire the debounce at once, so a burst of deletes
     // would rebuild every cache once per commit instead of once per burst.
     assert!(
         deleted_at.elapsed() >= agaric_engine::materializer::INBOUND_REBUILD_DEBOUNCE,

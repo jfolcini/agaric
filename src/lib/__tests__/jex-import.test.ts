@@ -1,5 +1,5 @@
 /**
- * Tests for the frontend-only Joplin `.jex` importer (part 2).
+ * Tests for the frontend-only Joplin `.jex` importer.
  *
  * A `.jex` export is a tar archive of `<id>.md` items (notes/folders/resources,
  * each with a trailing `key: value` metadata block) plus `resources/<id>.<ext>`

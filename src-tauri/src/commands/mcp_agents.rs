@@ -1,5 +1,5 @@
 //! Settings → Agent access: list, create and revoke the MCP agents on this
-//! device (#5667). The rows live in `mcp_agents` ([`crate::mcp::agents`]).
+//! device. The rows live in `mcp_agents` ([`crate::mcp::agents`]).
 
 use sqlx::SqlitePool;
 use tauri::State;

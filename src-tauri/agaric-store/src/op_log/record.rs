@@ -32,7 +32,7 @@ pub struct OpRecord {
     ///     from the indexed `op_log.block_id` column added in
     ///     migration 0030 (no JSON parse).
     ///   * `From<OpTransfer>` leaves it `None`, so whatever needs a
-    ///     sync'd record's block reads it from `payload` (#6048).
+    ///     sync'd record's block reads it from `payload`.
     ///
     /// Marked `#[serde(skip, default)]` so the wire format is unchanged
     /// (sync still ships `OpTransfer`, which mirrors only the persisted

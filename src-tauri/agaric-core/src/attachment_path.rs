@@ -1,4 +1,4 @@
-//! Peer-supplied attachment `fs_path` parsing (#3370).
+//! Peer-supplied attachment `fs_path` parsing.
 //!
 //! `attachments.fs_path` is the on-disk location of an attachment's bytes,
 //! relative to `app_data_dir`. Unlike `filename` (a display string —
@@ -68,7 +68,7 @@
 //!
 //! Canonicalization here is **lexical and byte-exact**. Case and Unicode
 //! transformations a real filesystem can apply but this module does not
-//! include (#3734):
+//! include:
 //!
 //! * **Case.** APFS and NTFS are case-insensitive by default, so a peer row
 //!   spelled `attachments/PHOTO.PNG` names the same file as an existing
@@ -115,7 +115,7 @@ const OPAQUE_ID_PREFIX: &str = "id-";
 /// is not a traversal or a GC hazard — the write fails, or the bytes vanish into
 /// the device — but `find_missing_attachments` then re-requests that row from a
 /// peer on every sync, forever. [`AttachmentFsPath::parse`] therefore refuses
-/// such a component *anywhere* in the path (#3734), which is what makes the
+/// such a component *anywhere* in the path, which is what makes the
 /// coercion fallback divert to the digest as well: the loop is closed here
 /// rather than left to the writer to discover.
 const DOS_DEVICE_NAMES: &[&str] = &[
@@ -139,7 +139,7 @@ fn is_dos_device_name(component: &str) -> bool {
 /// ASCII-case-insensitive because the verbatim branch admits only ASCII and the
 /// path lands on a filesystem that is case-insensitive on macOS and Windows:
 /// `ID-<hex>` and `id-<hex>` are two strings the `UNIQUE` index treats as
-/// distinct and one file on APFS/NTFS (#3734).
+/// distinct and one file on APFS/NTFS.
 fn has_opaque_id_prefix(id: &str) -> bool {
     id.get(..OPAQUE_ID_PREFIX.len())
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case(OPAQUE_ID_PREFIX))
@@ -205,8 +205,7 @@ impl AttachmentFsPath {
     /// that escapes: the write fails or the bytes vanish into the device,
     /// `find_missing_attachments` sees the row as missing, and the peer is asked
     /// for it again on every sync forever. Refusing at the door sends the apply
-    /// path to [`Self::for_storage_id`] instead, which is a path that works
-    /// (#3734).
+    /// path to [`Self::for_storage_id`] instead, which is a path that works.
     pub fn parse(raw: &str) -> Result<Self, AppError> {
         if raw.is_empty() {
             return Err(AppError::validation(
@@ -323,7 +322,7 @@ impl AttachmentFsPath {
     /// digest can, and a verbatim id is distinct from other verbatim ids by
     /// definition. An id spelled like a digest is diverted to the digest branch
     /// too, so the two namespaces cannot be made to overlap by a peer choosing
-    /// its own id — and the prefix test is **case-insensitive** (#3734), because
+    /// its own id — and the prefix test is **case-insensitive**, because
     /// the index compares strings while APFS and NTFS compare files: `ID-<hex>`
     /// and `id-<hex>` are two rows the index is happy with and one file on disk,
     /// which is the collision this branch exists to prevent. Non-ASCII ids are
@@ -334,7 +333,7 @@ impl AttachmentFsPath {
     pub fn for_storage_id(storage_id: &str) -> Self {
         let candidate = format!("{ATTACHMENTS_ROOT}/{storage_id}");
         // No device-name test here: `parse` refuses an MS-DOS device component
-        // anywhere in the path (#3734), so the identity parse below already
+        // anywhere in the path, so the identity parse below already
         // diverts one. Restating the rule is what lets the two drift.
         // Local attachment ids are uppercase ASCII ULIDs. Keeping the verbatim
         // branch to ASCII values without lowercase letters makes its
@@ -632,7 +631,7 @@ mod tests {
     /// carries a partial UNIQUE index (migration 0037), so a constant fallback
     /// would make the second such row collide.
     ///
-    /// Compared **case-insensitively** (#3734). The UNIQUE index compares byte
+    /// Compared **case-insensitively**. The UNIQUE index compares byte
     /// strings, but the paths it indexes are opened on a filesystem that is
     /// case-insensitive by default on macOS and Windows: two rows the index is
     /// perfectly happy with can still be one file on disk, and then one row's
@@ -730,7 +729,7 @@ mod tests {
     /// digest branch, whose output would have to be a blake3 preimage to match.
     ///
     /// Checked over every ASCII spelling of the marker and **compared
-    /// case-insensitively** (#3734). The digest path is the file the victim's
+    /// case-insensitively**. The digest path is the file the victim's
     /// bytes live in; on APFS or NTFS `attachments/ID-<hex>` opens that same
     /// file, so a byte-exact `assert_ne!` — which is what shipped — declares the
     /// namespaces disjoint while they are not. The victim is reachable: its row
@@ -801,7 +800,7 @@ mod tests {
         );
     }
 
-    /// #3734 — a component Windows resolves as a device is refused **in the
+    /// A component Windows resolves as a device is refused **in the
     /// path**, not only in the fallback id.
     ///
     /// A peer-supplied `attachments/CON` used to parse and be stored. On Windows

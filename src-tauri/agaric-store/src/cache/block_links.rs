@@ -7,11 +7,11 @@ use agaric_core::error::AppError;
 use crate::db::MAX_SQL_PARAMS;
 
 // ---------------------------------------------------------------------------
-// block_links_unresolved (#4118)
+// block_links_unresolved
 // ---------------------------------------------------------------------------
 
 /// The LIVE sources that name `target_id` in their content but have NO
-/// `block_links` edge to it (#4118).
+/// `block_links` edge to it.
 ///
 /// Answered by an index seek on `idx_block_links_unresolved_target`, so it is
 /// affordable on the per-block reindex path where every created / edited /
@@ -51,7 +51,7 @@ pub async fn unresolved_link_sources(
     Ok(rows.into_iter().map(|r| r.source_id).collect())
 }
 
-/// #6843 — run by a purge cascade before it deletes the `block_links` rows
+/// Run by a purge cascade before it deletes the `block_links` rows
 /// that name its members. Each of those edges whose source is live and outside
 /// the member set is recorded in `block_links_unresolved`: a purged target is a
 /// dangling reference, which keeps its row (migration 0112). Returns every live
@@ -408,7 +408,7 @@ pub async fn backfill_block_links(pool: &SqlitePool) -> Result<bool, AppError> {
 }
 /// Re-derive `block_links` for every block whose content can carry a link,
 /// and record [`Derivation::LinkTokens`](crate::derivations::Derivation): the
-/// pass boot runs when the link rule's version moved (#6488), and the one the
+/// pass boot runs when the link rule's version moved, and the one the
 /// integrity check's Rebuild runs. The rollups that read `block_links` are the
 /// caller's to rebuild, as for [`backfill_block_links`].
 ///
@@ -444,7 +444,7 @@ async fn reindex_every_linking_block(conn: &mut sqlx::SqliteConnection) -> Resul
 // reindex_block_links (p1-t21)
 // ---------------------------------------------------------------------------
 
-/// `block_links.kind` for a `(content, target)` pair (#4551): `block_ref` iff
+/// `block_links.kind` for a `(content, target)` pair: `block_ref` iff
 /// `content` carries the exact `((target))` token. The same rule as migration
 /// 0119's `instr()` backfill and the mock's `classifyLinkKind`; a pair whose
 /// content carries both forms is a `block_ref`, and a mixed-delimiter token
@@ -506,7 +506,7 @@ fn diff_link_targets<'a>(
 /// hook (`agaric_engine::apply::pages_cache`), which calls it INSIDE the
 /// apply-op transaction so the in-tx `inbound_link_count` recompute observes
 /// the just-written edges immediately rather than after the async reindex
-/// catches up (#1548).
+/// catches up.
 ///
 /// Idempotent by construction: it diffs the parsed content tokens against the
 /// rows currently in `block_links`, so a second run (e.g. the background
@@ -605,7 +605,7 @@ pub async fn reindex_block_links_conn(
     // regardless of the number of changed targets.
     write_block_link_diff(conn, block_id, &to_delete, &to_insert, source_space).await?;
 
-    // #4118: record whatever the INSERT above declined to link, so the edge is
+    // Record whatever the INSERT above declined to link, so the edge is
     // recoverable when the target becomes linkable. Same connection, so the
     // unresolved index commits or rolls back atomically with the edges it
     // describes — including on the in-tx create/edit hook, where "the edge and
@@ -682,7 +682,7 @@ pub async fn reindex_block_links_split(
             .map(|s| s.as_str().to_owned())
     };
 
-    // #4118: `had_unresolved_rows` joins the "nothing to write" test rather
+    // `had_unresolved_rows` joins the "nothing to write" test rather
     // than the early return being dropped outright as in the single-pool
     // variant — this one opens a WRITE transaction on the far side of it, so
     // an unconditional fall-through would put a write tx on the split path's
@@ -702,7 +702,7 @@ pub async fn reindex_block_links_split(
     // 2N round-trip per-target loops.
     write_block_link_diff(&mut tx, block_id, &to_delete, &to_insert, source_space).await?;
 
-    // #4118: same unresolved-index maintenance as the single-pool variant, on
+    // Same unresolved-index maintenance as the single-pool variant, on
     // the WRITE transaction — its read-back of `block_links` must observe the
     // INSERT above, which the read pool cannot yet see.
     sync_unresolved_links(
@@ -730,7 +730,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
     // 3. Get existing outbound links (same tx — consistent snapshot), AND
-    //    (#4118) the source's currently-recorded unresolved tokens.
+    //    the source's currently-recorded unresolved tokens.
     //
     //    One `UNION ALL` rather than two statements: the unresolved read is
     //    needed on EVERY reindex (that is how a stale row gets dropped), and
@@ -791,11 +791,11 @@ async fn write_block_link_diff(
         // The upsert absorbs PK conflicts but does NOT suppress FK
         // violations — the `WHERE EXISTS` filter on `blocks` keeps dangling
         // targets out of the result set instead of relying on the FK.
-        // SQL/C9 (#345): the EXISTS guard also requires `deleted_at IS NULL`
+        // SQL/C9: the EXISTS guard also requires `deleted_at IS NULL`
         // so a link to a soft-deleted (tombstoned) target is never created
         // — invariant #9 (tombstones must not participate in derived state).
         //
-        // P6 (#346): the `(?3 IS NULL OR target_space = ?3)` clause is the
+        // P6: the `(?3 IS NULL OR target_space = ?3)` clause is the
         // pushed-down cross-space filter. When the source has no resolved
         // space (`?3 IS NULL`) every target passes (mirrors the old
         // `if source_space.is_some()` skip). Otherwise a target is kept
@@ -805,7 +805,7 @@ async fn write_block_link_diff(
         // `NULL = ?3` → falsy → dropped, exactly as the prior loop did
         // (it only pushed `Ok(Some(space))` matches).
         // `[target, kind]` pairs; the upsert is what lands a kind change on a
-        // pair that already exists (#4551).
+        // pair that already exists.
         let insert_json = serde_json::to_string(&to_insert)?;
         sqlx::query(
             "INSERT INTO block_links (source_id, target_id, kind) \

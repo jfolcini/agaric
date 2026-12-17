@@ -7,8 +7,8 @@
 //! `expect()`s it: under `panic = "abort"` a missing context is a SIGABRT.
 //! tao (0.37+) installs it from `WryActivity.onCreate`, before `main` runs any
 //! of our code. Never install it here too: `ndk-context` asserts on a second
-//! install, which aborted every Android launch of 0.15.0. This crate no longer
-//! depends on `ndk-context`, so that call cannot come back unnoticed.
+//! install and aborts the launch. This crate does not depend on
+//! `ndk-context`, so that call cannot come back unnoticed.
 //!
 //! ## Why we keep our own copy of the handles
 //!

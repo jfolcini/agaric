@@ -1,7 +1,7 @@
-//! #1255: boot-recovery status command.
+//! Boot-recovery status command.
 //!
 //! `recover_at_boot`'s boot-time op-log replay can fail wholesale (a corrupted
-//! `op_log`, a stuck foreground queue, or the #412 multi-device hard-abort).
+//! `op_log`, a stuck foreground queue, or the multi-device hard-abort).
 //! Previously that error was downgraded to a `tracing::warn!` one level up
 //! and never surfaced — the app booted into an incomplete/stale materialized
 //! view with zero UI signal. Boot now emits a durable

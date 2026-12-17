@@ -9,7 +9,7 @@
 //! commits, materializer dispatch).
 //!
 //! Authors-as-ref-pages is a documented follow-up and deliberately NOT in
-//! scope here: `authors` is a list of text, one item per author (#6741).
+//! scope here: `authors` is a list of text, one item per author.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -29,11 +29,11 @@ use agaric_store::space::SpaceId;
 use super::super::*;
 use crate::commands::tag_pages::import_tag_page_title;
 
-/// #1454 — number of bibliography entries written into one import chunk
+/// Number of bibliography entries written into one import chunk
 /// before the open transaction is committed (releasing the single SQLite
 /// writer lock) and a fresh one is opened. Mirrors the
 /// [`super::markdown::IMPORT_CHUNK_BLOCKS`] contract from #662 /
-/// docs/architecture/operations.md (#2470): chunking bounds the writer-lock
+/// docs/architecture/operations.md: chunking bounds the writer-lock
 /// *hold time*, and a chunk boundary only ever falls BETWEEN entries — an
 /// entry's page block and all of its property ops always land in the same
 /// transaction, so a partially-imported file is always a prefix of whole
@@ -42,7 +42,7 @@ use crate::commands::tag_pages::import_tag_page_title;
 /// pathological multi-thousand-entry files.
 ///
 /// `pub` so the chunk-boundary test — now in the `commands` integration-test
-/// binary (#4499 phase 0d) — can size a multi-chunk import relative to the
+/// binary — can size a multi-chunk import relative to the
 /// threshold instead of hardcoding the number.
 pub const IMPORT_BIB_CHUNK_ENTRIES: usize = 200;
 
@@ -64,7 +64,7 @@ const BIB_PROPERTY_DEFS: &[(&str, &str)] = &[
     ("abstract", "text"),
 ];
 
-/// The one [`BIB_PROPERTY_DEFS`] key declared to hold a list (#6741): one
+/// The one [`BIB_PROPERTY_DEFS`] key declared to hold a list: one
 /// item per author, whose names carry their own commas. Under a space's own
 /// definition of the key that holds one value, or none, the authors are one
 /// text joined by `; `, as before lists.
@@ -100,7 +100,7 @@ fn citation_display_name(entry: &BibEntry) -> String {
 }
 
 /// Declare in `space_id` the [`BIB_PROPERTY_DEFS`] the space has no shape for
-/// yet, and fold what was declared into `decls` (#4382).
+/// yet, and fold what was declared into `decls`.
 ///
 /// `decls` arrives holding the `property_definitions` rows that already
 /// exist in the space for the import's keys, read from `tx`. A key
@@ -109,7 +109,7 @@ fn citation_display_name(entry: &BibEntry) -> String {
 /// # Why an UNdeclared key can also be unsafe to declare
 ///
 /// A `property_definitions` row is keyed by `(space_id, key)`, so declaring
-/// one constrains every block in the space (#5841), not just the pages this
+/// one constrains every block in the space, not just the pages this
 /// import creates. The dangerous case is a key with existing **values** and no
 /// declaration — the ordinary state, since an undeclared key is fully
 /// permissive: `validate_property_value` skips its type check when
@@ -123,7 +123,7 @@ fn citation_display_name(entry: &BibEntry) -> String {
 ///
 ///  1. every later text write to the key, on any block, is rejected;
 ///  2. every such value is one the type does not take, kept as text out of
-///     `value_num` (#6206), so no number reader sees it;
+///     `value_num`, so no number reader sees it;
 ///  3. the declaration cannot be removed while any `block_properties` row
 ///     references the key (`delete_property_def_inner`'s `COUNT(*)`), and
 ///     the remedy its error names — `set_property(value = None)` — is
@@ -353,7 +353,7 @@ async fn fetch_taken_page_titles(
 /// `set_property_in_tx_with_declaration` from the map instead of paying a
 /// per-key lookup for every entry.
 ///
-/// #4382: this doubles as the pre-flight input for `declare_bib_property_defs`,
+/// This doubles as the pre-flight input for `declare_bib_property_defs`,
 /// which runs in the SAME transaction and adds the definitions it decides are
 /// safe to create back into the map.
 async fn fetch_bib_property_declarations(
@@ -399,7 +399,7 @@ async fn flush_bib_chunk(
         e
     })?;
     let mut next = CommandTx::begin_immediate(pool, "import_bibliography").await?;
-    // #2604 — re-arm rollback for the new per-chunk tx.
+    // Re-arm rollback for the new per-chunk tx.
     next.arm_engine_rollback(materializer.loro_state());
     Ok(next)
 }
@@ -466,7 +466,7 @@ fn disambiguated_page_title(
 ///
 /// `Ok(None)` means the entry was skipped with a warning: a per-entry
 /// Validation rejection (e.g. an absurdly long title exceeding the content cap)
-/// degrades to skip-and-warn — mirroring the #1918 recoverable-failure contract
+/// degrades to skip-and-warn — mirroring the recoverable-failure contract
 /// — instead of aborting the whole import. No writes but that tag have landed
 /// for the entry at that point.
 async fn create_reference_page_in_tx(
@@ -493,7 +493,7 @@ async fn create_reference_page_in_tx(
         title,
         None,
         None,
-        // #2849 PR2: server-generated id.
+        // Server-generated id.
         None,
     )
     .await
@@ -514,7 +514,7 @@ async fn create_reference_page_in_tx(
     // Stamp the `space` ref property — same op order as
     // `create_page_in_space_inner` (create → set) so a sync peer never
     // observes the page without its space membership. Not dispatched: a fresh
-    // block has nothing to re-scope (#5275, the `space` arm of
+    // block has nothing to re-scope (the `space` arm of
     // `push_property_op_invalidations`).
     let (_page_block, space_op) = set_property_in_tx(
         tx,
@@ -621,7 +621,7 @@ fn entry_property_values(entry: &BibEntry) -> Vec<(&'static str, String)> {
 /// (`typed_property_args_for_registry_value`), so a pre-existing user
 /// declaration (e.g. `year` as text) still imports cleanly instead of failing
 /// validation — and so does a key `declare_bib_property_defs` left deliberately
-/// undeclared (#4382), which has no entry in `decls` and routes to `value_text`.
+/// undeclared, which has no entry in `decls` and routes to `value_text`.
 async fn set_entry_properties_in_tx(
     tx: &mut CommandTx,
     ctx: &BibImportCtx<'_>,
@@ -736,7 +736,7 @@ async fn import_bib_entries(
 ) -> Result<ImportBibliographyResult, AppError> {
     // --- Chunked IMMEDIATE transactions (#662 pattern) ---
     let mut tx = CommandTx::begin_immediate(pool, "import_bibliography").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort). Re-armed per
+    // Rollback-safe engine apply (rewind on tx abort). Re-armed per
     // chunk by `flush_bib_chunk`.
     tx.arm_engine_rollback(materializer.loro_state());
 
@@ -752,7 +752,7 @@ async fn import_bib_entries(
         space_id,
         materializer,
     };
-    // #4382 — declare the import's typed property definitions, but only for
+    // Declare the import's typed property definitions, but only for
     // keys the space has no shape for yet. In the same transaction as the
     // read above, so the check and the write cannot be split.
     declare_bib_property_defs(&mut tx, &ctx, &mut decls, &mut warnings).await?;
@@ -855,10 +855,10 @@ async fn import_bib_entries(
 ///
 /// # Chunked transactions
 ///
-/// Like `import_markdown_inner` (#662), the import is a *sequence* of
+/// Like `import_markdown_inner`, the import is a *sequence* of
 /// `BEGIN IMMEDIATE` transactions flushed every
 /// [`IMPORT_BIB_CHUNK_ENTRIES`] entries, bounding the writer-lock hold time
-/// per the #2470 contract (docs/architecture/operations.md). A chunk
+/// per the contract (docs/architecture/operations.md). A chunk
 /// boundary never splits an entry, so an interrupted import leaves a prefix
 /// of complete reference pages; imports of ≤ one chunk keep whole-file
 /// atomicity.
@@ -900,7 +900,7 @@ pub async fn import_bibliography_inner(
         });
     }
 
-    // NOTE (#4382): the typed property definitions are NOT declared here.
+    // NOTE: the typed property definitions are NOT declared here.
     // Declaring a key constrains every block of the space, so the decision
     // needs the same transaction as the check that guards it — see `declare_bib_property_defs`, called from
     // inside the first chunk's `BEGIN IMMEDIATE` in `import_bib_entries`.
@@ -921,7 +921,7 @@ pub async fn import_bibliography(
     format: Option<String>,
     space_id: SpaceId,
 ) -> Result<ImportBibliographyResult, AppError> {
-    // b2 (#2248): required-target-space commands take the `SpaceId` newtype
+    // b2: required-target-space commands take the `SpaceId` newtype
     // at the wire boundary; reject a malformed id before it reaches the
     // in-transaction space-existence check with an opaque error.
     space_id.validate_shape()?;

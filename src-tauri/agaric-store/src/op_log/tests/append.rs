@@ -1,6 +1,6 @@
 //! Append basics and all-op-type coverage.
 //!
-//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block (#1659).
+//! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block.
 
 use super::*;
 
@@ -369,7 +369,7 @@ async fn stored_attachment_id(pool: &SqlitePool, device_id: &str, seq: i64) -> O
         .unwrap()
 }
 
-/// #3452 — the indexed `op_log.attachment_id` column must actually carry the
+/// The indexed `op_log.attachment_id` column must actually carry the
 /// id for every attachment-bearing op type.
 ///
 /// The column is populated by `OpPayload::attachment_id()` inside

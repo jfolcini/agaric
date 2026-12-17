@@ -17,7 +17,7 @@ use agaric_store::space::SpaceScope;
 
 use super::super::*;
 
-/// #426: telemetry tripwire for a graph edge set that has grown into the
+/// Telemetry tripwire for a graph edge set that has grown into the
 /// mobile-OOM-risk regime. Since #2298 the response is capped at
 /// [`PAGE_LINKS_EDGE_CAP`], so the tripwire is anchored to the TRUE
 /// pre-cap total (`PageLinksResponse::total`), not to the shipped edge
@@ -28,7 +28,7 @@ use super::super::*;
 /// mobile graph degradation is designed.
 const GRAPH_EDGE_WARN_THRESHOLD: usize = 50_000;
 
-/// #2298: hard cap on the number of edges `list_page_links` ships across
+/// Hard cap on the number of edges `list_page_links` ships across
 /// the IPC boundary. The measured cost of the unbounded read at 300K
 /// edges was the Rust-side materialization + serialization (~560-640 ms
 /// against a ~30-60 ms SQL cost), so the fix is to bound the
@@ -83,12 +83,12 @@ pub struct PageLinksResponse {
 /// implies the tag predicate filters the **page being linked TO** —
 /// so a graph filtered by `#project` shows only the edges whose
 /// target page is project-tagged. `None` / empty leaves the edge
-/// set unfiltered (pre-Tier-4.5 behaviour).
+/// set unfiltered.
 ///
-/// Pushed down so the renderer no longer ships every space-wide edge
-/// then drops any whose endpoint is not in the post-filtered node
+/// Pushed down so the renderer does not ship every space-wide edge
+/// then drop any whose endpoint is not in the post-filtered node
 /// set. The unfiltered path passes a SQL NULL via the `(?2 IS NULL OR
-/// …)` short-circuit so the planner picks the same shape as before.
+/// …)` short-circuit so the planner picks the unfiltered shape.
 #[instrument(skip(pool, tag_ids), err(level = "info"))]
 pub async fn list_page_links_inner(
     pool: &SqlitePool,
@@ -98,7 +98,7 @@ pub async fn list_page_links_inner(
     list_page_links_inner_with_cap(pool, scope, tag_ids, PAGE_LINKS_EDGE_CAP).await
 }
 
-/// Cap-injectable core of [`list_page_links_inner`] (#2298).
+/// Cap-injectable core of [`list_page_links_inner`].
 ///
 /// Production always passes [`PAGE_LINKS_EDGE_CAP`]; tests inject a tiny
 /// `cap` so the over-cap / truncation behaviour is exercised without
@@ -136,7 +136,7 @@ pub async fn list_page_links_inner_with_cap(
     // bottleneck called out in docs/architecture/operations.md
     // § Product SLO (the Problem-tier row in `interactive_slo`).
     //
-    // #2070: the two residual `blocks` joins this read used to carry —
+    // The two residual `blocks` joins this read used to carry —
     // `JOIN blocks src ON … deleted_at IS NULL` and `JOIN blocks tgt ON
     // … block_type = 'page' AND deleted_at IS NULL` — were the remaining
     // bottleneck at 100K (the 0065 cache already removed the title
@@ -157,7 +157,7 @@ pub async fn list_page_links_inner_with_cap(
     // `[[ULID]]` token only ever resolves to a page in the markdown
     // serializer).
     //
-    // #5426: the space filter is `plc.space_id = ?1` (migration 0122), a range
+    // The space filter is `plc.space_id = ?1` (migration 0122), a range
     // of `idx_page_link_cache_space` already in `ORDER BY` order, so the
     // capped fetch stops at the cap.
     //
@@ -165,7 +165,7 @@ pub async fn list_page_links_inner_with_cap(
     // `block_tag_inherited`, and `block_tag_refs` to mirror the
     // canonical `tag_query::resolve_tag_leaves` union semantics.
     //
-    // #2298 — count-then-cap. The edge set is bounded by `?3` (production:
+    // Count-then-cap. The edge set is bounded by `?3` (production:
     // `PAGE_LINKS_EDGE_CAP`) because the measured cost of the unbounded
     // read at ~300K edges was the Rust-side materialization/serialization,
     // not the SQL. Edge-selection policy: there is no focus-page param, so
@@ -179,10 +179,10 @@ pub async fn list_page_links_inner_with_cap(
 
     let returned = i64::try_from(edges.len()).unwrap_or(i64::MAX);
 
-    // #2298 — compute the TRUE edge count independently of the cap
+    // Compute the TRUE edge count independently of the cap
     // (same WHERE predicate, same pool) so the FE can surface
     // "showing N of M — large graph truncated". Mirrors the
-    // `load_page_subtree_inner` (#1258) shape: the second query is only
+    // `load_page_subtree_inner` shape: the second query is only
     // worth running when the returned set actually hit the cap; below
     // the cap the LIMIT cannot have fired, so `total == returned`.
     let total = if returned >= cap_param {
@@ -191,7 +191,7 @@ pub async fn list_page_links_inner_with_cap(
         returned
     };
 
-    // #426 / #2298: telemetry tripwire, re-anchored to the TRUE total.
+    // Telemetry tripwire, re-anchored to the TRUE total.
     // The shipped edge count is now bounded by the cap, so `edges.len()`
     // can never reach the threshold — the total is what tells us a
     // vault's edge set has grown into the regime the tripwire exists to
@@ -328,7 +328,7 @@ mod tests {
     };
     use agaric_store::space::SpaceId;
 
-    /// The pre-#5547 edge read, whose `space_members` held every block in the
+    /// The plain edge read, whose `space_members` holds every block in the
     /// space. Oracle for [`fetch_page_link_edges`].
     async fn all_blocks_oracle_fetch_page_link_edges(
         pool: &SqlitePool,
@@ -380,7 +380,7 @@ mod tests {
         .unwrap()
     }
 
-    /// The pre-#5547 edge count. Oracle for [`count_page_link_edges`].
+    /// The plain edge count. Oracle for [`count_page_link_edges`].
     async fn all_blocks_oracle_count_page_link_edges(
         pool: &SqlitePool,
         scope: &SpaceScope,
@@ -422,7 +422,7 @@ mod tests {
         .unwrap()
     }
 
-    /// The #5547 edge read, which checked both ends of every edge against the
+    /// The edge read, which checked both ends of every edge against the
     /// space's live pages. Oracle for [`fetch_page_link_edges`].
     async fn live_pages_oracle_fetch_page_link_edges(
         pool: &SqlitePool,
@@ -472,7 +472,7 @@ mod tests {
         .unwrap()
     }
 
-    /// The #5547 edge count. Oracle for [`count_page_link_edges`].
+    /// The edge count. Oracle for [`count_page_link_edges`].
     async fn live_pages_oracle_count_page_link_edges(
         pool: &SqlitePool,
         scope: &SpaceScope,
@@ -714,7 +714,7 @@ mod tests {
             .join(" | ")
     }
 
-    /// #5426: both scoped reads are a range of `idx_page_link_cache_space`,
+    /// Both scoped reads are a range of `idx_page_link_cache_space`,
     /// answered from the index alone and, for the capped fetch, already in
     /// `ORDER BY` order. This pins the planner's choice without statistics
     /// (`PRAGMA optimize` can move the count to a scan of a one-space cache,

@@ -1,5 +1,5 @@
 //! App-layer FTS tests -- the partitioned / cursor search suites relocated out
-//! of `agaric_store::fts`'s `tests.rs` (#2621, wave S4d). These call the
+//! of `agaric_store::fts`'s `tests.rs` (wave S4d). These call the
 //! app-only command inner functions
 //! (`agaric_lib::commands::queries::{search_blocks_partitioned_inner,
 //! search_blocks_inner}`), which live above the store layer and cannot move
@@ -115,7 +115,7 @@ async fn insert_space_block_for_fts(pool: &SqlitePool, id: &str, name: &str) {
 /// column directly — bypasses the command layer because the test targets
 /// the FTS filter SQL, not op-log semantics.
 async fn assign_to_space_for_fts(pool: &SqlitePool, block_id: &str, space_id: &str) {
-    // #533: stamp the denormalized `blocks.space_id` column the FTS filter
+    // Stamp the denormalized `blocks.space_id` column the FTS filter
     // reads (every block whose owning page is `block_id`).
     sqlx::query("UPDATE blocks SET space_id = ? WHERE page_id = ?")
         .bind(space_id)
@@ -1102,7 +1102,7 @@ async fn partitioned_over_long_query_is_rejected() {
 #[tokio::test]
 async fn partitioned_query_of_dropped_terms_short_circuits() {
     // Every term here is left out of the query: a short term beside `OR` is
-    // neither in the trigram index nor a required substring (#6752). The
+    // neither in the trigram index nor a required substring. The
     // partitioned path then short-circuits to two empty partitions rather
     // than passing an empty MATCH expression to SQLite.
     let (pool, _dir) = test_pool().await;
@@ -1290,7 +1290,7 @@ async fn partitioned_giant_space_completes_within_1s() {
     //
     // The ceiling is set to **750ms** ≈ 12× the worst observed idle
     // (63.7ms). That absorbs the heavy scheduling jitter a loaded CI box
-    // adds to a debug-build wall-clock measurement (the #333 flake) while
+    // adds to a debug-build wall-clock measurement (the flake) while
     // still tripping on an actual N+1 pattern, which would issue a query
     // per matched row (10k rows) and blow well past one second. If a
     // future runner drifts past 750ms, RE-MEASURE the distribution (don't
@@ -1325,7 +1325,7 @@ async fn partitioned_giant_space_completes_within_1s() {
     let elapsed = start.elapsed();
 
     // Coarse N+1 tripwire only — NOT a tight SLO. 750ms ≈ 12× worst idle
-    // (63.7ms measured, see header). Load-tolerant by design (#333).
+    // (63.7ms measured, see header). Load-tolerant by design.
     assert!(
         elapsed < std::time::Duration::from_millis(750),
         "giant-space partitioned search must complete under 750ms \

@@ -12,7 +12,7 @@
 //! - **Validation** happens here, at the boundary, so unparseable
 //!   dates / unknown bucket keywords surface as
 //!   [`AppError::Validation`] carrying the structured `InvalidDateFilter`
-//!   code the frontend keys on (mirrors `InvalidGlob` / `InvalidRegex`, #2251).
+//!   code the frontend keys on (mirrors `InvalidGlob` / `InvalidRegex`).
 //! - **SQL composition** stays in `search.rs` and `toggle_filter.rs`
 //!   because the dynamic placeholder index (`?N`) is local to each
 //!   query. This module hands the caller the resolved values; the
@@ -132,7 +132,7 @@ pub enum DatePredicate {
 }
 
 impl MetadataPredicates {
-    /// #6758 — read the operands of the property filters on the keys one of
+    /// Read the operands of the property filters on the keys one of
     /// `spaces` (`None`: any space) declares `datetime`, a time with no zone
     /// being the device's local time ([`crate::filters::datetime_operand`]).
     pub async fn read_datetime_operands(
@@ -319,7 +319,7 @@ pub fn prepare_metadata_with_today(
 
     // #1320-C — `last-edited:` window. The builder splices it through
     // `SearchProjection::compile_last_edited`, which panics on a malformed
-    // `Range` bound (#383), so the bounds are validated here first.
+    // `Range` bound, so the bounds are validated here first.
     if let Some(spec) = &filter.last_edited {
         spec.validate()?;
     }
@@ -473,7 +473,7 @@ mod tests {
         NaiveDate::from_ymd_opt(2026, 5, 18).unwrap()
     }
 
-    /// #6758 — `prop:` filters on a `datetime` key compile as leaves of the
+    /// `prop:` filters on a `datetime` key compile as leaves of the
     /// expression, a day as the local day; every other filter stays put.
     #[test]
     fn datetime_property_filters_become_leaves_of_the_expression_6758() {
@@ -565,7 +565,7 @@ mod tests {
         assert!(m.state_is_null);
     }
 
-    /// #4638: a malformed `last-edited` range bound is rejected at the search
+    /// A malformed `last-edited` range bound is rejected at the search
     /// boundary; letting it through would panic in the projection compiler.
     #[test]
     fn malformed_last_edited_range_is_rejected_before_compile() {
@@ -585,7 +585,7 @@ mod tests {
         }
     }
 
-    /// #6742: `filter_expr` is carried for the search syntax's leaves, and
+    /// `filter_expr` is carried for the search syntax's leaves, and
     /// refused nested past the bound or holding a leaf search does not run.
     #[test]
     fn filter_expr_is_carried_or_refused() {

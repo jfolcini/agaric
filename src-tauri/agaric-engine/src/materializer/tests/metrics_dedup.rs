@@ -9,7 +9,7 @@ use super::*;
 /// "there is no reactor running". The test suite did not catch it because
 /// every test runs inside `#[tokio::test]`.
 ///
-/// #4502: the fallback is the runtime handle the app passes in, so this is a
+/// The fallback is the runtime handle the app passes in, so this is a
 /// plain `#[test]` (NOT `#[tokio::test]`) that builds the pool on a
 /// short-lived `Runtime`, leaves its context, and hands the constructor that
 /// runtime's handle from the thread's bare context — Tauri's setup-time

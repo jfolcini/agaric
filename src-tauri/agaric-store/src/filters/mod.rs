@@ -23,7 +23,7 @@ pub use primitive::{
     last_edited_ms_sql,
 };
 
-/// Leaves out a saved view (#6544), a page carrying the internal `saved_view`
+/// Leaves out a saved view, a page carrying the internal `saved_view`
 /// property, which the page lists, search and queries never show. Reads `b`;
 /// a `query!` site writes the same text, since the macro takes a literal.
 pub const NOT_SAVED_VIEW: &str =

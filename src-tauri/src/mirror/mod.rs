@@ -932,7 +932,7 @@ impl Mirror {
     /// new one, or short of its last commits after a power cut, while the
     /// folder's states, kept outside it, are those of the vault that last
     /// wrote there. A pass would then remove the file of every page this
-    /// vault lacks and write its older text over every other (#6887). So it
+    /// vault lacks and write its older text over every other. So it
     /// is when this device's last op is before the folder's saved [`Head`],
     /// or when its op at that head has another hash: a restored vault soon
     /// numbers its own ops past it. A folder with no head saved yet, or whose
@@ -1706,7 +1706,7 @@ impl Mirror {
 
     /// The live pages at the other end of a block ref from a block of
     /// `pages`: the target's page carries its `^ID` and the ref names that
-    /// page (#6277 F2), so a new ref, a rename or a move changes the other
+    /// page, so a new ref, a rename or a move changes the other
     /// end's text. A ref removed leaves a stale `^ID` until the next full
     /// pass, which reads back the same.
     async fn block_ref_pages(&self, pages: &HashSet<String>) -> Result<Vec<String>, AppError> {
@@ -1963,7 +1963,7 @@ impl Mirror {
         }
     }
 
-    /// Whether the page was adopted with its file (#6540), or with none, and
+    /// Whether the page was adopted with its file, or with none, and
     /// neither has changed since: the page's buffer is `buffer`, as it was
     /// then, and its file is still what was adopted, or still missing. Nothing
     /// is written for such a page, so adopting a folder rewrites no file and
@@ -2129,8 +2129,7 @@ impl Mirror {
         links: &assets::Links,
     ) -> Result<Wrote, AppError> {
         // A page with no blocks has nothing a blank file could delete, so an
-        // editor's final newline or BOM on its empty file changes nothing
-        // (#6506).
+        // editor's final newline or BOM on its empty file changes nothing.
         if render.text.trim().is_empty() && is_blank(&bytes) {
             if let Some(why) = pause_reason(root, &self.device_id) {
                 return Ok(Wrote::Paused(why));
@@ -2266,7 +2265,7 @@ fn create_folders_below(root: &Path, path: &str) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Move `file` to the OS trash (#6540). The mirror runs on desktop only;
+/// Move `file` to the OS trash. The mirror runs on desktop only;
 /// elsewhere there is no trash, and nothing calls this.
 fn to_os_trash(file: &Path) -> std::io::Result<()> {
     #[cfg(desktop)]

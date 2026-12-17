@@ -29,7 +29,7 @@ fn dedup_block_tag_refs_collapses_same_block_id() {
 }
 
 // ======================================================================
-// #2540: SetBlockPageId — the per-block page_id/space_id backstop must be
+// SetBlockPageId — the per-block page_id/space_id backstop must be
 // keyed by block_id, NOT collapsed by discriminant.
 // ======================================================================
 
@@ -207,13 +207,13 @@ async fn handle_bg_reindex_block_tag_refs_split_path() {
     assert_eq!(count, 1, "split-pool reindex path produces the same row");
 }
 
-/// #2659: the `ReindexBlockTagRefs` handler must refresh `tags_cache.usage_count`
+/// The `ReindexBlockTagRefs` handler must refresh `tags_cache.usage_count`
 /// for the tags whose inline-ref set changed. Before the fix the handler only
 /// rewrote the `block_tag_refs` TABLE, leaving `usage_count` stale on an inline
 /// `#[ULID]` content edit (it was healed only by AddTag/RemoveTag or a full
 /// rebuild). Here: adding an inline ref must bump the tag's count to 1, and
 /// removing it must drop the count back to 0 — both via the scoped
-/// `refresh_tag_usage_count` (#676) the handler now runs for each changed tag.
+/// `refresh_tag_usage_count` the handler now runs for each changed tag.
 #[tokio::test]
 async fn handle_bg_reindex_block_tag_refs_refreshes_usage_count_2659() {
     let (pool, _dir) = test_pool().await;
@@ -293,7 +293,7 @@ async fn handle_bg_reindex_block_tag_refs_refreshes_usage_count_2659() {
     );
 }
 
-/// #2831: the `usage_count` refresh owed by a `ReindexBlockTagRefs` must be a
+/// The `usage_count` refresh owed by a `ReindexBlockTagRefs` must be a
 /// DURABLE, idempotent obligation — not coupled to the transient reindex diff.
 ///
 /// Before the fix, the handler refreshed only the tags whose ref set changed
@@ -375,7 +375,7 @@ async fn reindex_block_tag_refs_usage_count_recovers_via_durable_obligation_2831
 
     // --- Prove the retry-of-reindex is a NO-OP for usage_count: the ref row
     // already exists, so the reindex diff is empty and cannot heal the count.
-    // This is the #2831 hole the durable obligation closes. ---
+    // This is the hole the durable obligation closes. ---
     let changed = agaric_store::cache::reindex_block_tag_refs(&pool, src)
         .await
         .unwrap();
@@ -583,7 +583,7 @@ async fn dispatch_delete_block_fires_rebuild_block_tag_refs_cache() {
 // (`agenda_fts_misc.rs`) pins where FULL_CACHE_REBUILD_TASKS holds
 // `RebuildBlockTagRefsCache`; it is not duplicated here.
 
-/// #6216: `enqueue_lifecycle_rebuild_set` sends the set one task at a time and
+/// `enqueue_lifecycle_rebuild_set` sends the set one task at a time and
 /// the consumer drains whatever has arrived, so a busy machine can run each
 /// rebuild in its own drain, where dedup's tail rule cannot reorder anything.
 /// Only the array order can keep `RebuildTagsCache` after the refs it counts.

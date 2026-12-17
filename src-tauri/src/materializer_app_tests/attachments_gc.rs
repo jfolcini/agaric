@@ -161,7 +161,7 @@ async fn cleanup_orphaned_attachments_mixed_referenced_and_orphaned() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_uses_read_pool() {
-    // #385: when a dedicated read pool is supplied, the referenced
+    // When a dedicated read pool is supplied, the referenced
     // fs_path set is loaded through it (not the write pool) and the
     // orphan/keep decision is byte-identical to the single-pool path.
     let dir = TempDir::new().unwrap();
@@ -219,7 +219,7 @@ async fn cleanup_orphaned_attachments_subdir_walk() {
     );
 }
 
-/// #2032 — TOCTOU race regression. The background GC loads the referenced
+/// TOCTOU race regression. The background GC loads the referenced
 /// `fs_path` set up front (here, from a SEPARATE read pool whose snapshot
 /// does NOT contain the row, simulating a read-replica that lags the writer
 /// or a foreground `AddAttachment` that commits after the bulk load). The
@@ -276,7 +276,7 @@ async fn cleanup_orphaned_attachments_write_pool_recheck_survives_lagging_read_s
     );
 }
 
-/// #2032 — companion to the lagging-snapshot test using the single-pool
+/// Companion to the lagging-snapshot test using the single-pool
 /// path: when the file IS referenced at unlink time per the write pool it
 /// survives, and an unreferenced sibling is removed. This guards the
 /// re-check on the common (no dedicated read pool) materializer wiring.
@@ -399,7 +399,7 @@ async fn cleanup_orphaned_attachments_keeps_shared_blob_until_last_ref_1993() {
     assert_eq!(blob_n, 0, "orphaned blob row must be pruned");
 }
 
-/// #3371 — the GC must destroy a blob MAPPING before it destroys the BYTES
+/// The GC must destroy a blob MAPPING before it destroys the BYTES
 /// that mapping points at, never the other way round.
 ///
 /// `add_attachment` dedups fresh bytes onto an existing blob via
@@ -541,7 +541,7 @@ async fn cleanup_orphaned_attachments_unlink_error_is_non_fatal() {
     );
 }
 
-/// #3519 — a row committed in the gap between the write-pool orphan re-check
+/// A row committed in the gap between the write-pool orphan re-check
 /// and the destruction of the bytes must not lose those bytes.
 ///
 /// The window is microseconds wide in production, so this drives it directly:
@@ -684,7 +684,7 @@ async fn cleanup_orphaned_attachments_still_collects_when_nothing_races_3519() {
 }
 
 // ============================================================================
-// #3325 — in-flight transfer temps live inside the GC's own walk root
+// In-flight transfer temps live inside the GC's own walk root
 // ============================================================================
 
 /// A well-formed in-flight temp name for `storage_id`, matching what
@@ -695,7 +695,7 @@ fn transfer_temp_name(storage_id: &str, hex: &str) -> String {
     format!("{storage_id}.tmp-{hex}")
 }
 
-/// #3325 — a sync receive streaming into `attachments/<id>.tmp-<hex>` must
+/// A sync receive streaming into `attachments/<id>.tmp-<hex>` must
 /// survive a GC pass that runs alongside it.
 ///
 /// The temp is a sibling of the final path by necessity (the publishing
@@ -779,7 +779,7 @@ async fn cleanup_orphaned_attachments_reclaims_abandoned_transfer_temps_3325() {
     );
 }
 
-/// #3325 / #3519 — the exemption must be exact, not a loose `.tmp` test.
+/// The exemption must be exact, not a loose `.tmp` test.
 ///
 /// The GC's own quarantine files also end in `.tmp`, and #3519 relies on the
 /// NEXT pass walking a quarantine file stranded by a crash or a failed restore
@@ -809,11 +809,11 @@ async fn cleanup_orphaned_attachments_still_collects_stranded_quarantine_files_3
     );
 }
 
-/// #3325 — a directory holding nothing but in-flight temps must still get its
+/// A directory holding nothing but in-flight temps must still get its
 /// dangling `attachment_blobs` rows pruned.
 ///
 /// The temp exemption gave the "nothing to walk" early return a second
-/// entrance, and that return used to sit *above* the #3371 bulk blob sweep. So
+/// entrance, and that return used to sit *above* the bulk blob sweep. So
 /// a vault mid-transfer would skip the one piece of work it still had — and
 /// the sweep's whole purpose is rows whose `on_disk_path` is not on disk at
 /// all, which is exactly the state an empty walk describes.
@@ -863,7 +863,7 @@ async fn cleanup_orphaned_attachments_prunes_blobs_when_only_temps_are_present_3
 }
 
 // ============================================================================
-// #3370 — a peer-supplied `fs_path` must reach the row already canonical
+// A peer-supplied `fs_path` must reach the row already canonical
 // ============================================================================
 
 /// Apply a replicated `AddAttachment` through the production apply path, the
@@ -905,7 +905,7 @@ async fn apply_peer_add_attachment(
         .expect("the replicated row must exist")
 }
 
-/// #3370 — the GC decides what to unlink by testing its walk-derived path
+/// The GC decides what to unlink by testing its walk-derived path
 /// string (`attachments/photo.png`) for membership in the set of stored
 /// `fs_path` strings. A peer that spells the same file `attachments/./photo.png`
 /// misses that set, and the GC destroys the bytes of the very row that
@@ -945,7 +945,7 @@ async fn replicated_non_canonical_fs_path_keeps_its_bytes_through_a_gc_pass_3370
     );
 }
 
-/// #3370 — the hostile case. `app_data_dir` holds the SQLite database itself,
+/// The hostile case. `app_data_dir` holds the SQLite database itself,
 /// so a peer-supplied *relative* path outside `attachments/` names a
 /// non-attachment file. The old shape check accepted any relative path, and the
 /// file-receive path writes the peer's bytes at whatever the row says.
@@ -967,7 +967,7 @@ async fn a_replicated_fs_path_naming_the_database_file_never_reaches_the_row_337
         .expect("the coerced path must resolve");
 }
 
-/// #3370 — traversal spellings that the *old* shape check already refused at
+/// Traversal spellings that the *old* shape check already refused at
 /// use time were still stored verbatim by apply, leaving a row no resolver
 /// could ever read. They are coerced now, on the same path.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -986,7 +986,7 @@ async fn a_replicated_traversal_fs_path_never_reaches_the_row_3370() {
 }
 
 // ============================================================================
-// #3370 review — the coercion fallback must itself be storable
+// The coercion fallback must itself be storable
 // ============================================================================
 
 /// The fallback path is built from `attachment_id`, which is as peer-supplied
@@ -1019,7 +1019,7 @@ async fn a_hostile_attachment_id_cannot_wedge_the_apply_path_3370() {
         .expect("the coerced path must resolve");
 }
 
-/// #3370 review — Windows strips a trailing dot (and trailing spaces) from a
+/// Windows strips a trailing dot (and trailing spaces) from a
 /// path component at create time, so a row spelled `attachments/photo.png.`
 /// has its bytes land at `attachments\photo.png`. The GC walk then derives
 /// `attachments/photo.png`, misses the stored string, and destroys the bytes —
@@ -1059,7 +1059,7 @@ async fn a_trailing_dot_spelling_keeps_its_bytes_through_a_gc_pass_3370() {
 }
 
 // ============================================================================
-// #3706 — the GC pass and the undo stack, together
+// The GC pass and the undo stack, together
 // ============================================================================
 //
 // Since #1993/#3259 a `delete_attachment` removes only the ROW: the file and
@@ -1080,7 +1080,7 @@ async fn a_trailing_dot_spelling_keeps_its_bytes_through_a_gc_pass_3370() {
 /// undo restored a readable file and not merely a row.
 const UNDO_GC_BYTES: &[u8] = b"the attachment the user took back";
 
-/// Vault state shared by the #3706 tests: one block, one attachment ingested
+/// Vault state shared by the tests: one block, one attachment ingested
 /// through the real command path (so the file, the `attachments` row, the
 /// `attachment_blobs` mapping and the `add_attachment` op all exist), plus the
 /// `op_log` ref of whichever op the test will reverse.
@@ -1164,7 +1164,7 @@ impl UndoGcFixture {
         agaric_store::op::OpRef { device_id, seq }
     }
 
-    /// Push every `delete_attachment` op in the log past the #4250 undo
+    /// Push every `delete_attachment` op in the log past the undo
     /// horizon, so the sweep is free to reclaim the bytes it named.
     ///
     /// The window is derived from `DELETED_ATTACHMENT_RETENTION_MS`, not
@@ -1192,7 +1192,7 @@ impl UndoGcFixture {
     }
 
     /// Run the ordinary sweep — the same function boot, the 24 h tick and the
-    /// post-purge enqueue all call — from OUTSIDE the #4250 undo horizon, and
+    /// post-purge enqueue all call — from OUTSIDE the undo horizon, and
     /// confirm it reclaimed the bytes. By every measure available to the GC
     /// the file IS an orphan at this point, so this is the correct outcome,
     /// not the bug.
@@ -1223,7 +1223,7 @@ impl UndoGcFixture {
     }
 
     /// The `filename` of the live `attachments` row for this attachment, if
-    /// any (#4262).
+    /// any.
     async fn live_row_filename(&self) -> Option<String> {
         sqlx::query_scalar("SELECT filename FROM attachments WHERE id = ?")
             .bind(&self.attachment_id)
@@ -1282,7 +1282,7 @@ async fn undo_of_delete_attachment_after_gc_refuses_rather_than_restoring_a_dang
     f.mat.shutdown();
 }
 
-/// #4250 — the same sequence, inside the retention window: the sweep must
+/// The same sequence, inside the retention window: the sweep must
 /// leave the bytes alone, so the undo hands the user their file back.
 ///
 /// This is the half #3706 deliberately did not take. The refusal above is
@@ -1493,7 +1493,7 @@ async fn redo_of_an_undone_add_attachment_after_a_gc_pass_refuses_3706() {
     f.mat.shutdown();
 }
 
-/// #4259 — the same sequence, but the row was REPOINTED before the sweep ran,
+/// The same sequence, but the row was REPOINTED before the sweep ran,
 /// and the redo must now SUCCEED.
 ///
 /// The test above is the honest refusal: nothing repointed anything, so the
@@ -1594,7 +1594,7 @@ async fn redo_of_an_undone_add_attachment_repointed_onto_a_shared_blob_succeeds_
     f.mat.shutdown();
 }
 
-/// Batch blast radius (#3706 review): one byte-less `delete_attachment` in an
+/// Batch blast radius: one byte-less `delete_attachment` in an
 /// `undo_ops` / `undo_page_group` / `revert_ops` batch aborts the WHOLE batch,
 /// and the reverses already applied ahead of it are rolled back with it.
 ///
@@ -1683,7 +1683,7 @@ async fn a_batch_undo_containing_a_byte_less_delete_attachment_aborts_the_whole_
 
 /// The false refusal that a guard keyed on the ORIGINAL `add_attachment`
 /// payload produces, and the reason the reverse now adopts the path the row
-/// held **at delete time** (#3706 review).
+/// held **at delete time**.
 ///
 /// Three production paths repoint a live `attachments` row onto a shared
 /// content-addressed blob — `recovery::attachment_blob_backfill`,
@@ -1804,7 +1804,7 @@ async fn undo_of_delete_attachment_restores_the_name_the_row_held_at_delete_time
          exercising the post-rename case at all"
     );
 
-    // No GC pass here: the bytes stay put, so the #3706 guard is satisfied and
+    // No GC pass here: the bytes stay put, so the guard is satisfied and
     // the undo is expected to SUCCEED. This test is about what the undo
     // restores, not about whether it is allowed to.
     let delete_ref = f.delete_attachment().await;
@@ -1848,7 +1848,7 @@ async fn undo_of_delete_attachment_restores_the_name_the_row_held_at_delete_time
 }
 
 // ----------------------------------------------------------------------------
-// #3706 review — what the byte-existence guard is allowed to say YES to
+// What the byte-existence guard is allowed to say YES to
 // ----------------------------------------------------------------------------
 //
 // The guard used `tokio::fs::try_exists`, which answers YES for anything that
@@ -2048,7 +2048,7 @@ async fn undo_of_delete_attachment_whose_bytes_are_an_empty_file_still_succeeds_
 }
 
 /// A stat failure that is NOT `NotFound` must refuse with a class a future
-/// point-in-time restore CANNOT skip (#3706 review).
+/// point-in-time restore CANNOT skip.
 ///
 /// `try_exists` collapsed "the GC reclaimed it" and "I could not tell" into
 /// one skippable `NonReversible`. The distinction is invisible today (every

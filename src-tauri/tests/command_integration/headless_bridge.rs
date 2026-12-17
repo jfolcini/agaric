@@ -1,4 +1,4 @@
-//! #6529 — `agaric_lib::headless::bridge`: the vault swap behind `reset`, the
+//! `agaric_lib::headless::bridge`: the vault swap behind `reset`, the
 //! events it pushes, its WebSocket, and what a reset costs.
 //!
 //! Every test boots vaults, and a boot resets the process-wide recovery guard
@@ -199,7 +199,7 @@ fn a_listened_event_is_pushed_once_and_listening_ends_with_the_vault() {
     );
 }
 
-/// #6545 — a booted vault runs the change feed, so the page hears a local
+/// A booted vault runs the change feed, so the page hears a local
 /// write's `blocks:changed`, which it takes in place of a refetch after each
 /// command.
 #[test]

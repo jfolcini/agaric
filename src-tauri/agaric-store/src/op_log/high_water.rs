@@ -1,4 +1,4 @@
-//! Durable per-device op-log high-water marks (#3310, #3998).
+//! Durable per-device op-log high-water marks.
 //!
 //! ## Why this exists
 //!
@@ -15,10 +15,10 @@
 //!
 //! * [`super::prune`] (compaction) — bounded by `created_at < cutoff` and the
 //!   device's own snapshot frontier, so a vault whose newest op predates the
-//!   retention window is purged to **zero** rows (#3310). The IPC
+//!   retention window is purged to **zero** rows. The IPC
 //!   `MIN_RETENTION_DAYS` guard bounds only the window, not the outcome: a
 //!   90-day-retention vault left untouched for a quarter reaches it too.
-//! * The snapshot RESET's unbounded `DELETE FROM op_log` (#3998) — deleted
+//! * The snapshot RESET's unbounded `DELETE FROM op_log` — deleted
 //!   in #4699; the marks it recorded stay valid on a vault that went through
 //!   one.
 //!
@@ -53,7 +53,7 @@
 //! aliasing is reachable **by construction**, because its only production
 //! caller is a live paired-peer catch-up — completely untouched.
 //!
-//! ## Read failures fail CLOSED (the #2023 lesson)
+//! ## Read failures fail CLOSED (the lesson)
 //!
 //! [`next_seq_for_device`] returns the error rather than coercing a failed
 //! read to "no mark". #2023 established the same rule for the peer epoch:
@@ -63,13 +63,12 @@
 //! defaulted one would re-issue live addresses.
 //!
 //! That rule covers a failing *read*. A read that SUCCEEDS but returns a
-//! value that is not a mark is a separate hazard, and it used to be
-//! completely silent: [`read_high_water`] selected
-//! `CAST(value AS INTEGER)`, and SQLite's `CAST` cannot fail — `'nonsense'`
-//! became `0`, `'12abc'` became `12`, `'-5'` became `-5`. On an emptied log
-//! that made [`next_seq_for_device`] hand back `1` again, i.e. the exact bug
+//! value that is not a mark is a separate hazard. SQLite's
+//! `CAST(value AS INTEGER)` cannot fail — `'nonsense'` becomes `0`,
+//! `'12abc'` becomes `12`, `'-5'` becomes `-5` — and on an emptied log that
+//! would make [`next_seq_for_device`] hand back `1` again, i.e. the exact bug
 //! this module exists to prevent, with no log line anywhere. So the value is
-//! now fetched as TEXT and parsed in Rust, and an unparseable or negative
+//! fetched as TEXT and parsed in Rust, and an unparseable or negative
 //! mark gets an explicit `tracing::warn!` — matching the precedent set by
 //! `agaric_engine::loro::peer_epoch::load_peer_epoch`, which already warns
 //! on a `peer_epoch` row that is not a `u64` before degrading to 0.
@@ -98,8 +97,8 @@ use agaric_core::error::AppError;
 /// mark. The full key is the prefix followed by the `device_id`.
 ///
 /// An absent row means "no wipe has ever been recorded for this device", in
-/// which case the surviving `MAX(seq)` is the whole truth — which is exactly
-/// the pre-#3310 behaviour, so upgrading an existing vault never perturbs a
+/// which case the surviving `MAX(seq)` is the whole truth, so upgrading an
+/// existing vault never perturbs a
 /// device that has not been through a wipe.
 pub const HIGH_WATER_KEY_PREFIX: &str = "op_log.high_water.";
 
@@ -124,8 +123,8 @@ pub async fn next_seq_for_device(
     conn: &mut sqlx::SqliteConnection,
     device_id: &str,
 ) -> Result<i64, AppError> {
-    // The pre-#3310 allocator, unchanged and still the answer on every
-    // vault that has never been wiped. `COALESCE(MAX(seq), 0) + 1` is
+    // The plain allocator, the answer on every vault that has never been
+    // wiped. `COALESCE(MAX(seq), 0) + 1` is
     // efficient because PRIMARY KEY (device_id, seq) gives SQLite a B-tree
     // index that makes `MAX(seq) WHERE device_id = ?` an O(log n) seek, not
     // a table scan.
@@ -159,7 +158,7 @@ pub async fn next_seq_for_device(
 /// `tracing::warn!`, mirroring `loro::peer_epoch::load_peer_epoch`.
 ///
 /// `None` is the correct degraded answer rather than an `Err`: it restores
-/// exactly the pre-#3310 allocator (`MAX(seq) + 1` over surviving rows),
+/// the plain allocator (`MAX(seq) + 1` over surviving rows),
 /// and the next wipe repairs the row — `record_high_water`'s upsert
 /// compares `CAST(app_settings.value AS INTEGER)`, so any garbage casts to 0
 /// and a real frontier always wins the monotone comparison. Erroring instead
@@ -228,7 +227,7 @@ static CORRUPT_MARK_REPORTED: std::sync::LazyLock<
 /// Is this the first time this process has seen a corrupt mark for
 /// `device_id`?
 ///
-/// #3310 (review follow-up): the warn above is emitted from
+/// The warn above is emitted from
 /// [`read_high_water`], which [`next_seq_for_device`] calls on **every local
 /// append** — i.e. once per user edit, not once per boot. The cited precedent,
 /// `loro::peer_epoch::load_peer_epoch`, runs once at startup, and the
@@ -312,7 +311,7 @@ pub(super) async fn capture_device_frontier(
 }
 
 // ---------------------------------------------------------------------------
-// #3310 — a corrupt mark must be LOUD
+// A corrupt mark must be LOUD
 // ---------------------------------------------------------------------------
 //
 // These live inline rather than under `op_log/tests/` because they are about
@@ -452,7 +451,7 @@ mod corrupt_mark_tests {
         }
     }
 
-    /// #3310 (review follow-up): the report must be ONCE per device, not once
+    /// The report must be ONCE per device, not once
     /// per append.
     ///
     /// `read_high_water` is called from `next_seq_for_device`, which runs inside

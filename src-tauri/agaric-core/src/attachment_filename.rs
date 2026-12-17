@@ -1,7 +1,7 @@
-//! Peer-supplied attachment filename sanitization (#3029).
+//! Peer-supplied attachment filename sanitization.
 //!
-//! Defense-in-depth sibling of the app crate's `validate_attachment_filename`
-//! (#2989). That validator REJECTS a traversal-shaped display filename at the
+//! Defense-in-depth sibling of the app crate's `validate_attachment_filename`.
+//! That validator REJECTS a traversal-shaped display filename at the
 //! LOCAL origination commands (`add_attachment_with_bytes_inner` /
 //! `rename_attachment_inner`),
 //! stopping this device from ever putting a bad name into its own op-log.
@@ -26,7 +26,7 @@
 
 /// Maximum byte length of a stored attachment display filename. Mirrors the
 /// cap enforced by the app crate's origination-side
-/// `validate_attachment_filename` (#2989).
+/// `validate_attachment_filename`.
 pub const MAX_ATTACHMENT_FILENAME_BYTES: usize = 255;
 
 /// Fallback name used when sanitization strips a filename down to nothing
@@ -37,7 +37,7 @@ const SANITIZED_FALLBACK: &str = "attachment";
 /// always a single, safe path component.
 ///
 /// Mirrors the policy of the origination-side `validate_attachment_filename`
-/// (#2989) but SANITIZES instead of rejecting (see the module docs for why a
+/// but SANITIZES instead of rejecting (see the module docs for why a
 /// reject would be a replay-pipeline DoS):
 ///
 /// * path separators (`/` and `\`) → `_` — the core traversal vector once the

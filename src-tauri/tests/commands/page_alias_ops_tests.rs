@@ -1,4 +1,4 @@
-//! Page aliases as ops (#5387): what `set_page_aliases` appends, how Undo
+//! Page aliases as ops: what `set_page_aliases` appends, how Undo
 //! reverses it, and the refusals on both paths.
 
 use crate::prelude::*;
@@ -280,7 +280,7 @@ async fn clearing_a_page_drops_an_alias_it_lost_so_recovery_cannot_hand_it_back(
         engine_aliases(&mat, &loser).is_empty(),
         "clearing the loser clears its engine map too"
     );
-    // The winner dropping it hands it to a claim that is left (#6229); the
+    // The winner dropping it hands it to a claim that is left; the
     // loser's is gone, so nothing comes back to it.
     set(&pool, &mat, &winner, &[]).await.unwrap();
     assert!(

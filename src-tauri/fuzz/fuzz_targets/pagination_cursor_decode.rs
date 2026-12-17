@@ -1,4 +1,4 @@
-//! Fuzz target (#4497): `Cursor::decode` over arbitrary text.
+//! Fuzz target: `Cursor::decode` over arbitrary text.
 //!
 //! Pagination cursors round-trip through the client, so the decoder accepts
 //! whatever comes back — including a cursor from an older build, a truncated

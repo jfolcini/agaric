@@ -145,7 +145,7 @@ async fn all_toggles_off_returns_snippet_and_no_offsets() {
             row.match_offsets.len(),
             row.id.as_str()
         );
-        // The snippet path may emit a #828 PUA-sentinel-bracketed
+        // The snippet path may emit a PUA-sentinel-bracketed
         // window (U+E000 / U+E001).
         assert!(
             row.snippet.is_some(),

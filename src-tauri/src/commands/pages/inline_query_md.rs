@@ -1,4 +1,4 @@
-//! #2968 — human-readable, roundtrip-safe markdown export/import for structured
+//! Human-readable, roundtrip-safe markdown export/import for structured
 //! inline query blocks.
 //!
 //! An inline query block stores its filter as `{{query v2:<base64url(JSON
@@ -9,7 +9,7 @@
 //! `v2:` token verbatim, so both problems shipped.
 //!
 //! This module makes export/import symmetric with the existing `#[ULID]` /
-//! `[[ULID]]` / `((ULID))` reference handling (#1446/#1924/#2963):
+//! `[[ULID]]` / `((ULID))` reference handling:
 //!
 //! * **Export** (`rewrite_inline_queries_for_export`) decodes the stored
 //!   `v2:` payload into the REAL [`FilterExpr`] type (the query engine's own
@@ -893,12 +893,10 @@ mod tests {
             !out.contains("tag:#urgent"),
             "adversarial #tag survived unneutralized: {out}"
         );
-        // #3367 — the importer's OWN bare-tag regex, not a hand-copy of it.
+        // The importer's OWN bare-tag regex, not a hand-copy of it.
         // This assertion is only worth anything if it uses the grammar the
-        // importer actually applies; the copy that used to live here silently
-        // went stale when `HUMAN_TAG_RE` gained `\p{M}`, so it was asserting a
-        // neutralized name against a grammar no importer ran. The static is
-        // `pub(super)` for exactly this.
+        // importer actually applies; a local copy goes stale silently when
+        // `HUMAN_TAG_RE` changes. The static is `pub(super)` for exactly this.
         assert!(
             !super::super::markdown::HUMAN_TAG_RE.is_match(&out),
             "description re-parses as an inline tag: {out}"
@@ -907,7 +905,7 @@ mod tests {
         assert!(out.contains("urgent"));
     }
 
-    /// #3367 — `neutralize_ref_name` and `HUMAN_TAG_RE` must agree on where a
+    /// `neutralize_ref_name` and `HUMAN_TAG_RE` must agree on where a
     /// tag NAME can start, and this pins the one place they could silently
     /// stop agreeing.
     ///

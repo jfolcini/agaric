@@ -1,4 +1,4 @@
-//! #5841: renames and merges interleaved with sets and deletes.
+//! Renames and merges interleaved with sets and deletes.
 //!
 //! A script over three pages and the names in [`NAMES`] (`k0`, `k1`, `k2`
 //! declared text) sets and deletes any name, declared or not, renames a

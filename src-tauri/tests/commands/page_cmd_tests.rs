@@ -5,7 +5,7 @@ use agaric_store::db::distinct_now_ms;
 use agaric_store::space::{SpaceId, SpaceScope};
 
 // ======================================================================
-// page_aliases (#598)
+// page_aliases
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -281,7 +281,7 @@ async fn set_page_aliases_in_transaction() {
     }
 }
 
-// #661 — the page-exists probe in `set_page_aliases_inner` must run
+// The page-exists probe in `set_page_aliases_inner` must run
 // INSIDE the `BEGIN IMMEDIATE` transaction (the
 // sibling-command pattern). Pre-fix the probe ran on the pool BEFORE the
 // tx opened, so a concurrent `delete_block` between the probe and the
@@ -333,7 +333,7 @@ async fn set_page_aliases_rejects_nonexistent_page() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_page_aliases_rejects_tombstoned_page() {
-    // #661 — a page that has been soft-deleted (its `deleted_at` is set)
+    // A page that has been soft-deleted (its `deleted_at` is set)
     // must be rejected by the in-tx existence probe. This models the
     // TOCTOU race the fix closes: pre-fix the probe ran outside the tx,
     // so a delete that landed after the probe but before the write lock
@@ -577,7 +577,7 @@ async fn list_page_aliases_by_prefix_inner_respects_limit() {
     assert_eq!(result.len(), 2, "limit=2 should return exactly 2 aliases");
 }
 
-/// R1 (#347): an out-of-range `limit` must surface as
+/// R1: an out-of-range `limit` must surface as
 /// `AppError::Validation`, matching the `list_blocks` / `list_trash`
 /// contract — not be silently passed to SQLite. `None` and an in-range
 /// value still succeed.
@@ -782,7 +782,7 @@ async fn list_page_aliases_by_prefix_inner_scopes_to_active_space() {
 }
 
 // ======================================================================
-// export_page_markdown (#519)
+// export_page_markdown
 // ======================================================================
 //
 // `export_page_markdown_inner` walks the full descendant subtree
@@ -947,7 +947,7 @@ async fn export_page_markdown_resolves_page_link_ulids() {
 }
 
 // ======================================================================
-// Block-reference export + roundtrip (#2963)
+// Block-reference export + roundtrip
 // ======================================================================
 //
 // A `((ULID))` block reference must export to a human-readable, roundtrip-safe
@@ -961,7 +961,7 @@ async fn export_page_markdown_resolves_page_link_ulids() {
 // external tool renders and which the importer strips entirely). A dangling
 // reference degrades to a clearly-marked `(unresolved block reference)`.
 
-/// #2963 — a SAME-PAGE `((ULID))` block reference exports to the anchor form
+/// A SAME-PAGE `((ULID))` block reference exports to the anchor form
 /// AND survives a full export → re-import roundtrip as a real block ref. This
 /// is the crux test: it proves both the human-readable rewrite and that the
 /// emitted form re-imports back to `((<new target ULID>))` (not stripped).
@@ -1175,7 +1175,7 @@ async fn export_code_block_ref_target_anchor_round_trips_5140() {
     mat.shutdown();
 }
 
-/// #2963 — a CROSS-PAGE `((ULID))` block reference (target on a different page)
+/// A CROSS-PAGE `((ULID))` block reference (target on a different page)
 /// exports to a human-readable `[[Target Page#^<ULID>]]` link, never the raw
 /// ULID. This test asserts the EXPORT shape; the round trip through a folder
 /// import is `an_exported_cross_page_ref_and_embed_restore_by_folder_import`.
@@ -1263,7 +1263,7 @@ async fn export_anchors_a_block_a_ref_property_names() {
     assert_eq!(md, format!("# Named\n\nnamed ^{TARGET}\n\nplain\n"));
 }
 
-/// #2963 — a `((ULID))` whose target block is missing (deleted / never
+/// A `((ULID))` whose target block is missing (deleted / never
 /// existed) degrades to a clearly-marked human-readable literal, never a raw
 /// ULID token.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1299,7 +1299,7 @@ async fn export_page_markdown_dangling_block_ref_marked_unresolved_2963() {
 }
 
 // ======================================================================
-// Structured inline query export + roundtrip (#2968)
+// Structured inline query export + roundtrip
 // ======================================================================
 //
 // A structured inline query block stores its filter as
@@ -1310,7 +1310,7 @@ async fn export_page_markdown_dangling_block_ref_marked_unresolved_2963() {
 // roundtrip-safe `{{query v2n:<base64url(names)> <description>}}` form, and
 // import remaps the embedded NAMES back to the new vault's ids.
 
-/// #2968 — a structured inline query whose FilterExpr embeds a TAG ULID exports
+/// A structured inline query whose FilterExpr embeds a TAG ULID exports
 /// human-readably (no opaque `v2:` payload, no dangling ULID; the resolved tag
 /// NAME appears in plaintext) AND survives a full export → re-import roundtrip:
 /// the re-imported query resolves to the NEW vault's freshly-created tag, not a
@@ -1450,7 +1450,7 @@ async fn export_page_markdown_inline_query_tag_roundtrips_2968() {
 }
 
 // ======================================================================
-// Block-scoped attachment export (#2961)
+// Block-scoped attachment export
 // ======================================================================
 //
 // The `attachments` table has no "inline" flag: an inline image leaves BOTH
@@ -1479,8 +1479,8 @@ async fn insert_attachment(pool: &SqlitePool, id: &str, block_id: &str, filename
 
 /// A block-scoped (non-inline) attachment — a row with no matching
 /// `attachment:<id>` token in the owning block's content — must surface as
-/// an `attachments:: [filename](attachment:<id>)` line under its block
-/// (#6277 decision 9). Pre-fix,
+/// an `attachments:: [filename](attachment:<id>)` line under its block.
+/// Pre-fix,
 /// such attachments (PDFs/docs/any file dropped with no inline token) were
 /// entirely absent from the export.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1522,8 +1522,7 @@ async fn export_page_markdown_emits_block_scoped_attachment_link_2961() {
         md.contains("attachments:: [report.pdf](attachment:01ATT0000000000000000AT01)"),
         "block-scoped attachment should emit an attachments line, got: {md}"
     );
-    // At the owning (depth-0) block's text column, a property line of it
-    // (#6277 decision 9).
+    // At the owning (depth-0) block's text column, a property line of it.
     assert!(
         md.contains("\n  attachments:: [report.pdf](attachment:01ATT0000000000000000AT01)\n"),
         "the attachments line should sit at its owning block's text column, got: {md}"
@@ -1692,7 +1691,7 @@ async fn export_page_markdown_emits_orphan_block_attachment_link_2961() {
     );
 }
 
-/// #2991 — an attachment attached directly to the PAGE block itself (not to
+/// An attachment attached directly to the PAGE block itself (not to
 /// any descendant) must still surface as a link line.
 ///
 /// `attachments_by_block` is batch-fetched for the page id AND every
@@ -1743,7 +1742,7 @@ async fn export_page_markdown_emits_page_own_attachment_link_2991() {
         md.contains("[cover.png](attachment:01ATT0000000000000000AT04)"),
         "the page block's own non-inline attachment should emit a link, got: {md}"
     );
-    // In the front matter, the page's own `attachments:` (#6277 decision 9).
+    // In the front matter, the page's own `attachments:`.
     assert!(
         md.starts_with(
             "---\nattachments: [\"[cover.png](attachment:01ATT0000000000000000AT04)\"]\n---\n"
@@ -1752,9 +1751,9 @@ async fn export_page_markdown_emits_page_own_attachment_link_2991() {
     );
 }
 
-/// #2991 — a page-owned attachment already referenced inline in the page's
+/// A page-owned attachment already referenced inline in the page's
 /// own `content` (the title block) must NOT be double-emitted as a separate
-/// link line, mirroring the descendant-block dedup (#2961).
+/// link line, mirroring the descendant-block dedup.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn export_page_markdown_dedupes_page_own_inline_attachment_2991() {
     let (pool, _dir) = test_pool().await;
@@ -1867,7 +1866,7 @@ async fn export_page_markdown_walks_full_subtree_with_pagination() {
     }
 }
 
-/// #660 — the keyset descendant walk must run inside ONE read
+/// The keyset descendant walk must run inside ONE read
 /// transaction so the whole multi-page export observes a single,
 /// consistent WAL snapshot. Pre-fix each `fetch_all(pool)` page of the
 /// keyset took its own snapshot, so a concurrent writer reshuffling
@@ -2139,7 +2138,7 @@ async fn export_page_markdown_handles_many_unrelated_tags() {
 /// #384 regression: exported frontmatter must
 ///   (a) EXCLUDE internal/system-managed keys (space, is_space, template,
 ///       created_at, repeat-seq, …) while the recurrence rule the user set
-///       is a property like any other (#5160 P4), and
+///       is a property like any other, and
 ///   (b) RENDER value_ref (resolved to the referenced page's title) and
 ///       value_num (the number) instead of dropping them to empty — the
 ///       old query only projected value_text + value_date.
@@ -2207,7 +2206,7 @@ async fn export_page_markdown_frontmatter_filters_internal_and_renders_ref_num()
             "internal key {internal:?} must NOT appear in frontmatter, got:\n{md}"
         );
     }
-    // A template page's flag travels, so a restore is a template (#6277 G3).
+    // A template page's flag travels, so a restore is a template.
     assert!(
         md.contains("template: weekly\n"),
         "the template flag is exported, got:\n{md}"
@@ -2242,7 +2241,7 @@ async fn export_page_markdown_frontmatter_filters_internal_and_renders_ref_num()
     );
 }
 
-/// #472 — `value_bool` properties must appear in the YAML frontmatter export.
+/// `value_bool` properties must appear in the YAML frontmatter export.
 /// Pre-fix, `FrontmatterRow` omitted `value_bool` entirely, so boolean
 /// properties silently vanished from the output.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2283,7 +2282,7 @@ async fn export_page_markdown_frontmatter_renders_bool_properties() {
     );
 }
 
-/// #1432 — frontmatter round-trip: `export_page_markdown_inner` emits page
+/// Frontmatter round-trip: `export_page_markdown_inner` emits page
 /// properties as YAML frontmatter, and re-importing that markdown via
 /// `import_markdown_inner` must restamp the SAME typed page properties on the
 /// new page (closing the export↔import asymmetry where import discarded the
@@ -2291,7 +2290,7 @@ async fn export_page_markdown_frontmatter_renders_bool_properties() {
 /// number, date, boolean, and ref (resolved to the target page title on
 /// export and reverse-resolved to a ULID on import). Internal/reserved keys
 /// (`is_space`, …) must NOT round-trip; a template page's `template` flag
-/// does, so a restore is a template (#6277 G3).
+/// does, so a restore is a template.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_markdown_frontmatter_round_trips_typed_page_properties_1432() {
     let (pool, _dir) = test_pool().await;
@@ -2365,7 +2364,7 @@ async fn import_markdown_frontmatter_round_trips_typed_page_properties_1432() {
     .execute(&pool)
     .await
     .unwrap();
-    // The template flag, which round-trips (#6277 G3).
+    // The template flag, which round-trips.
     sqlx::query(
         "INSERT INTO block_properties (block_id, key, value_text) VALUES (?, 'template', 'weekly')",
     )
@@ -2474,7 +2473,7 @@ async fn import_markdown_frontmatter_round_trips_typed_page_properties_1432() {
     mat.shutdown();
 }
 
-/// #1432 (review fix) — the frontmatter `ref` reverse-resolution must be
+/// The frontmatter `ref` reverse-resolution must be
 /// SAME-SPACE-SCOPED. Before the fix the title→ULID lookup was app-wide:
 /// if the rendered ref title collided with a page in a DIFFERENT space,
 /// the lookup returned that foreign block id, which then flowed into
@@ -2768,7 +2767,7 @@ async fn export_page_markdown_inner_with_malformed_id_returns_ulid_error() {
 }
 
 // ======================================================================
-// get_page_buffer — the page's buffer (#5140, #5691)
+// get_page_buffer — the page's buffer
 // ======================================================================
 
 const SOURCE_PAGE: &str = "01J5140SRCPAGE000000000001";
@@ -2833,8 +2832,8 @@ async fn get_page_buffer_writes_in_space_names() {
     );
 }
 
-/// A title two in-space pages share, a case apart, names the lowest id
-/// (#6278): a link to that page is written as the title, and a link to the
+/// A title two in-space pages share, a case apart, names the lowest id:
+/// a link to that page is written as the title, and a link to the
 /// other stays raw even though the title is spelled as its own, since it would
 /// read back to the lowest id.
 #[tokio::test]
@@ -2863,7 +2862,7 @@ async fn get_page_buffer_names_the_lowest_id_of_a_shared_title_6278() {
 }
 
 // ======================================================================
-// apply_page_source — the page saved from its source buffer (#5140)
+// apply_page_source — the page saved from its source buffer
 // ======================================================================
 
 /// The page's buffer with each block's `^ID` in its text.
@@ -3024,7 +3023,7 @@ async fn everything_page(pool: &SqlitePool, mat: &Materializer) -> BlockId {
     set_todo_state_inner(pool, DEV, mat, id(&task), Some("DONE".into()))
         .await
         .unwrap();
-    // A state from before the task states were fixed (#5841), which no
+    // A state from before the task states were fixed, which no
     // command writes now.
     set_task_columns(pool, waiting.as_str(), Some("WAITING"), None, None, None).await;
     set_priority_inner(pool, DEV, mat, id(&task), Some("1".into()))
@@ -3090,7 +3089,7 @@ async fn everything_page(pool: &SqlitePool, mat: &Materializer) -> BlockId {
 }
 
 /// A property value with a line break, which MCP can set, is written quoted
-/// in the buffer (#5160 X5): the page's own source saves as a no-op, and a
+/// in the buffer: the page's own source saves as a no-op, and a
 /// quoted value typed in the buffer is stored as the value it spells.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_page_source_round_trips_a_multi_line_property_value() {
@@ -3211,8 +3210,8 @@ async fn apply_page_source_sets_and_deletes_properties() {
 }
 
 /// A value typed under a `ref`-declared key is a live block's id, or a page
-/// title in the space as a typed `[[name]]` resolves (#5160 D11); a title two
-/// pages tie on, the lowest id (#6278).
+/// title in the space as a typed `[[name]]` resolves; a title two
+/// pages tie on, the lowest id.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_page_source_reads_a_ref_value_as_an_id_or_a_title() {
     let (pool, _dir) = test_pool().await;
@@ -3266,7 +3265,7 @@ async fn apply_page_source_reads_a_ref_value_as_an_id_or_a_title() {
 
 /// What the user types is checked against the key's options, as the property
 /// editor checks it; a level a block held from before the priority levels
-/// were fixed (#5841) is left alone.
+/// were fixed is left alone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_page_source_checks_only_typed_values_against_their_options() {
     let (pool, _dir) = test_pool().await;
@@ -3396,7 +3395,7 @@ async fn apply_page_source_checkbox_completes_a_repeating_task() {
     );
 }
 
-/// #5160 — a deleted `repeat::` line removes the rule as `/repeat remove`
+/// A deleted `repeat::` line removes the rule as `/repeat remove`
 /// does: its limit, even with its line still in the buffer, and the hidden
 /// occurrence count go with it, so a rule typed later starts unbounded.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3902,8 +3901,8 @@ async fn apply_page_source_refuses_to_delete_a_block_holding_a_nested_page() {
     );
 }
 
-/// Every refusal writes nothing and names the buffer line it stopped at
-/// (#5160 X3): a nesting past the depth limit, and more ops than one undo
+/// Every refusal writes nothing and names the buffer line it stopped at:
+/// a nesting past the depth limit, and more ops than one undo
 /// reverts; and a page whose source does not read back is refused, naming the
 /// block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4082,7 +4081,7 @@ async fn apply_page_source_resolves_only_the_names_a_block_newly_writes() {
 }
 
 /// A title two pages of the space share, a case apart, names the one with the
-/// lowest id (#6278): the save links it for either spelling, creates nothing
+/// lowest id: the save links it for either spelling, creates nothing
 /// and warns of nothing. The higher id is seeded first, so the order the rows
 /// were written in decides nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4689,7 +4688,7 @@ async fn apply_page_source_by_line_ids_moves_a_line_with_its_id() {
     );
 }
 
-/// A copy is a new block (#5160 D15): the first line carrying an id keeps
+/// A copy is a new block: the first line carrying an id keeps
 /// it, and a later one is created, with a warning naming its line.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_page_source_by_line_ids_saves_a_copied_line_as_a_new_block() {
@@ -4726,7 +4725,7 @@ async fn apply_page_source_by_line_ids_saves_a_copied_line_as_a_new_block() {
     assert_eq!(children[2].1, "a again", "the copy is new");
 }
 
-/// An id that is not a block of this page is a new block (#5160 D15), with a
+/// An id that is not a block of this page is a new block, with a
 /// warning naming its line; the block on the other page is not touched.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_page_source_by_line_ids_saves_a_foreign_id_as_a_new_block() {
@@ -4898,7 +4897,7 @@ async fn apply_page_source_by_line_ids_is_stale_checked_and_merges() {
 }
 
 // ======================================================================
-// duplicate_block — a block and its subtree copied by one command (#5140)
+// duplicate_block — a block and its subtree copied by one command
 // ======================================================================
 
 /// A page in the test space, made through the commands so the engine holds
@@ -4912,7 +4911,7 @@ pub(super) async fn dup_page(pool: &SqlitePool, mat: &Materializer, title: &str)
 }
 
 /// A second page whose title is another spelling of a [`dup_page`]'s. A create
-/// resolves to that page (#6278), so the tie sync or old data leaves is seeded
+/// resolves to that page, so the tie sync or old data leaves is seeded
 /// below the name check, as a legacy duplicate is.
 pub(super) async fn dup_twin_page(pool: &SqlitePool, mat: &Materializer, title: &str) -> BlockId {
     let page = create_block_inner(pool, DEV, mat, "page".into(), title.into(), None, None)
@@ -5183,7 +5182,7 @@ async fn duplicate_block_carries_each_task_state() {
         );
     }
 
-    // A state from before the task states were fixed (#5841), which no
+    // A state from before the task states were fixed, which no
     // command writes now: the buffer carries it as a `todo_state::` line.
     let original = dup_child(&pool, &mat, &page, "WAITING").await;
     set_task_columns(&pool, original.as_str(), Some("WAITING"), None, None, None).await;
@@ -5199,7 +5198,7 @@ async fn duplicate_block_carries_each_task_state() {
 
 /// A bulleted block's copy is bulleted and its plain child, a `+ ` item in the
 /// buffer the copy goes through, is plain under it; the child copied alone is
-/// plain beside it, under the bulleted original (#6190).
+/// plain beside it, under the bulleted original.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_block_keeps_a_bulleted_block_bulleted_and_its_plain_child_plain() {
     let (pool, _dir) = test_pool().await;
@@ -5262,9 +5261,9 @@ async fn duplicate_block_keeps_a_bulleted_block_bulleted_and_its_plain_child_pla
 }
 
 /// Everything the buffer writes lands where the original keeps it: the task
-/// columns in `blocks`, the recurrence rule (#5160 P4) and the custom
+/// columns in `blocks`, the recurrence rule and the custom
 /// properties in `block_properties`, each declared type in its own column. A
-/// task has no list style in the buffer (#5691 D3), so the copy of a task that
+/// task has no list style in the buffer, so the copy of a task that
 /// also holds one is a task without it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_block_carries_task_columns_list_style_and_typed_properties() {
@@ -5398,7 +5397,7 @@ async fn duplicate_block_points_a_declared_ref_at_the_original_target() {
 }
 
 /// A value accepted when it was written is copied even if its key no longer
-/// offers it: a priority level from before the levels were fixed (#5841) or a
+/// offers it: a priority level from before the levels were fixed or a
 /// retired select option must not make Duplicate fail.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_block_copies_a_value_its_key_no_longer_offers() {
@@ -5455,7 +5454,7 @@ async fn duplicate_block_copies_a_value_its_key_no_longer_offers() {
 }
 
 /// A property value with a line break is quoted in the source a copy goes
-/// through (#5160 X5), so Duplicate copies it as it is.
+/// through, so Duplicate copies it as it is.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_block_copies_a_property_value_with_a_line_break() {
     let (pool, _dir) = test_pool().await;
@@ -5552,7 +5551,7 @@ async fn duplicate_block_keeps_content_that_reads_as_markers_literal() {
     }
 }
 
-/// A copy is a new task, so it gets the stamp a new task gets (#5074).
+/// A copy is a new task, so it gets the stamp a new task gets.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_block_stamps_a_done_copy_completed_and_a_todo_copy_created() {
     let (pool, _dir) = test_pool().await;
@@ -5844,7 +5843,7 @@ async fn duplicate_block_past_the_depth_limit_writes_nothing() {
 }
 
 // ======================================================================
-// get_blocks_source / paste_blocks — the clipboard (#5140)
+// get_blocks_source / paste_blocks — the clipboard
 // ======================================================================
 
 async fn copy_source(pool: &SqlitePool, ids: &[&BlockId], with_children: bool) -> String {
@@ -5943,7 +5942,7 @@ async fn a_page_copy_pastes_as_its_title_heading_and_its_blocks_6277() {
 
 /// The names come from the page's space in the database, as in the page's
 /// source buffer, and a block needing no `^ID` gets none. The copy is written
-/// in the Document dialect a paste reads (#6190): a plain block is bare.
+/// in the Document dialect a paste reads: a plain block is bare.
 #[tokio::test]
 async fn get_blocks_source_writes_names_and_raw_block_refs_without_anchors() {
     let (pool, _dir) = test_pool().await;
@@ -6056,7 +6055,7 @@ async fn get_blocks_source_of_nothing_is_empty_and_of_too_many_is_refused() {
     );
 }
 
-/// A copy out of one space pastes into another (#6277 B2): a raw page link
+/// A copy out of one space pastes into another: a raw page link
 /// and a block ref whose targets stay behind are written as the text their
 /// chips show, with one warning, instead of refusing the paste. The link
 /// becomes its title, which the paste resolves in the destination as it
@@ -6158,7 +6157,7 @@ async fn a_copy_into_another_space_pastes_its_foreign_refs_as_their_text_6277() 
 }
 
 /// A page the paste links and a block it refs links too is written as its
-/// title both times, so the paste lands (#6277 B2): the second link is met a
+/// title both times, so the paste lands: the second link is met a
 /// pass after the first was written.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_foreign_page_met_again_in_a_block_ref_line_is_written_as_its_title_6277() {
@@ -6213,7 +6212,7 @@ async fn a_foreign_page_met_again_in_a_block_ref_line_is_written_as_its_title_62
 
 /// A block ref whose target's first line refers back to it is written as text
 /// once: the ref met again stays, and the paste is refused as before rather
-/// than writing the line forever (#6277 B2).
+/// than writing the line forever.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_foreign_block_ref_to_itself_is_written_once_and_then_refused_6277() {
     let (pool, _dir) = test_pool().await;
@@ -6545,7 +6544,7 @@ async fn a_copy_of_literal_foreign_forms_pastes_back_byte_for_byte() {
 
 /// `[[Name]]` and `#tag` resolve in the anchor's space as an import resolves
 /// them: an existing page or tag is linked (a title two pages share, the
-/// lowest id, #6278), a missing one is created in the space, and anything in
+/// lowest id), a missing one is created in the space, and anything in
 /// code stays text.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn paste_blocks_resolves_names_in_the_anchors_space() {
@@ -6619,7 +6618,7 @@ async fn paste_blocks_resolves_names_in_the_anchors_space() {
     assert_eq!(stray, 0, "a name in code creates nothing");
 }
 
-/// #6052 — a name whose case differs from a title or an alias in a non-ASCII
+/// A name whose case differs from a title or an alias in a non-ASCII
 /// letter links that page, as a tag name would, and creates none.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn paste_blocks_folds_a_names_case_beyond_ascii() {
@@ -6643,7 +6642,7 @@ async fn paste_blocks_folds_a_names_case_beyond_ascii() {
     );
 }
 
-/// #6052 — two aliases of one page that fold alike (`Ärger`, `ärger`, which
+/// Two aliases of one page that fold alike (`Ärger`, `ärger`, which
 /// `NOCASE` keeps apart) name that page once, not a tie.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn paste_blocks_links_a_page_whose_aliases_fold_alike() {
@@ -6669,7 +6668,7 @@ async fn paste_blocks_links_a_page_whose_aliases_fold_alike() {
     assert_eq!(contents, [Some(format!("see [[{plan}]]").as_str())]);
 }
 
-/// #5160 D9 — a pasted `[[Title|label]]` stores `[[ULID|label]]`; a label equal
+/// A pasted `[[Title|label]]` stores `[[ULID|label]]`; a label equal
 /// to the target's title is dropped; Logseq's `[label]([[Title]])` is the same
 /// token; and the link graph, which backlinks read, sees the labelled link.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -6724,7 +6723,7 @@ async fn paste_blocks_stores_a_links_label_unless_it_is_the_title() {
     );
 }
 
-/// #5160 D9 — the source buffer writes `[[Title|label]]` and reads it back
+/// The source buffer writes `[[Title|label]]` and reads it back
 /// as `[[ULID|label]]`; a label written as the title is not stored.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_page_source_round_trips_a_links_label() {
@@ -6777,7 +6776,7 @@ async fn apply_page_source_round_trips_a_links_label() {
     );
 }
 
-/// #5160 D9 — export writes `[[Title|label]]`, and a rename changes the title
+/// Export writes `[[Title|label]]`, and a rename changes the title
 /// it writes while the stored link, and so the label, stays as it was.
 #[tokio::test]
 async fn export_page_markdown_writes_a_links_label_through_a_rename() {
@@ -6851,7 +6850,7 @@ async fn import_markdown_stores_link_labels_from_every_form() {
     mark_block_as_space(&pool, TEST_SPACE_ID).await;
     agaric_store::cache::rebuild_page_ids(&pool).await.unwrap();
 
-    // A folder-relative link is read only on a folder import (#6277 G1).
+    // A folder-relative link is read only on a folder import.
     import_folder(
         &pool,
         &mat,
@@ -7189,7 +7188,7 @@ async fn import_unescapes_an_escaped_pipe_link_outside_a_table() {
     mat.shutdown();
 }
 
-/// #5160 D9 — a `#tag` in a Logseq `[label]([[Page]])` label lands inside the
+/// A `#tag` in a Logseq `[label]([[Page]])` label lands inside the
 /// stored `[[ULID|label]]`, where it stays text, so the import mints no tag for
 /// it; a `#tag` outside the link is still one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -7231,7 +7230,7 @@ async fn import_mints_no_tag_for_a_hash_inside_a_logseq_label() {
     mat.shutdown();
 }
 
-/// #5160 D10 — a `|` in a link body starts the label only when no longer
+/// A `|` in a link body starts the label only when no longer
 /// reading names a page: `[[A | B]]` is the page titled `A | B`, `[[A |
 /// B|see]]` and Logseq's `[see]([[A | B]])` are that page labelled, and an
 /// anchor still splits off the chosen name. With no page `C | D`, `[[C | D]]`
@@ -7281,7 +7280,7 @@ async fn import_reads_a_title_holding_a_pipe_before_its_label() {
     mat.shutdown();
 }
 
-/// #5160 D10 — a reading that ties stops the search at the lowest id (#6278):
+/// A reading that ties stops the search at the lowest id:
 /// the link names that page, and the shorter reading creates nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_links_the_lowest_id_a_pipe_reading_ties_on() {
@@ -7314,7 +7313,7 @@ async fn import_links_the_lowest_id_a_pipe_reading_ties_on() {
     mat.shutdown();
 }
 
-/// #5160 D10 — a copy writes a link to `A | B` by its title and pastes back to
+/// A copy writes a link to `A | B` by its title and pastes back to
 /// the same page and label; typed text reads the title whole too, and falls
 /// back to the first `|` when no page has the longer title.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -7355,7 +7354,7 @@ async fn copy_and_paste_read_a_title_holding_a_pipe_before_its_label() {
     assert_eq!(pages_titled(&pool, "A").await, Vec::<String>::new());
 }
 
-/// #5160 D10 — the source buffer writes a link to `A | B` by its title, with
+/// The source buffer writes a link to `A | B` by its title, with
 /// and without a label, and a save keeps both ids and the label; a link typed
 /// to `A | B` in the buffer links it too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -7394,7 +7393,7 @@ async fn apply_page_source_round_trips_a_link_to_a_title_holding_a_pipe() {
     );
 }
 
-/// #5160 D10 — an edit to a block holding an inline query keeps the query's
+/// An edit to a block holding an inline query keeps the query's
 /// page ref: source mode writes the query as its stored `v2:` payload, ids and
 /// all, so the save never resolves a name there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -7450,7 +7449,7 @@ async fn apply_page_source_keeps_an_inline_query_page_ref() {
     );
 }
 
-/// #5160 D10 — a link to `Project` labelled `Plan` is written raw while a page
+/// A link to `Project` labelled `Plan` is written raw while a page
 /// is titled `Project|Plan`, which `[[Project|Plan]]` would name instead.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_page_buffer_writes_a_label_raw_when_title_and_label_name_a_page() {
@@ -7468,7 +7467,7 @@ async fn get_page_buffer_writes_a_label_raw_when_title_and_label_name_a_page() {
     );
 }
 
-/// #5160 D10 — an export writes a link to `A | B` by its title, and importing
+/// An export writes a link to `A | B` by its title, and importing
 /// it back into the space lands on the same page with the same label.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn export_and_import_round_trip_a_link_to_a_title_holding_a_pipe() {
@@ -7663,7 +7662,7 @@ async fn paste_blocks_keeps_a_caret_word_and_a_reserved_property_line_as_text() 
 
     let contents: Vec<Option<&str>> = rows.iter().map(|r| r.content.as_deref()).collect();
     assert_eq!(contents, [Some("press ^C"), Some("a\ntemplate:: x")]);
-    // A paste reads `- a` as a bulleted block (#6190): its style is its one property.
+    // A paste reads `- a` as a bulleted block: its style is its one property.
     assert_eq!(
         dup_storage(&pool, &rows[1].id).await,
         vec![
@@ -7847,7 +7846,7 @@ async fn paste_blocks_refusals() {
 
 // ----------------------------------------------------------------------
 // append_markdown — an outline appended under a parent as paste lands it
-// (#5376)
+//
 // ----------------------------------------------------------------------
 
 /// Each row's content and its parent's content (`None` for `top`).
@@ -7885,7 +7884,7 @@ async fn append_markdown_lands_an_outline_under_an_empty_page() {
         DEV,
         &mat,
         page.clone(),
-        // A heading owns what is indented under it, as a paste reads it (#6190).
+        // A heading owns what is indented under it, as a paste reads it.
         "# Plan\n\n  Intro\n\n  ## Steps\n\n    - one\n      - one a\n        effort:: 1h\n    - two\n\n# Next\n",
         None,
     )
@@ -8065,12 +8064,12 @@ async fn append_markdown_refusals_write_nothing() {
 }
 
 // ----------------------------------------------------------------------
-// paste_blocks with a splice — a paste into a block's text (#5160 D4)
+// paste_blocks with a splice — a paste into a block's text
 // ----------------------------------------------------------------------
 
 /// A document with a heading first: `# Title` owns `Intro` and `## Part`
 /// (which owns `item`), and `# Next` owns the last paragraph.
-/// A heading owns what is indented under it, as a paste reads it (#6190).
+/// A heading owns what is indented under it, as a paste reads it.
 const SPLICED_DOC: &str = "# Title\n\n  Intro\n\n  ## Part\n\n    - item\n\n# Next\n\n  Last para.";
 
 /// Paste `text` into `anchor`'s text, `before` and `after` the cursor.
@@ -8193,7 +8192,7 @@ async fn paste_blocks_splices_the_document_into_the_anchors_text() {
     }
 }
 
-/// #6277 D2 — a done task pasted into an empty block makes it that task, its
+/// A done task pasted into an empty block makes it that task, its
 /// `✅` date its `completed_at`, not the day of the paste.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn paste_into_a_block_keeps_a_done_tasks_completion_date() {
@@ -8216,7 +8215,7 @@ async fn paste_into_a_block_keeps_a_done_tasks_completion_date() {
     );
 }
 
-/// #6277 D2 — a paste says which Tasks signifiers it kept as text, and a done
+/// A paste says which Tasks signifiers it kept as text, and a done
 /// task it creates after the first keeps its `✅` date as well.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn paste_reports_unread_tasks_signifiers_and_keeps_every_done_date() {
@@ -8249,7 +8248,7 @@ async fn paste_reports_unread_tasks_signifiers_and_keeps_every_done_date() {
     assert_eq!(dup_stamps(&pool, &ship).await, ["completed_at=2026-10-03"]);
 }
 
-/// #6277 D3 — a copy of a done task is done on the day its original was, not on
+/// A copy of a done task is done on the day its original was, not on
 /// the day it was copied.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_keeps_a_done_tasks_completion_date() {
@@ -8391,14 +8390,14 @@ async fn paste_blocks_splice_mid_text_joins_the_first_block_as_text() {
             ("Hello ", "world"),
             "Hello 1. Buy milk\nnote:: soon",
         ),
-        // A paste reads one marker (#6190): `- - x` is a bulleted `- x`.
+        // A paste reads one marker: `- - x` is a bulleted `- x`.
         (
             "at a line start",
             "- - x\n- [x] y",
             ("para\n", "world"),
             "para\n\\- - x",
         ),
-        // A task has no list style (#5691 D3), so its `1. ` is not written back.
+        // A task has no list style, so its `1. ` is not written back.
         (
             "at the start of a heading",
             "1. [ ] Buy milk\n\nEggs",
@@ -8511,7 +8510,7 @@ async fn paste_blocks_splice_puts_the_text_after_a_fence_in_a_block_of_its_own()
             "nested",
             "- a\n  - ```\n    code\n    ```",
             "world",
-            // The bulleted first block joins as the text it was pasted as (#6190).
+            // The bulleted first block joins as the text it was pasted as.
             vec!["Hello - a", "next"],
             vec![fence, "world"],
         ),
@@ -8562,7 +8561,7 @@ async fn paste_blocks_splice_puts_the_text_after_a_fence_in_a_block_of_its_own()
 }
 
 // ======================================================================
-// import_markdown — Logseq/Markdown import (#660)
+// import_markdown — Logseq/Markdown import
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -8720,7 +8719,7 @@ async fn import_markdown_handles_properties() {
     mat.shutdown();
 }
 
-/// #623 — a Logseq line `due_date:: 2026-01-01` must import as a date on
+/// A Logseq line `due_date:: 2026-01-01` must import as a date on
 /// `blocks.due_date`, not abort the whole all-or-nothing import. Before the
 /// fix the importer passed the value as `value_text`, which
 /// `validate_property_value` rejects for the date reserved keys.
@@ -8800,7 +8799,7 @@ async fn import_markdown_without_a_filename_titles_the_page_imported_page() {
     mat.shutdown();
 }
 
-/// #1933 — a lossy import (block-references stripped) must surface the drop
+/// A lossy import (block-references stripped) must surface the drop
 /// as an aggregate warning on the returned `ImportResult`, end-to-end through
 /// the command core, so the loss is diagnosable (and gets logged by the
 /// completion warn path). Pre-fix, block-ref stripping was entirely silent.
@@ -8872,7 +8871,7 @@ async fn import_markdown_empty_content() {
 }
 
 // ======================================================================
-// #128 — import progress streaming
+// Import progress streaming
 // ======================================================================
 
 /// Test recorder for [`ImportProgressUpdate`] events, mirroring
@@ -9219,7 +9218,7 @@ async fn import_markdown_single_transaction() {
     mat.shutdown();
 }
 
-/// A value its definition refuses no longer aborts the import (#5160 D11):
+/// A value its definition refuses no longer aborts the import:
 /// the line stays text in its block, one warning names it, and the rest of
 /// the file imports.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -9280,7 +9279,7 @@ async fn import_markdown_keeps_a_refused_value_as_text() {
 }
 
 // ======================================================================
-// #662 — chunked import releases the writer lock between chunks
+// Chunked import releases the writer lock between chunks
 // ======================================================================
 
 /// Build a Logseq-style markdown string with `n` top-level (depth-0)
@@ -9294,7 +9293,7 @@ fn flat_markdown(n: usize) -> String {
     s
 }
 
-/// #662 — a multi-chunk import must produce the *same* tree as the
+/// A multi-chunk import must produce the *same* tree as the
 /// single-chunk (small) path: same page, same number of content blocks,
 /// all parented to the page, all in the right space. This is the
 /// "correctness unchanged after chunking" guard — the chunk boundary is
@@ -9386,7 +9385,7 @@ async fn import_markdown_multi_chunk_tree_matches_single_chunk() {
     mat.shutdown();
 }
 
-/// #662 — the core lock-release guard. A progress sink performs ONE read
+/// The core lock-release guard. A progress sink performs ONE read
 /// of the committed content-block count from a *separate pool connection*,
 /// taken at the first `Progress` tick after the first chunk boundary
 /// should have flushed. Under the old single-transaction import the writer
@@ -9552,8 +9551,8 @@ async fn import_markdown_stamps_space_property() {
     assert_eq!(result.page_title, "StampTest");
 
     // Look up the imported page by content (filename-derived title) and
-    // verify its space membership points to the requested space. Phase 2
-    // (#533): membership lives in `blocks.space_id` (the sole source of
+    // verify its space membership points to the requested space. Phase 2:
+    // membership lives in `blocks.space_id` (the sole source of
     // truth; the `block_properties(key='space')` row was retired in
     // migration 0087).
     let page_id: String = sqlx::query_scalar(
@@ -9748,7 +9747,7 @@ async fn resolve_page_by_alias_active_scope_excludes_other_spaces() {
 
 /// [`assign_all_to_test_space`] for a graph fixture whose links are already
 /// cached: the raw space stamp skips the `RebuildPageLinkCache` a `space` op
-/// dispatches, and the graph read filters on the cached `space_id` (#5426).
+/// dispatches, and the graph read filters on the cached `space_id`.
 async fn assign_all_to_test_space_for_graph(pool: &SqlitePool) {
     assign_all_to_test_space(pool).await;
     agaric_store::cache::rebuild_page_link_cache(pool)
@@ -10376,14 +10375,14 @@ async fn list_page_links_optimized_matches_oracle() {
             .unwrap();
     }
 
-    // #3296: the fixture above writes `block_links` rows with RAW SQL — in
+    // The fixture above writes `block_links` rows with RAW SQL — in
     // particular the direct page→page edge `p2 → p1`, which no block content
     // ever produced — so no per-block `ReindexBlockLinks` can know about them.
     // Roll them into `page_link_cache` with the same full rebuild production
     // runs whenever `block_links` moves outside the per-block reindex path
     // (every delete / restore / purge / cross-page move and the inbound-sync
     // set all enqueue `RebuildPageLinkCache`).
-    // The space goes on first: the rebuild copies it into each edge (#5426).
+    // The space goes on first: the rebuild copies it into each edge.
     assign_all_to_test_space(&pool).await;
     mat.enqueue_background(agaric_lib::materializer::MaterializeTask::RebuildPageLinkCache)
         .await
@@ -10718,7 +10717,7 @@ async fn list_page_links_no_tag_filter_returns_all() {
 }
 
 // ======================================================================
-// #2298 — count-then-cap for list_page_links
+// Count-then-cap for list_page_links
 // ======================================================================
 
 /// Seed four pages and four rolled-up edges with distinct strengths:
@@ -11244,7 +11243,7 @@ async fn list_all_pages_in_space_tag_filter_or_mode() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_all_pages_in_space_rejects_oversized_tag_filter() {
-    // #1325: a `tag_ids` array longer than MAX_FILTER_TAG_IDS must be
+    // A `tag_ids` array longer than MAX_FILTER_TAG_IDS must be
     // rejected up-front with AppError::validation("tag_ids.too_many")
     // BEFORE any SQL placeholder / bind is built — otherwise the dynamic
     // `IN (?, ?, …)` clause scales 1:1 with caller input and trips SQLite's
@@ -11409,7 +11408,7 @@ async fn load_page_subtree_returns_active_descendants_excluding_root() {
         "must return every active descendant (children + grandchild), \
          excluding the page root and the soft-deleted block; got {subtree:?}",
     );
-    // #1258 — a well-under-cap page reports the true descendant count and
+    // A well-under-cap page reports the true descendant count and
     // is NOT flagged truncated.
     assert!(
         !subtree.truncated,
@@ -11422,7 +11421,7 @@ async fn load_page_subtree_returns_active_descendants_excluding_root() {
     );
 }
 
-/// #1258 — when a page exceeds `PAGE_SUBTREE_MAX_BLOCKS`, the loader caps
+/// When a page exceeds `PAGE_SUBTREE_MAX_BLOCKS`, the loader caps
 /// `blocks` at the limit but reports `truncated = true` and the TRUE total
 /// descendant count, so the FE can surface a non-blocking "showing the
 /// first N of M" notice instead of silently dropping blocks.
@@ -11535,7 +11534,7 @@ async fn load_page_subtree_rejects_foreign_space() {
     }
 }
 
-/// #5243 — a trashed root is refused as `NotFound` rather than served as an
+/// A trashed root is refused as `NotFound` rather than served as an
 /// empty page (its descendants are cascade-tombstoned), which made the editor
 /// seed a first block under a deleted parent. The live page in the same space
 /// still loads, and the space check still runs first.
@@ -11633,7 +11632,7 @@ async fn load_page_subtree_rejects_malformed_root_id() {
 }
 
 // ---------------------------------------------------------------------------
-// #1433 — export aliases + tags into frontmatter (EXPORT direction only).
+// Export aliases + tags into frontmatter (EXPORT direction only).
 // IMPORT (parse/resolve/create) is a deferred follow-up and is NOT tested
 // here.
 // ---------------------------------------------------------------------------
@@ -11755,7 +11754,7 @@ async fn export_quotes_yaml_significant_alias_and_tag_values_1433() {
     );
 }
 
-/// Regression (#1433): values that would corrupt the YAML if emitted bare —
+/// Regression: values that would corrupt the YAML if emitted bare —
 /// embedded newline/tab/control chars, and tokens that *look like* YAML
 /// scalars (numbers, booleans, null) — must be emitted as escaped
 /// double-quoted scalars so they round-trip as strings rather than being
@@ -11898,7 +11897,7 @@ async fn export_writes_front_matter_first_and_reimports_without_a_heading_6277()
 // #1446 Part B — import wiki-link resolution + folder → namespace
 // ======================================================================
 
-/// #1446 — `folder_path_to_namespace_title`: a folder-relative import path
+/// `folder_path_to_namespace_title`: a folder-relative import path
 /// maps to the namespaced page title (inverse of the namespaced export), a
 /// bare basename strips only `.md`, and stray/empty segments are dropped.
 #[test]
@@ -12012,7 +12011,7 @@ async fn import_creates_missing_wikilink_target_and_links_1446() {
 }
 
 /// #1446 Part B — a `[[Name]]` two same-space pages share the title of links
-/// the lowest id, and warns of nothing (#6278).
+/// the lowest id, and warns of nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_wikilink_two_pages_share_links_the_lowest_id_1446() {
     let (pool, _dir) = test_pool().await;
@@ -12058,7 +12057,7 @@ async fn import_wikilink_two_pages_share_links_the_lowest_id_1446() {
     mat.shutdown();
 }
 
-/// #2200 — the wiki-link pre-pass now snapshots resolution matches for ALL
+/// The wiki-link pre-pass now snapshots resolution matches for ALL
 /// distinct link names in ONE query (no per-link N+1). This exercises a single
 /// import citing every branch at once — a UNIQUE match, a SHARED
 /// (duplicate-title) name, and an UNRESOLVED (missing → create) name — plus a
@@ -12075,7 +12074,7 @@ async fn import_wikilink_batch_resolution_preserves_semantics_2200() {
     const UNIQUE: &str = "01AAAAAAAAAAAAAAAAAA2200UQ";
     insert_block(&pool, UNIQUE, "page", "Uniq Page", None, Some(1)).await;
     assign_to_space(&pool, UNIQUE, TEST_SPACE_ID).await;
-    // Two pages sharing a title → the lowest id holds it (#6278).
+    // Two pages sharing a title → the lowest id holds it.
     const AMB1: &str = "01AAAAAAAAAAAAAAAAA2200AM1";
     const AMB2: &str = "01AAAAAAAAAAAAAAAAA2200AM2";
     insert_block(&pool, AMB1, "page", "Amb Page", None, Some(1)).await;
@@ -12083,7 +12082,7 @@ async fn import_wikilink_batch_resolution_preserves_semantics_2200() {
     assign_to_space(&pool, AMB1, TEST_SPACE_ID).await;
     assign_to_space(&pool, AMB2, TEST_SPACE_ID).await;
     // A case-variant of the unique title, present with the EXACT case only:
-    // `[[uniq page]]` resolves to `Uniq Page` (#5160 N4).
+    // `[[uniq page]]` resolves to `Uniq Page`.
     agaric_store::cache::rebuild_page_ids(&pool).await.unwrap();
 
     let md = "- unique [[Uniq Page]]\n- ambiguous [[Amb Page]]\n- missing [[Fresh Page]]\n- casevariant [[uniq page]]";
@@ -12152,7 +12151,7 @@ async fn import_wikilink_batch_resolution_preserves_semantics_2200() {
     );
 
     // CASE — `[[uniq page]]` is the unique case-insensitive match for
-    // `Uniq Page`, so it links there and creates nothing (#5160 N4).
+    // `Uniq Page`, so it links there and creates nothing.
     let lower_pages: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM blocks WHERE block_type = 'page' AND content = 'uniq page'",
     )
@@ -12252,7 +12251,7 @@ async fn import_export_namespace_and_wikilink_round_trip_1446() {
         "export must humanise the wiki-link; got:\n{md}"
     );
 
-    // A file of a live page's title merges into it (#6277 decision 7); with
+    // A file of a live page's title merges into it; with
     // the source in the Trash the export imports as a new page.
     sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
         .bind(SRC)
@@ -12298,7 +12297,7 @@ async fn import_export_namespace_and_wikilink_round_trip_1446() {
 }
 
 // ======================================================================
-// #5160 Phase 3a — how names resolve
+// How names resolve
 // ======================================================================
 
 /// One file imported into the test space through the real command path.
@@ -12352,7 +12351,7 @@ async fn import_logseq_file(
 }
 
 /// [`import_markdown_inner`] for a Logseq page, which a Logseq graph's front
-/// end sends as `ImportDialect::LogseqOrg`, read as an outline (#6277 E1, E2).
+/// end sends as `ImportDialect::LogseqOrg`, read as an outline.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn import_logseq_inner(
     pool: &SqlitePool,
@@ -12406,7 +12405,7 @@ async fn block_starting(pool: &SqlitePool, prefix: &str) -> String {
 }
 
 /// N4 — `[[name]]` resolves to the title under `name_key`, else an alias, else
-/// a new page; where several pages hold the name, its lowest id (#6278).
+/// a new page; where several pages hold the name, its lowest id.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_resolves_a_name_by_title_then_alias_then_creates() {
     let (pool, dir) = test_pool().await;
@@ -12466,7 +12465,7 @@ async fn import_resolves_a_name_by_title_then_alias_then_creates() {
     mat.shutdown();
 }
 
-/// #6278 — a create of a name and a link to it meet one page, whichever
+/// A create of a name and a link to it meet one page, whichever
 /// spelling either uses: the create resolves by `name_key`, lowest id first,
 /// and an imported `[[name]]` links by the same rule, so neither takes the
 /// newer page for being spelled as typed.
@@ -12508,7 +12507,7 @@ async fn a_create_and_an_imported_link_of_one_name_meet_the_same_page_6278() {
     mat.shutdown();
 }
 
-/// #6278 — a title's edge whitespace is no part of its name (`name_key`, as a
+/// A title's edge whitespace is no part of its name (`name_key`, as a
 /// create compares it): a link to the name links the page whose title pads
 /// it, and creates no twin.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -12542,7 +12541,7 @@ async fn import_links_the_page_whose_title_pads_the_name_6278() {
     mat.shutdown();
 }
 
-/// #5160 D12 — a folder import adopts the empty page an earlier file's link created,
+/// A folder import adopts the empty page an earlier file's link created,
 /// in either file order: one `B`, holding B's blocks, with A's link at it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_adopts_the_empty_page_a_link_created_in_either_file_order() {
@@ -12610,7 +12609,7 @@ async fn import_merges_into_a_same_title_page_with_content() {
     mat.shutdown();
 }
 
-/// #5160 D12 — adoption goes by title, never by alias: an empty `Roadmap` aliased
+/// Adoption goes by title, never by alias: an empty `Roadmap` aliased
 /// `Plan` is left alone, and `Plan.md` becomes a page titled `Plan`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_does_not_adopt_an_empty_page_matched_only_by_alias() {
@@ -12639,9 +12638,9 @@ async fn import_does_not_adopt_an_empty_page_matched_only_by_alias() {
     mat.shutdown();
 }
 
-/// #5160 D12 — the title is matched case-folded, as a link is: `Roadmap.md` adopts
+/// The title is matched case-folded, as a link is: `Roadmap.md` adopts
 /// an empty `roadmap` (the placeholder a `[[roadmap]]` link makes), no twin,
-/// and `Über.md` an empty `über` (#6052).
+/// and `Über.md` an empty `über`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_adopts_an_empty_page_whose_title_differs_only_in_case() {
     for (placeholder, title) in [("roadmap", "Roadmap"), ("über", "Über")] {
@@ -12665,7 +12664,7 @@ async fn import_adopts_an_empty_page_whose_title_differs_only_in_case() {
     }
 }
 
-/// #5160 D12 — an adopted page's own aliases are not "used by another page": the
+/// An adopted page's own aliases are not "used by another page": the
 /// file's frontmatter repeats one without a warning, and adds the rest.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_into_an_adopted_page_keeps_its_aliases_without_warning() {
@@ -12693,7 +12692,7 @@ async fn import_into_an_adopted_page_keeps_its_aliases_without_warning() {
     mat.shutdown();
 }
 
-/// #5160 D10 — `[[A#B]]` is the page titled `A#B` first, whether it already exists or
+/// `[[A#B]]` is the page titled `A#B` first, whether it already exists or
 /// the same import creates it; no `A` is created and no anchor is dropped.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_resolves_a_title_holding_a_hash_to_that_page_first() {
@@ -12773,7 +12772,7 @@ async fn export_writes_names_that_import_reads_back() {
 
 /// N10 — on a folder import a relative `.md` link, percent-decoded and resolved
 /// against the file's folder, becomes a `[[title|text]]` link that resolves like
-/// one, its text kept as the label (#5160 D9); external links, other file types
+/// one, its text kept as the label; external links, other file types
 /// and a lone file's links are untouched.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_reads_a_relative_md_link_as_a_page_link_on_a_folder_import() {
@@ -12832,7 +12831,7 @@ async fn a_folder_import_reads_a_root_notes_relative_link() {
     mat.shutdown();
 }
 
-/// #6032 — on a folder import a relative link to a note of any of its
+/// On a folder import a relative link to a note of any of its
 /// extensions, written `<…>` or with a title, is a page link; a `#Heading` or
 /// `#^id` fragment names the block, its label dropped as a ref's is; and a
 /// percent-encoded `%23` is part of the file name, not a fragment.
@@ -12901,7 +12900,7 @@ async fn import_reads_a_link_to_any_note_extension_or_anchor_as_a_page_link() {
     mat.shutdown();
 }
 
-/// #5740 — on a folder import a bare `[[Name]]` names the vault's note of that
+/// On a folder import a bare `[[Name]]` names the vault's note of that
 /// file name wherever it sits, as Obsidian reads it, in either file order: one
 /// `vault/sub/topic` holding its blocks, linked from `home`, and no `topic`
 /// page. Of two notes of one name the shallower wins, then the first by title.
@@ -13076,7 +13075,7 @@ async fn every_markdown_source_stores_a_note_as_the_document_reader_reads_it() {
 // anchor-only `[[#heading]]` (empty base) is left literal with no page created.
 // ======================================================================
 
-/// #1282 — `[[Target#Some Heading]]` resolves to the `Target` PAGE (the
+/// `[[Target#Some Heading]]` resolves to the `Target` PAGE (the
 /// `#Some Heading` sub-anchor is stripped): a `Target` page is created and the
 /// token is rewritten to `[[<Target ULID>]]`. The lossy anchor drop surfaces one
 /// aggregate warning with count 1.
@@ -13142,7 +13141,7 @@ async fn import_wikilink_heading_anchor_resolves_to_base_page_1282() {
     mat.shutdown();
 }
 
-/// #1282 — `[[Target#^block123]]` (a block-id sub-anchor) resolves to the SAME
+/// `[[Target#^block123]]` (a block-id sub-anchor) resolves to the SAME
 /// base `Target` page as a heading anchor: the `#^block123` is stripped and the
 /// token rewrites to `[[<Target ULID>]]`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -13197,7 +13196,7 @@ async fn import_wikilink_blockid_anchor_resolves_to_base_page_1282() {
     mat.shutdown();
 }
 
-/// #1282 — two links sharing a base but with different anchors
+/// Two links sharing a base but with different anchors
 /// (`[[Target#h1]]` + `[[Target#h2]]`) resolve to ONE `Target` page (a single
 /// create, not two), and BOTH rewrite to the same `[[<ULID>]]`. The dropped
 /// anchors are counted per DISTINCT token → 2.
@@ -13326,7 +13325,7 @@ async fn import_wikilink_plain_no_anchor_unchanged_1282() {
     mat.shutdown();
 }
 
-/// #1282 — an anchor-only `[[#heading]]` (EMPTY base, an intra-note anchor with
+/// An anchor-only `[[#heading]]` (EMPTY base, an intra-note anchor with
 /// no page target) is left LITERAL: no page is created (never an empty-titled
 /// page) and a per-occurrence "no page target" warning is surfaced.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -13442,7 +13441,7 @@ async fn import_wikilink_empty_base_left_literal_1282() {
 // to #1282's page-link behavior.
 // ======================================================================
 
-/// #2510 — `[[#^my-anchor]]` (anchor-only, no page name) resolves to a real
+/// `[[#^my-anchor]]` (anchor-only, no page name) resolves to a real
 /// block-ref `((<block ULID>))` targeting the block whose line ends in the
 /// `^my-anchor` marker — the marker is stripped from that block's own content
 /// too.
@@ -13502,7 +13501,7 @@ async fn import_wikilink_block_anchor_same_doc_resolves_to_block_ref_2510() {
     mat.shutdown();
 }
 
-/// #2510 — a FORWARD reference: the link appears BEFORE the block carrying
+/// A FORWARD reference: the link appears BEFORE the block carrying
 /// the `^anchor` marker in document order. Resolution is deferred to a
 /// post-block-creation pass precisely so this works (a block's ULID is not
 /// known until it is created, so the naive "look up what's already written"
@@ -13559,7 +13558,7 @@ async fn import_wikilink_block_anchor_forward_reference_resolves_2510() {
     mat.shutdown();
 }
 
-/// #2510 — `[[File#^my-anchor]]` (the page name is spelled out and equals the
+/// `[[File#^my-anchor]]` (the page name is spelled out and equals the
 /// IMPORTING page's own title, "File") is a same-document self-reference and
 /// must resolve to a block-ref exactly like the anchor-only `[[#^my-anchor]]`
 /// form.
@@ -13627,7 +13626,7 @@ async fn import_wikilink_block_anchor_self_title_resolves_2510() {
     mat.shutdown();
 }
 
-/// #2510 — a block-anchor whose marker does NOT exist anywhere in the
+/// A block-anchor whose marker does NOT exist anywhere in the
 /// document falls back to a page link to the (implicit or explicit) target
 /// page — mirroring #1282's dropped-anchor fallback — and surfaces a
 /// dedicated warning.
@@ -13746,7 +13745,7 @@ async fn import_wikilink_block_anchor_cross_note_unchanged_1282_2510() {
     mat.shutdown();
 }
 
-/// #2510 — two DIFFERENT wiki-link tokens referencing the SAME `^anchor` both
+/// Two DIFFERENT wiki-link tokens referencing the SAME `^anchor` both
 /// resolve to the SAME block-ref (dedup with the existing per-token
 /// resolution machinery — no duplicate work, no divergent targets).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -13818,7 +13817,7 @@ async fn import_wikilink_block_anchor_dedup_same_anchor_2510() {
 // → literal + "no page target"; explicit self-title → page link + warning).
 // ======================================================================
 
-/// #2567 — `[[#My Heading]]` (anchor-only) resolves to a real block-ref
+/// `[[#My Heading]]` (anchor-only) resolves to a real block-ref
 /// `((<block ULID>))` targeting the block whose content is the `## My Heading`
 /// ATX heading — the primary same-document heading-anchor case.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -13876,7 +13875,7 @@ async fn import_wikilink_heading_anchor_same_doc_resolves_to_block_ref_2567() {
     mat.shutdown();
 }
 
-/// #2567 — `[[File#My Heading]]` (the page name is spelled out and equals the
+/// `[[File#My Heading]]` (the page name is spelled out and equals the
 /// IMPORTING page's own title, "File") is a same-document self-reference and
 /// resolves to a block-ref exactly like the anchor-only `[[#My Heading]]` form.
 /// Also a FORWARD reference (link precedes the heading in document order),
@@ -13931,7 +13930,7 @@ async fn import_wikilink_heading_anchor_self_title_forward_resolves_2567() {
     mat.shutdown();
 }
 
-/// #2567 — heading matching is case/whitespace-insensitive: `[[#my   heading]]`
+/// Heading matching is case/whitespace-insensitive: `[[#my   heading]]`
 /// resolves to the `## My Heading` block (normalized comparison).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_wikilink_heading_anchor_normalized_match_2567() {
@@ -13983,7 +13982,7 @@ async fn import_wikilink_heading_anchor_normalized_match_2567() {
     mat.shutdown();
 }
 
-/// #2567 — COLLISION RULE: duplicate heading text resolves to the FIRST
+/// COLLISION RULE: duplicate heading text resolves to the FIRST
 /// occurrence in document order. Two `## Dup` headings exist; `[[#Dup]]` must
 /// target the earlier (smaller-ULID) one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -14038,7 +14037,7 @@ async fn import_wikilink_heading_anchor_duplicate_first_occurrence_2567() {
     mat.shutdown();
 }
 
-/// #2567 — an anchor-only `[[#Ghost]]` whose heading does NOT exist in the
+/// An anchor-only `[[#Ghost]]` whose heading does NOT exist in the
 /// document (even though OTHER headings do) preserves #1282's behavior: the
 /// token is left LITERAL and a "no page target" warning is surfaced — never a
 /// block-ref, never a page link.
@@ -14094,8 +14093,8 @@ async fn import_wikilink_heading_anchor_unresolved_empty_base_literal_2567() {
 
 /// #2567 regression guard — a heading anchor whose base resolves to a DIFFERENT
 /// page holding no such heading (a cross-note reference) is UNCHANGED from
-/// #1282: the anchor is dropped and the link resolves to the base PAGE, never a
-/// block-ref. The interaction with the #2510 `#^block-id` path is unaffected.
+/// The anchor is dropped and the link resolves to the base PAGE, never a
+/// block-ref. The interaction with the `#^block-id` path is unaffected.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_wikilink_heading_anchor_cross_note_unchanged_2567() {
     let (pool, _dir) = test_pool().await;
@@ -14155,7 +14154,7 @@ async fn import_wikilink_heading_anchor_cross_note_unchanged_2567() {
 }
 
 // ======================================================================
-// #5160 D10 — `[[A#Heading]]` and `[[A#^id]]` into another page link the block
+// `[[A#Heading]]` and `[[A#^id]]` into another page link the block
 // they name: A's one heading with that text, or A's block with that id. Any
 // other anchor links page A, with the dropped-anchor warning.
 // ======================================================================
@@ -14184,7 +14183,7 @@ async fn pasted(pool: &SqlitePool, mat: &Materializer, after: &BlockId, text: &s
     rows.last().and_then(|row| row.content.clone()).unwrap()
 }
 
-/// #5160 D10 — a link to a heading of another page is a ref to that heading's
+/// A link to a heading of another page is a ref to that heading's
 /// block, the heading compared as the same-file pass compares it (case and
 /// spacing folded), through import, paste and the source buffer. A block ref
 /// has no label, so a label is dropped with a warning.
@@ -14261,7 +14260,7 @@ async fn a_link_to_a_heading_of_another_page_is_a_ref_to_its_block() {
     mat.shutdown();
 }
 
-/// #5160 D10 — a heading link whose page holds two headings of that text refs the
+/// A heading link whose page holds two headings of that text refs the
 /// first in document order, as Obsidian resolves a repeated heading: depth
 /// first, so a heading nested third under an earlier block comes before a
 /// later top-level one made before it. A page holding none but a deleted one
@@ -14408,7 +14407,7 @@ async fn a_logseq_page_imports_its_page_properties_and_bookkeeping() {
     .fetch_all(&pool)
     .await
     .unwrap();
-    // #6278 I4 — a new tag name holds no whitespace.
+    // A new tag name holds no whitespace.
     assert_eq!(tags, ["Q3-plans", "project"]);
     assert_eq!(
         result.warnings,
@@ -14422,7 +14421,7 @@ async fn a_logseq_page_imports_its_page_properties_and_bookkeeping() {
     mat.shutdown();
 }
 
-/// #5160 D10 — `[[Guide#^id]]` links Guide's block of that id, which is how an
+/// `[[Guide#^id]]` links Guide's block of that id, which is how an
 /// export writes a ref to another page's block, so the ref survives an export
 /// read back into the same space. An Obsidian `^name` is kept by no block
 /// after its own file's import, and a block of another page is not Guide's:
@@ -14487,7 +14486,7 @@ async fn a_block_id_anchor_links_that_block_of_the_page() {
     mat.shutdown();
 }
 
-/// #5160 D10 — a page titled with the whole link still wins over a heading of the
+/// A page titled with the whole link still wins over a heading of the
 /// page before the `#`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_page_titled_with_the_whole_link_wins_over_a_heading() {
@@ -14518,7 +14517,7 @@ async fn a_page_titled_with_the_whole_link_wins_over_a_heading() {
     mat.shutdown();
 }
 
-/// #5160 D10 — an inline query naming `Issue #42` names the page `Issue`, though a
+/// An inline query naming `Issue #42` names the page `Issue`, though a
 /// link of that text refs `Issue`'s one `# 42` heading.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_inline_query_naming_an_anchored_page_remaps_to_the_page() {
@@ -14564,7 +14563,7 @@ async fn an_inline_query_naming_an_anchored_page_remaps_to_the_page() {
     mat.shutdown();
 }
 
-/// #5160 D9 — the labels one import drops, on links into another page and into the
+/// The labels one import drops, on links into another page and into the
 /// file itself, are counted in one warning.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn one_import_counts_the_labels_it_drops_in_one_warning() {
@@ -14593,11 +14592,11 @@ async fn one_import_counts_the_labels_it_drops_in_one_warning() {
     mat.shutdown();
 }
 
-/// #5160 D10 — in paste and Edit as Markdown, a link into the page being written
+/// In paste and Edit as Markdown, a link into the page being written
 /// refs its one heading of that text among the page's saved blocks, as a link
 /// into another page does, and one that names none links the page with the
 /// warning. Only import, whose blocks are not saved yet, reads the file. A
-/// label dropped with a link that became a block ref is warned of (#5160 D9).
+/// label dropped with a link that became a block ref is warned of.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_link_into_the_page_being_written_refs_its_saved_heading() {
     let (pool, _dir) = test_pool().await;
@@ -14645,7 +14644,7 @@ async fn a_link_into_the_page_being_written_refs_its_saved_heading() {
     mat.shutdown();
 }
 
-/// #5160 D9 — an anchor into the imported file that matches nothing there
+/// An anchor into the imported file that matches nothing there
 /// links the file's page, and a label equal to that page's title is not
 /// stored; another label is.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -14691,18 +14690,18 @@ async fn an_unmatched_anchor_into_the_file_drops_a_label_equal_to_its_title() {
 }
 
 // ======================================================================
-// #1922 — additive coverage for previously-untested import-path behaviors.
+// Additive coverage for previously-untested import-path behaviors.
 // These PIN the CURRENT behavior end-to-end (no production change); a
 // regression that alters them now fails CI.
 // ======================================================================
 
-/// #1924 / #1950 — the import path now PARSES and LINKS inline `#tag` and
+/// The import path now PARSES and LINKS inline `#tag` and
 /// `#[[Tag With Space]]` tokens as TAGS (this replaces the old #1922 pin of the
 /// no-tag asymmetry). Importing `- see #project and #[[My Topic]]`:
 ///   - `#project` — a bare hashtag — resolves-or-creates a `block_type='tag'`
 ///     block "project" and rewrites the token to a canonical `#[ULID]` ref.
-///   - `#[[My Topic]]` — the multi-word form (#1950) — resolves-or-creates a
-///     TAG "My-Topic" (#6278 I4; NOT a page) and likewise rewrites to `#[ULID]`. The
+///   - `#[[My Topic]]` — the multi-word form — resolves-or-creates a
+///     TAG "My-Topic" (NOT a page) and likewise rewrites to `#[ULID]`. The
 ///     wiki-link pre-pass's `#`-prefix guard leaves the `[[…]]` for the tag
 ///     pass, so NO "My Topic" PAGE is created.
 /// The created tags materialize as INLINE refs (`block_tag_refs` from the
@@ -14748,7 +14747,7 @@ async fn import_markdown_hashtags_no_tag_rows_1922() {
         "both `#project` and `#[[My Topic]]` must rewrite to `#[ULID]` tag refs; got {content:?}"
     );
 
-    // #1950 — "My Topic" is a TAG, NOT a page.
+    // "My Topic" is a TAG, NOT a page.
     let my_topic_tags: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM blocks WHERE block_type = 'tag' AND content = 'My-Topic' \
          AND deleted_at IS NULL",
@@ -14805,7 +14804,7 @@ async fn import_markdown_hashtags_no_tag_rows_1922() {
     mat.shutdown();
 }
 
-/// #1924 — inline `#projectx` is parsed and LINKED as a tag: a
+/// Inline `#projectx` is parsed and LINKED as a tag: a
 /// `block_type='tag'` block named `projectx` is created, the content holds a
 /// canonical `#[ULID]` ref, and re-exporting yields `#projectx`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -14869,7 +14868,7 @@ async fn import_inline_bare_tag_links_and_round_trips_1924() {
     mat.shutdown();
 }
 
-/// #1924/#1950 — multi-word `#[[my tag]]` is linked as the TAG of that name
+/// Multi-word `#[[my tag]]` is linked as the TAG of that name
 /// (block_type='tag', content 'my tag', one from before #6278 I4); it
 /// round-trips LOSSLESSLY: the exporter emits the
 /// `#[[my tag]]` bracket form for whitespace names, and re-importing that
@@ -15200,7 +15199,7 @@ async fn import_tag_does_not_reuse_cross_space_tag_1924() {
     mat.shutdown();
 }
 
-/// #1924 — a `#tag` inside a fenced ```` ``` ```` code block stays LITERAL:
+/// A `#tag` inside a fenced ```` ``` ```` code block stays LITERAL:
 /// no tag block is created and the content is unchanged.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_tag_inside_code_fence_stays_literal_1924() {
@@ -15251,7 +15250,7 @@ async fn import_tag_inside_code_fence_stays_literal_1924() {
     mat.shutdown();
 }
 
-/// #1924 — a `# Heading` line is NOT treated as a tag (the bare-tag boundary
+/// A `# Heading` line is NOT treated as a tag (the bare-tag boundary
 /// requires a name char immediately after `#`, and `# Heading` has a space).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_heading_line_is_not_a_tag_1924() {
@@ -15293,7 +15292,7 @@ async fn import_heading_line_is_not_a_tag_1924() {
     mat.shutdown();
 }
 
-/// #1924 — case/dedup: `#Foo` and `#foo` resolve to ONE tag via
+/// Case/dedup: `#Foo` and `#foo` resolve to ONE tag via
 /// `normalize_tag_name`. The first-seen display name wins as the tag content.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_tag_case_folds_to_single_tag_1924() {
@@ -15345,7 +15344,7 @@ async fn import_tag_case_folds_to_single_tag_1924() {
     mat.shutdown();
 }
 
-/// #1990 — import resolve must reuse a pre-existing tag whose NORMALIZED name
+/// Import resolve must reuse a pre-existing tag whose NORMALIZED name
 /// (`normalize_tag_name`, the engine's identity key) matches, even across a
 /// NON-ASCII case difference. A pre-seeded `#Σ` tag and an imported `#σ` token
 /// fold to the same identity, so the import must bind to the existing tag, NOT
@@ -15413,7 +15412,7 @@ async fn import_tag_reuses_unicode_case_variant_1990() {
     mat.shutdown();
 }
 
-/// #1922 / #5160 D12 — importing `Project/Backend/API.md` beside an EMPTY page
+/// Importing `Project/Backend/API.md` beside an EMPTY page
 /// already titled `Project/Backend/API` in the same space adopts that page: the
 /// file's blocks land in it and no same-title twin is created.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -15577,7 +15576,7 @@ async fn set_task_columns(
     .unwrap();
 }
 
-/// #1916 — the exporter must emit each descendant block in the shape the
+/// The exporter must emit each descendant block in the shape the
 /// importer reconstructs, a plain block as a paragraph and a plain child as a
 /// `+` item at its parent's child column (decision 1, #6277), with
 /// indentation reflecting the block's tree depth. Pre-fix the loop wrote raw
@@ -15603,7 +15602,7 @@ async fn export_emits_bulleted_indented_block_content_1916() {
     );
 }
 
-/// #1916 / #5160 D6 — task metadata lives in reserved `blocks` columns and was
+/// Task metadata lives in reserved `blocks` columns and was
 /// silently dropped on export. The exporter writes a task's state as the
 /// checkbox after the bullet (`- [ ] `, `[/]`, `[x]`, `[-]`), a state outside
 /// that alphabet as a `todo_state::` line, and priority and the dates as
@@ -15684,7 +15683,7 @@ async fn export_emits_task_checkbox_and_metadata_property_lines_1916() {
     }
 }
 
-/// #5160 D6 — an Export → Import round trip keeps every task state, each
+/// An Export → Import round trip keeps every task state, each
 /// written as a checkbox, and a block whose text merely looks like a checkbox
 /// stays text.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -15696,7 +15695,7 @@ async fn export_import_round_trip_keeps_every_task_state() {
     const SRC: &str = "01AAAAAAAAAAAAAAAAAATASKRT";
     insert_block(&pool, SRC, "page", "Task Round Trip", None, Some(1)).await;
     assign_to_space(&pool, SRC, TEST_SPACE_ID).await;
-    // Each block's text is a task keyword a Logseq import would read (#5160 D7). A
+    // Each block's text is a task keyword a Logseq import would read. A
     // Markdown file reads none (decision 1, #6277), so the export writes the
     // text as it is and the import keeps it.
     let states = [
@@ -15723,7 +15722,7 @@ async fn export_import_round_trip_keeps_every_task_state() {
         assert!(md.contains(written), "{written:?}; got:\n{md}");
     }
     assert!(!md.contains('\\'), "nothing is escaped; got:\n{md}");
-    // A file of a live page's title merges into it (#6277 decision 7); with
+    // A file of a live page's title merges into it; with
     // the source in the Trash the export imports as a new page.
     sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
         .bind(SRC)
@@ -15768,7 +15767,7 @@ async fn export_import_round_trip_keeps_every_task_state() {
     mat.shutdown();
 }
 
-/// #5160 D6 — HTML paste sends a task list item as the Document line
+/// HTML paste sends a task list item as the Document line
 /// `- [ ] text`: the block lands with the state in its column and the marker
 /// out of its text, like a typed task, with its stamp.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -15813,7 +15812,7 @@ async fn paste_blocks_reads_the_checkbox_of_an_html_task_item() {
     );
 }
 
-/// #5160 D7 — a Logseq page's task syntax lands in the columns and properties
+/// A Logseq page's task syntax lands in the columns and properties
 /// a typed task uses: the keyword in `todo_state`, `[#A]` as the first option
 /// of the `priority` definition, `SCHEDULED:` / `DEADLINE:` in the date
 /// columns and a repeater in `repeat`. The planning lines are consumed; one
@@ -15890,7 +15889,7 @@ async fn import_reads_logseq_task_syntax_into_the_task_columns() {
     mat.shutdown();
 }
 
-/// #5160 D7 — `[#B]` is the SECOND built-in priority level, `2`.
+/// `[#B]` is the SECOND built-in priority level, `2`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_maps_an_org_priority_letter_to_its_level() {
     let (pool, _dir) = test_pool().await;
@@ -15921,7 +15920,7 @@ async fn import_maps_an_org_priority_letter_to_its_level() {
     mat.shutdown();
 }
 
-/// #6277 D2 — each Obsidian Tasks signifier at the end of a task line lands
+/// Each Obsidian Tasks signifier at the end of a task line lands
 /// where a typed task keeps that field: `📅` / `⏳` in the date columns, the
 /// priority emoji as their level, `🔁 every …` in `repeat`, and a done task's
 /// `✅` in `completed_at`. One that cannot be read stays text, counted.
@@ -16034,7 +16033,7 @@ async fn import_one_task(
     (content, storage, stamps, result.warnings)
 }
 
-/// #6277 D3 — a task's dates, priority, rule and done date export as Tasks
+/// A task's dates, priority, rule and done date export as Tasks
 /// signifiers at the end of its line and import back into the same columns
 /// and properties. A rule with a bound stays `repeat*::` lines, and a task
 /// whose own text ends in a signifier keeps it as text through an escape.
@@ -16241,7 +16240,7 @@ async fn imported_blocks(
 const LOGSEQ_STARTED_AND_NOTE: &str =
     "- STARTED Write the report\n- #+BEGIN_NOTE\n  Mind the gap\n  #+END_NOTE\n";
 
-/// #6033 — under `LogseqOrg`, Logseq's `STARTED` keyword is a DOING task and a
+/// Under `LogseqOrg`, Logseq's `STARTED` keyword is a DOING task and a
 /// `#+BEGIN_NOTE` block a note callout.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_logseq_org_import_reads_started_and_a_note_block() {
@@ -16267,7 +16266,7 @@ async fn a_markdown_import_keeps_started_and_a_note_block_as_written() {
     );
 }
 
-/// #6033 — a Logseq `#+BEGIN_QUOTE` block is a quote; the text before it stays.
+/// A Logseq `#+BEGIN_QUOTE` block is a quote; the text before it stays.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_logseq_quote_block_imports_as_a_quote() {
     let md = "- Hamlet said:\n  #+BEGIN_QUOTE\n  To be\n  #+END_QUOTE\n";
@@ -16296,7 +16295,7 @@ async fn a_logseq_org_import_keeps_a_sections_paragraphs() {
     );
 }
 
-/// #1918 — a single over-deep import block must skip-and-warn, NOT abort the
+/// A single over-deep import block must skip-and-warn, NOT abort the
 /// whole chunk. We hand-author markdown a single block of which exceeds
 /// `MAX_BLOCK_DEPTH` once the page-root offset is added, by forging a depth
 /// past the parser clamp is impossible (the parser clamps first), so instead
@@ -16353,7 +16352,7 @@ async fn import_deeply_nested_does_not_abort_1918() {
     mat.shutdown();
 }
 
-/// #1918 — a single block whose content exceeds `MAX_CONTENT_LENGTH` (256 KiB)
+/// A single block whose content exceeds `MAX_CONTENT_LENGTH` (256 KiB)
 /// must skip-and-warn, leaving the rest of the import durable instead of
 /// aborting the whole chunk via `?`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -16457,7 +16456,7 @@ async fn import_export_full_round_trip_1916_1917_1918() {
     let md = export_page_markdown_inner(&pool, SRC).await.unwrap();
 
     // Free the source page's globally-UNIQUE aliases so the re-imported NEW
-    // page can claim them (#2722): aliases are now real `page_aliases` rows with
+    // page can claim them: aliases are now real `page_aliases` rows with
     // a global uniqueness constraint, so while the source still owns them the
     // re-import would (correctly) refuse and warn. Releasing them here lets the
     // round-trip genuinely exercise the alias re-import path. Tags are a
@@ -16469,7 +16468,7 @@ async fn import_export_full_round_trip_1916_1917_1918() {
         .await
         .unwrap();
 
-    // A file of a live page's title merges into it (#6277 decision 7); with
+    // A file of a live page's title merges into it; with
     // the source in the Trash the export imports as a new page.
     sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
         .bind(SRC)
@@ -16612,7 +16611,7 @@ async fn import_export_full_round_trip_1916_1917_1918() {
     mat.shutdown();
 }
 
-/// #2715 — a frontmatter scalar property value carrying YAML-significant
+/// A frontmatter scalar property value carrying YAML-significant
 /// content (an embedded newline, a `---` on its own line, a `:` ) must
 /// round-trip byte-identically: the exporter YAML-escapes / block-scalar
 /// encodes it (`yaml_scalar_emit`) and the importer's `parse_frontmatter`
@@ -16712,7 +16711,7 @@ async fn import_export_frontmatter_scalar_escaping_round_trip_2715() {
     mat.shutdown();
 }
 
-/// #2716 — a block whose content spans multiple lines — including a
+/// A block whose content spans multiple lines — including a
 /// continuation line that begins with `- ` and one shaped like `key:: value` —
 /// must round-trip to the SAME single block with identical content. Before the
 /// fix the embedded `\n` lines were written at column 0 with no bullet/indent,
@@ -16793,7 +16792,7 @@ async fn import_export_multiline_block_content_round_trip_2716() {
     mat.shutdown();
 }
 
-/// #2725 — a block whose content is a fenced code block whose interior carries
+/// A block whose content is a fenced code block whose interior carries
 /// list-like (`- item`) and property-like (`key:: value`) lines must round-trip
 /// intact as ONE block. Before the fix those interior lines were split into new
 /// blocks / properties on re-import. An indented, double-spaced code line with
@@ -17013,7 +17012,7 @@ async fn import_export_backslash_led_continuation_round_trip_2716() {
 }
 
 // ======================================================================
-// #1925 — import attachments referenced by Logseq/Obsidian vaults
+// Import attachments referenced by Logseq/Obsidian vaults
 // ======================================================================
 
 use agaric_engine::import::VaultFile;
@@ -17040,7 +17039,7 @@ async fn content_block_texts(pool: &SqlitePool) -> Vec<String> {
     .unwrap()
 }
 
-/// #1925 — an Obsidian embed `![[diagram.png]]` with a matching `VaultFile`
+/// An Obsidian embed `![[diagram.png]]` with a matching `VaultFile`
 /// ingests an attachment row, rewrites the block to `![](attachment:<id>)`, and
 /// writes the bytes to disk.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -17109,7 +17108,7 @@ async fn import_obsidian_embed_ingests_and_rewrites_1925() {
     mat.shutdown();
 }
 
-/// #1925 — a standard markdown image `![alt](assets/img.png)` with a matching
+/// A standard markdown image `![alt](assets/img.png)` with a matching
 /// file imports + rewrites, preserving the alt text.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_markdown_image_preserves_alt_1925() {
@@ -17157,7 +17156,7 @@ async fn import_markdown_image_preserves_alt_1925() {
     mat.shutdown();
 }
 
-/// #1925 — a referenced file absent from `vault_files` warns (not-found) and the
+/// A referenced file absent from `vault_files` warns (not-found) and the
 /// import still succeeds with the original ref left intact.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_missing_attachment_warns_and_keeps_ref_1925() {
@@ -17211,7 +17210,7 @@ async fn import_missing_attachment_warns_and_keeps_ref_1925() {
     mat.shutdown();
 }
 
-/// #1925 — two blocks referencing the SAME bytes ingest TWO independent
+/// Two blocks referencing the SAME bytes ingest TWO independent
 /// `attachments` rows (one per owning block). Cross-block dedup is intentionally
 /// NOT performed: `attachments.block_id` is `ON DELETE CASCADE`, so a single
 /// shared row would dangle the peer block's ref when the owner is deleted, and a
@@ -17292,7 +17291,7 @@ async fn import_ingests_per_block_no_cross_block_dedup_1925() {
     mat.shutdown();
 }
 
-/// #1925 — the SAME ref appearing TWICE in ONE block ingests exactly ONE
+/// The SAME ref appearing TWICE in ONE block ingests exactly ONE
 /// attachment row, and both occurrences rewrite to that single `attachment:<id>`.
 /// This is the only dedup performed (within a single owning block ⇒ same CASCADE
 /// lifetime ⇒ safe).
@@ -17346,7 +17345,7 @@ async fn import_dedups_repeated_ref_within_one_block_1925() {
     mat.shutdown();
 }
 
-/// #1925 — `vault_files = None` behaves exactly as before: no attachments, the
+/// `vault_files = None` behaves exactly as before: no attachments, the
 /// embed/image refs are left literal (guards the default no-op path).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_none_vault_files_is_noop_1925() {
@@ -17386,7 +17385,7 @@ async fn import_none_vault_files_is_noop_1925() {
     mat.shutdown();
 }
 
-/// #1925 — a `![[x.png]]` inside a fenced code block stays literal (no ingest,
+/// A `![[x.png]]` inside a fenced code block stays literal (no ingest,
 /// no rewrite), even when a matching vault file is supplied.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_code_fence_embed_stays_literal_1925() {
@@ -17402,7 +17401,7 @@ async fn import_code_fence_embed_stays_literal_1925() {
     }];
 
     // A fenced code block — the parser flags its block(s) `is_code`, so the
-    // attachment detection skips them (mirroring the #1924 inline-tag skip).
+    // attachment detection skips them (mirroring the inline-tag skip).
     let content = "- ```\n  ![[x.png]]\n  ```";
     import_markdown_inner(
         &pool,
@@ -17431,7 +17430,7 @@ async fn import_code_fence_embed_stays_literal_1925() {
     mat.shutdown();
 }
 
-/// #1925 — unit coverage for the pure detection + match + mime helpers.
+/// Unit coverage for the pure detection + match + mime helpers.
 #[test]
 fn attachment_ref_detection_and_match_rules_1925() {
     use agaric_engine::import::{detect_attachment_refs, guess_attachment_mime, match_vault_file};
@@ -17482,7 +17481,7 @@ fn attachment_ref_detection_and_match_rules_1925() {
     // Mime guess.
     assert_eq!(guess_attachment_mime("x/y.PNG"), "image/png");
     assert_eq!(guess_attachment_mime("a.pdf"), "application/pdf");
-    // #6032 — audio and archives the attachment allow-list accepts.
+    // Audio and archives the attachment allow-list accepts.
     for (path, mime) in [
         ("a.mp3", "audio/mpeg"),
         ("a.M4A", "audio/mp4"),
@@ -17500,7 +17499,7 @@ fn attachment_ref_detection_and_match_rules_1925() {
     );
 }
 
-/// #6032 — a ref resolves from the note's own folder first, then from the
+/// A ref resolves from the note's own folder first, then from the
 /// vault root, then by basename; a `..` above the vault root fails its step.
 #[test]
 fn attachment_ref_resolves_note_relative_then_root_then_basename_6032() {
@@ -17572,7 +17571,7 @@ fn attachment_ref_resolves_note_relative_then_root_then_basename_6032() {
     );
 }
 
-/// #6032 — two vault files named `image.png` ship, and the note in `b/`
+/// Two vault files named `image.png` ship, and the note in `b/`
 /// naming `image.png` attaches `b/image.png`, not the first one shipped. Its
 /// second block names the same file from the vault root, so the read count
 /// must resolve as the ingest does: counting the first ref by basename would
@@ -17628,7 +17627,7 @@ async fn import_attaches_the_image_beside_the_note_6032() {
     mat.shutdown();
 }
 
-/// #6032 — a file a note links to or embeds is attached, and its block links
+/// A file a note links to or embeds is attached, and its block links
 /// it as a file: `[label](attachment:<id>)`, never the broken image
 /// `![](attachment:<id>)` a PDF made. An embedded image stays an image, a
 /// linked one stays a link, a link to no shipped file stays as written without
@@ -17929,10 +17928,10 @@ async fn a_logseq_image_width_becomes_its_alt_width() {
 }
 
 // ======================================================================
-// #2722 — aliases & tags import as REAL associations, never inert text props
+// Aliases & tags import as REAL associations, never inert text props
 // ======================================================================
 
-/// #2722 — a page exported with `aliases:` frontmatter re-imports its aliases
+/// A page exported with `aliases:` frontmatter re-imports its aliases
 /// as REAL `page_aliases` rows (queryable via `get_page_aliases_inner`), NOT as
 /// a misleading `aliases` text property. The source page's globally-unique
 /// aliases are freed before the re-import (simulating import into a fresh vault
@@ -18009,7 +18008,7 @@ async fn import_markdown_aliases_round_trip_to_real_page_aliases_2722() {
     mat.shutdown();
 }
 
-/// #2722 — importing frontmatter `aliases:` is idempotent: a duplicate alias in
+/// Importing frontmatter `aliases:` is idempotent: a duplicate alias in
 /// the sequence yields exactly ONE `page_aliases` row (INSERT OR IGNORE + the
 /// `(page_id, alias)` PK), and re-importing a page's own alias never warns.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -18055,7 +18054,7 @@ async fn import_markdown_aliases_dedup_is_idempotent_2722() {
     mat.shutdown();
 }
 
-/// #2722 — an alias already owned by ANOTHER page cannot be applied to the
+/// An alias already owned by ANOTHER page cannot be applied to the
 /// imported page (global UNIQUE constraint) and surfaces a never-silent
 /// warning rather than silently vanishing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -18118,7 +18117,7 @@ async fn import_markdown_alias_collision_warns_2722() {
     mat.shutdown();
 }
 
-/// #2722 — a page exported with `tags:` frontmatter re-imports its tags as REAL
+/// A page exported with `tags:` frontmatter re-imports its tags as REAL
 /// `block_tags` associations (resolving the tag by normalized name to the
 /// existing in-space tag block, no duplicate), NOT as a `tags` text property.
 /// This is the tag-side round-trip the historical #1917 blocker prevented.
@@ -18210,7 +18209,7 @@ async fn import_markdown_tags_round_trip_to_real_block_tags_2722() {
     mat.shutdown();
 }
 
-/// #2722 — a frontmatter tag whose name does NOT already exist is
+/// A frontmatter tag whose name does NOT already exist is
 /// resolve-or-CREATED as a new tag block in the import's space, and the page is
 /// really associated with it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -18262,11 +18261,11 @@ async fn import_markdown_tags_create_new_tag_2722() {
     mat.shutdown();
 }
 
-/// #2829 — an alias/tag value containing a literal comma must survive import
+/// An alias/tag value containing a literal comma must survive import
 /// as a SINGLE item, not be wrongly re-split on every comma. Export already
 /// quotes flow-significant values (`yaml_flow_item("Beta, Inc")` emits
 /// `"Beta, Inc"`) and `parse_frontmatter`'s flow-sequence parser is
-/// quote-aware, but the #2722 aliases/tags import interception used to
+/// quote-aware, but the aliases/tags import interception used to
 /// re-join the parser's items into one comma-joined scalar and then blindly
 /// re-split it on every `,` — silently splitting `"Beta, Inc"` into TWO
 /// aliases/tags. This pins the fix: the interception now consumes the
@@ -18350,7 +18349,7 @@ async fn import_markdown_alias_and_tag_with_embedded_comma_not_split_2829() {
     mat.shutdown();
 }
 
-/// #6052 — an alias or tag holding `"` or `\` is escaped by the export and
+/// An alias or tag holding `"` or `\` is escaped by the export and
 /// comes back as written on re-import, not with the escapes kept.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_markdown_alias_and_tag_with_quote_or_backslash_round_trip_6052() {
@@ -18422,10 +18421,10 @@ async fn import_markdown_alias_and_tag_with_quote_or_backslash_round_trip_6052()
 }
 
 // ======================================================================
-// #2724 — aggregate attachment budget at the import command boundary
+// Aggregate attachment budget at the import command boundary
 // ======================================================================
 
-/// #2724 — an import whose attachment FILE COUNT exceeds the aggregate cap is
+/// An import whose attachment FILE COUNT exceeds the aggregate cap is
 /// rejected up front with a validation error, and does NOT create the page or
 /// attempt any ingest. Uses empty-byte files so the test allocates nothing
 /// large (the count predicate fires before any byte work).
@@ -18482,7 +18481,7 @@ async fn import_markdown_rejects_excess_attachment_file_count_2724() {
     mat.shutdown();
 }
 
-/// #2724 — a within-budget import with attachments still ingests normally (the
+/// A within-budget import with attachments still ingests normally (the
 /// aggregate guard is inert below its caps). Also implicitly exercises the
 /// move-not-clone ingest: a wrong `mem::take` would ingest empty/garbage bytes,
 /// which the on-disk byte assertion would catch.
@@ -18658,11 +18657,11 @@ async fn import_repeated_ref_in_block_ingests_full_bytes_2724() {
 }
 
 // ======================================================================
-// #2962 — descendant `block_properties` (custom, non-reserved keys) were
+// Descendant `block_properties` (custom, non-reserved keys) were
 // silently dropped on export.
 // ======================================================================
 
-/// #2962 — a descendant block's CUSTOM `block_properties` row (a `key::
+/// A descendant block's CUSTOM `block_properties` row (a `key::
 /// value` line whose key is neither a reserved `blocks` column nor an
 /// internal/recurrence key) must be emitted as a `key:: value` line under
 /// that block. Pre-fix, only the PAGE block's frontmatter and the 4 reserved
@@ -18708,7 +18707,7 @@ async fn export_emits_custom_descendant_block_property_2962() {
     );
 }
 
-/// #2962 — a NESTED descendant (depth >= 2) custom property must be indented
+/// A NESTED descendant (depth >= 2) custom property must be indented
 /// at ITS OWN text column, not the page-root indentation, and the
 /// batched `block_properties` read must resolve correctly across an entire
 /// subtree (not just direct children of the page).
@@ -18760,7 +18759,7 @@ async fn export_emits_custom_property_for_nested_descendant_2962() {
     );
 }
 
-/// #2962 — a full round-trip: markdown carrying a custom body `key:: value`
+/// A full round-trip: markdown carrying a custom body `key:: value`
 /// property on a descendant block, imported and then re-exported, must still
 /// carry that property. Closes the one-way data-loss hole: pre-fix, import
 /// persisted the custom property into `block_properties` but export never
@@ -18809,13 +18808,13 @@ async fn export_round_trips_custom_descendant_block_property_2962() {
     mat.shutdown();
 }
 
-/// #2982 — a DESCENDANT (non-page) block's registry-typed custom property
+/// A DESCENDANT (non-page) block's registry-typed custom property
 /// must round-trip its TYPE, not just its value, through export → import.
 ///
 /// Pre-fix, body `key:: value` lines (any non-page block) always routed
 /// through `typed_property_args_for_string_value`, which is NOT
 /// registry-aware (unlike the page-frontmatter import path, which uses
-/// `typed_property_args_for_registry_value`, #1921). So a `number`-typed
+/// `typed_property_args_for_registry_value`). So a `number`-typed
 /// custom property on a descendant block exported correctly typed (#2962,
 /// as `score:: 42`) but re-imported coerced into `value_text` ("42"), not
 /// `value_num` (42.0) — the VALUE survived, the TYPE did not.
@@ -18857,7 +18856,7 @@ async fn import_round_trips_typed_descendant_block_property_2982() {
     agaric_store::cache::rebuild_page_ids(&pool).await.unwrap();
 
     // Export: the descendant's typed custom property renders as `score:: 42`
-    // (#2962 — already correct pre-#2982; this fix is import-side only).
+    // (already correct pre-#2982; this fix is import-side only).
     let md = export_page_markdown_inner(&pool, SRC_PAGE).await.unwrap();
     assert!(
         md.contains("  score:: 42\n"),
@@ -18865,7 +18864,7 @@ async fn import_round_trips_typed_descendant_block_property_2982() {
     );
 
     // Re-import the exported markdown as a NEW page, from a file named after
-    // the title as Export All writes it (#5160 S6): the newest page of that
+    // the title as Export All writes it: the newest page of that
     // title, since an import never adopts an existing one.
     let result = import_markdown_inner(
         &pool,
@@ -18925,7 +18924,7 @@ async fn import_round_trips_typed_descendant_block_property_2982() {
     mat.shutdown();
 }
 
-/// #2982 — a descendant block's UNDECLARED custom property (no
+/// A descendant block's UNDECLARED custom property (no
 /// `property_definitions` row for the key) must keep the pre-fix
 /// string/text fallback behavior — no regression for untyped properties.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -18984,7 +18983,7 @@ async fn import_undeclared_descendant_block_property_still_uses_value_text_2982(
     mat.shutdown();
 }
 
-/// #2962 — a descendant block carrying BOTH a reserved `blocks`-column
+/// A descendant block carrying BOTH a reserved `blocks`-column
 /// property (via `set_task_columns`) AND a custom `block_properties` row
 /// must export each exactly ONCE: the new custom-property emission path must
 /// not duplicate the pre-existing reserved-column emission now that both run
@@ -19024,7 +19023,7 @@ async fn export_descendant_reserved_columns_not_duplicated_2962() {
 
     let md = export_page_markdown_inner(&pool, PAGE).await.unwrap();
 
-    // A checkbox task's dates are Tasks signifiers (#6277 decision 4).
+    // A checkbox task's dates are Tasks signifiers.
     for expected in [
         "- [ ] Write the report ⏳ 2026-06-21 📅 2026-06-28\n",
         "  priority:: A\n",
@@ -19040,12 +19039,12 @@ async fn export_descendant_reserved_columns_not_duplicated_2962() {
     }
 }
 
-/// #2962 — the recurrence bookkeeping of one occurrence (`repeat-seq`,
+/// The recurrence bookkeeping of one occurrence (`repeat-seq`,
 /// `repeat-origin`) and the other internal keys the page-level frontmatter
 /// query already excludes (`space`, `is_space`, `created_at`, `completed_at`,
 /// `template`) must NOT be round-tripped through a descendant block's
 /// markdown export either. The rule the user set (`repeat`, `repeat-until`,
-/// `repeat-count`) is exported, as every surface reads it (#5160 P4).
+/// `repeat-count`) is exported, as every surface reads it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn export_descendant_internal_and_recurrence_keys_not_round_tripped_2962() {
     let (pool, _dir) = test_pool().await;
@@ -19191,7 +19190,7 @@ async fn export_emits_list_marker_and_no_list_style_property_4552() {
     );
 }
 
-/// #4552 — the ordinal is POSITIONAL, never the stored literal. A file
+/// The ordinal is POSITIONAL, never the stored literal. A file
 /// carrying `3. / 7. / 1.` normalises to `1. / 2. / 3.` on the first pass,
 /// and a non-`ordered` sibling restarts the run (matching `computeListOrdinals`
 /// and CommonMark's "a changed marker type starts a new list").
@@ -19378,7 +19377,7 @@ async fn export_import_export_list_style_fixpoint_4552() {
     mat.shutdown();
 }
 
-/// #4552 — a list-styled code block exports as `- ```sh` / ```` 1. ``` ```` (decision
+/// A list-styled code block exports as `- ```sh` / ```` 1. ``` ```` (decision
 /// 1, #6277), and that line has to open the fence on import as well, or the
 /// `- x` lines inside the code come back as child blocks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -19437,7 +19436,7 @@ async fn export_import_list_styled_code_block_round_trip_4552() {
 /// A block whose denormalised `page_id` names this page but whose `parent_id`
 /// points outside the subtree is unreachable by the DFS walk. The safety net
 /// must still emit it — at depth 0, with its property lines — or the export
-/// silently drops it (#1916).
+/// silently drops it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn export_emits_a_stray_the_dfs_walk_cannot_reach() {
     let (pool, _dir) = test_pool().await;
@@ -19491,7 +19490,7 @@ async fn export_emits_a_stray_the_dfs_walk_cannot_reach() {
     );
 }
 
-/// #5155 — the copies Duplicate makes are appended (no index) under the copied
+/// The copies Duplicate makes are appended (no index) under the copied
 /// parent; moving one out and undoing puts it back at the slot its append
 /// resolved to.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -19932,12 +19931,12 @@ async fn a_folder_import_links_logseq_refs_across_its_files() {
     mat.shutdown();
 }
 
-/// #6751 — the Obsidian comments of one file: a one-line one, one across
+/// The Obsidian comments of one file: a one-line one, one across
 /// lines, one in a code fence and one inside a sentence.
 const OBSIDIAN_COMMENTS: &str =
     "%%one line%%\n\n%%\nfirst\nsecond\n%%\n\n```\n%%code%%\n```\n\ntext %%aside%% more\n";
 
-/// #6751 — the blocks [`OBSIDIAN_COMMENTS`] reads as: each whole-block comment
+/// The blocks [`OBSIDIAN_COMMENTS`] reads as: each whole-block comment
 /// a `comment` callout, the fence and the sentence as written.
 const OBSIDIAN_COMMENT_BLOCKS: [&str; 4] = [
     "> [!comment]\n> one line",
@@ -19946,7 +19945,7 @@ const OBSIDIAN_COMMENT_BLOCKS: [&str; 4] = [
     "text %%aside%% more",
 ];
 
-/// #6751 — an Obsidian comment that is a whole block imports as a `comment`
+/// An Obsidian comment that is a whole block imports as a `comment`
 /// callout, one in a code fence stays as written, and one inside a sentence
 /// stays text, counted in one warning. An export of the page, imported
 /// again, changes none of its blocks.
@@ -19982,7 +19981,7 @@ async fn an_obsidian_comment_block_imports_as_a_comment_callout() {
     mat.shutdown();
 }
 
-/// #6751 — a paste reads Obsidian comments as import does.
+/// A paste reads Obsidian comments as import does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_paste_reads_obsidian_comments_as_import_does() {
     let (pool, _dir) = test_pool().await;
@@ -19997,7 +19996,7 @@ async fn a_paste_reads_obsidian_comments_as_import_does() {
     assert_eq!(contents, OBSIDIAN_COMMENT_BLOCKS);
 }
 
-/// #6751 — a comment pasted into a block's text is among that text, where a
+/// A comment pasted into a block's text is among that text, where a
 /// callout cannot stand, so it stays the comment; pasted into an empty block
 /// it is a callout.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

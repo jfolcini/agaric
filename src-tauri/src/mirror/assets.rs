@@ -1,7 +1,7 @@
 //! Copies of the attachments pages link to (#5363 setting 3): off by default;
 //! on, each attachment a page's file links as `attachment:<id>` is copied to
 //! `<space>/assets/<id>/<name>` and the link points at the copy, the layout an
-//! unzipped *Export all spaces* has (#6277 G3). Copies go out only: a link to
+//! unzipped *Export all spaces* has. Copies go out only: a link to
 //! a copy is read back as the attachment, and a file put in `assets/` is never
 //! read. A copy is written when it is missing or its file changed since, and
 //! removed, while unchanged, once no page of its space links it, its
@@ -289,7 +289,7 @@ fn stat(path: &Path) -> Option<(u64, Option<u128>)> {
 /// The copies the mirror wrote in the folder it is bound to, by path below
 /// it: a record per folder, beside that folder's page states
 /// ([`StateDir::copies_file`]), so the copy another folder holds at the same
-/// path is never taken for this one's (#6963).
+/// path is never taken for this one's.
 pub struct Copies {
     /// The bound folder's record, `None` while bound to none.
     file: Option<PathBuf>,
@@ -368,7 +368,7 @@ impl Copies {
             if !(recorded && target.is_file()) {
                 let stored = self.app_data_dir.join(&fs_path);
                 // A file the record lacks, as in a folder mirrored before
-                // each kept its own record (#6963), is never written over:
+                // each kept its own record, is never written over:
                 // taken as the copy when it holds the attachment, kept as one
                 // changed outside Agaric otherwise.
                 let present = target.is_file();

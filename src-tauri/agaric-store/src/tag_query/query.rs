@@ -30,7 +30,7 @@ pub async fn eval_tag_query(
     space_id: Option<&str>,
     block_type: Option<&str>,
 ) -> Result<PageResponse<ActiveBlockRow>, AppError> {
-    // #414 — pushed-down fast path for the two LEAF expression kinds.
+    // Pushed-down fast path for the two LEAF expression kinds.
     // For a single `Tag` / `Prefix` the candidate set is exactly the
     // UNION subquery owned by `resolve_tag_leaves` /
     // `resolve_tag_prefix_leaves`. Computing it as an `IN (<subquery>)`
@@ -58,7 +58,7 @@ pub async fn eval_tag_query(
             (build_projection_sql(&candidate_clause), binds)
         }
         TagExpr::And(_) | TagExpr::Or(_) | TagExpr::Not(_) => {
-            // #1622 — compile the whole boolean tree to a SINGLE id-set
+            // Compile the whole boolean tree to a SINGLE id-set
             // subquery (And→INTERSECT, Or→UNION, Not→`b.id NOT IN
             // (<inner>)` against the non-deleted universe) and push it
             // down as `b.id IN (<subquery>)`. SQLite then applies the
@@ -85,7 +85,7 @@ pub async fn eval_tag_query(
 }
 
 /// Parameters shared by every projection (the filters that are identical
-/// across the json_each path and the #414 pushed-down leaf path).
+/// across the json_each path and the pushed-down leaf path).
 struct ProjectionParams<'a> {
     space_id: Option<&'a str>,
     block_type: Option<&'a str>,
@@ -94,8 +94,8 @@ struct ProjectionParams<'a> {
 
 /// Candidate-set predicate for a single `TagExpr::Tag` leaf.
 ///
-/// #1661 — SINGLE-SOURCED with the resolver: this wraps the SHARED
-/// [`tag_leaf_subquery_body`] (the #1622 canonical leaf body, also used by
+/// SINGLE-SOURCED with the resolver: this wraps the SHARED
+/// [`tag_leaf_subquery_body`] (the canonical leaf body, also used by
 /// `compile_candidate_subquery`) as `b.id IN (<body>)` rather than
 /// hand-duplicating the SQL. There is therefore no second copy of the leaf
 /// UNION that could drift. The `tag_leaf_fast_path_clause_matches_shared_body`
@@ -107,7 +107,7 @@ fn tag_leaf_candidate_clause(include_inherited: bool) -> String {
 
 /// Candidate-set predicate for a single `TagExpr::Prefix` leaf.
 ///
-/// #1661 — SINGLE-SOURCED with the resolver: wraps the SHARED
+/// SINGLE-SOURCED with the resolver: wraps the SHARED
 /// [`prefix_leaf_subquery_body`] as `b.id IN (<body>)` (see
 /// [`tag_leaf_candidate_clause`]). The LIKE pattern is bound once per UNION
 /// arm (caller binds 2 non-inherited / 3 inherited).
@@ -120,7 +120,7 @@ fn prefix_leaf_candidate_clause(include_inherited: bool) -> String {
 /// `candidate_clause` is the predicate that selects the candidate block
 /// set — either `b.id IN (SELECT value FROM json_each(?))` (the
 /// resolve-then-project path for And/Or/Not) or a pushed-down
-/// `b.id IN (<UNION subquery>)` for the #414 leaf fast path. It is a
+/// `b.id IN (<UNION subquery>)` for the leaf fast path. It is a
 /// fixed string literal in every caller (no user interpolation; all
 /// values are BOUND), so the assembled SQL is injection-safe.
 ///
@@ -167,7 +167,7 @@ fn build_projection_sql(candidate_clause: &str) -> String {
 /// `candidate_binds` is the ordered list of values for the placeholders
 /// in the candidate clause: the single json string for the And/Or/Not
 /// path, or `tag_id` / the LIKE pattern repeated once per UNION arm for
-/// the #414 leaf paths. The shared filter binds (space, block_type,
+/// the leaf paths. The shared filter binds (space, block_type,
 /// cursor, limit) are applied here so they cannot drift between paths.
 async fn run_projection<'a>(
     pool: &SqlitePool,
@@ -225,7 +225,7 @@ const MAX_TAGS_PREFIX: i64 = 200;
 /// case-variant query) without a scan. Returns `None` for a non-ASCII
 /// case-variant — the caller then falls back to [`exact_match_normalized`].
 ///
-/// `ORDER BY name` is load-bearing, not cosmetic (#3456). This lookup's match
+/// `ORDER BY name` is load-bearing, not cosmetic. This lookup's match
 /// set is a strict subset of the fallback's — the ASCII fold is a restriction
 /// of `normalize_tag_name`'s full-Unicode fold, which
 /// `tag_norm::ascii_fold_matches_sqlite_nocase` pins — so from
@@ -256,7 +256,7 @@ async fn exact_match_nocase(
 }
 
 /// Fallback exact match keyed on the engine's tag identity
-/// ([`agaric_core::tag_norm::normalize_tag_name`]) (#1990). SQLite cannot compute
+/// ([`agaric_core::tag_norm::normalize_tag_name`]). SQLite cannot compute
 /// the full-Unicode fold, so this scans the bounded `tags_cache` and confirms
 /// `normalize_tag_name(name) == normalize_tag_name(prefix)` in Rust. The cache
 /// holds at most one row per `(space_id, normalized name)` (it is
@@ -267,7 +267,7 @@ async fn exact_match_nocase(
 /// name in another space never answers. Only reached when the cheap NOCASE
 /// path missed.
 ///
-/// That `ORDER BY` is also load-bearing for the tests (#3456): its
+/// That `ORDER BY` is also load-bearing for the tests: its
 /// disagreement with [`exact_match_nocase`]'s `ORDER BY name` is what makes
 /// the two paths tell apart at the caller. `exact_match_normalized_orders_by_tag_id`
 /// pins it directly.
@@ -332,7 +332,7 @@ pub async fn list_tags_by_prefix(
     .fetch_all(pool)
     .await?;
 
-    // #768 — guarantee the exact (case-insensitive) match is present even when
+    // Guarantee the exact (case-insensitive) match is present even when
     // it would otherwise fall off the `LIMIT` page. `tags_cache.name` is
     // BINARY-collated (migration 0001), so `ORDER BY name` sorts uppercase
     // case-variants ahead of a lowercase exact match: with 20+ siblings like
@@ -340,11 +340,11 @@ pub async fn list_tags_by_prefix(
     // resolver settles the name as unresolved (false-empty after #717). Fetch
     // the exact match separately and splice it into its sorted position
     // (deduped) so a valid tag always resolves while the result stays strictly
-    // name-ordered (#1557 — the previous `insert(0, …)` prepend broke the
+    // name-ordered (the previous `insert(0, …)` prepend broke the
     // `ORDER BY name` contract). The bounded LIKE scan above is unchanged, so
     // the NOCASE prefix-index plan (migration 0050) still applies.
     if !prefix.is_empty() {
-        // #1990 — the exact match must use the engine's tag identity
+        // The exact match must use the engine's tag identity
         // (`normalize_tag_name`: NFC → full-Unicode lowercase → NFC), not
         // ASCII-only `COLLATE NOCASE`. Fast path: the NOCASE prefix index
         // (migration 0050) resolves the common ASCII case instantly. Fallback:
@@ -367,7 +367,7 @@ pub async fn list_tags_by_prefix(
 }
 
 /// Splice `exact` into its `ORDER BY name` (BINARY) slot in `rows`, evicting
-/// the page's tail if that would breach `effective_limit` (#768, #1557).
+/// the page's tail if that would breach `effective_limit`.
 ///
 /// Extracted from [`list_tags_by_prefix`] so the insertion index is directly
 /// testable: `tags_cache.name` is `UNIQUE` per space (migration 0121), and the caller
@@ -449,7 +449,7 @@ pub async fn list_all_tags_in_space(
 /// `block_tags` directly.
 ///
 /// The cap is not silent: we over-fetch by one row and `warn!` on actual
-/// truncation so an anomalous block surfaces in logs (#347).
+/// truncation so an anomalous block surfaces in logs.
 const BLOCK_TAG_CAP: usize = 1000;
 
 pub async fn list_tags_for_block(
@@ -478,7 +478,7 @@ pub async fn list_tags_for_block(
 /// i.e. tags that a strict ancestor applies directly and which propagate down
 /// to this block. Direct tags (`block_tags`) are intentionally NOT returned —
 /// the caller pairs this with [`list_tags_for_block`] to distinguish derived
-/// chips from directly-applied ones (#1423).
+/// chips from directly-applied ones.
 ///
 /// A given tag can appear in BOTH lists when a block is tagged directly *and*
 /// inherits the same tag from an ancestor; callers that render a single chip
@@ -835,7 +835,7 @@ mod tests {
         );
     }
 
-    /// #768 — an exact (case-insensitive) match must resolve even when 20+
+    /// An exact (case-insensitive) match must resolve even when 20+
     /// BINARY-collated case-variant siblings sort ahead of it and would push
     /// it off the `LIMIT` page. Reproduction: seed `WIP-1`…`WIP-25` (uppercase,
     /// which BINARY-sorts before lowercase) plus a lowercase exact `wip`; with
@@ -888,7 +888,7 @@ mod tests {
         );
     }
 
-    /// #1990 — the exact-match resolve must use the engine's tag identity
+    /// The exact-match resolve must use the engine's tag identity
     /// (`normalize_tag_name`: NFC → full-Unicode lowercase → NFC), not
     /// ASCII-only `COLLATE NOCASE`. A query for a NON-ASCII case-variant (`σ`)
     /// must find the canonical tag stored under `Σ`. The bare `σ%` LIKE prefix
@@ -933,7 +933,7 @@ mod tests {
         );
     }
 
-    /// #1557 — the #768 exact-match splice must place the exact match in its
+    /// The exact-match splice must place the exact match in its
     /// `ORDER BY name` (BINARY) sorted slot, not prepend it to index 0. The
     /// splice path only runs when the exact match has fallen off the `LIMIT`
     /// page (otherwise the SQL `ORDER BY` already sorts it). So we seed enough
@@ -987,7 +987,7 @@ mod tests {
         let exact_count = result.iter().filter(|r| r.name == "foo").count();
         assert_eq!(exact_count, 1, "exact match must not be duplicated");
 
-        // Strictly name-sorted overall (the #1557 contract).
+        // Strictly name-sorted overall (the contract).
         assert!(
             result.windows(2).all(|w| w[0].name <= w[1].name),
             "result must be strictly name-sorted; got {names:?}"
@@ -1054,7 +1054,7 @@ mod tests {
     }
 
     /// `exact_match_nocase` answers, and answers with the BINARY-smallest
-    /// name (#3456).
+    /// name.
     ///
     /// Two assertions doing two different jobs. `is_some` is the kill for a
     /// fast path that silently stops answering (the
@@ -1083,7 +1083,7 @@ mod tests {
     }
 
     /// `exact_match_normalized` answers, and answers with the smallest
-    /// `tag_id` — the winner the cache rebuild keeps (#3456).
+    /// `tag_id` — the winner the cache rebuild keeps.
     ///
     /// Same shape as the NOCASE test above: `is_some` kills an
     /// `-> Ok(None)` fallback outright, and the `tag_id` assertion pins the
@@ -1120,7 +1120,7 @@ mod tests {
     /// visible: without it the page hoists the *other* row.
     ///
     /// That disagreement is a borrowed contract, so this test states it as a
-    /// precondition instead of assuming it (#3456) — see the guard below.
+    /// precondition instead of assuming it — see the guard below.
     #[tokio::test]
     async fn list_tags_by_prefix_hoists_the_nocase_fast_path_row() {
         let (pool, _dir) = test_pool().await;
@@ -1188,7 +1188,7 @@ mod tests {
         assert_eq!(names, ["WIP-1", "WIP-2", "wiP"], "page stays name-sorted");
     }
 
-    /// #5274 — a tag name is unique per space, so `todo` in two spaces is two
+    /// A tag name is unique per space, so `todo` in two spaces is two
     /// cache rows. The scan answers only the asked space's rows, on a prefix
     /// page and on the empty-prefix listing alike.
     #[tokio::test]
@@ -1215,7 +1215,7 @@ mod tests {
         assert_eq!(ids(&exact_b), [TODO_B]);
     }
 
-    /// #5274 — the #768 / #1990 exact-match splice reads only the asked space:
+    /// The #768 / #1990 exact-match splice reads only the asked space:
     /// another space's exact `wip` never joins this space's page. Space A has
     /// no `wip`, so the NOCASE fast path misses and the normalized fallback
     /// runs too; either one unscoped splices space B's row.
@@ -1315,7 +1315,7 @@ mod tests {
     /// `blocks.space_id` column (mirrors what the materializer writes).
     async fn assign_tag_to_space(pool: &SqlitePool, tag_id: &str, space_id: &str) {
         // Space membership is keyed on `blocks.space_id`, the sole source of
-        // truth (#533). Set the column so `list_all_tags_in_space`
+        // truth. Set the column so `list_all_tags_in_space`
         // (which filters on `block_type = 'tag' AND space_id = ?`) sees the tag.
         sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?")
             .bind(space_id)
@@ -1337,7 +1337,7 @@ mod tests {
         .execute(pool)
         .await
         .unwrap();
-        // #708: register in the `spaces` table — `blocks.space_id`
+        // Register in the `spaces` table — `blocks.space_id`
         // REFERENCES spaces(id) since migration 0089.
         sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
             .bind(space_id)
@@ -1496,7 +1496,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #1423 — `list_inherited_tags_for_block` returns ONLY the inherited
+    /// `list_inherited_tags_for_block` returns ONLY the inherited
     /// (`block_tag_inherited`) tag IDs, never the direct (`block_tags`)
     /// ones, so the UI can render derived chips distinctly. A parent holds
     /// a tag directly and the child inherits it; the child also carries a
@@ -1582,7 +1582,7 @@ mod tests {
     }
 
     // ----------------------------------------------------------------
-    // #414 — pushed-down leaf fast-path differential tests.
+    // Pushed-down leaf fast-path differential tests.
     //
     // These pin that the SQL-side `IN (<UNION subquery>)` fast path for
     // `TagExpr::Tag` / `TagExpr::Prefix` returns results IDENTICAL to the
@@ -1765,7 +1765,7 @@ mod tests {
         // Space-scoped blocks: assign a couple of result blocks into `space`
         // so the space filter is non-trivial. The projection
         // filters on `b.space_id` directly (the sole source of truth; the
-        // `block_properties(key='space')` row is no longer read), so set the
+        // `block_properties(key='space')` row is not read), so set the
         // column on the result blocks. Give DBLK_A and BOTH_BLK a page_id
         // pointing at the space-scoped page too, mirroring real materialized
         // shape.
@@ -1796,7 +1796,7 @@ mod tests {
         .unwrap();
         insert_tag_assoc(pool, "DEL_BLK", "TAG_DIFF").await;
 
-        // #1622 — a SECOND tag with a deliberately PARTIAL overlap with
+        // A SECOND tag with a deliberately PARTIAL overlap with
         // TAG_DIFF so And (INTERSECT) and Or (UNION) are non-trivial:
         //   - DBLK_A, DBLK_B carry BOTH tags  → in the And result.
         //   - OBLK_X, OBLK_Y carry ONLY TAG_OTHER → only in Or / in Not(TAG_DIFF).
@@ -1821,7 +1821,7 @@ mod tests {
 
         let tag = TagExpr::Tag("TAG_DIFF".into());
         let prefix = TagExpr::Prefix("work/".into());
-        // #1622 — boolean arms composed to INTERSECT/UNION/EXCEPT.
+        // Boolean arms composed to INTERSECT/UNION/EXCEPT.
         let and = TagExpr::And(vec![
             TagExpr::Tag("TAG_DIFF".into()),
             TagExpr::Tag("TAG_OTHER".into()),
@@ -1864,7 +1864,7 @@ mod tests {
         }
     }
 
-    /// #1622 — `not` complement semantics: `Not(Tag)` (and the production
+    /// `not` complement semantics: `Not(Tag)` (and the production
     /// `Not(Or(...))` shape) must return EXACTLY the non-deleted blocks
     /// that do NOT carry the tag(s), with the soft-deleted block excluded.
     /// Asserted directly against a hand-computed expected set (not just the
@@ -1922,7 +1922,7 @@ mod tests {
         );
     }
 
-    /// #1622 — pagination over a LARGE complement must not depend on
+    /// Pagination over a LARGE complement must not depend on
     /// materialising the universe: walk `Not(Tag)` over many blocks with a
     /// tiny page size and assert each page matches the oracle and the
     /// concatenation is complete (the production "not" mode pushes the
@@ -2040,10 +2040,10 @@ mod tests {
         }
     }
 
-    /// #1661 — drift guard. The #414 leaf fast path used to carry its own
+    /// Drift guard. The leaf fast path used to carry its own
     /// hand-written copy of the leaf UNION SQL, documented to "Mirror
     /// resolve_tag_leaves / resolve_tag_prefix_leaves EXACTLY" but with
-    /// nothing enforcing it. It is now SINGLE-SOURCED on the #1622 shared
+    /// nothing enforcing it. It is now SINGLE-SOURCED on the shared
     /// bodies (`tag_leaf_subquery_body` / `prefix_leaf_subquery_body`,
     /// resolve.rs) — the same bodies `compile_candidate_subquery` composes
     /// for the And/Or/Not pushdown — wrapped as `b.id IN (<body>)`.

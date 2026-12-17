@@ -1,6 +1,5 @@
 // Test bodies are exempt from the 70-code-line ceiling; production functions
-// over it carry `#[expect]` so the marker expires when the function is split
-// (#4639).
+// over it carry `#[expect]` so the marker expires when the function is split.
 #![cfg_attr(test, allow(clippy::too_many_lines))]
 //! `agaric-mcp` — stdio ↔ socket bridge for external MCP agents.
 //!
@@ -12,7 +11,7 @@
 //! reads responses from the socket and writes them to stdout.
 //!
 //! Before any MCP byte it writes `AGARIC-TOKEN <token>`, the token of the
-//! agent Settings → Agent access made for this client (#5667); the app
+//! agent Settings → Agent access made for this client; the app
 //! serves the connection as that agent, or refuses it.
 //!
 //! Discovery:
@@ -24,7 +23,7 @@
 //!    on macOS, `\\.\pipe\agaric-mcp` on Windows.
 //!
 //! `agaric-mcp call <tool> <json>` runs one tool instead and exits, for
-//! scripts (#6555): it initializes as an MCP client, sends one `tools/call`
+//! scripts: it initializes as an MCP client, sends one `tools/call`
 //! with the JSON object `<json>` as its arguments, and prints the tool's JSON
 //! on stdout, or the app's refusal on stderr.
 //!
@@ -262,7 +261,7 @@ fn default_socket_path() -> PathBuf {
     base.join(APP_IDENTIFIER).join(MCP_SOCKET_FILENAME)
 }
 
-/// #696 — message for a CONNECT-phase failure: the socket could not be
+/// Message for a CONNECT-phase failure: the socket could not be
 /// reached at all, so "the server is not running" is the right
 /// diagnosis and "enable it in Settings" the right remedy.
 fn connect_failure_message(socket_path: &std::path::Path, err: &std::io::Error) -> String {
@@ -273,7 +272,7 @@ fn connect_failure_message(socket_path: &std::path::Path, err: &std::io::Error) 
     )
 }
 
-/// #696 — message for a BRIDGE-phase failure: the session connected and
+/// Message for a BRIDGE-phase failure: the session connected and
 /// then broke mid-flight (broken pipe, app quit, disconnect-all). The
 /// old code funnelled this through the connect-phase wording, telling
 /// the user a running-then-killed server was "not running — enable it
@@ -290,7 +289,7 @@ fn bridge_failure_message(socket_path: &std::path::Path, err: &std::io::Error) -
 async fn run(socket_override: Option<PathBuf>, token: &str, call: Option<ToolCall>) -> ExitCode {
     let socket_path = resolve_socket_path(socket_override);
 
-    // #696 — connect and bridge are distinct phases with distinct
+    // Connect and bridge are distinct phases with distinct
     // failure stories; do not collapse them into one error message.
     let stream = match connect(&socket_path).await {
         Ok(stream) => stream,

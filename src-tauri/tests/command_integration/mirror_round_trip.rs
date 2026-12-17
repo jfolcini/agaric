@@ -1,4 +1,4 @@
-//! The Markdown mirror's round trip (#5363): every page the mirror writes,
+//! The Markdown mirror's round trip: every page the mirror writes,
 //! saved again by an editor that only re-encodes it (CRLF, a BOM), reads back
 //! through the ingest as the page it is, with no op appended.
 //!
@@ -177,7 +177,7 @@ async fn round_trip(specs: Vec<Spec>, encoding: (bool, bool)) -> Result<(), Test
     let all = files(&root);
     prop_assert!(all.len() > 1, "every page is written: {all:?}");
     let written = all.clone();
-    // An empty page's file re-saved blank changes nothing to read in (#6506).
+    // An empty page's file re-saved blank changes nothing to read in.
     let read_in = written
         .iter()
         .filter(|(_, bytes)| !bytes.is_empty())

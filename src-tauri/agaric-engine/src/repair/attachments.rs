@@ -1,4 +1,4 @@
-//! Repair 6 (#5608) — attachment rows written before attachments were in the
+//! Repair 6 — attachment rows written before attachments were in the
 //! engine.
 //!
 //! An `attachments` row written before #5608 has its `AddAttachment` op but no
@@ -109,7 +109,7 @@ mod tests {
         report
     }
 
-    /// A content block under Personal holding `ids` as pre-#5608 rows: SQL only.
+    /// A content block under Personal holding `ids` as legacy rows: SQL only.
     async fn block_with_legacy_attachments(pool: &SqlitePool, ids: &[&str]) -> String {
         let id = next_id();
         insert(

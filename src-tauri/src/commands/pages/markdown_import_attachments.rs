@@ -4,7 +4,7 @@
 
 use super::*;
 
-/// #2724 — aggregate attachment-budget check for one import.
+/// Aggregate attachment-budget check for one import.
 ///
 /// Factored out of [`import_markdown_with_progress`] so the caps can be
 /// unit-tested against fabricated `(file_count, total_bytes)` pairs WITHOUT
@@ -32,7 +32,7 @@ pub(super) fn check_attachment_budget(file_count: usize, total_bytes: u64) -> Re
     Ok(())
 }
 
-/// #2724 — count how many attachment INGEST ATTEMPTS will read each vault file,
+/// Count how many attachment INGEST ATTEMPTS will read each vault file,
 /// keyed by its index in `vault_files`. The result drives the move-vs-clone
 /// decision in the ingest loop: an index whose count is exactly `1` is read by a
 /// single possible ingest attempt, so its bytes may be MOVED out
@@ -72,7 +72,7 @@ pub fn ingest_read_counts(
 
 /// The path-derived fields and byte length one vault file ingests with.
 ///
-/// #2724 — read in a SHORT immutable borrow of the file so the `std::mem::take`
+/// Read in a SHORT immutable borrow of the file so the `std::mem::take`
 /// that follows is not blocked by a live `&vf` spanning the whole ingest.
 fn vault_file_ingest_fields(vf: &VaultFile) -> (String, String, i64) {
     let filename = vf
@@ -88,7 +88,7 @@ fn vault_file_ingest_fields(vf: &VaultFile) -> (String, String, i64) {
     (filename, mime_type, size_bytes)
 }
 
-/// #2724 — MOVE the bytes out for a single-ATTEMPT file so the buffer is freed
+/// MOVE the bytes out for a single-ATTEMPT file so the buffer is freed
 /// right after ingest instead of cloned (a transient per-file doubling).
 /// `ingest_counts[idx] == 1` proves no other ingest attempt — including a retry
 /// of a transiently failed first attempt within this block — will read this
@@ -350,7 +350,7 @@ async fn rewrite_block_attachment_refs(
     }
 }
 
-/// #1925 — post-commit attachment ingest + content rewrite. Takes ownership of
+/// Post-commit attachment ingest + content rewrite. Takes ownership of
 /// `vault_files` so single-attempt files' bytes can be moved out. Warn-and-
 /// continue only; never aborts the durable import.
 ///
@@ -375,13 +375,13 @@ pub(super) async fn ingest_attachments(
         return;
     }
     // The note's folder within the vault: its title's path below the picked
-    // folder (#6277 decision 8), less the note's own name.
+    // folder, less the note's own name.
     let note_dir = ctx
         .page_title
         .rsplit_once('/')
         .map_or("", |(dir, _name)| dir)
         .to_string();
-    // #2724 — count how many INGEST ATTEMPTS will read each vault file so a
+    // Count how many INGEST ATTEMPTS will read each vault file so a
     // SINGLE-ATTEMPT file (the overwhelming common case) can have its bytes
     // MOVED out at ingest instead of cloned.
     let mut ingest_counts = ingest_read_counts(&pending.linked, &note_dir, &vault_files);
@@ -397,7 +397,7 @@ pub(super) async fn ingest_attachments(
 
     for (block_id, refs) in &pending.scoped {
         // A text's link may point anywhere, but a file an `attachments`
-        // value names and the import does not bring is left out (#6277 G3).
+        // value names and the import does not bring is left out.
         for att in refs.iter().filter(|att| att.is_link()) {
             if import::match_vault_file(&att.original_ref, &note_dir, &vault_files).is_none() {
                 ctx.warnings.push(format!(

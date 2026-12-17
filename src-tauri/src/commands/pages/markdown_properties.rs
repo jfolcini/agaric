@@ -1,9 +1,9 @@
 //! How a markdown surface reads a block's `key:: value` lines against the
-//! property definitions (#5160): a key names the reserved key or definition it
-//! folds to (D13), and a value a definition refuses is kept as text by an
-//! import and a paste, and refuses an Edit as Markdown save (D11). Under a
+//! property definitions: a key names the reserved key or definition it
+//! folds to, and a value a definition refuses is kept as text by an
+//! import and a paste, and refuses an Edit as Markdown save. Under a
 //! key that holds a list, a line's value is the list's text
-//! (`import::property_list_items`, #6741).
+//! (`import::property_list_items`).
 
 use agaric_core::date_validation::read_datetime;
 use agaric_engine::block_ops::PropertyDeclaration;
@@ -24,7 +24,7 @@ pub(super) struct PropertyLines {
     /// with, when it was typed otherwise, to name the line by.
     typed: HashMap<(String, String), String>,
     /// The `(holder, key, list text)` triples that write a list though no
-    /// definition says the key holds one (#6741): a front matter YAML list's,
+    /// definition says the key holds one: a front matter YAML list's,
     /// and in a copy each list the copied blocks held ([`Self::note_list`]).
     /// The holder is `None` for the front matter, else the copied block's id.
     listed: HashSet<(Option<String>, String, String)>,
@@ -52,7 +52,7 @@ impl HeldBy<'_> {
 
 impl PropertyLines {
     /// Read the definitions of `space_id`, the space the blocks are written
-    /// in (#5841); with none, the built-ins only. A surface that writes typed
+    /// in; with none, the built-ins only. A surface that writes typed
     /// values resolves its ref values next ([`Self::resolve_refs`]); a copy
     /// writes back the ids a block held.
     pub(super) async fn load(
@@ -255,7 +255,7 @@ impl PropertyLines {
                     .parse()
                     .map_or(PropertyListItem::Text(item), PropertyListItem::Num)),
                 // One the reader does not read stays as written, and the
-                // definition refuses it (#6758).
+                // definition refuses it.
                 "datetime" => Ok(PropertyListItem::Text(
                     read_datetime(item.trim(), &chrono::Local).map_or(item, |read| read.canonical),
                 )),
@@ -285,7 +285,7 @@ impl PropertyLines {
     /// its definition refuses it. A list [`Self::note_list`] names is a list
     /// under an undeclared key, but one the app keeps for itself, and under a
     /// key that holds one value its items joined by `, `, as a list's text
-    /// was before lists (#6741).
+    /// was before lists.
     pub(super) fn read(
         &self,
         held_by: HeldBy<'_>,
@@ -308,7 +308,7 @@ impl PropertyLines {
         self.read_value(key, value)
     }
 
-    /// `value` names seconds that a `datetime` key does not keep (#6758):
+    /// `value` names seconds that a `datetime` key does not keep:
     /// [`Self::read`] drops them, and an import says so.
     pub(super) fn drops_seconds(&self, key: &str, value: &str) -> bool {
         let dropped = |text: &str| {
@@ -422,7 +422,7 @@ fn push_text_line(content: &mut String, line: &str) {
     content.push_str(line);
 }
 
-/// `text` with each `[[` that opens a page link escaped (#5160 N3). A `[[`
+/// `text` with each `[[` that opens a page link escaped. A `[[`
 /// is escaped already when the text between it and the `[[` before it ends in
 /// an odd run of backslashes.
 fn escape_page_links(text: &str) -> String {
@@ -459,10 +459,10 @@ fn ref_name(value: &str) -> &str {
         .map_or(value, str::trim)
 }
 
-/// What each of `names` refers to (#5160 D11): a block id is the live block,
+/// What each of `names` refers to: a block id is the live block,
 /// unless it is in a space other than `space_id`; anything else is the title
 /// of a page in `space_id` by the link rule (the title under `name_key`, then
-/// an alias; where several pages hold it, the lowest id, #6278).
+/// an alias; where several pages hold it, the lowest id).
 async fn resolve_ref_values(
     conn: &mut sqlx::SqliteConnection,
     space_id: Option<&str>,
@@ -516,7 +516,7 @@ async fn resolve_ref_values(
 /// A text value `set_property` writes under `key` on `block_id`, as
 /// `(value_text, value_ref)`: under a `ref` definition, the block a live block
 /// id, `[[Title]]` or a title of a page in the block's space names, as a typed
-/// `key:: value` line reads it (#5160 D11); under any other key, the text.
+/// `key:: value` line reads it; under any other key, the text.
 ///
 /// # Errors
 ///
@@ -546,7 +546,7 @@ pub(crate) async fn read_typed_ref(
 
 /// Replace each item of `list`, written under a `ref` definition that holds a
 /// list on `block_id`, that is not a block id by the block its `[[Title]]` or
-/// title names in the block's space ([`read_typed_ref`], #6741).
+/// title names in the block's space ([`read_typed_ref`]).
 ///
 /// # Errors
 ///
@@ -588,7 +588,7 @@ pub(crate) async fn read_typed_ref_list(
 mod tests {
     use super::*;
 
-    /// #6841 — each `[[` an odd backslash run does not already escape gains
+    /// Each `[[` an odd backslash run does not already escape gains
     /// one, after multi-byte text and back to back alike.
     #[test]
     fn each_unescaped_page_link_opener_is_escaped() {

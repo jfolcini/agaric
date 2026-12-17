@@ -17,7 +17,7 @@ pub async fn apply_add_attachment_tx(
     let attachment_id_str = p.attachment_id.as_str();
     let block_id_str = p.block_id.as_str();
     // #3029 (SECURITY): `p.filename` is a PEER-supplied display name arriving
-    // via a synced op — the origination guard (#2989) only vets this device's
+    // via a synced op — the origination guard only vets this device's
     // own commands. Sanitize before it reaches the `attachments.filename` row
     // so a hostile `../../evil.sh` can never land a traversal-shaped name.
     // Sanitize (never reject) here: a reject would wedge the apply pipeline.

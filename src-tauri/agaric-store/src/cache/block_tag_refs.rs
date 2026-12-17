@@ -40,10 +40,10 @@ const REBUILD_CHUNK: usize = MAX_SQL_PARAMS / 2; // 499
 /// purge time). Soft-deleted source blocks clear their rows as their
 /// content is unreadable under the `WHERE deleted_at IS NULL` filter.
 ///
-/// #2659: returns the set of tag ids whose ref set changed (the symmetric
+/// Returns the set of tag ids whose ref set changed (the symmetric
 /// difference of the block's old and new inline `#[ULID]` targets — i.e.
 /// `to_insert ∪ to_delete`). The `ReindexBlockTagRefs` handler feeds these
-/// into the scoped `refresh_tag_usage_count` (#676) so each affected tag's
+/// into the scoped `refresh_tag_usage_count` so each affected tag's
 /// `tags_cache.usage_count` is recomputed; this function itself only
 /// rewrites the `block_tag_refs` TABLE and never touches `tags_cache`. An
 /// empty vec means the refs were already correct (no count refresh needed).
@@ -61,7 +61,7 @@ pub async fn reindex_block_tag_refs(
     Ok(changed_tags)
 }
 
-/// #2831: transactional core of [`reindex_block_tag_refs`].
+/// Transactional core of [`reindex_block_tag_refs`].
 ///
 /// Runs the read → diff → DELETE/INSERT of the `block_tag_refs` rewrite
 /// against the caller-provided connection (typically a `BEGIN IMMEDIATE`
@@ -135,7 +135,7 @@ pub async fn reindex_block_tag_refs_in_tx(
 
     write_block_tag_ref_diff(conn, block_id, &to_delete, &to_insert, source_space).await?;
 
-    // #2659: report the changed tags (added ∪ removed) so the caller can
+    // Report the changed tags (added ∪ removed) so the caller can
     // refresh exactly their `usage_count` (and, #2831, seed a durable refresh
     // obligation before committing). Computed from the in-memory diff sets, so
     // it costs nothing extra. A candidate that turned out not to be a live tag
@@ -154,7 +154,7 @@ pub async fn reindex_block_tag_refs_in_tx(
 /// inserts/deletes on `write_pool`. Matches the shape of
 /// [`super::reindex_block_links_split`].
 ///
-/// #2659: returns the changed tag ids (symmetric difference of old/new
+/// Returns the changed tag ids (symmetric difference of old/new
 /// targets), same contract as [`reindex_block_tag_refs`].
 pub async fn reindex_block_tag_refs_split(
     write_pool: &SqlitePool,
@@ -172,7 +172,7 @@ pub async fn reindex_block_tag_refs_split(
     Ok(changed_tags)
 }
 
-/// #2831: transactional core of [`reindex_block_tag_refs_split`].
+/// Transactional core of [`reindex_block_tag_refs_split`].
 ///
 /// Reads the block's content, existing refs, and source space from
 /// `read_pool`; applies the DELETE/INSERT diff on the caller-provided
@@ -217,7 +217,7 @@ pub async fn reindex_block_tag_refs_split_in_tx(
     let to_delete: Vec<&String> = old_targets.difference(&new_targets).collect();
     let to_insert: Vec<&String> = new_targets.difference(&old_targets).collect();
 
-    // #375: resolve the source space so the INSERT excludes cross-space tags,
+    // Resolve the source space so the INSERT excludes cross-space tags,
     // identically to the single-pool `reindex_block_tag_refs`. The split path
     // reads from `read_pool`, so the resolution does too.
     let source_space: Option<String> = if to_insert.is_empty() {
@@ -235,7 +235,7 @@ pub async fn reindex_block_tag_refs_split_in_tx(
 
     write_block_tag_ref_diff(write_conn, block_id, &to_delete, &to_insert, source_space).await?;
 
-    // #2659 / #2831: same as the single-pool variant — report changed tags so
+    // Same as the single-pool variant — report changed tags so
     // the handler can refresh their `usage_count` and seed the durable refresh
     // obligation before committing this transaction.
     let changed_tags: Vec<String> = new_targets
@@ -286,7 +286,7 @@ async fn write_block_tag_ref_diff(
         // the prior loop, whose `resolve_block_space` soft-delete guards
         // dropped tombstoned holders).
         //
-        // P6 (#346): the `(?3 IS NULL OR target_space = ?3)` clause is the
+        // P6: the `(?3 IS NULL OR target_space = ?3)` clause is the
         // pushed-down cross-space filter. When the source has no resolved
         // space (`?3 IS NULL`) every tag passes (mirrors the old
         // `if source_space.is_some()` skip). Otherwise a tag is kept only
@@ -329,7 +329,7 @@ type TagSpaces = HashMap<String, Option<String>>;
 /// The live tags, each with its resolved space: every one, or with
 /// `among <a JSON id array>` the ones among those ids.
 ///
-/// #678 — the space MUST mirror `space::resolve_block_space`'s SQL,
+/// The space MUST mirror `space::resolve_block_space`'s SQL,
 /// `COALESCE(b.space_id, p.space_id)` via a LEFT JOIN to the owning page with
 /// the same `deleted_at IS NULL` guard, so the rebuild and the incremental
 /// [`reindex_block_tag_refs`] resolve a block whose own `space_id` is not
@@ -389,7 +389,7 @@ fn tag_ref_candidates(content: &str) -> impl Iterator<Item = &str> {
 /// its content that names a live tag of the source's space. The one rule both
 /// halves of the rebuild derive rows by.
 ///
-/// #375: an unscoped source (`None`) keeps every tag, mirroring the
+/// An unscoped source (`None`) keeps every tag, mirroring the
 /// incremental `?3 IS NULL` branch; otherwise a tag is kept only if its own
 /// resolved space equals the source's (a NULL tag space is dropped, exactly
 /// as `NULL = ?3` evaluates falsy).
@@ -928,7 +928,7 @@ mod tests {
     /// The rebuild [`rebuild_block_tag_refs_cache_split`] replaced, as it
     /// was: it took the writer lock, then scanned every block and the whole
     /// cache and wrote the difference. The oracle the split is tested
-    /// against (#6522).
+    /// against.
     mod replaced {
         use super::super::*;
 
@@ -943,14 +943,14 @@ mod tests {
             .into_iter()
             .collect();
 
-            // #375 / #678: resolve every live block's space once so the full rebuild
+            // Resolve every live block's space once so the full rebuild
             // applies the SAME cross-space exclusion the incremental
             // `reindex_block_tag_refs` pushes into its INSERT. Without this, a full
             // rebuild (snapshot restore, boot empty-table fallback, explicit "rebuild
             // caches") re-admits exactly the cross-space tag-refs the incremental path
             // is careful to exclude.
             //
-            // #678 — this query MUST mirror `space::resolve_block_space`'s SQL, which
+            // This query MUST mirror `space::resolve_block_space`'s SQL, which
             // is `COALESCE(b.space_id, p.space_id)` via a LEFT JOIN to the owning page
             // (`blocks.page_id`). The previous bare `b.space_id` lacked that page
             // fallback its own comment claimed, so a block whose own `space_id` is not
@@ -958,7 +958,7 @@ mod tests {
             // where `page_id` is stamped but `space_id` is set by a later task —
             // resolved NULL ("unscoped") in the rebuild while the incremental path
             // resolved the page's space. That is precisely the rebuild-vs-incremental
-            // divergence the #375 comment says this code exists to prevent. The page
+            // divergence the comment says this code exists to prevent. The page
             // join carries the same `deleted_at IS NULL` guard as `resolve_block_space`.
             // A NULL space means "unscoped".
             let space_of: std::collections::HashMap<String, Option<String>> = sqlx::query!(
@@ -1152,7 +1152,7 @@ mod tests {
         pairs
     }
 
-    /// #6522: the split rebuild leaves `block_tag_refs` where the rebuild it
+    /// The split rebuild leaves `block_tag_refs` where the rebuild it
     /// replaced does, and changes the same pairs.
     #[tokio::test]
     async fn rebuild_block_tag_refs_split_matches_the_rebuild_it_replaced_6522() {
@@ -1193,7 +1193,7 @@ mod tests {
         );
     }
 
-    /// #6522: the same, after every round of random writes to the tables the
+    /// The same, after every round of random writes to the tables the
     /// rebuild reads and to the cache itself.
     #[tokio::test]
     async fn rebuild_block_tag_refs_split_matches_the_rebuild_it_replaced_on_random_vaults_6522() {
@@ -1210,7 +1210,7 @@ mod tests {
         .await;
     }
 
-    /// #6522: the write half re-derives only the sources it is handed, from
+    /// The write half re-derives only the sources it is handed, from
     /// the content they hold when it runs.
     #[tokio::test]
     async fn rederive_tag_refs_of_touches_only_the_sources_named_6522() {
@@ -1247,7 +1247,7 @@ mod tests {
         );
     }
 
-    /// #6522: with nothing stale the rebuild never asks for the writer lock,
+    /// With nothing stale the rebuild never asks for the writer lock,
     /// so it finishes while another connection holds it.
     #[tokio::test]
     async fn rebuild_block_tag_refs_takes_no_writer_lock_when_nothing_is_stale_6522() {
@@ -1267,7 +1267,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #6522: what runs under the writer lock seeks the stale sources and
+    /// What runs under the writer lock seeks the stale sources and
     /// the tags they name by id; it never scans a table.
     #[tokio::test]
     async fn rederive_tag_refs_of_never_scans_a_table_6522() {

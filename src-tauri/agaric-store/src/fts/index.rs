@@ -15,7 +15,7 @@
 //!   — single-block upsert (DELETE then INSERT in one transaction).
 //! - [`reindex_fts_for_ids`] — batch DELETE of the chunk's ids, then a
 //!   multi-row INSERT. Shared by [`reindex_fts_references`] and the
-//!   delete and restore cohort fan-outs (#4733, #6243).
+//!   delete and restore cohort fan-outs.
 //! - [`remove_fts_for_blocks`] — one batched DELETE, for a deleted cohort.
 //! - [`rebuild_fts_index_impl`] / [`rebuild_fts_index_split_impl`] — full
 //!   `DELETE FROM fts_blocks` up front ([`clear_fts_index`]), then chunked
@@ -47,9 +47,9 @@
 //! or `load_ref_maps_for_block` (the ids one block names). Block-ref first
 //! lines come only for the `((ULID))` ids the content being stripped names
 //! ([`load_block_ref_titles`], once per chunk), so no pass loads every block's
-//! first line (#6277 B3).
+//! first line.
 //!
-//! ## Per-block index-size cap (#435)
+//! ## Per-block index-size cap
 //!
 //! `fts_blocks` is a standalone trigram FTS5 table, so it stores `stripped` in
 //! a shadow content table AND a trigram index (~3x) — each block's indexed
@@ -119,7 +119,7 @@ pub(super) type FtsDelete = sqlx::query::Query<'static, Sqlite, sqlx::sqlite::Sq
 
 /// Delete `block_id`'s `fts_blocks` row by rowid, looked up in FTS5's shadow
 /// table (`docs/architecture/search.md`): `WHERE block_id = ?` on `fts_blocks`
-/// itself visits every row, under the write lock (#6534).
+/// itself visits every row, under the write lock.
 pub(super) fn delete_fts_row_query(block_id: &str) -> FtsDelete {
     sqlx::query!(
         "DELETE FROM fts_blocks \
@@ -308,7 +308,7 @@ pub async fn remove_fts_for_block(pool: &SqlitePool, block_id: &str) -> Result<(
 
 /// Remove the `fts_blocks` rows of every id in `ids` in one statement.
 ///
-/// #4733: a `DeleteBlock` tombstones its whole cohort but the `RemoveFtsBlock`
+/// A `DeleteBlock` tombstones its whole cohort but the `RemoveFtsBlock`
 /// task names only the seed, so the post-commit fan-out passes the cohort the
 /// cascade actually consumed through here. A DELETE only — no stripping, no
 /// reference maps — because the rows' new state is "absent", and
@@ -343,10 +343,10 @@ pub async fn reindex_fts_references(pool: &SqlitePool, block_id: &str) -> Result
     reindex_fts_for_ids(pool, &ids).await
 }
 
-/// #6243 — the blocks whose stripped text names a page or tag in `cohort`,
+/// The blocks whose stripped text names a page or tag in `cohort`,
 /// for a delete or restore that changes what those names resolve to. Other
-/// members are skipped: a `((ULID))` keeps a soft-deleted target's first line
-/// (#6277 B3), so their delete or restore changes no referrer's text.
+/// members are skipped: a `((ULID))` keeps a soft-deleted target's first line,
+/// so their delete or restore changes no referrer's text.
 #[tracing::instrument(skip_all, err)]
 pub async fn page_and_tag_referrers<S: AsRef<str>>(
     pool: &SqlitePool,
@@ -372,10 +372,10 @@ pub async fn page_and_tag_referrers<S: AsRef<str>>(
 /// - `block_links`: same-space `[[ULID]]` links and `((ULID))` refs;
 /// - `block_links_unresolved`: the `[[ULID]]` / `((ULID))` tokens
 ///   `block_links` drops, a target in another space, not yet arrived or
-///   deleted (#6242);
+///   deleted;
 /// - for the tags only, a scan of `blocks.content` for their `#[ULID]`
 ///   tokens. `block_tag_refs` drops a tag in another space or deleted, and no
-///   table keeps that token (#6242). Every `block_tag_refs` row is such a
+///   table keeps that token. Every `block_tag_refs` row is such a
 ///   token, so the scan subsumes it. A page needs no scan: its tokens are
 ///   `[[ULID]]`.
 ///
@@ -445,7 +445,7 @@ async fn referrers_of(pool: &SqlitePool, targets_json: &str) -> Result<Vec<Strin
 /// an id that is live and has content gets exactly one freshly stripped row,
 /// and one that is tombstoned, content-less or gone from `blocks` gets none.
 /// So the same pass both ADDS and REMOVES, which is what lets the reference
-/// reindex above and the restore cohort fan-out (#4733) share it.
+/// reindex above and the restore cohort fan-out share it.
 ///
 /// One transaction per `FTS_REINDEX_CHUNK` ids, committed independently, so a
 /// tag rename or a subtree restore touching tens of thousands of blocks does
@@ -700,7 +700,7 @@ async fn rebuild_fts_index_split_impl(
 // FTS5 segment maintenance
 // ---------------------------------------------------------------------------
 
-/// Bounded per-run page budget for the periodic incremental `'merge'` (#422).
+/// Bounded per-run page budget for the periodic incremental `'merge'`.
 ///
 /// FTS5's `'merge'` command processes at most this many pages of segment data
 /// per invocation and then returns, so each maintenance run costs a FIXED

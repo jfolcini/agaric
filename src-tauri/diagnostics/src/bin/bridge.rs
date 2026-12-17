@@ -1,4 +1,4 @@
-//! #6529 — the real command surface for Playwright: one `HeadlessApp` behind a
+//! The real command surface for Playwright: one `HeadlessApp` behind a
 //! WebSocket, for one Playwright worker. The server and its protocol are
 //! `agaric_lib::headless::bridge`; this is its process.
 //!

@@ -1,5 +1,5 @@
 //! Conformance tests for `list_pages_with_metadata` sort + cursor
-//! semantics (#1886, #5371), driven by the SHARED golden fixture
+//! semantics, driven by the SHARED golden fixture
 //! `conformance/pages-metadata/sort-cursor.vectors.json`.
 //!
 //! The SAME fixture is asserted by the tauri-mock TS reimplementation

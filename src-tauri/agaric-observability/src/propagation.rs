@@ -1,4 +1,4 @@
-//! W3C trace-context extraction at the IPC boundary (issue #2110, M3).
+//! W3C trace-context extraction at the IPC boundary.
 //!
 //! The frontend tracer injects a W3C `traceparent` (and optional `tracestate`)
 //! HTTP header into every Tauri `invoke` (see the `invoke` shim in the frontend tracer). This

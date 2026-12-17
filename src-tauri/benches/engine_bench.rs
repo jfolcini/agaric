@@ -3,14 +3,14 @@
 //! Themed bench binary: engine / apply / history / undo-redo / op-log domain.
 //!
 //! Consolidated from formerly-separate `[[bench]]` binaries to cut Rust
-//! build/link time (#2879): 30 bench crates → a handful of themed crates. Each
+//! build/link time: 30 bench crates → a handful of themed crates. Each
 //! former bench file is included verbatim as a `mod` under `benches/groups/`,
 //! so every criterion `benchmark_group`/`bench_function` id string is unchanged
 //! and historical criterion baselines (keyed by id, in the shared
 //! `target/criterion/` tree — independent of which binary emits them) keep
 //! resolving. Only the per-file `criterion_main!`/`criterion_main` import were
 //! dropped; all groups are re-exported through the single `criterion_main!`
-//! below. The #978 `--test` seed/fixture smoke gate still runs every group
+//! below. The `--test` seed/fixture smoke gate still runs every group
 //! (one binary now runs them all).
 
 #[path = "groups/compaction_bench.rs"]

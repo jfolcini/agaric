@@ -12,7 +12,7 @@
 //! group and joins P2's), which is the case that on the engine arm triggers a
 //! dense reprojection of BOTH the source and the target group.
 //!
-//! ## Position divergence is EXPECTED, not a bug (#1245 / #1257)
+//! ## Position divergence is EXPECTED, not a bug
 //!
 //! Step 4 converges the `parent_id` write (and the `UPDATE … WHERE id`
 //! *shape*, both arms now routing through `project_move_block_to_sql`), but
@@ -55,7 +55,7 @@
 //! asserts `sql_only_fallback::count()` did NOT increment across its move
 //! (delta == 0), proving the engine path ran.
 //!
-//! #2249: `LoroState` is an ordinary per-instance value, not a process
+//! `LoroState` is an ordinary per-instance value, not a process
 //! global, so the two arms' engine states (where the engine arm has one at
 //! all) cannot interfere with each other. The fallback arm drives
 //! `apply_move_block_sql_only` directly (the established pattern).
@@ -119,7 +119,7 @@ async fn create_via_loro(
     tx.commit().await.expect("commit create");
 }
 
-/// Seed the shared `space` + `spaces` registry row (#708) in a fresh DB.
+/// Seed the shared `space` + `spaces` registry row in a fresh DB.
 /// #2250 test helper: seed a block directly into the engine tree for
 /// `space_id`, bypassing the op/create pipeline — used to place a page that
 /// cannot engine-apply through a create op (no space at create time) so its
@@ -181,7 +181,7 @@ async fn position_of(pool: &SqlitePool, id: &str) -> i64 {
 
 /// Engine arm: install the engine, seed P1 (C1A, C1B) and P2 (C2A, C2B)
 /// through the real pipeline, drive `MoveBlock(C1A → P2, index 2)`. Returns
-/// `(c1a_parent, c1a_position)`. Asserts no sql_only fallback fired (#891).
+/// `(c1a_parent, c1a_position)`. Asserts no sql_only fallback fired.
 async fn run_engine_arm() -> (Option<String>, i64) {
     let dir = TempDir::new().expect("tempdir");
     let pool = init_pool(&dir.path().join("engine_arm.db"))
@@ -199,7 +199,7 @@ async fn run_engine_arm() -> (Option<String>, i64) {
         .execute(&pool)
         .await
         .expect("stamp page space");
-    // #2250: the brand-new page create above legitimately fell back to
+    // The brand-new page create above legitimately fell back to
     // SQL-only (no space at create time), so the page is ABSENT from the
     // engine. Seed it directly so the child creates and the MoveBlock below
     // genuinely take the engine path instead of the parent-absent fallback.
@@ -356,7 +356,7 @@ async fn move_sql_only_fallback_converges_with_engine_arm() {
         "MoveBlock must reparent C1A under P2 on the fallback arm; got {fb_parent:?}"
     );
 
-    // DIVERGENT column (#1245 / #1257): NOT compared across arms. Pin each.
+    // DIVERGENT column: NOT compared across arms. Pin each.
     // Engine arm: dense 1-based reprojection over P2's now-3-child group, so
     // the appended C1A lands at rank 3 (after C2A=1, C2B=2).
     assert_eq!(
@@ -399,14 +399,14 @@ async fn run_engine_cycle_arm() -> (Option<String>, Option<String>) {
         .execute(&pool)
         .await
         .expect("stamp page space");
-    // #2250: the brand-new page create above legitimately fell back to
+    // The brand-new page create above legitimately fell back to
     // SQL-only (no space at create time), so the page is ABSENT from the
     // engine. Seed it directly so the P1/C1A creates AND the cyclic MoveBlock
     // below genuinely take the engine path — otherwise the parent-absent
     // fallback would silently route this whole arm through
     // `apply_move_block_sql_only`, making it a duplicate of the fallback arm
     // rather than a test of the engine's `LoroTree::mov_to` cycle rejection
-    // (the #891 false-green class this refactor removes).
+    // (the false-green class this refactor removes).
     seed_block_into_engine(&state, SPACE_ID, PAGE_ID, "page", None, 0);
     for (id, parent) in [(P1_ID, PAGE_ID), (C1A_ID, P1_ID)] {
         create_via_loro(&pool, &state, id, "content", Some(parent), 0).await;
@@ -620,7 +620,7 @@ async fn move_cycle_rejected_consistently_across_arms() {
 //   * (fix a) the moved subtree's outbound-link TARGET pages are added to the
 //     recompute set, so their `inbound_link_count` is refreshed in-tx — the
 //     old affected set was only `src ∪ dest`, leaving targets stale;
-//   * (fix c, #2200) a pure same-parent reorder skips ALL maintenance.
+//   * (fix c) a pure same-parent reorder skips ALL maintenance.
 //
 // Each drives a REAL `apply_op_tx` MoveBlock (the REMOTE/sync entry point) and
 // asserts the COMMITTED (in-tx) state WITHOUT running any background settle,
@@ -749,7 +749,7 @@ async fn settle_rebuilds(pool: &SqlitePool) {
 /// moved subtree's `space_id` AND `page_id` in-tx and recomputes the affected
 /// pages' counts — the moved subtree links to a page in the destination space,
 /// so that page's `inbound_link_count` correctly rises from 0 (a cross-space
-/// link does not count, #5275) to 1 (the link became same-space, cross-page).
+/// link does not count) to 1 (the link became same-space, cross-page).
 /// The `space_id` re-derivation is the load-bearing REMOTE bug fix: the old
 /// page_id-only reparent left `space_id = SPACE_A` stale.
 #[tokio::test]
@@ -912,7 +912,7 @@ async fn remote_apply_op_move_to_top_level_refreshes_outbound_target_inbound_234
     );
 }
 
-/// #2344 (fix c, #2200): a PURE same-parent reorder skips ALL Move-arm
+/// #2344 (fix c): a PURE same-parent reorder skips ALL Move-arm
 /// maintenance — `page_id` / `space_id` / counts are provably unchanged, so the
 /// committed state is byte-identical before and after.
 #[tokio::test]
@@ -940,7 +940,7 @@ async fn remote_apply_op_move_same_parent_reorder_skips_maintenance_2344() {
     // --- REMOTE same-parent reorder: A stays under PA, moves to slot 1 ---
     move_via_apply_op_tx(&pool, &state, A, Some(PA), 1).await;
 
-    // The #2200 early-out fired: no re-derive, no count recompute.
+    // The early-out fired: no re-derive, no count recompute.
     assert_eq!(
         page_and_space(&pool, A).await,
         a_before,
@@ -961,7 +961,7 @@ async fn remote_apply_op_move_same_parent_reorder_skips_maintenance_2344() {
 }
 
 // ---------------------------------------------------------------------------
-// #4112 — a replayed MoveBlock that lands a LIVE block under a TOMBSTONE.
+// A replayed MoveBlock that lands a LIVE block under a TOMBSTONE.
 //
 // The local command path cannot produce this state: `validate_move_in_tx`
 // probes `SELECT 1 FROM blocks WHERE id = ? AND deleted_at IS NULL` for BOTH
@@ -1041,7 +1041,7 @@ async fn seed_engine_world(db_name: &str) -> (TempDir, SqlitePool, crate::loro::
         .execute(&pool)
         .await
         .expect("stamp page space");
-    // #2250: the page create legitimately fell back to SQL-only (no space at
+    // The page create legitimately fell back to SQL-only (no space at
     // create time), so seed it into the engine directly — otherwise every
     // descendant create and the MoveBlock take the parent-absent fallback.
     seed_block_into_engine(&state, SPACE_ID, PAGE_ID, "page", None, 0);
@@ -1134,7 +1134,7 @@ async fn run_engine_sweep_arm() -> (
     let fallback_before = super::sql_only_fallback::count();
     let mv = append_move(&pool, C1A_ID, P2_ID, MOVE_INDEX).await;
     replay(&pool, &state, &mv).await;
-    // #891: the sweep must be exercised on the ENGINE arm, not silently on the
+    // The sweep must be exercised on the ENGINE arm, not silently on the
     // fallback. A soft-deleted target parent is still a live NODE in the engine
     // tree (`read_block` is soft-delete agnostic), so the routing must stay on
     // `apply_move_block_via_loro`.
@@ -1207,7 +1207,7 @@ async fn run_fallback_sweep_arm() -> (
     )
 }
 
-/// #4112 — a replayed `MoveBlock` into a tombstoned subtree sweeps the moved
+/// A replayed `MoveBlock` into a tombstoned subtree sweeps the moved
 /// block AND its live descendants into that tombstone's cohort, on BOTH
 /// materializer arms.
 ///
@@ -1384,7 +1384,7 @@ async fn move_of_a_tombstoned_block_is_applied_not_dropped_4112() {
 }
 
 // ---------------------------------------------------------------------------
-// #4112 review — the orderings and shapes the original three tests did not
+// The orderings and shapes the original three tests did not
 // cover. Each of these was derived independently of the sweep implementation
 // and asserts a property the design claims rather than a value it happens to
 // produce.
@@ -1418,7 +1418,7 @@ async fn append_restore(
     .expect("append restore")
 }
 
-/// The `(parent_id, deleted_at)` shape of every block the #4112 fixtures touch.
+/// The `(parent_id, deleted_at)` shape of every block the fixtures touch.
 async fn world_shape(pool: &SqlitePool) -> Vec<(&'static str, (Option<String>, Option<i64>))> {
     let mut out = Vec::new();
     for id in [
@@ -1429,7 +1429,7 @@ async fn world_shape(pool: &SqlitePool) -> Vec<(&'static str, (Option<String>, O
     out
 }
 
-/// #4112 — the load-bearing consequence of stamping the ANCESTOR's `deleted_at`
+/// The load-bearing consequence of stamping the ANCESTOR's `deleted_at`
 /// rather than `now`: the swept subtree restores as ONE cohort with the
 /// ancestor.
 ///
@@ -1504,7 +1504,7 @@ async fn swept_subtree_restores_with_the_ancestor_cohort_4112() {
     );
 }
 
-/// #4112 — THREE concurrent ops, all six replay orders. The two-op test proves
+/// THREE concurrent ops, all six replay orders. The two-op test proves
 /// the sweep converges when the delete is the only tombstone source; this one
 /// adds a SECOND move that lands under the block the first move just got swept
 /// into, so a device can have to sweep a block whose tombstoned ancestor was
@@ -1565,7 +1565,7 @@ async fn delete_and_two_moves_converge_across_all_six_orders_4112() {
     }
 }
 
-/// #4112 — replaying the SAME `MoveBlock` record twice must be a no-op the
+/// Replaying the SAME `MoveBlock` record twice must be a no-op the
 /// second time. The sweep's own guard is `deleted_at IS NULL` on the subject,
 /// so the second pass takes the `None` (healthy) branch and hands the block to
 /// `recompute_subtree_inheritance` instead; this pins that the observable
@@ -1599,7 +1599,7 @@ async fn replayed_move_into_a_tombstone_is_idempotent_4112() {
     );
 }
 
-/// #4112 — with NESTED tombstoned ancestors carrying DIFFERENT cohort
+/// With NESTED tombstoned ancestors carrying DIFFERENT cohort
 /// timestamps, the sweep must take the NEAREST one.
 ///
 /// The state is ordinary: trash `C1A`'s subtree, then trash `P1`. `P1`'s
@@ -1696,7 +1696,7 @@ async fn inherited_rows(pool: &SqlitePool) -> Vec<(String, String, String)> {
     .expect("inherited_rows")
 }
 
-/// #4112 — the sweep replaces the move's `recompute_subtree_inheritance` with
+/// The sweep replaces the move's `recompute_subtree_inheritance` with
 /// `remove_subtree_inherited`, so the TAG CACHE has to converge too, and has to
 /// agree with `rebuild_all` (the arbiter the whole #3919/#3926/#3944/#4121
 /// family is measured against).
@@ -1768,7 +1768,7 @@ async fn cached_usage_count(pool: &SqlitePool, tag_id: &str) -> Option<i64> {
         .expect("tags_cache read-back")
 }
 
-/// #4200 — a tagged block that the #4112 sweep turns into a TOMBSTONE must not
+/// A tagged block that the sweep turns into a TOMBSTONE must not
 /// leave `tags_cache.usage_count` over-counting.
 ///
 /// `DESIRED_TAGS_SQL` (`agaric-store/src/cache/tags.rs`) derives `usage_count`
@@ -1821,7 +1821,7 @@ async fn sweep_does_not_leave_the_tags_cache_over_counting_4200() {
         "fixture precondition: both live holders must be counted before the sweep"
     );
 
-    // The #4112 shape: delete the target parent, then replay the peer's move
+    // The shape: delete the target parent, then replay the peer's move
     // INTO it. The move is applied, and the sweep stamps C1A + G1A with P2's
     // cohort timestamp.
     let del = append_delete(&pool, P2_ID).await;
@@ -1865,7 +1865,7 @@ async fn sweep_does_not_leave_the_tags_cache_over_counting_4200() {
 }
 
 // ---------------------------------------------------------------------------
-// #4204 / #4188 — the un-sweep: the SUBJECT arrives at the move already
+// The un-sweep: the SUBJECT arrives at the move already
 // tombstoned by a CASCADE on its old parent, and the move takes it somewhere
 // that cohort no longer describes.
 //
@@ -1884,7 +1884,7 @@ async fn sweep_does_not_leave_the_tags_cache_over_counting_4200() {
 /// timestamp.
 ///
 /// `append_local_op` stamps wall-clock ms, so two deletes appended back to back
-/// routinely land in the SAME millisecond. In the #4188 fixture below that
+/// routinely land in the SAME millisecond. In the fixture below that
 /// would make `t1 == t2` and every cohort assertion VACUOUS — the two answers
 /// the issue reports would be indistinguishable and the test would pass on
 /// today's divergent code. The op path takes the cohort ts from
@@ -1913,7 +1913,7 @@ async fn append_delete_at(
     record
 }
 
-/// The two forced-distinct delete cohort timestamps for the #4188 fixture.
+/// The two forced-distinct delete cohort timestamps for the fixture.
 const TS_DELETE_P1: i64 = 1_700_000_000_001;
 /// The second, strictly later cohort — see [`TS_DELETE_P1`].
 const TS_DELETE_P2: i64 = 1_700_000_000_002;
@@ -1972,10 +1972,10 @@ async fn move_out_of_a_deleted_parent_converges_across_replay_orders_4204() {
     // stays on the engine arm. Exactly ONE of the four replays here falls back.
     //
     // Pinned rather than merely tolerated, for two reasons: it proves the
-    // move-first order really did exercise production's engine arm (#891), and
+    // move-first order really did exercise production's engine arm, and
     // it is why #4204's engine-register half had to be closed by threading the
     // un-sweep's cleared ids OUT to an engine mirror rather than by writing
-    // the engine from either move arm (#4390) — see
+    // the engine from either move arm — see
     // `unsweep_reaches_the_engine_register_4204_4390`. Changing the move routing
     // reddens this and forces that question to be re-answered.
     assert_eq!(
@@ -2086,7 +2086,7 @@ async fn delete_of_both_endpoints_and_move_converge_across_all_six_orders_4188()
         }
         shapes.push(world_shape(pool).await);
     }
-    // #891 + routing, as in the #4204 test above: the three orders that put both
+    // #891 + routing, as in the test above: the three orders that put both
     // deletes before the move hand `apply_move_block_via_loro` a TOMBSTONED
     // subject, for which `resolve_block_space`'s `deleted_at IS NULL` filter
     // returns `None`, so they run `apply_move_block_sql_only`. The other three
@@ -2287,12 +2287,12 @@ async fn unsweep_reaches_the_engine_register_4204_4390() {
     );
 }
 
-/// #4390 / #4188 — the mirror replays the SETTLED cohort, and the engine
+/// The mirror replays the SETTLED cohort, and the engine
 /// register is where that is observable without ambiguity.
 ///
 /// # Why this test exists separately from the two-device ones
 ///
-/// In the #4188 shape the moved subtree ends up under a TOMBSTONED target, so
+/// In the shape the moved subtree ends up under a TOMBSTONED target, so
 /// an importing peer can derive the right cohort from the TARGET's register
 /// even when the subtree's own register is wrong — `P2`'s cascade reaches
 /// `C1A` and `project_delete_block_to_sql`'s `deleted_at IS NULL` walk makes
@@ -2371,12 +2371,12 @@ const IMPORT_ORDER_ANCESTORS_FIRST: [&str; 8] = [
 /// the moved block ends up in the old cohort or the new one depends on which of
 /// the two cascades touches it first (`project_delete_block_to_sql`'s
 /// `deleted_at IS NULL` filter makes the FIRST stamp stick). Running both is
-/// what stops the #4188 half of these tests from passing for the wrong reason.
+/// what stops the half of these tests from passing for the wrong reason.
 const IMPORT_ORDER_SUBTREE_FIRST: [&str; 8] = [
     C1A_ID, G1A_ID, PAGE_ID, P1_ID, P2_ID, C1B_ID, C2A_ID, C2B_ID,
 ];
 
-/// #4390 — model an inbound SNAPSHOT IMPORT on `dst` from `src`'s per-space
+/// Model an inbound SNAPSHOT IMPORT on `dst` from `src`'s per-space
 /// engine: the two `apply_remote` passes that decide `(parent_id, deleted_at)`,
 /// in its order.
 ///
@@ -2490,7 +2490,7 @@ async fn two_device_import_shapes(
     (a_shape, b_ancestors_first, b_subtree_first)
 }
 
-/// #4390 / #4204: the op-replay peer and the SNAPSHOT-IMPORT peer must end in
+/// The op-replay peer and the SNAPSHOT-IMPORT peer must end in
 /// the same state when a block is moved OUT of a deleted parent onto a LIVE
 /// one.
 ///
@@ -2545,7 +2545,7 @@ async fn a_snapshot_import_peer_agrees_with_the_op_replay_peer_4204_4390() {
     );
 }
 
-/// #4390 / #4188: the same claim where BOTH endpoints are deleted, so the
+/// The same claim where BOTH endpoints are deleted, so the
 /// re-derivation re-stamps rather than resurrects.
 ///
 /// A stops with `C1A` in `P2`'s cohort (`t2`) rather than live, so what the
@@ -2701,7 +2701,7 @@ async fn run_fallback_unsweep_arm(
 /// `apply_move_block_sql_only` reddens both halves.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unsweep_runs_on_the_sql_only_arm_too_4204_4188() {
-    // #4204: the target parent is LIVE, so the re-derivation finds no cohort
+    // The target parent is LIVE, so the re-derivation finds no cohort
     // and the moved subtree comes back.
     let (c1a, g1a, c1b, p1) =
         run_fallback_unsweep_arm("fallback_unsweep_live_target.db", TS_DELETE_P1, None).await;
@@ -2729,7 +2729,7 @@ async fn unsweep_runs_on_the_sql_only_arm_too_4204_4188() {
         "#4204 (sql_only arm): P1 itself stays trashed"
     );
 
-    // #4188: the target parent is trashed in a DIFFERENT cohort, so the
+    // The target parent is trashed in a DIFFERENT cohort, so the
     // re-derivation re-stamps rather than resurrects.
     let (c1a, g1a, c1b, _p1) = run_fallback_unsweep_arm(
         "fallback_unsweep_trashed_target.db",
@@ -2830,7 +2830,7 @@ async fn unsweep_short_circuits_a_move_within_one_cohort_4188() {
 }
 
 // ======================================================================
-// #4468 — the un-sweep mirror and a block that is absent from the engine
+// The un-sweep mirror and a block that is absent from the engine
 // ======================================================================
 
 /// Thread-safe buffered writer usable as a `tracing_subscriber::fmt` writer,
@@ -2877,7 +2877,7 @@ fn engine_has_block(state: &crate::loro::shared::LoroState, block_id: &str) -> b
     present
 }
 
-/// #4468 — a cohort member ABSENT from the per-space engine must be SKIPPED by
+/// A cohort member ABSENT from the per-space engine must be SKIPPED by
 /// the un-sweep mirror, not fed to `engine_apply`.
 ///
 /// # The asymmetry this pins
@@ -2895,7 +2895,7 @@ fn engine_has_block(state: &crate::loro::shared::LoroState, block_id: &str) -> b
 /// signal on the other. And the arm that signals is reached precisely because
 /// engine routing failed: a block projected SQL-only during a no-space window,
 /// later given a `space_id`, is a legitimate state. The guard is the one the
-/// engine arm's inline sweep mirror already uses (`loro_apply`, the #4112 sweep
+/// engine arm's inline sweep mirror already uses (`loro_apply`, the sweep
 /// block: `if engine.read_block(id)?.is_some()`).
 ///
 /// # Why the assertion is a PAIR
@@ -2987,10 +2987,10 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
 }
 
 // ======================================================================
-// #4472 — the delete-cascade mirror and a cohort member absent from the engine
+// The delete-cascade mirror and a cohort member absent from the engine
 // ======================================================================
 
-/// #4472 — a `deleted_cohort` member ABSENT from the per-space engine must be
+/// A `deleted_cohort` member ABSENT from the per-space engine must be
 /// SKIPPED by the delete-cascade mirror, not fed to `engine_apply`.
 ///
 /// # The contradiction this pins
@@ -3028,7 +3028,7 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
 ///
 /// Under `cargo nextest run` each test owns its process, so the exact delta on
 /// the process-global monotonic counter is sound (the canonical statement is on
-/// `crate::loro::shared`'s module docs, #3983); `before` is sampled
+/// `crate::loro::shared`'s module docs); `before` is sampled
 /// immediately before the dispatch so the fixture's own legitimate fallbacks
 /// (the space-less page create in `seed_engine_world`) are excluded.
 ///
@@ -3042,7 +3042,7 @@ async fn the_unswept_mirror_skips_a_block_absent_from_the_engine_4468() {
 /// single-threaded flavour deadlocks here". That was guessed, not measured,
 /// and it is FALSE: `dispatch_delete_descendants` contains no `.await` at
 /// all, so a current-thread runtime has nothing to block on. Measured on the
-/// #4479 review — four consecutive runs under the plain flavour, four passes.
+/// Four consecutive runs under the plain flavour, four passes.
 /// The flavour is not free to choose, though, so the real constraint is
 /// recorded instead of the guessed one: `set_default` installs the capturing
 /// subscriber as a THREAD-LOCAL, so the assertions below are only meaningful

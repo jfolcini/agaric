@@ -1,4 +1,4 @@
-//! #6033 S13 — what an import stores for each Markdown and Logseq construct,
+//! What an import stores for each Markdown and Logseq construct,
 //! read back from the database rather than from the parser's output.
 
 use crate::prelude::*;
@@ -533,7 +533,7 @@ async fn import_stores_block_style_front_matter_lists_as_aliases_tags_and_proper
     mat.shutdown();
 }
 
-/// #6741 — a YAML list is a list value item for item, an item holding a comma
+/// A YAML list is a list value item for item, an item holding a comma
 /// one item, under a key declared to hold a list and under an undeclared key;
 /// a key declared to hold one value takes the items joined, as before lists.
 /// The export writes each list back as the YAML list it came from, which

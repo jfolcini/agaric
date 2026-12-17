@@ -10,8 +10,8 @@
 //!
 //! The blocks a move re-stamps are each live root and its page group
 //! (`id = root OR page_id = root`), trashed rows included, exactly the rows
-//! `project_set_property_to_sql` moves. A nested page keeps its own space
-//! (#4480), so neither it nor its blocks lose anything.
+//! `project_set_property_to_sql` moves. A nested page keeps its own space,
+//! so neither it nor its blocks lose anything.
 
 use std::sync::Arc;
 

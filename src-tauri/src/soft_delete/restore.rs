@@ -33,7 +33,7 @@ use agaric_store::op_log::OpRecord;
 /// tests, not as guidance for a production caller. Do NOT wire this into
 /// production.
 ///
-/// #1119: cohort filter uses the shared [`agaric_store::descendants_cte_cohort`]
+/// Cohort filter uses the shared [`agaric_store::descendants_cte_cohort`]
 /// walk (the same primitive #1055 adopted in
 /// `project_restore_block_to_sql`, `apply_restore_block_sql_only`, and
 /// `collect_restore_cohort`), so cohort identity is keyed on
@@ -45,7 +45,7 @@ use agaric_store::op_log::OpRecord;
 /// with `depth < 100` (invariant #9). Three binds: seed id, then the
 /// cohort timestamp twice (recursive arm + outer filter).
 ///
-/// **#3312: parity with production is now only PARTIAL, and only in this
+/// Parity with production is now only PARTIAL, and only in this
 /// one respect.** The claim above is limited to the recursive-arm
 /// structural filter (`descendants_cte_cohort`) — that macro is genuinely
 /// shared. It is NOT true of the walk's shape or reach any more: production
@@ -84,7 +84,7 @@ pub async fn restore_block(
     // op enqueued below).
     let mut tx = CommandTx::begin_immediate(pool, "soft_delete_restore_block").await?;
 
-    // #1119: mirror `project_restore_block_to_sql`'s cohort-contiguous
+    // Mirror `project_restore_block_to_sql`'s cohort-contiguous
     // walk exactly via the shared `descendants_cte_cohort!` macro so this
     // primitive restores the seed's connected same-cohort subtree, not
     // every block under the seed that merely shares the `deleted_at`

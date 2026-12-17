@@ -1,4 +1,4 @@
-//! One Agaric per user in the Snap Store package (#7203).
+//! One Agaric per user in the Snap Store package.
 //!
 //! Everywhere else `tauri-plugin-single-instance` hands a second launch's
 //! arguments to the running window. On Linux it does that by owning a

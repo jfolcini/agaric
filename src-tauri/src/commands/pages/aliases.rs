@@ -4,7 +4,7 @@
 //! `list_page_aliases_by_prefix` and their `*_inner` cores plus the
 //! prefix-picker helpers.
 //!
-//! An alias edit is ops (#5387): `AddPageAlias` / `RemovePageAlias`, applied
+//! An alias edit is ops: `AddPageAlias` / `RemovePageAlias`, applied
 //! to the page's Loro doc and projected into `page_aliases`, so it undoes,
 //! lists in page history and reaches other devices on an ordinary sync. See
 //! `docs/architecture/data-and-events.md § Op log`.
@@ -48,7 +48,7 @@ pub struct PageAliases {
 /// - [`AppError::Validation`] coded [`ValidationCode::DuplicatePageAlias`] —
 ///   another page, in any space or the Trash, holds one of the aliases, or
 ///   another live page of this page's space holds one as its title or an
-///   alias under `name_key` (#6278).
+///   alias under `name_key`.
 #[instrument(skip(pool, device_id, materializer, aliases), err(level = "info"))]
 pub async fn set_page_aliases_inner(
     pool: &SqlitePool,
@@ -112,7 +112,7 @@ pub(crate) async fn require_live_page(
 
 /// The page other than `page_id` that holds `alias`, if any: as an alias in
 /// any space or the Trash (`COLLATE NOCASE`), or as the title or an alias of a
-/// live page in `page_id`'s space under `name_key` (#6278).
+/// live page in `page_id`'s space under `name_key`.
 pub(crate) async fn alias_holder_other_than(
     conn: &mut sqlx::SqliteConnection,
     page_id: &str,
@@ -227,7 +227,7 @@ pub async fn get_page_aliases_inner(
 ///
 /// `scope` restricts the match to aliases pointing at pages whose
 /// `b.space_id` equals the scope's [`SpaceId`](agaric_store::space::SpaceId)
-/// (#533, migration 0086 — `space_id` is a first-class column), the same
+/// (migration 0086 — `space_id` is a first-class column), the same
 /// scoping rule [`list_page_aliases_by_prefix_inner`] applies.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn resolve_page_by_alias_inner(
@@ -301,7 +301,7 @@ pub async fn list_page_aliases_by_prefix_inner(
     scope: &SpaceScope,
 ) -> Result<Vec<(String, String, Option<String>)>, AppError> {
     let like_pattern = format!("%{}%", agaric_core::sql_utils::escape_like(prefix));
-    // R1 (#347): reject out-of-range `limit` instead of silently passing
+    // R1: reject out-of-range `limit` instead of silently passing
     // an unbounded value to SQLite. Matches the `list_blocks` / `list_trash`
     // contract (`pagination::PageParams::new`): a supplied limit must be in
     // `[1, MAX_PAGE_ALIASES_PREFIX]`; `None` falls through to the cap.

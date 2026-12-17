@@ -103,7 +103,7 @@ pub async fn journal_for_date_inner(
 /// never exists in the op log without its `space` property — the
 /// Invariant "nothing outside of spaces" — then copies the space's journal
 /// template under it in the same transaction
-/// ([`apply_journal_template_in_tx`], #5395).
+/// ([`apply_journal_template_in_tx`]).
 ///
 /// # TOCTOU race fix
 ///
@@ -141,7 +141,7 @@ async fn resolve_or_create_journal_page(
     // INSERT are atomic with respect to each other. CommandTx
     // couples commit + post-commit dispatch.
     let mut tx = CommandTx::begin_immediate(pool, "resolve_or_create_journal_page").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let page =
         resolve_or_create_journal_page_in_tx(&mut tx, device_id, materializer, date, space_id)
@@ -152,7 +152,7 @@ async fn resolve_or_create_journal_page(
 
 /// [`resolve_or_create_journal_page`] inside the caller's rollback-armed
 /// transaction, for a caller that writes under the day in the same
-/// transaction (MCP `capture`, #5396). `date` is already `YYYY-MM-DD`.
+/// transaction (MCP `capture`). `date` is already `YYYY-MM-DD`.
 pub(crate) async fn resolve_or_create_journal_page_in_tx(
     tx: &mut CommandTx,
     device_id: &str,
@@ -209,13 +209,13 @@ pub(crate) async fn resolve_or_create_journal_page_in_tx(
         date.to_string(),
         None,
         None,
-        // #2849 PR2: server-generated id (no optimistic client id).
+        // Server-generated id (no optimistic client id).
         None,
     )
     .await?;
 
     // The space op is not dispatched: a fresh block has nothing to re-scope
-    // (#5275, the `space` arm of `push_property_op_invalidations`).
+    // (the `space` arm of `push_property_op_invalidations`).
     let (_block_after_prop, space_op_record) = set_property_in_tx(
         tx,
         materializer.loro_state(),
@@ -293,7 +293,7 @@ async fn find_journal_template_in_tx(
     Ok(Some(first.id.clone()))
 }
 
-/// Copy the space's journal template under the day page `page_id` (#5395),
+/// Copy the space's journal template under the day page `page_id`,
 /// in the caller's transaction, so the day and its template land or roll back
 /// together and one undo reverts both. No template, one in the trash, or one
 /// the copy refuses (a value that does not read back from the buffer grammar,
@@ -356,14 +356,14 @@ fn expand_journal_template_variables(content: &str, day: NaiveDate, time: NaiveT
     expand_template_variables(content, day, time, &day.format("%Y-%m-%d").to_string())
 }
 
-/// Expand one block's template variables for the day `day` (#5395), the
+/// Expand one block's template variables for the day `day`, the
 /// names the Templates view lists: `<% today %>`, `<% time %>`,
 /// `<% datetime %>`, `<% page title %>`, `<% weekday %>`, `<% month %>`,
 /// `<% isoweek %>` and `<% date+N %>` / `<% date-N %>`, N days from the day;
 /// the `{{date}}`, `{{time}}` and `{{title}}` spellings of the `/template`
 /// grammar take the same names, and `{{cursor}}` is stripped. `<% page title %>`
-/// is `title`: the day for a journal day, the page's title for a meeting
-/// (#5364). A name is
+/// is `title`: the day for a journal day, the page's title for a meeting.
+/// A name is
 /// case-insensitive and its inner whitespace collapses. A date or time name
 /// takes a `:FORMAT` suffix in the date-fns tokens [`format_date_fns`] knows
 /// (`<% today:EEEE, MMMM d %>`); a format with a token it does not know gives
@@ -588,7 +588,7 @@ pub async fn quick_capture_block(
     content: String,
     space_id: SpaceId,
 ) -> Result<BlockRow, AppError> {
-    // b2 (#2248): required-target-space commands take the `SpaceId` newtype at
+    // b2: required-target-space commands take the `SpaceId` newtype at
     // the wire boundary. The lenient `Deserialize` only uppercases, so reject a
     // malformed id here rather than letting a never-matching filter reach the
     // space-existence check with an opaque error.
@@ -615,7 +615,7 @@ pub struct JournalCapture {
 }
 
 /// Append the Markdown outline `markdown` at the end of the journal page for
-/// `date` in `space_id` (MCP `capture`, #5396), creating the day with its
+/// `date` in `space_id` (MCP `capture`), creating the day with its
 /// journal template when it is missing. The day and the outline land in one
 /// transaction, so one undo of the returned ops reverts both.
 ///
@@ -635,7 +635,7 @@ pub async fn capture_to_journal_inner(
 ) -> Result<JournalCapture, AppError> {
     let date = date.format("%Y-%m-%d").to_string();
     let mut tx = CommandTx::begin_immediate(pool, "capture_to_journal").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let page =
         resolve_or_create_journal_page_in_tx(&mut tx, device_id, materializer, &date, space_id)
@@ -664,7 +664,7 @@ pub struct JournalDay {
 
 /// The journal days of `space_id` in the inclusive `[start_date, end_date]`
 /// range, oldest first, each with its live block count, cursor paginated on
-/// `(date, page id)` (MCP `list_journal`, #5396).
+/// `(date, page id)` (MCP `list_journal`).
 ///
 /// # Errors
 ///
@@ -1407,7 +1407,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn list_journal_pages_in_range_rejects_like_false_positive() {
-        // C9 (#345): the old `LIKE '____-__-__'` admits any character in each
+        // C9: the old `LIKE '____-__-__'` admits any character in each
         // `_` slot. A title like "2025-04-1x" is 10 chars in the
         // `____-__-__` shape AND falls inside the `>= '2025-04-01' AND
         // <= '2025-04-30'` lexical range, so the bounded range does NOT
@@ -1499,7 +1499,7 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // #5395 — the journal template lands with the day, whoever creates it
+    // The journal template lands with the day, whoever creates it
     // ------------------------------------------------------------------
 
     use crate::commands::{
@@ -1586,7 +1586,7 @@ mod tests {
         .collect()
     }
 
-    /// #6741 — a template block's list under a key no definition declares, as
+    /// A template block's list under a key no definition declares, as
     /// an import writes one, lands as that list, not as the text its line
     /// reads as.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1711,7 +1711,7 @@ mod tests {
     }
 
     /// A `<% recording %>` block (any case, inner spaces) is left out of a
-    /// day and its subtree lifted into its place, as `/template` does (#5364).
+    /// day and its subtree lifted into its place, as `/template` does.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn the_day_drops_the_recording_placeholder_and_keeps_its_children() {
         let (pool, _dir) = test_pool().await;
@@ -2185,8 +2185,8 @@ mod tests {
             expand("<% time:HH|H|hh|h|mm|m|ss|s|a %>"),
             "21|21|09|9|05|5|07|7|PM"
         );
-        // The Templates view's examples and the shapes the old path's tests
-        // pinned, on today, time, datetime and the `{{ }}` spelling.
+        // The Templates view's examples and the common shapes, on today,
+        // time, datetime and the `{{ }}` spelling.
         assert_eq!(expand("<% today:DD/MM/YYYY %>"), "02/01/2031");
         assert_eq!(expand("<% today: MMMM d, yyyy %>"), "January 2, 2031");
         assert_eq!(expand("<% time:HH:mm %>"), "21:05");
@@ -2199,7 +2199,7 @@ mod tests {
             "2031/01/02 Jan 2, 2031"
         );
         assert_eq!(expand("<% weekday:EEE %> <% month:MM %>"), "Thu 01");
-        // #6277 — the Moment day tokens an Obsidian template uses.
+        // The Moment day tokens an Obsidian template uses.
         assert_eq!(expand("<% today:dddd|ddd|D %>"), "Thursday|Thu|2");
         assert_eq!(expand("{{date:dddd, MMMM Do}}"), "Thursday, January 2nd");
         assert_eq!(expand("<% today:'Do D' Do %>"), "Do D 2nd");

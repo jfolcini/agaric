@@ -9,14 +9,14 @@ use std::str::FromStr;
 /// a [`UlidRejection::Malformed`] input is simply not a ULID (test fixtures
 /// like `"BLOCK_A"` are in this class and the lenient `Deserialize` fallback
 /// keeps accepting them), while a [`UlidRejection::Aliased`] input LOOKS like
-/// a ULID to the decoder and is the #4284 hazard — it must never be normalised
+/// a ULID to the decoder and is the hazard — it must never be normalised
 /// into something else.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UlidRejection {
     /// Not a 26-character Crockford base32 string at all (the `ulid`
     /// decoder's own complaint, rendered).
     Malformed(String),
-    /// #4284: it decodes, but to a DIFFERENT id than it spells. The
+    /// It decodes, but to a DIFFERENT id than it spells. The
     /// `canonical` field is the id it WOULD have silently become.
     Aliased {
         /// The id the decoder hands back for this input.
@@ -39,7 +39,7 @@ impl fmt::Display for UlidRejection {
 }
 
 /// Decode `s` as a ULID and return its CANONICAL uppercase Crockford base32
-/// form, rejecting any input the decoder would silently rewrite (#4284).
+/// form, rejecting any input the decoder would silently rewrite.
 ///
 /// # The defect this closes
 ///
@@ -62,7 +62,7 @@ impl fmt::Display for UlidRejection {
 /// you validated is the id you get back* — without depending on that table
 /// staying as it is. A future decoder that starts accepting `O` as `0` would
 /// be rejected here rather than silently canonicalised, which is the safe
-/// direction for the #1558 hash-preimage argument (untrusted input can never
+/// direction for the hash-preimage argument (untrusted input can never
 /// pick which of several spellings feeds the blake3 preimage).
 ///
 /// Lowercase and mixed-case ULIDs are still ACCEPTED and normalised — that is
@@ -108,7 +108,7 @@ impl<'de> serde::Deserialize<'de> for BlockId {
         // Because `normalize_block_ids()` is now a no-op (op.rs), the canonical
         // form fed to the blake3 hash preimage is decided HERE.
         //
-        // #1558 — Canonicalize valid ULIDs through the *same* Crockford path
+        // Canonicalize valid ULIDs through the *same* Crockford path
         // `from_string` uses (`ulid::Ulid::from_str().to_string()`), so any
         // two encodings of the same logical ULID (case-variant, or any
         // decode-equivalent form a Crockford decoder accepts) collapse to one
@@ -123,13 +123,12 @@ impl<'de> serde::Deserialize<'de> for BlockId {
         // uppercase matches `from_trusted` byte-for-byte for those non-ULID
         // inputs (AGENTS.md invariant #8).
         //
-        // #4284 — the THIRD class, which used to be folded into the first and
-        // is the reason this is no longer a two-arm match: a 26-character
-        // Crockford string whose leading character encodes more than 2 bits
-        // DECODES (so it took the `Ok` arm) but decodes to a different id than
-        // it spells, because `ulid`'s base32 decoder shifts 130 bits into a
-        // `u128` without an overflow check. Canonicalising it was therefore
-        // not canonicalisation at all — it silently RETARGETED the op at
+        // The THIRD class, and the reason this is not a two-arm match: a
+        // 26-character Crockford string whose leading character encodes more
+        // than 2 bits DECODES (so it would take the `Ok` arm) but decodes to a
+        // different id than it spells, because `ulid`'s base32 decoder shifts
+        // 130 bits into a `u128` without an overflow check. Canonicalising it
+        // would not be canonicalisation at all — it would silently RETARGET the op at
         // another block, and this is the entry point the doc above names as
         // genuinely untrusted. It is refused rather than passed through
         // unchanged: the lenient fallback exists to keep synthetic fixtures
@@ -183,7 +182,7 @@ impl BlockId {
     /// assert!(BlockId::from_string("not-a-ulid").is_err());
     /// ```
     ///
-    /// #4284 — so is a 26-character base32 string that OVERFLOWS the 128-bit
+    /// So is a 26-character base32 string that OVERFLOWS the 128-bit
     /// ULID range. It decodes (the `ulid` crate does not range-check), but to
     /// a different id than it spells, so accepting it would mean returning an
     /// id the caller never supplied:
@@ -195,7 +194,7 @@ impl BlockId {
     /// ```
     pub fn from_string(s: impl Into<String>) -> Result<Self, crate::error::AppError> {
         let s = s.into();
-        // #4284: `canonical_ulid` rejects BOTH the malformed input the `ulid`
+        // `canonical_ulid` rejects BOTH the malformed input the `ulid`
         // decoder complains about and the overflowing one it silently
         // rewrites, so this constructor's contract is now what its name always
         // implied — the id it returns is the id it was given.
@@ -511,7 +510,7 @@ impl From<ActiveBlockId> for BlockId {
     }
 }
 
-/// Inline, heap-free ULID for the hot bulk-decode path (#2371).
+/// Inline, heap-free ULID for the hot bulk-decode path.
 ///
 /// `list_page_links_inner` decodes both endpoints of every page-link edge;
 /// with [`ActiveBlockId`] each edge minted two heap [`String`] allocations

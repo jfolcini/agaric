@@ -61,15 +61,15 @@ pub struct OracleCoverage {
     /// set, so a zero means the membership diff was `{} == {}`.
     pub fts_indexable_blocks: i64,
     /// Tombstoned blocks that still carry content — each one an obligation to
-    /// hold NO row (#4733). This is the non-vacuity counter for the REMOVAL
+    /// hold NO row. This is the non-vacuity counter for the REMOVAL
     /// half: a fixture where it is zero exercised only the "index a live
     /// block" direction, whatever the divergence list says.
     pub fts_tombstoned_blocks: i64,
-    /// #4679: live blocks carrying a non-NULL `due_date` or `scheduled_date`
+    /// Live blocks carrying a non-NULL `due_date` or `scheduled_date`
     /// column — the `agenda_cache` column arms' source rows. Before #4679 the
     /// generator's date op projected a column CLEAR, so this was always 0.
     pub date_column_rows: i64,
-    /// #4679: rows in `block_tags` — the `agenda_cache` tag arm's and
+    /// Rows in `block_tags` — the `agenda_cache` tag arm's and
     /// `tags_cache.usage_count`'s source. B6 dropped every tag op before
     /// #4679, so this was always 0 there.
     pub block_tag_edges: i64,
@@ -80,7 +80,7 @@ pub struct OracleCoverage {
     /// a zero means the diff compared `{}` against `{}`. Folded, not counted
     /// in SQL, for the same reason as `page_link_edges`.
     pub derived_space_rows: i64,
-    /// #4679 / #3345: distinct non-NULL spaces the from-base fold assigns to
+    /// Distinct non-NULL spaces the from-base fold assigns to
     /// DERIVED rows — the SAME fold `derived_space_rows` comes from, so this
     /// counts spaces the oracle actually audited a block in, not spaces some
     /// authoritative row (a page, a top-level tag) happens to name.
@@ -233,11 +233,11 @@ pub async fn settle_pages_cache_rows(pool: &SqlitePool) -> Result<(), AppError> 
 
 /// Recompute `blocks.page_id` for every block from the `parent_id` tree.
 ///
-/// This is the artefact the `pages_cache` count rebuild used to have to
-/// ASSUME. Both count rules read `blocks.page_id` as page ownership and so
-/// does the incremental UPDATE they audit, so ownership drift,
-/// a cross-page move whose re-derivation is missed, used to be invisible:
-/// both sides read the same drifted column and agreed. Auditing the column
+/// The `pages_cache` count rebuild would otherwise have to ASSUME this. Both
+/// count rules read `blocks.page_id` as page ownership and so does the
+/// incremental UPDATE they audit, so ownership drift (a cross-page move whose
+/// re-derivation is missed) would be invisible: both sides read the same
+/// drifted column and agree. Auditing the column
 /// against the tree it is a cache of is what turns that shared input from an
 /// assumption into a checked fact.
 pub async fn rebuild_page_ownership_from_base(
@@ -250,7 +250,7 @@ pub async fn rebuild_page_ownership_from_base(
 /// task, a member of the purge and inbound-sync rebuild sets in
 /// `materializer::dispatch`.
 ///
-/// A MOVE deliberately does NOT enqueue it (#2200): the local move command
+/// A MOVE deliberately does NOT enqueue it: the local move command
 /// re-derives the moved subtree synchronously in-transaction via
 /// `agaric_store::block_descendants::rederive_page_and_space_ids`. A driver that
 /// re-derived after every op would therefore repair exactly the arm most
@@ -280,8 +280,7 @@ pub async fn settle_block_space_ids_rebuild(pool: &SqlitePool) -> Result<(), App
 /// Run production's DEFERRED `pages_cache` count pass — the one
 /// `materializer::dispatch` enqueues as `MaterializeTask::RebuildPagesCacheCounts`
 /// for every cohort op (`DeleteBlock` / `RestoreBlock` / `PurgeBlock`),
-/// because `maintain_pages_cache_counts_after_op` returns early for those
-/// (#2042).
+/// because `maintain_pages_cache_counts_after_op` returns early for those.
 ///
 /// A driver that applies a cohort op and then asserts reconciliation without
 /// this is asserting against an un-settled state. This is production code
@@ -362,10 +361,10 @@ pub async fn settle_page_link_cache_rebuild(pool: &SqlitePool) -> Result<(), App
 /// and boot (which never carry it), which is also what the apply-path proptest
 /// drivers model.
 ///
-/// #3886: `move_same_page` is no longer always `None` at B6's call site. Doing
-/// so meant the #2700 same-page skip — the branch that actually DROPS
-/// `RebuildPageLinkCache` — was never exercised by the oracle, so a wrong skip
-/// could not become a divergence. B6 now computes it by calling production's
+/// `move_same_page` is not always `None` at B6's call site: that would leave
+/// the same-page skip — the branch that actually DROPS
+/// `RebuildPageLinkCache` — unexercised by the oracle, so a wrong skip
+/// could not become a divergence. B6 computes it by calling production's
 /// own `materializer::move_same_page_hint` on the moved root's `page_id` before
 /// and after the apply, i.e. the same two reads `commands/blocks/move_ops.rs`
 /// performs, so the rule cannot drift out of sync with a mirror kept in test
@@ -377,8 +376,8 @@ pub async fn settle_page_link_cache_rebuild(pool: &SqlitePool) -> Result<(), App
 /// hint is `Some(true)` for every generated move. That is exactly what makes
 /// the skip branch reachable here (see the non-vacuity `prop_assert` at the
 /// end of B6), but it also means B6 generates NO page-less move — reverting
-/// `move_same_page_hint` to its pre-#3886 `old == new` form leaves this
-/// property GREEN. The page-less shape #3886 fixes is pinned by the dedicated
+/// `move_same_page_hint` to a bare `old == new` form leaves this
+/// property GREEN. The page-less shape is pinned by the dedicated
 /// tests instead (`move_same_page_hint_rejects_a_pageless_move_3886`,
 /// `invalidations_for_op_move_block_pageless_subtree_keeps_page_link_rebuild_3886`,
 /// and the end-to-end
@@ -440,10 +439,10 @@ pub struct BlockLinksCoverage {
     /// carries one, i.e. targets that can only resolve through the
     /// owning-page fallback.
     ///
-    /// This is the #3903 non-vacuity counter and the sharpest one here: a
-    /// fixture with zero of these leaves the pre-#3894 subquery and the
-    /// post-#3894 one indistinguishable, so the artefact could not tell them
-    /// apart however many other edges it audited.
+    /// This is the non-vacuity counter and the sharpest one here: a
+    /// fixture with zero of these leaves a subquery without the owning-page
+    /// fallback indistinguishable from one with it, however many other edges
+    /// the artefact audited.
     pub page_fallback_space_targets: i64,
 }
 
@@ -768,7 +767,7 @@ pub async fn assert_block_links_unresolved_reconciled(pool: &SqlitePool, context
 }
 
 /// Bring `block_links_unresolved` in line with the vault-wide arm,
-/// `rebuild_block_links_unresolved` (#4218; its production caller, the
+/// `rebuild_block_links_unresolved` (its production caller, the
 /// snapshot RESET, went in #4699).
 ///
 /// The settle for a fixture that wrote `blocks.content` (and possibly
@@ -817,7 +816,7 @@ pub async fn settle_block_links_unresolved(pool: &SqlitePool) -> Result<(), AppE
 /// available. Both are pinned elsewhere (`materializer/tests/agenda_fts_misc.rs`,
 /// `fts/tests.rs`); do not read a green B6 as evidence the handler is wired up.
 ///
-/// Nor are the #4733 cohort fan-outs here: they are not tasks but post-commit
+/// Nor are the cohort fan-outs here: they are not tasks but post-commit
 /// calls beside the engine fan-outs, and the B6 driver mirrors them the way it
 /// mirrors those (`apply_reproject_proptest::Driver::drive`).
 ///
@@ -835,8 +834,8 @@ pub async fn settle_fts_for_op(
     for task in &tasks {
         match task {
             MaterializeTask::UpdateFtsBlock { block_id } => {
-                // The handler's own read: maps scoped to this block's refs
-                // (#418), fed to the `_with_maps` upsert.
+                // The handler's own read: maps scoped to this block's refs,
+                // fed to the `_with_maps` upsert.
                 let (tag_names, page_titles, block_titles) =
                     agaric_store::fts::load_ref_maps_for_block(pool, block_id).await?;
                 agaric_store::fts::update_fts_for_block_with_maps(
@@ -863,7 +862,7 @@ pub async fn settle_fts_for_op(
     Ok(ran)
 }
 
-/// #4679: run the `blocks.space_id` maintainer PRODUCTION's dispatch table
+/// Run the `blocks.space_id` maintainer PRODUCTION's dispatch table
 /// says this op needs — and only that.
 ///
 /// Same contract as [`settle_page_link_cache_for_op`]. Until #4679 the

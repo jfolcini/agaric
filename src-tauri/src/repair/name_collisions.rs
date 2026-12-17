@@ -1,7 +1,7 @@
-//! #6278 — the collision pass: two live pages or two live tags of one space
+//! The collision pass: two live pages or two live tags of one space
 //! whose names fold to one [`name_key`](agaric_core::tag_norm::name_key).
 //!
-//! Every write path refuses a folded clash (#6278 I1), but two devices that
+//! Every write path refuses a folded clash, but two devices that
 //! each create `Foo` offline, a journal day or a bibliography import (which
 //! compare exact titles) can still leave one, and a vault can carry one from
 //! before. The lowest id holds the name on every read path (I2); this pass

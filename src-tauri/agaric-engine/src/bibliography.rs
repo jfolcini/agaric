@@ -635,7 +635,7 @@ pub fn parse_bibtex(content: &str) -> Result<BibParseOutput, AppError> {
     }
 
     // Not a single '@' in the whole input: this is not BibTeX at all (a
-    // CSL-JSON export is the common mix-up, #4505). The import command
+    // CSL-JSON export is the common mix-up). The import command
     // already reports "no importable bibliography entries found" for an
     // empty result; this adds the CSL-JSON hint on top, so the user sees
     // both messages. A file that does hold '@' markers — e.g. only
@@ -1349,7 +1349,7 @@ mod tests {
         }
     }
 
-    /// #4505 — a CSL-JSON file fed to the BibTeX parser parses to zero
+    /// A CSL-JSON file fed to the BibTeX parser parses to zero
     /// entries and, before the fix, zero warnings: the caller saw an empty
     /// result with no reason for it. No '@' anywhere means it is not BibTeX.
     #[test]
@@ -1812,8 +1812,8 @@ mod tests {
     fn bibtex_large_whitespace_author_is_linear_not_quadratic() {
         // Regression guard for the O(n^2) whitespace-run rescan in
         // `split_bibtex_authors`: a long run of spaces in an `author` value
-        // used to rescan the run once per char. 1 MB of spaces would take tens
-        // of seconds under the old code; linear scanning finishes instantly.
+        // must not rescan the run once per char. 1 MB of spaces takes tens
+        // of seconds when quadratic; linear scanning finishes instantly.
         let mut src = String::from("@article{k, author={");
         src.push_str(&" ".repeat(1_000_000));
         src.push_str("Doe, Jane}, year={2020}}");

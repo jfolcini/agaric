@@ -33,7 +33,7 @@
 //! | `add_meeting` | [`add_meeting_inner`] | #5364 — a meeting page `<Title> <YYYY-MM-DD>` with `#meeting`, `meeting_date`, a template and the recording's audio, transcript and summary, linked from the day's journal, in one transaction; or the files onto an existing meeting (`page` / `block_id`). Paths are checked as `attach_file` checks them. |
 //!
 //! Every `tools_ro` tool follows the write tools, served by the
-//! [`ReadOnlyTools`] this registry holds (#5379).
+//! [`ReadOnlyTools`] this registry holds.
 //!
 //! Every write tool's result carries the `op_refs` it appended, added by the
 //! adapter (`rmcp_adapter::with_op_refs`), not by these handlers.
@@ -51,7 +51,7 @@
 //! - `purge_block` / `delete_attachment` (non-reversible)
 //! - Property-definition mutation
 //! - The reserved `space` property key through `set_property` /
-//!   `delete_property` (#3301): space membership changes only through
+//!   `delete_property`: space membership changes only through
 //!   `move_page_to_space`
 //! - Conflict resolution, compaction, recovery
 //! - Anything that touches sync peers or the device id
@@ -169,14 +169,14 @@ struct SetPropertyArgs {
     value_date: Option<String>,
     #[serde(default)]
     value_ref: Option<String>,
-    /// #697 — boolean slot (`value_type = 'boolean'` defs).
+    /// Boolean slot (`value_type = 'boolean'` defs).
     /// Previously the backend accepted it and the error message
     /// advertised it, but the MCP schema rejected it via
     /// `deny_unknown_fields` — an agent following the error got a
     /// parse failure.
     #[serde(default)]
     value_bool: Option<bool>,
-    /// The items of a list (#6741), for a key whose definition holds several
+    /// The items of a list, for a key whose definition holds several
     /// values.
     #[serde(default)]
     value_list: Option<agaric_store::op::PropertyList>,
@@ -362,11 +362,11 @@ struct AttachFileArgs {
 pub struct ReadWriteTools {
     pool: SqlitePool,
     /// Serves every read tool on the reader pool, so a read never waits for a
-    /// writer connection (#5379, #5402).
+    /// writer connection.
     reads: ReadOnlyTools,
     materializer: Materializer,
     device_id: String,
-    /// #2505: emits `blocks:changed` / `block:properties-changed` on the Tauri
+    /// Emits `blocks:changed` / `block:properties-changed` on the Tauri
     /// bus after each tool commits, so an MCP write propagates to open views.
     /// Defaults to [`NoopViewChangeEmitter`] (headless / test path); production
     /// swaps in the Tauri emitter via [`with_view_emitter`](Self::with_view_emitter).
@@ -406,7 +406,7 @@ impl ReadWriteTools {
         }
     }
 
-    /// #2505: install the emitter that propagates each committed write to open
+    /// Install the emitter that propagates each committed write to open
     /// views. Production passes a `TauriViewChangeEmitter`; tests inject a
     /// recording emitter to assert payload parity with the local-write path.
     #[must_use]
@@ -534,7 +534,7 @@ impl ToolRegistry for ReadWriteTools {
                 TOOL_ATTACH_FILE | TOOL_ADD_MEETING => {
                     file_tool(&name, &pool, &materializer, &device_id, &dir, emitter, args).await
                 }
-                // Every read tool, and the unknown-tool error (#5379).
+                // Every read tool, and the unknown-tool error.
                 other => reads.call_tool(other, args, &read_ctx).await,
             }
         })
@@ -1197,11 +1197,11 @@ fn known_extensions() -> String {
 // server translates them to JSON-RPC codes the same way as the RO path.
 // ---------------------------------------------------------------------------
 
-/// #2505: resolve the owning-page id set for `seed` (post-commit) and emit
+/// Resolve the owning-page id set for `seed` (post-commit) and emit
 /// `blocks:changed` so open views reload the touched page store(s).
 ///
 /// Reuses [`agaric_sync::sync_protocol::loro_sync::resolve_changed_page_ids`] — the
-/// exact `parent_id`-chain walk the sync path (#1071) uses — so the payload is
+/// exact `parent_id`-chain walk the sync path uses — so the payload is
 /// semantically identical to `SyncEvent::Complete`'s `changed_page_ids`. The
 /// walk reads `parent_id` (set synchronously in the command tx), NOT the
 /// denormalized `page_id` column (stamped later in a background task), so it is
@@ -1272,12 +1272,12 @@ async fn prepare_append_block(
         &space_id,
     )
     .await?;
-    // #1606: the JSON schema declares `position` `minimum: 1`, but serde does
+    // The JSON schema declares `position` `minimum: 1`, but serde does
     // not enforce JSON-Schema constraints, so an out-of-range `position` (0 or
-    // negative) used to be silently clamped to the first child. That violated
-    // the loud-rejection posture the MCP boundary takes elsewhere (see
-    // `validate_limit` in tools_ro.rs), hiding agent typos. Reject `position < 1`
-    // with a Validation error (→ JSON-RPC -32602) instead.
+    // negative) is rejected rather than clamped to the first child, the
+    // loud-rejection posture the MCP boundary takes elsewhere (see
+    // `validate_limit` in tools_ro.rs), so agent typos surface: `position < 1`
+    // is a Validation error (→ JSON-RPC -32602).
     if let Some(p) = args.position
         && p < 1
     {
@@ -1285,7 +1285,7 @@ async fn prepare_append_block(
             "tool `{TOOL_APPEND_BLOCK}`: position must be >= 1 (1-based), got {p}"
         )));
     }
-    // #400: the MCP tool keeps its stable agent-facing **1-based** `position`
+    // The MCP tool keeps its stable agent-facing **1-based** `position`
     // contract; `create_block_in_tx` takes a 0-based sibling `index`, so
     // convert here (position 1 → index 0 = first child). `None` still appends.
     // The `position < 1` rejection above is the primary guard; the
@@ -1328,7 +1328,7 @@ async fn handle_append_markdown(
         &space_id,
     )
     .await?;
-    // The same 1-based contract and refusal as `append_block` (#1606, #400).
+    // The same 1-based contract and refusal as `append_block`.
     if let Some(p) = args.position
         && p < 1
     {
@@ -1378,8 +1378,8 @@ async fn handle_update_block_content(
     with_warnings(&block, &warnings)
 }
 
-/// A `datetime` key's value as the agent wrote it, taken to its stored form
-/// (#6758): a time with no zone is the device's local time. One the reader
+/// A `datetime` key's value as the agent wrote it, taken to its stored form:
+/// a time with no zone is the device's local time. One the reader
 /// does not read is left for the write to refuse.
 async fn read_datetime_value(
     conn: &mut sqlx::SqliteConnection,
@@ -1452,7 +1452,7 @@ async fn handle_set_property(
                 args.value_num,
                 args.value_date,
                 args.value_ref,
-                // #697 — thread the boolean slot through; the schema and the
+                // Thread the boolean slot through; the schema and the
                 // Error message now agree on the five accepted slots.
                 args.value_bool,
                 Some(TOOL_SET_PROPERTY),
@@ -1460,7 +1460,7 @@ async fn handle_set_property(
         )
         .await?
     };
-    // #2505: a property write touches the block's page (a visible todo
+    // A property write touches the block's page (a visible todo
     // checkbox / priority badge etc. may need to re-render), so emit the
     // page-keyed `blocks:changed` AND the existing `block:properties-changed`
     // event with the exact `{ block_id, changed_keys }` payload the local
@@ -1474,7 +1474,7 @@ async fn handle_set_property(
 /// `set_property`'s arguments, refused as the tool refuses them, with the
 /// block id and `value_ref` canonical.
 fn prepare_set_property(mut args: SetPropertyArgs) -> Result<SetPropertyArgs, AppError> {
-    // #3301 — `space` is not a content property: it is the column-backed
+    // `space` is not a content property: it is the column-backed
     // space-membership key, and writing it runs the canonical cross-space
     // move (`UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?`),
     // re-homing the page and every descendant. The space check sees only
@@ -1486,7 +1486,7 @@ fn prepare_set_property(mut args: SetPropertyArgs) -> Result<SetPropertyArgs, Ap
             agaric_store::op::SPACE_PROPERTY_KEY,
         )));
     }
-    // #699 — cap `value_text` at the same MAX_CONTENT_LENGTH the IPC
+    // Cap `value_text` at the same MAX_CONTENT_LENGTH the IPC
     // layer enforces on block content (`create_block_in_tx`,
     // `edit_block_inner`; see `commands/mod.rs`). `block_properties`
     // rows had no size bound at this boundary, so a buggy agent could
@@ -1514,7 +1514,7 @@ fn prepare_set_property(mut args: SetPropertyArgs) -> Result<SetPropertyArgs, Ap
     }
     // Normalise ULID-shaped IDs to uppercase at the MCP boundary.
     args.block_id = normalize_ulid_arg(&args.block_id);
-    // #3301 — a malformed `value_ref` had no downstream backstop, so it was
+    // A malformed `value_ref` had no downstream backstop, so it was
     // stored verbatim and the tool answered Ok.
     args.value_ref = args
         .value_ref
@@ -1601,7 +1601,7 @@ async fn handle_create_page(
         None,
         None,
         &scope,
-        // #2849 PR2: MCP page creation mints a server id.
+        // MCP page creation mints a server id.
         None,
     )
     .await?;
@@ -1773,7 +1773,7 @@ async fn handle_delete_property(
     args: Value,
 ) -> Result<Value, AppError> {
     let args: DeletePropertyArgs = parse_args(TOOL_DELETE_PROPERTY, args)?;
-    // #3301 — deleting `space` clears the page's membership, hiding it from
+    // Deleting `space` clears the page's membership, hiding it from
     // every space-scoped view; space changes go through `move_page_to_space`.
     if args.key == agaric_store::op::SPACE_PROPERTY_KEY {
         return Err(AppError::validation(format!(
@@ -2202,7 +2202,7 @@ async fn prepare_move_blocks(
         .iter()
         .map(|id| BlockId::from_trusted(&normalize_ulid_arg(id)))
         .collect();
-    // The same 1-based contract and refusal as `append_block` (#1606, #400).
+    // The same 1-based contract and refusal as `append_block`.
     if let Some(p) = args.position
         && p < 1
     {
@@ -2318,7 +2318,7 @@ impl BatchOp {
 
 /// Each op is resolved and checked as its tool does before the transaction
 /// opens, since those reads take connections of their own; its space check
-/// alone runs inside the transaction, on the batch's connection (#5402).
+/// alone runs inside the transaction, on the batch's connection.
 async fn handle_batch(
     pool: &SqlitePool,
     materializer: &Materializer,
@@ -2440,12 +2440,12 @@ async fn run_batch(
     ops: Vec<BatchOp>,
 ) -> Result<Vec<Value>, AppError> {
     let mut tx = CommandTx::begin_immediate(pool, "mcp_batch").await?;
-    // #2604 — rollback-safe engine apply (rewind on tx abort).
+    // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
     let mut results = Vec::with_capacity(ops.len());
     let mut deletes = Vec::new();
     for (i, op) in ops.into_iter().enumerate() {
-        // The op's space check, on this transaction's connection (#5402).
+        // The op's space check, on this transaction's connection.
         for block in op.block_ids() {
             validate_block_in_space(&mut **tx, block.as_str(), space_id)
                 .await
@@ -2648,7 +2648,7 @@ async fn handle_edit_page_markdown(
 
 /// The distinct blocks `refs` touch, once every known ref is an op the calling
 /// agent wrote; `revert_ops_inner` answers an unknown ref with `NotFound`.
-/// Not a security boundary (agent names are self-declared, #2957): it keeps an
+/// Not a security boundary (agent names are self-declared): it keeps an
 /// agent from clobbering the user's edits with a mistaken ref.
 async fn own_op_block_ids(pool: &SqlitePool, refs: &[OpRef]) -> Result<Vec<BlockId>, AppError> {
     let caller = current_actor().origin_tag();

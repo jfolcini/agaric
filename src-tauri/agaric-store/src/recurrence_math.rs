@@ -88,7 +88,7 @@ fn shift_by_months(base: chrono::NaiveDate, n_months: i64) -> Option<chrono::Nai
     chrono::NaiveDate::from_ymd_opt(new_year, new_month, day.min(max_day))
 }
 
-/// Why a single recurrence shift produced no date (#3281).
+/// Why a single recurrence shift produced no date.
 ///
 /// [`shift_date_once`] collapses both causes into `None`, which is fine for
 /// the `+` / `.+` prefix arms (both treat any failure as "skip the shift
@@ -110,7 +110,7 @@ pub enum ShiftFailure {
 }
 
 /// Shift `base` by one recurrence interval, distinguishing the two failure
-/// causes (#3281).
+/// causes.
 ///
 /// This is the kernel; [`shift_date_once`] is the `Option`-shaped wrapper
 /// kept for the call sites that do not care which cause fired.
@@ -129,7 +129,7 @@ pub fn try_shift_date_once(
     let shifted = match interval {
         "daily" => shift_by_days(base, 1).ok_or_else(ovf)?,
         "weekly" => shift_by_days(base, 7).ok_or_else(ovf)?,
-        // #3281: `yearly` is advertised by the UI vocabulary — the
+        // `yearly` is advertised by the UI vocabulary — the
         // `/repeat-yearly` slash command writes the bare string `yearly` into
         // the `repeat` property and `repeat.yearly` is a first-class i18n
         // label — but had no arm here, so the shift silently no-opped and
@@ -137,7 +137,7 @@ pub fn try_shift_date_once(
         // leap-day-clamping month arithmetic as `+1y`.
         "yearly" => shift_by_months(base, 12).ok_or_else(ovf)?,
         "monthly" => {
-            // #679: month-end clamp is INTENTIONALLY sticky (Org-mode
+            // Month-end clamp is INTENTIONALLY sticky (Org-mode
             // in-place shift semantics). We shift the *given base* by one
             // month and clamp the day-of-month against the destination
             // month's length (`day.min(max_day)`). Because each recurrence
@@ -171,7 +171,7 @@ pub fn try_shift_date_once(
             let Some((num_str, unit)) = split_count_unit(num_unit) else {
                 return Err(ShiftFailure::Interval);
             };
-            // #3281: a count that does not parse is a MALFORMED RULE, not an
+            // A count that does not parse is a MALFORMED RULE, not an
             // arithmetic overflow — `++2weeks` splits into `"2week"` / `"s"`
             // and lands here.
             let Ok(n) = num_str.parse::<i64>() else {
@@ -205,8 +205,8 @@ pub fn try_shift_date_once(
 }
 
 /// `num_unit`, as `3w`, split before its last character into the count and
-/// the unit, at a character boundary: a rule may end in any character
-/// (#5110). `None` for fewer than two characters.
+/// the unit, at a character boundary: a rule may end in any character.
+/// `None` for fewer than two characters.
 fn split_count_unit(num_unit: &str) -> Option<(&str, &str)> {
     let (at, _) = num_unit.char_indices().next_back()?;
     (at > 0).then(|| num_unit.split_at(at))
@@ -217,21 +217,20 @@ fn split_count_unit(num_unit: &str) -> Option<(&str, &str)> {
 ///
 /// Returns the shifted date or `None` if parsing fails or the arithmetic
 /// dead-ends. Use [`try_shift_date_once`] when the two causes must be told
-/// apart (#3281).
+/// apart.
 pub fn shift_date_once(base: chrono::NaiveDate, interval: &str) -> Option<chrono::NaiveDate> {
     try_shift_date_once(base, interval).ok()
 }
 
-// --- Rule-string normalization + mode split (one definition, #3647) ---
+// --- Rule-string normalization + mode split (one definition) ---
 
 /// Normalize a raw `repeat` property value the way EVERY consumer does
 /// before parsing it: trim surrounding whitespace, lowercase.
 ///
-/// (#3647) Extracted so the write-time validator, the completion-time
+/// Extracted so the write-time validator, the completion-time
 /// string shifter (`agaric_engine::recurrence::shift_date`) and the
 /// read-time projector ([`project_block_dates`]) cannot disagree about what
-/// "the same rule" is. All three previously spelled `rule.trim().to_lowercase()`
-/// inline.
+/// "the same rule" is.
 #[must_use]
 pub fn normalize_repeat_rule(rule: &str) -> String {
     rule.trim().to_lowercase()
@@ -247,7 +246,7 @@ pub const REPEAT_MODE_DEFAULT: &str = "default";
 /// Split a NORMALIZED rule (see [`normalize_repeat_rule`]) into its
 /// anchoring-mode tag and the interval that follows it.
 ///
-/// (#3647) The single definition of the prefix grammar. Note the `+` of a
+/// The single definition of the prefix grammar. Note the `+` of a
 /// plain `+Nd` rule is deliberately NOT stripped here — it belongs to the
 /// interval and [`try_shift_date_once`] strips it itself — so only the two
 /// two-character anchoring prefixes are recognised.
@@ -262,7 +261,7 @@ pub fn split_repeat_rule(normalized: &str) -> (&'static str, &str) {
     }
 }
 
-// --- Write-time rule validation (#3647) ---
+// --- Write-time rule validation ---
 
 /// Probe base date used to run the real interval parser during validation.
 ///
@@ -355,7 +354,7 @@ fn classify_rejected_interval(interval: &str) -> RepeatRuleProblem {
     RepeatRuleProblem::Unparseable
 }
 
-/// Is `rule` a well-formed `repeat` rule? (#3647)
+/// Is `rule` a well-formed `repeat` rule?
 ///
 /// # How this is guaranteed to agree with the real grammar
 ///
@@ -443,7 +442,7 @@ fn catch_up_past_today(
 ///     * `remaining` — stop once we've produced `remaining` occurrences
 ///       of the **true series**. Each shift consumes one unit of the
 ///       budget regardless of whether the occurrence lands inside
-///       `[range_start, range_end]` (#1550) and regardless of whether the
+///       `[range_start, range_end]` and regardless of whether the
 ///       caller's `emit` closure accepted the entry, so the count
 ///       semantics track the real series position (and survive a cursor /
 ///       size-cap reject downstream). Counting only in-range emits let a
@@ -455,7 +454,7 @@ fn catch_up_past_today(
 ///     * `current >= range_start` → emit; otherwise advance silently
 ///       and keep iterating. Either way the occurrence consumes one unit
 ///       of the `remaining` budget (see above).
-/// - Materialization horizon (`max_emitted`, #2601): caps the number of
+/// - Materialization horizon (`max_emitted`): caps the number of
 ///   in-range occurrences EMITTED per source. `None` is unbounded (the
 ///   on-the-fly read path, which clips by the caller's query range
 ///   instead). The projected-agenda cache passes `Some(N)` so exactly the
@@ -469,25 +468,24 @@ fn catch_up_past_today(
 ///   weekly ⇒ ~N weeks).
 ///
 /// Source iteration order is fixed: `due_date` first, then
-/// `scheduled_date`. Both the cache and on-the-fly paths previously
-/// pushed in this order, so preserving it here keeps the parity test
-/// observable.
+/// `scheduled_date`, the order both the cache and on-the-fly paths rely on,
+/// which keeps the parity test observable.
 ///
 /// `remaining` is pre-computed by the caller from
 /// `repeat_count - repeat_seq` (see callsites). `None` means unbounded.
 ///
 /// # Drift notes
 ///
-/// The two pre-refactor callsites diverged on one subtle detail:
-/// the cache previously clipped emissions against `today..horizon`
-/// (`if current >= today && current <= horizon`) while the on-the-fly
-/// path clipped against `range_start..range_end`. For a `dot_plus`
+/// Two callsites clipping differently drift on one subtle detail:
+/// clipping emissions against `today..horizon`
+/// (`if current >= today && current <= horizon`) versus
+/// `range_start..range_end`. For a `dot_plus`
 /// rule like `.+1w` starting at `today`, the first emit happens on the
 /// **next** week boundary (because the loop shifts before the
 /// emit-check), so a difference in clip boundary by even one day at
-/// either end produces a 1-2 entry drift in long windows. The new
+/// either end produces a 1-2 entry drift in long windows. The
 /// shared signature pushes the clip boundaries onto the caller —
-/// since #2601 the cache passes `range_start = today`, a far-future
+/// the cache passes `range_start = today`, a far-future
 /// `range_end` sentinel, and `max_emitted = Some(HORIZON_OCCURRENCES)`
 /// (so a fixed occurrence count, not a calendar window, bounds it), while
 /// the on-the-fly path passes its caller-supplied range and `max_emitted =
@@ -522,7 +520,7 @@ pub fn project_block_dates<F>(
     // Parse mode and interval from the rule string. The interval is a
     // borrow into `trimmed_rule` so we keep `trimmed_rule` alive for
     // the duration of the projection.
-    // (#3647) The split is the shared [`split_repeat_rule`] — the same one
+    // The split is the shared [`split_repeat_rule`] — the same one
     // `shift_date` and `validate_repeat_rule_shape` use, so the write-time
     // gate cannot accept a prefix this projector would not.
     let (mode, interval) = split_repeat_rule(&trimmed_rule);
@@ -549,7 +547,7 @@ pub fn project_block_dates<F>(
             // emitting it would be a silent data bug, so skip the source
             // entirely — the same input class the string parser rejects as
             // `Err(AppError::Validation)`, which this emit-driven projection
-            // has no error channel to report (#680).
+            // has no error channel to report.
             REPEAT_MODE_PLUS_PLUS => match catch_up_past_today(base, interval, today) {
                 Some(c) => c,
                 None => continue,
@@ -559,7 +557,7 @@ pub fn project_block_dates<F>(
 
         let mut projected_count = 0usize;
         let max_remaining = remaining.unwrap_or(usize::MAX);
-        // Materialization-horizon cap (#2601). Counts occurrences actually
+        // Materialization-horizon cap. Counts occurrences actually
         // EMITTED (in-range, i.e. `>= range_start`), independently of the
         // `remaining` series-position budget above. The projected-agenda
         // cache passes `Some(HORIZON_OCCURRENCES)` so exactly the next N
@@ -599,7 +597,7 @@ pub fn project_block_dates<F>(
                 break;
             }
             // Materialization-horizon cap: stop once the next N future
-            // occurrences have been emitted (#2601). No-op when the caller
+            // occurrences have been emitted. No-op when the caller
             // passes `max_emitted = None` (`emit_budget = usize::MAX`).
             if emitted_count >= emit_budget {
                 break;
@@ -624,7 +622,7 @@ pub fn project_block_dates<F>(
             // it consumes one unit of the `remaining` (repeat-count) budget
             // regardless of whether it lands inside `[range_start,
             // range_end]`. Counting only in-range emits (the pre-fix
-            // behaviour, #1550) let a far-past-start recurrence advance
+            // behaviour) let a far-past-start recurrence advance
             // through unbounded pre-range steps without spending the
             // budget, so it could emit MORE in-range occurrences than
             // `repeat_count` implies. The `emit` itself stays gated on the
@@ -641,7 +639,7 @@ pub fn project_block_dates<F>(
 
 #[cfg(test)]
 mod repeat_rule_shape_tests {
-    //! (#3647) Tests for the write-time grammar gate.
+    //! Tests for the write-time grammar gate.
     //!
     //! The gate's whole design claim is that it does not own a grammar — it
     //! asks [`try_shift_date_once`]. These tests pin the two things that
@@ -704,7 +702,7 @@ mod repeat_rule_shape_tests {
         "invalid",
         "++2weeks",
         "FREQ=DAILY",
-        // a last character wider than one byte (#5110)
+        // a last character wider than one byte
         "é",
         "1é",
         "+1é",

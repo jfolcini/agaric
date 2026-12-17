@@ -12,7 +12,7 @@
 //!
 //! The routes arrive on the `agaric://<host>/<id>` custom scheme, registered
 //! desktop-only via `plugins.deep-link.desktop.schemes` in `tauri.conf.json`.
-//! Android registers no link handler (#6555).
+//! Android registers no link handler.
 //!
 //! The plugin emits the raw `deep-link://new-url` Tauri event with a JSON
 //! payload of URL strings (`Vec<String>`).  Routing happens here so the
@@ -557,7 +557,7 @@ mod tests {
         assert_eq!(route, DeepLinkRoute::Settings("sync".into()));
     }
 
-    // ── parse_deep_link: capture (#6555) ────────────────────────────────
+    // ── parse_deep_link: capture ────────────────────────────────
 
     #[test]
     fn parses_capture_url_with_percent_encoded_text() {
