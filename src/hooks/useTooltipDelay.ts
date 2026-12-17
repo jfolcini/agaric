@@ -1,6 +1,5 @@
 /**
- * useTooltipDelay — the app's single global tooltip hover-open latency knob
- *.
+ * useTooltipDelay — the app's single global tooltip hover-open latency knob.
  *
  * Perceived hover responsiveness is governed by the *delay before a tooltip
  * opens*, a separate axis from animation duration (`useMotionPreference` /

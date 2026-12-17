@@ -11,8 +11,8 @@
  *
  * `rebuild` runs `rebuild_derived_state`: it rewrites every derived
  * cache from the notes and returns the report that leaves, which replaces the
- * one on screen. It appends no op, so the change feed sends no event for it
- *: every view's cache is dropped here.
+ * one on screen. It appends no op, so the change feed sends no event for it:
+ * every view's cache is dropped here.
  */
 
 import { useCallback, useState } from 'react'

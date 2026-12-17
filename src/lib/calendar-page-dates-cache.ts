@@ -137,8 +137,8 @@ async function doFetch(
 }
 
 /**
- * Merge a locally-created page into every cached range that covers its date
- *, so creating a journal page keeps the cache CORRECT instead of
+ * Merge a locally-created page into every cached range that covers its date,
+ * so creating a journal page keeps the cache CORRECT instead of
  * having to throw it away. The entry is REPLACED with a fresh `Map` rather
  * than mutated: a subscriber may be holding the very same instance in React
  * state, and mutating it in place would change that state invisibly — the

@@ -14,8 +14,7 @@
  * seeded off-screen, so the first callback only has to hydrate the rows that
  * actually intersect. Hydration is spread over frames,
  * `HYDRATION_ROWS_PER_FRAME` rows per `requestAnimationFrame`, so a scroll
- * tick that reveals thirty rows no longer renders all thirty in one task
- *.
+ * tick that reveals thirty rows no longer renders all thirty in one task.
  *
  * API: factory-per-id. `createObserveRef(id)` returns a memoized
  * ref callback scoped to that block id. When React calls the ref
@@ -94,8 +93,8 @@ export interface ViewportObserver {
    */
   subscribe: (id: string, callback: () => void) => () => void
   /**
-   * Subscribe to *any* off-screen membership change across all blocks
-   *. Unlike `subscribe(id, …)`, this fires once — coalesced into a
+   * Subscribe to *any* off-screen membership change across all blocks.
+   * Unlike `subscribe(id, …)`, this fires once — coalesced into a
    * microtask — after a batch of flips settles, regardless of which ids
    * flipped. Pairs with `getWindowVersion()` as a `useSyncExternalStore`
    * source for a single BlockTree-level consumer (the metadata windowing
@@ -150,8 +149,8 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
    */
   const scrollParentWalkedRef = useRef(false)
   /**
-   * Rows the observer has reported intersecting but not yet flipped on-screen
-   *. Drained `HYDRATION_ROWS_PER_FRAME` at a time, in report order, by
+   * Rows the observer has reported intersecting but not yet flipped on-screen.
+   * Drained `HYDRATION_ROWS_PER_FRAME` at a time, in report order, by
    * the frame scheduled in `scheduleHydrationFrame`.
    */
   const pendingHydrationRef = useRef<Set<string>>(new Set())
@@ -208,8 +207,8 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
   )
 
   /**
-   * Flip the queued rows on-screen, `HYDRATION_ROWS_PER_FRAME` per frame
-   *. One observer callback flipped a whole scroll tick's worth of rows
+   * Flip the queued rows on-screen, `HYDRATION_ROWS_PER_FRAME` per frame.
+   * One observer callback flipped a whole scroll tick's worth of rows
    * in a single task, and each flipped row renders its full block in that same
    * task: 70–140 ms frames at 1× CPU, 1.3 s at 4×. The 200 px `rootMargin` is
    * the lead time that lets the queue drain before a row reaches the screen.

@@ -3,8 +3,7 @@
  * into its page by the Markdown mirror lands on that page's undo
  * stack, so Undo on that page reverts it, and a save that kept something
  * other than as written says so: one toast, naming a single file and counting
- * several, so an autosaving editor or a folder synced in at once updates it
- *.
+ * several, so an autosaving editor or a folder synced in at once updates it.
  *
  * A page the folder trashed, renamed or created is said the same way, in a
  * notice of its own: one page is named, several are counted by what

@@ -418,8 +418,8 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       }
 
       // The lists name live rows only, so a cached entry they no longer name
-      // (trashed, purged or moved out, or a content block) is re-resolved
-      //. A targeted scan lists no pages, so for it that is the tags
+      // (trashed, purged or moved out, or a content block) is re-resolved.
+      // A targeted scan lists no pages, so for it that is the tags
       // that dropped out of the list.
       const freshTagIds = new Set(tags.map((t) => t.tag_id))
       const droppedTagIds = new Set(

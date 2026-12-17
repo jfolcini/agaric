@@ -87,8 +87,8 @@ export function useTagResolution(
   }, [tagNames, tagNameMap])
 
   // Resolve unsettled tag names from the active space's own tag list, one
-  // listing for all of them. A name is unique per space, not per vault
-  //, so the unscoped prefix lookup could answer another space's id
+  // listing for all of them. A name is unique per space, not per vault,
+  // so the unscoped prefix lookup could answer another space's id
   // and the space-scoped search then matched nothing. `null` entries count
   // as settled, so an unknown name is not re-fetched on every map identity
   // change — only after a name change drops it (below). With no active space

@@ -926,8 +926,7 @@ export function shouldReduceMotion(): boolean {
  * - `'fast'` — `150` ms, a snappier dwell.
  * - `'instant'` — `0` ms, no hover dwell at all.
  *
- * Sets the app-level `TooltipProvider` delay, which every tooltip inherits
- *.
+ * Sets the app-level `TooltipProvider` delay, which every tooltip inherits.
  */
 export type TooltipDelay = 'instant' | 'fast' | 'default'
 
@@ -1420,8 +1419,8 @@ const IMAGE_COLLAPSE_PREFERENCE: PreferenceDefinition<string[]> = {
  * Drop the v1 raw-src entries of `image_collapsed` from storage.
  *
  * `migrate` prunes them on READ, but nothing persists that until something
- * writes the key back, and the only writer is a mounted `CollapsibleImage`
- *. Until then the megabytes are still occupying the origin's quota,
+ * writes the key back, and the only writer is a mounted `CollapsibleImage`.
+ * Until then the megabytes are still occupying the origin's quota,
  * which is the state where every OTHER preference in the app silently fails
  * to persist — so an upgraded user keeps that failure until they happen to
  * open a page that renders an image. Called once from `main.tsx`.

@@ -189,8 +189,8 @@ function disambiguate(base: string, id: string, seen: Set<string>): string {
 
 /**
  * Map a name read as one path segment to a filesystem-safe one: a space's
- * display name as a top-level ZIP folder for {@link exportAllSpacesAsZip}
- *, a page title as the name of the one file it is saved to. Any `/`
+ * display name as a top-level ZIP folder for {@link exportAllSpacesAsZip},
+ * a page title as the name of the one file it is saved to. Any `/`
  * it holds is flattened to `_` (not treated as a nesting separator, unlike
  * {@link titleToZipPath}) before the usual per-segment sanitization
  * (`sanitizeSegment`) runs.
@@ -586,8 +586,8 @@ function collectAttachmentIds(md: string): Set<string> {
 
 /**
  * The name an attachment's file takes in `assets/<id>/`: one FLAT segment,
- * each path separator in the stored filename made `_` BEFORE sanitizing
- *. Without that, a filename like `../../evil` (settable via
+ * each path separator in the stored filename made `_` BEFORE sanitizing.
+ * Without that, a filename like `../../evil` (settable via
  * `rename_attachment`, which has no traversal check, and syncable from a peer
  * device) would produce a ZIP entry `assets/<id>/../../evil` that escapes the
  * assets root on naive extraction (Zip-Slip); `sanitizeSegment` strips `\` and
@@ -613,8 +613,8 @@ interface RewriteAttachmentRefsResult {
  * Rewrite every `attachment:<id>` ref in `md` — both inline image links
  * (`![alt](attachment:<id>)`) and block-scoped file links
  * (`[label](attachment:<id>)`) — to a portable relative path into the
- * ZIP's `assets/` folder, emitting the attachment's bytes there once per id
- *. An attachment whose bytes/metadata cannot be read is left as its
+ * ZIP's `assets/` folder, emitting the attachment's bytes there once per id.
+ * An attachment whose bytes/metadata cannot be read is left as its
  * original ref (nothing dropped) and logged, and its id is reported back via
  * `skippedAttachmentIds` so the caller can count/report it instead of
  * the failure disappearing behind an unconditional export success. `relPrefix`

@@ -48,8 +48,8 @@ export interface UsePageAliasesReturn {
  * `pageId` and reuses the same persistence helpers as the previous
  * inline implementation, including the same toast/announcer wiring.
  *
- * A committed write's change-feed event bumps the graph-structure counter
- *: aliases are unlinked-reference search terms, and that panel
+ * A committed write's change-feed event bumps the graph-structure counter:
+ * aliases are unlinked-reference search terms, and that panel
  * refreshes on the counter.
  *
  * A write is ops, so it lands on the page's undo stack, and the list

@@ -197,8 +197,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
    *   reference date. Done via `loadMoreAgendaFilters`.
    * - No filters → page 1 came from the merged due/scheduled/undated
    *   window in `executeAgendaFilters`; the cursor is the composite
-   *   `agenda-unfiltered:` cursor consumed by `loadMoreUnfilteredAgenda`
-   *.
+   *   `agenda-unfiltered:` cursor consumed by `loadMoreUnfilteredAgenda`.
    */
   const loadMoreAgenda = useCallback(
     async function loadMoreAgenda() {

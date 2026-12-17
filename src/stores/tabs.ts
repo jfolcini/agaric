@@ -113,8 +113,8 @@ interface TabsStore {
   /** Pop the active tab's top page; an emptied stack closes the tab, or on the last tab leaves the editor. */
   goBack: () => void
   /**
-   * Retitle every stack entry naming `pageId` in every tab of the active space
-   *. Prefer `renamePage` in `@/stores/page-rename`, which also updates
+   * Retitle every stack entry naming `pageId` in every tab of the active space.
+   * Prefer `renamePage` in `@/stores/page-rename`, which also updates
    * recents and the resolve cache.
    */
   renamePage: (pageId: string, title: string) => void

@@ -122,8 +122,8 @@ export function useBacklinkResolution(groups: BacklinkGroup[]): UseBacklinkResol
   // Backlink-LOCAL "attempted-but-unresolved" ids, composite-keyed by space
   // (`keyFor`) so two spaces don't share broken-link state. These are link
   // TARGETS the backend did not return — the broken-link UX. Kept local so the
-  // app-wide store is never polluted with backlink-only deleted placeholders
-  //, mirroring `attemptedBreadcrumbIdsRef` in useSearchResults.
+  // app-wide store is never polluted with backlink-only deleted placeholders,
+  // mirroring `attemptedBreadcrumbIdsRef` in useSearchResults.
   const attemptedRef = useRef<Set<string>>(new Set<string>())
   // Latch set by `clearCache()`: forces the next resolve pass to re-fetch the
   // current content ids even when already cached in the store, so a renamed

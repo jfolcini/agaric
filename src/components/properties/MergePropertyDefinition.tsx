@@ -1,6 +1,6 @@
 /**
- * MergePropertyDefinition -- "Merge into…" on a user property definition
- *. `merge_property_key` moves the key's values to another definition
+ * MergePropertyDefinition -- "Merge into…" on a user property definition.
+ * `merge_property_key` moves the key's values to another definition
  * of the same type and removes the key, in one op the toast can undo. A block
  * holding both keys keeps the target's value and loses this one, so the
  * dialog shows `preview_property_merge`'s counts first and the merge sends

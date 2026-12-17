@@ -160,8 +160,8 @@ function opensBlockRefToken(s: string, i: number): boolean {
  * highlight delimiter: it joins the same char just outside the
  * text, or it is two or more that could flank. Any `~~~` is escaped too, since
  * the parser and the import read one at a line start as a code fence. A `^^`
- * is Logseq's highlight, which paste and Edit as Markdown write as `==`
- *, so a literal one must not pair there. `x = 5`, `a == b` and `x^2`
+ * is Logseq's highlight, which paste and Edit as Markdown write as `==`,
+ * so a literal one must not pair there. `x = 5`, `a == b` and `x^2`
  * stay bare.
  */
 function delimiterRunNeedsEscape(
@@ -311,8 +311,8 @@ function stripLinkMark(node: InlineNode): InlineNode {
 /**
  * Raw concatenated text of a link span (link mark already stripped) when it is
  * made up entirely of plain text nodes carrying NO other marks — else `null`.
- * Used to decide whether a `text === href` link can be emitted as a bare URL
- *, comparing against the unescaped href.
+ * Used to decide whether a `text === href` link can be emitted as a bare URL,
+ * comparing against the unescaped href.
  */
 function linkSpanPlainText(nodes: readonly InlineNode[]): string | null {
   let out = ''
@@ -1139,8 +1139,8 @@ function finishParagraphLine(
 
 /**
  * A paragraph line whose text begins with a leading BLOCK marker would re-parse
- * as that other block kind, breaking serialize→parse→serialize idempotence
- *: the first serialize emits the marker verbatim, the reparse turns
+ * as that other block kind, breaking serialize→parse→serialize idempotence:
+ * the first serialize emits the marker verbatim, the reparse turns
  * the paragraph into a heading / ordered list / bullet list, and the second
  * serialize then escapes the marker — a byte drift. Escape the marker on the
  * way out so the text stays a paragraph. The parser accepts `\#`, `\.` and

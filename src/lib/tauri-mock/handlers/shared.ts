@@ -215,8 +215,8 @@ export function assertValidDateFormat(s: string): void {
 }
 
 /**
- * A `value_date` under `key`: a datetime key's is its canonical UTC value
- *, any other declared key's a calendar day, and an undeclared key's
+ * A `value_date` under `key`: a datetime key's is its canonical UTC value,
+ * any other declared key's a calendar day, and an undeclared key's
  * either.
  */
 export function assertValidDateValue(spaceId: string | null, key: string, s: string): void {
@@ -512,8 +512,8 @@ export function propertyDefinition(
  * `validate_set_property` in `agaric-store/op.rs` only validate — they never
  * rewrite casing or reformat dates, so the mock must not either). Throws a
  * `validation` rejection when:
- *   1. a `todo_state` or `priority` value is outside its built-in options
- *, matched CASE-SENSITIVELY — a lowercase `done` is REJECTED,
+ *   1. a `todo_state` or `priority` value is outside its built-in options,
+ * matched CASE-SENSITIVELY — a lowercase `done` is REJECTED,
  *      never silently upper-cased;
  *   2. a reserved DATE key (`due_date` / `scheduled_date`), `todo_state` or
  *      `priority` carries an empty/whitespace-only value
@@ -1592,8 +1592,8 @@ export function columnBackedValue(
  * (`property_value_column`). The wire shape is the nested
  * `predicate: PropertyPredicate` (invalid op/value combos are
  * unrepresentable): `Exists` / `NotExists`, `Eq` / `Ne`, the `Lt`/`Gt`/`Lte`/
- * `Gte` ordered compares, and `Contains`/`StartsWith` LIKE matches
- *. A column-backed key reads its column instead, as text whatever the
+ * `Gte` ordered compares, and `Contains`/`StartsWith` LIKE matches.
+ * A column-backed key reads its column instead, as text whatever the
  * operand's type (`compile_column_property`).
  */
 export function hasPropertyMatches(r: PageMetaRow, f: Record<string, unknown>): boolean {

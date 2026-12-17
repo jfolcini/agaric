@@ -34,8 +34,8 @@ export function wouldCreateMoveCycle(
 }
 
 /**
- * Reconcile the flat tree after `move_blocks_batch` without a full `load()`
- *. The run lands contiguous, in destination order, at `newIndex` among
+ * Reconcile the flat tree after `move_blocks_batch` without a full `load()`.
+ * The run lands contiguous, in destination order, at `newIndex` among
  * the target parent's other children (remove, then splice), matching the
  * backend: [A,B,C,D] moving [A,C] to 2 gives B,D,A,C.
  *

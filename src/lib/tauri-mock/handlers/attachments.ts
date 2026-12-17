@@ -19,8 +19,7 @@ import { attachmentBytes, attachments, blocks, fakeId, pushOp } from '@/lib/taur
 /**
  * The backend's `ORDER BY created_at, id` (`list_attachments_inner` and the
  * per-block lists of `list_attachments_batch_inner`). The mock answered in
- * `attachments` insertion order until `query_attachments.json` pinned the sort
- *.
+ * `attachments` insertion order until `query_attachments.json` pinned the sort.
  */
 function byCreatedAtThenId(a: Record<string, unknown>, b: Record<string, unknown>): number {
   const ca = a['created_at'] as number

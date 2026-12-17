@@ -14,8 +14,7 @@
  *     countdown ticking, nothing armed on the backend;
  *   * a close's clear overtaking an arm still in flight, so the DELETE removes
  *     a row that does not exist yet and the late upsert stands — a live
- *     pairing window admitting unpaired peers with no dialog behind it
- *.
+ *     pairing window admitting unpaired peers with no dialog behind it.
  *
  * # Why this lives in a module rather than in `PairingDialog`
  *

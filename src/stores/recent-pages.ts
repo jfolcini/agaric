@@ -119,8 +119,8 @@ export function toRecentPage(ref: PageRef): RecentPage {
 
 /**
  * Merge the raw `recent_pages:<spaceId>` keys of the removed
- * `lib/recent-pages.ts` into `recentPagesBySpace` without losing either list
- *: the store's order wins for shared ids, raw-only ids follow, the
+ * `lib/recent-pages.ts` into `recentPagesBySpace` without losing either list:
+ * the store's order wins for shared ids, raw-only ids follow, the
  * newer `visitedAt` is kept, and the unscoped key goes to `__legacy__`. The raw
  * keys are removed afterwards; `rawKeysMerged` guards a second run.
  */

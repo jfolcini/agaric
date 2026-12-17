@@ -273,8 +273,8 @@ export const syncHandlers = {
   // said nothing about gives: not blocked, and therefore no banner key.
   get_os_network_block_status: () => ({ blocked: false, reason_key: null }),
 
-  // Mirrors `get_sync_relay_settings_inner` / `set_sync_relay_settings_inner`
-  //: one device-local `app_settings` row, off by default. Read through
+  // Mirrors `get_sync_relay_settings_inner` / `set_sync_relay_settings_inner`:
+  // one device-local `app_settings` row, off by default. Read through
   // the `appSettings` map so a fixture's `seed.app_settings` reaches it.
   get_sync_relay_settings: () => ({
     enabled: appSettings.get(INTERNET_RELAY_KEY) === '1',

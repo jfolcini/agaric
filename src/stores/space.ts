@@ -55,8 +55,8 @@ async function listSpacesOnceBackendStarted(): Promise<SpaceRow[]> {
 }
 
 /**
- * Outcome of the last `refreshAvailableSpaces()`, which never rejects
- *. A hard failure (no prior snapshot to keep using) is recorded here
+ * Outcome of the last `refreshAvailableSpaces()`, which never rejects.
+ * A hard failure (no prior snapshot to keep using) is recorded here
  * for `boot()` to show BootGate's retry screen; a soft one, with a snapshot,
  * reports `ok` and only toasts.
  */

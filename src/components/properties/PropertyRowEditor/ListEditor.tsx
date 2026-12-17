@@ -1,6 +1,6 @@
 /**
- * ListEditor — the items of a property whose definition holds several values
- *: each item a removable chip, then an add control of the item type
+ * ListEditor — the items of a property whose definition holds several values:
+ * each item a removable chip, then an add control of the item type
  * (text and url an input, number a number input, date the date input, datetime
  * the date and time inputs, its items shown in local time, select
  * the options not yet in the list, ref the page picker). Every change writes

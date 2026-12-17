@@ -1,7 +1,7 @@
 /**
  * Page mode's tasks: a block's task state, priority, dates,
- * properties and attachments are the block commands', not the document's
- *. The page store holds the first three, as it does for block mode,
+ * properties and attachments are the block commands', not the document's.
+ * The page store holds the first three, as it does for block mode,
  * and page mode reads the properties and attachments with the page
  * (`page-properties.ts`, `page-attachments.ts`). Each block's node view draws
  * block mode's own controls from them beside the editable text: the checkbox

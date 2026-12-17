@@ -2,8 +2,7 @@
  * useViewportWindow — narrows a page's full block list to the rows actually
  * inside the rendered viewport window, so BlockTree-level batch metadata IPCs
  * (`useExtraBlockProperties`, `useBlockLinkResolve`, the batch-attachments
- * provider) fetch for the ~visible rows instead of every block on the page
- *.
+ * provider) fetch for the ~visible rows instead of every block on the page.
  *
  * Rendering is already windowed by `useViewportObserver`: off-screen rows
  * collapse to placeholders. But the metadata hooks received the entire

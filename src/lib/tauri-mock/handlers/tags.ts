@@ -310,8 +310,8 @@ export const tagsHandlers = {
       .slice(0, effectiveLimit)
     if (prefix !== '') {
       // The exact match keeps `toLowerCase`: the backend falls back from the
-      // ASCII-only NOCASE index to `normalize_tag_name`'s full-Unicode fold
-      //, so a non-ASCII case-variant resolves here too.
+      // ASCII-only NOCASE index to `normalize_tag_name`'s full-Unicode fold,
+      // so a non-ASCII case-variant resolves here too.
       const folded = prefix.toLowerCase()
       // `cache` is in BINARY name order, so the first fold-equal row is the
       // one `exact_match_nocase`'s `ORDER BY name LIMIT 1` picks.

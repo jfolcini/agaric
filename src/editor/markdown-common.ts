@@ -70,8 +70,8 @@ function unescapeUrl(url: string): string {
 const LINK_TITLE_RE = /^(.*?)[ \t]+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\))$/
 
 /**
- * The URL a link or image destination, as written between its parens, names
- *: edge whitespace and a title are dropped (`linkTitle` reads it),
+ * The URL a link or image destination, as written between its parens, names:
+ * edge whitespace and a title are dropped (`linkTitle` reads it),
  * `<…>` brackets are removed and the escapes decoded. The serializer writes an
  * href this would misread in `<…>` form (`linkDestinationText`).
  */

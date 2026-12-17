@@ -51,8 +51,8 @@ function prefetchBootJournal(): void {
 }
 
 /**
- * The boot milestone `scripts/measure-boot.mjs` reads from the Rust log
- *. Production drops `logger.info`, so it goes to the backend sink.
+ * The boot milestone `scripts/measure-boot.mjs` reads from the Rust log.
+ * Production drops `logger.info`, so it goes to the backend sink.
  */
 function logBootResolved(outcome: 'ready' | 'error'): void {
   const sink = getLogBackendSink()

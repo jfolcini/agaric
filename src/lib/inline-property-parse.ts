@@ -60,8 +60,8 @@ import { readFiniteNumber, splitListItems } from '@/lib/property-list'
 
 /**
  * Keys the parser never treats as inline properties. Mirrors
- * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs`
- *: keys the exporter manages and keys only the app writes, such as
+ * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs`:
+ * keys the exporter manages and keys only the app writes, such as
  * `space`, the space a page belongs to.
  *
  * DRIFT WARNING — this key set is duplicated in FOUR places and

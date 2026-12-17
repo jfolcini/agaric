@@ -1,6 +1,6 @@
 /**
- * TagPropertiesSection — "Properties for tagged blocks" on a tag's page
- *: the keys the tag lists under `tag_properties`, which the blocks
+ * TagPropertiesSection — "Properties for tagged blocks" on a tag's page:
+ * the keys the tag lists under `tag_properties`, which the blocks
  * tagged with it are offered as empty rows, and "Set on tagged blocks".
  *
  * The keys are picked from the space's own definitions (built-ins and the

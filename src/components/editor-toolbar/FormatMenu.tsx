@@ -1,6 +1,5 @@
 /**
- * FormatMenu — the content of the always-visible toolbar's "Format" popover
- *.
+ * FormatMenu — the content of the always-visible toolbar's "Format" popover.
  *
  * Hosts the same inline mark toggles as `SelectionBubbleMenu` (Bold, Italic,
  * Code, Strike, Highlight, Underline), but reachable WITHOUT a selection: the

@@ -56,8 +56,8 @@ export interface UseBacklinkGroupsParams {
   kind: LinkKind | null
   /**
    * Monotonic counter from `useBlockPropertyEvents`. A refresh axis, not part of
-   * what is queried, so it invalidates the key prefix instead of joining the key
-   *: in the key, a TODO ticked on any other page dropped the panel to a
+   * what is queried, so it invalidates the key prefix instead of joining the key:
+   * in the key, a TODO ticked on any other page dropped the panel to a
    * skeleton and lost every Load-more page.
    */
   invalidationKey: number
@@ -142,8 +142,7 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
   // and appending `blocks` for a repeated `page_id`. `Map.set` on an existing
   // key does NOT change iteration order, so `Array.from(map.values())` keeps the
   // first-appearance order. A fresh `{ ...existing, blocks: [...] }` object is
-  // constructed on merge — the prior page's group object is never mutated
-  //.
+  // constructed on merge — the prior page's group object is never mutated.
   const groups = useMemo<BacklinkGroup[]>(() => {
     const pages = data?.pages
     if (!pages || pages.length === 0) return []

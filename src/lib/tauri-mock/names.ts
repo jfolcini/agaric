@@ -6,8 +6,7 @@
  * `src-tauri/src/commands/pages/markdown_import_links.rs`:
  *
  *   - a page is the title under `nameKey`, else the alias under it, else
- *     created; where several pages hold the name, the lowest id does
- *;
+ *     created; where several pages hold the name, the lowest id does;
  *   - a `[[Page#anchor]]` token is the page titled `Page#anchor` when one
  *     exists, else its page; the block anchors the backend resolves to
  *     `((ULID))` refs are not modelled;

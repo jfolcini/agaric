@@ -281,8 +281,7 @@ function selectOptionsOf(options: string | null): unknown[] | null {
 }
 
 /**
- * Whether a KEY RENAME may create a `property_definitions` row for `newKey`
- *.
+ * Whether a KEY RENAME may create a `property_definitions` row for `newKey`.
  *
  * The declaration has to be written BEFORE the value — the engine validates
  * the payload shape against it (`validate_property_value` step 4) — so
@@ -313,8 +312,8 @@ function selectOptionsOf(options: string | null): unknown[] | null {
  *   INSERT OR IGNORE, so nothing would be created anyway, and the existing row is the
  *   user's, never this rename's to withdraw.
  * - A key a live block of `spaceId` already holds a value for, of any type:
- *   `query_by_property` with only `key` set. Definitions are per space
- *, so a key another space uses is no reason to decline.
+ *   `query_by_property` with only `key` set. Definitions are per space,
+ * so a key another space uses is no reason to decline.
  *
  * Skipping the copy costs only what #4010 added: the renamed key stays
  * undeclared, exactly as before that fix, and the VALUE still carries over

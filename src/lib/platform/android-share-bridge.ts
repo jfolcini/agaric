@@ -1,6 +1,5 @@
 /**
- * Native -> web hand-over of text another Android app shared into Agaric
- *.
+ * Native -> web hand-over of text another Android app shared into Agaric.
  *
  * `MainActivity` keeps the text of a `text/plain` `ACTION_SEND` intent and
  * exposes it through `AgaricShareBridge`, an object bound to the webview with

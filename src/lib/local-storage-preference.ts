@@ -79,8 +79,8 @@ export interface LocalStoragePreferenceOptions<T> {
   /** Convert the value back to a string for storage. */
   serialize?: (value: T) => string
   /**
-   * Optional structural check run on every successfully-`parse`d value
-   *. Return `false` to reject it — treated exactly like a `parse`
+   * Optional structural check run on every successfully-`parse`d value.
+   * Return `false` to reject it — treated exactly like a `parse`
    * throw, falling back to `defaultValue`. Use this when `T` is richer than
    * a bare primitive/string-literal-union and a corrupted stored value could
    * otherwise reach consumers typed as a valid `T` unchecked.

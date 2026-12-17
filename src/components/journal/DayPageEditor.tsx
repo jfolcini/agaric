@@ -1,6 +1,6 @@
 /**
- * DayPageEditor — the daily view's day page, inside its `PageBlockStoreProvider`
- *. It opens in page mode where a page view would (`usePageMode`: the
+ * DayPageEditor — the daily view's day page, inside its `PageBlockStoreProvider`.
+ * It opens in page mode where a page view would (`usePageMode`: the
  * *Edit pages as* setting or the Blocks | Page switch, a page within the cap);
  * otherwise in block mode's tree with its Add block button. The week and stream
  * views mount a tree per day and stay in block mode.

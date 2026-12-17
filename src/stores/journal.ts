@@ -111,8 +111,8 @@ function coercePersistedJournal(
 }
 
 /**
- * Per-space slice of the `{ date, mode }` pair, which flush and pull together
- *. It carries a real `Date`, narrowed to `YYYY-MM-DD` only in the map.
+ * Per-space slice of the `{ date, mode }` pair, which flush and pull together.
+ * It carries a real `Date`, narrowed to `YYYY-MM-DD` only in the map.
  * `seedOnSwitch`: a fresh space's slice is seeded with today and `daily`, so a
  * later flush round-trips even if the view is never touched.
  */

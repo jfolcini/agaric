@@ -98,8 +98,8 @@ export function showListStyle(blockId: string, style: ListStyle): SettleShownLis
  * Set a block's list style. Writing `'none'` clears the property (delete)
  * rather than storing a sentinel, keeping the "absent = none" invariant.
  * The style shows at once (`showListStyle`) and goes back if the write fails.
- * Resolves the refs of the ops it appended, for the caller's undo entry
- *: a kind change and the style it takes off are one undo step.
+ * Resolves the refs of the ops it appended, for the caller's undo entry:
+ * a kind change and the style it takes off are one undo step.
  */
 export async function setListStyle(blockId: string, style: ListStyle): Promise<OpRef[]> {
   const settle = showListStyle(blockId, style)
@@ -134,8 +134,8 @@ export async function clearListStyle(blockId: string): Promise<OpRef[]> {
  * does (#5691 D3: a task is a third list kind, exclusive with bulleted and
  * numbered). One read finds them, as no command deletes a property on many
  * blocks. Call it once the task state is written, so a refused write clears
- * nothing. Resolves the refs of the clears, for the caller's undo entry
- *; a failure is logged and told, and resolves those made before it.
+ * nothing. Resolves the refs of the clears, for the caller's undo entry;
+ * a failure is logged and told, and resolves those made before it.
  */
 export async function clearListStyles(ids: readonly string[]): Promise<OpRef[]> {
   const refs: OpRef[] = []

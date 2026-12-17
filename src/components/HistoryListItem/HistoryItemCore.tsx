@@ -61,8 +61,7 @@ const PREVIEW_CLASS = 'history-item-preview text-block-sm line-clamp-2'
  * editor content, so it is rendered as plain text
  * (like a property payload's `formatPropertyName(key)`), not run through
  * `renderRichContent` — a filename such as `#budget.png` or `[[notes]].pdf`
- * would otherwise render as a clickable tag/link chip instead of literal text
- *.
+ * would otherwise render as a clickable tag/link chip instead of literal text.
  */
 function isPlainTextOpType(opType: string): boolean {
   return (

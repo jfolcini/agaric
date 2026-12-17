@@ -1,6 +1,6 @@
 /**
- * CreateAgentDialog — names a new MCP agent and picks its mode and spaces
- *. A bottom sheet on phones. A rejected create keeps the dialog open
+ * CreateAgentDialog — names a new MCP agent and picks its mode and spaces.
+ * A bottom sheet on phones. A rejected create keeps the dialog open
  * with an inline alert, so the user can fix the name and retry.
  */
 

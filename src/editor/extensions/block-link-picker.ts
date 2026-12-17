@@ -21,8 +21,7 @@
  * names a block of that page through `findAnchor`: `[[Page#Heading]]` and
  * `[[Page#^ULID]]` store the block ref `((ULID))`, or the embed
  * `{{embed ((ULID))}}`, and so does `[[#Heading]]` for the editor's own page.
- * An anchor that names no block links the page, and `[[#Heading]]` stays text
- *.
+ * An anchor that names no block links the page, and `[[#Heading]]` stays text.
  */
 
 import { type Content, type Editor, Extension, InputRule } from '@tiptap/core'
@@ -68,11 +67,11 @@ declare module '@tiptap/core' {
 }
 
 /**
- * The page `[[text]]` names among `items`, by the one rule the backend applies
- *: the title whose `nameKey` (trimmed, case-insensitive, NFC) is
+ * The page `[[text]]` names among `items`, by the one rule the backend applies:
+ * the title whose `nameKey` (trimmed, case-insensitive, NFC) is
  * `text`'s, else the alias whose `aliasText` keys so, else `undefined`, which
- * creates the page; where several pages hold the name, the lowest id does
- *, however `text` is spelled. Titles are compared whole, namespace
+ * creates the page; where several pages hold the name, the lowest id does,
+ * however `text` is spelled. Titles are compared whole, namespace
  * included (`item.title`), so typing an existing namespaced title creates no
  * twin; prefix-only alias hits (`[[my]]` for alias `my-alias`) never resolve.
  */

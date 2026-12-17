@@ -31,13 +31,13 @@ import { parseImageAlt } from '@/lib/image-alt-size'
  * search result or a drag overlay showing a chip the reader cannot open, in a
  * place whose whole job is to preview the content.
  *
- * Both surfaces draw the image at the width its alt's `|width` suffix carries
- *, and show the alt without it.
+ * Both surfaces draw the image at the width its alt's `|width` suffix carries,
+ * and show the alt without it.
  */
 export function renderImage(node: ImageNode, key: string, ctx: RenderContext): React.ReactElement {
   const { text, width } = parseImageAlt(node.attrs.alt)
-  // A linked image (`[![alt](src)](href)`, a README badge) opens its link
-  //, and has no fold toggle: a click on it is the link's.
+  // A linked image (`[![alt](src)](href)`, a README badge) opens its link,
+  // and has no fold toggle: a click on it is the link's.
   const link = node.marks?.[0]
   if (link) {
     return (

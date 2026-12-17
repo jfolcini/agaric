@@ -44,8 +44,7 @@ export function useViewChangeAnnouncer(): void {
   // re-trigger an announcement (the effect's only real dependency is the
   // view itself). `useEffectEvent` is the platform mechanism for exactly
   // that: non-reactive, always the latest committed `t`, and — unlike the
-  // latest-value ref mirror it replaced — not a ref write during render
-  //.
+  // latest-value ref mirror it replaced — not a ref write during render.
   const announceView = useEffectEvent((labelKey: string) => {
     announce(t('announce.navigatedTo', { view: t(labelKey) }))
   })

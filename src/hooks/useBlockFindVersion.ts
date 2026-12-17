@@ -1,6 +1,6 @@
 /**
- * useBlockFindVersion — when in-page find over block text must run again
- *. Find counts the page store's blocks, so the count goes stale when a
+ * useBlockFindVersion — when in-page find over block text must run again.
+ * Find counts the page store's blocks, so the count goes stale when a
  * mounted tree's blocks change, a tree mounts or unmounts, or a page or tag
  * title it shows changes. Each bumps the returned version, once per frame.
  *

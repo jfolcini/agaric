@@ -1,6 +1,7 @@
 /**
- * ConnectMenu — the lists the card menu's *Connect to…* and *Connections* open in its place
- *: the keyboard's way to do what a drag from a side dot and a click on a connector do.
+ * ConnectMenu — the lists the card menu's *Connect to…* and *Connections* open in
+ * its place: the keyboard's way to do what a drag from a side dot and a click on
+ * a connector do.
  * *Connect to…* searches the page's other cards by name, in reading order, and marks those the
  * card already runs to, since one connector runs each way at most; *Connections* lists the
  * card's connectors, out and in, by the card at the other end. A connector whose other end is no

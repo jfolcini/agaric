@@ -1,8 +1,8 @@
 /**
  * StatusPanel — shows materializer status info (p2-t15, p2-t16).
  *
- * The Settings › App health tab's body, below the integrity check
- *, so it renders no `<h1>` of its own: SettingsView owns the
+ * The Settings › App health tab's body, below the integrity check,
+ * so it renders no `<h1>` of its own: SettingsView owns the
  * page heading. Polls getStatus() every 5 seconds.
  * Displays 6 metrics: foreground queue depth, background queue depth,
  * grand-total ops dispatched (foreground + background combined), the
@@ -11,8 +11,8 @@
  * which stay at zero unless a block has stopped syncing.
  *
  * SyncStatusCard — the overall sync state, at the top of Settings › Sync &
- * devices (below any quarantined sync changes) once a device is paired
- *. Status only: the device list below owns every sync action. It
+ * devices (below any quarantined sync changes) once a device is paired.
+ * Status only: the device list below owns every sync action. It
  * lives here because it shares the metric-card helpers.
  *
  * ExportRefusedNotice — names the spaces whose changes are not being sent to

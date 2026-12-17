@@ -11,8 +11,8 @@
  * The effect is guarded on the locale it last REQUESTED, so the common case
  * (the stored preference already matches the locale `src/main.tsx` resolved
  * and loaded before the first render) does no work at all. Guarding on
- * `i18n.language` instead would skip the second of two quick switches
- *: that value is one switch behind while a catalog chunk is in
+ * `i18n.language` instead would skip the second of two quick switches:
+ * that value is one switch behind while a catalog chunk is in
  * flight, so picking Espanol and then English reads `'en'` and returns
  * early, and `setLocale('en')` never runs. `setLocale` owns the other half —
  * dropping the abandoned Spanish load when it finally settles.

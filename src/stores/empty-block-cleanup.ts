@@ -21,8 +21,8 @@
  * (`useBlockZoomEmptySeed`) would be re-minted after every delete, churning ops.
  *
  * Local guards run first; only a blank, childless, metadata-free block pays
- * the IPCs, and only once a save of it that lands past an IPC has landed
- *. Every IPC failure keeps the block: the boot sweep is the
+ * the IPCs, and only once a save of it that lands past an IPC has landed.
+ * Every IPC failure keeps the block: the boot sweep is the
  * backstop.
  */
 
@@ -245,8 +245,8 @@ export async function deleteBlockIfLeakedEmpty({
   if (!isLeakedEmptyCandidate({ blocks: readBlocks(), blockId, zoomedBlockId })) return false
 
   try {
-    // Housekeeping the user did not ask for: no undo entry, no lost redo
-    //. The delete still syncs and lands in Trash.
+    // Housekeeping the user did not ask for: no undo entry, no lost redo.
+    // The delete still syncs and lands in Trash.
     await remove(blockId, { undoable: false })
   } catch (err: unknown) {
     logger.warn('emptyBlockCleanup', 'failed to delete leaked empty block', { blockId }, err)

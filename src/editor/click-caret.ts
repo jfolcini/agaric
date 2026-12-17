@@ -1,8 +1,7 @@
 /**
  * Where a click on a block's static render landed, as a point in the block's
  * text, and where that point is in the editor's document once the block is
- * mounted. Arrow Up / Down into a block reads its landing the same way
- *.
+ * mounted. Arrow Up / Down into a block reads its landing the same way.
  *
  * The static render and the editor draw the same document differently (a
  * chip's label, the list marker, a highlighted code block's spans), so the

@@ -1,6 +1,6 @@
 /**
- * TurnIntoMenu — content of the always-visible toolbar's "Turn into" popover
- *. Replaces the standalone Heading / Code block / Callout / Blockquote /
+ * TurnIntoMenu — content of the always-visible toolbar's "Turn into" popover.
+ * Replaces the standalone Heading / Code block / Callout / Blockquote /
  * Ordered-list / Divider toolbar buttons with one structural menu.
  *
  * Two parts:

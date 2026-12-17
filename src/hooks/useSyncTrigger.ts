@@ -142,8 +142,8 @@ async function syncOnePeerWithToast(
         if (update.kind === 'sync') {
           const unanswered = useSyncStore.getState().state === 'syncing'
           // The terminal `error` follows the `sync:error` event of the same outcome
-          // (`useSyncEvents`), which set `error` for a failure and `idle` for a cancel
-          //: it must not undo that. It only ends a `syncing` no event ended,
+          // (`useSyncEvents`), which set `error` for a failure and `idle` for a cancel:
+          // it must not undo that. It only ends a `syncing` no event ended,
           // a failure whose report was suppressed.
           if (update.state !== 'error' || unanswered) {
             store.setState(mapBackendState(update.state))

@@ -220,8 +220,8 @@ function pushAnchoredDocumentBlock(
  * state outside the checkbox alphabet, its priority and dates and its other
  * properties follow as `key:: value` lines at its text's column. Like the
  * backend, a nested page and what is under it are left out; unlike it, no id
- * in the text is written as a name. `exported`, it is `render_page_markdown`
- *: the `# Title` after the front matter, the first block laid out
+ * in the text is written as a name. `exported`, it is `render_page_markdown`:
+ * the `# Title` after the front matter, the first block laid out
  * as if it opened the file, and no `^ID`, which the backend writes only on a
  * block something addresses or that leaves a fence open. Returns the buffer
  * and the ids it holds, in order.
@@ -458,8 +458,8 @@ function refusedAt(line: number | undefined, message: string): Error {
  * DELIBERATE APPROXIMATION of `import::read_page_properties`: the
  * YAML front matter a buffer opens with, as `key: value` lines, `aliases:` and
  * `tags:` (or `alias:` and `tag:`) as `[a, b]` lists split on every comma, one
- * layer of quotes stripped, and any other key's `[a, "b, c"]` as a list
- *. A line that is none of these, a key only the app
+ * layer of quotes stripped, and any other key's `[a, "b, c"]` as a list.
+ * A line that is none of these, a key only the app
  * sets and a key written twice refuse the save by their line, as does a `---`
  * nothing closes. No Logseq `key::` lines, block scalars or block sequences. Returns
  * the front matter, each key's line, and the buffer with its lines left blank,
@@ -1289,8 +1289,8 @@ function writeMarks(id: string, writes: MarkWrites): OpRefs {
  * Every refusal `apply_page_source` makes, checked before anything is written:
  * a stale base unless `merge` folds the page's changes into the buffer, a page
  * that does not read back as its own source, `lineIds` that are not one per
- * line, front matter it cannot read or a value in it `set_property` refuses
- *, a property line of a Document buffer `set_property` refuses,
+ * line, front matter it cannot read or a value in it `set_property` refuses,
+ * a property line of a Document buffer `set_property` refuses,
  * and a delete that would take a nested page with it. Returns the
  * buffer's bullets, the page's text per id as it reads back, the rendered ids
  * the buffer left out, what the front matter writes and the warnings.

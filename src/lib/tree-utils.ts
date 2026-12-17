@@ -619,8 +619,8 @@ export function getProjection(
  *
  * Given the flat tree, the projected parent, and the drop target, compute the
  * **0-based sibling slot** to pass to
- * `commands.moveBlock(blockId, newParentId, newIndex)`
- *. The slot is an insertion index among the target parent's children
+ * `commands.moveBlock(blockId, newParentId, newIndex)`.
+ * The slot is an insertion index among the target parent's children
  * **excluding the active block** — matching the backend's `LoroTree::mov_to`
  * semantics. The backend derives the convergent fractional key from this slot,
  * so there are no colliding integers and no non-positive positions.

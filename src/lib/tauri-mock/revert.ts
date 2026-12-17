@@ -435,8 +435,8 @@ function revertLifecycleCohort(
 /**
  * Refuse a revert that would name page or tag `b` `name` in `spaceId`
  * (its own space unless a move's revert takes it elsewhere) while another live
- * page or tag there holds that name under `nameKey`, a page's by title or alias
- *, as a rename is refused. Mock twin of `reject_duplicate_name`
+ * page or tag there holds that name under `nameKey`, a page's by title or alias,
+ * as a rename is refused. Mock twin of `reject_duplicate_name`
  * (`src-tauri/src/commands/blocks/crud.rs`).
  */
 function rejectTakenName(
@@ -596,8 +596,8 @@ const BLOCKLESS_REVERTS: Partial<
     const row = state.attachments?.get(payload['attachment_id'] as string)
     if (row) row['filename'] = payload['old_filename']
   },
-  // The BYTES stay: a real `delete_attachment` leaves them for the GC pass
-  //, and so must the synthetic one this mints.
+  // The BYTES stay: a real `delete_attachment` leaves them for the GC pass,
+  // and so must the synthetic one this mints.
   add_attachment: (payload, state) => {
     state.attachments?.delete(payload['attachment_id'] as string)
   },

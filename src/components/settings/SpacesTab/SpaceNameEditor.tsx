@@ -58,8 +58,8 @@ export function SpaceNameEditor({
 
   // Re-sync local state when the upstream `spaceName` changes — for
   // instance after the user renames it elsewhere or refreshAvailableSpaces
-  // returns server truth that differs from optimistic state. Guarded
-  //: skip while the input is focused so a parent refresh that
+  // returns server truth that differs from optimistic state. Guarded:
+  // skip while the input is focused so a parent refresh that
   // lands mid-type does not clobber the unsaved draft.
   useEffect(() => {
     if (isFocusedRef.current) return

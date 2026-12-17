@@ -821,8 +821,8 @@ export function ImportSection(): React.ReactElement {
               <div
                 className="import-result mt-3 text-xs space-y-1"
                 data-testid="import-result"
-                // Announce the outcome once the progress region clears
-                //, mirroring the not-ready hint pattern above.
+                // Announce the outcome once the progress region clears,
+                // mirroring the not-ready hint pattern above.
                 // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> takes phrasing content only, and this wraps a <p> and a <details> list
                 role="status"
                 aria-live="polite"

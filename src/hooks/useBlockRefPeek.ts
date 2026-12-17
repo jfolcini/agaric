@@ -1,6 +1,5 @@
 /**
- * useBlockRefPeek — activation state machine for the block-reference peek
- *.
+ * useBlockRefPeek — activation state machine for the block-reference peek.
  *
  * ONE delegated host per page container, never one listener per chip: a page
  * renders as many `((ULID))` chips as the author typed, and #4228 deleted the

@@ -58,8 +58,8 @@ export interface PageBlockStoreLike {
 const flushSeqByBlock = new Map<string, number>()
 
 /**
- * The key a typed `key:: value` line names, and its definition in `spaceId`
- *: the definition spelled so, else the one definition the key folds to
+ * The key a typed `key:: value` line names, and its definition in `spaceId`:
+ * the definition spelled so, else the one definition the key folds to
  * (`foldPropertyKey`), built-ins included. Two that fold alike are never
  * guessed between, and a key nothing folds to is custom; both stay as typed.
  * `listDefs` is asked only when no definition is spelled so. Mirrors

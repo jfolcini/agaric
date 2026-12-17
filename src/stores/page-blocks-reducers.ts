@@ -64,8 +64,8 @@ import { useUndoStore } from '@/stores/undo'
  *
  * `undoable: false` keeps the graph bump but skips undo entirely, entry and
  * redo invalidation both: housekeeping the user did not ask for (the
- * leaked-empty-block cleanup) must not take their next Ctrl+Z or Ctrl+Y
- *. `merge: false` starts an entry of its own (a paste; see
+ * leaked-empty-block cleanup) must not take their next Ctrl+Z or Ctrl+Y.
+ * `merge: false` starts an entry of its own (a paste; see
  * `onNewAction`).
  */
 export function notifyUndoNewAction(
@@ -102,8 +102,8 @@ function announceCreatedNames(rows: readonly BlockRow[], spaceId: string | null)
 }
 
 /**
- * The block's 0-based slot among its same-parent siblings, in flat-tree order
- *. Movers send slots and the backend assigns the dense rank, so the
+ * The block's 0-based slot among its same-parent siblings, in flat-tree order.
+ * Movers send slots and the backend assigns the dense rank, so the
  * frontend does no `position` arithmetic.
  */
 function siblingSlot(blocks: FlatBlock[], block: FlatBlock): number {

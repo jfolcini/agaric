@@ -498,8 +498,8 @@ function appendCustomPropertyDimension(values: string[], out: TranslatedFilters)
 /**
  * Translate every non-tag dimension into the `filtered_blocks_query`
  * property-filter payload plus any client-side residual predicates.
- * Values WITHIN a dimension OR together; dimensions AND together
- *. Tag dimensions are handled separately by `resolveTagFilters`.
+ * Values WITHIN a dimension OR together; dimensions AND together.
+ * Tag dimensions are handled separately by `resolveTagFilters`.
  */
 function translateFilters(filters: AgendaFilter[], today: Date): TranslatedFilters {
   const out: TranslatedFilters = { propertyFilters: [], postFilters: [] }
@@ -612,8 +612,8 @@ async function fetchFilteredBlocksWindow(
  * Sentinel returned by {@link resolveTagFilters} when the tag dimension
  * HAD values but none of them resolved to a real tag. The dimension is
  * then unsatisfiable: since dimensions AND together, the whole query must
- * collapse to the empty set rather than dropping the tag constraint
- *. It cannot be expressed as a backend payload — an empty
+ * collapse to the empty set rather than dropping the tag constraint.
+ * It cannot be expressed as a backend payload — an empty
  * `tagIds: []` is treated as "no tag filter" server-side
  * (`filtered_blocks_query` only builds a predicate when `tag_ids` is
  * non-empty), which would WIDEN the result. Callers must short-circuit.

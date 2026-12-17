@@ -338,8 +338,8 @@ export function SelectionBubbleMenu({
       onKeyDown={rovingOnKeyDown}
       onFocus={rovingOnFocus}
       editor={editor}
-      // Above the selection, where it hides text already read rather than the next block
-      //, and below it only when there is no room above (`belowEditingToolbar`).
+      // Above the selection, where it hides text already read rather than the next block,
+      // and below it only when there is no room above (`belowEditingToolbar`).
       //
       // Each plugin view TipTap builds makes the container a tab stop ahead of the buttons,
       // and ProseMirror rebuilds the views whenever a plugin registers; the toolbar's one

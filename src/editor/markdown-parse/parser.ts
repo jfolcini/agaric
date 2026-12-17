@@ -894,8 +894,8 @@ export function parseOrderedList(
   }
   const consumed = j - i
   if (items.length === 0) return { blocks: [], consumed }
-  // The first number is kept, so a list starting at 5 is written back from 5
-  //; later numbers are counted on from it.
+  // The first number is kept, so a list starting at 5 is written back from 5;
+  // later numbers are counted on from it.
   const start = Number((lines[i] as string).match(ORDERED_ITEM_RE)?.[1])
   const block: OrderedListNode =
     Number.isSafeInteger(start) && start !== 1
@@ -1011,8 +1011,8 @@ function buildListItem(itemTextLines: string[], nested: string[], depth: number)
  * marker — the following line is part of the SAME paragraph, joined
  * by a `hardBreak` node, whatever its shape. A trailing backslash on the LAST
  * line stays literal (CommonMark: a backslash at end of input is not a hard
- * break). A plain line directly after this paragraph is ALSO a line of it
- *: `parseDocument` joins it with a `hardBreak`, so this production
+ * break). A plain line directly after this paragraph is ALSO a line of it:
+ * `parseDocument` joins it with a `hardBreak`, so this production
  * only has to consume the marker form.
  *
  * `indentIsStructure` marks the lines of a list item's nested content, which
@@ -1371,8 +1371,8 @@ export function scanEscape(st: InlineState): boolean {
  *
  *  - a digit, for the seam between a math atom and the digit text after it:
  *    `$x$5` reads as currency, `$x$\5` keeps the math;
- *  - a space or a tab, for a paragraph line whose text starts with whitespace
- *: `\ ` puts a character at column 0, so the whitespace is
+ *  - a space or a tab, for a paragraph line whose text starts with whitespace:
+ * `\ ` puts a character at column 0, so the whitespace is
  *    content rather than list indentation. Decoded whitespace is storable, so
  *    the serializer must re-emit the escape wherever it decodes
  *    (`serializeBlockSequence`, whose tab arm exists because `\<tab>` does).

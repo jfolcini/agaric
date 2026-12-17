@@ -19,8 +19,8 @@
  * Caller hooks: `invokeSync` wraps the synchronous split and edit calls (the
  * blur path's `flushSync`), the other branches' first text write included.
  * `onWillSplit` fires just before `splitBlock`, to capture state before the
- * split lands. `dedupe` skips a text write byte-identical to one already issued
- *; the other branches always run, as their processing has not happened
+ * split lands. `dedupe` skips a text write byte-identical to one already issued;
+ * the other branches always run, as their processing has not happened
  * on the early raw copy.
  */
 

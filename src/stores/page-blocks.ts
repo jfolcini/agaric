@@ -273,8 +273,8 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
 
     load: async () => {
       // No active space yet: fail closed rather than send an empty space id,
-      // which the backend might one day read as a wildcard. Clear `loading`
-      //: with zero spaces nothing else would call `load()` again, and
+      // which the backend might one day read as a wildcard. Clear `loading`:
+      // with zero spaces nothing else would call `load()` again, and
       // the tree would sit on its skeleton forever.
       const spaceId = useSpaceStore.getState().currentSpaceId
       if (spaceId == null) {
@@ -355,8 +355,8 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
                 )
               }
             } else if (preLoadBlocksById.has(focusedBlockId)) {
-              // Here at load start, gone from the snapshot: a remote delete
-              //. Clear focus, or every tree fail-closes on the phantom
+              // Here at load start, gone from the snapshot: a remote delete.
+              // Clear focus, or every tree fail-closes on the phantom
               // id and block chords go dead. Blocks created mid-load, or
               // removed optimistically before it, never reach this branch.
               useBlockStore.getState().setFocused(null)

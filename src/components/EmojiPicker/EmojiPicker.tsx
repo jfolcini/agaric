@@ -3,8 +3,8 @@
  *
  * A search input, a pinned Recents row, and a categorized, virtualized grid of
  * native Unicode emoji that calls `onSelect(char)` when one is chosen. This is
- * the *browse/discover* surface that complements the inline `:` typeahead
- *; both read the same curated dataset (`src/editor/emoji-data.ts`) and
+ * the *browse/discover* surface that complements the inline `:` typeahead;
+ * both read the same curated dataset (`src/editor/emoji-data.ts`) and
  * share the Recents store (`useEmojiRecents`).
  *
  * - **Search** filters by shortcode + aliases via the shared `searchEmoji`
