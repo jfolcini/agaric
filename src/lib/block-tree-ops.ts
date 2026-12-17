@@ -102,7 +102,7 @@ export function findPrevSiblingAt<T extends TreeItem>(blocks: readonly T[], idx:
  *
  * - `blockId` and all of its descendants have their `depth` incremented by 1.
  * - `blockId` itself is re-parented to `prevSibling.id` with a provisional
- *   `position: 1` (the real dense rank — #400 — is assigned by the backend;
+ *   `position: 1` (the real dense rank is assigned by the backend;
  *   ordering here is governed by the splice, not the integer).
  * - The moved subtree is spliced back after `prevSibling` and any existing
  *   descendants of `prevSibling` (so it lands at the tail of the new parent).
@@ -130,7 +130,7 @@ export function computeIndentedBlocks<T extends TreeItem>(
   const remaining = arr.filter((b) => !movedSet.has(b.id))
   // `remaining` is scanned twice below for prevSibling's slot (getDragDescendants
   // + the insertion anchor). Build the id→index map once so both become O(1)
-  // lookups (#2041/#2200 — mirrors the dedent/moveDown conversion).
+  // lookups (mirrors the dedent/moveDown conversion).
   const remainingIndex = buildIndexById(remaining)
   const prevSibDescendants = getDragDescendants(remaining, prevSibling.id, remainingIndex)
   let insertAt = (remainingIndex.get(prevSibling.id) ?? -1) + 1

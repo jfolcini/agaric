@@ -717,7 +717,7 @@ describe('PageBlockStore', () => {
 
     /**
      * The `AppError` wire shape `load_page_subtree` rejects with (backend +
-     * mock parity, #2463 / #2810) — coded `PageNotInSpace` so the heal below
+     * mock parity) — coded `PageNotInSpace` so the heal below
      * can key on the structured code rather than the generic `kind`.
      */
     function membershipRejection(pageId: string): Error {
@@ -1467,7 +1467,7 @@ describe('PageBlockStore', () => {
       expect(mockOnNewAction).toHaveBeenCalledWith('PAGE_1', [], 'edit:A')
     })
 
-    // ── array identity (#2200 — perf-review) ──────────────────────────────
+    // ── array identity (perf-review) ──────────────────────────────
     // `edit()` used to rebuild `state.blocks` via a full `.map()` on every
     // keystroke. Object identity for unchanged blocks was already preserved
     // by that `.map()` (`return b` for non-matching entries), but it still

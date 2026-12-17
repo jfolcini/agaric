@@ -204,7 +204,7 @@ test.describe('Batch block operations @editor', () => {
   })
 
   // =========================================================================
-  // 5. How a selection looks (#7040 O4)
+  // 5. How a selection looks
   // =========================================================================
 
   async function selectSecondAndThird(page: Page): Promise<void> {
@@ -267,7 +267,7 @@ test.describe('Batch block operations @editor', () => {
 })
 
 // =========================================================================
-// 6. A selected block is marked by its checkbox alone (#7165 U7)
+// 6. A selected block is marked by its checkbox alone
 // =========================================================================
 
 const SHAPES_TITLE = 'Selection shapes'

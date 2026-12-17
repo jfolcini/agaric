@@ -1,5 +1,5 @@
 /**
- * SavedViews — #1460 saved-views picker for the advanced-query surface.
+ * SavedViews — the saved-views picker for the advanced-query surface.
  *
  * Lists the active space's saved queries, view pages that sync
  * (`src/lib/saved-views.ts`). Load parses the view's spec and hydrates

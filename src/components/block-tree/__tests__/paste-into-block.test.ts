@@ -84,7 +84,7 @@ function liveTarget(): { target: PasteIntoBlockTarget; handle: RovingEditorHandl
 
 /**
  * The text before the caret of `handle`'s editor, a line per paragraph and
- * per hard break (a pasted `two\nlines` is one paragraph with a break, #5160 D2).
+ * per hard break (a pasted `two\nlines` is one paragraph with a break).
  */
 function textBeforeCaret(handle: RovingEditorHandle): string {
   const { doc, selection } = (handle.editor as Editor).state

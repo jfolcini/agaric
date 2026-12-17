@@ -582,7 +582,7 @@ function App() {
   // ── register the quick-capture global hotkey ─────────────
   // Chord state, the storage-event re-bind listener, and the SEQUENCED
   // register/unregister IPC chain live in `useQuickCaptureShortcut`
-  // (#754 — extracted so StrictMode / HMR mount cycles can't interleave
+  // (extracted so StrictMode / HMR mount cycles can't interleave
   // the async register/unregister calls and leave the chord dead).
   useQuickCaptureShortcut(setQuickCaptureOpen)
 

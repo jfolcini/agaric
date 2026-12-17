@@ -127,9 +127,8 @@ export function parsePropertyDefOptions(options: string): string[] {
 }
 
 /**
- * Mock twin of `validate_property_def_shape` (`commands/properties.rs`). The
- * mock used to accept every key, every value_type and every options blob, so a
- * conformance op could not tell a refusal from a write.
+ * Mock twin of `validate_property_def_shape` (`commands/properties.rs`), so a
+ * conformance op can tell a refusal from a write.
  */
 export function validatePropertyDefShape(
   key: string,

@@ -285,7 +285,7 @@ describe('usePropertyDefForEdit', () => {
       })
     })
 
-    // #4008 review note 5 — the same staleness class as the key switch above,
+    // The same staleness class as the key switch above,
     // across SPACES instead of keys. Property definitions are space-scoped
     // (that is why `currentSpaceId` is in the effect's deps), but the resolved
     // type was tagged with the key only, so a space switch with a chip editor

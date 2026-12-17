@@ -26,8 +26,8 @@ import {
   setCustomShortcut,
 } from '@/lib/keyboard-config'
 // Imported from the submodule (not the barrel) so the validator is
-// the SAME tokenizer the matcher parses with; the two previously drifted
-// (validator accepted `Ctrl+E`/`Cmd + K` formats the matcher saved dead).
+// the SAME tokenizer the matcher parses with; a separate one would accept
+// formats (`Ctrl+E`/`Cmd + K`) the matcher saves dead.
 import { type BindingValidationError, validateBindingInput } from '@/lib/keyboard-config/parse'
 import { cn } from '@/lib/utils'
 
@@ -44,17 +44,12 @@ export function KeyboardTab(): React.ReactElement {
   // `getCurrentShortcuts()` reads from `localStorage`, a mutable
   // source outside React's reactive graph; `version` exists purely to force
   // a re-render after a save/reset (which otherwise touches no React
-  // state). It was previously threaded through as a `useMemo` dependency
-  // the callback never actually reads — under this project's React
+  // state). It is not a `useMemo` dependency: under this project's React
   // Compiler, a memo whose callback doesn't read its listed dependency is
   // treated as having no reactive inputs and never recomputes, so the tab's
   // own display (kbd chips, "Customized" badge, conflict warnings, Reset
-  // button) silently went stale after every edit within the same mount —
-  // functionally the shortcut WAS saved and live (`matchesShortcutBinding`
-  // reads `localStorage` directly, unmemoized), but the Settings UI itself
-  // never reflected it without navigating away and back. Computing plainly
-  // on every render removes the mismatch; this list is ~30 catalog entries,
-  // not a hot path.
+  // button) would go stale after every edit. Computing plainly on every
+  // render avoids that; this list is ~30 catalog entries, not a hot path.
   const shortcuts = getCurrentShortcuts()
 
   const grouped = useMemo(() => {

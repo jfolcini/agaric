@@ -14,7 +14,7 @@
  *   - Backlink Status   passes the SAME `useStateFilterOptions()` vocab
  *   - Search Priority   passes `PRIORITY_LEVELS` + `none`
  *   - Backlink Priority passes the SAME `PRIORITY_LEVELS` + `none`
- *                       (with translated labels — #2281)
+ *                       (with translated labels)
  *
  * State/Status are unified: both source the one
  * canonical set from `components/filters/forms/stateVocabulary.ts`, so the

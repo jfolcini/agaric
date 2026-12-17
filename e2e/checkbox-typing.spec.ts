@@ -1,7 +1,7 @@
 import { expect, focusBlock, openPage, reopenPage, saveBlock, test, waitForBoot } from './helpers'
 
 /**
- * E2E for the typed checkbox (#5160 D6, P9, X11): typing `[/] ` at the start
+ * E2E for the typed checkbox: typing `[/] ` at the start
  * of a block, or `- [-] ` before it, strips the marker and sets the block's
  * task state through `set_todo_state`, the way the Edit as Markdown buffer
  * reads the same text. What the browser proves that the vitest editor tests

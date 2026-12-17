@@ -94,8 +94,8 @@ export function detectAutocompleteAnchor(input: string, caret: number): Autocomp
   // Query. a `#` *inside* the value (e.g. `tag:foo#bar`) must NOT
   // close autocomplete: the classifier (`register.ts`) only strips a
   // *single leading* `#`, so a value like `foo#bar` is a legal tag name.
-  // Mirror that here — drop the old `!slice.includes('#')` guard which
-  // disagreed with the parser and killed autocomplete on interior `#`.
+  // Mirror that here: a `!slice.includes('#')` guard would disagree with the
+  // parser and kill autocomplete on an interior `#`.
   if (slice.startsWith('tag:') && slice !== 'tag:') {
     return {
       active: 'tag',
@@ -221,10 +221,10 @@ function propAutocomplete(
  * whenever a stray/glued/unterminated quote was involved:
  *   - `"a"b" tag:#|` — the tokenizer closes the phrase at the
  *     boundary `"` (span `"a"b"`), leaving `tag:#` as its own token, so
- *     autocomplete *should* fire; the old odd-count said "inside".
+ *     autocomplete *should* fire; an odd-count would say "inside".
  *   - `foo" bar tag:#|` — a `"` that is not at a token start is just a
  *     literal char to the tokenizer (no phrase at all), so autocomplete
- *     *should* fire; the old odd-count said "inside".
+ *     *should* fire; an odd-count would say "inside".
  *   - `"hello world tag:#|` — an *unterminated* quote degrades to a
  *     word (`"hello`, `world`, `tag:#` are three separate tokens), so
  *     `tag:#` is a real filter token and autocomplete *should* fire.

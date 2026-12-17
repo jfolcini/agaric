@@ -1,5 +1,5 @@
 /**
- * Tests for TrashListView (#740 — virtualization).
+ * Tests for TrashListView (virtualization).
  *
  * The trash list used to render every row with a plain `.map()`; each
  * `TrashRowItem` runs a heavy `renderRichContent` parse plus two

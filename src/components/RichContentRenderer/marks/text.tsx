@@ -128,7 +128,7 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
   // `find`/`some` array searches. The wrapping order below is fixed and
   // independent of the marks' array order, so the output is byte-identical to
   // the previous per-mark scans. `linkMark` keeps first-match semantics
-  // (matching the old `.find`) by only assigning when still unset.
+  // by only assigning when still unset.
   let linkMark: LinkMark | undefined
   let hasCode = false
   let hasStrike = false
@@ -176,7 +176,6 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
   // visible label only. The external-link element is applied LAST, around
   // the already-marked label, so its arrow icon stays outside the marks (a
   // struck-through or `code`-styled link must not cross/monospace the icon).
-  // See #1737.
   let content: React.ReactNode = node.text
 
   if (hasCode) {
@@ -184,8 +183,8 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
       <code className="bg-muted rounded-sm px-1 py-0.5 text-[0.85em] font-mono">{content}</code>
     )
   }
-  // Strike and highlight previously had no static-render branch,
-  // so the marks were silently invisible once a block rendered statically.
+  // Strike and highlight need a static-render branch, or the marks are
+  // silently invisible once a block renders statically.
   if (hasStrike) {
     content = <s>{content}</s>
   }

@@ -26,8 +26,7 @@ export interface AgendaFilter {
 }
 
 /**
- * Backwards-compatible accessor for the canonical fixed states. Historically
- * this read from localStorage; it now returns a fresh copy for filter choices.
+ * Accessor for the canonical fixed states: a fresh copy for filter choices.
  */
 export function getTaskStates(): string[] {
   return [...TASK_STATES]

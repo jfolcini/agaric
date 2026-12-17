@@ -9,7 +9,7 @@
  *
  * The component reads properties from a parent-mounted
  * `BatchPropertiesProvider` when present, collapsing
- * what was previously N per-row `getProperties` IPCs on initial mount
+ * what would be N per-row `getProperties` IPCs on initial mount
  * into a single batched query at the `AgendaResults` parent.
  *
  * When NO provider is mounted (e.g. a one-off render outside an agenda

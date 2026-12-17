@@ -3,7 +3,7 @@
  *
  * Renders each known peer with its ID, last-sync time, reset badge, and an
  * Unpair button. Renders nothing without peers: the Settings page that opens
- * the dialog already says there are none, and the list is here for #4297.
+ * the dialog already says there are none.
  *
  * Extracted from PairingDialog.
  */
@@ -37,7 +37,7 @@ export function PairingPeersList({
   const { t } = useTranslation()
   const now = useMinuteClock()
 
-  // #4084 (review) — sort here, exactly as `DeviceManagement` does on load.
+  // Sort here, exactly as `DeviceManagement` does on load.
   // The prop arrives straight from `list_peer_refs`, whose `ORDER BY
   // synced_at DESC` puts NULLs last under SQLite's DESC collation — so a
   // responder-only peer displayed "Last: 5 minutes ago" (from the
@@ -60,7 +60,7 @@ export function PairingPeersList({
             {sortedPeers.map((peer) => {
               // The later of synced_at / streamed_at. A device that
               // only ever succeeds as RESPONDER never advances synced_at
-              // (#610 forbids it) and would otherwise read "never synced"
+              // (forbidden there) and would otherwise read "never synced"
               // while syncing fine.
               const lastActivity = lastSyncActivityAt(peer)
               return (

@@ -349,7 +349,7 @@ export function QueryResult({
       // a raw `editBlock` IPC write. `edit()` owns BOTH halves of the
       // contract this widget was missing:
       //   1. It resets the undo store's redo stack via
-      //      `notifyUndoNewAction` (mirrors the fix in BlockTree's
+      // `notifyUndoNewAction` (as BlockTree's
       //      `handleTurnInto`), which a raw IPC call never touched.
       //   2. It writes the new content into the page store that this
       //      component's `expression` prop is derived from upstream

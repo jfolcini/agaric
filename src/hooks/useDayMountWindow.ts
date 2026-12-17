@@ -46,7 +46,7 @@
  * `useViewportObserver`/`useViewportWindow` (row-level virtualization within
  * one `BlockTree`) — those already exist and are orthogonal. It also does
  * not consolidate `useBlockTreeKeyboardShortcuts`' per-tree listener count;
- * that is a separate, independent follow-up noted on #2670.
+ * that is a separate, independent change.
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react'

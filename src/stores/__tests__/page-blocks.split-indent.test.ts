@@ -38,7 +38,7 @@ function subtreeResp(blocks: BlockRow[]): CommandReturns['load_page_subtree'] {
 }
 
 /**
- * The `create_block` echo. #2849 PR2 — the backend takes the client-supplied
+ * The `create_block` echo. The backend takes the client-supplied
  * id verbatim, so echoing the arguments back is exactly what it answers with.
  */
 function echoCreateBlock(args: Record<string, unknown>): CommandReturns['create_block'] {

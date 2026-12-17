@@ -1,5 +1,5 @@
 /**
- * #3469 (review) — the mock's pairing-outcome contract.
+ * The mock's pairing-outcome contract.
  *
  * `confirm_pairing` only arms this device's local proof. The FE's whole
  * point after #3469 is that it must NOT treat that as success; it waits for

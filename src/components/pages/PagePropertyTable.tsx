@@ -72,7 +72,7 @@ export function PagePropertyTable({
 
   const { data: storedRows, error: storedRowsError, isPending } = usePageProperties(pageId)
   // Keys the page's tags offer it, shown as empty rows.
-  // Read once the table opens, not on every page open (#5445 pins that IPC).
+  // Read once the table opens, not on every page open (a test pins that IPC).
   const suggestions = useSuggestedProperties(open ? pageId : null)
   // The shared definitions query, so a definition edited elsewhere reaches this
   // header's inputs through `invalidatePropertyCaches()`.

@@ -7,7 +7,7 @@
  *
  * The sidebar lists the daily surfaces (`SIDEBAR_NAV_ITEMS`) and, at
  * the foot of its list, the views a day needs less often
- * (`SIDEBAR_LOWER_NAV_ITEMS`, #7155 R21) above its footer's Sync and
+ * (`SIDEBAR_LOWER_NAV_ITEMS`) above its footer's Sync and
  * Settings. The other views are opened from the Pages header or a row in
  * Settings (Templates, Edit history); `NAV_ITEMS` carries every view, for
  * those buttons and for the header label, window title and view-change

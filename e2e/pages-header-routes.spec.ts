@@ -1,5 +1,5 @@
 /**
- * Where the page-adjacent views open from. #6544 — the Pages header's view
+ * Where the page-adjacent views open from. The Pages header's view
  * buttons name their destination in visible text at desktop widths. #7155 R21 —
  * Graph and Trash sit at the foot of the app sidebar, just above Sync and
  * Settings and under the daily views and Bookmarks, on the phone's drawer too;

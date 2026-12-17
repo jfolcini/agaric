@@ -72,12 +72,11 @@ afterEach(() => {
 // this comes from), so an unconsumed once-value is handed to whichever test in
 // this file calls the mock next — ahead of both the base implementation and
 // that test's own queued values. Without this the failure surfaces as an
-// unrelated `waitFor` timeout or a nonsense assertion, which is what made
-// #4040 cost a full review cycle.
+// unrelated `waitFor` timeout or a nonsense assertion.
 //
 // The guard fires on actual cross-test consumption rather than on residue
-// existing at teardown. Residue alone is not a defect: this file's own #4040
-// regression test in `BlockPropertyEditor.test.tsx` leaves residue on purpose
+// existing at teardown. Residue alone is not a defect: a regression test in
+// `BlockPropertyEditor.test.tsx` leaves residue on purpose
 // to prove its `beforeEach` `mockReset()` drains it, and a residue-at-teardown
 // check fails exactly that kind of already-correct code.
 //
@@ -131,10 +130,9 @@ setLogLevel('warn')
 configure({ asyncUtilTimeout: 8000 })
 
 // Disarm the module-level graph-structure counter between tests: its 150 ms
-// trailing debounce meant a bump armed by one test's last click settled inside
-// the NEXT test and refetched its errored query into a skeleton
-// (`UnlinkedReferences.countIntegrity` reddened twice on CI this way after
-// #4967). On ENTRY, like the two guards above: a throwing teardown hook aborts
+// trailing debounce lets a bump armed by one test's last click settle inside
+// the NEXT test and refetch its errored query into a skeleton. On ENTRY,
+// like the two guards above: a throwing teardown hook aborts
 // the rest of the `afterEach` chain, so resetting on the way out is a reset a
 // failing test can skip.
 beforeEach(() => {
@@ -343,10 +341,9 @@ class MockChannel<T> {
 // The mock's BASE implementation is deliberately strict: a command
 // no test stubbed rejects (and is recorded, see the `afterEach` above) rather
 // than resolving `undefined`. `typedError` in the generated bindings turns any
-// resolved value into `{ status: 'ok', data }`, so the old `vi.fn()` default
-// made a missing mock read as "the command succeeded with no payload" — the
-// quietest possible failure, and the mechanism behind #3217's silent
-// behaviour inversion. Stubbing (`mockResolvedValue`, `mockResolvedValueOnce`,
+// resolved value into `{ status: 'ok', data }`, so a plain `vi.fn()` default
+// would make a missing mock read as "the command succeeded with no payload",
+// the quietest possible failure. Stubbing (`mockResolvedValue`, `mockResolvedValueOnce`,
 // `mockImplementation`, `mockInvokeCommands`) replaces this base
 // implementation, so a command that legitimately returns nothing still works
 // once it is stubbed explicitly.

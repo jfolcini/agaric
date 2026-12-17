@@ -1,5 +1,5 @@
 /**
- * Tauri mock — what a cross-space move drops (#5841 S0.6), mirroring
+ * Tauri mock — what a cross-space move drops, mirroring
  * `src-tauri/src/commands/blocks/space_move.rs`, and how it re-ranks the roots
  * it moves, which both `space` writers share.
  *

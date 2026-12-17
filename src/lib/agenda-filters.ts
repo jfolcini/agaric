@@ -98,7 +98,7 @@ function isValidCursorField(value: unknown): value is string | undefined {
 }
 
 /**
- * Decode the composite cursor minted by `encodeUnfilteredCursor`. #3881 — the
+ * Decode the composite cursor minted by `encodeUnfilteredCursor`. The
  * previous `parsed as UnfilteredCursorState` only checked that `parsed` was
  * *an* object, not that `due`/`scheduled`/`undated` were actually
  * `string | null | undefined`; a wrong-typed field would otherwise flow into
@@ -445,7 +445,7 @@ function appendFutureDateDimension(
  * Translate ALL selected values of one past-date dimension
  * (completedDate / createdDate) into a single property filter whose
  * half-open `valueDateRange` is the union of the selected presets
- * (#720 — OR within the dimension; exact, see {@link unionRanges}).
+ * (OR within the dimension; exact, see {@link unionRanges}).
  */
 function appendPastDateDimension(
   values: string[],
@@ -627,8 +627,8 @@ export const TAG_FILTER_UNSATISFIABLE = Symbol('tag-filter-unsatisfiable')
  * feeds: a name used in two spaces is two tags, and the other space's tag
  * matches nothing in this one.
  *
- * Three outcomes (distinguishing the empty-input case from the
- * all-unresolved case is what #1594 turns on):
+ * Three outcomes (the empty-input case and the all-unresolved case are
+ * distinct):
  * - `undefined` — no `tag` dimension / no values: contributes no
  *   constraint, other dimensions stand alone.
  * - {@link TAG_FILTER_UNSATISFIABLE} — values were present but NONE
@@ -688,7 +688,7 @@ export async function executeAgendaFilters(
 
   if (filters.length === 0) {
     // Default: blocks with due_date or scheduled_date, plus undated
-    // tasks. #721 — one windowed page per source; `null` = first page.
+    // tasks. One windowed page per source; `null` = first page.
     return fetchUnfilteredAgendaPage({ due: null, scheduled: null, undated: null }, spaceId)
   }
 
@@ -732,10 +732,9 @@ export async function executeAgendaFilters(
  * filter translation `executeAgendaFilters` used and passing the saved
  * `cursor` to `filtered_blocks_query`.
  *
- * Fixes the cursor-namespace mismatch where `AgendaView.loadMoreAgenda`
- * was previously calling `query_by_property` with a cursor minted by
- * `filtered_blocks_query` — the cursor's `b.id` was meaningless in the
- * `query_by_property` keyset, so page 2 silently returned the wrong
+ * The cursor must go back to the query that minted it: a
+ * `filtered_blocks_query` cursor's `b.id` is meaningless in the
+ * `query_by_property` keyset, so page 2 would silently return the wrong
  * result set (right shape, no AND-intersection of the active filters).
  *
  * Mirror semantics of `executeAgendaFilters`:

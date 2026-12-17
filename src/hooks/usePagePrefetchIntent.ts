@@ -1,5 +1,5 @@
 /**
- * usePagePrefetchIntent — shared hover/focus intent scheduler for #2850's
+ * usePagePrefetchIntent — shared hover/focus intent scheduler for the
  * speculative page-subtree prefetch.
  *
  * Every navigation surface (`PageLink`, `PageRow`, `CommandPalette`,

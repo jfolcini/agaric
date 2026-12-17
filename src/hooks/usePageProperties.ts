@@ -7,7 +7,7 @@
  * event for any other block, such as a TODO toggle on a child, is ignored),
  * and on `invalidatePageProperties()`, which `invalidatePropertyCaches()` calls
  * for the writes that emit no such event: a local command, through the change
- * feed, and an out-of-band write (sync, MCP, import; #5287).
+ * feed, and an out-of-band write (sync, MCP, import).
  */
 
 import { useQuery } from '@tanstack/react-query'

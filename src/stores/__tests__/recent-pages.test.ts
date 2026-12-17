@@ -16,7 +16,7 @@ describe('useRecentPagesStore', () => {
   beforeEach(() => {
     // clear both the flat MRU and the per-space slices so
     // a prior test's per-space write doesn't leak into the active view via
-    // the selector fall-back path. #1149 — also reset `rawKeysMerged` so the
+    // the selector fall-back path. Also reset `rawKeysMerged` so the
     // raw-key migration's one-time guard starts fresh each test.
     useRecentPagesStore.setState({ recentPages: [], recentPagesBySpace: {}, rawKeysMerged: false })
     localStorage.clear()

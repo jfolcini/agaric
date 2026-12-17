@@ -39,7 +39,7 @@
  *     wait) — the gap-3 "genuine clear" branch in
  *     useDraftAutosave.ts.
  *
- * SUPERSEDED FINDING (#2786, was previously documented here as an open
+ * SUPERSEDED FINDING (was previously documented here as an open
  * gap): pressing Enter to CARET-SPLIT a block (mid-content caret, text
  * both before and after it) now DOES discard the departed (split-source)
  * block's pre-existing draft — via `delete_draft`, never `flush_draft` —

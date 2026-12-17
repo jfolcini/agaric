@@ -1,5 +1,5 @@
 /**
- * #7165 U3 — every filter bar has one layout, phone and desktop: the active
+ * Every filter bar has one layout, phone and desktop: the active
  * chips on their own row, above the actions row that starts with Add filter,
  * Add filter shows the funnel, and the view's trailing controls end the row.
  */

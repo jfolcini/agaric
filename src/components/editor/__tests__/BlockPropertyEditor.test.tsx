@@ -79,7 +79,7 @@ const mockSetProperty = vi.fn(defaultSetProperty)
 const mockGetProperties = vi.fn().mockResolvedValue({ status: 'ok', data: [] })
 // The value commit now resolves the definition for THIS key itself
 // when the prop-level `valueType` has not landed yet, instead of discarding
-// what the user typed. #4010 — the key rename carries the old key's
+// what the user typed. The key rename carries the old key's
 // definition over, and an emptied chip clears via `deleteProperty`.
 const mockGetPropertyDef = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 const mockCreatePropertyDef = vi.fn().mockResolvedValue({ status: 'ok', data: null })
@@ -578,7 +578,7 @@ describe('BlockPropertyEditor', () => {
       expect(setEditingProp).toHaveBeenCalledWith(null)
     })
 
-    // #4008 review note 4 — routing the inline chip through
+    // Routing the inline chip through
     // `buildPropertyParams` also brought `boolean` and `date` under it, and
     // both still render the PLAIN TEXT input. The two cases are deliberately
     // NOT treated alike, and these pin the difference:
@@ -990,7 +990,7 @@ describe('BlockPropertyEditor', () => {
   // promise until `waitFor`'s ~1s default timeout — reproducing, at smaller
   // scale, the real ~8s cross-test failure the issue describes.
   describe('#4040 — an unconsumed mockGetPropertyDef queue must not survive into the next test', () => {
-    // #4012 review note 7 — this pair is one experiment in two halves, and
+    // This pair is one experiment in two halves, and
     // they are not interchangeable: the leftover queue must be created BEFORE
     // the test that must not inherit it. Run the other way round (a future
     // `sequence.shuffle`, an `.only` on the second, a copy-paste into another
@@ -1938,7 +1938,7 @@ describe('BlockPropertyEditor', () => {
       })
     })
 
-    // #4012 review note 8 — this file resets its mocks one by one (no
+    // This file resets its mocks one by one (no
     // `clearAllMocks()`, which cannot drain a `...Once` queue), so a mock
     // left off that list keeps its call history for the WHOLE file. The
     // middleware stubs are the ones nothing asserted on, which is exactly how
@@ -2219,7 +2219,7 @@ describe('BlockPropertyEditor', () => {
       expect(results).toHaveNoViolations()
     })
 
-    // #976 (item 10) — the listbox previously had ARIA but ZERO key handlers, so
+    // The listbox previously had ARIA but ZERO key handlers, so
     // AT users had to Tab through every option. Verify Arrow/Home/End move the
     // `aria-activedescendant` and Enter commits the active option.
     it('moves aria-activedescendant on ArrowDown/ArrowUp (#976)', async () => {
@@ -2301,7 +2301,7 @@ describe('BlockPropertyEditor', () => {
       expect(setEditingProp).toHaveBeenCalledWith(null)
     })
 
-    // #976 (item 11) — keyboard users need a visible focus ring while navigating
+    // Keyboard users need a visible focus ring while navigating
     // the listbox; the option buttons must carry the shared `focus-ring-visible`.
     it('applies focus-ring-visible to the option buttons (#976)', () => {
       render(
@@ -2367,7 +2367,7 @@ describe('BlockPropertyEditor', () => {
       expect(screen.getByText('Page Beta')).toBeInTheDocument()
     })
 
-    // #976 (item 11) — ref-picker option buttons also need the visible focus ring.
+    // Ref-picker option buttons also need the visible focus ring.
     it('applies focus-ring-visible to the ref-picker option buttons (#976)', () => {
       render(
         <BlockPropertyEditor

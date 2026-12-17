@@ -28,8 +28,8 @@ export function flankClass(ch: string): FlankClass {
 
 /**
  * Whether a `*`, `~` or `=` delimiter run between `before` and `after` can
- * open and can close a mark: left- and right-flanking, CommonMark §6.2 (#5160
- * N9). The parser toggles a mark only through a run that may, and the
+ * open and can close a mark: left- and right-flanking, CommonMark §6.2.
+ * The parser toggles a mark only through a run that may, and the
  * serializer moves a mark boundary until its run may (`fitMarksToFlanking`).
  */
 export function runFlank(
@@ -58,7 +58,7 @@ export function codePointBefore(s: string, i: number): string {
  * Decode the backslash escapes in a link or image destination: any ASCII
  * punctuation (CommonMark §2.4). The serializer doubles a literal backslash
  * and escapes an unbalanced paren (`escapeUrl`), so its own output decodes
- * exactly; percent sequences are never touched (#710-6).
+ * exactly; percent sequences are never touched.
  */
 function unescapeUrl(url: string): string {
   return url.replace(/\\(.)/g, (escape, ch: string) =>
@@ -255,7 +255,7 @@ function underscoreRunEdges(
 
 /**
  * The SERIALIZER's escape rule for the `_` run containing `pos` of a single
- * text node's text (#710-1): escape unless the run is INTRAWORD, i.e. has a
+ * text node's text: escape unless the run is INTRAWORD, i.e. has a
  * word char on both sides. `snake_case` and `a__b__c` stay readable; everything
  * else gets `\_`.
  *
@@ -333,7 +333,7 @@ const AUTOLINK_SCHEME_RE = /^https?:\/\//i
  *   `]`) — a URL that abuts closing markup (`**https://x.com**`,
  *   ``https://x.com` ``) must NOT swallow the delimiter into its href, or the
  *   surrounding mark span (bold/strike/highlight/code/table/link-label) never
- *   closes and is reverted to literal text (#1441 regression: the bare-URL body
+ *   closes and is reverted to literal text (the bare-URL body
  *   only hard-stops at whitespace and `<`, so without trimming these the URL
  *   greedily eats trailing `**`/`` ` ``/etc.). Only a TRAILING run is trimmed,
  *   so interior delimiters (`…/Foo_(bar)`, `…/a*b`) are preserved, matching GFM.

@@ -127,7 +127,7 @@ describe('TemplatesView', () => {
     render(<TemplatesView />)
 
     // The hint row lives outside `ListViewState`, so it renders even with
-    // zero templates. #7040 — it shows the first two tokens verbatim and
+    // zero templates. It shows the first two tokens verbatim and
     // counts the rest, which the ⓘ lists, instead of ten monospace chips.
     expect(await screen.findByTestId('template-variable-today')).toHaveTextContent('<% today %>')
     expect(screen.getByTestId('template-variable-time')).toHaveTextContent('<% time %>')

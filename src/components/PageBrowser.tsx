@@ -96,13 +96,12 @@ interface PageBrowserProps {
 /**
  * What to paint once the page list has SETTLED with nothing in it, or failed.
  *
- * "settled with nothing in it" used to mean exactly one thing to this
- * view: an empty vault. A failed `list_pages_with_metadata` produces the same
- * observable state (`loading === false`, `pages === []`), so the failure
- * rendered "No pages yet" plus a "Create your first page" CTA — a user with
- * 5,000 pages was told their vault was empty and invited to start over, the
- * only error signal being a ~4s toast. The failure branch is checked FIRST and
- * offers the retry `docs/UX.md` requires of every error state.
+ * "settled with nothing in it" can mean an empty vault or a failed
+ * `list_pages_with_metadata`: both give `loading === false`,
+ * `pages === []`. Rendering "No pages yet" plus a "Create your first page" CTA
+ * for the failure would tell a user with 5,000 pages that their vault is
+ * empty, so the failure branch is checked FIRST and offers the retry
+ * `docs/UX.md` requires of every error state.
  *
  * P0-B — the empty-space state is only correct when the view is genuinely
  * unfiltered. When a chip (or text) narrows the server result to zero,
@@ -473,8 +472,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     wireFiltersKey,
   })
 
-  // PageBrowser pagination UX (2026-05-14) — auto-load near the bottom
-  // (index + pixel triggers, #1263).
+  // Auto-load near the bottom (index + pixel triggers).
   const virtualItems = virtualizer.getVirtualItems()
   const lastVisibleIndex = virtualItems.at(-1)?.index
   usePageBrowserAutoLoad({
@@ -486,7 +484,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     virtualItemCount,
   })
 
-  // Document-level keyboard handling (list nav + batch selection, #1263).
+  // Document-level keyboard handling (list nav + batch selection).
   usePageBrowserKeyboard({
     navHandleKeyDown,
     listRef,
@@ -520,7 +518,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // Wire `aria-activedescendant` so screen readers can track
   // arrow-key focus moves. The id pattern mirrors the row renderer:
   // flat rows expose `page-row-${page.id}`; namespace-tree wrappers
-  // expose `page-row-${node.nodeKey ?? node.fullPath}` — #4709, the path
+  // expose `page-row-${node.nodeKey ?? node.fullPath}`, since the path
   // alone is shared by duplicate-title siblings (see
   // `PageBrowserRowRenderer`, which must build the identical string; the
   // `nodeKey` arm is a guard — no `tree-page` row carries one today).

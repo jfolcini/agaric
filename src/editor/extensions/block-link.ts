@@ -5,7 +5,7 @@
  * inline node. Renders as a chip showing the label, else the resolved page
  * title. The raw ULID is never visible during editing.
  *
- * Atomic inline node. Attrs: id (ULID), label (#5160 D9; null when none, and
+ * Atomic inline node. Attrs: id (ULID), label (null when none, and
  * never the target's own title, which `setBlockLinkLabel` drops).
  *
  * Uses a NodeView (addNodeView) so we can attach a click handler that

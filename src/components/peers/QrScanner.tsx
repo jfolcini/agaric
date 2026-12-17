@@ -159,7 +159,7 @@ export function QrScanner({ onScan }: QrScannerProps) {
     } catch (err) {
       // Log the raw error for debugging, but surface a translated, cause-aware
       // message to the aria-live region (raw `err.message` is untranslated and
-      // often a cryptic browser/library string). #1888
+      // often a cryptic browser/library string).
       logger.warn('QrScanner', 'Camera initialization failed', undefined, err)
       session.stop = null
       // A cancelled session (closed, or replaced by Retry) must not paint its

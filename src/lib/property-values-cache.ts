@@ -5,11 +5,8 @@
  * `spaceId`. No active space means no values and no IPC.
  *
  * Powers the property-VALUE autocomplete (the value side of a
- * `prop:key=value` editor). #2596 (pilot proof-point 1): the hand-rolled
- * module-level cache (Map / in-flight dedup / subscriber set / epoch
- * race-guard) is gone — TanStack Query's module-level `queryClient`
- * singleton now provides cache-hit reuse and in-flight de-duplication for
- * free.
+ * `prop:key=value` editor). TanStack Query's module-level `queryClient`
+ * singleton provides cache-hit reuse and in-flight de-duplication.
  *
  * Invalidation follows the `block:properties-changed` convention, fanned out
  * through the single module-level dispatcher (`property-change-dispatch.ts`).
@@ -57,7 +54,7 @@ export function propertyValuesQueryKey(
 
 /**
  * Backing `queryFn` for a property `key` in a space. Swallows IPC errors to an
- * empty array (matching the old cache) so the value popover still renders
+ * empty array so the value popover still renders
  * rather than hanging in a loading state forever.
  */
 async function propertyValuesQueryFn(key: string, spaceId: string): Promise<string[]> {

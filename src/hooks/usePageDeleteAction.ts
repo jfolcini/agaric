@@ -202,10 +202,8 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         // `PageBrowserBatchToolbar.handleTrash` one command over
         // — the single delete is the more common gesture of the two.
         //
-        // The seed is published UNCONDITIONALLY. #4523 got that by unioning it
-        // into the reported cohort; since #4558 split the call in two it is
-        // structural instead — the seed IS the scoped cohort, so it goes out
-        // whether or not the backend echoed it back inside
+        // The seed is published UNCONDITIONALLY: the seed IS the scoped cohort,
+        // so it goes out whether or not the backend echoed it back inside
         // `affected_page_ids`, and a cohort that ever comes back narrower than
         // expected still cannot cost the seed its eviction. In the usual case,
         // where the backend does echo it, `notifyPagesRemoved` de-duplicates
@@ -230,10 +228,9 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         // Asserting it from this hook against the mock would pass whether or
         // not this line is correct.
         //
-        // `notifyPagesRemoved` (landed in #4534) owns the de-duplication,
-        // the `NAME_CACHE_FANOUT_MAX_IDS` budget and the null-space fallback,
-        // so this is the straight substitution session-1442 said it would be
-        // once that publisher was on `main`. Measuring the budget against the
+        // `notifyPagesRemoved` owns the de-duplication, the
+        // `NAME_CACHE_FANOUT_MAX_IDS` budget and the null-space fallback.
+        // Measuring the budget against the
         // UNION rather than the one requested id is its behaviour, not this
         // caller's: the cascade is what makes this a set, so `1 <= budget`
         // would wave a 200-nested-page delete straight past the threshold the

@@ -4,10 +4,10 @@
  *
  * A render transform applied to the view but NOT to the command path. The
  * rendered projection and the un-zoomed page list are both `FlatBlock[]` /
- * `string[]`, so handing a command path the wrong one typechecks — which is
- * exactly how #3251 (arrow keys / Backspace-merge stepping onto unrendered
- * rows) and #3252 (Ctrl+A selecting the whole page while zoomed, then batch
- * deleting it) happened. The brands make that wiring unrepresentable.
+ * `string[]`, so handing a command path the wrong one typechecks, and arrow
+ * keys / Backspace-merge step onto unrendered rows, or Ctrl+A selects the
+ * whole page while zoomed and a batch delete takes it. The brands make that
+ * wiring unrepresentable.
  *
  * These live in `lib/` rather than beside `useBlockZoom` so the
  * `stores/` layer can name them: the block store's selection primitives are
@@ -78,7 +78,7 @@ export type ZoomedBlocks = ZoomScoped<readonly FlatBlock[], 'view'>
  * take this type, so neither the un-zoomed page list nor the uncapped zoom
  * projection is a legal argument. The uncapped one matters: with the
  * cap engaged, focus-next or Backspace-merge sourced from it can target a row
- * `BlockListRenderer` never mounted, which is #3251 again with virtualization
+ * `BlockListRenderer` never mounted, the same hazard with virtualization
  * standing in for zoom.
  */
 export type MountedBlocks = ZoomScoped<readonly FlatBlock[], 'mounted'>

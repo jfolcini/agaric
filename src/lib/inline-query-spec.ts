@@ -1,7 +1,7 @@
 /**
  * Structured payload for inline `{{query …}}` blocks.
  *
- * Historically an inline query block stored a legacy flat text grammar after the
+ * A legacy inline query block stores a flat text grammar after the
  * `{{query ` marker (`tag:work`, `property:k=v`, `type:backlinks target:…`),
  * parsed by `parseQueryExpression` and executed via the legacy per-type IPCs.
  * That grammar cannot express OR / NOT / nested groups / date ranges, which the
@@ -44,8 +44,8 @@ export interface InlineQuerySpec {
 export const INLINE_QUERY_V2_PREFIX = 'v2:'
 
 // The base64url codec this payload format is built on lives in
-// `@/lib/base64url` (extracted in #3863, when the tauri mock's keyset cursor
-// became a second consumer of the identical `URL_SAFE_NO_PAD` encoding).
+// `@/lib/base64url`, shared with the tauri mock's keyset cursor, which uses
+// the identical `URL_SAFE_NO_PAD` encoding.
 // Its markdown-safety argument is the one stated at the top of this file:
 // the `A–Z a–z 0–9 - _` alphabet contains none of the characters the markdown
 // serializer escapes.

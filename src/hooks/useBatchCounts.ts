@@ -20,7 +20,7 @@ export function useBatchCounts(entries: DayEntry[]) {
   >({})
   const [backlinkCounts, setBacklinkCounts] = useState<Record<string, number>>({})
 
-  // PERF #1632 — the `entries` array reference churns whenever the parent's
+  // The `entries` array reference churns whenever the parent's
   // `makeDayEntry` callback gets a new identity (e.g. on journal page
   // creation, which recreates the `createdPages` Map). Keying the fetch effect
   // directly on `entries` would then re-fire the batch-count IPC on unrelated

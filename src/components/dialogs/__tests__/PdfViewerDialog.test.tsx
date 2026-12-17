@@ -1,5 +1,5 @@
 /**
- * Tests PdfViewerDialog (#1452 — prebuilt pdf.js viewer + annotation editor).
+ * Tests PdfViewerDialog (prebuilt pdf.js viewer + annotation editor).
  *
  * Validates:
  * - Renders the dialog filename in the title when open

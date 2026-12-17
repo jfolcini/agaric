@@ -65,10 +65,9 @@ export interface GraphFilterBarTag {
 }
 
 /**
- * Narrow an `unknown` value to the legacy `GraphFilter` shape (#3881 — the
- * bare `parsed as GraphFilter[]` assertion in `readPersistedFilters` below
- * used to trust the parsed JSON outright; this validates every field the
- * `type` discriminant claims, not just the discriminant itself). An
+ * Narrow an `unknown` value to the legacy `GraphFilter` shape, validating
+ * every field the `type` discriminant claims rather than trusting the parsed
+ * JSON in `readPersistedFilters` below. An
  * unrecognised `type` is rejected outright, matching `isFilterPredicate`'s
  * discipline for the canonical branch below it
  * (`src/lib/filters/validate.ts`).
@@ -101,7 +100,7 @@ function isLegacyGraphFilter(value: unknown): value is GraphFilter {
  * value is stored, when storage is unavailable (SSR), or when the stored value
  * fails to parse — the cases where the parent's default list stands.
  *
- * Issue #1646 proof: the graph surface now persists its filters as CANONICAL
+ * The graph surface persists its filters as CANONICAL
  * `FilterPredicate[]` (the single cross-surface model) and projects them back
  * to the surface-local `GraphFilter[]` on read via
  * `canonicalToGraphFilters`. The canonical model is therefore the source of
@@ -196,7 +195,7 @@ export interface GraphFilterBarProps {
   /**
    * Optional count of link edges actually on screen (post client-side
    * dimension filtering) — the N in the "showing N of M links" truncation
-   * notice (#2298 count-then-cap).
+   * notice (count-then-cap).
    */
   edgesShown?: number | undefined
   /**
@@ -217,7 +216,7 @@ function filterLabel(filter: GraphFilter, t: TFunction): string {
   switch (filter.type) {
     case 'tag': {
       // Robustness: an empty set is a match-everything no-op (the Add-filter
-      // form now prevents constructing one — #2260); never render 'Tag: 0'.
+      // form prevents constructing one); never render 'Tag: 0'.
       return filter.tagIds.length === 0
         ? t('graph.filter.tag')
         : `${t('graph.filter.tag')}: ${filter.tagIds.length}`

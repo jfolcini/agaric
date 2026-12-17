@@ -1,6 +1,6 @@
 /**
- * AddFilterPopover — inline value/predicate editor sub-components (#1648,
- * extracted from `AddFilterPopover.tsx`). Each editor is a controlled view: the
+ * AddFilterPopover — inline value/predicate editor sub-components (extracted
+ * from `AddFilterPopover.tsx`). Each editor is a controlled view: the
  * parent owns the state and the emit/guard logic, the editor renders the inputs
  * and reports back via callbacks. The shared `EditorFooter` and
  * `MultiSelectGroup` are co-located here.
@@ -42,7 +42,7 @@ import { useSpaceStore } from '@/stores/space'
  * Enter-to-apply, Apply gated on a non-blank pattern the Search parser's
  * `validateGlob` accepts, its error shown inline) but
  * adds the "Exclude" toggle so the user can emit `PathGlob{exclude:true}`
- * ("not path:"); previously only `exclude:false` was reachable.
+ * ("not path:").
  */
 export function PathEditor({
   value,
@@ -564,9 +564,9 @@ function usePagePicker(search: string): {
   const loading = currentSpaceId != null && isPending
 
   // Compute each row's display label once and filter on that SAME
-  // label. A content-less page whose title comes from the resolver used to be
-  // filtered out (the filter matched only `content`) even though the row
-  // displayed its resolved title — so typing that title made the row vanish.
+  // label. A content-less page whose title comes from the resolver must not
+  // be filtered out by its `content` while the row displays its resolved
+  // title, or typing that title makes the row vanish.
   const labelFor = useCallback(
     (page: PageHeading) => page.content || resolveTitle(page.id) || t('block.untitled'),
     [resolveTitle, t],

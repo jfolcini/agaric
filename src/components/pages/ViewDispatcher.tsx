@@ -135,7 +135,7 @@ function ViewFallback(): ReactElement {
 /**
  * Recoverable fallback rendered when a routed view has nothing valid to
  * paint: the `page-editor` branch with a null `activePage`, and the
- * exhaustive `default` branch (#1577 — an unknown/unhandled `View`). Both
+ * exhaustive `default` branch (an unknown/unhandled `View`). Both
  * formerly `return null`, which silently painted a blank content region.
  *
  * Renders the shared `EmptyState` with a CTA that navigates back to the

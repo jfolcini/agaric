@@ -3,7 +3,7 @@
  *
  * The cap arithmetic itself is unit-tested in
  * `src/components/SearchPanel/__tests__/useSearchResults.capped.test.ts`
- * (#2634 — it moved into `useSearchResults` with the TanStack migration).
+ * (it moved into `useSearchResults` with the TanStack migration).
  * This file covers ONLY the notice rendering: `capped` flows from
  * `useSearchResults` → SearchPanel, which renders
  * `{capped && (<div data-testid="search-capped-notice">…)}`.

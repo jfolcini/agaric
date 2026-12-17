@@ -786,11 +786,9 @@ export const properties: Record<string, string> = {
   'property.repeatHelpTitle': 'Repeat syntax',
   'property.repeatHelpCatchup': 'Reschedule from the original date plus the interval (catch-up).',
   'property.repeatHelpFromCompletion': 'Reschedule from the moment of completion.',
-  // This example used to read `++ 1d` / `.+ 1w`, WITH a space. The
-  // recurrence parser has never accepted a space inside the interval (`++ 1d`
-  // splits to the interval `" 1d"`, whose count fails to parse), so the app's
-  // own help text taught a rule that silently did nothing. Now that the
-  // grammar is enforced at `set_property`, the copy must be a rule that works.
+  // No space inside the interval: the recurrence parser splits `++ 1d` to the
+  // interval `" 1d"`, whose count fails to parse, and `set_property` enforces
+  // the grammar, so the copy must be a rule that works.
   // Translators: Keep `++1d` and `.+1w` exactly: they are the syntax to type.
   'property.repeatHelpExample':
     'Example: `++1d` repeats daily catching up; `.+1w` waits a week from when you marked it done.',
@@ -867,7 +865,7 @@ export const properties: Record<string, string> = {
   'filter.dimension.tag.description': 'Match blocks carrying a specific #tag',
   'filter.dimension.property.description': 'Match a custom property key/value pair',
 
-  // Translators: #6755 — a tag's suggested properties. `property.suggestedFrom` labels an empty
+  // Translators: A tag's suggested properties. `property.suggestedFrom` labels an empty
   // property row a block is offered because its tag (`{{tag}}`, a tag name) lists the key. The
   // `tagProperties.*` strings are the "Properties for tagged blocks" section on a tag's page: the
   // keys listed as removable chips, toasts for adding or removing one, and "Set on tagged

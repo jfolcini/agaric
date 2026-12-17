@@ -101,7 +101,7 @@ const LEGACY_PORTAL_PATTERNS = [
   '.block-context-menu',
 ] as const
 
-// Mock shouldSplitOnBlur from content-delta (#2939 — the hot render-path
+// Mock shouldSplitOnBlur from content-delta (the hot render-path
 // modules import it from here now, not from use-roving-editor). Preserve the
 // module's other real exports (computeContentDelta / ContentDelta) so only the
 // split decision is controlled.

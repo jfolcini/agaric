@@ -17,7 +17,7 @@
  *      drives it NOR a justified allowlist waiver — so a new mutating command
  *      cannot land without a fixture or an explicit, reasoned exemption;
  *   2. a READ-ONLY IPC command has NEITHER a conformance QUERY step that drives
- *      it NOR a justified waiver (#3347 — see `READ_NO_QUERY_ALLOWLIST`); and
+ *      it NOR a justified waiver (see `READ_NO_QUERY_ALLOWLIST`); and
  *   3. a required (op, scenario) tuple from the manifest below is not pinned by
  *      any fixture — so the specific behaviors we care about (the recent escape
  *      classes) stay covered as fixtures land.
@@ -63,7 +63,7 @@ const BINDINGS_COMMANDS: readonly string[] = extractBindingsCommandNames()
 /**
  * One compiled `\b<command>\b` per command, built once alongside
  * [`BINDINGS_COMMANDS`]. Word-anchored, NOT substring: `undo_op` must not be
- * found inside `undo_ops` (#3992 item 2 — the same anchoring the citation
+ * found inside `undo_ops` (the same anchoring the citation
  * relevance check applies).
  */
 const BINDINGS_COMMAND_WORD_RE: ReadonlyMap<string, RegExp> = new Map(

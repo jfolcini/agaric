@@ -267,7 +267,7 @@ const TODO_STATES: readonly TodoState[] = ['TODO', 'DOING', 'DONE', 'CANCELLED']
  * space used to land exactly that at column 0 (`italic(' a')` → `* a*`),
  * which reparsed as a bulletList wherever block dispatch runs. The serializer
  * now moves the boundary of any mark whose delimiter could not flank
- * (`fitMarksToFlanking`, #5160 N9), so it never emits an opener before a space,
+ * (`fitMarksToFlanking`), so it never emits an opener before a space,
  * and the filter is gone: these properties assert the STRING invariants, never
  * doc identity, so the shapes it used to hide are checked rather than skipped.
  */

@@ -66,7 +66,7 @@ function cleanReport() {
 }
 
 export const systemHandlers = {
-  // #2110 M3b — OpenTelemetry frontend-span ingest. Off by default; the frontend
+  // OpenTelemetry frontend-span ingest. Off by default; the frontend
   // tracer only invokes it when observability is enabled, which the default e2e
   // runs never are, so the mock is a no-op that accepts the batch and returns
   // `Ok(())` (serialized as `null`). Keeps the handlers-drift guard satisfied

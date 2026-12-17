@@ -3,13 +3,9 @@
  * `commands.listPropertyKeys(scope)` results: the keys the live blocks of one
  * space hold, keyed on that `spaceId`. No active space means no keys and no IPC.
  *
- * #2596 (pilot proof-point 1): the hand-rolled module-level cache
- * (Map / in-flight dedup / subscriber set / epoch race-guard) that used to
- * live in `create-property-change-cache.ts` is gone — TanStack Query's
- * module-level `queryClient` singleton now provides cache-hit reuse and
- * in-flight de-duplication for free. This module keeps the historical
- * public export names so every consumer (slash menu, picker, backlink
- * filter builder, the React hook) shares one query per `spaceId` and one
+ * TanStack Query's module-level `queryClient` singleton provides cache-hit
+ * reuse and in-flight de-duplication, so every consumer (slash menu, picker,
+ * backlink filter builder, the React hook) shares one query per `spaceId` and one
  * event-driven invalidation path.
  *
  * Invalidation follows the existing `block:properties-changed` convention
@@ -93,7 +89,7 @@ export function fetchPropertyKeysOnce(spaceId: string | null): Promise<string[]>
   // in-flight de-duplication, but `query` gates on `isStaleByTime`, which
   // returns true for an invalidated query — so an event-driven
   // `invalidateQueries` is honoured by the very next plain-TS fetch (a refetch),
-  // matching the old cache's invalidate→refetch contract. `ensureQueryData`
+  // an invalidate→refetch contract. `ensureQueryData`
   // would return the stale cached array instead.
   return queryClient.query({
     queryKey: propertyKeysQueryKey(spaceId),

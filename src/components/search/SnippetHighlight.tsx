@@ -1,5 +1,5 @@
 /**
- * SnippetHighlight — render a FTS5 `snippet()` string with #828 PUA
+ * SnippetHighlight — render a FTS5 `snippet()` string with PUA
  * sentinel boundaries as React nodes (no `dangerouslySetInnerHTML`).
  *
  * The backend emits snippets shaped like
@@ -22,7 +22,7 @@
  * alongside this one). The MCP search tool converts the sentinels back to
  * literal `<mark>` / `</mark>` for its agent-facing output.
  *
- * Edge cases (locked in by / #828):
+ * Edge cases:
  *
  * - `null` / empty snippet → returns an empty fragment (caller should
  *   render a sensible fallback such as the page title).

@@ -384,7 +384,7 @@ describe('PageBlockStore', () => {
       })
     })
 
-    // ── createBelow (optimistic pre-await insert, #2849 PR2) ────────────────
+    // ── createBelow (optimistic pre-await insert) ────────────────
     // The new block's id is generated CLIENT-side (mocked to `CID_1`) so the row
     // can be spliced in before the create IPC resolves and the id is stable from
     // insertion — focus/selection never relocate to a server-minted id.

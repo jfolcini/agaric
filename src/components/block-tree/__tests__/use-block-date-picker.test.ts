@@ -576,7 +576,7 @@ describe('useBlockDatePicker handleDatePick — date mode', () => {
   // The other arm: a create that did not happen must not be reported.
   // Reporting one anyway would bump the shared generation for nothing,
   // aborting whatever page or tag fill was in flight and blanking that
-  // picker (see `nameChangeGenerationRef`'s #4337 item 5 note).
+  // picker (see `nameChangeGenerationRef`'s item 5 note).
   it('does not call registerCreatedPage when an existing date page is reused (#4319)', async () => {
     stubDatePickerInvoke({
       get_journal_page_by_date: () =>

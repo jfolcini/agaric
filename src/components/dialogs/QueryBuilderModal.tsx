@@ -66,7 +66,7 @@ import { useSpaceStore } from '@/stores/space'
 
 // The nested-builder UI (and its AddFilterPopover subtree) is only needed when
 // the user opens Advanced mode, so it is lazy-loaded to keep it off the entry
-// chunk's critical path (#750 bundle budget).
+// chunk's critical path (bundle budget).
 const FilterGroup = lazy(() =>
   import('@/components/AdvancedQuery/FilterGroup').then((m) => ({ default: m.FilterGroup })),
 )

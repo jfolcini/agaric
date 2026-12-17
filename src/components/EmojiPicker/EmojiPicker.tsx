@@ -661,7 +661,7 @@ function SkinToneSelector({ value, onChange, tonable }: SkinToneSelectorProps) {
   // member expressions: a component that reads only `roving.onKeyDown` draws no
   // finding at all.
   //
-  // Binding to local identifiers is the fix, and it is NOT inert: it
+  // Binding to local identifiers is NOT inert: it
   // also lets the React Compiler memoise this component (`react/refs` ports
   // the compiler's own validation). Safe here because nothing the cache is keyed on can go
   // stale: the key set is `value`, `onChange`, the i18n `t`, and `tonable` —

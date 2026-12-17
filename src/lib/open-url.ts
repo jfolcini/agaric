@@ -12,8 +12,8 @@ import { isAllowedUrl } from '@/lib/url-validation'
  * `isAllowedUrl`). Never rejects — callers can gate UI feedback on the
  * boolean without try/catch.
  *
- * Previously returned `Promise<void>`; the BugReportDialog
- * success toast now gates on the returned boolean to avoid claiming
+ * The BugReportDialog success toast gates on the returned boolean to avoid
+ * claiming
  * "issue opened" when neither path actually opened a tab.
  *
  * This is the single choke point every caller (context menu,

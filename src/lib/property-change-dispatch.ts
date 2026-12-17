@@ -4,16 +4,16 @@
  *
  * The backend ships a targeted payload on every property write —
  * `PropertyChangedEvent { block_id, changed_keys }`
- * (`property_changed_events`, `src-tauri/src/commands/properties.rs`) — but
- * the frontend used to register THREE independent `listen()` subscriptions of
- * that one event, each throwing the payload away and doing blanket work:
+ * (`property_changed_events`, `src-tauri/src/commands/properties.rs`), and
+ * three frontend consumers listen for that one event:
  *
  *   1. `block-property-events.ts`   — debounced global invalidation counter
  *   2. `property-keys-cache.ts`     — clears the whole property-KEY cache
  *   3. `property-values-cache.ts`   — clears the whole property-VALUE cache
  *
- * Three `listen()` registrations of the same event, each waking on every change
- * anywhere. This module collapses them to ONE registration: consumers register
+ * Rather than three `listen()` registrations of the same event, each waking
+ * on every change anywhere and throwing the payload away, this module keeps
+ * ONE registration: consumers register
  * a {@link PropertyChangeTarget} and the single listener fans the payload out to
  * every target. Each target then decides — from the payload — how much to
  * invalidate (blanket counter bump, per-`changed_keys` value eviction, or a

@@ -223,7 +223,7 @@ test.describe('Block-level undo/redo @editor', () => {
   })
 
   // ===========================================================================
-  // Structural undo/redo (#922 f5).
+  // Structural undo/redo.
   //
   // The three tests above cover block CREATE / DELETE only — flat-list ops
   // whose visible effect is a count change. They also lean on the

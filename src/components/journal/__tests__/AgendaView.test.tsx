@@ -322,7 +322,7 @@ describe('AgendaView', () => {
     })
   })
 
-  // 5b. #1345 — initial query failure surfaces the error state (not the
+  // 5b. Initial query failure surfaces the error state (not the
   // benign empty state) and Retry re-runs the filters.
   it('#1345: surfaces error state on query failure and Retry re-runs filters', async () => {
     mockedExecuteAgendaFilters.mockRejectedValueOnce(new Error('backend down'))
@@ -354,7 +354,7 @@ describe('AgendaView', () => {
     expect(mockedExecuteAgendaFilters).toHaveBeenCalledTimes(2)
   })
 
-  // 5c. #1345 — a load-more failure surfaces a retryable notification wired
+  // 5c. A load-more failure surfaces a retryable notification wired
   // to the load-more callback (not swallowed silently).
   it('#1345: load-more failure calls notify.retry with the load-more callback', async () => {
     mockedExecuteAgendaFilters.mockResolvedValue({
@@ -418,7 +418,7 @@ describe('AgendaView', () => {
     })
   })
 
-  // 6a. #5735 — projected occurrences reach AgendaResults with their pages' titles
+  // 6a. Projected occurrences reach AgendaResults with their pages' titles
   it("passes projected occurrences down and resolves their task's page title", async () => {
     mockedListProjectedAgenda.mockResolvedValue({
       // Today lies inside the week Agenda mode projects with no date filter.
@@ -868,7 +868,7 @@ describe('AgendaView', () => {
     })
   })
 
-  // 14. #721 — no silent client-side truncation: every fetch path is
+  // 14. No silent client-side truncation: every fetch path is
   // backend-windowed, so a hard 200-slice would drop rows the cursor
   // had already moved past (unrecoverable for the user).
   it('#721: renders every fetched block without a 200-cap', async () => {

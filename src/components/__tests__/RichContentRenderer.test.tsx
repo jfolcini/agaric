@@ -239,7 +239,7 @@ describe('RichContentRenderer', () => {
     expect(screen.getByTestId('horizontal-rule')).toBeInTheDocument()
   })
 
-  // -- Tables (#215 — view-mode rendering) ------------------------------------
+  // -- Tables (view-mode rendering) ------------------------------------
 
   it('renders a markdown table with header row and body cells', () => {
     // Regression: before #215 `renderBlock` had no `table` case, so this

@@ -2635,7 +2635,7 @@ describe('PageHeader Move to space (Phase 2)', () => {
     expect(screen.queryByText(/Move to space/i)).not.toBeInTheDocument()
   })
 
-  // #5841 S0.6 — the move is `move_blocks_to_space`, which a lossless move
+  // The move is `move_blocks_to_space`, which a lossless move
   // reaches straight after its preview, with no acknowledgement.
   it('click on a target fires move_blocks_to_space and shows the success toast', async () => {
     const user = userEvent.setup()

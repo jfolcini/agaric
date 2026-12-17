@@ -8,14 +8,14 @@ import { peerName } from '@/lib/peer-display-name'
  * # Why this is not just `peer.synced_at`
  *
  * A sync session is one-directional: the initiator pulls, the responder
- * streams. `synced_at` is deliberately the **puller's** clock — #610 keeps the
- * streamer from advancing it, because the scheduler measures staleness from it
+ * streams. `synced_at` is deliberately the **puller's** clock and the
+ * streamer never advances it, because the scheduler measures staleness from it
  * and a responder refreshing it on every inbound session would make itself
  * permanently not-overdue and starve the reverse direction.
  *
- * The consequence used to reach the UI: a device that only ever succeeds as
- * responder wrote no progress at all, so the device list said "never synced"
- * about a peer it was demonstrably syncing with. `streamed_at` (migration
+ * So a device that only ever succeeds as responder writes no `synced_at`
+ * progress, and the device list would say "never synced" about a peer it is
+ * demonstrably syncing with. `streamed_at` (migration
  * 0111) records the other direction, and the honest thing to show a user is
  * the later of the two — "when did anything last move between us", which is
  * the question "last synced" is actually asking on their behalf.
@@ -43,7 +43,7 @@ export function lastSyncActivityAt(peer: PeerRef): number | null {
  * stable across engines.
  *
  * Keys, in priority order:
- *  1. has-name  (named before unnamed) — #4298: `peerName`, so a peer-supplied
+ *  1. has-name  (named before unnamed) : `peerName`, so a peer-supplied
  *     name counts as named
  *  2. display name, localeCompare (named only — both unnamed skip this)
  *  3. last sync activity desc (never => -Infinity, sorts last)
@@ -51,7 +51,7 @@ export function lastSyncActivityAt(peer: PeerRef): number | null {
  *
  * Key 3 is [`lastSyncActivityAt`] — `MAX(synced_at, streamed_at)` —
  * not `synced_at`. A device that only ever succeeds as RESPONDER never
- * advances `synced_at` (#610 forbids the streamer touching it), so sorting on
+ * advances `synced_at` (the streamer must not touch it), so sorting on
  * `synced_at` alone buried an actively-syncing peer at the bottom of the list
  * with the peers that genuinely never synced.
  *

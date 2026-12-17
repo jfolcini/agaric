@@ -304,7 +304,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
     })
   })
 
-  // #3738 note 1 — the count carry across the `groupLimit` re-key also spans a
+  // The count carry across the `groupLimit` re-key also spans a
   // FAILED expand (`data` is `undefined` for an errored key exactly as it is for
   // a pending one), so the panel no longer vanishes on a failed expand. Keeping
   // it is the deliberate choice — a panel that disappears under the click that
@@ -397,7 +397,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
     })
   })
 
-  // #3738 note 8 — the optimistic "Link it" removal rewrote only the
+  // The optimistic "Link it" removal rewrote only the
   // currently-keyed cache entry, so the collapsed (limit-1) entry kept the
   // pre-link count. Collapsing the panel re-keys onto that entry, so the header
   // ticked back up until the refetch landed.

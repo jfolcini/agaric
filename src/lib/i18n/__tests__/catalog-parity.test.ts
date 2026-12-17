@@ -231,7 +231,7 @@ describe('i18n catalog parity — missing keys (#2946)', () => {
  * plural forms, so a count of 1 rendered the "_other"-shaped English text
  * verbatim ("Removed 1 items…") while the `announce.*` equivalent — which
  * DID carry plural forms — rendered correctly ("Removed 1 item…") for the
- * same user action. See #3860.
+ * same user action.
  *
  * A plural is an explicit `key_one` / `key_other` pair, and nothing else.
  * Two shapes are wrong:

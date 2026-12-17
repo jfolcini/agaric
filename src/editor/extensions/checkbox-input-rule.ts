@@ -4,10 +4,10 @@
  * Detects a typed checkbox of the shared alphabet (`[ ]` TODO, `[/]` DOING,
  * `[x]` / `[X]` DONE, `[-]` CANCELLED — `TASK_MARKER_TO_STATE`) at the start
  * of a block and immediately strips the syntax, calling the onCheckbox
- * callback to set the block's state (#5160 D6, P9, X11). `- [ ] ` and a bare
+ * callback to set the block's state. `- [ ] ` and a bare
  * `[ ] ` mean the same thing, as they do in the Edit as Markdown buffer.
  *
- * When `BulletList` is also registered (since #1436), its `- ` input
+ * When `BulletList` is also registered, its `- ` input
  * rule fires on the space right after the dash and wraps the line in a
  * `bulletList` before `- [ ] ` can finish, so live-typed checkboxes were
  * shadowed. To recover the typed path the bare rule matches the bracket

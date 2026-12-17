@@ -548,7 +548,7 @@ test.describe('undo and redo across a reload (#6541) @editor @sync @mcp', () => 
   })
 
   // The backend's MCP write says it appended local ops; the agent's op is then the newest
-  // undo target, as when the event does not say (#731, the describe above).
+  // undo target, as when the event does not say (the describe above).
   test('after an undo and an agent’s write, Ctrl+Z undoes the agent’s op, not the undone edit again', async ({
     page,
   }) => {

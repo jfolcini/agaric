@@ -1,5 +1,5 @@
 /**
- * List views read at one capped, centred width (`max-w-list`, #6544) instead
+ * List views read at one capped, centred width (`max-w-list`) instead
  * of running full-bleed: at 1440 px a Pages row's title and its metadata sat
  * a thousand pixels apart. A view's header in the outlet above the scroller
  * takes the same column. A phone's views are narrower than the cap and keep

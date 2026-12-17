@@ -635,7 +635,7 @@ describe('DonePanel', () => {
 
   // 14. queryByProperty rejects on initial load → renders a distinct
   // error + retry state (NOT the empty `null`, which is indistinguishable from
-  // "no completed items today") + logs error. #1888
+  // "no completed items today") + logs error.
   it('renders an error + retry state when queryByProperty rejects on initial load', async () => {
     mockedQueryByProperty.mockRejectedValueOnce(new Error('backend error'))
 
@@ -661,7 +661,7 @@ describe('DonePanel', () => {
   })
 
   // 14b. Retry affordance re-runs the load; a subsequent success replaces the
-  // error state with the loaded items. #1888
+  // error state with the loaded items.
   it('retry re-runs the load and renders items on success', async () => {
     const user = userEvent.setup()
     mockedQueryByProperty.mockRejectedValueOnce(new Error('backend error')).mockResolvedValueOnce({
@@ -684,7 +684,7 @@ describe('DonePanel', () => {
     expect(mockedQueryByProperty).toHaveBeenCalledTimes(2)
   })
 
-  // 14c. The error/retry state is accessible. #1888
+  // 14c. The error/retry state is accessible.
   it('a11y: error + retry state has no violations', async () => {
     mockedQueryByProperty.mockRejectedValueOnce(new Error('backend error'))
 

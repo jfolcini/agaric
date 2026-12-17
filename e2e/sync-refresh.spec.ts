@@ -4,8 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, navigateToView, openPage, openSearchView, test, waitForBoot } from './helpers'
 
 /**
- * E2E — what an out-of-band write refreshes once it lands (#5256, #5258,
- * #5242, #5255).
+ * E2E — what an out-of-band write refreshes once it lands.
  *
  * A "peer" here is the mock backend written to directly through
  * `__TAURI_INTERNALS__.invoke`, past every local surface, followed by the

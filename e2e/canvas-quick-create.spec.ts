@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 8 — a card connected from another is added in one move: a click on the card's side
+ * A card connected from another is added in one move: a click on the card's side
  * dot puts it at a free spot on that side, a drag from the dot onto empty canvas puts it at the
  * drop, and Alt with an arrow key is the click's keyboard twin. The card takes the shape, colour
  * and stored size of the card it came from and opens for editing; the card and its connector are

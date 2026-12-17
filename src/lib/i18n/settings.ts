@@ -101,7 +101,7 @@ export const settings: Record<string, string> = {
   // Translators: Settings › Data: row that opens the History view (the list of past edits, with
   // revert): label, description, button.
   // A way into the History view, which stays a full page; a row in
-  // Data since #5629.
+  // Data.
   'settings.history.label': 'Browse and revert changes',
   'settings.history.description': 'See past changes to your notes and undo the ones you want.',
   'settings.history.openButton': 'Open edit history',

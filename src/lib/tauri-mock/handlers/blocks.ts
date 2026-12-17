@@ -1129,7 +1129,7 @@ function assertCreateParent(
  * a padded spelling resolves too. A new tag name with a space is refused.
  *
  * A page goes through `create_page_in_space_inner`, which resolves a title
- * already held in the space (`nameKey`, #4723) to that page's own row,
+ * already held in the space (`nameKey`) to that page's own row,
  * creating nothing and appending no op, and refuses another page's alias
  * (`createPageInSpace`).
  */

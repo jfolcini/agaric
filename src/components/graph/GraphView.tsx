@@ -77,7 +77,7 @@ export interface GraphCache {
   // alone can never detect a mutation that happened while no instance was
   // mounted.
   invalidationKey: number
-  // #2298 count-then-cap: the TRUE matching-edge count and the cap-fired
+  // Count-then-cap: the TRUE matching-edge count and the cap-fired
   // flag from `PageLinksResponse`, cached alongside the (possibly capped)
   // edge set so serving a cache hit re-shows the same "showing N of M
   // links" notice the original fetch produced.
@@ -637,7 +637,7 @@ export function GraphView(): React.ReactElement {
           }}
         />
         {/*
-         * BUG #746: when a filter combination matches no pages, the SVG is
+         * When a filter combination matches no pages, the SVG is
          * cleared and its simulation torn down by `useGraphSimulation`. The
          * SVG stays mounted (so the filter bar above remains usable to widen
          * the filter), and this overlay surfaces the empty state. Guarded on

@@ -1,5 +1,5 @@
 /**
- * E2E — the page editor's four inconsistencies (#7040 P4), in blocks and in
+ * E2E — the page editor's four inconsistencies, in blocks and in
  * page mode. The Properties header reads like every other section header: its
  * label, then its count in the muted count tone.
  * A callout is a tinted card with its style's icon, and a quote keeps its plain

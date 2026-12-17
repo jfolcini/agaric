@@ -1,12 +1,8 @@
 /**
  * ConfirmDialog — unified confirmation dialog wrapper around AlertDialog primitives.
  *
- * Merged in PEND UX-review-2026-05-09 item 11: previously two
- * non-overlapping cousins (`ConfirmDialog` + `ConfirmDestructiveAction`)
- * lived side-by-side, and some screens escaped both with raw
- * `AlertDialog` primitives + a dual-`AlertDialogAction` footer. This
- * file is now the single API:
- *
+ * The single confirmation API; screens do not build their own from raw
+ * `AlertDialog` primitives:
  *  - i18n-first: pass `titleKey` / `descriptionKey` / `confirmKey` /
  *    optional `cancelKey` (and optional `values` for interpolation).
  *    Labels are always resolved from i18n keys — there is no pre-resolved
@@ -29,12 +25,10 @@
  * dismisses the dialog instead of confirming the destructive action.
  * Non-destructive callers retain action-button focus.
  *
- * The 500 ms "arming" grace period that was originally proposed for
- * destructive dialogs was intentionally NOT implemented — the focus-flip
- * Alone closes (reflex Enter no longer fires destructive actions
- * because focus starts on Cancel), and the additional aria-disabled gate
- * created brittle interaction timing for every existing destructive-
- * dialog test in the suite.
+ * There is no "arming" grace period for destructive dialogs: focus starts
+ * on Cancel, so a reflex Enter does not fire the destructive action, and an
+ * extra aria-disabled gate would make every destructive dialog's
+ * interaction timing brittle.
  *
  * On a phone (`usePhoneLayout`) the dialog
  * renders as a bottom Sheet so action buttons sit within thumb reach.

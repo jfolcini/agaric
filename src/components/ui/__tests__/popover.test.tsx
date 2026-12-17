@@ -150,7 +150,7 @@ describe('PopoverContent', () => {
   // a TypeError naming neither the padding nor the shape change. Assert the
   // shape first so the failure says which of the two actually broke.
   //
-  // #4494 review note 1 — the shape check and the `collisionPadding`-key
+  // The shape check and the `collisionPadding`-key
   // check used to be ONE `expect`, both worded as "retarget these tests".
   // That misattributes the case where the shape is still exactly
   // Portal -> Content but `collisionPadding` itself is gone (the

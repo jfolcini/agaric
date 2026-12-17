@@ -40,7 +40,7 @@ export function useQuickCaptureShortcut(setQuickCaptureOpen: (open: boolean) => 
   const [quickCaptureChord, setQuickCaptureChord] = useState<string>(loadQuickCaptureShortcut)
 
   // Hook-lifetime promise chain that serialises every register/unregister
-  // IPC call (#754 — see module doc). Refs survive StrictMode's
+  // IPC call (see module doc). Refs survive StrictMode's
   // mount-unmount-mount of the same fiber, so the chain spans the remount.
   const opChain = useRef<Promise<void>>(Promise.resolve())
 

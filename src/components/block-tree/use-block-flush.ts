@@ -5,14 +5,14 @@
  *
  *   1. Reads the currently-active editor handle via `rovingEditorRef`.
  *   2. Unmounts it (captures the latest content via `handle.unmount()`).
- *   3. Runs the shared post-unmount decision chain (`runUnmountFlush`, #3278):
+ *   3. Runs the shared post-unmount decision chain (`runUnmountFlush`):
  *      split (multi-block content) → checkbox marker fold → inline
  *      `key:: value` properties → plain edit. This chain is SHARED with
  *      `useEditorBlur` Step 5 and `persistUnmount` in EditableBlock so a
  *      block's content is classified identically regardless of which of the
  *      three unmount triggers fired.
- *   4. On the split branch, publishes the in-flight split (#2914
- *      `pendingSplits`) so `handleEnterSave` can await it instead of racing
+ *   4. On the split branch, publishes the in-flight split
+ *      (`pendingSplits`) so `handleEnterSave` can await it instead of racing
  *      a parallel `createBelow`.
  *
  * The hook is intentionally thin (a single `useCallback`) and the returned
@@ -40,9 +40,9 @@ import { runUnmountFlush } from '@/stores/unmount-flush'
 //
 // When `handleFlush` takes the SPLIT path it fires `splitBlock`, which is
 // async and creates the trailing sibling blocks via its own chained
-// `createBelow` calls. `handleEnterSave` used to fire that split UNAWAITED and
-// then immediately `createBelow()` an empty Enter block — two sibling-creation
-// sequences racing on overlapping pre-await snapshots (each computed
+// `createBelow` calls. Firing that split UNAWAITED and then immediately
+// `createBelow()`-ing an empty Enter block would race two sibling-creation
+// sequences on overlapping pre-await snapshots (each computing
 // `siblingSlot` from its own stale view). `splitInProgress` only guards
 // re-entrant `splitBlock`, not the concurrent `createBelow`.
 //
@@ -70,7 +70,7 @@ function setPendingSplit(blockId: string, promise: Promise<string | null>): void
  * recent `handleFlush` SPLIT path, or `null` if the last flush did not split.
  * `handleEnterSave` calls this synchronously right after `handleFlush()` and,
  * when non-null, awaits it (and focuses the resolved last-created block)
- * instead of racing its own `createBelow` — see #2914.
+ * instead of racing its own `createBelow`.
  */
 export function consumePendingSplit(blockId: string): Promise<string | null> | null {
   const promise = pendingSplits.get(blockId)
@@ -92,7 +92,7 @@ export interface UseBlockFlushParams {
   /**
    * Store action: split a single block into multiple at the given content.
    * Resolves `true` only when the split fully committed (see the reducer's
-   * resolve-`false` contract). #2914 — the returned promise is what
+   * resolve-`false` contract). The returned promise is what
    * `handleEnterSave` awaits via `consumePendingSplit` so it does not race a
    * parallel `createBelow` against the split's own createBelow chain.
    */
@@ -101,20 +101,16 @@ export interface UseBlockFlushParams {
   rootParentId: string | null
   /** Page store API (used to write the optimistic `todo_state` update). */
   pageStore: ReturnType<typeof usePageBlockStoreApi>
-  // #3278 dropped the `t` translator param: the checkbox-fold error toast
-  // moved into the shared `commitCheckboxState` (inline-property-commit.ts),
-  // which — like its sibling `commitInlineProperties` — reaches for the `i18n`
-  // singleton rather than an injected translator, because the shared chain is
-  // called from non-React code paths too. Production text is unchanged:
-  // BlockTree's `t` came from a default-namespace `useTranslation()` on the
-  // same `i18n` instance. #4008 note 9 — it was left behind as a deprecated,
-  // unused optional param pending a follow-up that had no issue number, so it
-  // is removed here instead, together with BlockTree's call-site argument.
+  // No `t` translator param: the checkbox-fold error toast lives in the
+  // shared `commitCheckboxState` (inline-property-commit.ts), which, like
+  // its sibling `commitInlineProperties`, reaches for the `i18n` singleton
+  // rather than an injected translator, because the shared chain is called
+  // from non-React code paths too.
 }
 
 /**
- * Returns the stable `handleFlush` callback. Mirrors the previous inline
- * implementation 1:1 — see the file-level docstring for the algorithm.
+ * Returns the stable `handleFlush` callback. See the file-level docstring
+ * for the algorithm.
  */
 export function useBlockFlush({
   rovingEditorRef,
@@ -125,7 +121,7 @@ export function useBlockFlush({
 }: UseBlockFlushParams): () => string | null {
   // Per-block sequence token — `bumpFlushSeq` / `readFlushSeq` from
   // inline-property-commit.ts. Each flush that takes a detached async path
-  // (checkbox #1591, inline properties #2675) bumps the block's token before
+  // (checkbox, inline properties) bumps the block's token before
   // awaiting the IPC. After the await, the async run re-reads the token: if a
   // newer flush on the SAME block has bumped it in the meantime, the stale run
   // bails BEFORE touching the store or calling `edit()`, so a late-resolving

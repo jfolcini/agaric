@@ -214,7 +214,7 @@ describe('Badge', () => {
     })
   })
 
-  // #7040 (S7): a chip says what it is by its shape.
+  // A chip says what it is by its shape.
   describe('chip vocabulary', () => {
     it('a tag is a tint with no outline', () => {
       render(<Badge tone="tag">work</Badge>)

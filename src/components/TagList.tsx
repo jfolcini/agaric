@@ -185,13 +185,11 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
       // Create the tag ATOMICALLY space-scoped in ONE command: pass the
       // active `spaceId` so the backend stamps `blocks.space_id` in the same
       // transaction as the `CreateBlock` op (mirroring the page-create path).
-      // This replaces the old bare `createBlock` + best-effort, catch-swallowed
-      // `setProperty({ key: 'space' })`: when that separate follow-up op failed
-      // it left the tag an ORPHAN (`space_id = NULL`), which
-      // `listAllTagsInSpace` (WHERE `space_id = ?`) hides — so a freshly
-      // created tag vanished on the next visit to the Tags view. With the
-      // atomic create there is no swallow-on-failure window: a scoping failure
-      // now fails the whole create and surfaces via the catch below.
+      // A separate best-effort `setProperty({ key: 'space' })` after
+      // `createBlock` would, when it failed, leave the tag an ORPHAN
+      // (`space_id = NULL`), which `listAllTagsInSpace` (WHERE `space_id = ?`)
+      // hides, so the tag would vanish on the next visit to the Tags view; the
+      // atomic create fails whole and surfaces via the catch below.
       const spaceId = useSpaceStore.getState().currentSpaceId
       // No active space means no space to create the tag in; refuse
       // through the catch below rather than create a space-less tag.
@@ -247,7 +245,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         useResolveStore.getState().set(tagId, '(deleted)', true)
         // The `#` picker caches the tag list once per space and had
         // no delete signal at all; without this it keeps offering a purged
-        // tag for the rest of the session. #4391 — no active space: see "When
+        // tag for the rest of the session. With no active space: see "When
         // the caller has NO active space" in `src/lib/name-change-bus.ts`.
         if (spaceId != null) notifyTagRemoved(tagId, spaceId)
       } catch (error) {
@@ -290,7 +288,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
         // hold the name too.
         renamePage(renameTarget.id, trimmed, spaceId)
         // `renamePage` broadcasts a PAGE rename; the `#` picker's
-        // cache needs the tag one. #4391 — as in `handleDeleteTag`.
+        // cache needs the tag one. No active space: as in `handleDeleteTag`.
         if (spaceId != null) notifyTagRenamed(renameTarget.id, trimmed, spaceId)
         // A second op ref is the tag's page, renamed with it.
         if (renamed.op_refs.length > 1) {

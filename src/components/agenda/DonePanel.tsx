@@ -209,7 +209,7 @@ export function DonePanel({
     { homeEnd: true, pageUpDown: true, resetKey: date },
   )
 
-  // ── Virtualization (perf-review Tier 2 #6, 2026-05-14; #2252) ──────
+  // ── Virtualization ──────────────────────────────────────────────
   // Shared grouped-list scaffolding: `useVirtualizedGroupedRows` flattens
   // the grouped panel into header/item rows so the virtualizer can drop
   // offscreen groups in their entirety instead of mounting every

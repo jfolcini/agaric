@@ -51,7 +51,7 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// #4552 slice 3 — the two property writers the keyboard grain reaches, spied
+// The two property writers the keyboard grain reaches, spied
 // on over their real bodies, which show the style before the write; the
 // durable re-queried effect is pinned by `e2e/list-style-keyboard.spec.ts`.
 vi.mock('@/lib/list-style', async (importOriginal) => {
@@ -2237,7 +2237,7 @@ describe('useBlockActionOrchestration handleEscapeSave', () => {
 })
 
 // ---------------------------------------------------------------------------
-// #4552 slice 3 — list continuation on Enter, strip-then-merge on Backspace
+// List continuation on Enter, strip-then-merge on Backspace
 // ---------------------------------------------------------------------------
 
 /** Params focused on B, holding `content` and showing `style`. */

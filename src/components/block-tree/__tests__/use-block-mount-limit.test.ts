@@ -1,5 +1,5 @@
 /**
- * Tests for useBlockMountLimit hook (#2467 — frontend mount envelope).
+ * Tests for useBlockMountLimit hook (frontend mount envelope).
  *
  * Validates:
  * - Below the cap: every row mounts, identical reference, no hidden count

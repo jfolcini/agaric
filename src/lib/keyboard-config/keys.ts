@@ -2,16 +2,16 @@
  * Key-token canonicalisation shared by the matcher and the Settings-tab
  * validator.
  *
- * `normalizeKey` used to live privately in `match.ts`, which meant
- * `validateBindingInput` had no way to ask "can the matcher ever fire on
- * this key token?". It could only reject empty / modifier-only input, so a
- * user typing `Ctrl + Shift + Esc` or `Cmd + Return` saved an override
+ * `normalizeKey` is shared so `validateBindingInput` can ask "can the matcher
+ * ever fire on this key token?". Rejecting only empty / modifier-only input
+ * would let a user typing `Ctrl + Shift + Esc` or `Cmd + Return` save an
+ * override
  * that `matchesShortcutBinding` compares literally against
  * `KeyboardEvent.key` (`esc` never equals `escape`, `return` is not a key at
  * all) — and because `getShortcutKeys` prefers the override over the catalog
- * default, the action silently lost its working shortcut.
+ * default, the action would silently lose its working shortcut.
  *
- * Both concerns now read from this module so the accepted set is derived
+ * Both concerns read from this module so the accepted set is derived
  * from what the matcher genuinely handles rather than guessed at.
  */
 

@@ -12,7 +12,7 @@ import {
 
 // The undo store reverts an entire Ctrl+Z group through a SINGLE
 // `undoPageGroup` IPC (one IMMEDIATE tx) instead of the old `findUndoGroup` +
-// N-call loop. #2468 — entries whose refs were captured at
+// N-call loop. Entries whose refs were captured at
 // `onNewAction` time are reverted by exact ref instead (`undoOp` for a single
 // op, ONE atomic `undoOps` for a coalesced group); `undoPageGroup` remains
 // the positional fallback for ref-less entries and pre-tracking history.
@@ -143,7 +143,7 @@ describe('useUndoStore', () => {
       expect(pageState?.undoDepth).toBe(1)
       // The stack carries the undo's `new_op_ref` (the appended reverse op,
       // seq 6) — the ref `redo_page_op` accepts — NOT the forward op (seq 5),
-      // which the backend's #659 provenance check rejects.
+      // which the backend's provenance check rejects.
       expect(pageState?.redoStack).toEqual([{ device_id: 'dev1', seq: 6 }])
       expect(pageState?.redoGroupSizes).toEqual([1])
     })
@@ -426,7 +426,7 @@ describe('useUndoStore', () => {
     // Redo carried the SAME wedge #3353 fixed on the undo path.
     // `redo_page_op` rejects non-retryably when the op_log row is gone
     // (`not_found`), when the target is not an undo op / is a replicated
-    // audit row (`validation`, #659/#2549), or when the undo op has no
+    // audit row (`validation`), or when the undo op has no
     // computable reverse (`non_reversible`). Rolling such a ref back onto
     // `redoStack` made every subsequent Ctrl+Shift+Z reissue the same doomed
     // IPC. These tests assert the property "wedged" names: after the failed
@@ -2131,7 +2131,7 @@ describe('useUndoStore', () => {
   describe('undoDeleteOf (#2901, finding 42; #4328)', () => {
     const DELETE_REF = { device_id: 'dev-1', seq: 5 }
     // `undoDeleteOf` does not reach into `@/stores/page-blocks` itself (that
-    // would close an `undo.ts <-> page-blocks.ts` import cycle, #761/#2465);
+    // would close an `undo.ts <-> page-blocks.ts` import cycle);
     // the caller supplies the page reload as a callback, so tests pass this
     // mock directly as the third argument instead of mocking `getPageStore`.
     const mockLoad = vi.fn().mockResolvedValue(undefined)

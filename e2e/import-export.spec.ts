@@ -80,7 +80,7 @@ async function triggerExport(page: import('@playwright/test').Page) {
 /**
  * The first line of each block of a page's export: its lines below the
  * `# Title` line that start at column 0. The export lays a page out as Edit as
- * Markdown does (#6277 E2): a plain block is a paragraph, a list block or a
+ * Markdown does: a plain block is a paragraph, a list block or a
  * task opens with its marker, and property lines and children are indented.
  */
 function exportedBlockLines(markdown: string): string[] {
@@ -133,10 +133,10 @@ test.describe('Export page as markdown @markdown @pages', () => {
       return invoke('export_page_markdown', { pageId: '00000000000000000000PAGE01' })
     })
 
-    // The page's front matter, then its title as a heading (#6277 A1)
+    // The page's front matter, then its title as a heading
     expect(markdown).toMatch(/^---\naliases: \[getting-started, gs\]\n---\n\n# Getting Started\n\n/)
 
-    // Each plain child block is a paragraph of its own (#6277 E2)
+    // Each plain child block is a paragraph of its own
     expect(markdown).toContain('\n\nWelcome to Agaric!')
     expect(markdown).toContain('\n\nUse the sidebar to navigate')
     expect(markdown).toContain('\n\nCreate new blocks by pressing Enter')
@@ -1117,7 +1117,7 @@ test.describe('Export preserves block structure @markdown', () => {
       return invoke('export_page_markdown', { pageId: '00000000000000000000PAGE03' })
     })) as string
 
-    // Two paragraphs, then three tasks, each a checkbox item (#6277 E2) with its
+    // Two paragraphs, then three tasks, each a checkbox item with its
     // priority, due date and, done, completion date as Tasks signifiers.
     const blockLines = exportedBlockLines(markdown)
     expect(blockLines.length).toBe(5)
@@ -1232,7 +1232,7 @@ test.describe('Round-trip fidelity @markdown', () => {
 
     // The export header is the (filename-derived) page title, and the
     // original `# Round Trip Test` heading is ordinary content, a block of its
-    // own. The list marker each block opens with is the backend's (#6277 E2):
+    // own. The list marker each block opens with is the backend's:
     // the mock stamps no list style, so its blocks come back as paragraphs.
     expect(exportedMd).toMatch(/^# round-trip\n\n/)
     expect(exportedBlockLines(exportedMd).map((line) => line.replace(/^[-+*] /, ''))).toEqual([

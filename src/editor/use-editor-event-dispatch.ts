@@ -1,6 +1,6 @@
 /**
  * useEditorEventDispatch — owns the late-bound editor-event handler refs that
- * `BlockTree` previously declared, captured, and synced by hand in three
+ * `BlockTree` would otherwise declare, capture, and sync by hand in three
  * separate places.
  *
  * ## Why this exists
@@ -15,7 +15,7 @@
  * thunks before the matching handler existed, and the refs were populated
  * afterwards.
  *
- * Doing that previously required three synchronized edits per handler — a ref
+ * Doing that by hand takes three synchronized edits per handler — a ref
  * declaration, a thunk passed to the consuming hook, and an assignment in a
  * single large `useLayoutEffect` — and every consumer had to `.current?.()`
  * null-check. This hook collapses that coordination hazard: it owns the ref

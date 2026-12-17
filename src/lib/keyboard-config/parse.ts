@@ -73,8 +73,8 @@ const GLYPH_PREFIX = /^([⌘⌥⌃⇧])\s*(?:[+-]\s*)?/
 
 /**
  * Parse one chord (no ` / ` alternatives) into modifiers + key.
- * Accepts every alias/separator format the Settings input historically
- * accepted: `Ctrl+E`, `Ctrl-E`, `Ctrl + E`, `Ctrl Shift E`, `Cmd + K`,
+ * Accepts every alias/separator format the Settings input accepts:
+ * `Ctrl+E`, `Ctrl-E`, `Ctrl + E`, `Ctrl Shift E`, `Cmd + K`,
  * `Mod + K`, `Option + Space`…
  *
  * Returns `null` for empty or modifier-only input (nothing the matcher
@@ -145,11 +145,11 @@ export type BindingValidationError = 'empty' | 'modifierOnly' | 'unknownKey'
  *
  * The key check is the `'unknownKey'` outcome. `parseChord` strips
  * known modifier prefixes and accepts ANY non-empty leftover as the key, so
- * `Ctrl + Shift + Esc` / `Cmd + Return` used to validate clean and save a
- * dead override (`match.normalizeKey` compares `esc` literally against
+ * without it `Ctrl + Shift + Esc` / `Cmd + Return` would validate clean and
+ * save a dead override (`match.normalizeKey` compares `esc` literally against
  * `escape`, which never matches). Because `getShortcutKeys` prefers the
- * override over the catalog default, the action lost its working shortcut
- * with no warning.
+ * override over the catalog default, the action would lose its working
+ * shortcut with no warning.
  */
 export function validateBindingInput(input: string): BindingValidationError | null {
   const trimmed = input.trim()

@@ -728,7 +728,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.sortMostContent': 'Most content',
   'pageBrowser.sortPersistedTooltip': 'Your sort choice is saved across sessions',
 
-  // #2003 piece 1 — saved Pages views (sort + filters snapshot).
+  // Saved Pages views (sort + filters snapshot).
   // Translators: Pages view saved views (a saved sort and set of filters): the dropdown button in
   // the header (also a heading in the phone menu), its menu (empty state, "Save current view…"
   // item, screen-reader labels of each view's apply and delete buttons) and the toasts after

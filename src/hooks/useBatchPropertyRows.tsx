@@ -11,8 +11,8 @@
  * back to per-block fetches use `useBatchPropertyRows()?.get(blockId)`.
  *
  * Collapses the per-row `getProperties` fan-out in
- * `DependencyIndicator` (which previously dedup'd only RE-RENDERS via a
- * shared cache ref, not the initial mount fan-out for N rows) into a
+ * `DependencyIndicator` (whose shared cache ref dedups only RE-RENDERS,
+ * not the initial mount fan-out for N rows) into a
  * single batched query mounted at the AgendaResults level. Mirror of
  * `BatchAttachmentsProvider` (Tier 2.7).
  *
@@ -242,8 +242,7 @@ export function BatchPropertiesProvider({
       // the window can no longer be trusted — the edit that triggered this
       // invalidation may be for exactly that id. Purge off-window entries
       // so a later scroll back in refetches fresh instead of silently
-      // serving a value that may predate this invalidation (#2701
-      // staleness fix).
+      // serving a value that may predate this invalidation.
       const windowed = new Set(blockIds)
       if ([...cacheRef.current.keys()].some((id) => !windowed.has(id))) {
         // Copy before deleting: cacheRef.current may alias the Map held in

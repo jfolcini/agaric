@@ -1565,7 +1565,7 @@ describe('runWalker', () => {
  *    letters produced zero undefined lookups. The same harness detects 1,160
  *    differences for a mutant the suite already kills (`from = idx + 1` →
  *    `+ needle.length`), so it is not blind" — via a sweep that was never
- *    committed. #3804 — re-verified with a harness since deleted by #4556
+ *    committed. Re-verified with a harness since deleted by #4556
  *    (0 differing / 47,943 cases on every equivalence claim below, on its own
  *    independently-generated sweep; both controls fired — 3,652 and 29
  *    differences respectively — proving the harness had power).

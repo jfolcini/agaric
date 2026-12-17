@@ -18,10 +18,9 @@
  * | before this locale work | 19.03s | 23.86s |
  * | with the loader in `index.ts` | 19.75s (+3.8%, noise) | 27.59s (**+15.6%**) |
  *
- * On CI that pushed `validate / vitest` from a ~14m10s baseline (#4806 14m07s,
- * #4807 14m23s) past its `timeout-minutes: 20`: cancelled four times at
- * 19m45s+, which surfaces as `validate-all: failure` with nothing naming the
- * clock. Splitting the file puts the chunk boundary in the two graphs that
+ * On CI that is enough to push `validate / vitest` past its
+ * `timeout-minutes: 20`, which surfaces as `validate-all: failure` with
+ * nothing naming the clock. Splitting the file puts the chunk boundary in the two graphs that
  * actually want it.
  */
 

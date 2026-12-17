@@ -1,6 +1,6 @@
 /**
  * The mock's History lists a purge in the space its op records and in
- * no other, and a purge that records none in every space. #7394 — a page's own
+ * no other, and a purge that records none in every space. A page's own
  * History lists the blocks a purge records with that page.
  *
  * Not a conformance fixture: the harness holds one space, so

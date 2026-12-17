@@ -6,7 +6,7 @@
  *  - Calls onCancel when the cancel button is clicked
  *  - Shows/hides the visible (aria-hidden) countdown line
  *  - SR-only countdown announces at key intervals, mirroring the host
- *    path's #424 pattern (PairingQrDisplay) — added for #3496, which found
+ *    path's pattern (PairingQrDisplay) — added for #3496, which found
  *    the joiner waiting state had no sr-only countdown at all: a
  *    screen-reader user got a single "waiting for the other device"
  *    announcement, then silence for up to the full 300s TTL.
@@ -55,7 +55,7 @@ describe('PairingWaitingState', () => {
     expect(screen.queryByText(/Session expires in/)).not.toBeInTheDocument()
   })
 
-  // ── #3496: sr-only countdown, mirroring PairingQrDisplay's #424 pattern ──
+  // ── #3496: sr-only countdown, mirroring PairingQrDisplay's pattern ──
   it('SR-only countdown announces 60-second intervals', () => {
     const { container } = render(
       <PairingWaitingState {...defaultProps} waitCountdown={60} waitCountdownDisplay="1:00" />,

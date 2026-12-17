@@ -2,7 +2,7 @@
  * CodeLanguageSelector — inline, searchable picker for a code block's language.
  *
  * Extracted from FormattingToolbar to keep the main component focused, and reworked
- * for #3001 onto the shared inline-picker primitives (`InlinePicker.tsx`) so it and
+ * onto the shared inline-picker primitives (`InlinePicker.tsx`) so it and
  * the callout picker read the same. A filter input at the top narrows the language
  * list via `match-sorter` (same pattern as the page/tag pickers in
  * `useBlockResolve.ts`). The input auto-focuses on open; ArrowUp / ArrowDown move a

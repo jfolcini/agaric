@@ -61,7 +61,7 @@ test.describe('Typing # makes a tag (#5160 D8) @editor @pages', () => {
       .poll(() => storedContent(page))
       .toMatch(/^Plan #\[[0-9A-Z]{26}\] and #\[[0-9A-Z]{26}\] done$/)
     const ids = [...(await storedContent(page)).matchAll(TAG_REF)].map((m) => m[1] as string)
-    // #6278 I4 — a new tag name holds no whitespace.
+    // A new tag name holds no whitespace.
     await expect
       .poll(async () => {
         const names = await tagNames(page)

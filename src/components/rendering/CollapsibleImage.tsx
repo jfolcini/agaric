@@ -106,7 +106,7 @@ export function CollapsibleImage({
           'shrink-0 rounded-sm p-0.5 text-muted-foreground transition-opacity hover:text-foreground focus-ring-visible touch-target',
           // An EXPANDED image needs no at-rest cue — the image itself is the
           // state, so a permanent chevron beside every image is just noise
-          // (#1243's rule for the block gutter). It reveals on hover / focus.
+          // (the block gutter's rule). It reveals on hover / focus.
           // Collapsed, the chevron is the only affordance there is, so it stays.
           // Coarse pointers have no hover, so they always get it.
           !collapsed &&
@@ -121,7 +121,7 @@ export function CollapsibleImage({
         }
         // preventDefault on mousedown so clicking the toggle does not blur the
         // ProseMirror editor — a blur flushes the block and unmounts the node
-        // view mid-click, swallowing it (and the Mermaid toggle #1438).
+        // view mid-click, swallowing it (as the Mermaid toggle does).
         onMouseDown={(e) => e.preventDefault()}
         onClick={toggle}
         onKeyDown={stopActivationKeys}

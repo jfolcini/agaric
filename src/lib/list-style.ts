@@ -131,7 +131,7 @@ export async function clearListStyle(blockId: string): Promise<OpRef[]> {
 
 /**
  * Clear the list style of those of `ids` that store one, as making them tasks
- * does (#5691 D3: a task is a third list kind, exclusive with bulleted and
+ * does (a task is a third list kind, exclusive with bulleted and
  * numbered). One read finds them, as no command deletes a property on many
  * blocks. Call it once the task state is written, so a refused write clears
  * nothing. Resolves the refs of the clears, for the caller's undo entry;
@@ -163,7 +163,7 @@ export function shownListStyle(style: ListStyle, isTask: boolean): ListStyle {
 }
 
 /**
- * The {@link ListStyle} a Turn-into target implies (#4552 slice 2).
+ * The {@link ListStyle} a Turn-into target implies.
  * `'numbered-list'` / `'bullet-list'` imply the matching stored style; every
  * other {@link BlockTypeToken} implies `'none'` — converting a styled block to
  * a heading/quote/paragraph/code/callout clears its `listStyle` (`setListStyle`

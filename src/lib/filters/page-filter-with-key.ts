@@ -3,8 +3,8 @@
  * advanced-query wire shape, `@/lib/bindings`) stamped with a stable
  * per-chip `_addId` React key.
  *
- * Lives in `lib/` (not the `PageBrowserFilterRow` component that
- * originally declared it) because it is consumed by the `stores/` tier
+ * Lives in `lib/` (not the `PageBrowserFilterRow` component) because it is
+ * consumed by the `stores/` tier
  * (`advancedQuery.ts`, `pageBrowserFilters.ts`) — a store depending on a
  * component type would mean UI-layer types are reachable from global
  * state, backwards from the intended `lib < stores < hooks < components`

@@ -680,7 +680,7 @@ describe('SettingsView', () => {
     )
   })
 
-  // The former Status view is a Settings tab. #5360 — the tab is App
+  // The former Status view is a Settings tab. The tab is App
   // health, in the Help group, with no enable switch: Run is the opt-in.
   // The integrity check leads, and sync status moved to Sync & devices.
   it('App health tab shows the integrity check, then the status panel', async () => {

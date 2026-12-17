@@ -1,6 +1,5 @@
 /**
- * TipTap extension: live block-level list-marker syntax detection (#4552
- * slice 2).
+ * TipTap extension: live block-level list-marker syntax detection.
  *
  * `BulletList` / `OrderedList` (`use-roving-editor.ts`) keep their stock
  * `- ` / `1. ` input rules ENABLED — deliberately. Disabling them would also

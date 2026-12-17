@@ -22,7 +22,7 @@ function convert(html: string): OutlineBlock[] {
   return htmlBodyToOutline(body, inline)
 }
 
-// #4008 note 2 — these used to drive `isUsableHtml`, a boolean wrapper that
+// These used to drive `isUsableHtml`, a boolean wrapper that
 // #3277 left with no production caller: `handlePaste` gates on
 // `parseUsableHtmlBody(html)` directly (one parse, and it needs the body it
 // returns). Worse, the wrapper's `typeof DOMParser === 'undefined'` regex

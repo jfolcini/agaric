@@ -24,14 +24,14 @@
  * commit path only — the same one the idle debounce uses. It intentionally
  * mirrors that debounce's own skip, so a draft the blur would classify (an
  * inline `key:: value` line, a block or a leading GFM task marker the edit
- * INTRODUCED — `classifyUnmountFlush`, #5160 D2) flushes NOTHING and exports
+ * INTRODUCED — `classifyUnmountFlush`) flushes NOTHING and exports
  * at its previously committed text; the same shapes a block was loaded with
  * are plain text and flush normally. The classifying branches strip, fold or
  * split the store's content, which would desync it from the still-mounted
  * editor's document, so they stay blur-only (`useBlockFlush`, `useEditorBlur`,
  * and `persistUnmount` in EditableBlock share that decision chain — see
- * `unmount-flush.ts`, #3278; the skips are `commitNow`'s). Accepted
- * trade, same class as #2675: such drafts are rarer at export time than the
+ * `unmount-flush.ts`; the skips are `commitNow`'s). Accepted
+ * trade: such drafts are rarer at export time than the
  * "typed text, hit the export shortcut without blurring" race this closes.
  */
 

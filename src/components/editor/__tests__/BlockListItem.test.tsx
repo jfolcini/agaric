@@ -914,7 +914,7 @@ describe('BlockListItem — a11y reschedule', () => {
   })
 })
 
-// #7040 (S6) — one task row: checkbox, then title, then metadata.
+// One task row: checkbox, then title, then metadata.
 describe('BlockListItem — one task row (#7040)', () => {
   function renderTask(overrides: Partial<BlockListItemProps> = {}) {
     return render(

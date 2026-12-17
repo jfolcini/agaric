@@ -1,6 +1,6 @@
 /**
  * SpaceMoveConfirmDialog — asks once before a cross-space move drops
- * properties (#5841 S0.6).
+ * properties.
  *
  * Lists each property the target space does not define the way the pages'
  * space does, with how many values the move removes. Each row expands to the

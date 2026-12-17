@@ -49,7 +49,7 @@ function iso(d: Date): string {
 
 /**
  * The local calendar day `offset` days from today as the drawer's date field shows it at rest:
- * as the date chips do, "Dec 3", with the year when it is not this year's (#7040 O7).
+ * as the date chips do, "Dec 3", with the year when it is not this year's.
  */
 function chipDay(offset: number): string {
   const d = new Date()

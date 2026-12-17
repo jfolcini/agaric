@@ -481,7 +481,7 @@ describe('searchTags', () => {
     expect(createOption).toEqual({ id: '__create__', label: 'MyTag', isCreate: true })
   })
 
-  // #6278 I4 — the row names the tag `onCreateTag` makes for the query.
+  // The row names the tag `onCreateTag` makes for the query.
   it('labels "Create new tag" with the dashed name for a query holding spaces', async () => {
     mockedListAllTagsInSpace.mockResolvedValueOnce([])
 
@@ -562,7 +562,7 @@ describe('onCreateTag', () => {
     expect(newId).toBe('NEW_TAG_1')
   })
 
-  // #6278 I4 — a new tag name holds no whitespace: a typed `#[[deep work]]`
+  // A new tag name holds no whitespace: a typed `#[[deep work]]`
   // naming no tag creates `deep-work`, and the chip reads it.
   it('creates the dashed name for a name holding whitespace', async () => {
     mockedCreateBlock.mockResolvedValueOnce({
@@ -792,7 +792,7 @@ describe('onCreateTag — tagsListRef cache staleness (#3277 finding 1)', () => 
     expect(items.filter((i) => !i.isCreate).map((i) => i.id)).toContain('T9')
   })
 
-  // #4008 review note 6 — the "empty ⇔ not yet fetched" invariant the test
+  // The "empty ⇔ not yet fetched" invariant the test
   // above pins is destroyed by `onCreateTag`'s append when the space has ZERO
   // tags: the append flips the ref from empty (re-fetch every call) to
   // "filled" with a single entry, permanently suppressing the re-fetch for
@@ -1440,7 +1440,7 @@ describe('searchPages — long query (>2 chars)', () => {
   // genuine PREFIX of "Untitled" — "unt" here — still matches every blank
   // row (prefix test), and `searchPagesViaFts` never got
   // the same real-content-first partition `searchPagesViaCache` did: it
-  // hands the unpartitioned, pagesListRef-ordered (blanks-first, #4138) list
+  // hands the unpartitioned, pagesListRef-ordered (blanks-first) list
   // straight to `.slice(0, 10)`, so ten blank rows fill the entire supplement
   // budget before the genuine cache-only match is ever considered.
   it('does not let "Untitled"-prefix blank rows crowd out a genuine cache-only match for a prefix query (#4152 prefix rule)', async () => {
@@ -1624,7 +1624,7 @@ describe('searchPages — "Create new" option', () => {
   })
 
   // `appendCreatePageOptionIfNeeded` folded the RAW title while the
-  // filter (since #4152) folded the "Untitled" placeholder, so the two
+  // filter folded the "Untitled" placeholder, so the two
   // disagreed about what a blank row is called: `foldForSearch('')` never
   // equals `foldForSearch('untitled')`, the exact-match suppression never
   // fired, and querying "Untitled" surfaced the matching blank page AND
@@ -4456,7 +4456,7 @@ describe('picker name caches — rename & delete invalidation (#4007)', () => {
     expect(tagItems.map((i) => i.label)).toContain('cachedtag')
   })
 
-  // #4008 review note 1 — the `onCreatePage` empty-cache latch. An EMPTY
+  // The `onCreatePage` empty-cache latch. An EMPTY
   // `pagesListRef` means "not fetched for this space yet", so appending the
   // one page just created flips it to "filled" with a single row and
   // `searchPagesViaCache` never re-fetches again: the `[[` picker offers
@@ -5171,7 +5171,7 @@ describe('in-flight fill vs. mid-flight invalidation (#4055)', () => {
   // the rename, every remaining guard passes once the user is back on
   // SPACE_TEST, and it latches into the cache. In production that snapshot
   // carries the renamed page's OLD title, and the `[[` picker keeps offering
-  // it for the rest of the session (#4007, reopened).
+  // it for the rest of the session (reopened).
   it('pagesListRef: a rename landing while parked on another space still rejects the survivor fetch', async () => {
     let resolveFetch: (rows: Array<ReturnType<typeof pageRow>>) => void = () => {}
     mockedListAllPagesInSpace.mockImplementationOnce(

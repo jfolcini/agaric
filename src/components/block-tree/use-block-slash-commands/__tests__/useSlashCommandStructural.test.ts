@@ -697,7 +697,7 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     })
   })
 
-  // #4552 slice 2 — Turn-into no longer prepends a markdown marker for the
+  // Turn-into no longer prepends a markdown marker for the
   // two list targets: content stays bare, and the `listStyle` property
   // carries the list-ness instead (`listStyleForBlockType`).
   it('turn-numbered-list leaves content bare and sets listStyle=ordered', async () => {

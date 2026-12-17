@@ -1,5 +1,5 @@
 /**
- * Turn into by the Ctrl+Shift+L chord (`turnIntoBlock`, #5733): the chord opens
+ * Turn into by the Ctrl+Shift+L chord (`turnIntoBlock`): the chord opens
  * the Turn into picker on a focused block that already has text, with the caret
  * after a non-space character, and leaves that text exactly as it was whether a
  * type is picked or the picker is dismissed. The mock can show both failures (no

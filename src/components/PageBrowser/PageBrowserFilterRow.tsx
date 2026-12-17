@@ -31,8 +31,8 @@ import { isExcludeJournalPagesFilter } from '@/stores/pageBrowserFilters'
 export const MAX_PAGE_FILTERS = 8
 
 // Re-exported for existing importers (e.g. `PageBrowserFilterRow.test.tsx`) —
-// the type is now OWNED by `lib/filters/page-filter-with-key.ts` (#3121 step
-// 2: a `stores/` consumer must not reach into `components/` for it).
+// the type is OWNED by `lib/filters/page-filter-with-key.ts`, since a
+// `stores/` consumer must not reach into `components/` for it.
 export type { PageFilterWithKey }
 
 export interface PageBrowserFilterRowProps {
@@ -317,7 +317,7 @@ export function pageFilterSummary(
     }
     case 'LinksTo': {
       // `target` is a ULID; resolve to the page title (same resolver the
-      // grouped-results headers use, #1447), falling back to the raw id.
+      // grouped-results headers use), falling back to the raw id.
       return t('pageBrowser.filter.summaryLinksTo', {
         target: resolved(refResolver, filter.target),
       })

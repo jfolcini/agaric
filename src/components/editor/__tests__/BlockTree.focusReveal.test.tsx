@@ -324,7 +324,7 @@ describe('BlockTree reports reveal completion via onRevealSettled (#4011)', () =
     expect(onRevealSettled).not.toHaveBeenCalledWith('OUT', true)
   })
 
-  // #4012 review note 2 — the reveal effect only reports when it RUNS, and it
+  // The reveal effect only reports when it RUNS, and it
   // runs when its deps change. `PageEditor` starts a navigation by calling
   // `setFocused(selectedBlockId)`, which changes nothing when that block is
   // already the focused one (navigating back to the block you came from, a
@@ -366,8 +366,8 @@ describe('BlockTree reports reveal completion via onRevealSettled (#4011)', () =
     expect(onRevealSettled).toHaveBeenCalledWith('OUT', false)
   })
 
-  // #4012 review note 4 — the callback is read through a ref, NOT a dep. The
-  // effect's first statement is `expandAncestors` (#4002, deliberately before
+  // The callback is read through a ref, NOT a dep. The
+  // effect's first statement is `expandAncestors` (deliberately before
   // the bail), a transient-reveal write: with the callback in the deps, a
   // caller passing an inline closure would re-run that write on every render
   // of its parent. A fresh callback identity must therefore change nothing.
@@ -444,7 +444,7 @@ describe('BlockTree reports reveal completion via onRevealSettled (#4011)', () =
   })
 })
 
-// #4038 note 1 — the release of a transient reveal used to empty an OPEN zoom
+// The release of a transient reveal used to empty an OPEN zoom
 // pane. Reproducing it requires the real ordering (reveal → zoom → focus
 // leaves the pane); constructing the end state directly is green against the
 // broken code, because the pane is only empty when it was populated first.
@@ -521,7 +521,7 @@ describe('a zoom pane survives the release of the reveal that opened it (#4038)'
   })
 })
 
-// #4038 note 4 — pins the coupling documented at the reveal effect in
+// Pins the coupling documented at the reveal effect in
 // `BlockTree.tsx`: the effect re-runs when the user collapses something
 // (`mountedVisible` changes identity), and the ONLY reason it does not
 // immediately re-reveal what they just closed is that `beforeCollapse`

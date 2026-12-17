@@ -79,7 +79,7 @@ test('the sidebar Sync row shows no devices paired, idle, syncing, failed and of
   await waitForBoot(page)
   const button = syncButton(page)
   const state = page.getByTestId('sync-state')
-  // A fresh install has no paired device, and the row says so in words (#6528, #7040 P11).
+  // A fresh install has no paired device, and the row says so in words.
   await expect(state).toHaveText('No devices paired')
   await expect(button).toHaveAccessibleDescription('No devices paired Never synced')
   await expect(await syncTooltipLines(page)).toHaveText(['No devices paired', 'Never synced'])

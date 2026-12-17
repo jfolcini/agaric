@@ -723,8 +723,8 @@ async function openTurnInto(page: Page): Promise<void> {
 const codeFilter = (page: Page) => page.getByRole('textbox', { name: 'Code block language' })
 
 // One rule, `usePhoneLayout`, makes a popover holding a field, the four
-// dialogs that were still centred, and every menu a bottom sheet on a phone
-// (#7040 M8, M9, S13); a desktop keeps them anchored or centred.
+// dialogs that were still centred, and every menu a bottom sheet on a
+// phone; a desktop keeps them anchored or centred.
 test.describe('Phone popovers with a field, dialogs and menus are bottom sheets (#7040) @mobile @editor @pages @spaces @attachments', () => {
   test.use({
     viewport: { width: 412, height: 915 },

@@ -4,7 +4,7 @@
  *
  * The editor's parser reads a stored `\n` inside a paragraph as a `hardBreak`
  * (what Rust already reads it as), and the serializer writes a `hardBreak`
- * back as `\n`. The legacy `\` + newline marker (#710-5) is still READ as a
+ * back as `\n`. The legacy `\` + newline marker is still READ as a
  * hard break, and is still WRITTEN only where a bare `\n` would not read back:
  * next to an empty line (a blank line is a paragraph separator) and inside the
  * single-line productions (heading, task, list-item marker line), which do not

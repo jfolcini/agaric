@@ -2,8 +2,8 @@
  * useBlockRefPeek — activation state machine for the block-reference peek.
  *
  * ONE delegated host per page container, never one listener per chip: a page
- * renders as many `((ULID))` chips as the author typed, and #4228 deleted the
- * previous per-chip Radix tooltip for exactly that cost.
+ * renders as many `((ULID))` chips as the author typed, and a per-chip
+ * tooltip would cost one each.
  *
  * Modelled on `useLinkPreview`, with three deliberate differences:
  *

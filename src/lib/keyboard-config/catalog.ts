@@ -15,7 +15,7 @@ export interface ShortcutBinding {
    * its consumption site (mouse chords, TipTap input-trigger characters,
    * structural editor keys with positional conditions) and is NOT routed
    * through `matchesShortcutBinding`/`getShortcutKeys`. The Settings tab
-   * hides the edit affordance for these (#724 — never advertise a rebind
+   * hides the edit affordance for these (never advertise a rebind
    * that won't be honoured). Omitted (default) means the binding is
    * genuinely rebindable; a drift test pins this flag against the actual
    * consumption sites in `src/`.
@@ -210,7 +210,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   // Block Tree
   {
     // D1: zoom IN to the focused block. Zoom-out has Escape
-    // (`zoomOut` below); zoom-in was previously context-menu-only. `Alt + .`
+    // (`zoomOut` below). `Alt + .`
     // is layout-stable (Alt does not mutate `KeyboardEvent.key`, unlike
     // `Shift + .` → `>`), free, and pairs mnemonically with the Ctrl+.
     // collapse/expand binding. Only acts when a block is focused and that
@@ -276,13 +276,11 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.blockTree',
     description: 'keyboard.turnIntoBlock',
   },
-  // These used to default to the bare `Ctrl + 1`-`Ctrl + 6` digit
-  // chords, which collided with `switchSpace1`-`switchSpace6` below: since
-  // the heading handler (`useBlockTreeKeyboardShortcuts`) fires whenever a
-  // block is focused — exactly when a user reaching for "switch to space N"
-  // has their caret — the chord silently converted the focused block to a
-  // heading instead of switching spaces. Moved to the dedicated
-  // `Ctrl + Alt + 1`-`Ctrl + Alt + 6` chord family so the two never collide.
+  // Not the bare `Ctrl + 1`-`Ctrl + 6` digit chords, which belong to
+  // `switchSpace1`-`switchSpace6` below: the heading handler
+  // (`useBlockTreeKeyboardShortcuts`) fires whenever a block is focused —
+  // exactly when a user reaching for "switch to space N" has their caret —
+  // so a shared chord would convert the focused block to a heading instead.
   {
     id: 'heading1',
     keys: 'Ctrl + Alt + 1',
@@ -772,7 +770,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.desktopOnly',
   },
 
-  // Graph View: zoom controls previously hardcoded in GraphView.tsx
+  // Graph View: zoom controls
   {
     id: 'graphZoomIn',
     keys: '+ / =',

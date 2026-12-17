@@ -26,7 +26,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // Lazy-load MermaidDiagram so mermaid.js stays out of the editor/index chunk
-// (#750 bundle budget) — it loads only when a mermaid diagram is shown. Mirrors
+// (bundle budget) — it loads only when a mermaid diagram is shown. Mirrors
 // the read-only RichContentRenderer mermaid path.
 const MermaidDiagram = lazy(() =>
   import('@/components/rendering/MermaidDiagram').then((m) => ({ default: m.MermaidDiagram })),

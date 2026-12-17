@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for the slash-command PROPERTY pickers (#1169 — remaining e2e category).
+ * E2E for the slash-command PROPERTY pickers (remaining e2e category).
  *
  * The unit suites (`useSlashCommandProperty.test.ts`, `useSlashCommandDate.test.ts`,
  * `slash-commands.test.ts`) already cover every preset id and the dispatch tables.

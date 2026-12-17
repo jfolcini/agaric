@@ -1,5 +1,5 @@
 /**
- * Tests for useBacklinkResolution hook (#2635 — delegated to useResolveStore).
+ * Tests for useBacklinkResolution hook (delegated to useResolveStore).
  *
  * Validates:
  *  - Real titles/statuses come from the shared `useResolveStore` (one cache).

@@ -168,7 +168,7 @@ test.describe('Formatting buttons — full cycle: edit → style → save → ve
     await page.keyboard.press('Control+a')
     await page.keyboard.press('Delete')
 
-    // Toggle code block via Ctrl+Shift+C (#1960 — the toolbar no longer has
+    // Toggle code block via Ctrl+Shift+C (the toolbar no longer has
     // any code button; Code block lives in the Turn into menu. Ctrl+Shift+C is
     // the bound shortcut, see keyboard-config.ts). Verify on the editor itself.
     await page.keyboard.press('Control+Shift+KeyC')
@@ -306,7 +306,7 @@ test.describe('Link buttons @editor', () => {
     await urlInput.press('Enter')
 
     // Wait for the link popover to fully close before doing anything else.
-    // Now that overlay close animates (tw-animate-css, #743) the popover
+    // Now that overlay close animates (tw-animate-css) the popover
     // lingers a frame, and while it is up focus can stay on the trigger/portal
     // — so the blur-to-save click below races and the block never flushes to
     // static. Waiting for the input to detach pins focus back to the editor.
@@ -812,7 +812,7 @@ test.describe('Turn into popover — desktop collision-aware max-height (#4320) 
     await expect(lastRow).toBeVisible()
 
     // Single DOM pass per attempt, retried until the open animation settles
-    // (mirrors the mobile spec's #4313 regression test).
+    // (mirrors the mobile spec's regression test).
     await expect(async () => {
       const geometry = await popover.evaluate((el) => {
         const r = el.getBoundingClientRect()

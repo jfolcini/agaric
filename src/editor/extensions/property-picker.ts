@@ -3,8 +3,8 @@
  *
  * Intercepts the :: keystroke and opens a suggestion popup with
  * existing property names. On selection, inserts `key:: ` text and
- * calls the onSelect callback (a no-op today — see BlockTree #2656).
- * The user types the value after the inserted text; #2675's save-time
+ * calls the onSelect callback (a no-op today — see BlockTree).
+ * The user types the value after the inserted text; the save-time
  * parser (`useBlockFlush` → `inline-property-parse.ts`) commits the
  * `key:: value` line to the property system when the block flushes.
  *

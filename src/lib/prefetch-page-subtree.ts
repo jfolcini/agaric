@@ -7,8 +7,7 @@
  * post-move). Layering a persistent cache (e.g. the read-only `queryClient`,
  * see `@/lib/query-client`'s guardrail) over that would require wiring
  * invalidation into every one of those reload paths, or risk serving stale
- * block content — see the maintainer decision on #2850 for the full
- * reasoning. This module sidesteps that entirely: a hover/focus intent
+ * block content. This module sidesteps that entirely: a hover/focus intent
  * kicks off the SAME IPC `load()` would eventually make, parks the promise
  * for a few seconds, and `load()` consumes it (once) if it is still live
  * when the click lands. A page nobody clicks just lets its entry expire —
@@ -101,7 +100,7 @@ function isLive(entry: PrefetchEntry | undefined, now: number): entry is Prefetc
  * DELETES rather than merely counting — otherwise an entry that is prefetched,
  * expires after {@link PREFETCH_TTL_MS}, and is never re-hovered nor consumed
  * would linger in the Map forever, pinning a full `Promise<PageSubtree>`
- * (#2850 review: unbounded growth while scrolling a long Pages list or
+ * (otherwise unbounded growth while scrolling a long Pages list or
  * hovering many inline links over a long-lived session). Because
  * `prefetchPageSubtree` calls this before every park, the resident set is
  * bounded to {@link MAX_INFLIGHT_PREFETCHES} live entries plus at most the

@@ -11,7 +11,7 @@
  *
  * Only `bullet` / `ordered` blocks appear in the map; a `none` block (no
  * `listStyle` property row) is absent — consumers treat "absent" as `'none'`.
- * So is a task (#5691 D3, `shownListStyle`): the map holds the style each
+ * So is a task (`shownListStyle`): the map holds the style each
  * block shows, which is what its marker and its numbering read.
  *
  * Identity invariant: the returned map keeps its reference when the projected
@@ -20,9 +20,8 @@
  *
  * ## Why the reuse cache is written during render
  *
- * #4012 (maintainer follow-up, issuecomment-5416944047) — this is "the
- * same pattern, one hop upstream" of BlockListRenderer.tsx's
- * `listMarkerValue`, whose render-time ref write #4067 moved into a
+ * This is "the same pattern, one hop upstream" of BlockListRenderer.tsx's
+ * `listMarkerValue`, whose render-time ref write lives in a
  * `useLayoutEffect`. This site is DELIBERATELY left writing
  * `prevRef.current` here, during render, because the argument that makes
  * it safe is stronger than "it works today":
@@ -47,7 +46,7 @@
  *   thing compared — there is no proxy field whose equality could
  *   diverge from the cached payload's own.
  *
- * Moving the write to a `useLayoutEffect` (mirroring #4067) would trade
+ * Moving the write to a `useLayoutEffect` (as `listMarkerValue` does) would trade
  * this for a regression: between mount and the first effect flush the
  * ref would read as empty, so a drag/reorder or no-op refetch landing in
  * that window would mint a fresh Map where this code already has one to

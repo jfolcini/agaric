@@ -362,7 +362,7 @@ describe('SpaceSwitcher', () => {
   // no-op (nothing else to switch to). A "Create another space…" hint
   // is rendered inside the dropdown — under the lone space row — so
   // the manage flow is discoverable without scanning past the row to
-  // the "Manage spaces…" sentinel. #2281 — it is now a real SelectItem
+  // the "Manage spaces…" sentinel. It is now a real SelectItem
   // (CREATE_SENTINEL) so it joins Radix Select's roving focus and is
   // keyboard-reachable; selecting it opens Settings › Spaces, as the
   // MANAGE_SENTINEL route does, without switching space.

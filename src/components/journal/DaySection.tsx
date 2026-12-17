@@ -72,8 +72,8 @@ interface DaySectionProps {
    */
   lazyMount?: boolean | undefined
   /**
-   * External LRU mount-window entry reporter (`useDayMountWindow.markVisible`,
-   * #2670). When provided, this REPLACES the self-managed one-shot
+   * External LRU mount-window entry reporter (`useDayMountWindow.markVisible`).
+   * When provided, this REPLACES the self-managed one-shot
    * `hasEntered` state below: mount state comes from the `mounted` prop, and
    * the section reports EVERY viewport entry (not just the first) through this
    * callback so the caller's LRU can track recency and evict the farthest days
@@ -245,7 +245,7 @@ function DaySectionInner({
   const isWindowControlled = shouldLazyMount && onVisible != null
 
   // Self-managed one-shot path (WeeklyView, no `onVisible`) —
-  // unchanged from before #2670.
+  // unchanged.
   const [selfEntered, selfLazyRef] = useEnteredViewport<HTMLDivElement>(
     shouldLazyMount && !isWindowControlled,
   )
@@ -270,15 +270,12 @@ function DaySectionInner({
   // a ref (not state — no re-render needed) so that when the mount-window
   // LRU evicts this day back to the placeholder, the placeholder reuses the
   // day's REAL height instead of the generic `LAZY_PLACEHOLDER_MIN_HEIGHT`
-  // (#2670 follow-up: the fixed-height placeholder was correct for the
-  // pre-entry state — nothing has been rendered yet, so there's no real
-  // height to preserve — but reusing it verbatim for a day that WAS already
-  // rendered, possibly far taller than 200px, shrinks the document above
-  // the viewport and shifts scroll position; `useStreamDates`'s file header
-  // explicitly notes the stream's append-only design was chosen so it would
-  // never need "scroll-anchoring math" — eviction reintroduces exactly that
-  // need, so we preserve height here instead of relying on browser
-  // scroll-anchoring heuristics). Only tracked on the window-controlled path
+  // (the fixed-height placeholder suits the pre-entry state, with nothing
+  // rendered yet, but a day that WAS rendered may be far taller than 200px,
+  // and shrinking it shifts scroll position; `useStreamDates`'s append-only
+  // design exists to avoid scroll-anchoring math, so height is preserved here
+  // rather than left to browser scroll-anchoring heuristics). Only tracked on
+  // the window-controlled path
   // — the self-managed path never unmounts once entered, so there is
   // nothing to preserve there.
   const measuredHeightRef = useRef<number | undefined>(undefined)

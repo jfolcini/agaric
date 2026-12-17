@@ -148,10 +148,9 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
   renderHeaderExtra?: (group: G, title: string) => React.ReactNode
   /**
    * Window each expanded group's rows instead of mounting all
-   * of them. The default path used to map over every block of every expanded
-   * group with no virtualizer and no cap, and both reference panels use it: a
-   * hub page with 20 source groups x `MAX_BLOCKS_PER_GROUP` (200) commits
-   * ~4,000 `<li>`s in one synchronous render (UnlinkedReferences
+   * of them. Both reference panels use this list, and without a virtualizer
+   * or cap a hub page with 20 source groups x `MAX_BLOCKS_PER_GROUP` (200)
+   * commits ~4,000 `<li>`s in one synchronous render (UnlinkedReferences
    * default-expands every group), with each Load-more appending up to 4,000
    * more. Off by default so the search surface — which supplies its own
    * `renderGroupList` — and any small consumer are untouched.

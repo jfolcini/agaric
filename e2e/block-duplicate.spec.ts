@@ -203,7 +203,7 @@ test.describe('Duplicate block (#5140 Phase 3a) @editor', () => {
     }
   })
 
-  // The buffer used to leave the recurrence rule out (#5160 P4), so the copy of
+  // The buffer used to leave the recurrence rule out, so the copy of
   // a weekly task was a task that did not repeat.
   test('the Ctrl+Shift+J copy of a weekly task repeats weekly', async ({ page }) => {
     await ipc(page, 'set_todo_state', { blockId: GS3, state: 'TODO' })

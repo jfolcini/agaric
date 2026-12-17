@@ -31,7 +31,7 @@ import { PAGE_DRAG_TYPE } from '@/lib/page-drag'
 
 // ── Mocks ────────────────────────────────────────────────────────────────
 
-// Mock shouldSplitOnBlur from content-delta (#2939 — moved out of
+// Mock shouldSplitOnBlur from content-delta (moved out of
 // use-roving-editor so the render path is TipTap-free) — controls split
 // detection. `useEditorBlur` also imports it from here, so this single mock
 // covers both consumers.
@@ -121,7 +121,7 @@ vi.mock('@/components/editor/StaticBlock', () => ({
 // Mock Tauri draft functions. EditableBlock's programmatic-unmount path
 // (`saveDraft`/`deleteDraft`) and its child `useDraftAutosave` both call
 // `commands.*` from `@/lib/bindings` directly (the hand-written wrappers were
-// retired, #4411) and unwrap the `Result` envelope — so the same spies back
+// retired) and unwrap the `Result` envelope — so the same spies back
 // the `commands.*` mock below and resolve the `{ status: 'ok', data }` shape.
 const mockSaveDraft = vi.fn().mockResolvedValue({ status: 'ok', data: null })
 const mockDeleteDraft = vi.fn().mockResolvedValue({ status: 'ok', data: null })

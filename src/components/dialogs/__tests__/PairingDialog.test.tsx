@@ -477,7 +477,7 @@ describe('PairingDialog', () => {
         scannedPeer: null,
       })
     })
-    // #3463 (review): unlike the old chooser, opening the dialog now DOES
+    // Unlike the old chooser, opening the dialog now DOES
     // fire `start_pairing` once (the host session begins immediately — see
     // "opening the dialog starts a host session exactly once"). What must
     // still hold is that submitting the joiner form never calls it AGAIN —
@@ -502,7 +502,7 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #3463 (review) — replaces the old single "Cancel button calls
+  // Replaces the old single "Cancel button calls
   // cancelPairing and closes dialog" test, and revises it again: opening
   // the dialog now starts a host session immediately (implicit-role
   // default), so by the time a user reaches the joiner screen via
@@ -544,7 +544,7 @@ describe('PairingDialog', () => {
   })
 
   it('shows paired devices list on the default host screen without any role selection (#3463 review)', async () => {
-    // #3463 (review): PairingPeersList used to live inside a
+    // PairingPeersList used to live inside a
     // `role !== 'chooser'` branch, so it was gated behind the chooser.
     // With the chooser removed, it must be reachable on the default
     // (host) screen with zero clicks — deliberately not calling
@@ -665,7 +665,7 @@ describe('PairingDialog', () => {
     // Make every invoke call hang until we release it below (rather than
     // `new Promise(() => {})`, which never resolves at all — see #3810).
     //
-    // #3904 (review) — this implementation closes over `pendingInvokes` and
+    // This implementation closes over `pendingInvokes` and
     // survives past this test's end, because `vi.clearAllMocks()` (in the
     // shared `beforeEach`) clears calls, not implementations. A later test
     // that forgot its own stub would inherit this one and hang on an
@@ -683,7 +683,7 @@ describe('PairingDialog', () => {
         }),
     )
     try {
-      // #3463 (review): the host session now starts automatically on mount —
+      // The host session now starts automatically on mount —
       // there is no button to click to reach this loading state, it's the
       // very first thing rendered.
       const { unmount } = render(<PairingDialog open onOpenChange={vi.fn()} />)
@@ -747,7 +747,7 @@ describe('PairingDialog', () => {
       while (pendingInvokes.length > 0) {
         drainPasses++
         if (drainPasses > MAX_DRAIN_PASSES) {
-          // #3904 (review) — resolve whatever is still pending before
+          // Resolve whatever is still pending before
           // throwing. Left unresolved, those promises would re-arm exactly
           // the 15s `PAIRING_MUTATION_TIMEOUT_MS` timer this drain exists to
           // remove: the test is already red at that point, but a red test
@@ -783,7 +783,7 @@ describe('PairingDialog', () => {
       // surfaces the bound through the error banner", uses.)
       expect(countInvokes('cancel_pairing')).toBe(1)
     } finally {
-      // #3904 (review) — this test's `mockImplementation` above closes over
+      // This test's `mockImplementation` above closes over
       // `pendingInvokes` and would otherwise survive past this test (see the
       // comment on that `mockImplementation` call). Restore the strict base
       // so a later test that forgets its own stub fails loudly by name via
@@ -865,7 +865,7 @@ describe('PairingDialog', () => {
     // Unmount the component
     cleanup()
 
-    // cancelPairing should be called by the cleanup effect. #3628 — awaited
+    // cancelPairing should be called by the cleanup effect. Awaited
     // rather than asserted synchronously: the clear now goes through the
     // pairing-mutation queue, so it is dispatched a microtask after the
     // cleanup function runs instead of inside it. (The sibling close test
@@ -887,7 +887,7 @@ describe('PairingDialog', () => {
     await selectJoinerRole(user)
     await screen.findByLabelText('Passphrase word 1')
 
-    // #3463 (review): opening the dialog starts a host session, and
+    // Opening the dialog starts a host session, and
     // switching to the joiner cancels it — so by this point cancel_pairing
     // has ALREADY fired once. The unmount cleanup effect only owns the
     // *host's* session; on the joiner screen there is no live session left
@@ -1050,7 +1050,7 @@ describe('PairingDialog', () => {
         cancel_pairing: undefined,
       })
 
-      // #3463 (review): the host session now starts automatically on mount
+      // The host session now starts automatically on mount
       // — there is no button to click to reach it, so this test no longer
       // needs the fireEvent click that used to select the host role. The
       // fireEvent-vs-userEvent deadlock note above is now moot for this
@@ -1183,7 +1183,7 @@ describe('PairingDialog', () => {
         cancel_pairing: undefined,
       })
 
-      // #3463 (review): the host session now starts automatically on
+      // The host session now starts automatically on
       // mount — no click needed to reach it.
       render(<PairingDialog open onOpenChange={vi.fn()} />)
 
@@ -1215,7 +1215,7 @@ describe('PairingDialog', () => {
     // DialogBody owns the
     // scrollable region (flex-1 min-h-0 + ScrollArea); the frame stays
     // overflow-hidden via the DialogContent base so header/footer remain pinned.
-    // #3463 (review): the default host screen alone (no backend mocks
+    // The default host screen alone (no backend mocks
     // needed — an unstubbed invoke resolves undefined, treated as success)
     // already exercises this — Body wraps the host content the same as it
     // wraps the joiner content.
@@ -1557,7 +1557,7 @@ describe('PairingDialog', () => {
       }
     })
 
-    // #3469 (review) — the success signal is "a peer id appeared that was
+    // The success signal is "a peer id appeared that was
     // NOT in the baseline snapshot". If that baseline is taken from the
     // dialog's `peers` React state, it is empty whenever the peer load that
     // fills it failed — and then every ALREADY-paired peer on the device
@@ -2303,7 +2303,7 @@ describe('PairingDialog', () => {
     })
 
     // -------------------------------------------------------------------
-    // #3615 (review) — the host's arm and the host's baseline do NOT land
+    // The host's arm and the host's baseline do NOT land
     // together: `start_pairing` and the peer read race inside `initHost`'s
     // `Promise.all`, and it is `start_pairing` resolving that sets
     // `pairingInfo` and so arms the poll. If the poll may arm inside that
@@ -2925,7 +2925,7 @@ describe('PairingDialog', () => {
         cancel_pairing: undefined,
       })
 
-      // #3463 (review): the host session now starts automatically on
+      // The host session now starts automatically on
       // mount — no click needed to reach it.
       render(<PairingDialog open onOpenChange={vi.fn()} />)
 
@@ -3022,7 +3022,7 @@ describe('PairingDialog', () => {
     expect(screen.getByRole('button', { name: /Keep pairing/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Cancel pairing$/i })).toBeInTheDocument()
 
-    // #3463 (review): opening the dialog started a host session, and
+    // Opening the dialog started a host session, and
     // selectJoinerRole already cancelled it once when switching roles, so at
     // least one cancel_pairing has fired before this click.
     //
@@ -3092,7 +3092,7 @@ describe('PairingDialog', () => {
     expect(screen.queryByText('Cancel pairing?')).not.toBeInTheDocument()
   })
 
-  // #3628 (review) — the close guard asks "could a joiner be attempting
+  // The close guard asks "could a joiner be attempting
   // against something read off this screen?". `backendArmedRef` cannot
   // answer that any more: it is armed at dispatch and is never cleared when
   // `start_pairing` rejects, so keying the guard on it would pop "Cancel
@@ -3130,7 +3130,7 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // #3463 (review) — the countdown-pause-while-typing mechanism (#294:
+  // The countdown-pause-while-typing mechanism (#294:
   // handleTypingStateChange / pausedByTyping / onTypingStateChange, plus
   // its `pairing.countdownPaused` and `announce.pairingCountdownPaused`/
   // `pairingCountdownResumed` i18n strings) was only ever reachable by

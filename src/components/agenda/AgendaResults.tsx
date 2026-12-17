@@ -257,7 +257,7 @@ export function AgendaResults({
     setFocusedIndex(0)
   }, [blocks, sortBy, groupBy, setFocusedIndex])
 
-  // ── Virtualization (perf-review Tier 2 #6, 2026-05-14; #2252) ──────
+  // ── Virtualization ──────────────────────────────────────────────
   // Map group labels to i18n keys for known groups; consumed by the
   // grouped-header render path below (display label is derived from the
   // raw `group.label` per visible header at render time).
@@ -267,8 +267,7 @@ export function AgendaResults({
   // resolves `'constructor'` (or `'__proto__'`) through the prototype
   // chain to `Object.prototype.constructor` — a function, therefore
   // truthy — handing `t()` a function instead of a translation key, which
-  // renders as `''` and strips the header's text. The exact hazard #3814
-  // fixed one layer up, reappearing here. `Map#get` has no
+  // renders as `''` and strips the header's text. `Map#get` has no
   // prototype chain to leak through.
   //
   // Which labels actually reach this lookup is worth being precise about,

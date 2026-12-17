@@ -136,8 +136,8 @@ function separateFromList(tr: Transaction): void {
 /**
  * Enter: split the line at the cursor, as page mode's Enter makes a new block.
  * A list line goes on with its marker on the new line, and a line
- * holding only its marker loses it, ending the list, as GitHub and Obsidian do
- * (#5160 X6), with a blank line left so what is typed next is a block of its
+ * holding only its marker loses it, ending the list, as GitHub and Obsidian
+ * do, with a blank line left so what is typed next is a block of its
  * own, and another under the cursor where a list line follows. Any other line
  * with text before the cursor starts a sibling of the block it is in, at that
  * block's depth, as the writer places one (`siblingHead`): after a blank line,

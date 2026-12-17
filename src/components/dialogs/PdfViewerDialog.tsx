@@ -12,7 +12,7 @@
  * - Persist: on Save, `pdfDocument.saveDocument()` bakes the annotations
  *   into the PDF bytes; those bytes are written as a NEW attachment (new
  *   ULID) on the same block, each new highlight and comment becomes a child
- *   block of it pointing at the copy (`pdf-highlights.ts`, #6629), the block's
+ * block of it pointing at the copy (`pdf-highlights.ts`), the block's
  *   `attachment:<id>` links and the older such blocks move to the copy,
  *   and the original attachment is deleted. We never mutate attachment bytes
  *   in place — a rewritten file changes its blake3 hash and would break sync.

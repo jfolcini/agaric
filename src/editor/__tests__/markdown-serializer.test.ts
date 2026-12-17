@@ -3146,7 +3146,7 @@ describe('external link scan edge cases', () => {
     const para = result.content?.[0] as ParagraphNode | undefined
     const first = para?.content?.[0] as TextNode | undefined
     expect(first?.marks?.some((m) => m.type === 'link')).toBe(true)
-    // `\)` is the serializer's escape for an unbalanced `)` (#710-6), so
+    // `\)` is the serializer's escape for an unbalanced `)`, so
     // unescapeUrl decodes it back to the literal paren in the href.
     const linkMark = first?.marks?.find((m) => m.type === 'link')
     expect(linkMark).toEqual({ type: 'link', attrs: { href: 'a)b' } })

@@ -1,7 +1,7 @@
 /**
  * Mark slash commands — `/bold` `/italic` `/code` `/strike`
  * `/highlight`. Each gives keyboard- and mouse-only users a `/`-menu path to
- * the inline marks that were previously reachable only via Markdown syntax or
+ * the inline marks otherwise reachable only via Markdown syntax or
  * the selection bubble menu.
  *
  * The menu only opens at a collapsed caret, so each command toggles its mark

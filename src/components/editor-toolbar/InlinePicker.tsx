@@ -3,12 +3,10 @@
  * pickers. The code-language picker filters its long list; the short
  * callout list uses only `PickerRow`.
  *
- * Before #3001 choosing a callout variant or a code-block language was a two-step
- * "primary click → reopen menu → secondary selection" flow: the Turn-into row first
- * converted the block to the *default* variant and closed the popover, and only on
- * a REOPEN did a secondary picker appear below the primary list. These primitives
- * collapse that into one interaction — a filter input + a keyboard-navigable list —
- * so the user picks the type AND variant in a single pass, by mouse or keyboard.
+ * Choosing a callout variant or a code-block language is one interaction —
+ * a filter input + a keyboard-navigable list — so the user picks the type AND
+ * variant in a single pass, by mouse or keyboard, rather than converting to
+ * the default variant and reopening a menu for a secondary picker.
  *
  * Three pieces, deliberately headless-ish so each selector keeps ownership of its
  * data and its apply-selection command (callouts dispatch `INSERT_CALLOUT`; code

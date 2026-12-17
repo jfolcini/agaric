@@ -11,7 +11,7 @@
  * text through the block editor's own `convertBlockText`, the list style
  * as its marker, and the priority and dates as `priority::`, `due_date::` and
  * `scheduled_date::` lines (a checkbox task's as the Tasks signifiers ending
- * its line, which go with it when it stops being a task, #6277 D3).
+ * its line, which go with it when it stops being a task).
  */
 
 import type { NodeType, Node as PMNode } from '@tiptap/pm/model'

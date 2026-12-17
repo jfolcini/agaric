@@ -90,7 +90,7 @@ const { mockSharedSetProperty, mockGetBatchProperties } = vi.hoisted(() => ({
   mockGetBatchProperties: vi.fn((..._blockIds: unknown[]) => Promise.resolve({})),
 }))
 
-// `readAttachment` moved to `@/lib/ipc-helpers` (#4413, the migration floor).
+// `readAttachment` moved to `@/lib/ipc-helpers` (the migration floor).
 // Image attachments are rendered from raw bytes read over IPC and wrapped in
 // a blob URL. Default mock returns a tiny PNG-ish byte array so the image
 // render path resolves.

@@ -29,8 +29,8 @@
  *  - `↑`/`↓` arrows and `Enter`/`Shift+Enter` cycle matches.
  *  - `Esc` closes the toolbar and restores editor focus to the
  *    previously-focused element captured on open.
- *  - The replace toggle or `Ctrl+H` shows the replace row (#6608,
- *    `InPageReplaceRow`, `use-in-page-replace.ts`).
+ *  - The replace toggle or `Ctrl+H` shows the replace row
+ *    (`InPageReplaceRow`, `use-in-page-replace.ts`).
  *
  * Accessibility (per the plan's a11y section):
  *  - `role="toolbar"` on the outer container with

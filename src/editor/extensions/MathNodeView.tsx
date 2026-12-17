@@ -44,7 +44,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
 
   const deletedRef = useRef(false)
 
-  // Close the source editor. #2453 — a whitespace-only atom has no canonical
+  // Close the source editor. A whitespace-only atom has no canonical
   // serialized form: the serializer already drops it on emit, so an
   // atom wedged between two delimiter-wrapped runs makes serialize → parse →
   // serialize non-idempotent. Drop the invisible atom when the user finishes
@@ -67,8 +67,8 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
   // The document-level capture listener below is registered once per
   // `showSource` toggle, so a plain closure would trap a render that predates
   // the user's edits (and `closeSource` reads `latex`). `useEffectEvent`
-  // always dispatches to the newest committed `closeSource`, which is what
-  // the latest-value ref mirror here used to buy. The JSX `onBlur`
+  // always dispatches to the newest committed `closeSource`, with no
+  // latest-value ref mirror. The JSX `onBlur`
   // calls `closeSource` directly — an effect event must not be called from a
   // React event handler, and it does not need to be: that closure is already
   // this render's.

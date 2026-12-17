@@ -91,10 +91,9 @@ export function astFilterParams(
   excludedTagIds: string[] = [],
 ): SearchFilterParams {
   // The search surface emits its IPC bundle directly from the
-  // parsed `AstFilterProjection`. It previously round-tripped the projection
-  // through the canonical `FilterPredicate` model and back, but that round-trip
-  // was provably the identity for every projection the parser produces (deep
-  // review #2258), so it carried no runtime payoff and was removed. The
+  // parsed `AstFilterProjection`. A round-trip through the canonical
+  // `FilterPredicate` model and back would be the identity for every
+  // projection the parser produces. The
   // `astFilterParams canonical-adapter parity` suite still pins the emitted
   // byte shape against the direct mapping.
   // `useTagResolution` yields exactly one settled entry per input

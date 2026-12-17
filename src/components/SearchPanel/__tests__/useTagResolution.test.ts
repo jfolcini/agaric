@@ -23,7 +23,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The hook calls `commands.listAllTagsInSpace` from `@/lib/bindings` directly
-// (#5237 — the space's own list, not the unscoped prefix lookup) and unwraps
+// (the space's own list, not the unscoped prefix lookup) and unwraps
 // the `Result` envelope, so the mock intercepts THAT and resolves the
 // `{ status: 'ok', data }` shape.
 const mockedListTags = vi.hoisted(() => vi.fn())

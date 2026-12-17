@@ -107,7 +107,7 @@ describe('PairingPeersList', () => {
     expect(screen.getByText('Pixel 8').className).toContain('font-medium')
   })
 
-  // #4298 (review) — stock Android reports the hostname `localhost` for EVERY
+  // Stock Android reports the hostname `localhost` for EVERY
   // device (verified on the android-34 emulator image), so two paired phones
   // arrive here carrying the same `remote_device_name`. Replacing the id with
   // the name left them as two identical rows, told apart only by a hover
@@ -314,7 +314,7 @@ describe('PairingPeersList — last-sync activity (#4084)', () => {
 })
 
 /**
- * #4084 (review) — display and sort order must agree.
+ * Display and sort order must agree.
  *
  * The prop arrives verbatim from `list_peer_refs`, which ends `ORDER BY
  * synced_at DESC`; SQLite sorts NULLs LAST under DESC, so a responder-only

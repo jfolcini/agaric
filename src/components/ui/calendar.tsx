@@ -94,8 +94,8 @@ const BASE_CLASS_NAMES = {
     'rounded-md [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground [&>button]:focus:bg-primary [&>button]:focus:text-primary-foreground',
   // When a day is BOTH today and selected, react-day-picker applies the `today`
   // and `selected` class sets to the SAME day cell. `today`'s accent fill and
-  // `selected`'s primary fill are equal-specificity, so the winner used to
-  // depend on Tailwind's generated source order (non-deterministic, #1563).
+  // `selected`'s primary fill are equal-specificity, so the winner would
+  // depend on Tailwind's generated source order (non-deterministic).
   // Make the outcome explicit: the accent fill applies ONLY when the cell is not
   // selected, so a selected-today cell always keeps the primary fill, and the
   // always-on ring carries the "today" cue without competing for the

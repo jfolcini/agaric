@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 7 — a card's side dots draw connectors: dragging one onto another card stores
+ * A card's side dots draw connectors: dragging one onto another card stores
  * `canvas_edge_<target>` on the source, drawn as a curve with an arrow at the target. One runs
  * each way at most, so a drop on a card already connected selects that connector; a cancelled
  * drag or a drop on the source writes nothing (a drop on empty canvas adds a card:

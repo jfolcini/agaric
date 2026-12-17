@@ -142,7 +142,7 @@ describe('sort/cursor cross-impl conformance', () => {
 })
 
 /**
- * #3888 review note 2 — the SAME `btoa`-on-user-text bug #3863 fixed in
+ * The SAME `btoa`-on-user-text bug #3863 fixed in
  * `run_advanced_query`'s cursor, in the sibling `list_pages_with_metadata`
  * handler.
  *

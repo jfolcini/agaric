@@ -1,5 +1,5 @@
 /**
- * What changed between two page buffers, block by block (#5160 A).
+ * What changed between two page buffers, block by block.
  *
  * Both are `get_page_buffer` texts, each line beside the id it carries. A block
  * starts at the line carrying its id and runs to the next line that carries

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Unit tests for the on-failure visibility diagnostic (#4428, review of #4449).
+// Unit tests for the on-failure visibility diagnostic (review of #4449).
 //
 // These are VITEST tests, not WDIO specs — `wdio.conf.ts`'s `specs` glob is
 // `./e2e-tauri/**/*.e2e.ts`, so nothing here is ever run by the WDIO lane.

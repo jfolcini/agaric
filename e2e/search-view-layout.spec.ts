@@ -1,5 +1,5 @@
 /**
- * E2E — how the Search view lays out (#7040 D4, P6): the input keeps its width
+ * E2E — how the Search view lays out: the input keeps its width
  * as the query grows, so the controls beside it stay put, and a Recent page is
  * a list row the shape of a result row, not a card. Layout only the browser
  * computes, and none of it reads what the backend stores, so the mock serves.

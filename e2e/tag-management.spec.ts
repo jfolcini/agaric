@@ -321,7 +321,7 @@ test.describe('@ picker — create new tag & Tab autocomplete @pages @editor', (
     const chip = editor.locator('[data-testid="tag-ref-chip"]', { hasText: 'zzcruxtag' })
     await expect(chip.first()).toBeVisible({ timeout: 5000 })
 
-    // 2. #2997 — a fresh @ search must now find the tag as an EXISTING match.
+    // 2. A fresh @ search must now find the tag as an EXISTING match.
     //    When an exact match exists, `searchTags` OMITS the "Create" item, so
     //    the absence of a Create affordance (with a matching item present) is
     //    the space-scoping proof: an orphan tag would instead yield ONLY a
@@ -338,7 +338,7 @@ test.describe('@ picker — create new tag & Tab autocomplete @pages @editor', (
     // Dismiss the picker without inserting a second chip.
     await page.keyboard.press('Escape')
 
-    // 3. #2996 — clicking the created tag's pill navigates to its tag page.
+    // 3. Clicking the created tag's pill navigates to its tag page.
     //    The resolve cache was seeded on create, so the guard's fast path
     //    fires. `dispatchEvent('click')` is used for the atomic inline
     //    NodeView per the headless-pointer note in inner-links.spec.ts.

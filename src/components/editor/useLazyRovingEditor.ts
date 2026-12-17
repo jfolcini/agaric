@@ -99,10 +99,9 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
   // own `useLayoutEffect`. React runs descendants' layout effects before their
   // ancestors', so mirroring this from a layout effect here would still be one
   // commit late — the "already adopted this instance" guard would compare
-  // against the PREVIOUS commit's handle and re-run the adopt path. Unlike the
-  // ~34 sites converted with #4377, no effect in this component runs early
-  // enough; fixing this one means restructuring the adopt handshake, not moving
-  // the write.
+  // against the PREVIOUS commit's handle and re-run the adopt path. No effect
+  // in this component runs early enough; moving this write out means
+  // restructuring the adopt handshake.
   const liveHandleRef = useRef<RovingEditorHandle | null>(null)
   // oxlint-disable-next-line react/refs -- deliberately a render-phase write: `liveHandleRef` is read by `handleReady`, which a DESCENDANT calls from its own layout effect, so a layout-effect mirror here would still be one commit late — see the note above and #4406
   liveHandleRef.current = liveHandle

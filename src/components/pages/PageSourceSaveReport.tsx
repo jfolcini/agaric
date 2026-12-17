@@ -1,5 +1,5 @@
 /**
- * The report a saved *Edit as Markdown* buffer leaves behind (#5160 X2, X8).
+ * The report a saved *Edit as Markdown* buffer leaves behind.
  *
  * A save that deleted blocks, created pages or tags for names it wrote, or
  * kept something other than what was written stays until dismissed: those are

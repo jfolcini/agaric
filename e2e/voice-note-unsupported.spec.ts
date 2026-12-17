@@ -5,7 +5,7 @@ import { expect, focusBlock, openPage, test, typeSlashCommand, waitForBoot } fro
 /**
  * `/voice` is offered only where the webview's `MediaRecorder` supports a
  * recording format, or failing that, where it can encode Ogg Opus itself with
- * `AudioEncoder` (#5730, `voice-note-record.spec.ts`). Chromium has an
+ * `AudioEncoder` (`voice-note-record.spec.ts`). Chromium has an
  * `AudioEncoder`, so it is removed here to leave `MediaRecorder` deciding.
  */
 

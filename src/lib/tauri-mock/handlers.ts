@@ -14,8 +14,7 @@
  * MODULE LAYOUT
  * ---------------------------------------------------------------------------
  *
- * This file is a thin BARREL. The ~140 command handlers that used to live
- * inline in one `HANDLERS_TYPED` object literal now live in per-domain
+ * This file is a thin BARREL. The command handlers live in per-domain
  * modules under `handlers/` (`handlers/blocks.ts`, `handlers/pages.ts`, …),
  * each exporting a `satisfies Pick<TypedHandlers, …>`-checked slice of the
  * command surface. This file just imports every slice and spreads them into
@@ -113,7 +112,7 @@ const RAW_RESPONSE_HANDLERS: Record<string, Handler> = {
 export const HANDLERS: Record<string, Handler> = { ...HANDLERS_TYPED, ...RAW_RESPONSE_HANDLERS }
 
 // ---------------------------------------------------------------------------
-// Plugin commands (`plugin:<name>|<command>`) — #760
+// Plugin commands (`plugin:<name>|<command>`)
 // ---------------------------------------------------------------------------
 //
 // `mockIPC` routes EVERY invoke through `dispatch`, including the

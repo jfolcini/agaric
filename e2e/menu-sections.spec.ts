@@ -1,5 +1,5 @@
 /**
- * The page ⋮ menu's sections (#7040 O6, decision 21): separators group its rows
+ * The page ⋮ menu's sections (decision 21): separators group its rows
  * into Add, View, Template and Edit; copy link, Markdown, save file and print
  * sit in an Export submenu, which opens in place on a desktop and drills in on
  * a phone's menu sheet; Delete sits alone at the bottom. And the block menu,

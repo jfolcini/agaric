@@ -57,8 +57,8 @@ export function useFocusedRowEffect({
   // 1. Reset focused index when the list contents / grouping change.
   // The deps array is caller-supplied — oxlint's `react-hooks/exhaustive-deps`
   // can't statically verify a non-literal deps argument. Centralising
-  // the suppression here removes the per-view `oxlint-disable` lines that
-  // previously appeared in each migrated component.
+  // the suppression here keeps `oxlint-disable` lines out of each
+  // migrated component.
   useEffect(() => {
     setFocusedIndex(0)
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- caller-supplied non-literal deps; intentional reset

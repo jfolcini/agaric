@@ -11,11 +11,9 @@
  *    locale collation); SQLite's default `BINARY` collation memcmps UTF-8
  *    BYTES. See {@link compareUtf8Bytes}.
  *
- * Extracted from `use-block-resolve.ts` (#4057 / #4131 / #4138 fixed both there
- * for the picker caches) so the Tauri mock's `compareMetaRows` matches the same
- * backend clause through the same code rather than through a second spelling of
- * it — the divergence #3939 item 1 recorded was exactly that second spelling
- * drifting.
+ * Shared by `use-block-resolve.ts`'s picker caches and the Tauri mock's
+ * `compareMetaRows`, so both match the same backend clause through the same
+ * code rather than through a second spelling of it that could drift.
  */
 
 /**

@@ -227,7 +227,7 @@ describe('TurnIntoMenu — single-step disclosures (#3001)', () => {
   })
 })
 
-// #4552 slice 2 — the numbered/bullet-list active-state probe reads the
+// The numbered/bullet-list active-state probe reads the
 // `listStyle` block property (via `useListMarker`), not
 // `editor.isActive('orderedList'/'bulletList')`, which only ever detects
 // legacy in-block TipTap list nodes. `mockEditorState` (orderedList/

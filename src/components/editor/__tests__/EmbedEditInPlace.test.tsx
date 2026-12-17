@@ -1,5 +1,5 @@
 /**
- * `{{embed …}}` edit-in-place, behind a per-embed unlock (#4550, phase 2).
+ * `{{embed …}}` edit-in-place, behind a per-embed unlock (phase 2).
  *
  * The three things that can silently go wrong here, and the block that
  * catches each:

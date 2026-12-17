@@ -401,11 +401,10 @@ export function createSuggestionRenderer(
     onKeyDown({ event }: SuggestionKeyDownProps) {
       const closeKey = getShortcutKeys('suggestionClose').toLowerCase()
       if (event.key.toLowerCase() === closeKey) {
-        // Deactivate the plugin FIRST. Previously this path destroyed the
-        // renderer + popup but never dispatched `{ exit: true }`, so the
-        // Suggestion plugin stayed ACTIVE: continued typing extended the query
-        // against a null renderer (the `onUpdate` desync warn). Mirror the
-        // outside-click path's exit dispatch.
+        // Deactivate the plugin FIRST, like the outside-click path: destroying
+        // the renderer + popup without dispatching `{ exit: true }` leaves the
+        // Suggestion plugin ACTIVE, so continued typing extends the query against
+        // a null renderer (the `onUpdate` desync warn).
         closePopup({ dispatchExit: true })
         return true
       }

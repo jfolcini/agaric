@@ -19,9 +19,9 @@
  * object (`AgaricThemeBridge`) on the webview via `addJavascriptInterface`.
  * That is the SAME primitive Tauri's own IPC already uses on Android — wry's
  * `Ipc` class binds its `postMessage` method to the webview the identical
- * way — so this bridge inherits none of the ordering bug that sank the
- * #4301 fix: that bug was a NATIVE -> WEB push (`evaluateJavascript` racing
- * `loadUrl`, landing on a document that hadn't loaded yet). This is a
+ * way — so this bridge has none of the ordering hazard of a NATIVE -> WEB
+ * push (`evaluateJavascript` racing `loadUrl`, landing on a document that
+ * hasn't loaded yet). This is a
  * WEB -> NATIVE call, made only once the page has already loaded and React
  * has mounted, through an interface object bound to the webview INSTANCE
  * (not to any one document) that therefore survives navigation.

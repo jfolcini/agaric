@@ -748,7 +748,7 @@ describe('useBlockSlashCommands undo notifications', () => {
   })
 
   // #4552 slice 2 — `numbered-list` calls `setListStyle` (a property write)
-  // instead of editing `blocks.content`. #6156 — that write is the block's
+  // instead of editing `blocks.content`. That write is the block's
   // kind change, so it is an undo step of its own: its op refs are recorded.
   it('numbered-list slash command records its property write for undo', async () => {
     const params = makeDefaultParams()

@@ -10,7 +10,7 @@
  *
  * Because the counter is module-level it survives unmount/remount, so a mutation
  * that occurs while `GraphView` is unmounted is still reflected on the next mount
- * (the same survives-unmount guarantee as the property counter in #1818).
+ * (the same survives-unmount guarantee as the property counter).
  */
 
 import { useSyncExternalStore } from 'react'

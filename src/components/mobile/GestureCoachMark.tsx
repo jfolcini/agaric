@@ -1,8 +1,8 @@
 /**
  * GestureCoachMark — one-time, first-run mobile coach-mark overlay.
  *
- * Agaric ships rich touch UX (swipe-to-delete/indent #927, long-press
- * context menu #926, quick-capture FAB) that is
+ * Agaric ships rich touch UX (swipe-to-delete/indent, long-press
+ * context menu, quick-capture FAB) that is
  * discoverable only by accident. This overlay surfaces those gestures
  * once, on the first mobile/touch launch, then never again.
  *

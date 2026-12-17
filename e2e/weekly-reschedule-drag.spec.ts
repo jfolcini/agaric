@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, getInvokeCalls, installIpcRecorder, test, waitForBoot } from './helpers'
 
 /**
- * E2E: the REAL reschedule-by-drag gesture in WeeklyView (#2770, Option (a)).
+ * E2E: the REAL reschedule-by-drag gesture in WeeklyView (Option (a)).
  *
  * journal-panels.spec.ts's "Reschedule drop zone" describe block already
  * covers the DROP side of `RescheduleDropZone` by fabricating a

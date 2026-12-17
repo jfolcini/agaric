@@ -838,7 +838,7 @@ export function BlockTree({
     scrollContainerRef.current = document.getElementById('main-content')
   }, [])
 
-  // #7040 decision 30 — a move or a drop that lands shown blocks in a folded
+  // A move or a drop that lands shown blocks in a folded
   // section unfolds it, as Enter does.
   const landing = useCallback(
     <A extends unknown[], R>(move: (...args: A) => Promise<R>) =>
@@ -988,7 +988,7 @@ export function BlockTree({
     [foldedMove, moveUp, moveDown, moveBlocks, pageStore],
   )
 
-  // #7040 decision 30 — a folded heading's indent and outdent take its section.
+  // A folded heading's indent and outdent take its section.
   const indentOver = useCallback(
     async (id: string, direction: 'in' | 'out'): Promise<boolean> => {
       const move = foldedIndent(pageStore.getState().blocks, id, direction)

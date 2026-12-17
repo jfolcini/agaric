@@ -38,7 +38,7 @@ export const sync: Record<string, string> = {
 
   // Translators: Pair device dialog, after typing the other device's code and pressing Pair: the
   // waiting state's heading and the explanation under it.
-  // #3463 (review): `confirm_pairing` arms a local proof only — it does not
+  // `confirm_pairing` arms a local proof only — it does not
   // validate the passphrase against the peer, so this device cannot claim
   // the pairing succeeded. Deliberately not "Device paired successfully".
   // This text now labels the inline WAITING state (not a toast) —
@@ -85,7 +85,7 @@ export const sync: Record<string, string> = {
   'pairing.hostStoppedPairingError':
     "The other device isn't pairing any more: its code expired or its pairing screen was closed. Open pairing on it again and use the new code.",
   // The pending-marker TTL elapsed with no peer pinned and no
-  // rejection seen. #3952 — this path cannot tell which cause it was, so it
+  // rejection seen. This path cannot tell which cause it was, so it
   // names each rather than asserting one. VPN, firewall and guest network are
   // the blocks that drop the dial while everything else looks fine. The device
   // that enters a scanned code dials the address in it, while the other can
@@ -93,7 +93,7 @@ export const sync: Record<string, string> = {
   // one side.
   'pairing.waitTimedOut':
     'No response from the other device. The code may have expired, or a VPN, firewall or guest network is blocking the connection. Try again the other way round: show the code on this device and enter it on the other one.',
-  // #3852 \u2014 the OS is dropping this app's packets (Android 15+'s per-uid
+  // The OS is dropping this app's packets (Android 15+'s per-uid
   // background firewall fires the moment the screen sleeps, even with the app
   // top-of-stack). This is the ONLY wording for that banner: the daemon sends
   // the key `pairing.osNetworkBlocked` (`BLOCKED_REASON_KEY` in
@@ -246,7 +246,7 @@ export const sync: Record<string, string> = {
   // Translators: Warning in Settings › Sync & devices: {{address}} = an IP address, {{port}} = a
   // port number; UDP is a network protocol name; "VPS" = a rented server on the internet. Then the
   // button that dismisses the warning and its screen-reader label.
-  // #3864. Deliberately states only what the app can actually observe — the
+  // Deliberately states only what the app can actually observe — the
   // address is outside the private ranges — and stops short of asserting the
   // device IS exposed, which it cannot know: a router handing out public
   // space to a home LAN and a VPS look identical from in here. The action is

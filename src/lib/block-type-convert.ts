@@ -16,8 +16,8 @@
  * Code-block conversion uses fenced ``` syntax so it round-trips through the
  * markdown parser/serializer like any other block.
  *
- * `numbered-list` / `bullet-list` targets do NOT re-mark the text here (#4552
- * slice 2) — list-ness moved to the `listStyle` block property
+ * `numbered-list` / `bullet-list` targets do NOT re-mark the text here:
+ * list-ness is the `listStyle` block property
  * (`src/lib/list-style.ts`). Callers apply `listStyleForBlockType` +
  * `setListStyle` alongside the content edit this function produces.
  */
@@ -68,9 +68,9 @@ const CALLOUT_RE = new RegExp(`^>\\s+${CALLOUT_MARKER_SRC}\\s*`)
 // constant holding the quantifier text ` {0,3}` — no user string ever reaches
 // them. Both are `^`-anchored with neither the `g` nor the `m` flag, so each can
 // only strip a prefix of a single line; there is no position at which one could
-// splice into the middle of a word. That is exactly what separates them from
-// #3313, where the interpolated value WAS user content (a page title, which
-// then matched inside `Notebook`). Pinned by tests, not just asserted here.
+// splice into the middle of a word, unlike an interpolated user string (a
+// page title could match inside `Notebook`). Pinned by tests, not just
+// asserted here.
 // content-regex-allow: interpolates a compile-time quantifier, never user prose
 const ORDERED_RE = new RegExp(`^${MARKER_INDENT_SRC}\\d+\\.\\s+`)
 // content-regex-allow: interpolates a compile-time quantifier, never user prose
@@ -96,7 +96,7 @@ const FENCE_RE = /^(`{3,}|~{3,})/
  * `> `, or `1. ` marker, a later pattern in the chain could match again
  * against the block's own leftover text and strip a SECOND, coincidental
  * "marker" that was never structural, silently losing those characters
- * (#4552 slice 1; `docs/architecture/list-ergonomics.md` § Markdown round-trip).
+ * (`docs/architecture/list-ergonomics.md` § Markdown round-trip).
  */
 export function stripBlockMarker(line: string): string {
   if (CALLOUT_RE.test(line)) return line.replace(CALLOUT_RE, '')
@@ -194,12 +194,12 @@ export function convertBlockText(
   const [text = '', ...rest] = extractLines(content)
   const tail = rest.length > 0 ? `\n${rest.join('\n')}` : ''
   switch (type) {
-    // #4552 slice 2 — `numbered-list` / `bullet-list` no longer emit a `1. `
-    // / `- ` markdown prefix here. List-ness is now the `listStyle` block
+    // `numbered-list` / `bullet-list` emit no `1. ` / `- ` markdown prefix
+    // here. List-ness is the `listStyle` block
     // property (`src/lib/list-style.ts`), set separately by the caller
     // (`listStyleForBlockType` + `setListStyle`) — emitting BOTH a markdown
     // marker AND the property would double-render the marker (the exact
-    // "two markers, two renderers" stacking problem #4552 documents). The
+    // "two markers, two renderers" stacking). The
     // content transform for these two targets is therefore identical to
     // `'paragraph'`: strip whatever marker was there, keep the text bare.
     case 'paragraph':

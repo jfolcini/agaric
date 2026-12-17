@@ -128,7 +128,7 @@ test.describe('Block drag-and-drop (multi-select, #914) @editor', () => {
     const call = (await batchMoveCalls(page))[0]
     // GS_1 precedes GS_2 in the document, so the batch carries [GS_1, GS_2] in
     // that order — the backend lands them as ONE contiguous run at base position
-    // newIndex among the target parent's non-selected children (#2274; Refs #914
+    // newIndex among the target parent's non-selected children (Refs #914
     // / Closes #2305).
     expect(call?.blockIds).toEqual([gs1, gs2])
     expect(call?.newIndex).toBeDefined()

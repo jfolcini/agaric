@@ -1,5 +1,5 @@
 /**
- * What a fold hides (#7040 S5b). A page is a flat outline: each row has a
+ * What a fold hides. A page is a flat outline: each row has a
  * depth, and a heading row a level. A row's fold hides the rows under it; a
  * heading's goes on past them through the rows after it at its depth (its
  * section), up to the next heading of the same or a higher level, or the end
@@ -153,7 +153,7 @@ export function foldsOver(
 
 /**
  * The collapsed headings to unfold after a move from `before` to `after`: each
- * whose fold holds a row `before` showed (#7040 decision 30, a block moved or
+ * whose fold holds a row `before` showed (a block moved or
  * dropped into a folded section unfolds it). A block fold does not unfold.
  */
 export function unfoldedBy(

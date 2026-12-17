@@ -112,7 +112,7 @@ describe('once-residue guard', () => {
       const dep = vi.fn(() => 'BASE')
       dep.mockReturnValueOnce('NEVER-USED')
 
-      // This is `BlockPropertyEditor.test.tsx`'s #4040 fix, and the shape the
+      // This is `BlockPropertyEditor.test.tsx`'s fix, and the shape the
       // earlier residue-at-teardown design wrongly failed.
       dep.mockReset()
       dep.mockReturnValue('BASE')

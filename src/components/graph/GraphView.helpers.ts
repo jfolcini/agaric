@@ -15,8 +15,8 @@ import type { GraphEdge, GraphFetchResult, GraphNode } from '@/lib/graph-types'
 import { t } from '@/lib/i18n'
 import { requireActiveScope } from '@/lib/space-scope'
 
-// Re-export the graph data types from their leaf home (`@/lib/graph-types`,
-// #761) so existing `from '@/components/graph/GraphView.helpers'` import sites keep working.
+// Re-export the graph data types from their leaf home (`@/lib/graph-types`)
+// so existing `from '@/components/graph/GraphView.helpers'` import sites keep working.
 export type { GraphEdge, GraphFetchResult, GraphNode } from '@/lib/graph-types'
 
 /**
@@ -35,8 +35,8 @@ function fetchPages(tagFilterIds: readonly string[], spaceId: string): Promise<P
 }
 
 /**
- * `backlinksTruncated` mirrors `PageLinksResponse.truncated` (#2298
- * count-then-cap). When the edge fetch was capped, the backend drops the
+ * `backlinksTruncated` mirrors `PageLinksResponse.truncated` (count-then-cap).
+ * When the edge fetch was capped, the backend drops the
  * WEAKEST edges first (`ORDER BY edge_count DESC … LIMIT`), so a page with
  * a single inbound link sorts last and can be cut entirely — `backlinkCounts`
  * would then miscount it as zero rather than merely "unknown". Since that
@@ -109,7 +109,7 @@ export async function fetchGraphData(
     commands.listTemplatePageIdsInSpace(requireActiveScope(spaceId)).then(unwrap),
   ])
 
-  // #2298 count-then-cap: `list_page_links` now ships a
+  // Count-then-cap: `list_page_links` ships a
   // `PageLinksResponse` envelope — the (possibly capped) `edges` plus the
   // TRUE `total` and a `truncated` flag so the view can surface an honest
   // "showing N of M links" notice when the cap fired.

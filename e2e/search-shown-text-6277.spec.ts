@@ -1,5 +1,5 @@
 /**
- * E2E — search matches block text as the editor shows it (#6277 B3): a
+ * E2E — search matches block text as the editor shows it: a
  * backslash escape is found by the character it shows, and a `((ULID))` block
  * ref by its target's first line. The mock strips each block at query time
  * (`stripForFts`) but returns no snippet, so a row here shows raw content; the

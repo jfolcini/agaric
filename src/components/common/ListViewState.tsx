@@ -129,7 +129,7 @@ export function ListViewState<T>({
 
   // 2. Settled in failure → error card + retry, the failure's one report: a
   //    list on this state raises no toast for it. Checked BEFORE the
-  //    empty branch: that ordering is the fix. Items already on screen are
+  // empty branch, so a failure never reads as empty. Items already on screen are
   //    kept under the card (a refresh that fails should not blank the list).
   const errorCard = !loading && error && (
     <ListErrorState error={typeof error === 'string' ? error : undefined} onRetry={onRetry} />

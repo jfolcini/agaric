@@ -138,7 +138,7 @@ export async function loadTemplatePagesWithPreview(
 /**
  * Context handed to every legacy `<% %>` resolver.
  *
- * `now` is injectable purely for deterministic tests (mirrors the #1442
+ * `now` is injectable purely for deterministic tests (mirrors the
  * `{{ }}` `TemplateVariableContext.now`); production always omits it so each
  * insertion reflects the real clock.
  */

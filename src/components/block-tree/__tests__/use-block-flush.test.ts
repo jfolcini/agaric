@@ -392,7 +392,7 @@ describe('useBlockFlush — inline `key:: value` properties (#2675)', () => {
 
   it('on a REJECTED write (select membership) leaves the line literal and toasts once', async () => {
     // `project` is a select with options alpha/beta/gamma — 'delta' is invalid,
-    // so the mock's #2656 validation rejects the set_property call.
+    // so the mock's validation rejects the set_property call.
     const handle = makeHandle(BLK, 'project:: delta')
     const { result } = renderHook(() => useBlockFlush(makeParams(handle)))
 

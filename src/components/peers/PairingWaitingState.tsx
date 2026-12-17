@@ -12,7 +12,7 @@
  * Extracted from PairingDialog, matching the PairingQrDisplay /
  * PairingEntryForm sub-component-for-testability convention.
  *
- * Mirrors the host path's #424 sr-only countdown
+ * Mirrors the host path's sr-only countdown
  * (PairingQrDisplay.tsx) so a screen-reader user gets more than one
  * "waiting for the other device" announcement before up to five minutes of
  * silence: `waitCountdown` announces at the same key-interval cadence

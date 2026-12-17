@@ -2,7 +2,7 @@ import { readLinkLabels } from '@/editor/markdown-common'
 
 /**
  * Strip markdown formatting and wiki-link brackets (a stored `[[ULID|label]]`
- * reads as its label, #5160 D9), then truncate.
+ * reads as its label), then truncate.
  */
 export function truncateContent(
   content: string | null,

@@ -2,7 +2,7 @@ import { emitMockEvent, expect, test } from './helpers'
 
 /**
  * E2E — live `mcp:activity` events into the Agent access settings tab
- * (#2683, unblocking #2686's documented gaps).
+ * (unblocking #2686's documented gaps).
  *
  * `useMcpActivityFeed` (`src/hooks/useMcpActivityFeed.ts`) subscribes to the
  * `mcp:activity` Tauri event via `listen()` and appends each delivered

@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 6 — the toolbar over the selected cards: their shape and colour, as one write and
+ * The toolbar over the selected cards: their shape and colour, as one write and
  * one undo step however many are selected, and its `⋯` menu (*Edit text*, *Copy block link*,
  * *Delete*), which Shift+F10 opens. A shape and a colour are a card's
  * `canvas_shape` and `canvas_color`, which the real backend stores: the tests read them back

@@ -129,7 +129,7 @@ test.describe('Block rows on touch (iPhone viewport) @editor @mobile', () => {
 
     // The visual order swaps — GS_2 lands at the top (visual index 0) …
     await expect.poll(async () => (await blockIds(page)).indexOf(gs2)).toBe(0)
-    // … and the recorded IPC carries GS_2 moving to slot 0 ("move to top", #400).
+    // … and the recorded IPC carries GS_2 moving to slot 0 ("move to top").
     await expect.poll(async () => (await moveCalls(page)).length).toBeGreaterThan(0)
     const calls = await moveCalls(page)
     const mine = calls.find((c) => c.blockId === gs2) ?? calls.at(-1)

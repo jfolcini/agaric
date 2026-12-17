@@ -18,7 +18,7 @@
  * downstream batch owner) and assert the actual IPC payload (`getBatchProperties`
  * args — the tauri-lib IPC boundary) carries only the windowed ids, then that
  * revealing a hidden block fires a fresh IPC scoped to just the newly-visible
- * id (#2701 — the provider caches already-fetched ids and delta-fetches only
+ * id (the provider caches already-fetched ids and delta-fetches only
  * what's missing, rather than re-issuing the whole expanded window).
  */
 

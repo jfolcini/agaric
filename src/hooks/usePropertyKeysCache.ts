@@ -4,12 +4,12 @@
  *
  * Three components consume the property-key list to populate filter
  * pickers (`PropertyValuePicker`, `BacklinkFilterBuilder` inside
- * `LinkedReferences` / `UnlinkedReferences`). Each used to fire its own
- * `useEffect([])` IPC on mount; the shared query collapses every consumer of
+ * `LinkedReferences` / `UnlinkedReferences`). Rather than each firing its own
+ * `useEffect([])` IPC on mount, the shared query collapses every consumer of
  * the same `spaceId` to a single in-flight fetch and shares the cached result
  * across mounts.
  *
- * #2596 (pilot): the hook is now a thin `useQuery` binding. It passes the
+ * The hook is a thin `useQuery` binding. It passes the
  * module-level `queryClient` singleton *explicitly* as the second argument so
  * it needs no `QueryClientProvider` ancestor, and re-exports the public
  * surface (`invalidatePropertyKeysCache`, `_resetPropertyKeysCacheForTest`)

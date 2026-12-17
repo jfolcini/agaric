@@ -1,5 +1,5 @@
 /**
- * `handleTurnIntoFocused` (the `turnIntoBlock` chord, #5733) against a real
+ * `handleTurnIntoFocused` (the `turnIntoBlock` chord) against a real
  * TipTap editor carrying the real slash extension: the chord must open the
  * picker on a block whose caret follows a non-space character, and leave the
  * block text exactly as it was once a type is picked or the picker is closed.

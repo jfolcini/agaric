@@ -1,5 +1,5 @@
 /**
- * Runtime validation for `FilterPredicate` — Issue #3791.
+ * Runtime validation for `FilterPredicate`.
  *
  * `FilterPredicate[]` is round-tripped through `JSON.stringify` /
  * `JSON.parse` at the graph surface's persistence boundary
@@ -190,7 +190,7 @@ const FIELD_VALIDATORS: Record<FilterPredicate['kind'], FieldValidator> = {
 /**
  * Narrow an `unknown` value to `FilterPredicate`, validating every field of
  * the variant its `kind` claims — not just the discriminant. Returns `false`
- * for an unrecognised `kind` (rejected outright, per #3791) and for any
+ * for an unrecognised `kind` (rejected outright) and for any
  * recognised `kind` whose other fields don't match that variant's shape.
  */
 export function isFilterPredicate(value: unknown): value is FilterPredicate {

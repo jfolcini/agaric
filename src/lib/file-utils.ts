@@ -91,7 +91,7 @@ function isMimeAllowed(mimeType: string): boolean {
  *
  * The `reason` strings are i18n keys (resolved by the caller via `t()`).
  * `i18nContext` carries interpolation values for the richer toast copy
- * (filename, size, allowed types — see #218 item 2).
+ * (filename, size, allowed types).
  */
 export function isAttachmentAllowed(
   mimeType: string,

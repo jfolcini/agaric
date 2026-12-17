@@ -195,7 +195,7 @@ function PropertyFlagBadge({ token, label }: PropertyFlagBadgeProps): React.Reac
       tone="outline"
       size="compact"
       data-page-flag={token}
-      // #1966 mobile: hide the property-flag badges on narrow rows so the page
+      // Mobile: hide the property-flag badges on narrow rows so the page
       // title (which truncates) keeps usable width instead of collapsing to a
       // few characters. Counts + flags return at `sm`+; the short relative-time
       // stays.

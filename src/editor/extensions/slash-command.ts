@@ -4,7 +4,7 @@
  * Intercepts the / keystroke at a block start or after whitespace and
  * opens a suggestion popup with available commands (TODO, DOING, DONE,
  * Date). A `/` mid-word (URLs, `6/15`, "and/or") does not trigger it
- * (#1344 — `allowedPrefixes`, matching AtTagPicker).
+ * (`allowedPrefixes`, matching AtTagPicker).
  * On selection, delegates to the onCommand callback.
  *
  * Selection is always explicit: the command runs only on Enter or click

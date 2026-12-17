@@ -4,8 +4,7 @@
  * auto-create-on-mount path. The journal template is the backend's: a new
  * day is born with it, and this hook only focuses its first block.
  *
- * Previously inlined as `handleAddBlock` in `JournalPage.tsx`.
- * Extracted to keep the page component slim while preserving the
+ * Kept out of `JournalPage.tsx` to keep the page component slim while preserving the
  * single-function ordering that handles atomic create-page-then-block,
  * optimistic state propagation and error rollback.
  *
@@ -138,7 +137,7 @@ export function useJournalBlockCreation({
           // `autoCreateFirstBlock`, is the single owner of seed-block
           // creation: with the template it sees blocks and short-circuits;
           // with none it creates exactly one empty block and focuses it. A
-          // second `createBlock` here used to race it and produced two
+          // second `createBlock` here would race it and produce two
           // blocks for the same fresh page.
           //
           // What the backend put on the day is probed before the render

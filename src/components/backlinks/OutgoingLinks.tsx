@@ -88,7 +88,7 @@ export function OutgoingLinks({
   const [collapsed, setCollapsed] = useState(true)
   const [kind, setKind] = useState<LinkKind | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
-  // Another page opens collapsed, every kind, as a page opens (#4407's render-phase reset).
+  // Another page opens collapsed, every kind, as a page opens (a render-phase reset).
   const [panelForPage, setPanelForPage] = useState(pageId)
   if (panelForPage !== pageId) {
     setPanelForPage(pageId)

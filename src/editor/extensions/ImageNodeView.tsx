@@ -9,7 +9,7 @@
  * blocked state in `never` mode) until policy/allowlist permits them — no
  * `<img src>` is mounted while withheld, so no network request is made. Local /
  * `data:` / `blob:` / `asset:` / same-origin srcs load directly and keep the
- * #1434 broken-image fallback on load error.
+ * Broken-image fallback on load error.
  *
  * The collapse toggle comes with `CollapsibleImage`, which wraps
  * `GatedImage`. Collapsing is a per-client view preference — it writes nothing

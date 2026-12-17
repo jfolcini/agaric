@@ -364,7 +364,7 @@ test.describe('Inner links — editor-mode chip navigation (#924 f6) @editor @pa
     // navigateToPage(tagId, name) pushes the tag id as the active page; its title
     // resolves to the cached tag name ("work") — assert navigation OCCURRED (left
     // "Getting Started") rather than pinning the exact tag-view title. Guards the
-    // tag-ref preventDefault/stopPropagation wiring (#924 f3).
+    // tag-ref preventDefault/stopPropagation wiring.
     const pageTitle = page.locator('[aria-label="Page title"]')
     await expect
       .poll(async () => (await pageTitle.textContent())?.trim() ?? '')

@@ -12,7 +12,7 @@ import {
 
 /**
  * Each space switcher option carries its space's colour dot, as the trigger and
- * Settings › Spaces do (#7040 O9). The seed colours Personal emerald and Work
+ * Settings › Spaces do. The seed colours Personal emerald and Work
  * blue (`src/lib/tauri-mock/seed.ts`).
  */
 const ACCENTS = [

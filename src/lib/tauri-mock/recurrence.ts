@@ -105,7 +105,7 @@ export function tryShiftDateOnce(base: Day, interval: string): Day | ShiftFailur
       return shiftByMonths(base, 12) ?? 'overflow'
     }
     // An arm of its own on the backend, which `shift_by_months(base, 1)`
-    // answers the same. #679: the month-end clamp is sticky, as the next step
+    // answers the same. The month-end clamp is sticky, as the next step
     // shifts the clamped day.
     case 'monthly': {
       return shiftByMonths(base, 1) ?? 'overflow'

@@ -1,5 +1,5 @@
 /**
- * E2E — touch gestures on block rows (#927 f2, #5332 item 10).
+ * E2E — touch gestures on block rows.
  *
  * Runs under an iPhone-class coarse-pointer + touch context so the product's
  * touch-only surfaces and gesture hooks are live:
@@ -138,7 +138,7 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
   })
 
   // (c) — a long left swipe past the 200 px auto-delete threshold deletes the
-  // block and shows the recoverable "Undo" toast (#927 f7).
+  // block and shows the recoverable "Undo" toast.
   test('swipe-left past the threshold deletes the block and shows the Undo toast', async ({
     page,
   }) => {

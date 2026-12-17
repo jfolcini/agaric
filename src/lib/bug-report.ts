@@ -134,8 +134,8 @@ function formatQueueAge(ms: number): string {
  *  that a saturated queue shed waits here. A deep or old queue is a vault
  *  whose derived state is behind — which is what "my page count is wrong"
  *  looks like from the inside. Always rendered, including when the queue is
- *  empty: an absent line has to mean "reported by a build older than #4854",
- *  not "healthy", or the line proves nothing when it is missing. */
+ *  empty: an absent line has to mean "reported by an older build", not
+ *  "healthy", or the line proves nothing when it is missing. */
 export function formatRetryQueue(summary: BugReport['retry_queue']): string {
   if (summary === null) return '_(unavailable)_'
   if (summary.depth === 0) return 'empty'
@@ -220,7 +220,7 @@ export interface FormatReportBodyParams {
  *  Output layout (stable, snapshot-tested):
  *    1. User description (or a placeholder line).
  *    2. Environment block (app version, OS, arch, truncated device ID, and
- *       the retry-queue line #4854 adds — see `formatRetryQueue`).
+ *       the retry-queue line — see `formatRetryQueue`).
  *    3. Recent errors list (if any) — already redacted by the backend
  *       (`collect_bug_report_metadata` runs the tail through the
  *       same pipeline as the ZIP export before it ever reaches the UI).
@@ -245,7 +245,7 @@ export function formatReportBody(params: FormatReportBodyParams): string {
     `- **Device ID:** \`${truncateDeviceId(metadata.device_id)}\` _(truncated)_`,
     `- **Retry queue:** ${formatRetryQueue(metadata.retry_queue)}`,
   ]
-  // Absent from a build older than #6563, a failed read, or the mock.
+  // Absent from an older build, a failed read, or the mock.
   if (metadata.op_log != null) envLines.push(`- **Op log:** ${formatOpLog(metadata.op_log)}`)
   sections.push(envLines.join('\n'))
 

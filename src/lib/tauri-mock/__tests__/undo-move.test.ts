@@ -157,7 +157,7 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     seedPage([A, B])
     blocks.set(OTHER, makeBlock(OTHER, 'page', 'Other', null, 2))
     // A child under B, so the undo's descendant `page_id` re-stamp is
-    // exercised and not merely present (#957 — a moved subtree's descendants
+    // exercised and not merely present (a moved subtree's descendants
     // must carry the new page root; the backend's reverse arm re-derives the
     // whole subtree via `rederive_page_and_space_ids`).
     const KID = (
@@ -299,7 +299,7 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(loadedRootOrder()).toEqual([A, B])
 
     // The undo op's ref (`new_op_ref`) is the redo target — the frontend
-    // stores it on the redo stack, matching the backend's #659 contract.
+    // stores it on the redo stack, matching the backend's contract.
     dispatch('redo_page_op', { pageId: PAGE, undoSeq: undoResult.new_op_ref.seq })
 
     expect(loadedRootOrder()).toEqual([B, A])

@@ -32,11 +32,9 @@ const REDACTED_DEVICE_ID = '[REDACTED_DEVICE_ID]'
  *
  * When `redact` is ON the `device_id` field of `metadata.json` is
  * scrubbed to [`REDACTED_DEVICE_ID`] — the same sentinel the backend uses for
- * `logs/*` — so the whole archive is treated consistently. Previously this
- * field was left in cleartext "so triage can see the device ID", which leaked
- * the identifier into ZIPs users attach to public issues. When `redact` is OFF
- * (the default for the existing two-argument call sites) behaviour is
- * unchanged.
+ * `logs/*` — so the whole archive is treated consistently, and the
+ * identifier stays out of ZIPs users attach to public issues. `redact` is OFF
+ * by default.
  */
 export function buildReportZip(
   entries: readonly LogFileEntry[],

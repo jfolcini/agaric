@@ -1,5 +1,5 @@
 /**
- * Interaction states (#7040, C5): every focusable control draws the one
+ * Interaction states: every focusable control draws the one
  * keyboard ring, `focus-ring-visible` (opaque `--ring`, 3 px, 3:1 or more),
  * uncut by the box around it.
  *

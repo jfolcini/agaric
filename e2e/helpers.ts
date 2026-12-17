@@ -560,7 +560,7 @@ export function activePopover(page: Page): Locator {
 }
 
 /**
- * Open the Pages-view "Add filter" popover (a bottom sheet on a phone, #7101)
+ * Open the Pages-view "Add filter" popover (a bottom sheet on a phone)
  * and return its content locator, guaranteeing it is visible before the caller
  * interacts with it.
  *
@@ -1043,7 +1043,7 @@ export async function openPageMobile(page: Page, title: string) {
  *
  * Why this exists: `BlockTree` renders a loading skeleton with ZERO
  * `sortable-block` rows until the per-page store's first `load()` answers (a
- * reload of a loaded store keeps its rows, #6533). The mobile navigation path
+ * reload of a loaded store keeps its rows). The mobile navigation path
  * can fire a SECOND `load()` shortly AFTER the first
  * content row paints (a re-mount of `PageEditor`/`BlockTree` as the search
  * sheet tears down and the tab settles, giving a fresh store whose initial
@@ -1553,7 +1553,7 @@ export async function saveBlock(page: Page, via: 'Enter' | 'Escape' = 'Enter') {
 }
 
 // ---------------------------------------------------------------------------
-// dnd-kit drag helpers — split by sensor (#926 f6, #5332 item 10).
+// dnd-kit drag helpers — split by sensor.
 //
 // The product picks its @dnd-kit sensor by pointer coarseness
 // (`src/components/block-tree/use-block-dnd.ts`):
@@ -1640,7 +1640,7 @@ export async function dndClickGuardLifted(page: Page): Promise<void> {
 }
 
 /**
- * DESKTOP drag (#926 f6) — distance-activated, no artificial hold.
+ * DESKTOP drag — distance-activated, no artificial hold.
  *
  * Drives the fine-pointer `{ distance: 8 }` sensor. Moves vertically only so
  * @dnd-kit doesn't read a horizontal delta as indent/dedent.
@@ -1873,7 +1873,7 @@ export async function dragBlockWithOffset(
   target: Locator,
   offsetX: number,
 ): Promise<void> {
-  // Desktop indent/dedent: distance-activated sensor, no artificial hold (#926 f6).
+  // Desktop indent/dedent: distance-activated sensor, no artificial hold.
   await performPointerDrag(page, source, target, { offsetX })
 }
 
