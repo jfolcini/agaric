@@ -4,7 +4,7 @@
  * Hosts the same inline mark toggles as `SelectionBubbleMenu` (Bold, Italic,
  * Code, Strike, Highlight, Underline), but reachable WITHOUT a selection: the
  * bubble menu only appears over a non-empty text selection (and is suppressed
- * entirely on touch), so there was previously no way to pre-set a mark at the
+ * entirely on touch), so without it there is no way to pre-set a mark at the
  * caret or to format at all on mobile. Each toggle runs through
  * `editor.chain().focus().toggle…()`, which sets a stored mark at an empty
  * cursor (applied to the next typed text) or toggles the mark across an active
@@ -15,18 +15,13 @@
  * (bold + italic) in one visit. Active marks get `aria-pressed` + the shared
  * active class, mirroring the bubble menu.
  *
- * External Link is deliberately NOT hosted here. #3276 f3 tried mounting the
- * link button + `LinkEditPopover` in this popover to close a real touch gap
- * (an existing link's URL/label couldn't be edited on a coarse pointer), but
- * that placement regressed `FormattingToolbar.test.tsx`'s pre-existing,
- * deliberate contract — "External Link still lives ONLY in the selection
- * bubble — not in the Format popover or the toolbar" — established alongside
- * this popover back in #1958, and still documented on `FormattingToolbar`'s
- * own module comment ("The mark toggles + External Link live in
- * `SelectionBubbleMenu`"). The f3 gap is closed instead in
- * `SelectionBubbleMenu`'s `shouldShow`: a touch caret resting inside an
- * existing link (no live drag-selection, so it doesn't fight the OS
- * selection handles that justify suppressing the bubble on touch generally)
+ * External Link is deliberately NOT hosted here: it lives ONLY in the
+ * selection bubble, as `FormattingToolbar`'s module comment says and
+ * `FormattingToolbar.test.tsx` pins. To edit an existing link on a coarse
+ * pointer, `SelectionBubbleMenu`'s `shouldShow` opens the bubble for a
+ * touch caret resting inside an existing link (no live drag-selection, so it
+ * doesn't fight the OS selection handles that justify suppressing the bubble
+ * on touch generally), ungated by `useIsTouch`'s blanket exclusion.
  * now opens the bubble there, ungated by `useIsTouch`'s blanket exclusion.
  */
 

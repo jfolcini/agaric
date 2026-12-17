@@ -772,7 +772,7 @@ export function parseDocument(
  * `key::` with no value kept as text, a fence ended by a line left of the list
  * item holding it, and a trailing `^word` that is no block id kept in the text,
  * a space before it. So `- x` and `* x` are bulleted blocks, `1. x` a numbered
- * one, `+ x` a plain one and `- [ ] x` a task (#5691 D2, D4).
+ * one, `+ x` a plain one and `- [ ] x` a task.
  */
 export function parsePastedText(text: string): DocumentBlock[] {
   return readPastedText(text).blocks

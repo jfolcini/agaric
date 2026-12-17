@@ -99,7 +99,7 @@ export function GatedImage({
         // shift on image-heavy trees.
         loading="lazy"
         decoding="async"
-        // #1434 broken-image fallback (alt/URL placeholder) on load error.
+        // Broken-image fallback (alt/URL placeholder) on load error.
         onError={() => setFailed(true)}
       />
     )

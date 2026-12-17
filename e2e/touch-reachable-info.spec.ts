@@ -16,8 +16,8 @@ import {
 } from './helpers'
 
 /**
- * What a hover alone revealed is reachable on touch (#7040 M10), and a window
- * the app lays out as a phone gets the phone's CSS too (#7040 M3).
+ * What a hover alone revealed is reachable on touch, and a window
+ * the app lays out as a phone gets the phone's CSS too.
  *
  * - The palette's Recent pages bookmark toggle (`hover-reveal`) shows at rest on
  *   a coarse pointer, and only on hover or keyboard focus on a fine one.

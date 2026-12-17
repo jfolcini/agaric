@@ -198,7 +198,7 @@ function matchesBacklinkFilter(
     case 'Contains': {
       const query = (filter['query'] as string) ?? ''
       // `BacklinkFilter::Contains` reads the SAME trigram index
-      // `search_blocks` does, and since #6752 splits the query the same way
+      // `search_blocks` does, and splits the query the same way
       // (`resolve_contains`, `agaric-store/src/backlink/filters.rs`): each
       // longer term in `stripForFts`'s text through the index's case-only
       // fold, each term under three characters as a substring of that text.
@@ -316,7 +316,7 @@ function countedSources(
  *   * counts `limit` in GROUPS and mints `Cursor::for_group`: `page_id` in
  *     `id`, `page_title` in the `deleted_at` slot;
  *   * for the backlink reader only, answers `total_count: 0` /
- *     `filtered_count: 0` on a cursor page (#2201 item 1b — its two COUNTs
+ *     `filtered_count: 0` on a cursor page (its two COUNTs
  *     run on the first page, and the UI keeps that page's numbers). The
  *     unlinked reader recomputes both on every page, and
  *     `useUnlinkedReferences` reads them from the LAST page.
@@ -724,7 +724,7 @@ export const linksHandlers = {
         compareUtf8Bytes(x.source_id, y.source_id) ||
         compareUtf8Bytes(x.target_id, y.target_id),
     )
-    // #2298 count-then-cap — the real backend ships a `PageLinksResponse`
+    // Count-then-cap: the real backend ships a `PageLinksResponse`
     // envelope. The mock world never caps, so `total` is always the full
     // edge count and `truncated` is always false.
     return { edges: pageLinks, total: pageLinks.length, truncated: false }

@@ -369,7 +369,7 @@ describe('useUnlinkedReferences', () => {
   // `UnlinkedReferences` is mounted for every page and starts
   // collapsed, so the full 20-group page (up to 20 x MAX_BLOCKS_PER_GROUP block
   // rows, fetched + JSON-serialised over IPC) was paid for on every page open
-  // for a list nobody had opened. #5422 — a collapsed panel with no filters
+  // for a list nobody had opened. A collapsed panel with no filters
   // needs only the counts, which `count_unlinked_references` answers without
   // resolving or grouping a single match.
   it('#5422: a collapsed, unfiltered panel asks for the count only; expanding lists the full page', async () => {
@@ -467,7 +467,7 @@ describe('useUnlinkedReferences', () => {
     expect(result.current.filteredCount).toBe(4)
   })
 
-  // #3738 note 2 — the counts already survive the `groupLimit` re-key (#3733
+  // The counts already survive the `groupLimit` re-key (#3733
   // note 2), but `truncated` did not, so it flipped true → false → true across
   // an expand while the numbers rendered right next to it held steady. It is
   // the same "two adjacent statements about the same fetch disagree" defect the
@@ -515,7 +515,7 @@ describe('useUnlinkedReferences', () => {
     expect(result.current.truncated).toBe(true)
   })
 
-  // #3738 note 1 — the carry deliberately also spans a FAILED fetch: `data` is
+  // The carry deliberately also spans a FAILED fetch: `data` is
   // `undefined` for an errored key exactly as it is for a pending one. Dropping
   // it would make the whole panel disappear under the click that expanded it.
   it('#3738 note 1: a failed expand keeps the count already known for that identity', async () => {
@@ -554,7 +554,7 @@ describe('useUnlinkedReferences', () => {
     expect(result.current.groups).toHaveLength(0)
   })
 
-  // #3738 note 8 — the optimistic "Link it" removal has to reach EVERY limit
+  // The optimistic "Link it" removal has to reach EVERY limit
   // variant, so the key it targets is exported without the limit too.
   it('#3738 note 8: exports the limit-free key prefix that matches both variants', async () => {
     const resp = {

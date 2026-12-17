@@ -228,7 +228,7 @@ export function buildMultiPageBranch(
     // `filteredPages` is the distinct matched-page set the
     // grouping consumed: one entry per page, before namespace collapse
     // and before the starred+namespaced duplication. That is the
-    // honest "matching pages" count. #4709 — it stays the right basis
+    // honest "matching pages" count. It stays the right basis
     // now that duplicate-title pages each get their own node: the count
     // is one per input page either way, whereas deriving it from the
     // tree would have silently dropped them along with their rows.

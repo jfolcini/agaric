@@ -1,5 +1,5 @@
 /**
- * The match-mode toggles of Search and of find in page (#7040 S12): VS
+ * The match-mode toggles of Search and of find in page: VS
  * Code's case-sensitive, whole-word and regex modes.
  *
  * Each is an `IconButton` with `aria-pressed`, so its name shows in a tooltip

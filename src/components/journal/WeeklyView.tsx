@@ -40,11 +40,10 @@ export function WeeklyView({
   return (
     // WeeklyView's own per-day block rows are the ONLY reachable
     // source for the reschedule-by-drag gesture: `RescheduleDropZone` below
-    // has accepted the `application/x-block-reschedule` payload since #2708,
-    // but nothing in the shipped app ever SET that payload from a row a user
-    // could actually reach (agenda's `BlockListItem` sets it, but agenda
-    // panels are daily/agenda-mode-only and never co-render with this drop
-    // zone). Wrapping the whole week in one provider opts every day's
+    // accepts the `application/x-block-reschedule` payload, but agenda's
+    // `BlockListItem` (the other source) is daily/agenda-mode-only and never
+    // co-renders with this drop
+    // zone. Wrapping the whole week in one provider opts every day's
     // `BlockTree` rows (via `SortableBlock`) into being native HTML5 drag
     // sources — see `useRescheduleDragSource.tsx` for why this rides a
     // context instead of a prop threaded through the BlockTree layers.

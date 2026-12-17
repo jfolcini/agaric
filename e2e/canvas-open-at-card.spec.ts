@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 12 — a canvas page opened at a card. A search result for a card's text opens the
+ * A canvas page opened at a card. A search result for a card's text opens the
  * canvas with that card selected and centred, though the board alone would open fitted; the card
  * menu's *Open in Blocks view* goes the other way, to the outline with the block's editor open.
  * A link in a card goes where a link goes: a `[[page]]` to its page, a `((block))` of the board

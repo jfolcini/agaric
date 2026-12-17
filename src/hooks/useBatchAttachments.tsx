@@ -195,7 +195,7 @@ export function BatchAttachmentsProvider({ blockIds, children }: ProviderProps):
       // that id, e.g. a delete/rename on a block that has since scrolled out
       // of view). Purge off-window entries so a later scroll back in
       // refetches fresh instead of silently serving a value that may
-      // predate this invalidation (#2701 staleness fix).
+      // predate this invalidation.
       const windowed = new Set(blockIds)
       if ([...cacheRef.current.keys()].some((id) => !windowed.has(id))) {
         // Copy before deleting: cacheRef.current may alias the Map held in

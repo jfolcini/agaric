@@ -11,7 +11,7 @@
  * to a `data-todo-state` DOM attribute so the value survives:
  *   markdown-parse → nodeFromJSON → editor doc → getJSON → markdown-serialize.
  *
- * It does NOT change the markdown serialize/parse logic from #1435 — those read
+ * It does NOT change the markdown serialize/parse logic — those read
  * `attrs.todoState` from the JSON; this just stops ProseMirror from discarding
  * the attribute as it crosses the live-editor schema.
  */

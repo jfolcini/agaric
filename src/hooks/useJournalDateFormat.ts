@@ -13,8 +13,8 @@
  * Backed by the preferences registry (`PREFERENCES.journalDateFormat`,
  * key 'journal-date-format'); the allowlist and default live there. The
  * shared `usePreference` primitive provides the cross-instance /
- * cross-window sync — this hook previously hand-rolled the same
- * synthetic-StorageEvent broadcast (mirroring `useWeekStart`). A non-hook
+ * cross-window sync (the synthetic-StorageEvent broadcast, as in
+ * `useWeekStart`). A non-hook
  * getter (`getJournalDateFormat`) remains for pure functions like
  * `formatJournalTitle` in `date-utils.ts`.
  */

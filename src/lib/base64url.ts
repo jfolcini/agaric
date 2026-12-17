@@ -39,8 +39,7 @@ export function utf8ToBase64Url(s: string): string {
  * whole byte, so Rust rejects it as `InvalidLength`.
  *
  * Shared by the mock cursor decoders that must match `URL_SAFE_NO_PAD`'s
- * strictness (`list_blocks`'s `decodeBlocksCursor` in `handlers/blocks.ts`,
- * #3942 review note 5).
+ * strictness (`list_blocks`'s `decodeBlocksCursor` in `handlers/blocks.ts`).
  *
  * Checked ahead of {@link base64UrlToUtf8} rather than relying on `atob` to
  * throw, for two reasons: it separates the engine's FIRST failure mode (bad
@@ -48,12 +47,12 @@ export function utf8ToBase64Url(s: string): string {
  * cannot, and it does so without sniffing the host's exception type —
  * `atob` throws a `DOMException` and a fatal `TextDecoder` a `TypeError`, but
  * which of those is observable is a runtime detail (jsdom vs Node), the same
- * host-dependence #3914 review note 2 objects to in the message. It is also
+ * host-dependence a message must not carry. It is also
  * what stops `atob`'s own leniency from reaching production: `atob` accepts
  * the STANDARD alphabet (`+`, `/`) and tolerates `=` padding, where
- * `URL_SAFE_NO_PAD` rejects both outright — #3942 review note 5 is a
- * cursor decoder that skipped this gate and so accepted a foreign
- * standard-alphabet cursor the backend refuses.
+ * `URL_SAFE_NO_PAD` rejects both outright, so a cursor decoder that skipped
+ * this gate would accept a foreign standard-alphabet cursor the backend
+ * refuses.
  *
  * Deliberately NOT mirrored: Rust's base64 also rejects non-canonical
  * trailing bits — a final symbol whose leftover bits are not zero, such as
@@ -87,7 +86,7 @@ export function isBase64UrlNoPad(s: string): boolean {
  * (`decodeInlineQueryPayload`, `list_pages_with_metadata`'s cursor decode)
  * are deliberately lenient — each wraps this in a `try`/`catch` that falls
  * back to "no spec" / "start from the top" — and flipping the default would
- * change their behaviour to serve a third caller's needs. #3914 review note 1.
+ * change their behaviour to serve a third caller's needs.
  */
 export function base64UrlToUtf8(b64url: string, options?: { fatal?: boolean }): string {
   const padded = b64url.replaceAll('-', '+').replaceAll('_', '/')

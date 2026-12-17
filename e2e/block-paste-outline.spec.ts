@@ -255,7 +255,7 @@ test.describe('Copy/paste block outline (keyboard + system clipboard, #913) @edi
     // directly, then re-fetch the tree via `reopenPage` (navigate away + back —
     // NOT page.reload(), which re-seeds the mock and would resurrect GS_3). The
     // page store's load() then prunes the vanished anchor from the global
-    // selection (mirrors load()'s #798 pruning).
+    // selection (mirrors load()'s pruning).
     await page.evaluate(async (anchorId) => {
       const invoke = (
         window as unknown as {
@@ -295,7 +295,7 @@ test.describe('Copy/paste block outline (keyboard + system clipboard, #913) @edi
 })
 
 // Copy renders the outline in the Document dialect
-// (`get_blocks_source`, #6190) and paste parses it back there (`paste_blocks`), so a
+// (`get_blocks_source`) and paste parses it back there (`paste_blocks`), so a
 // multi-line block stays one block and a copied subtree stays nested wherever
 // it is pasted. Every assertion reads the backend back.
 

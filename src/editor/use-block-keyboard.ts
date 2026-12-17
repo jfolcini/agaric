@@ -27,7 +27,7 @@ import { isTabKey } from '@/lib/keyboard-config/keys'
  * Used to suppress arrow-key block navigation when a popup menu is open,
  * so Up/Down scroll the menu instead of switching blocks.
  *
- * Exported since #4550: the unlocked embed's own capture-phase Escape handler
+ * Exported because the unlocked embed's own capture-phase Escape handler
  * needs the SAME bail, and a second copy of the detached-node reasoning below
  * would be one to keep in sync.
  */
@@ -73,7 +73,7 @@ function isQueryHintActive(): boolean {
 export interface DeleteBlockOpts {
   /**
    * Where to place the cursor when deletion focuses the PREVIOUS block
-   * (#752 — forwarded to `RovingEditorHandle.mount`'s `cursorPlacement`).
+   * (forwarded to `RovingEditorHandle.mount`'s `cursorPlacement`).
    * When deletion focuses the next block instead (first block deleted),
    * the default placement applies.
    */
@@ -82,7 +82,7 @@ export interface DeleteBlockOpts {
 
 /**
  * Every action inert, for a focused block this tree's store does not own
- * (#4550: an unlocked embed borrows the host tree's editable row).
+ * (an unlocked embed borrows the host tree's editable row).
  *
  * Passed INSTEAD of detaching the keymap, and the difference matters: the
  * bindings `preventDefault()` before they call back, so an attached-but-inert
@@ -118,7 +118,7 @@ export interface BlockKeyboardCallbacks {
   onFocusNext: (caretX?: number) => void
   /**
    * Leave editing with this block and its neighbour in `direction` block-selected
-   * (Shift+Arrow past the block's edge, #6537). The caller flushes first.
+   * (Shift+Arrow past the block's edge). The caller flushes first.
    */
   onSelectWithNeighbour?: ((direction: 'up' | 'down') => void) | undefined
   /** Delete the current block (empty + backspace). Receives cursor placement hint. */
@@ -263,7 +263,7 @@ export interface EditorLike {
   /**
    * Node-type probe (TipTap's `Editor.isActive(name)`). Optional so plain
    * test doubles keep working — when absent, the selection is assumed to be
-   * in a plain text block (#725 guards disabled).
+   * in a plain text block (node-type guards disabled).
    */
   isActive?: (name: string) => boolean
   /** TipTap's `Editor.can()`; absent on test doubles, which then always have history. */
@@ -494,7 +494,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       cb.onShowProperties?.()
     },
   },
-  // #976 (item 15) — configurable shortcut (default Ctrl/Cmd+Shift+Y): show the
+  // Configurable shortcut (default Ctrl/Cmd+Shift+Y): show the
   // block-specific history drawer, mirroring the properties-drawer rule above.
   {
     match: (e) => matchesShortcutBinding(e, 'openBlockHistory'),
@@ -503,7 +503,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       cb.onShowHistory?.()
     },
   },
-  // #976 (item 13) — configurable shortcut (default Ctrl/Cmd+Shift+J): duplicate
+  // Configurable shortcut (default Ctrl/Cmd+Shift+J): duplicate
   // the focused block + its subtree through `BlockTree.handleDuplicate`, which
   // the context-menu "Duplicate" row also fires.
   {
@@ -513,7 +513,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       cb.onDuplicate?.()
     },
   },
-  // #976 (item 14) — configurable shortcut (default Ctrl/Cmd+Shift+L): open the
+  // Configurable shortcut (default Ctrl/Cmd+Shift+L): open the
   // "Turn into" type picker for the focused block (surfaces the same conversion
   // family as the context-menu submenu and the `/turn` slash command).
   {
@@ -606,7 +606,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   },
   // ArrowDown on the last visual line, ArrowLeft / ArrowRight out of the end → next block
   // (suppressed when popup open); ArrowDown keeps the caret's x.
-  // `!e.shiftKey`; #921 — `!ctrlKey && !metaKey && !altKey`: see the
+  // `!e.shiftKey`; `!ctrlKey && !metaKey && !altKey`: see the
   // ArrowUp/ArrowLeft rule above.
   {
     match: (e, ctx) =>

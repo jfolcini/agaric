@@ -574,7 +574,7 @@ describe('#3833 query step names are unique within a fixture', () => {
     )
   })
 
-  // #3980 note 6 — the two twins must AGREE on a step with no usable `name`.
+  // The two twins must AGREE on a step with no usable `name`.
   // `QueryStep.name` is typed `string`, but the fixture is an unvalidated
   // `JSON.parse(...) as Fixture`, so this is reachable. Unchecked, `undefined`
   // flowed into the `Set` and this side reported a duplicate of `[null]` —

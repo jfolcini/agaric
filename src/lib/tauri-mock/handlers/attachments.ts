@@ -122,8 +122,8 @@ export const attachmentsHandlers = {
   // Bytes-over-IPC add. Stores the raw bytes so `read_attachment`
   // can round-trip them; fs_path is backend-generated under attachments/.
   //
-  // The handler used to store the row and nothing else: no validation
-  // of any kind, and no op. `validate_new_attachment` refuses a disallowed MIME
+  // Like the backend, the handler validates and records an op, not just the
+  // row. `validate_new_attachment` refuses a disallowed MIME
   // type and every bad filename `rename_attachment` already refuses here, and
   // `persist_attachment` refuses a block that is missing or tombstoned — in
   // that order, so a bad name on an unknown block is the validation refusal.
@@ -195,9 +195,9 @@ export const attachmentsHandlers = {
     // The op records what was removed so a peer can reclaim the bytes; the
     // BYTES themselves are left to the GC pass, which is why
     // `delete_attachment_inner` takes its app-data dir as `_app_data_dir`.
-    // The mock used to drop them here, so an undone delete restored a row
-    // whose `read_attachment` answered an empty buffer where the backend
-    // still had the file. `purge_block` is the path that does reclaim them.
+    // Dropping them here would let an undone delete restore a row whose
+    // `read_attachment` answers an empty buffer where the backend still has
+    // the file. `purge_block` is the path that does reclaim them.
     pushOp('delete_attachment', {
       attachment_id: id,
       fs_path: row['fs_path'],

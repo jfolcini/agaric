@@ -4,11 +4,8 @@
  *   - search builder `StateFilterForm`   (`state:` / `not-state:`)
  *   - backlink category `BacklinkStateFilterForm` (`TodoState`)
  *
- * The maintainer decided to UNIFY the search
- * "State" and backlink "Status" vocabularies into one source of truth so
- * they can never drift again. Previously search used the full
- * autocomplete state set while backlink kept a TODO/DOING/DONE
- * shortlist; both now read this module.
+ * The search "State" and backlink "Status" vocabularies share this one
+ * source of truth, so they cannot drift.
  *
  * The canonical VALUE set is `TASK_STATE_AUTOCOMPLETE_VALUES` from the leaf
  * task-state module (the same tuple that drives search autocomplete and the

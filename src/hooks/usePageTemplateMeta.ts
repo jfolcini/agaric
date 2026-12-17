@@ -5,7 +5,7 @@
  * `t('space.moveTo')` sub-menu need (`isTemplate`, `isJournalTemplate`,
  * `isSpaceBlock`), and exposes the toggle handlers for
  * the two template flags. The factory pattern (`createTemplateToggle`)
- * collapses the previously-duplicated template/journal-template
+ * collapses the template/journal-template
  * handlers into a single closure so adding a third template kind
  * costs one extra `useMemo` derivation rather than another copy-paste.
  *
@@ -60,10 +60,9 @@ export function usePageTemplateMeta(
     if (error) logger.warn('PageHeader', 'Failed to load template properties', { pageId }, error)
   }, [error, pageId])
 
-  // The factory was previously a plain function expression inside the
-  // component body. Moving it under `useMemo` keyed on `pageId/t` keeps
+  // The factory sits under `useMemo` keyed on `pageId/t`, which keeps
   // the two derived handlers stable across renders, matching the
-  // original `useCallback` semantics of the rest of the file.
+  // `useCallback` semantics of the rest of the file.
   const createTemplateToggle = useMemo(
     () =>
       (

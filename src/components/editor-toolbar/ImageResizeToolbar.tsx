@@ -23,8 +23,8 @@ export const IMAGE_WIDTH_PRESETS = [
 export const IMAGE_WIDTH_PRESET_VALUES = IMAGE_WIDTH_PRESETS.map((p) => Number(p.value))
 
 /**
- * Snap a free-form width percentage (e.g. from inline drag-to-resize, #294
- * item 6) to the nearest configured preset, returned as the same string form
+ * Snap a free-form width percentage (e.g. from inline drag-to-resize)
+ * to the nearest configured preset, returned as the same string form
  * stored in the `image_width` property. Ties resolve to the smaller preset.
  */
 export function snapToPreset(pct: number): string {
@@ -75,12 +75,11 @@ export function ImageResizeToolbar({
   // property-aware, not a blanket ban on member expressions: a component that
   // reads only `roving.onKeyDown` draws no finding at all.
   //
-  // Binding to local identifiers is the fix, and it is NOT inert: it
-  // also un-bails the React Compiler, which then memoises this component
-  // (#4469 — `react/refs` ports the compiler's own validation, so the
-  // violation was keeping this function unoptimised). Verified by compiling
-  // the file: the fixed form emits a `_c(...)` cache the pre-fix form did
-  // not. Safe here because nothing the cache is keyed on can go
+  // Binding to local identifiers is NOT inert: it also un-bails the React
+  // Compiler, which then memoises this component (`react/refs` ports the
+  // compiler's own validation, so a violation keeps the function
+  // unoptimised; the bound form emits a `_c(...)` cache). Safe here because
+  // nothing the cache is keyed on can go
   // stale: the key set reduces to `blockId`, `currentWidth`,
   // `currentAlignment`, the two change callbacks, the i18n `t` and the batch
   // provider's value, which is replaced, never mutated — no object whose state

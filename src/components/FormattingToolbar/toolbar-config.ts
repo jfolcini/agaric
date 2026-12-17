@@ -278,7 +278,7 @@ export function createRefsAndBlocks(editor: Editor): ToolbarButtonConfig[] {
 }
 
 /**
- * Group 1, the structural inserts. #1960 folded the block-type transforms
+ * Group 1, the structural inserts. The block-type transforms
  * (ordered list / divider / callout) into the "Turn into" popover; the table
  * picker and the contextual table-ops trigger are wired in `items.ts`.
  */

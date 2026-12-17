@@ -162,12 +162,12 @@ export function indexOfFolded(haystack: string, needle: string): number {
  * independently, combining-mark stripping never re-introduces context
  * across characters, and `.toLowerCase()`'s one context-sensitive
  * rule, Final_Sigma, is undone by the `ς` → `σ` collapse in
- * [`foldForSearch`].  That last clause is load-bearing and was missing
- * before #4514: folded in isolation a `Σ` always became `σ`, while
- * the whole-string `haystackFolded` turned a word-final one into `ς`,
- * so the two buffers disagreed in *content*.  The span arithmetic
- * survived that only by luck — both sigma forms are a single UTF-16
- * code unit, so the two buffers still agreed in *length*, which is
+ * [`foldForSearch`].  That last clause is load-bearing: without it, a `Σ`
+ * folded in isolation becomes `σ` while the whole-string `haystackFolded`
+ * turns a word-final one into `ς`, so the two buffers disagree in
+ * *content*.  The span arithmetic would survive that only by luck — both
+ * sigma forms are a single UTF-16 code unit, so the two buffers would still
+ * agree in *length*, which is
  * all this loop compares.
  *
  * The "up to canonical reordering" residual, stated to the precision it

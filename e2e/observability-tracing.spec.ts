@@ -1,5 +1,5 @@
 /**
- * E2E — frontend OpenTelemetry tracing (#2110, M3b/M4).
+ * E2E — frontend OpenTelemetry tracing (M3b/M4).
  *
  * Exercises the REAL frontend tracer through the production-shaped e2e bundle
  * (VITE_E2E build + tauri-mock), not a unit harness. Observability is off by

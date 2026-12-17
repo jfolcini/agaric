@@ -23,7 +23,7 @@ export const NON_REVERSIBLE_OPS = new Set(['purge_block', 'delete_attachment'])
  * Whether a history entry can be reverted from the History view.
  *
  * `false` for non-reversible op types (`purge_block`, `delete_attachment`) AND
- * for #2481 foreign audit rows (`is_replicated`): a replicated op was never
+ * for foreign audit rows (`is_replicated`): a replicated op was never
  * applied to local state, so the backend `reverse::reject_replicated_targets`
  * refuses to revert it — gating it here keeps the checkbox from offering a
  * selection the batch-revert IPC would reject.

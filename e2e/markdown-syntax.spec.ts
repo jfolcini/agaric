@@ -416,7 +416,7 @@ test.describe('Round-trip persistence @editor @markdown', () => {
 })
 
 // ===========================================================================
-// 5. Typed delimiters follow the parser's flanking rule (#5160 N9)
+// 5. Typed delimiters follow the parser's flanking rule
 // ===========================================================================
 
 test.describe('Typed delimiters (#5160 N9) @editor @markdown', () => {

@@ -209,9 +209,8 @@ export function DiagnosticsCollector({
               // Explicit autoFocus on the close button so
               // the nested log-preview dialog lands focus on a known,
               // dismissable target (rather than relying on Radix
-              // default focus-trap discovery, which previously left
-              // focus on the body when the preview opened in a
-              // truncated state).
+              // default focus-trap discovery, which can leave focus on the body when
+              // the preview opens in a truncated state).
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- intentional focus-on-open: nested log-preview dialog focuses its close button so the focus trap lands on a known dismissable target
               autoFocus
               data-testid="bug-report-log-preview-close"

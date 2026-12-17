@@ -2,21 +2,15 @@
  * useCalendarPageDates — fetch the dateStr→pageId map of journal pages in
  * a bounded date range, dedup'd across multiple subscribers.
  *
- * The JournalPage component, JournalControls, and
- * GlobalDateControls each used to issue an identical
- * `listBlocks({blockType:'page',limit:500})` fetch on mount. When two of
- * them rendered together (JournalPage + JournalControls in the journal
- * view, or two separate calendar pickers in a future view), the same
- * query went out twice. This hook consolidates the fetch behind a
- * module-level in-flight promise so concurrent subscribers reuse a
- * single IPC round-trip, keyed by `(spaceId, startDate, endDate)`.
+ * The JournalPage component, JournalControls, and GlobalDateControls each
+ * need the journal pages of a range, and render together. This hook
+ * shares the fetch behind a module-level in-flight promise so concurrent
+ * subscribers reuse a single IPC round-trip, keyed by
+ * `(spaceId, startDate, endDate)`.
  *
- * Follow-up: the underlying fetch is now
- * `list_journal_pages_in_range`, scoped to the date range the caller
- * is actually rendering. Mirrors the per-month
- * `count_agenda_batch_by_source` fetch already used by
- * `JournalCalendarDropdown`. The previous "all journal pages in the
- * space" shape paid for off-screen results that no caller looked at.
+ * The fetch is `list_journal_pages_in_range`, scoped to the date range the
+ * caller is actually rendering, like the per-month
+ * `count_agenda_batch_by_source` fetch `JournalCalendarDropdown` uses.
  *
  * The dedupe is no longer in-flight-ONLY. `JournalCalendarDropdown`
  * is conditionally mounted (`{calendarOpen && <JournalCalendarDropdown …>}`)

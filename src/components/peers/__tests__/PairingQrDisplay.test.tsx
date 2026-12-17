@@ -273,7 +273,7 @@ describe('PairingQrDisplay', () => {
   })
 
   it('keeps the visual countdown paragraph aria-hidden', () => {
-    // #3463 (review): the countdown-pause-while-typing feature was
+    // The countdown-pause-while-typing feature was
     // removed as dead code — it was only reachable when the countdown
     // (host-only) and the passphrase inputs (joiner-only) could render on
     // the same screen, which the implicit-role split makes impossible. The

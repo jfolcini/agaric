@@ -78,7 +78,7 @@ export interface PageHeaderProps {
 
 /**
  * The message for each refusal of a rename that is the user's to resolve: a
- * title clash, a tag name holding whitespace (#6278 I4), a page
+ * title clash, a tag name holding whitespace, a page
  * renamed across a tag's path and a tag whose page cannot follow.
  */
 const RENAME_REFUSALS: Partial<Record<ValidationCode, string>> = {
@@ -409,7 +409,7 @@ export function PageHeader({
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const moveTargets = availableSpaces.filter((s) => s.id !== currentSpaceId)
 
-  // #5841 S0.6 — `move_blocks_to_space`, not `set_property(space)`: it
+  // `move_blocks_to_space`, not `set_property(space)`: it
   // previews the properties the target defines differently and asks before
   // dropping them (`useSpaceMove`).
   const spaceMove = useSpaceMove()

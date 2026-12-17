@@ -87,7 +87,7 @@ async function handleToggleBlock(
 }
 
 /**
- * #4552 slice 2 — `/numbered-list` and `/bullet-list` set the `listStyle`
+ * `/numbered-list` and `/bullet-list` set the `listStyle`
  * block property instead of prepending a `1. ` / `- ` markdown marker: the
  * marker is drawn from that property (`ListMarker.tsx` /
  * `list-marker-decoration.ts`), not from `blocks.content`.

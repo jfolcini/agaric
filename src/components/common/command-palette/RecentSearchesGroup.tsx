@@ -1,5 +1,5 @@
 /**
- * RecentSearchesGroup — #131 recent search TERMS surface (distinct from
+ * RecentSearchesGroup — the recent search TERMS surface (distinct from
  * recent pages). Extracted from `PaletteBody` in CommandPalette.tsx; the
  * mobile empty state renders it so a tap re-runs a prior query. Mobile
  * only — desktop search already has the find-in-files history surface.

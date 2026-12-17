@@ -41,10 +41,9 @@ export type PropertyValueKind = PropertyValue['type']
  * (`Exists`/`NotExists` never do; every comparison operator always does).
  *
  * `VALUE_BEARING_OPS` below is DERIVED from this table rather than being its
- * own hand-maintained allow-list — the old `new Set(['Eq', 'Ne'])` silently
- * conflated "takes a value" with "is Eq or Ne", which was already wrong the
- * moment `Lt`/`Gt`/`Lte`/`Gte`/`Contains`/`StartsWith` became reachable from
- * the UI: each of those needs a value input exactly as much as `Eq`/`Ne` do.
+ * own hand-maintained allow-list: "takes a value" is not "is Eq or Ne", since
+ * `Lt`/`Gt`/`Lte`/`Gte`/`Contains`/`StartsWith` are reachable from
+ * the UI and each needs a value input exactly as much as `Eq`/`Ne` do.
  */
 export const PROPERTY_OP_ARITY = {
   Exists: 'nullary',
@@ -172,12 +171,11 @@ export const ALL_PROPERTY_OPS: ReadonlyArray<{ value: PropertyOpKind; labelKey: 
 
 /**
  * The classic four predicate kinds the Pages browser's Add filter popover
- * offers (`showAdvancedFacets` unset/false) — UNCHANGED since #1648/D24.
+ * offers (`showAdvancedFacets` unset/false).
  * Kept as its own filter over {@link ALL_PROPERTY_OPS} (order: Eq, Ne, Exists,
  * NotExists) so the Pages surface cannot silently widen if the advanced
  * surface's operator table grows again; see `AddFilterPopover`'s
- * `showAdvancedFacets` gate, which is exactly the boundary #4553's
- * acceptance criteria require this list to stay behind.
+ * `showAdvancedFacets` gate, which this list must stay behind.
  */
 export const PROPERTY_OPS: ReadonlyArray<{ value: PropertyOpKind; labelKey: string }> =
   ALL_PROPERTY_OPS.filter(
@@ -226,9 +224,9 @@ export function propertyOpsForValueKind(
  * is stored in `value_bool` and has no `PropertyValue::Bool` variant to
  * compare against ({@link propertyValueKindForType} maps it to `Text` only so
  * the emit path has something to name), so every `Text` comparison the
- * operator list used to offer it — `Eq`, `Ne`, `Contains`, `StartsWith` —
- * compiled against a `value_text` that is NULL for that row and silently
- * matched nothing. Offer existence only until a `Bool` variant
+ * operator list could offer it — `Eq`, `Ne`, `Contains`, `StartsWith` —
+ * would compile against a `value_text` that is NULL for that row and silently
+ * match nothing. Offer existence only until a `Bool` variant
  * exists: `Exists`/`NotExists` test the property ROW, the one thing that is
  * true of a boolean property regardless of which column holds its value.
  */

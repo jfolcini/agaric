@@ -18,26 +18,25 @@
  *
  * # Why this lives in a module rather than in `PairingDialog`
  *
- * The queue was a `useRef` promise tail inside the dialog, which scoped it to
- * a component INSTANCE while the row it protects is device-global. Unmount the
- * dialog with a clear still in flight and the next instance starts with an
- * empty queue: its `start_pairing` can be dispatched — and can land — before
- * that clear, which is #3620 again, reached by remount rather than by reopen.
+ * A `useRef` promise tail inside the dialog would scope the queue to a
+ * component INSTANCE while the row it protects is device-global. Unmount the
+ * dialog with a clear still in flight and the next instance would start with
+ * an empty queue: its `start_pairing` could be dispatched — and land — before
+ * that clear.
  * The queue must be scoped to the resource it serialises, and that resource is
  * the device. A module-level tail is exactly that scope: one per app process,
  * shared by every mount, for as long as the device is running.
  *
  * # Why every mutation is bounded
  *
- * The tail used to be extended unconditionally, so an IPC that never settles —
- * daemon wedged, mDNS stack stuck — left every later mutation queued forever
- * behind it, including the clear that a close needs. The dialog closes, the
- * marker survives its full 5-minute TTL, and the device keeps admitting peers
- * with no UI behind it: the same user-visible failure #3628 fixed, reached by
- * a different route.
+ * Extending the tail unconditionally would let an IPC that never settles —
+ * daemon wedged, mDNS stack stuck — leave every later mutation queued forever
+ * behind it, including the clear that a close needs. The dialog would close,
+ * the marker survive its full 5-minute TTL, and the device keep admitting
+ * peers with no UI behind it.
  *
- * So the tail is chained on the BOUNDED promise, not on the caller's `op`.
- * That one detail is the whole fix: when the bound expires, the tail settles,
+ * So the tail is chained on the BOUNDED promise, not on the caller's `op`:
+ * when the bound expires, the tail settles,
  * and the next mutation runs. The wedged call is dropped from the queue rather
  * than holding it — it may still land later, but the marker it writes is one
  * the close's clear (now free to run) deletes afterwards, which is the safe
@@ -121,7 +120,7 @@ function runPairingMutation<T>(op: () => Promise<T>): Promise<T> {
  *
  * App code must call these rather than `commands.startPairing` /
  * `commands.confirmPairing` / `commands.cancelPairing` directly; an unqueued
- * call re-opens #3620/#3628 for every other caller, not just itself.
+ * call breaks the ordering for every other caller, not just itself.
  */
 export const pairingMutations = {
   /** Host: mint a passphrase and arm this device's marker. */

@@ -10,7 +10,7 @@
  *   - single inline run (one heading/paragraph/list-item, no nesting) → inserted
  *     inline at the caret as real marks (bold/italic/code/strike/links);
  *   - multi-block (several blocks, or any nesting) → written as Document text
- *     (`outlineToDocument`, #6277 E5) and routed through the block-creation
+ *     (`outlineToDocument`) and routed through the block-creation
  *     path: `dispatchBlockCommand('PASTE_BLOCKS', …)` → the focused BlockTree's
  *     `pasteBlocks(focusedBlockId, { kind: 'text', … })`, which the backend
  *     reads as it reads pasted text, list markers as list styles.
@@ -21,7 +21,7 @@
  * buffer is read instead of ProseMirror escaping its markers into
  * literal paragraphs, and so does one line naming a page, as only that route
  * resolves the name. Any other single line, a list line after text
- * too, is read as inline markdown at the caret (#5160 N11); a lone task line
+ * too, is read as inline markdown at the caret; a lone task line
  * stays with `TaskPaste` and a bare URL with `ExternalLink`.
  *
  * Both routes splice like a text editor: the payload carries the
@@ -45,7 +45,7 @@
  * paste.
  *
  * Scope: headings, paragraphs, lists (incl. nesting), links, and
- * bold/italic/code/strike marks (#1439 MVP); plus tables, fenced code blocks,
+ * bold/italic/code/strike marks; plus tables, fenced code blocks,
  * Images, blockquotes/callouts and task lists. See
  * `html-to-blocks.ts` for the per-construct emission.
  */
@@ -91,15 +91,13 @@ export interface PasteBlocksDetail {
  *
  * The single parse point for the whole paste path: `handlePaste`
  * calls this ONCE to both decide usability and obtain the `body` it threads
- * into `convertAndInsert`, instead of the old two-parse split (a boolean
- * `isUsableHtml` gate, then a second, independent `parseHtmlBody` inside the
- * async conversion) that DOM-parsed the identical clipboard string twice —
- * the blocking half (the gate) on the main thread before `handlePaste` could
- * even return.
+ * into `convertAndInsert`, so the identical clipboard string is DOM-parsed
+ * once, and the blocking half happens on the main thread only once before
+ * `handlePaste` can return.
  *
  * A `null` return IS `handlePaste`'s "not usable" answer — the handler returns
  * false and the paste falls through to the plain-text path — so the usability
- * assertions belong here and nowhere else (#4008 note 2). A host with no
+ * assertions belong here and nowhere else. A host with no
  * `DOMParser` gets `null` too, so the browser's default paste runs there;
  * every environment this app ships to has one.
  *
@@ -131,7 +129,7 @@ export function parseUsableHtmlBody(html: string): ParentNode | null {
  * focus has since moved to a different block, rather than routing structured
  * content into whatever block happens to be focused at resolution time.
  *
- * `precomputedBody` — #3277: `handlePaste` already parses `html` once (via
+ * `precomputedBody`: `handlePaste` already parses `html` once (via
  * `parseUsableHtmlBody`) to decide usability, so it passes that SAME parsed
  * `body` here to avoid a redundant second `DOMParser` pass over the identical
  * string. Omitted, this parses `html` itself, as direct test calls rely on.
@@ -411,7 +409,7 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
 }
 
 /**
- * Paste one line of plain text as inline markdown at the caret (#5160 N11),
+ * Paste one line of plain text as inline markdown at the caret,
  * so a line reads the same as it does pasted as a block: marks, links, images,
  * math and refs. Plain text, a task line and a bare URL are left to the
  * default paste, `TaskPaste` and `ExternalLink`, and so is a line whose nodes
@@ -483,8 +481,7 @@ export const HtmlPaste = Extension.create({
 
             const html = clipboard.getData('text/html')
             // ONE parse decides usability AND supplies the body
-            // `convertAndInsert` walks; the old `isUsableHtml` gate parsed
-            // the same string again a second time inside the conversion.
+            // `convertAndInsert` walks.
             const body = html ? parseUsableHtmlBody(html) : null
 
             // Capture the focused (paste-target) block id SYNCHRONOUSLY: the

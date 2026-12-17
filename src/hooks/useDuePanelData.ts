@@ -343,7 +343,7 @@ export function useDuePanelData({
     let stale = false
     const cacheKey = `${currentSpaceId}|${date}`
 
-    // #738 sub-3 — clear the projected cache only when `invalidationKey`
+    // Clear the projected cache only when `invalidationKey`
     // moved since the cache was last checked, not on every effect re-run: the
     // 30s TTL outlives date / space navigations and remounts, never a
     // property change.
@@ -411,8 +411,7 @@ export function useDuePanelData({
       })
       .catch((err) => {
         logger.warn('useDuePanelData', 'projected agenda fetch failed', undefined, err)
-        // #757 (follow-up): the toast was outside the `!stale`
-        // guard, firing after unmount. Skip state + toast once stale —
+        // Skip state + toast once stale, or the toast fires after unmount —
         // same contract as the nested handler above.
         if (stale) return
         setProjectedEntries([])

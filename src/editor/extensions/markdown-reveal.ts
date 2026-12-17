@@ -5,7 +5,7 @@
  * links at a run's edges, and a heading's `#` run at the start of its line,
  * drawn as widget decorations (`revealed-markers.ts` says which). A range
  * selection, by a drag or Shift, shows none, so the text it covers holds still
- * (decision 19 of #7040). The marker
+ * (decision 19). The marker
  * text comes from the serializer, so it is what the block stores (italic is
  * always `*`).
  * Widgets live outside the document: they never reach the stored Markdown, the

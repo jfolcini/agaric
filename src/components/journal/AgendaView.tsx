@@ -79,8 +79,8 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   const [agendaFilters, setAgendaFilters] = useState<AgendaFilter[]>(makeDefaultAgendaFilters)
   const [filteredBlocks, setFilteredBlocks] = useState<BlockRow[]>([])
   const [agendaLoading, setAgendaLoading] = useState(false)
-  // The initial-query failure used to be swallowed (logged + empty
-  // results), so a backend failure looked identical to a genuinely empty
+  // A swallowed initial-query failure (logged + empty results) would look
+  // identical to a genuinely empty
   // agenda. Track the error so AgendaResults can render a distinct,
   // retryable error card instead of the benign "No tasks found" state.
   const [agendaError, setAgendaError] = useState(false)
@@ -149,13 +149,11 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
 
   // ── Page-title resolution ──────────────────────────────────
   // Keyed on `filteredBlocks` and the projected entries' pages, NOT on the
-  // initial-query identity. Title resolution used to live inside the fetch
-  // effect above, whose deps (`agendaFilters` / `refreshKey` /
-  // `currentSpaceId`) none of which change
-  // when `loadMoreAgenda` appends a page — so every appended row rendered its
-  // breadcrumb as "Untitled" and, because `groupBy` defaults to 'page',
-  // `groupByPage` labelled the group with the raw page ULID and sorted that
-  // pseudo-title alphabetically among the real ones.
+  // initial-query identity. The fetch effect's deps (`agendaFilters` /
+  // `refreshKey` / `currentSpaceId`) do not change when `loadMoreAgenda`
+  // appends a page, so resolving titles there would render every appended
+  // row's breadcrumb as "Untitled" and, because `groupBy` defaults to 'page',
+  // label its group with the raw page ULID.
   //
   // Titles are MERGED, never rebuilt (mirrors DonePanel): a later partial or
   // failed resolve must not drop a title already resolved for a page that is
@@ -213,8 +211,8 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
         setAgendaCursor(result.cursor)
       } catch (err) {
         logger.warn('AgendaView', 'Failed to load more agenda items', undefined, err)
-        // A load-more failure used to silently return the button to
-        // idle with no feedback or retry path. Surface a retryable toast so
+        // A load-more failure must not silently return the button to idle with no
+        // feedback or retry path. Surface a retryable toast so
         // the user can re-attempt the same page fetch.
         notify.retry(t('agenda.loadMoreFailed'), () => void loadMoreAgenda())
       }

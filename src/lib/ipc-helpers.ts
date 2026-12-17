@@ -1,9 +1,8 @@
 /**
  * The permanent floor under the generated `@/lib/bindings` surface.
  *
- * `bindings.ts` is the IPC surface and the destination for every call site;
- * the hand-written wrapper layer that used to sit on top of it is gone. These
- * functions stay hand-written because each carries real logic the generated
+ * `bindings.ts` is the IPC surface and the destination for every call site,
+ * with no hand-written wrapper layer on top. These functions stay hand-written because each carries real logic the generated
  * binding does not (and, for two of them, cannot) express on its own:
  *
  *  - `cancelledError` / `withAbort` — no IPC at all; a client-side
@@ -160,9 +159,9 @@ async function collectAllTrashRootIds(spaceId: string): Promise<string[]> {
 export async function restoreAllDeletedInSpace(spaceId: string): Promise<BulkTrashResponse> {
   const ids = await collectAllTrashRootIds(spaceId)
   let affectedCount = 0
-  // #3838 made this chunk loop depend on the ORDER of `ids`, where it
-  // previously did not. `restore_blocks_by_ids` now REFUSES a live id, and
-  // one chunk's #1884 upward ancestor walk can make a later chunk's trash
+  // This chunk loop depends on the ORDER of `ids`:
+  // `restore_blocks_by_ids` REFUSES a live id, and
+  // one chunk's upward ancestor walk can make a later chunk's trash
   // root live — which would abort the whole remaining restore.
   //
   // It is unreachable today, and the reason is worth writing down because it

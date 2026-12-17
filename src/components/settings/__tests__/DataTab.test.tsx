@@ -2039,7 +2039,7 @@ describe('DataTab', () => {
         input.dispatchEvent(new Event('change', { bubbles: true }))
       })
 
-      // 3 + 4 = 7 blocks aggregated across the two notes. #2513 — the aggregate
+      // 3 + 4 = 7 blocks aggregated across the two notes. The aggregate
       // toast now labels the units "notes" (one page per note), not "files".
       await waitFor(() => {
         expect(toast.success).toHaveBeenCalledWith(
@@ -2073,7 +2073,7 @@ describe('DataTab', () => {
       expect(mockLoggerError).toHaveBeenCalled()
     })
 
-    // #2513 (part 4) — when the ONLY picked file fails to parse, the per-file
+    // When the ONLY picked file fails to parse, the per-file
     // parse toast is the ONLY error toast: the summary fallback must NOT also
     // fire (previously it double-toasted), matching the `.md` path.
     it('fires a single error toast (no double) when the only file fails to parse (#2513)', async () => {
@@ -2099,7 +2099,7 @@ describe('DataTab', () => {
       expect(toast.error).toHaveBeenCalledTimes(1)
     })
 
-    // #2513 (part 1) — a note with an embedded `<resource>` referenced by
+    // A note with an embedded `<resource>` referenced by
     // `<en-media>` ships the decoded bytes as `vaultFiles`, reusing the same
     // vault-attachment plumbing the folder import uses, and the note's markdown
     // carries the rewritten `![](path)` ref the backend matches to those bytes.
@@ -2181,7 +2181,7 @@ describe('DataTab', () => {
     })
   })
 
-  // #2513 (part 2) — Joplin `.jex` import. The picked tar archive is unpacked in
+  // Joplin `.jex` import. The picked tar archive is unpacked in
   // the browser and each note handed to the shared `importMarkdown` IPC as one
   // page, reusing the `.enex` attachment (`vaultFiles`) plumbing.
   describe('Joplin .jex import (#2513)', () => {

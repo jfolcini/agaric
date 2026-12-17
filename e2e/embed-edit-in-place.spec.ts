@@ -10,7 +10,7 @@ import {
 } from './helpers'
 
 /**
- * `{{embed …}}` edit-in-place, behind the per-embed unlock (#4550, phase 2).
+ * `{{embed …}}` edit-in-place, behind the per-embed unlock (phase 2).
  *
  * The durable effect this spec is here for: an edit made INSIDE an embed on
  * one page lands on the page that actually owns the block. So it does not

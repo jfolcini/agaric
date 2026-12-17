@@ -2,7 +2,7 @@
  * RenameDialog — reusable modal for renaming an entity.
  *
  * Uses Dialog (not AlertDialog) because the modal contains a form input.
- * Originally built for device renaming, now generic via optional
+ * Generic via optional
  * title / description / placeholder / ariaLabel props.
  *
  * Validates the entered name before invoking onConfirm.

@@ -280,7 +280,7 @@ describe('preload', () => {
   })
 
   // The bulk writer must diff like its two siblings (`set`'s #1073
-  // guard, `batchSet`'s #753 guard). `reloadChangedPageStores` fires
+  // guard, `batchSet`'s guard). `reloadChangedPageStores` fires
   // `preload(spaceId, true)` on EVERY `sync:complete` with `ops_received > 0`
   // and every MCP `blocks:changed`; a remote edit to a block's CONTENT cannot
   // change a page title or a tag name, so the rescan re-fetches identical
@@ -1260,7 +1260,7 @@ describe('set', () => {
 
   // `set` fires on tag rename/delete (TagList) and trash restore
   // (TrashView); an idempotent restore/rename re-writes the identical
-  // `{ title, deleted }`. Mirror batchSet's #753 no-op guard: a no-change
+  // `{ title, deleted }`. Mirror batchSet's no-op guard: a no-change
   // call must NOT clone the Map or bump `version` (every version-subscribed
   // block row re-renders on a bump).
   it('skips the version bump AND the Map clone when the value is unchanged (#1073)', () => {

@@ -1,6 +1,6 @@
 /**
  * query-client — the single, module-level TanStack Query client for the
- * read-only query surface (#2596 pilot).
+ * read-only query surface.
  *
  * ## Why a module-level singleton (not just a provider)
  *
@@ -23,7 +23,7 @@
  * the client any future context-based consumer or React Query Devtools would
  * pick up.
  *
- * ## Guardrail (load-bearing — #2596)
+ * ## Guardrail (load-bearing)
  *
  * READ PATH ONLY. This client caches read-only, derived/aggregate/search
  * views. It must NEVER be layered over the op_log → materializer → Loro write

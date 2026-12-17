@@ -43,7 +43,7 @@ export function collectUniquePageIds(blocks: readonly BlockRow[]): string[] {
 
 /**
  * Transform an `executeAgendaFilters` result into an {@link AgendaFetchOutcome}:
- * pass the blocks through untruncated (#721 — see
+ * pass the blocks through untruncated (see
  * {@link AgendaFetchOutcome.blocks}) alongside the pagination state.
  *
  * Deliberately does NOT derive page IDs: title resolution is keyed on the

@@ -1,6 +1,5 @@
 /**
- * PageBrowserBatchToolbar — batch-action toolbar for the Pages view
- * (#81 / CORE scope; #2003 items 2 + 3).
+ * PageBrowserBatchToolbar — batch-action toolbar for the Pages view.
  *
  * Sibling component of `PageBrowser`, mirroring the Trash/History batch
  * toolbars: it renders a shared `BatchActionToolbar` with the selection
@@ -267,9 +266,9 @@ export function PageBrowserBatchToolbar({
       const { affected_page_ids: cascadedPageIds } = unwrap(await commands.deleteBlocksByIds(ids))
       // Drop every trashed page from the `[[` picker's name cache;
       // it is filled once per space and has no other delete signal.
-      // #4008 review note 3 — one event per id is O(ids x listeners x pages)
+      // One event per id is O(ids x listeners x pages)
       // synchronous work; above the measured threshold publish nothing and
-      // leave it to the trash's change-feed invalidation. #4391 — no active
+      // leave it to the trash's change-feed invalidation. No active
       // space (`currentSpaceId == null`) publishes nothing either: there is no
       // space to scope a per-id event to. Both rules, and the de-duplication below, now live in
       // `notifyPagesRemoved` so the block tree's multi-select delete
@@ -280,8 +279,8 @@ export function PageBrowserBatchToolbar({
       // children include PAGES trashes those children too; the picker cache
       // is keyed on `list_all_pages_in_space` (`block_type = 'page' AND
       // deleted_at IS NULL AND space_id = ?`), so a cascaded nested page
-      // silently stopped being real while the cache went on offering it —
-      // #4450's defect one level down. `affected_page_ids` is the cascade's
+      // silently stops being real while the cache goes on offering it.
+      // `affected_page_ids` is the cascade's
       // page membership, which only the backend can see; the frontend must
       // not re-derive it by walking the tree itself, because a second walk is
       // exactly how the two arms drift apart.
@@ -355,7 +354,7 @@ export function PageBrowserBatchToolbar({
     }
   }, [selectedIds, selectedTagId, busy, closePickers, onClearSelection, onMutated, t])
 
-  // #5841 S0.6 — the move previews the properties the target space defines
+  // The move previews the properties the target space defines
   // differently and asks before dropping them (`useSpaceMove`).
   const spaceMove = useSpaceMove()
   const { requestMove } = spaceMove
@@ -374,14 +373,13 @@ export function PageBrowserBatchToolbar({
       // `currentSpaceId` — the ORIGIN, the space these pages are LEAVING —
       // is the id to scope the event to, not `selectedSpaceId` (the
       // destination): labelling the event with the destination is exactly
-      // the "worse than no scoping" mislabelling #4391's docblock warns
+      // the "worse than no scoping" mislabelling the name-change bus's docblock warns
       // about, since it would let the origin's still-warm cache go on
       // offering pages it no longer has while never touching it.
       //
-      // #4480 asked whether `ids` is too NARROW here — whether a moved page's
-      // nested page children also leave the origin space and so also need
-      // evicting, the way `handleTrash` below turned out to need. Measured,
-      // they do not, and the roots-only loop is exactly right:
+      // `ids` is not too NARROW here: a moved page's nested page children do
+      // not leave the origin space, unlike `handleTrash` below, so the
+      // roots-only loop is exactly right:
       // `move_blocks_to_space` moves a page by writing the reserved `space`
       // property, whose projection is
       // `UPDATE blocks SET space_id = ? WHERE id = ? OR page_id = ?`, and a

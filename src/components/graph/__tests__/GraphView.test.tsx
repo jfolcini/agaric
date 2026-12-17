@@ -81,7 +81,7 @@ vi.mock('@/lib/graph-filters', async (importOriginal) => {
 // mock value. The hook is mocked to a thin `useSyncExternalStore` adapter over
 // that store so a test can (a) bump the key on the mounted instance and
 // (b) fire a mutation while GraphView is UNMOUNTED and have the next mount
-// observe it (#1818 — the counter survives unmount because it is module-level).
+// observe it (the counter survives unmount because it is module-level).
 // The real store is imported inside the factory because `vi.mock` is hoisted
 // above the top-level imports.
 vi.mock('@/hooks/useBlockPropertyEvents', async () => {

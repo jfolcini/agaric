@@ -8,10 +8,7 @@
  *
  * Extracted from `BlockPropertyDrawer` into its own leaf component so
  * that both `BlockPropertyDrawer` and `BuiltinDateFields` can import it without
- * forming an import cycle (previously `BuiltinDateFields` imported this field
- * back from `BlockPropertyDrawer`, which imported `BuiltinDateFields`).
- *
- * Behaviour is unchanged from the original in-file definition.
+ * forming an import cycle.
  */
 
 import type { LucideIcon } from 'lucide-react'

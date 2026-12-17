@@ -43,16 +43,12 @@ import { cn } from '@/lib/utils'
 
 // The dedicated non-reversible toast branches on the SHARED
 // `isNonReversible` narrowing predicate (`@/lib/app-error`), never on a
-// local copy of the rule.  This file used to hand-roll one that accepted
-// any object carrying `kind === 'non_reversible'`; the shared predicate
-// additionally requires the `message: string` half of the `{ kind,
-// message }` IPC envelope (via `isAppError`), so a message-less lookalike
-// now takes the generic-failure branch instead of claiming the backend
-// said "non-reversible".  Every real `AppError::NonReversible`
-// (`src-tauri/agaric-core/src/error.rs`) serialises both fields, so the
-// production wire shape is unaffected — what goes away is a second
-// definition of the same rule, free to drift from the one every other
-// consumer narrows with.
+// local copy of the rule. The shared predicate requires the
+// `message: string` half of the `{ kind, message }` IPC envelope (via
+// `isAppError`), so a message-less lookalike takes the generic-failure
+// branch instead of claiming the backend said "non-reversible". Every real
+// `AppError::NonReversible` (`src-tauri/agaric-core/src/error.rs`)
+// serialises both fields.
 
 export interface ActivityFeedProps {
   entries: ActivityEntry[]

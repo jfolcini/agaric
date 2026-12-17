@@ -27,8 +27,8 @@
  *  - **Resource embeds and links** `![alt](:/<resId>)` / `[label](:/<resId>)`
  *    → `![alt](path)` / `[label](path)`, with the decoded bytes shipped on
  *    {@link JexNote.attachments} as `importMarkdown`'s `vaultFiles` — the SAME
- *    vault-attachment path a folder import (and the `.enex` importer, #2513
- *    part 1) uses, so the backend ingests the bytes and canonicalizes the ref
+ *    vault-attachment path a folder import (and the `.enex` importer) uses,
+ *    so the backend ingests the bytes and canonicalizes the ref
  *    to `attachment:<id>`: an embedded image stays an image and a link or any
  *    other file becomes a link.
  *  - **Internal note links** `[label](:/<noteId>)` → `[[Target Title|label]]`
@@ -47,7 +47,7 @@
  * Other known-but-unimported item kinds are ignored silently. The caller
  * degrades per-note failures like the `.md`/`.enex` path.
  *
- * OUT OF SCOPE (still open on #2513): advanced ENML fidelity (part 3).
+ * OUT OF SCOPE: advanced ENML fidelity (part 3).
  */
 
 import {

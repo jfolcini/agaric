@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * The desktop Tauri app is never touch, whatever its pointer reports (#7040 M7).
+ * The desktop Tauri app is never touch, whatever its pointer reports.
  *
  * WebKitGTK reports `(pointer: coarse)` for a plain mouse on some Linux
  * machines. The page here reports a coarse pointer with touch points,
@@ -25,7 +25,7 @@ import {
 const iPhone13 = devices['iPhone 13']
 
 /**
- * Sizes that a `coarse:` class sets on a control (#7040 M6): a list row, an
+ * Sizes that a `coarse:` class sets on a control: a list row, an
  * icon button and a menu row.
  */
 async function touchSizes(
@@ -55,7 +55,7 @@ const PNG_1X1 = Buffer.from(
 
 /**
  * An image's resize hint and corner handle, which touch shows faintly at rest
- * and a mouse only on hover (#7040, decision 44).
+ * and a mouse only on hover (decision 44).
  */
 async function imageCues(
   page: Page,

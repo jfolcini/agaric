@@ -312,7 +312,7 @@ vi.mock('@/lib/announcer', () => ({
   announce: vi.fn(),
 }))
 
-// #4552 slice 2 — stub the real IPC-backed `setListStyle` write (already
+// Stub the real IPC-backed `setListStyle` write (already
 // covered by `list-style.test.ts`) so Turn-into tests can assert the CALL
 // without needing to plumb a `delete_property`/`set_property` mock through
 // `mockedInvoke`'s many per-test implementations.
@@ -1890,7 +1890,7 @@ describe('BlockTree slash command wiring', () => {
 })
 
 // =========================================================================
-// #1016 (C2): handleQuerySave must not act on a stale queryBuilderBlockId
+// HandleQuerySave must not act on a stale queryBuilderBlockId
 // across the `await pageStore.edit()`.
 // =========================================================================
 
@@ -2282,7 +2282,7 @@ describe('BlockTree searchPages caching', () => {
       expect(capturedOnCreatePage).toBeDefined()
     })
 
-    // #4008 review note 1 — prime the cache first. `onCreatePage` appends
+    // Prime the cache first. `onCreatePage` appends
     // only into an ALREADY-FILLED `pagesListRef`: an empty one means "not
     // fetched for this space yet", and appending there would latch the one
     // created page as the whole space (the picker would then offer nothing
@@ -4030,7 +4030,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     expect(mockMount).not.toHaveBeenCalledWith('b1', expect.anything())
   })
 
-  // #4552 slice 2 — the context-menu Turn-into path additionally writes the
+  // The context-menu Turn-into path additionally writes the
   // `listStyle` property `blockType` implies, alongside its content edit
   // (bare — no `1. ` marker; see `block-type-convert.ts`).
   it('Turn into numbered-list writes content bare AND sets listStyle=ordered', async () => {
@@ -5458,7 +5458,7 @@ describe('BlockTree Enter creates new sibling block', () => {
       ;(capturedBlockKeyboardOpts as { onEnterSave: () => void }).onEnterSave()
     })
 
-    // Verify the new block was created and focused. #2849 PR2 — the new block
+    // Verify the new block was created and focused. The new block
     // carries the CLIENT id (the mock's server 'NEW_EMPTY' is ignored); capture
     // it from the store.
     await waitFor(() => {
@@ -5510,7 +5510,7 @@ describe('BlockTree Enter creates new sibling block', () => {
       ;(capturedBlockKeyboardOpts as { onEnterSave: () => void }).onEnterSave()
     })
 
-    // Verify the new block was created and focused. #2849 PR2 — the new block
+    // Verify the new block was created and focused. The new block
     // carries the CLIENT id (the mock's server 'NEW_WITH_CONTENT' is ignored);
     // capture it from the store.
     await waitFor(() => {
@@ -6416,7 +6416,7 @@ describe('BlockTree Ctrl+Shift+P keyboard shortcut', () => {
 })
 
 // =========================================================================
-// Assignee slash command presets (#645-12)
+// Assignee slash command presets
 // =========================================================================
 
 describe('BlockTree assignee slash command presets', () => {
@@ -6506,7 +6506,7 @@ describe('BlockTree assignee slash command presets', () => {
 })
 
 // =========================================================================
-// Location slash command presets (#645-12)
+// Location slash command presets
 // =========================================================================
 
 describe('BlockTree location slash command presets', () => {

@@ -3,8 +3,8 @@
  *
  * Lives in `lib` because two unrelated callers need it and they sit on
  * different tiers: the periodic sync trigger (`hooks/useSyncTrigger`, its
- * original home) and the pairing mutation queue (`lib/pairing-mutations`,
- * #3715). A lower tier may not import a higher one
+ * original home) and the pairing mutation queue (`lib/pairing-mutations`).
+ * A lower tier may not import a higher one
  * (`scripts/check-lib-layering.mjs`), so the shared helper moves down rather
  * than being duplicated — it is a plain promise combinator with no React and
  * no app state in it, which is what `lib` is for.

@@ -7,7 +7,7 @@
  *
  * Round-trip validation. KEY is still constrained
  * (no whitespace, `=`, or `"`) because the serialiser does not quote
- * keys. #152 relaxed VALUE: serialiser now emits `prop:KEY="VALUE"`
+ * keys. For VALUE the serialiser emits `prop:KEY="VALUE"`
  * when VALUE contains whitespace and the tokeniser recognises the
  * mid-word quoted phrase, so spaces round-trip safely. A literal `"`
  * inside VALUE is still rejected — escaping would expand the DSL
@@ -35,7 +35,7 @@ function isKeyValid(key: string): boolean {
 
 /**
  * A property value cannot contain `"` (escaping would expand the DSL
- * surface for no concrete win). Whitespace is permitted as of #152 —
+ * surface for no concrete win). Whitespace is permitted:
  * the serialiser wraps such values in `"..."` and the tokeniser
  * reassembles them on parse.
  */

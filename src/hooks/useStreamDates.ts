@@ -14,7 +14,7 @@
  *  - Dates descend from `today` (index 0) to `oldest` (last). Rendering
  *    today first keeps it pinned at the top with no scroll-anchoring math.
  *  - `pageMap` (`dateStr → pageId`): a window growth fetches only the newly
- *    revealed days and merges them in (#5446 — refetching from today made
+ *    revealed days and merges them in (refetching from today made
  *    the work grow quadratically with scroll depth). The first fetch, a
  *    space switch and a calendar invalidation fetch the full window and
  *    replace the map; a page created mid-window renders from the caller's

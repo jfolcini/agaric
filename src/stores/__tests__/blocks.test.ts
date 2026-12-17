@@ -344,7 +344,7 @@ describe('useBlockStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // keyboard range extension (#922 — Shift+Arrow)
+  // keyboard range extension (Shift+Arrow)
   // ---------------------------------------------------------------------------
   describe('extendSelection (#922)', () => {
     const visible = mountScoped(['A', 'B', 'C', 'D'])
@@ -447,7 +447,7 @@ describe('useBlockStore', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // block-select cursor (#5734 — Ctrl+Arrow / Ctrl+Space)
+  // block-select cursor (Ctrl+Arrow / Ctrl+Space)
   // ---------------------------------------------------------------------------
   describe('block-select cursor (#5734)', () => {
     const visible = mountScoped(['A', 'B', 'C', 'D'])

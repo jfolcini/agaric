@@ -77,7 +77,7 @@ export function TemplatesView(): React.ReactElement {
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const [templates, setTemplates] = useState<TemplateItem[]>([])
   const [loading, setLoading] = useState(true)
-  // A failed load used to render "No templates yet".
+  // A failed load must not render "No templates yet".
   const [loadError, setLoadError] = useState(false)
   const [search, setSearch] = useState('')
   const [pendingRemoval, setPendingRemoval] = useState<{ id: string; name: string } | null>(null)

@@ -197,7 +197,7 @@ export function PageSourceEditor({
   const [typedLines, setTypedLines] = useState<SourceLines | null>(null)
   // The text the diff is of once typing pauses; before that, the text the buffer opened with.
   const [diffedText, setDiffedText] = useState<string | null>(null)
-  // A draft an earlier version stored, which this one cannot open (#5160 D-f).
+  // A draft an earlier version stored, which this one cannot open.
   const [legacyDraft, setLegacyDraft] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)

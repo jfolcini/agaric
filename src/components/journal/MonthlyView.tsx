@@ -1,7 +1,7 @@
 /**
  * MonthlyView — 7-column CSS Grid calendar for the entire month.
  *
- * Replaces the old vertical DaySection list with a compact calendar grid.
+ * A compact calendar grid of the month.
  * Each cell is a MonthlyDayCell showing date number, colored count dots,
  * and click-to-navigate.
  */
@@ -52,10 +52,10 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
 
   // Day-of-week headers.
   //
-  // `getDateLocale()` used to be called INSIDE this memo, whose
-  // deps were `[weekStartsOn]`. It resolves off `i18n.language`, which the
-  // dependency array could not see, so a language switch left the English
-  // weekday row sitting over a Spanish month. Resolving it during render
+  // `getDateLocale()` is resolved during render, not inside this memo: it
+  // resolves off `i18n.language`, which a `[weekStartsOn]` dependency array
+  // cannot see, so a language switch would leave the English weekday row
+  // over a Spanish month. Resolving it during render
   // makes it a dependency the linter can check, and the resolved `Locale`
   // is referentially stable per language, so the memo still only recomputes
   // when something really changed.
@@ -79,9 +79,8 @@ export function MonthlyView({ makeDayEntry }: MonthlyViewProps): React.ReactElem
   }, [entries])
 
   // Roving tabindex over the calendar grid. The grid declares
-  // role="grid", which promises arrow-key roving focus — but every in-month
-  // cell used to be a tab stop with only Enter/Space, so the advertised arrows
-  // did nothing and keyboard users tabbed through 30+ cells. We now keep a
+  // role="grid", which promises arrow-key roving focus, so instead of making
+  // every in-month cell a tab stop we keep a
   // single tab stop (`focusedDate`) and move it with Arrow / Home / End, while
   // adjacent-month cells stay inert (never focusable).
   //

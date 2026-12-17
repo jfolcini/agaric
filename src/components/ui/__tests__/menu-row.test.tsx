@@ -1,5 +1,5 @@
 /**
- * One menu row for every menu (#7040 M4, M5): the page ⋮ menu, the popover
+ * One menu row for every menu: the page ⋮ menu, the popover
  * menus, the block menu and the right-click `ContextMenu` draw their rows
  * through `menuRowVariants`, which owns the pressed fill, the 44 px
  * coarse-pointer height and the icon size (16 px, 20 px on a coarse pointer,

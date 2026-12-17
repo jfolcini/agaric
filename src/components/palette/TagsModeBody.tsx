@@ -59,14 +59,14 @@ export function TagsModeBody({
   }, [filter, debounced])
 
   useEffect(() => {
-    // #2248 c — a null space now means "don't search" (searchBlocks rejects an
+    // A null space now means "don't search" (searchBlocks rejects an
     // empty scope). `spaceIsReady` can be true while `currentSpaceId` is still
     // null (zero-space / list_spaces-failure state), so guard on the id too.
     if (!spaceIsReady || currentSpaceId == null) return
     const gen = tagsGen.next()
     // oxlint-disable-next-line react/set-state-in-effect -- starts the debounced `search_blocks` tag query; `loading` tracks that in-flight IPC and is cleared by its own resolve/reject handlers; see #4407
     setLoading(true)
-    // #2110 (M4) — trace the palette tag-lookup interaction. The invoke is
+    // Trace the palette tag-lookup interaction. The invoke is
     // dispatched synchronously inside the callback so the backend command span
     // parents under it; no attributes (the query text is never traced).
     traceInteraction(INTERACTIONS.PALETTE_QUERY, () =>

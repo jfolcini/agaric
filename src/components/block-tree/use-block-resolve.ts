@@ -56,85 +56,52 @@ export interface UseBlockResolveReturn {
   onCreatePage: (label: string) => Promise<string>
   onCreateTag: (name: string) => Promise<string>
   /**
-   * The ONLY sanctioned way for a page-creation site OUTSIDE this
-   * hook (today: the date picker's `handleDateMode`) to tell the picker
-   * cache about a page it just created. Wraps `recordCreatedRow`, so the
-   * append and the generation bump cannot be taken apart: a caller cannot
-   * do one without the other.
+   * The only way for a page-creation site outside this hook (the date
+   * picker's `handleDateMode`) to tell the picker cache about a page it
+   * created. Wraps `recordCreatedRow`, so the append and the generation bump
+   * cannot be separated.
    *
-   * The date picker used to be handed `pagesListRef` itself and appended to
-   * it directly — which is how it ended up the one creation site carrying
-   * NEITHER invariant. It receives this instead.
+   * A site handed only this callback has no reference to `pagesListRef`, so
+   * the guarantee is compile-time there. A component that calls
+   * `useBlockResolve()` itself can still write `resolve.pagesListRef.current`
+   * by hand (the refs are exposed for tests); nothing does, and nothing
+   * should. Move the refs behind a test-only accessor if a production
+   * consumer appears.
    *
-   * How strong the guarantee is, precisely: for a site handed ONLY this
-   * callback — which is what `UseBlockDatePickerParams` now passes — it is
-   * a compile-time one, because that site has no reference to
-   * `pagesListRef` to append to. It is NOT compile-time for a component
-   * that calls `useBlockResolve()` itself: `pagesListRef` / `tagsListRef`
-   * are on this interface (for tests, see their own notes) and
-   * `React.RefObject.current` is mutable, so `resolve.pagesListRef.current`
-   * can still be reassigned or `.push`ed by hand. Nothing does today
-   * (`BlockTree` reads neither ref), and nothing should — but that is
-   * convention, the same convention that holds inside this hook, not a
-   * barrier. Narrow it by moving the two refs behind a test-only accessor
-   * if a production consumer ever appears.
+   * The other `createPageInSpace` sites cannot register here:
    *
-   * #4358 asked whether the OTHER `createPageInSpace` call sites should
-   * register too. Answer: NO code change is needed. The finding worth
-   * keeping is the enumeration behind that answer, so it is recorded here
-   * rather than re-derived:
+   *  1. Every site calls `commands.createPageInSpace`, so one reference
+   *     query on the binding finds them all. Outside `onCreatePage`, only
+   *     `use-block-date-picker.ts` registers.
+   *  2. The rest sit above or beside the `useBlockResolve()` callers
+   *     (`BlockTree`, a canvas's `useCardEditor`): `useJournalBlockCreation`
+   *     (via `JournalPage`/`StreamView`), `JournalTemplateRow`, the New page
+   *     dialog (`usePageCreation`), `TemplatesView` and `WelcomeModal`'s
+   *     `ensureSamplePage`. A paste's `[[Name]]` creates its page in the
+   *     backend's `paste_blocks`, which the paste reducer announces on the
+   *     name-change bus. The journal mounts one BlockTree per day panel, so
+   *     several caches coexist and there is no single one to register into.
+   *  3. The impact differs between the two readers. `searchPages` sends
+   *     `q.length <= 2` through the cache and longer queries through FTS, so
+   *     a missing row hides a page from search only for short queries against
+   *     a warm cache. `appendCreatePageOptionIfNeeded` reads `pagesListRef` at
+   *     any query length, so create-suppression is affected more broadly.
+   *  4. The overwrite that loses a row needs a write to `pagesListRef`. A
+   *     site that never touches the ref cannot cause it: a refill is a
+   *     guarded DB replace, and a name-change event bumps the generation
+   *     before it applies, so a bump without an append costs a refetch,
+   *     never a row.
+   *  5. A site that does need to register uses the bus: `notifyPageAdded` /
+   *     `notifyTagAdded` go through the same
+   *     append-only-into-a-non-empty-cache guard as `recordCreatedRow` and
+   *     reach every mounted instance. This return value is unreachable for
+   *     the sites above, and a React context cannot be consumed by the
+   *     module-level ones. `name-change-bus.ts` lists which sites publish and
+   *     why; start there when adding one.
    *
-   *  1. ONE ENTRY POINT (as of #4411). `createPageInSpace` used to exist
-   *     both as a typed wrapper in the (now-deleted) `system` module of the
-   *     hand-written IPC layer AND as the raw binding, so a reference
-   *     query on either alone undercounted — asymmetrically: the wrapper
-   *     reached some of the sites below and the binding the others.
-   *     That wrapper is gone; every site now calls
-   *     `commands.createPageInSpace` directly, so a single reference query
-   *     on the binding is complete. Of the creation sites outside
-   *     `onCreatePage`, one registers
-   *     (`src/components/block-tree/use-block-date-picker.ts`, the site above).
-   *  2. THE REST CANNOT REGISTER — they did not forget to.
-   *     `useBlockResolve()` is called by `BlockTree` and a canvas's
-   *     `useCardEditor`, and every other site sits above or beside them:
-   *     `useJournalBlockCreation` (via
-   *     `JournalPage`/`StreamView`), `JournalTemplateRow`, the App-level
-   *     New page dialog (`usePageCreation`), `TemplatesView`, and
-   *     `WelcomeModal`'s `ensureSamplePage`. A paste's `[[Name]]` now creates
-   *     its page in the backend's `paste_blocks`, which the paste
-   *     reducer announces on the name-change bus. The journal also mounts one
-   *     BlockTree PER DAY PANEL, so several `pagesListRef` caches coexist:
-   *     there is no single cache to register into.
-   *  3. THE IMPACT CEILING, which is NOT uniform across the two readers.
-   *     `searchPages` routes `q.length <= 2` through the cache and
-   *     everything longer through FTS, so a missing cache row hides a page
-   *     from SEARCH RESULTS only for empty and <=2-char queries, and only
-   *     against an already-warm cache. But `appendCreatePageOptionIfNeeded`
-   *     reads `pagesListRef` at ANY query length, so CREATE-SUPPRESSION is
-   *     affected more broadly than search is — the easy half to miss.
-   *  4. THE #4319 OVERWRITE SHAPE REQUIRES REACHING `pagesListRef`. A site
-   *     that never touches the ref cannot reproduce it, however the page is
-   *     registered later: a refill is a guarded DB replace, and a
-   *     name-change event bumps the generation BEFORE it applies, so a
-   *     bump-without-append can only cost an extra refetch, never a lost
-   *     row.
-   *  5. A SITE THAT DOES NEED TO REGISTER USES THE BUS, NOT THIS RETURN
-   *     VALUE. #4338 implemented that route: `notifyPageAdded` /
-   *     `notifyTagAdded` on the name-change bus, applied through the same
-   *     append-only-into-a-non-empty-cache guard as `recordCreatedRow`, so
-   *     it reaches EVERY mounted instance rather than just this one. That
-   *     is why it beats both alternatives: this return value is unreachable
-   *     for all eight sites above, and a React context cannot be consumed by
-   *     the module-level ones. `name-change-bus.ts` used to state there was
-   *     deliberately no "added" event; #4338 amended that paragraph rather
-   *     than silently contradicting it, and it now carries the enumeration
-   *     of which sites publish and why — so a reader landing here while
-   *     adding a TENTH creation site should start there.
-   *
-   *     The residual #4338 left open, recorded so it is not rediscovered:
-   *     the three IN-HOOK paths still update only their own instance, so a
-   *     page created via Monday's `[[`-picker is invisible to Tuesday's
-   *     cache in the journal's per-day-panel mounts.
+   *     The three in-hook paths still update only their own instance, so a
+   *     page created through Monday's `[[` picker is invisible to Tuesday's
+   *     cache in the journal's per-day panels.
    */
   registerCreatedPage: (row: { id: string; title: string }) => void
   /** Ref to the pages list cache for search. Lazily filled by
@@ -153,7 +120,7 @@ export interface UseBlockResolveReturn {
    * IPC call counts, so they failed for reasons other than the guard they
    * pinned. Read/seed access only BY CONVENTION: creations go through
    * `onCreateTag`. Exposing it does widen what production code *could*
-   * reach — see `registerCreatedPage` for exactly how far the #4319
+   * reach — see `registerCreatedPage` for exactly how far the
    * guarantee extends, and what to do if a production consumer appears.
    */
   tagsListRef: React.RefObject<TagCacheRow[]>
@@ -165,8 +132,8 @@ export interface UseBlockResolveReturn {
  * and seed old-space rows under the NEW space's keys (silent cross-space
  * data). Every resolve-cache writeback in this file captures the active
  * space at request time (`requestSpaceId`) and must gate its `batchSet`
- * behind this equality check before writing — mirrors the #732
- * captured-space guard (`pagesListRef`'s own invalidation).
+ * behind this equality check before writing, like `pagesListRef`'s own
+ * captured-space invalidation.
  */
 function isRequestSpaceStillActive(requestSpaceId: string | null): boolean {
   return (useSpaceStore.getState().currentSpaceId ?? null) === requestSpaceId
@@ -177,19 +144,16 @@ function isRequestSpaceStillActive(requestSpaceId: string | null): boolean {
  *
  * See `isRequestSpaceStillActive` above.
  *
- * Takes page ROWS, not the rendered `PickerItem`s. It used to seed
- * `m.label`, and `makePagePickerItem` builds that label through
- * `formatNamespacedLabel`, which SPLITS a namespaced title into
- * `{ label: leaf, breadcrumb: 'parent / child' }`. So the picker stored
- * `Observability` for a page whose title is
- * `Engineering/Platform/Observability`, while `preload` and the three
- * id-fetching seeders store the full path under that same key — a permanent
- * value-diff that re-bumped `version` every time the user typed `[[` on a
- * page with a namespace, and left `renderBlockLink`'s `title=` tooltip (and
- * `getPageDisplayName`'s own leaf/breadcrumb split) working off a path that
- * had already been truncated once. Seeding from the row keeps the stored
- * title un-split and un-capped, which is the page/tag arm of the invariant
- * in `@/lib/block-title`.
+ * Takes page ROWS, not the rendered `PickerItem`s. `makePagePickerItem`
+ * builds its label through `formatNamespacedLabel`, which SPLITS a
+ * namespaced title into `{ label: leaf, breadcrumb: 'parent / child' }`, so
+ * seeding the label would store `Observability` for
+ * `Engineering/Platform/Observability` while `preload` and the id-fetching
+ * seeders store the full path under the same key: a value-diff that
+ * re-bumps `version` on every `[[`, and a `title=` tooltip working off a
+ * truncated path. Seeding from the row keeps the stored title un-split and
+ * un-capped, which is the page/tag arm of the invariant in
+ * `@/lib/block-title`.
  */
 function populatePageResolveCache(
   rows: ReadonlyArray<{ id: string; title: string }>,
@@ -206,10 +170,11 @@ function populatePageResolveCache(
 
 // ── Name-cache invalidation ─────────────────────────────────────
 //
-// Both picker caches are filled once per space, so a rename or delete
-// performed on any other surface used to keep being offered under the old
-// name until the next space switch. `@/lib/name-change-bus` carries those
-// mutations; the two appliers below fold one event into one cached list.
+// Both picker caches are filled once per space, so without invalidation a
+// rename or delete performed on any other surface would keep being offered
+// under the old name until the next space switch. `@/lib/name-change-bus`
+// carries those mutations; the two appliers below fold one event into one
+// cached list.
 //
 // A `removed` entry is dropped rather than blanked so the picker stops
 // offering it at all. Dropping the LAST entry leaves the list empty, which
@@ -223,58 +188,36 @@ function populatePageResolveCache(
  * `searchTags` maps `tagsListRef` straight through. Patching a title without
  * re-sorting leaves the renamed row parked in its OLD alphabetical slot — so
  * a page renamed from `Zebra` to `Apple` stays invisible past row 20 in a
- * space with more than 20 pages, which is the same "picker doesn't show the
- * truth" symptom #4007 exists to remove.
+ * space with more than 20 pages.
  *
- * The comparators mirror the backend's `ORDER BY`:
+ * The comparators match the backend's `ORDER BY` exactly:
  *   - pages: `ORDER BY COALESCE(b.content, '') COLLATE NOCASE ASC, b.id ASC`
- *     (`src-tauri/src/commands/pages/listing.rs`) — case-insensitive, id
- *     tie-break.
- *   - tags: `ORDER BY tc.name` (`agaric-store/src/tag_query/query.rs`) —
- *     SQLite's default BINARY collation, i.e. case-SENSITIVE UTF-8 BYTE order.
+ *     (`src-tauri/src/commands/pages/listing.rs`). `NOCASE` folds ASCII
+ *     only, then compares bytes, so `comparePageRows` folds with
+ *     `foldAsciiUppercase` (not `toLowerCase()`, which would fold Turkish
+ *     İ/i too) and compares with `compareUtf8Bytes` (not `<`, whose UTF-16
+ *     order disagrees with UTF-8 for a supplementary-plane character against
+ *     one in U+E000–U+FFFF).
+ *   - tags: `ORDER BY tc.name` (`agaric-store/src/tag_query/query.rs`),
+ *     SQLite's default BINARY collation: case-SENSITIVE UTF-8 byte order,
+ *     which `compareUtf8Bytes` is.
  *
- * `compareTagRows` compares raw UTF-8 bytes (`compareUtf8Bytes`), so it is an
- * exact match for BINARY — not an approximation. `comparePageRows` USED TO be
- * only an approximation of `NOCASE`, diverging for TWO independent reasons:
- *   1. `NOCASE` folds ASCII only; `toLowerCase()` folded Unicode too, so a
- *      page whose title differed only in non-ASCII casing (Turkish İ/i, and
- *      similar) could land in the wrong slot. Fixed by `foldAsciiUppercase`,
- *      an ASCII-only fold matching what `NOCASE` actually does.
- *   2. After the fold it still compared with `<`, i.e. UTF-16 code units —
- *      the exact byte-order divergence #4057 fixed for tags, also live for
- *      pages: `NOCASE` case-folds and then memcmps bytes, so page titles
- *      whose UTF-16 and UTF-8 orders disagree (a supplementary-plane
- *      character vs. one in U+E000–U+FFFF) sorted in opposite orders
- *      backend-vs-frontend. Fixed by reusing `compareUtf8Bytes` here too.
- * Both fixed together — fixing one and not the other would have left
- * this docblock wrong again in a new way.
+ * Three details outside the comparator keep the order exact:
+ *   1. The cache seeds a NULL-content page with the raw `''`, which sorts
+ *      first like SQLite's; the `Untitled` placeholder is added at render
+ *      time by `makePagePickerItem` (see its docblock).
+ *   2. The id tiebreak uses `compareUtf8Bytes` too, because the backend's
+ *      `id ASC` is BINARY and nothing enforces an ASCII id alphabet.
+ *   3. There is no JS-string `!==` gate before the byte comparison:
+ *      `TextEncoder` maps every unpaired surrogate to U+FFFD, so two titles
+ *      differing only in lone surrogates encode identically, and the id
+ *      tiebreak must still run whenever the byte comparison returns 0.
  *
- * The exactness claim is about the COMPARATOR. #4138 closed three residual
- * gaps that sat outside it, split from the review so they'd be tracked
- * rather than lost:
- *   1. The cache seed used to write `title: p.content ?? 'Untitled'`, so a
- *      NULL-content page sorted as `'Untitled'` here vs. `''` (first) in
- *      SQLite. Fixed by seeding the raw `''` and moving the placeholder to
- *      `makePagePickerItem`, the render site (see its docblock).
- *   2. Both comparators tiebroke on `a.id < b.id` / `a.tag_id < b.tag_id`,
- *      UTF-16 order, where the backend's `id ASC` is BINARY. Inert while ids
- *      are ULIDs (ASCII-only), but nothing enforces that alphabet, so fixed
- *      by reusing `compareUtf8Bytes` for the id tiebreak too.
- *   3. The equality gate compared JS-string `!==` while the comparison
- *      compared UTF-8 bytes. `TextEncoder` maps every unpaired surrogate to
- *      U+FFFD, so two titles differing ONLY in lone surrogates were `!==`
- *      (gate passed) yet encoded to identical bytes — `compareUtf8Bytes`
- *      returned 0 and was returned directly, silently skipping the id
- *      tiebreak below it. Fixed by dropping the `!==` gate entirely and
- *      falling through to the id tiebreak whenever the title/name byte
- *      comparison itself returns 0.
- *
- * Either comparator only runs on a rename, so the worst case for either
- * comparator is a locally-renamed row landing one slot away from where a
- * refetch would put it. Note the cache is not perfectly ordered to begin
- * with — `onCreatePage` has always APPENDED a newly created page — so this
- * restores the invariant for renames, it does not establish one that never
- * existed.
+ * Either comparator only runs on a rename, so the worst case is a
+ * locally-renamed row landing one slot away from where a refetch would put
+ * it. The cache is not perfectly ordered to begin with (`onCreatePage`
+ * APPENDS a newly created page), so this restores the order for renames
+ * only.
  */
 function comparePageRows(
   a: { id: string; title: string },
@@ -287,7 +230,7 @@ function comparePageRows(
   return compareUtf8Bytes(a.id, b.id)
 }
 
-// #4057's `compareUtf8Bytes` and `NOCASE`'s ASCII-only fold now live in
+// `compareUtf8Bytes` and `NOCASE`'s ASCII-only fold live in
 // `@/lib/sqlite-collation`.
 
 function compareTagRows(a: TagCacheRow, b: TagCacheRow): number {
@@ -307,14 +250,12 @@ function compareTagRows(a: TagCacheRow, b: TagCacheRow): number {
  *
  *  - `'skip'` when the list is EMPTY. An empty cache is not "a space with no
  *    rows", it is "not fetched for this space yet", and appending the one row
- *    the event describes would latch it as the whole space (#4008 review
- *    notes 1 / 6). This is the objection the bus docblock used to raise
- *    against having an 'added' event at all; it is answered by honouring it
- *    here, not by refusing the event. The subscriber's unconditional
- *    generation bump has already fired by this point, so the skipped row is
- *    not lost — the next picker read re-fetches and sees it.
+ *    the event describes would latch it as the whole space. The
+ *    subscriber's unconditional generation bump has already fired by this
+ *    point, so the skipped row is not lost — the next picker read re-fetches
+ *    and sees it.
  *
- *    #4391 note: this guard is about cache FRESHNESS ("have we ever fetched
+ *    This guard is about cache FRESHNESS ("have we ever fetched
  *    for this space") and is orthogonal to the space-id check the subscriber
  *    runs before calling in here at all ("is this event even ABOUT the space
  *    we're showing"). Scoping the event does not make this one redundant —
@@ -367,11 +308,9 @@ function applyTagNameChange(list: TagCacheRow[], change: NameChange): TagCacheRo
     // `usage_count: 0` is correct — a just-created tag is not yet applied to
     // any block. Mirrors the row `onCreateTag` appends for its own create.
     // `updated_at` reads the clock inside what is otherwise a pure reducer.
-    // Inert today: `compareTagRows` sorts on name then `tag_id`, and nothing in
-    // the picker reads `updated_at` — but it does make this function
-    // non-deterministic under fake timers or a future snapshot test. If one is
-    // ever added, hoist the clock read to the subscriber and pass it in rather
-    // than dropping the field.
+    // Harmless: `compareTagRows` sorts on name then `tag_id`, and nothing in
+    // the picker reads `updated_at`. A snapshot test of this function would
+    // hoist the clock read to the subscriber rather than drop the field.
     return [...list, { tag_id: id, name, usage_count: 0, updated_at: new Date().toISOString() }]
   }
   if (!present) return list
@@ -382,25 +321,25 @@ function applyTagNameChange(list: TagCacheRow[], change: NameChange): TagCacheRo
  * The append+bump pair EVERY creation site owes the picker caches, in one
  * place so that no call site can perform half of it.
  *
- * Two independent invariants, learned separately and each easy to miss:
+ * Two independent invariants, each easy to miss:
  *
  *  1. Bump the generation. A create is a name change. A fill
  *     issued BEFORE the create resolves after it holding a pre-create
- *     snapshot that passes the space, generation and #4270 sequence guards
+ *     snapshot that passes the space, generation and sequence guards
  *     — all three were captured after that fill was issued, and none of
  *     them knows a row appeared — and overwrites the cache, so the
  *     just-created row vanishes from the picker until something else
  *     invalidates.
  *
- *  2. Append ONLY into an already-filled cache (#4008 review notes 1 / 6).
+ *  2. Append ONLY into an already-filled cache.
  *     An EMPTY list is not "a space with no pages/tags", it is the "not
  *     fetched for this space yet" state that makes the lazy fill re-fetch.
  *     Appending there flips it to "filled" with a single row and latches
- *     that one row as the whole space for the rest of the session. #4007
- *     widened the window: the caches now also empty on every sync / MCP
- *     invalidation, every restore, and any delete that drops the last row,
- *     so "invalidate, type a long name, Create" is an ordinary sequence
- *     that reaches an empty cache at create time.
+ *     that one row as the whole space for the rest of the session. The
+ *     caches empty on every sync / MCP invalidation, every restore, and any
+ *     delete that drops the last row, so "invalidate, type a long name,
+ *     Create" is an ordinary sequence that reaches an empty cache at create
+ *     time.
  *
  * They compose, which is why they belong together and why the bump is
  * unconditional and comes FIRST: skipping the append is only safe BECAUSE
@@ -409,13 +348,9 @@ function applyTagNameChange(list: TagCacheRow[], change: NameChange): TagCacheRo
  * hide the new row. A site that appends without bumping is the bug; a
  * site that bumps without the guard is the latch.
  *
- * This lived as two copy-pasted lines in `onCreatePage` and
- * `onCreateTag`, and a third creation site (the date picker's
- * `handleDateMode`, added later) carried NEITHER: it appended
- * unconditionally and never bumped. That is the recurring shape — "a new
- * creation site does not inherit the invariants the existing ones learned"
- * — so the pair is one function now, and the out-of-hook site reaches it
- * only through `registerCreatedPage`, never through a raw ref.
+ * A new creation site does not inherit invariants it cannot see, so the
+ * pair is one function, and the out-of-hook site reaches it only through
+ * `registerCreatedPage`, never through a raw ref.
  *
  * The SAME pair, for a creation site that cannot reach this hook at
  * all, is `notifyPageAdded` / `notifyTagAdded`: the subscriber below bumps
@@ -476,11 +411,11 @@ export function useBlockResolve(): UseBlockResolveReturn {
   // `registerCreatedPage`, both through `recordCreatedRow`.
   const pagesListRef = useRef<Array<{ id: string; title: string }>>([])
 
-  // Mirrors `pagesListRef`: `searchTags` used to call
-  // `listAllTagsInSpace` on EVERY keystroke with no client cache, unlike
-  // this sibling. Lazily filled by `searchTags` on the FIRST call, filtered
-  // client-side (via `matchSorter`) on every subsequent keystroke, and
-  // invalidated by the same space-switch subscriber below (#732 pattern).
+  // Mirrors `pagesListRef`, so `searchTags` does not call
+  // `listAllTagsInSpace` on every keystroke. Lazily filled by `searchTags` on
+  // the FIRST call, filtered client-side (via `matchSorter`) on every
+  // subsequent keystroke, and invalidated by the same space-switch
+  // subscriber below.
   const tagsListRef = useRef<TagCacheRow[]>([])
 
   // Bumped by the name-change-bus subscriber below on EVERY event
@@ -489,7 +424,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
   // persist a stale response once it no longer matches — closing the
   // in-flight window the space-only guard couldn't see: a bus event
   // landing between the IPC dispatch and its resolution. Also bumped by
-  // `onCreatePage` / `onCreateTag` (#4275 item 1 — see their comments): a
+  // `onCreatePage` / `onCreateTag` (see their comments): a
   // create is a name-change too, and without this an in-flight fill's
   // pre-create snapshot could win and silently hide the just-created page/tag.
   //
@@ -550,14 +485,14 @@ export function useBlockResolve(): UseBlockResolveReturn {
     [],
   )
 
-  // The space-switch subscriber above was the ONLY invalidation
-  // either cache had. A page or tag renamed or deleted from another surface
-  // (PageHeader, undo/redo, the shared page-delete flow, the Tags view) stayed
-  // in the cache under its old name for the rest of the session, so the `[[`
-  // and `#` pickers kept offering a name that no longer exists — and, after a
-  // delete, an id that resolves to nothing. Subscribe both refs to the
-  // name-change bus so the very next picker read reflects the mutation,
-  // without dropping the cache the whole strategy exists to keep warm.
+  // The space-switch subscriber alone would leave a page or tag renamed or
+  // deleted from another surface (PageHeader, undo/redo, the shared
+  // page-delete flow, the Tags view) in the cache under its old name for the
+  // rest of the session, so the `[[` and `#` pickers would offer a name that
+  // no longer exists and, after a delete, an id that resolves to nothing.
+  // Subscribing both refs to the name-change bus makes the very next picker
+  // read reflect the mutation, without dropping the cache the whole strategy
+  // exists to keep warm.
   useEffect(
     () =>
       subscribeToNameChanges((change) => {
@@ -576,7 +511,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
         // is pinned to the space it CAPTURED at dispatch
         // (`searchPagesViaCache` in `page-matcher.ts`).
         // Those diverge across an A→B→A round trip. Dropping the bump on a
-        // mismatch reopens #4007 exactly: a fill issued for A captures
+        // mismatch serves a stale title: a fill issued for A captures
         // generation G; the user switches to B (both caches clear); a genuine
         // A-side rename captured in A emits with `spaceId: 'A'` while B is
         // live, mismatches, and is dropped; the user switches back to A; the
@@ -711,7 +646,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
       if (tags.length === 0) {
         // Capture the generation BEFORE the IPC, same guard as
         // `searchPagesViaCache`'s `requestGeneration` (see its comment): the
-        // #853 space check alone doesn't notice a rename/removal/invalidation
+        // space check alone doesn't notice a rename/removal/invalidation
         // landing on THIS space while the fetch is in flight.
         const requestGeneration = nameChangeGenerationRef.current
         // Capture this fill's own sequence number BEFORE the IPC,
@@ -749,36 +684,29 @@ export function useBlockResolve(): UseBlockResolveReturn {
           if (isLatestFill) {
             tagsListRef.current = fetched
           } else {
-            // LOST THE #4270 TIE-BREAK, but still SERVABLE: return the
+            // LOST THE TIE-BREAK, but still SERVABLE: return the
             // freshest rows in hand, without persisting. "Freshest in hand"
             // is `tagsListRef.current` when the winner has already
             // filled it, and this fill's own `fetched` otherwise — see the
             // assignment at the end of this branch. Full rationale follows.
             //
             // A newer fill has been ISSUED that should own
-            // the cache. So do not PERSIST (that is #4270's whole point —
-            // the earlier-issued fill must not overwrite the later-issued
-            // one), but DO RETURN something usable.
+            // the cache. So do not PERSIST (the earlier-issued fill must not
+            // overwrite the later-issued one), but DO RETURN something usable.
             //
-            // Same defect, same fix, as `searchPagesViaCache` above: this
-            // used to fall through to `tags = tagsListRef.current` together
-            // with the genuinely-unsafe cases, and on the common cold-cache
-            // path that read ZERO tags. In-order IPC means the
-            // earlier-issued fill resolves FIRST, so the winning fill has
-            // only been issued, not resolved, and nothing has written the
-            // ref yet — the `#` picker rendered EMPTY for one round trip on
-            // exactly the fast-typing-into-a-cold-cache path, discarding a
-            // snapshot whose only flaw was being one keystroke old.
+            // Same as `searchPagesViaCache` above. Reading
+            // `tagsListRef.current` alone would return ZERO tags on the
+            // common cold-cache path: in-order IPC means the earlier-issued
+            // fill resolves FIRST, so the winner has only been issued and
+            // nothing has written the ref yet, and the `#` picker would
+            // render EMPTY for one round trip while typing fast.
             //
-            // Plain `fetched` was still wrong in the
-            // OTHER resolution order, which no test asserted: when the
-            // later-issued fill (the winner) resolves FIRST and
-            // persists, THIS fill — the earlier-issued loser, resolving
-            // second — used to hand back its own older `fetched` even
-            // though `tagsListRef.current` had just been overwritten with
-            // the winner's fresher rows sitting right there. Prefer the ref
-            // whenever the winner has already filled it; fall back to
-            // `fetched` only when it hasn't (the in-order case above).
+            // Plain `fetched` is wrong in the OTHER resolution order: when
+            // the later-issued winner resolves FIRST and persists, this
+            // loser would hand back its own older `fetched` with the
+            // winner's fresher rows sitting in `tagsListRef.current`. Prefer
+            // the ref whenever the winner has already filled it; fall back
+            // to `fetched` only when it hasn't.
             //
             // The `batchSet` seed just below stays keyed on this fill's own
             // `fetched`, not this freshened `tags` — deliberately: `batchSet`
@@ -793,16 +721,12 @@ export function useBlockResolve(): UseBlockResolveReturn {
           }
           // Populate the resolve cache so tag_ref nodes can resolve the
           // name after the block is saved (serialized as #[ULID]) and
-          // reloaded. Only on a SERVABLE fill, not merely "the fill" — see
-          // #4344 part 2 just below: a servable-but-losing fill also seeds.
-          // Either way a cache-served keystroke re-seeds nothing new, so
-          // re-running the diff every keystroke bought nothing.
+          // reloaded. Only on a fill, never on a cache-served keystroke,
+          // which would re-seed nothing new.
           //
-          // The seed is gated on SERVABLE, not on PERSISTING.
-          // It has to be: `searchTags` now returns the tie-break loser's
-          // rows, and a returned-but-unseeded tag is a state that could not
-          // exist before — every tag this function could return used to come
-          // from a fill that had persisted AND seeded. A `tag_ref` chip
+          // The seed is gated on SERVABLE, not on PERSISTING, because
+          // `searchTags` returns the tie-break loser's rows, and a
+          // returned-but-unseeded tag must not happen. A `tag_ref` chip
           // resolves its name ONLY through the resolve store
           // (`useRichContentCallbacks.resolveTagName`; `useBlockLinkResolve`
           // scans a block's `#[ULID]` only once the block is saved), so a tag
@@ -810,7 +734,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
           // "The winner will seed it" is not a guarantee —
           // the winner can itself be rejected by a bus event landing while
           // IT is in flight, and then nothing seeds the tag at all. This
-          // also restores the mirror with the pages side, where
+          // also mirrors the pages side, where
           // `populatePageResolveCache` runs in `searchPages` over whatever
           // the guard RETURNED, outside the persist decision entirely.
           //
@@ -840,8 +764,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
           // `tagsListRef.current` has been cleared, patched or overwritten;
           // serve this call's result from there instead of the discarded
           // `fetched`, otherwise this one call still returns the row the
-          // guard just refused to cache. Mirrors the `searchPagesViaCache`
-          // fix above.
+          // guard just refused to cache. Mirrors `searchPagesViaCache` above.
           tags = tagsListRef.current
         }
       }
@@ -862,7 +785,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
         const qFolded = foldForSearch(q)
         const exactMatch = tags.some((t) => foldForSearch(t.name) === qFolded)
         if (!exactMatch) {
-          // #6278 I4 — the name `onCreateTag` creates, so the row shows it.
+          // The name `onCreateTag` creates, so the row shows it.
           result.push({
             id: '__create__',
             label: dashedTagName(query.replace(/\]+$/, '')),
@@ -920,9 +843,8 @@ export function useBlockResolve(): UseBlockResolveReturn {
       const q = query.replace(/\)+$/, '').trim()
       if (q.length < 2) return []
 
-      // #2248 c — `searchBlocks` is space-scoped and rejects an empty scope.
-      // No active space ⇒ nothing to search; short-circuit to empty rather
-      // than send a `''` that used to mean "match nothing" but now throws.
+      // `searchBlocks` is space-scoped and rejects an empty scope, so with no
+      // active space there is nothing to search.
       const spaceId = useSpaceStore.getState().currentSpaceId
       if (spaceId == null) return []
       // Capture the active space at request time so a
@@ -961,8 +883,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
       const parentSpaceId = useSpaceStore.getState().currentSpaceId
       const liveRows = resp.items.filter((b) => b.deleted_at === null)
       const results: PickerItem[] = liveRows.map((b) => {
-        // #4153 i18n'd this (was a hardcoded English literal); #4190 gave
-        // it the trimmed-empty test `untitledOr` uses for page titles,
+        // The trimmed-empty test `untitledOr` uses for page titles,
         // scoped to the first LINE via `blockFirstLineOr` since this maps
         // BLOCK content for the `((` picker, a different surface with its
         // own truncation rules — not a page title (see `makePagePickerItem`'s
@@ -975,16 +896,14 @@ export function useBlockResolve(): UseBlockResolveReturn {
         return { id: b.id, label, icon: Hash, breadcrumb: parentTitle }
       })
 
-      // Populate resolve cache. #853 — gate behind the captured-space guard.
+      // Populate resolve cache, gated behind the captured-space guard.
       //
-      // This seeder ran UNGATED: it wrote
-      // `normalizeBlockRefTitle` for every row, and the `searchBlocks` call
-      // above passes `blockTypeFilter: null`, so page and tag rows come back
-      // here too (`searchPagesViaFts` makes the identical unfiltered call and
-      // then filters `block_type === 'page'` — same response shape, proof in
-      // this file). Capping a page's namespaced path there is exactly the
-      // damage `resolveStoreTitle` exists to prevent; route through it like
-      // every other seeder.
+      // The `searchBlocks` call above passes `blockTypeFilter: null`, so
+      // page and tag rows come back here too (`searchPagesViaFts` makes the
+      // identical unfiltered call and then filters `block_type === 'page'`).
+      // `normalizeBlockRefTitle` would cap a page's namespaced path, which is
+      // the damage `resolveStoreTitle` exists to prevent; route through it
+      // like every other seeder.
       //
       // Seeded from `liveRows` rather than by re-finding each picker item in
       // `resp.items`: the picker LABEL has its own 80-char rule and is not the
@@ -1037,7 +956,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
       // Populate resolve cache so the link chip shows the title immediately
       useResolveStore.getState().set(newId, title, false)
       // The generation bump and the fill-guarded
-      // append (#4008 review note 1) as ONE call, so this site cannot drift
+      // append as ONE call, so this site cannot drift
       // from `onCreateTag`'s or the date picker's. See `recordCreatedRow`
       // for both invariants and why they compose.
       recordCreatedRow(pagesListRef, nameChangeGenerationRef, { id: newId, title }, 'id')
@@ -1058,7 +977,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
   }, [])
 
   const onCreateTag = useCallback(async (typed: string): Promise<string> => {
-    // #6278 I4 — a new tag name holds no whitespace; an existing tag of the
+    // A new tag name holds no whitespace; an existing tag of the
     // typed name was matched before this create was asked for.
     const name = dashedTagName(typed)
     try {
@@ -1093,8 +1012,8 @@ export function useBlockResolve(): UseBlockResolveReturn {
       // switch cleared it (the subscriber above). `usage_count: 0` is
       // correct — the tag isn't yet applied to any block.
       //
-      // The bump and the fill-guarded append (#4008
-      // review note 6) as ONE call, the same one `onCreatePage` makes. See
+      // The bump and the fill-guarded append as ONE call, the same one
+      // `onCreatePage` makes. See
       // `recordCreatedRow`.
       recordCreatedRow(
         tagsListRef,

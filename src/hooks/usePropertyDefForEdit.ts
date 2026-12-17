@@ -39,7 +39,7 @@ export interface UsePropertyDefForEditReturn {
    * `null` is a hard "do not commit against THIS" signal for consumers:
    * writing against a guessed type is a data-loss bug (a `date` string pushed
    * through `Number(...)` lands as garbage in `value_num`), so no consumer may
-   * substitute `'text'` for it. #4009 — `BlockPropertyEditor` handles the
+   * substitute `'text'` for it. `BlockPropertyEditor` handles the
    * signal by resolving the definition for its own key at commit time rather
    * than by discarding what the user typed; the ban is on guessing, not on
    * committing.
@@ -53,9 +53,9 @@ export interface UsePropertyDefForEditReturn {
    * from "still loading" — and, worse, a plain `valueType` state would keep
    * showing the PREVIOUS key's type until the new fetch landed. The resolved
    * type is therefore stored together with the key AND the space it belongs
-   * to, and read back only for a matching (key, space) pair (#4008 note 5:
-   * definitions are space-scoped, so a space switch has the same staleness
-   * window as a key switch).
+   * to, and read back only for a matching (key, space) pair: definitions
+   * are space-scoped, so a space switch has the same staleness window as a
+   * key switch.
    */
   valueType: string | null
 }
@@ -73,7 +73,7 @@ export function usePropertyDefForEdit(
   // previous property's type for the whole duration of the new lookup, and a
   // commit landing in that window wrote the value into the wrong typed column.
   //
-  // #4008 review note 5 — and WITH the space it was resolved in, for exactly
+  // And WITH the space it was resolved in, for exactly
   // the same reason. Property definitions are space-scoped (hence
   // `currentSpaceId` in the effect's deps), so a space switch with a chip
   // editor open re-fetches the same key — and until that lands, a key-only tag
@@ -183,13 +183,13 @@ export function usePropertyDefForEdit(
         // A failed lookup degrades to the plain text input, so the commit path
         // gets the matching 'text' type rather than being blocked forever.
         //
-        // #4041 review note 5 — deliberately NOT the same policy as
+        // Deliberately NOT the same policy as
         // `BlockPropertyEditor`'s own late lookup, which aborts the commit on
         // an IPC failure instead of degrading. The two are recorded as a known
         // split, not an oversight: here the failure happens before the user has
         // typed anything, so degrading only picks the input widget and the user
         // still sees what they are editing; there it happens with typed text in
-        // hand, where guessing a type is how #3275 wrote a date string through
+        // hand, where guessing a type writes a date string through
         // `Number(...)` into `value_num`. If these are ever unified, unify
         // towards the abort — it is the conservative one.
         setResolvedType({ key, spaceId, valueType: 'text' })

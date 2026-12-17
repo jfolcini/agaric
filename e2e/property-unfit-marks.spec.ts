@@ -26,7 +26,7 @@ import {
  *
  * Beta added back from the page header's Edit options clears the block's mark without
  * leaving the page. The chip reads the space's shared definitions query, which two paths refresh:
- * the header writes the write's answer into it (`updateDefinitions`, #6946), and the change feed's
+ * the header writes the write's answer into it (`updateDefinitions`), and the change feed's
  * `properties` / `property_defs` domains invalidate it (`invalidatePropertyCaches`). Either alone
  * keeps the test green; it reds only with both broken.
  */

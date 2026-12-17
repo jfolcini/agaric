@@ -5,7 +5,7 @@ import { expect, navigateToView, openSettingsTab, test, waitForBoot } from './he
 test.describe.configure({ mode: 'serial' })
 
 test.describe('Sync UI @sync', () => {
-  // --- SyncStatusCard (top of Settings › Sync & devices, #5629) ----------
+  // --- SyncStatusCard (top of Settings › Sync & devices) ----------
   test.describe('Sync status card', () => {
     test.beforeEach(async ({ page }) => {
       await waitForBoot(page)

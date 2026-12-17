@@ -114,7 +114,7 @@ export interface MathInlineNode {
  * distinguishes it from a `[text](url)` link on parse. An image inside a link,
  * `[![alt](src)](href)` (a README badge), carries the link mark.
  *
- * SCOPE (#1434 slice): markdown round-trip + render only. Binary image paste /
+ * SCOPE: markdown round-trip + render only. Binary image paste /
  * drag-drop → attachment and attachment-ref ↔ export-path resolution are
  * explicit FOLLOW-UPs handled elsewhere; `src` is treated as an opaque URL here.
  */

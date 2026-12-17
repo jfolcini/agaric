@@ -40,7 +40,7 @@ export function setListMarkerMeta(tr: Transaction, next: ListMarkerState): Trans
 /**
  * The marker the plugin is currently showing (`'none'` before any push, and
  * while the block does not open with a paragraph: `docShowsListMarker`).
- * #4552 slice 3 — the Enter / Backspace handlers read the focused block's
+ * The Enter / Backspace handlers read the focused block's
  * style from here: it is what `EditableBlock` pushed from `ListMarkerContext`,
  * and those handlers sit above the property batch provider with no other
  * synchronous source. The ordinal comes with it so a failed write can put back

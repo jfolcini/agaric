@@ -36,8 +36,8 @@ import type { FilterNode, FilterToken, SearchQueryAST } from '@/lib/search-query
  * may hold a `"` that the value has to close.
  *
  * There is NO escape syntax for `"` inside the quotes. The helper-form
- * doors reject literal `"` outright (PropFilterForm #152,
- * FilterHelperPopover's path form #718).
+ * doors reject literal `"` outright (PropFilterForm,
+ * FilterHelperPopover's path form).
  */
 export function quoteValueIfNeeded(v: string, prefix = 'x'): string {
   const quoteSurrounded = v.length >= 2 && v.startsWith('"') && v.endsWith('"')

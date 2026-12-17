@@ -1,7 +1,7 @@
 /**
  * PropertyDefinitionsList -- CRUD for one space's property definitions.
  *
- * A space selector (definitions are per space, #5841; it starts on the
+ * A space selector (definitions are per space; it starts on the
  * active space), search/filter, create form, list rendering, delete
  * confirmation, editing and renaming a select's options, renaming a key,
  * merging it into another, changing its type, and copying a definition to

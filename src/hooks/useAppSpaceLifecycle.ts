@@ -16,7 +16,7 @@
  *    navigate the user across the space boundary on click.
  * 3. Visual identity — re-bind the `--accent-current` CSS
  *    variable on `document.documentElement` and re-stamp the OS
- *    window title. #2944 — the title now also reflects the active
+ *    window title. The title now also reflects the active
  *    view (and open page name when in page-editor view), e.g.
  *    `"<Page/View> · <SpaceName> · Agaric"`, reactive to view/page
  *    changes as well as space changes. `setWindowTitle` no-ops
@@ -57,7 +57,7 @@ export function useAppSpaceLifecycle(): void {
   const pageStack = useTabsStore(selectPageStack)
 
   // Preload the resolve cache (pages + tags) once on app boot, and
-  // Again whenever the active space changes. #5277 — then retitle the
+  // Again whenever the active space changes. Then retitle the
   // space's tabs and recents from it: a rename that synced in, or came from
   // an MCP agent, while another space was active never reached them.
   useEffect(() => {
@@ -79,7 +79,7 @@ export function useAppSpaceLifecycle(): void {
   // prefix to flush, then update the ref so the next switch sees the
   // now-current space as the next "previous". Kept in its own effect
   // (separate from the visual-identity effect below) so the two
-  // concerns stay decoupled. (#753 — the dead `pagesList` mirror that
+  // concerns stay decoupled. (The dead `pagesList` mirror that
   // was also flushed here is gone; the picker's short-query cache is
   // the hook-local `pagesListRef` in `useBlockResolve`.)
   const prevSpaceIdRef = useRef<string | null>(currentSpaceId)
@@ -120,7 +120,7 @@ export function useAppSpaceLifecycle(): void {
     document.documentElement.style.setProperty('--accent-current', `var(--${accentToken})`)
 
     const activeSpace = availableSpaces.find((s) => s.id === currentSpaceId) ?? null
-    // #2944 \u2014 no active space yet (fresh boot before the space store
+    // No active space yet (fresh boot before the space store
     // hydrates) keeps the original bare-Agaric title: there's no space to
     // qualify the view/page label against.
     if (activeSpace == null || activeSpace.name === '') {
@@ -128,7 +128,7 @@ export function useAppSpaceLifecycle(): void {
       return
     }
 
-    // #2944 \u2014 page-editor has its own open page instead of a static nav
+    // Page-editor has its own open page instead of a static nav
     // label (mirrors `useHeaderLabel`'s branch in ViewDispatcher.tsx); every
     // other view resolves its localized nav label from the same `NAV_ITEMS`
     // manifest the sidebar renders from, so the title always agrees with

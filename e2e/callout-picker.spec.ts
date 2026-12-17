@@ -1,5 +1,5 @@
 /**
- * E2E for the callout type picker (#215, #1960, single-step rework #3001).
+ * E2E for the callout type picker (#1960, single-step rework #3001).
  * Turn into → Callout is now a disclosure: opening it expands the
  * variant list (the 5 variants) in place, so the user picks the type AND the
  * variant in a single interaction. Selecting "Warning" applies a warning callout

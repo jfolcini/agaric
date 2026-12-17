@@ -1183,7 +1183,7 @@ export function BlockContextMenu({
   // flags the hand-off itself because it counts passing the ref object along
   // as an access and is conservative about where a handed-off ref ends up, so
   // it cannot model that the mutation is deferred to attach time. The hand-off
-  // carries a #4406 disable instead.
+  // carries a disable instead.
 
   const menu = (
     <div

@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 4 — the cards of a canvas page from the keyboard and a screen reader: Tab and
+ * The cards of a canvas page from the keyboard and a screen reader: Tab and
  * Shift+Tab select them in reading order, rows top to bottom and each row left to right, whatever
  * their order on the page, and past the last card Tab leaves the canvas. Each card is named by its
  * first line and says it is selected; a delete is announced, and the card is in the Trash after

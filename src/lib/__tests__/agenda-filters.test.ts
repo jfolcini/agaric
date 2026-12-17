@@ -52,7 +52,7 @@ const mockedInvoke = vi.mocked(invoke)
 
 /**
  * One `PageResponse<BlockRow>` — the shape all three agenda commands answer
- * with. #4941 — the `next_cursor` / `has_more` / `total_count` tail was spelled
+ * with. The `next_cursor` / `has_more` / `total_count` tail was spelled
  * out at every stub in this file; only `items` and the occasional cursor differ.
  */
 function page(items: BlockRow[], rest: Partial<Omit<AgendaPage, 'items'>> = {}): AgendaPage {

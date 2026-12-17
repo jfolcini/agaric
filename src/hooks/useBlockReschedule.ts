@@ -6,16 +6,11 @@
  * with structured logger.warn on failure (no silent .catch()) and
  * re-throws so callers retain their existing error handling.
  *
- * Closes the last hook-wrap row. Pairs with usePropertySave
- * and useBatchAttachments. The `reschedule()` method (added in the
- * Final pass) folds the duplicated "decide due vs
- * scheduled, then setX" pattern that previously lived in
- * `BlockListItem` and `RescheduleDropZone` into one place — both
- * consumers used to call `getBlock(blockId)` to inspect
- * `due_date`/`scheduled_date`, then dispatch to the appropriate
- * setter, with identical fall-back semantics on `getBlock` failure
- * (default to setDueDate). The shared logic now owns that decision
- * and exposes it as a single async call.
+ * Pairs with usePropertySave and useBatchAttachments. `reschedule()`
+ * owns the "decide due vs scheduled, then setX" decision for
+ * `BlockListItem` and `RescheduleDropZone`: it calls `getBlock(blockId)` to
+ * inspect `due_date`/`scheduled_date`, then dispatches to the appropriate
+ * setter, defaulting to setDueDate when `getBlock` fails.
  */
 
 import { useCallback } from 'react'

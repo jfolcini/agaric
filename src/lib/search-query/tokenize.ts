@@ -98,8 +98,8 @@ export function tokenize(input: string, parenClose = false): RawToken[] {
   // Say the residual risk out loud rather than leaving it inferable: being
   // dev-only means a regression that ships STILL FREEZES THE USER'S APP
   // forever — the guard protects the test runner and the dev build, not
-  // production. That is the deliberate scope (#3786 is about a hang that
-  // silently eats a CI run, because a synchronous `while` never yields so
+  // production. That is the deliberate scope (a hang that silently eats a
+  // CI run, because a synchronous `while` never yields so
   // vitest's `--testTimeout` cannot fire). If a hang is ever observed in a
   // shipped build, the fix is to drop the `DEV` condition, not to add a
   // cap: the check is two integer comparisons per iteration against a loop

@@ -527,14 +527,14 @@ describe('BlockContextMenu', () => {
     // Hints on rows that stay top-level (tasks, view, history, delete).
     expect(within(menu).getByText('Ctrl+.')).toBeInTheDocument()
     expect(rowHint(menu, 'Ctrl+Enter/Ctrl+L')).toBeInTheDocument()
-    // #976 (item 19) — alternation notation, no longer the ambiguous "1-3".
+    // Alternation notation, no longer the ambiguous "1-3".
     expect(rowHint(menu, 'Ctrl+Shift+1/2/3')).toBeInTheDocument()
     expect(rowHint(menu, 'Ctrl+Shift+1-3')).not.toBeInTheDocument()
-    // #976 (item 16) — delete hint (positional: Backspace when empty).
+    // Delete hint (positional: Backspace when empty).
     expect(rowHint(menu, 'Backspace (when empty)')).toBeInTheDocument()
-    // #976 (item 18) — zoom-in hint (Alt+.).
+    // Zoom-in hint (Alt+.).
     expect(within(menu).getByText('Alt+.')).toBeInTheDocument()
-    // #976 (item 15) — block-history keyboard binding hint.
+    // Block-history keyboard binding hint.
     expect(within(menu).getByText('Ctrl+Shift+Y')).toBeInTheDocument()
 
     // Indent / Dedent moved behind the "Move & arrange" disclosure; their hints
@@ -611,11 +611,11 @@ describe('BlockContextMenu', () => {
 
     expect(within(menu).getByText('Ctrl+Shift+↑')).toBeInTheDocument()
     expect(within(menu).getByText('Ctrl+Shift+↓')).toBeInTheDocument()
-    // #976 (item 17) — merge hint (positional: Backspace at block start).
+    // Merge hint (positional: Backspace at block start).
     expect(rowHint(menu, 'Backspace (at start)')).toBeInTheDocument()
   })
 
-  // #976 (item 13) — Duplicate action: present in the menu and dispatches.
+  // Duplicate action: present in the menu and dispatches.
   // Duplicate now lives under the "Move & arrange" disclosure.
   describe('duplicate action (#976)', () => {
     it('renders a Duplicate item when onDuplicate is wired (under Move & arrange)', async () => {
@@ -626,7 +626,7 @@ describe('BlockContextMenu', () => {
       expect(within(menu).getByText(t('contextMenu.duplicate'))).toBeInTheDocument()
     })
 
-    // #976 (item 13) — the Duplicate row surfaces its new keyboard binding hint.
+    // The Duplicate row surfaces its new keyboard binding hint.
     it('shows the Ctrl+Shift+J binding hint on the Duplicate row', async () => {
       const user = userEvent.setup()
       renderMenu({ onDuplicate: vi.fn() })
@@ -846,7 +846,7 @@ describe('BlockContextMenu', () => {
 
     const items = screen.getAllByRole('menuitem')
     // Indent / Dedent / Move up / Move down live behind the collapsed "Move &
-    // arrange" disclosure. #1445 — the link group is now always present,
+    // arrange" disclosure. The link group is now always present,
     // contributing "Copy block reference" ("Copy page reference" is absent here
     // since no `pageRefId` prop is passed). So the default (collapsed) menu
     // shows 6 rows: Copy block reference, Set as TODO, Set priority 1, Move &
@@ -1505,7 +1505,7 @@ describe('BlockContextMenu', () => {
 
     it('refocuses the new first item when linkUrl appears (Open link becomes first)', async () => {
       // No linkUrl initially → the link group (Open link / Copy URL) is absent
-      // and the Tasks group leads (#217 A1); the first item is some non-link
+      // and the Tasks group leads; the first item is some non-link
       // action with focus.
       const { rerender, props } = renderMenu()
 
@@ -1642,7 +1642,7 @@ describe('BlockContextMenu', () => {
       expect(toggle.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2)
     })
 
-    // #976 (item 14) — the Turn into toggle surfaces its new keyboard binding
+    // The Turn into toggle surfaces its new keyboard binding
     // hint alongside the disclosure chevron.
     it('shows the Ctrl+Shift+L binding hint on the Turn into toggle', () => {
       renderMenu({ onTurnInto: vi.fn() })
@@ -1956,7 +1956,7 @@ describe('BlockContextMenu actions bag (#1020)', () => {
       />,
     )
 
-    // Both wired actions render and dispatch with the block id. #1109 — Merge
+    // Both wired actions render and dispatch with the block id. Merge
     // is nested under the "Move & arrange" disclosure; expand it first.
     await user.click(
       screen.getByRole('menuitem', { name: new RegExp(t('contextMenu.moveArrange')) }),
@@ -2496,7 +2496,7 @@ describe('BlockContextMenu on a phone', () => {
   })
 })
 
-// #7040 O6 — as a Radix menu does, the block menu puts its first row's focus
+// As a Radix menu does, the block menu puts its first row's focus
 // (and ring) up only when the keyboard opened it; a pointer opening focuses the
 // menu itself, and the first arrow key enters the rows.
 describe('BlockContextMenu opening focus', () => {

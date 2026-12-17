@@ -1954,7 +1954,7 @@ describe('#725 — node-type guards (code block / table)', () => {
 })
 
 // =========================================================================
-// #1017 (C3): the effect cleanup must not touch a destroyed editor — calling
+// The effect cleanup must not touch a destroyed editor — calling
 // editor.off('mount', attach) on a torn-down view can no-op and leak the
 // 'mount' listener. The cleanup guards on `editor.isDestroyed` (which returns
 // `editorView?.isDestroyed ?? true`) — NOT `editor.view?.isDestroyed`, because

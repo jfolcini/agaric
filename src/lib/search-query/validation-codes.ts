@@ -6,8 +6,8 @@
  * its projection, and coded validation errors arrive over IPC as
  * `{ kind: 'validation', message, code }` — the code is **data**, not a
  * `"<Code>: <reason>"` message prefix. IPC consumers discriminate with
- * `validationCode(err)` from `@/lib/app-error`; the old `prefixToken` /
- * `parseValidationReason` message-regexing helpers are gone.
+ * `validationCode(err)` from `@/lib/app-error`, never by regexing the
+ * message.
  *
  * This module provides the **runtime** mirror of the generated (type-only)
  * union: a const object whose keys AND values are pinned to the union by the

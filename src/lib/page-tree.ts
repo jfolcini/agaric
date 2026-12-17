@@ -14,8 +14,8 @@ export interface PageTreeNode {
   /**
    * Unique React key / DOM-id fragment for this node.
    *
-   * `fullPath` used to be the key (`key={child.fullPath}`,
-   * `id={`page-row-${node.fullPath}`}`), which is only unique while page
+   * `fullPath` alone (`key={child.fullPath}`,
+   * `id={`page-row-${node.fullPath}`}`) is only unique while page
    * titles are. They are not: pages are ULID-keyed and nothing stops two
    * of them sharing a title, so a duplicate emits a SIBLING node with the
    * same `name`/`fullPath` (see below) and the path stops identifying a

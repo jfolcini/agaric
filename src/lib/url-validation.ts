@@ -2,7 +2,7 @@
  * URL validation helpers for user-entered links.
  *
  * Centralises the blocked-scheme denylist and the `normalizeUrl` /
- * `isAllowedUrl` pair previously inlined in `LinkEditPopover.tsx`.
+ * `isAllowedUrl` pair.
  *
  * Security rationale: a markdown link editor is a routine XSS / phishing
  * vector. Schemes like `javascript:`, `vbscript:`, and `data:` execute

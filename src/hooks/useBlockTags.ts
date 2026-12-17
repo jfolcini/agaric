@@ -208,10 +208,8 @@ export function useBlockTags(blockId: string | null): UseBlockTagsReturn {
       if (!dashed) return
       // Create the tag ATOMICALLY space-scoped (thread the active
       // spaceId) so the backend stamps `blocks.space_id` in the same
-      // transaction as the CreateBlock op. Previously the tag was born an
-      // orphan and only adopted into the space if it was later applied to a
-      // block; a tag created for the page (or when `addTag` failed) could
-      // stay orphaned and vanish from the space-scoped Tags view.
+      // transaction as the CreateBlock op; a tag born an orphan would vanish
+      // from the space-scoped Tags view unless later applied to a block.
       const spaceId = useSpaceStore.getState().currentSpaceId
       // No active space means no space to create the tag in.
       if (spaceId == null) {

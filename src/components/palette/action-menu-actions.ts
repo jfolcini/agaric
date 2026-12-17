@@ -33,8 +33,7 @@ export function buildActionMenuActions(
   }
   const reveal: PaletteAction = { id: 'reveal-in-pages', label: t('palette.actionReveal') }
   // Pages copy a pasteable `[[ULID]]` page link (the block row's
-  // sibling copies `((ULID))`); the old `copy-id` action wrote a bare ULID
-  // that pastes as dead text, so it was renamed/relabelled to match.
+  // sibling copies `((ULID))`), never a bare ULID, which pastes as dead text.
   const copyPageLink: PaletteAction = {
     id: 'copy-page-link',
     label: t('palette.actionCopyPageLink'),

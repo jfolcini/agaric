@@ -370,7 +370,7 @@ describe('useBlockTreeEventListeners', () => {
       await vi.waitFor(() => expect(mount).toHaveBeenCalledWith('BLOCK_1', toText))
     })
 
-    // #4552 slice 2 — TURN_INTO_BLOCK also writes the `listStyle` property the
+    // TURN_INTO_BLOCK also writes the `listStyle` property the
     // target type implies, alongside the existing content edit.
     it('TURN_INTO_BLOCK { type: numbered-list } edits content bare AND sets listStyle=ordered', async () => {
       const { opts } = structuralOpts('hello')

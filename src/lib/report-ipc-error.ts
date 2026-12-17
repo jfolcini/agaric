@@ -9,8 +9,8 @@ import { notify } from '@/lib/notify'
  * Unified IPC error reporting helper.
  *
  * Logs a structured error (with stack, cause chain, and context) AND shows a
- * user-visible toast translated via i18n. Replaces the `catch { notify.error(...) }`
- * Pattern that previously lacked any logging —.
+ * user-visible toast translated via i18n, so a `catch { notify.error(...) }`
+ * never goes unlogged.
  *
  * @param module    - Logger module name (typically the component / hook name).
  * @param messageKey - i18n key whose translation is shown to the user.
@@ -43,7 +43,7 @@ export function reportIpcError(
  * correlation-id'd, or a storage failure `StorageFailureBanner` names once, so
  * those keep the localized generic toast.
  *
- * #4399 is the case that motivated it: `create_property_def` now refuses to
+ * For example, `create_property_def` refuses to
  * declare a global type over a key whose existing values contradict it, and
  * the refusal carries the key, how many values are in the way and what shape
  * they are stored in. A bare "Failed to create property definition" leaves
@@ -52,7 +52,7 @@ export function reportIpcError(
  * the user is not looking at.
  *
  * Deliberately narrower than `err instanceof Error ? err.message : …`, which
- * is how `PagePropertyTable` used to spell this and which finds precisely the
+ * finds precisely the
  * wrong half. `typedError` (`bindings.ts`) RETHROWS a real `Error` — a
  * transport-level failure whose text was never written for a user — and
  * returns everything else as data, which `unwrap` throws as the deserialized

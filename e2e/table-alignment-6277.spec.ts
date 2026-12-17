@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * #6277 C2 — a stored GFM table keeps its column alignment through an edit.
+ * A stored GFM table keeps its column alignment through an edit.
  * The editor used to read `| :--- | ---: | :---: |` as plain `---` and write
  * that back on the first save, so fixing one typo left every column unaligned.
  */

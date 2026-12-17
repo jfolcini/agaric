@@ -47,7 +47,7 @@ interface CyclePriorityButtonProps {
 
 /** Render the cycle-priority button (a custom inline button). */
 /**
- * The priority indicator dot. #217 — when no priority is set, render a hollow
+ * The priority indicator dot. When no priority is set, render a hollow
  * outline dot (not nothing) so the control reads as an interactive "no
  * priority" state rather than a disabled-looking bare "P".
  */

@@ -136,7 +136,7 @@ test.describe('Slash structural inserts @editor', () => {
   })
 
   /**
-   * #4552 slice 2 — list-ness is a block PROPERTY (`listStyle`), not an
+   * List-ness is a block PROPERTY (`listStyle`), not an
    * in-block ProseMirror list node and not a `1. ` prefix in `blocks.content`.
    * `/numbered-list` writes `listStyle = 'ordered'` and touches no content;
    * the visible `1.` is drawn by the read pipeline (`ListMarker`, and the

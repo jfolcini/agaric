@@ -1360,7 +1360,7 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── Agenda Mode (#608 — AgendaFilterBuilder + AgendaResults) ──────
+  // ── Agenda Mode (AgendaFilterBuilder + AgendaResults) ──────
 
   describe('agenda mode', () => {
     it('renders AgendaFilterBuilder in agenda mode', async () => {

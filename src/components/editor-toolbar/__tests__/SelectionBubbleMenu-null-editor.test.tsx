@@ -3,7 +3,7 @@
  *
  * Two separate mount/teardown-race gaps, two separate rigs:
  *
- * 1. #3056 — the `useEditorState` selector's `ctx.editor` can be null even
+ * 1. The `useEditorState` selector's `ctx.editor` can be null even
  *    though the `editor` prop is typed non-null. Covered by the
  *    `#3056` describe block below, which mocks `@tiptap/react`'s
  *    `useEditorState` to invoke the component's REAL (unmodified) selector
@@ -14,7 +14,7 @@
  *    code path #3056 changed. (A literal `null` `editor` prop would instead
  *    trip the gap below, not this one — hence the `{}` stub.)
  *
- * 2. #3061 — the raw `editor` prop itself (not just `ctx.editor` from the
+ * 2. The raw `editor` prop itself (not just `ctx.editor` from the
  *    selector) can be transiently null during the same race. The mount
  *    effect that wires up the `open-link-popover` listener used to
  *    dereference it directly (`editor.view?.dom`), throwing

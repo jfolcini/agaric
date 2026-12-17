@@ -27,7 +27,7 @@ vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
   }
 })
 
-// `useTagResolution` calls `commands.listAllTagsInSpace` directly (#5237 — the
+// `useTagResolution` calls `commands.listAllTagsInSpace` directly (the
 // space's own list) and unwraps the `Result` envelope, so the mock backs the
 // `commands.*` surface and resolves the `{ status: 'ok', data }` shape.
 const mockedListTags = vi.hoisted(() => vi.fn())

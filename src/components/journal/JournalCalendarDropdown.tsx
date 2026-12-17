@@ -119,13 +119,11 @@ export function JournalCalendarDropdown({
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const [agendaBySource, setAgendaBySource] = useState<Record<string, Record<string, number>>>({})
   const [agendaLoading, setAgendaLoading] = useState(true)
-  // The picker's month is CONTROLLED. It used to be uncontrolled
-  // (`defaultMonth={currentDate}`) with react-day-picker's prev/next nav
-  // rendered, so paging the chevrons moved the grid while every indicator
-  // fetch stayed pinned to `currentDate`'s month: the paged-to month rendered
-  // with no page/due/scheduled/property dots at all (bar the leading outside
-  // days that happen to fall inside the fetched 42-day window), and nothing
-  // re-armed `loading`/`aria-busy` to signal that data was missing.
+  // The picker's month is CONTROLLED: with an uncontrolled
+  // (`defaultMonth={currentDate}`) grid, paging the chevrons would move the
+  // grid while every indicator fetch stayed pinned to `currentDate`'s month,
+  // so the paged-to month would render with no page/due/scheduled/property
+  // dots and nothing would re-arm `loading`/`aria-busy`.
   const [displayedMonth, setDisplayedMonth] = useState(currentDate)
   const [picker, setPicker] = useState<CalendarPicker | null>(null)
 

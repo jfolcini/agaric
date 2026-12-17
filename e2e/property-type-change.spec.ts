@@ -16,7 +16,7 @@ import {
 } from './helpers'
 
 /**
- * #5841 S3 — Settings › Properties changes a key's type on every block of the
+ * Settings › Properties changes a key's type on every block of the
  * space that holds it. The seeded Personal space declares `context` as text,
  * held by two meeting blocks as `@office` and `@remote`, neither a number nor
  * a date. A value the new type can't hold is kept as text. The change

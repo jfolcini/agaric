@@ -315,7 +315,7 @@ function selectOptionsOf(options: string | null): unknown[] | null {
  *   `query_by_property` with only `key` set. Definitions are per space,
  * so a key another space uses is no reason to decline.
  *
- * Skipping the copy costs only what #4010 added: the renamed key stays
+ * Skipping the copy costs only the key rename's copy: the renamed key stays
  * undeclared, exactly as before that fix, and the VALUE still carries over
  * untouched. The probe does not see blocks in the Trash; that remainder is
  * what the caller's compensating delete is for.

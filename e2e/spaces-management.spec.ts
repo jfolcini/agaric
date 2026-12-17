@@ -308,7 +308,7 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
   }) => {
     const panel = await openSpacesSettings(page)
 
-    // Rows render alphabetically (list_spaces sorts by name, #2684):
+    // Rows render alphabetically (list_spaces sorts by name):
     // Personal (0), Work (1).
     const workRow = panel.locator('[data-slot="space-manage-row"]').nth(1)
     const nameInput = workRow.getByRole('textbox', { name: 'Rename space' })

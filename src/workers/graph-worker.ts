@@ -50,7 +50,7 @@ let reducedMotion = false
 let dragMoved = false
 
 /**
- * Timestamp (`performance.now()`, ms) of the last emitted `tick` post. #2273:
+ * Timestamp (`performance.now()`, ms) of the last emitted `tick` post:
  * tick emission is throttled to at most one per ~animation-frame interval so
  * the worker doesn't structured-transfer ~300 buffers per convergence when the
  * main thread already coalesces to a single rAF per frame (most posts would be
@@ -85,7 +85,7 @@ export function shouldEmitTick(now: number, lastEmit: number, minIntervalMs: num
  * allocated per call because the caller transfers ownership to the main
  * thread — a transferred buffer is detached and cannot be reused. The win is
  * the zero-copy transfer plus the elimination of the per-node `{id,x,y}`
- * object allocation the old structured-clone path incurred every tick.
+ * object allocation a structured clone would incur every tick.
  *
  * Index→id mapping lives with the main thread, which holds the same node
  * ordering (posted on `start`/`update`); id order is fixed to `simNodes`.

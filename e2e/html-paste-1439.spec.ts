@@ -143,7 +143,7 @@ test.describe('HTML paste → markdown blocks (#1439) @editor', () => {
     ).toHaveCount(0)
   })
 
-  // #6277 E5 — a pasted list's items are list blocks: each holds its text and
+  // A pasted list's items are list blocks: each holds its text and
   // carries its `listStyle`, rather than a `- a` / `1. a` one-item list.
   test('a pasted <ul> and <ol> land as bullet and numbered blocks holding only their text', async ({
     page,

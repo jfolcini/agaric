@@ -23,7 +23,7 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
  * blocks are offered), a PDF highlight's or comment's place
  * (`pdf_attachment`, `pdf_page`, `pdf_boxes`; `src/lib/pdf-highlights.ts`),
  * and a canvas page's marker and its cards' place and look (`canvas`,
- * `canvas_rect`, `canvas_shape`, `canvas_color`; #7214).
+ * `canvas_rect`, `canvas_shape`, `canvas_color`).
  *
  * Distinct from `NON_DELETABLE_PROPERTIES` in `property-save-utils.ts`,
  * which mirrors `is_builtin_property_key` in `src-tauri/agaric-store/src/op.rs` for

@@ -12,8 +12,8 @@
  * multi-key `sort`, `groupBy`, and `aggregates`. In GROUPED mode the engine
  * returns `groups` (and leaves `rows` empty), paginating over groups via the
  * same cursor; in FLAT mode it returns `rows` plus an optional global aggregate
- * summary. Backed by TanStack `useInfiniteQuery` (#2597, following the #2596
- * pilot): TanStack owns the keyset cursor, the page list, loading/error state,
+ * summary. Backed by TanStack `useInfiniteQuery`: TanStack owns the keyset
+ * cursor, the page list, loading/error state,
  * and the latest-wins race-guard (the `queryKey` embeds every structural input,
  * so a slow older fetch settles into its OWN now-inactive cache entry and can't
  * clobber the newer query). Parent-page titles for the results (flat rows +
@@ -221,7 +221,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   // array/object identity every render). These keys form the `queryKey`, so a
   // change to any of them mints a fresh query — and, because a slow older fetch
   // settles into its own now-inactive cache entry, they ALSO give us the
-  // latest-wins race-guard the old `reqIdRef` provided for free.
+  // latest-wins race-guard.
   const filtersKey = JSON.stringify(filters)
   // Serialise the optional pre-compiled boolean tree the same way so
   // the query re-runs whenever the builder tree changes. `undefined` (the
@@ -345,16 +345,14 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
       // previous key's `data` as placeholder until the new key resolves, so the
       // results pane never blanks to a spinner on a builder/sort/group edit.
       placeholderData: keepPreviousData,
-      // Behaviour parity (load-bearing): the old fetch effect re-ran on EVERY
-      // input change unconditionally — including returning to a filter that was
-      // run earlier — always hitting the engine afresh. Override the singleton's
-      // `staleTime: Infinity` with `0` so switching the `queryKey` back to a
-      // previously-cached filter still refetches (served from cache instantly,
-      // then refreshed) rather than silently serving the stale cached page.
+      // Every input change hits the engine afresh, including a return to a
+      // filter run earlier: override the singleton's `staleTime: Infinity` with
+      // `0` so switching the `queryKey` back to a previously-cached filter still
+      // refetches (served from cache instantly, then refreshed) rather than
+      // silently serving the stale cached page.
       staleTime: 0,
-      // The hand-rolled hook re-ran `fetchResults()` in a mount effect on every
-      // mount — it never served stale data from a prior mount. Force a fresh
-      // fetch whenever the surface mounts. In-flight fetches for the same key
+      // Never serve stale data from a prior mount: force a fresh fetch
+      // whenever the surface mounts. In-flight fetches for the same key
       // are still deduped.
       refetchOnMount: 'always',
       enabled,
@@ -397,7 +395,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
 
   // Only LOAD-MORE failures are suppressed (they shouldn't clobber the page the
   // user is already viewing); an initial or input-change page-1 failure IS
-  // surfaced — mirrors the old `if (!isLoadMore) setError(...)`. With
+  // surfaced. With
   // `keepPreviousData` retaining prior pages, "no pages yet" is no longer a
   // reliable initial-load signal, so key off `isFetchNextPageError` instead.
   let error: UiCopy | null = null
@@ -422,8 +420,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
     aggregates: aggregateResults,
     // `loading` = a PAGE-1 fetch is in flight (initial load, input-change
     // refetch, or explicit retry) — NOT a load-more, which is surfaced via
-    // `loadingMore`. Mirrors the old `setLoading(true)` on every non-loadMore
-    // fetch. `isLoading` alone is wrong here: with `keepPreviousData` it stays
+    // `loadingMore`. `isLoading` alone is wrong here: with `keepPreviousData` it stays
     // false during an input-change refetch (placeholder data present), so the
     // "keep prior results dimmed + aria-busy while refetching" UX would break.
     loading: isFetching && !isFetchingNextPage,

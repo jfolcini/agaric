@@ -4,9 +4,7 @@
  *
  * The value vocabulary is now the SINGLE canonical
  * task-state set shared with the search "State" form via
- * `components/filters/forms/stateVocabulary.ts`. This surface previously
- * kept a TODO/DOING/DONE shortlist; the maintainer decided to UNIFY the two
- * vocabularies, so Status now offers the full
+ * `components/filters/forms/stateVocabulary.ts`, so Status offers the full
  * TODO/DOING/DONE/CANCELLED/none set (with translated labels).
  */
 

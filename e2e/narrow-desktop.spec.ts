@@ -1,5 +1,5 @@
 /**
- * E2E — a desktop in a narrow 1024 px window, sidebar expanded (#7040 C2).
+ * E2E — a desktop in a narrow 1024 px window, sidebar expanded.
  *
  * At this width the content column is 200 px narrower than on a wider window,
  * so a row laid out for the wide column must wrap or shed a word rather than

@@ -2,7 +2,7 @@
  * Renderers for the popover-trigger toolbar buttons that can't go through
  * `renderConfigButton` because they open Radix `Popover`s anchored to
  * themselves: Format (inline marks), Turn into (block-type
- * transforms — replaced the old heading/code/callout/etc. buttons), and the
+ * transforms), and the
  * table picker / table-ops triggers. Their open/close state is owned by the
  * orchestrator and threaded in via props.
  */
@@ -273,7 +273,7 @@ export function renderTableOpsButton({
         align="start"
         className="w-auto max-w-[calc(100vw-2rem)] p-1"
         data-editor-portal
-        // #1958 guards — see the Turn into popover above.
+        // Focus guards — see the Turn into popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
@@ -352,7 +352,7 @@ export function renderTablePickerButton({
         align="start"
         className="w-auto max-w-[calc(100vw-2rem)] p-1"
         data-editor-portal
-        // #1958 guards — see the Turn into popover above.
+        // Focus guards — see the Turn into popover above.
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >

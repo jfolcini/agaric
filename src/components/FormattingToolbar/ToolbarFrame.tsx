@@ -1,7 +1,7 @@
 /**
  * The frame both editing toolbars share: the block editor's
- * (`FormattingToolbar`) and *Edit as Markdown*'s (`PageSourceToolbar`,
- * #5160). It lays out the items it is given, collapses the lowest-priority
+ * (`FormattingToolbar`) and *Edit as Markdown*'s (`PageSourceToolbar`).
+ * It lays out the items it is given, collapses the lowest-priority
  * ones into a `MoreHorizontal` overflow popover when the bar is too narrow
  * (`useToolbarOverflow`, measured on an off-screen sentinel; a bottom-sheet
  * list on a phone, as the block menu is), keeps one tab
@@ -118,7 +118,7 @@ export function ToolbarFrame({
       {/*
        * Preserve group structure in the overflow popover.
        * `render` drops separator items in overflow mode, so the
-       * list was previously flat. Filter the separators out and
+       * list would otherwise be flat. Filter the separators out and
        * re-insert a divider whenever the group index changes,
        * mirroring the inline toolbar's inter-group dividers (and the
        * block context menu) on both desktop and touch.

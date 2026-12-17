@@ -1,5 +1,5 @@
 /**
- * #3738 note 3 — the per-offset style cache must not punish rows that never
+ * The per-offset style cache must not punish rows that never
  * moved.
  *
  * `BacklinkRow` is `memo`'d so that the panel re-rendering on every arrow-key /

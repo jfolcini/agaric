@@ -19,10 +19,9 @@ export const MIN_JOURNAL_DATE = new Date(2020, 0, 1)
  * Latest navigable journal date (1 year from today).
  *
  * A function instead of a module-load constant: frozen at import
- * time, the navigable horizon silently shrank over long-running sessions
- * (after a month the app only allowed navigation 11 months ahead).
- * Callers re-evaluate per render. (#739's useToday work tracks the
- * related "today frozen at mount" class of bugs.)
+ * time, the navigable horizon would shrink over long-running sessions
+ * (after a month the app would only allow navigation 11 months ahead).
+ * Callers re-evaluate per render.
  */
 export function getMaxJournalDate(): Date {
   return addMonths(new Date(), 12)
@@ -155,10 +154,8 @@ export function formatWeekRange(d: Date): string {
  * Locale-aware short month name ("Jan" in `en`, "ene" in `es`), for compact
  * date display.
  *
- * Replaces a hardcoded English `MONTH_SHORT` array (mirrors the
- * #757 precedent in `agenda-sort.ts`'s `formatGroupDate`: no hardcoded
- * English weekday/month tables — resolve through the app's date locale
- * instead). `monthIndex1` is 1-12; out-of-range values are clamped to 1
+ * No hardcoded English month table, as in `agenda-sort.ts`'s
+ * `formatGroupDate`: resolve through the app's date locale. `monthIndex1` is 1-12; out-of-range values are clamped to 1
  * ("Jan") rather than indexing out of bounds.
  */
 function monthShortLabel(monthIndex1: number): string {

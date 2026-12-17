@@ -1,7 +1,7 @@
 /**
  * QueryResultRowContent — the rich-content body of one query-result row.
  *
- * #4719. Shared by `QueryResultList` (the `role="option"` row) and
+ * Shared by `QueryResultList` (the `role="option"` row) and
  * `QueryResultTable` (the content cell), which render the same block content
  * in the same two conditions — inside a clamping inline wrapper, and inside
  * an element that is ITSELF the click target. Written once because the two

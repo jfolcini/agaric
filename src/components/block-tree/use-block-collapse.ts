@@ -38,7 +38,7 @@ import type { FlatBlock } from '@/lib/tree-utils'
 
 /**
  * Load persisted collapsed ids for a page. Scoped key first; falls back to
- * the legacy global key (pre-#752 data) so existing users keep their
+ * the legacy global key (data from before per-page keys) so existing users keep their
  * collapse state until the page's first scoped write. `hasPreference` (not
  * merely "the scoped list is non-empty") is the presence check — a page that
  * scoped-wrote an empty list (everything expanded) must NOT fall through to
@@ -120,7 +120,7 @@ export interface UseBlockCollapseReturn {
    *
    * An UNKNOWN `blockId` is not a no-op: it yields an empty chain and
    * therefore RELEASES any active reveal, exactly like a target with no
-   * collapsed ancestors. (#4038 — this JSDoc used to claim the opposite.)
+   * collapsed ancestors.
    * That is the safe direction for a "reveal whatever hides the current
    * target" primitive: a target this hook cannot place is not being kept on
    * screen by the overlay, so holding the previous chain open would strand a
@@ -165,7 +165,7 @@ export interface UseBlockCollapseReturn {
     direction: 'in' | 'out',
   ) => FoldedMove | 'stay' | null
   /**
-   * #7040 decision 30 — after a move from `before` to `after`, unfold each
+   * After a move from `before` to `after`, unfold each
    * collapsed heading it landed a shown block in, as Enter does; saved like a
    * chevron click.
    */
@@ -185,7 +185,7 @@ export function useBlockCollapse(
 ): UseBlockCollapseReturn {
   const { onBeforeCollapse, pageKey = null } = options
 
-  // ── Collapse state (persisted per page in localStorage, #752) ──────
+  // ── Collapse state (persisted per page in localStorage) ──────
   // The user's SAVED layout. Only their own collapse/expand actions write it.
   const [persistedCollapsedIds, setCollapsedIdsRaw] = useState<Set<string>>(() =>
     loadCollapsedIds(pageKey),
@@ -370,7 +370,7 @@ export function useBlockCollapse(
     return set
   }, [blocks])
 
-  // ── Foldable set (#7040: a heading folds its section too) ────────────
+  // ── Foldable set (a heading folds its section too) ────────────
   const outline = useMemo(() => outlineOf(blocks), [blocks])
   const foldableSet = useMemo(() => {
     const set = new Set<string>()

@@ -1,5 +1,5 @@
 /**
- * Tests for `src/lib/property-values-cache.ts` (#2596 — TanStack Query-backed).
+ * Tests for `src/lib/property-values-cache.ts` (TanStack Query-backed).
  *
  * The hand-rolled Map/in-flight/subscriber cache is gone; the module is now a
  * thin wrapper over the shared `queryClient` singleton, keyed on the property

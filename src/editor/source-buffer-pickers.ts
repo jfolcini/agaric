@@ -40,8 +40,8 @@ export function pickerOpen(state: EditorState): boolean {
 
 /**
  * `#name`, or `#[[name]]` when the bare form would not read back as that tag
- * between `before` and `after`: the export's rule (`tag_reads_back_bare`,
- * #5160 N8), so `#deep work`, `#C++` and `#works` are bracketed.
+ * between `before` and `after`: the export's rule (`tag_reads_back_bare`),
+ * so `#deep work`, `#C++` and `#works` are bracketed.
  */
 export function tagText(name: string, before: string, after: string): string {
   // The characters either side, a whole code point each, as the Rust probe takes them.
@@ -114,7 +114,7 @@ export const SourceBufferPickers = Extension.create<SourceBufferPickersOptions>(
         char: '[[',
         allowedPrefixes: null,
         allowSpaces: true,
-        // `#[[` starts a tag, not a page link (#5160 N7).
+        // `#[[` starts a tag, not a page link.
         allow: ({ state, range }) =>
           state.doc.textBetween(range.from - 1, range.from) !== '#' &&
           stillOpen(state, range, ']]') &&

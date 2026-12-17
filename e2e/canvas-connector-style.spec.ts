@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 9 — a click on a connector selects it, and its toolbar sets its line, arrowheads and
+ * A click on a connector selects it, and its toolbar sets its line, arrowheads and
  * colour, each one write to `canvas_edge_<target>` on the source card that keeps the members it
  * does not change; Delete removes it as one undo step. A press on a card's side dot over the
  * connector is still the dot's. Each test reads the stored value back after leaving the page and

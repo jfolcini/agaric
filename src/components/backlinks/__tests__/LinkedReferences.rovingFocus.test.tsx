@@ -23,7 +23,7 @@
  * The mock's `scrollToIndex` is inert, which faithfully models the same-commit
  * problem: the fix must make the active row exist WITHOUT waiting for a scroll.
  *
- * #3733 note 3 — because that `scrollToIndex` is inert, the window never
+ * Because that `scrollToIndex` is inert, the window never
  * actually catches up here, so the ANCHOR-TO-WINDOW TRANSITION went untested.
  * `virtualWindow.size` below is the missing lever: growing it and re-rendering
  * is exactly the commit in which the scroll lands and the anchored row becomes
@@ -82,7 +82,7 @@ const GROUP_SIZE = 30
 /**
  * The fixture's block id for row `i`.
  *
- * #3738 note 5 — every selector in this file goes through here. Two of them
+ * Every selector in this file goes through here. Two of them
  * used to hand-build the padding (`` `B0${WINDOW_SIZE - 1}` ``), which is only
  * correct while the constant it interpolates stays below 10: raise
  * `WINDOW_SIZE` and the selector silently stops matching any row, and the
@@ -225,7 +225,7 @@ describe('LinkedReferences — roving focus under windowing (#3316 item 3)', () 
     })
   })
 
-  // #3733 note 3 — the half the original #3730 tests could not reach: what
+  // The half the original #3730 tests could not reach: what
   // happens once `scrollToIndex` LANDS. The anchored row becomes a windowed
   // row, and if that swap remounts the `<li>`, the focus ring goes with the old
   // node — `useFocusedRowEffect` applied it imperatively and does not re-run.

@@ -23,7 +23,7 @@ export interface TemplatePickerProps {
 
 /**
  * Tab / Shift+Tab cycle focus *within* the picker so it honours its
- * aria-modal="true" claim (CR-A11Y, #151). Without this, Tab escapes to the
+ * aria-modal="true" claim. Without this, Tab escapes to the
  * rest of the document while the dialog still announces itself as modal — a
  * lie to assistive tech.
  */
@@ -99,7 +99,7 @@ export function TemplatePicker({
   useEffect(() => {
     // Remember whoever was focused before the picker opened (typically the
     // editor / trigger) so we can restore focus to it on close — the second
-    // half of a real focus trap (CR-A11Y, #151).
+    // half of a real focus trap.
     const previouslyFocused = document.activeElement as HTMLElement | null
     const btn = dialogRef.current?.querySelector<HTMLElement>('button')
     btn?.focus()

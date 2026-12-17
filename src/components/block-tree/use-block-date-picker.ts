@@ -167,8 +167,8 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
  *
  * Owns its own error path like the other mode handlers: nothing up
  * the chain catches (`handleDatePick`'s promise is dropped by BlockTree's
- * `onSelect`), so a rejection here used to surface as an unhandled promise
- * rejection with the picker silently closed and no feedback.
+ * `onSelect`), so a rejection here would otherwise surface as an unhandled
+ * promise rejection with the picker silently closed and no feedback.
  */
 async function handleDateMode(ctx: DatePickContext): Promise<void> {
   try {
@@ -282,7 +282,7 @@ export function useBlockDatePicker({
     tRef.current = t
   })
 
-  // `t` is read via `tRef` (invariant above) so it is intentionally not listed. `pageStore` (a Zustand StoreApi) and `registerCreatedPage` (a `useCallback` with an empty dep list, #4319) are stable across renders, so listing them is safe and adds no extra runs — `handleDatePick` is only consumed as an event handler (the picker's `onSelect` in BlockTree and in page mode), never as another hook's dependency.
+  // `t` is read via `tRef` (invariant above) so it is intentionally not listed. `pageStore` (a Zustand StoreApi) and `registerCreatedPage` (a `useCallback` with an empty dep list) are stable across renders, so listing them is safe and adds no extra runs — `handleDatePick` is only consumed as an event handler (the picker's `onSelect` in BlockTree and in page mode), never as another hook's dependency.
   const handleDatePick = useCallback(
     async (d: Date) => {
       setDatePickerOpen(false)

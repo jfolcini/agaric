@@ -280,7 +280,7 @@ function setSpaceProperty(
 /**
  * `set_todo_state_in_tx` (`commands/properties.rs`), which every single-block
  * `todo_state` writer runs: `write` sets the state and appends its op, the
- * #5074 stamps follow, and the edge into DONE makes the task's next occurrence
+ * The stamps follow, and the edge into DONE makes the task's next occurrence
  * (`handle_recurrence_in_tx`). The backend writes it all in one transaction,
  * so the occurrence is read before the first write: a rule that cannot advance
  * refuses the whole write. The batch writers skip the occurrence, as the
@@ -817,8 +817,8 @@ export const propertiesHandlers = {
     // scheduled_date) are the single source of truth on the block ROW, not
     // block_properties. Route them to the same-named block column and DO NOT
     // add a block_properties row (see `setReservedColumnProperty`). Leaving
-    // them in the properties map (the old behaviour) double-counted them: once
-    // on the column, once as a spurious row the backend never writes.
+    // them in the properties map would double-count them: once on the
+    // column, once as a spurious row the backend never writes.
     const reservedChannel = RESERVED_PROPERTY_COLUMN[key]
     if (reservedChannel !== undefined) {
       // Reserved-value validation runs inside setReservedColumnProperty.
@@ -893,7 +893,7 @@ export const propertiesHandlers = {
       })
     }
     // Echoes `(block_id, key)` plus `op_refs`
-    // (`WithOps<DeletePropertyResponse>`). #5898 — like `delete_property_core`,
+    // (`WithOps<DeletePropertyResponse>`). Like `delete_property_core`,
     // a key the block does not hold appends nothing.
     const deleted = properties.get(blockId)?.has(key) ? [key] : []
     if (key === 'repeat') {

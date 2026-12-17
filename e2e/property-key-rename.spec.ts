@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * #5841 S2 — Settings › Properties renames a key, and merges one key into
+ * Settings › Properties renames a key, and merges one key into
  * another, on every block of the space that holds it. The seeded Personal
  * space declares `context` and `reviewer` (text); `context` is on two meeting
  * blocks, `reviewer` on none. A block's values are read back through the usage

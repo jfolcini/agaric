@@ -300,7 +300,7 @@ describe('PageBlockStore', () => {
       // `b.depth += delta` would satisfy every assertion in both of them —
       // `blocksById.get('E')?.depth` reads the new value either way.
       //
-      // That half is load-bearing, not tidiness. `useBlockZoom`'s #3253 rebase
+      // That half is load-bearing, not tidiness. `useBlockZoom`'s rebase
       // cache (`use-block-zoom.ts`) memoizes each zoomed-pane row on
       // `cached.src === block`, so a block mutated in place inside a NEW
       // `blocks` array is a cache HIT: the pane re-emits the row it built from
@@ -653,7 +653,7 @@ describe('PageBlockStore', () => {
       expectMapMatchesArray(store.getState())
       expect(store.getState().blocks.map((b) => b.id)).toEqual(['C', 'B', 'A', 'CID_1'])
 
-      // indent: A becomes child of B. #774 — indent now checks the backend
+      // indent: A becomes child of B. Indent now checks the backend
       // parent echo, so the mock must echo the requested parent ('B') to
       // exercise the local-splice path (an unexpected/absent parent reloads).
       stubInvoke(mockedInvoke, { move_block: () => moveResp('A', 'B', 0) })
@@ -1270,7 +1270,7 @@ describe('PageBlockStore', () => {
       })
 
       // `indent` deliberately reconciles with a NULL rank: its splice already
-      // assigned the provisional `position: 1` (#400 — the real dense rank is
+      // assigned the provisional `position: 1` (the real dense rank is
       // the backend's and is not threaded through here). Null must be a
       // no-op, not a heal that writes null over the provisional rank.
       stubInvoke(mockedInvoke, { move_block: () => moveResp('B', 'A', 4) })

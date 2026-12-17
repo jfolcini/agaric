@@ -80,7 +80,7 @@ function ensureAddId(filter: BacklinkFilter): FilterWithKey {
 }
 
 // ---------------------------------------------------------------------------
-// Structural filter key (for duplicate detection — #329)
+// Structural filter key (for duplicate detection)
 // ---------------------------------------------------------------------------
 
 function getFilterKey(filter: BacklinkFilter): string {

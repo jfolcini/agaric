@@ -1,9 +1,8 @@
 /**
  * RelativeTime — "3h ago" that swaps in place to the exact date and time.
  *
- * The exact time used to sit in a hover tooltip on an unfocusable span, so
- * phone and keyboard users only ever saw "3h ago". This is a small
- * button: a tap, click, Enter or Space swaps it to the exact date and time,
+ * A hover tooltip on an unfocusable span would show phone and keyboard
+ * users only "3h ago", so this is a small
  * and again back. The swap is announced, since the button's name is its text.
  *
  * It sits inside selectable rows (History), so a press on it does not reach

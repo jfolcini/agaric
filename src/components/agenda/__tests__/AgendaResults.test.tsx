@@ -305,7 +305,7 @@ describe('AgendaResults', () => {
     expect(onClearFilters).toHaveBeenCalledOnce()
   })
 
-  // 6b. #1345 — error state renders a distinct error card (NOT the benign
+  // 6b. Error state renders a distinct error card (NOT the benign
   // "No tasks found" empty state) so a backend failure is distinguishable
   // from a genuinely empty agenda; Retry re-invokes onRetry.
   it('#1345: renders error card (not empty state) and Retry re-runs the query', async () => {
@@ -329,7 +329,7 @@ describe('AgendaResults', () => {
     expect(onRetry).toHaveBeenCalledOnce()
   })
 
-  // 6c. #1345 — error card takes precedence over the active-filter empty
+  // 6c. Error card takes precedence over the active-filter empty
   // state too (a failed filtered query is still a failure, not "no match").
   it('#1345: error card overrides the active-filter empty state', () => {
     render(<AgendaResults {...defaultProps({ blocks: [], error: true, hasActiveFilters: true })} />)
@@ -338,7 +338,7 @@ describe('AgendaResults', () => {
     expect(screen.queryByText(t('agenda.noMatch'))).not.toBeInTheDocument()
   })
 
-  // 6d. #1345 — a11y audit on the error card render.
+  // 6d. A11y audit on the error card render.
   it('#1345: a11y: no violations on the error card', async () => {
     const { container } = render(
       <AgendaResults {...defaultProps({ blocks: [], error: true, onRetry: vi.fn() })} />,

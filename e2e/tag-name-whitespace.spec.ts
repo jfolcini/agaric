@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * #6278 I4: a new tag name holds no whitespace, which Obsidian's `#tag` cannot
+ * A new tag name holds no whitespace, which Obsidian's `#tag` cannot
  * spell. Creating or renaming a tag to one in the Tags view is refused with a
  * toast that says to use `-`, and nothing is written: re-read from the mock
  * backend after navigating away and back. A picker's Create row offers the

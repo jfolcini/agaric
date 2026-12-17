@@ -2,21 +2,18 @@
  * block-property-events — module-level invalidation counter for the
  * `block:properties-changed` Tauri event.
  *
- * This state used to live inside `useBlockPropertyEvents` as a
- * per-component `useState(0)` counter. That reset to 0 on every mount, while
- * module-level consumer caches (notably `graphCacheMap` in `GraphView`) persist
- * across mount/unmount. The mismatch meant a page or `[[link]]` mutation that
- * fired while a consumer was UNMOUNTED was never observed, so a remount within
- * the cache TTL served the stale cached entry without refetching.
- *
- * Hoisting the counter and its listener registration to module scope fixes
- * that: the counter increments on every (debounced) mutation event regardless
- * of mount state, so the next mount within the TTL reads a higher key and
+ * The counter lives at module scope, not in a per-component `useState(0)`:
+ * module-level consumer caches (notably `graphCacheMap` in `GraphView`)
+ * persist across mount/unmount, so a counter that reset on every mount would
+ * miss a page or `[[link]]` mutation fired while a consumer was UNMOUNTED,
+ * and a remount within the cache TTL would serve the stale entry. The
+ * counter increments on every (debounced) mutation event regardless of
+ * mount state, so the next mount within the TTL reads a higher key and
  * refetches.
  *
- * The counter no longer registers its own `listen()`. It is one of three
- * consumers that used to each subscribe to `block:properties-changed`
- * independently; all three now register a fan-out TARGET on the single
+ * The counter registers no `listen()` of its own. It is one of three
+ * consumers of `block:properties-changed`; all three register a fan-out
+ * TARGET on the single
  * module-level dispatcher in `property-change-dispatch.ts`. The counter's target
  * stays deliberately blanket (a cheap payload-agnostic bump).
  *
@@ -110,7 +107,7 @@ export function recordBlockPropertyChange(): void {
  * changed"), so the target discards its argument.
  *
  * The registration is MODULE-LEVEL and survives any individual component's
- * mount/unmount — the whole point of #1818: a mutation that fires while a
+ * mount/unmount — the whole point: a mutation that fires while a
  * consumer is unmounted must still bump the counter so the next mount refetches.
  *
  * @param onError optional handler invoked if the dispatcher's `listen()`

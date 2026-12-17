@@ -8,7 +8,7 @@
  * `data-editor-portal`) blurs the editor before dnd-kit's 8px activation
  * distance fires `handleDragStart`. `useEditorBlur` keeps a mouse press's block
  * in edit mode until the press ends, so `handleDragStart` normally reads the
- * focus from the live editor. When the blur has already cleared it, #923's
+ * focus from the live editor. When the blur has already cleared it, the
  * restore-on-cancel falls back to this snapshot, taken in the handle's
  * `onPointerDown`, before the blur.
  *

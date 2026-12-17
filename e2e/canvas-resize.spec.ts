@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 5 — a single selected card is resized by its handles or by Alt+Shift and the arrow
+ * A single selected card is resized by its handles or by Alt+Shift and the arrow
  * keys, as one write and one undo step, never below its minimum or the height its text needs. A
  * card's size is its `canvas_rect`, which the real backend stores: each test reads it back after
  * leaving the page and returning.

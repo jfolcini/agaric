@@ -3,12 +3,11 @@
  * change the page-link GRAPH TOPOLOGY (the graph's nodes are pages, its edges
  * are `[[links]]`).
  *
- * `GraphView` previously keyed its module-level cache only on
- * (spaceId, tagIds) with a 5-minute TTL and a *property*-change signal
- * (`block:properties-changed`). That Tauri event fires ONLY on block-property
- * commands — never on page creation, block text edits that add/remove a
- * `[[link]]`, or block insert/delete/move. Those are exactly the mutations that
- * change the graph, so the graph stayed stale until the TTL elapsed.
+ * `GraphView`'s module-level cache cannot key on the *property*-change signal
+ * (`block:properties-changed`) alone: that Tauri event fires ONLY on
+ * block-property commands — never on page creation, block text edits that
+ * add/remove a `[[link]]`, or block insert/delete/move, which are exactly the
+ * mutations that change the graph.
  *
  * This counter is the correct axis: the change feed's `blocks:changed` bumps it
  * for every local commit in the `structure` domain (`src/hooks/derived-caches.ts`),
@@ -24,7 +23,7 @@
  * Like the property counter, this lives at MODULE scope so it survives any
  * consumer's mount/unmount: a mutation that fires while `GraphView` is unmounted
  * still advances the counter, so the next mount within the cache TTL reads a
- * higher key and refetches (same survives-unmount guarantee as #1818).
+ * higher key and refetches (the same survives-unmount guarantee as the property counter).
  */
 
 /**

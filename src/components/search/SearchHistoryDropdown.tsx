@@ -18,8 +18,8 @@
  *     focus (combobox-with-listbox pattern); Up/Down rove `activeIndex`
  *     and Delete/Backspace on the input removes the active row (see
  *     `SearchPanel.handleInputKeyDown`). This makes per-row delete
- *     keyboard-reachable for AT users — previously only the bulk
- *     "Clear history" action was.
+ *     keyboard-reachable for AT users, not only the bulk
+ *     "Clear history" action.
  *   - The "Clear history" control sits in a footer outside the
  *     listbox so it doesn't pollute option counts.
  *   - When `entries.length === 0`, an empty-state message replaces

@@ -2211,7 +2211,7 @@ describe('App', () => {
   // The previous Phase 2 behaviour kept the cache intact and relied
   // on the chip resolver to render foreign titles "for continuity";
   // The locked-in policy inverts this — no live links
-  // between spaces, ever. (#753 — the dead `pagesList` store mirror
+  // between spaces, ever. (The dead `pagesList` store mirror
   // that was also flushed here has been deleted; the picker's
   // short-query cache is the hook-local ref in `useBlockResolve`.)
   describe('cross-space cache flush on space switch', () => {

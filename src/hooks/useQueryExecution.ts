@@ -342,13 +342,10 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
   useInvalidateOnGraphStructure(invalidationPrefix)
   useInvalidateOnCounter(invalidationKey, invalidationPrefix)
 
-  // #2596 pilot (proof point 2) — the hand-rolled infinite query (manual
-  // cursor state + `useRef` monotonic race-guard + `useState`
-  // loading/error/hasMore) is now a TanStack `useInfiniteQuery`. TanStack owns
-  // loading/error/cursor state and the latest-wins race-guard: because the
-  // `queryKey` embeds `expression`/`currentSpaceId`, a slow older fetch settles
-  // into its OWN (now inactive) cache entry and can't clobber the newer query's
-  // results. The client is passed EXPLICITLY (2nd arg) so no
+  // A TanStack `useInfiniteQuery` owns loading/error/cursor state and the
+  // latest-wins race-guard: because the `queryKey` embeds
+  // `expression`/`currentSpaceId`, a slow older fetch settles into its OWN
+  // (now inactive) cache entry and can't clobber the newer query's results. The client is passed EXPLICITLY (2nd arg) so no
   // `QueryClientProvider` ancestor is required (see `query-client.ts`).
   const {
     data,

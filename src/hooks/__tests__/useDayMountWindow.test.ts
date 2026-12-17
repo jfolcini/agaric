@@ -1,5 +1,5 @@
 /**
- * Tests for useDayMountWindow (#2670 — StreamView day-level mount bound).
+ * Tests for useDayMountWindow (StreamView day-level mount bound).
  *
  * Validates:
  * - Below the window: every visited day stays mounted.

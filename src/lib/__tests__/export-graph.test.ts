@@ -1738,7 +1738,7 @@ describe('resolveAttachmentRefsForCopy (#2967)', () => {
  *      alternation, so it always participates in a successful match and `m[3]`
  *      is always a string — the `?? ''` arm is unreachable. Originally checked
  *      over 636 real matches from 1,008 ref-shaped inputs (group 3 was nullish
- *      0 times) via a sweep that was never committed. #3804 — re-verified over
+ *      0 times) via a sweep that was never committed. Re-verified over
  *      50,000 cases (0 differing) with a harness since deleted by #4556.
  *
  * (REMOVED — formerly 529:22 [StringLiteral], the `assetsPathPrefix = ''` DEFAULT

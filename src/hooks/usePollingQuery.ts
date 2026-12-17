@@ -111,7 +111,7 @@ export function usePollingQuery<T>(
     void load()
     // Wrap `load` for the interval/listeners so the auto-polling paths never
     // pass `{ force }` (an Event arg would also be rejected by TS now that
-    // `load` takes a typed options param — #1596).
+    // `load` takes a typed options param).
     const tick = (): void => {
       void load()
     }

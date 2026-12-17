@@ -7,12 +7,11 @@
  * Editor body, not buried under the references stack (Bug 2).
  *
  * Data source: `listPagesWithMetadata` narrowed by a `PathGlob` on the
- * page's own namespace prefix. It used to call the explicitly
- * unpaginated `listAllPagesInSpace`, which pulled EVERY live page row in
- * the space on every page open and on every title edit, only to keep the
- * handful prefixed `pageTitle + '/'` — and to `return null` when there
- * were none. The backend reserves that no-pagination command for callers
- * that genuinely need every page (markdown export, graph rendering).
+ * page's own namespace prefix, not the explicitly unpaginated
+ * `listAllPagesInSpace`, which pulls EVERY live page row in the space only
+ * to keep the handful prefixed `pageTitle + '/'`. The backend reserves that
+ * no-pagination command for callers that genuinely need every page
+ * (markdown export, graph rendering).
  *
  * Empty-descendants behaviour: when the filtered list contains only the
  * current page itself (or nothing), the section returns `null` and the

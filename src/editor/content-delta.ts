@@ -1,11 +1,11 @@
 /**
  * Content-delta helpers — pure markdown/doc functions with NO TipTap dependency.
  *
- * These were previously defined in `use-roving-editor.ts`, which statically
+ * They live here, not in `use-roving-editor.ts`, which statically
  * pulls the entire ~50-extension TipTap graph (+ highlight.js) into any module
  * that imports it. `EditableBlock` and `useEditorBlur` only need
  * `shouldSplitOnBlur` / `computeContentDelta`, so hosting them here keeps those
- * hot render-path modules off the editor chunk (#2939 — lazy editor mount).
+ * hot render-path modules off the editor chunk (lazy editor mount).
  *
  * `use-roving-editor.ts` re-exports these names for backward compatibility with
  * its own test suite; the render path imports them directly from here.

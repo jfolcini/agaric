@@ -20,7 +20,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 13 — a canvas under a finger. A tablet edits it: a tap selects a card, a drag moves
+ * A canvas under a finger. A tablet edits it: a tap selects a card, a drag moves
  * it, a drag on empty canvas pans, a hold then a drag draws a marquee, a hold on a card opens its
  * menu and a double tap its editor. A phone views it: a drag pans wherever it starts, a tap
  * selects, a tap on a link follows it, and the selected card's toolbar offers only *Edit in Blocks

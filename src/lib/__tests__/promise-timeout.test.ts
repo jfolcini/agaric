@@ -1,5 +1,5 @@
 /**
- * Tests for `runWithTimeout` (#3715 — moved here with the helper itself, from
+ * Tests for `runWithTimeout` (moved here with the helper itself, from
  * `src/hooks/__tests__/useSyncTrigger.helpers.test.ts`, when the pairing
  * mutation queue became its second caller and the tier-layering guard pushed
  * the shared helper down into `lib`). Unchanged otherwise.

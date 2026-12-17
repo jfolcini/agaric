@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * #5841 S1 — a property definition change is an op, so the toast after it
+ * A property definition change is an op, so the toast after it
  * offers Undo. Deleting the seeded, unused `reviewer` definition and pressing
  * Undo brings it back, as Settings › Properties shows after a round-trip.
  */

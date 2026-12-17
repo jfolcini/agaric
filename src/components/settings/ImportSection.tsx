@@ -76,7 +76,7 @@ export function ImportSection(): React.ReactElement {
   // from the `.md`/folder inputs since each `.enex` file expands into one
   // page PER note (ENML → Markdown), a different iteration unit than a file.
   const enexInputRef = useRef<HTMLInputElement>(null)
-  // #2513 (part 2) — hidden input for the Joplin `.jex` importer. Kept separate
+  // Hidden input for the Joplin `.jex` importer. Kept separate
   // from the other inputs since a `.jex` archive expands into one page PER note
   // (like `.enex`), a different iteration unit than a file.
   const jexInputRef = useRef<HTMLInputElement>(null)
@@ -378,7 +378,7 @@ export function ImportSection(): React.ReactElement {
     [t, begin, run, goToImportedPage],
   )
 
-  // #2513 (part 2) — Joplin `.jex` import. Frontend-only: the picked `.jex` tar
+  // Joplin `.jex` import. Frontend-only: the picked `.jex` tar
   // archive is unpacked in the browser (`parseJex`) and each note becomes a
   // page via the shared `importMarkdown` IPC. Referenced resources ship as
   // `vaultFiles` (the folder-import attachment path). Mirrors `handleEnexImport`

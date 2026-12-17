@@ -260,9 +260,8 @@ export function AddFilterPopover({
   }, [reset])
 
   // Each category builds a `FilterPrimitive` leaf and emits it directly to the
-  // backend query. (#2258 removed a no-op round-trip through the canonical
-  // `FilterPredicate` model here: it was the identity for every category the
-  // popover builds, so it carried no runtime payoff.)
+  // backend query. A round-trip through the canonical `FilterPredicate`
+  // model would be the identity for every category the popover builds.
   const emit = useCallback(
     (filter: FilterPrimitive) => {
       onAddFilter(filter)

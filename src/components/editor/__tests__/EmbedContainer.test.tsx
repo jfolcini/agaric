@@ -1,5 +1,5 @@
 /**
- * `{{embed ((ULID))}}` — block and page embeds (#4550, phase 1).
+ * `{{embed ((ULID))}}` — block and page embeds (phase 1).
  *
  * Each block below names the failure it would see if the production code
  * under test were absent, because that is the only thing a passing assertion

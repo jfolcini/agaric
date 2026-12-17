@@ -100,7 +100,7 @@ vi.mock('lucide-react', () => ({
       className={props.className}
     />
   ),
-  // #216 C4 — the COLLAPSED chevron renders as a solid caret (lucide `Play`,
+  // The COLLAPSED chevron renders as a solid caret (lucide `Play`,
   // filled) rather than the outline chevron, so collapsed/expanded is carried
   // by glyph shape instead of the rotation alone. The `data-*` markers
   // ChevronToggle sets are forwarded so tests can assert the swap happened.
@@ -655,7 +655,7 @@ describe('SortableBlock collapse/expand chevron', () => {
     expect(chevron.getAttribute('class')).toContain('rotate-90')
   })
 
-  // #216 C4 — collapsed swaps the glyph for a solid caret. It must NOT also
+  // Collapsed swaps the glyph for a solid caret. It must NOT also
   // rotate: rotation is the expanded state's cue, and a state signalled by
   // rotation alone is the thing #216 set out to fix.
   it('renders an unrotated solid caret when collapsed (not the outline chevron)', () => {
@@ -3500,7 +3500,7 @@ describe('SortableBlock vertical alignment', () => {
 })
 
 // =========================================================================
-// Due date chip click-to-edit (#645-6)
+// Due date chip click-to-edit
 // =========================================================================
 
 describe('SortableBlock due date chip click-to-edit', () => {
@@ -3572,7 +3572,7 @@ describe('SortableBlock due date chip click-to-edit', () => {
 })
 
 // =========================================================================
-// Property key rename tests (#645-7c)
+// Property key rename tests
 // =========================================================================
 
 describe('SortableBlock property key rename', () => {
@@ -3666,7 +3666,7 @@ describe('SortableBlock property key rename', () => {
 })
 
 // =========================================================================
-// Ref property picker tests (#645-7b)
+// Ref property picker tests
 // =========================================================================
 
 describe('SortableBlock ref property picker', () => {
@@ -5080,7 +5080,7 @@ describe('SortableBlock swipe-to-delete undo toast (#927 f7)', () => {
 // covered by the "#927 f7" describe block above, whose no-pageId render still
 // asserts it). The third argument is a `reloadPage` callback — `undo.ts`
 // deliberately does not import `getPageStore` itself (that would close an
-// `undo.ts <-> page-blocks.ts` module cycle, #761/#2465), so SortableBlock
+// `undo.ts <-> page-blocks.ts` module cycle), so SortableBlock
 // supplies it: `() => getPageStore(pageId)?.getState().load()`.
 describe('SortableBlock swipe-delete toast Undo delegates to the undo store (finding 42 / #2901)', () => {
   const originalUndoDeleteOf = useUndoStore.getState().undoDeleteOf
@@ -5149,7 +5149,7 @@ describe('SortableBlock swipe-delete toast Undo delegates to the undo store (fin
   // Proves the `reloadPage` callback SortableBlock supplies is actually wired
   // to the live page store's `load()` — not a stub. `undo.ts` can't call
   // `getPageStore` itself (would close the `undo.ts <-> page-blocks.ts` cycle
-  // this refactor exists to avoid, #761/#2465), so this is the only place the
+  // this refactor exists to avoid), so this is the only place the
   // real wiring is exercised end-to-end.
   it('the reloadPage callback passed to undoDeleteOf reloads the real page store', async () => {
     const mockUndoDeleteOf = vi.fn().mockResolvedValue(undefined)

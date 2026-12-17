@@ -85,7 +85,7 @@ export function TrashRowItem({
       block.content
         ? renderRichContent(block.content, {
             interactive: true,
-            // The row is one clamped `truncate` line (#5160 follow-up, item 23).
+            // The row is one clamped `truncate` line.
             inline: true,
             onTagClick,
             resolveBlockTitle,

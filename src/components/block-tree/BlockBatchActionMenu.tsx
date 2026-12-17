@@ -1,7 +1,7 @@
 /**
  * BlockBatchActionMenu — batch operations toolbar for multi-selected blocks.
  *
- * Renders a sticky toolbar from two selected blocks (#6547: the one block
+ * Renders a sticky toolbar from two selected blocks (the one block
  * Escape selects acts through its own menu and keys, and a bar for it shifted
  * the page) with:
  *   - Count of selected blocks

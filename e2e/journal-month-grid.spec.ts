@@ -3,7 +3,7 @@ import { devices, type Locator } from '@playwright/test'
 import { expect, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 /**
- * The Journal's Month grid on a phone (#7040 P2): gridlines run between the
+ * The Journal's Month grid on a phone: gridlines run between the
  * week rows as well as between the days, a day's count sits beside its dots,
  * and a tap still opens that day. The grid is pure layout over the mock's
  * agenda counts, so the mock lane shows it failing.

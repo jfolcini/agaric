@@ -83,9 +83,8 @@ export function BlockZoomBar({
           label,
           ...(isLast ? {} : { onSelect: () => onNavigate(item.id) }),
           testId: item.id,
-          // Callers historically targeted `data-zoom-crumb` for keyboard
-          // and a11y assertions; preserve it alongside the primitive's generic
-          // `data-breadcrumb-crumb` to avoid breaking those selectors.
+          // Callers target `data-zoom-crumb` for keyboard and a11y assertions,
+          // so keep it alongside the primitive's generic `data-breadcrumb-crumb`.
           dataAttributes: { 'data-zoom-crumb': item.id },
         }
       }),

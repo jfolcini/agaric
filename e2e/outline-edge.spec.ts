@@ -1,5 +1,5 @@
 /**
- * The outline on one left edge (#7040 S5), on a 1440 px desktop and a phone, in
+ * The outline on one left edge, on a 1440 px desktop and a phone, in
  * block mode against the mock: the page title, Add block, the references
  * heading and each top-level block's first glyph (its text, or a task's
  * checkbox) start at one x, the grip and the chevron hanging left of it; a

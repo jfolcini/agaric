@@ -15,9 +15,8 @@
  *     DISCLOSURES, not one-shot buttons. Activating one expands its variant
  *     picker in place (`CodeLanguageSelector` / `CalloutTypeSelector`) so the user
  *     picks the block type AND its variant (language / callout kind) in a single
- *     interaction. This replaces the old two-step flow, where turning into a code
- *     block or callout applied the default variant, closed the popover, and only
- *     surfaced the variant picker on a REOPEN. When the focused block already is a
+ *     interaction, rather than applying the default variant and surfacing the
+ *     variant picker only on a REOPEN. When the focused block already is a
  *     code block / callout, the matching picker starts expanded so re-picking the
  *     variant stays one interaction too.
  *
@@ -151,7 +150,7 @@ export function TurnIntoMenu({
 
   // A code block / callout already under the cursor starts with its
   // variant picker expanded, so re-picking the variant is a single interaction
-  // (mirrors the old auto-shown sub-picker). From any other block, the row is a
+  // (the picker shows without a second click). From any other block, the row is a
   // disclosure the user opens explicitly. Initialised once on mount; the popover
   // content remounts on each open, so it always reflects the current block.
   const [expanded, setExpanded] = useState<DisclosureType | null>(() =>

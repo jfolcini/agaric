@@ -83,7 +83,7 @@ export function mergeSlashHandlerTables(
 
 /**
  * Run the picked command on `ctx.blockId`, and record it in the slash menu's
- * MRU (#1105, its own namespace) so an empty `/` can show a "Recent" band.
+ * MRU (its own namespace) so an empty `/` can show a "Recent" band.
  * Only base commands are recorded: the band shows nothing else (expanded
  * sub-options such as `turn-*` and `priority-*` are reached by typing), and a
  * recorded sub-option would still take one of the five slots from a real

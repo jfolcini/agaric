@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for the selection BubbleMenu (#924, finding f4).
+ * E2E for the selection BubbleMenu (finding f4).
  *
  * The only prior coverage was a unit test mocking TipTap's `BubbleMenu`. This
  * exercises the real drag-select → click-Bold flow end to end: a non-empty

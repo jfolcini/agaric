@@ -65,9 +65,9 @@ const QUICK_TIPS_BODY_KEYS = [
  * one that is already there — and fill in whichever body blocks are
  * missing. Returns the page id.
  *
- * #3308 finding 1(b): the eight-IPC creation sequence has no transaction,
- * so a rejection anywhere in the middle used to leave half-built pages
- * behind a still-open modal whose still-enabled button then created a
+ * The eight-IPC creation sequence has no transaction, so a rejection
+ * anywhere in the middle leaves half-built pages behind a still-open modal
+ * whose still-enabled button would create a
  * SECOND copy of everything. Reuse-by-title is the recovery: it converges
  * on one Getting Started / Quick Tips page no matter how many times the
  * flow is retried. Compensating deletion was rejected deliberately —
@@ -75,7 +75,7 @@ const QUICK_TIPS_BODY_KEYS = [
  * than a partially-filled page that the next retry completes.
  *
  * Matching is by title within the active space, as `create_page_in_space`
- * resolves a title (`resolve_page_title`, #6278, #6527; the sample titles are
+ * resolves a title (`resolve_page_title`; the sample titles are
  * fixed i18n strings), and body blocks are matched by exact content so a
  * retry after a mid-sequence failure appends only the parts that never
  * landed. Blocks the user edited no longer match, so they are re-added

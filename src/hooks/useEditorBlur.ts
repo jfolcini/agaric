@@ -97,7 +97,7 @@ export function useEditorBlur(params: {
    * commits (`useUndoStore.onNewAction`). `null` skips the seed. */
   rootParentId?: string | null
   /** Page store API — used only by the checkbox branch's optimistic
-   * `todo_state` write (#3278 — folding a leading task marker on blur, the
+   * `todo_state` write (folding a leading task marker on blur, the
    * same way `useBlockFlush` already folds it on imperative flush). Optional:
    * callers/tests that never produce checkbox-marker content may omit it. */
   pageStore?: StoreApi<PageBlockState> | undefined

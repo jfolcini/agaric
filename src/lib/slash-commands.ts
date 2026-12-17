@@ -81,7 +81,7 @@ export const RECENT_SLASH_CATEGORY = 'slashCommand.categories.recent'
  * (in the MRU but no longer in `SLASH_COMMANDS`) are skipped, exactly as the
  * palette does (`CommandsModeBody.tsx`). Only base `SLASH_COMMANDS` are
  * surfaced — expanded sub-options (`turn-*`, `priority-*`, …) are reachable
- * by typing, not via the recents band. #1105.
+ * by typing, not via the recents band.
  */
 function recentSlashCommands(recents: readonly RecentCommand[]): PickerItem[] {
   const byId = new Map(SLASH_COMMANDS.map((c) => [c.id, c]))

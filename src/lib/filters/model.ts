@@ -1,5 +1,5 @@
 /**
- * Canonical filter model — Issue #1646, foundational slice (scoped down by #2258).
+ * Canonical filter model.
  *
  * ## Why this exists
  *
@@ -24,11 +24,8 @@
  * Only the **Graph** surface consumes this model at runtime today: it
  * canonicalises its `GraphFilter[]` and stores the result (the graph
  * round-trip below is load-bearing). The backlink, Pages-browser, and search
- * surfaces previously round-tripped their wire shape through the canonical
- * model and back at their IPC boundary — but that round-trip was provably the
- * identity for every value those surfaces produce (deep-review #2258), so it
- * carried no behavioural payoff. Those three no-op seams and their per-surface
- * converter families were removed; the surfaces emit their wire shape directly.
+ * surfaces emit their wire shape directly: a round-trip through the canonical
+ * model would be the identity for every value they produce.
  *
  * The `FilterPredicate` union is kept intact as the target vocabulary. When a
  * SECOND surface genuinely needs to consume the canonical form as working

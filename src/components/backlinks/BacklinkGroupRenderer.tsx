@@ -51,7 +51,7 @@ export interface BacklinkGroupRendererProps {
    * Block id of the row that currently holds the roving keyboard focus, or
    * `null`. Drives `aria-current` on the matching row so the roving position
    * is exposed to assistive tech (the container hosts `aria-activedescendant`
-   * pointing at that row's `domId`). #2263.
+   * pointing at that row's `domId`).
    */
   focusedBlockId?: string | null
   /**
@@ -195,7 +195,7 @@ function BacklinkRowInner({
         ? // oxlint-disable-next-line react/refs -- the closures read the render-phase mirrors above, written earlier in this same render; see #4406
           renderRichContent(block.content, {
             interactive: true,
-            // The row is one clamped `truncate` line (#5160 follow-up, item 23).
+            // The row is one clamped `truncate` line.
             inline: true,
             onTagClick: (id) => onTagClickRef.current(id),
             resolveBlockTitle: (id) => resolveBlockTitleRef.current(id),
@@ -232,7 +232,7 @@ function BacklinkRowInner({
       data-index={dataIndex}
       data-backlink-item={block.id}
       // Roving focus is exposed to AT via the container's aria-activedescendant
-      // (pointing at this row's `id`) plus aria-current here. #2263.
+      // (pointing at this row's `id`) plus aria-current here.
       aria-current={isFocused ? true : undefined}
       className={cn(
         'linked-reference-item flex flex-wrap items-center gap-3 border-b py-1.5 px-2 cursor-pointer hover:bg-muted/50 focus-ring-visible focus-visible:-outline-offset-3',

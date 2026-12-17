@@ -137,7 +137,7 @@ export function setupMock(): void {
   w['__clearMockErrors'] = clearMockErrors
   w['__setMockLatency'] = setMockLatency
 
-  // Expose bulk agenda-item seeding to E2E tests (#548 virtualization spec).
+  // Expose bulk agenda-item seeding to E2E tests (virtualization spec).
   w['__addMockAgendaItems'] = addMockAgendaItems
 
   // Seed a quarantined sync delta; no command creates one.

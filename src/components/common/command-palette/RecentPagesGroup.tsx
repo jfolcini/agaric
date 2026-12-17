@@ -1,6 +1,6 @@
 /**
  * RecentPagesGroup — search-mode empty-state list of recent pages.
- * Extracted from `PaletteBody` in CommandPalette.tsx. #1149 — the list
+ * Extracted from `PaletteBody` in CommandPalette.tsx. The list
  * is sourced from the reactive recent-pages store by the parent and
  * passed in; this component is purely presentational (rows + the inline
  * bookmark toggle).

@@ -289,7 +289,7 @@ export const tagsHandlers = {
   // `tags_cache` prefix scan over one space's tags: `name LIKE ?1 ESCAPE '\\'
   // ORDER BY name LIMIT ?3` (`tag_query::list_tags_by_prefix`). LIKE folds
   // ASCII case, the prefix is a literal (`escape_like`), the limit is validated
-  // to `[1, MAX_TAGS_PREFIX]` and defaults to the cap, and #768 splices the
+  // to `[1, MAX_TAGS_PREFIX]` and defaults to the cap, and splices the
   // exact (case-insensitive) match into name order when the LIMIT page left it
   // out. The space filter is `list_all_tags_in_space`'s.
   list_tags_by_prefix: (args) => {
@@ -326,9 +326,9 @@ export const tagsHandlers = {
   },
 
   // Every tag in the given space, `ORDER BY tc.name`. No pagination, no
-  // clamp; bounded by the space's intrinsic tag count. #3081 — the space
+  // clamp; bounded by the space's intrinsic tag count. The space
   // filter is the tag block's own `blocks.space_id` column (the SOLE source
-  // of truth since #533), NOT a retired `block_properties(key='space')` row;
+  // of truth), NOT a retired `block_properties(key='space')` row;
   // the atomic create-tag path stamps it directly, so a freshly created tag
   // is returned here immediately and durably.
   list_all_tags_in_space: (args) => {
@@ -344,8 +344,7 @@ export const tagsHandlers = {
   //
   // The `BLOCK_TAG_CAP` truncation is the same statement's `LIMIT 1001` +
   // `rows.truncate(1000)`. The backend applies it to BOTH tag readers, so this
-  // one caps as well as `list_inherited_tags_for_block` does — the mock used to
-  // cap only the inherited reader while claiming the readers shared the rule.
+  // one caps as well as `list_inherited_tags_for_block` does.
   list_tags_for_block: (args) => {
     const a = args as Record<string, unknown>
     const blockId = a['blockId'] as string

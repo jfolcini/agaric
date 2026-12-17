@@ -42,7 +42,7 @@ export const SHOW_SHORTCUTS_EVENT = 'agaric:showShortcuts'
  * (`palette-commands.ts`, a plain module outside the React tree). The
  * `toggleSidebar` keyboard shortcut (Cmd/Ctrl+B) is bound at `window` level
  * in `use-sidebar-keyboard.ts`, which is the natural place to also listen for
- * this event (#2942 — the command palette's "Toggle sidebar" entry).
+ * this event (the command palette's "Toggle sidebar" entry).
  *
  * Same one-shot-signal rationale as `CLOSE_ALL_OVERLAYS_EVENT` /
  * `SHOW_SHORTCUTS_EVENT`: a plain `CustomEvent` on `window`, no store /

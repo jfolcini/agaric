@@ -16,7 +16,7 @@ import {
 } from './helpers'
 
 /**
- * #4552 slice 3 — the keyboard grain of `listStyle` blocks.
+ * The keyboard grain of `listStyle` blocks.
  *
  *   - Enter on a styled, non-empty block creates the next block with the SAME
  *     `listStyle`, so a numbered procedure keeps numbering (`1.` `2.` `3.`).

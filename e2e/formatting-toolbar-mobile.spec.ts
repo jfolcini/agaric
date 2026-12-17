@@ -1,5 +1,5 @@
 /**
- * E2E — FormattingToolbar on a mobile / touch viewport (#976 f20).
+ * E2E — FormattingToolbar on a mobile / touch viewport.
  *
  * The UX audit found the FormattingToolbar had ZERO mobile e2e coverage:
  * `toolbar-and-blocks.spec.ts` is desktop-only, and the existing mobile specs
@@ -7,7 +7,7 @@
  * controls but never the toolbar itself. On touch the toolbar takes a distinct
  * code path — it pins to the bottom of the layout viewport (`data-pinned`,
  * `position: fixed`), which on Android ends at the soft keyboard's top
- * (`MainActivity.kt`, #6790). None of that, nor the 44 px touch floor on its
+ * (`MainActivity.kt`). None of that, nor the 44 px touch floor on its
  * buttons, was verified end-to-end.
  *
  * This spec drives an iPhone-13 viewport with touch enabled and asserts:

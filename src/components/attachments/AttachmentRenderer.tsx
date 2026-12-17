@@ -35,8 +35,8 @@ const ALIGNMENT_JUSTIFY: Record<ImageAlignment, string> = {
 }
 
 /**
- * Lower bound for the live width % during an inline drag-to-resize (#294 item
- * 6). The drag can preview anything from here to 100%, but always snaps to a
+ * Lower bound for the live width % during an inline drag-to-resize.
+ * The drag can preview anything from here to 100%, but always snaps to a
  * preset on release, so this just keeps the live preview from collapsing to 0.
  */
 const MIN_DRAG_WIDTH_PERCENT = 10
@@ -491,7 +491,7 @@ function AttachmentImage({
 }
 
 /**
- * Generic non-image attachment chip (#1451 extracted it from the inline map so
+ * Generic non-image attachment chip (separate from the inline map so
  * the markdown-preview path can fall back to it). PDFs open in the lazy viewer;
  * everything else reads bytes over IPC and triggers a browser download (the
  * backend owns storage so `fs_path` isn't externally openable).

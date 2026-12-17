@@ -7,7 +7,7 @@
  * so the tests assert the property a user actually cares about: *after I drop a
  * block, is it where I dropped it?*
  *
- * Backend ground truth (#400 — index-based move on Loro's fractional index):
+ * Backend ground truth (index-based move on Loro's fractional index):
  *   - `move_block(blockId, parentId, newIndex)` inserts the block at the
  *     0-based `newIndex` slot among the target parent's OTHER children, then
  *     materializes dense 1-based `position` for every sibling group it touched

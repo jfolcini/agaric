@@ -8,7 +8,7 @@
  * was swallowed — the control did nothing.
  *
  * The fix adds `onMouseDown={(e) => e.preventDefault()}` to each affected
- * gutter button (mirroring the Mermaid node-view toggle, #1438): preventing the
+ * gutter button (mirroring the Mermaid node-view toggle): preventing the
  * mousedown default retains editor focus, so no blur/flush happens and the
  * `onClick` fires while the caret stays in the block.
  *

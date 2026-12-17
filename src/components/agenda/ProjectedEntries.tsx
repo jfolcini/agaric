@@ -112,8 +112,8 @@ interface ProjectedEntryRowProps {
  * subtree each keystroke. This mirrors how the grouped-blocks list keeps focus
  * cheap: the memoized `BlockListItem` takes `isFocused` as a prop so the
  * structural markup is skipped on unrelated re-renders. The expensive
- * rich-content parse already lives behind its own memo (`ProjectedEntryContent`,
- * #2193); this memo covers the surrounding structural markup.
+ * rich-content parse already lives behind its own memo
+ * (`ProjectedEntryContent`); this memo covers the surrounding structural markup.
  */
 function ProjectedEntryRowInner({
   entry,

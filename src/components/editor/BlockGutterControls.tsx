@@ -120,7 +120,7 @@ export const BlockGutterControls = React.memo(
     // common hover state — it only earns a place once you're actually selecting.
     const hasSelection = useBlockStore((s) => s.selectedBlockIds.length > 0)
 
-    // Snapshot the focus for #923's restore-on-cancel before this press
+    // Snapshot the focus for restore-on-cancel before this press
     // blurs the editor (`pre-drag-focus.ts` says when it is used). We compose
     // with dnd-kit's own `pointerdown` listener so the drag still activates.
     // `getState()` (not a reactive subscription) reads the value at press time

@@ -320,14 +320,11 @@ export function useGraphSimulation({
     const state = stateRef.current
     if (!svgRef.current) return
     if (nodes.length === 0) {
-      // BUG #746: a filter combination that matches nothing leaves the
-      // previous graph painted with its worker/main-thread simulation
-      // still ticking. Pre-fix this branch early-returned BEFORE the
-      // exit join and BEFORE handle.cleanup(), so the stale graph + live
-      // simulation persisted. Now: clear the rendered node/edge layers
-      // (the exit join with an empty data set removes every element) and
-      // tear down the simulation handle. The persistent `g` group, zoom
-      // behavior, and ResizeObserver stay attached so a later non-empty
+      // A filter combination that matches nothing must not leave the previous
+      // graph painted with its simulation still ticking: clear the rendered
+      // node/edge layers (the exit join with an empty data set removes every
+      // element) and tear down the simulation handle. The persistent `g` group,
+      // zoom behavior, and ResizeObserver stay attached so a later non-empty
       // filter re-populates without rebuilding the SVG layer.
       if (state && (state.handledNodes.length > 0 || state.handledEdges.length > 0)) {
         patchGraphSelections(state.rendered.g, [], [], nodeActionsRef.current)

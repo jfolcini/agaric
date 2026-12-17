@@ -1,6 +1,6 @@
 /**
- * CalloutTypeSelector — the toolbar's inline list of callout variants (#215,
- * single-step #3001), expanded in place under Turn into → Callout.
+ * CalloutTypeSelector — the toolbar's inline list of callout variants,
+ * expanded in place under Turn into → Callout.
  *
  * A short fixed list, so no filter box: the code-language picker filters because
  * its list is long. Selecting a variant dispatches

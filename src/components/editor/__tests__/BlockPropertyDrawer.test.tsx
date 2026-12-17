@@ -219,7 +219,7 @@ describe('BlockPropertyDrawer', () => {
     expect(screen.queryByText('Block properties')).not.toBeInTheDocument()
   })
 
-  // The SheetContent is as wide as Block history's (#7040 O7): 75% of the window, capped at
+  // The SheetContent is as wide as Block history's: 75% of the window, capped at
   // `sm:max-w-lg` on desktop, never a narrower per-drawer override.
   it("SheetContent shares Block history's width", () => {
     setupMock()

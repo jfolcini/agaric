@@ -32,10 +32,10 @@
  * i.e. after the block started; and leaving that tab unmounts the listener, so
  * coming back during one continuous block lands in the same silence. Without
  * this query they are shown a clean pairing UI on a device whose network is
- * cut — #3852's failure mode, one navigation later.
+ * cut.
  *
- * The earlier note here argued against a backfill on the grounds that "a status
- * queried at mount could describe a block that ended seconds ago". That is an
+ * A status queried at mount could describe a block that ended seconds ago,
+ * but that is an
  * argument against replaying a past *transition*, and `getOsNetworkBlockStatus`
  * does not: it returns the platform's most recent statement about the
  * **present**, updated on every `onBlockedStatusChanged` delivery including the

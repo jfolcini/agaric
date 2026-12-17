@@ -556,7 +556,7 @@ describe('useBlockCollapse', () => {
       expect(stored()).toEqual(['A'])
     })
 
-    // #4038 note 3 — the JSDoc used to promise a reference-stable no-op for an
+    // The JSDoc used to promise a reference-stable no-op for an
     // unknown id, which was never what the code did. The doc now states the
     // real (and safer) behaviour: an unknown target reveals nothing, so it
     // releases the overlay exactly like a target with no collapsed ancestors.

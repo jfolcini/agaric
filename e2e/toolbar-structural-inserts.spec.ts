@@ -52,7 +52,7 @@ test.describe('Structural transforms via Turn into (#253, #1960) @editor', () =>
     await openTurnInto(page)
     await page.getByRole('menuitemradio', { name: 'Ordered list' }).click()
 
-    // #4552 slice 2 — the entry writes the `listStyle` block property; the
+    // The entry writes the `listStyle` block property; the
     // content edit it still performs strips markers rather than adding one,
     // so the block's text stays bare (no `1. ` prefix, no in-block <ol>). The
     // editor draws the marker as a decoration at once, beside the bare text.
@@ -84,7 +84,7 @@ test.describe('Structural transforms via Turn into (#253, #1960) @editor', () =>
     await openTurnInto(page)
     await page.getByRole('menuitemradio', { name: 'Bullet list' }).click()
 
-    // #4552 slice 2 — as above: the property carries list-ness, the text
+    // As above: the property carries list-ness, the text
     // keeps no `- ` prefix and the block grows no in-block <ul>.
     await expect(editor.locator('.list-marker')).toHaveText('•')
     await expect(editor).toHaveText('•a bullet')

@@ -23,9 +23,9 @@
  *     matches because the LHS is not a valid key or there is no separator.
  *   - `key::` / `key:: ` with no value is NOT a property line — the text
  *     stays literal, as import and paste read it (only Edit as Markdown reads
- *     it as clearing the property, #5160 P7). There is no explicit
- *     empty-value check enforcing this (#3797 removed one that no input could
- *     reach). The property is STRUCTURAL: `raw.trim()` runs before the
+ *     it as clearing the property). There is no explicit
+ *     empty-value check enforcing this, since no input could reach one. The
+ *     property is STRUCTURAL: `raw.trim()` runs before the
  *     separator search, so the separator's trailing space or tab can never be
  *     the last character and the value slice always keeps a non-whitespace
  *     char. Reorder those two steps and this mirror breaks with nothing

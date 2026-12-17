@@ -166,7 +166,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
     ),
   )
 
-  // #1460 saved-views: "Save view" prompts for a name and saves the current
+  // Saved views: "Save view" prompts for a name and saves the current
   // spec in this space.
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 

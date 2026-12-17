@@ -44,7 +44,7 @@ export function renderBlockRef(
   // seed call site. Render it verbatim: no per-renderer split/cap here to
   // disagree with the seed or with the TipTap `BlockRef` NodeView
   // (`@/editor/extensions/block-ref.ts`), which renders the same value the
-  // same way. #4551 extends that parity to the UNRESOLVED case too: the
+  // same way, in the UNRESOLVED case too: the
   // `BlockRef.configure({ resolveContent })` wiring in `use-roving-editor.ts`
   // runs the identical by-value substitution below, so a broken ref reads
   // `(( id… ))` whether it is clicked into or not.

@@ -148,7 +148,7 @@ function pickedReading(item: PickerItem, body: string): LinkReading | undefined 
 }
 
 /**
- * The label a picked `item` keeps from the typed `body` (#5160 D9, D10): the
+ * The label a picked `item` keeps from the typed `body`: the
  * text after the first of the body's readings that names the item as
  * {@link matchBlockLinkItem} compares, by its whole name or, as the input
  * rule reads it, the name before an anchor; none for the whole body, else the
@@ -406,7 +406,7 @@ export const BlockLinkPicker = Extension.create<BlockLinkPickerOptions>({
         allow: ({ state, range }) => state.doc.textBetween(range.from - 1, range.from) !== '#',
         editor: this.editor,
         // The popup searches the base name: a `|label` or `#anchor` typed after
-        // it is not part of any title (#5160 D9, N6).
+        // it is not part of any title.
         items: (query) => extensionOptions.items(parseTypedLink(query)?.base ?? query),
         command: ({ editor, range, props }) => {
           const item = props as PickerItem

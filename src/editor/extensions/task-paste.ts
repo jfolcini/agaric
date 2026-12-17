@@ -22,7 +22,7 @@
  *      (preserved by the `TaskParagraph` schema attr) and serializes back to the
  *      same marker.
  *
- * This does NOT change the markdown parse/serialize logic from #1435 — it only
+ * This does NOT change the markdown parse/serialize logic — it only
  * reuses `parse` to recognize a task line on paste.
  */
 
@@ -78,7 +78,7 @@ export const TaskPaste = Extension.create({
             // current block). A collapsed cursor inside non-empty text means
             // pasting mid-paragraph must NOT clobber the existing content — fall
             // through to the default paste, which inserts the raw marker at the
-            // caret (then folds into todo_state at flush). See #1514.
+            // caret (then folds into todo_state at flush).
             // The parent must also BE a plain paragraph: an empty code block
             // passes the emptiness check but must keep the marker literal —
             // taking over would replace the codeBlock node itself.

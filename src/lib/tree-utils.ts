@@ -357,7 +357,7 @@ export interface Projection {
  * The expensive work (array clone + two splices + `findIndex` scans) lives here
  * so a horizontal pointer tick — which only moves the drag offset — can reuse a
  * memoized sim and rerun just the cheap depth/parent tail ({@link projectDepth}).
- * `getProjection` composes the two and is byte-identical to the old monolith.
+ * `getProjection` composes the two.
  *
  * Three shapes, discriminated by `kind`:
  * - `fixed`   — an offset-independent early return (missing active/over id). The
@@ -431,7 +431,7 @@ export function simulateProjection(
 
   // Non-null: `activeIndex >= 0` is guaranteed by the guard above, so this
   // index is always in bounds. A `!activeItem` nullish re-check here would be
-  // provably unreachable (issue #3793, finding 1) — asserting instead of
+  // provably unreachable — asserting instead of
   // re-guarding keeps that redundancy out of the code.
   const activeItem = items[activeIndex] as FlatBlock
 
@@ -625,10 +625,9 @@ export function getProjection(
  * semantics. The backend derives the convergent fractional key from this slot,
  * so there are no colliding integers and no non-positive positions.
  *
- * This replaces the old sparse-`position` arithmetic (`computePosition`) that
- * produced colliding integers (BUG 1/2) and `position - 1 == 0` for "move to
- * top" / "nest as first child" (BUG 3/4). Computing the slot from the
- * post-removal order fixes all four at once.
+ * Computing the slot from the post-removal order avoids what sparse
+ * `position` arithmetic gets wrong: colliding integers, and
+ * `position - 1 == 0` for "move to top" / "nest as first child".
  *
  * @param items     Flattened (visible) tree items, active block still present.
  * @param parentId  The projected new parent ID (null = root).
@@ -652,7 +651,7 @@ export function computeDropIndex(
   // `SENTINEL_ID preconditions` ledger in tree-utils.mutants-drop.test.ts),
   // so `overIdxInWithout` is always -1 for it and falls through to the same
   // "unknown target → append" branch a literal sentinel check would have
-  // taken (issue #3793, finding 3).
+  // taken.
   let insertAt: number
   const overIdxInWithout = without.findIndex((i) => i.id === overId)
   if (overIdxInWithout < 0) {
@@ -671,8 +670,7 @@ export function computeDropIndex(
   const childDepth = parentDepth + 1
   // `insertAt` is `<= without.length` by construction (both branches above
   // cap it at `without.length`), so `i < insertAt` is always the binding
-  // condition; a second `i < without.length` bound is redundant (issue
-  // #3793, finding 2).
+  // condition; a second `i < without.length` bound is redundant.
   let slot = 0
   for (let i = 0; i < insertAt; i++) {
     const item = without[i] as FlatBlock

@@ -11,8 +11,8 @@
  *    constraint and flash unfiltered results).
  *  - resolved — the name maps to a tag id (included in `tagIds`), which the
  *    backend matches with the tags nested under it; or no tag holds the name
- *    and tags are nested under it (`projects` with only `projects/web`,
- *    #6760), and their ids are one group of `tagAnyOf`.
+ *    and tags are nested under it (`projects` with only `projects/web`),
+ *    and their ids are one group of `tagAnyOf`.
  *  - unresolved — the lookup settled and found no exact match (typo'd or
  *    nonexistent tag). Surfaced via `hasUnresolved`; the caller projects a
  *    matches-nothing sentinel so the query returns empty rather than
@@ -55,8 +55,8 @@ export function useTagResolution(
   currentSpaceId: string | null,
 ): TagResolution {
   // lowercased name → its tag's id, or the ids of the tags nested under a name
-  // no tag holds, or `null` when the lookup settled with neither (#717 —
-  // "attempted, definitively unresolved").
+  // no tag holds, or `null` when the lookup settled with neither
+  // ("attempted, definitively unresolved").
   const [tagNameMap, setTagNameMap] = useState<Map<string, string | string[] | null>>(new Map())
   // Bumped by the name-change subscriber below. A lookup in flight
   // when a name change lands caches nothing for that subscriber to drop, and

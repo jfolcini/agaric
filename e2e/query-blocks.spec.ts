@@ -83,7 +83,7 @@ test.describe('Query block creation @editor @search', () => {
       list.locator('[data-testid="suggestion-item"]', { hasText: 'Insert query' }),
     ).toBeVisible()
 
-    // Selecting it opens the visual builder (same path as /query, #215).
+    // Selecting it opens the visual builder (same path as /query).
     await page.keyboard.press('Enter')
     const tagInput = page.getByLabel('Tag prefix')
     await expect(tagInput).toBeVisible()

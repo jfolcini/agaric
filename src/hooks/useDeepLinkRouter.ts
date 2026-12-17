@@ -61,7 +61,7 @@ export interface OpenSettingsPayload {
 }
 
 /** The localStorage key the Settings panel reads on mount so a deep link
- *  selects the right tab on first render. #754 — canonical definition
+ *  selects the right tab on first render. Canonical definition
  *  lives in `@/lib/url-state`; re-exported here for existing consumers. */
 export { SETTINGS_ACTIVE_TAB_KEY } from '@/lib/url-state'
 

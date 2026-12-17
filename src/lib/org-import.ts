@@ -265,8 +265,8 @@ function fenceFor(rest: readonly string[]): string {
  * relative link (to the `.md` page an `.org` file imports as, or an image
  * embed when it has no description), and `[[Page][desc]]` as `[[Page|desc]]`.
  * An `id:` link the pick's `targets` hold is a reference to the headline's
- * block, which carries no description, or a link to the file's page (#6032
- * N4). Any other `id:` link and a link to a heading or a custom id stay text,
+ * block, which carries no description, or a link to the file's page. Any
+ * other `id:` link and a link to a heading or a custom id stay text,
  * escaped so the importer reads no page name in them; `[[Page]]` stays as
  * written.
  */

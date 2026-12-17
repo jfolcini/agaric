@@ -4,9 +4,8 @@
  * There is ONE bookmark list, the `bookmark` page property, and this
  * is the sidebar view over it. The page header, the Pages browser rows and its batch
  * toolbar write the same list, so a page bookmarked anywhere appears here.
- * (It used to be a second list — a `pinned` flag on recent pages, writable
- * only from the command palette — which meant the star and this section were
- * different features with the same name.)
+ * (A `pinned` flag on recent pages would be a second feature with the same
+ * name.)
  *
  * Titles come from the app-wide resolve cache rather than from the bookmark
  * list, so a rename shows at once. A bookmark the cache has never held — a

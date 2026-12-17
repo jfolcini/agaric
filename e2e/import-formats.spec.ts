@@ -828,7 +828,7 @@ test.describe('Data tab import buttons @markdown @settings', () => {
   })
 })
 
-// #6277 G5 — a file whose title names a page with blocks merges into it as an
+// A file whose title names a page with blocks merges into it as an
 // Edit as Markdown save of the file does, after a dialog listing the pages it
 // updates (`list_import_merges`).
 test.describe(
@@ -1042,7 +1042,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
     await importMarkdownPage(page, 'rt-page', source)
     const sourceId = await pageIdTitled(page, 'rt-page')
     const exported = await ipc<string>(page, 'export_page_markdown', { pageId: sourceId })
-    // The Document layout (#6277 E2): the task, then two bulleted blocks.
+    // The Document layout: the task, then two bulleted blocks.
     expect(exported).toBe(`# rt-page\n\n${source}`)
 
     // Trash the source so the import is the only live page of that title.
@@ -1079,7 +1079,7 @@ test.describe('Export read back @markdown', { tag: '@real-only' }, () => {
     expect(assets).toEqual([`assets/${id}/zip-image.png`])
     expect(files[`assets/${id}/zip-image.png`]?.toString('base64')).toBe(PNG.toString('base64'))
     const leaf = files['zip-ns/zip-leaf.md']?.toString('utf8') ?? ''
-    // The file opens with the block, a paragraph, its title line dropped (#6277 E2, decision 8).
+    // The file opens with the block, a paragraph, its title line dropped (decision 8).
     expect(leaf.startsWith(`zip-marker![zip-image.png](../assets/${id}/zip-image.png)`)).toBe(true)
     expect(leaf).not.toContain('attachment:')
     // The report lists what an export skipped; a clean export has none.

@@ -11,8 +11,8 @@ import { truncateId } from '@/lib/format'
  *  2. `remote_device_name` — what the peer told us it is called, over the wire
  *     (its OS hostname). An untrusted claim, already length-capped and
  *     normalised by the backend before it was stored.
- *  3. `truncateId(peer_id)` — a truncated UUID, which is what every row used to
- *     render as, because a device name was never exchanged at all.
+ *  3. `truncateId(peer_id)` — a truncated UUID, for a peer that has supplied
+ *     no name.
  *
  * # Why one helper instead of a `??` chain at each call site
  *
@@ -49,9 +49,8 @@ export function peerName(peer: Pick<PeerRef, 'device_name' | 'remote_device_name
 /**
  * The name to display for a peer, falling back to its truncated id.
  *
- * The fallback is the last resort and always was — the fix is that it is now
- * reached far less often, because a paired device supplies its own name on
- * every session.
+ * The fallback is the last resort, rarely reached, because a paired device
+ * supplies its own name on every session.
  */
 export function peerDisplayName(peer: PeerRef): string {
   return peerName(peer) ?? truncateId(peer.peer_id)

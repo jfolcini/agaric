@@ -8,7 +8,7 @@
  *  - Enter applies, Escape cancels
  *  - URLs without a protocol scheme get `https://` prepended automatically
  *
- * Opened on a selected `[[page]]` chip (Ctrl+K, #5160 D9), it edits the
+ * Opened on a selected `[[page]]` chip (Ctrl+K), it edits the
  * chip's label instead: one field, applied through `setBlockLinkLabel`.
  */
 

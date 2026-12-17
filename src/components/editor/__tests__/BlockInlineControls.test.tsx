@@ -393,7 +393,7 @@ describe('BlockCollapseControl (#1968)', () => {
     )
   })
 
-  // #216 C4: the collapsed cue is the GLYPH (a solid caret), so the control
+  // The collapsed cue is the GLYPH (a solid caret), so the control
   // must opt the shared ChevronToggle into that swap. The real glyph swap is
   // asserted in mobile-a11y-216.test.tsx, which renders the unmocked icon.
   it('opts the chevron into the solid-when-collapsed glyph swap', () => {
@@ -485,7 +485,7 @@ describe('BlockMetadataRow', () => {
     expect(onToggle).toHaveBeenCalledWith('BLOCK_1')
   })
 
-  // #976 (item 9) — the priority badge is a toggle button; it must expose its
+  // The priority badge is a toggle button; it must expose its
   // set/unset state via aria-pressed (it only renders when a priority is set,
   // so it is always pressed, but the toggle semantics must be explicit for AT).
   it('exposes aria-pressed=true on the priority badge (#976)', () => {
@@ -544,7 +544,7 @@ describe('BlockMetadataRow', () => {
     expect(indicator.getAttribute('aria-label')).toContain('weekly')
   })
 
-  // #5745 S3: a screen reader reads the rule the chip shows, never its raw syntax.
+  // A screen reader reads the rule the chip shows, never its raw syntax.
   it.each(['+1w', '.+3d', '++monthly'])(
     'names the repeat chip by the rule it shows (%s)',
     (rule) => {

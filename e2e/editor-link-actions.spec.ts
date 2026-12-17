@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for external-link ACTIONS in the editor (#924, finding f5).
+ * E2E for external-link ACTIONS in the editor (finding f5).
  *
  * Prior coverage (external-link-open.spec.ts / external-link-context-menu.spec.ts)
  * only asserted that the open IPC *fired* — never the href it carried — and the

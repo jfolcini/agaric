@@ -169,14 +169,11 @@ const Sidebar = ({
     // hamburger (`SidebarTrigger`, rendered on mobile by App.tsx) or Ctrl+B.
     // No left-edge swipe: on Android gesture navigation that is system Back.
     //
-    // `collapsible="icon"` used to render a persistent 48-px icon rail here
-    // *in addition* to this Sheet. That rail existed because the
-    // app header shipped no hamburger at all, making it the only mobile nav
-    // affordance. The header now renders one, which retires the rail's
-    // reason to exist: at a 360-px viewport it was charging 48 px — 13% of
-    // the screen — for a strictly worse copy of what the Sheet offers. The
-    // `collapsible` prop still selects the DESKTOP collapsed state (icon
-    // rail vs. fully off-canvas); it no longer has a mobile meaning.
+    // No persistent 48-px icon rail beside this Sheet on mobile: the header
+    // renders a hamburger, and at a 360-px viewport a rail would charge 48 px —
+    // 13% of the screen — for a strictly worse copy of what the Sheet offers.
+    // The `collapsible` prop selects only the DESKTOP collapsed state (icon
+    // rail vs. fully off-canvas).
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent

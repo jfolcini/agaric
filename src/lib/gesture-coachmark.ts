@@ -38,8 +38,8 @@ export interface GestureEntry {
 
 /**
  * Ordered list of the hidden mobile touch gestures Agaric already ships
- * (the gestures themselves are implemented elsewhere — see #927 swipe,
- * #926 long-press, and the quick-capture FAB).
+ * (the gestures themselves are implemented elsewhere: swipe, long-press,
+ * and the quick-capture FAB).
  */
 export const GESTURE_ENTRIES: readonly GestureEntry[] = [
   {

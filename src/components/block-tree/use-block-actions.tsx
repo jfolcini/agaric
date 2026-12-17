@@ -59,7 +59,7 @@ export interface BlockActions {
     | ((blockId: string, blockType: BlockTypeToken, calloutType?: string) => void | Promise<void>)
     | undefined
   /**
-   * #976 (item 13) — duplicate a block and its subtree, inserting the copy
+   * Duplicate a block and its subtree, inserting the copy
    * immediately after the original at the same depth. Implemented in BlockTree
    * by serializing the subtree to indented markdown and pasting it after the
    * original (reusing the existing copy/paste-outline store ops), so no new

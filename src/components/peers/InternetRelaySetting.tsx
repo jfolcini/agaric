@@ -31,7 +31,7 @@ export function InternetRelaySetting(): React.ReactElement {
   const [settings, setSettings] = useState<SyncRelaySettings>(DEFAULT_SETTINGS)
   // The switch is live before the initial load resolves. A save in that window
   // is the newer fact, so a load that lands afterwards must not overwrite it
-  // (#5135 review: the row was persisted on while the UI showed off).
+  // (or the row would be persisted on while the UI shows off).
   const savedRef = useRef(false)
 
   /** The stored row, or `null` once its failure has been reported. */

@@ -626,7 +626,7 @@ test.describe('Per-space property definitions @editor @spaces @settings', () => 
 })
 
 // ===========================================================================
-// 7. How many live blocks use each definition (#5841 S0)
+// 7. How many live blocks use each definition
 // ===========================================================================
 
 test.describe('Property definitions view usage count @editor @settings', () => {

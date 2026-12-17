@@ -123,7 +123,7 @@ export function useSearchResults({
 
   const debouncedProjection = useMemo(() => astToFilterProjection(debouncedAst), [debouncedAst])
   // Tag name→id resolution (prefix lookup; space-scoped cache
-  // invalidation lives in the hook). #717 — `pending` gates the query below
+  // invalidation lives in the hook). `pending` gates the query below
   // so the first debounced search can't fire before resolution settles and
   // flash unfiltered results; a settled-but-unresolved name makes
   // `astFilterParams` project the matches-nothing sentinel.
@@ -385,7 +385,7 @@ export function useSearchResults({
     if (errorDetail == null) return null
     if (validationCode(errorDetail) !== ValidationCode.InvalidRegex) return null
     // Coded validation errors carry the bare human reason in `message`
-    // (no display decoration, no machine prefix — see error.rs #2251).
+    // (no display decoration, no machine prefix — see `error.rs`).
     return t('search.invalidRegex', { message: errorDetail.message })
   }, [errorDetail, t, toggles.isRegex])
 

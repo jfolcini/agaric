@@ -28,7 +28,7 @@ import type { HeldZoom } from '@/components/block-tree/use-block-zoom'
 let capturedParentId: string | undefined
 let capturedAutoCreateFirstBlock: boolean | undefined
 let capturedOnRevealSettled: ((blockId: string, found: boolean) => void) | undefined
-// #4012 review note 2 — also captures the re-arm token, so a test can prove
+// Also captures the re-arm token, so a test can prove
 // PageEditor asks BlockTree for a fresh report rather than depending on
 // `setFocused` having changed something.
 let capturedRevealNonce: number | undefined
@@ -1391,7 +1391,7 @@ describe('PageEditor navigation to a block that never mounts (#3276/#4011)', () 
     target.remove()
   })
 
-  // #4012 review note 2 — the hang the frame-count removal introduced. When
+  // The hang the frame-count removal introduced. When
   // the navigation target is ALREADY the focused block, `setFocused` changes
   // nothing, so BlockTree's reveal effect never re-runs and never reports:
   // with no bound left, the navigation would wait forever — no scroll, no
@@ -1459,7 +1459,7 @@ describe('PageEditor navigation to a block that mounts late, but legitimately (#
     // Simulate BlockTree taking several renders/commits to converge before
     // the target settles.
     //
-    // #4012 review note 6 — two iterations, not the 200 this started as.
+    // Two iterations, not the 200 this started as.
     // While PageEditor still counted frames, a large N was the assertion:
     // it had to exceed the bound to prove the bound was wrong. There is no
     // bound left to exceed, so what is under test now is "a commit that is

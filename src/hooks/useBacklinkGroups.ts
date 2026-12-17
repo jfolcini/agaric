@@ -1,10 +1,8 @@
 /**
  * useBacklinkGroups — grouped, paginated backlink reads backed by TanStack
- * `useInfiniteQuery` (following the pilot).
+ * `useInfiniteQuery`.
  *
- * Extracts the hand-rolled `fetchGroups` cursor state machine that previously
- * lived in `LinkedReferences` (manual `useState` for groups/loading/nextCursor/
- * hasMore/totalCount plus an append-merge effect). TanStack now owns the page
+ * TanStack owns the page
  * list, cursor, loading and error state; this hook derives the merged group
  * list and the page-invariant total count from `data.pages`.
  *
@@ -71,8 +69,8 @@ export interface UseBacklinkGroupsResult {
    * already returns next to `total_count`. It equals `totalCount` when no
    * filter is active (the backend reuses the pre-filter count in that case),
    * so "Showing N of M backlinks" only diverges once a filter narrows the set.
-   * This was previously dropped, forcing the call site to pass
-   * `filteredCount={totalCount}` and making that line self-identical forever.
+   * Without it the call site would pass `filteredCount={totalCount}`, making
+   * that line self-identical forever.
    *
    * Read from the FIRST page for the same reason `totalCount` is: the backend
    * only computes both counts on the first page and returns `0` for them on

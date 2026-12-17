@@ -1,5 +1,5 @@
 /**
- * Advanced query layout (#7040 P8, D6): a query that has run shows its results
+ * Advanced query layout: a query that has run shows its results
  * first, under a one-line summary of the query whose *Edit query* button opens
  * the form; on a phone the form fits the screen with its add buttons in the
  * form's column; and result rows are the shared list row with a type icon.

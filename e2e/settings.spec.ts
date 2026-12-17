@@ -124,7 +124,7 @@ test.describe('Settings panel @settings @pages', () => {
     await expect(emojiToggle).toHaveAttribute('aria-checked', 'false')
   })
 
-  // Notifications tab was never opened by any spec. #5629 — it is
+  // Notifications tab was never opened by any spec. It is
   // Tasks & reminders now.
   test('Tasks & reminders tab renders the enable toggle and gates the test-send button', async ({
     page,
@@ -179,7 +179,7 @@ test.describe('Settings panel @settings @pages', () => {
   })
 
   // The result of a Run in App health rides along with a bug report
-  // filed from Help. #5629 — sync status moved out to Sync & devices.
+  // filed from Help. Sync status moved out to Sync & devices.
   test('App health runs the integrity check and a bug report from Help carries it', async ({
     page,
   }) => {

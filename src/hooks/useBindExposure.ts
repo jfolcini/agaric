@@ -2,12 +2,11 @@
  * useBindExposure — surface a sync endpoint bound to a globally-routable
  * address.
  *
- * #3853 had to widen the sync transport's locality gate from "RFC 1918" to
- * "any address this host actually holds", because the reporting maintainer's
- * home LAN is numbered out of real public space (`192.160.160.0/24`). The
- * cost is that a host with a genuinely public NIC — a VPS, a cloud box, a
- * non-NAT ISP link — now starts a QUIC listener where the daemon previously
- * refused to bind at all. Nothing observable from inside the app separates
+ * The sync transport's locality gate is "any address this host actually
+ * holds", not "RFC 1918", because a LAN can be numbered out of real public
+ * space (`192.160.160.0/24`). The cost is that a host with a genuinely
+ * public NIC — a VPS, a cloud box, a non-NAT ISP link — starts a QUIC
+ * listener too. Nothing observable from inside the app separates
  * those two situations, so the daemon states what it knows and leaves the
  * verdict to the user; this hook is how that reaches the screen.
  *

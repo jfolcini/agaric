@@ -1,10 +1,10 @@
 /**
  * Shared graph-view data types.
  *
- * `GraphNode`/`GraphEdge` were previously declared in
- * `@/components/graph/GraphView.helpers`, which forced `lib/graph-sim-helpers.ts` to
- * type-import from `components/` — a lib→components layering inversion. Hoisting
- * the types into this leaf (a sibling of `graph-sim-helpers`) lets the lib and
+ * Declared here rather than in `@/components/graph/GraphView.helpers`, which
+ * would force `lib/graph-sim-helpers.ts` to type-import from `components/` — a
+ * lib→components layering inversion. This leaf (a sibling of
+ * `graph-sim-helpers`) lets the lib and
  * hook layers depend only on `lib/`, while `GraphView.helpers` re-exports them
  * for its existing consumers.
  */
@@ -50,7 +50,7 @@ export interface GraphFetchResult {
   edges: GraphEdge[]
   /**
    * TRUE count of page-link edges matching the fetch filters, computed
-   * independently of the backend edge cap (#2298 count-then-cap).
+   * independently of the backend edge cap (count-then-cap).
    * `edges.length` can be smaller both because the cap fired and because
    * edges touching unknown nodes are dropped client-side.
    */

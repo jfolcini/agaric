@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #7214 slice 4 — the page header menu's *Canvas* row turns a page into a canvas and back. Turning
+ * The page header menu's *Canvas* row turns a page into a canvas and back. Turning
  * it on writes the marker and lays the top-level blocks out in the canvas's grid, in one undo
  * step; turning it off removes only the marker, so the layout is kept for the next time. Ctrl+E
  * toggles between the canvas and the outline; a touch phone, which has no switch, goes between them

@@ -230,7 +230,7 @@ describe('notifyPagesRemoved (#4524)', () => {
     expect(getRecordedGraphStructureChanges()).toBe(before + 2)
   })
 
-  // #4524 review note 1 — a bare `string` is itself an `Iterable<string>` (it
+  // A bare `string` is itself an `Iterable<string>` (it
   // iterates its own characters), so a slipped `notifyPagesRemoved(id,
   // spaceId)` — passing a single id where a cohort was meant — type-checked
   // under the old `Iterable<string>` signature and would have silently fanned

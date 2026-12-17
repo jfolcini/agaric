@@ -1,5 +1,5 @@
 /**
- * E2E — TOUCH-only block menus (#1171, the two remaining gaps).
+ * E2E — TOUCH-only block menus (the two remaining gaps).
  *
  * Runs under an iPhone-class coarse-pointer + touch context so the product takes
  * its touch code paths (`useIsTouch()` → true, `useBlockTouchLongPress` armed):

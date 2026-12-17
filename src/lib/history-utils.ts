@@ -124,7 +124,7 @@ function typeChangeLabel(write: unknown): string | null {
  * their `filename`; `rename_attachment` renders the `old_filename →
  * new_filename` transition. Every filename field is checked with
  * `.length > 0`, not just presence: `DeleteAttachmentPayload.filename` is
- * `#[serde(default)]` so pre-#4262 op-log rows deserialize it to `""`, and
+ * `#[serde(default)]` so older op-log rows deserialize it to `""`, and
  * a bare `??` on `RenameAttachmentPayload`'s two fields would let an empty
  * `old_filename` win over a populated `new_filename` (`""` is a string, not
  * `null`/`undefined` — `??` doesn't treat it as absent). Each half is

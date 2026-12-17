@@ -1,6 +1,5 @@
 /**
- * Clipboard-HTML → Agaric-Markdown blocks (#1439, MVP), written as Document text
- * (#6277 E5).
+ * Clipboard-HTML → Agaric-Markdown blocks (MVP), written as Document text.
  *
  * Pasting from a web page (or another rich editor) puts an HTML fragment on the
  * clipboard under `text/html`. This module walks that fragment into one
@@ -239,7 +238,7 @@ function walkBlockquote(
  * recursion is symmetric with the `querySelectorAll('ul, ol')` removal that
  * strips nested lists from the item's own text. Without this, a wrapped nested
  * list is stripped from the text AND never recursed into — its items are lost
- * (#1960 lossless-paste constraint, audit #2024).
+ * (the paste must be lossless).
  *
  * Each returned list is visited exactly once at the right (one-deeper) depth:
  * lists deeper inside a returned list are left for that list's own recursion.
@@ -420,7 +419,7 @@ function walkChildren(
       // A thematic break becomes a `---` divider block; the parser's
       // `parseHorizontalRule` rebuilds the `horizontalRule` node. Without this
       // the `<hr>` is silently dropped and the blocks on either side merge,
-      // losing the divider on paste (#1960 lossless-HTML-paste constraint).
+      // losing the divider on paste (the paste must be lossless).
       flushInline()
       out.push({ content: '---', depth })
       continue
