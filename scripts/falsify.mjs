@@ -27,7 +27,7 @@ import process from 'node:process'
 /**
  * Mutates `file`, runs `command`, restores `file`; resolves to the command's exit status.
  * @param {string[]} command one shell line, or an argv
- * The spawn is async so a SIGINT or SIGTERM reaches the handler that restores the file.
+ * The spawn is async so a SIGINT, SIGTERM or SIGHUP reaches the handler that restores the file.
  */
 export async function falsify(file, oldText, newText, command, { log = console.log } = {}) {
   const path = resolve(file)
@@ -53,6 +53,7 @@ export async function falsify(file, oldText, newText, command, { log = console.l
   }
   process.once('SIGINT', onSignal)
   process.once('SIGTERM', onSignal)
+  process.once('SIGHUP', onSignal)
   try {
     writeFileSync(path, mutated)
     const argv =
@@ -67,6 +68,7 @@ export async function falsify(file, oldText, newText, command, { log = console.l
     restore()
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
+    process.off('SIGHUP', onSignal)
   }
 }
 

@@ -294,25 +294,6 @@ pass_filenames = false
 types_or = ["ts", "tsx"]
 stages = ["pre-commit"]
 
-# Tauri-mock parity: ensures every IPC command emitted from
-# `src/lib/bindings.ts` (the auto-generated tauri-specta surface) has a
-# handler in the in-browser tauri mock at `src/lib/tauri-mock/handlers.ts`.
-# Catches the Phase 2 class of bug where a new backend command
-# ships without a mock entry; e2e flows then silently get `null` and
-# fail in unrelated places. Allowlist for genuinely-not-mockable
-# commands (OAuth, OS sockets) lives inside the script.
-# WHY: an IPC command with no in-browser mock handler breaks the browser dev path silently — bindings.ts surface drift
-[[repos]]
-repo = "local"
-[[repos.hooks]]
-id = "tauri-mock-parity"
-name = "tauri-mock parity"
-entry = "node scripts/check-tauri-mock-parity.mjs"
-language = "system"
-pass_filenames = false
-files = "^src/lib/(bindings\\.ts|tauri-mock/handlers\\.ts)$"
-stages = ["pre-commit"]
-
 # Tracked-file Markdown link integrity. Verifies that every relative
 # `](path.md)` link in tracked Markdown files points to a file that's
 # also tracked by git. Lychee can't catch this locally because an

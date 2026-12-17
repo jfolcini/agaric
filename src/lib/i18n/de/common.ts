@@ -381,6 +381,7 @@ export const common: Record<string, string> = {
     'Die Datei .agaric/space.json des Exports konnte nicht wiederhergestellt werden: {{reason}}',
   'data.importPropertyDefFailed':
     'Die Eigenschaft “{{key}}” konnte nicht wiederhergestellt werden: {{reason}}',
+  'data.importTagFailed': 'Der Tag “{{name}}” konnte nicht wiederhergestellt werden: {{reason}}',
   'data.importResultUpdated_one': '{{count}} vorhandene Seite aktualisiert',
   'data.importResultUpdated_other': '{{count}} vorhandene Seiten aktualisiert',
   'data.importResultUpToDate_one': '{{count}} vorhandene Seite bereits auf dem neuesten Stand',

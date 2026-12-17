@@ -607,18 +607,17 @@ jobs:
 
       - name: Classify dependency changes (advisory gating)
         # A new upstream advisory (RUSTSEC/GHSA), or a registry answering the
-        # provenance check with garbage, must not red PRs that change no
-        # dependency; those checks stay blocking on a PR that touches one, and
-        # on every non-PR run (push to main, schedule, release). Fail-closed:
-        # a non-PR event or an unresolvable diff counts as "changed".
+        # provenance check with garbage, must not red a PR or a branch push
+        # that changes no dependency; those checks stay blocking on one that
+        # touches a manifest, and on every other run (schedule, release, tag).
+        # A new advisory on an unchanged tree surfaces in the weekly
+        # `full-suite-prek` leg instead of reddening `main`. A branch push is
+        # judged by its own range; a new branch (all-zero `before`), a
+        # force-push (`before` not an ancestor or not fetched) and an
+        # unresolvable diff count as "changed".
         #
         # PROVENANCE_DEPS_CHANGED, read only by the provenance step, looks at
-        # npm's manifests alone, whose lockfile is all that check reads, and
-        # also judges a branch push by its own range: one registry edge answers
-        # that check with garbage for a whole job, so it reddened `main` on
-        # pushes, and a PR, that changed no npm dependency. A tag push, a new
-        # branch (all-zero `before`), a force-push (`before` not an ancestor or
-        # not fetched) and every other event still count as "changed".
+        # npm's manifests alone, whose lockfile is all that check reads.
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
@@ -647,9 +646,9 @@ jobs:
           fi
           if [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/heads/* ]] \
             && [[ ! "$PUSH_BEFORE" =~ ^0*$ ]] \
-            && git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_SHA" 2>/dev/null \
-            && no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$npm_deps"; then
-            provenance_changed=false
+            && git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_SHA" 2>/dev/null; then
+            no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$deps" && changed=false
+            no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$npm_deps" && provenance_changed=false
           fi
           echo "Dependency manifests changed: $changed (provenance check: $provenance_changed)"
           {
@@ -1348,15 +1347,13 @@ jobs:
             echo "_Gated against \`vitest.config.ts\` thresholds (#749, single source of truth): ${thresholds}. The vitest step above fails the job if any metric drops below its threshold._"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Coverage ratchet (#648, non-blocking)
+      - name: Coverage ratchet (#648, gated via --gate)
         if: hashFiles('coverage-merged/coverage-summary.json') != ''
-        # Non-blocking patch-level signal: compares this run's total line
-        # coverage against the checked-in baseline (scripts/coverage-
-        # baseline.json) and surfaces a drop in the step summary. ALWAYS
-        # exits 0 — coverage is deliberately not gated here (#648); the
-        # config thresholds above are the only vitest gate. Zero new CI
-        # minutes (the summary already exists).
-        run: node scripts/coverage-ratchet.mjs --summary coverage-merged/coverage-summary.json --key vitest
+        # HARD GATE, as for Rust: compares this run's total line coverage
+        # against the checked-in baseline (scripts/coverage-baseline.json) and
+        # fails the job on a drop beyond the script's tolerance. The config
+        # thresholds above are the floor; this catches a drop above it.
+        run: node scripts/coverage-ratchet.mjs --summary coverage-merged/coverage-summary.json --key vitest --gate
 
       - name: Upload coverage artifact
         # Kept the `vitest-coverage-merged` name so any downstream Codecov /
@@ -1872,11 +1869,9 @@ jobs:
         # the step summary. `--gate` below makes coverage-ratchet.mjs exit 1
         # when coverage dropped beyond tolerance, which fails this step and
         # (via validate-all's `check_job cargo-coverage`) the merge gate.
-        # This became gating with #648, superseding the original
-        # non-blocking-signal design — the vitest call (above, no `--gate`)
-        # is still exit-0/non-blocking by contrast. The `rust` baseline key
-        # is seeded from the first main run via `--update` (no cargo-llvm-cov
-        # is available off-CI to measure it locally).
+        # The `rust` baseline key is seeded from the first main run via
+        # `--update` (no cargo-llvm-cov is available off-CI to measure it
+        # locally).
         run: node scripts/coverage-ratchet.mjs --lcov coverage.lcov --key rust --gate
 
       - name: Upload merged rust coverage artifact

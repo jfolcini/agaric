@@ -2250,11 +2250,11 @@ export const pagesHandlers = {
     const filename = (a['filename'] as string | null) ?? null
     // Backend now requires `space_id`. Mirror the
     // backend behaviour: stamp `space = ?spaceId` on the created page
-    // so `tauri-mock-parity` and downstream space-scoped read mocks
-    // see the imported page in the active space. The backend rejects
-    // empty / missing values with `AppError::Validation`; the mock is
-    // permissive about the value (skips the stamp when empty) so older
-    // mock fixtures that pre-date this fix don't break.
+    // so space-scoped read mocks see the imported page in the active
+    // space. The backend rejects empty / missing values with
+    // `AppError::Validation`; the mock is permissive about the value (skips
+    // the stamp when empty) so older mock fixtures that pre-date this fix
+    // don't break.
     const spaceId = (a['spaceId'] as string | undefined) ?? ''
 
     // `onProgress` (#128) — the real backend streams per-block progress over a

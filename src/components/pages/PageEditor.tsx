@@ -53,6 +53,7 @@ import {
   usePageBlockStoreApi,
 } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
+import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
@@ -108,28 +109,30 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   // wrong bound with an unbounded wait would have been a worse trade.
   const [revealNonce, setRevealNonce] = useState(0)
 
-  // #4551 — the block the tree is currently zoomed into, lifted out of
-  // `useBlockZoom` by BlockTree's `onZoomChange` callback so the
-  // linked-references panel below can target it. Local state, not a store
-  // field: nothing outside this page needs the value.
-  // The zoom mirror is tagged with its page, the way `pageBlockType` is below:
-  // navigating away while zoomed changes `pageId` in place, and until
-  // `BlockTree`'s mount effect reports `null` the references panel must not
-  // stay pointed at the block zoomed on the page just left. (A `key={pageId}`
-  // remount would order it too, but its unmount cleanup races the new page's
-  // in-page-find container registration and leaves it null.)
-  const [zoom, setZoom] = useState<{ pageId: string; blockId: string | null } | null>(null)
-  const zoomedBlockId = zoom?.pageId === pageId ? zoom.blockId : null
-  // #6746 — page mode's reference count opens block mode zoomed on its block;
-  // the tree reads this as it mounts and reports the zoom back.
-  const [zoomOnMount, setZoomOnMount] = useState<string | null>(null)
-  const handleZoomChange = useCallback(
+  // #7455 — the block the tree is zoomed into lives on the tab's page entry,
+  // so the navigation history records each zoom as a step and a restored or
+  // reopened tab opens zoomed. Read for this page only: navigating away
+  // changes `pageId` in place, and the references panel (#4551) must not stay
+  // pointed at the block zoomed on the page just left. A held zoom on a block
+  // the page does not have (deleted since; Forward, a reopened tab, a restart)
+  // counts as none, left on the entry rather than cleared while blocks load.
+  const heldZoomId = useTabsStore((s) => {
+    const top = selectPageStack(s).at(-1)
+    return top?.pageId === pageId ? (top.zoomedBlockId ?? null) : null
+  })
+  const zoomedBlockId = heldZoomId !== null && blocksById.has(heldZoomId) ? heldZoomId : null
+  const setZoomedBlockId = useCallback(
     (blockId: string | null) => {
-      setZoom({ pageId, blockId })
-      setZoomOnMount(null)
+      useTabsStore.getState().setZoom(pageId, blockId)
     },
     [pageId],
   )
+  // #6746 — page mode's reference count opens block mode zoomed on its block;
+  // the tree reads this as it mounts and reports the zoom back.
+  const [zoomOnMount, setZoomOnMount] = useState<string | null>(null)
+  const handleZoomChange = useCallback(() => {
+    setZoomOnMount(null)
+  }, [])
 
   // BlockTree reports the two DECIDABLE end states of a reveal it just ran
   // for `blockId`: `found: true` once the row is actually mounted, `found:
@@ -508,6 +511,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
                   revealNonce={revealNonce}
                   onZoomChange={handleZoomChange}
                   zoomOnMount={zoomOnMount}
+                  heldZoom={{ zoomedBlockId, setZoomedBlockId }}
                 />
 
                 {/* Add block button — directly beneath the last block */}
