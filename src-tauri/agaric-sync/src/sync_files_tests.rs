@@ -311,7 +311,7 @@ async fn get_fs_path_returns_path_for_existing_attachment() {
     assert!(none.is_none());
 }
 
-// ── #2189: resolve_offer_hash (stored content_hash short-circuit) ─────
+// ── resolve_offer_hash (stored content_hash short-circuit) ─────
 
 /// (a) A backfilled `content_hash` that matches the on-disk file's size is
 /// used DIRECTLY — the returned hash equals the stored value and the file is
@@ -450,8 +450,8 @@ fn write_and_read_large_file() {
 
 // ── BINARY_FRAME_CHUNK_SIZE constant ────────────────────────────────
 
-/// The constant is no longer a frame budget: QUIC has no frames and there is
-/// no `MAX_MSG_SIZE` for it to stay under. What it *is* now is the size of
+/// The constant is not a frame budget: QUIC has no frames and there is
+/// no `MAX_MSG_SIZE` for it to stay under. What it *is* is the size of
 /// `transport::bulk`'s copy buffer, and the file-transfer progress callback
 /// ticks exactly once per filled buffer. So the property worth pinning is that
 /// the two constants stay equal — if `BULK_COPY_BYTES` drifted, every
@@ -506,9 +506,8 @@ async fn find_missing_returns_all_missing_attachments() {
 /// A file that exists on disk but is shorter than the DB's
 /// `size_bytes` (e.g. interrupted download, antivirus 0-byte stub,
 /// partial write) MUST be re-classified as missing so the next sync
-/// cycle re-requests it. Before the fix, `Path::exists()` alone
-/// short-circuited the check and the truncated stub was treated as
-/// present forever.
+/// cycle re-requests it. With `Path::exists()` alone the truncated stub
+/// would be treated as present forever.
 #[tokio::test]
 async fn find_missing_attachments_treats_truncated_file_as_missing() {
     let dir = TempDir::new().unwrap();
@@ -652,14 +651,11 @@ fn missing_attachment_is_cloneable_and_debuggable() {
 
 // ── File transfer protocol integration tests ─────────────────────────
 
-// Both fixtures these tests used to build on are gone: `setup_tls_pair`
-// (mTLS + `SyncServer` + `connect_to_peer`) and `sync_net::test_connection_pair`
-// (in-memory duplex). Both are replaced by `transport::test_support::quic_pair`,
-// a live QUIC bi-stream between two loopback iroh endpoints. `pair.client` is
-// the initiator (the old `client_conn`) and `pair.server` the responder (the old
-// `server_conn`) — note the old tuple returned the *server* first. The pair owns
-// both endpoints, so it must outlive the transfer; dropping it closes the
-// connection, which is why nothing here calls a `shutdown` any more.
+// These tests build on `transport::test_support::quic_pair`, a live QUIC
+// bi-stream between two loopback iroh endpoints. `pair.client` is the initiator
+// and `pair.server` the responder. The pair owns both endpoints, so it must
+// outlive the transfer; dropping it closes the connection, which is why nothing
+// here calls a `shutdown`.
 
 /// Insert a block + attachment record for protocol tests.
 async fn insert_test_attachment(pool: &SqlitePool, att_id: &str, fs_path: &str, size: i64) {
@@ -684,9 +680,9 @@ async fn insert_test_attachment(pool: &SqlitePool, att_id: &str, fs_path: &str, 
     .unwrap();
 }
 
-// ── pretally_bytes_total (#2200 Tier-2: one IN query, no N+1) ─────────
+// ── pretally_bytes_total (one IN query, no N+1) ───────────────────────
 
-/// Reference implementation of the pre-#2200 per-attachment N+1 loop.
+/// Reference implementation as a per-attachment N+1 loop.
 /// The batched `pretally_bytes_total` must return exactly this sum for
 /// every input, so the test asserts parity rather than a hardcoded total.
 async fn pretally_bytes_total_loop_reference(pool: &SqlitePool, ids: &[String]) -> u64 {
@@ -839,9 +835,8 @@ async fn protocol_initiator_requests_and_receives_files() {
 /// - a final `phase: "complete"` tick from the top-level
 ///   `run_file_transfer_initiator` so the UI can reset.
 ///
-/// The tick cadence is unchanged by the QUIC cutover: the old transport
-/// ticked once per binary frame, `transport::bulk` ticks once per filled
-/// copy buffer, and `BULK_COPY_BYTES == BINARY_FRAME_CHUNK_SIZE` (see
+/// `transport::bulk` ticks once per filled copy buffer, and `BULK_COPY_BYTES ==
+/// BINARY_FRAME_CHUNK_SIZE` (see
 /// `file_chunk_size_matches_the_bulk_copy_buffer`). So a >1-buffer file
 /// still fires the callback at least twice; the captured events let us
 /// pin "bytes_done grows monotonically."
@@ -1275,7 +1270,7 @@ async fn protocol_size_mismatch_no_ack_returns_err() {
     );
 }
 
-// ── #5608 step 6: an offer is held to the hash the attachment was added with ──
+// ── An offer is held to the hash the attachment was added with ──
 
 /// A row naming the hash of `bytes`, as a peer's row does once the add op
 /// carries it. Its own file is absent, so the receive loop requests it.
@@ -1954,15 +1949,15 @@ async fn find_missing_attachments_not_skipped_when_blob_file_absent_1993() {
     );
 }
 
-// ── find_missing_attachments concurrent probe (#112 sub-item 4) ───────
+// ── find_missing_attachments concurrent probe ─────────────────────────
 
-/// Issue #112 sub-item 4: with the `buffer_unordered(16)` rewrite the
+/// With `buffer_unordered(16)` the
 /// per-row `tokio::fs::metadata` probes run concurrently and may complete
 /// in any order. This test seeds ~100 attachments (mix of present /
 /// missing / truncated) and asserts the returned set matches the expected
 /// IDs **order-independently** — the previous serial loop happened to
 /// preserve `SELECT` row order, but callers never relied on that and the
-/// new shape no longer guarantees it.
+/// concurrent shape does not guarantee it.
 #[tokio::test]
 async fn find_missing_attachments_concurrent_probe_set_equality() {
     use std::collections::HashSet;
@@ -2659,15 +2654,14 @@ async fn responder_bidirectional_no_files() {
 /// already visible) or the cancel-aware wait in `request_and_receive_files`:
 /// a bare `recv_sync_message` would otherwise block forever
 /// here because the peer never sends another message. Under QUIC that
-/// "forever" is literal — the old transport's per-receive `RECV_TIMEOUT`
-/// is gone, and the cancel-poll loop now carries the only clock.
+/// "forever" is literal — there is no per-receive `RECV_TIMEOUT`, and the
+/// cancel-poll loop carries the only clock.
 ///
-/// (The old version stored cancel *between* `FileOffer1` and the file1
-/// binary and claimed a happens-before against iteration 1's top check.
-/// That claim was false — both merely happened after `FileRequest` — so
-/// under scheduling pressure the receiver could break at iteration 1's
-/// top before consuming file1, leaving the responder blocked on ACK1
-/// until the nextest timeout. That was the bug.)
+/// (Storing cancel *between* `FileOffer1` and the file1 binary would claim a
+/// happens-before against iteration 1's top check that does not hold — both
+/// merely happen after `FileRequest` — so under scheduling pressure the
+/// receiver could break at iteration 1's top before consuming file1, leaving
+/// the responder blocked on ACK1 until the nextest timeout.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn run_file_transfer_initiator_breaks_on_cancel() {
     use std::sync::Arc;
@@ -2915,13 +2909,12 @@ fn validate_rejects_empty_fs_path() {
     );
 }
 
-/// Backslashes used to be platform-dependent here: `PathBuf::components()`
-/// returns one opaque `Normal` segment for `"..\\..\\secrets"` on Linux, so the
-/// old validator accepted it there and rejected it on Windows. #3370 made `\` a
-/// separator on every platform — one replicated op must canonicalize
-/// identically on every device, or two peers disagree about which file a row
-/// names — and confined the result to `attachments/`, so this is now rejected
-/// everywhere, for both reasons.
+/// `PathBuf::components()` returns one opaque `Normal` segment for
+/// `"..\\..\\secrets"` on Linux, so a component-based validator would accept it
+/// there and reject it on Windows. `\` is a separator on every platform — one
+/// replicated op must canonicalize identically on every device, or two peers
+/// disagree about which file a row names — and the result is confined to
+/// `attachments/`, so this is rejected everywhere, for both reasons.
 #[test]
 fn validate_windows_style_backslashes_on_current_platform() {
     let dir = TempDir::new().unwrap();
@@ -3358,11 +3351,9 @@ async fn attachment_receive_drop_unlinks_temp() {
 /// Empty (zero-byte) attachments must still round-trip, and must do so
 /// by putting **nothing at all** on the wire.
 ///
-/// The old transport sent one empty binary frame as a sentinel, and this
-/// test used to assert that frame existed. It does not exist any more:
 /// QUIC is a byte stream, and `send_bulk` with `total_size == 0` writes
-/// zero bytes. So the sentinel is not a property to relax — it is gone,
-/// and what replaces it is the property the sentinel used to buy:
+/// zero bytes, so there is no empty sentinel frame. The property that
+/// matters is:
 /// *framing stays aligned across a zero-byte payload*. If the sender
 /// wrote a stray byte, or the receiver's `recv_bulk` consumed one it was
 /// not owed, the very next length prefix would be read at the wrong
@@ -3549,7 +3540,7 @@ async fn bulk_helpers_streaming_round_trip() {
     assert_eq!(sink, payload);
 }
 
-// ── #1993 Phase 2: content-addressed skip-transfer ───────────────────
+// ── Content-addressed skip-transfer ──────────────────────────────────
 
 /// Insert an `attachment_blobs` row (the local content-addressed blob store).
 async fn insert_blob_row(pool: &SqlitePool, content_hash: &str, on_disk_path: &str, size: i64) {
@@ -3621,13 +3612,13 @@ async fn find_missing_skips_when_local_blob_present_1993() {
     );
 }
 
-// ── #2652: local_blob_path_if_present size verification ──────────────
+// ── local_blob_path_if_present size verification ─────────────────────
 //
 // A bare existence check masks a truncated/corrupt blob as "held locally"
-// forever. `local_blob_path_if_present` now stats the file and requires its
+// forever. `local_blob_path_if_present` stats the file and requires its
 // on-disk length to equal the recorded `attachment_blobs.size_bytes`.
 
-/// #2652 (a) happy path: a blob file whose on-disk length MATCHES the recorded
+/// (a) Happy path: a blob file whose on-disk length MATCHES the recorded
 /// `size_bytes` is returned as present (behaviour unchanged for healthy blobs).
 #[tokio::test]
 async fn local_blob_present_when_size_matches_2652() {
@@ -3651,7 +3642,7 @@ async fn local_blob_present_when_size_matches_2652() {
     );
 }
 
-/// #2652 (b) truncated blob: a blob file shorter than the recorded `size_bytes`
+/// (b) Truncated blob: a blob file shorter than the recorded `size_bytes`
 /// is treated as NOT present by `local_blob_path_if_present`, AND the attachment
 /// whose only candidate is that truncated blob is classified as missing (so it
 /// WILL be re-requested from a healthy peer). This is the core bug fix.
@@ -3717,7 +3708,7 @@ async fn local_blob_absent_when_truncated_and_attachment_re_requested_2652() {
     );
 }
 
-/// #2652 (c) zero-length stub: a 0-byte blob file (the classic antivirus /
+/// (c) Zero-length stub: a 0-byte blob file (the classic antivirus /
 /// interrupted-write artefact) is likewise treated as NOT present.
 #[tokio::test]
 async fn local_blob_absent_when_zero_length_stub_2652() {
@@ -3741,7 +3732,7 @@ async fn local_blob_absent_when_zero_length_stub_2652() {
     );
 }
 
-/// #2652 self-path hardening: a row must never self-satisfy from the very file
+/// Self-path hardening: a row must never self-satisfy from the very file
 /// that just failed its size check. Here the blob's recorded `size_bytes`
 /// MATCHES the truncated on-disk length (so the size check in
 /// `local_blob_path_if_present` would pass), but because the blob's
@@ -3794,7 +3785,7 @@ async fn find_missing_does_not_self_satisfy_from_own_failing_file_2652() {
     assert_eq!(after, fs_path);
 }
 
-/// #1993 end-to-end skip: the receiver already has the blob → it issues NO
+/// End-to-end skip: the receiver already has the blob → it issues NO
 /// FileRequest for that attachment, so the sender transfers ZERO files.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn sync_skip_transfer_when_receiver_has_blob_1993() {
@@ -3864,7 +3855,7 @@ async fn sync_skip_transfer_when_receiver_has_blob_1993() {
     assert_eq!(receiver_stats.bytes_received, 0);
 }
 
-/// #1993 back-compat: a `FileOffer` WITHOUT `content_hash` (old-peer
+/// Back-compat: a `FileOffer` WITHOUT `content_hash` (old-peer
 /// simulation) still transfers correctly — the receiver falls back to the
 /// mandatory `blake3_hash` for verification and writes the file.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3944,14 +3935,14 @@ async fn file_offer_without_content_hash_still_transfers_1993() {
     assert_eq!(got_hash, hash);
 }
 
-// ── #3652: a receive must never orphan a live row's content_hash ─────
+// ── A receive must never orphan a live row's content_hash ─────
 //
 // `attachment_blobs` is the dedup INDEX (content_hash → the one canonical file
-// holding those bytes). Two rules keep it honest, and before #3652 the receive
-// path upheld neither when a mapping for the incoming hash already existed:
+// holding those bytes). Two rules keep it honest, and the receive path must
+// uphold both when a mapping for the incoming hash already exists:
 //
-//   1. a mapping must name bytes that EXIST (#3371 established that a mapping
-//      to absent bytes is the strictly worse failure — `add_attachment` dedups
+//   1. a mapping must name bytes that EXIST (a mapping to absent bytes is the
+//      strictly worse failure — `add_attachment` dedups
 //      onto `on_disk_path` without checking it, so a stale mapping hands a
 //      fresh row a deleted file);
 //   2. every live `attachments` row carrying a `content_hash` must have a
@@ -3964,10 +3955,10 @@ async fn file_offer_without_content_hash_still_transfers_1993() {
 /// Assert rule 2 above over the whole DB: every LIVE `attachments` row that
 /// carries a `content_hash` resolves to an `attachment_blobs` entry.
 ///
-/// Deliberately standalone rather than layered on the #3345 reconciliation
-/// oracle (`rebuild_attachment_blobs_from_base`, which reports the same shape):
-/// that work is not on this base. The predicate is the oracle's "live hash with
-/// no blob row" case, so the two compose when it lands.
+/// Deliberately standalone rather than layered on the reconciliation oracle
+/// (`rebuild_attachment_blobs_from_base`, which reports the same shape): that
+/// oracle lives in the app crate, out of this crate's reach. The predicate is the
+/// oracle's "live hash with no blob row" case.
 async fn assert_every_live_content_hash_has_a_blob_row(pool: &SqlitePool, when: &str) {
     let orphaned: Vec<(String, String)> = sqlx::query_as(
         "SELECT a.id, a.content_hash FROM attachments a \
@@ -4048,13 +4039,13 @@ async fn receive_one_offered_file(
     stats.unwrap()
 }
 
-/// Seed the #3652 pre-state: a blob row maps `hash` → `PATH_A` and a live row
+/// Seed the stale-mapping pre-state: a blob row maps `hash` → `PATH_A` and a live row
 /// references `PATH_A`, but `PATH_A`'s bytes are GONE (partial restore, an
 /// external cleanup of the attachments folder, a half-copied vault). A second
 /// live row awaits the same bytes at `PATH_B` with nothing on disk yet.
 ///
-/// The vanished file is what makes the receive reachable at all: #2652 requires
-/// a blob whose file is missing to NOT suppress a transfer, so the #1993
+/// The vanished file is what makes the receive reachable at all: the size check requires
+/// a blob whose file is missing to NOT suppress a transfer, so the
 /// content-addressed skip declines and the bytes really are streamed to
 /// `PATH_B`.
 async fn seed_stale_blob_mapping_3652(

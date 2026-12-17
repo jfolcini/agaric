@@ -20,10 +20,10 @@
 //!   persisted per-peer bookmark. The decoder returns `Vec`, not `Result`, so
 //!   "what does it do with garbage" is a question the type does not answer.
 //!
-//! # A correction to #4498's framing
+//! # Why no merge laws
 //!
-//! #4498 asks for properties on "version-vector **merge** in `sync_protocol` —
-//! commutativity, idempotence, monotonicity". There is no vv merge in this
+//! Commutativity and idempotence of a version-vector merge are the obvious
+//! properties to want, but there is no vv merge in this
 //! crate: `sync_protocol` only ever *compares* version vectors, and merging is
 //! loro's own `VersionVector::merge`, reached through `agaric-engine`. So
 //! commutativity and idempotence do not apply here. What the comparisons do
@@ -32,7 +32,7 @@
 //! transitivity specifically, see its own doc comment: it is a restatement of
 //! the order law that `reachability_matches_model` already subsumes, kept for
 //! legibility rather than for coverage.) The
-//! independently-computed reference #4498 asks for is real: every property
+//! independently-computed reference is real: every property
 //! below scores the implementation against a model built from the *generated*
 //! `(peer, counter)` data, which never calls `VersionVector::decode`.
 //!
@@ -265,7 +265,7 @@ proptest! {
 
     /// A peer advertising exactly our own state never asks us to reset.
     ///
-    /// This is the property #602 was: a device whose peer is perfectly in step
+    /// A device whose peer is perfectly in step
     /// with it must be able to sync, and a comparison that mis-handles the
     /// equal case puts it into permanent snapshot catch-up.
     #[test]
@@ -326,7 +326,7 @@ proptest! {
         );
     }
 
-    /// #602's actual bug shape, as a property: **nothing** either side holds
+    /// The op-log-seq reset bug shape, as a property: **nothing** either side holds
     /// for a peer id other than our own can change the answer.
     ///
     /// The peer being ahead for other peer ids is the normal case — they simply
@@ -689,14 +689,12 @@ proptest! {
 /// point is to have something the monotonicity predicate can *fail* on — which
 /// is the only way to show the predicate is not vacuous, since the real
 /// function is (as far as this file can establish) correct. The **billing** is
-/// no longer a copy: since #4525 this calls the production `billed_bytes`
-/// directly, so the `+ 2` formula cannot drift here. Scope matters, because a
-/// re-sync following the older wording literally would go looking for a
-/// billing clone that no longer exists.
+/// not a copy: this calls the production `billed_bytes` directly, so the `+ 2`
+/// formula cannot drift here.
 ///
 /// **Nothing enforces that the loop stays a faithful copy**, and that is the
 /// one way this control can rot: rewrite `batch_ops_for_wire` (`operations.rs`,
-/// `pub fn batch_ops_for_wire`) and this keeps exercising the old loop, keeps
+/// `pub fn batch_ops_for_wire`) and this keeps exercising the copied loop, keeps
 /// passing, and silently stops being a control for the property it backs. Re-sync it by
 /// hand whenever that loop changes shape. There is no clone-pin guard for Rust
 /// the way `scripts/check-mutation-harness-clones.mjs` does it for the JS

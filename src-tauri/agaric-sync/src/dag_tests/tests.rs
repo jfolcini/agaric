@@ -2,9 +2,7 @@ use super::*;
 use agaric_core::hash::compute_op_hash;
 use agaric_store::db::ReadPool;
 use agaric_store::test_support::init_pool;
-// The op / op_log names these fixtures build on used to
-// arrive through `super::*` from the pre-inversion `dag.rs` production imports.
-// The core now lives in `agaric_engine::dag`, so import the store types the
+// The dag core lives in `agaric_engine::dag`, so import the store types the
 // tests construct directly from their `crate::…` re-export paths.
 use agaric_core::ulid::BlockId;
 use agaric_store::op::*;
@@ -60,10 +58,10 @@ fn make_remote_record(
 ) -> OpRecord {
     let hash = compute_op_hash(device_id, seq, parent_seqs.as_deref(), op_type, payload);
     // Cache the parsed block_id on the sidecar, as a local append's record
-    // carries it (`From<OpTransfer>` leaves it `None`). #2621: op_log's test-only
-    // single-field `extract_block_id_from_payload` is no longer reachable
-    // cross-crate now that op_log lives in `agaric-store`; use the equivalent
-    // production single-pass extractor (its `.0` is the block_id).
+    // carries it (`From<OpTransfer>` leaves it `None`). op_log's test-only
+    // single-field `extract_block_id_from_payload` is not reachable cross-crate,
+    // so use the equivalent production single-pass extractor (its `.0` is the
+    // block_id).
     let (block_id, _) = agaric_store::op_log::extract_indexed_ids_from_payload(payload);
     OpRecord {
         device_id: device_id.to_owned(),
@@ -507,7 +505,7 @@ async fn ingest_preserves_bytes_but_canonicalizes_on_read() {
     );
 }
 
-/// Issue #112 sub-item 3: the batched existence check (one query via
+/// The batched existence check (one query via
 /// `(device_id, seq) IN (json_each(?))`) accepts multi-parent records.
 #[tokio::test]
 async fn ingest_accepts_multiple_resolved_parent_seqs() {
@@ -547,19 +545,19 @@ async fn ingest_accepts_multiple_resolved_parent_seqs() {
     assert_eq!(fetched.parent_seqs, parent_seqs);
 }
 
-// ── #2026: remote ingest enforces validate_set_property ─────────────
+// ── Remote ingest enforces validate_set_property ─────────────────────
 //
 // The local append path runs every SetProperty payload through
 // `op::validate_set_property` (key format, exactly-one-value, finite
-// num, non-empty strings) before it can land. Before #2026,
-// remote ingest validated only null-bytes / hash / parents, so a
-// hash-valid SetProperty from a peer or a buggy/older client could land
+// num, non-empty strings) before it can land. Remote ingest does the same:
+// validating only null-bytes / hash / parents would let a
+// hash-valid SetProperty from a peer or a buggy/older client land
 // with an invalid key, an empty value, or multiple value fields — all
 // rejected locally — and then flow into `engine_apply` + downstream
 // (e.g. agenda ISO-date parsing). These tests mirror the local rejects.
 
 /// A valid remote SetProperty (exactly one value, well-formed key) still
-/// inserts — the new gate must not regress the happy path.
+/// inserts — the gate must not regress the happy path.
 #[tokio::test]
 async fn ingest_accepts_valid_set_property() {
     let (pool, _dir) = test_pool().await;
@@ -794,7 +792,7 @@ async fn get_block_edit_heads_nonexistent_block() {
 }
 
 // =====================================================================
-// insert_replicated_op — #2481 phase 1 audit-only op-log replication
+// insert_replicated_op — audit-only op-log replication
 // =====================================================================
 
 use crate::sync_protocol::types::OpTransfer;
@@ -908,7 +906,7 @@ async fn insert_replicated_op_rejects_hash_mismatch_loudly() {
     );
 }
 
-/// #2481 audit-mode parent-gap relaxation: an unresolved `parent_seqs`
+/// Audit-mode parent-gap relaxation: an unresolved `parent_seqs`
 /// pointer (the peer compacted its own early history) must LAND with a
 /// breadcrumb instead of being rejected.
 #[tokio::test]
@@ -939,7 +937,7 @@ async fn insert_replicated_op_lands_unresolved_parent_gap() {
 }
 
 /// A replicated audit op coexists in op_log without leaking into boot
-/// replay: it does NOT trip the #412 multi-device guard, is NOT applied to
+/// replay: it does NOT trip the single-device guard, is NOT applied to
 /// the materializer, and never becomes SQL state — while the locally-authored
 /// op materializes normally.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

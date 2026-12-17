@@ -682,7 +682,7 @@ fn give_up_reason(row: &DueRow) -> Option<&'static str> {
     if row.attempts >= MAX_ATTEMPTS && !last_was_shed {
         return Some("max_attempts");
     }
-    // Created_at is epoch-ms — age is plain integer subtraction.
+    // created_at is epoch-ms — age is plain integer subtraction.
     let age_ms = agaric_store::db::now_ms() - row.created_at;
     if age_ms >= GIVE_UP_AGE_DAYS * 86_400_000 {
         return Some("age_exceeded");

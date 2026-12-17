@@ -1,9 +1,9 @@
-//! #6524 / #6744 spike: a device whose own history is behind what its peer holds
+//! A device whose own history is behind what its peer holds
 //! of it.
 //!
 //! A is restored from a copy of its database taken before its last synced edit,
 //! so B holds ops under A's PeerID that A no longer has. Each test drives full
-//! sync sessions between two devices (the #602 two-registry seam) and asserts
+//! sync sessions between two devices (the two-registry seam) and asserts
 //! both converge with every edit present, the one the copy lost included.
 
 use super::*;
@@ -201,7 +201,7 @@ async fn diverge_after_copy(
     (a, b, dir_a, dir_b)
 }
 
-/// The restore #6744 builds: the copy goes in under a fresh peer-id epoch
+/// The restore: the copy goes in under a fresh peer-id epoch
 /// before any engine loads, so A never mints an op at a counter B already
 /// holds under A's old PeerID.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

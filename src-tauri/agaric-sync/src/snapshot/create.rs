@@ -129,7 +129,7 @@ pub async fn compact_op_log(
     let start = std::time::Instant::now();
 
     let cutoff = chrono::Utc::now() - chrono::Duration::days(retention_days.cast_signed());
-    // Op_log.created_at is INTEGER epoch-ms; compare against
+    // op_log.created_at is INTEGER epoch-ms; compare against
     // the cutoff as milliseconds (numeric, not lexicographic RFC3339).
     let cutoff_ms = cutoff.timestamp_millis();
 

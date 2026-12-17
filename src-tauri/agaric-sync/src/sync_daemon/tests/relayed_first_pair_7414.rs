@@ -16,7 +16,7 @@ const UNREACHABLE_LAN_ADDR: &str = "192.0.2.1:4242";
 
 /// The joiner scans the host's QR, whose only address it cannot reach, and dials
 /// from the same change round that dials any scanned host. The relay both ends
-/// bind with is the only path; the pair still runs the #855 passphrase proof, and
+/// bind with is the only path; the pair still runs the passphrase proof, and
 /// each side ends up holding the other's key.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_scanned_host_with_no_reachable_address_pairs_through_the_relay_7414() {
