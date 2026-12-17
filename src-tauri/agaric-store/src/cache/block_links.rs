@@ -11,44 +11,27 @@ use crate::db::MAX_SQL_PARAMS;
 // ---------------------------------------------------------------------------
 
 /// The LIVE sources that name `target_id` in their content but have NO
-/// `block_links` edge to it — the reverse lookup #4118 exists to provide.
-///
-/// Soft-deleted sources are excluded (#4286 — see below); the rows they own in
-/// `block_links_unresolved` are left in place, only skipped.
+/// `block_links` edge to it (#4118).
 ///
 /// Answered by an index seek on `idx_block_links_unresolved_target`, so it is
 /// affordable on the per-block reindex path where every created / edited /
 /// page-stamped block asks it once. The overwhelmingly common answer is the
-/// empty vec.
+/// empty vec. Ordered by `source_id` so the repair fan-out is deterministic.
 ///
-/// Ordered by `source_id` purely so the repair fan-out is deterministic
-/// (test-diffable, and log lines from two runs of the same repair line up).
+/// # Why LIVE sources only
 ///
-/// # Why LIVE sources only (#4286)
+/// The rows survive a soft-delete (the FK cascade fires on a row `DELETE`, not
+/// on a `deleted_at` stamp) and are meant to. But this answer drives a reindex,
+/// and reindexing a tombstoned source is destructive:
+/// `reindex_block_links_conn` reads content as `WHERE id = ? AND deleted_at IS
+/// NULL`, sees nothing, treats the block as content-less, and diffs its ENTIRE
+/// edge set away, including edges to LIVE, unrelated targets. A tombstoned
+/// source is not a candidate for re-linking under the rule that decides the
+/// edge; a referrer that is later restored gets its own `ReindexBlockLinks`
+/// from the restore arm.
 ///
-/// The rows themselves survive a soft-delete — the FK cascade fires on a row
-/// `DELETE`, not on a `deleted_at` stamp — and they are MEANT to (see below).
-/// But this function's answer drives a reindex, and reindexing a tombstoned
-/// source is actively destructive: `reindex_block_links_conn` reads content as
-/// `WHERE id = ? AND deleted_at IS NULL`, sees nothing, treats the block as
-/// content-less, and diffs its ENTIRE edge set away — including edges to LIVE,
-/// unrelated targets. So restoring or creating ANY block could wipe the link
-/// edges of an unrelated block that merely happened to be in the trash while
-/// naming it. Nothing about the caller made that reachable; the missing
-/// predicate did.
-///
-/// Filtering here rather than at the call site is deliberate: this is the
-/// "who should be re-linked now that `target_id` is linkable?" question, and a
-/// tombstoned source is not a candidate for re-linking under the very rule
-/// that decides the edge — only a LIVE source owes a target (#4229). A
-/// referrer that is later restored gets its own `ReindexBlockLinks` from the
-/// restore arm (#4209/#4285), which is where its debt is discharged.
-///
-/// The rows are NOT deleted, only skipped. `reconciliation_oracle.rs`'s EXTRA
-/// arm documents that it is deliberately not liveness-scoped "because no
-/// delete arm enqueues `ReindexBlockLinks`, so a tombstoned source's rows
-/// survive by design" — it expects exactly these rows to be present, and
-/// filtering the *reindex* does not change what it folds.
+/// The rows are skipped, not deleted: `reconciliation_oracle.rs`'s EXTRA arm
+/// expects a tombstoned source's rows to survive.
 ///
 /// # Errors
 /// Returns [`AppError`] if the query fails.
@@ -202,59 +185,27 @@ async fn sync_unresolved_links(
 const UNRESOLVED_REBUILD_CHUNK: usize = MAX_SQL_PARAMS / 2; // 499
 
 /// Recompute the WHOLE `block_links_unresolved` table from `blocks.content`
-/// and the `block_links` rows that exist right now (#4218).
+/// and the `block_links` rows that exist right now.
 ///
 /// Connection-scoped and transaction-less: the caller owns the boundary.
-/// That is what let the (#4699-deleted) snapshot RESET call it INSIDE the
-/// restore transaction, so
-/// the wipe and the reconstruction cannot be separated — see "Why the restore
-/// calls this in-transaction" below.
 ///
-/// # The rule, stated once
+/// # The rule
 ///
 /// A source OWES a target when the source is live, its `content` names the
 /// target as a `[[ULID]]` / `((ULID))` token, and no `block_links` row carries
-/// that `(source, target)` edge. That is `sync_unresolved_links`'s rule
-/// verbatim — it too subtracts the post-INSERT `block_links` rows from the
-/// parsed token set — evaluated for every source at once instead of for the
-/// one source a reindex just touched.
+/// that `(source, target)` edge. That is `sync_unresolved_links`'s rule,
+/// evaluated for every source at once instead of for the one source a reindex
+/// just touched, so this cannot put a row in the table that a reindex of that
+/// source would not.
 ///
-/// Deriving against the STORED edges rather than against a from-content
-/// rebuild of `block_links` is deliberate and is what keeps this function
-/// inside #4210's approved lifecycle. It records what is owed; it never
-/// creates an edge. A vault-wide `rebuild_block_links` was rejected by #4118 /
-/// #4210 as the primary mechanism and this is not a re-litigation of that: a
-/// token whose target IS linkable but whose edge the snapshot did not carry
-/// (the sender's own pre-#4118 loss) comes back as an OBLIGATION, and the
-/// existing `ReindexBlockLinks` push half discharges it the next time that
-/// target is reindexed. The repair stays where #4210 put it.
+/// It derives against the STORED edges rather than rebuilding `block_links`
+/// from content: it records what is owed and never creates an edge. A token
+/// whose target is linkable but whose edge is missing comes back as an
+/// obligation, which the `ReindexBlockLinks` push half discharges the next
+/// time that target is reindexed.
 ///
-/// # Where the authority for a vault-wide arm comes from
-///
-/// Worth stating explicitly, because "no schema change" answers only half of
-/// it. #4118's approval comment scopes itself to the table as shipped and adds
-/// that it "does not pre-approve widening its schema or its LIFECYCLE; that is
-/// a fresh decision" — and a vault-wide recompute is, on its face, a new
-/// lifecycle event for a table whose growth bound was stated as "recomputed
-/// per source on every reindex".
-///
-/// The fresh decision exists and is #4218's own text: *"Rejecting it as the
-/// trigger for 'a target became linkable' does not rule it out as a
-/// restore-time reconstruction, where a lifecycle trigger is exactly the right
-/// shape… Option 1 looks right."* #4229 then asks for the re-derivation to be
-/// shared rather than written twice. So the widening is the thing that was
-/// asked for, not a side effect of answering it.
-///
-/// The bound survives the widening, which is why the two are compatible: this
-/// function's output is the UNION of what `sync_unresolved_links` would
-/// produce for each source over the same content and the same edges — same
-/// rule, same wipe-then-recompute shape, evaluated for every source instead of
-/// one — so it cannot put a row in the table that a reindex of that source
-/// would not. What it changes is WHEN, not HOW MUCH.
-///
-/// No production path calls this since the snapshot RESET went (#4699): the
-/// pool form below is the reconciliation oracle's settle (#4229) and the #4218
-/// store test's subject. No new task kind, no new queue, no periodic trigger.
+/// No production path calls this: the pool form below is the reconciliation
+/// oracle's settle and the store test's subject.
 ///
 /// Returns the number of obligation rows written.
 ///
@@ -275,40 +226,18 @@ pub(crate) async fn rebuild_block_links_unresolved_conn(
     // or `((` — so it can only skip rows the regex would have found nothing in.
     // (`[` and `(` carry no special meaning in SQLite's LIKE; only `%` and `_`
     // do.)
-    // Streamed rather than `fetch_all` (#4242): the decoded `SnapshotData` this
-    // is called from restore is still alive for the caller's whole transaction,
-    // so buffering every matched row's `content` into a `Vec` up front would
-    // roughly double peak content residency at the one moment the vault is
-    // largest. Each row is reduced to its `(source, target)` pairs and then
-    // dropped, so peak residency here is O(pairs) rather than O(matched
-    // content) — measured to matter (#4242): the ABSOLUTE gap grows with block
-    // count (below the measurement's noise floor at 20k, ~8 MB at 50k, ~16 MB
-    // at 100k) because it is content bytes while the rest of the transaction
-    // is closer to fixed per-row overhead.
+    // Streamed rather than `fetch_all`: each row is reduced to its
+    // `(source, target)` pairs and dropped, so peak residency is O(pairs)
+    // rather than O(matched content). The absolute saving grows with block
+    // count (content bytes versus fixed per-row overhead).
     //
-    // Read the absolute figures, not a percentage. The ~14% quoted in the
-    // measurement is a share of the REBUILD's own peak: that arm runs in a
-    // transaction of its own, with no decoded `SnapshotData` alive. On the
-    // restore path the denominator is larger, so the same megabytes are a
-    // smaller fraction — the absolute saving transfers, the ratio does not.
-    //
-    // Those numbers are not a one-off diagnostic that was thrown away: they
-    // come from the `#[ignore]`d `..._residency_at_{20k,50k,100k}_blocks_4242`
-    // tests in this crate's `cache::tests`, which re-run the comparison —
-    // this streamed fold against a faithful copy of the pre-#4242 buffered
-    // one — in the weekly deep-checks lane and print the current figures.
-    // They also pin the property this rewrite had to preserve — but only on
-    // the path their own fixture walks, which is narrower than the sentence
-    // that used to stand here claimed (#4291 corrected the copy in
-    // `cache::tests`; #4292 this one). That fixture leaves `block_links`
-    // empty, so the `NOT EXISTS` clause below discharges nothing, and gives
-    // every seeded source exactly one token, so the dedup below removes
-    // nothing. What they pin is that the two folds agree on the PLAIN path.
-    // The other two answers are pinned elsewhere:
-    // `rebuild_block_links_unresolved_recomputes_the_whole_vault_4218` for
-    // discharge against a real edge, and
-    // `rebuild_block_links_unresolved_dedups_a_repeated_token_4292` for a
-    // source that names one target more than once.
+    // The `#[ignore]`d `..._residency_at_{20k,50k,100k}_blocks_4242` tests in
+    // this crate's `cache::tests` re-run the comparison against a buffered
+    // fold in the weekly deep-checks lane. They pin only the PLAIN path (empty
+    // `block_links`, one token per source); discharge against a real edge is
+    // pinned by `rebuild_block_links_unresolved_recomputes_the_whole_vault_4218`
+    // and a repeated token by
+    // `rebuild_block_links_unresolved_dedups_a_repeated_token_4292`.
     let mut pairs: Vec<(String, String)> = Vec::new();
     {
         let mut rows = sqlx::query!(
@@ -596,7 +525,7 @@ fn diff_link_targets<'a>(
 /// trigger, a change to the SOURCE's content, so nothing re-ran it when that
 /// happened and the edge was lost permanently.
 ///
-/// It therefore no longer discards what it dropped: every declined token is
+/// It therefore does not discard what it dropped: every declined token is
 /// recorded in `block_links_unresolved` (migration 0112) keyed for lookup BY
 /// TARGET, which is the reverse index the repair needs and the one
 /// `block_links` cannot be (the missing row is the thing being looked up). The
@@ -638,41 +567,25 @@ pub async fn reindex_block_links_conn(
     // 4. Diff — see [`diff_link_targets`].
     let (to_delete, to_insert) = diff_link_targets(&old_targets, &new_targets);
 
-    // Phase 3 — filter out cross-space targets before inserting.
-    // The write-time enforcement gate (Phase 2) rejects new cross-space
-    // references, but the materializer rebuild path also processes content
-    // that may contain legacy tokens. Filtering here keeps a legacy token from
-    // writing a cross-space row; a page that later changes space keeps its
-    // links, so cross-space rows can still exist.
+    // Filter out cross-space targets before inserting. The write-time gate
+    // rejects new cross-space references, but a rebuild also processes content
+    // that already holds such tokens; filtering here keeps them from writing a
+    // cross-space row. A page that later changes space keeps its links, so
+    // cross-space rows can still exist.
     //
-    // P6 (#346): the source space is resolved once (one query); the
-    // per-target space resolution that used to run in a Rust loop is
-    // pushed into the INSERT's correlated subquery below, so the whole
-    // cross-space filter costs one set-based statement instead of N+1
-    // round-trips.
+    // The source space is resolved once; the per-target space resolution is
+    // pushed into the INSERT's correlated subquery below, so the whole filter
+    // is one set-based statement instead of N+1 round-trips.
     //
-    // #3903 correction of record (filed separately from the #3842/#3839
-    // rollup work this landed alongside, so a future regression here bisects
-    // to something whose title is about THIS defect): this comment previously
-    // claimed the subquery was "a verbatim copy of `resolve_block_space`'s".
-    // It was NOT. `resolve_block_space` (#533 Phase 2, `space.rs`) reads
-    // `COALESCE(b.space_id, p.space_id)` over a `LEFT JOIN blocks p ON
-    // p.id = b.page_id AND p.deleted_at IS NULL` — the owning-page fallback
-    // that covers a block whose own `space_id` column has not been
-    // materialised yet (it is stamped post-commit by `SetBlockPageId`'s
-    // `set_block_space_id_from_parent`). The target-side subquery read only
-    // `blocks.space_id`, so a target inside that window resolved to NULL,
-    // `NULL = ?3` was falsy, and a legitimate SAME-space link was silently
-    // dropped — asymmetric with the source side, which DOES take the
-    // fallback (it calls `resolve_block_space` directly). Reachable via the
-    // in-tx edit hook (`agaric-engine`'s `maintain_pages_cache_counts_after_op`,
-    // `PreOpState::Edit`), where the source block's `space_id` is long since
-    // stamped. The subquery below now mirrors `resolve_block_space` for real,
-    // fallback included. It KEEPS both soft-delete guards (invariant #9): the
-    // target row itself (`tgt.deleted_at IS NULL`) and the owning-page join
-    // (`tp.deleted_at IS NULL`). Strictly widening: a non-NULL
-    // `tgt.space_id` gives the old answer, and where it was NULL the old form
-    // was already falsy — so no link the old filter KEPT can be dropped.
+    // That subquery mirrors `resolve_block_space`: `COALESCE(b.space_id,
+    // p.space_id)` over a `LEFT JOIN blocks p ON p.id = b.page_id AND
+    // p.deleted_at IS NULL`. The owning-page fallback covers a block whose own
+    // `space_id` is not materialised yet (it is stamped post-commit by
+    // `SetBlockPageId`'s `set_block_space_id_from_parent`); without it a
+    // legitimate same-space link to such a target would be dropped. It KEEPS
+    // both soft-delete guards (invariant #9): the target row itself
+    // (`tgt.deleted_at IS NULL`) and the owning-page join (`tp.deleted_at IS
+    // NULL`).
     let source_space: Option<String> = if to_insert.is_empty() {
         None
     } else {
@@ -682,18 +595,14 @@ pub async fn reindex_block_links_conn(
             .map(|s| s.as_str().to_owned())
     };
 
-    // #4118: the former `to_delete.is_empty() && to_insert.is_empty()` early
-    // return is gone. Both write blocks below are already self-guarding, so it
-    // saved nothing — and it skipped the unresolved-index maintenance for the
-    // one case that still owes work: a token that LEFT the content while it
-    // was still unresolved contributes to neither `to_delete` (it never had a
-    // `block_links` row) nor `to_insert` (it is no longer in the content), so
-    // its stale row would have survived every subsequent reindex and kept
-    // re-triggering a repair for a reference that no longer exists.
+    // No early return when both diffs are empty: a token that LEFT the content
+    // while still unresolved contributes to neither `to_delete` (it never had a
+    // `block_links` row) nor `to_insert`, so skipping would leave its stale
+    // unresolved-index row to keep re-triggering a repair for a reference that
+    // no longer exists.
     //
     // Batch DELETE/INSERT via `json_each` — one round-trip per side
-    // regardless of the number of changed targets, replacing the previous
-    // 2N round-trip per-target loops.
+    // regardless of the number of changed targets.
     write_block_link_diff(conn, block_id, &to_delete, &to_insert, source_space).await?;
 
     // #4118: record whatever the INSERT above declined to link, so the edge is
@@ -714,7 +623,7 @@ pub async fn reindex_block_links_conn(
 }
 
 // ---------------------------------------------------------------------------
-// Read/write split variant (Phase 1A)
+// Read/write split variant
 // ---------------------------------------------------------------------------
 
 /// Read/write split variant of [`reindex_block_links`].
@@ -760,12 +669,10 @@ pub async fn reindex_block_links_split(
     // 4. Diff — see [`diff_link_targets`].
     let (to_delete, to_insert) = diff_link_targets(&old_targets, &new_targets);
 
-    // #375: resolve the source space so the INSERT below can exclude
-    // cross-space targets, identically to the single-pool `reindex_block_links`
-    // (Phase 3 / #345/#346). The split path reads from `read_pool`, so
-    // the resolution does too (consistent with the content/target reads above).
-    // Without this the production split path silently re-admits exactly the
-    // cross-space rows the canonical path is careful to exclude.
+    // Resolve the source space so the INSERT below can exclude cross-space
+    // targets, identically to the single-pool `reindex_block_links`. The split
+    // path reads from `read_pool`, so the resolution does too (consistent with
+    // the content/target reads above).
     let source_space: Option<String> = if to_insert.is_empty() {
         None
     } else {
@@ -858,7 +765,7 @@ where
 
 /// The `block_links` DELETE/INSERT half of both reindex paths. The caller
 /// keeps the transaction and the commit; this only writes. The two reindex
-/// ROOTS stay deliberately independent (Phase 1A), but this half is handed a
+/// ROOTS stay deliberately independent, but this half is handed a
 /// connection and cannot tell which of them handed it over.
 async fn write_block_link_diff(
     conn: &mut sqlx::SqliteConnection,

@@ -622,8 +622,8 @@ pub async fn upsert(pool: &SqlitePool, meta: &LinkMetadata) -> Result<(), AppErr
 /// status is younger than that stays.
 /// Returns the number of rows deleted.
 pub async fn cleanup_stale(pool: &SqlitePool, max_age_days: u32) -> Result<u64, AppError> {
-    // `fetched_at` is now epoch-ms (#109 Phase 2): subtract the window in ms
-    // from the current instant rather than formatting an RFC 3339 cutoff.
+    // `fetched_at` is epoch-ms: subtract the window in ms from the current
+    // instant.
     let cutoff_ms = now_ms() - i64::from(max_age_days) * 86_400_000;
 
     let result = sqlx::query(

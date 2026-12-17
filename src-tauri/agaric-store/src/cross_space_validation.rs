@@ -1,8 +1,8 @@
-//! Cross-space reference validation (Phase 2 enforcement).
+//! Cross-space reference validation.
 //!
 //! The two helpers below are called BEFORE emitting an op so a write
 //! that would introduce a cross-space reference is rejected up front.
-//! wired them into the single-block command paths:
+//! They are wired into the single-block command paths:
 //! `set_property` (ref-type values, `set_property_in_tx`), block create
 //! (`create_block_in_tx`), and block edit (`edit_block_inner`).
 //! `add_tag` enforces cross-space via its own inline guard.
@@ -10,7 +10,7 @@
 //! Bulk-import and sync-ingress are NOT write-time gated here: those ops
 //! arrive already committed in the CRDT, so rejecting/skipping them would
 //! diverge SQL from the authoritative engine state (links/tag-refs instead
-//! carry a Phase-3 write-time cache filter on that path). The one
+//! carry a write-time cache filter on that path). The one
 //! unfiltered synced surface — cross-space ref-type `block_properties`
 //! (`value_ref`) landing in the source-of-truth table — is covered by
 //! **detection**: the `audit_cross_space_refs` diagnostic's A5 category
@@ -73,9 +73,8 @@ pub async fn resolve_block_spaces_batch(
         let placeholders = std::iter::repeat_n("?", chunk.len())
             .collect::<Vec<_>>()
             .join(",");
-        // Per input block `b`, read its own `space_id` column (Phase 2:
-        // every block carries its space directly — the page indirection
-        // and the `block_properties(key='space')` join are gone). A live
+        // Per input block `b`, read its own `space_id` column (every block
+        // carries its space directly). A live
         // block with no space yields NULL `space_id` and is dropped below.
         // The block must itself be live (soft-deleted blocks never
         // participate in space resolution, AGENTS.md invariant #9).
@@ -289,10 +288,9 @@ mod tests {
     use crate::test_support::test_pool;
     use sqlx::SqlitePool;
 
-    // #2621 (THE INVERSION): the two default-space ULIDs live in the app
-    // crate's `spaces::bootstrap` (which stays app-side); the moved tests only
-    // need two distinct, deterministic space ids, so mirror the constants
-    // locally rather than dragging bootstrap down into the store.
+    // The two default-space ULIDs live in the app crate's
+    // `spaces::bootstrap`; these tests only need two distinct, deterministic
+    // space ids, so mirror the constants locally.
     const SPACE_PERSONAL_ULID: &str = "00000000000000000AGAR1CPER";
     const SPACE_WORK_ULID: &str = "00000000000000000AGAR1CWRK";
 
@@ -322,8 +320,8 @@ mod tests {
     }
 
     async fn seed_content(pool: &SqlitePool, block_id: &str, page_id: &str, content: &str) {
-        // Content inherits its owning page's space (Phase 2: every block
-        // carries `space_id` on its own row). Copy the page's column; NULL
+        // Content inherits its owning page's space (every block carries
+        // `space_id` on its own row). Copy the page's column; NULL
         // when the page is itself unscoped (orphan-source/target tests).
         sqlx::query!(
             "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id, space_id)              SELECT ?, 'content', ?, ?, 1, ?, (SELECT space_id FROM blocks WHERE id = ?)",

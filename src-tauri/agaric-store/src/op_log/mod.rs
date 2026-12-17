@@ -1,6 +1,6 @@
 //! Op log writer — appends local operations to the `op_log` table.
 //!
-//! Phase 1 implementation: single-device, linear chain. Each new op references
+//! Single-device, linear chain: each new op references
 //! the immediately preceding op from the same device as its sole parent.
 
 mod append;
@@ -17,7 +17,7 @@ pub use bypass::*;
 pub use high_water::*;
 // `payload` exports two `pub` production helpers (`serialize_inner_payload`,
 // `extract_indexed_ids_from_payload`) consumed cross-crate by the app's
-// `crate::dag` remote-ingest path (#2621, wave S3b-ii); the single-field
+// `crate::dag` remote-ingest path; the single-field
 // `extract_*_from_payload` oracles stay `#[cfg(test)]` for the store's own tests.
 pub use payload::*;
 pub use query::*;

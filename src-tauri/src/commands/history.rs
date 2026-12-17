@@ -254,9 +254,8 @@ async fn reverse_move_block(
 
     // Raw write of the PROVISIONAL `new_position`. This rank is transient: the
     // reprojections below replace it with the settled dense 1-based position.
-    // #2895 slice 2: the raw reparent UPDATE now lives behind the
-    // `blocks`-owning engine crate (`reparent_active_block` — byte-identical
-    // `UPDATE ... WHERE id = ? AND deleted_at IS NULL`, same bind order).
+    // The raw reparent UPDATE lives behind the `blocks`-owning engine crate
+    // (`reparent_active_block`: `UPDATE ... WHERE id = ? AND deleted_at IS NULL`).
     let rows_affected = agaric_engine::block_ops::reparent_active_block(
         tx,
         move_block_id_str,
@@ -1152,8 +1151,8 @@ async fn apply_reverse_delete_block(
     // alive for the engine fan-out below; `serde_json::Error` converts to
     // `AppError::Json`.
     let cohort_json = serde_json::to_string(&cohort)?;
-    // #2895 slice 2: the json_each cohort soft-delete UPDATE now lives
-    // behind the `blocks`-owning engine crate (byte-identical SQL).
+    // The json_each cohort soft-delete UPDATE lives behind the
+    // `blocks`-owning engine crate.
     agaric_engine::block_ops::write_cohort_deleted_at_json(
         tx,
         &cohort_json,
@@ -1167,7 +1166,7 @@ async fn apply_reverse_delete_block(
     // per-id present-guard mirrors the forward path (engine
     // `apply_delete_block` errors on an absent node); stamp the SAME
     // `op_created_at` the SQL cascade wrote (engine `deleted_at` is a
-    // String slot, #109 Phase 2), matching `apply_delete_block_via_loro`.
+    // String slot), matching `apply_delete_block_via_loro`.
     // `cohort` was collected with the `Active` filter, so it holds only
     // currently-live ids — identical membership to the `deleted_at IS
     // NULL` SQL guard above.
@@ -1207,8 +1206,8 @@ async fn apply_reverse_restore_block(
     // #2655: borrowed serialization keeps `cohort` alive for the engine
     // fan-out at the end of this arm.
     let cohort_json = serde_json::to_string(&cohort)?;
-    // #2895 slice 2: the json_each cohort restore UPDATE now lives
-    // behind the `blocks`-owning engine crate (byte-identical SQL).
+    // The json_each cohort restore UPDATE lives behind the
+    // `blocks`-owning engine crate.
     agaric_engine::block_ops::write_cohort_deleted_at_json(
         tx,
         &cohort_json,
@@ -1310,9 +1309,8 @@ async fn apply_reverse_edit_block(
     p: &agaric_store::op::EditBlockPayload,
 ) -> Result<(), AppError> {
     let block_id_str = p.block_id.as_str();
-    // #2895 slice 2: the raw content UPDATE now lives behind the
-    // `blocks`-owning engine crate (`set_active_block_content` —
-    // byte-identical `UPDATE ... WHERE id = ? AND deleted_at IS NULL`).
+    // The raw content UPDATE lives behind the `blocks`-owning engine crate
+    // (`set_active_block_content`: `UPDATE ... WHERE id = ? AND deleted_at IS NULL`).
     let rows_affected =
         agaric_engine::block_ops::set_active_block_content(tx, block_id_str, &p.to_text).await?;
     if rows_affected == 0 {
@@ -1624,7 +1622,7 @@ async fn apply_reverse_add_attachment(
 /// List all ops for blocks descended from a page, with cursor pagination
 /// and optional op_type filter.
 ///
-/// Phase 8 — `scope` narrows the global (`page_id == "__all__"`)
+/// `scope` narrows the global (`page_id == "__all__"`)
 /// query to ops whose `payload.block_id` belongs to the named space.
 /// The `scope` is ignored in per-page mode (a real ULID `page_id` is
 /// already space-bound).
@@ -2259,7 +2257,7 @@ pub async fn restore_page_to_op_inner(
     target_seq: i64,
 ) -> Result<RestoreToOpResult, AppError> {
     // Fetch the target op's created_at timestamp
-    // I-Core-8: wrap to typed read-pool — caller is in write context
+    // Wrap to the typed read pool — caller is in write context
     let target_record =
         op_log::get_op_by_seq(&ReadPool(pool.clone()), &target_device_id, target_seq).await?;
     let target_ts = target_record.created_at;
@@ -2676,10 +2674,9 @@ pub async fn find_undo_group_inner(
     //   2. `ordered_ops` — undoable ops for those blocks, numbered newest-first.
     //   3. `walk` — recursive same-device + within-window walk seeded at row N+1.
     //
-    // #109 Phase 2: `op_log.created_at` is INTEGER epoch-milliseconds, so the
-    // within-window gap is a direct integer subtraction (`w.created_at -
-    // o.created_at`) — no `julianday()` parse / `* 86400000` day-fraction
-    // conversion needed (and `julianday()` would mis-parse a bare integer).
+    // `op_log.created_at` is INTEGER epoch-milliseconds, so the within-window
+    // gap is a direct integer subtraction (`w.created_at - o.created_at`);
+    // `julianday()` would mis-parse a bare integer.
     //
     // The walk stops at `MAX_REVERT_OPS`, which bounds worst-case recursion
     // against a pathological burst of same-device ops.

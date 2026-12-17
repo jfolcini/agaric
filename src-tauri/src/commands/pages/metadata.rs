@@ -304,12 +304,8 @@ fn keyset_for(sort: PageSort) -> SortKeyset {
             key_expr: "pc.last_edited_ms",
         },
         PageSort::LastOpened => SortKeyset::LastOpened,
-        // Read from the materialised `pages_cache` column
-        // instead of the per-row `COUNT(DISTINCT bl.source_id) FROM
-        // block_links` correlated subquery. The materializer keeps
-        // `pc.inbound_link_count` byte-identical to the canonical
-        // SELECT on every block-lifecycle op; see
-        // `pages_cache_count_parity` for the guarding test.
+        // Read from the materialised `pages_cache` column; the materializer
+        // keeps it equal to the canonical count (`pages_cache_count_parity`).
         PageSort::MostLinked => SortKeyset::I64Desc {
             key_expr: "pc.inbound_link_count",
         },
@@ -329,7 +325,7 @@ impl SortKeyset {
     /// for first-page requests). `limit_plus_one` is the LIMIT bind value
     /// (probe-for-more pattern).
     ///
-    /// **`base` bind offset:** Phase 3 splices compound-filter clauses (each
+    /// **`base` bind offset:** compound-filter clauses are spliced (each
     /// with its own `?` binds) into the WHERE *between* the space_id bind
     /// and the keyset. `base` is the highest placeholder position already
     /// consumed (`1` for space_id plus the filter-bind count); the keyset
@@ -502,7 +498,7 @@ fn compose_last_opened_sql<'a>(
     (sql, binds)
 }
 
-/// Phase 3 — compile the compound-filter primitives for the Pages
+/// Compile the compound-filter primitives for the Pages
 /// surface into a single AND-joined SQL fragment plus its ordered binds.
 ///
 /// Returns `(sql_fragment, binds)` where `sql_fragment` is the space term
@@ -826,13 +822,9 @@ pub fn compose_list_pages_with_metadata_sql(
 ///
 /// **materialised counts:** `inbound_link_count` and
 /// `child_block_count` are read from `pages_cache.{inbound_link_count,
-/// child_block_count}`, NOT computed per-row via the
-/// `COUNT(DISTINCT …) FROM block_links` / `COUNT(*) FROM blocks`
-/// correlated subqueries the prior implementation used. The
-/// materializer keeps `pages_cache` rows byte-identical to the
-/// canonical SELECT on every CreateBlock / EditBlock / DeleteBlock /
-/// RestoreBlock / PurgeBlock op; see `materializer::tests::
-/// pages_cache_count_parity` for the guarding integration test.
+/// child_block_count}`, not computed per row. The materializer keeps them
+/// equal to the canonical counts on every block-lifecycle op; see
+/// `materializer::tests::pages_cache_count_parity`.
 ///
 /// **Rows come from `pages_cache`:** a page is listed in the space its cache
 /// row names. The page-create INSERT births the row, a `space` op moves it,

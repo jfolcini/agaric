@@ -24,25 +24,15 @@ pub use empty_block_sweep::sweep_leaked_empty_blocks_at_boot;
 pub use restore::restore_block;
 pub use trash::cascade_soft_delete;
 
-// Moved query helpers (`agaric_store::soft_delete`) — pulled in only for the
+// Query helpers (`agaric_store::soft_delete`) — pulled in only for the
 // inline `#[cfg(test)]` tests below; production call sites reference them at
 // `agaric_store::soft_delete::…` directly (#2897).
 #[cfg(test)]
 use agaric_store::soft_delete::{is_deleted, soft_delete_block};
 
-// Wave S4e (#2621): the two pure query helpers now live in `agaric-store`;
-// re-exported here so `crate::soft_delete::{is_deleted,soft_delete_block}`
-// resolve unchanged. The materializer-coupled `cascade_soft_delete` /
-// `restore_block` orchestration (and the test module below) stay in this crate.
-
-// `get_descendants` removed (2026-05-02). It returned a
-// non-conflict-but-possibly-deleted descendant set (
-// only, no `deleted_at IS NULL` filter), so it never fit the
-// `ActiveBlockId` model the rest of the codebase reaches for. It also
-// had zero production callers — only its own `#[cfg(test)]` module
-// referenced it. The remaining cascade / restore / purge call sites
-// use the `descendants_cte_*` macros from `agaric_store::block_descendants`
-// directly, with the variant chosen at the call site:
+// Cascade / restore / purge call sites use the `descendants_cte_*` macros from
+// `agaric_store::block_descendants` directly, with the variant chosen at the
+// call site:
 // - cascade_soft_delete   → descendants_cte_active!()
 // - restore_block         → descendants_cte_standard!()
 // - purge / compaction    → descendants_cte_purge!()

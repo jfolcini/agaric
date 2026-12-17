@@ -62,7 +62,7 @@ use super::metadata_filter::MetadataPredicates;
 
 /// Bundle of the three search toggles.
 ///
-/// The all-false value reproduces the original FTS-only behaviour
+/// The all-false value is plain FTS search
 /// (zero overhead — `search_with_toggles` short-circuits before
 /// invoking the post-filter).
 #[derive(Debug, Clone, Copy, Default)]
@@ -254,11 +254,9 @@ pub async fn search_with_toggles(
     }
 
     if toggles.is_regex {
-        // `block_type_filter` is now pushed into the
-        // regex SQL builder so we don't drag the full 1000-row
-        // pre-filter window through Rust just to discard non-matching
-        // types. Removes the post-fetch `Vec::retain()` that lived
-        // here previously.
+        // `block_type_filter` is pushed into the regex SQL builder so we
+        // don't drag the full 1000-row pre-filter window through Rust just to
+        // discard non-matching types.
         return regex_mode_query(
             pool,
             query,
@@ -387,8 +385,7 @@ async fn regex_partitioned_scan(
     // future is dropped, cancelling both underlying SQL statements
     // at their next yield point, and we return
     // [`AppError::Cancelled`] — the exact outcome the FTS path
-    // returns. When `cancel` is `None` we preserve the original
-    // behaviour (plain `try_join!`).
+    // returns. When `cancel` is `None` it is a plain `try_join!`.
     let join_future = async { tokio::try_join!(pages_future, blocks_future) };
     let (pages_resp, blocks_resp) = match cancel {
         Some(mut token) => {
@@ -927,15 +924,14 @@ async fn scan_regex_candidates(
     // the running `?N` index, and the ordered binds atomically (no
     // separate hand-tracked bind pass to drift out of sync). This
     // builder has no fixed base params, so dynamic filters start at
-    // `?1`; the 13-space `AND ` prefix preserves the exact prior SQL.
+    // `?1`; 13-space `AND ` prefix.
     const PREFIX: &str = "\n             AND ";
     let mut fb = super::filter_builder::StructuralFilterBuilder::new(1);
 
     // Shared structural-filter clause sequence (parent → ALL-tags → space →
-    // page globs → metadata → block_type), byte-identical to `filter_only_scan`.
-    // `block_type` is pushed into SQL here instead of a post-fetch
-    // `Vec::retain()`, eliminating the 1000-row drag for page-only regex
-    // queries where matching pages live beyond the pre-filter cap.
+    // page globs → metadata → block_type), identical to `filter_only_scan`.
+    // `block_type` is pushed into SQL here so page-only regex queries do not
+    // drag the 1000-row pre-filter window through Rust.
     apply_structural_filters(&mut fb, PREFIX, inputs);
 
     sql.push_str(fb.sql());
@@ -1212,8 +1208,7 @@ struct StructuralFilterInputs<'a> {
 ///
 /// Tag ids are deduped/UPPERCASE-normalised via
 /// [`super::filter_builder::normalize_tag_ids`]. `filter_only_scan`
-/// appends its extra `after_id` keyset predicate itself, after this call, so
-/// the assembled SQL stays byte-identical to the previous hand-inlined form.
+/// appends its extra `after_id` keyset predicate itself, after this call.
 fn apply_structural_filters(
     fb: &mut super::filter_builder::StructuralFilterBuilder,
     prefix: &str,
@@ -1221,11 +1216,9 @@ fn apply_structural_filters(
 ) {
     fb.add_parent(prefix, inputs.parent_id);
 
-    // #1320 route the ALL-tags + page-glob filters through `SearchProjection`
-    // (the cross-surface filter compiler), matching the `fts_fetch_rows`
-    // cutover. Same already-prepared deduped/uppercased tags + globs as the
-    // main path — drop-in, result-equivalent swaps for the legacy
-    // `add_tags_all` / `add_page_globs`.
+    // The ALL-tags + page-glob filters go through `SearchProjection` (the
+    // cross-surface filter compiler), as in `fts_fetch_rows`, with the same
+    // already-prepared deduped/uppercased tags + globs.
     let tag_ids_active = super::filter_builder::normalize_tag_ids(inputs.tag_ids);
     fb.add_tags_via_projection(
         prefix,
@@ -1321,10 +1314,9 @@ async fn filter_only_scan(
     const PREFIX: &str = "\n             AND ";
     let mut fb = super::filter_builder::StructuralFilterBuilder::new(1);
 
-    // Shared structural-filter clause sequence, byte-identical to
+    // Shared structural-filter clause sequence, identical to
     // `regex_mode_query` (parent → ALL-tags → space → page globs → metadata →
-    // block_type). The extra `after_id` keyset predicate is appended AFTER, so
-    // the assembled SQL matches the previous hand-inlined form exactly.
+    // block_type). The extra `after_id` keyset predicate is appended AFTER.
     apply_structural_filters(
         &mut fb,
         PREFIX,

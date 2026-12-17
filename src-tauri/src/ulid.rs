@@ -1,8 +1,8 @@
 //! ULID newtypes + the block-activeness gate.
 //!
 //! The newtypes (`BlockId`, `ActiveBlockId`, `PageId`, `UlidInline`, and the
-//! `AttachmentId` / `SnapshotId` aliases) live in `agaric-core` (#2621) and are
-//! re-exported here, so every `agaric_core::ulid::BlockId` path resolves unchanged.
+//! `AttachmentId` / `SnapshotId` aliases) live in `agaric-core` and are
+//! re-exported here.
 //! What stays in the app/store layer is the checked `BlockId → ActiveBlockId`
 //! gate below: `verify_active` / `verify_active_in_tx` run a `sqlx::query!`
 //! against the `blocks` table — schema owned by this crate, not a core concern

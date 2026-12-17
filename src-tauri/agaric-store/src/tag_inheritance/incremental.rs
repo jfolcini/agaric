@@ -526,7 +526,7 @@ pub async fn recompute_subtree_inheritance(
     // consumer counts the two tables additively (every read is a `UNION`
     // or an `EXISTS`), so keeping the row cannot double-count.
     //
-    // I-Search-4: same ancestor-walk invariant as in `remove_inherited_tag`
+    // Same ancestor-walk invariant as in `remove_inherited_tag`
     // above — `tag_inh_ancestors_walk!(0)` climbs the parent chain and (since
     // #3926) stops at the first soft-deleted ancestor, so a tag cannot reach
     // the subtree through a tombstone; the projection below still joins

@@ -2906,7 +2906,7 @@ async fn inner_get_page_composes_root_and_subtree() {
     .await
     .unwrap();
     settle(&mat).await;
-    // Phase 7 — `get_page_inner` enforces space membership.
+    // `get_page_inner` enforces space membership.
     // Bootstrap seeds Personal + Work and back-fills any pages missing a
     // `space` property into Personal, which is exactly what we want.
     crate::spaces::bootstrap_spaces_for_test(&pool, DEV)

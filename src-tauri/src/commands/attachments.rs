@@ -289,10 +289,8 @@ pub(crate) async fn persist_attachment_in_tx(
     crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
     tx.enqueue_background(op_record);
 
-    // #1993 Phase 1 — on a dedup reuse, the just-written duplicate at the
-    // supplied `fs_path` is redundant (the committed row points at the
-    // canonical blob path instead). Reclamation of those bytes is DEFERRED to
-    // the GC pass (`cleanup_orphaned_attachments`) rather than unlinked here.
+    // On a dedup reuse the duplicate at the supplied `fs_path` is redundant;
+    // the GC pass (`cleanup_orphaned_attachments`) reclaims it, not this call.
     Ok(AttachmentRow {
         id: BlockId::from_trusted(&attachment_id),
         block_id,
@@ -305,7 +303,7 @@ pub(crate) async fn persist_attachment_in_tx(
     })
 }
 
-/// #1993 Phase 1 — content-addressed blob dedup. If a blob with this hash
+/// Content-addressed blob dedup. If a blob with this hash
 /// already exists, REUSE its canonical file: the new attachment row links to it
 /// by pointing `fs_path` at the blob's `on_disk_path`, and the freshly-written
 /// duplicate at the supplied `fs_path` becomes redundant (unlinked after
@@ -522,12 +520,9 @@ pub(crate) async fn write_attachment_bytes(
     // is synchronous std::fs; run it on the blocking pool so a large write does
     // Not stall the async runtime (H rationale).
     //
-    // #2192: we already hold the full byte buffer in memory, so hash it HERE
-    // (inside the same blocking task, before the buffer is dropped) instead of
-    // re-reading the file from disk only to hash the same bytes.
-    // `blake3::hash(&bytes).to_hex()` is byte-identical to the disk-read hash
-    // (`read_attachment_file` hashes the exact same bytes it just read back),
-    // so the stored `content_hash` and the dedup key are unchanged.
+    // The full buffer is already in memory, so hash it here instead of
+    // re-reading the file; `read_attachment_file` hashes the same bytes, so
+    // the stored `content_hash` and dedup key agree.
     let content_hash = {
         let dir = app_data_dir.to_path_buf();
         let path = fs_path.clone();
@@ -686,7 +681,7 @@ pub async fn read_attachment_inner(
 /// transaction — see #3706 review / #4262), deletes from the `attachments`
 /// table, and commits.
 ///
-/// # Byte reclamation is deferred to GC (#1993)
+/// # Byte reclamation is deferred to GC
 ///
 /// This command removes the attachment ROW (the *reference*) only; it does
 /// NOT touch the filesystem or the `attachment_blobs` table. With
@@ -713,7 +708,7 @@ pub async fn delete_attachment_inner(
     device_id: &str,
     materializer: &Materializer,
     // Retained for signature stability with the other attachment commands.
-    // Byte reclamation moved to the GC pass (#1993), so this is now unused.
+    // Byte reclamation lives in the GC pass, so this is unused.
     _app_data_dir: &Path,
     attachment_id: AttachmentId,
 ) -> Result<(), AppError> {
@@ -763,7 +758,7 @@ pub async fn delete_attachment_inner(
     tx.enqueue_background(op_record);
     tx.commit_and_dispatch(materializer).await?;
 
-    // #1993 Phase 1 — byte reclamation is DEFERRED to the GC pass
+    // Byte reclamation is deferred to the GC pass
     // (`cleanup_orphaned_attachments`); we deliberately do NOT unlink the file
     // or prune the `attachment_blobs` row here.
     //

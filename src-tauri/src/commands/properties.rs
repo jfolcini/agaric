@@ -682,7 +682,7 @@ async fn warn_if_batch_skips_recurrence(
     command: &'static str,
     block_ids: &[BlockId],
 ) -> Result<(), AppError> {
-    // I-CommandsCRUD-2 / AGENTS.md invariant #8 — `BlockId` normalises to
+    // AGENTS.md invariant #8 — `BlockId` normalises to
     // canonical uppercase on construction, so the serialized ids match the
     // byte-exact ULIDs on disk regardless of the casing the caller supplied
     // (MCP, sync replay, hand-crafted scripts).

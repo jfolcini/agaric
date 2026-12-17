@@ -23,9 +23,8 @@ use super::engine::{
     ENGINE_REPROJECT_PENDING_KEY, load_engine_snapshots, persisted_engine_snapshot_count,
 };
 use crate::db::now_ms;
-// `reserved_key_blocks_column` moved down into `agaric_store::db` (#2621, wave
-// E1); reach it via the `db` module's re-export so the replay calls below stay
-// unqualified.
+// `reserved_key_blocks_column` lives in `agaric_store::db`; reach it via the
+// `db` module's re-export so the replay calls below stay unqualified.
 use crate::db::reserved_key_blocks_column;
 
 /// #616: `app_settings` key marking that block-table recovery fired and the

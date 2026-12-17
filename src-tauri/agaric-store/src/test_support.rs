@@ -1,8 +1,8 @@
-//! Recovery-free test scaffolding for the store crate (#2621, wave S4a).
+//! Recovery-free test scaffolding for the store crate.
 //!
 //! Mirrors the app's `src/commands/tests/common.rs` BUT drops every helper
-//! that couples to the app-only `recovery` / `materializer` layers. The moved
-//! S4a tests (`space`, `block_descendants`, `peer_refs`, `tag_inheritance`)
+//! that couples to the app-only `recovery` / `materializer` layers. The store
+//! tests (`space`, `block_descendants`, `peer_refs`, `tag_inheritance`)
 //! call these in place of `crate::db::init_pool` /
 //! `crate::commands::tests::common::…`, which cannot move down into the store.
 //!
@@ -33,7 +33,7 @@ pub async fn test_pool() -> (SqlitePool, TempDir) {
 
 /// [`test_pool`] at a caller-chosen path — the same recovery-free stand-in
 /// for the app's `init_pool`, with its signature, so the materializer tests
-/// that moved down with #4502 keep their `init_pool(&db_path)` call shape.
+/// keep their `init_pool(&db_path)` call shape.
 pub async fn init_pool(
     db_path: &std::path::Path,
 ) -> Result<SqlitePool, agaric_core::error::AppError> {

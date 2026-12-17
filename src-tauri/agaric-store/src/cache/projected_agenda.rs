@@ -45,12 +45,10 @@ const CHUNK_SIZE: usize = 10_000;
 /// materializes a full 13-week quarter of calendar days; sparser cadences
 /// reach proportionally farther (weekly ⇒ ~91 weeks) for the same 91 rows.
 ///
-/// This replaces the previous fixed 365-day calendar window. A calendar
-/// window materialized `O(365 / interval)` rows per block — 365 for a
-/// daily task — whereas the count cap materializes a flat 91 regardless of
-/// cadence, so cache size and rebuild cost drop ~4× for the common daily
-/// case while every realistic agenda view (day / week / month / quarter)
-/// still reads purely from the cache.
+/// A count cap rather than a calendar window: a window would materialize
+/// `O(365 / interval)` rows per block (365 for a daily task), whereas the cap
+/// materializes a flat 91 regardless of cadence while every realistic agenda
+/// view (day / week / month / quarter) still reads purely from the cache.
 pub const HORIZON_OCCURRENCES: usize = 13 * 7;
 
 /// Guaranteed-complete calendar reach of the bounded materialization, in

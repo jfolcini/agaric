@@ -10,11 +10,8 @@ use agaric_core::error::AppError;
 /// Uses covering index `idx_block_links_target_source(target_id, source_id)`,
 /// so the order is index-supplied and no temp B-tree is built (audit #415).
 ///
-/// `space_id` — when `Some`, restricts the result set to
-/// source blocks whose owning page (`b.page_id`)
-/// Carries `space = ?space_id`. `None` keeps the pre-existing behaviour
-/// (no filter). See `crate::space_filter_clause` for the shared SQL
-/// fragment definition.
+/// `space_id` — when `Some`, restricts the result set to source blocks in
+/// that space (`b.space_id`); `None` is unfiltered.
 ///
 /// Returns `ActiveBlockRow` because the SQL filters
 /// `b.deleted_at IS NULL` on the source block.
@@ -31,11 +28,8 @@ pub async fn list_backlinks(
         None => (None, ""),
     };
 
-    // ?5 (space_id) drives the shared space-filter clause.
-    // The literal mirrors `crate::space_filter_clause!` — kept inline
-    // here because `sqlx::query_as!` requires a string literal and does
-    // not accept `concat!()`. Mirror any change to the filter SQL
-    // across every inlined copy.
+    // The space filter (?5) is inlined: `sqlx::query_as!` needs a string
+    // literal, so it cannot be composed with `concat!()`.
     //
     // `id as "id: agaric_core::ulid::ActiveBlockId"` is the
     // sqlx column-cast hint for the typed-id slot on ActiveBlockRow;

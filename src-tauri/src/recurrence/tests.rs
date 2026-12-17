@@ -8,11 +8,11 @@ use agaric_engine::recurrence::shift_date;
 use sqlx::SqlitePool;
 
 // The pure `shift_date` / `shift_date_once` / `days_in_month` date-math unit
-// tests moved down with the recurrence core into
-// `agaric_engine::recurrence` (#2621 THE INVERSION). The `++`-arm explicit
-// failure-mode tests below still exercise the re-exported `shift_date`, and the
-// `project_block_dates` projection + `handle_recurrence` integration suites remain here because
-// they drive the app-layer command / materializer plumbing.
+// tests live with the recurrence core in `agaric_engine::recurrence`. The
+// `++`-arm explicit failure-mode tests below exercise the re-exported
+// `shift_date`, and the `project_block_dates` projection + `handle_recurrence`
+// integration suites live here because they drive the app-layer command /
+// materializer plumbing.
 
 // ==================================================================
 // + `++` arm explicit failure modes

@@ -593,7 +593,7 @@ pub async fn start_sync<R: tauri::Runtime>(
     scheduler: State<'_, Arc<SyncScheduler>>,
     progress: tauri::ipc::Channel<agaric_sync::sync_events::SyncProgressUpdate>,
 ) -> Result<SyncSessionInfo, AppError> {
-    // #2621 Sync-D: the scheduler (in `agaric-sync`) stores an opaque
+    // The scheduler (in `agaric-sync`) stores an opaque
     // `SessionSinkWrapper` rather than the Tauri channel itself, keeping Tauri
     // out of the sync layer. Build the wrapper here (where Tauri is available):
     // it wraps the daemon's base event sink in a `ChannelEventSink` that streams

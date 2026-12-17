@@ -56,16 +56,15 @@ pub(crate) const FTS_QUERY_WARN_MS: u128 = 1_000;
 /// Maximum number of results returned from a single search query, regardless
 /// of the client-supplied page limit.  Prevents unbounded result sets.
 ///
-/// Phase 1 — also used by `search_fts_partitioned` as the
+/// Also used by `search_fts_partitioned` as the
 /// ceiling on the combined `page_limit + block_limit` fetch.
 ///
 /// Re-exported via `crate::fts` so the partitioned IPC
 /// command can validate `page_limit` / `block_limit` against the same
 /// ceiling and **reject** (not silently cap) an over-limit request,
 /// matching the cursor path's `PageRequest::new` contract.
-// `pub` (widened from `pub(crate)` in #2621, wave S4d) so the relocated
-// app-layer partitioned/cursor tests can bind to the real ceiling; surfaced
-// via the `crate::fts` facade re-export.
+// `pub` so the app-layer partitioned/cursor tests can bind to the real
+// ceiling; surfaced via the `crate::fts` facade re-export.
 pub const MAX_SEARCH_RESULTS: i64 = 100;
 
 /// Maximum byte length of a raw FTS query string.
@@ -80,5 +79,5 @@ pub const MAX_SEARCH_RESULTS: i64 = 100;
 /// query the search-query DSL emits is a few hundred bytes) while keeping
 /// the up-front work bounded. Measured in bytes (`str::len`) to bound the
 /// allocation work, not in scalar count.
-// `pub` (widened from `pub(crate)` in #2621, wave S4d) — see `MAX_SEARCH_RESULTS`.
+// `pub` for the same reason as `MAX_SEARCH_RESULTS`.
 pub const MAX_QUERY_LEN: usize = 4 * 1024;

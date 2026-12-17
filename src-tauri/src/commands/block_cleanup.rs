@@ -89,10 +89,10 @@ pub async fn purge_subtree_tables(
     member_subquery: &str,
     bind: Option<&str>,
 ) -> Result<PurgeSubtreeCounts, AppError> {
-    // #2895 slice 1: the store-owned satellite / derived-cache purge (block_tags,
+    // The store-owned satellite / derived-cache purge (block_tags,
     // block_tag_inherited, block_properties×2, block_links, agenda_cache,
     // tags_cache, pages_cache, fts_blocks, page_aliases, projected_agenda_cache)
-    // now lives behind the owning crate's
+    // lives behind the owning crate's
     // `agaric_store::cache::purge_block_satellite_caches`, threading the SAME
     // borrowed connection so the caller's IMMEDIATE tx is preserved. FK checks
     // remain deferred by the caller; `blocks` is deleted last (below).
@@ -146,7 +146,7 @@ pub async fn purge_subtree_tables(
     }
 
     // blocks themselves (keyed on id; deferred FK lets the single DELETE sweep
-    // the whole subtree). #2895 slice 1: the engine owns the `blocks`
+    // the whole subtree). The engine owns the `blocks`
     // projection, so the final delete lives behind
     // `agaric_engine::block_ops::delete_blocks_in_subtree`.
     let rows =
@@ -193,8 +193,7 @@ async fn exec(conn: &mut SqliteConnection, bind: Option<&str>, sql: &str) -> Res
     Ok(q.execute(conn).await?.rows_affected())
 }
 
-// #2621 (THE INVERSION): `rederive_page_and_space_ids` is pure `blocks`-table
-// SQL (recursive descendant CTEs with the depth-100 cap), so it lives in
-// `agaric-store` beside the other block-descendant CTE helpers
-// (`agaric_store::block_descendants`); call sites reference it there directly
-// (#2897).
+// `rederive_page_and_space_ids` is pure `blocks`-table SQL (recursive
+// descendant CTEs with the depth-100 cap), so it lives in `agaric-store`
+// beside the other block-descendant CTE helpers
+// (`agaric_store::block_descendants`); call sites reference it there directly.

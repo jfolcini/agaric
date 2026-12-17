@@ -153,7 +153,7 @@ async fn compaction_path_with_bypass_succeeds() {
     assert_eq!(sentinel, 0, "bypass sentinel must be cleared after commit");
 }
 
-/// #2895 slice 4: `op_log::prune` (compaction) must likewise self-bracket the
+/// `op_log::prune` (compaction) must likewise self-bracket the
 /// op-log immutability bypass per call — a per-device prune loop succeeds without any manual
 /// enable/disable, deletes only rows at-or-below the frontier, and leaves the
 /// bypass DISABLED.
@@ -613,7 +613,7 @@ async fn op_log_attachment_id_column_and_index_exist() {
     );
 }
 
-// NOTE (#2621, wave S3b-ii): `dag_queries_no_longer_use_json_extract_block_id`
+// NOTE: `dag_queries_no_longer_use_json_extract_block_id`
 // reads the app crate's `src/dag.rs` from disk via `CARGO_MANIFEST_DIR`, which
 // resolves to a nonexistent path under `agaric-store`. It relocated to the app
 // crate at `src-tauri/tests/app_tests/op_log_app_tests.rs`, where `CARGO_MANIFEST_DIR/src/dag.rs`

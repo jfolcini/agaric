@@ -30,12 +30,9 @@ use agaric_core::ulid::{AttachmentId, BlockId};
 /// explicitly. (#652: the invariant is the exhaustive matching, not any
 /// specific variant count — an earlier "12 op types" phrasing here drifted
 /// the moment `RenameAttachment` landed as the 13th.)
-/// I-Core-1: `#[non_exhaustive]` was previously applied as future-proofing
-/// for downstream consumers outside the crate, but no such consumers exist —
-/// the attribute weakened the invariant by silencing the "missing arm"
-/// compiler error when a new variant is added. Without it, adding a new op
-/// type (e.g. for compaction tombstones) reliably surfaces every site that
-/// must be updated.
+/// The enum is deliberately not `#[non_exhaustive]`: the attribute would
+/// silence the "missing arm" compiler error, and adding a new op type should
+/// surface every site that must be updated.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OpType {
@@ -192,7 +189,8 @@ pub struct EditBlockPayload {
     /// detection. The `device_id`
     /// string participates in the canonical payload / hash preimage (see
     /// `normalize_block_ids`); it must be in its already-canonical form (today:
-    /// UUID, always ASCII-safe). Compare the I-Core-11 note on `parent_seqs`.
+    /// UUID, always ASCII-safe). Compare the note on `parent_seqs` in
+    /// `op_log::append`.
     ///
     /// Serialized as a JSON two-element array `[device_id, seq]` or `null`.
     pub prev_edit: Option<(String, i64)>,
@@ -205,8 +203,7 @@ pub struct EditBlockPayload {
     pub prior_text: Option<String>,
 }
 
-/// Delete always cascades to all descendants. The `cascade` field
-/// was removed — it was always `true` and never read by any code path.
+/// Delete always cascades to all descendants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeleteBlockPayload {
     pub block_id: BlockId,

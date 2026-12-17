@@ -128,18 +128,16 @@ pub async fn get_status_inner(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 0 — `search_blocks` IPC struct migration
+// `search_blocks` IPC types
 // ---------------------------------------------------------------------------
 //
-// #642: the shared search row / filter types (`SearchBlockRow`,
-// `SearchFilter`, `MatchOffset`, `NamedDateRange`, `SearchPropertyFilter`
-// and the `DateFilter` / `DateOp` types `SearchFilter` embeds) moved to the
-// neutral `agaric_store::search_types` layer so `agaric_store::fts` (which
-// consumes them for SQL composition) can depend *down* on `domain` instead
-// of *up* on `commands`, breaking the `commands ⇄ fts` cycle. They are
-// re-exported here verbatim so every command-internal caller and the
-// `tauri-specta` binding collection keep using the `commands::queries`
-// path unchanged.
+// The shared search row / filter types (`SearchBlockRow`, `SearchFilter`,
+// `MatchOffset`, `NamedDateRange`, `SearchPropertyFilter` and the
+// `DateFilter` / `DateOp` types `SearchFilter` embeds) live in the neutral
+// `agaric_store::search_types` layer so `agaric_store::fts` (which consumes
+// them for SQL composition) can depend *down* instead of *up* on `commands`.
+// They are re-exported here for every command-internal caller and the
+// `tauri-specta` binding collection.
 // kept (#2897): removing this shim would churn the tauri-specta binding paths
 // (the `#[tauri::command]` signatures in this module reference these types).
 pub use agaric_store::search_types::{
@@ -213,22 +211,20 @@ async fn prepare_search_filter(
 /// Returns an empty page if the query is blank. Otherwise delegates to
 /// [`fts::search_fts`] with cursor pagination.
 ///
-/// Phase 0 — the previous positional `parent_id` / `tag_ids` /
-/// `space_id` args are bundled into [`SearchFilter`].
+/// `parent_id` / `tag_ids` / `space_id` are bundled into [`SearchFilter`].
 ///
 /// `filter.scope` is required: the FTS5 hits are restricted to blocks in
 /// the spaces it names, or span every space for
 /// [`SearchScope::AllSpaces`](agaric_store::search_types::SearchScope::AllSpaces).
 /// The MCP path (`mcp::tools_ro::handle_search`) scopes to the one space
 /// its required `space_id` names.
-/// P4 (#346) — `snippet_len`: when `Some(n)`, each returned row's
+/// `snippet_len`: when `Some(n)`, each returned row's
 /// `content` is truncated to the first `n` codepoints at the DATABASE
 /// (`substr(b.content, 1, n)` on the non-matching paths; after regex
 /// matching on the toggle/regex paths so matches and offsets stay
-/// correct). `None` returns full `content` — the byte-identical
-/// behaviour every FE/IPC caller relies on. The MCP `search` tool passes
-/// `Some(SEARCH_SNIPPET_CAP)` so it no longer fetches up to 50 full block
-/// bodies just to `.chars().take(512)` them in Rust.
+/// correct). `None` returns full `content`, as every FE/IPC caller relies on.
+/// The MCP `search` tool passes `Some(SEARCH_SNIPPET_CAP)` so it does not fetch
+/// up to 50 full block bodies just to `.chars().take(512)` them in Rust.
 #[instrument(skip(pool, filter), err(level = "info"))]
 pub async fn search_blocks_inner(
     pool: &SqlitePool,
@@ -538,7 +534,7 @@ pub async fn count_backlinks_batch_inner(
         .await?;
     Ok(rows
         .into_iter()
-        // cnt is a non-negative count from SQL; safe to convert (I-CommandsCRUD-11)
+        // cnt is a non-negative count from SQL; safe to convert
         .map(|(id, cnt)| {
             (
                 id,
@@ -676,7 +672,7 @@ pub async fn search_blocks(
 }
 
 // ---------------------------------------------------------------------------
-// Phase 1 — `search_blocks_partitioned` IPC
+// `search_blocks_partitioned` IPC
 // ---------------------------------------------------------------------------
 
 /// Response envelope for [`search_blocks_partitioned`].
@@ -706,7 +702,7 @@ pub struct PartitionedSearchResponse {
     pub blocks: PageResponse<SearchBlockRow>,
 }
 
-/// Phase 1 / partitioned search inner.
+/// Partitioned search inner.
 ///
 /// Two parallel FTS5 scans, two partitions:
 ///

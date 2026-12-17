@@ -88,9 +88,8 @@ pub async fn restore_block(
     // walk exactly via the shared `descendants_cte_cohort!` macro so this
     // primitive restores the seed's connected same-cohort subtree, not
     // every block under the seed that merely shares the `deleted_at`
-    // value. #2895 slice 2: the raw cohort-restore UPDATE now lives behind
-    // the `blocks`-owning engine crate (`restore_cohort_subtree` — same
-    // macro expansion, same three binds, byte-identical SQL).
+    // value. The raw cohort-restore UPDATE lives behind the
+    // `blocks`-owning engine crate (`restore_cohort_subtree`).
     let rows =
         agaric_engine::block_ops::restore_cohort_subtree(&mut tx, block_id, deleted_at_ref).await?;
 

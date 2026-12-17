@@ -418,7 +418,7 @@ async fn cleanup_orphaned_attachments_keeps_shared_blob_until_last_ref_1993() {
 /// exists to prevent, and it is unreachable only if the prune is attempted
 /// before the unlink and gates it.
 ///
-/// Phase 2 drops the trigger and re-runs so the assertion cannot pass merely
+/// A second pass drops the trigger and re-runs so the assertion cannot pass merely
 /// because the GC has stopped collecting: with the prune unblocked, both the
 /// row and the bytes must go.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -473,7 +473,7 @@ async fn cleanup_orphaned_attachments_never_unlinks_bytes_a_live_blob_row_maps_3
          deleted file (#3371)"
     );
 
-    // Phase 2: unblock the prune. The same pass must now reclaim BOTH, proving
+    // Unblock the prune. The same pass must now reclaim BOTH, proving
     // the assertion above is not passing because collection is simply off.
     sqlx::query("DROP TRIGGER block_blob_prune_3371")
         .execute(&pool)

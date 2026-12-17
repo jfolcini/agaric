@@ -42,9 +42,9 @@ const DESIRED_PAGE_ID_SQL: &str = "WITH RECURSIVE ancestors(block_id, cur_id, cu
 
 /// A `page_id` diff: the rows whose denormalised `page_id` must change to
 /// reach the desired (source-of-truth) state, split into value-sets and
-/// NULL-resets. A byte-identical cache is reached by applying ONLY these
-/// rows — every block already carrying its correct `page_id` is skipped,
-/// so an up-to-date vault writes zero `blocks` rows (#2668).
+/// NULL-resets. The cache is brought to the desired state by applying ONLY
+/// these rows — every block already carrying its correct `page_id` is
+/// skipped, so an up-to-date vault writes zero `blocks` rows.
 struct PageIdDiff {
     /// Blocks whose `page_id` must be set to `Some(page_id)`.
     to_set: Vec<(String, String)>,
@@ -60,12 +60,10 @@ struct PageIdDiff {
 /// Compute the desired `block_id → page_id` mapping and diff it against the
 /// current `blocks.page_id` column, reading everything from `conn`.
 ///
-/// Desired state is derived exactly as the old full-rewrite did — the
-/// within-cap ancestor CTE ([`DESIRED_PAGE_ID_SQL`]) plus the iterative
-/// extension for blocks deeper than `DESCENDANT_DEPTH_CAP` — but into an
-/// in-memory map instead of an inline `blocks` UPDATE. The returned
-/// [`PageIdDiff`] therefore reaches a state byte-identical to the old
-/// unconditional rewrite while touching only the rows that actually change.
+/// Desired state is the within-cap ancestor CTE ([`DESIRED_PAGE_ID_SQL`])
+/// plus the iterative extension for blocks deeper than
+/// `DESCENDANT_DEPTH_CAP`, collected into an in-memory map; the returned
+/// [`PageIdDiff`] touches only the rows that actually change.
 ///
 /// Mirrors the diff-based writers in `cache/block_tag_refs.rs` and
 /// `cache/agenda.rs`.
@@ -81,12 +79,11 @@ async fn compute_page_id_diff(conn: &mut SqliteConnection) -> Result<PageIdDiff,
 
     // Extension: blocks deeper than the depth-100 cap resolved no page
     // ancestor within the CTE. Copy the parent's already-resolved page_id
-    // one level further down, iterating to a fixpoint — the exact monotone
-    // fill the old `extend_page_ids_below_depth_cap` did in SQL, but on the
-    // in-memory desired map. Only non-page blocks WITH a parent participate
+    // one level further down, iterating to a fixpoint (a monotone fill on the
+    // in-memory desired map). Only non-page blocks WITH a parent participate
     // (mirrors the SQL guards `block_type != 'page' AND parent_id IS NOT
     // NULL`); orphans / cycle members never resolve and stay unmapped (→
-    // NULL), exactly as before.
+    // NULL).
     let candidates: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, parent_id FROM blocks WHERE block_type != 'page'")
             .fetch_all(&mut *conn)
@@ -204,8 +201,7 @@ fn warn_if_extended(extended: u64) {
 /// Computes the desired `block_id → page_id` mapping (the recursive
 /// ancestor walk plus the depth-cap extension), diffs it against the
 /// live `blocks.page_id` column, and writes ONLY the rows whose value
-/// changed. The final cache state is byte-identical to the pre-#2668
-/// full-rewrite; an up-to-date vault writes zero `blocks` rows.
+/// changed; an up-to-date vault writes zero `blocks` rows.
 ///
 /// Reads and writes run in a single transaction so the diff is computed and
 /// applied atomically (no TOCTOU window for the single-pool path).
@@ -341,7 +337,7 @@ pub struct PageIdWrite {
 /// derives ownership by walking the whole `parent_id` chain. So a retried
 /// `SetBlockPageId` whose parent's own stamp is still pending — or whose
 /// parent row was purged — would inherit `NULL` off a block that already
-/// carries a real page. The pre-#3908 unconditional UPDATE performed that
+/// carries a real page. An unconditional UPDATE would perform that
 /// `Some(P) → NULL` write, DETACHING the block from its page: not just the
 /// roll-up key, but `pages_cache.inbound_link_count` (whose recompute filters
 /// `src.page_id IS NOT NULL`), space resolution via
@@ -371,11 +367,10 @@ pub struct PageIdWrite {
 ///   * a purge fans out `RebuildPageIds`;
 ///   * a move re-derives the moved subtree in-tx via
 ///     `rederive_page_and_space_ids`, which writes NULL unconditionally and
-///     covers the WHOLE subtree. Its descendant walk used to filter
-///     `deleted_at IS NULL`, which left a soft-deleted descendant of a moved
-///     root stamped with the pre-move page until an unrelated lifecycle
-///     event fanned out a rebuild; #3919 dropped the filter, because
-///     ownership is structural and the authority that walk mirrors
+///     covers the WHOLE subtree. Its descendant walk has no `deleted_at IS
+///     NULL` filter, because ownership is structural (a filtered walk would
+///     leave a soft-deleted descendant of a moved root stamped with the
+///     pre-move page) and the authority that walk mirrors
 ///     (`DESIRED_PAGE_ID_SQL`, below) has never had a `deleted_at` filter
 ///     either.
 ///
@@ -409,10 +404,9 @@ pub struct PageIdWrite {
 /// repair signal is transient — the write commits, the follow-up reindex fails
 /// or the process dies, and the re-run's null-safe guard matches zero rows, so
 /// `changed` is `false` and the repair is skipped forever (the #2831 defect
-/// class, applied to the roll-up). An autocommit wrapper used to sit alongside
-/// this function; it had no production caller (only a unit test), and a `pub`
-/// unused wrapper is invisible to the dead-code lint and free to drift from
-/// the form it delegates to, so it was removed rather than left to rot.
+/// class, applied to the roll-up). There is deliberately no autocommit
+/// wrapper: an unused `pub` one is invisible to the dead-code lint and free to
+/// drift from the form it delegates to.
 ///
 /// The `SELECT` runs on the same connection as the `UPDATE`, so inside a
 /// `BEGIN IMMEDIATE` transaction the triple is atomic: no other writer can
@@ -491,7 +485,7 @@ pub async fn rebuild_space_ids_split(
     super::rebuild_with_timing("space_id", || rebuild_space_ids_impl(write_pool, read_pool)).await
 }
 
-// #533 Phase 2: `space_id` is the source of truth. A page's own `space_id`
+// `space_id` is the source of truth. A page's own `space_id`
 // (set by the `space` op via the command/replay paths) is authoritative; the
 // rebuild only PROPAGATES it to the page's descendants, so pages are excluded.
 // Only blocks that have an owning page (`page_id IS NOT NULL`) take part: tags
@@ -685,9 +679,7 @@ mod tests {
     /// `set_block_page_id_from_parent_in_tx` inherits `page_id` from the
     /// parent row — the O(1) incremental path used on `create_block` (#460).
     ///
-    /// Drives the `_in_tx` form directly (#3894): the autocommit wrapper this
-    /// test used to exercise had no other caller, so it was deleted rather
-    /// than kept as a `pub` shim the dead-code lint cannot see.
+    /// Drives the `_in_tx` form directly.
     #[tokio::test]
     async fn set_block_page_id_from_parent_inherits_page_id_460() {
         let (pool, _dir) = test_pool().await;
@@ -822,7 +814,7 @@ mod tests {
         );
     }
 
-    /// #533 Phase 2 regression: `rebuild_space_ids` must NOT clobber a
+    /// `rebuild_space_ids` must NOT clobber a
     /// top-level tag's own `space_id`. Tags carry `page_id = NULL` and own
     /// their space directly; deriving from a (NULL) page would null it —
     /// irreversible data loss.
@@ -865,7 +857,7 @@ mod tests {
         );
     }
 
-    /// #533 Phase 2: `rebuild_space_ids` PROPAGATES the owning page's
+    /// `rebuild_space_ids` PROPAGATES the owning page's
     /// authoritative `blocks.space_id` to its descendants. A page's own
     /// `space_id` (column, set by the `space` op) is left untouched;
     /// children inherit it; a child whose page has NULL space_id (or an
@@ -992,9 +984,9 @@ mod tests {
 
     /// A merged (sync-composed) tree can legally exceed the depth-100
     /// ancestor-CTE cap. The full rebuild must keep deriving `page_id` for
-    /// blocks more than 100 parent-steps below their page (pre-fix they
-    /// resolved no page ancestor and were left/reset to NULL — invisible to
-    /// every `WHERE page_id = ?` read).
+    /// blocks more than 100 parent-steps below their page (else they resolve
+    /// no page ancestor and are NULL — invisible to every `WHERE page_id = ?`
+    /// read).
     #[tokio::test]
     async fn rebuild_page_ids_derives_deep_blocks_past_depth_cap() {
         let (pool, _dir) = test_pool().await;
@@ -1047,8 +1039,8 @@ mod tests {
 
     /// Split variant: the read/write-split rebuild NULL-resets every
     /// `page_id` before re-stamping — it must not destroy a deep block's
-    /// previously-correct value (pre-fix, blocks below the depth-100 cap
-    /// were reset to NULL and never re-stamped).
+    /// previously-correct value (blocks below the depth-100 cap must not be
+    /// reset to NULL and left un-stamped).
     #[tokio::test]
     async fn rebuild_page_ids_split_preserves_deep_blocks_past_depth_cap() {
         let (pool, _dir) = test_pool().await;
@@ -1178,7 +1170,7 @@ mod tests {
             "exactly the two corrupted blocks must be written (#2668)"
         );
 
-        // Final state correct + byte-identical to a fresh recompute.
+        // Final state correct, same as a fresh recompute.
         for id in ["CHILD1", "CHILD2"] {
             let pid: Option<String> = sqlx::query_scalar("SELECT page_id FROM blocks WHERE id = ?")
                 .bind(id)

@@ -5,8 +5,7 @@ use serde::{Deserialize, Serialize};
 /// # Schema doc — `op_log.created_at` monotonic invariant
 ///
 /// `created_at` mirrors the `op_log.created_at` column, migrated to
-/// `INTEGER NOT NULL` epoch-milliseconds in migration `0079` (#109
-/// Phase 2). Reverse-op "find prior op" queries in `reverse::block_ops`,
+/// `INTEGER NOT NULL` epoch-milliseconds in migration `0079`. Reverse-op "find prior op" queries in `reverse::block_ops`,
 /// `reverse::property_ops`, and `reverse::attachment_ops` compare
 /// `created_at` (`created_at < ?` and `ORDER BY created_at DESC`) to
 /// find the immediately-prior op for a given block/property/attachment.
@@ -60,7 +59,7 @@ impl OpRecord {
     }
 }
 
-/// #2621: exposes the six hash-preimage fields so `agaric_core::hash` can
+/// Exposes the six hash-preimage fields so `agaric_core::hash` can
 /// verify an `OpRecord` without depending on `op_log`. The dependency points
 /// *down* into core (`crate::hash` re-exports `agaric_core::hash`).
 impl agaric_core::hash::HashableOpRecord for OpRecord {

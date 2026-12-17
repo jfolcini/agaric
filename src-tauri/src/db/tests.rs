@@ -149,7 +149,7 @@ fn reserved_key_blocks_column_covers_column_backed_set_589() {
     }
 }
 
-/// Issue #109 Phase 1 — `now_ms()` returns a plausible wall-clock
+/// `now_ms()` returns a plausible wall-clock
 /// epoch-ms value. The test deliberately doesn't pin a value range
 /// against `chrono::Utc::now()` to avoid a circular self-test; it
 /// pins only the shape every downstream call site relies on (positive
@@ -3639,7 +3639,7 @@ async fn blocks_0080_rebuild_cascade_deletes_attachment_376() {
     );
 }
 
-/// #1993 Phase 1 — seed pre-0094 attachments (two rows with identical
+/// Seed pre-0094 attachments (two rows with identical
 /// bytes/hash + one distinct), apply the 0094 migration, run the Rust blob
 /// backfill, and assert: exactly ONE `attachment_blobs` row per distinct
 /// hash, files preserved, and duplicate rows repointed at the canonical

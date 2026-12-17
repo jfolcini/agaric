@@ -1,4 +1,4 @@
-//! Phase 1 — partitioned FTS scan for the palette's two-partition
+//! Partitioned FTS scan for the palette's two-partition
 //! (pages + blocks) view. Runs two parallel FTS scans and packages each
 //! candidate set with its own probe-derived `has_more` flag.
 
@@ -25,7 +25,7 @@ use super::sanitizer::prepare_query;
 ///
 /// The same row may appear in both partitions (a page-typed row is in
 /// `pages` AND in `blocks`); the palette merges by `page_id`.
-/// P4 (#346 / #2200 Tier-2) — DB-side cap on the `content` prefix the
+/// DB-side cap on the `content` prefix the
 /// palette partition scans ship per row. The palette renders the
 /// highlighted match from `snippet()`; `content` is only the plain-text
 /// fallback rendered when a row has no snippet (see
@@ -59,7 +59,7 @@ pub struct FtsPartitionedScan {
     /// at the caller's `block_limit`.
     pub blocks: Vec<SearchBlockRow>,
     /// `true` iff the pages scan returned `page_limit + 1` rows — the
-    /// Probe approach (resolves Open Q3). Lets the caller
+    /// Probe approach: lets the caller
     /// signal accurate per-partition pagination instead of inferring
     /// from the global ceiling.
     pub pages_has_more: bool,
@@ -68,14 +68,14 @@ pub struct FtsPartitionedScan {
     pub blocks_has_more: bool,
 }
 
-/// Phase 1 / two parallel FTS scans for the
+/// Two parallel FTS scans for the
 /// palette's two-partition view. Each scan reuses the same SQL builder
 /// as [`search_fts`]; the pages scan adds `block_type = 'page'` to the
 /// WHERE clause and uses `with_snippet = with_snippet_pages`, the
 /// blocks scan adds no `block_type` filter.
 ///
 /// Both scans use a `limit + 1` probe so the caller can signal accurate
-/// Per-partition `has_more` (resolves Open Q3).
+/// Per-partition `has_more`.
 ///
 /// All other filters — `parent_id`, `tag_ids`, `scope`, page-name
 /// globs, metadata predicates — are honoured identically on both
@@ -83,7 +83,7 @@ pub struct FtsPartitionedScan {
 ///
 /// Concurrency: both scans run via [`tokio::try_join!`] on the shared
 /// read pool. With `max_connections(4)` we afford two reads per IPC.
-/// Fail-fast semantics (Open Q2) — if either scan errors, the
+/// Fail-fast semantics: if either scan errors, the
 /// other is dropped and the error propagates without a partial
 /// response.
 ///

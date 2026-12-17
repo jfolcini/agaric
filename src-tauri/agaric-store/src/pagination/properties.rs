@@ -10,7 +10,7 @@ use agaric_core::error::AppError;
 /// Returns blocks that have a row in `block_properties` matching the given
 /// `key`.  When `value_text` is `Some`, only rows whose `value_text` matches
 /// the supplied value (using the given `operator`) are included.  Excludes
-/// soft-deleted and conflict blocks, consistent with other listing queries.
+/// soft-deleted blocks, consistent with other listing queries.
 ///
 /// `operator` is one of: `"eq"`, `"neq"`, `"lt"`, `"gt"`, `"lte"`, `"gte"`.
 /// It defaults to `"eq"` for any unrecognised value.
@@ -61,8 +61,7 @@ use agaric_core::error::AppError;
 /// matching reserved column (reserved-key path, e.g. `b.todo_state IN
 /// (...)`). The values are bound as a JSON array via `json_each(?N)` so
 /// SQLite parses a single string parameter rather than splatting the
-/// vec into `N` placeholders. When empty, behaviour is identical to the
-/// pre-Tier-3.4 path.
+/// vec into `N` placeholders. When empty, the filter is not applied.
 ///
 /// `value_text_in` and `value_text` are mutually exclusive — supplying
 /// both is rejected with [`AppError::Validation`]. Precedence: when
@@ -79,8 +78,8 @@ use agaric_core::error::AppError;
 /// # Block-type filter
 ///
 /// `block_type` is a simple equality push-down on `b.block_type` — when
-/// `Some`, only rows whose block matches are returned. `None` is the
-/// unfiltered (pre-Tier-3.4) behaviour.
+/// `Some`, only rows whose block matches are returned. `None` is
+/// unfiltered.
 ///
 /// # Value-filter type coverage (#349, C9)
 ///
@@ -187,8 +186,8 @@ fn local_days(
 
 /// At most one value filter may be supplied. Both conflicts are rejected here
 /// rather than given a precedence in SQL, because the two branches would then
-/// have to agree on that precedence — see the routing docs on
-/// [`query_by_property`] for what they each used to do instead.
+/// have to agree on that precedence (see the routing docs on
+/// [`query_by_property`]).
 fn validate_value_filters(
     value_text: Option<&str>,
     value_date: Option<&str>,

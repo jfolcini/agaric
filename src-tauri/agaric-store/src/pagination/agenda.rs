@@ -9,9 +9,7 @@ use agaric_core::error::AppError;
 ///
 /// Driven by the `agenda_cache` primary key `(date, block_id)`: the leading
 /// `date` column serves the equality lookup and the trailing `block_id`
-/// serves the keyset order. (#349: the old `idx_agenda_date(date)` index
-/// was dropped in migration 0045 as redundant with this PK's leading
-/// column — do not cite it.)
+/// serves the keyset order.
 ///
 /// `date` must be in `YYYY-MM-DD` format.
 ///

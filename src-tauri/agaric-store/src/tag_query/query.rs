@@ -13,18 +13,15 @@ use agaric_core::sql_utils::escape_like;
 /// Evaluate a boolean tag expression and return a paginated set of blocks.
 ///
 /// `space_id` — when `Some`, the final projection restricts
-/// results to blocks whose owning page (`b.page_id`)
-/// Carries `space = ?space_id`. `None` is the unscoped (pre-)
-/// behaviour. The space filter is applied at the projection step (after
+/// results to blocks in that space (`b.space_id`); `None` is unscoped.
+/// The space filter is applied at the projection step (after
 /// the tag resolver) so the tag expression continues to operate on the
 /// full universe and only the visible result set is space-scoped.
 ///
 /// `block_type` — when `Some`, restricts the result
-/// set to blocks whose `block_type` equals the supplied value. `None`
-/// is the unfiltered (pre-Tier-3.4) behaviour. Pushes GraphView's
-/// JS-side `pagesResp.items.filter(p => p.block_type === 'page')`
-/// predicate into SQL so the unbounded `limit:5000` over-fetch and
-/// post-filter discard collapses into one paginated query.
+/// set to blocks whose `block_type` equals the supplied value; `None`
+/// is unfiltered. Pushed into SQL so callers need no over-fetch and
+/// post-filter.
 pub async fn eval_tag_query(
     pool: &SqlitePool,
     expr: &TagExpr,
@@ -129,18 +126,17 @@ fn prefix_leaf_candidate_clause(include_inherited: bool) -> String {
 ///
 /// Every projection filter is identical regardless of candidate source:
 ///
-/// I-Search-14: defense-in-depth — the leaf SQL already excludes
+/// Defense-in-depth — the leaf SQL already excludes
 /// soft-deleted rows, but the explicit `b.deleted_at IS NULL` here means
 /// a future candidate clause that re-includes the universe cannot
 /// surface a soft-deleted row.
 ///
-/// `(? IS NULL OR b.page_id IN (…))` mirrors
-/// `crate::space_filter_clause!`; the single `?` is bound twice (NULL
-/// guard + value comparison) to keep the short-circuit.
+/// `(? IS NULL OR b.space_id = ?)` is the space filter; the single `?` is
+/// bound twice (NULL guard + value comparison) to keep the short-circuit.
 ///
 /// `(? IS NULL OR b.block_type = ?)` push-down.
 ///
-/// Issue #112 sub-item 1 — `(? IS NULL OR b.id > ?)` is the cursor walk;
+/// `(? IS NULL OR b.id > ?)` is the cursor walk;
 /// combined with `ORDER BY b.id ASC LIMIT ?` it replaces the Rust-side
 /// sort/slice.
 fn build_projection_sql(candidate_clause: &str) -> String {
@@ -413,10 +409,9 @@ fn splice_exact_match(rows: &mut Vec<TagCacheRow>, exact: TagCacheRow, effective
 /// clamp.
 ///
 /// Tags are space-scoped: each tag block (`block_type = 'tag'`) carries
-/// its own `blocks.space_id` column (#533 — the earlier
-/// `block_properties(key = 'space')` row was retired in migration 0087;
-/// see `spaces::cross_space_validation` and the `add_tag` cross-space
-/// guard at `commands/tags.rs:116`). The space filter therefore selects
+/// its own `blocks.space_id` column (see `spaces::cross_space_validation`
+/// and the `add_tag` cross-space guard in `commands/tags.rs`). The space
+/// filter therefore selects
 /// tag blocks directly on `space_id`, keyed on the tag block itself
 /// rather than on a page's owning block.
 ///
@@ -1547,7 +1542,7 @@ mod tests {
         assert!(result.is_empty());
     }
 
-    /// I-Search-14 — defense-in-depth: the final projection SELECT in
+    /// Defense-in-depth: the final projection SELECT in
     /// `eval_tag_query` filters `deleted_at IS NULL`.
     /// `resolve_expr` already excludes soft-deleted blocks at the
     /// leaves, but the defensive filter on the final SELECT guards

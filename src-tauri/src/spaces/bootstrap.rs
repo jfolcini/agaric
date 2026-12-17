@@ -6,23 +6,15 @@
 //! transaction is individually idempotent so a partial/crashed bootstrap
 //! can be retried safely on the next boot.
 //!
-//! #2621 THE INVERSION: the neutral, transaction-scoped inner core (the
-//! seeded-block / `is_space` / `accent_color` writers, the page-space
-//! backfill, and the orphan-tag majority-space assignment) moved
-//! DOWN into [`agaric_engine::spaces`] so it depends *down* on the
-//! block-write core and the store with no upward `spaces → commands` edge.
-//! This module keeps the `CommandTx` / `Materializer` orchestrator
-//! (`bootstrap_spaces`) app-side behind an unchanged shim: it opens the
+//! The neutral, transaction-scoped inner core (the seeded-block / `is_space` /
+//! `accent_color` writers, the page-space backfill, and the orphan-tag
+//! majority-space assignment) lives in [`agaric_engine::spaces`], so it
+//! depends *down* on the block-write core and the store with no upward
+//! `spaces → commands` edge. This module keeps the `CommandTx` /
+//! `Materializer` orchestrator (`bootstrap_spaces`): it opens the
 //! transaction, forwards `&mut sqlx::Transaction` to the engine helpers,
 //! drains the returned op records into the tx's pending queue, and drives
-//! commit + post-commit materializer dispatch exactly as before.
-//!
-//! #3282: the one-shot Personal→Work migration that used to live here
-//! (`migrate_personal_pages_to_work`, plus the engine-side
-//! `migration_marker_set` / `pages_to_migrate` / `MIGRATION_THRESHOLD_ULID`
-//! helpers) is gone. Its own doc block said to delete it once `0.3.0` was
-//! cut; the removal landed at 0.9.8 instead. It was marker-gated, so it had
-//! long since been a no-op on every device that booted any release since.
+//! commit + post-commit materializer dispatch.
 
 use sqlx::SqlitePool;
 
@@ -33,12 +25,10 @@ use agaric_engine::apply::loro_apply::hydrate_space_block_into_own_engine;
 use agaric_store::op_log::OpRecord;
 use agaric_store::space::SpaceId;
 
-// #2621 THE INVERSION: re-export the moved consts + the tag migrator at the
-// old `crate::spaces::bootstrap::…` paths so every existing external call
-// site (`crate::spaces::bootstrap::SPACE_PERSONAL_ULID`,
-// `crate::spaces::SPACE_*`, the `spaces/mod.rs` `pub use bootstrap::{…}`
-// surface, and `commands/tags.rs`'s doc references to
-// `migrate_orphan_tags_to_space`) resolves unchanged.
+// Re-export the engine's consts + the tag migrator at the
+// `crate::spaces::bootstrap::…` paths (`crate::spaces::SPACE_*`, the
+// `spaces/mod.rs` `pub use bootstrap::{…}` surface, and `commands/tags.rs`'s
+// doc references to `migrate_orphan_tags_to_space`).
 // kept (#2897): bootstrap seeded-ULID seam — the deterministic Personal/Work
 // space constants live in `agaric-engine`; this module re-exports them so the
 // app-side bootstrap stays their single canonical `crate::spaces::…` entry.
@@ -47,7 +37,7 @@ pub use agaric_engine::spaces::{
     migrate_orphan_tags_to_space, repair_misfiled_tag_spaces,
 };
 
-// The inner-core helpers driven by the shim below now live in the engine.
+// The inner-core helpers driven by the orchestrator below live in the engine.
 use agaric_engine::spaces::{
     ensure_accent_color_property, ensure_is_space_property, ensure_space_block,
     is_bootstrap_complete, migrate_pages_to_personal_space, pages_without_space,

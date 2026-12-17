@@ -457,7 +457,7 @@ pub struct DerivedSpace {
 /// `parent_id`, `block_type` and the owning page's own column alone.
 ///
 /// The rule is the one all four production writers share, transcribed from
-/// the column's semantics (#533 Phase 2) rather than from any of their SQL: a
+/// the column's semantics rather than from any of their SQL: a
 /// page's `space_id` is authoritative (only a `space` op writes it), and every
 /// non-page block under that page carries a COPY of it. The owning page is the
 /// nearest page ancestor by `parent_id` — [`fold_page_ownership`]'s walk, NOT
@@ -976,7 +976,7 @@ fn fold_content_link_targets(content: Option<&str>) -> BTreeSet<String> {
 
 /// Resolve one block's space, folded in Rust from the `blocks` dump.
 ///
-/// Transcribed from `agaric_store::space::resolve_block_space` (#533 Phase 2):
+/// Transcribed from `agaric_store::space::resolve_block_space`:
 ///
 /// ```sql
 /// SELECT COALESCE(b.space_id, p.space_id)

@@ -450,21 +450,14 @@ fn resolve_named_range(
     }
 }
 
-// #properties-typed-always — the legacy untyped property SQL
-// (`append_metadata_sql` + `append_property_match` + `parse_prop_value` +
-// `parse_ulid` + `PropParsedValue` + the `MetaBind` nullable-bind machinery)
-// has been DELETED. The search `prop:KEY=VALUE` filter previously matched a
-// single user value four ways at once across `value_text`/`value_num`/
-// `value_date`/`value_ref` (an untyped four-column OR). It now travels —
-// like every OTHER surface (Pages browser, advanced query, backlinks) —
-// through the shared TYPED `SearchProjection::compile_has_property`, which
-// matches the SINGLE column chosen from the inferred `PropertyValue`. The
-// `SearchPropertyFilter` → typed-`PropertyValue` inference lives in
-// `crate::fts::filter_builder::infer_property_value`; the splice lives in
+// Property SQL is not emitted here: the search `prop:KEY=VALUE` filter travels
+// through `SearchProjection::compile_has_property`, which matches the SINGLE
+// column chosen from the inferred `PropertyValue`
+// (`crate::fts::filter_builder::infer_property_value`; the splice is
 // `StructuralFilterBuilder::add_property_via_projection` /
-// `add_excluded_property_via_projection`. `MetadataPredicates` still carries
+// `add_excluded_property_via_projection`). `MetadataPredicates` carries
 // `property_includes` / `property_excludes` verbatim (resolved in
-// `prepare_metadata_with_today`); only the SQL-emission site moved.
+// `prepare_metadata_with_today`).
 
 #[cfg(test)]
 mod tests {
@@ -479,13 +472,6 @@ mod tests {
         // 2026-05-18 is a Monday — pinned so `this-week` math is stable.
         NaiveDate::from_ymd_opt(2026, 5, 18).unwrap()
     }
-
-    // #properties-typed-always — `parse_prop_value_rejects_non_finite_numbers`
-    // and `property_key_is_trimmed_before_binding` were RETIRED here: the value
-    // typing (incl. the #383 non-finite-rejection) and the key-trim now
-    // live in `crate::fts::filter_builder` (`infer_property_value` /
-    // `add_property_predicate`) and are covered by the typed parity tests
-    // there. This module no longer emits property SQL or owns `MetaBind`.
 
     /// #6758 — `prop:` filters on a `datetime` key compile as leaves of the
     /// expression, a day as the local day; every other filter stays put.
@@ -925,37 +911,4 @@ mod tests {
         assert!(m.excluded_priority_not_null);
         assert!(m.excluded_priority_values.is_empty());
     }
-
-    // #1280 B2 — the `state:` / `excluded_state` / `priority:` /
-    // `excluded_priority` SQL emission moved OFF `append_metadata_sql` and onto
-    // `SearchProjection::compile_state` / `compile_priority` (which delegate to
-    // the canonical A2 `PagesProjection` SQL). The byte-shape of that SQL is
-    // proved by A2's projection oracle tests + the `priority_*_via_projection`
-    // parity tests in `fts::filter_builder`; the search-path wiring + row
-    // equivalence is proved by the B2 DB tests in `fts::tests`. The former
-    // `excluded_state_sql_emits_null_inclusive_not_in` /
-    // `excluded_state_none_sentinel_sql_emits_is_not_null` /
-    // `excluded_priority_combined_with_values_and_null_sentinel` SQL-shape
-    // tests were retired here because `append_metadata_sql` no longer emits
-    // state or priority. The RESOLUTION tests
-    // (`excluded_state_values_route_to_predicate` /
-    // `excluded_state_none_sentinel_flips_to_not_null`) remain — they cover
-    // `prepare_metadata`, which is unchanged.
-
-    // #properties-typed-always — the legacy `prop:` four-column-OR SQL tests
-    // (`prop_text_value_binds_four_columns` /
-    // `prop_numeric_value_binds_num_variant` /
-    // `prop_iso_date_value_binds_date_variant` /
-    // `prop_ulid_value_binds_ref_variant_uppercased` /
-    // `prop_empty_value_is_key_presence_only` /
-    // `prop_exclude_emits_not_exists_with_four_column_or` /
-    // `parse_prop_value_rejects_non_ulid_strings`) were RETIRED here:
-    // `append_metadata_sql` / `append_property_match` / `parse_prop_value` /
-    // `parse_ulid` no longer exist. Property SQL is now compiled TYPED through
-    // `SearchProjection::compile_has_property`; the replacement parity
-    // snapshots live in `fts::filter_builder` (`property_*_via_projection_*`),
-    // and the search-path row equivalence is proved by the typed DB tests in
-    // `src-tauri/tests/commands/metadata_filter_tests.rs`. The property RESOLUTION test
-    // (`property_filters_passthrough`) remains above — `prepare_metadata` still
-    // carries the filters verbatim into `MetadataPredicates`, unchanged.
 }

@@ -227,10 +227,10 @@ mod tests {
 }
 
 // ---------------------------------------------------------------------------
-// Actor identity (#2621): moved down from `mcp::actor` so `op_log` reads the
-// request actor from this neutral task-local home instead of reaching up into
-// the `mcp` integration layer. `mcp::actor` now re-exports these. See this
-// module's header for the dependency-direction rationale.
+// Actor identity: `op_log` reads the request actor from this neutral
+// task-local home instead of reaching up into the `mcp` integration layer
+// (`mcp::actor` re-exports these). See this module's header for the
+// dependency-direction rationale.
 // ---------------------------------------------------------------------------
 
 use std::fmt;

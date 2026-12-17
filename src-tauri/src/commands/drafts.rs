@@ -817,7 +817,7 @@ mod draft_recovery_check_tests {
             .await
             .unwrap();
 
-            // #109 Phase 2: `block_drafts.updated_at` is INTEGER epoch-ms and
+            // `block_drafts.updated_at` is INTEGER epoch-ms and
             // the SELECT does `ORDER BY updated_at ASC`; make each ts strictly
             // increasing with `i` so numeric order matches insertion order.
             let ts: i64 = 1_735_689_600_000 + i;

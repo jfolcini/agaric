@@ -143,7 +143,7 @@ const CURRENT_CURSOR_VERSION: u8 = 1;
 const CURSOR_PART_SEP: char = '\u{1f}';
 
 // ---------------------------------------------------------------------------
-// Phase 2 — shared space-filter SQL fragment.
+// Shared space-filter SQL fragment.
 // ---------------------------------------------------------------------------
 //
 // Every paginated list / search query that honours the active space must
@@ -156,11 +156,8 @@ const CURSOR_PART_SEP: char = '\u{1f}';
 //
 //     AND (?N IS NULL OR b.space_id = ?N)
 //
-// (#533, migration 0086) Space membership is now a first-class
-// `blocks.space_id` column, so the read filter is the trivial equality
-// above — the former `b.page_id IN (SELECT bp.block_id FROM
-// block_properties bp WHERE bp.key = 'space' AND bp.value_ref = ?N)`
-// sub-select no longer exists.
+// Space membership is the `blocks.space_id` column (migration 0086), so the
+// read filter is the plain equality above.
 //
 // `sqlx::query_as!` / `sqlx::query!` require a string literal and do
 // *not* accept `concat!()`, so the fragment is inlined at each compile-
@@ -194,14 +191,14 @@ pub const NULL_POSITION_SENTINEL: i64 = i64::MAX;
 /// hostile slot (e.g. from a corrupt op-log payload) can neither overflow
 /// (debug panic / release negative-wrap) nor land on the reserved keyset tail
 /// marker. The materializer reprojects the authoritative dense rank regardless,
-/// so the exact capped value only matters for not breaking those invariants
-/// (#400, review). Shared by every index→position conversion.
+/// so the exact capped value only matters for not breaking those invariants.
+/// Shared by every index→position conversion.
 pub fn index_to_provisional_position(index: i64) -> i64 {
     index.saturating_add(1).min(NULL_POSITION_SENTINEL - 1)
 }
 
 // ---------------------------------------------------------------------------
-// #1652 — shared `(COALESCE(position, sentinel) ASC, id ASC)` keyset.
+// Shared `(COALESCE(position, sentinel) ASC, id ASC)` keyset.
 // ---------------------------------------------------------------------------
 //
 // The same NULL-tolerant `(position, id)` keyset is inlined at every site
@@ -219,8 +216,7 @@ pub fn index_to_provisional_position(index: i64) -> i64 {
 // The *Rust* glue around the macro — cursor binds and page-response assembly
 // — is genuinely shared via [`position_keyset_binds`] and
 // [`split_position_keyset_page`] so the has_more / next_cursor / cursor-format
-// logic has exactly one implementation across the sites that previously
-// hand-rolled it.
+// logic has one implementation.
 
 /// Destructure a position-keyset cursor into the `(flag, position, id)` bind
 /// triple shared by every `(COALESCE(position, sentinel), id)` query.
@@ -291,7 +287,7 @@ pub struct PositionPage {
 /// do **not** return a [`PageResponse<T>`] (e.g. `get_page_inner`, whose
 /// children nest inside `PageSubtreeResponse`, and the markdown export walk).
 /// The cursor is built via [`Cursor::for_id_and_position`] with NULL positions
-/// folded to [`NULL_POSITION_SENTINEL`] — byte-identical to the cursor
+/// folded to [`NULL_POSITION_SENTINEL`] — the same cursor
 /// `build_page_response` produces for `list_children`, so a page boundary is
 /// interchangeable across all three sites.
 ///
@@ -553,7 +549,7 @@ pub struct Cursor {
 pub struct PageRequest {
     // `after` carries the decoded keyset `Cursor`. Both are `pub` so store
     // consumers in the `agaric` app crate (`commands::pages::listing`,
-    // `backlink`, `fts`) can read the cursor after the S4b move (#2621).
+    // `backlink`, `fts`) can read the cursor.
     // External callers still construct `PageRequest` via [`PageRequest::new`].
     pub after: Option<Cursor>,
     pub limit: i64,
@@ -623,10 +619,8 @@ impl Cursor {
     /// re-paginate from page 1 instead of silently consuming a cursor that
     /// Was encoded against a different field layout.
     ///
-    /// **Backwards compatibility:** pre-versioning cursors (no `version`
-    /// key in their JSON) are treated as version 1.  This is the desired
-    /// behaviour at the seating commit — any FUTURE bump of
-    /// `CURRENT_CURSOR_VERSION` will reject those legacy cursors.
+    /// Cursors without a `version` key are treated as version 1, so any bump
+    /// of `CURRENT_CURSOR_VERSION` rejects them too.
     pub fn decode(s: &str) -> Result<Self, AppError> {
         let bytes = URL_SAFE_NO_PAD
             .decode(s)
@@ -802,9 +796,9 @@ impl Cursor {
     /// Split the `id` slot of a [`Cursor::for_projected_agenda`] cursor back
     /// into `(block_id, source)`.
     ///
-    /// A cursor minted before #3206 has no separator and therefore no
-    /// `source`; it decodes to `(block_id, None)` and the caller degrades to
-    /// the pre-#3206 two-term predicate for that one page rather than
+    /// A cursor with no separator has no `source`; it decodes to
+    /// `(block_id, None)` and the caller degrades to a two-term predicate for
+    /// that one page rather than
     /// rejecting an in-flight cursor. The next page it emits carries the full
     /// triple.
     #[must_use]
@@ -820,10 +814,8 @@ impl PageRequest {
     /// Build a page request.
     ///
     /// `limit` must be in `[1, MAX_PAGE_SIZE]` when supplied; a value
-    /// outside that range surfaces as `AppError::Validation` (limit-
-    /// clamp-followup Phase 1 — see the followup doc for the rationale
-    /// against the previous `clamp(1, MAX_PAGE_SIZE)` silent truncation).
-    /// `None` falls through to `DEFAULT_PAGE_SIZE`.
+    /// outside that range surfaces as `AppError::Validation` rather than being
+    /// silently clamped. `None` falls through to `DEFAULT_PAGE_SIZE`.
     pub fn new(after: Option<String>, limit: Option<i64>) -> Result<Self, AppError> {
         let limit = match limit {
             Some(l) if (1..=MAX_PAGE_SIZE).contains(&l) => l,

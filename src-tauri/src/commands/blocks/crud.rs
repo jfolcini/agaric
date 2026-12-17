@@ -361,7 +361,7 @@ pub(crate) async fn create_tag_in_space_in_tx(
     client_id: Option<BlockId>,
 ) -> Result<TagInSpace, AppError> {
     // 1. Validate `space_id` up front, inside the tx (TOCTOU-safe against a
-    //    concurrent delete). The target must be a live, non-conflict block
+    //    concurrent delete). The target must be a live block
     //    carrying `is_space = 'true'` — i.e. a registered space, so the
     //    `SetProperty(space)` projection below is guaranteed to pass the #708
     //    gate instead of being silently skipped.
@@ -1318,8 +1318,8 @@ async fn append_delete_ops_in_tx(
 /// of each.
 ///
 /// **CTE shape**: a `WITH RECURSIVE` whose seed selects every id from
-/// the input list (via `json_each`) that resolves to a non-deleted,
-/// non-conflict block, and whose recursive arm walks `parent_id`
+/// the input list (via `json_each`) that resolves to a non-deleted
+/// block, and whose recursive arm walks `parent_id`
 /// downward with the canonical AGENTS.md invariant #9 filters
 /// (deleted_at IS NULL` in the recursive member,
 /// `depth < 100` bound). Because the seed already covers every root
@@ -1438,8 +1438,8 @@ pub async fn delete_blocks_by_ids_inner(
             .collect()
     };
     let union_cohort_json = serde_json::to_string(&union_cohort)?;
-    // #2895 slice 2: the json_each cohort soft-delete UPDATE now lives behind
-    // the `blocks`-owning engine crate (byte-identical SQL).
+    // The json_each cohort soft-delete UPDATE lives in the `blocks`-owning
+    // engine crate.
     let deleted_rows = agaric_engine::block_ops::write_cohort_deleted_at_json(
         &mut tx,
         &union_cohort_json,
@@ -1566,7 +1566,7 @@ pub async fn delete_blocks_by_ids(
 /// whole batch. The whole batch shares one op-log seq range.
 ///
 /// **Space validation runs ONCE** (mirrors `create_page_in_space_inner`):
-/// `space_id` must resolve to a live, non-conflict block carrying
+/// `space_id` must resolve to a live block carrying
 /// `is_space = 'true'`. A bad target aborts the whole tx with
 /// `AppError::Validation` — a caller error, not data drift.
 ///
@@ -2120,8 +2120,8 @@ pub async fn restore_all_deleted_inner(
         restore_fanout.push((op_record, cohort));
     }
 
-    // Bulk restore: clear deleted_at on ALL deleted blocks. #2895 slice 2:
-    // behind the `blocks`-owning engine crate (byte-identical SQL).
+    // Bulk restore: clear deleted_at on ALL deleted blocks (in the
+    // `blocks`-owning engine crate).
     let count = agaric_engine::block_ops::clear_all_deleted_at(&mut tx).await?;
 
     // (a) + P7 (#346): refresh `page_id` for every restored block
@@ -2151,8 +2151,8 @@ pub async fn restore_all_deleted_inner(
     // invariant #9). No `deleted_at` filter is needed — nothing is deleted
     // at this point — and conflict copies, now also alive, are correctly
     // routed to their own page ancestry.
-    // #2895 slice 2: both page_id backfill statements now live behind the
-    // `blocks`-owning engine crate (`rebuild_all_page_ids` — byte-identical).
+    // Both page_id backfill statements live in the `blocks`-owning engine
+    // crate (`rebuild_all_page_ids`).
     agaric_engine::block_ops::rebuild_all_page_ids(&mut tx).await?;
 
     // Recompute tag inheritance for all restored root blocks
@@ -2596,8 +2596,8 @@ async fn restore_roots(
             .collect()
     };
     let union_cohort_json = serde_json::to_string(&union_cohort)?;
-    // #2895 slice 2: the json_each cohort bulk-restore UPDATE now lives behind
-    // the `blocks`-owning engine crate (byte-identical SQL).
+    // The json_each cohort bulk-restore UPDATE lives in the `blocks`-owning
+    // engine crate.
     let count = agaric_engine::block_ops::write_cohort_deleted_at_json(
         &mut tx,
         &union_cohort_json,

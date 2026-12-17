@@ -1,8 +1,8 @@
-//! The materializer tests that need the app crate (#4502): the command layer
+//! The materializer tests that need the app crate: the command layer
 //! (`attachments_gc`, `page_link_cache`), `CommandTx` and the boot
 //! reprojection (`crash_injection_convergence_tests`), and the reconciliation
-//! oracle (`apply_reproject_proptest`). Everything else moved down with the
-//! materializer into `agaric_engine::materializer::tests`; the helpers below
+//! oracle (`apply_reproject_proptest`). Everything else lives with the
+//! materializer in `agaric_engine::materializer::tests`; the helpers below
 //! mirror that module's for the same fixtures.
 
 use crate::db::init_pool;

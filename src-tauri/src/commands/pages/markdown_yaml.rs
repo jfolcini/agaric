@@ -168,11 +168,10 @@ pub(crate) fn yaml_scalar_emit(key: &str, value: &str) -> String {
     }
 }
 
-// #2621 (wave E4-import) — the `strip_yaml_quotes` frontmatter helper moved
-// into `agaric_core::text_utils` (a pure string helper) so the query-free
-// import parser can reach it without depending on the app crate. The remaining
-// consumers here are this module's own round-trip tests (which import it
-// directly from `agaric_core`).
+// The `strip_yaml_quotes` frontmatter helper lives in
+// `agaric_core::text_utils` (a pure string helper) so the query-free import
+// parser can reach it without depending on the app crate. The only consumers
+// here are this module's own round-trip tests.
 
 #[cfg(test)]
 mod tests {

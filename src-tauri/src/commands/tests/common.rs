@@ -15,7 +15,7 @@ use tempfile::TempDir;
 pub const DEV: &str = "test-device-001";
 pub const FIXED_TS: i64 = 1_735_689_600_000; // 2025-01-01T00:00:00Z
 
-/// Synthetic space ULID for tests that need to satisfy the Phase 7
+/// Synthetic space ULID for tests that need to satisfy the
 /// space-scoped query path (e.g. `batch_resolve_inner`, `get_page_inner`)
 /// without going through the full `bootstrap_spaces` flow. Tests that care
 /// about real Personal/Work semantics should use the constants in
@@ -288,7 +288,7 @@ pub async fn assign_to_space(pool: &SqlitePool, block_id: &str, space_id: &str) 
 /// Hard-filter paths (`list_blocks_inner`, `search_blocks_inner`)
 /// return everything the test set up.
 ///
-/// Phase 2 (#533): space membership is the `blocks.space_id` column (the
+/// Space membership is the `blocks.space_id` column (the
 /// sole source of truth; the `block_properties(key='space')` row was
 /// retired in migration 0087). Idempotent — the `space_id IS NULL` guard
 /// skips blocks already assigned to ANY space, so blocks stamped via the

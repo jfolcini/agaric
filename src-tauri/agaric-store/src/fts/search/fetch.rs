@@ -23,8 +23,8 @@ use super::sanitizer::ParsedQuery;
 
 /// Build the dynamic FTS5 MATCH SQL and execute it, returning the raw
 /// rows in rank order. Reused by both [`search_fts`] (cursor-paginated,
-/// Single-partition) and [`search_fts_partitioned`] (Phase 1,
-/// no-cursor, two-partition).
+/// single-partition) and [`search_fts_partitioned`] (no-cursor,
+/// two-partition).
 ///
 /// Callers control:
 /// - `query` — the parsed query. Caller must short-circuit when it has
@@ -146,14 +146,12 @@ pub(super) fn build_fts_fetch(
     // Base parameters: ?1=query, ?2=cursor_flag, ?3=cursor_rank, ?4=cursor_id, ?5=limit
     // Additional parameters are appended after ?5 for parent_id, tag_ids,
     // and the space scope.
-    // Phase 1 — `snippet()` carries #828 PUA sentinel boundaries
-    // (U+E000 open / U+E001 close, see SNIPPET_SQL_PROJECTION) around each
-    // match span. Column index 1 = the `stripped`
-    // column of `fts_blocks` (migration `0006_fts5_trigram.sql:13`).
-    // Window width is `32` trigrams (≈ a few words); the constant is
-    // Documented in "Edge cases" as tunable. The leading /
-    // trailing `…` flag truncation. The result is rendered as React
-    // nodes by the frontend; NEVER `dangerouslySetInnerHTML`.
+    // `snippet()` carries PUA sentinel boundaries (U+E000 open / U+E001 close,
+    // see SNIPPET_SQL_PROJECTION) around each match span. Column index 1 = the
+    // `stripped` column of `fts_blocks` (migration `0006_fts5_trigram.sql`).
+    // The window is 32 trigrams (≈ a few words); the leading / trailing `…`
+    // flag truncation. The frontend renders the result as React nodes, NEVER
+    // `dangerouslySetInnerHTML`.
     //
     // When the downstream pipeline will clear
     // `row.snippet` (toggle post-filter paths), project `NULL` instead
@@ -263,15 +261,14 @@ pub(super) fn build_fts_fetch(
         fb.add_any_tag_via_projection(PREFIX, group, metadata.tags_match_inline_and_inherited);
     }
 
-    // Space filter on the first-class `b.space_id` column (#533, migration
-    // 0086). Kept inline (via the builder) because the dynamic-SQL shape of
-    // this query (varying param indices for parent / tag / space filters)
-    // prevents the compile-time sqlx macro from being applied.
+    // Space filter on the `b.space_id` column. Built dynamically because the
+    // varying param indices (parent / tag / space filters) rule out the
+    // compile-time sqlx macros.
     fb.add_space(PREFIX, scope);
 
     // Page-name glob include / exclude filters. Each entry
     // has already been brace-expanded, lowercased and substring-
-    // wrapped by `prepare_globs`; the shared P2 (#346) helper binds one
+    // wrapped by `prepare_globs`; the shared helper binds one
     // parameter per pattern and OR-joins inside each `IN (...)`
     // sub-select. `LOWER(title)` is applied SQL-side (cheap on the small
     // `pages_cache` table).
@@ -286,18 +283,15 @@ pub(super) fn build_fts_fetch(
     // Optional `block_type` equality filter. The palette
     // fires a page-only query (`block_type_filter = Some("page")`)
     // alongside the unrestricted blocks query so the FE only has to
-    // merge by `page_id`. `None` preserves today's no-filter behaviour.
-    // Phase 1 — the partitioned caller passes `None` here and
-    // partitions in Rust instead.
-    // #1280 B2 — routed through `SearchProjection::compile_block_type`
-    // (canonical A2 SQL). Result-equivalent to the legacy `b.block_type = ?`
-    // fragment for the single-value FTS filter (the projection emits
-    // `b.block_type IN (?)`); `None` stays a no-op.
+    // merge by `page_id`. `None` means no filter; the partitioned caller
+    // passes `None` here and partitions in Rust instead.
+    // Routed through `SearchProjection::compile_block_type`, which emits
+    // `b.block_type IN (?)`.
     fb.add_block_type_via_projection(PREFIX, block_type_filter);
 
-    // Priority / property metadata predicates (legacy path), plus
-    // state / due / scheduled routed through `SearchProjection` (#1280 B2),
-    // spliced (with their ordered binds) into the builder.
+    // Every metadata predicate (state / priority / due / scheduled /
+    // last-edited / property) is routed through `SearchProjection` and
+    // spliced, with its ordered binds, into the builder.
     fb.add_metadata(metadata, "b");
 
     fb.add_shown_text_contains(PREFIX, &query.short_terms);
@@ -407,26 +401,15 @@ pub(super) async fn execute_fts_fetch(
     }
 
     result.map_err(|e| {
-        // Phase 1.B5 — robust FTS5 parse-error mapping.
-        //
-        // We want to translate FTS5 MATCH-syntax errors into a
-        // user-facing validation error, but every other SQLite error
-        // (constraint violation, busy timeout, IO) must keep its
-        // `AppError::Database` discriminant. The original implementation
-        // substring-matched on the message text ("fts5:" / "parse
-        // error") — fragile against translation, future libsqlite
-        // wording, and false positives when those tokens appear in
-        // bound parameter values.
-        //
-        // Replacement check:
-        //   * the error originates from the database driver, AND
+        // Translate FTS5 MATCH-syntax errors into a user-facing validation
+        // error; every other SQLite error (constraint violation, busy
+        // timeout, IO) must keep its `AppError::Database` discriminant.
+        // Substring-matching the message text is fragile (wording, bound
+        // parameter values containing the token), so require all of:
+        //   * the error originates from the database driver,
         //   * its code is the generic SQLITE_ERROR (sqlx surfaces "1"),
-        //     AND
-        //   * the message starts with the canonical `fts5: ` prefix
-        //     that SQLite's FTS5 module emits.
-        // The starts_with on the canonical prefix is the durable
-        // signal; the code check is the redundant guard. Defence in
-        // depth — both have to align.
+        //   * the message starts with the canonical `fts5: ` prefix that
+        //     SQLite's FTS5 module emits.
         let is_fts5_parse_error = matches!(&e, sqlx::Error::Database(db) if {
             let code_match = matches!(db.code().as_deref(), Some("1" | "SQLITE_ERROR"));
             let prefix_match = db.message().starts_with("fts5: ");

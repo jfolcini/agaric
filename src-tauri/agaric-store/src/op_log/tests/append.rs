@@ -274,7 +274,7 @@ async fn concurrent_appends_same_device_serialize_correctly() {
     );
 }
 
-// ── Remote-ingest primitives (#2895 slice 5) ─────────────────────────
+// ── Remote-ingest primitives ─────────────────────────
 
 /// `ingest_remote_op_in_tx` lands a hash-agnostic remote record, stamps
 /// `origin` / `is_replicated` from the caller-supplied values, and populates

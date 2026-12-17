@@ -12,7 +12,7 @@
 //!
 //! The pure interval shift ([`agaric_store::recurrence_math::shift_date_once`]) and
 //! per-block projection ([`agaric_store::recurrence_math::project_block_dates`]) live
-//! one layer down in `recurrence_math` (#2621); the latter is re-exported here
+//! one layer down in `recurrence_math`; the latter is re-exported here
 //! for the app-layer callers that still reach it as `crate::recurrence::…`.
 //!
 //! The rule-string parsing (`shift_date`) lives in
@@ -28,8 +28,8 @@ mod tests;
 // `handle_recurrence_in_tx`; the pool-based `handle_recurrence` wrapper is
 // `#[cfg(test)]` and reached only from `compute`'s tests.
 pub(crate) use compute::handle_recurrence_in_tx;
-// The pure interval-shift math and per-block date projection moved down into
-// `agaric_store::recurrence_math` (#2621) so the store-layer projected-agenda cache
+// The pure interval-shift math and per-block date projection live in
+// `agaric_store::recurrence_math` so the store-layer projected-agenda cache
 // can reuse them without depending on this app-layer module. Only
 // `project_block_dates` is still reached through this module
 // (`crate::recurrence::project_block_dates`, by `commands::agenda`), so it is

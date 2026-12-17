@@ -278,7 +278,7 @@ pub enum AggregateTarget {
     /// Aggregate the numeric value of a typed property (`block_properties`),
     /// keyed by `key`. Non-numeric values are SKIPPED by the numeric guard.
     Property {
-        // #4553 Phase 1 — `agg_target_expr` folds `COALESCE(value_num,
+        // `agg_target_expr` folds `COALESCE(value_num,
         // <numeric-coerced value_text>)` read off the single `(block_id, key)`
         // row, `value_text` only for an undeclared or text-like key (#6206).
         //

@@ -91,7 +91,7 @@ pub async fn eval_backlink_query(
 ) -> Result<BacklinkQueryResponse, AppError> {
     // 1. `total_count` via SQL — never materialises the base id set.
     //    Mirrors the predicate shape (self-exclusion + deleted_at + space
-    //    scope) that the pre-H1 implementation used to build base_ids.
+    //    scope) of the base id set.
     let total_count_i64: i64 = sqlx::query_scalar!(
         "SELECT COUNT(*) FROM block_links bl \
          JOIN blocks b ON b.id = bl.source_id \
@@ -338,10 +338,9 @@ async fn fetch_created_sort_page(
 /// Property-sort path: a single keyset query over `(value_{text,num,date},
 /// b.id)`.
 ///
-/// Replaces the pre-#2602 "materialise every filtered id → sort in Rust →
-/// O(n) `.position()` scan to the cursor" path (`queries.md` non-fix): the
-/// database seeks straight to the cursor and returns only one page
-/// (`LIMIT + 1`) rather than the whole filtered set every request.
+/// The database seeks straight to the cursor and returns only one page
+/// (`LIMIT + 1`) rather than materialising the whole filtered set every
+/// request.
 ///
 /// Ordering matches the shared [`sort_ids`] helper (still used by the grouped
 /// path): `value {dir} NULLS LAST, b.id ASC`. NULLS-LAST + keyset is handled
@@ -885,9 +884,9 @@ pub(super) async fn resolve_root_pages_cte(
 /// pickers, filter dropdowns). Callers that need the full universe (admin /
 /// migration paths) should query `block_properties` directly.
 ///
-/// #347 (R5): the cap used to be silent. We now over-fetch by one row and
-/// `warn!` when the result is actually truncated, so a vault that somehow
-/// exceeds the cap surfaces in logs instead of silently dropping keys.
+/// Over-fetches by one row and `warn!`s when the result is actually
+/// truncated, so a vault that somehow exceeds the cap surfaces in logs
+/// instead of silently dropping keys.
 const PROPERTY_KEY_CAP: usize = 1000;
 
 pub async fn list_property_keys(

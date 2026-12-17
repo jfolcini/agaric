@@ -13,9 +13,8 @@
 //! `bench-slo` runner). That is ~92% of the entire 200 ms interactive SLO
 //! budget — serving tag reads live would consume the budget on its own, so
 //! the incremental-maintenance machinery here is earning its complexity:
-//! **KEEP.** Any retirement of this cache is deferred to #709 Phase 2 (its
-//! name-keyed re-key makes the UNIQUE(name) invariant live at the source, per
-//! #626); this measured number is the empirical input to that decision.
+//! **KEEP.** This measured number is the empirical input to any decision to
+//! retire the cache.
 
 use futures_util::TryStreamExt;
 use sqlx::SqlitePool;
@@ -83,12 +82,11 @@ type TagRow = (String, String, i64, Option<String>);
 /// **#1990 — normalize-consistent identity.** Tag identity is defined by
 /// [`agaric_core::tag_norm::normalize_tag_name`] (NFC → full-Unicode lowercase
 /// → NFC) — the SAME key the Loro sync engine stores its tag map under
-/// (`loro/engine/apply.rs::tag_map_key_for`). The previous dedup used
-/// `PARTITION BY content COLLATE NOCASE`, but SQLite's NOCASE folds only
-/// ASCII A–Z, so non-ASCII case-variants (`#Σ`/`#σ`) were merged by the
-/// engine yet SPLIT into two cache rows — a latent multi-device hazard.
-/// SQLite cannot compute `normalize_tag_name`, so this SQL no longer
-/// de-duplicates at all: it emits EVERY live tag (id, content, cnt,
+/// (`loro/engine/apply.rs::tag_map_key_for`). SQLite's NOCASE folds only
+/// ASCII A–Z, so a SQL-side dedup would SPLIT non-ASCII case-variants
+/// (`#Σ`/`#σ`) that the engine merges — a latent multi-device hazard.
+/// SQLite cannot compute `normalize_tag_name`, so this SQL does not
+/// de-duplicate at all: it emits EVERY live tag (id, content, cnt,
 /// space_id) ordered by `id ASC`, and [`next_desired_winner`] picks the
 /// smallest-id winner per `(space_id, normalized name)` in Rust. Because
 /// the stream is `id`-ordered, the first row for a key IS the winner and
@@ -97,9 +95,8 @@ type TagRow = (String, String, i64, Option<String>);
 /// cache converges (a settled rebuild reports `changed == 0`) and the
 /// same tag wins every time. The loser is omitted from the cache (it has
 /// no UNIQUE slot to occupy); it remains fully live in `blocks` and is
-/// recoverable by a rename. The ASCII case behaviour is unchanged — it is
-/// a strict subset of the Unicode fold (pinned by
-/// `tag_norm::ascii_fold_matches_sqlite_nocase`).
+/// recoverable by a rename. The ASCII case behaviour is a strict subset of
+/// the Unicode fold (pinned by `tag_norm::ascii_fold_matches_sqlite_nocase`).
 macro_rules! desired_tags_sql {
     ($usage_space:literal, $of_block_tags:literal, $of_tag_refs:literal, $of_tag:literal) => {
         concat!(
@@ -415,9 +412,8 @@ async fn apply_tags_diff(
 /// longer live in SQL). For each candidate this folds its `content` to the
 /// engine's identity key, pairs it with the tag's space, and keeps it only if
 /// that key is unseen — i.e. it is the smallest-id tag for that normalized
-/// name in that space. Later same-key rows (losers) are skipped, mirroring
-/// the old `ROW_NUMBER() … rn = 1` projection but with the Unicode-correct
-/// fold. `seen` accumulates the winning keys across the whole stream; because
+/// name in that space. Later same-key rows (losers) are skipped, using the
+/// Unicode-correct fold. `seen` accumulates the winning keys across the whole stream; because
 /// the stream is `id`-ordered the first occurrence of a key is always its
 /// smallest-id winner, so the result is a pure, stable function of the source
 /// rows (the cache still converges to `changed == 0`).
@@ -433,8 +429,7 @@ async fn next_desired_winner(
             return Ok(Some(row));
         }
         // Name-loser (a smaller-id tag in the same space already owns this
-        // normalized name) — skip it; it has no UNIQUE cache slot, exactly as
-        // the old SQL `rn = 1` filter dropped it.
+        // normalized name) — skip it; it has no UNIQUE cache slot.
     }
     Ok(None)
 }

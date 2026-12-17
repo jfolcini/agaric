@@ -16,12 +16,9 @@ use agaric_core::error::AppError;
 /// record the root id (descendants cascade transparently).
 ///
 /// Ordered by `(deleted_at DESC, id ASC)` — most recently deleted first.
-/// Excludes conflict blocks .
 ///
-/// When `space_id` is `Some`, only trash roots whose owning page carries
-/// `space = ?space_id` are returned. Note that a soft-deleted block
-/// retains its `page_id` column value, so the filter applies identically
-/// to live and deleted blocks. See `crate::space_filter_clause`.
+/// When `space_id` is `Some`, only trash roots in that space (`b.space_id`)
+/// are returned; a soft-deleted block keeps its `space_id`.
 pub async fn list_trash(
     pool: &SqlitePool,
     page: &PageRequest,
@@ -29,9 +26,8 @@ pub async fn list_trash(
 ) -> Result<PageResponse<BlockRow>, AppError> {
     let fetch_limit = page.limit + 1;
 
-    // #109 Phase 2: `blocks.deleted_at` is INTEGER epoch-ms. The opaque
-    // `Cursor.deleted_at` slot still carries it as a String; parse it back
-    // to i64 here before binding against the INTEGER column.
+    // `blocks.deleted_at` is INTEGER epoch-ms but the opaque
+    // `Cursor.deleted_at` slot carries a String; parse it back to i64.
     let (cursor_flag, cursor_del, cursor_id): (Option<i64>, i64, &str) = match page.after.as_ref() {
         Some(c) => {
             let del_str = c.deleted_at.as_deref().ok_or_else(|| {
@@ -45,11 +41,8 @@ pub async fn list_trash(
         None => (None, 0, ""),
     };
 
-    // Phase 2 — ?5 (space_id) drives the shared space filter.
-    // The clause is inlined here (rather than composed via
-    // `crate::space_filter_clause!`) because `sqlx::query_as!` requires
-    // a string literal and does not accept `concat!()`. Mirror any
-    // change to the filter SQL across every inlined copy.
+    // The space filter (?5) is inlined in every list query: `sqlx::query_as!`
+    // needs a string literal, so it cannot be composed with `concat!()`.
     let rows = sqlx::query_as!(
         BlockRow,
         r#"SELECT id as "id!: agaric_core::ulid::BlockId", block_type, content,
@@ -98,9 +91,7 @@ pub async fn list_trash(
 ///
 /// Roots with zero descendants are omitted from the map — callers should
 /// default to `0` when a root id is not present. Non-existent ids and ids
-/// that aren't actually soft-deleted yield no entry. Conflict blocks
-///  are excluded from both the root lookup and the
-/// recursive descendant walk, matching `list_trash` semantics. Recursion
+/// that aren't actually soft-deleted yield no entry. Recursion
 /// is bounded at depth 100 per AGENTS.md invariant #9.
 ///
 /// Uses a single `json_each()`-driven query — no N+1 (AGENTS.md Backend

@@ -90,7 +90,7 @@ pub async fn disable_op_log_mutation_bypass(
 }
 
 /// Compaction-prune the ops of a single device from `op_log`, encapsulating
-/// the op-log immutability bypass bracket (#2895 slice 4).
+/// the op-log immutability bypass bracket.
 ///
 /// Deletes rows older than `created_before` for `device_id` up to and
 /// including `max_seq`:

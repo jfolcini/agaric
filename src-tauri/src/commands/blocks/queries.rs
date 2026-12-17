@@ -48,11 +48,8 @@ fn validate_list_blocks_filters(
         ));
     }
 
-    // limit-clamp-followup Phase 1: reject limits outside `[1, 100]`
-    // Loudly. Silent clamp was the root: callers asking for >100
-    // got truncated to 100 with no signal.  Strict validation surfaces
-    // The contract violation at the IPC boundary so a future fails
-    // synchronously rather than as mysterious data loss months later.
+    // Reject limits outside `[1, 100]` rather than clamping: a silent clamp
+    // truncates the result with no signal to the caller.
     if let Some(l) = limit
         && !(1..=100).contains(&l)
     {
@@ -72,7 +69,7 @@ fn validate_list_blocks_filters(
 /// (soft-deleted) blocks are served by [`list_trash_inner`] / the
 /// [`list_trash`] Tauri command — never through this entry point.
 ///
-/// Phase 4 — `space_id` is required (not optional). The filter is
+/// `space_id` is required (not optional). The filter is
 /// threaded through every dispatch path (agenda, tag, by-type, children)
 /// so the result set always reflects the active space.
 ///
@@ -144,7 +141,7 @@ pub async fn list_blocks_inner(
     )?;
     let page = pagination::PageRequest::new(cursor, limit)?;
 
-    // Phase 4: `space_id` is required, so every dispatch path
+    // `space_id` is required, so every dispatch path
     // forwards `Some(&space_id)` to its pagination helper.
     let space_id_opt: Option<&str> = Some(space_id.as_str());
     if has_agenda_range {
@@ -310,7 +307,7 @@ pub async fn get_active_block_inner(
 /// Uses `json_each()` so the full ID list is passed as a single JSON-encoded
 /// bind parameter — no dynamic SQL construction.
 ///
-/// Phase 7 — `space_id` is required (not optional). Targets whose
+/// `space_id` is required (not optional). Targets whose
 /// `b.page_id` does not carry `space = ?space_id` are
 /// dropped from the result. This is the policy enforcement point for
 /// "no live links between spaces, ever": foreign-space chips fall into
@@ -344,11 +341,9 @@ pub async fn batch_resolve_inner(
     let ids_json = serde_json::to_string(&ids)?;
     let space_filter = scope.space_id().as_str();
 
-    // Phase 7: scope to the current space using the canonical
-    // `b.space_id = ?` filter (#533, migration 0086 — `space_id` is now a
-    // first-class column; matches the pattern shipped in
-    // `pagination/{hierarchy,trash}.rs`), so a foreign-space target drops
-    // out.
+    // Scope to the current space with the canonical `b.space_id = ?` filter
+    // (as in `pagination/{hierarchy,trash}.rs`), so a foreign-space target
+    // drops out.
     //
     // Soft-deleted rows are excluded via the `deleted_at IS NOT NULL`
     // surfacing in the result row; the resolver itself does not need

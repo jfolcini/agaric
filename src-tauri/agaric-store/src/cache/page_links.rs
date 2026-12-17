@@ -17,16 +17,13 @@
 //! `id` fallback covers top-level tags with neither.
 //!
 //! The read path (`list_page_links_inner`) selects from this table as a
-//! single covering-index scan, replacing the previous 3-JOIN superlinear
-//! `block_links × blocks × block_properties` shape that measured
-//! ~1.3 s @ 100K in the interactive SLO bench. #2070 denormalised the
-//! `deleted_at` / `block_type = 'page'` predicates into the
-//! `src_deleted` / `tgt_deleted` / `tgt_is_page` flag columns (migration
-//! 0096) so the unscoped read no longer needs even the two residual
-//! `blocks` joins it carried after 0065.
+//! single covering-index scan: the `deleted_at` / `block_type = 'page'`
+//! predicates are denormalised into the `src_deleted` / `tgt_deleted` /
+//! `tgt_is_page` flag columns (migration 0096), so the unscoped read needs no
+//! `blocks` join.
 //!
-//! #5426 (migration 0122) does the same for the space-scoped read: `space_id`
-//! is the space both pages share, NULL for an edge between spaces, an edge
+//! `space_id` (migration 0122) does the same for the space-scoped read: it
+//! holds the space both pages share, NULL for an edge between spaces, an edge
 //! with a space-less end, or an end that is not a page. It reads pages'
 //! `blocks.space_id` alone, and every path that changes one (a `space` op,
 //! inbound sync, purging the space) rebuilds this cache.
@@ -196,8 +193,8 @@ async fn rollup_keys_of(
     // is the intermediate block, not the page — keying edges by it
     // mis-attributes the link. `page_id` is the nearest page ancestor and
     // is `id` for page blocks. The `parent_id` fallback covers fixtures /
-    // partial-state rows where `page_id` was not stamped (preserving the
-    // pre-fix single-step roll-up), and the final `block_id` fallback
+    // partial-state rows where `page_id` was not stamped (a single-step
+    // roll-up), and the final `block_id` fallback
     // covers top-level tags (no parent, no page) and purged blocks.
     //
     // This `COALESCE(page_id, parent_id, id)` chain MUST stay identical to
@@ -278,9 +275,6 @@ async fn recompute_stale_key_if_stranded(
     // `page_link_cache` row is a covered artefact (`reconciliation_oracle`
     // artefact 5), unlike a dropped `block_links` row, which is a BASE table
     // there and structurally invisible (#3903).
-    //
-    // The pre-#3842 code never touched a stale key at all, so the gate cannot
-    // lose a repair the old code would have made either.
     //
     // The CURRENT key is deliberately NOT gated: it must be able to create the
     // block's first cached row.
@@ -443,8 +437,8 @@ async fn read_touched_targets_for_rollup_key(
     // already in page_link_cache under source_page. This catches both
     // additions (new target appears in block_links) and removals (target
     // previously cached, now zero edges left). Soft-deleted source
-    // blocks contribute zero to the count — mirrors the legacy
-    // `JOIN blocks sb ON ... AND sb.deleted_at IS NULL` filter.
+    // blocks contribute zero to the count (`JOIN blocks sb ON ... AND
+    // sb.deleted_at IS NULL`).
     //
     // #5423: the roll-up `COALESCE(sb.page_id, sb.parent_id, sb.id) = ?1` is
     // spelled as its three cases, one branch each, because SQLite cannot use
@@ -532,23 +526,22 @@ async fn rebuild_page_link_cache_impl(pool: &SqlitePool) -> Result<u64, AppError
     // is bounded by `min(distinct sources, distinct targets) ≤ #pages`,
     // typically a few thousand rows on a 100K-block vault.
     //
-    // #2070 parity design: keep the legacy `WHERE sb.deleted_at IS NULL`
-    // so `edge_count` counts only LIVE source blocks (a deleted source
-    // block must not inflate the count — matches the legacy rebuild and
-    // the incremental path). We denormalise the three READ-side
+    // Keep `WHERE sb.deleted_at IS NULL` so `edge_count` counts only LIVE
+    // source blocks (a deleted source block must not inflate the count — this
+    // matches the incremental path). We denormalise the three READ-side
     // predicates as flags by also joining `blocks` for the target:
     //   - `src_deleted` is the source PAGE's delete state (the group
-    //     key), NOT an aggregate over source blocks — mirroring the
-    //     legacy read's `JOIN blocks src ON src.id = source_page_id AND
+    //     key), NOT an aggregate over source blocks — equivalent to
+    //     `JOIN blocks src ON src.id = source_page_id AND
     //     src.deleted_at IS NULL`. It comes from the `LEFT JOIN blocks
     //     sp` on the rolled-up page id; a missing/purged source page
     //     (`sp.id IS NULL`) maps to deleted (`CASE WHEN sp.id IS NULL
-    //     THEN 1 …`) so a dangling page reference is masked exactly like
-    //     the legacy inner join and the incremental path drop it. So a
+    //     THEN 1 …`) so a dangling page reference is masked, as the
+    //     incremental path drops it. So a
     //     page mid-cascade (deleted page, still-live block) is correctly
     //     masked even though its block survives the `deleted_at IS NULL`
     //     filter; a fully-deleted page produces no row at all (its blocks
-    //     are filtered out), same as legacy. The page state is constant
+    //     are filtered out). The page state is constant
     //     per `(source_page)` group, so the wrapping `MAX` is identity
     //     (just satisfies the GROUP BY aggregate requirement).
     //   - `tgt_deleted` / `tgt_is_page` come from the target block
@@ -653,8 +646,8 @@ async fn rebuild_page_link_cache_split_impl(
     write_pool: &SqlitePool,
     read_pool: &SqlitePool,
 ) -> Result<u64, AppError> {
-    // #2070 parity design (see `rebuild_page_link_cache_impl`): keep the
-    // legacy `WHERE sb.deleted_at IS NULL` so `edge_count` counts only
+    // As in `rebuild_page_link_cache_impl`: keep `WHERE sb.deleted_at IS NULL`
+    // so `edge_count` counts only
     // live source blocks, and denormalise the read-side predicates as
     // flags. `src_deleted` is the source PAGE's delete state (group key,
     // via the `LEFT JOIN blocks sp` on the rolled-up page id), NOT a
@@ -745,9 +738,9 @@ mod touched_targets_tests {
         Option<i64>,
     );
 
-    /// The pre-#5423 touched-targets read: the roll-up as one `COALESCE`
-    /// comparison, which SQLite answers by scanning `block_links`. Kept as the
-    /// oracle the indexed form must agree with.
+    /// The touched-targets read as one `COALESCE` comparison, which SQLite
+    /// answers by scanning `block_links`. Kept as the oracle the indexed form
+    /// must agree with.
     async fn read_touched_targets_by_scan(
         conn: &mut sqlx::SqliteConnection,
         source_page: &str,

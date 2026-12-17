@@ -39,8 +39,7 @@ pub(super) const TEST_DEVICE: &str = "test-device";
 // ── Helpers ─────────────────────────────────────────────────────────
 
 /// Create a temp-file-backed SQLite pool with the workspace migrations
-/// applied — a store-local stand-in for the app's `crate::db::init_pool`
-/// (#2621, wave S3b-ii).
+/// applied — a store-local stand-in for the app's `crate::db::init_pool`.
 ///
 /// The app's `init_pool` couples to the app-only `recovery` module
 /// (`ensure_blocks_table_exists` / `recover_derived_state_from_op_log` /
