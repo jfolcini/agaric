@@ -575,7 +575,7 @@ Boot replays:
 
 - on the first boot of a new vault, or of one last opened by a build that kept no rows across a boot;
 - when a space's rows leave changes pending, because they depend on an engine write no row holds: boot logs an error, drops the marker and every row in one transaction, and builds from the snapshots;
-- after disaster recovery rebuilt SQL from the snapshots (`db/recovery.rs` clears the marker);
+- after disaster recovery rebuilt SQL from the snapshots (`db/recovery/engine.rs` clears the marker);
 - after a rollback rewound an engine past ops a sync import had added to it: the import's row is saved all the same, so the next commit clears the marker (`LoroEngineRegistry::take_rewound_past_an_import`);
 - after a boot that left an op in the log and in no engine: a replay that aborted, a draft whose op committed and whose engine apply did not run (a draft's op commits before its engine apply, so the marker is cleared while drafts are written back, and a draft that fails before its op commits does not count), or an op parked in `materializer_retry_queue`.
 

@@ -110,7 +110,7 @@ SQLite replaces a trigger body's conflict policy with the outer statement's ([la
 
 ## Boot recovery runs before migrations
 
-`ensure_blocks_table_exists` (`src-tauri/src/db/recovery.rs`) runs before `sqlx::migrate!`, against whatever schema era the vault is at. The `query!` macros check against the head schema, so code on that path probes with `pragma_table_info` and uses dynamic `sqlx::query`. Old eras store RFC 3339 TEXT timestamps: `op_log.created_at` before 0079, `blocks.deleted_at` before 0080.
+`ensure_blocks_table_exists` (`src-tauri/src/db/recovery/blocks_table.rs`) runs before `sqlx::migrate!`, against whatever schema era the vault is at. The `query!` macros check against the head schema, so code on that path probes with `pragma_table_info` and uses dynamic `sqlx::query`. Old eras store RFC 3339 TEXT timestamps: `op_log.created_at` before 0079, `blocks.deleted_at` before 0080.
 
 ## Renaming or dropping columns and tables
 

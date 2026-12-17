@@ -2591,7 +2591,7 @@ mod parent_id_ancestor_tests {
 #[cfg(test)]
 mod live_blocks_preorder_tests {
     //! #3443: contract pins for the recovery-replay full enumeration
-    //! (`db/recovery.rs`), whose only coverage lived in the app crate.
+    //! (`db/recovery/engine.rs`), whose only coverage lived in the app crate.
     use super::LoroEngine;
 
     fn ids(e: &LoroEngine) -> Vec<String> {

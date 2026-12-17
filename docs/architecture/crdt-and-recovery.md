@@ -99,14 +99,14 @@ wiped database. Both are gone. Three reasons, each sufficient:
   *merges*, so the blob had no production reader.
 - **It duplicated the derived view, not the truth.** It dumped `blocks`,
   `block_tags`, `block_properties`, … and never `loro_doc_state` — so it was a
-  second, staler, partial copy of exactly what `db/recovery.rs` reprojects from
+  second, staler, partial copy of exactly what `db/recovery/engine.rs` reprojects from
   the merge truth on demand.
 - **It cost memory where there is least of it.** Collecting every derived row
   and encoding it buffered the whole vault against Android's ~24 MB release
   heap, on every compaction tick, for an artifact nothing consumed.
 
 Disaster recovery is unchanged and is the path that was always tested:
-reproject from `loro_doc_state` (`db/recovery.rs`), with
+reproject from `loro_doc_state` (`db/recovery/engine.rs`), with
 `recover_blocks_from_op_log` behind it.
 
 ## Crash recovery
@@ -126,14 +126,14 @@ Per-draft errors are captured in a `RecoveryReport`; a single corrupt draft does
 
 ### Missing-`blocks`-table rebuild is engine-first (#2504)
 
-Separate from `recover_at_boot` above, `init_pools` runs disaster recovery around the migration step (`src-tauri/src/db/pool.rs`, helpers in `src-tauri/src/db/recovery.rs`):
+Separate from `recover_at_boot` above, `init_pools` runs disaster recovery around the migration step (`src-tauri/src/db/pool.rs`, helpers in `src-tauri/src/db/recovery/`):
 
 1. `ensure_blocks_table_exists` **before migrations** — if the `blocks` table is missing (a partial blocks-rebuild migration DROP that was not rolled back, or external corruption), recreate it and replay the op_log into it via `recover_blocks_from_op_log`.
 2. `recover_derived_state_from_op_log` after migrations — restores properties/tags/page aliases a CASCADE would have taken.
 3. `reproject_blocks_from_engine` — the authoritative pass. It upserts every block, property, tag, page alias and attachment row out of the per-space Loro snapshots in `loro_doc_state` (a page the engine holds no alias map for keeps its rows, and an attachment row the engine holds no entry for is left to step 4: those are the ones the boot backfills have not reached), overwriting the op-log passes' rows, then rebuilds the visibility-critical caches (`blocks.page_id`, `fts_blocks`, tag inheritance) that the live sync path would normally rebuild via the materializer (which does not exist yet at `init_pools` time).
 4. `recover_attachments_from_op_log` **after** the engine pass — replays `add_attachment` / `delete_attachment` / `rename_attachment` for the ids no engine snapshot holds; step 3 has projected the rest from the merge truth. The rows are FK-guarded on the owning block and a peer-authored block exists only once step 3 has reprojected it; running these arms inside step 2 silently drops every attachment on a peer-authored block, permanently. This last pass is also what retires the `DERIVED_RECOVERY_PENDING_KEY` marker, so a crash anywhere in steps 1–4 retries the whole sequence on the next boot.
 
-The engine pass is what makes this whole-vault rather than device-local. The op_log holds a foreign device's ops only as audit records (`is_replicated = 1`) and recovery replays just the local ones (`is_replicated = 0`), so steps 1–2 alone reconstruct only locally-authored content — `recover_blocks_from_op_log` logs loudly (`tracing::error!`) when engine snapshots exist and it is about to drop remote content, and step 3 then puts it back. Local ops authored after the last engine snapshot are replayed on top from the op_log tail by boot replay: step 3 clears the saved-rows marker, because it rebuilds SQL from the snapshots without what the `loro_doc_delta` rows hold, and so the boot that follows is a replay boot.
+The engine pass is what makes this whole-vault rather than device-local. The op_log holds a foreign device's ops only as audit records (`is_replicated = 1`) and recovery replays just the local ones (`is_replicated = 0`), so steps 1–2 alone reconstruct only locally-authored content — `recover_blocks_from_op_log` logs loudly (`tracing::error!`) when engine snapshots exist and it is about to drop remote content, and step 3 then puts it back. Step 3 does not make steps 1–2 redundant: Personal and Work are in no doc, so their blocks and the `spaces` rows their `is_space` rows register come from the op log, and step 3 stamps a block's `space_id` only into a registered space (`a_lost_blocks_table_comes_back_with_its_spaces_7457`). Local ops authored after the last engine snapshot are replayed on top from the op_log tail by boot replay: step 3 clears the saved-rows marker, because it rebuilds SQL from the snapshots without what the `loro_doc_delta` rows hold, and so the boot that follows is a replay boot.
 
 Steps 2–4 are gated on this boot's block-recovery signal, plus a persisted retry marker (`engine_reproject_pending`) so a partial engine reprojection is retried on the next boot instead of being lost permanently.
 

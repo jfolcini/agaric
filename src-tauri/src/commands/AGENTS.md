@@ -52,7 +52,7 @@ assert_eq!(err.validation_code(), Some(ValidationCode::InvalidGlob)); // tests
 
 ## One op, several interpreters
 
-- An op is interpreted by the local command, the apply kernel (`src-tauri/agaric-engine/src/apply/`), the recovery projection (`src-tauri/src/db/recovery.rs`) and the Loro engine (`src-tauri/agaric-engine/src/loro/engine/apply.rs`). Change them in lockstep, with a test per interpreter. Inbound sync (`loro_sync::apply_remote`) skips the command's validation, so a guard in the command does not cover it.
+- An op is interpreted by the local command, the apply kernel (`src-tauri/agaric-engine/src/apply/`), the recovery projection (`src-tauri/src/db/recovery/op_log_replay.rs`) and the Loro engine (`src-tauri/agaric-engine/src/loro/engine/apply.rs`). Change them in lockstep, with a test per interpreter. Inbound sync (`loro_sync::apply_remote`) skips the command's validation, so a guard in the command does not cover it.
 - Replay runs after SQL already holds the op's effect, so a lookup keyed on pre-op SQL state (a moved block's old space, a purged row's space, a restore's cohort) comes back empty there. Resolve it from the engines (`LoroEngineRegistry::spaces_containing`) on the replay path only, with a replay test per case.
 - A command that removes something the block does not hold appends no op (`held_property_value`): an op with no prior value has no reverse, and its `NotFound` aborts the page's whole undo group. The mock mirrors it, with a conformance fixture.
 - A new field on an op payload is `#[serde(default, skip_serializing_if = "Option::is_none")]` with a test pinning an old op's bytes and hash: remote ingest hashes the raw payload, so any other shape forks the hash chain.
@@ -74,7 +74,7 @@ Precedents: `src-tauri/src/repair.rs` (driving `src-tauri/agaric-engine/src/repa
 - An engine-only repair is the exception: its rows' ops are already in the log, so it writes no op and brings the engine up to the rows. `engine_missing_blocks` (SQL holds a block its doc lost) seeds the doc because no new op can recreate the node, and writes its marker only after the engines are saved; `hydrate_attachments_into_engine` (rows from before attachments were in the engine) writes no op because a second one per row would restamp it and double what History and undo read.
 - A second run is a no-op, with a test: the selection is empty the second time, a marker gates a closed population (`repair_misfiled_tag_spaces`), or a cursor walks an open one (`sweep_leaked_empty_blocks`).
 - A fix that lets a marker-gated pass see rows it missed renames the marker (`BLOCK_LINKS_BACKFILL_MARKER`'s `.v2`): every vault already ran the old pass and would never rerun it.
-- Code that runs at pool init (`db/recovery.rs`, a repair) logs and skips an input that does not read and arms its retry, never `?`: one bad map would fail every boot.
+- Code that runs at pool init (`db/recovery/`, a repair) logs and skips an input that does not read and arms its retry, never `?`: one bad map would fail every boot.
 
 ## Markdown export and import
 

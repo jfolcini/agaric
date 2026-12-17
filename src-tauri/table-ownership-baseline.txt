@@ -12,11 +12,11 @@
 # counts but PRESERVES this header, every surviving pair's inline comment and
 # the comment block directly above it (keyed by crate+table), and any footer.
 
-# --- app crate: db/recovery.rs boot-time op-log replay/repair (maintainer
+# --- app crate: db/recovery/ boot-time op-log replay/repair (maintainer
 # carve-out 2026-07-24, #2895) — pre-engine, corrupt-DB-tolerant writers that
 # cannot route through the engine projection (era-switched TEXT/INTEGER stamps,
 # intentionally-divergent flat restore cohort #2043, page_id/reserved-column
-# fixpoints). All 13 sites live in src/db/recovery.rs — the 13th is #4187's
+# fixpoints). All 13 sites live in src/db/recovery/ — the 13th is #4187's
 # move-arm sweep, which cascade-soft-deletes a block a replayed `move_block`
 # parked live under a tombstoned ancestor and is era-agnostic by construction
 # (it copies the ancestor's stored `deleted_at` in SQL rather than binding an
