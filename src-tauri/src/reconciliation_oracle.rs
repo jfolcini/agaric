@@ -1859,7 +1859,7 @@ type EngineSpace = (
 );
 
 /// Every node of one exported doc: the import-then-read that
-/// `db::recovery::reproject_space_from_engine` runs on a persisted snapshot,
+/// `db::recovery::engine::reproject_space_from_engine` runs on a persisted snapshot,
 /// without its SQL writes.
 fn read_engine_space(bytes: &[u8]) -> Result<EngineSpace, AppError> {
     let mut engine = agaric_engine::loro::engine::LoroEngine::new();
@@ -2832,7 +2832,7 @@ fn diff_engine_properties(
 /// direction (see [`diff_engine_columns`]).
 ///
 /// The engine side is read through the engine's own read API, the calls
-/// `db::recovery::reproject_space_from_engine` makes; none of the projection
+/// `db::recovery::engine::reproject_space_from_engine` makes; none of the projection
 /// writers it audits runs. Divergences come back membership first, then
 /// columns, attachments, tags, aliases, property rows and definitions, in a
 /// stable order.

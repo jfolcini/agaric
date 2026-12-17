@@ -319,7 +319,7 @@ async fn project_reserved_property_to_column(
     let block_id = payload.block_id.as_str();
     // #1893: route the reserved-key→`blocks`-column mapping through the
     // single drift-tested helper (`reserved_key_blocks_column`,
-    // db/recovery.rs) instead of a hand-rolled `match`, so a missing key
+    // db/recovery/op_log_replay.rs) instead of a hand-rolled `match`, so a missing key
     // is a centralized concern rather than a per-site runtime
     // `Validation`. The four `RESERVED_PROPERTY_KEYS` reaching this branch
     // always resolve to a `Some(col)`; the `else` only fires if a key is
@@ -337,7 +337,7 @@ async fn project_reserved_property_to_column(
         };
         // dynamic-sql: column name `col` comes only from the
         // reserved_key_blocks_column allowlist (a fixed internal literal,
-        // never user input); the value is bound. Mirrors recovery.rs.
+        // never user input); the value is bound. Mirrors recovery/op_log_replay.rs.
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE blocks SET {col} = ? WHERE id = ?"
         )))
@@ -446,7 +446,7 @@ async fn project_property_row(
     // and abort the whole command/undo transaction — every retry failing
     // identically, wedging the undo entry. Guard the row exactly like the
     // sync-path twin `reproject_block_properties_from_engine` (projection.rs,
-    // #377) and boot recovery (db/recovery.rs, #2043, which documents that
+    // #377) and boot recovery (db/recovery/op_log_replay.rs, #2043, which documents that
     // this projection LACKS the guard): insert only when `value_ref` is
     // NULL (no FK to satisfy — the value lives in another column) or its
     // target block exists. A dangling `value_ref` is dropped (row-absent),
@@ -1040,7 +1040,7 @@ pub async fn project_delete_property_to_sql(
     if is_reserved_property_key(key) {
         // #1893: route the reserved-key→`blocks`-column mapping through the
         // single drift-tested helper (`reserved_key_blocks_column`,
-        // db/recovery.rs) instead of a hand-rolled `match`. The four
+        // db/recovery/op_log_replay.rs) instead of a hand-rolled `match`. The four
         // `RESERVED_PROPERTY_KEYS` reaching this branch always resolve to a
         // `Some(col)`; the `else` preserves the prior catch-all's loud-error
         // semantics for a reserved key added without a mapping arm (drift).

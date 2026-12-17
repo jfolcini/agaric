@@ -74,7 +74,7 @@
 //   - SCOPE, deliberately narrower than the filter: the filter selects a
 //     `_0[0-9]{3}_` test wherever it lives in the crate, while this guard
 //     only counts one in the three files AGENTS.md names. Today
-//     `src-tauri/src/db/recovery.rs` holds two such tests (for migrations
+//     `src-tauri/src/db/recovery/tests.rs` holds two such tests (for migrations
 //     `0073` and `0099`); the filter runs them, this guard does not count
 //     them, and both numbers sit in the baseline as a result. That direction
 //     is the safe one — the guard is stricter than the filter, never looser
