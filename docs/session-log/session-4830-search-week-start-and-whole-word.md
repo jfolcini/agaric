@@ -1,4 +1,4 @@
-# Session 4809 — Search weeks follow the week-start setting; whole word counts every script's letters
+# Session 4830 — Search weeks follow the week-start setting; whole word counts every script's letters
 
 Bugs found by the feature-docs review (session 4800). The maintainer chose that Search's week filters follow the week-start setting.
 
