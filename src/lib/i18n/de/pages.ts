@@ -358,7 +358,7 @@ export const pages: Record<string, string> = {
     'In diesem Bereich ist noch keine Seite geöffnet. Wechsle zum Journal, um zu schreiben, oder sieh dir deine Seiten an.',
   'pageEditor.empty.goToJournal': 'Zum Journal',
   'pageBrowser.createFirst': 'Erste Seite erstellen',
-  'pageBrowser.untitled': 'Sin nombre',
+  'pageBrowser.untitled': 'Ohne Titel',
   'pageBrowser.loadMore': 'Mehr laden',
   'pageBrowser.loading': 'Wird geladen...',
   'pageBrowser.deletePage': 'Seite löschen?',
@@ -381,7 +381,7 @@ export const pages: Record<string, string> = {
   'newPageDialog.description':
     'Seiten mit ähnlichem Namen werden unten aufgelistet, damit du stattdessen eine davon öffnen kannst.',
   'newPageDialog.inputLabel': 'Titel der neuen Seite',
-  'newPageDialog.placeholder': 'Sin nombre',
+  'newPageDialog.placeholder': 'Ohne Titel',
   'newPageDialog.parentPath': 'In {{path}}',
   'newPageDialog.similarHeading': 'Ähnliche Seiten',
   'newPageDialog.noSimilar': 'Keine ähnlichen Seiten',
