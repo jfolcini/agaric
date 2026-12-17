@@ -67,10 +67,9 @@ bi-stream, each after the JSON message that announces its length:
   [Binary-frame transfer](#binary-frame-transfer).
 
 **There is no chunking layer and no wire compression (#3512).** A QUIC stream
-has no message boundary and no length ceiling, so nothing is chunked.
-`OpLogBatchChunked` remains in the `SyncMessage` enum, rejected by the
-orchestrator, and **nothing produces it**; an oversized `OpLogBatch` travels as
-one inline frame. `LoroSyncChunked` is how every `LoroSync` travels.
+has no message boundary and no length ceiling, so nothing is chunked. An
+oversized `OpLogBatch` travels as one inline frame. `LoroSyncChunked` is how
+every `LoroSync` travels.
 
 ### Transport limits
 
@@ -82,12 +81,11 @@ transport owns, in `src-tauri/agaric-sync/src/transport/`:
 | `SYNC_ALPN` | `agaric/sync/0` | The ALPN both ends negotiate (`transport/service.rs`). A mismatch fails the QUIC handshake before any application data moves; bumping it strands a device that has not upgraded. |
 | `transport::session::MAX_FRAME_SIZE` | 256 MB (= `MAX_LORO_SYNC_PAYLOAD_SIZE`) | Hard cap on one framed `SyncMessage`, checked on send and, on receive, **before** a buffer is allocated. |
 | `BINARY_FRAME_CHUNK_SIZE` | 5,000,000 bytes | It is the receive buffer's growth step in `transport::session`, for a frame and for a `LoroSync`'s raw bytes alike — a buffer is reserved as bytes actually land, so a 4-byte prefix cannot commit 256 MB — and it is `BULK_COPY_BYTES`, the single fixed buffer bulk transfer copies through. |
-| `OP_LOG_BATCH_INLINE_MAX_BYTES` | 2,400,000 bytes | Above this, an `OpLogBatch` is *skipped* when the peer did not advertise `op_log_batch_chunked` (see [`OpLogBatch`](#syncmessageoplogbatch)). |
+| `OP_LOG_BATCH_INLINE_MAX_BYTES` | 2,400,000 bytes | The size `batch_ops_for_wire` partitions the outgoing op records by; a lone record above it ships in a batch of its own (see [`OpLogBatch`](#syncmessageoplogbatch)). |
 | `MAX_OP_LOG_BATCH_PAYLOAD_SIZE` | 256 MB | Batches serialising larger than this are dropped from the reply entirely (state still converges via `LoroSync`). |
 | `MAX_LORO_SYNC_PAYLOAD_SIZE` | 256 MB | The crate's answer to "the largest protocol payload we will allocate for before we have seen the bytes": the most raw Loro bytes one `LoroSync` may announce, refused as a validation error before any read. `MAX_FRAME_SIZE` is deliberately this value rather than a new number. |
 | `HANDSHAKE_TIMEOUT` | 120 s | Per-`handle_message` budget, applied by `SessionLimits::dispatch` in `transport/driver.rs`. |
-| `transport::session::RECV_TIMEOUT` | 180 s | Per-awaited-message receive guard, applied by `recv_sync_message_within`. |
-| `transport::driver::RECV_TIMEOUT` (private) | 180 s | **A second, same-named constant**: the one that feeds `SessionLimits::recv`, the session driver's default. Retuning one does not move the other. |
+| `transport::session::RECV_TIMEOUT` | 180 s | Per-awaited-message receive guard, applied by `recv_sync_message_within`; `SessionLimits::recv`, the session driver's default, is this constant. |
 | `CONNECTION_SETUP_TIMEOUT` | 10 s | Budget for the QUIC handshake alone (`transport/service.rs`), spent in a spawned `AdmittedConnection::establish` so one stalled peer costs one slot rather than the whole accept queue. |
 | `FIRST_FRAME_TIMEOUT` | 180 s | Budget for the peer's *first* frame, which it cannot send until `orch.start()` has read local heads and version vectors out of the database. Deliberately not the handshake budget. |
 | `CLOSE_WAIT` | 10 s | How long the side that wrote the final frame waits for the peer's close (`transport/driver.rs`). |
@@ -108,17 +106,19 @@ All variants below are arms of the `SyncMessage` enum in
 HeadExchange { heads: Vec<DeviceHead>,
                loro_vvs: Vec<SpaceVersionVector>,   // #[serde(default)]
                engine_format_version: u32,           // #[serde(default)]
-               op_log_replication: bool,             // #[serde(default)] capability
-               op_log_batch_chunked: bool,           // #[serde(default)] capability
+               op_log_replication: bool,             // #[serde(default)] retired, sent true
+               op_log_batch_chunked: bool,           // #[serde(default)] retired, sent true
                pairing_proof: Option<String>,        // #[serde(default)]
                device_name: Option<String>,          // #[serde(default)]
                sender_device_id: Option<String> }    // #[serde(default)]
 ```
 
 Every field after `heads` is `#[serde(default)]`, so an absent field
-deserializes as the zero value. The two
-`bool`s are **additive capability advertisements** — see the variants they gate
-below.
+deserializes as the zero value. The two `bool`s are retired capability flags:
+every build since the iroh transport sends both `true` and this one never reads
+them. They stay on the wire because a released build (1.0.10 among them) streams
+its `OpLogBatch` audit tail, and batches above `OP_LOG_BATCH_INLINE_MAX_BYTES`,
+only to a peer that sent them.
 
 The first message of every session, sent by the **initiator only**, exactly
 once. The responder does **not** reply with its own `HeadExchange` — it
@@ -156,11 +156,6 @@ failure. A responder that ends the session without a frame right after a
 `HeadExchange`, from a peer the initiator has synced with before, is coded
 `handshake_unanswered`, which the frontend words as "could not start; if this
 repeats, check that both devices run the same version".
-
-`op_log_batch_chunked` (#2593) still gates a live send decision although
-nothing emits `OpLogBatchChunked`: it now promises "I can survive a payload
-above the inline bound, however it arrives" (see
-[`OpLogBatch`](#syncmessageoplogbatch)).
 
 `pairing_proof: Option<String>` (#855) is present only while the initiator is
 mid-pairing (its pending-pairing marker holds the proof). It is the
@@ -430,36 +425,12 @@ streamer that receives an `OpLogBatch` (it should only send them) fails the
 session — the direction is enforced, not just conventional.
 
 Every `OpLogBatch` rides the plain inline shape on a QUIC frame, bounded only by
-the 256 MB `MAX_FRAME_SIZE`; a single record can exceed the inline bound when a
-sync-applied or imported op's `payload` carries a large block `content`.
-
-**The oversized batch is capability-gated (#2593).** A batch over
-`OP_LOG_BATCH_INLINE_MAX_BYTES` ships only when the puller advertised
-`HeadExchange { op_log_batch_chunked: true }`; otherwise
-`collect_op_batches_for_peer` **skips it with a warning**, because a peer that
-cannot take it would fault the session — and, since the oversized record
-persists, every later session too, breaking *all* state sync. A batch over
-`MAX_OP_LOG_BATCH_PAYLOAD_SIZE` (256 MB) is skipped regardless. Either way state
-still converges via `LoroSync`; only the audit tail is lost.
-
-**Capability-gated (back-compat).** The streamer appends `OpLogBatch` only when
-the puller advertised `HeadExchange { op_log_replication: true }` — an older
-peer that omits the flag (`#[serde(default)]` → `false`) is never sent the
-variant it cannot deserialize, and a newer puller talking to an older streamer
-simply never receives one (it blocks on nothing — the batches are additive to a
-stream it already drains). No new handshake round-trip; nothing on the wire
-becomes mandatory.
-
-### `SyncMessage::OpLogBatchChunked`
-
-```text
-OpLogBatchChunked { size_bytes: u64, is_last: bool, compressed: bool }   // streamer → puller
-```
-
-**Nothing emits it.** It was the chunked encoding of an oversized `OpLogBatch`
-under the retired transport; the orchestrator rejects it if one arrives, and
-`compressed` is permanently `false`. The skip it once paired with survives on
-[`OpLogBatch`](#syncmessageoplogbatch).
+the 256 MB `MAX_FRAME_SIZE`; a single record can exceed
+`OP_LOG_BATCH_INLINE_MAX_BYTES` when a sync-applied or imported op's `payload`
+carries a large block `content`, and then ships in a batch of its own. A batch
+over `MAX_OP_LOG_BATCH_PAYLOAD_SIZE` (256 MB) is skipped by
+`collect_op_batches_for_peer` with a warning; state still converges via
+`LoroSync`, only that audit record is lost.
 
 ### `SyncMessage::ResetRequired`
 
@@ -610,16 +581,16 @@ Initiator (puller)                         Responder (streamer)
    │ (applies each via apply_remote)           │  space it didn't advertise
    │                                           │
    │      OpLogBatch { records, is_last:true } │  #2481 audit tail: op records
-   ◄──────────────────────────────────────────┤  the puller lacks, only when it
-   │ (ingests each via insert_replicated_op)   │  advertised op_log_replication
+   ◄──────────────────────────────────────────┤  the puller lacks, when there
+   │ (ingests each via insert_replicated_op)   │  are any
    │                                           │
    │ SyncComplete { last_hash }                │  puller records synced_at +
    ├──────────────────────────────────────────►  peer_refs bookmark; the
    │              [ file-transfer phase ]      │  streamer does not (#610)
 ```
 
-(When the puller did not advertise `op_log_replication`, no `OpLogBatch` is
-appended and the last `LoroSync` carries `is_last:true`.)
+(When the puller lacks no op records, no `OpLogBatch` is appended and the last
+`LoroSync` carries `is_last:true`.)
 
 Mechanics worth pinning:
 
@@ -650,8 +621,7 @@ Mechanics worth pinning:
   `pending_loro_messages`. The driver loop drains the queue via
   `next_message()` after each `handle_message`. Each `LoroSync` travels as a
   `LoroSyncChunked` header frame and its raw bytes (`transport::session`).
-- #2481 audit tail: when the puller advertised `op_log_replication: true`,
-  `head_exchange_outgoing_loro` also queues the op records the puller lacks
+- #2481 audit tail: `head_exchange_outgoing_loro` also queues the op records the puller lacks
   (`collect_ops_for_peer` → `batch_ops_for_wire`) into `pending_op_batches`,
   drained after the `LoroSync` messages by the same `next_message()` loop. The
   `is_last` flag moves to the final message across *both* queues, so the puller

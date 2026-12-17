@@ -43,9 +43,6 @@ pub mod op_log;
 //
 // `space` — `SpaceId`/`SpaceScope` newtype + space-scoped query helpers.
 pub mod space;
-// `space_filter_canonical` — drift-detection parity guard for the space-filter
-// SQL fragment (test-only canonical; a couple of `query!`-shaped helpers).
-pub mod space_filter_canonical;
 // `block_descendants` — shared recursive descendant/ancestor CTEs, exposed as
 // `#[macro_export]` `macro_rules!` (`descendants_cte_*!`, `ancestors_cte_*!`).
 // The macros land at the crate root; the app re-exports them so

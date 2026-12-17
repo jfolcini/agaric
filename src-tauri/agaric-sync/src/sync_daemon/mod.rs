@@ -51,7 +51,7 @@ use tokio::task::JoinHandle;
 
 use crate::apply_host::ApplyHost;
 use crate::foreground::LifecycleHooks;
-use crate::sync_events::{SyncEvent, SyncEventSink};
+use crate::sync_events::SyncEventSink;
 use crate::sync_scheduler::SyncScheduler;
 use agaric_core::error::AppError;
 use agaric_store::peer_refs;
@@ -62,19 +62,11 @@ pub use discovery::{
     DiscoveredPeers, build_fallback_peer, peers_for_change_round, process_discovery_event,
     resolve_peer_address, should_attempt_sync_with_discovered_peer,
 };
-// `pub(crate) use` re-exports consumed only by the `#[cfg(test)]` sibling
-// `sync_daemon/tests.rs` (the crate-level `sync_integration_tests.rs` that
-// once also consumed these was deleted with the diffy sync layer). Without
-// this `#[allow]` rustc fires `unused_imports` on non-test builds because no
-// production code path imports through this module.
-#[allow(unused_imports)]
+pub use server::{Rejection, handle_incoming_sync};
 pub use session_supervisor::{
     SyncDaemonContext, SyncSessionContext, run_sequential_sync_round, run_sync_session,
     try_sync_with_peer,
 };
-// Same rationale as above: only the test sibling reaches into these.
-#[allow(unused_imports)]
-pub use server::{Rejection, handle_incoming_sync};
 // #2696 — boot-time cleanup of orphaned `snapshot-recv-*.tmp` files,
 // called from the app `setup` hook before the daemon accepts connections.
 pub use snapshot_transfer::sweep_orphaned_snapshot_temps;
@@ -170,24 +162,6 @@ pub fn peer_lock_key_from_stored(endpoint_id: &str) -> Result<String, AppError> 
         ))
     })?;
     Ok(peer_lock_key(parsed))
-}
-
-// ---------------------------------------------------------------------------
-// SharedEventSink — wrapper to satisfy Sized bound
-// ---------------------------------------------------------------------------
-
-/// Wrapper around `Arc<dyn SyncEventSink>` that implements `SyncEventSink`.
-///
-/// The blanket impl in `sync_events` requires `T: Sized`, so
-/// `Arc<dyn SyncEventSink>` does not directly implement the trait.
-/// This newtype bridges the gap, allowing us to pass a shared sink into
-/// `SyncOrchestrator::with_event_sink`.
-pub struct SharedEventSink(pub Arc<dyn SyncEventSink>);
-
-impl SyncEventSink for SharedEventSink {
-    fn on_sync_event(&self, event: SyncEvent) {
-        self.0.on_sync_event(event);
-    }
 }
 
 // ---------------------------------------------------------------------------

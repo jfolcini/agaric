@@ -57,8 +57,8 @@ import {
   nextDenseRank,
   metaRowMatchesFilter,
   notFoundRejection,
-  isLiveSpace,
   isPageSort,
+  needsRealBackend,
   ownerSpaceOf,
   type PageSortRow,
   pagesLastEditedAt,
@@ -83,7 +83,6 @@ import {
 } from '@/lib/tauri-mock/names'
 import { isSavedViewPage, pageNameHolder } from '@/lib/tauri-mock/page-names'
 import {
-  allOrNothing,
   blockTags,
   blocks,
   fakeId,
@@ -2121,28 +2120,11 @@ export const pagesHandlers = {
     }
   },
 
-  // #6608 — mirror of `edit_blocks_batch_inner`: each edit whose block is live
-  // and still holds `expected` is an `edit_block`, the rest are `skipped`. One
-  // transaction on the backend, so a refused edit puts the earlier ones back.
-  edit_blocks_batch: allOrNothing((args) => {
-    const edits = ((args as Record<string, unknown>)['edits'] ?? []) as Array<{
-      blockId: string
-      expected: string
-      toText: string
-    }>
-    if (edits.length === 0) throw validationRejection('edits list cannot be empty')
-    const skipped: string[] = []
-    const opRefs: Array<{ device_id: string; seq: number }> = []
-    for (const { blockId, expected, toText } of edits) {
-      const b = blocks.get(blockId)
-      if (!b || b['deleted_at'] != null || b['content'] !== expected) {
-        skipped.push(blockId)
-        continue
-      }
-      opRefs.push(...blocksHandlers.edit_block({ blockId, toText }).op_refs)
-    }
-    return { skipped, op_refs: opRefs }
-  }),
+  // #7457 — Search's *Replace all* answers on the real backend only, where
+  // `edit_blocks_batch.json` and the bridge's `search-replace.spec.ts` pin it.
+  edit_blocks_batch: () => {
+    throw needsRealBackend('edit_blocks_batch')
+  },
 
   // DELIBERATE APPROXIMATION of `get_blocks_source` (#5140 Phase 3b), the
   // clipboard copy, in the Document dialect a paste reads (#6190), as
@@ -2406,74 +2388,11 @@ export const pagesHandlers = {
   // Attachment commands
   // ---------------------------------------------------------------------------
 
-  // DELIBERATE APPROXIMATION of the Rust bibliography importer (#1454). The
-  // real parsing contract (BibTeX field extraction, CSL-JSON mapping,
-  // duplicate skipping, per-entry warnings) lives in the backend's
-  // `import_bibliography` command — this handler parses NOTHING. It exists so
-  // the dev-preview UI (success toast counts, warnings panel, AppError toast)
-  // is exercisable in browser mode:
-  //   - Entry count is a trivial derivation, not a parse: BibTeX → the number
-  //     of `@type{` prefixes; CSL-JSON → `JSON.parse` array length, falling
-  //     back to 0 when the JSON is malformed or not an array.
-  //   - Each counted entry becomes a placeholder page ("Reference N") stamped
-  //     into the target space; no reference properties are modelled beyond
-  //     the raw `properties_set` count (one per page, for the space stamp).
-  //   - `entries_skipped` is always 0 — duplicate detection is backend-only.
-  // WARNING: mock-backed frontend tests give NO assurance about the parsing
-  // contract. Validate bibliography semantics against the Rust tests.
-  import_bibliography: (args) => {
-    const a = args as Record<string, unknown>
-    const content = (a['content'] as string) ?? ''
-    const format = (a['format'] as string | null) ?? null
-    const spaceId = (a['spaceId'] as string | undefined) ?? ''
-
-    // #2463 — `require_live_space_in_tx`.
-    if (!isLiveSpace(spaceId)) {
-      throw validationRejection(
-        `space_id '${spaceId}' does not refer to a live space block (is_space = 'true')`,
-      )
-    }
-
-    // `format: null` = auto-detect. Trivial content sniff mirroring the
-    // backend's documented behaviour: BibTeX entries start with `@`,
-    // anything else is treated as CSL-JSON.
-    const effectiveFormat = format ?? (content.trim().startsWith('@') ? 'bibtex' : 'csl-json')
-
-    let entryCount = 0
-    if (effectiveFormat === 'bibtex') {
-      entryCount = (content.match(/@[A-Za-z]+\s*\{/g) ?? []).length
-    } else {
-      try {
-        const parsed: unknown = JSON.parse(content)
-        entryCount = Array.isArray(parsed) ? parsed.length : 0
-      } catch {
-        entryCount = 0
-      }
-    }
-
-    for (let i = 0; i < entryCount; i++) {
-      const pageId = fakeId()
-      blocks.set(pageId, {
-        ...makeBlock(pageId, 'page', `Reference ${i + 1}`, null, blocks.size),
-        space_id: spaceId,
-      })
-    }
-
-    // Representative non-empty warning so the result panel's warnings UI is
-    // exercised in dev-preview, mirroring the `import_markdown` mock.
-    const warnings: string[] = [
-      'dev-preview mock: bibliography entries are not parsed — pages carry placeholder titles and no reference properties',
-    ]
-    if (entryCount === 0) {
-      warnings.push('no bibliography entries detected in the file')
-    }
-
-    return {
-      pages_created: entryCount,
-      entries_skipped: 0,
-      properties_set: entryCount,
-      warnings,
-    }
+  // #7457 — the bibliography grammar is Rust's alone (#5071): the import
+  // answers on the real backend, where `markdown_imports.json` and the
+  // bridge's `import-formats.spec.ts` pin it.
+  import_bibliography: () => {
+    throw needsRealBackend('import_bibliography')
   },
 } satisfies Pick<
   TypedHandlers,

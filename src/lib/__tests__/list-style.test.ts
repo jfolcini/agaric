@@ -28,9 +28,12 @@ import {
   LIST_STYLE_KEY,
   LIST_STYLE_OPTIONS_JSON,
   listStyleForBlockType,
+  type ListStyle,
   listStyleFromRows,
+  onListStyleShown,
   setListStyle,
   showsListMarker,
+  withListStyle,
 } from '@/lib/list-style'
 
 const row = (over: Partial<PropertyRow>): PropertyRow => ({
@@ -85,6 +88,62 @@ describe('setListStyle', () => {
     await setListStyle('B1', 'none')
     expect(mockDeleteProperty).toHaveBeenCalledWith('B1', LIST_STYLE_KEY)
     expect(mockSetProperty).not.toHaveBeenCalled()
+  })
+})
+
+describe('a write shows its style first (#7457)', () => {
+  /** What a viewer was shown and told, in order. */
+  function watch(): { seen: string[]; stop: () => void } {
+    const seen: string[] = []
+    const stop = onListStyleShown((id: string, style: ListStyle) => {
+      seen.push(`show ${id} ${style}`)
+      return (written) => seen.push(`settle ${id} ${written}`)
+    })
+    return { seen, stop }
+  }
+
+  it('shows the style before the command runs, then settles it written', async () => {
+    const { seen, stop } = watch()
+    mockSetProperty.mockImplementationOnce(async () => {
+      seen.push('set_property')
+      return { status: 'ok', data: { op_refs: [] } }
+    })
+    await setListStyle('B1', 'bullet')
+    stop()
+    expect(seen).toEqual(['show B1 bullet', 'set_property', 'settle B1 true'])
+  })
+
+  it('a refused clear settles unwritten and rejects', async () => {
+    const { seen, stop } = watch()
+    mockDeleteProperty.mockResolvedValueOnce({
+      status: 'error',
+      error: { kind: 'database', message: 'no' },
+    })
+    await expect(clearListStyle('B1')).rejects.toMatchObject({ message: 'no' })
+    stop()
+    expect(seen).toEqual(['show B1 none', 'settle B1 false'])
+  })
+
+  it('a stopped viewer is shown nothing', async () => {
+    const { seen, stop } = watch()
+    stop()
+    await setListStyle('B1', 'ordered')
+    expect(seen).toEqual([])
+  })
+})
+
+describe('withListStyle', () => {
+  const effort = row({ key: 'effort', value_text: '2h' })
+
+  it('replaces the listStyle row and keeps the others', () => {
+    expect(withListStyle([row({ value_text: 'bullet' }), effort], 'ordered')).toEqual([
+      effort,
+      row({ value_text: 'ordered' }),
+    ])
+  })
+
+  it('drops the listStyle row for none', () => {
+    expect(withListStyle([row({ value_text: 'bullet' }), effort], 'none')).toEqual([effort])
   })
 })
 

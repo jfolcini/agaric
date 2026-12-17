@@ -10,11 +10,7 @@
  */
 
 import type { MirrorStatus } from '@/lib/bindings'
-import {
-  type TypedHandlers,
-  returnNull,
-  validationRejection,
-} from '@/lib/tauri-mock/handlers/shared'
+import { type TypedHandlers, needsRealBackend, returnNull } from '@/lib/tauri-mock/handlers/shared'
 import { appSettings, blocks } from '@/lib/tauri-mock/seed'
 
 /** The `app_settings` key the backend keeps this device's mirror folder under (#5363). */
@@ -27,8 +23,6 @@ const MIRROR_COPY_FILES_KEY = 'mirror.copy_files'
 const MIRROR_ASK_MASS_CHANGE_KEY = 'mirror.ask_mass_change'
 /** The `app_settings` key holding the unmirrored spaces' ids, as a JSON array. */
 const MIRROR_UNMIRRORED_KEY = 'mirror.unmirrored_spaces'
-/** The adopted space's id; the backend keeps the whole adoption under `mirror.adopted`. */
-const MIRROR_ADOPTED_KEY = 'mirror.adopted'
 
 function unmirroredSpaces(): string[] {
   const stored = appSettings.get(MIRROR_UNMIRRORED_KEY)
@@ -36,11 +30,6 @@ function unmirroredSpaces(): string[] {
 }
 /** What the mock's folder dialog answers: there is no OS dialog to drive. */
 const MOCK_MIRROR_FOLDER = '/home/mock/Agaric mirror'
-/** The notes of the folder the mock offers to adopt (#6540), by path. */
-const MOCK_ADOPTION_FOLDER: Record<string, string> = {
-  'Inbox.md': 'A loose thought\n',
-  'Projects/Plan.md': '- First step\n- Second step\n',
-}
 
 /** 14 March 2026, 09:30 UTC: the mock's one daily snapshot. */
 const MOCK_LAST_SNAPSHOT_MS = Date.UTC(2026, 2, 14, 9, 30)
@@ -59,7 +48,8 @@ function mirrorStatus(): MirrorStatus {
     ask_mass_change: appSettings.get(MIRROR_ASK_MASS_CHANGE_KEY) !== 'false',
     held: [],
     unmirrored_spaces: unmirroredSpaces(),
-    adopted_space: appSettings.get(MIRROR_ADOPTED_KEY) ?? null,
+    // Nothing adopts a folder on the mock: `adopt_mirror_folder` refuses.
+    adopted_space: null,
   }
 }
 
@@ -198,10 +188,6 @@ export const systemHandlers = {
   pick_mirror_folder: () => MOCK_MIRROR_FOLDER,
   set_mirror_folder: (args) => {
     const { path, readBack } = args as { path?: unknown; readBack?: unknown }
-    // As the backend: the adopted folder chosen again stays adopted, unchanged.
-    if (appSettings.has(MIRROR_ADOPTED_KEY) && path === appSettings.get(MIRROR_FOLDER_KEY)) {
-      return mirrorStatus()
-    }
     if (typeof path === 'string') {
       // As the backend: the choice applies only when the mirror turns on.
       if (!appSettings.has(MIRROR_FOLDER_KEY)) {
@@ -209,36 +195,22 @@ export const systemHandlers = {
       }
       appSettings.set(MIRROR_FOLDER_KEY, path)
     } else appSettings.delete(MIRROR_FOLDER_KEY)
-    appSettings.delete(MIRROR_ADOPTED_KEY)
     return mirrorStatus()
   },
-  // #6540 — the mock reads no folder: nothing would change and nothing is left alone.
-  preview_mirror_adoption: () => ({ changes: [], left_alone: [] }),
-  // The mock's folder of notes to adopt: two notes, read as the backend reads
-  // them, as base64.
-  list_adoption_folder: () =>
-    Object.entries(MOCK_ADOPTION_FOLDER).map(([path, text]) => ({
-      path,
-      size_bytes: new TextEncoder().encode(text).length,
-    })),
-  read_adoption_file: (args) => {
-    const text = MOCK_ADOPTION_FOLDER[(args as { path: string }).path]
-    if (text === undefined) throw validationRejection('no file of the folder')
-    return btoa(String.fromCodePoint(...new TextEncoder().encode(text)))
+  // #7457 — opening a folder of notes (#6540) and the desktop folder import
+  // (#7201) read a real folder: they answer on the real backend only, where
+  // the bridge's `mirror-adopt.spec.ts` and `import-formats.spec.ts` pin them.
+  preview_mirror_adoption: () => {
+    throw needsRealBackend('preview_mirror_adoption')
   },
-  adopt_mirror_folder: (args) => {
-    const { folder, spaceId, readBack } = args as {
-      folder: string
-      spaceId: string
-      readBack?: unknown
-    }
-    if (appSettings.has(MIRROR_FOLDER_KEY)) {
-      throw validationRejection('turn the mirror off before adopting a folder')
-    }
-    appSettings.set(MIRROR_READ_BACK_KEY, String(readBack !== false))
-    appSettings.set(MIRROR_ADOPTED_KEY, spaceId.toUpperCase())
-    appSettings.set(MIRROR_FOLDER_KEY, folder)
-    return mirrorStatus()
+  list_adoption_folder: () => {
+    throw needsRealBackend('list_adoption_folder')
+  },
+  read_adoption_file: () => {
+    throw needsRealBackend('read_adoption_file')
+  },
+  adopt_mirror_folder: () => {
+    throw needsRealBackend('adopt_mirror_folder')
   },
   set_mirror_space: (args) => {
     const { spaceId, mirrored } = args as { spaceId: string; mirrored: boolean }

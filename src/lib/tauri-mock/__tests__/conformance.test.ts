@@ -87,10 +87,10 @@ const DRIFT_SKIP = new Set<string>([
   // skipped and now assert mock == backend.
   //
   // DRIFT(#763), decided in #5071: the markdown and bibliography grammar has
-  // one implementation, in Rust, and the mock's importers are deliberate
-  // approximations of it (`handlers/pages.ts`), so this fixture pins the
-  // backend alone. So does the end of a folder import, which links the
-  // references only the real import leaves.
+  // one implementation, in Rust, and the mock's markdown importer is a
+  // deliberate approximation of it (`handlers/pages.ts`) while its bibliography
+  // import is a stub, so this fixture pins the backend alone. So does the end
+  // of a folder import, which links the references only the real import leaves.
   'markdown_imports',
   'link_import_anchors',
 ])
@@ -156,6 +156,7 @@ const QUERY_DRIFT_SKIP = new Set<string>([
  * (`tag_page_revert`, `revert_ops_by_ref`), so its end state stays compared.
  */
 const BACKEND_ONLY_WRITE = new Set<string>([
+  'edit_blocks_batch',
   'meeting_add',
   'restore_page_to_op',
   'revert_ops_by_ref',

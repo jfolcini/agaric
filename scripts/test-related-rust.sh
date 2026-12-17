@@ -150,7 +150,7 @@ crate_of() { # <repo-relative-file> → sets CRATE
 source_readers() { # <package>
   case "$1" in
     agaric)
-      echo '(package(=agaric-store) & test(/^(block_descendants::cohort_cascade_drift_guard|space_filter_canonical)::/))'
+      echo '(package(=agaric-store) & test(/^block_descendants::cohort_cascade_drift_guard::/))'
       ;;
     agaric-engine)
       echo '(package(=agaric-store) & test(/^block_descendants::cohort_cascade_drift_guard::/))'
