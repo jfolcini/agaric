@@ -15,7 +15,7 @@
 // file cannot be read; 2 on bad usage. It never installs anything: another
 // agent's tests may be running from that `node_modules`.
 
-import { readFileSync, realpathSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 
@@ -111,6 +111,4 @@ function main([mainRoot, worktree, ...rest]) {
   return stale.length > 0 || diverged.length > 0 ? 1 : 0
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) process.exitCode = main(process.argv.slice(2))
+if (import.meta.main) process.exitCode = main(process.argv.slice(2))

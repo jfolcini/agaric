@@ -248,8 +248,6 @@
 // Exit (self-test): 0 = all assertions passed, 2 = an assertion failed.
 // ─────────────────────────────────────────────────────────────────────
 
-import { realpathSync } from 'node:fs'
-
 /**
  * Raised when the scanner cannot decide what a construct is. Callers are
  * expected to convert this into a guard FAILURE ("ambiguous, cannot
@@ -1177,19 +1175,7 @@ export function findStatementEndDetailed(src, from) {
 
 // ─── self-test ──────────────────────────────────────────────────────
 
-// Guarded: this runs at MODULE EVALUATION, before any export exists, so an
-// unresolvable `process.argv[1]` (ENOENT) would throw and an importer would
-// die with a path error instead of getting the library. Not being the entry
-// point is the safe answer to "I could not resolve the entry point".
-const isMainModule = (() => {
-  try {
-    return !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-  } catch {
-    return false
-  }
-})()
-
-if (isMainModule && process.argv.includes('--self-test')) {
+if (import.meta.main && process.argv.includes('--self-test')) {
   runSelfTest()
 }
 

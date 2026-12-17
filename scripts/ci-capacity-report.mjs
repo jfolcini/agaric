@@ -33,7 +33,6 @@
 // stderr and contributes no restores.
 
 import { execFile } from 'node:child_process'
-import { realpathSync } from 'node:fs'
 import { promisify } from 'node:util'
 
 import { errorMessage } from './lib/error-message.mjs'
@@ -406,9 +405,7 @@ function printReport(r) {
   }
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   main().catch((err) => {
     process.stderr.write(`ci-capacity-report: ${err.message}\n`)
     process.exit(1)

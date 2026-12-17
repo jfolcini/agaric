@@ -15,7 +15,7 @@
  * ignored. Both value and `import type` edges count: a type-only cycle still
  * confuses bundlers and humans, and the graph is clean enough to forbid them.
  */
-import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
 const __dirname = import.meta.dirname
@@ -375,12 +375,6 @@ function main() {
   process.exit(1)
 }
 
-// Run the scan only when invoked directly as a script, not when imported.
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   main()
 }

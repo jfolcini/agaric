@@ -13,7 +13,7 @@
 // Needs one booted device or emulator on adb.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, realpathSync, writeSync } from 'node:fs'
+import { existsSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const PKG = 'com.agaric.app'
@@ -165,6 +165,4 @@ async function main() {
   console.log(`OK: ${PKG} stayed up (pid ${pid}) for ${waitS}s with no crash in logcat`)
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) await main()
+if (import.meta.main) await main()

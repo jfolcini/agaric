@@ -23,7 +23,7 @@
  * violation.
  */
 
-import { readFileSync, readdirSync, realpathSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 /**
@@ -133,13 +133,7 @@ export function scanTree(root) {
   return out.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
 
-// CLI: only run the filesystem scan when invoked directly (not on import).
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isDirectRun =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isDirectRun) {
+if (import.meta.main) {
   const here = import.meta.dirname
   const srcRoot = join(here, '..', 'src')
   const violations = scanTree(srcRoot)

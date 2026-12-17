@@ -17,7 +17,7 @@
 // refs alone: the guard is still the gate.
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import process from 'node:process'
 
@@ -113,9 +113,7 @@ function main(argv) {
   return 0
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   try {
     process.exitCode = main(process.argv.slice(2))
   } catch (err) {
