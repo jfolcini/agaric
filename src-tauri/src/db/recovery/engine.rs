@@ -399,15 +399,15 @@ async fn reproject_space_from_engine(
     agaric_core::error::AppError,
 > {
     // Build a throwaway engine and load this space's persisted snapshot. A
-    // decode failure is non-fatal: skip this space (its local content still
-    // stands from the op-log pass) and keep rebuilding the rest.
+    // decode failure is non-fatal: skip this space, whose rows stay missing
+    // until a later boot or a re-sync, and keep rebuilding the rest.
     let mut engine = agaric_engine::loro::engine::LoroEngine::new();
     if let Err(e) = engine.import(bytes) {
         tracing::error!(
             space_id = %space_id_str,
             error = %e,
-            "recovery (#2504): failed to load persisted Loro snapshot — remote-authored \
-             content for this space cannot be reprojected and will be missing until re-sync"
+            "recovery (#2504): failed to load persisted Loro snapshot — this space's \
+             content cannot be reprojected and will be missing until re-sync"
         );
         return Ok(None);
     }
