@@ -310,9 +310,16 @@ async fn start_sync_returns_queued_info() {
     let (pool, _dir) = test_pool().await;
     let scheduler = SyncScheduler::new();
 
-    let info = start_sync_inner(&pool, &scheduler, "dev-local", "dev-remote".into(), true)
-        .await
-        .unwrap();
+    let info = start_sync_inner(
+        &pool,
+        &scheduler,
+        "dev-local",
+        "dev-remote".into(),
+        true,
+        Box::new(|sink| sink),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         info.state, "queued",
         "#6551: start_sync only wakes the daemon; no session has run yet"
@@ -395,9 +402,16 @@ async fn full_pair_then_sync_workflow() {
         .unwrap();
 
     // Sync
-    let sync_info = start_sync_inner(&pool, &scheduler, "dev-local", "dev-remote".into(), true)
-        .await
-        .unwrap();
+    let sync_info = start_sync_inner(
+        &pool,
+        &scheduler,
+        "dev-local",
+        "dev-remote".into(),
+        true,
+        Box::new(|sink| sink),
+    )
+    .await
+    .unwrap();
     assert_eq!(sync_info.state, "queued");
 
     // #855: confirm arms the pending-pairing window (proof stored) rather than

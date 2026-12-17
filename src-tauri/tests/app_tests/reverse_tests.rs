@@ -507,11 +507,6 @@ async fn compute_reverse_restore_discards_deleted_at_ref() {
         "reverse(RestoreBlock) must be bare DeleteBlock(block_id); got: {reverse:?}"
     );
 
-    // Sleep ≥1ms so the second cascade's millisecond-precision
-    // timestamp is guaranteed to differ from `deleted_at_a` (matches
-    // the pattern in `soft_delete::tests::cascade_soft_delete_skips_already_deleted_subtree`).
-    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
-
     // Step 4: apply the reverse — equivalent to what the redo path
     // does in production — and capture the new `deleted_at_b`.
     let (deleted_at_b, _count_b) =

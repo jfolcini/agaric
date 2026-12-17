@@ -2081,16 +2081,16 @@ fn page_ids_backstop_job(materializer: &materializer::Materializer) -> maintenan
 
 /// Issue #157 sub-item H — projected-agenda midnight
 /// refresh (60 s outer tick + always-on predicate;
-/// body gates on a UTC-day-number atomic so the
+/// body gates on a local-day-number atomic so the
 /// rebuild fires at most once per calendar day).
 fn projected_agenda_midnight_job(
     materializer: &materializer::Materializer,
 ) -> maintenance::MaintenanceJob {
     let projected_agenda_materializer = materializer.clone();
     // Boot enqueues its own `RebuildProjectedAgendaCache`, so the first tick
-    // waits for the next UTC day instead of rebuilding a second time (#5420).
+    // waits for the next local day instead of rebuilding a second time (#5420).
     let projected_agenda_last_day = Arc::new(std::sync::atomic::AtomicI32::new(
-        maintenance::utc_day_number(),
+        maintenance::local_day_number(),
     ));
     maintenance::MaintenanceJob {
         name: "projected_agenda_midnight",

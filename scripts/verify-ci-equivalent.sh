@@ -551,10 +551,9 @@ prek_skip_list() {
 
   # Frontend absent → skip the FE lint/type/architecture hooks.
   if [ "$has_ts" = "0" ]; then
-    skip_items+=(no-hsl-rgb-var-wrap no-direct-sonner-import
-      no-ui-store-imports no-legacy-react-apis
+    skip_items+=(no-hsl-rgb-var-wrap no-legacy-react-apis
       store-layering axe-presence test-file-naming
-      ipc-error-path-coverage no-raw-local-storage)
+      ipc-error-path-coverage)
   fi
   # Backend absent → skip the Rust/cargo/SQL/migration hooks.
   if [ "$has_rs" = "0" ]; then

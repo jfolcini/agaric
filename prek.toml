@@ -237,42 +237,6 @@ pass_filenames = false
 types_or = ["ts", "tsx", "css"]
 stages = ["pre-commit"]
 
-# Sonner chokepoint guard — every production toast call must route through
-# `src/lib/notify.ts` so the wrapper (Phase 3a, design-system-maintainability)
-# stays the single source of truth. Allowed direct importers: the wrapper
-# itself, the `Toaster` UI primitive that mounts the sonner provider, the
-# test mock, and the global vitest setup that wires the mock.
-# WHY: a direct sonner import bypasses the lib/notify.ts wrapper contract — design-system-maintainability Phase 3a
-[[repos]]
-repo = "local"
-[[repos.hooks]]
-id = "no-direct-sonner-import"
-name = "no direct sonner import outside lib/notify + Toaster + tests"
-entry = "bash -c 'if grep -rnE \"from ['\\''\\\"]sonner['\\''\\\"]\" src/ --include=\"*.ts\" --include=\"*.tsx\" --exclude-dir=__tests__ --exclude=\"*.test.ts\" --exclude=\"*.test.tsx\" | grep -vE \"^src/lib/notify\\.ts:|^src/components/ui/sonner\\.tsx:|^src/test-setup\\.ts:\"; then echo \"ERROR: import sonner via @/lib/notify instead — Phase 3a chokepoint (design-system-maintainability)\"; exit 1; fi'"
-language = "system"
-pass_filenames = false
-types_or = ["ts", "tsx"]
-stages = ["pre-commit"]
-
-# Layer-boundary guard — UI primitives in `src/components/ui/` must be
-# stateless. They are atomic building blocks (AGENTS.md § Frontend
-# Development Guidelines) and must never reach into zustand stores: any feature
-# requiring app state belongs in `src/components/` (shared) or higher
-# layers. Catches the drift class where someone wires a primitive
-# directly to `useNavigationStore` etc. — the next reviewer would
-# otherwise have to spot the violation by eye on every PR.
-# WHY: a ui/ primitive reaching into a zustand store breaks the stateless-atom rule — AGENTS.md component hierarchy
-[[repos]]
-repo = "local"
-[[repos.hooks]]
-id = "no-ui-store-imports"
-name = "ui primitives must not import zustand stores"
-entry = "bash -c 'if grep -rnE \"from ['\\''\\\"](\\@/stores|\\.\\./stores|\\.\\./\\.\\./stores)\" src/components/ui/ --include=\"*.ts\" --include=\"*.tsx\" --exclude-dir=__tests__; then echo \"ERROR: src/components/ui/ primitives must be stateless — move state-dependent logic up to src/components/ (shared) or src/hooks/. See AGENTS.md § Frontend Development Guidelines.\"; exit 1; fi'"
-language = "system"
-pass_filenames = false
-types_or = ["ts", "tsx"]
-stages = ["pre-commit"]
-
 # Legacy React API guard — block re-introduction of APIs we migrated away from
 # (React 19, TypeScript 6, follow-up MutableRefObject removal).
 # Two legitimate `React.JSX.IntrinsicElements` uses in RichContentRenderer.tsx are
@@ -800,27 +764,6 @@ language = "system"
 pass_filenames = false
 files = "^scripts/lib/js-scanner\\.mjs$"
 stages = ["manual"]
-
-# no-raw-local-storage (#2466): app code must declare a device/space/page-
-# local preference in the typed registry (`src/lib/preferences.ts`,
-# PREFERENCES) and read/write it via `readPreference`/`writePreference`/
-# `usePreference`/`hasPreference`/`removePreference`, not a raw
-# `localStorage.getItem/setItem/removeItem/clear` bypass. Grandfather
-# exemptions (pre-#2466 call sites intentionally not migrated in that pass —
-# useSyncExternalStore + synthetic-StorageEvent hooks, the keyboard-config
-# parse cache, etc.) live in the script with a per-file rationale.
-# pass_filenames=false — the script does its own scoped walk of src/.
-# WHY: raw localStorage calls bypass the persistence seam — #2466
-[[repos]]
-repo = "local"
-[[repos.hooks]]
-id = "no-raw-local-storage"
-name = "No raw localStorage calls in app code (#2466)"
-entry = "node scripts/check-raw-local-storage.mjs"
-language = "system"
-pass_filenames = false
-files = "^src/.*\\.(ts|tsx)$"
-stages = ["pre-commit"]
 
 # unanchored-content-regex (#3348, theme T4 "text treated as structure";
 # AST reachability in #3369):

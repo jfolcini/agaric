@@ -215,13 +215,10 @@ export function useEditorBlur(params: {
       // plain edit) is the SHARED chain (`runUnmountFlush`, #3278) also used
       // by `useBlockFlush` and `persistUnmount`, so a block's content is
       // folded/split/stripped identically regardless of which of the three
-      // unmount triggers fired. `flushSync` wraps only the split/plain-edit
-      // branches — same as before this consolidation, the async
-      // checkbox/property branches are never flushSync-wrapped. `dedupe`
-      // replays the #1062 skip: the plain-edit leaf is skipped when `changed`
-      // is byte-identical to what Step 3 already early-persisted (the
-      // split/checkbox/property branches always re-run regardless, since
-      // their extra processing hasn't happened on the early-persisted copy).
+      // unmount triggers fired. `flushSync` wraps every text write, the
+      // checkbox/property branches' first (stripped) write included, and
+      // `dedupe` skips any write byte-identical to what Step 3 already
+      // early-persisted.
       let saveOutcome: Promise<boolean | void> | undefined
       if (changed !== null) {
         const result = runUnmountFlush({

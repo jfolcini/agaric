@@ -607,18 +607,17 @@ jobs:
 
       - name: Classify dependency changes (advisory gating)
         # A new upstream advisory (RUSTSEC/GHSA), or a registry answering the
-        # provenance check with garbage, must not red PRs that change no
-        # dependency; those checks stay blocking on a PR that touches one, and
-        # on every non-PR run (push to main, schedule, release). Fail-closed:
-        # a non-PR event or an unresolvable diff counts as "changed".
+        # provenance check with garbage, must not red a PR or a branch push
+        # that changes no dependency; those checks stay blocking on one that
+        # touches a manifest, and on every other run (schedule, release, tag).
+        # A new advisory on an unchanged tree surfaces in the weekly
+        # `full-suite-prek` leg instead of reddening `main`. A branch push is
+        # judged by its own range; a new branch (all-zero `before`), a
+        # force-push (`before` not an ancestor or not fetched) and an
+        # unresolvable diff count as "changed".
         #
         # PROVENANCE_DEPS_CHANGED, read only by the provenance step, looks at
-        # npm's manifests alone, whose lockfile is all that check reads, and
-        # also judges a branch push by its own range: one registry edge answers
-        # that check with garbage for a whole job, so it reddened `main` on
-        # pushes, and a PR, that changed no npm dependency. A tag push, a new
-        # branch (all-zero `before`), a force-push (`before` not an ancestor or
-        # not fetched) and every other event still count as "changed".
+        # npm's manifests alone, whose lockfile is all that check reads.
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
@@ -647,9 +646,9 @@ jobs:
           fi
           if [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/heads/* ]] \
             && [[ ! "$PUSH_BEFORE" =~ ^0*$ ]] \
-            && git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_SHA" 2>/dev/null \
-            && no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$npm_deps"; then
-            provenance_changed=false
+            && git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_SHA" 2>/dev/null; then
+            no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$deps" && changed=false
+            no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$npm_deps" && provenance_changed=false
           fi
           echo "Dependency manifests changed: $changed (provenance check: $provenance_changed)"
           {
