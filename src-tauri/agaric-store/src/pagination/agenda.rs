@@ -17,9 +17,7 @@ use agaric_core::error::AppError;
 ///
 /// `space_id` — when `Some`, restricts the result set to blocks
 /// whose owning page (`b.page_id`) carries `space = ?space_id`.
-/// `None` keeps the pre-existing behaviour (no filter). See
-/// [`crate::space_filter_canonical`]'s `SPACE_FILTER_CANONICAL` for the shared
-/// SQL fragment definition.
+/// `None` keeps the pre-existing behaviour (no filter).
 ///
 /// `exclude_todo_states` — #5074, the same push-down `query_by_property`
 /// carries: a row whose `todo_state` is listed is dropped in SQL, *before*
@@ -43,7 +41,7 @@ pub async fn list_agenda(
     };
 
     // ?6 (space_id) drives the shared space-filter clause.
-    // The literal mirrors `crate::space_filter_canonical::SPACE_FILTER_CANONICAL` — kept inline here
+    // The filter is kept inline here
     // because `sqlx::query_as!` requires a string literal and does not
     // accept `concat!()`. Mirror any change to the filter SQL across
     // every inlined copy.
@@ -117,8 +115,7 @@ pub async fn list_agenda_range(
     // `b.due_date` / `b.scheduled_date`.
     //
     // ?8 (space_id) drives the shared space-filter clause.
-    // Mirrors `crate::space_filter_canonical::SPACE_FILTER_CANONICAL` — kept inline because
-    // `sqlx::query!` requires a string literal directly.
+    // Kept inline because `sqlx::query!` requires a string literal directly.
     let raw_rows = sqlx::query!(
         r#"SELECT b.id as "id!: agaric_core::ulid::BlockId", b.block_type, b.content, b.parent_id as "parent_id: agaric_core::ulid::BlockId", b.position,
                 b.deleted_at,
