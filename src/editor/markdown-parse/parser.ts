@@ -605,7 +605,7 @@ function rowCells(tableLine: string): string[] {
  * Two rejected discriminators, since both look plausible:
  *
  *   - CANONICAL-ness (`-{3,}` per cell, exactly our serializer's output) —
- *     ANDed with `hasFollowingRows`, it misreads legal input in BOTH
+ *     combined with `hasFollowingRows`, it misreads legal input in BOTH
  *     directions: `| -- | -- |` becomes a junk `--` data row, and a mixed
  *     `| --- | - |` is kept whole as data because not every cell is canonical.
  *     Dash count is an artifact of who typed the
