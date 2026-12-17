@@ -3301,7 +3301,7 @@ async fn gate_replay_slots(
 /// condition as the batch, so a blob whose dependency lived in a sibling slot
 /// keeps its row instead of being deleted unprojected. Isolation is unchanged —
 /// a kept slot still returns `Ok` and the walk proceeds to the next blob — but
-/// This function is where the boot budget is charged. Every slot that
+/// this function is where the boot budget is charged. Every slot that
 /// did NOT clear — kept by the frontier condition, or left behind because its
 /// blob could not be imported at all — goes through `account_unresolved_slot`,
 /// which is the SINGLE accounting point for both arms. Exactly one charge per

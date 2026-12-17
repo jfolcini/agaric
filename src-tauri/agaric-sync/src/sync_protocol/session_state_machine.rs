@@ -1810,7 +1810,7 @@ impl SyncOrchestrator {
     /// still serving is withheld.
     ///
     /// The one arguable case is the *degraded* reason this branch fires: the
-    /// Freshness gate refusing **every** registered space, i.e. we held
+    /// freshness gate refusing **every** registered space, i.e. we held
     /// state and declined to export it. Stamping is still the consistent
     /// answer — a *partial* refusal already streams and already stamps, so
     /// exempting the total refusal would buy no guarantee while adding a third

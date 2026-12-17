@@ -578,7 +578,7 @@ async fn apply_remote_does_not_wipe_existing_block_derived_state() {
     );
 
     // block_tags is re-affirmed by the tag re-projection (the engine
-    // carries this edge). NOTE: this no longer isolates the cascade-wipe
+    // carries this edge). NOTE: this does not isolate the cascade-wipe
     // on its own — re-projection would re-insert it even after a REPLACE
     // cascade — which is why the `page_id` assertion above is the real
     // guard. This still verifies the tag re-projection path.
@@ -605,7 +605,7 @@ async fn apply_remote_does_not_wipe_existing_block_derived_state() {
     );
 }
 
-/// #1071 happy path: `apply_remote` resolves the owning *page* id of every
+/// Happy path: `apply_remote` resolves the owning *page* id of every
 /// changed block and surfaces a DEDUPED set on `ApplyOutcome::Imported`.
 /// A page block and two of its content children, all touched by one
 /// inbound snapshot, must collapse to the single page-root id (the page
@@ -617,7 +617,7 @@ async fn apply_remote_imported_carries_deduped_changed_page_ids() {
     // No `spaces` row needed: `project_block_full_to_sql` stamps
     // `blocks.space_id` via a `(SELECT id FROM spaces WHERE id = ?)`
     // subquery that resolves to NULL when the space block isn't
-    // registered, and the #1071 page-id resolution walks `parent_id`
+    // registered, and the page-id resolution walks `parent_id`
     // independent of `space_id`.
 
     // A builds a page (BLOCK_C) with two content children (A1, D4) and
@@ -656,7 +656,7 @@ async fn apply_remote_imported_carries_deduped_changed_page_ids() {
     );
 }
 
-/// #1071 empty case: when an import changes no blocks, the resolved
+/// Empty case: when an import changes no blocks, the resolved
 /// page-id set is empty — the frontend then falls back to a full reload
 /// rather than skipping a phantom update. Exercised directly through the
 /// resolution helper (no changed blocks → empty), which is the exact
@@ -748,7 +748,7 @@ async fn resolve_changed_page_ids_resolves_deep_block_past_depth_cap() {
 /// subtree" must NOT permanently diverge the two peers' SQL projections.
 ///
 /// Device-1 soft-deletes subtree P (P + then-current child C get engine
-/// tombstones — the local cascade + #2344 descendant fan-out); device-2,
+/// tombstones — the local cascade + descendant fan-out); device-2,
 /// which has not yet seen the delete, legally moves live block X under C.
 /// After exchanging the two concurrent updates the CRDT converges on both
 /// peers, and both peers' `blocks.deleted_at` for X must agree: X inherits
@@ -824,7 +824,7 @@ async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_pee
     // ── Concurrent divergence ─────────────────────────────────────────
     // Device-1: soft-delete P. Local cascade stamps P + C in SQL; the
     // engine gets tombstones for the seed AND the then-current
-    // descendant C (#2344 fan-out). X is NOT a descendant here, so no
+    // descendant C (descendant fan-out). X is NOT a descendant here, so no
     // delete op for X exists anywhere.
     {
         let mut g = registry1.for_space(&space, "device-1").expect("for_space");
@@ -897,7 +897,7 @@ async fn concurrent_delete_vs_move_into_subtree_converges_deleted_at_on_both_pee
         );
     }
 
-    // ── No #1257 freshness-gate wedge: the swept tombstone must also
+    // ── No freshness-gate wedge: the swept tombstone must also
     // reach each peer's ENGINE, so outbound export keeps working. ─────
     for (label, registry, device, pool) in [
         ("device-1", &registry1, "device-1", &pool1),
@@ -1256,7 +1256,7 @@ async fn apply_remote_snapshot_into_forked_doc_requests_fallback_792() {
         .expect("peer-held history")
         .expect("#1257 freshness gate must not refuse a consistent engine");
 
-    // device-F after a pre-#792 RESET: fresh registry, SAME device
+    // device-F after a RESET that kept epoch 0: fresh registry, SAME device
     // id (epoch 0 ⇒ same peer id), one re-minted block — the fork.
     let registry_forked = LoroEngineRegistry::new();
     {
@@ -1305,7 +1305,7 @@ async fn apply_remote_snapshot_into_forked_doc_requests_fallback_792() {
     assert_eq!(inbox, 0, "a forked blob must not be persisted for replay");
 }
 
-/// #792 control — the CLEAN post-reset shape: the locally reset doc
+/// Own-peer fork guard control — the CLEAN post-reset shape: the locally reset doc
 /// has NO own ops, so the peer's snapshot (which contains our
 /// pre-reset ops) imports cleanly and projects to SQL. The guard
 /// must not block the very resync that heals a reset.
@@ -1345,7 +1345,7 @@ async fn apply_remote_snapshot_into_empty_post_reset_doc_imports_792() {
 
 /// `replay_inbox_row` (boot recovery) must DROP a forked
 /// write-ahead slot instead of importing it: a slot persisted by a
-/// pre-#792 build would otherwise SIGABRT the app at every boot
+/// build without the own-peer fork guard would otherwise SIGABRT the app at every boot
 /// (crash loop). The slot is deleted so the next session's
 /// `apply_remote` guard can route into snapshot catch-up.
 #[tokio::test]
@@ -1365,7 +1365,7 @@ async fn replay_inbox_row_drops_forked_slot_792() {
         e.export_snapshot().expect("snap")
     };
 
-    // A leftover inbox slot holding those bytes (as a pre-#792
+    // A leftover inbox slot holding those bytes (as a build without the fork guard
     // build would have persisted before crashing mid-projection).
     let inbox_id: i64 = sqlx::query_scalar(
         "INSERT INTO loro_sync_inbox (space_id, bytes, created_at) \
@@ -1837,7 +1837,7 @@ async fn replay_inbox_row_drops_unreachable_update_slot_1054() {
     assert_eq!(blocks, 0, "no SQL projection on a dropped slot");
 }
 
-/// #1054 control — a leftover Update slot whose base IS reachable from
+/// Reachability-gate control — a leftover Update slot whose base IS reachable from
 /// the replaying engine must still replay normally (import + project +
 /// clear the slot). The gate must not block a legitimately-applicable
 /// boot replay.
@@ -2412,7 +2412,7 @@ async fn apply_remote_rebuilds_inherited_tags_for_child() {
     );
 }
 
-/// #2036 stage 3 divergence guard: after a sequence of INCREMENTAL updates
+/// Divergence guard: after a sequence of INCREMENTAL updates
 /// applied through the scoped per-subtree recompute path (tag-add, then a
 /// structural move that drops an inherited tag), `block_tag_inherited` must
 /// be byte-identical to a from-scratch global `rebuild_all`.
@@ -2685,10 +2685,10 @@ async fn replay_sync_inbox_is_idempotent_across_two_replays() {
     assert_eq!(inbox_count, 0, "both slots must be cleared");
 }
 
-/// #2292 gate: a purge whose SQL Pass-D sweep never committed — the engine
+/// Purge-tombstone gate: a purge whose SQL Pass-D sweep never committed — the engine
 /// already shows the subtree gone, but the stale SQL child rows survive —
 /// is re-swept from the durable `purged_ids` tombstone. This pins
-/// the exact gap the pre-#2292 additive fallback misses: on re-import the
+/// the exact gap an additive-only fallback misses: on re-import the
 /// engine delta is EMPTY (nothing left to purge), so the purged set can
 /// come ONLY from the tombstone — never from a FORBIDDEN "SQL minus
 /// engine" reconcile. The post-crash state is constructed directly (no real
@@ -3173,7 +3173,7 @@ async fn the_sweep_purges_unheld_ids_everywhere_and_keeps_claimed_ones_5712() {
 }
 
 /// A sweep with nothing deferred deletes nothing, not even a row no
-/// engine holds (only an import's purge is a reason to delete, #779). A second
+/// engine holds (only an import's purge is a reason to delete). A second
 /// sweep finds nothing left to decide, even once the first one's claim lapses:
 /// a later purge of a claimed block reaches SQL through its own import.
 #[tokio::test]
@@ -3478,7 +3478,7 @@ async fn a_deferral_recorded_while_another_session_ends_is_swept_5712() {
     );
 }
 
-/// #2292 happy path: a normal inbound purge apply (Live) defers the SQL
+/// Purge happy path: a normal inbound purge apply (Live) defers the SQL
 /// subtree to the session's sweep AND clears the write-ahead slot on
 /// commit. The tombstone written mid-apply (before the projection tx) is
 /// transparent to the success path — the in-tx slot DELETE clears it for
@@ -4365,11 +4365,11 @@ async fn prepare_outgoing_exports_normally_when_engine_and_sql_agree() {
 // Soft-deleted-id read hoisted out of the per-space loop
 // ---------------------------------------------------------------------
 
-/// #2040 integration: the soft-deleted set is read ONCE and reused across
+/// The soft-deleted set is read ONCE and reused across
 /// multiple spaces. We read it via `read_sql_soft_deleted_ids`, assert its
 /// contents, then drive `prepare_outgoing` for two different spaces with
 /// that SINGLE shared set — both must succeed and select the expected
-/// outgoing message, proving the per-space loop no longer needs its own
+/// outgoing message, proving the per-space loop does not need its own
 /// vault read. (The orchestrator hoists exactly this read out of the loop.)
 #[tokio::test]
 async fn read_sql_soft_deleted_ids_read_once_reused_across_spaces() {
@@ -4457,7 +4457,7 @@ async fn read_sql_soft_deleted_ids_read_once_reused_across_spaces() {
     // Now make space B's engine hold a block that SQL soft-deleted (B2):
     // the SAME shared set must drive a per-space REFUSAL for B while A
     // still exports — proving the shared set is applied independently per
-    // space (the #1257 gate is preserved under the #2040 hoist).
+    // space (the freshness gate holds with the read hoisted).
     let registry2 = LoroEngineRegistry::new();
     {
         let mut g = registry2
@@ -4475,7 +4475,7 @@ async fn read_sql_soft_deleted_ids_read_once_reused_across_spaces() {
             .apply_create_block(BLOCK_B, "content", "deleted-in-sql", None, 0)
             .expect("create B2");
     }
-    // An unprojected inbound change keeps the #6565 repair off space B.
+    // An unprojected inbound change keeps the export repair off space B.
     sql_insert_pending_inbound(&pool, &space_b).await;
     let a_again = prepare_outgoing(&pool, &registry2, &space_a, "device-A", None, &sql_deleted)
         .await
@@ -4843,7 +4843,7 @@ async fn inbound_move_delta_recomputes_descendant_inherited_tags_2265() {
     assert_eq!(parent.as_deref(), Some(BLOCK_C), "BB reparented in SQL");
 }
 
-/// #535/#2264 review: a boot-replay of a surviving inbox slot whose ops
+/// A boot-replay of a surviving inbox slot whose ops
 /// the engine ALREADY holds (`loro_doc_state` was persisted ahead of the
 /// crashed SQL projection — exactly the window the write-ahead inbox
 /// exists to heal) must STILL project to SQL and clear the slot in-tx.
@@ -5162,7 +5162,7 @@ async fn post_commit_inherited_tags_rebuild_failure_is_non_fatal() {
 }
 
 // ---------------------------------------------------------------------------
-// #3162 adversarial review — SQL-level guards for the `rank_only` skip.
+// SQL-level guards for the `rank_only` skip.
 //
 // `import_and_project` skips Pass A-properties, Pass B (tags) and Pass C
 // (soft-delete) for every block the engine reports as `rank_only`. A
@@ -5304,7 +5304,7 @@ async fn apply_remote_rank_shifted_sibling_with_a_real_change_still_projects_316
     assert_eq!(c0_del, None, "C0 only shifted rank; it must stay live");
 }
 
-/// #3162 claim 5 — Pass C is skipped for rank-only blocks on the argument that
+/// Pass C is skipped for rank-only blocks on the argument that
 /// its two jobs are always driven by an ANCESTOR whose own state changed, and
 /// that ancestor's cascade covers the whole subtree. This is that exact shape:
 /// grandparent G is soft-deleted in the same import that rank-shifts C0..C3
@@ -5558,10 +5558,10 @@ async fn replay_batch_keeps_slots_whose_end_frontier_the_import_never_reached_31
     );
 }
 
-/// #3194 control — the delete condition must not become a blanket refusal.
+/// Control — the delete condition must not become a blanket refusal.
 ///
 /// The ordinary boot-replay batch (a cross-peer dep supplied by another slot in
-/// the SAME batch, the #3188/#3189 shape) settles fully: the op-log reaches
+/// the SAME batch) settles fully: the op-log reaches
 /// every blob's declared end frontier, so every slot is still cleared in the
 /// projection tx and every block lands in SQL. Without this, the test above
 /// would pass just as well with a `require_covered` check that always fails.
@@ -5624,7 +5624,7 @@ async fn replay_batch_still_clears_slots_the_import_did_reach_3194() {
     }
 }
 
-/// Build the #3213 fixture: `(blob_a, blob_b)` where `blob_b` carries peer B's
+/// Build the parked-deps fixture: `(blob_a, blob_b)` where `blob_b` carries peer B's
 /// child of peer A's root but does NOT carry A's op it depends on.
 ///
 /// Importing `blob_b` alone makes `LoroDoc::import` return `Ok` while parking
@@ -5687,12 +5687,12 @@ async fn block_count_3213(pool: &SqlitePool, id: &str) -> i64 {
 /// precisely so a crash between import and projection cannot lose them. But
 /// `LoroDoc::import` returns `Ok` even when it parked part of the payload in
 /// `pending_changes` for missing deps — those ops are in neither the op-log nor
-/// SQL, and the slot was their only durable copy. #3194 fixed this for the
-/// batch replay path only, because that path had a gate-declared frontier to
-/// check against; the live path had none and deleted unconditionally.
+/// SQL, and the slot is their only durable copy. The batch replay path checks
+/// a gate-declared frontier; the live path has none, so it must not delete
+/// unconditionally.
 ///
 /// The blob is delivered as an `Update` declaring an EMPTY `from_vv`, which is
-/// reachable from any doc, so the #1054 live gate admits it — the realistic
+/// reachable from any doc, so the live reachability gate admits it — the realistic
 /// shape, a sender declaring a base it did not actually supply. The payload
 /// then parks, and the slot must survive for a boot replay.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5739,7 +5739,7 @@ async fn apply_remote_keeps_the_slot_whose_end_frontier_the_import_never_reached
     );
 }
 
-/// #3213 control — the live delete condition must not become a blanket refusal.
+/// Control — the live delete condition must not become a blanket refusal.
 ///
 /// The ordinary shape (a dependency that really is present, here supplied by a
 /// preceding live delivery) settles fully: the op-log reaches each blob's
@@ -5788,8 +5788,8 @@ async fn apply_remote_still_clears_the_slot_the_import_did_reach_3213() {
 /// `replay_inbox_row` is `replay_inbox_batch`'s poison-isolation fallback: when
 /// a batch import fails, each accepted blob is retried ALONE. A blob whose
 /// dependency lived in a sibling slot then parks in `pending_changes` and is
-/// not projected — and pre-#3213 its slot was deleted anyway, which is the
-/// worst case of the gap, because the isolation retry is exactly where a blob
+/// not projected — and deleting its slot anyway would be the worst case of
+/// the gap, because the isolation retry is exactly where a blob
 /// gets separated from its dependency.
 ///
 /// Isolation itself is preserved: keeping the slot still returns `Ok`, so the
@@ -5835,7 +5835,7 @@ async fn replay_inbox_row_keeps_the_slot_whose_end_frontier_the_import_never_rea
     );
 }
 
-/// #3213 control — the per-row delete condition must not become a blanket
+/// Control — the per-row delete condition must not become a blanket
 /// refusal.
 ///
 /// Replaying the dependency's slot first, then the child's, settles both: each
@@ -5890,9 +5890,9 @@ async fn replay_inbox_row_still_clears_the_slot_the_import_did_reach_3213() {
 /// so the heal cannot be coming from loro's in-memory `pending_changes`, which
 /// do not survive a process boundary. Only then does the boot walk run.
 ///
-/// Pre-#3213 this test would be vacuous: `apply_remote` deleted the slot on
-/// delivery, and its content — never in the op-log, never in SQL — would simply
-/// be gone. Here BLOCK_B is absent from SQL until the boot replay puts it there.
+/// If `apply_remote` deleted the slot on delivery, its content — never in the
+/// op-log, never in SQL — would simply be gone. Here BLOCK_B is absent from SQL
+/// until the boot replay puts it there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn kept_slot_self_heals_at_the_next_boot_once_the_dependency_lands_3213() {
     let (pool, _dir) = fresh_pool().await;
@@ -5986,11 +5986,11 @@ async fn seed_slot(pool: &SqlitePool, space_id: &str, bytes: &[u8]) -> i64 {
 // Durable quarantine for permanently-stuck inbox slots
 // ---------------------------------------------------------------------------
 //
-// #3194 / #3213 made a slot whose declared end frontier the op-log never reached
-// SURVIVE, because deleting it would destroy the only durable copy of content
-// that reached neither the op-log nor SQL. The residue was that a
-// PERMANENTLY unsatisfiable slot was retried — and logged as an error — once per
-// boot forever. #3226 bounds the retrying without deleting anything: after
+// A slot whose declared end frontier the op-log never reached SURVIVES, because
+// deleting it would destroy the only durable copy of content that reached
+// neither the op-log nor SQL. A PERMANENTLY unsatisfiable slot would then be
+// retried — and logged as an error — once per boot forever. The retrying is
+// bounded without deleting anything: after
 // `QUARANTINE_AFTER_BOOTS` unresolved boots the row MOVES to
 // `loro_sync_quarantine` in one transaction.
 //
@@ -6005,10 +6005,10 @@ async fn seed_slot(pool: &SqlitePool, space_id: &str, bytes: &[u8]) -> i64 {
 // by different fixtures:
 //
 // * **The blob cannot be imported at all** (truncated / corrupt payload — named
-//   explicitly in #3226). It errors out of `import_and_project` and lands in
-//   `replay_inbox_batch`'s per-row `Err` arm. Pre-#3226 this is the shape
-//   `replay_batch_partial_failure_preserves_535_invariant_3164` leaves behind
-//   forever. Constructible: any non-Loro byte string.
+//   explicitly). It errors out of `import_and_project` and lands in
+//   `replay_inbox_batch`'s per-row `Err` arm, the shape
+//   `replay_batch_partial_failure_preserves_535_invariant_3164` leaves behind.
+//   Constructible: any non-Loro byte string.
 // * **The import succeeded but the op-log fell short of the declared frontier**.
 // Reaching this from a *boot* fixture is deliberately hard,
 //   because the batch gate closes the door in front of it: an orphaned child
@@ -6037,7 +6037,7 @@ async fn unresolved_boots_3226(pool: &SqlitePool) -> i64 {
         .expect("max unresolved_boots")
 }
 
-/// #3226 HAPPY PATH (a) — the transient case the issue warns against catching.
+/// HAPPY PATH (a) — the transient case the issue warns against catching.
 ///
 /// A blob whose dependency arrives in a LATER live message is kept by
 /// `apply_remote` and heals at the very next boot. It must never be
@@ -6108,7 +6108,7 @@ async fn transient_kept_slot_self_heals_without_ever_being_charged_3226() {
     mat.shutdown();
 }
 
-/// #3226 HAPPY PATH (b) — an orphan the boot gate DROPS is not quarantined.
+/// HAPPY PATH (b) — an orphan the boot gate DROPS is not quarantined.
 ///
 /// If the dependency never arrives, the batch gate's `start_frontiers` half
 /// rejects the blob as unreachable and drops the slot outright, leaving
@@ -6151,7 +6151,7 @@ async fn orphan_dropped_by_the_boot_gate_is_never_quarantined_3226() {
     mat.shutdown();
 }
 
-/// #3226 HAPPY PATH (c) — a slot one boot short of the budget that then
+/// HAPPY PATH (c) — a slot one boot short of the budget that then
 /// RESOLVES must clear normally and never be quarantined.
 ///
 /// The budget must be a bound on retrying, not a countdown to disposal. This
@@ -6225,16 +6225,15 @@ async fn slot_that_resolves_one_boot_short_of_the_budget_is_never_quarantined_32
     mat.shutdown();
 }
 
-/// #3226 QUARANTINE PATH — a permanently unsatisfiable slot moves to quarantine
+/// QUARANTINE PATH — a permanently unsatisfiable slot moves to quarantine
 /// after `QUARANTINE_AFTER_BOOTS` boots and stops being retried.
 ///
-/// The fixture is the corrupt-payload population #3226 names: bytes that are not
+/// The fixture is the corrupt-payload population: bytes that are not
 /// a Loro blob at all, so neither the batch import nor the per-row fallback can
-/// ever project them. Pre-#3226 this row stayed in `loro_sync_inbox` and
-/// re-errored at EVERY boot forever (that is exactly what
-/// `replay_batch_partial_failure_preserves_535_invariant_3164` asserts about the
-/// old behaviour). Both halves of the fix are pinned: the move happens at the
-/// budget and not before, and the boot after it does no work at all.
+/// ever project them. Without quarantine this row would stay in
+/// `loro_sync_inbox` and re-error at EVERY boot forever. Both halves are pinned:
+/// the move happens at the budget and not before, and the boot after it does no
+/// work at all.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn permanently_stuck_slot_is_quarantined_and_stops_being_retried_3226() {
     let (pool, _dir) = fresh_pool().await;
@@ -6319,14 +6318,14 @@ async fn permanently_stuck_slot_is_quarantined_and_stops_being_retried_3226() {
     mat.shutdown();
 }
 
-/// #3226 / #535 INVARIANT — quarantining must lose nothing.
+/// INVARIANT — quarantining must lose nothing.
 ///
-/// The reason #3194 and #3213 both rejected a retry cap is that the inbox row is
+/// A plain retry cap is rejected because the inbox row is
 /// the only durable copy of content that reached neither the op-log nor SQL.
 /// Quarantine is only legitimate if that stays true after the move, so this
 /// asserts the preserved bytes are BYTE-IDENTICAL to what was admitted — not
-/// merely that "a row exists". #535 applies to corrupt payloads too: we do not
-/// get to delete bytes we merely failed to parse.
+/// merely that "a row exists". The inbox slot rule applies to corrupt payloads
+/// too: we do not get to delete bytes we merely failed to parse.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn quarantining_preserves_the_blob_bytes_verbatim_535_3226() {
     let (pool, _dir) = fresh_pool().await;
@@ -6623,11 +6622,11 @@ async fn apply_remote_backfills_ancestor_missing_from_sql_parent_id_4083() {
 /// The ancestor-backfill HEALING path must read one atomic view of the
 /// engine, exactly like the healthy path.
 ///
-/// #540's property is not "acquire the engine guard once when nothing is
-/// wrong". It is that a projection reads ONE atomic view: every snapshot it
-/// writes comes from the same engine state. #4083's backfill took a SECOND
-/// acquisition, gated on the existence probe finding a missing row, so on the
-/// healing path the backfilled ancestors' snapshots could come from a later
+/// The single-guard property is not "acquire the engine guard once when nothing
+/// is wrong". It is that a projection reads ONE atomic view: every snapshot it
+/// writes comes from the same engine state. An ancestor backfill taking a SECOND
+/// acquisition, gated on the existence probe finding a missing row, would let
+/// the backfilled ancestors' snapshots on the healing path come from a later
 /// engine state than the changed blocks they were merged with — with a window
 /// in between during which the engine can move.
 ///

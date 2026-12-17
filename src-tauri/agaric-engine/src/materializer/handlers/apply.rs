@@ -666,7 +666,7 @@ async fn restore_fan_out_space(
             None
         }
         Err(e) => {
-            // Resolve_block_space failed; the engine cohort is left
+            // resolve_block_space failed; the engine cohort is left
             // divergent. Meter the skip.
             super::descendant_fanout_dropped::record();
             tracing::warn!(

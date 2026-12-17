@@ -2225,7 +2225,7 @@ mod tests {
     }
 
     // ======================================================================
-    // Sync_scheduler edge cases
+    // sync_scheduler edge cases
     // ======================================================================
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

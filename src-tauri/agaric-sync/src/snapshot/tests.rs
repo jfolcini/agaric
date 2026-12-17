@@ -1,9 +1,7 @@
 //! Tests for op-log compaction (`compact_op_log` + `collect_frontier`).
 //!
-//! #4699 deleted the snapshot blob and, with it, the ~6 300 lines of codec,
-//! restore and schema-version tests that covered it. What remains is the
-//! purge: its eligibility cutoff, its per-device seq bound, and the
-//! apply-cursor clamp.
+//! What is tested is the purge: its eligibility cutoff, its per-device seq
+//! bound, and the apply-cursor clamp.
 
 use super::*;
 use agaric_core::ulid::BlockId;
@@ -23,7 +21,7 @@ async fn test_pool() -> (SqlitePool, TempDir) {
     (pool, dir)
 }
 
-/// Build a `Materializer` for the #3310 tests, which drive the real boot
+/// Build a `Materializer` for the tests that drive the real boot
 /// replay path.
 fn test_materializer(pool: &SqlitePool) -> Materializer {
     Materializer::new(pool.clone())
@@ -358,11 +356,8 @@ async fn compact_stale_read_seq_guard() {
 /// DELETE trigger on `op_log` that unconditionally `RAISE(ABORT)`s, then run
 /// `compact_op_log` and assert the call errors and the `op_log` is intact.
 ///
-/// This contract inverted at #4699. While the write phase built a snapshot
-/// blob it was split across two transactions, so a rolled-back purge
-/// deliberately LEFT the snapshot durable rather than re-encoding the same
-/// bytes on the next tick. With the blob gone there is nothing expensive to
-/// preserve, and one transaction is both simpler and stricter.
+/// The write phase is one transaction: there is nothing expensive to preserve
+/// across a rollback, and one transaction is both simpler and stricter.
 #[tokio::test]
 async fn compact_op_log_rolls_back_on_injected_delete_failure() {
     let (pool, _dir) = test_pool().await;
@@ -426,11 +421,11 @@ async fn compact_op_log_rolls_back_on_injected_delete_failure() {
 // Compaction must clamp the apply cursor
 // ===========================================================================
 //
-// `compact_op_log` used to reset only the log, so a vault whose newest op
-// predated the retention window was purged to zero rows while
-// the cursor still held the pre-purge frontier — the impossible state the
-// replay-cursor sanity check flags, reported by `recovery::replay::read_apply_cursor` at
-// the NEXT boot as "impossible-state corruption" on a perfectly healthy vault.
+// Resetting only the log would purge a vault whose newest op predates the
+// retention window to zero rows while the cursor still holds the pre-purge
+// frontier — the impossible state the replay-cursor sanity check flags,
+// reported by `recovery::replay::read_apply_cursor` at the NEXT boot as
+// "impossible-state corruption" on a perfectly healthy vault.
 //
 // These tests drive the REAL boot path (`replay_unmaterialized_ops`, whose
 // first act is `read_apply_cursor`) and assert on the warn line it actually

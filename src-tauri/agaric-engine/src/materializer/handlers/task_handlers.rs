@@ -848,7 +848,7 @@ async fn run_page_cache_rebuild(
                 cache::rebuild_page_ids,
             )
             .await?;
-            // Space_id is derived from the freshly rebuilt page_id,
+            // space_id is derived from the freshly rebuilt page_id,
             // so it reconciles on the same task right after.
             dispatch_split_or_single(
                 pool,
@@ -1236,7 +1236,7 @@ async fn run_set_block_page_id(
         }
     }
 
-    // Space_id rides the same task — a fresh block inherits
+    // space_id rides the same task — a fresh block inherits
     // its parent's space. Must run after page_id is set.
     cache::set_block_space_id_from_parent(pool, block_id).await?;
     repair_page_links_after_page_id_write(pool, read_pool, block_id, write.changed, metrics).await

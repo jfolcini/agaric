@@ -954,7 +954,7 @@ async fn an_engine_format_mismatch_is_explained_on_both_sides_naming_the_older_6
     }
 }
 
-/// #2130 back-compat: `engine_format_version == 0` (a legacy peer predating the
+/// Back-compat: `engine_format_version == 0` (a legacy peer predating the
 /// field) is ACCEPTED and falls through to the normal head-exchange path, and a
 /// matching version is accepted too. Mirrors
 /// [`loro_sync_orchestrator_handles_empty_registry_without_panic`].
@@ -1149,9 +1149,8 @@ async fn orchestrator_reports_snapshot_fallback_as_progress_4960() {
 /// the latter would fake convergence and let the responder record a bogus
 /// `synced_at`.
 ///
-/// #2249 note: the registry is now always present (`loro_state()` returns
-/// a real `Arc<LoroState>` from the materializer — the old process-global
-/// `None` defensive branch is gone), so the sole remaining failure at
+/// The registry is always present (`loro_state()` returns
+/// a real `Arc<LoroState>` from the materializer), so the sole failure at
 /// import time is an undecodable/corrupt snapshot. This test feeds
 /// deliberately-garbage snapshot bytes and pins that the invariant still
 /// holds: error surfaced, session `Failed`, no fake success.
@@ -1551,7 +1550,7 @@ async fn orchestrator_rejects_head_exchange_in_streaming_state() {
 }
 
 // ======================================================================
-// Is_terminal includes all terminal states
+// is_terminal includes all terminal states
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1699,15 +1698,15 @@ async fn failed_state_skips_file_transfer_i_sync_3() {
 // Orchestrator rejects HeadExchange with unexpected peer device_id
 // ======================================================================
 
-/// The cert CN (`expected_remote_id`) is the authoritative peer
+/// The authenticated identity (`expected_remote_id`) is the authoritative peer
 /// identity, and the advertised heads are frontier advertisements — NOT an
 /// identity claim (a peer legitimately advertises the frontiers of every
 /// device it holds, including foreign devices whose ops it replicated). So a
-/// divergent head no longer fails the session; the orchestrator attributes the
-/// session to the cert CN and proceeds. (Pre-#2481 this rejected with a "peer
-/// device_id mismatch"; that guard false-rejected multi-device advertisements.
-/// A peer presenting a cert for an unpaired device is still blocked — by the
-/// daemon's unpaired-device gate, not this per-session core.)
+/// divergent head does not fail the session; the orchestrator attributes the
+/// session to the authenticated identity and proceeds. (A "peer device_id
+/// mismatch" check would false-reject multi-device advertisements. A peer whose
+/// key belongs to an unpaired device is blocked — by the daemon's
+/// unpaired-device gate, not this per-session core.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn orchestrator_uses_cert_cn_identity_over_advertised_heads_2481() {
     let (pool, _dir) = test_pool().await;
@@ -1929,7 +1928,7 @@ async fn orchestrator_rejects_sync_complete_with_empty_peer_id() {
     materializer.shutdown();
 }
 
-/// #4096 companion to the test above: the empty-stream short-circuit now
+/// Companion to the test above: the empty-stream short-circuit
 /// writes `peer_refs` **unconditionally** (it is not gated on
 /// `streamed_to_peer`, which that path never sets), so it inherits the exact
 /// hazard `orchestrator_rejects_sync_complete_with_empty_peer_id` exists to
@@ -1953,7 +1952,7 @@ async fn orchestrator_rejects_sync_complete_with_empty_peer_id() {
 ///   * **It writes nothing.** `resolve_remote_peer_id()` returns `None` and the
 ///     whole bookkeeping block is skipped. A `peer_id = ""` row here would be
 ///     the same permanent corruption of the per-peer bookkeeping, arrived at
-///     through a branch that previously could not reach `peer_refs` at all.
+///     through the short-circuit branch.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn issue4096_short_circuit_writes_no_row_when_peer_is_unidentified() {
     let (pool, _dir) = test_pool().await;
@@ -3365,9 +3364,9 @@ async fn loro_sync_e2e_concurrent_disjoint_creates_converge() {
 /// sender's engine; the receiver's `import_with_changed_and_purged_blocks`
 /// surfaces those ids as the purged delta, Pass D of `import_and_project`
 /// defers them, and the sweep that ends the pull session hard-deletes
-/// them from EVERY derived SQL table. Before the #2128 fix the
-/// purged rows were invisible to the projection loop (it enumerates only the
-/// LIVE tree) and lingered in SQL forever → silent divergence.
+/// them from EVERY derived SQL table. The purged rows are invisible to the
+/// projection loop (it enumerates only the LIVE tree), so without the sweep they
+/// would linger in SQL forever → silent divergence.
 ///
 /// This test pins the parity guard: after a remote purge, B's SQL state for
 /// the purged subtree is byte-identical to a LOCAL purge cascade run against
@@ -3756,7 +3755,7 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
     materializer_b.shutdown();
 }
 
-// ── #2481 phase 1: audit-only op-log replication (wire + advertisement) ──
+// ── Audit-only op-log replication (wire + advertisement) ─────────────────
 
 /// `start()` sends both retired capability flags `true`: a released build
 /// (1.0.10) streams us its op-log audit tail, and any oversized batch in it,
@@ -3792,16 +3791,14 @@ async fn start_advertises_op_log_replication_capability_2481() {
     materializer.shutdown();
 }
 
-/// `start()` no longer emits the retired `wire_compression` capability,
+/// `start()` does not emit the retired `wire_compression` capability,
 /// and a peer that still does is not rejected for it.
 ///
-/// This replaces `start_advertises_wire_compression_capability_2200`, which
-/// pinned the opposite. The flag advertised that the sender could zstd-inflate a
-/// compressed `LoroSyncChunked` payload; both the compressor and the chunked
-/// framing went with the WebSocket transport at the iroh cutover,
-/// leaving it write-only. The wire risk of deleting a field is entirely on the
+/// The flag advertised that the sender could zstd-inflate a compressed
+/// `LoroSyncChunked` payload; neither the compressor nor the chunked framing
+/// exists, so it is write-only. The wire risk of deleting a field is entirely on the
 /// *receive* side, so that is what this pins: a `HeadExchange` from a build
-/// shipped between #2200 and #3543 still carries the key, and `SyncMessage`
+/// that still advertises it carries the key, and `SyncMessage`
 /// carries no `deny_unknown_fields`, so it must parse as an ordinary
 /// `HeadExchange` rather than failing the session at the handshake.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4013,8 +4010,8 @@ fn batch_ops_for_wire_partitions_under_cap_2481() {
 
     // The cap is inclusive: a batch filling to EXACTLY `max_bytes` is not
     // split. This is the whole boundary — a `>` implementation splits here and
-    // answers 5 — so the one-byte-short twin that used to sit beside it was
-    // redundant: it answers 5 under both comparisons and killed no mutant.
+    // answers 5 — so a one-byte-short twin would be redundant: it answers 5
+    // under both comparisons and kills no mutant.
     assert_eq!(
         batch_ops_for_wire(recs.clone(), one * 2).len(),
         3,
@@ -4029,7 +4026,7 @@ fn batch_ops_for_wire_partitions_under_cap_2481() {
     assert!(batch_ops_for_wire(vec![], 100).is_empty());
 }
 
-// ── #2481 phase 1 sub-flow: live OpLogBatch send + ingest ────────────
+// ── Live OpLogBatch send + ingest ────────────────────────────────────
 
 /// Count the audit-only (`is_replicated = 1`) rows in a pool's op_log.
 async fn count_replicated_ops(pool: &SqlitePool) -> i64 {
@@ -4107,7 +4104,7 @@ async fn streamer_appends_op_log_batch_for_capable_peer_2481() {
 }
 
 /// Build a device-A op log holding one op whose serialized `OpTransfer` exceeds
-/// the inline bound (~10 MB content), for the #2593 oversized-record tests.
+/// the inline bound (~10 MB content), for the oversized-record tests.
 #[cfg(test)]
 async fn seed_oversized_op_for_2593(pool: &sqlx::SqlitePool) {
     let big = "x".repeat(10_000_000);
@@ -4355,7 +4352,7 @@ async fn op_log_batch_before_handshake_fails_2481() {
     materializer.shutdown();
 }
 
-// ── #3325 — the advertised frontier must not step over a dropped record ──
+// ── the advertised frontier must not step over a dropped record ──
 
 /// A hash-valid replicated audit record for a foreign device.
 fn foreign_op_transfer(device_id: &str, seq: i64) -> OpTransfer {
@@ -4403,8 +4400,8 @@ async fn transient_ingest_failure_defers_the_rest_of_that_devices_chain_3325() {
         .collect();
     records.extend((6..=10).map(|s| foreign_op_transfer("device-Z", s)));
 
-    // device-Z seq 7 hits a busy writer — the exact case the old code named
-    // ("a rebuild task the flush did not fully settle") and mishandled.
+    // device-Z seq 7 hits a busy writer ("a rebuild task the flush did not
+    // fully settle").
     let outcome = crate::sync_protocol::ingest_replicated_batch_with_fault(
         &pool,
         &records,
@@ -4481,7 +4478,7 @@ async fn transient_ingest_failure_defers_the_rest_of_that_devices_chain_3325() {
     );
 }
 
-/// #3325 companion — a CORRUPT record must NOT stall its device's chain.
+/// Companion — a CORRUPT record must NOT stall its device's chain.
 ///
 /// The asymmetry is deliberate and this pins it. Corrupt bytes fail
 /// identically every time they are re-shipped, so deferring the device would
@@ -4531,7 +4528,7 @@ async fn corrupt_record_does_not_stall_the_device_chain_3325() {
     );
 }
 
-// ── #3726 — the ascending-seq precondition the defer policy rests on ──
+// ── the ascending-seq precondition the defer policy rests on ──
 
 /// Every `device-Z` seq the peer would still offer us, given the frontier we
 /// now advertise. This is the question that actually decides whether a record
@@ -4561,14 +4558,14 @@ async fn reoffered_seqs(
 ///
 /// Two runs over the SAME five records with the SAME injected fault, differing
 /// only in the order they are handed to `ingest_replicated_batch`. In ascending
-/// order the #3325 policy does its job: the frontier stops below the fault and
+/// order the defer policy does its job: the frontier stops below the fault and
 /// the peer re-offers the gap. Shuffled — one higher seq presented first, which
 /// is all it takes — the frontier has already stepped past the fault before it
 /// happens, and the peer never offers those records again. That asymmetry is
 /// the coupling this test exists to pin: anyone who parallelises or reorders
 /// the ingest path has to come here and confront it.
 ///
-/// It also pins the release-mode check #3726 added. The check does not repair
+/// It also pins the release-mode check. The check does not repair
 /// anything (by the time an out-of-order record arrives the higher seq has
 /// landed and the frontier has moved), it *reports* — through
 /// `BatchIngestOutcome::out_of_order` and the process-global counter behind
@@ -4587,7 +4584,7 @@ async fn shuffled_batch_breaks_the_frontier_and_is_reported_3726() {
         .collect();
     let fault = |r: &OpTransfer| (r.seq == 7).then_some(agaric_core::error::AppError::PoolTimedOut);
 
-    // ── ascending: the precondition holds, and #3325's policy works ──
+    // ── ascending: the precondition holds, and the defer policy works ──
     //
     // The process-global counters are monotonic and shared with every other
     // test in this binary, so only DELTAS and only lower bounds are asserted on
@@ -4666,7 +4663,7 @@ async fn shuffled_batch_breaks_the_frontier_and_is_reported_3726() {
     );
 }
 
-// ── #3727 — a transient failure that never clears ──
+// ── a transient failure that never clears ──
 
 /// `AppError::Database` is classified as transient unconditionally, so
 /// a failure that will never clear (full disk, read-only mount, corrupt
@@ -4677,8 +4674,8 @@ async fn shuffled_batch_breaks_the_frontier_and_is_reported_3726() {
 ///
 /// This does not change that classification — rejecting a record because the
 /// disk was briefly full would convert a recoverable stall into the permanent
-/// gap #3325 exists to avoid. It makes the condition *observable*: the run of
-/// consecutive stalls, not the single deferral, is the signal, and it is now
+/// gap the defer policy exists to avoid. It makes the condition *observable*:
+/// the run of consecutive stalls, not the single deferral, is the signal, and it is
 /// carried on a process-global aggregate surfaced through `StatusInfo`.
 #[tokio::test]
 async fn a_never_clearing_transient_failure_shows_up_as_a_consecutive_stall_3727() {
@@ -4884,7 +4881,7 @@ async fn a_device_that_lands_before_stalling_is_not_a_persistent_stall_3740() {
         "precondition: one more stall with nothing landing would escalate"
     );
 
-    // Now a session that is NOT the #3727 condition: two records land, the
+    // Now a session that is NOT a persistent stall: two records land, the
     // third faults. The frontier moves; next session the peer ships a shorter
     // tail. Nothing here is stuck.
     let writer = SpanBufWriter::default();
@@ -5048,20 +5045,18 @@ async fn duplicate_seq_is_already_held_not_out_of_order_3726() {
     );
 }
 
-// ── #4085 — initiator-side SyncEvent identity ───────────────────────
+// ── initiator-side SyncEvent identity ───────────────────────
 
-/// Every emitted [`SyncEvent`] clones `session.remote_device_id`. That field
-/// used to be populated only by the `HeadExchange` **arm** — and `HeadExchange`
-/// is initiator-*sent* / responder-*received* — so on the initiator it stayed
-/// `String::new()` for the whole session, until the completion backfill in
-/// `resolve_remote_peer_id`. Result: every `Progress` and every early `Error`
-/// an initiator emitted carried `remote_device_id: ""`, and any UI keyed on
-/// that field mis-attributed or dropped initiator-side progress and failure.
+/// Every emitted [`SyncEvent`] clones `session.remote_device_id`. Populated
+/// only by the `HeadExchange` **arm** — which is initiator-*sent* /
+/// responder-*received* — it would stay `String::new()` on the initiator for the
+/// whole session, so every `Progress` and early `Error` would carry
+/// `remote_device_id: ""`.
 ///
-/// `with_expected_remote_id` now seeds the field from the identity the daemon
+/// `with_expected_remote_id` seeds the field from the identity the daemon
 /// already dialled, so the *first* event carries a real id. This asserts the
 /// first event specifically — a test that only checked the terminal event
-/// would have passed before the fix.
+/// would not catch the empty id.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn initiator_events_carry_the_peer_id_from_the_first_event_4085() {
     use crate::sync_events::{RecordingEventSink, SyncEvent};
@@ -5172,7 +5167,7 @@ async fn certless_session_still_resolves_the_peer_from_heads_4085() {
     materializer.shutdown();
 }
 
-// ── #6523 a refused export is reported ──────────────────────────────
+// ── A refused export is reported ──────────────────────────────
 
 /// A space whose engine holds a block live that SQL has soft-deleted, with an
 /// unprojected inbound change that keeps the export's repair off it.
@@ -5290,11 +5285,11 @@ async fn a_refused_export_names_its_space_until_the_space_exports_again_6523() {
     materializer.shutdown();
 }
 
-// ── #4298 device name on the wire ───────────────────────────────────
+// ── Device name on the wire ───────────────────────────────────
 
 /// The name a device advertises survives a JSON round-trip through
-/// `HeadExchange`, which is the whole mechanism: before #4298 the field did not
-/// exist and every paired peer rendered as `truncateId(peer_id)`.
+/// `HeadExchange`, which is the whole mechanism: without it every paired peer
+/// renders as `truncateId(peer_id)`.
 #[test]
 fn head_exchange_round_trips_the_device_name_4298() {
     let msg = SyncMessage::HeadExchange {
@@ -5582,13 +5577,13 @@ async fn orchestrator_start_advertises_the_clamped_local_device_name_4298() {
     materializer.shutdown();
 }
 
-// ── #4380: the joiner states its own device id ──────────────────────
+// ── The joiner states its own device id ──────────────────────
 //
-// `get_local_heads` is `ORDER BY d.device_id`, and since #2481 a peer advertises
+// `get_local_heads` is `ORDER BY d.device_id`, and a peer advertises
 // the frontier of every device it holds — so "the first non-self head" is *the
 // lowest-sorting device id in the peer's op log*, which is the peer's own id
 // only by coincidence. These tests cover the wire field that replaces the
-// coincidence, and its normalisation. The bind that used to make the
+// coincidence, and its normalisation. The bind that would make the
 // coincidence permanent is covered in `sync_daemon::tests`, because it
 // needs the real admission path.
 
@@ -5598,7 +5593,7 @@ async fn orchestrator_start_advertises_the_clamped_local_device_name_4298() {
 /// The rejection half is the load-bearing one and is the reason this is not
 /// `clamp_device_name`. A truncated *name* is still recognisably the same name;
 /// a truncated *id* is a different id, naming a different `peer_refs` row. A
-/// clamp here would manufacture the exact mis-bind #4380 exists to close, out of
+/// clamp here would manufacture the exact mis-bind the stated id exists to close, out of
 /// a value that had at least announced itself as malformed.
 #[test]
 fn accept_stated_device_id_rejects_rather_than_truncating_4380() {
@@ -5669,7 +5664,7 @@ async fn orchestrator_start_states_this_devices_own_id_4380() {
     let materializer = Materializer::new(pool.clone());
 
     // An op authored by a LOWER-sorting device, and none of our own: exactly the
-    // #4380 shape, and it makes `heads` disagree with the stated id.
+    // three-device shape, and it makes `heads` disagree with the stated id.
     append_local_op_at(&pool, "AAAA-foreign", test_create_payload("B1"), FIXED_TS)
         .await
         .unwrap();
@@ -5785,14 +5780,12 @@ async fn head_exchange_identifies_the_peer_by_its_stated_id_4380() {
     );
 }
 
-// ── #4451: the heads-derived fallback is gated like the stated id ────
+// ── The heads-derived fallback is gated like the stated id ────
 //
-// #4380 gated `sender_device_id` and left `heads_derived_id` beside it taking
-// `DeviceHead.device_id` verbatim off the wire. Both are unverified claims from
+// `sender_device_id` and the heads-derived id are both unverified claims from
 // the same frame that end in the same places — a permanent `peer_refs.peer_id`
 // row, the device list, `SyncEvent::remote_device_id`, and `tracing` fields —
-// so the justification written for the new gate applied word for word to the
-// value next to it, which had none. `heads_derived_device_id` is now the single
+// so both are gated. `heads_derived_device_id` is the single
 // definition, called by both the daemon (`server.rs`) and this core, so the two
 // interpreters cannot disagree about what a usable id is.
 
@@ -5867,7 +5860,7 @@ fn heads_derived_device_id_gates_the_fallback_like_the_stated_id_4451() {
     // "not self" after are different questions — a head spelled with our id
     // and surrounding whitespace passes the first and fails the second. Adding
     // the normaliser without re-asking would let this helper return the
-    // caller's own id, which the pre-#4380 `find` could never do and which
+    // caller's own id, which an unnormalised lookup could never do and which
     // `server.rs` answers with `Rejection::Self_` — a refused session for a
     // legacy peer, from a gate that was only supposed to tighten what gets
     // written to a row.
@@ -5996,7 +5989,7 @@ async fn orchestrator_rejects_file_transfer_messages_as_unreachable_protocol_sta
     materializer.shutdown();
 }
 
-// ── #6524: commits are made durable before a stream leaves ───────────
+// ── Commits are made durable before a stream leaves ───────────
 
 /// A responder with a stream of both kinds to send: one space's `LoroSync`,
 /// then an `OpLogBatch` of its own three ops.

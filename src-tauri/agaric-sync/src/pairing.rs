@@ -21,9 +21,7 @@
 //! (`sync_daemon::server` on the responder side,
 //! `sync_daemon::session_supervisor` on the initiator side) — and
 //! `get_peer_ref_by_endpoint_id` resolves against it on every subsequent
-//! connection. A two-device `PairingMessage` exchange
-//! existed here previously but was never reachable in production
-//! and has been removed.
+//! connection.
 //!
 //! Confidentiality and authenticity of the pairing exchange come from the QUIC
 //! handshake and the endpoint-id pin, not from a derived session key — there is
@@ -278,15 +276,11 @@ pub fn generate_qr_svg(data: &str) -> Result<String, AppError> {
 /// an abandoned pairing must stop driving the daemon into pairing-mode.
 pub use agaric_store::peer_refs::PAIRING_TIMEOUT;
 
-// `MAX_PASSPHRASE_ATTEMPTS` and `PairingSession::{failed_attempts,
-// attempts_exhausted, record_failed_attempt}` were removed here. They bounded
-// repeated *local* guesses against the local `pairing_state` slot in
-// `confirm_pairing_inner`. That comparison is gone — it made two-device
-// pairing structurally impossible and authenticated nothing — so nothing was
-// left for the counter to count, and an unreachable counter that reads like a
-// security control is worse than none. The bound that matters is the wire-side
-// one: the pending-pairing marker expires after [`PAIRING_TIMEOUT`], so a
-// remote guesser has 5 minutes, one connection per try, against ~51.7 bits.
+// No local attempt counter: `confirm_pairing_inner` compares the passphrase
+// against nothing locally, so there is nothing for one to count. The bound
+// that matters is the wire-side one: the pending-pairing marker expires after
+// [`PAIRING_TIMEOUT`], so a remote guesser has 5 minutes, one connection per
+// try, against ~51.7 bits.
 
 /// Domain-separation tag for [`pairing_proof`] (#855). Bumping it invalidates
 /// every proof from an older peer, so keep it stable across compatible releases.
