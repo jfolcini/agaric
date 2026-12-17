@@ -1,5 +1,5 @@
 /**
- * Local-graph neighborhood computation (#1429).
+ * Local-graph neighborhood computation.
  *
  * Given the full link graph (the same `{ nodes, edges }` the global
  * `GraphView` already fetches client-side) and a seed page id, returns the

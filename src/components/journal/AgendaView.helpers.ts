@@ -12,7 +12,7 @@ import type { BlockRow } from '@/lib/bindings'
 /** Processed outcome of a filter execution, ready for state updates. */
 export interface AgendaFetchOutcome {
   /**
-   * Blocks to display. No client-side cap (#721): every fetch path is
+   * Blocks to display. No client-side cap: every fetch path is
    * backend-windowed (≤ 200 rows per source query), so a hard slice
    * here would silently drop rows that the pagination cursor has
    * already moved past — unrecoverable data loss for the user.
@@ -49,7 +49,7 @@ export function collectUniquePageIds(blocks: readonly BlockRow[]): string[] {
  * Deliberately does NOT derive page IDs: title resolution is keyed on the
  * accumulated `filteredBlocks` (which load-more appends to), not on this
  * single query's blocks, so it calls {@link collectUniquePageIds} itself
- * (#3340). Deriving them here as well was dead work on every fetch.
+ *. Deriving them here as well was dead work on every fetch.
  */
 export function processFilterResult(result: ExecuteFiltersResult): AgendaFetchOutcome {
   return {
@@ -62,7 +62,7 @@ export function processFilterResult(result: ExecuteFiltersResult): AgendaFetchOu
 /**
  * Append `next` onto `prev`, dropping any block whose id is already
  * present. Load-more for the unfiltered agenda merges three windowed
- * source queries (#721), so a block with both a due AND a scheduled
+ * source queries, so a block with both a due AND a scheduled
  * date can arrive from two sources in DIFFERENT windows — a plain
  * spread would render it twice.
  */

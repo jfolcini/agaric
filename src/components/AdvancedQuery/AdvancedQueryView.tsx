@@ -1,5 +1,5 @@
 /**
- * AdvancedQueryView — the dedicated advanced-query surface (#1280).
+ * AdvancedQueryView — the dedicated advanced-query surface.
  *
  * A builder pane — the #1280 D3 recursive nested-boolean {@link FilterGroup}
  * tree (arbitrary And/Or/Not over filter leaves) — plus the D2 controls bar
@@ -13,16 +13,16 @@
  *     when aggregates are set.
  *   - GROUPED: group headers (key label + count + per-group aggregate chips)
  *     over each bucket's previewed member rows.
- *   - BOARD (#6542): `QueryBoard`, one column per value of a group key that
+ *   - BOARD: `QueryBoard`, one column per value of a group key that
  *     has one (`boardColumns`); each column runs its own query, so the view's
  *     own is off.
  *
- * Saved views (#1460): `SavedViews` (mounted below) lists and loads them, and
+ * Saved views: `SavedViews` (mounted below) lists and loads them, and
  * `handleSaveView`'s dialog saves the serialized spec (`serializeQuerySpec`,
  * `src/stores/advancedQuery.ts`) as a view page of the space
- * (`src/lib/saved-views.ts`, #6544).
+ * (`src/lib/saved-views.ts`).
  *
- * Results first (#7040): above the results sits a one-line summary of the
+ * Results first: above the results sits a one-line summary of the
  * query (`querySummary`) and an *Edit query* button that folds the builder,
  * controls and saved views away under it. The form starts open only for an
  * empty query; loading a saved view folds it.
@@ -171,7 +171,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 
   const handleSaveView = (name: string): void => {
-    // #5415 — no active space means no space to save the view in.
+    // No active space means no space to save the view in.
     if (currentSpaceId == null) {
       notify.error(t('advancedQuery.savedViews.saveError'))
       return

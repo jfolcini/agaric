@@ -9,7 +9,7 @@
  *      toolbar shares)
  *   5. Unmount -> save-or-split -> discard draft -> clear focus. A blur by a
  *      mouse press saves at once but unmounts and clears focus only once that
- *      press ends (#5807).
+ *      press ends.
  *
  * Extracted from EditableBlock for testability and reuse.
  */
@@ -156,7 +156,7 @@ export function useEditorBlur(params: {
       // calling edit() here with the unsplit content and then splitBlock()
       // in Step 5 would create duplicate operations.
       //
-      // #1062: track what Step 3 already persisted. The roving editor's
+      // Track what Step 3 already persisted. The roving editor's
       // `originalMarkdown` is NOT advanced here (it's set only in mount, reset
       // only in unmount), so during this same blur Step 5's unmount still
       // computes its delta against '' and returns the SAME content as changed.
@@ -206,9 +206,9 @@ export function useEditorBlur(params: {
 
       // Step 5: Unmount -> save or split -> discard draft -> clear focus.
       // `loaded` was read above, before `unmount()` resets it: the flush
-      // classifies the edit against it (#5160 D2).
+      // classifies the edit against it.
       //
-      // A mouse press keeps the block in edit mode until it ends (#5807):
+      // A mouse press keeps the block in edit mode until it ends:
       // leaving it now swaps the editor for the static block before the
       // release, so anything that moves under the pointer takes the click.
       // `unmount()` would empty the doc on screen, so the save reads it live,
@@ -234,7 +234,7 @@ export function useEditorBlur(params: {
       // BOTH copies of the typed text (store rollback + hard row DELETE).
       //
       // The classification itself (split → checkbox → inline properties →
-      // plain edit) is the SHARED chain (`runUnmountFlush`, #3278) also used
+      // plain edit) is the SHARED chain (`runUnmountFlush`) also used
       // by `useBlockFlush` and `persistUnmount`, so a block's content is
       // folded/split/stripped identically regardless of which of the three
       // unmount triggers fired. `flushSync` wraps every text write, the
@@ -269,7 +269,7 @@ export function useEditorBlur(params: {
       if (keptEditor) {
         // The hold ends with the press, or as soon as focus leaves this block:
         // whatever moved it owns the focus from then on, even if it gives it
-        // back to this block with a new editor (a cancelled drag, #923).
+        // back to this block with a new editor (a cancelled drag).
         const endHold = (pressEnded: boolean) => {
           stopWatchingFocus()
           if (pendingSwapRef.current !== swap) return

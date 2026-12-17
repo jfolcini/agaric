@@ -20,7 +20,7 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
  * flags, the list style, the image presentation keys, a page's `bookmark`
  * (its place in the sidebar's bookmarks), `saved_view`, which makes a page
  * a saved view (`src/lib/saved-views.ts`), a tag's `tag_properties` (the keys its
- * blocks are offered, #6755), a PDF highlight's or comment's place
+ * blocks are offered), a PDF highlight's or comment's place
  * (`pdf_attachment`, `pdf_page`, `pdf_boxes`; `src/lib/pdf-highlights.ts`),
  * and a canvas page's marker and its cards' place and look (`canvas`,
  * `canvas_rect`, `canvas_shape`, `canvas_color`; #7214).
@@ -58,7 +58,7 @@ export const INTERNAL_PROPERTY_KEYS: readonly string[] = [
 ]
 
 /**
- * A canvas connector's key is this prefix and its target card's id (#7214),
+ * A canvas connector's key is this prefix and its target card's id,
  * internal too. Mirrors the Rust `CANVAS_EDGE_KEY_PREFIX` in `op.rs`.
  */
 export const CANVAS_EDGE_KEY_PREFIX = 'canvas_edge_'
@@ -93,8 +93,8 @@ export function isSortablePropertyType(valueType: string): boolean {
 
 /**
  * Detect a leading GFM task-list marker on a single block's content and fold it
- * into the separate `todo_state` column (#1481). Markers map to the app's fixed
- * cycle, matching the markdown serialize/parse layer (#1435):
+ * into the separate `todo_state` column. Markers map to the app's fixed
+ * cycle, matching the markdown serialize/parse layer:
  *   `- [ ] ` → TODO   `- [/] ` → DOING   `- [x] `/`- [X] ` → DONE
  *   `- [-] ` → CANCELLED   (either `-` or `*` marker)
  *

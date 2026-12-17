@@ -1,6 +1,6 @@
 /**
  * TurnIntoMenu — content of the always-visible toolbar's "Turn into" popover
- * (#1960). Replaces the standalone Heading / Code block / Callout / Blockquote /
+ *. Replaces the standalone Heading / Code block / Callout / Blockquote /
  * Ordered-list / Divider toolbar buttons with one structural menu.
  *
  * Two parts:
@@ -11,7 +11,7 @@
  *     `TURN_INTO_BLOCK` (→ `convertBlockContent` + `applyContentEdit`) and close
  *     the popover (one-shot). Divider is appended as the structural INSERT it is
  *     (`INSERT_DIVIDER` — there is no "divider" block type to convert to).
- *  2. Inline variant pickers (#3001) — the `code` and `callout` rows are
+ *  2. Inline variant pickers — the `code` and `callout` rows are
  *     DISCLOSURES, not one-shot buttons. Activating one expands its variant
  *     picker in place (`CodeLanguageSelector` / `CalloutTypeSelector`) so the user
  *     picks the block type AND its variant (language / callout kind) in a single
@@ -51,7 +51,7 @@ interface TurnIntoMenuProps {
   editor: Editor
   /**
    * The focused block, used to read its `listStyle` for the numbered/bullet
-   * list active-state highlight (#4552). Undefined outside a block context
+   * list active-state highlight. Undefined outside a block context
    * (falls back to `useListMarker`'s outside-a-provider default, `'none'`).
    */
   blockId?: string | undefined
@@ -74,7 +74,7 @@ export function TurnIntoMenu({
   onClose,
 }: TurnIntoMenuProps): React.ReactElement {
   const { t } = useTranslation()
-  // #4552 — the numbered/bullet-list active state now reads the `listStyle`
+  // The numbered/bullet-list active state now reads the `listStyle`
   // block property (the source of truth for the NEW writer paths) rather than
   // `editor.isActive('orderedList'/'bulletList')`, which only ever detects
   // the legacy in-block TipTap list nodes. Outside a `ListMarkerProvider` (or
@@ -84,7 +84,7 @@ export function TurnIntoMenu({
   const listStyle = givenListStyle ?? markerStyle
   const state = useEditorState({
     editor,
-    // #3056 — `ctx.editor` can be momentarily null during mount/teardown even
+    // `ctx.editor` can be momentarily null during mount/teardown even
     // though the `editor` prop is typed non-null. Guard before touching
     // `.isActive()`/`.getAttributes()` and fall back to inert defaults.
     selector: (ctx) => {
@@ -139,7 +139,7 @@ export function TurnIntoMenu({
     }
     if (blockType === 'quote') return state.blockquote && state.calloutType === null
     if (blockType === 'code') return state.codeBlock
-    // #4552 — `listStyle` is the source of truth for blocks written through
+    // `listStyle` is the source of truth for blocks written through
     // the new writer paths. `state.orderedList`/`state.bulletList` still
     // covers LEGACY in-block TipTap list content (not yet migrated to
     // `listStyle` — slice 5, out of scope here), so both are checked.
@@ -149,7 +149,7 @@ export function TurnIntoMenu({
     return false
   }
 
-  // #3001 — a code block / callout already under the cursor starts with its
+  // A code block / callout already under the cursor starts with its
   // variant picker expanded, so re-picking the variant is a single interaction
   // (mirrors the old auto-shown sub-picker). From any other block, the row is a
   // disclosure the user opens explicitly. Initialised once on mount; the popover

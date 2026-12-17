@@ -1,6 +1,6 @@
 /**
  * The audio formats `MediaRecorder` may save a voice note in, best first.
- * WebKitGTK's records none of them (#5730); there the recorder encodes Opus
+ * WebKitGTK's records none of them; there the recorder encodes Opus
  * itself (`voice-recorder.ts`).
  */
 const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/mp4']

@@ -43,7 +43,7 @@ export interface UsePropertyRowEditorArgs {
   onRefSaved?: ((refs: OpRef[]) => void) | undefined
   onCreateNewPage?: ((title: string) => void | Promise<void>) | undefined
   /**
-   * #2792 — when true, `textLike.handleBlur` always calls `onSave` on blur,
+   * When true, `textLike.handleBlur` always calls `onSave` on blur,
    * even when the input value is unchanged from `currentValue`. Used for a
    * not-yet-persisted DRAFT row (see `PagePropertyTable.handleAddFromDef`):
    * such a row has no real "current value" to compare against, so the normal
@@ -193,7 +193,7 @@ export function usePropertyRowEditor({
     [def, currentSpaceId, onDefUpdated, t],
   )
 
-  // #5841 — a rename reaches every block of the space, so the open page's
+  // A rename reaches every block of the space, so the open page's
   // values are read again, and the definition after the rename or its undo.
   // Its op is the space's, so no page's undo or redo moves.
   const renameOption = useCallback(
@@ -287,7 +287,7 @@ export function usePropertyRowEditor({
       // save so it never sticks if the IPC call rejects.
       setSavingRefPageId(page.id)
       try {
-        // #6741 — under a definition that holds several values the page is
+        // Under a definition that holds several values the page is
         // one more item of the list.
         const items = prop.value_list ?? []
         const refs = def?.multiple

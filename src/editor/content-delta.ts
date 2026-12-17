@@ -27,7 +27,7 @@ export interface ContentDelta {
  * Serialize a ProseMirror JSON doc and compare against the original markdown.
  * Pure function — no editor instance required.
  *
- * #711 — canonicalization is not an edit. `mount` parses the stored markdown
+ * Canonicalization is not an edit. `mount` parses the stored markdown
  * and `unmount` re-serializes it, and the serializer canonicalizes
  * (`3. item` → `1. item`, `_em_` → `*em*`, `snake_case` → `snake\_case`, …).
  * Comparing the new markdown against the RAW original therefore flagged
@@ -61,7 +61,7 @@ export function computeLeaveDelta(
   return computeContentDelta(originalMarkdown, currentJson)
 }
 
-// #1630 — parse memo for the blur hot path. The blur flush parses the same
+// Parse memo for the blur hot path. The blur flush parses the same
 // markdown more than once (e.g. `useEditorBlur` Step 3's early-persist check
 // and Step 5's split decision both call `shouldSplitOnBlur` with the identical
 // content). Since `parse` is a pure function of its input string, caching the
@@ -86,7 +86,7 @@ function countTopLevelBlocks(markdown: string): number {
 }
 
 /**
- * Whether the edit ADDED top-level blocks (#5160 D2): `changed` parses to more
+ * Whether the edit ADDED top-level blocks: `changed` parses to more
  * of them than `loaded`, the content the block was mounted with. Only then does
  * the blur split the block into siblings. A stored `a\nb` is one paragraph
  * with a line break, and a block loaded as `a\n\nb` stays one block after a

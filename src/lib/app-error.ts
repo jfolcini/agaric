@@ -2,13 +2,12 @@
  * Frontend-side type narrowing for the Tauri-IPC
  * `AppError` wire shape.
  *
- * #2251 — the backend's `AppError` (src-tauri/src/error.rs) serialises to
- * `{ kind, message, code? }`, and its specta schema now types `kind` as the
+ * The backend's `AppError` (src-tauri/src/error.rs) serialises to
+ * `{ kind, message, code? }`, and its specta schema types `kind` as the
  * generated `AppErrorKind` string-literal union (and `code` as the
- * `ValidationCode` union) in `bindings.ts`. The hand-maintained mirror
- * union that used to live here is gone: the Rust `AppErrorKind` enum is the
+ * `ValidationCode` union) in `bindings.ts`. The Rust `AppErrorKind` enum is the
  * single source of truth, `bindings.ts` is its generated projection, and a
- * typo'd kind comparison (`err.kind === 'cancelation'`) is now a
+ * typo'd kind comparison (`err.kind === 'cancelation'`) is a
  * type-check error instead of a silently-false branch.
  */
 
@@ -20,7 +19,7 @@ import type { AppError, AppErrorKind, ValidationCode } from '@/lib/bindings'
 export type { AppError, AppErrorKind, ValidationCode } from '@/lib/bindings'
 
 /**
- * The IPC error shape. Since #2251 the generated `AppError` already carries
+ * The IPC error shape. The generated `AppError` already carries
  * the narrow `kind: AppErrorKind` literal union, so this is a plain alias —
  * kept because the name is established across consumers and tests.
  */
@@ -65,7 +64,7 @@ export function isPluginUnavailable(err: unknown): boolean {
 }
 
 /**
- * Was the resource not found? Issue #106 — this is an EXPECTED empty
+ * Was the resource not found? This is an EXPECTED empty
  * state for pickers / resolvers (the page just doesn't exist yet, the
  * alias points nowhere). Callers should suppress the error toast and
  * treat the result as "no data" rather than "operation failed".
@@ -75,7 +74,7 @@ export function isNotFound(err: unknown): err is TypedAppError & { kind: 'not_fo
 }
 
 /**
- * Was the writer busy? Issue #106 — the backend emits this when the
+ * Was the writer busy? The backend emits this when the
  * wait for a pool connection, or for SQLite's write lock, ran out. It is
  * transient: the next attempt has a good chance of succeeding once the
  * in-flight write completes.
@@ -89,7 +88,7 @@ export function isPoolBusy(err: unknown): err is TypedAppError & { kind: 'pool_b
 }
 
 /**
- * Was this a unique-constraint violation? Issue #106 — the backend
+ * Was this a unique-constraint violation? The backend
  * disambiguates duplicate-key sqlx errors from generic DB errors so
  * the frontend can show the user "already exists" instead of the
  * generic DB error toast. Caller-specific UX (which field, which
@@ -101,7 +100,7 @@ export function isConflict(err: unknown): err is TypedAppError & { kind: 'confli
 }
 
 /**
- * Was this the generic-fallback database error? Issue #106 — kept
+ * Was this the generic-fallback database error? Kept
  * for callers that explicitly want to branch on the catch-all DB
  * variant. Most callers should use the more specific predicates
  * above instead.
@@ -111,7 +110,7 @@ export function isDatabaseError(err: unknown): err is TypedAppError & { kind: 'd
 }
 
 /**
- * Was this a business-rule / input validation rejection? #2251 — coded
+ * Was this a business-rule / input validation rejection? Coded
  * validation errors additionally carry a structured `code` field
  * (`ValidationCode` union); use {@link validationCode} to read it.
  */
@@ -121,7 +120,7 @@ export function isValidation(err: unknown): err is TypedAppError & { kind: 'vali
 
 /**
  * Was this a "the request conflicts with the current state" rejection?
- * #3835 — `purge_blocks_by_ids` (#3832) rejects a batch containing a live
+ * `purge_blocks_by_ids` rejects a batch containing a live
  * (non-deleted) id with this kind rather than silently skipping it, and its
  * JSDoc tells callers the rejection means their listing is stale (an id was
  * restored elsewhere between the listing render and the purge). A caller
@@ -134,9 +133,7 @@ export function isValidation(err: unknown): err is TypedAppError & { kind: 'vali
  * ids via `collectAllTrashRootIds` immediately before purging, so its stale
  * window is far narrower, and a rejection on the FIRST chunk arrives as
  * `PartialPurgeError` with `affectedCount === 0` and falls through to the
- * generic `emptyTrashFailed` toast. That is a defensible trade, but it is a
- * trade — this doc previously named "empty trash" as a caller that should
- * use the predicate, describing a call site that does not exist.
+ * generic `emptyTrashFailed` toast. That is a defensible trade.
  */
 export function isInvalidOperation(
   err: unknown,
@@ -145,7 +142,7 @@ export function isInvalidOperation(
 }
 
 /**
- * Was this an "op has no applicable inverse" rejection? #3353 —
+ * Was this an "op has no applicable inverse" rejection?
  * `undoOp`/`undoOps`/`redoPageOp` reject with this kind when the backend
  * cannot reverse the target: `purge_block` has no inverse at all
  * (`src-tauri/agaric-engine/src/reverse/mod.rs`), an `edit_block` whose prior text is
@@ -154,7 +151,7 @@ export function isInvalidOperation(
  * move whose prior parent is gone/soft-deleted or has become a descendant
  * of the block being moved back.
  *
- * #3546 — do NOT read this as "will fail identically forever". Two of
+ * Do NOT read this as "will fail identically forever". Two of
  * those arms are functions of the CURRENT tree, not of immutable op-log
  * history: a soft-deleted prior parent can be revived from trash, and a
  * cycle can be broken by a later move. The wire envelope is the bare
@@ -170,8 +167,7 @@ export function isNonReversible(err: unknown): err is TypedAppError & { kind: 'n
 
 /**
  * The structured validation sub-kind of an IPC error, or `null` when the
- * value is not a validation `AppError` or carries no code. #2251 — replaces
- * the old `parseValidationReason` message-prefix regexing: the backend now
+ * value is not a validation `AppError` or carries no code. The backend
  * ships the code as data, so discrimination is a typed compare
  * (`validationCode(err) === ValidationCode.InvalidRegex`) with no string
  * parsing on either side.
@@ -180,7 +176,7 @@ export function validationCode(err: unknown): ValidationCode | null {
   return isValidation(err) ? (err.code ?? null) : null
 }
 
-/** The kinds every command fails with while the disk or the database does (#6554). */
+/** The kinds every command fails with while the disk or the database does. */
 export type StorageFailureKind = Extract<
   AppErrorKind,
   'storage_full' | 'storage_read_only' | 'storage_corrupt'
@@ -203,7 +199,7 @@ function storageFailureKind(err: unknown): StorageFailureKind | null {
 
 /**
  * Unwrap a `commands.*` result, throwing on error to preserve the
- * reject-based semantics of the `invoke()` wrappers #2927 retired.
+ * reject-based semantics callers expect.
  * Component call sites — which cannot import the raw `invoke()` bypass, per
  * the oxlint `no-restricted-imports` rule — adopt the `commands.foo(...).then(unwrap)` /
  * `unwrap(await commands.foo())` convention instead of a bespoke wrapper.
@@ -262,9 +258,9 @@ const defaultSleep = (ms: number): Promise<void> =>
   })
 
 /**
- * Single shared retry helper for the `pool_busy` IPC error. Issue
- * #106 — wraps any IPC-returning thunk so a transient busy writer
- * is retried with a short backoff before bubbling up.
+ * Single shared retry helper for the `pool_busy` IPC error. Wraps any
+ * IPC-returning thunk so a transient busy writer is retried with a short backoff
+ * before bubbling up.
  *
  * The wrapper RE-THROWS any non-`pool_busy` error immediately (no
  * exponential retry on `database`, `conflict`, etc.) so the

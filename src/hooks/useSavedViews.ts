@@ -1,6 +1,6 @@
 /**
  * useSavedViews — the active space's saved views, pages carrying the synced
- * `saved_view` property (`src/lib/saved-views.ts`, #6544).
+ * `saved_view` property (`src/lib/saved-views.ts`).
  *
  * One TanStack query per space behind both lists (the Pages view's and
  * Advanced Query's), each taking its own kind.

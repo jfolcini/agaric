@@ -67,7 +67,7 @@ export function ImageResizeToolbar({
   onAlignmentChange: (alignment: ImageAlignment) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  // #4406 — destructure before use: reading `containerRef` off the hook
+  // Destructure before use: reading `containerRef` off the hook
   // result during render (`roving.containerRef`) is a ref access as far as
   // `react(refs)` is concerned, and once `roving` is tainted every later read
   // of it is flagged too — which is why the handler props drew findings here

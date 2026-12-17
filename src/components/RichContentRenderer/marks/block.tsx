@@ -21,7 +21,7 @@ import type {
 /**
  * Compile-time exhaustiveness guard for the block-type dispatch switches
  * ({@link renderBlock} / {@link renderBlockInline}), keyed on the same
- * `BlockLevelNode` taxonomy the serializer's dispatch table enumerates (#2219).
+ * `BlockLevelNode` taxonomy the serializer's dispatch table enumerates.
  *
  * Reached only from a `default` arm where `block` has narrowed to `never` — so
  * adding a new `BlockLevelNode` type makes the arm a type error (the value is
@@ -39,7 +39,7 @@ function exhaustiveBlockFallback<T>(_block: never, fallback: T): T {
  * Render a bulletList node as an unordered list. Mirrors
  * `renderOrderedListBlock`, flattening each list item's paragraphs into the
  * `<li>`. Without this, a bulletList would fall through `renderBlock`'s
- * default case and render nothing at-rest (#1512).
+ * default case and render nothing at-rest.
  */
 export function renderBulletListBlock(
   block: BulletListNode,
@@ -56,7 +56,7 @@ export function renderBulletListBlock(
     for (let j = 0; j < children.length; j++) {
       const child = children[j]
       if (child?.type === 'orderedList' || child?.type === 'bulletList') {
-        // Nested list (Tab/sinkListItem, #1513) renders as a sublist in the <li>.
+        // Nested list (Tab/sinkListItem) renders as a sublist in the <li>.
         liChildren.push(renderNestedList(child, `${itemKey}-${j}`, ctx))
         continue
       }
@@ -75,7 +75,7 @@ export function renderBulletListBlock(
 }
 
 /**
- * Dispatch a nested list child (#1513) to its block renderer. Passed into
+ * Dispatch a nested list child to its block renderer. Passed into
  * `renderOrderedListBlock` so it can recurse without importing this module
  * (which would form a cycle).
  */
@@ -150,7 +150,7 @@ function renderListItemsInline(
     for (let j = 0; j < children.length; j++) {
       const child = children[j]
       if (child?.type === 'orderedList' || child?.type === 'bulletList') {
-        // Nested list (#1513): flatten its items' text into the inline preview
+        // Nested list: flatten its items' text into the inline preview
         // too, so nested content is not silently dropped from the one-liner.
         out.push(...renderListItemsInline(child.content ?? [], `${key}-${i}-${j}`, ctx))
         continue
@@ -188,7 +188,7 @@ function renderTableInline(block: TableNode, key: string, ctx: RenderContext): R
  * nodes (text, spans, inline marks) — never block-level elements such as
  * <h*>, <ol>/<ul>, <table>, <pre>, <blockquote> or <div>. This is what the
  * one-line history/diff previews use so their inline wrappers (a clamping
- * <span> or a <p>) stay valid DOM and can actually clamp (#1533). Block
+ * <span> or a <p>) stay valid DOM and can actually clamp. Block
  * structure (heading level, list markers, table grid, code styling) is
  * intentionally dropped — only the readable text survives, which is all a
  * truncated preview shows anyway. The at-rest full-document path keeps using

@@ -1,6 +1,6 @@
 /**
  * Block mode's Ctrl+Z inside the editor, after a change of a list block's kind
- * (#6156). A block whose text stops opening with a paragraph (a typed `# `,
+ *. A block whose text stops opening with a paragraph (a typed `# `,
  * `/code`, `/quote`) loses its list style once that text is saved (the page
  * store's `edit`), and the editor's history gives back the text alone. This
  * holds the style the block showed as it left its list, with the history's

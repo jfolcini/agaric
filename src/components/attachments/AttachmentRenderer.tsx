@@ -50,7 +50,7 @@ interface Attachment {
 }
 
 /**
- * Whether an attachment should render as an inline rich-text preview (#1451)
+ * Whether an attachment should render as an inline rich-text preview
  * rather than the generic download chip. Covers `text/markdown` and
  * `text/plain` MIME types plus the common `.md` / `.markdown` / `.txt`
  * extensions (some import paths land `.md` files as `application/octet-stream`).
@@ -88,7 +88,7 @@ export interface AttachmentRendererProps {
   /**
    * Open the lightbox for `image`. `images` is the full set of loaded image
    * attachments in this block (render order) so the lightbox can offer
-   * prev/next navigation (#212 item 2).
+   * prev/next navigation.
    */
   onLightboxOpen: (image: LightboxImage, images: LightboxImage[]) => void
   onPdfOpen: (url: string, filename: string, attachmentId: string) => void
@@ -132,7 +132,7 @@ function AttachmentImage({
   onUrlChange: (id: string, url: string | null) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  // Viewport gate (#758 item 5): don't read the attachment bytes over IPC
+  // Viewport gate: don't read the attachment bytes over IPC
   // until the placeholder actually approaches the viewport.
   const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
   const { url, error } = useAttachmentObjectUrl(att.id, att.mime_type, inView)
@@ -140,7 +140,7 @@ function AttachmentImage({
   // mode hears of the write no other way.
   const batchProperties = useBatchPropertyRows()
 
-  // Caption state (#2214). The input is *controlled* rather than uncontrolled
+  // Caption state. The input is *controlled* rather than uncontrolled
   // (`defaultValue`): the field mounts only once the image bytes resolve, so if
   // that read wins the race against the async caption fetch the field would
   // capture the empty caption and a later blur could persist '' over the real
@@ -163,7 +163,7 @@ function AttachmentImage({
     setCaptionDraft(imageCaption)
   }, [imageCaption])
 
-  // Inline drag-to-resize (#294 item 6). The corner handle drives a live width
+  // Inline drag-to-resize. The corner handle drives a live width
   // preview (`dragWidth`, a percent); on release we snap to the nearest preset
   // and persist `image_width` — the same source of truth the toolbar writes.
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -270,7 +270,7 @@ function AttachmentImage({
     [batchProperties, blockId, imageWidth, onImageWidthChange, t],
   )
 
-  // When a caption exists it doubles as the image's alt text (#212 item 3);
+  // When a caption exists it doubles as the image's alt text;
   // otherwise we fall back to the filename.
   const altText = imageCaption.trim() || att.filename
 
@@ -333,7 +333,7 @@ function AttachmentImage({
     return (
       <span
         // The viewport gate observes this placeholder; the byte read starts
-        // once it approaches the viewport (#758 item 5).
+        // once it approaches the viewport.
         ref={viewGateRef}
         className="text-xs text-muted-foreground"
         data-testid="attachment-image-loading"
@@ -416,7 +416,7 @@ function AttachmentImage({
             alt={altText}
             loading="lazy"
             className="rounded-md"
-            // Responsive cap (#212 item 1): never taller than 400px nor 60% of the
+            // Responsive cap: never taller than 400px nor 60% of the
             // viewport height, whichever is smaller; width auto-scales to preserve
             // aspect ratio.
             style={{
@@ -546,7 +546,7 @@ function AttachmentFileChip({
 }
 
 /**
- * Inline rich-text preview for a `.md` / text attachment (#1451). Lazily reads
+ * Inline rich-text preview for a `.md` / text attachment. Lazily reads
  * the attachment bytes over IPC (viewport-gated, mirroring `AttachmentImage`),
  * decodes UTF-8, and renders the markdown via the existing `renderRichContent`
  * (read-only, non-interactive at-rest render — external wikilinks render as
@@ -719,7 +719,7 @@ export function AttachmentRenderer({
     else urlsRef.current.delete(id)
   }, [])
 
-  // Caption (#212 item 3) is a block-level property shared by the block's
+  // Caption is a block-level property shared by the block's
   // image(s); a non-empty caption doubles as the alt text (filename fallback).
   const altFor = useCallback(
     (att: Attachment) => imageCaption.trim() || att.filename,
@@ -754,7 +754,7 @@ export function AttachmentRenderer({
     [onLightboxOpen, buildImageSet, altFor, captionForLightbox],
   )
 
-  // A recording's card comes first, then everything else in stored order (#5364).
+  // A recording's card comes first, then everything else in stored order.
   const recording = useMemo(() => groupRecording(attachments), [attachments])
   const chip = (att: Attachment) => <AttachmentFileChip att={att} onPdfOpen={onPdfOpen} />
 
@@ -799,7 +799,7 @@ export function AttachmentRenderer({
         if (att.mime_type.startsWith('audio/')) {
           return <RecordingCard key={att.id} audio={att} fallback={chip} />
         }
-        // #1451: render `.md` / text attachments as an inline rich-text
+        // Render `.md` / text attachments as an inline rich-text
         // preview (reusing `renderRichContent`) instead of a download-only chip.
         if (isMarkdownAttachment(att)) {
           return <MarkdownAttachment key={att.id} att={att} onPdfOpen={onPdfOpen} />

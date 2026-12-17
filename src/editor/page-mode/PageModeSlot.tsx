@@ -1,5 +1,5 @@
 /**
- * PageModeSlot — where `PageEditor` or `DayPageEditor` shows page mode (#5691): the editor,
+ * PageModeSlot — where `PageEditor` or `DayPageEditor` shows page mode: the editor,
  * loaded on first use so TipTap stays off the startup path.
  */
 
@@ -25,7 +25,7 @@ export interface PageModeSlotProps {
   onNavigateToPage?: NavigateToPageFn | undefined
   /** Edit as Markdown, from page mode's footer; none where the page has no Markdown mode. */
   onEditSource?: (() => void) | undefined
-  /** A block's reference count was activated (#6746). */
+  /** A block's reference count was activated. */
   onOpenReferences?: ((blockId: string) => void) | undefined
 }
 

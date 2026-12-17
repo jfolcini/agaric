@@ -46,7 +46,7 @@ function evictLeastRecentlyUsed<K, V>(cache: Map<K, V>, maxSize: number): void {
   if (cache.size <= maxSize) return
   let excess = cache.size - maxSize
   // Delete the first `excess` keys straight off the iterator, without copying
-  // the keys (#2041); deleting at or before the cursor is safe.
+  // the keys; deleting at or before the cursor is safe.
   for (const key of cache.keys()) {
     if (excess <= 0) break
     cache.delete(key)
@@ -81,15 +81,15 @@ interface ResolveEntry {
   /**
    * What to show for this id. Every seed writer runs it through
    * `resolveStoreTitle`, blank content included, so two writers reaching the
-   * same row write the same bytes and the setters' no-op diff holds (#4238).
+   * same row write the same bytes and the setters' no-op diff holds.
    */
   title: string
   deleted: boolean
   /**
    * Whether the backend returned a row for this id; the title never doubles as
-   * the miss signal (#4238). `false` is written for an id not in the space: an
+   * the miss signal. `false` is written for an id not in the space: an
    * unreturned link target (`fetchAndCacheLinks`), a page that moved out
-   * (`markMovedOut`), a cached id a preload no longer gets back (#5289).
+   * (`markMovedOut`), a cached id a preload no longer gets back.
    *
    * The setters default it to `true` because a writer that could not resolve
    * an id writes nothing: an absent key already renders the unresolved label.
@@ -112,7 +112,7 @@ interface ResolveStore {
   /** Whether preload has been called at least once */
   _preloaded: boolean
   /**
-   * Tag id → the tag's synced `color` property (#6544), re-read on every
+   * Tag id → the tag's synced `color` property, re-read on every
    * preload. A tag chip paints this, else its localStorage colour.
    */
   tagColors: Readonly<Record<string, string>>
@@ -123,11 +123,11 @@ interface ResolveStore {
    * Fetch the space's pages and tags into the cache, on boot and after sync.
    * A null `spaceId` is a no-op: fail closed before the space store hydrates.
    *
-   * Concurrent preloads of one space join the scan in flight (#753); a
+   * Concurrent preloads of one space join the scan in flight; a
    * `forceRefresh` caller also schedules one trailing re-scan, since the scan
-   * in flight may predate its data. `changedPageIds` (#3321) narrows the page
+   * in flight may predate its data. `changedPageIds` narrows the page
    * half to one `batchResolve` of those ids plus the cached blocks no full scan
-   * named (#5245); the tag half always runs, as tags carry no changed-id
+   * named; the tag half always runs, as tags carry no changed-id
    * signal. Absent, empty or oversize sets take the full scan.
    */
   preload: (
@@ -144,7 +144,7 @@ interface ResolveStore {
   /**
    * Batch-add entries under the active space, skipping unchanged ones; when
    * nothing changed there is no `version` bump, as it fires per picker
-   * keystroke (#753). `resolved` defaults to `true`.
+   * keystroke. `resolved` defaults to `true`.
    */
   batchSet: (
     entries: Array<{ id: string; title: string; deleted: boolean; resolved?: boolean }>,
@@ -156,14 +156,14 @@ interface ResolveStore {
   resolveTitle: (id: string) => string
   /**
    * `'deleted'` when the entry is soft-deleted or `resolved: false` (a broken
-   * target, #4515); `'active'` otherwise, an absent key included, since its
+   * target); `'active'` otherwise, an absent key included, since its
    * real title is about to land.
    */
   resolveStatus: (id: string) => 'active' | 'deleted'
   /**
    * Whether an entry for `id` exists under the active space, a sentinel
    * included; a pure probe (no LRU touch, no re-render). Lets a consumer apply
-   * its own fallback without writing it into the shared cache (#2635).
+   * its own fallback without writing it into the shared cache.
    */
   has: (id: string) => boolean
   /**
@@ -178,25 +178,25 @@ interface ResolveStore {
   clearAllForSpace: (prevSpaceId: string) => void
   /**
    * Flag the cached entries of `ids` under `spaceId` deleted after a delete
-   * commits (#5246); uncached ids read the backend's verdict on first resolve.
+   * commits; uncached ids read the backend's verdict on first resolve.
    */
   markDeleted: (spaceId: string | null, ids: readonly string[]) => void
   /**
    * After pages move out of `spaceId`, make their cached entries unresolved,
    * as for any other-space target, so chips render broken rather than
-   * "(deleted)" under the old title (#5248). Uncached ids are skipped.
+   * "(deleted)" under the old title. Uncached ids are skipped.
    */
   markMovedOut: (spaceId: string | null, ids: readonly string[]) => void
   /**
    * Re-title, and mark live, the cached entries of blocks the caller holds
-   * loaded, so a chip follows its target's edits and undeletes (#5245).
+   * loaded, so a chip follows its target's edits and undeletes.
    */
   refreshCachedBlocks: (
     blocks: ReadonlyArray<{ id: string; block_type: string; content: string | null }>,
   ) => void
   /**
    * Re-resolve every entry cached as deleted under `spaceId`, after a restore
-   * whose full cohort the caller cannot name (#5246). Never rejects.
+   * whose full cohort the caller cannot name. Never rejects.
    */
   refreshDeleted: (spaceId: string | null) => Promise<void>
 }
@@ -215,7 +215,7 @@ interface PreloadEntry {
 
 /**
  * The ids for a targeted rescan, or `null` for the full scan: absent, empty, or more than one
- * `batch_resolve` takes. The full scan is always a superset (#3321).
+ * `batch_resolve` takes. The full scan is always a superset.
  */
 function narrowToTargetedIds(changedPageIds: ReadonlySet<string> | undefined): string[] | null {
   if (changedPageIds === undefined || changedPageIds.size === 0) return null
@@ -226,7 +226,7 @@ function narrowToTargetedIds(changedPageIds: ReadonlySet<string> | undefined): s
 /**
  * Fold a mid-scan caller's demand into the one trailing re-scan. Widening only:
  * targeted sets merge, and any full demand makes it full for good, so a
- * targeted scan never swallows a broader request (#3321).
+ * targeted scan never swallows a broader request.
  */
 function foldIntoTrailing(
   entry: PreloadEntry,
@@ -248,7 +248,7 @@ function foldIntoTrailing(
 
 export const useResolveStore = create<ResolveStore>((set, get) => {
   /**
-   * In-flight preload per space (#753): boot and `sync:complete` can both
+   * In-flight preload per space: boot and `sync:complete` can both
    * preload one space in the same tick. Keyed by space so a switch never
    * joins the previous space's scan.
    */
@@ -256,13 +256,13 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
 
   /**
    * Per space, the page ids the last full scan listed plus the tag ids the
-   * last tag list returned (#5245). Any other cached entry (a content block, a
+   * last tag list returned. Any other cached entry (a content block, a
    * trashed page) is one a page-id rescan cannot name, so scans re-resolve
-   * those alongside (#5289).
+   * those alongside.
    */
   const namedIds = new Map<string, Set<string>>()
 
-  /** Per space, the tag ids the last tag list returned (#5289). */
+  /** Per space, the tag ids the last tag list returned. */
   const listedTagIds = new Map<string, Set<string>>()
 
   /** Ids cached under `spaceId` that `keep` accepts, most recently written last, at most `max`. */
@@ -284,7 +284,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
   /**
    * `batchResolve` `ids` into `into`. An id cached as resolved that does not
    * come back (purged, moved out) gets the unresolved entry, so its chip
-   * renders broken instead of live (#5289).
+   * renders broken instead of live.
    */
   async function batchResolveInto(
     spaceId: string,
@@ -388,7 +388,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
     let pageHalfSucceeded = false
     try {
       const fetchedPages = new Map<string, ResolveEntry>()
-      // `listAllTagsInSpace` is the no-limit IPC (#1343). Tags are keyed under
+      // `listAllTagsInSpace` is the no-limit IPC. Tags are keyed under
       // the space so a `clearAllForSpace` flush wipes them too.
       const [pageHalf, tagHalf] = await Promise.allSettled([
         scanPages(spaceId, targetedIds, fetchedPages),
@@ -419,7 +419,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
 
       // The lists name live rows only, so a cached entry they no longer name
       // (trashed, purged or moved out, or a content block) is re-resolved
-      // (#5289). A targeted scan lists no pages, so for it that is the tags
+      //. A targeted scan lists no pages, so for it that is the tags
       // that dropped out of the list.
       const freshTagIds = new Set(tags.map((t) => t.tag_id))
       const droppedTagIds = new Set(
@@ -436,8 +436,8 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       )
       if (stale.length > 0) await batchResolveInto(spaceId, stale, fetchedPages)
 
-      // Fetched data wins. Mutate the Map in place (#2267): consumers re-render
-      // off `version`, not the Map reference. Diff first (#3321): this runs on
+      // Fetched data wins. Mutate the Map in place: consumers re-render
+      // off `version`, not the Map reference. Diff first: this runs on
       // every sync and MCP change, most of which change no title, and a
       // `version` bump re-parses every mounted row's markdown.
       const cache = get().cache
@@ -521,7 +521,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
         try {
           // A targeted scan's ids are the only thing that would re-resolve
           // those pages, so one that throws escalates to one full scan; a
-          // failing full scan does not escalate again (#3321).
+          // failing full scan does not escalate again.
           let scanIds = leadingIds
           let result = await runPreloadScan(spaceId, scanIds)
           // Only a page-half failure escalates; the full scan would repeat a
@@ -549,7 +549,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       const spaceId = activeSpaceId()
       const compositeKey = keyFor(spaceId, id)
       // A no-op write (idempotent restore or rename) must not bump `version`
-      // and re-render every row (#1073).
+      // and re-render every row.
       const cached = get().cache.get(compositeKey)
       if (
         cached &&
@@ -558,7 +558,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
         cached.resolved === resolved
       )
         return
-      // In place, as `runPreloadScan` merges (#2267).
+      // In place, as `runPreloadScan` merges.
       set((state) => {
         const cache = state.cache
         touch(cache, compositeKey, { title, deleted, resolved })
@@ -571,7 +571,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       if (entries.length === 0) return
       const spaceId = activeSpaceId()
       // Fires per picker keystroke with mostly cached rows: write only the
-      // changed subset, and nothing at all when none changed (#753).
+      // changed subset, and nothing at all when none changed.
       const current = get().cache
       const changed = entries.filter((e) => {
         const cached = current.get(keyFor(spaceId, e.id))
@@ -604,7 +604,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       if (cached) {
         // Touch for LRU only at capacity; below it nothing can be evicted.
         if (cache.size >= MAX_CACHE_SIZE) touch(cache, key, cached)
-        // The flag decides, not the bytes (#4238).
+        // The flag decides, not the bytes.
         if (cached.resolved) return cached.title
       }
       return unresolvedBlockLabel(id)
@@ -617,7 +617,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       if (cached) {
         // LRU touch only at capacity, as in `resolveTitle`.
         if (cache.size >= MAX_CACHE_SIZE) touch(cache, key, cached)
-        // An unreturned entry is a broken target (#4515).
+        // An unreturned entry is a broken target.
         return cached.deleted || !cached.resolved ? 'deleted' : 'active'
       }
       return 'active'

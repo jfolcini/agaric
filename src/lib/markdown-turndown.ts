@@ -1,7 +1,7 @@
 /**
  * The Turndown both HTML readers build on, paste (`createInlineTurndown`) and
  * the Evernote and Joplin imports (`createHtmlTurndown`), so an HTML construct
- * reads the same through either (#6277 E5).
+ * reads the same through either.
  */
 
 import TurndownService from 'turndown'
@@ -14,7 +14,7 @@ import TurndownService from 'turndown'
 export function createMarkdownTurndown(plugin: TurndownService.Plugin): TurndownService {
   const service = new TurndownService({
     // Any value but `'setext'` behaves identically — every Turndown check is
-    // against that one (#4815).
+    // against that one.
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
     bulletListMarker: '-',

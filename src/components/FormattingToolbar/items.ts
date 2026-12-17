@@ -26,7 +26,7 @@ export interface ToolbarItemGroups {
 
 export interface BuildToolbarItemsOptions {
   /**
-   * #215 — when the selection is inside a table cell, append the table-ops
+   * When the selection is inside a table cell, append the table-ops
    * popover trigger to the structure group. Driven by editor state, so the
    * caller passes `editor.isActive('table')`; toggling it changes the item
    * list, which re-triggers `useToolbarOverflow`'s measurement.
@@ -43,7 +43,7 @@ export interface BuildToolbarItemsOptions {
 
 /**
  * The rarer inserts, in More even when the bar has room. On touch New line stays
- * on the bar: it is the one line break a phone's keyboard cannot type (#5160).
+ * on the bar: it is the one line break a phone's keyboard cannot type.
  */
 const IN_MORE: ReadonlySet<string> = new Set([
   'toolbar.insertBlockRef',
@@ -80,14 +80,14 @@ export function buildToolbarItems(
   }
 
   // Group 0 — refs + blocks + popover triggers
-  // #1958 — the Format popover (inline mark toggles, applied at the caret with
+  // The Format popover (inline mark toggles, applied at the caret with
   // no selection) leads the group at near-top priority so it survives overflow
   // collapse at any realistic width: it is the primary text-formatting
   // affordance and the only mark access on touch (where the selection bubble is
   // suppressed). Kept just below Undo/Redo (100 with a fine pointer), whose
   // never-overflow invariant has priority under extreme width pressure.
   pushButton('toolbar.format', 0, 95, true)
-  // #1960 — "Turn into" (Pilcrow) popover hosts every block-type transform,
+  // "Turn into" (Pilcrow) popover hosts every block-type transform,
   // REPLACING the standalone Heading / Code-block / Callout / Blockquote /
   // Ordered-list / Divider buttons (now redundant). Sits just after Format at
   // near-top priority so both survive overflow collapse.
@@ -97,7 +97,7 @@ export function buildToolbarItems(
 
   // Group 1 — structure
   for (const c of structureButtons) pushButton(c.label, 1, c.priority ?? 0)
-  // #215b — table-insert grid picker. Always present (structural insert with a
+  // Table-insert grid picker. Always present (structural insert with a
   // `/table` slash twin); demoted toward overflow like the other long-tail
   // structure inserts (divider 35 / callout 30) so it drops in first.
   pushButton('toolbar.insertTable', 1, 45, true)

@@ -1,5 +1,5 @@
 /**
- * Page mode's slash menu (#5743): block mode's commands, run by block mode's
+ * Page mode's slash menu: block mode's commands, run by block mode's
  * own handlers (`useSlashHandlers`, `runSlashCommand`) on the block the caret
  * is in. The `{{` picker's query item runs through here too, as in block mode.
  * Two things differ, because page mode's document is the whole page:

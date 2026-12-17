@@ -248,7 +248,7 @@ export function BugReportDialog({
   >({
     call: async ({ redact: r, metadata: md }) => {
       const entries = unwrap(await commands.readLogsForReport(r))
-      // #840: thread the redact toggle into the ZIP composer so metadata.json
+      // Thread the redact toggle into the ZIP composer so metadata.json
       // scrubs device_id to the same sentinel the logs use when redaction is on.
       const blob = await buildReportZip(entries, md, r)
       await saveBlob(blob, zipFileName)

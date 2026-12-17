@@ -3,7 +3,7 @@
  * inside the rendered viewport window, so BlockTree-level batch metadata IPCs
  * (`useExtraBlockProperties`, `useBlockLinkResolve`, the batch-attachments
  * provider) fetch for the ~visible rows instead of every block on the page
- * (#1268).
+ *.
  *
  * Rendering is already windowed by `useViewportObserver`: off-screen rows
  * collapse to placeholders. But the metadata hooks received the entire
@@ -31,7 +31,7 @@
  * - A block scrolled back into view flips on-screen → it re-enters the window
  *   and is re-fetched lazily. This is what makes a newly-visible block resolve.
  *
- * ## Mount-cap exclusion (#2580)
+ * ## Mount-cap exclusion
  *
  * The conservative "never-measured ⇒ in-window" rule above assumes a
  * never-measured block is merely *pending its first measurement* — it's
@@ -80,7 +80,7 @@ import type { ViewportObserver } from '@/hooks/useViewportObserver'
  * threads downstream (id-only for properties; id+content for link resolve).
  *
  * @param excludedIds — Optional caller-provided set of ids to force OUT of the
- * window regardless of `isOffscreen` (#2580). Intended for ids the caller
+ * window regardless of `isOffscreen`. Intended for ids the caller
  * knows will never mount (today: rows beyond `useBlockMountLimit`'s cap) —
  * NOT a substitute for `isOffscreen`'s scroll-driven membership. Pass `null`/
  * `undefined` (or omit) for the original unscoped behavior.
@@ -107,13 +107,13 @@ export function useViewportWindow<T extends { id: string }>(
   return useMemo(
     () => blocks.filter((b) => !excludedIds?.has(b.id) && !viewport.isOffscreen(b.id)),
     // `windowVersion` is the membership-change SIGNAL: off-screen membership
-    // lives in a ref (#1067), so it isn't read structurally here — the memo
+    // lives in a ref, so it isn't read structurally here — the memo
     // must re-run when the version bumps to re-read the current ref-backed set
     // via `viewport.isOffscreen`. oxlint flags it as "unnecessary" because it's
     // not referenced in the body, but dropping it would freeze the window at
     // mount. `blocks` re-windows on page edits; `viewport` identity is
-    // permanently stable (#1067). `excludedIds` re-windows when the caller's
-    // mount-cap-excluded set changes (#2580) — e.g. `expandMountLimit()`
+    // permanently stable. `excludedIds` re-windows when the caller's
+    // mount-cap-excluded set changes — e.g. `expandMountLimit()`
     // shrinks it, and the newly-uncapped ids must re-enter on this recompute.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- windowVersion is the intentional recompute trigger for the ref-backed off-screen set; it is read indirectly via viewport.isOffscreen, not structurally.
     [blocks, viewport, windowVersion, excludedIds],

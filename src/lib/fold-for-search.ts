@@ -91,7 +91,7 @@ function isAsciiOnly(s: string): boolean {
  * step 5 of the list at the top of this file,
  * `foldForSearch('ΟΔΟΣ')` was `'οδος'` while
  * `foldForSearch('Σ')` was `'σ'` and the `includes` failed with the
- * both-sides rule scrupulously obeyed (#4514). The sigma collapse is
+ * both-sides rule scrupulously obeyed. The sigma collapse is
  * what restores context-freedom; the rule is only safe on top of it.
  */
 export function foldForSearch(s: string): string {
@@ -237,7 +237,7 @@ export function findFoldedMatch(
   let start: number | null = null
   while (true) {
     if (start === null && foldedSoFar.length >= foldedIdx) {
-      // #3288 — a fold that overshot `foldedIdx` (ß → ss with the match
+      // A fold that overshot `foldedIdx` (ß → ss with the match
       // starting on the second s) came from the previous code point, which
       // supplied the matched prefix and belongs inside the span.
       start = foldedSoFar.length > foldedIdx ? prevCursor : originalCursor

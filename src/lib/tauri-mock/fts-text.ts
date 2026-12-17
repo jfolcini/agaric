@@ -8,24 +8,23 @@ import { linkTokenRe } from '@/lib/tauri-mock/handlers/shared'
 import { blocks } from '@/lib/tauri-mock/seed'
 
 // ---------------------------------------------------------------------------
-// #3938 — the `fts_blocks.stripped` stand-in
+// The `fts_blocks.stripped` stand-in
 //
 // The backend does NOT index `blocks.content`. Every FTS5 candidate set is a
 // trigram scan over `fts_blocks.stripped`, the column
 // `strip_for_fts_with_maps` writes
-// (`src-tauri/agaric-store/src/fts/strip.rs`). Until #3938 this mock
-// ran `matchesSearchFolded` (`@/lib/fold-for-search`) over the RAW content,
-// which was wrong in both directions at once:
+// (`src-tauri/agaric-store/src/fts/strip.rs`). Running
+// `matchesSearchFolded` (`@/lib/fold-for-search`) over the RAW content would
+// be wrong in both directions at once:
 //
-//  - it FOLDED DIACRITICS (NFKD-decompose, strip `U+0300..U+036F`, `ß`→`ss`),
+//  - it FOLDS DIACRITICS (NFKD-decompose, strip `U+0300..U+036F`, `ß`→`ss`),
 //    which the trigram index does not do at all — migration `0006`'s
 //    `tokenize = 'trigram case_sensitive 0'` folds CASE and nothing else. So
-//    `naive` matched `naïve` here and matched nothing on the backend;
-//  - it read text the index never sees: markup delimiters are still present in
-//    raw content (a query containing `**` matched here, never there), while
-//    the tag / page NAMES that `#[ULID]` / `[[ULID]]` resolve to are present
-//    only in the index (a query for a linked page's title matched there,
-//    never here).
+//    `naive` would match `naïve` here and nothing on the backend;
+//  - it reads text the index never sees: markup delimiters are still present
+//    in raw content (a query containing `**` would match here, never there),
+//    while the tag / page NAMES that `#[ULID]` / `[[ULID]]` resolve to are
+//    present only in the index.
 //
 // The steps below are `strip_for_fts_with_maps`'s own, in its order.
 // ---------------------------------------------------------------------------
@@ -49,7 +48,7 @@ const FTS_TAG_REF_RE = /#\[([0-9A-Z]{26})\]/g
 
 // `PAGE_LINK_RE` — `[[ULID]]` (`src-tauri/agaric-store/src/cache/mod.rs`)
 // — is NOT declared here. `link-scan.ts` is its single owner in this tree
-// (#3332) and {@link linkTokenRe} hands out a fresh `g`-flagged copy; a
+// and {@link linkTokenRe} hands out a fresh `g`-flagged copy; a
 // private one would fork the link grammar away from the conformance snapshot's
 // derivation, which is the failure that guard exists to prevent. The backend
 // shares one regex between `cache` and `fts::strip` for the same reason.
@@ -118,7 +117,7 @@ function capIndexedText(s: string): string {
 /**
  * `load_block_ref_titles` (`strip.rs`), resolved per lookup: the first line of
  * the block a `((ULID))` names, the text its chip shows — whole, without a
- * trailing `\r`, and kept while the target is soft-deleted (#6277 B3). `''`
+ * trailing `\r`, and kept while the target is soft-deleted. `''`
  * when the target is missing or has no content.
  */
 function ftsBlockRefTitle(ulid: string): string {
@@ -238,7 +237,7 @@ function maskShownSpans(content: string, pieces: string[]): string {
  * `strip_for_fts_with_maps` (`src-tauri/agaric-store/src/fts/strip.rs`) — the
  * text a block contributes to `fts_blocks.stripped`, and therefore the ONLY
  * text any FTS5 candidate set in this file may match against: the text the
- * editor shows (#6277 B3).
+ * editor shows.
  *
  * Its steps, in the backend's order:
  *
@@ -257,7 +256,7 @@ export function stripForFts(content: string | null | undefined): string {
   result = result.replace(FTS_TAG_REF_RE, (_match, ulid: string) =>
     piece(pieces, ftsRefName(ulid, 'tag')),
   )
-  // A labelled link indexes its label, the text the reader sees (#5160 D9).
+  // A labelled link indexes its label, the text the reader sees.
   result = result.replace(
     linkTokenRe(),
     (_match, ulid: string, label?: string) => label || piece(pieces, ftsRefName(ulid, 'page')),
@@ -274,7 +273,7 @@ export function stripForFts(content: string | null | undefined): string {
  * interactive-filter fold: NFKD + combining-mark stripping + `ß`⇒`ss`. That
  * one is right for a client-side list filter and wrong for anything claiming
  * to stand in for the index, which does not fold diacritics — `naive` does not
- * match `naïve` in `fts_blocks`, and #3938 is that the mock said it did.
+ * match `naïve` in `fts_blocks`.
  *
  * NFC on both sides because the indexed text is NFC (`strip_for_fts`'s last
  * step) and the query is NFC (`sanitize_fts_query`, the pair to it —
@@ -309,11 +308,11 @@ export function foldForFtsIndex(s: string): string {
  *
  * Still a whole-query SUBSTRING test rather than a real trigram scan over
  * `sanitize_fts_query`'s quoted token list, so the two known query-SIDE
- * divergences are unchanged by #3938 and still apply: the backend AND-joins
+ * divergences apply: the backend AND-joins
  * whitespace-separated tokens (this requires them adjacent and in order), and
  * it drops sub-trigram tokens, rejecting a query that is exclusively them
  * where this happily matches ({@link matchesSearchText} takes them out first;
- * the other callers do not). What #3938 changed is the HAYSTACK and the FOLD
+ * the other callers do not). The HAYSTACK and the FOLD do match the backend
  * — see {@link stripForFts} and {@link foldForFtsIndex}.
  *
  * An empty needle admits every row. The `Contains` filter of
@@ -322,7 +321,7 @@ export function foldForFtsIndex(s: string): string {
  * returns an EMPTY set there instead (`src-tauri/agaric-store/src/backlink/filters.rs`, on
  * `query.trim().is_empty()`). Note `trim()`: a whitespace-only query is
  * blank to the backend and a three-space substring test here. Both gaps are
- * query-side, predate the #4022 seam, and are named at that call site.
+ * query-side and are named at that call site.
  */
 export function matchesFtsIndex(stripped: string, query: string): boolean {
   if (query === '') return true
@@ -336,7 +335,7 @@ function quotedPhrases(query: string): string[] | null {
 }
 
 /**
- * `parse_query`'s split (`agaric-store/src/fts/search/sanitizer.rs`, #6752):
+ * `parse_query`'s split (`agaric-store/src/fts/search/sanitizer.rs`):
  * the terms under the trigram floor, each a required substring of the indexed
  * text, and what is left for the index. A query with no short term keeps
  * its one whole-query phrase, so nothing else about the MATCH model moves.

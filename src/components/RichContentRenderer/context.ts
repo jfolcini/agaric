@@ -22,15 +22,15 @@ export interface RenderContext {
   /** Set where the rendered content can be edited: a broken `[[link]]` chip then removes itself. */
   readonly removeBrokenLink?: ((link: BlockLinkNode) => void) | undefined
   /**
-   * #4551 — the block this content is being rendered *about*. A `[[ULID]]` or
+   * The block this content is being rendered *about*. A `[[ULID]]` or
    * `((ULID))` chip naming it is the one that earned the row its place in a
    * linked-references list, so it gets an anchor highlight
    * (`.ref-chip-anchor`) to pick it out of the row's other chips.
    */
   readonly anchorRefId?: string | undefined
-  /** Preview mode (#1533): nothing that breaks a clamped one-line row. */
+  /** Preview mode: nothing that breaks a clamped one-line row. */
   readonly inline?: boolean | undefined
-  /** The numbering of the page the content is on (#6033); unset, a footnote shows its label. */
+  /** The numbering of the page the content is on; unset, a footnote shows its label. */
   readonly footnotes?: FootnoteNumbering | undefined
 }
 

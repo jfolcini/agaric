@@ -1,7 +1,7 @@
 /**
  * Opening a page in a background tab, the way a browser opens a middle-clicked
  * or Ctrl/Cmd+clicked link: a new tab behind the active one, with the view left
- * as it is. A Shift+clicked link opens in the side pane instead (#6550).
+ * as it is. A Shift+clicked link opens in the side pane instead.
  */
 
 import type React from 'react'

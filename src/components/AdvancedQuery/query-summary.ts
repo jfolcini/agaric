@@ -1,6 +1,6 @@
 /**
  * The advanced query as one line of text, for the summary the folded query
- * form shows above the results (#7040).
+ * form shows above the results.
  */
 
 import type { TFunction } from 'i18next'

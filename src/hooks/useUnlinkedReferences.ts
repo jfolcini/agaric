@@ -1,12 +1,8 @@
 /**
  * useUnlinkedReferences — grouped, paginated *unlinked*-reference reads backed
- * by TanStack `useInfiniteQuery` (#2597, surface 2, following the #2596 pilot).
- *
- * Extracts the hand-rolled `fetchGroups` cursor state machine that previously
- * lived in `UnlinkedReferences` (manual `useState` for groups/loading/nextCursor/
- * hasMore/totalCount/truncated plus an append-merge effect). TanStack now owns
- * the page list, cursor, loading and error state; this hook derives the merged
- * group list plus the per-fetch `total_count`/`truncated`.
+ * by TanStack `useInfiniteQuery`. TanStack owns the page list, cursor, loading
+ * and error state; this hook derives the merged group list plus the per-fetch
+ * `total_count`/`truncated`.
  *
  * Sibling to `useBacklinkGroups` (LinkedReferences). The differences are
  * deliberate and called out inline:
@@ -16,9 +12,9 @@
  *    `invalidateQueries` on the exported prefix: the loaded pages refetch in
  *    place, the carried count and the rendered list survive the refetch, and
  *    the key never moves.
- *  - `totalCount`/`truncated` derive from the LAST page, not the first — the old
- *    component set BOTH unconditionally on every fetch (outside the cursor
- *    branch), unlike LinkedReferences' first-page-only rule.
+ *  - `totalCount`/`truncated` derive from the LAST page, not the first — the
+ *    most recently fetched page's values, unlike LinkedReferences'
+ *    first-page-only rule.
  *
  * READ PATH ONLY — see `query-client.ts`. The client is passed EXPLICITLY as
  * the 2nd argument to `useInfiniteQuery` so no `QueryClientProvider` ancestor is
@@ -49,12 +45,12 @@ import { requireActiveScope } from '@/lib/space-scope'
  */
 const EXPANDED_GROUP_LIMIT = paginationLimit(20)
 /**
- * #3316 item 2 — groups requested while the panel is collapsed with filters
+ * Groups requested while the panel is collapsed with filters
  * set. One, not zero: the backend rejects a limit of 0, and the counts the
  * panel needs (`total_count` / `filtered_count`) are computed over the whole
  * match set before pagination, so a single group is enough to keep the header
  * label and the `return null` decision exact. With no filters a collapsed
- * panel asks `count_unlinked_references` instead (#5422).
+ * panel asks `count_unlinked_references` instead.
  */
 const COLLAPSED_GROUP_LIMIT = paginationLimit(1)
 
@@ -64,7 +60,7 @@ export interface UseUnlinkedReferencesParams {
   sort: BacklinkSort | null
   spaceId: string | null
   /**
-   * #3316 item 2 — whether the panel is currently collapsed. `UnlinkedReferences`
+   * Whether the panel is currently collapsed. `UnlinkedReferences`
    * is mounted for EVERY page (PageEditor) and starts collapsed (and re-collapses
    * on every `pageId` change), so the full 20-group page was fetched on every
    * page open for a list nobody had opened. The panel still needs `totalCount`
@@ -75,7 +71,7 @@ export interface UseUnlinkedReferencesParams {
    * single group and still receive exact counts. That skips `sort_ids` +
    * `fetch_block_rows_by_ids` for 19 of the 20 groups — each up to
    * `MAX_BLOCKS_PER_GROUP = 200` rows — plus their JSON IPC serialization.
-   * With no filters, #5422 goes further: `count_unlinked_references` answers
+   * With no filters it goes further: `count_unlinked_references` answers
    * the same counts in one SQL statement that compares each hit's own
    * `blocks.page_id` to the target, with no root-page lookup or grouping.
    *
@@ -91,12 +87,11 @@ export interface UseUnlinkedReferencesResult {
   groups: BacklinkGroup[]
   totalCount: number
   /**
-   * #3316 item 1 — the POST-filter block count the backend already returns
+   * The POST-filter block count the backend already returns
    * next to `total_count` (`filtered_count`: the post-filter, post-grouping
-   * sum in `eval_unlinked_references`). Previously dropped by this hook, which
-   * forced the call site to pass `filteredCount={totalCount}` so the
-   * "Showing N of M backlinks" line could never show two different numbers.
-   * Derived from the LAST page, for the same reason `totalCount` is.
+   * sum in `eval_unlinked_references`), so the "Showing N of M backlinks"
+   * line can show two different numbers. Derived from the LAST page, for the same
+   * reason `totalCount` is.
    */
   filteredCount: number
   truncated: boolean
@@ -106,7 +101,7 @@ export interface UseUnlinkedReferencesResult {
   isFetchingMore: boolean
   loadMore: () => void
   isError: boolean
-  /** Re-run the current query. Drives the panel's error-state Retry (#3738 note 1). */
+  /** Re-run the current query. Drives the panel's error-state Retry. */
   refetch: () => void
   /**
    * The exact query key this hook reads from, exported so the component can
@@ -118,12 +113,11 @@ export interface UseUnlinkedReferencesResult {
    * `queryKey` MINUS the trailing `groupLimit` — i.e. every cache entry that
    * counts the SAME thing, whichever page size fetched it.
    *
-   * #3738 note 8: the optimistic "Link it" removal used to rewrite only the
-   * currently-keyed entry, so linking a mention while expanded left the
-   * collapsed (limit-1) entry holding the pre-link count. Collapsing the panel
-   * then re-keyed onto that entry and the header ticked 39 → 40 until the
-   * refetch landed. Passed to `queryClient.setQueriesData`, which prefix-matches,
-   * this updates every limit variant at once.
+   * Passed to `queryClient.setQueriesData`, which prefix-matches, so the
+   * optimistic "Link it" removal updates every limit variant at once:
+   * rewriting only the currently-keyed entry would leave the collapsed
+   * (limit-1) entry holding the pre-link count, and collapsing the panel would
+   * re-key onto it and tick the header back up until the refetch landed.
    */
   queryKeyPrefix: unknown[]
 }
@@ -133,7 +127,7 @@ export function useUnlinkedReferences(
 ): UseUnlinkedReferencesResult {
   const { pageId, filters, sort, spaceId, collapsed = false, enabled = true } = params
 
-  // #3316 item 2: a collapsed panel only needs the counts, so ask for a single
+  // A collapsed panel only needs the counts, so ask for a single
   // group instead of the full 20-group page. See `collapsed` on the params type
   // for why the counts survive a smaller limit.
   const groupLimit = collapsed ? COLLAPSED_GROUP_LIMIT : EXPANDED_GROUP_LIMIT
@@ -155,10 +149,10 @@ export function useUnlinkedReferences(
         queryKey,
         enabled,
         queryFn: async ({ pageParam }): Promise<GroupedBacklinkResponse> => {
-          // #5415 — no active space: nothing to list, never dispatch.
+          // No active space: nothing to list, never dispatch.
           if (spaceId == null) return EMPTY_GROUPED_RESPONSE
           try {
-            // #5422 — the count path takes no filters, so a filtered panel
+            // The count path takes no filters, so a filtered panel
             // keeps the list call for its post-filter `filtered_count`.
             if (collapsed && filters.length === 0) {
               return unwrap(
@@ -199,10 +193,9 @@ export function useUnlinkedReferences(
   // and appending `blocks` for a repeated `page_id`. `Map.set` on an existing
   // key does NOT change iteration order, so `Array.from(map.values())` keeps the
   // first-appearance order. A fresh `{ ...existing, blocks: [...] }` object is
-  // constructed on merge — the prior page's group object is never mutated
-  // (#1529). Each page's `groups` is narrowed to an array first: some App-level
-  // smoke tests stub a response WITHOUT `groups`, and the old code guarded this
-  // with `Array.isArray(resp.groups) ? resp.groups : []`.
+  // constructed on merge — the prior page's group object is never mutated.
+  // Each page's `groups` is narrowed to an array first: some App-level smoke
+  // tests stub a response WITHOUT `groups`.
   const groups = useMemo<BacklinkGroup[]>(() => {
     const pages = data?.pages
     if (!pages || pages.length === 0) return []
@@ -220,22 +213,19 @@ export function useUnlinkedReferences(
     return Array.from(byPageId.values())
   }, [data])
 
-  // `totalCount`/`truncated` derive from the LAST page. This deliberately
-  // differs from `useBacklinkGroups`' first-page rule: the old `fetchGroups` set
-  // BOTH unconditionally on EVERY fetch (`setTotalCount(resp.total_count)` /
-  // `setTruncated(resp.truncated)` sit OUTSIDE the cursor branch), so the value
-  // shown is always the most-recently-fetched page's — i.e. the last page.
+  // `totalCount`/`truncated` derive from the LAST page, the most recently
+  // fetched one. This deliberately differs from `useBacklinkGroups`' first-page
+  // rule.
   const lastPage = data?.pages.at(-1)
 
-  // #3733 note 2 — the counts must SURVIVE the `groupLimit` re-key.
+  // The counts must SURVIVE the `groupLimit` re-key.
   //
   // `groupLimit` is part of the query key (deliberately: expanding must refetch
   // the full page). Expanding therefore switches the observer to a cache entry
-  // that has no data yet, `data` is `undefined` for that render, and both counts
-  // fell back to 0 — so `UnlinkedReferences` rendered "No unlinked references"
-  // over a panel it had just told the user held 12, then flipped back when the
-  // limit-20 fetch resolved. The count was never unknown; only the key change
-  // discarded it.
+  // that has no data yet, and `data` is `undefined` for that render. Falling
+  // back to 0 would render "No unlinked references" over a panel that had just
+  // told the user it held 12, then flip back when the limit-20 fetch resolved.
+  // The count is not unknown; only the key changed.
   //
   // The carry is deliberately narrower than `placeholderData: keepPreviousData`,
   // which would also carry data across a `pageId` / `filters` / `sort` change
@@ -246,13 +236,13 @@ export function useUnlinkedReferences(
   // report the real state of the new key, so the list itself still shows its
   // loading state rather than a stale single group.
   //
-  // #3738 note 2 — `truncated` rides along. It is displayed immediately beside
-  // the counts ("showing the first N of each group"), and leaving it out made
-  // it flip true → false → true across an expand while the numbers next to it
+  // `truncated` rides along. It is displayed immediately beside the counts
+  // ("showing the first N of each group"), and leaving it out would make it
+  // flip true → false → true across an expand while the numbers next to it
   // held steady: the same "these two adjacent statements disagree" defect the
   // carry exists to remove.
   //
-  // #3738 note 1 — the carry deliberately also survives a FAILED fetch (`data`
+  // The carry deliberately also survives a FAILED fetch (`data`
   // is `undefined` for an errored key exactly as it is for a pending one). The
   // count is not unknown just because the *next* page size could not be
   // fetched, and dropping it would make the whole panel disappear out from
@@ -261,16 +251,15 @@ export function useUnlinkedReferences(
   // claims there is nothing — `UnlinkedReferences` renders an explicit error +
   // Retry for that case instead.
   const countIdentity = useMemo(() => JSON.stringify(queryKeyPrefix), [queryKeyPrefix])
-  // #4406 — `carriedRef` is written AND read within this same render (never
+  // `carriedRef` is written AND read within this same render (never
   // from an effect), matching the "ref written and read during the same
   // render" exception in docs/architecture/frontend.md § Latest-value
   // mirrors: moving the write into an effect would leave the very render
   // that needs the carried count reading a stale (pre-write) value one
-  // commit late, defeating the whole point of the carry (see the #3733/#3738
-  // notes above). #4406 promoted react(refs) to `error`; the reads and writes
-  // below carry an explicit per-site disable rather than a restructuring,
-  // because any restructuring that satisfies the rule here destroys the carry.
-  // NOTE the #4469 compiler argument is deliberately NOT invoked here:
+  // commit late, defeating the whole point of the carry. The reads and writes
+  // below carry an explicit per-site `react/refs` disable rather than a
+  // restructuring, because any restructuring that satisfies the rule here
+  // destroys the carry. The React Compiler argument does not apply here:
   // `vite.config.ts` runs babel over `.tsx`/`.jsx` only, so this `.ts` file is
   // never seen by the React Compiler and its findings carry no memoisation
   // consequence either way (docs/architecture/frontend.md § The hazard says so
@@ -298,7 +287,7 @@ export function useUnlinkedReferences(
   const carried = carriedRef.current?.identity === countIdentity ? carriedRef.current : null
 
   const totalCount = lastPage?.total_count ?? carried?.total ?? 0
-  // #3316 item 1: `filtered_count` follows the same last-page rule. Unlike the
+  // `filtered_count` follows the same last-page rule. Unlike the
   // linked-backlink path it is recomputed in full on EVERY page (it is derived
   // from the whole post-filter match set, not the paginated slice), so the last
   // page carries the same value as the first.

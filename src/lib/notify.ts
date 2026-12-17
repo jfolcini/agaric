@@ -35,7 +35,7 @@ type OptionalOpts = [ExternalToast?]
 /**
  * `notify.error(t('…'))` shows the copy; `notify.error(err)` shows the error
  * through {@link formatErrorForDisplay}, so the debug-mode toggle is honoured at
- * this single chokepoint (#1987). An `Error` is also logged via `console.error`
+ * this single chokepoint. An `Error` is also logged via `console.error`
  * for the devtools.
  *
  * Dedup: pass `{ id: 'category-id' }` to collapse rapid identical

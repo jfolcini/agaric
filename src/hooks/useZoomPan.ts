@@ -1,6 +1,6 @@
 /**
  * useZoomPan — the zoom-and-pan surface shared by the image lightbox and the
- * diagram viewer (#294 item 7, #5638).
+ * diagram viewer (#294 item 7).
  *
  * `zoom` is a scale factor and `pan` a CSS-px translation applied before it.
  * The zoomed element takes `style` and `setNode`; the element that receives
@@ -56,7 +56,7 @@ export function useZoomPan({
     nodeRef.current = el
   }, [])
   // State, not a ref, so the wheel effect re-attaches exactly when the DOM node
-  // changes (#2760): a Radix Portal mounts in two passes, so an effect keyed on
+  // changes: a Radix Portal mounts in two passes, so an effect keyed on
   // anything else can run before the node exists.
   const [gestureNode, setGestureNode] = useState<HTMLElement | null>(null)
   const [zoom, setZoom] = useState(minZoom)
@@ -119,7 +119,7 @@ export function useZoomPan({
       }
       const handled = (): boolean => {
         const step = pans[e.key]
-        // Ctrl/⌘ with these keys is the interface zoom (#5646).
+        // Ctrl/⌘ with these keys is the interface zoom.
         const zoomKey = e.ctrlKey || e.metaKey ? null : e.key
         if (zoomKey === '+' || zoomKey === '=') zoomBy(ZOOM_STEP)
         else if (zoomKey === '-' || zoomKey === '_') zoomBy(-ZOOM_STEP)
@@ -136,7 +136,7 @@ export function useZoomPan({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [active, zoomed, zoomBy, resetZoom, panBy, onUnzoomedArrow])
 
-  // A native non-passive listener, not JSX `onWheel` (#2760): React's root
+  // A native non-passive listener, not JSX `onWheel`: React's root
   // wheel listener is passive, so `preventDefault()` there is a no-op.
   useEffect(() => {
     if (!gestureNode) return

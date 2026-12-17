@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- Backlinks, unlinked references, and the page-link graph.
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
+ * Split out of the former monolithic `handlers.ts`. Every handler
  * body below is UNCHANGED from the original -- only relocated. Shared
  * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
  * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
@@ -9,10 +9,10 @@
  * store.
  */
 
-// #4022 — the `fts_blocks.stripped` stand-in, imported rather than re-spelled:
-// `search.ts` is its single owner (#3938), and a second copy of the strip /
+// The `fts_blocks.stripped` stand-in, imported rather than re-spelled:
+// `search.ts` is its single owner, and a second copy of the strip /
 // fold pair here would be free to drift away from the index it models.
-// #4667 — `get_backlinks` pages the SAME way `list_blocks`'s three
+// `get_backlinks` pages the SAME way `list_blocks`'s three
 // `ORDER BY id ASC` branches do (`Cursor::for_id`, `LIMIT ?limit + 1`), so it
 // reuses their paginator rather than growing a second cursor codec that would
 // be free to drift from the backend's `Cursor` shape.
@@ -51,7 +51,7 @@ import {
 } from '@/lib/tauri-mock/seed'
 
 /** Does `b` hold `key`: a `block_properties` row, or a set column for a
- *  column-backed key (#6051)? */
+ *  column-backed key? */
 function holdsProperty(b: Record<string, unknown>, key: string): boolean {
   const column = columnBackedValue(b, key)
   if (column !== undefined) return column !== null
@@ -139,7 +139,7 @@ const PROPERTY_LEAF_VALUE_TYPES: Readonly<Record<string, string>> = {
  * AND value_<type> IS NOT NULL AND value_<type> <op> ?)`, so a block without the
  * property matches under no operator, `Neq` included. A column-backed key
  * compares its column as text whatever the leaf's type (`compile_column_property`).
- * `Contains` / `StartsWith` on a number match nothing. A list (#6741) matches
+ * `Contains` / `StartsWith` on a number match nothing. A list matches
  * when one item of the leaf's type does, and `Neq` when it has such an item and
  * none is equal.
  */
@@ -162,7 +162,7 @@ function propertyLeafMatches(b: Record<string, unknown>, filter: Record<string, 
       return propertyEqMatches(prop, value)
     }
     case 'Neq': {
-      // `<>` over a non-NULL value; a list (#6741) needs an item of the leaf's
+      // `<>` over a non-NULL value; a list needs an item of the leaf's
       // type and none equal to it.
       const items = listCandidates(prop, value.type === 'Num')
       if (items.length > 0) {
@@ -197,7 +197,7 @@ function matchesBacklinkFilter(
     }
     case 'Contains': {
       const query = (filter['query'] as string) ?? ''
-      // #4022 — `BacklinkFilter::Contains` reads the SAME trigram index
+      // `BacklinkFilter::Contains` reads the SAME trigram index
       // `search_blocks` does, and since #6752 splits the query the same way
       // (`resolve_contains`, `agaric-store/src/backlink/filters.rs`): each
       // longer term in `stripForFts`'s text through the index's case-only
@@ -304,7 +304,7 @@ function countedSources(
  * way `eval_backlink_query_grouped` and `eval_unlinked_references` build
  * theirs (`agaric-store/src/backlink/grouped.rs`).
  *
- * #4667 — found by `query_backlinks_grouped.json`. This used to be two copies
+ * Found by `query_backlinks_grouped.json`. This used to be two copies
  * that grouped by `parent_id`, kept the target page's own blocks, listed
  * groups in insertion order and ignored `limit` and `cursor`. The backend:
  *
@@ -510,11 +510,11 @@ export const linksHandlers = {
     // (`page_id`, or own id if itself a page) lives in a different space.
     const spaceId = readActiveSpaceScope('get_backlinks', a)
     // Every block holding an edge to the target (`linksTo`, over the single
-    // owner of the token grammar, #3332).
+    // owner of the token grammar).
     const backlinkItems = [...blocks.values()].filter(
       (b) => !b['deleted_at'] && inSpaceScope(b, spaceId) && linksTo(b, targetId),
     )
-    // #4667 — this used to return the WHOLE set with `has_more: false` and no
+    // This used to return the WHOLE set with `has_more: false` and no
     // cursor, ignoring `limit` and `cursor` outright, so every page was the
     // first page. `pagination::list_backlinks` is `ORDER BY bl.source_id ASC
     // LIMIT ?limit + 1` over an `{id}` keyset; `bl.source_id` is the source
@@ -539,14 +539,14 @@ export const linksHandlers = {
       const count = [...blocks.values()].filter(
         (b) => !b['deleted_at'] && inSpaceScope(b, spaceId) && linksTo(b, pid),
       ).length
-      // #3830 — a page nothing links to is ABSENT, not 0: the backend's `GROUP
+      // A page nothing links to is ABSENT, not 0: the backend's `GROUP
       // BY bl.target_id` never emits an empty group (callers default `?? 0`).
       if (count > 0) result[pid] = count
     }
     return result
   },
 
-  // #6746 — `count_backlinks_in_page_inner`: for each live block of the page
+  // `count_backlinks_in_page_inner`: for each live block of the page
   // (the page itself aside), its live referrers of the scope's space on
   // another page; a block with none is absent.
   count_backlinks_in_page: (args) => {
@@ -571,7 +571,7 @@ export const linksHandlers = {
     return result
   },
 
-  // #6749 — `pagination::list_outgoing_links`: the edges (`block_links`) and
+  // `pagination::list_outgoing_links`: the edges (`block_links`) and
   // the owed tokens (`block_links_unresolved`) of the page's live blocks,
   // ordered `(unresolved, target page, source_id || target_id)`.
   list_outgoing_links: (args) => {
@@ -631,7 +631,7 @@ export const linksHandlers = {
     // Honour `scope: SpaceScope` (mirrors
     // `list_backlinks_grouped_inner`).
     const spaceId = readActiveSpaceScope('list_backlinks_grouped', a)
-    // #4551 — `AND (? IS NULL OR bl.kind = ?)`, the kind the reindex stored.
+    // `AND (? IS NULL OR bl.kind = ?)`, the kind the reindex stored.
     const kind = (a['kind'] as string | null | undefined) ?? null
     const sources = [...blocks.values()].filter(
       (b) =>
@@ -660,7 +660,7 @@ export const linksHandlers = {
     return groupedBacklinkResponse(unlinked, pageId, a, 'every-page', limit)
   },
 
-  // #5422 — `count_unlinked_references_inner`: the list reader's unfiltered
+  // `count_unlinked_references_inner`: the list reader's unfiltered
   // counts with no groups, for the collapsed panel.
   count_unlinked_references: (args) => {
     const a = args as Record<string, unknown>
@@ -757,7 +757,7 @@ export const linksHandlers = {
 
   // `get_link_metadata_inner` is `link_metadata::get_cached`: the stored row
   // for a seen url, `null` for an unseen one. The mock answered the fetch stub
-  // for ANY url until `query_link_metadata.json` pinned the miss (#3830).
+  // for ANY url until `query_link_metadata.json` pinned the miss.
   get_link_metadata: (args) => {
     const a = args as Record<string, unknown>
     return linkMetadata.get(a['url'] as string) ?? null

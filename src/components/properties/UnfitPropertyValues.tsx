@@ -1,6 +1,6 @@
 /**
  * UnfitPropertyValues -- the "N don't fit" badge on a property definition and
- * its dialog (#6206). The badge counts the space's live blocks whose value
+ * its dialog. The badge counts the space's live blocks whose value
  * doesn't fit the key's type or options; the dialog lists every such value,
  * the Trash's included, and removes them all in one op the toast can undo,
  * adds a user select's to its options, converts each as the user maps it

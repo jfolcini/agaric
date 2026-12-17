@@ -1,7 +1,7 @@
 /**
  * useLocalStoragePreference — THE localStorage-preference primitive: a typed,
  * defensive `useSyncExternalStore` over a single localStorage key with
- * cross-instance synchronization (#2666).
+ * cross-instance synchronization.
  *
  * ## Cross-instance sync
  *
@@ -36,7 +36,7 @@
  *      toggle still responds in private mode), but NO broadcast is sent —
  *      nothing was persisted for other instances to read.
  *
- * ## Shape validation (#3881)
+ * ## Shape validation
  *
  * `parse` runs on `unknown` data fresh out of storage — a cast to `T`
  * type-asserts, it doesn't check; the default `parse` only checks `typeof`. A stale entry from an
@@ -80,7 +80,7 @@ export interface LocalStoragePreferenceOptions<T> {
   serialize?: (value: T) => string
   /**
    * Optional structural check run on every successfully-`parse`d value
-   * (#3881). Return `false` to reject it — treated exactly like a `parse`
+   *. Return `false` to reject it — treated exactly like a `parse`
    * throw, falling back to `defaultValue`. Use this when `T` is richer than
    * a bare primitive/string-literal-union and a corrupted stored value could
    * otherwise reach consumers typed as a valid `T` unchecked.
@@ -205,7 +205,7 @@ export function useLocalStoragePreference<T>(
   // Last failed write (header §3): kept so the calling instance still
   // reflects the user's choice for the session when storage is unavailable.
   //
-  // #4406 — held in BOTH a ref and state, deliberately, because the two reads
+  // Held in BOTH a ref and state, deliberately, because the two reads
   // have different requirements:
   //   - `setPreference` needs it SYNCHRONOUSLY, within the same tick as a
   //     previous failed write, to feed a functional updater's `prev`. Two
@@ -240,7 +240,7 @@ export function useLocalStoragePreference<T>(
     } else {
       try {
         const parsed = optsRef.current.parse(raw)
-        // #3881 — `parsed` may be well-formed JS of the WRONG shape (parse
+        // `parsed` may be well-formed JS of the WRONG shape (parse
         // itself only throws on genuinely invalid input, e.g. bad JSON). A
         // supplied `validate` catches that case too, falling back exactly
         // like a parse failure.

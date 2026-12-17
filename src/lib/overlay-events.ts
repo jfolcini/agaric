@@ -24,7 +24,7 @@ export const CLOSE_ALL_OVERLAYS_EVENT = 'agaric:closeAllOverlays'
  * in `useAppDialogs` deliberately ignores `?` while an editor is focused (so a
  * literal `?` is typed during outlining); this event is the editor-agnostic
  * path — the command palette's "Keyboard shortcuts" entry dispatches it so the
- * cheatsheet stays reachable whether or not an editor is focused (#922).
+ * cheatsheet stays reachable whether or not an editor is focused.
  *
  * Same one-shot-signal rationale as `CLOSE_ALL_OVERLAYS_EVENT`: a plain
  * `CustomEvent` on `window`, no store / context, so the always-mounted
@@ -67,7 +67,7 @@ export function openNewPageDialog(initialTitle = ''): void {
 
 /**
  * Global "open Quick Capture" DOM event; `detail` is text for the field, from an
- * `agaric://capture?text=…` link (#6555). `useAppDialogs` opens the dialog.
+ * `agaric://capture?text=…` link. `useAppDialogs` opens the dialog.
  */
 export const OPEN_QUICK_CAPTURE_EVENT = 'agaric:openQuickCapture'
 
@@ -77,7 +77,7 @@ export function openQuickCapture(text: string): void {
 
 /**
  * Global "open the New meeting dialog" DOM event, sent by the palette's
- * *New meeting* (#5364). The meeting is linked from that day's journal.
+ * *New meeting*. The meeting is linked from that day's journal.
  * `useAppDialogs` opens the dialog.
  */
 export const OPEN_NEW_MEETING_DIALOG_EVENT = 'agaric:openNewMeetingDialog'

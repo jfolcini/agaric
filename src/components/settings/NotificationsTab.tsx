@@ -1,7 +1,7 @@
 /**
  * NotificationsTab — the Tasks & reminders tab: the OS reminders for due tasks.
  *
- * Reminders (#4554): the desktop backend fires one OS notification per open
+ * Reminders: the desktop backend fires one OS notification per open
  * task on its due date, at the reminder time chosen here, while the app is
  * running. Both preferences are device-local and live in the backend's
  * `app_settings` (`commands.getReminderSettings` / `setReminderSettings`),

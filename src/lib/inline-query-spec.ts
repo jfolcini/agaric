@@ -34,7 +34,7 @@ export interface InlineQuerySpec {
   /** Render matches as a table (vs. the default list). */
   table: boolean
   /**
-   * The table's columns after Content, in order, as property keys (#6544).
+   * The table's columns after Content, in order, as property keys.
    * Absent: derived from the properties the loaded rows carry.
    */
   columns?: string[]

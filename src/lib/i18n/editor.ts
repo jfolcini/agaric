@@ -12,12 +12,12 @@ export const editor: Record<string, string> = {
   ...markdownReference,
 
   // Translators: aria-label (screen-reader only) of the text area where a block is edited.
-  // #4555 — the main block editor surface's aria-label.
+  // The main block editor surface's aria-label.
   'editor.blockEditorLabel': 'Block editor',
 
   // Translators: aria-labels (screen-reader only) of the popup lists (SuggestionList) that open
   // while typing in the editor; also read before "No results" when a list is empty.
-  // #4555 — suggestion-popup aria-labels (`createSuggestionRenderer`'s
+  // Suggestion-popup aria-labels (`createSuggestionRenderer`'s
   // `label` param, threaded from each picker extension's `displayName`).
   // Translators: the list of commands that typing / opens.
   'editor.suggestion.slashCommands': 'Slash commands',
@@ -53,7 +53,7 @@ export const editor: Record<string, string> = {
   'attachments.deleted': 'Deleted {{name}}',
   'attachments.confirmDelete': 'Delete "{{name}}"?',
   'attachments.clickAgain': 'Click the delete button again to confirm.',
-  // #2281 — armed-state accessible name for the double-tap-to-confirm delete.
+  // Armed-state accessible name for the double-tap-to-confirm delete.
   'attachments.deleteArmed': 'Click again to confirm deleting {{name}}',
 
   // Translators: attachments shown under a block's text. openFile = aria-label of the chip of an
@@ -68,7 +68,7 @@ export const editor: Record<string, string> = {
   // Translators: preview of an attached Markdown or text file, shown under a block's text.
   // collapsePreview, expandPreview and downloadFile are aria-labels of its header buttons;
   // previewTruncated is a note under a preview cut short. {{filename}} = the file name.
-  // #1451 — inline rich-text preview for .md / text attachments.
+  // Inline rich-text preview for .md / text attachments.
   'attachment.loadingMarkdown': 'Loading preview…',
   'attachment.markdownLoadFailed': 'Failed to load preview',
   'attachment.collapsePreview': 'Collapse preview of {{filename}}',
@@ -81,7 +81,7 @@ export const editor: Record<string, string> = {
   // play button; playFile and pauseFile = that button's aria-label. seekBar = aria-label of its
   // seek bar; seekPosition = what a screen reader says for the bar, {{time}} and {{duration}} like
   // "1:23". playbackRate = aria-label of the speed button, {{rate}} like "1.5×".
-  // #5364 — inline audio player.
+  // Inline audio player.
   'attachment.loadingAudio': 'Loading audio…',
   'attachment.audioLabel': 'Audio {{filename}}',
   'attachment.play': 'Play',
@@ -95,7 +95,7 @@ export const editor: Record<string, string> = {
   // Translators: a recording's transcript and summary, under its player. transcript and summary =
   // the toggle button that shows each one's text; seekTo = aria-label of each timestamp, which
   // plays the recording from there; {{time}} = a timestamp like "1:23".
-  // #5410 — a recording's transcript, whose timestamps seek its player.
+  // A recording's transcript, whose timestamps seek its player.
   'attachment.transcript': 'Transcript',
   'attachment.summary': 'Summary',
   'attachment.seekTo': 'Seek to {{time}}',
@@ -104,7 +104,7 @@ export const editor: Record<string, string> = {
   // attaches the audio to the block. elapsed = aria-label of the running timer; record, stop and
   // retry = the main button in each state; recording, saving and saveFailed = the status line
   // under the timer (saving is also the button while saving); saved = success toast.
-  // #5364 — the /voice recorder dialog.
+  // The /voice recorder dialog.
   'voiceNote.title': 'Record a voice note',
   'voiceNote.description': 'Records from your microphone and attaches the audio to this block.',
   'voiceNote.elapsed': 'Recording time',
@@ -125,7 +125,7 @@ export const editor: Record<string, string> = {
   // Translators: "New meeting" dialog, opened by the /meeting command: creates a meeting page with
   // its audio, transcript and summary files. Labels are form field labels; create and creating
   // are the submit button; created, createFailed and undoFailed are toasts.
-  // #5364 — the /meeting dialog.
+  // The /meeting dialog.
   'meeting.title': 'New meeting',
   'meeting.description':
     'Creates the meeting page, links it from this block and attaches the recording. Every file is optional.',
@@ -157,7 +157,7 @@ export const editor: Record<string, string> = {
   // block. loadButton = small button that loads it and allows that website from then on;
   // blockedNote = lowercase note shown instead when it cannot be loaded; externalBlockedAria =
   // the placeholder's aria-label, {{domain}} = the website, like "example.com".
-  // #1492 — external-image privacy placeholder (node view + static renderer).
+  // External-image privacy placeholder (node view + static renderer).
   'editor.image.loadButton': 'Load',
   'editor.image.blockedNote': 'external image blocked',
   'editor.image.externalBlockedAria':
@@ -165,16 +165,16 @@ export const editor: Record<string, string> = {
 
   // Translators: aria-labels on an image in a block's text: the toggle that hides or shows it and
   // the corner handle dragged to resize it. {{name}} = the image's description or file name.
-  // #4711 — per-client collapse toggle on an inline image.
+  // Per-client collapse toggle on an inline image.
   'editor.image.collapse': 'Collapse image {{name}}',
   'editor.image.expand': 'Expand image {{name}}',
-  // #4712 — the editor's resize handle on an inline image.
+  // The editor's resize handle on an inline image.
   'editor.image.resize': 'Resize image {{name}}',
 
   // Translators: small toolbar over a selected image while editing. actions = its aria-label;
   // editAlt = button tooltip and the popover it opens; altText = that popover's field (the
   // image's description for screen readers); remove = button tooltip.
-  // #5691 — the bubble on a selected inline image, in block and page mode.
+  // The bubble on a selected inline image, in block and page mode.
   'editor.image.actions': 'Image actions',
   'editor.image.editAlt': 'Edit alt text',
   'editor.image.altText': 'Alt text',
@@ -226,7 +226,7 @@ export const editor: Record<string, string> = {
   // Translators: slash menu group headings for the commands that make a task repeat. Cadence =
   // how often; Anchoring = what the next date counts from (the due date, the day it is done,
   // or skipping missed dates); End condition = when the repeating stops.
-  // #1106 — split the flat 17-item Repeat group into three orthogonal
+  // Split the flat 17-item Repeat group into three orthogonal
   // sub-groups so the picker renders a divider/header per family instead of
   // one undifferentiated list: cadence (plain daily/weekly/… + base), anchoring
   // (.+ from-completion / ++ catch-up variants + remove), and end-conditions
@@ -237,7 +237,7 @@ export const editor: Record<string, string> = {
   'slashCommand.categories.repeat.endCondition': 'Repeat — End condition',
 
   // Translators: slash menu group heading for the recently used commands, listed first.
-  // #1105 — heading for the "Recent" band the slash menu prepends on an empty
+  // Heading for the "Recent" band the slash menu prepends on an empty
   // query (mirrors the command palette's recents strip).
   'slashCommand.categories.recent': 'Recent',
 
@@ -354,7 +354,7 @@ export const editor: Record<string, string> = {
   // block (which shows block.emptyPlaceholder). "/", "[[", "@", "{{" and "Shift+Enter" are typed
   // as written: keep them.
   // Discoverability hint for the slash-command palette on empty blocks.
-  // #217 D5: also surface the Shift+Enter soft-line-break shortcut, which has
+  // Also surface the Shift+Enter soft-line-break shortcut, which has
   // no other UI affordance — the empty-block placeholder is the one moment the
   // user is looking at the block before typing, so it doubles as a teach-in.
   'editor.emptyBlockPlaceholder':
@@ -366,7 +366,7 @@ export const editor: Record<string, string> = {
   // Label shown over the swipe-to-delete overlay on coarse-pointer
   // devices once the auto-delete threshold (200 px) is crossed mid-drag.
   'block.swipe.releaseToDelete': 'Release to delete',
-  // #927 f7: Gmail-style undo affordance after a swipe-to-delete. The 200 px
+  // Gmail-style undo affordance after a swipe-to-delete. The 200 px
   // swipe deletes immediately (no blocking confirm — worse on mobile), so the
   // toast's Undo action is the recoverability net. Its onClick replays the
   // same page-op undo the keyboard Ctrl+Z uses.
@@ -394,7 +394,7 @@ export const editor: Record<string, string> = {
 
   // Translators: footnote numbers in a block's text. footnoteLink = aria-label of the number,
   // {{number}} = 1, 2, 3…; footnoteMissing = what a tap on a number whose text no block gives shows.
-  // #6033 — a footnote reference `[^label]`, shown as its number on the page.
+  // A footnote reference `[^label]`, shown as its number on the page.
   'editor.footnoteLink': 'Footnote {{number}}',
   'editor.footnoteMissing': 'No block on this page defines this footnote',
 
@@ -421,7 +421,7 @@ export const editor: Record<string, string> = {
 
   // Translators: PDF viewer toolbar for marking up the PDF. highlight, comment and save are short
   // button texts, each with a longer aria-label (…Label); saving, saved and saveFailed are toasts.
-  // #1452 — annotation toolbar (highlight + pinned comments via pdf.js).
+  // Annotation toolbar (highlight + pinned comments via pdf.js).
   'pdfViewer.highlight': 'Highlight',
   'pdfViewer.highlightLabel': 'Highlight selected text',
   // Translators: "Comment" is a verb on the button: add a note pinned to the page.
@@ -437,7 +437,7 @@ export const editor: Record<string, string> = {
   // a toast. source and sourceUnknown = chip under such a block naming the PDF and page
   // ("p." = page, abbreviated), when the file name is known or not; …Label = their aria-labels.
   // {{filename}} = the PDF's file name, {{page}} = a page number.
-  // #6629 — a highlight becomes a block; its chip opens the reader on its page.
+  // A highlight becomes a block; its chip opens the reader on its page.
   'pdfViewer.annotationBlocksFailed':
     'Highlights and comments saved in the PDF, but not added as blocks',
   'pdfViewer.source': '{{filename}} · p. {{page}}',
@@ -458,7 +458,7 @@ export const editor: Record<string, string> = {
   'suggestion.hint.minChars': 'Type at least 2 characters to search',
   // Translators: announcement for screen readers, spoken as the list updates; {{count}} = number
   // of items in the popup list.
-  // #1102 — live result-count announcement for the editable-combobox status
+  // Live result-count announcement for the editable-combobox status
   // region. Announced on EVERY update (not just the empty branch) so screen
   // readers hear how many suggestions are available as the query changes.
   'suggestion.results.count_one': '{{count}} result available',
@@ -469,7 +469,7 @@ export const editor: Record<string, string> = {
   // Translators: key hints in the footer of a popup list; very short. Keep the arrows and key
   // symbols (↑↓ ↵ ⇥) and "Esc" as written.
   'suggestion.footer.navigate': '↑↓ navigate',
-  // D6 (#217): Tab also confirms the highlighted item (suggestion-renderer
+  // D6: Tab also confirms the highlighted item (suggestion-renderer
   // maps the `suggestionAutocomplete` binding → synthetic Enter), so advertise
   // both keys rather than implying Enter is the only way to select.
   'suggestion.footer.select': '↵ or ⇥ select',
@@ -503,16 +503,16 @@ export const editor: Record<string, string> = {
   'lightbox.counter': '{{current}} of {{total}}',
   // Translators: badge shown while zoomed in; {{percent}} = zoom level. "+", "−", "0" and the
   // arrows are keys to press.
-  // #294 item 7 — zoom/pan readout badge (shown only while zoomed in).
+  // Zoom/pan readout badge (shown only while zoomed in).
   'lightbox.zoom': '{{percent}}% — +/− zoom, 0 reset, drag/arrows to pan',
   // Translators: zoom buttons' tooltips; zoomIn and zoomOut also appear in the full-screen
   // diagram viewer.
-  // #1104 — on-screen zoom control cluster (mirrors GraphView's tooltips).
+  // On-screen zoom control cluster (mirrors GraphView's tooltips).
   'lightbox.zoomIn': 'Zoom in',
   'lightbox.zoomOut': 'Zoom out',
   'lightbox.zoomReset': 'Reset zoom',
   // Translators: message in the viewer, and toast, when the image cannot be loaded.
-  // #2281 — shown in-dialog when the image fails to load (broken/moved source).
+  // Shown in-dialog when the image fails to load (broken/moved source).
   'lightbox.loadError': "Couldn't load image",
 
   // Translators: size toolbar over an attached image: its aria-label, then the aria-labels of
@@ -545,7 +545,7 @@ export const editor: Record<string, string> = {
   // that opens it; description = screen-reader text ("+", "−", "0" and the arrows are keys);
   // fit and actualSize = zoom buttons; zoom = zoom level readout, {{percent}} = a number; copy
   // and download buttons, with their toasts. "SVG" is a file format: keep it.
-  // #5638 — full-screen viewer for Mermaid diagrams and display math.
+  // Full-screen viewer for Mermaid diagrams and display math.
   'diagramViewer.expand': 'Expand',
   'diagramViewer.description': 'Full-screen view: +/− zoom, 0 fits, drag, scroll or arrows to pan.',
   'diagramViewer.fit': 'Fit to screen',
@@ -576,7 +576,7 @@ export const editor: Record<string, string> = {
   'linkEdit.label': 'Link text',
   'linkEdit.labelPlaceholder': 'Display text (optional)',
   // Translators: placeholder when the popup edits a page link: the text shown in its place.
-  // #5160 D9 — the one field of the popover opened on a [[page]] chip.
+  // The one field of the popover opened on a [[page]] chip.
   'linkEdit.blockLinkLabelPlaceholder': 'Shown in place of the page title',
   'linkEdit.url': 'URL',
   // Translators: "javascript:" and "data:" are web address prefixes: keep them as written.
@@ -590,19 +590,19 @@ export const editor: Record<string, string> = {
   // Translators: an attached image under a block's text. toggleResizeToolbar = its aria-label
   // (Enter shows its size toolbar); saveFailed = toast.
   'attachment.toggleResizeToolbar': 'Toggle resize toolbar',
-  // #294 item 6 — inline drag-to-resize corner handle.
+  // Inline drag-to-resize corner handle.
   'imageResize.saveFailed': 'Could not save image size',
 
   // Translators: caption field under an attached image (it also serves as the image's
   // description for screen readers): placeholder, aria-label and failure toast.
-  // #212 item 3 — captions / alt-text
+  // Captions / alt-text
   'imageCaption.placeholder': 'Add a caption…',
   'imageCaption.label': 'Image caption',
   'imageCaption.saveFailed': 'Could not save caption',
 
   // Translators: alignment buttons in the size toolbar over an attached image: the group's
   // aria-label, the buttons' aria-labels and a failure toast.
-  // #212 item 4 — alignment
+  // Alignment
   'imageAlign.toolbar': 'Image alignment',
   'imageAlign.left': 'Align left',
   'imageAlign.center': 'Align center',
@@ -613,7 +613,7 @@ export const editor: Record<string, string> = {
   // name. title is its heading; dialogDescription is screen-reader only; …Row, grid and
   // categories are aria-labels; frequentlyUsed is the heading over the most-used emoji;
   // loadFailed shows with a retry button.
-  // #286 — emoji picker dialog (browse grid)
+  // Emoji picker dialog (browse grid)
   'emojiPicker.title': 'Insert emoji',
   'emojiPicker.dialogDescription': 'Search and pick an emoji to insert.',
   // Translators: placeholder and aria-label of the search field.
@@ -626,10 +626,10 @@ export const editor: Record<string, string> = {
   'emojiPicker.categories': 'Emoji categories',
   'emojiPicker.frequentlyUsedCategory': 'Frequently used',
   'emojiPicker.noResults': 'No emoji found',
-  // #2671 — the ~150 KB dataset now lazy-loads on first open; this covers the
+  // The ~150 KB dataset now lazy-loads on first open; this covers the
   // brief window before it resolves.
   'emojiPicker.loading': 'Loading emoji…',
-  // #4628 — that lazy import can reject (a chunk that fails to load); the grid
+  // That lazy import can reject (a chunk that fails to load); the grid
   // says so and offers a retry instead of sitting on the placeholder.
   'emojiPicker.loadFailed': 'Failed to load emoji',
 
@@ -645,7 +645,7 @@ export const editor: Record<string, string> = {
 
   // Translators: emoji picker, the standard Unicode emoji category names: section headings and
   // the category tabs' tooltips. Use the usual names for these categories in your language.
-  // #4555 — CLDR category names (section headers, tab aria-label/title,
+  // CLDR category names (section headers, tab aria-label/title,
   // sticky group label). Keys are the source of truth for the DISPLAYED
   // text; `EmojiPicker.tsx`'s `GROUP_ICONS`/`GROUP_LABEL_KEYS` keep using the
   // raw English CLDR strings as the lookup identity (`bucket.group`), since

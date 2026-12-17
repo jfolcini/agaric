@@ -1,9 +1,9 @@
 /**
- * Page mode's extensions (#5691): block mode's own content, chips and pickers
+ * Page mode's extensions: block mode's own content, chips and pickers
  * (`contentExtensions`, the same list the roving editor builds from), under
  * page mode's document, ids and keys. Block mode's slash menu and `::` and
  * `{{` pickers come with `commands`, which runs a picked command on the
- * caret's block (#5743, `page-slash-commands.tsx`); the `:` emoji picker and
+ * caret's block (`page-slash-commands.tsx`); the `:` emoji picker and
  * the `{{query` hint come always. Markdown text pasted comes in as the blocks
  * block mode's paste makes, list items with their styles (`page-paste.ts`);
  * text naming a page or holding a foreign form goes to `blockPath`. A task

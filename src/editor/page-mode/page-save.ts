@@ -1,12 +1,12 @@
 /**
- * Page mode's continuous save (#5691, option B). Each save walks the document
+ * Page mode's continuous save (option B). Each save walks the document
  * once and compares every block with its own last-saved state: a node that is
  * the same object as the one last saved is unchanged and skipped; any other
  * goes through `computeContentDelta`, so a block the serialiser only
- * canonicalises writes nothing (#711). Writes go through the block commands in
+ * canonicalises writes nothing. Writes go through the block commands in
  * `apply_page_source`'s order: creates (under the client's ids) and restores,
  * then moves, then edits, then deletes. A create comes before the edit that
- * shortens the block it split from (#5272), and a move takes a block out from
+ * shortens the block it split from, and a move takes a block out from
  * under one about to be deleted before the delete cascades.
  *
  * A block's saved state advances only when its write succeeds, so a failed
@@ -88,7 +88,7 @@ export interface PageSaveApi {
   move: (id: string, parentId: string, index: number) => Promise<OpRef[]>
   /**
    * `base` is the text page mode last knew the block held: when the backend
-   * holds another by then, it replays the change on that one (#6533).
+   * holds another by then, it replays the change on that one.
    */
   edit: (id: string, markdown: string, base?: string) => Promise<OpRef[]>
   remove: (id: string) => Promise<{ deletedAt: number; refs: OpRef[] }>

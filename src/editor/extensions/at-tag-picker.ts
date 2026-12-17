@@ -1,9 +1,9 @@
 /**
- * TipTap extension: the `@` and `#` tag pickers and the typed tag (#5160 D8).
+ * TipTap extension: the `@` and `#` tag pickers and the typed tag.
  *
  * - `@` opens the tag picker after a space or at the start of a block. Its
  *   query ends at the first space unless an existing tag still starts with
- *   it, and offers no Create row once it holds a space (#6530), so
+ *   it, and offers no Create row once it holds a space, so
  *   `meet @ 5pm tomorrow` stays text and Enter splits the block. A new tag
  *   name holds no whitespace; `#[[multi word]]` spells one dashed.
  * - `#` opens the same picker exactly where typing a space would make `#query`
@@ -13,7 +13,7 @@
  * - Typing `#name` and then a space or punctuation makes the tag without
  *   picking, and so does closing `#[[multi word]]` (N7): the existing tag of
  *   that name in any case, else the tag `multi-word`, since a new tag name
- *   holds no whitespace (#6278 I4). The terminator stays after the tag;
+ *   holds no whitespace. The terminator stays after the tag;
  *   Enter is left to the picker or the block. {@link completedTag} reads the
  *   name with the rule import, paste and the buffer use (`scanNameTokens`), so
  *   `#42`, `a#b`, `(#tag`, `x.com/#frag`, `&#39;`, `\#tag` and a `#` in a URL,

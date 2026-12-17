@@ -12,7 +12,7 @@ import type {
 } from '@/editor/types'
 import { cn } from '@/lib/utils'
 
-/** A GFM column alignment (#6277), as the editor's cells draw it with `text-align`. */
+/** A GFM column alignment, as the editor's cells draw it with `text-align`. */
 const ALIGN_CLASS: Record<TableCellAlign, string> = {
   left: 'text-left',
   right: 'text-right',
@@ -22,7 +22,7 @@ const ALIGN_CLASS: Record<TableCellAlign, string> = {
 /**
  * Render a markdown table block in VIEW (read) mode.
  *
- * #215 — before this, `renderBlock` had no `table` case, so a block whose
+ * Before this, `renderBlock` had no `table` case, so a block whose
  * content parsed to a `table` node fell through to the `default: null`
  * branch and rendered as nothing. A user could insert a table, type into
  * it while the block was focused (the TipTap editor mounts real table
@@ -37,7 +37,7 @@ const ALIGN_CLASS: Record<TableCellAlign, string> = {
  * Header cells are grouped into a `<thead>`; the remaining rows into a
  * `<tbody>`. Styling is inline Tailwind (the editor's `.ProseMirror table`
  * rules in `index.css` draw the same table): the code block's corners, a
- * frame in the border token and lighter rules between cells (#7040).
+ * frame in the border token and lighter rules between cells.
  */
 export function renderTableBlock(
   block: TableNode,
@@ -106,7 +106,7 @@ export function renderTableBlock(
 
   return (
     // Not `ScrollArea`: its root writes `dir="ltr"`, which would keep an Arabic
-    // table's columns left to right and out of the block's direction (#7040).
+    // table's columns left to right and out of the block's direction.
     // The editor's own wrapper (`.tableWrapper`) is a plain scroller too.
     <div key={key} className="my-1 overflow-x-auto">
       <table

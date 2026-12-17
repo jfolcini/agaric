@@ -1,5 +1,5 @@
 /**
- * ConnectDots — the four connect dots of a card (#7214), just outside the midpoints of its sides,
+ * ConnectDots — the four connect dots of a card, just outside the midpoints of its sides,
  * shown on the card under the pointer and on a single selected card; dragging one draws a connector
  * (`useConnectSession`).
  *

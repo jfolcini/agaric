@@ -93,7 +93,7 @@ export function useLinkPreview(container: HTMLElement | null): LinkPreviewState 
               }))
               return
             }
-            // Cache miss — the gated fetch (#3684). Off, close the preview
+            // Cache miss — the gated fetch. Off, close the preview
             // rather than leave a shell up that reads as a failed fetch.
             if (!readPreference(PREFERENCES.linkPreviewHoverFetch)) {
               setState(INITIAL_STATE)

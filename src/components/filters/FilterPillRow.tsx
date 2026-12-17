@@ -89,7 +89,7 @@ export function filterSummary(
   t?: TFunction,
   pageResolver?: (id: string) => string,
 ): string {
-  // #2232 — dimension nouns route through i18n when a `t` is supplied; the
+  // Dimension nouns route through i18n when a `t` is supplied; the
   // literal is the untranslated fallback for `t`-less callers (tests, logs).
   const tr = (key: string, fallback: string): string => (t ? t(key) : fallback)
   switch (filter.type) {

@@ -1,6 +1,6 @@
 /**
  * PeerSyncProgress — one paired device's running session, in its device row
- * (#5842): sync messages sent and received, then the attachment exchange with
+ *: sync messages sent and received, then the attachment exchange with
  * files and bytes done of total. Nothing renders once the session ends.
  *
  * The progress arrives over the `startSync` channel, so it shows for sessions

@@ -35,7 +35,7 @@ export const DEFAULT_HEIGHT = 600
 const NODE_HIT_RADIUS = 22
 const NODE_HOVER_GROWTH = 2
 const NODE_PRESS_SHRINK = 1
-// Edges are context: a hairline that ref_count only darkens a little (#5428).
+// Edges are context: a hairline that ref_count only darkens a little.
 const EDGE_WIDTH = 1
 const EDGE_OPACITY_BASE = 0.2
 const EDGE_OPACITY_STEP = 0.05
@@ -48,7 +48,7 @@ export const ZOOM_FIT_DURATION_MS = 300
 /**
  * Screen pixels kept clear around the graph when it is fitted, and around a
  * node panned into view: at most an eighth of the canvas's shorter side, so a
- * phone's narrow canvas does not spend a third of its width on margins (#7040).
+ * phone's narrow canvas does not spend a third of its width on margins.
  */
 const FIT_PADDING = 64
 
@@ -103,13 +103,13 @@ export interface SimulationCtx {
   width: number
   height: number
   prefersReducedMotion: boolean
-  /** The kept layout the nodes' positions come from had stopped moving (#5434). */
+  /** The kept layout the nodes' positions come from had stopped moving. */
   keptSettled: boolean
   /** Called with the nodes each time the layout comes to rest. */
   onSettled: (nodes: readonly GraphNode[]) => void
 }
 
-/** Where each node settled and how the view was zoomed, kept so the graph comes back as it was left (#5434). */
+/** Where each node settled and how the view was zoomed, kept so the graph comes back as it was left. */
 export interface GraphLayout {
   positions: ReadonlyMap<string, { x: number; y: number }>
   transform: ZoomTransform
@@ -125,7 +125,7 @@ export interface GraphLayout {
  * canvas dimensions. Called from the `ResizeObserver` on `svgRef.current`
  * So the graph stays centered when the view container resizes.
  * `onUpdate` swaps the node/edge set on the LIVE simulation in place
- * (#2194) — used on filter toggles so the layout drifts instead of the
+ * — used on filter toggles so the layout drifts instead of the
  * whole simulation being torn down and respawned. The worker path posts an
  * `update` message; the main-thread path re-seeds the existing sim's
  * `nodes()`/link force. `ctx` carries the fresh (position-preserving)
@@ -135,7 +135,7 @@ export interface SimulationHandle {
   cleanup: () => void
   onResize: (width: number, height: number) => void
   onUpdate: (ctx: SimulationCtx) => void
-  /** Whether the simulation has stopped moving, so its layout is settled (#5434). */
+  /** Whether the simulation has stopped moving, so its layout is settled. */
   settled: () => boolean
 }
 
@@ -184,7 +184,7 @@ function labelText(d: GraphNode, selectedId: string | null): string {
 /**
  * The selected node, else the page open in the active tab, takes the one
  * accent; every other node takes its kind's tone, journal pages apart from
- * the rest (#7040).
+ * the rest.
  */
 export function markNodes(node: NodeSel, { currentPageId, selectedId }: NodeMarks): void {
   const accented = selectedId ?? currentPageId
@@ -274,7 +274,7 @@ function drawNodes(
       grp.append('title')
       return grp
     })
-    // #1725 — explicit accessible name per node (don't rely solely on the
+    // Explicit accessible name per node (don't rely solely on the
     // child <title>, whose name computation is inconsistent across screen
     // readers).
     .attr('aria-label', (d) => d.label)
@@ -284,7 +284,7 @@ function drawNodes(
   node.select<SVGTextElement>('text').attr('dx', (d) => radiusOf(d) + LABEL_GAP)
   markNodes(node, marks)
 
-  // #1725 — roving tabindex: only ONE node is in the page tab order at a
+  // Roving tabindex: only ONE node is in the page tab order at a
   // time (the first; thereafter the last-focused). All others are
   // `tabindex="-1"` and reached via Arrow keys, so a large graph is a
   // single Tab stop instead of hundreds. `applyRovingTabindex` sets the
@@ -295,7 +295,7 @@ function drawNodes(
 }
 
 /**
- * #1725 — roving tabindex helpers.
+ * Roving tabindex helpers.
  *
  * A graph can hold hundreds of nodes; making every node `tabindex="0"`
  * turned the graph into hundreds of sequential Tab stops. Instead we adopt
@@ -491,7 +491,7 @@ interface NeighbourhoodHighlight {
  * `index.css`, so reduced motion zeroes it.
  *
  * The current page and the hovered, focused and selected nodes are always
- * labelled, with their neighbours (#5430).
+ * labelled, with their neighbours.
  */
 function createNeighbourhoodHighlight(
   node: NodeSel,
@@ -614,10 +614,10 @@ function attachNodeHover(
  *
  * Joins are scoped to `g.edges-layer` / `g.nodes-layer`, so an ENTERing
  * `<line>` lands in the edge layer, which precedes the node layer, and never
- * paints over a node (#758 item 4).
+ * paints over a node.
  *
  * Every simulation's nodes pass through here, so this is where each node's
- * `degree` is stamped for the layout forces of both paths (#5432).
+ * `degree` is stamped for the layout forces of both paths.
  */
 export function patchGraphSelections(
   g: GSel,
@@ -656,7 +656,7 @@ export function renderGraphElements(
   svgSel.selectAll('*').remove()
   const g: GSel = svgSel.append('g')
 
-  // Dedicated paint layers (#758 item 4): edges always render in a group that
+  // Dedicated paint layers: edges always render in a group that
   // precedes the node group in document order, so SVG painter's-order keeps
   // every edge under every node. Without the layers, a filter patch that
   // ENTERs new <line> elements would append them after the node <g>s and
@@ -809,7 +809,7 @@ export function revealTransform(
 // ── Position application ─────────────────────────────────────────────
 
 /**
- * Update simNodes from a worker-reported packed `Float32Array` (#2194):
+ * Update simNodes from a worker-reported packed `Float32Array`:
  * `[x0,y0,x1,y1,…]` in `order`'s index order (which mirrors the worker's
  * `simNodes`). Reading by index avoids per-node id lookups on the hot tick
  * path. `count` guards against a length mismatch (e.g. a tick that raced a
@@ -831,7 +831,7 @@ function applyPackedPositions(
 }
 
 /**
- * Pure round-trippable position (un)packing (#2194) — exported for unit
+ * Pure round-trippable position (un)packing — exported for unit
  * tests. `packPositions` mirrors the worker's packing; `unpackPositions`
  * reads a packed buffer back into an `{id,x,y}[]` given the fixed id order.
  */
@@ -985,7 +985,7 @@ function postWorkerStart(worker: Worker, ctx: SimulationCtx): void {
 }
 
 /**
- * Post an `update` message (#2194) that swaps the worker simulation's
+ * Post an `update` message that swaps the worker simulation's
  * node/edge set in place, so persisting nodes drift instead of re-scattering.
  * Node order matches `ctx.simNodes`, which the main thread also uses as the
  * tick index→id mapping.
@@ -1087,7 +1087,7 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
   // the click navigates away, so a tick must not unsettle a layout that ended.
   let settled = startAlpha(ctx.simNodes, ctx.keptSettled) === 0
 
-  // Mutable ctx: `onUpdate` (#2194) swaps the live node/edge set in place
+  // Mutable ctx: `onUpdate` swaps the live node/edge set in place
   // rather than tearing the worker down and respawning. The tick handler,
   // edge resolution, and DOM application all read from `live` so a post-update
   // tick lands on the CURRENT selections/ordering. `order` fixes the
@@ -1101,7 +1101,7 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
     node: ctx.node,
   }
 
-  // #747 item 2: coalesce per-tick DOM application to one rAF per frame.
+  // Coalesce per-tick DOM application to one rAF per frame.
   // The worker posts a full position array on EVERY tick (~300 ticks);
   // applying each immediately is the main-thread hot spot at 1-2k nodes on
   // mobile. We keep only the latest tick's positions and flush them once per
@@ -1109,7 +1109,7 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
   // single `applyPositions` (DOM write). The `done` message still flushes
   // synchronously so the final settled layout is always exact.
   //
-  // #2194: positions arrive as a packed `Float32Array` transferable; we keep
+  // Positions arrive as a packed `Float32Array` transferable; we keep
   // the latest {buffer,count} and unpack by index into `live.order`.
   let pendingPositions: { positions: Float32Array; count: number } | null = null
   let rafId: number | null = null
@@ -1175,7 +1175,7 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
   worker.addEventListener('messageerror', handleError)
 
   // Mutable dimensions so ResizeObserver re-posts can update them.
-  // On resize we now send a dedicated `resize` message (#747 item 1): the
+  // On resize we now send a dedicated `resize` message: the
   // worker swaps its centering/bounds forces in place and nudges alpha,
   // keeping the current node positions instead of re-seeding from scratch
   // (which is what re-posting `start` did — a full re-scatter + re-converge
@@ -1206,7 +1206,7 @@ export function runWorkerSimulation(args: WorkerRunArgs): SimulationHandle {
     },
     onUpdate: (nextCtx) => {
       if (failed) return
-      // #2194: swap the node/edge set on the LIVE worker simulation in place.
+      // Swap the node/edge set on the LIVE worker simulation in place.
       // A pending tick was packed for the PREVIOUS node ordering — drop it so
       // it can't land on the new `live.order` (the next tick from the worker
       // will be packed for the new order).
@@ -1280,7 +1280,7 @@ function buildMainThreadSim(ctx: SimulationCtx): Simulation<GraphNode, GraphEdge
 }
 
 /**
- * Swap the node/edge set on a live main-thread simulation IN PLACE (#2194).
+ * Swap the node/edge set on a live main-thread simulation IN PLACE.
  * Mirrors the worker `update` handler: re-bind `sim.nodes(...)` and the link
  * force's `links(...)` (which re-resolves string source/target ids against
  * the new node array via the `.id` accessor), then nudge alpha so the
@@ -1297,7 +1297,7 @@ function applyMainThreadUpdate(sim: Simulation<GraphNode, GraphEdge>, next: Simu
 export function runMainThreadSimulation(ctx: SimulationCtx): SimulationHandle {
   const sim = buildMainThreadSim(ctx)
 
-  // Mutable `applyPositions` so the tick closure + `onUpdate` (#2194) read the
+  // Mutable `applyPositions` so the tick closure + `onUpdate` read the
   // CURRENT patched selections after a filter toggle.
   const live = { applyPositions: ctx.applyPositions }
 

@@ -88,7 +88,7 @@ export function useTemplateSelection({
           onCursorBlock: (blockId) => {
             cursorBlockId = blockId
           },
-          // One Ctrl+Z takes the whole insert back (#6530).
+          // One Ctrl+Z takes the whole insert back.
           onOpRefs: (refs) => {
             if (rootParentId) {
               useUndoStore.getState().onNewAction(rootParentId, refs, undefined, { merge: false })

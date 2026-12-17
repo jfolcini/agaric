@@ -1,5 +1,5 @@
 /**
- * TipTap extension: route a pasted GFM task line into a task paragraph (#1481).
+ * TipTap extension: route a pasted GFM task line into a task paragraph.
  *
  * Pasting `- [ ] buy milk` should create a TODO task block — not literal
  * `- [ ] buy milk` text. ProseMirror's default clipboard handling inserts the
@@ -9,7 +9,7 @@
  * Strategy (deliberately narrow to avoid regressing normal paste):
  *   1. Act ONLY when the selection is a bare caret sitting in a genuinely EMPTY
  *      non-task paragraph — never clobber a paste-over-selection, and never
- *      discard existing text when the caret is mid-paragraph (#1514). A paste
+ *      discard existing text when the caret is mid-paragraph. A paste
  *      into non-empty content falls through to the default handler, which
  *      inserts the raw marker at the caret.
  *   2. Act ONLY when the pasted text/plain, trimmed, parses to EXACTLY ONE

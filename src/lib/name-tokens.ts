@@ -13,7 +13,7 @@
  * `[[…]]` link; a `#name` is a tag only when the name holds a non-digit and
  * the `#` starts the text or follows whitespace, as in Obsidian.
  *
- * A link body splits on its first `|` into the name and a label (#5160 D9),
+ * A link body splits on its first `|` into the name and a label,
  * and Logseq's `[label]([[Page]])` is the same token. That split is what the
  * body reads as when no longer reading names a page: the resolver tries
  * `linkBodyReadings` first.
@@ -37,7 +37,7 @@ export interface PageToken {
   end: number
   /**
    * The trimmed name before the body's first `|`, which the token resolves
-   * when no longer reading of the body names a page (#5160 D10).
+   * when no longer reading of the body names a page.
    */
   name: string
   /** The trimmed label after that `|`, when there is one. */
@@ -53,7 +53,9 @@ type Span = [start: number, end: number]
 const PAGE_LINK_RE = /\[\[([^\]\n]+?)\]\]/g
 const MULTIWORD_TAG_RE = /#\[\[([^\]\n]+?)\]\]/g
 /** `HUMAN_TAG_RE`: group 1 the boundary (empty at the start), group 2 the name. */
-// content-regex-allow: a compile-time constant; the first-char class omits `\p{M}` on purpose, as the Rust twin does (#3367): a name starts on a base character, and marks follow one
+// content-regex-allow: a compile-time constant; the first-char class omits
+// `\p{M}` on purpose, as the Rust twin does: a name starts on a base character,
+// and marks follow one
 const BARE_TAG_RE = /(^|\p{White_Space})#([\p{L}\p{N}_][\p{L}\p{N}\p{M}_/-]*)/gu
 /** `TAG_GUARD_RE`: a bare URL up to whitespace, or a link destination. */
 const TAG_GUARD_RE = /[A-Za-z][A-Za-z0-9+.-]*:\/\/\S+|\]\([^)\n]*\)/g
@@ -80,14 +82,14 @@ export function isTagName(name: string): boolean {
 const trimWhiteSpace = (s: string): string => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
 
 /**
- * `agaric_core::tag_norm::name_key` (#6278): trimmed, lowercased, NFC. Two
+ * `agaric_core::tag_norm::name_key`: trimmed, lowercased, NFC. Two
  * names of one space are one name when their keys are equal: page titles and
  * aliases, and tag names. Pinned to Rust by the `nameKeyCases` vectors.
  */
 export const nameKey = (name: string): string => trimWhiteSpace(name).toLowerCase().normalize('NFC')
 
 /**
- * The path a tag's page lives under (#6755): tag `x` of a space is paired with
+ * The path a tag's page lives under: tag `x` of a space is paired with
  * the page titled `Tag/x` of that space, found under {@link nameKey}. Twin of
  * `agaric_core::tag_norm::TAG_PAGE_PREFIX`.
  */
@@ -110,7 +112,7 @@ export function tagOfPageTitle(title: string): string | null {
 }
 
 /**
- * The name a new tag takes for `name` (#6278 I4): the ends trimmed and each
+ * The name a new tag takes for `name`: the ends trimmed and each
  * whitespace run a `-`, since a tag name holds no whitespace. Rust's
  * `inbound_tag_spelling` (`markdown.rs`) spells a new tag the same way.
  */
@@ -125,7 +127,7 @@ export interface LinkReading {
 
 /**
  * `link_body_readings`: the ways a link body reads as a name and a label, in
- * the order the name pass tries them (#5160 D10): the whole body with no
+ * the order the name pass tries them: the whole body with no
  * label, then each prefix ending before a `|`, longest first, labelled with
  * the rest. Trimmed; an empty label is none. The last reading splits on the
  * first `|`.

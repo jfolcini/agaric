@@ -1,7 +1,7 @@
 /**
  * UseQuickCaptureShortcut — OS-level quick-capture chord owner.
  *
- * Extracted from App.tsx (#754) so the register/unregister IPC calls can
+ * Extracted from App.tsx so the register/unregister IPC calls can
  * be SEQUENCED. Registers the user-configured chord (default Ctrl+Alt+N
  * on Linux / Windows, Cmd+Option+N on macOS) via
  * `tauri-plugin-global-shortcut`. When the chord fires the handler:
@@ -9,7 +9,7 @@
  *      dialog is visible even if the app was hidden / minimized.
  *   2. Opens `QuickCaptureDialog` via `setQuickCaptureOpen(true)`.
  *
- * **Sequencing (#754).** `registerGlobalShortcut` / `unregisterGlobalShortcut`
+ * **Sequencing.** `registerGlobalShortcut` / `unregisterGlobalShortcut`
  * are async IPC calls. The previous App.tsx effect fired them without
  * ordering, so a StrictMode / HMR mount-unmount-mount could interleave as
  * register₁ → unregister₁ → register₂ at the JS layer but resolve as

@@ -1,5 +1,5 @@
 /**
- * In-page find over block text (#6557).
+ * In-page find over block text.
  *
  * A page's rows are mostly not in the DOM: off-screen rows are empty
  * placeholders, rows past the mount cap and children of a collapsed block are

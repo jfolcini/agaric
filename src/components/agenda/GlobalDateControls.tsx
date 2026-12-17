@@ -1,7 +1,7 @@
 /**
  * GlobalDateControls — the App header's Today button on every view but the
  * journal itself (which renders `JournalControls`). Today's page is where most
- * writing happens, so every view carries the same one button (#6548); the
+ * writing happens, so every view carries the same one button; the
  * journal's own header has Agenda and the calendar.
  *
  * It does not show on a touch phone: the drawer's Journal entry is one tap

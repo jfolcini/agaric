@@ -51,7 +51,7 @@ export function LinkPreviewTooltip({
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
   const [imgErrorUrl, setImgErrorUrl] = useState<string | null>(null)
 
-  // #2959 — the favicon URL is attacker-controlled: it comes from the
+  // The favicon URL is attacker-controlled: it comes from the
   // fetched page's `<link rel="icon">`, so mounting `<img src>` unconditionally
   // fires an uncontrolled cross-origin request (SSRF against LAN/internal
   // hosts, or a bare tracking beacon) before the user ever decided to trust
@@ -84,7 +84,7 @@ export function LinkPreviewTooltip({
       getBoundingClientRect: () => anchorRect,
     }
 
-    // #2275 — guard the async placement against a stale resolution. Hovering
+    // Guard the async placement against a stale resolution. Hovering
     // quickly between adjacent links leaves two computePosition promises in
     // flight; if an earlier one resolves last it would set a placement for the
     // wrong anchor. The cleanup flips `cancelled`, so a superseded promise

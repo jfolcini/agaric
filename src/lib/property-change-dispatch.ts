@@ -2,7 +2,7 @@
  * property-change-dispatch — the single, module-level subscriber for the
  * `block:properties-changed` Tauri event.
  *
- * #2507: the backend ships a targeted payload on every property write —
+ * The backend ships a targeted payload on every property write —
  * `PropertyChangedEvent { block_id, changed_keys }`
  * (`property_changed_events`, `src-tauri/src/commands/properties.rs`) — but
  * the frontend used to register THREE independent `listen()` subscriptions of

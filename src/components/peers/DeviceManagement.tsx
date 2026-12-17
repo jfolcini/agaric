@@ -1,8 +1,8 @@
 /**
- * DeviceManagement — panel for managing device identity and paired peers (#219).
+ * DeviceManagement — panel for managing device identity and paired peers.
  *
  * The body of Settings › Sync & devices, below the sync status card. Shows, in
- * order (#5629: the main action first, the device ID last):
+ * order (the main action first, the device ID last):
  *  - `t('device.pairNewDeviceButton')` button (opens PairingDialog)
  *  - List of paired peers (with last-synced time, reset count),
  *    `t('device.syncNowButton')` and `t('device.unpairButton')` per peer
@@ -78,7 +78,7 @@ export function DeviceManagement(): React.ReactElement {
   const { execute: executeSyncWithTimeout } = useSyncWithTimeout()
   const mdnsStatus = useMdnsStatus()
 
-  // #3864 — internet-facing sync bind. Dismissal is stored as the
+  // Internet-facing sync bind. Dismissal is stored as the
   // acknowledged *address*, so a later bind to a different public address
   // warns again; see `PREFERENCES.internetFacingBindAck` for why it is
   // dismissible at all and why the port is not part of the key.
@@ -94,7 +94,7 @@ export function DeviceManagement(): React.ReactElement {
       ? internetFacingBind
       : null
 
-  // #437: Auto-clear stale errors after 10 seconds
+  // Auto-clear stale errors after 10 seconds
   useEffect(() => {
     if (!error) return
     const id = setTimeout(() => setError(null), 10_000)
@@ -114,13 +114,13 @@ export function DeviceManagement(): React.ReactElement {
     errorLogMessage: 'Failed to load device info',
     onSuccess: ([id, peerList]) => {
       setDeviceId(id)
-      // #1673: Sort a COPY (don't mutate the IPC payload) with a total-order
+      // Sort a COPY (don't mutate the IPC payload) with a total-order
       // comparator: named devices first (alphabetical), then unnamed by
-      // last sync activity desc (#4084: MAX(synced_at, streamed_at)), with
+      // last sync activity desc (MAX(synced_at, streamed_at)), with
       // peer_id as the final stable tiebreak.
       const sorted = [...peerList].toSorted(comparePeers)
       setPeers(sorted)
-      // #1076: mirror the backend peer list into the shared sync store so
+      // Mirror the backend peer list into the shared sync store so
       // the StatusPanel Sync panel and the sidebar's Sync row reflect the
       // actual paired devices (they read `useSyncStore.peers`).
       useSyncStore.getState().setPeers(sorted.map(mapPeerRefToInfo))
@@ -156,7 +156,7 @@ export function DeviceManagement(): React.ReactElement {
     onSuccess: (_result, { peerId }) => {
       setPeers((prev) => {
         const next = prev.filter((p) => p.peer_id !== peerId)
-        // #1076: mirror the removal into the shared store so the sidebar
+        // Mirror the removal into the shared store so the sidebar
         // dot flips back to "no peers" the moment the last device unpairs.
         useSyncStore.getState().setPeers(next.map(mapPeerRefToInfo))
         return next

@@ -5,13 +5,13 @@
  * acting while the focus is NOT inside a contentEditable, input, or textarea
  * element.
  *
- * #6556 — inside a focused block the two stacks are chained, not separate:
+ * Inside a focused block the two stacks are chained, not separate:
  * the editor's own history takes the press while it can undo (redo); once it
  * cannot, `useBlockPageHistory` flushes the block and runs `performPageUndo` /
  * `performPageRedo` for the tree's page (in the journal, the block's day),
  * then puts the caret back. This listener never acts while a block is focused.
  *
- * #6541 — outside a block the shortcuts act on `historyPageId()`: the page
+ * Outside a block the shortcuts act on `historyPageId()`: the page
  * open in the page editor, or in the journal, which mounts one page per day,
  * the day last worked in (`last-interacted-tree`). A press never crosses into
  * another day's page.
@@ -38,13 +38,13 @@ import { useUndoStore } from '@/stores/undo'
 /**
  * Reload block store and refresh page title in nav store after undo/redo.
  *
- * #4391 — `spaceId` is threaded in, not read here: by the time this runs the
+ * `spaceId` is threaded in, not read here: by the time this runs the
  * undo/redo IPC has already awaited, and `load()` and `getBlock` await again
  * below, so a read taken here would be a fresh emit-time read of a value the
  * user may have changed in between. Callers capture it in the tick the
  * user's undo/redo gesture is handled. See `@/stores/page-rename`.
  *
- * #4534 — undoing a delete puts its pages back, so the `[[` picker's name
+ * Undoing a delete puts its pages back, so the `[[` picker's name
  * caches, which the delete evicted, are dropped here.
  *
  * Why a blanket invalidation and not a targeted re-add: the undo store is
@@ -62,11 +62,11 @@ import { useUndoStore } from '@/stores/undo'
  * is documented best-effort and logs its own failures. Ordering it after
  * would silently make the obligation conditional on that best-effort IPC.
  *
- * #5287 — an undo emits no `block:properties-changed`, and the page store's
+ * An undo emits no `block:properties-changed`, and the page store's
  * reload excludes the page root, so the header's property table and template
  * flags learn of a reverted page property only through the property counter.
  *
- * #6049 — the name caches, the property counter and every other derived cache
+ * The name caches, the property counter and every other derived cache
  * are dropped together by `invalidateDerivedCaches`, as after a sync.
  */
 export async function refreshAfterUndoRedo(pageId: string, spaceId: string | null): Promise<void> {
@@ -75,7 +75,7 @@ export async function refreshAfterUndoRedo(pageId: string, spaceId: string | nul
   try {
     const pageBlock = unwrap(await commands.getBlock(pageId))
     if (pageBlock?.content) {
-      // #3322 — one fan-out to every store that holds a title copy (tabs +
+      // One fan-out to every store that holds a title copy (tabs +
       // recents + resolve); see `@/stores/page-rename`.
       renamePage(pageId, pageBlock.content, spaceId)
     }
@@ -108,7 +108,7 @@ function snakeToCamel(s: string | null | undefined): string {
  * op was reversed (rejections are surfaced as an error toast and swallowed).
  */
 export async function performPageUndo(pageId: string): Promise<boolean> {
-  // #4391 — every route into here (the Ctrl+Z handler, `performActivePageUndo`
+  // Every route into here (the Ctrl+Z handler, `performActivePageUndo`
   // and the swipe-to-delete toast action) reaches this line synchronously from
   // the user's gesture, so this is the last point before the first `await`
   // and the space the user decided to undo IN. See `@/stores/page-rename`.
@@ -128,7 +128,7 @@ export async function performPageUndo(pageId: string): Promise<boolean> {
 }
 
 /**
- * #6556 — a focused block's chained page undo / redo is in flight. It clears
+ * A focused block's chained page undo / redo is in flight. It clears
  * focus for the reload, so without this the listener below would run a second
  * page undo for a press (or key repeat) landing meanwhile.
  */
@@ -145,7 +145,7 @@ export function runBlockPageHistory(run: () => Promise<void>): void {
 
 /** The redo twin of `performPageUndo`, shared by Ctrl+Y / Ctrl+Shift+Z here and in a block. */
 export async function performPageRedo(pageId: string): Promise<boolean> {
-  // #4391 — capture the space in the gesture's own tick, before the redo IPC
+  // Capture the space in the gesture's own tick, before the redo IPC
   // awaits. See `@/stores/page-rename`.
   const spaceId = useSpaceStore.getState().currentSpaceId
   try {
@@ -216,13 +216,13 @@ export function useUndoShortcuts(): void {
       // editor doc from the reloaded store: the next blur flushes the stale
       // content back, silently re-applying the undone edit and wiping the redo
       // stack. While a block is focused the block's own key handler owns
-      // Ctrl+Z and chains to page undo after a flush (#6556).
+      // Ctrl+Z and chains to page undo after a flush.
       if (useBlockStore.getState().focusedBlockId != null || blockPageHistoryRunning) {
         return
       }
 
       // `undoLastPageOp` (Ctrl/Cmd+Z by default) and `redoLastUndoneOp` (Ctrl+Y /
-      // Ctrl+Shift+Z) — routed through `matchesShortcutBinding` (#724) so
+      // Ctrl+Shift+Z) — routed through `matchesShortcutBinding` so
       // Settings rebinds are honoured. The undo binding carries no Shift
       // requirement, so Ctrl+Shift+Z does not match it.
       const undo = matchesShortcutBinding(e, 'undoLastPageOp')
@@ -236,7 +236,7 @@ export function useUndoShortcuts(): void {
         return
       }
       e.preventDefault()
-      // The swipe-to-delete "Undo" toast shares `performPageUndo` (#927 f7).
+      // The swipe-to-delete "Undo" toast shares `performPageUndo`.
       void (undo ? performPageUndo(pageId) : performPageRedo(pageId))
     }
 

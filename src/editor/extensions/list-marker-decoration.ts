@@ -1,5 +1,5 @@
 /**
- * ListMarkerDecoration (#3000) — paints the focused block's list marker inside
+ * ListMarkerDecoration — paints the focused block's list marker inside
  * the roving editor so it matches the read-only `StaticBlock` marker across
  * focus. Because list-ness is a block ATTRIBUTE (not content and not a
  * ProseMirror list node), the marker cannot come from the document — it is fed

@@ -1,5 +1,5 @@
 /**
- * The page index (#6527): every page heading of one space behind one TanStack
+ * The page index: every page heading of one space behind one TanStack
  * query, for the pickers that filter the whole list client-side.
  *
  * In a page-heavy vault `list_all_pages_in_space` is megabytes of JSON, so a

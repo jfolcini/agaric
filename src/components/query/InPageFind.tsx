@@ -5,7 +5,7 @@
  * mounts a thin toolbar that runs the matcher against the registered
  * host container and drives the highlight registry via the highlighter
  * module. A container holding block trees is searched over its blocks'
- * text, not its DOM (#6557, `block-text.ts`).
+ * text, not its DOM (`block-text.ts`).
  *
  * Three render variants:
  *  - `variant="header"` — in the App header, so it covers nothing: in its
@@ -174,7 +174,7 @@ export function InPageFind({
 
   const inputRef = useRef<HTMLInputElement>(null)
   const replaceInputRef = useRef<HTMLInputElement>(null)
-  // #6608 — where the next run puts the current match after a replace, and a
+  // Where the next run puts the current match after a replace, and a
   // run of the DOM walk, which no store change starts, after a page-mode replace.
   const replaceCursorRef = useRef<ReplaceCursor | null>(null)
   const [replaceRun, setReplaceRun] = useState(0)
@@ -188,7 +188,7 @@ export function InPageFind({
   const walkerRef = useRef<WalkerHandle | null>(null)
   // Element to refocus on close (saved when the toolbar opens).
   const returnFocusRef = useRef<HTMLElement | null>(null)
-  // #6557 — matches over the page store's block text; `null` while the
+  // Matches over the page store's block text; `null` while the
   // container holds no BlockTree and find walks its DOM instead.
   const blockMatchesRef = useRef<BlockFindMatch[] | null>(null)
   const compiledRef = useRef<Extract<CompiledQuery, { kind: 'literal' | 'regex' }> | null>(null)
@@ -447,7 +447,7 @@ export function InPageFind({
   // ── findInPageNext / findInPagePrev (F3 / Shift+F3 by default) — global
   // next/prev while the toolbar is open. Bound at window so the user
   // doesn't have to focus the input first. Routed through
-  // `matchesShortcutBinding` (#724) so Settings rebinds are honoured;
+  // `matchesShortcutBinding` so Settings rebinds are honoured;
   // the more-specific Shift chord is checked first.
   useEffect(() => {
     if (!open) return
@@ -529,7 +529,7 @@ export function InPageFind({
           // rounded card holding the input + toggles + counter + arrows.
           // `fixed` so it floats above whichever view is rendered
           // without each view having to participate. It hangs below the
-          // App header, whose Today and Search it covered (#7040 O5).
+          // App header, whose Today and Search it covered.
           'fixed top-(--phone-header-h) right-2 md:right-4 z-50 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-popover px-2 py-1.5 shadow-(--shadow-floating)',
         variant === 'header' &&
           // The same strip in the header's flow; it wraps, and the header

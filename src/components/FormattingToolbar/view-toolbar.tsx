@@ -1,5 +1,5 @@
 /**
- * The view's one formatting toolbar (#6562). The focused block's editor surface,
+ * The view's one formatting toolbar. The focused block's editor surface,
  * or page mode's document while it is edited, publishes its bar here, and
  * `ViewToolbarSlot`, which the view owns, renders it pinned under the view
  * header, in room the view keeps for it. The bar does not live in the block's

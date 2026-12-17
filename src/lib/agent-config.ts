@@ -1,5 +1,5 @@
 /**
- * Client config snippets for one MCP agent (#5667). Built on click, so an
+ * Client config snippets for one MCP agent. Built on click, so an
  * agent's token never sits in the DOM.
  */
 

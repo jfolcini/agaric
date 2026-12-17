@@ -2,7 +2,7 @@
  * block-property-events — module-level invalidation counter for the
  * `block:properties-changed` Tauri event.
  *
- * #1818: this state used to live inside `useBlockPropertyEvents` as a
+ * This state used to live inside `useBlockPropertyEvents` as a
  * per-component `useState(0)` counter. That reset to 0 on every mount, while
  * module-level consumer caches (notably `graphCacheMap` in `GraphView`) persist
  * across mount/unmount. The mismatch meant a page or `[[link]]` mutation that
@@ -14,7 +14,7 @@
  * of mount state, so the next mount within the TTL reads a higher key and
  * refetches.
  *
- * #2507: the counter no longer registers its own `listen()`. It is one of three
+ * The counter no longer registers its own `listen()`. It is one of three
  * consumers that used to each subscribe to `block:properties-changed`
  * independently; all three now register a fan-out TARGET on the single
  * module-level dispatcher in `property-change-dispatch.ts`. The counter's target
@@ -103,7 +103,7 @@ export function recordBlockPropertyChange(): void {
 /**
  * Register the blanket counter's fan-out target on the shared
  * `block:properties-changed` dispatcher and make sure the dispatcher's single
- * process-lifetime listener is wired up (#2507). Idempotent — the target is
+ * process-lifetime listener is wired up. Idempotent — the target is
  * added once, and `ensurePropertyChangeDispatch` self-guards (and retries on a
  * prior `listen()` failure). The counter ignores the payload (it is deliberately
  * a blanket bump — cheap, and every consumer that reads it wants "something

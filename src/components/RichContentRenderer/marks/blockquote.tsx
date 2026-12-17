@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 /**
  * Signature of the block dispatcher (`renderBlock`). Injected as a parameter
  * rather than imported so this module never imports `./block` (which imports
- * this one) — keeping the marks module graph acyclic (#1534).
+ * this one) — keeping the marks module graph acyclic.
  */
 type RenderBlockFn = (
   block: BlockLevelNode,
@@ -61,7 +61,7 @@ function renderBlockquoteChild(
   }
   // Recurse through full block dispatch for any other child type (nested
   // lists, code, tasks) so non-paragraph content is not silently dropped
-  // (#1534).
+  //.
   return renderBlockNode(child, key, ctx)
 }
 
@@ -76,7 +76,7 @@ interface CalloutBlockProps {
 /**
  * A callout in the style its type maps to (`calloutStyle`), labelled with that
  * style's name so a custom type never shows a raw `callout.<type>` key
- * (#2275). A `-` / `+` fold marker adds a toggle, starting closed / open,
+ *. A `-` / `+` fold marker adds a toggle, starting closed / open,
  * that shows the title alone while closed. Open or closed is view state:
  * nothing is saved, and the editor shows the callout whole.
  */

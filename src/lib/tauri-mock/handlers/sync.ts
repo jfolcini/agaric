@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- Peer sync/pairing and MCP status/control.
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
+ * Split out of the former monolithic `handlers.ts`. Every handler
  * body below is UNCHANGED from the original -- only relocated. Shared
  * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
  * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
@@ -36,7 +36,7 @@ const MAX_QUARANTINED_SYNC_SLOTS = 100
 /** #4549 — the `app_settings` key `get_sync_relay_settings_inner` reads; `'1'` = on. */
 const INTERNET_RELAY_KEY = 'sync.internet_relay'
 
-// #3469 (review) — how many `list_peer_refs` reads must elapse after a
+// How many `list_peer_refs` reads must elapse after a
 // `confirm_pairing` before the mock materializes the pinned peer row.
 //
 // Three, because the joiner makes exactly two reads before its poll loop
@@ -74,7 +74,7 @@ function bySyncedAtDesc(a: Record<string, unknown>, b: Record<string, unknown>):
   return sb - sa
 }
 
-// #4297/#5057 — a pairing act, in EITHER role, makes the same durable write:
+// A pairing act, in EITHER role, makes the same durable write:
 // `clear_unpaired_by_peer_all` drops the "this peer says we are not paired"
 // flag from EVERY row, because neither role has a peer id at this point. The
 // mock wrote nothing at all, so a device that had recorded a refusal kept
@@ -110,41 +110,31 @@ function validAgentName(raw: string): string {
   return name
 }
 
-// #3463 — the mock used to accept ANY passphrase (`confirm_pairing:
-// returnUndefined`), an unconditional no-op success that hid the real bug
-// (the FE unconditionally started a competing pairing session on every
-// device that opened the dialog, so real two-device pairing was structurally
-// impossible) from dev mode and every frontend test for months.
+// `confirm_pairing` does NOT compare the typed passphrase against anything
+// held locally, on the backend either — the joiner arms a local "pending
+// pairing" proof from whatever the user typed, and a WRONG passphrase is only
+// discovered later, on the wire, when the two devices' proofs fail to match
+// during the actual sync handshake. So a resolved promise from this handler
+// does NOT mean the passphrase was correct — it means a confirm request was
+// accepted for processing. There is no `pairing.passphrase.mismatch` tag; the
+// backend never emits it.
 //
-// As landed on the backend (#3463), `confirm_pairing` does NOT compare the
-// typed passphrase against anything held locally — the joiner arms a local
-// "pending pairing" proof from whatever the user typed, and a WRONG
-// passphrase is only discovered later, on the wire, when the two devices'
-// proofs fail to match during the actual sync handshake. So a resolved
-// promise from this handler does NOT mean the passphrase was correct — it
-// means a confirm request was accepted for processing. There is no `pairing.
-// passphrase.mismatch` tag any more; the backend never emits it.
-//
-// Modelling that wire-level proof mismatch faithfully is out of scope for
-// this single-process browser mock — there is no peer transport for a wrong
+// Modelling that wire-level proof mismatch is out of scope for this
+// single-process browser mock — there is no peer transport for a wrong
 // passphrase to fail against. If a sync/connect mock handler ever grows a
 // notion of a remote peer, THAT is where a wrong-passphrase failure belongs,
-// not here. (#3469: this remains true — `confirm_pairing` below still
-// succeeds unconditionally for any input. What #3469 adds is that a peer
-// row eventually appears in the `peerRefs` mock store, mimicking the real
-// TOFU pin on first authenticated connection, so the FE's post-confirm
-// `list_peer_refs` poll — the honest "did the peer actually appear" signal
-// — has something to observe under dev mode / E2E instead of a static
-// `[]`.
+// not here. What the mock does model is a peer row eventually appearing in
+// the `peerRefs` store, mimicking the real TOFU pin on first authenticated
+// connection, so the FE's post-confirm `list_peer_refs` poll — the honest
+// "did the peer actually appear" signal — has something to observe under dev
+// mode / E2E.
 //
 // What this mock therefore DOES represent: the SHAPE of a successful
 // outcome — a peer that was absent when the proof was armed and present a
 // couple of reads later, which is the only evidence the FE is allowed to
 // treat as success. What it does NOT represent: any judgement about the
 // passphrase. Every input, right or wrong, empty or garbage, reaches the
-// same success path here, because the thing that would distinguish them —
-// a peer comparing proofs over a transport — does not exist in a
-// single-process browser mock. Dev mode and E2E consequently exercise the
+// same success path here. Dev mode and E2E consequently exercise the
 // waiting state and its success resolution; they cannot exercise
 // rejection. That path is covered at the unit layer
 // (`PairingDialog.test.tsx`, via the `useSyncStore` error signal).
@@ -156,20 +146,14 @@ function validAgentName(raw: string): string {
 // deadlocked wait, depending on which side of the baseline read it lands).
 //
 // `confirm_pairing` also does NOT require a prior `start_pairing` call on
-// this device any more. It briefly did (`pairing.no_active_session`, a
-// UI-state guard), but that guard was satisfiable only by a device that had
-// itself called `start_pairing` — i.e. only by a host — so it made every
-// pure joiner fail on every real attempt, which is exactly the role
-// confusion #3463 exists to fix. It was removed from the backend, and
-// `pairing.no_active_session` is not returned by `confirm_pairing` at all
-// any more (the tag itself still exists and is used elsewhere). This mock
-// therefore succeeds unconditionally for any input, including an empty
-// passphrase — there is no backend-side check left to model here. (The FE's
-// own "Pair disabled while any word is empty" is a pure client-side
-// affordance and never reaches this handler.)
+// this device: such a guard would be satisfiable only by a device that had
+// itself called `start_pairing` — i.e. only by a host — so every pure joiner
+// would fail on every real attempt. The FE's own "Pair disabled while any
+// word is empty" is a pure client-side affordance and never reaches this
+// handler.
 export const syncHandlers = {
   list_peer_refs: () => {
-    // #3469 (review) — a `confirm_pairing` arms a pending reveal; the peer
+    // A `confirm_pairing` arms a pending reveal; the peer
     // materializes here, on a LATER read, never inside the confirm call.
     if (pairingPeerReveal.readsRemaining > 0) {
       pairingPeerReveal.readsRemaining -= 1
@@ -184,7 +168,7 @@ export const syncHandlers = {
           reset_count: 0,
           last_reset_at: null,
           cert_hash: 'mock-cert-hash',
-          // #4298: the mock's local override is unset, exactly as a real
+          // The mock's local override is unset, exactly as a real
           // freshly-paired row's is — the name below is the one the peer
           // supplied over the wire, which is what the device list now renders
           // instead of a truncated UUID. Keeping the override null is what
@@ -199,7 +183,7 @@ export const syncHandlers = {
     }
     // `ORDER BY synced_at DESC`, and SQLite sorts NULLs last under DESC. The
     // mock answered insertion order until `query_peer_refs.json` pinned the
-    // sort (#3830); `toSorted` is stable, so ties keep insertion order.
+    // sort; `toSorted` is stable, so ties keep insertion order.
     // Copies, as the wire delivers: a live row that `update_peer_name` or
     // `set_peer_address` mutates keeps its identity, so a memoized row render
     // keeps showing the old values.
@@ -217,7 +201,7 @@ export const syncHandlers = {
   get_device_id: () => 'mock-device-id-0000',
 
   start_pairing: () => {
-    // #5057 — the HOST half is a pairing act too.
+    // The HOST half is a pairing act too.
     clearUnpairedFlagsOnPairingAct()
     // Deliberately NOT arming `pairingPeerReveal`. The host's peer does arrive
     // by TOFU as well, but a reveal only materializes on the THIRD
@@ -232,25 +216,25 @@ export const syncHandlers = {
     }
   },
   confirm_pairing: () => {
-    // #3469 — arms this device's local proof, exactly as the backend does.
+    // Arms this device's local proof, exactly as the backend does.
     // In particular it does not pin a peer: the real TOFU pin happens later,
     // on the first authenticated connection, and the joiner learns about it
     // only by re-reading `list_peer_refs`. Arming a pending reveal (rather
-    // than inserting the row here) is what keeps the mock from re-asserting
-    // the very claim #3469 deletes — see `PAIRING_PEER_REVEAL_READS`.
+    // than inserting the row here) keeps the mock from claiming a pin inside
+    // the confirm call — see `PAIRING_PEER_REVEAL_READS`.
     pairingPeerReveal.readsRemaining = PAIRING_PEER_REVEAL_READS
-    // #4297 — and the one durable write anything READS.
+    // And the one durable write anything READS.
     clearUnpairedFlagsOnPairingAct()
   },
   cancel_pairing: () => {
-    // #3493 — cancelling disarms this device's pending-pairing marker on
+    // Cancelling disarms this device's pending-pairing marker on
     // the real backend (`cancel_pairing_inner` deletes the row), so nothing
     // can pair against it afterwards. The mock's stand-in for that armed
     // marker is the pending peer reveal above, so cancel must clear it too.
     // Left as `returnUndefined`, the mock would keep counting down and pin
     // a peer several `list_peer_refs` reads AFTER the user cancelled —
     // dev mode and E2E would show a device pairing itself out of a
-    // cancelled attempt, which is the exact behaviour #3493 removes.
+    // cancelled attempt.
     pairingPeerReveal.readsRemaining = 0
   },
 
@@ -267,22 +251,22 @@ export const syncHandlers = {
 
   cancel_sync: returnUndefined,
 
-  // #2506 — mDNS-status backfill. The mock environment has no real mDNS
+  // MDNS-status backfill. The mock environment has no real mDNS
   // service, but its peer discovery is simply out of scope (not disabled)
   // — so the mock reports the healthy default the same way a real device
   // with working mDNS would.
   get_mdns_status: () => ({ disabled: false, reason: null }),
 
-  // #3864 — internet-facing-bind status. The mock has no QUIC endpoint and
+  // Internet-facing-bind status. The mock has no QUIC endpoint and
   // therefore no bind at all, which reports the same way a device on an
   // ordinary private LAN does: nothing to warn about.
   get_bind_exposure_status: () => ({ internet_facing: null }),
 
-  // #6526 — the mock has no QUIC endpoint, which reads as a daemon that has
+  // The mock has no QUIC endpoint, which reads as a daemon that has
   // bound nothing: no address row.
   get_local_sync_address: () => null,
 
-  // #4035 — the OS network-block status the pairing UI reads once it is
+  // The OS network-block status the pairing UI reads once it is
   // subscribed to `sync:network_blocked`.
   // Android's per-uid background firewall has no analogue in the mock (or on
   // any desktop host), so the honest answer is the one a device the OS has
@@ -290,7 +274,7 @@ export const syncHandlers = {
   get_os_network_block_status: () => ({ blocked: false, reason_key: null }),
 
   // Mirrors `get_sync_relay_settings_inner` / `set_sync_relay_settings_inner`
-  // (#4549): one device-local `app_settings` row, off by default. Read through
+  //: one device-local `app_settings` row, off by default. Read through
   // the `appSettings` map so a fixture's `seed.app_settings` reaches it.
   get_sync_relay_settings: () => ({
     enabled: appSettings.get(INTERNET_RELAY_KEY) === '1',
@@ -302,7 +286,7 @@ export const syncHandlers = {
     return undefined
   },
 
-  // Mirrors `list_quarantined_sync_slots_inner` (#6057): a validated limit,
+  // Mirrors `list_quarantined_sync_slots_inner`: a validated limit,
   // `ORDER BY quarantined_at_ms DESC, id DESC LIMIT ?`, and `total` over every
   // row. Copies, as the wire delivers.
   list_quarantined_sync_slots: (args) => {
@@ -318,7 +302,7 @@ export const syncHandlers = {
     return { slots, total: syncQuarantine.size }
   },
 
-  // Mirrors `readmit_quarantined_sync_slot_inner` (#6057): the row leaves the
+  // Mirrors `readmit_quarantined_sync_slot_inner`: the row leaves the
   // quarantine (the mock models no inbox, so the next boot's retry is the real
   // backend's), and an unknown id is NotFound.
   readmit_quarantined_sync_slot: (args) => {
@@ -390,11 +374,11 @@ export const syncHandlers = {
 
   mcp_disconnect_all: returnNull,
 
-  // #695 — activity-ring read surface. The mock server has no agent
+  // Activity-ring read surface. The mock server has no agent
   // traffic, so the recent-activity feed is always empty.
   get_mcp_recent_activity: () => [],
 
-  // #5667 — the device-local `mcp_agents` rows (`commands/mcp_agents.rs`).
+  // The device-local `mcp_agents` rows (`commands/mcp_agents.rs`).
   // `ORDER BY name, id`, and the name column is NOCASE.
   list_mcp_agents: () =>
     Array.from(mcpAgents.values(), (agent) => ({ ...agent })).toSorted(

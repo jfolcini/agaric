@@ -1,7 +1,7 @@
 /**
  * usePageProperties — the page's own `get_properties` rows, shared by every
  * page-header consumer (`usePageTemplateMeta`, `PagePropertyTable`) so a page
- * open issues one fetch (#5445).
+ * open issues one fetch.
  *
  * Refetches on mount, on a `block:properties-changed` event for this page (an
  * event for any other block, such as a TODO toggle on a child, is ignored),

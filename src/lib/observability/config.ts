@@ -1,5 +1,5 @@
 /**
- * Frontend observability enablement + sampling gate (#2110, M3b/M5).
+ * Frontend observability enablement + sampling gate (M3b/M5).
  *
  * **Off by default**, mirroring the backend (`AGARIC_OTEL` unset ⇒ no
  * pipeline). When disabled, `initFrontendObservability` never registers a

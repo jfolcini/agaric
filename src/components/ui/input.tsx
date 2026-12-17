@@ -9,7 +9,7 @@ export const SHARED_INPUT_CLASSES = [
 
 const Input = ({ ref, className, type, ...props }: React.ComponentProps<'input'>) => (
   // `coarse:text-base` keeps 16 px text on touch: iOS Safari zooms the
-  // viewport into a focused field whose text is smaller (#216).
+  // viewport into a focused field whose text is smaller.
   // 36 px on every pointer, a button's height, so a field lines up with the
   // buttons beside it. An input cannot carry a pseudo-element hit area, so on
   // touch it trades 8 px of tap height for that alignment.

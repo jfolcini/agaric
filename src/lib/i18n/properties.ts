@@ -13,7 +13,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Query block shown as a table: column headers. "Status" = task state (TODO,
   // DONE…); "Page" = the page each result block is on. Keep short.
-  // #4555 — table-mode column headers (`detectColumns` in use-query-table-columns.ts).
+  // Table-mode column headers (`detectColumns` in use-query-table-columns.ts).
   'query.column.content': 'Content',
   'query.column.status': 'Status',
   'query.column.priority': 'Priority',
@@ -24,7 +24,7 @@ export const properties: Record<string, string> = {
   // Translators: Query block error messages, shown in place of its results. Keep `key:NAME`
   // and `target:ULID` verbatim: they are the query's own literal syntax.
   // {{type}} = the unknown query type the user wrote.
-  // #4555 — inline-query validation/error text (`useQueryExecution.ts`,
+  // Inline-query validation/error text (`useQueryExecution.ts`,
   // `useAdvancedQuery.ts`), rendered inline in QueryResult's error state.
   // `key:NAME` / `target:ULID` are the inline-query mini-language's own
   // literal parameter syntax (not the search-DSL glossary) — kept verbatim.
@@ -33,7 +33,7 @@ export const properties: Record<string, string> = {
   'query.unknownType': 'Unknown query type: {{type}}',
   'query.expressionEmpty': 'Query expression is empty',
   'query.failed': 'Query failed',
-  // #6628 — a query block in the search syntax (`query-text.ts`): each token it
+  // A query block in the search syntax (`query-text.ts`): each token it
   // cannot run, joined into the block's error state.
   // Translators: One problem in a query block written in search syntax; problems are joined
   // with "; ". {{token}} = the filter as typed (e.g. "tag:#work"), {{column}} = its character
@@ -44,7 +44,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Query block header: number of results. The "Partial" forms are used while more
   // results remain unloaded, so the count is only what has loaded so far.
-  // #1743 — inline query result count. When more pages remain unloaded
+  // Inline query result count. When more pages remain unloaded
   // (`hasMore`), the loaded-so-far count is NOT the true total, so it is
   // labelled as partial ("first N loaded…") rather than presented as the
   // final count (which would mislead vs. the AdvancedQueryView total).
@@ -55,7 +55,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Query block table: note under the table after a column sort while more rows
   // remain unloaded. {{count}} = rows loaded; "load more" refers to the Load more button below.
-  // #3315 item 3 — an inline `table:true` query sorts CLIENT-SIDE over the
+  // An inline `table:true` query sorts CLIENT-SIDE over the
   // pages already loaded (`useQuerySorting` has no pagination notion), while
   // `useQueryExecution` pages at 50 with a Load-more button below the table. So
   // a column sort answers "what is the top one?" over the loaded prefix only,
@@ -76,7 +76,7 @@ export const properties: Record<string, string> = {
   // Translators: Advanced Query view (the Query page opened from the Pages header): intro text
   // above the filter builder, empty state, and the total line above the results.
   // {{count}} = matching blocks, or result groups when the results are grouped.
-  // #1280 D1 — advanced-query surface.
+  // Advanced-query surface.
   'advancedQuery.description':
     'Find blocks by any mix of tags, properties, dates and text. With no conditions, every block in this space is listed.',
   'advancedQuery.noResults': 'No blocks match these filters',
@@ -90,7 +90,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Advanced Query view, controls under the filter builder. "Query controls" is a
   // screen-reader group name; then the label and placeholder of the free-text search box.
-  // #1280 D2 — advanced-query controls (full-text / sort / group-by / aggregate).
+  // Advanced-query controls (full-text / sort / group-by / aggregate).
   'advancedQuery.controlsLabel': 'Query controls',
   'advancedQuery.fulltext.label': 'Full-text search',
   'advancedQuery.fulltext.placeholder': 'Search block text…',
@@ -202,7 +202,7 @@ export const properties: Record<string, string> = {
   // mathematical notation with no surrounding noun to inflect — there is no
   // singular wording for it to select. Naming it `count` would opt into
   // pluralisation for a string that can never pluralise, and then need an
-  // entry in `PRE_EXISTING_COUNT_EXEMPT` to say so (#3860/#3882).
+  // entry in `PRE_EXISTING_COUNT_EXEMPT` to say so.
   'advancedQuery.aggregate.contributingCount': '(n={{n}})',
 
   // Translators: Advanced Query results. summaryLabel / group.summaryLabel are screen-reader names
@@ -231,7 +231,7 @@ export const properties: Record<string, string> = {
   // top and nested groups; "Match" names the All / Any toggle (how a group combines its
   // conditions), whose explanations open from the ⓘ beside it ("About All and Any" is that ⓘ's
   // screen-reader label).
-  // #1280 D3 — nested And/Or/Not boolean filter builder.
+  // Nested And/Or/Not boolean filter builder.
   'advancedQuery.builder.rootLabel': 'Filter',
   'advancedQuery.builder.groupLabel': 'Filter group',
   'advancedQuery.builder.opLabel': 'Match',
@@ -265,7 +265,7 @@ export const properties: Record<string, string> = {
   // Translators: Advanced Query view, "Saved views" (named queries saved in this space): heading,
   // "Save view" button (tooltip saveTitle) opening a name dialog (namePrompt), toasts, and the
   // empty list. {{name}} = the view name; nameIsDate: a name may not look like a date.
-  // #1460 D3 — saved views (persist / list / load / rename / delete).
+  // Saved views (persist / list / load / rename / delete).
   'advancedQuery.savedViews.label': 'Saved views',
   'advancedQuery.savedViews.save': 'Save view',
   'advancedQuery.savedViews.saveTitle': 'Save the current query as a named view',
@@ -418,7 +418,7 @@ export const properties: Record<string, string> = {
   // Translators: A property holding several values (a list): screen-reader label and placeholder
   // of the add-item box ({{key}} = property name), and the remove label of each item chip
   // ({{item}} = the item's text).
-  // #6741 — the items of a property that holds several values.
+  // The items of a property that holds several values.
   'property.addListItem': 'Add an item to {{key}}',
   'property.addListItemPlaceholder': 'Add an item',
   'property.removeListItem': 'Remove {{item}}',
@@ -786,7 +786,7 @@ export const properties: Record<string, string> = {
   'property.repeatHelpTitle': 'Repeat syntax',
   'property.repeatHelpCatchup': 'Reschedule from the original date plus the interval (catch-up).',
   'property.repeatHelpFromCompletion': 'Reschedule from the moment of completion.',
-  // #3647 — this example used to read `++ 1d` / `.+ 1w`, WITH a space. The
+  // This example used to read `++ 1d` / `.+ 1w`, WITH a space. The
   // recurrence parser has never accepted a space inside the interval (`++ 1d`
   // splits to the interval `" 1d"`, whose count fails to parse), so the app's
   // own help text taught a rule that silently did nothing. Now that the
@@ -806,7 +806,7 @@ export const properties: Record<string, string> = {
 
   // Translators: More filter-pill words, e.g. "status = TODO", "created after 2025-01-01",
   // "has tag work". Lowercase.
-  // #2232 — dimension nouns + chip aria-labels routed through i18n so applied
+  // Dimension nouns + chip aria-labels routed through i18n so applied
   // filter pills no longer render mixed-language under a non-English locale.
   'filter.summary.type': 'type',
   'filter.summary.status': 'status',
@@ -839,7 +839,7 @@ export const properties: Record<string, string> = {
   // Translators: Query block table: screen-reader label of a column header that sorts by that
   // column. {{column}} = column name.
   'queryResult.sortBy': 'Sort by {{column}}',
-  // #3315 item 3 — accessible name for the same header when more pages remain
+  // Accessible name for the same header when more pages remain
   // unloaded: the sort is over the loaded rows, not the column.
   'queryResult.sortByPartial': 'Sort by {{column}} (loaded rows only)',
 

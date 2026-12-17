@@ -55,7 +55,7 @@ export const REGEX_NODE_MAX = 10_240
 
 /**
  * Maximum number of characters of a single text node that the regex
- * engine is allowed to scan (ReDoS guard, #2030).
+ * engine is allowed to scan (ReDoS guard).
  *
  * `re.exec` cannot be interrupted once it enters a catastrophic
  * backtrack, so the {@link REGEX_TIME_BUDGET_MS} aggregate budget — which
@@ -66,8 +66,7 @@ export const REGEX_NODE_MAX = 10_240
  * full (up to {@link REGEX_NODE_MAX}) length. Slicing from offset 0 keeps
  * every emitted match offset valid against the original node text.
  *
- * This is the "substantially lower the per-node cap for regex mode"
- * mitigation called for by #2030: it caps the per-`exec` cost so the
+ * This caps the per-`exec` cost so the
  * common pathological pattern (e.g. `(a+)+$`) can't freeze the thread on
  * one node, while the time budget bounds the aggregate across nodes.
  * (Patterns that still backtrack catastrophically within the slice are
@@ -106,7 +105,7 @@ export interface FindMatch {
   start: number
   /** Exclusive end offset within `endNode` (else `node`). */
   end: number
-  /** The text node the match ends in, when it is not `node` (a match across a mark, #6557). */
+  /** The text node the match ends in, when it is not `node` (a match across a mark). */
   endNode?: Text
 }
 
@@ -208,7 +207,7 @@ export function compileQuery(query: string, opts: FindOptions): CompiledQuery {
   // for sorting and display, not for "does this substring occur" — under
   // a tr/az default locale `toLocaleLowerCase()` maps 'I' to dotless 'ı'
   // so searching `i` stops matching `I`, and under `lt` folds grow
-  // combining dots so `ĩ` stops matching `Ĩ` (#3800). VSCode's find
+  // combining dots so `ĩ` stops matching `Ĩ`. VSCode's find
   // widget uses `toLowerCase()` for the same reason. For the remaining
   // Unicode case-folding edge cases we follow VSCode's approximation
   // (fold the haystack and needle together).
@@ -226,21 +225,18 @@ export function compileQuery(query: string, opts: FindOptions): CompiledQuery {
   const wholeWord = opts.wholeWord
   const caseSensitive = opts.caseSensitive
   // Per-code-point-folded needle for the slow path (`scanLiteralFolded`),
-  // computed once here rather than re-folded on every call as it used to
-  // be — `compileQuery` is the compile-once/match-many seam, not the
+  // computed once here rather than re-folded on every call — `compileQuery`
+  // is the compile-once/match-many seam, not the
   // per-text-node scan. Skipped for `caseSensitive` queries, which never
   // reach the slow path. See the note in `scanLiteral` for why a
   // code-point fold, not `toLowerCase()`, is required here.
   //
-  // #4507 note: this is now provably EQUAL to `needle` above. The distribution
-  // property that change establishes — whole-string folding and per-code-point
-  // folding agree once `ς` is collapsed — is exactly the statement that this
-  // loop and `query.toLowerCase()` cannot differ. The two needles, the dual
-  // plumbing through `scanLiteral`, and the DEV assertion there are therefore
-  // guarding a distinction that no longer exists.
+  // This is provably EQUAL to `needle` above: whole-string folding and
+  // per-code-point folding agree once `ς` is collapsed, so this loop and the
+  // whole-string fold cannot differ.
   //
-  // Kept deliberately, as defence in depth rather than by oversight. That
-  // property is EMPIRICAL — it holds because Final_Sigma is the only
+  // Both needles are kept deliberately, as defence in depth. That property
+  // is EMPIRICAL — it holds because Final_Sigma is the only
   // context-sensitive mapping in the locale-free case-mapping table, a fact
   // about the host's Unicode tables and not a theorem. Collapsing the two
   // needles would make the code correct only for as long as that stays true.
@@ -250,9 +246,7 @@ export function compileQuery(query: string, opts: FindOptions): CompiledQuery {
       foldedNeedle += foldCodePoint(ch)
     }
     // ...and THIS is what notices if it stops being true. One comparison per
-    // compile (compile-once, not per text node). A sweep since deleted by
-    // #4556 proved the premise exhaustively but never ran in CI, so this
-    // assertion is the only guard on it that does.
+    // compile (compile-once, not per text node).
     //
     // It must compare `foldedNeedle` against `needle`, not merely check that
     // either is non-empty: a broken premise shows up as the two folds
@@ -263,7 +257,7 @@ export function compileQuery(query: string, opts: FindOptions): CompiledQuery {
     // exactly. It sees only the QUERY. A newly context-sensitive mapping in the
     // host's tables would break matching for any TEXT containing it, and this
     // fires only if a compiled query contains it too — a bare `Σ` query, the
-    // very shape whose fast-path miss #4507 fixed, folds identically both ways
+    // shape the sigma collapse exists for, folds identically both ways
     // and leaves this silent. That is why the adversarial query list in
     // `matcher.test.ts` exists: it is what makes the guard see anything at all
     // beyond the ASCII a normal suite happens to type.
@@ -299,7 +293,7 @@ function scanLiteral(
   // Locale-independent fold — must stay in lockstep with the needle fold
   // in `compileQuery` (see the note there). Both go through `foldForMatch`,
   // which is also what `foldCodePoint` folds with, so the fast and slow paths
-  // cannot disagree on sigma (#4507).
+  // cannot disagree on sigma.
   const haystack = foldForMatch(text)
   // Fast path only when folding preserved the code-unit length. Lowercase
   // mappings never contract (1→N, N ≥ 1), so equal total length means every
@@ -313,14 +307,14 @@ function scanLiteral(
   // U+0130-specific so that it keeps holding if the fold ever gains another
   // expanding mapping.
   //
-  // OPTIMISATION for every query made of whole code points: since #4507 both
-  // sides fold through `foldForMatch`, so both paths compute the same spans.
-  // Outside that population they can differ (a query that is itself an
-  // unpaired surrogate does); the toolbar produces no such query (#3757).
+  // OPTIMISATION for every query made of whole code points: both sides fold
+  // through `foldForMatch`, so both paths compute the same spans. Outside that
+  // population they can differ (a query that is itself an unpaired surrogate
+  // does); the toolbar produces no such query.
   if (haystack.length === text.length) {
     return scanIndexOf(text, haystack, needle, wholeWord)
   }
-  // Slow path: use the per-code-point-folded needle (#3812), not the
+  // Slow path: use the per-code-point-folded needle, not the
   // already-whole-string-folded `needle` above. `compileQuery` folds it
   // once, code-point-by-code-point, through the same algorithm
   // `scanLiteralFolded` uses below to fold the haystack, which drops
@@ -384,10 +378,9 @@ function scanIndexOf(
  * Fold ONE code point, for the slow path's offset map.
  *
  * A one-line delegation to [`foldForMatch`], which owns the rule and documents
- * it — the ς/σ collapse, why both sides must fold identically (#3812, #4507),
+ * it — the ς/σ collapse, why both sides must fold identically,
  * and why the collapse costs nothing in offset mapping. Deliberately not
- * restated here: two copies of one rule is the shape that produced the defect
- * #4507 fixed.
+ * restated here: two copies of one rule drift apart.
  *
  * What this entry point is FOR, which `foldForMatch` cannot say: the slow path
  * needs the fold applied one code point at a time, because `scanLiteralFolded`
@@ -418,124 +411,27 @@ const FINAL_SIGMA_RE = /ς/g
  * This function owns that rule. `foldCodePoint` above delegates here rather
  * than carrying its own copy.
  *
- * #4507 — the collapse used to live only in `foldCodePoint`, i.e. only on the
- * slow (length-changing) path, which `İ` U+0130 is the sole trigger for. The
- * fast path folded with a bare `toLowerCase()`, so it hit the exact failure
- * the comment above describes: `'ΟΔΟΣ'.toLowerCase()` is `'οδος'` — Unicode's
- * Final_Sigma rule — and a needle folded the same way is `'ς'` when its sigma
- * is string-final and `'σ'` when it is not. Searching `Σ` over `ΟΔΟΣ` returned
- * nothing, and `Σ` over `ΣΣ` found one of two. #3812 diagnosed this and fixed
- * the needle/haystack mismatch on the slow path; the fast path kept it.
+ * Both sides must fold identically: `'ΟΔΟΣ'.toLowerCase()` is `'οδος'` —
+ * Unicode's Final_Sigma rule — and a needle folded the same way is `'ς'` when
+ * its sigma is string-final and `'σ'` when it is not, so without the collapse
+ * `Σ` over `ΟΔΟΣ` finds nothing and `Σ` over `ΣΣ` finds one of two.
  *
- * Applying it to both is what makes the two paths agree, and that agreement is
- * now exact rather than approximate: Final_Sigma is the ONLY context-sensitive
- * lowercase mapping in the default (locale-free) case-mapping table, so once it
- * is collapsed, folding a string whole and folding it code point at a time
- * produce the same result for **every** input, `İ` U+0130 included: it folds to
- * `i` + U+0307 whole and per code point alike. What carries that as a universal
- * claim is the deduction in the sentence above — Final_Sigma being the only
- * context-sensitive mapping in the locale-free table — not the harness sweep,
- * whose own comment scopes its result to the twelve contexts it varies. The
- * sweep is corroboration over every scalar value in those contexts, `İ`
- * included; it is not the proof. `İ` is routed to the slow path by the
+ * Final_Sigma is the ONLY context-sensitive lowercase mapping in the default
+ * (locale-free) case-mapping table, so once it is collapsed, folding a string
+ * whole and folding it code point at a time produce the same result for
+ * **every** input, `İ` U+0130 included: it folds to `i` + U+0307 whole and per
+ * code point alike. `İ` is routed to the slow path by the
  * `haystack.length === text.length` check because it changes LENGTH, which
- * breaks the offset mapping — not because the two folds disagree about it. An
- * earlier version of this sentence called it an exception to the distribution
- * and sent the reader hunting a discrepancy that does not exist.
+ * breaks the offset mapping — not because the two folds disagree about it.
  *
  * Length-preserving, so the `{start,end}` offsets stay valid: `ς` (U+03C2) and
  * `σ` (U+03C3) are both a single UTF-16 code unit.
  *
- * **Cost.** The experiment behind this table lived in a harness deleted by
- * #4556; the numbers below are the record it left.
- *
- * One experiment, three variants, eleven interleaved repetitions per
- * variant with rotating order, medians, and the observed spread on each row as
- * a noise floor. The `range` column is that spread: full peak-to-peak as a
- * percentage of the median, NOT a half-width — writing it `±`, as earlier
- * versions of this block did, overstates the band by about 2x. `pre` is the
- * code before #4507 — `foldCodePoint` was a bare `f === 'ς' ? 'σ' : f`, and
- * `scanLiteral` a bare `text.toLowerCase()`. `naive` is
- * `replace`-always, unguarded — a shape argued against in review and **never
- * one that shipped**, so the `naive/now` column sizes what the guard buys and
- * is NOT a regression baseline. Reading it as one is exactly how three earlier
- * versions of this block reported a regression as a win. `now` is this
- * function.
- *
- * Per CODE POINT, how `foldCodePoint` calls it (1M iterations):
- *
- * ```
- *                     pre    naive     now   now/pre   naive/now   range
- * latin (no sigma)   19.6     80.4    31.7    +62%       2.5x        20%
- * turkish (İ)        55.2    122.5    67.9    +23%       1.8x         5%
- * greek (has sigma)  90.3    159.7   108.7    +20%       1.5x         4%
- * astral (pairs)     86.0    159.6   103.6    +20%       1.5x        26%
- * ```
- *
- * Per WHOLE TEXT NODE, how `scanLiteral` calls it (300k iterations):
- *
- * ```
- *                       pre    naive      now   now/pre   naive/now   range
- * short heading (15)    8.6     27.2     12.9    +50%       2.1x         3%
- * english para (540)   46.7     66.4     51.1     +9%       1.3x        11%
- * greek para (504)   1489.6   2284.5   2331.1    +56%       1.0x         9%
- * ```
- *
- * **Read these as bands, not as measurements.** This is a shared cloud runner
- * and the spread proves it: five of the seven rows clear their own floor here,
- * but the table above has `astral` buried (+20% against a range of 26%) while
- * the run recorded in `session-1451` has the same row clearing comfortably
- * (+21% against 5%) — same code, same experiment, opposite verdict. `english
- * para` failed to clear here and cleared there, at +11% against a 10% floor.
- * Over six runs the only rows that have ever flipped are `astral` and `english
- * para`; the other five have cleared every time. Three of those six have
- * tables in the tree and can be diffed against your own — this one,
- * `session-1447` and `session-1451`. The other three do not, and that is the
- * only claim made about them. Do not read it as "the three run from the
- * harness": `session-1447` records five runs, three while drafting and two
- * from the harness, and `session-1451` adds the sixth — so this table is
- * itself a drafting run, carried over from #4537, and the two groupings do
- * not line up. Any row whose `now/pre` is within about twice its `range`
- * figure should be treated as "direction known, magnitude not" — the verdict
- * column is a property of the run, not of the code. Three earlier versions of
- * this block
- * reported single runs to the percentage point, which is how `+127%` was
- * published for what is really a ~60% effect.
- *
- * What survives all six runs, and all that should be relied on:
- *
- * **The guard is worth having, but it is not free and not universal.** `now`
- * beats or matches `naive` on every row, up to 2.5x — except on the Greek
- * paragraph, where it is fractionally WORSE (naive 2284.5, now 2331.1, a ~2%
- * loss the `1.0x` column rounds away). That is the guard's worst case working
- * exactly as designed: on a long string that does contain a sigma, the
- * `indexOf` scan is paid and the `replace` runs anyway, so the guard buys
- * nothing and costs one pass.
- *
- * Everywhere else it pays: best on short sigma-free strings (latin 2.5x, short
- * heading 2.1x), less on longer ones. Note that `astral` is sigma-free and
- * still only 1.5x, so the multiplier tracks string length and allocation cost
- * as much as it tracks sigma presence — do not read it as a sigma signal.
- *
- * **Both call sites are slower than before #4507.** Every row is positive in
- * every run. Six of the seven span +20% to +62% on a fold; the seventh,
- * `english para`, is +9% here and buried in its own noise — it has since
- * cleared once, at +11% against a 10% floor, so it is evidence of direction
- * and a magnitude no better than "small". The guard recovers most of what the
- * regex cost, not all of it: `indexOf` over one code unit is still dearer than
- * `=== 'ς'`, and folding through one owner was always going to cost more than
- * not folding at all.
- *
- * That is the price of #4507 and it is worth paying, but the comparison a
- * reader should weigh is not "guarded beats naive" — it is **"correct, and
- * measurably slower on a fold by the amounts in the tables above" against
- * "fast and silently missing every word-final sigma"**, which is what the fast
- * path did before. The tables are the only place a number belongs; every
- * earlier version of this block that restated one in prose got it wrong.
- *
- * The two call sites matter because the slow path is not the rare one it looks
- * like: `İ` U+0130 is ordinary Turkish orthography, so on Turkish content most
- * text nodes fold code point at a time, on every keystroke while find is open.
+ * The `indexOf` guard skips the `replace` allocation on sigma-free strings,
+ * the common case; on a long string that does contain a sigma it costs one
+ * extra pass. The slow path is not rare: `İ` is ordinary Turkish orthography,
+ * so on Turkish content most text nodes fold code point at a time, on every
+ * keystroke while find is open.
  *
  * Verified equivalent to the unguarded form over every Unicode scalar value.
  */
@@ -552,26 +448,24 @@ function foldForMatch(s: string): string {
  * Folds the text one code point at a time and records, for every folded
  * code unit, the original span of the code point that produced it. Matches
  * found in the folded string are then mapped back to original offsets, so
- * a length-changing fold early in the node (`İ` U+0130) no longer
- * shifts every later highlight span.
+ * a length-changing fold early in the node (`İ` U+0130) does not
+ * shift every later highlight span.
  *
  * `foldedNeedle` is the query text already folded by `compileQuery`,
  * code-point-by-code-point via `foldCodePoint` — the exact same algorithm this
  * function uses below to fold the haystack, so both sides of the comparison
- * agree by construction (#3812).
+ * agree by construction.
  *
- * Since #4507 this is PROVABLY EQUAL to the whole-string-folded `needle` the
- * fast path takes: both fold sites go through
- * `foldForMatch`, whose ς/σ collapse removes the one context-sensitive mapping
- * the locale-free table has, so folding whole and folding per code point cannot
- * differ. See the note at `compileQuery`'s `foldedNeedle` for why both are kept
- * anyway — that equality rests on an empirical fact about the host's Unicode
- * tables, and a DEV assertion in `compileQuery` (beside the fold loop itself,
- * not the emptiness check further down this file) is what notices if it stops
+ * This is PROVABLY EQUAL to the whole-string-folded `needle` the fast path
+ * takes: both fold sites go through `foldForMatch`, whose ς/σ collapse removes
+ * the one context-sensitive mapping the locale-free table has, so folding whole
+ * and folding per code point cannot differ. See the note at `compileQuery`'s
+ * `foldedNeedle` for why both are kept anyway — that equality rests on an
+ * empirical fact about the host's Unicode tables, and a DEV assertion in
+ * `compileQuery` (beside the fold loop itself) is what notices if it stops
  * holding.
  *
- * Agreeing on the fold is necessary but NOT sufficient, and an earlier
- * version of this fix stopped there and was wrong. Per-code-point folding
+ * Agreeing on the fold is necessary but NOT sufficient. Per-code-point folding
  * makes both sides agree on `Σ` (always mid `σ`), but `'ς'.toLowerCase()`
  * is `'ς'` — so text written in natural Greek orthography, ending a word
  * in `ς`, folds to `οδος` while the query `ΟΔΟΣ` folds to `οδοσ`, and the
@@ -626,7 +520,7 @@ function scanRegex(
   wholeWord: boolean,
 ): Array<{ start: number; end: number }> {
   const out: Array<{ start: number; end: number }> = []
-  // ReDoS guard (#2030): never hand the regex engine more than
+  // ReDoS guard: never hand the regex engine more than
   // REGEX_NODE_SCAN_MAX characters of a node. A single `re.exec` can't be
   // interrupted once it enters a catastrophic backtrack, so the only way to
   // bound one exec's cost is to bound its input. Slicing from offset 0 keeps

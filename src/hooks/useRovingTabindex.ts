@@ -23,7 +23,7 @@
  *     ...buttons...
  *   </div>
  *
- * CAUTION (#4469) — that destructuring is not inert. It gives the React
+ * CAUTION — that destructuring is not inert. It gives the React
  * Compiler provable bindings, so a `.tsx` component that would otherwise BAIL
  * OUT starts caching its JSX element and rebuilds it only when a dependency
  * changes IDENTITY. All three values here are identity-stable by construction,

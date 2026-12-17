@@ -1,9 +1,9 @@
 /**
- * Pure logic for the inline `{{query …}}` syntax-hint affordance (#907).
+ * Pure logic for the inline `{{query …}}` syntax-hint affordance.
  *
  * ## Why a passive ghost-text hint and NOT a TipTap Suggestion popup
  *
- * The first attempt (#215a) wired a `@tiptap/suggestion` plugin with a space
+ * The first attempt wired a `@tiptap/suggestion` plugin with a space
  * trigger. That broke block-saving for a structural reason that has nothing
  * to do with the space trigger specifically:
  *

@@ -3,7 +3,7 @@
  * change the page-link GRAPH TOPOLOGY (the graph's nodes are pages, its edges
  * are `[[links]]`).
  *
- * #1530: `GraphView` previously keyed its module-level cache only on
+ * `GraphView` previously keyed its module-level cache only on
  * (spaceId, tagIds) with a 5-minute TTL and a *property*-change signal
  * (`block:properties-changed`). That Tauri event fires ONLY on block-property
  * commands — never on page creation, block text edits that add/remove a

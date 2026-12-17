@@ -105,7 +105,7 @@ export function BlockHistoryItem({
   const [comparedDiff, setComparedDiff] = React.useState<DiffSpan[] | null>(null)
   const [comparedLoading, setComparedLoading] = React.useState(false)
   const [comparedFailed, setComparedFailed] = React.useState(false)
-  // #1736: bumped by the retry affordance to force the lazy-fetch effect to
+  // Bumped by the retry affordance to force the lazy-fetch effect to
   // re-run after a failure. The guard state (comparedFailed/comparedDiff) is
   // intentionally NOT in the effect's dep array, so it can't drive a re-fetch
   // on its own — this nonce is a real dep that does.
@@ -171,7 +171,7 @@ export function BlockHistoryItem({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the comparedDiff/comparedLoading/comparedFailed guards are set by this effect; listing them cancels its own fetch (see above)
   }, [isExpanded, isRestorable, blockId, entry.seq, t, retryNonce])
 
-  // #1736: clear the failure guard (and any stale diff) and bump the nonce so
+  // Clear the failure guard (and any stale diff) and bump the nonce so
   // the lazy-fetch effect re-runs. comparedFailed/comparedDiff alone can't
   // re-trigger the effect (not deps); the nonce is the actual re-run trigger.
   const handleRetryComparedDiff = React.useCallback(() => {
@@ -340,7 +340,7 @@ export function BlockHistoryItem({
             {activeLoading ? (
               <Spinner className="h-4 w-4" />
             ) : diffMode === 'comparedToCurrent' && comparedFailed ? (
-              // #1736: the compared-to-current fetch rejected and the guard
+              // The compared-to-current fetch rejected and the guard
               // blocks any re-fetch, so the container would otherwise render
               // nothing. Surface an inline error + retry, mirroring the
               // EmptyState pattern DiffDisplay already uses for empty diffs.

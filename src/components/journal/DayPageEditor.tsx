@@ -1,11 +1,11 @@
 /**
  * DayPageEditor — the daily view's day page, inside its `PageBlockStoreProvider`
- * (#5691). It opens in page mode where a page view would (`usePageMode`: the
+ *. It opens in page mode where a page view would (`usePageMode`: the
  * *Edit pages as* setting or the Blocks | Page switch, a page within the cap);
  * otherwise in block mode's tree with its Add block button. The week and stream
  * views mount a tree per day and stay in block mode.
  *
- * The day's title row works like a page's (#7155 R6): on desktop it heads the
+ * The day's title row works like a page's: on desktop it heads the
  * view, above the formatting toolbar, with the Blocks | Page switch, the
  * bookmark and the *Page actions* menu (Properties…, Delete). On a phone the
  * top bar shows the date, and a row of the bookmark and that menu, which also
@@ -184,7 +184,7 @@ export function DayPageEditor({
   }
   const pageMode = usePageMode(pageId)
   useEditModeShortcut(pageMode.mode, pageMode.changeMode)
-  // #6746 — page mode's reference count opens block mode zoomed on its block.
+  // Page mode's reference count opens block mode zoomed on its block.
   const [zoomOnMount, setZoomOnMount] = useState<string | null>(null)
   const handleZoomChange = useCallback(
     (blockId: string | null) => {

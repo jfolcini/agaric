@@ -1,6 +1,6 @@
 /**
  * InlinePicker — shared building blocks for the toolbar's single-step type/variant
- * pickers (#3001). The code-language picker filters its long list; the short
+ * pickers. The code-language picker filters its long list; the short
  * callout list uses only `PickerRow`.
  *
  * Before #3001 choosing a callout variant or a code-block language was a two-step

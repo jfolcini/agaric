@@ -1,6 +1,6 @@
 /**
  * AgendaSortGroupControls — the Agenda's one View button, opening its Group by
- * and Sort by choices (#7040), a bottom sheet on a phone. It reads as a button,
+ * and Sort by choices, a bottom sheet on a phone. It reads as a button,
  * not one more filter chip; the filters stay chips.
  */
 

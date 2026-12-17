@@ -24,7 +24,7 @@ function nearestAncestor(
  * The nearest ancestor that scrolls VERTICALLY, or `null` when none does (in
  * which case the viewport scrolls it).
  *
- * #5066 — an IntersectionObserver's `rootMargin` expands the ROOT's rect and
+ * An IntersectionObserver's `rootMargin` expands the ROOT's rect and
  * nothing else: an intermediate `overflow` ancestor still clips with no margin
  * at all. The block list lives inside a `ScrollArea`, so with the implicit
  * (viewport) root the documented 200px buffer was inert and a row was

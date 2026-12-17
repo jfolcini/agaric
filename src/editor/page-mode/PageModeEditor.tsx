@@ -1,5 +1,5 @@
 /**
- * PageModeEditor — the page edited as one document (#5691), in place of the
+ * PageModeEditor — the page edited as one document, in place of the
  * block tree, the way source mode replaces it (`PageEditor`), for a page within
  * its cap (`page-mode-fit.ts`): ProseMirror renders the whole document.
  *
@@ -204,7 +204,7 @@ export interface PageModeEditorProps {
   onShown?: (() => void) | undefined
   /** Edit as Markdown, from the footer; no link without it. */
   onEditSource?: (() => void) | undefined
-  /** A block's reference count was activated: show its references (#6746). */
+  /** A block's reference count was activated: show its references. */
   onOpenReferences?: ((blockId: string) => void) | undefined
   ref?: React.Ref<PageModeEditorHandle>
 }
@@ -454,7 +454,7 @@ function PageModeDocument({
   )
   useEffect(() => pageStore.subscribe(() => lists.tasksChanged()), [pageStore, lists])
   const [attachments] = useState(() => new PageAttachments(openedWithAttachments))
-  // #6746 — the blocks' reference counts, read for the page as block mode reads them; a new read
+  // The blocks' reference counts, read for the page as block mode reads them; a new read
   // redraws the rows that show them.
   const refCounts = useBlockRefCounts(pageId)
   const refCountsRef = useRef(refCounts)
@@ -509,9 +509,9 @@ function PageModeDocument({
     turnInto: () => {},
     pasteOnBlockPath: () => {},
   })
-  // A block made a task loses its list style through page mode's lists (#5691 D3). Its callers
+  // A block made a task loses its list style through page mode's lists. Its callers
   // run after the save, so the clears are written at once and their refs join the task write's
-  // undo entry (#6156), as block mode's `clearListStyles` does.
+  // undo entry, as block mode's `clearListStyles` does.
   const [clearLists] = useState(() => (ids: string[]) => actions.current.clearLists(ids))
   const { handleToggleTodo, handleSetTodo, handleTogglePriority } = useBlockProperties(clearLists)
   const [drawerBlockId, setDrawerBlockId] = useState<string | null>(null)
@@ -710,7 +710,7 @@ function PageModeDocument({
      * The page as a load started by this read, or after it, left the store; throws when none
      * landed. A load that lands sets the rows as a new array, and only the newest one started
      * lands: so rows unchanged with the store still loading mean a newer load overtook this one
-     * (block mode's, as page mode closes, #6937), and its rows are waited for; unchanged and done
+     * (block mode's, as page mode closes), and its rows are waited for; unchanged and done
      * mean the load failed. It reads the store itself, not through the editor's own store
      * subscription, which the closing save outlives.
      */
@@ -987,10 +987,11 @@ function PageModeDocument({
         let written: ListStyle | null = null
         void afterSave(id, async () => {
           try {
-            // In the undo entry of the save just before, which made the kind change, if one did (#6156).
+            // In the undo entry of the save just before, which made the kind
+            // change, if one did.
             notifyUndoNewAction(pageId, await setListStyle(id, style))
             written = style
-            // A task is a list kind (#5691 D3): a typed `- ` or `1. ` takes the task state off.
+            // A task is a list kind: a typed `- ` or `1. ` takes the task state off.
             if (style !== 'none') await clearTaskStates(pageStore, [id])
           } catch (err) {
             logger.error('PageModeEditor', 'Failed to write a list style', { id, style }, err)

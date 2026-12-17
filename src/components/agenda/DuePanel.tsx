@@ -305,7 +305,7 @@ export function DuePanel({
     pageId ? (pageTitles.get(pageId) ?? t('duePanel.untitled')) : t('duePanel.untitled')
 
   const list = (
-    // #1520 — roving tabindex: the focused row is the one tab stop, so the
+    // Roving tabindex: the focused row is the one tab stop, so the
     // container carries no `tabIndex`; keydown bubbles up from the row.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard nav container (events bubble from the roving row); not itself focusable
     <div

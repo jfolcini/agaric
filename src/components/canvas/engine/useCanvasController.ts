@@ -1,5 +1,5 @@
 /**
- * useCanvasController — a canvas view's camera (#7214): d3-zoom on the viewport, the transform
+ * useCanvasController — a canvas view's camera: d3-zoom on the viewport, the transform
  * written straight to the world element's style, so a pan or zoom frame renders nothing in React.
  * Once a frame at most it hands the camera to the store, whose visible set and tier move React
  * only when they change.

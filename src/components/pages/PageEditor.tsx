@@ -80,23 +80,23 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   const blocksById = usePageBlockStore((s) => s.blocksById)
   const setFocused = useBlockStore((s) => s.setFocused)
   const pageStore = usePageBlockStoreApi()
-  // #5691 — page mode: the page as one document in place of the block tree.
+  // Page mode: the page as one document in place of the block tree.
   const pageMode = usePageMode(pageId)
-  // #7214 — a canvas page opens as a canvas, unless this visit chose its outline.
+  // A canvas page opens as a canvas, unless this visit chose its outline.
   const canvas = useCanvasChoice(pageId, pageMode)
 
   // Scroll to and focus a specific block when navigating via a link
   const selectedBlockId = useNavigationStore((s) => s.selectedBlockId)
   const clearSelection = useNavigationStore((s) => s.clearSelection)
 
-  // #4011 — the block currently being revealed by BlockTree's async reveal
+  // The block currently being revealed by BlockTree's async reveal
   // effect (expand collapsed ancestors / raise the mount cap), so the
   // `onRevealSettled` callback below can tell a SETTLED report for the
   // CURRENT navigation from a stale one for a target `selectedBlockId` has
   // already moved past. `null` means no reveal is in flight.
   const pendingRevealBlockIdRef = useRef<string | null>(null)
 
-  // #4012 review note 2 — the re-arm token handed to BlockTree. Bumped every
+  // The re-arm token handed to BlockTree. Bumped every
   // time the slow path below registers a pending reveal, because BlockTree's
   // reveal effect keys on `focusedBlockId` and `setFocused(selectedBlockId)`
   // is a NO-OP when that block is already focused (navigating back to the
@@ -108,10 +108,10 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   // wrong bound with an unbounded wait would have been a worse trade.
   const [revealNonce, setRevealNonce] = useState(0)
 
-  // #7455 — the block the tree is zoomed into lives on the tab's page entry,
+  // The block the tree is zoomed into lives on the tab's page entry,
   // so the navigation history records each zoom as a step and a restored or
   // reopened tab opens zoomed. Read for this page only: navigating away
-  // changes `pageId` in place, and the references panel (#4551) must not stay
+  // changes `pageId` in place, and the references panel must not stay
   // pointed at the block zoomed on the page just left. A held zoom on a block
   // the page does not have (deleted since; Forward, a reopened tab, a restart)
   // counts as none, left on the entry rather than cleared while blocks load.
@@ -126,7 +126,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     },
     [pageId],
   )
-  // #6746 — page mode's reference count opens block mode zoomed on its block;
+  // Page mode's reference count opens block mode zoomed on its block;
   // the tree reads this as it mounts and reports the zoom back.
   const [zoomOnMount, setZoomOnMount] = useState<string | null>(null)
   const handleZoomChange = useCallback(() => {
@@ -136,24 +136,22 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   // BlockTree reports the two DECIDABLE end states of a reveal it just ran
   // for `blockId`: `found: true` once the row is actually mounted, `found:
   // false` once BlockTree has determined it cannot reveal the target at all
-  // (outside the active zoom pane — see BlockTree.tsx's "#3276" reveal
-  // effect). Ignores a callback for any id other than the one currently
-  // pending — a stale report for a target `selectedBlockId` has since moved
-  // past (or that already resolved) must not scroll to, or error about, the
-  // wrong block.
+  // (outside the active zoom pane — see BlockTree.tsx's reveal effect). Ignores a
+  // callback for any id other than the one currently pending — a stale report for
+  // a target `selectedBlockId` has since moved past (or that already resolved)
+  // must not scroll to, or error about, the wrong block.
   const handleRevealSettled = useCallback(
     (blockId: string, found: boolean): void => {
       if (pendingRevealBlockIdRef.current !== blockId) return
       if (found) {
         const el = document.querySelector(`[data-block-id="${blockId}"]`)
-        // #4012 review note 1 — BlockTree reports on its own state (the row
+        // BlockTree reports on its own state (the row
         // is in `mountedVisible`), which is one step ahead of the DOM in the
         // cases where they can disagree at all. A missing element here is
         // therefore NOT-YET-SETTLED, not "not found": consuming the pending
         // reveal would clear the one-shot navigation intent with no scroll
-        // and no notice — the exact silent no-op #3276 exists to prevent, and
-        // the one thing the old poll never did (it kept going until the
-        // element existed). Leave the reveal pending instead: the layout
+        // and no notice — the exact silent no-op the pending reveal exists to
+        // prevent. Leave the reveal pending instead: the layout
         // effect below re-runs on the next commit and takes its fast path the
         // moment the row appears, and BlockTree re-reports on every further
         // change of its own reveal state.
@@ -176,24 +174,19 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   // useLayoutEffect fires synchronously after DOM commit but before paint,
   // eliminating the visible scroll jump that occurred with useEffect + rAF.
   //
-  // #3276 — the target row can be hidden under a collapsed ancestor or sit
+  // The target row can be hidden under a collapsed ancestor or sit
   // past BlockTree's mount cap, so it may not exist in the DOM on the first
   // commit even though `target` (the store row) is truthy. BlockTree reveals
   // such a target asynchronously (expanding collapsed ancestors / raising the
-  // mount cap), so `clearSelection()` used to fire unconditionally here and
-  // burn the one-shot navigation intent before the reveal could land — no
-  // scroll, no highlight, no message, indistinguishable from a broken link.
+  // mount cap), so an unconditional `clearSelection()` here would burn the
+  // one-shot navigation intent before the reveal could land — no scroll, no
+  // highlight, no message, indistinguishable from a broken link.
   //
-  // #4011 — the slow path used to poll `requestAnimationFrame` and give up
-  // after a bounded, invented FRAME COUNT (`STALL_LIMIT`, before that
-  // `MAX_REVEAL_ATTEMPTS = 40`) once the mounted rows stopped visibly
-  // changing — an assumption about how many frames a reveal SHOULD take,
-  // dressed up as a stall detector, still capable of false-negative
-  // `error.blockNotFound` for a target that would have mounted given one
-  // more frame than the bound allowed. There is no such bound anymore: the
-  // slow path only registers `selectedBlockId` as the pending reveal and
-  // waits for BlockTree's `onRevealSettled` callback above, which reports
-  // the real end state — found or not — the moment BlockTree itself
+  // The slow path has no frame-count bound, which would be a guess at how
+  // many frames a reveal SHOULD take and could report `error.blockNotFound`
+  // for a target one frame short of mounting. It only registers `selectedBlockId`
+  // as the pending reveal and waits for BlockTree's `onRevealSettled` callback
+  // above, which reports the real end state — found or not — the moment BlockTree itself
   // determines it, however many renders that takes.
   useLayoutEffect(() => {
     if (!selectedBlockId || blocks.length === 0) return
@@ -206,14 +199,14 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     if (!target) return
     setFocused(selectedBlockId)
 
-    // Fast path (unchanged from before #3276): the row is already mounted,
+    // Fast path: the row is already mounted,
     // so scroll/clear synchronously before paint — no round-trip, no
     // flash, and nothing for `onRevealSettled` to do.
     const immediateEl = document.querySelector(`[data-block-id="${selectedBlockId}"]`)
     if (immediateEl) {
       // Not smooth, here and in `handleRevealSettled`: the focused row's own `nearest` scroll
       // (`useScrollIntoViewOnFocus`) lands a frame later and cuts a smooth one short, leaving the
-      // block on the fold (#7473).
+      // block on the fold.
       immediateEl.scrollIntoView({ block: 'center' })
       clearSelection()
       return
@@ -231,7 +224,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
 
     return () => {
       // `selectedBlockId` changed (or the component unmounted) before the
-      // reveal settled — a report for the OLD id must no longer act.
+      // reveal settled — a report for the OLD id must not act.
       if (pendingRevealBlockIdRef.current === selectedBlockId) {
         pendingRevealBlockIdRef.current = null
       }
@@ -247,9 +240,9 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     canvas.wanted,
   ])
 
-  // #4725 — a tag holds the blocks tagged with it, never children of its own,
+  // A tag holds the blocks tagged with it, never children of its own,
   // so its page has no block tree of its own; its notes are the blocks of its
-  // paired page (`TagNotesSection`, #6755). `isTagPage` is null until
+  // paired page (`TagNotesSection`). `isTagPage` is null until
   // `get_block` answers for THIS page, and every editing affordance below stays
   // off while it is: the auto-create effect must not race ahead and seed a
   // block the backend rejects.
@@ -279,7 +272,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     }
   }, [pageId])
 
-  // #5140 — source mode ("Edit as Markdown") swaps the block tree for the
+  // Source mode ("Edit as Markdown") swaps the block tree for the
   // page's markdown buffer. This component stays mounted across navigation, so
   // a page change ends source mode here: coming back to the page must show its
   // blocks, with the unsaved buffer kept in the editor's draft.
@@ -315,7 +308,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   )
   // Back to the kebab source mode was opened from, rather than `body`. The
   // header remounts first: a save may have changed the page's properties,
-  // aliases and tags, which it reads once per mount (#5160 S8).
+  // aliases and tags, which it reads once per mount.
   const kebabRef = useRef<HTMLButtonElement>(null)
   const [sourceClosed, setSourceClosed] = useState(0)
   const focusKebab = useRef(false)
@@ -556,7 +549,7 @@ function PageOutlineFooter({
   onNavigateToPage,
 }: Pick<PageEditorProps, 'pageId' | 'onNavigateToPage'> & {
   pageTitle: string
-  /** The page, or the block its tree is zoomed into (#4551). */
+  /** The page, or the block its tree is zoomed into. */
   referencesTargetId: string
 }): React.ReactElement {
   const { t } = useTranslation()

@@ -1,6 +1,6 @@
 /**
  * SetOnTaggedBlocks — "Set on tagged blocks" in a tag's "Properties for
- * tagged blocks" (#6755): one of the tag's keys, a value in that key's typed
+ * tagged blocks": one of the tag's keys, a value in that key's typed
  * editor, and whether blocks tagged with a nested tag count and whether held
  * values are overwritten (both off by default). The preview counts what the
  * write does; confirming writes it as one transaction, one Undo in the toast.

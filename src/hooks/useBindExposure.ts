@@ -1,6 +1,6 @@
 /**
  * useBindExposure — surface a sync endpoint bound to a globally-routable
- * address (#3864).
+ * address.
  *
  * #3853 had to widen the sync transport's locality gate from "RFC 1918" to
  * "any address this host actually holds", because the reporting maintainer's

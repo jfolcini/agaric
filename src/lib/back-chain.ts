@@ -1,5 +1,5 @@
 /**
- * Android system-back priority chain (#716).
+ * Android system-back priority chain.
  *
  * A tiny prioritized handler registry consumed by `useAndroidBackButton`.
  * Each hardware/gesture back press walks the registered handlers from

@@ -38,7 +38,7 @@ interface TrashRowItemProps {
   onRestore: (block: BlockRow) => void
   onRequestPurge: (id: string) => void
   /**
-   * #740 — virtualization hooks. The list is windowed via
+   * Virtualization hooks. The list is windowed via
    * `@tanstack/react-virtual`, so the row's own `role="row"` element must
    * BE the positioned + measured node (a wrapper div between the
    * `role="grid"` viewport and this row would break `aria-required-parent`).
@@ -69,7 +69,7 @@ export function TrashRowItem({
 }: TrashRowItemProps): React.ReactElement {
   const { t } = useTranslation()
 
-  // #1623 — memoize the recursive-descent parse of the row's windowed content
+  // Memoize the recursive-descent parse of the row's windowed content
   // so a selection/focus re-render (the virtualizer re-renders rows as the
   // user clicks/keyboards through the list) doesn't re-run `renderRichContent`
   // → `parse` for every row. The parse depends only on `block.content` + the

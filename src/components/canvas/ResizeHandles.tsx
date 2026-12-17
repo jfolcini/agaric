@@ -1,5 +1,5 @@
 /**
- * ResizeHandles — the eight handles of a single selected card (#7214), at its corners and side
+ * ResizeHandles — the eight handles of a single selected card, at its corners and side
  * midpoints; dragging one resizes the card (`useCanvasGestures`).
  *
  * They sit in the world, over every card, so a pan or a resize carries them in the same frame as

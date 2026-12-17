@@ -22,7 +22,7 @@ TooltipProvider.displayName = 'TooltipProvider'
  * What `Tooltip` shares with its `TooltipTrigger`: the trigger element, so the
  * tooltip can tell when its trigger's own Select or menu is open, whether a
  * press ended the hover, and, with `openOnLongPress`, the press-and-hold
- * handlers (#1735).
+ * handlers.
  *
  * Radix hover tooltips never open on a coarse-pointer tap, so the label of an
  * icon-only control — which lives in the tooltip — is invisible to sighted
@@ -43,7 +43,7 @@ const TooltipTriggerContext = React.createContext<{
 
 interface TooltipProps extends React.ComponentProps<typeof TooltipPrimitive.Root> {
   /**
-   * Surface the tooltip on a press-and-hold (#1735). Lets icon-only controls
+   * Surface the tooltip on a press-and-hold. Lets icon-only controls
    * expose their label to sighted touch users, who never get the hover tooltip.
    * Defaults to off so non-touch / non-icon call sites are unaffected.
    */
@@ -171,7 +171,7 @@ const TooltipTrigger = ({
     <TooltipPrimitive.Trigger
       ref={composedRef}
       data-slot="tooltip-trigger"
-      // Compose the consumer's handlers with the long-press fallback (#1735) so
+      // Compose the consumer's handlers with the long-press fallback so
       // a press-and-hold opens the tooltip without clobbering drag / focus
       // handlers the trigger already carries. No-op when long-press is off.
       onPointerDown={(e) => {
@@ -216,7 +216,7 @@ const TooltipContent = ({
       sideOffset={sideOffset}
       className={cn(
         // Inverted in every theme, the text colour as its fill: in dark the popover fill
-        // vanished over the card it opened on (#7040). Children inherit the text
+        // vanished over the card it opened on. Children inherit the text
         // colour: dim a secondary line with `opacity-90`; a fixed token
         // (`text-muted-foreground`) or `opacity-80` falls below 4.5:1 on some themes.
         'z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md border border-transparent bg-foreground px-3 py-1.5 text-xs text-balance text-background shadow-(--shadow-floating) fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',

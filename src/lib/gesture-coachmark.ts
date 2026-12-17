@@ -1,9 +1,9 @@
 /**
- * First-run mobile-gesture coach-mark flag helpers (#1422).
+ * First-run mobile-gesture coach-mark flag helpers.
  *
  * The `agaric-gesture-coachmark-seen` localStorage key marks that the
  * one-time mobile gesture coach-mark overlay has been dismissed. Reads /
- * writes live here — mirroring the `@/lib/onboarding` pattern (#754) —
+ * writes live here — mirroring the `@/lib/onboarding` pattern —
  * so the App shell can gate-mount the lazy coach-mark chunk WITHOUT
  * pulling it over the wire on every boot. Both helpers tolerate a
  * missing / disabled `localStorage` (private mode, sandboxed iframe).

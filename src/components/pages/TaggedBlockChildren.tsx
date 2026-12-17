@@ -1,6 +1,6 @@
 /**
  * TaggedBlockChildren — the children a tagged block expands to on its tag's
- * page (#5679).
+ * page.
  *
  * The `{{embed}}` read path, minus the block itself (its row already shows
  * it): the owning page's store, loaded once, sliced by `selectEmbeddedRows`

@@ -5,7 +5,7 @@
  * `useMemo` wrapper that picks the right branch based on the current vault
  * shape.
  *
- * The pages arrive in the server's sort order (#5371) and every section keeps
+ * The pages arrive in the server's sort order and every section keeps
  * it: a namespace root sits where its first page arrived.
  *
  * Extracted from `PageBrowser.tsx`.
@@ -49,7 +49,7 @@ export type PageBrowserRow =
       page: BlockRow
       pageIndex: number
       /**
-       * #4709 — this page's title is shared with another page at the
+       * This page's title is shared with another page at the
        * same tree level, so the row gets a creation-date cue (page ids
        * are unique; titles are not). Only ever set on `Pages`-section
        * rows: `Starred` renders the full path and is a short, manually
@@ -148,7 +148,7 @@ export function buildMultiPageBranch(
   // A starred non-namespaced page lives ONLY in `Starred`; including
   // it under `Pages` too would duplicate the row without value.
   const pagesSourcePages: BlockRow[] = []
-  // #3286 — `id → row` index built in the walk that already exists, so the
+  // `id → row` index built in the walk that already exists, so the
   // two lookups below are O(1) instead of a `filteredPages.find(...)`
   // scan per top-level unit (the Pages browser's infinite query accumulates
   // every fetched page, so that was O(P²) in the loaded-page count). First
@@ -175,7 +175,7 @@ export function buildMultiPageBranch(
   const topLevelUnits: PagesTopLevelUnit[] = allRoots.map((node) => {
     if (node.pageId && node.children.length === 0) {
       const page = byId.get(node.pageId)
-      // #4709 — a duplicate-title root still renders as a flat row (it
+      // A duplicate-title root still renders as a flat row (it
       // keeps the star / multi-select / metadata affordances a
       // `tree-page` row does not have); the flag drives the
       // creation-date cue that tells the two identical titles apart.

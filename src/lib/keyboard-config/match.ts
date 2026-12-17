@@ -4,7 +4,7 @@
  * binding string regardless of the layout quirks the user is typing on.
  */
 
-// #3308 — `normalizeKey` lives in `keys.ts` so `validateBindingInput` can
+// `normalizeKey` lives in `keys.ts` so `validateBindingInput` can
 // derive its accepted-token set from the SAME canonicalisation the matcher
 // compares with, instead of guessing at it.
 import { isTabKey, normalizeKey } from '@/lib/keyboard-config/keys'
@@ -66,7 +66,7 @@ function matchesSingleBinding(
   e: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'key'> & { code?: string },
   binding: string,
 ): boolean {
-  // #723 — parse with the SAME tokenizer the Settings validator and
+  // Parse with the SAME tokenizer the Settings validator and
   // `setCustomShortcut` normalisation use (`parseChord`), so every format
   // the UI accepts (`Ctrl+E`, `Cmd + K`, `Mod + K`, legacy unspaced
   // overrides saved before normalisation existed) is honoured here.
@@ -83,7 +83,7 @@ function matchesSingleBinding(
   // (US: `Shift+=` → `+`; `Shift+/` → `?`). Ignoring shift for symbols
   // makes these shortcuts work regardless of how the user types them.
   const matchShift = parsed.shift ? e.shiftKey : symbolKey ? true : !e.shiftKey
-  // #789 — AltGr layout shift. On Windows, AltGr presents as Ctrl+Alt
+  // AltGr layout shift. On Windows, AltGr presents as Ctrl+Alt
   // pressed together; on several non-US layouts a symbol like `?` is only
   // reachable via AltGr (so the event arrives with `ctrlKey && altKey`).
   // For an unmodified symbol binding (`?`) that pair is the layout's way of

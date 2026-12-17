@@ -40,7 +40,7 @@ import {
 import { PREFERENCES, usePreference } from '@/lib/preferences'
 import { useNavigationStore } from '@/stores/navigation'
 
-// #1448 — each journal date-format preset maps to an i18n label key.
+// Each journal date-format preset maps to an i18n label key.
 const JOURNAL_DATE_FORMAT_LABELS: Record<JournalDateFormat, string> = {
   locale: 'settings.journalDateFormatLocale',
   'yyyy-MM-dd': 'settings.journalDateFormatIso',
@@ -57,7 +57,7 @@ const SELECT_TRIGGER_WIDTH = 'sm:w-48'
 export function GeneralTab(): React.ReactElement {
   const { t } = useTranslation()
   const setView = useNavigationStore((s) => s.setView)
-  // #4555 — the UI language. `system` follows the device; the other values
+  // The UI language. `system` follows the device; the other values
   // pin a locale.
   const { language, setLanguage } = useLanguage()
   // The stored pseudo-locale stays listed, so the select still shows it once
@@ -69,7 +69,7 @@ export function GeneralTab(): React.ReactElement {
   // The hook returns `0 | 1` (Sunday | Monday); the Select primitive only
   // deals in strings so we coerce on read/write.
   const { weekStartsOn, setWeekStart } = useWeekStart()
-  // #1448 — DISPLAY-ONLY journal date format. The stored journal page content
+  // DISPLAY-ONLY journal date format. The stored journal page content
   // stays ISO `yyyy-MM-dd`; this only changes how titles are rendered.
   const { journalDateFormat, setJournalDateFormat } = useJournalDateFormat()
 

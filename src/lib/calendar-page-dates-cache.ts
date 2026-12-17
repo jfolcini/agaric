@@ -1,7 +1,7 @@
 /**
- * The journal page-map cache behind `useCalendarPageDates` (#3626): settled
+ * The journal page-map cache behind `useCalendarPageDates`: settled
  * results per (space, range), an in-flight dedupe, and invalidation. It lives
- * in `src/lib` so the boot store can prefetch into it (#5438) without a store
+ * in `src/lib` so the boot store can prefetch into it without a store
  * importing a hook.
  */
 
@@ -10,7 +10,7 @@ import { commands } from '@/lib/bindings'
 
 const inflightByKey = new Map<string, Promise<Map<string, string>>>()
 
-/** A settled range fetch, retained so a re-subscribe reuses it (#3626). */
+/** A settled range fetch, retained so a re-subscribe reuses it. */
 interface CachedPageMap {
   spaceId: string
   startDate: string
@@ -19,7 +19,7 @@ interface CachedPageMap {
   /** `Date.now()` at the moment the fetch settled — drives {@link PAGE_DATES_TTL_MS}. */
   storedAt: number
   /**
-   * #5438 — a subscriber already took this result as its own. The first
+   * A subscriber already took this result as its own. The first
    * reader (the mount whose round trip it was, or the one the boot prefetch
    * was for) may act on it without re-asking the backend; a later mount
    * served from the cache may not, see {@link UseCalendarPageDatesResult.fetchedThisMount}.
@@ -37,7 +37,7 @@ const resultByKey = new Map<string, CachedPageMap>()
 let cacheEpoch = 0
 
 /**
- * #3626 — backstop lifetime for a cached range.
+ * Backstop lifetime for a cached range.
  *
  * The explicit invalidations below cover the mutations this app performs
  * itself (a journal page created through the journal's own add-block flow is
@@ -62,7 +62,7 @@ export function __resetCalendarPageDatesForTests(): void {
 const invalidationListeners = new Set<() => void>()
 
 /**
- * Drop every cached range and re-fetch the ones on screen (#3626, #5258), after
+ * Drop every cached range and re-fetch the ones on screen, after
  * a mutation that can add or remove a journal page: a local command through
  * the change feed (`src/hooks/derived-caches.ts`), and an applied sync or MCP
  * write or an import through `invalidateDerivedCaches`. In-flight
@@ -109,7 +109,7 @@ export function settledEntry(key: string): CachedPageMap | null {
 
 /**
  * Mark the settled result for a range as taken by a subscriber. Returns
- * whether this was its first reader (#5438).
+ * whether this was its first reader.
  */
 export function claimSettled(spaceId: string, startDate: string, endDate: string): boolean {
   const entry = settledEntry(makeKey(spaceId, startDate, endDate))
@@ -138,7 +138,7 @@ async function doFetch(
 
 /**
  * Merge a locally-created page into every cached range that covers its date
- * (#3626), so creating a journal page keeps the cache CORRECT instead of
+ *, so creating a journal page keeps the cache CORRECT instead of
  * having to throw it away. The entry is REPLACED with a fresh `Map` rather
  * than mutated: a subscriber may be holding the very same instance in React
  * state, and mutating it in place would change that state invisibly — the
@@ -159,7 +159,7 @@ export function mergeIntoCache(spaceId: string, dateStr: string, pageId: string)
 
 /**
  * Run the IPC fetch once per range — across concurrent subscribers AND across
- * successive ones (#3626).
+ * successive ones.
  *
  * The in-flight map alone only ever deduped CONCURRENT subscribers: its slot
  * was cleared the moment the fetch settled, so opening the calendar dropdown,
@@ -168,7 +168,7 @@ export function mergeIntoCache(spaceId: string, dateStr: string, pageId: string)
  * The settled result is now retained under the same key, bounded by
  * {@link PAGE_DATES_TTL_MS} and dropped by {@link invalidateCalendarPageDates}.
  *
- * #5438 — the boot store calls this before any subscriber mounts, so the
+ * The boot store calls this before any subscriber mounts, so the
  * fetch overlaps `list_spaces`; the first `useCalendarPageDates` for the same
  * range seeds from the settled result without a round trip.
  */

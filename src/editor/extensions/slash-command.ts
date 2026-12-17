@@ -26,7 +26,7 @@ export const slashCommandPluginKey = new PluginKey('slashCommand')
 
 /**
  * Open the slash picker on `query` without the user typing it (the
- * `turnIntoBlock` chord, #5733). The picker opens only for a `/` at a
+ * `turnIntoBlock` chord). The picker opens only for a `/` at a
  * textblock start or after whitespace (see `allowedPrefixes`), so the trigger
  * goes at the start of the caret's textblock, not at the caret, followed by a
  * space: glued to the block's first word, a caret moved into that word would
@@ -71,7 +71,7 @@ export interface SlashCommandOptions {
   /**
    * Execute the selected command. The active editor is NOT passed here:
    * production handlers obtain it independently (via `rovingEditor` in the
-   * slash-command context), so an `editor` parameter would be dead (#1668).
+   * slash-command context), so an `editor` parameter would be dead.
    */
   onCommand: (item: PickerItem) => void
 }
@@ -95,7 +95,7 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
         displayName: t('editor.suggestion.slashCommands'),
         pluginKey: slashCommandPluginKey,
         char: '/',
-        // #1344 — only open the slash menu when `/` is at the start of the
+        // Only open the slash menu when `/` is at the start of the
         // block or preceded by whitespace, matching AtTagPicker. Without
         // this guard the picker fired mid-word on any `/` (URLs, `6/15`,
         // "and/or"). ProseMirror normalises a trailing space inside a

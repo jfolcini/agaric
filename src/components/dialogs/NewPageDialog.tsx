@@ -1,5 +1,5 @@
 /**
- * NewPageDialog — where every new page is made (#5637). The sidebar's New Page
+ * NewPageDialog — where every new page is made. The sidebar's New Page
  * button, the `createNewPage` chord, the palette command and the Pages view
  * all open it through `openNewPageDialog`.
  *

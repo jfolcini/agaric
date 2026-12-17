@@ -1,5 +1,5 @@
 /**
- * StreamView — continuous infinite-scroll journal stream (#1415).
+ * StreamView — continuous infinite-scroll journal stream.
  *
  * A single chronological column of daily date pages, today pinned at the
  * top, older days appended below as the user scrolls toward the bottom
@@ -20,9 +20,9 @@
  * the weekly view (fixed at 7 days), the stream's day count is bounded only
  * by `MIN_JOURNAL_DATE` — the entire journal history — so without a further
  * bound, a long backward-scrolling session would accumulate an unbounded
- * number of live editors and listeners (#2670).
+ * number of live editors and listeners.
  *
- * Mount window (#2670): `useDayMountWindow` caps the mounted-day set at
+ * Mount window: `useDayMountWindow` caps the mounted-day set at
  * `STREAM_MOUNT_WINDOW` (the ~10 days nearest the current scroll position)
  * via an LRU. Visiting a new day beyond the cap evicts the least-recently-
  * visible day back to the same height-preserving placeholder `DaySection`
@@ -59,7 +59,7 @@ interface StreamViewProps {
 }
 
 /**
- * Protects a day from eviction (#2670) when it currently has DOM focus
+ * Protects a day from eviction when it currently has DOM focus
  * inside it — unmounting a day mid-edit would silently drop the cursor.
  * Reuses `DaySection`'s existing `id={`journal-${dateStr}`}` on the day's
  * `<section>` (no new element/id introduced). Guarded for non-DOM
@@ -85,7 +85,7 @@ export function StreamView({
   })
 
   // Bounds the mounted-day set to STREAM_MOUNT_WINDOW nearest the current
-  // scroll position (#2670) — see the file header and useDayMountWindow's
+  // scroll position — see the file header and useDayMountWindow's
   // doc comment for the full rationale.
   const mountWindow = useDayMountWindow({ canEvict: canEvictDay })
 
@@ -117,7 +117,7 @@ export function StreamView({
   // Non-reactive view of `loadOlder` + the in-flight flag, so the observer
   // callback never goes stale without forcing the observer to tear down on
   // every page-map change. `useEffectEvent` replaces the two latest-value ref
-  // mirrors this used to carry (#4377); it is only called from the observer
+  // mirrors this used to carry; it is only called from the observer
   // callback the effect below owns and disconnects. Returns whether it
   // actually started a load, so the caller's early-return stays exact.
   const loadOlderIfIdle = useEffectEvent((): boolean => {

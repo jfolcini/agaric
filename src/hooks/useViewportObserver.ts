@@ -8,14 +8,14 @@
  *
  * A block the observer has not reported yet counts as on-screen, so a page
  * used to render every block in full once and then swap most of them for
- * placeholders (#5329). A caller that knows a row sits past its initial
+ * placeholders. A caller that knows a row sits past its initial
  * window asks `isOffscreen(id, true)` instead and renders the placeholder
  * with a `data-placeholder` marker; a row that attaches as a placeholder is
  * seeded off-screen, so the first callback only has to hydrate the rows that
  * actually intersect. Hydration is spread over frames,
  * `HYDRATION_ROWS_PER_FRAME` rows per `requestAnimationFrame`, so a scroll
  * tick that reveals thirty rows no longer renders all thirty in one task
- * (#5330).
+ *.
  *
  * API: factory-per-id. `createObserveRef(id)` returns a memoized
  * ref callback scoped to that block id. When React calls the ref
@@ -24,7 +24,7 @@
  * immediately instead of lingering in the observer's internal
  * Strong-ref set until the hook itself unmounts.
  *
- * Identity stability (#1067): off-screen membership lives in a
+ * Identity stability: off-screen membership lives in a
  * ref-backed external store, NOT React state. The returned
  * `viewport` object therefore has a permanently stable identity —
  * a scroll tick that flips block X's membership notifies only X's
@@ -52,15 +52,15 @@ import { flushSync } from 'react-dom'
 import { scrollParentY } from '@/lib/scroll-parent'
 
 /**
- * Rows hydrated (placeholder → full block) per animation frame (#5330). A
+ * Rows hydrated (placeholder → full block) per animation frame. A
  * wheel tick over a 500-block page revealed ~30 rows at 2.3–4.7 ms each,
  * rendered in one task; four rows keep a frame at or under ~16 ms at 1× CPU.
  */
 export const HYDRATION_ROWS_PER_FRAME = 4
 
 /**
- * Measured row heights by id, kept across mounts (#5329). Returning to a page
- * restores its scroll offset (#754), which lands on the row the user left only
+ * Measured row heights by id, kept across mounts. Returning to a page
+ * restores its scroll offset, which lands on the row the user left only
  * if the placeholders above it keep the heights they were measured at, not
  * the estimate a never-rendered row gets.
  */
@@ -77,7 +77,7 @@ export interface ViewportObserver {
   /**
    * True if the block has been measured and is outside the viewport + margin.
    *
-   * `startsOffscreen` (#5329): true for a row that mounts as a placeholder
+   * `startsOffscreen`: true for a row that mounts as a placeholder
    * because it sits past the caller's initial window. Until its element has
    * attached there is no measurement to read, so it counts as off-screen
    * rather than on-screen; once attached the usual membership applies.
@@ -88,14 +88,14 @@ export interface ViewportObserver {
   /**
    * Subscribe to off-screen membership changes for a single block id.
    * Pairs with `isOffscreen(id)` as a `useSyncExternalStore` source so a
-   * row re-renders *only* when its own membership flips (#1067). Returns an
+   * row re-renders *only* when its own membership flips. Returns an
    * unsubscribe function. The callback fires on every flip of that id's
    * off-screen state and on unmount-driven clears for that id.
    */
   subscribe: (id: string, callback: () => void) => () => void
   /**
    * Subscribe to *any* off-screen membership change across all blocks
-   * (#1268). Unlike `subscribe(id, …)`, this fires once — coalesced into a
+   *. Unlike `subscribe(id, …)`, this fires once — coalesced into a
    * microtask — after a batch of flips settles, regardless of which ids
    * flipped. Pairs with `getWindowVersion()` as a `useSyncExternalStore`
    * source for a single BlockTree-level consumer (the metadata windowing
@@ -108,7 +108,7 @@ export interface ViewportObserver {
   subscribeWindow: (callback: () => void) => () => void
   /**
    * Monotonic counter that increments whenever off-screen membership
-   * changes (#1268). Use as the `getSnapshot` for `subscribeWindow` in
+   * changes. Use as the `getSnapshot` for `subscribeWindow` in
    * `useSyncExternalStore`: a stable primitive that changes iff the window
    * moved, so the consumer recomputes only on real viewport movement, not
    * on every render.
@@ -118,7 +118,7 @@ export interface ViewportObserver {
 
 export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver {
   /**
-   * #1067 — off-screen membership is held in a ref, NOT React state, so it
+   * Off-screen membership is held in a ref, NOT React state, so it
    * never perturbs this hook's render or the memoized `viewport` identity.
    * Per-id subscribers (one `useSyncExternalStore` per mounted wrapper) are
    * notified individually, so a single block's flip re-renders only that row.
@@ -144,14 +144,14 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
   const [rootEl, setRootEl] = useState<HTMLElement | null>(null)
   /**
    * True once a row attaching in the current commit has walked for the scroll
-   * parent (#5330): the rows of one tree are siblings, so one `getComputedStyle`
+   * parent: the rows of one tree are siblings, so one `getComputedStyle`
    * walk stands for all of them — 500 attaches used to walk 500 times, ~110 ms.
    * Dropped on a microtask, so the next commit walks again; see `rootEl`.
    */
   const scrollParentWalkedRef = useRef(false)
   /**
    * Rows the observer has reported intersecting but not yet flipped on-screen
-   * (#5330). Drained `HYDRATION_ROWS_PER_FRAME` at a time, in report order, by
+   *. Drained `HYDRATION_ROWS_PER_FRAME` at a time, in report order, by
    * the frame scheduled in `scheduleHydrationFrame`.
    */
   const pendingHydrationRef = useRef<Set<string>>(new Set())
@@ -166,20 +166,20 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
   /** id → per-id `useSyncExternalStore` subscribers to notify on a membership flip. */
   const subscribersRef = useRef<Map<string, Set<() => void>>>(new Map())
   /**
-   * #1268 — BlockTree-level subscribers fired (coalesced) on *any* membership
+   * BlockTree-level subscribers fired (coalesced) on *any* membership
    * flip, so the metadata windowing hook can recompute the visible id set when
    * scrolling reveals/hides rows. Kept separate from the per-id `subscribers`
-   * so a single block's flip still re-renders only that row (#1067).
+   * so a single block's flip still re-renders only that row.
    */
   const windowSubscribersRef = useRef<Set<() => void>>(new Set())
-  /** Monotonic window-version; bumped on every membership flip (#1268). */
+  /** Monotonic window-version; bumped on every membership flip. */
   const windowVersionRef = useRef(0)
   /** True while a coalesced window-notification microtask is already queued. */
   const windowNotifyScheduledRef = useRef(false)
 
   /**
    * Bump the window version and schedule a single coalesced notification of
-   * the global window subscribers (#1268). A scroll tick flips many ids at
+   * the global window subscribers. A scroll tick flips many ids at
    * once; we want the windowing hook to recompute the visible set ONCE after
    * the batch settles, not once per flipped id. The version bumps
    * synchronously (so a `getSnapshot` read after the flip is fresh), but the
@@ -198,7 +198,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
   /** Notify only the subscribers registered for `id` (a single flipped block). */
   const notify = useCallback(
     (id: string): void => {
-      // Every per-id flip is also a window movement (#1268).
+      // Every per-id flip is also a window movement.
       notifyWindow()
       const subs = subscribersRef.current.get(id)
       if (!subs) return
@@ -209,7 +209,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
 
   /**
    * Flip the queued rows on-screen, `HYDRATION_ROWS_PER_FRAME` per frame
-   * (#5330). One observer callback flipped a whole scroll tick's worth of rows
+   *. One observer callback flipped a whole scroll tick's worth of rows
    * in a single task, and each flipped row renders its full block in that same
    * task: 70–140 ms frames at 1× CPU, 1.3 s at 4×. The 200 px `rootMargin` is
    * the lead time that lets the queue drain before a row reaches the screen.
@@ -266,7 +266,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
     // elements mounted in the hook's first commit (or while the observer
     // is being rebuilt after a `rootMargin` change) land in
     // `elementsByIdRef` while `observerRef.current` is still null and
-    // would otherwise never be observed. Catch them up here (#755).
+    // would otherwise never be observed. Catch them up here.
     for (const el of elementsByIdRef.current.values()) {
       observerRef.current.observe(el)
     }
@@ -299,7 +299,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
           // This is what makes a transient `null` (StrictMode dev remount, keyed
           // reconciliation) safe — the element comes back synchronously, before
           // the deferred prune runs, so the memoized callback survives and its
-          // identity stays stable (#838).
+          // identity stays stable.
           pendingPruneRef.current.delete(id)
           // Defensive: if React hands us a new element without first
           // calling the ref with null for the previous one, unobserve
@@ -312,7 +312,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
           // #5329) is off-screen until the observer's first callback says
           // otherwise. Seeding it here is what lets that callback hydrate only
           // the rows that intersect instead of flipping the rest off.
-          // The metadata window (#1268) learns of the seeded row too: when the
+          // The metadata window learns of the seeded row too: when the
           // first callback flips nothing, no other notification would reach it.
           if (el.dataset['placeholder'] !== undefined) {
             offscreenIdsRef.current.add(id)
@@ -347,7 +347,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
           // a STILL-PRESENT node under StrictMode (dev) and during keyed-list /
           // suspense reconciliation. Deleting the memo here would hand React a
           // fresh callback identity on the next render → ref churn and a broken
-          // stable-identity contract (#838). Instead, schedule the prune; if the
+          // stable-identity contract. Instead, schedule the prune; if the
           // element re-attaches first (the `if (el)` branch above clears the
           // pending flag), we keep the callback. Only a *genuine* unmount — no
           // re-attach by the time the microtask runs — drops the entry, which is
@@ -380,7 +380,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
     [],
   )
 
-  // Paper has no viewport, so every row prints in full (#6558). The rows must
+  // Paper has no viewport, so every row prints in full. The rows must
   // be in the DOM when `beforeprint` returns, hence `flushSync`.
   useEffect(() => {
     const setPrinting = (printing: boolean) => () => {
@@ -426,7 +426,7 @@ export function useViewportObserver(rootMargin = '200px 0px'): ViewportObserver 
   const getWindowVersion = useCallback(() => windowVersionRef.current, [])
 
   // Memoize the returned observer object so its identity is PERMANENTLY stable
-  // across renders (#1067). All four members are `[]`/`[notify]`-keyed and
+  // across renders. All four members are `[]`/`[notify]`-keyed and
   // `notify` itself is `[]`-keyed, so nothing here ever changes after the first
   // render. Off-screen membership now lives in a ref + per-id subscription
   // (useSyncExternalStore in SortableBlockWrapper), so a flip of block X

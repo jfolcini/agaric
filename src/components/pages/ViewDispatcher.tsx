@@ -134,7 +134,7 @@ function ViewFallback(): ReactElement {
 
 /**
  * Recoverable fallback rendered when a routed view has nothing valid to
- * paint: the `page-editor` branch with a null `activePage` (#1723), and the
+ * paint: the `page-editor` branch with a null `activePage`, and the
  * exhaustive `default` branch (#1577 — an unknown/unhandled `View`). Both
  * formerly `return null`, which silently painted a blank content region.
  *
@@ -274,7 +274,7 @@ export function ViewDispatcher({
       )
     }
     case 'page-editor': {
-      // #1723: a fresh-space switch can force currentView='page-editor'
+      // A fresh-space switch can force currentView='page-editor'
       // while the empty tab list leaves activePage null. Returning null
       // here paints a blank content region (a routed view returning null
       // is a bug). Render an EmptyState with a CTA back to the Journal
@@ -302,7 +302,7 @@ export function ViewDispatcher({
       )
     }
     default: {
-      // #1577: make the switch exhaustive over the `View` union. If a new
+      // Make the switch exhaustive over the `View` union. If a new
       // `View` member is added without a dispatcher case, this check
       // becomes a COMPILE error (the value is no longer `never`), forcing a
       // case to be wired up. At runtime we still render a recoverable

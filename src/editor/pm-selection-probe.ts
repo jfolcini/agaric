@@ -1,6 +1,6 @@
 /**
  * pm-selection-probe — a tiny TipTap-free registry for ProseMirror's
- * `Selection.atStart` / `Selection.atEnd` boundary probes (#2939).
+ * `Selection.atStart` / `Selection.atEnd` boundary probes.
  *
  * `useBlockKeyboard` (called directly by `BlockTree`, on the cold-start path)
  * needs `Selection.atStart(doc).from` / `Selection.atEnd(doc).to` to detect

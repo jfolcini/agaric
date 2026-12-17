@@ -1,5 +1,5 @@
 /**
- * prefetch-page-subtree — one-shot speculative prefetch handoff (#2850).
+ * prefetch-page-subtree — one-shot speculative prefetch handoff.
  *
  * NOT a persistent cache. Page subtrees are the write-path — `page-blocks.ts`
  * `load()` is the sole owner of the mutable block state and re-runs
@@ -144,7 +144,7 @@ export function prefetchPageSubtree(spaceId: string, pageId: string): void {
     .loadPageSubtree(pageId, { kind: 'active', space_id: spaceId })
     .then(unwrap)
   promise.catch((err: unknown) => {
-    // #2850 — swallow so an unconsumed rejected speculative fetch (the
+    // Swallow so an unconsumed rejected speculative fetch (the
     // common case) never becomes an unhandled rejection. `warn` (not
     // `error`) — a failed prefetch is expected/benign; `load()` just
     // fetches fresh instead.
@@ -164,7 +164,7 @@ export function prefetchPageSubtree(spaceId: string, pageId: string): void {
 }
 
 /**
- * #5438 — park an already-empty subtree for a page created this instant, so
+ * Park an already-empty subtree for a page created this instant, so
  * the BlockTree that mounts for it skips the `load_page_subtree` round trip
  * that would return nothing. Same single-consumption, TTL and change-expiry
  * rules as a speculative entry; not counted against the cap because it is

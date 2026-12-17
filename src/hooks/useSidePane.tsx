@@ -1,5 +1,5 @@
 /**
- * The side pane's page (#6550): a second page, read-only, beside the view.
+ * The side pane's page: a second page, read-only, beside the view.
  *
  * Pane state is React state behind a context, not a store: the provider wraps
  * the shell, so a link anywhere in it can open the pane and `SidePane` renders

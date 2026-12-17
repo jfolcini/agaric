@@ -1,5 +1,5 @@
 /**
- * Reload the page a meeting's link landed on (#5364). A meeting made from the
+ * Reload the page a meeting's link landed on. A meeting made from the
  * palette is linked from its day's journal, a page this dialog has no store
  * for, so the mounted journal reloads it the way an MCP write does.
  */

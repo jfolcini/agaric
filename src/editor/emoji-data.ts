@@ -1,6 +1,6 @@
 /**
- * Emoji dataset + fuzzy search, shared by the inline `:` typeahead (#281) and
- * the browse-grid `<EmojiPicker>` dialog (#286).
+ * Emoji dataset + fuzzy search, shared by the inline `:` typeahead and
+ * the browse-grid `<EmojiPicker>` dialog.
  *
  * The data is the full categorized Unicode set (~1900 emoji, 9 CLDR groups),
  * generated at build time from `emojibase-data` into `emoji-data.generated.ts`
@@ -9,7 +9,7 @@
  * keys) into the `EmojiEntry` shape the pickers consume and exposes one
  * `searchEmoji` matcher (match-sorter) so both surfaces rank identically.
  *
- * #2671 — the generated blob is ~150 KB and every picker surface is reachable
+ * The generated blob is ~150 KB and every picker surface is reachable
  * from the editor's first paint (the `:` trigger is an always-registered
  * TipTap extension), so a plain `import` here would put that payload — plus
  * three module-scope-built derived structures — on the critical path for
@@ -33,7 +33,7 @@ export interface EmojiEntry {
   readonly name: string
   /** Additional aliases / synonyms for fuzzy search. */
   readonly keywords: readonly string[]
-  /** Whether the base accepts a Fitzpatrick skin-tone modifier (#286). */
+  /** Whether the base accepts a Fitzpatrick skin-tone modifier. */
   readonly skin?: boolean
 }
 
@@ -50,7 +50,7 @@ export interface EmojiGroupBucket {
   readonly emoji: readonly EmojiEntry[]
 }
 
-/** The full dataset, built once from the generated blob and cached (#2671). */
+/** The full dataset, built once from the generated blob and cached. */
 export interface EmojiDataset {
   readonly groups: readonly EmojiGroup[]
   /** The categorized buckets (the browse-grid render structure). */
@@ -59,7 +59,7 @@ export interface EmojiDataset {
   readonly flat: readonly EmojiEntry[]
   /**
    * Exact-shortcode → emoji lookup. Keyed on the canonical `name` (lowercased)
-   * ONLY — NOT keywords — so the `:smile:` closing-colon input rule (#281) is
+   * ONLY — NOT keywords — so the `:smile:` closing-colon input rule is
    * a deterministic 1:1 replacement (a keyword like "happy" maps to many
    * emoji and must stay typeahead-only).
    */
@@ -95,8 +95,8 @@ let resolvedDataset: EmojiDataset | null = null
  * grouped/flat/shortcode structures; every subsequent call — concurrent or
  * later — returns the SAME cached promise, so the ~150 KB blob is fetched and
  * processed at most once per session, on first use rather than at module
- * load (#2671). A rejected load clears the memo, so the next call retries the
- * import instead of replaying the failure (#4628).
+ * load. A rejected load clears the memo, so the next call retries the
+ * import instead of replaying the failure.
  */
 export function loadEmojiDataset(): Promise<EmojiDataset> {
   datasetPromise ??= import('@/editor/emoji-data.generated')
@@ -107,7 +107,7 @@ export function loadEmojiDataset(): Promise<EmojiDataset> {
     })
     .catch((err: unknown) => {
       // Memoizing a rejection would replay the same failed chunk load for every
-      // later call, so a retry — or a reopened picker — could never recover (#4628).
+      // later call, so a retry — or a reopened picker — could never recover.
       datasetPromise = null
       throw err
     })

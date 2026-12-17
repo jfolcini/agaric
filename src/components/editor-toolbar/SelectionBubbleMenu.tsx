@@ -5,7 +5,7 @@
  * External Link button + popover. Visibility predicate: shows only when the
  * editor selection is a non-empty TEXT selection (via TipTap's `shouldShow`);
  * it stays hidden over a NodeSelection (chips / image atoms) where the mark
- * toggles would be meaningless (#924).
+ * toggles would be meaningless.
  *
  * Hoisted out of FormattingToolbar (Layer A) — every action in this
  * group requires a selection to be meaningful, so a contextual hover bar is
@@ -51,7 +51,7 @@ interface SelectionBubbleMenuProps {
   /** Block ID used to associate the bubble toolbar with its editor via aria-controls. */
   blockId?: string
   /**
-   * On touch, show over a caret resting in a link, for its link button (#3276). Page mode passes
+   * On touch, show over a caret resting in a link, for its link button. Page mode passes
    * false: its own link bubble (`PageBubbleMenus`) has that button.
    */
   caretInLinkOnTouch?: boolean
@@ -86,7 +86,7 @@ function getLinkMarkRange(editor: Editor): { from: number; to: number } | undefi
 }
 
 /**
- * #216 C2 — canonical `aria-keyshortcuts` per mark button so AT announces the
+ * Canonical `aria-keyshortcuts` per mark button so AT announces the
  * binding, from the live (user-customisable) keyboard config.
  */
 function ariaKeyshortcutsFor(label: string): string | undefined {
@@ -97,7 +97,7 @@ function ariaKeyshortcutsFor(label: string): string | undefined {
 
 // Hover and focus only, not `IconButton`'s press-and-hold: the bubble is a
 // portal of the block's editor, so a touch hold on it is also the block row's
-// hold, which lifts the row and opens the block menu (#6895).
+// hold, which lifts the row and opens the block menu.
 const Tip = ({ label, children }: { label: string; children: React.ReactElement }) => (
   <Tooltip>
     <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -113,15 +113,10 @@ export function SelectionBubbleMenu({
   blockId,
   caretInLinkOnTouch = true,
 }: SelectionBubbleMenuProps): React.ReactElement {
-  // #4469 — LOAD-BEARING: opt this component out of React Compiler
-  // memoisation. Until #4465 the `useRovingTabindex()` result was read via
-  // member access (`roving.containerRef`), which is a `react/refs` violation
-  // — and `react/refs` ports the React Compiler's own validation, so the
-  // compiler refused to compile this function at all (three `CompileError`s,
-  // text identical to oxlint's: "Cannot access refs during render").
-  // Destructuring the hook (below) is the documented usage and is what the
-  // rule asks for, and it also removes the compiler's reason to bail — so the
-  // component starts being memoised.
+  // LOAD-BEARING: opt this component out of React Compiler memoisation.
+  // Destructuring `useRovingTabindex()` (below) satisfies `react/refs`, which
+  // ports the React Compiler's own validation, so without this directive the
+  // compiler would memoise the component.
   //
   // With the directive deleted the compiler emits `const $ = _c(75)` and
   // caches the returned `<BubbleMenu>` element behind a guard whose inputs
@@ -135,8 +130,7 @@ export function SelectionBubbleMenu({
   // mark-active flags flips — so the cached element is returned unchanged,
   // React skips reconciling the subtree, and the typed source never reaches a
   // mermaid block, which sits on "Empty diagram" until the mobile e2e times
-  // out at 15s. The compiler bailing out was a protection nobody knew was
-  // there.
+  // out at 15s.
   //
   // Do not remove this directive without re-running
   // `e2e/mobile-editor.spec.ts` — the compiler is disabled under Vitest
@@ -150,7 +144,7 @@ export function SelectionBubbleMenu({
   'use no memo'
 
   const { t } = useTranslation()
-  // #925 f4 — on coarse-pointer (touch) devices the floating bubble fights the
+  // On coarse-pointer (touch) devices the floating bubble fights the
   // OS's native text-selection UI (Android/iOS selection handles + context
   // menu), which overlaps it and steals the taps. Suppress the bubble entirely
   // there and let the always-visible FormattingToolbar own mobile formatting.
@@ -185,7 +179,7 @@ export function SelectionBubbleMenu({
   useLayoutEffect(() => {
     virtualAnchorRef.current = {
       getBoundingClientRect: () => {
-        // #3061 — Radix calls this closure repeatedly (layout/scroll/resize)
+        // Radix calls this closure repeatedly (layout/scroll/resize)
         // for as long as the link popover stays open, not just once at click
         // time, so it can run after `editor` has gone null mid mount/teardown
         // race. Guard `editor?.view` before touching `.state`/`.view` below.
@@ -205,7 +199,7 @@ export function SelectionBubbleMenu({
 
   const state = useEditorState({
     editor,
-    // #3056 — `ctx.editor` can be momentarily null during mount/teardown even
+    // `ctx.editor` can be momentarily null during mount/teardown even
     // though the `editor` prop is typed non-null. Guard before touching
     // `.isActive()`/`.can()` and fall back to inert defaults.
     selector: (ctx) => {
@@ -226,7 +220,7 @@ export function SelectionBubbleMenu({
         italic: ctx.editor.isActive('italic'),
         code: ctx.editor.isActive('code'),
         strike: ctx.editor.isActive('strike'),
-        // #2995 — strike is excluded from the mark set inside inline `code` /
+        // Strike is excluded from the mark set inside inline `code` /
         // `codeBlock`; `can()` reports false there so the button greys out
         // instead of rendering as a no-op toggle.
         canStrike: ctx.editor.can().toggleStrike(),
@@ -243,8 +237,8 @@ export function SelectionBubbleMenu({
   // menu itself is not visible (i.e. when the selection is empty), because
   // the extension dispatches the event on the editor's DOM directly.
   useEffect(() => {
-    // #3061 — `editor` (typed non-null) can itself be transiently null during
-    // the same mount/teardown race #3060 guarded in the `useEditorState`
+    // `editor` (typed non-null) can itself be transiently null during
+    // the same mount/teardown race guarded in the `useEditorState`
     // selector above; `editor?.view?.dom` (rather than `editor.view?.dom`)
     // avoids dereferencing a null `editor` here too.
     const dom = editor?.view?.dom
@@ -302,7 +296,7 @@ export function SelectionBubbleMenu({
   } else if (editingLinkSnapshot) {
     currentLabel = editingLinkSnapshot.label
   } else if (editor && savedSelection && savedSelection.from !== savedSelection.to) {
-    // #3061 — `savedSelection` is independent React state, so it can still be
+    // `savedSelection` is independent React state, so it can still be
     // set on a re-render where `editor` has gone null; the try/catch already
     // covers stale ranges, but gate on `editor` too rather than relying on
     // the catch to swallow a TypeError with a different cause.
@@ -321,13 +315,13 @@ export function SelectionBubbleMenu({
 
   const markToggles = useMemo(() => createMarkToggles(editor), [editor])
 
-  // WAI-ARIA toolbar roving-tabindex model (#1724): one tab stop, Arrow/Home/End
+  // WAI-ARIA toolbar roving-tabindex model: one tab stop, Arrow/Home/End
   // move focus between the mark/link buttons. BubbleMenu forwards ref + DOM
   // handlers to its container div.
   //
-  // Destructured per the hook's documented usage (#4398 / oxlint `react/refs`).
-  // Safe here ONLY because of the `'use no memo'` directive at the top of this
-  // component — see the note there and #4469.
+  // Destructured per the hook's documented usage (oxlint `react/refs`). Safe
+  // here ONLY because of the `'use no memo'` directive at the top of this
+  // component — see the note there.
   const { containerRef, onKeyDown: rovingOnKeyDown, onFocus: rovingOnFocus } = useRovingTabindex()
   const menuEl = useRef<HTMLElement | null>(null)
   const menuRef = useCallback(
@@ -345,7 +339,7 @@ export function SelectionBubbleMenu({
       onFocus={rovingOnFocus}
       editor={editor}
       // Above the selection, where it hides text already read rather than the next block
-      // (#7040), and below it only when there is no room above (`belowEditingToolbar`).
+      //, and below it only when there is no room above (`belowEditingToolbar`).
       //
       // Each plugin view TipTap builds makes the container a tab stop ahead of the buttons,
       // and ProseMirror rebuilds the views whenever a plugin registers; the toolbar's one
@@ -360,12 +354,12 @@ export function SelectionBubbleMenu({
         },
       }}
       shouldShow={({ state: editorState }) => {
-        // #925 f4 — never float the bubble on touch over a LIVE selection;
+        // Never float the bubble on touch over a LIVE selection;
         // dragging a selection collides with the OS's native selection
         // handles. Mobile mark-formatting goes through FormattingToolbar's
         // Format popover instead.
         //
-        // #3276 f3 — but an EXISTING link's URL/label had NO touch-reachable
+        // But an EXISTING link's URL/label had NO touch-reachable
         // edit path at all: this bubble is the only place `LinkEditPopover`
         // mounts, and the blanket `!isTouch` above suppressed it
         // unconditionally. A caret simply resting inside a link (an empty
@@ -373,14 +367,14 @@ export function SelectionBubbleMenu({
         // way a live selection does, so let exactly that case through —
         // still never for a live touch selection.
         if (isTouch) {
-          // #3056/#3061 — `editor` can be transiently null during the same
+          // `editor` can be transiently null during the same
           // mount/teardown race guarded elsewhere in this file; treat that
           // as "not in a link" rather than throwing inside `shouldShow`.
           return (
             caretInLinkOnTouch && editorState.selection.empty && (editor?.isActive('link') ?? false)
           )
         }
-        // #924 — show over a non-empty selection, EXCEPT a NodeSelection (a
+        // Show over a non-empty selection, EXCEPT a NodeSelection (a
         // selected block-link/block-ref chip or image atom), where the mark
         // toggles (Bold/Italic/…) are meaningless. Duck-type on the NodeSelection
         // `node` property instead of `instanceof TextSelection`: ProseMirror's

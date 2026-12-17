@@ -1,5 +1,5 @@
 /**
- * Frontend-span IPC sink seam (#2110, M3b).
+ * Frontend-span IPC sink seam (M3b).
  *
  * Mirrors `logger-transport.ts`: a leaf module that decouples the tracer's
  * exporter from `bindings`/`tauri`. `initFrontendObservability` registers the

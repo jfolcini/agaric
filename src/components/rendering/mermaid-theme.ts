@@ -1,5 +1,5 @@
 /**
- * Mermaid `themeVariables` built from the app's design tokens (#5638), so a
+ * Mermaid `themeVariables` built from the app's design tokens, so a
  * diagram follows every shipped theme instead of only light or dark.
  *
  * Contrast comes from the token pairs the app already relies on: foreground

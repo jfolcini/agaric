@@ -37,7 +37,7 @@ export function isMac(): boolean {
  * Returns true when running on Android (Tauri Android WebView or a mobile
  * browser). UA-sniff based — mirrors the coarse mobile detection in
  * `tauri.ts` / `useUpdateCheck.ts` but narrowed to Android only, because
- * the system back button (#716) is an Android-only navigation concept.
+ * the system back button is an Android-only navigation concept.
  * Cached after first call (platform can't change at runtime).
  */
 export function isAndroid(): boolean {

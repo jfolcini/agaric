@@ -41,7 +41,7 @@ import {
 import { getShortcutKeys, toAriaKeyshortcuts } from '@/lib/keyboard-config'
 import { useJournalStore } from '@/stores/journal'
 
-// #5441 — lazy: the calendar (react-day-picker) loads when it is first opened.
+// Lazy: the calendar (react-day-picker) loads when it is first opened.
 const JournalCalendarDropdown = lazy(() =>
   import('@/components/journal/JournalCalendarDropdown').then((m) => ({
     default: m.JournalCalendarDropdown,
@@ -92,7 +92,7 @@ export function JournalControls(): React.ReactElement {
   }
 
   const canGoPrev = isAfter(currentDate, MIN_JOURNAL_DATE)
-  // #757 — getMaxJournalDate() is evaluated per render so the +12-month
+  // getMaxJournalDate() is evaluated per render so the +12-month
   // horizon tracks the wall clock instead of freezing at module load.
   const canGoNext = isBefore(currentDate, getMaxJournalDate())
 
@@ -147,7 +147,7 @@ export function JournalControls(): React.ReactElement {
           : t('journal.nextMonth'),
   }
 
-  // #1415 — agenda and stream have no per-day date cursor: agenda is a task
+  // Agenda and stream have no per-day date cursor: agenda is a task
   // panel, the stream scrolls a fixed today→past column. Both hide the
   // prev/next date stepper + date display (the stepper would have nothing to
   // move). The calendar picker stays available in both.

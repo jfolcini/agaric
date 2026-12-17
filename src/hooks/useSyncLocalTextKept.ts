@@ -1,12 +1,12 @@
 /**
- * useSyncLocalTextKept — says when a synced purge left text in the Trash (#6561).
+ * useSyncLocalTextKept — says when a synced purge left text in the Trash.
  *
  * Another device purged a page, or moved it to another space, while this one,
  * out of contact, added blocks under it. The backend keeps those blocks in the
  * Trash under a page of the same title and reports the titles once per import.
  * One toast stays until dismissed, since sync runs unattended. It names a single
  * kept page and counts several, adding a report that lands while it is up, and
- * opens the Trash, which lists them first (#6870).
+ * opens the Trash, which lists them first.
  *
  * No-op outside Tauri. Call once at app root (App.tsx).
  */

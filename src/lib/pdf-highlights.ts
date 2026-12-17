@@ -1,5 +1,5 @@
 /**
- * A PDF highlight or pinned comment as a block (#6629). Saving the reader
+ * A PDF highlight or pinned comment as a block. Saving the reader
  * writes each new one into the annotated copy and adds a child of the block
  * that owns the PDF: its text is the highlighted passage or the comment, and
  * three properties, all text, point at its place in the file:

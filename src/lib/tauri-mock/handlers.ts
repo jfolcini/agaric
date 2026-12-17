@@ -11,7 +11,7 @@
  * diffed against the real backend's command surface in `src/lib/bindings.ts`.
  *
  * ---------------------------------------------------------------------------
- * MODULE LAYOUT (#2931)
+ * MODULE LAYOUT
  * ---------------------------------------------------------------------------
  *
  * This file is a thin BARREL. The ~140 command handlers that used to live
@@ -94,7 +94,7 @@ const HANDLERS_TYPED = {
 } satisfies TypedHandlers
 
 /**
- * Handlers for raw-byte-response commands (#2654). These return a
+ * Handlers for raw-byte-response commands. These return a
  * `tauri::ipc::Response` on the Rust side, so tauri-specta emits NO `commands.*`
  * binding for them and they cannot be part of the `satisfies TypedHandlers`
  * literal (which is keyed off `typeof commands`). They are still routed by
@@ -155,7 +155,7 @@ export const PLUGIN_HANDLERS: Record<string, Handler> = {
   // Core event system — `listen()` / `emit()` from `@tauri-apps/api/event`
   // back every frontend event hook; the real runtime always has them.
   //
-  // #2683 — DEAD in the actual app / e2e runtime: `setupMock()`
+  // DEAD in the actual app / e2e runtime: `setupMock()`
   // (`index.ts`) now calls `mockIPC(cb, { shouldMockEvents: true })`, and
   // `@tauri-apps/api/mocks` intercepts every `plugin:event|*` command
   // (`listen`, `unlisten`, `emit`, AND `emit_to`) before `cb` — and
@@ -184,13 +184,13 @@ export const PLUGIN_HANDLERS: Record<string, Handler> = {
     return null
   },
   'plugin:window|title': () => windowTitle,
-  // Core webview plugin, desktop only — the interface zoom (#5646). The
+  // Core webview plugin, desktop only — the interface zoom. The
   // browser has no webview to zoom, so success is the whole model.
   'plugin:webview|set_webview_zoom': returnNull,
   // Deep-link is registered on desktop AND mobile; `null` is the real
   // "launched normally, no pending URL" response for `getCurrent()`. A spec
   // stands in for the OS launching the app by a link by setting
-  // `localStorage['__mockLaunchUrl']` before boot (#6555).
+  // `localStorage['__mockLaunchUrl']` before boot.
   'plugin:deep-link|get_current': () => {
     const url = globalThis.localStorage?.getItem('__mockLaunchUrl')
     return url == null ? null : [url]
@@ -216,7 +216,7 @@ export const PLUGIN_HANDLERS: Record<string, Handler> = {
  *     `src/lib/bindings.ts` by `satisfies TypedHandlers`).
  *  2. `PLUGIN_HANDLERS` — explicitly modeled `plugin:*` commands.
  *  3. Any other `plugin:*` command THROWS, mirroring the real runtime's
- *     "plugin <name> not found" rejection for unregistered plugins (#760),
+ *     "plugin <name> not found" rejection for unregistered plugins,
  *     and warns of drift unless the plugin is one rejected by design.
  *  4. Any other unknown command logs a warning via the structured logger
  *     and returns `null` (mock-drift signal).

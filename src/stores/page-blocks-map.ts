@@ -43,7 +43,7 @@ function sameBlockFields(a: FlatBlock, b: FlatBlock): boolean {
 
 /**
  * Reuse the previous object for every row whose fields, `depth` included, are
- * unchanged (#3321). `buildFlatTree` allocates a fresh object per block, and
+ * unchanged. `buildFlatTree` allocates a fresh object per block, and
  * rows memo on block identity, so a remote edit to one block otherwise
  * re-rendered every mounted row; `load()` runs on every sync tick. Returns a
  * new array, so subscribers still see a change.
@@ -68,7 +68,7 @@ export function cloneBlocksByIdWithout(
 
 /**
  * `state` with `fields` set on one block, copying that slot and key only, so
- * every other row keeps its object and skips its memoized render (#2200).
+ * every other row keeps its object and skips its memoized render.
  * Empty when the block is not there.
  */
 export function withFields(

@@ -1,6 +1,6 @@
 /**
  * BibliographySection — bibliography import concerns extracted from
- * `DataTab.tsx` (#1454).
+ * `DataTab.tsx`.
  *
  * A bibliography import is a single-IPC run (`import_bibliography`, one page
  * per entry), NOT the markdown importer's per-file loop, so it does not use
@@ -29,7 +29,7 @@ import { inferBibliographyFormat } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
 
 /**
- * #1454 — outcome of a bibliography import, rendered by its own result
+ * Outcome of a bibliography import, rendered by its own result
  * panel. camelCase mirror of the backend `ImportBibliographyResult` wire
  * shape (see `commands.importBibliography`); a bibliography
  * import is a single-IPC run with page/entry counts, not the markdown
@@ -51,7 +51,7 @@ export interface UseBibliographyImport {
  * Bibliography import handler + state. Shares the `importing` gate with the
  * markdown importers via the passed `setImporting` so every import button
  * disables during a bib import (and the bib button disables during any other
- * import). Space gating, toasts, and error extraction (#1935) mirror the
+ * import). Space gating, toasts, and error extraction mirror the
  * markdown importer.
  */
 export function useBibliographyImport(
@@ -59,7 +59,7 @@ export function useBibliographyImport(
 ): UseBibliographyImport {
   const { t } = useTranslation()
   const bibInputRef = useRef<HTMLInputElement>(null)
-  // #1454 — bibliography import outcome, rendered by its own summary +
+  // Bibliography import outcome, rendered by its own summary +
   // warnings panel below the markdown importer's result region.
   const [bibResult, setBibResult] = useState<BibliographyImportOutcome | null>(null)
 
@@ -111,7 +111,7 @@ export function useBibliographyImport(
           }),
         )
       } catch (err) {
-        // #1935 — filename-distinct message keys the logger rate-limiter per
+        // Filename-distinct message keys the logger rate-limiter per
         // file, and the extracted reason (Validation errors carry real text)
         // is surfaced on the toast rather than a generic failure.
         logger.error(
@@ -138,9 +138,9 @@ export function useBibliographyImport(
 }
 
 /**
- * #1454 — presentational result region for a bibliography import. Mirrors
+ * Presentational result region for a bibliography import. Mirrors
  * the markdown import-result region's live-region + warnings-panel pattern
- * (#1928 / #1929) but with page/entry counts instead of a per-file block
+ * but with page/entry counts instead of a per-file block
  * summary.
  */
 export function BibliographyResultPanel({

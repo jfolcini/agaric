@@ -1,5 +1,5 @@
 /**
- * JournalTemplateRow — Settings › General's journal template (#5373): the
+ * JournalTemplateRow — Settings › General's journal template: the
  * current space's page a new day is copied from. Picking one of the space's
  * template pages marks it and unmarks the one before; *None* unmarks it; the
  * new-template button creates one and opens it; *Open* opens the one set.
@@ -92,7 +92,7 @@ export function JournalTemplateRow(): React.ReactElement {
     try {
       if (spaceId == null) throw new Error('No active space; cannot create a journal template')
       // An existing page with this title is reused: `create_page_in_space`
-      // resolves a taken title to that page (#4723).
+      // resolves a taken title to that page.
       const pageId = unwrap(await commands.createPageInSpace(null, title, spaceId))
       notifyPageAdded(pageId, title, spaceId)
       await setFlag(pageId, 'template')

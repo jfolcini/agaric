@@ -50,7 +50,7 @@ export function parsePayloadObject(payload: string): Record<string, unknown> | n
   }
 }
 
-/** The label of a definition op, a rename, an option rename and a merge (#5841), by op type. */
+/** The label of a definition op, a rename, an option rename and a merge, by op type. */
 const PROPERTY_KEY_OP_LABELS: Partial<
   Record<string, (payload: Record<string, unknown>) => string | null>
 > = {
@@ -64,8 +64,8 @@ const PROPERTY_KEY_OP_LABELS: Partial<
     typeof key === 'string' && typeof from === 'string' && typeof to === 'string'
       ? `${key}: ${from} → ${to}`
       : null,
-  // A merge writes `from`'s definition, then `into`'s; a type change (#5841 S3)
-  // one; a removal or a conversion of the values that don't fit (#6206) none,
+  // A merge writes `from`'s definition, then `into`'s; a type change
+  // one; a removal or a conversion of the values that don't fit none,
   // only values of its key; a move of them none, a value removed under its key
   // then written under the other.
   rewrite_properties: (payload) => {
@@ -115,7 +115,7 @@ function typeChangeLabel(write: unknown): string | null {
  * Extract the raw `to_text` or `content` string from an op-log payload
  * WITHOUT truncation. Truncation is handled by CSS `line-clamp` in the UI.
  *
- * Also handles all three attachment payloads (#4335 review): none of
+ * Also handles all three attachment payloads: none of
  * `AddAttachmentPayload`, `DeleteAttachmentPayload`, or
  * `RenameAttachmentPayload` (`src-tauri/agaric-store/src/op.rs`) carries
  * `to_text`/`content`, so without this an attachment row rendered with just
@@ -131,7 +131,7 @@ function typeChangeLabel(write: unknown): string | null {
  * checked independently and a missing/empty one is simply omitted rather
  * than rendered as `undefined`/`""`.
  *
- * The two alias ops (#5387) render their `alias`, a definition op (#5841)
+ * The two alias ops render their `alias`, a definition op
  * its `key`.
  *
  * Returns null when the payload is invalid JSON or has no text/filename
@@ -150,7 +150,7 @@ export function getPayloadRawContent(entry: HistoryEntry): string | null {
     const oldRaw = parsed['old_filename']
     const newRaw = parsed['new_filename']
     // `""` is a string, so `??` alone would let an empty `old_filename`
-    // win over a populated `new_filename` (#4335 review) — guard both
+    // win over a populated `new_filename` — guard both
     // with `.length > 0`, same as the `delete_attachment` arm above.
     const oldFilename = typeof oldRaw === 'string' && oldRaw.length > 0 ? oldRaw : null
     const newFilename = typeof newRaw === 'string' && newRaw.length > 0 ? newRaw : null
@@ -173,7 +173,7 @@ export function getPayloadRawContent(entry: HistoryEntry): string | null {
 /**
  * Extract property key/value from set_property or delete_property payloads.
  * The value is whichever typed slot (`value_text`, `value_num`, …) the op
- * filled, a list op's items joined (#6741); a ref is returned as the id it
+ * filled, a list op's items joined; a ref is returned as the id it
  * names (`ref`), for the caller to name.
  * Returns null when the payload is invalid or not a property operation.
  */

@@ -1,5 +1,5 @@
 /**
- * #6529 — the real command surface behind the mock's seam.
+ * The real command surface behind the mock's seam.
  *
  * With `window.__AGARIC_BRIDGE__` set to a WebSocket URL, `setupMock` installs
  * this in place of the mock's handlers: every app command goes to a bridge

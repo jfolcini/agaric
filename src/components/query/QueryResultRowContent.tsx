@@ -15,7 +15,7 @@
  * keyed on the resolve-store version rather than on the callbacks — a
  * different contract, not a duplicate of this one.
  *
- * Memoized on the content string (#4705): both
+ * Memoized on the content string: both
  * callers re-render on state that is not the row's content (roving
  * `focusedIndex` in the list, a header click re-sorting the table), and
  * `renderRichContent`'s element tree — unlike its `parse` — is not cached.
@@ -62,7 +62,7 @@ function QueryResultRowContentInner({ content }: { content: string }): React.Rea
         interactive: false,
         // Both bodies land in a clamping wrapper (`truncate`), so block-level
         // nodes must be downgraded to inline text: a heading/list/table box
-        // inside a single-line row breaks the layout (#1533).
+        // inside a single-line row breaks the layout.
         inline: true,
         resolveBlockTitle,
         resolveBlockStatus,

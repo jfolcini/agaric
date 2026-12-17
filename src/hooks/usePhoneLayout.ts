@@ -6,7 +6,7 @@
  * True in a window under 768 px wide (`useIsMobile`), and on a touch screen
  * under 500 px tall: a phone on its side is wider than that and no roomier.
  * The height is the screen's, not the viewport's: on Android the soft keyboard
- * shrinks the viewport (`MainActivity.kt`, #6790), and a tablet must not swap
+ * shrinks the viewport (`MainActivity.kt`), and a tablet must not swap
  * the dialog being typed in for a sheet.
  */
 

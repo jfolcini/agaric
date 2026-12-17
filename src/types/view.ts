@@ -1,8 +1,8 @@
 /**
- * #4006 — moved down from `@/stores/navigation` (which re-exports it
+ * Moved down from `@/stores/navigation` (which re-exports it
  * unchanged) so `lib/`-tier consumers (`nav-items.ts`) can depend on the
  * view-id literal without importing `stores/`, which the lib-layering guard
- * (#3121) forbids. Pure data — no Zustand dependency.
+ * forbids. Pure data — no Zustand dependency.
  */
 export type View =
   | 'journal'

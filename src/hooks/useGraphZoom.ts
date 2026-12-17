@@ -30,7 +30,7 @@ import {
 export interface UseGraphZoomResult {
   /**
    * Wire the zoom behavior + keyboard shortcut to the rendered SVG/`g`
-   * selection, starting from `initial` when the view comes back (#5434).
+   * selection, starting from `initial` when the view comes back.
    * The fit shortcut calls `fitShortcut`, and every zoom that ends calls
    * `onZoomEnd`. Call inside the orchestrator's effect after render and
    * invoke the returned cleanup on effect teardown.

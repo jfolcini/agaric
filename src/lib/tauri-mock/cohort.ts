@@ -1,7 +1,7 @@
 /**
  * Tauri mock — the soft-delete COHORT primitive.
  *
- * #3331. The mock models the backend's soft delete the way the backend does:
+ * The mock models the backend's soft delete the way the backend does:
  * a `delete_block` stamps ONE `deleted_at` marker across the target and its
  * whole ACTIVE descendant subtree (the cohort), and a `restore_block` clears
  * exactly the contiguous same-marker set reachable from the seed. Both walks
@@ -9,9 +9,9 @@
  * collect_subtree_ids_unbounded` under `DescendantWalkFilter::Active` /
  * `DescendantWalkFilter::Cohort(deleted_at_ref)`.
  *
- * #3693. A restore also walks UPWARD: `restoreDeletedAncestorChain` is the
- * stand-in for `agaric_store::block_descendants::restore_deleted_ancestor_chain`
- * (#1884), which every backend restore writer calls right after the downward
+ * A restore also walks UPWARD: `restoreDeletedAncestorChain` is the stand-in
+ * for `agaric_store::block_descendants::restore_deleted_ancestor_chain`, which
+ * every backend restore writer calls right after the downward
  * cohort UPDATE. `restoreCohort` runs both, so no mock call site can take one
  * walk without the other.
  *
@@ -25,14 +25,14 @@
  *                              close an import cycle.
  *   * `handlers/history.ts`  — `undo_page_group`, which reverts through `applyUndoForTarget`.
  *
- * Reversal fidelity (the #3331 defect): the backend's `reverse_delete_block`
+ * Reversal fidelity: the backend's `reverse_delete_block`
  * (src-tauri/agaric-engine/src/reverse/block_ops.rs) returns
  * `RestoreBlock { deleted_at_ref: record.created_at }`, and the apply arm for
  * `OpPayload::RestoreBlock` (src-tauri/src/commands/history.rs) walks the
  * cohort. Symmetrically, `reverse_create_block` and `reverse_restore_block`
  * both return `DeleteBlock`, whose apply arm cascades the ACTIVE subtree. So
- * every reversal of a lifecycle op is a COHORT operation on the backend; the
- * mock used to mutate the single target row, leaving a subtree delete's
+ * every reversal of a lifecycle op is a COHORT operation on the backend, and
+ * here; mutating the single target row would leave a subtree delete's
  * children stranded in Trash after an undo.
  */
 
@@ -66,11 +66,11 @@ export function nextCohortMarker(): number {
  * seed at depth 0, and `descendants_affected` is that cohort's length, so
  * `deleteCohort(...).length` is the mock's `descendants_affected`.
  *
- * #4523 — the ID LIST, not just its length, because a caller needs to know
+ * The ID LIST, not just its length, because a caller needs to know
  * WHICH rows went (the `[[` picker's name cache must evict the cascade's PAGE
  * members, and the backend `DeleteResponse.affected_page_ids` reports exactly
- * that). Same reason the batch handler grew its own list in #4480: a count
- * cannot drive an eviction. Callers that only want the count keep using
+ * that). Same reason the batch handler returns its own list: a count cannot
+ * drive an eviction. Callers that only want the count keep using
  * `.length`.
  *
  * Mirrors `descendants_cte_active!()`: the recursive arm only descends into
@@ -150,13 +150,13 @@ function restoreCohortDownward(blocks: CohortBlocks, blockId: string): number {
 const ANCESTOR_CHAIN_DEPTH_CAP = 100
 
 /**
- * #3693 — restore the contiguous soft-deleted ANCESTOR chain above `blockId`,
+ * Restore the contiguous soft-deleted ANCESTOR chain above `blockId`,
  * up to (but not including) the nearest LIVE ancestor or the root. Returns the
  * restored ancestor ids in depth-ascending order (nearest parent first), so
  * the last element is the backend's `topmost`.
  *
  * Mirrors `agaric_store::block_descendants::restore_deleted_ancestor_chain`
- * (`src-tauri/agaric-store/src/block_descendants.rs`, #1884) and its
+ * (`src-tauri/agaric-store/src/block_descendants.rs`) and its
  * `deleted_chain` CTE exactly:
  *
  *   * the seed is the block's PARENT, included only when that parent is
@@ -211,8 +211,7 @@ export function restoreDeletedAncestorChain(blocks: CohortBlocks, blockId: strin
  * `project_restore_block_to_sql` (`agaric-engine/src/loro/projection.rs`) —
  * and the mock has three call sites of its own (`handlers/blocks.ts`,
  * `revert.ts`, `handlers/history.ts`). Pairing them here makes it structurally
- * impossible for one call site to take the downward walk alone, which is the
- * divergence #3693 reported.
+ * impossible for one call site to take the downward walk alone.
  */
 export function restoreCohort(blocks: CohortBlocks, blockId: string): number {
   // Order mirrors the backend: cohort UPDATE first, ancestor chain second.

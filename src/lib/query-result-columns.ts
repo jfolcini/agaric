@@ -30,8 +30,8 @@ export function isExcludedColumnKey(key: string): boolean {
 
 /** Render a property row to a display string, or `null` when it carries no
  * value. Mirrors the typed-column precedence used elsewhere (text → num →
- * date → ref → bool); a list (#6741) is its items joined, and a datetime
- * (#6758) its local date and time, as its chip shows it. */
+ * date → ref → bool); a list is its items joined, and a datetime
+ * its local date and time, as its chip shows it. */
 export function propertyRowDisplay(row: PropertyRow): string | null {
   if (row.value_list != null) {
     return row.value_list.map((item) => formatDatetimeForDisplay(String(item))).join(', ')
@@ -45,7 +45,7 @@ export function propertyRowDisplay(row: PropertyRow): string | null {
   return null
 }
 
-/** The value a property row sorts by: a list (#6741) its first item, as that
+/** The value a property row sorts by: a list its first item, as that
  * item shows alone; any other row its display value. */
 export function propertyRowSortValue(row: PropertyRow): string | null {
   const first = row.value_list?.[0]
@@ -117,7 +117,7 @@ export function columnValue(
 /** A text query names its columns as `columns:a,b`, beside `table:true`. */
 const TEXT_COLUMNS_PARAM = /(?:^|\s)columns:(\S*)/
 
-/** The table columns a `{{query}}` payload names in order (#6544), or `null` to derive them. */
+/** The table columns a `{{query}}` payload names in order, or `null` to derive them. */
 export function readQueryColumns(expression: string): string[] | null {
   const structured = decodeInlineQueryPayload(expression)
   if (structured) return structured.columns ?? null

@@ -37,9 +37,9 @@ export function useListMultiSelect<T>({
   const [lastClickedId, setLastClickedId] = useState<string | null>(null)
 
   // Prune to the live ids instead of clearing, so appending a page or
-  // re-sorting keeps the selection the user built (#4965) while a row that
+  // re-sorting keeps the selection the user built while a row that
   // left the list still leaves it: selection-within-items is what keeps a batch
-  // purge from hard-deleting rows the user never saw selected (#3283).
+  // purge from hard-deleting rows the user never saw selected.
   const idSignature = items.map(getItemId).join('\u0000')
   const prevIdSignatureRef = useRef(idSignature)
   useEffect(() => {

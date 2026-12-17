@@ -1,15 +1,14 @@
 /**
- * Name-change bus (#4007) — the invalidation channel for the picker's
+ * Name-change bus — the invalidation channel for the picker's
  * client-side name caches.
  *
  * `useBlockResolve` keeps two per-hook-instance name caches so the `[[` and
  * `#` pickers can filter locally instead of issuing an IPC per keystroke:
  * `pagesListRef` and `tagsListRef`. Both are filled once per space and
- * cleared on a space switch (#732), and until #4007 that space switch was
- * their ONLY invalidation: a page or tag renamed or deleted from another
- * surface (PageHeader, undo/redo, the delete flow, the Tags view) kept being
- * offered under its old name — or offered at all, after a delete — for the
- * rest of the session.
+ * cleared on a space switch. Were that their ONLY invalidation, a page or tag
+ * renamed or deleted from another surface (PageHeader, undo/redo, the delete
+ * flow, the Tags view) would keep being offered under its old name — or offered
+ * at all, after a delete — for the rest of the session.
  *
  * The caches cannot be invalidated by direct mutation because they are React
  * refs owned by each mounted `useBlockResolve` (the journal mounts one
@@ -25,11 +24,10 @@
  * (both call sites re-fetch while empty), so blanket-clearing has a second
  * cost: it re-fetches on every keystroke until the next fill lands.
  *
- * {@link notifyPageAdded} / {@link notifyTagAdded} (#4338) describe a row
- * that has just come into existence. Until #4338 this module documented that
- * there was deliberately NO "added" event, on the grounds that an EMPTY cache
- * means "not fetched for this space yet", so inserting a single row would
- * latch a one-row list as if it were the whole space.
+ * {@link notifyPageAdded} / {@link notifyTagAdded} describe a row
+ * that has just come into existence. An EMPTY cache means "not fetched for
+ * this space yet", so inserting a single row into it would latch a one-row
+ * list as if it were the whole space.
  *
  * That objection is answered — but only by a subscriber that carries the same
  * guard the in-hook create path carries. `useBlockResolve`'s apply functions
@@ -38,24 +36,24 @@
  * event reaching an EMPTY cache leaves it empty (still "not fetched yet") and
  * the next picker read re-fetches the whole space. The unconditional
  * generation bump the subscriber already performs before applying supplies
- * the other half (#4275 item 1 / #4319): a fill in flight from before the
+ * the other half: a fill in flight from before the
  * create cannot persist its pre-create snapshot. A future subscriber that
  * cannot make the append-only-into-a-filled-list promise must treat 'added'
  * as an {@link invalidateNameCaches}, not as an insert.
  *
- * #4391 — `added` / `renamed` / `removed` all carry `spaceId`, the space the
+ * `added` / `renamed` / `removed` all carry `spaceId`, the space the
  * publisher had in hand when it decided to act (the same value it passed to
  * the backend create/mutate call, NOT a fresh read taken at emit time — see
  * below for why that distinction matters). `subscribeToNameChanges`'s one
  * subscriber (`useBlockResolve`) drops any event whose `spaceId` does not
- * equal the space that is LIVE when the event arrives, before the #4008 latch
+ * equal the space that is LIVE when the event arrives, before the latch
  * guard. Every publisher already had this
  * value in hand (it is what they passed to `createPageInSpace` /
  * `createBlock` / `editBlock`); the field just gives the subscriber a way to
  * check it.
  *
  * The drop suppresses the CACHE MUTATION only. The subscriber's generation
- * bump (#4055) still runs for EVERY event, matching space or not, and stays
+ * bump still runs for EVERY event, matching space or not, and stays
  * ahead of the space check — see the long comment above the bump in
  * `src/components/block-tree/use-block-resolve.ts`. The two answer different
  * questions: the space check asks "is this row RELEVANT to the space we are
@@ -64,8 +62,8 @@
  * dispatch, not to the live one, so an A→B→A round trip makes those two
  * diverge: a genuine A-side rename emitted while B is live is irrelevant to
  * B's cache but is exactly what makes A's in-flight snapshot stale. Skipping
- * the bump there reopens #4007 — the pre-rename snapshot persists once the
- * user returns to A, and the `[[` picker serves the old title for the rest of
+ * the bump there would let the pre-rename snapshot persist once the
+ * user returns to A, and the `[[` picker would serve the old title for the rest of
  * the session.
  *
  * ── When the caller has NO active space ──────────────────────────────────
@@ -96,7 +94,7 @@
  * fact fixed at the moment the backend call was made; the field must carry
  * that fact, not a re-guess.
  *
- * A paste was the widest window (#4391's report): the pages and tags it
+ * A paste is the widest window: the pages and tags it
  * creates are reported only when its command replies, so a switch mid-paste
  * is a real, reachable interleaving, not a theoretical one. The paste reducer
  * (`pasteBlocks`) therefore captures `spaceId` before the command and threads
@@ -136,25 +134,25 @@ export type NameChangeEntity = 'page' | 'tag'
 
 export type NameChange =
   /**
-   * `id` has just been created and displays as `name` (#4338), in `spaceId`
-   * (#4391 — the space the publisher captured when it decided to create,
+   * `id` has just been created and displays as `name`, in `spaceId`
+   * (the space the publisher captured when it decided to create,
    * not necessarily the space live when this event is dispatched). Subscribers
-   * must apply it with the #4008 guard — append ONLY into an already-filled
-   * cache — AND the #4391 guard — drop it outright when `spaceId` does not
+   * must apply it with the latch guard — append ONLY into an already-filled
+   * cache — AND the space guard — drop it outright when `spaceId` does not
    * match the live active space — see the module docblock.
    */
   | { kind: 'added'; entity: NameChangeEntity; id: string; name: string; spaceId: string }
-  /** `id` now displays as `name` (rename / title edit) in `spaceId` (#4391). */
+  /** `id` now displays as `name` (rename / title edit) in `spaceId`. */
   | { kind: 'renamed'; entity: NameChangeEntity; id: string; name: string; spaceId: string }
   /**
-   * `id` is gone (soft-delete, purge) from `spaceId` (#4391) and must stop
-   * being offered. `spaceId: null` means gone from EVERY space (#4558) — see
+   * `id` is gone (soft-delete, purge) from `spaceId` and must stop
+   * being offered. `spaceId: null` means gone from EVERY space — see
    * {@link notifyPageRemoved}.
    */
   | { kind: 'removed'; entity: NameChangeEntity; id: string; spaceId: string | null }
   /**
    * Unknown-shape change — subscribers must drop everything they cached.
-   * Deliberately carries no `spaceId` (#4391) — see the module docblock.
+   * Deliberately carries no `spaceId` — see the module docblock.
    */
   | { kind: 'invalidated' }
 
@@ -195,20 +193,20 @@ function emit(change: NameChange): void {
 }
 
 /**
- * A page has just been CREATED and displays as `title` (#4338). Call AFTER
+ * A page has just been CREATED and displays as `title`. Call AFTER
  * the backend write commits.
  *
- * Why this exists: before #4338 no create anywhere in the app published, so a
- * `pagesListRef` warmed by an earlier picker read went stale the moment a page
- * was created from any surface other than the `[[` picker's own "Create new
- * page" — and stayed stale until a space switch or an unrelated invalidation.
+ * Why this exists: without it a `pagesListRef` warmed by an earlier picker read
+ * goes stale the moment a page is created from any surface other than the `[[`
+ * picker's own "Create new page" — and stays stale until a space switch or an
+ * unrelated invalidation.
  * Worse, the staleness was self-perpetuating: `applyPageNameChange`'s
  * 'renamed' arm bails when the id is absent from the list, so a page created
  * and then TITLED (the ordinary "New Page" → type a heading flow) was dropped
  * by the create *and* by the rename, and never entered a warm cache at all.
  *
- * The enumeration behind the call sites (#4358 acceptance — recorded here so
- * the next person adding a creation site does not have to redo it). Every
+ * The enumeration behind the call sites (recorded here so the next person
+ * adding a creation site does not have to redo it). Every
  * `createPageInSpace` caller outside `useBlockResolve` publishes, because
  * `list_all_pages_in_space` — the query that fills `pagesListRef` — excludes
  * nothing: no template filter, no journal filter, no "Untitled" filter. A
@@ -220,8 +218,8 @@ function emit(change: NameChange): void {
  *    or, for a blank title, an "Untitled" page, the flow the dropped-rename
  *    paragraph above is about; a `[[` link to it is the next thing they are
  *    likely to want.
- *  - `useJournalBlockCreation.ts` creates a date page — #4358's subject, and
- *    the same shape as the date picker's own create (#4319).
+ *  - `useJournalBlockCreation.ts` creates a date page — the same shape as the
+ *    date picker's own create.
  *  - a paste (`pasteBlocks`) creates a page for a pasted `[[Name]]` that did
  *    not exist. The strongest case: the name is already being used as a link.
  *  - `WelcomeModal.tsx` seeds the onboarding sample pages. Usually there is
@@ -230,14 +228,14 @@ function emit(change: NameChange): void {
  *
  * Deliberately NOT publishing: `useBlockResolve`'s own `onCreatePage` /
  * `onCreateTag` / `registerCreatedPage`. They already carry both invariants
- * for their OWN hook instance via `recordCreatedRow` (#4275 item 1, #4008,
- * #4319). Routing them through the bus as well would additionally fan their
+ * for their OWN hook instance via `recordCreatedRow`. Routing them through the bus
+ * as well would additionally fan their
  * creates out to SIBLING hook instances (the journal mounts one `BlockTree`
  * per day panel) — a real gap, but a distinct behaviour change to working
- * code rather than part of the missing-publisher bug #4338 describes, and one
+ * code rather than a missing publisher, and one
  * that deserves its own test for the cross-instance case.
  *
- * `spaceId` (#4391, required — not optional: a call site that has none in
+ * `spaceId` (required — not optional: a call site that has none in
  * hand fails to compile rather than silently emitting an unscoped event) is
  * the space the caller passed to its OWN `createPageInSpace` call — the
  * value it already had, not a fresh read. See the module docblock for why
@@ -248,8 +246,8 @@ export function notifyPageAdded(pageId: string, title: string, spaceId: string):
 }
 
 /**
- * A tag has just been CREATED and displays as `name` (#4338), in `spaceId`
- * (#4391 — see `notifyPageAdded`). Call AFTER the backend write commits.
+ * A tag has just been CREATED and displays as `name`, in `spaceId`
+ * (see `notifyPageAdded`). Call AFTER the backend write commits.
  * `notifyPageAdded`'s note applies verbatim; the out-of-hook tag creation
  * sites are `TagList.tsx` (the Tags view create form) and a paste
  * (`pasteBlocks`, a pasted `#tag` that did not exist).
@@ -259,7 +257,7 @@ export function notifyTagAdded(tagId: string, name: string, spaceId: string): vo
 }
 
 /**
- * A page now displays as `title`, in `spaceId` (#4391). Call AFTER the
+ * A page now displays as `title`, in `spaceId`. Call AFTER the
  * backend write commits.
  */
 export function notifyPageRenamed(pageId: string, title: string, spaceId: string): void {
@@ -267,10 +265,10 @@ export function notifyPageRenamed(pageId: string, title: string, spaceId: string
 }
 
 /**
- * A page was deleted (soft-delete or purge) from `spaceId` (#4391). Call
+ * A page was deleted (soft-delete or purge) from `spaceId`. Call
  * AFTER the write commits.
  *
- * ── `spaceId: null` — removed EVERYWHERE (#4558) ─────────────────────────
+ * ── `spaceId: null` — removed EVERYWHERE ─────────────────────────
  *
  * A publisher passes `null` when it knows the page is gone but does NOT know
  * which space it was in. That is not a hypothetical: `delete_block`'s cascade
@@ -298,7 +296,7 @@ export function notifyPageRemoved(pageId: string, spaceId: string | null): void 
 }
 
 /**
- * A tag now displays as `name`, in `spaceId` (#4391). Call AFTER the backend
+ * A tag now displays as `name`, in `spaceId`. Call AFTER the backend
  * write commits.
  */
 export function notifyTagRenamed(tagId: string, name: string, spaceId: string): void {
@@ -306,7 +304,7 @@ export function notifyTagRenamed(tagId: string, name: string, spaceId: string): 
 }
 
 /**
- * A tag was deleted or purged from `spaceId` (#4391). Call AFTER the write
+ * A tag was deleted or purged from `spaceId`. Call AFTER the write
  * commits.
  */
 export function notifyTagRemoved(tagId: string, spaceId: string): void {
@@ -317,7 +315,7 @@ export function notifyTagRemoved(tagId: string, spaceId: string): void {
  * Drop every cached name list. For mutations that put rows BACK but cannot
  * enumerate them (the change feed's `names` domain, which covers a restore
  * from trash, and an inbound sync or MCP write): the bus
- * DOES have an 'added' event (#4338), but it describes exactly one row, and
+ * DOES have an 'added' event, but it describes exactly one row, and
  * these callers do not know the full set — a restore cascades to descendants
  * and the bulk paths report only a count. See the module docblock.
  */
@@ -326,7 +324,7 @@ export function invalidateNameCaches(): void {
 }
 
 /**
- * #4008 review note 3 — the batch trash's cap is `MAX_BATCH_BLOCK_IDS`,
+ * The batch trash's cap is `MAX_BATCH_BLOCK_IDS`,
  * and {@link notifyPageRemoved} is a synchronous fan-out: every
  * mounted `useBlockResolve` rebuilds its whole cached pages list with `filter`
  * per event, so the cost is `ids x mounted BlockTrees x pages in space`
@@ -348,7 +346,7 @@ export function invalidateNameCaches(): void {
  * Below the threshold the per-id events still fire, so the common small delete
  * keeps its precise patch and pays no re-fetch.
  *
- * #4524 — this lives here rather than in `PageBrowserBatchToolbar`, where it
+ * This lives here rather than in `PageBrowserBatchToolbar`, where it
  * was defined until the second bulk publisher appeared. See
  * {@link notifyPagesRemoved}.
  */
@@ -356,7 +354,7 @@ export const NAME_CACHE_FANOUT_MAX_IDS = 25
 
 /**
  * Publish the removal of a COHORT of pages from `spaceId` — the one policy
- * every bulk mutation surface must apply, in one place (#4524).
+ * every bulk mutation surface must apply, in one place.
  *
  * Why this is a shared function and not a documented three-line recipe: it
  * was the recipe, twice over in `PageBrowserBatchToolbar` (`handleTrash` and
@@ -376,8 +374,8 @@ export const NAME_CACHE_FANOUT_MAX_IDS = 25
  *    contains the selected roots), so an array-shaped fan-out would emit
  *    every root twice, at O(listeners x pages) each.
  *  - **The budget is measured on what will ACTUALLY be emitted** — the
- *    de-duplicated cohort — not on the caller's selection. #4480 made the
- *    emitted set larger than the selection, so 20 selected roots that cascade
+ *    de-duplicated cohort — not on the caller's selection. The emitted set
+ *    can be larger than the selection, so 20 selected roots that cascade
  *    to 30 pages must publish nothing, and a check against `ids.length`
  *    would wave 30 synchronous events through under a cap of 25.
  *
@@ -386,7 +384,7 @@ export const NAME_CACHE_FANOUT_MAX_IDS = 25
  * never the destination). `null` publishes nothing, as "When the caller has
  * NO active space" above settles.
  *
- * `everywhereIds` (#4558) is the sub-cohort whose space the caller does NOT
+ * `everywhereIds` is the sub-cohort whose space the caller does NOT
  * know — see {@link notifyPageRemoved}'s `spaceId: null` section for why one
  * exists. They are published space-lessly so every registered cache honours
  * them, while the ids the caller CAN scope stay scoped. A move publishes
@@ -397,7 +395,7 @@ export const NAME_CACHE_FANOUT_MAX_IDS = 25
  * permissive `Iterable<string>` it started as: `string` is itself an
  * `Iterable<string>` (it iterates its own characters), so a slipped
  * `notifyPagesRemoved(id, spaceId)` — passing a single id where a cohort was
- * meant — type-checked under the old signature and would have fanned out one
+ * meant — would type-check under a loose signature and fan out one
  * `notifyPageRemoved` per CHARACTER of `id`. Pinned by a `@ts-expect-error`
  * case in `name-change-bus.test.ts`.
  *
@@ -420,7 +418,7 @@ export function notifyPagesRemoved(
 ): void {
   // Now, not at the change feed, which lands only after the cache rebuild:
   // expires subtrees prefetched before the removal, or following a recents
-  // entry opens the trashed or moved page from its old snapshot (#5243).
+  // entry opens the trashed or moved page from its old snapshot.
   recordGraphStructureChange()
   const scoped: ReadonlySet<string> = pageIds instanceof Set ? pageIds : new Set(pageIds)
   // The two cohorts are disjoint by construction: an id the caller can scope

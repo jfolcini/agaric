@@ -169,9 +169,9 @@ export function formatOpLog(summary: NonNullable<BugReport['op_log']>): string {
  *  projected-agenda rebuild is the one artefact pinned to a calendar date.
  *
  *  Sample keys are the backend's — at most ten per artefact, ids and dates
- *  only, never the diverging values (#609: this body is public), so the
+ *  only, never the diverging values (this body is public), so the
  *  report's `samples` stay on the screen. Each artefact carries its group and
- *  its plain-words label, in English (#6488). */
+ *  its plain-words label, in English. */
 export function formatIntegrityReport(report: ReconciliationReport): string {
   const scanned = `${report.blocks_scanned} block${report.blocks_scanned === 1 ? '' : 's'} scanned`
   if (report.total_divergences === 0) {
@@ -201,7 +201,7 @@ export interface FormatReportBodyParams {
   metadata: BugReport
   description: string
   /** #4886: the reconciliation-oracle report, when the user ran the integrity
-   *  check before reporting (#5360). Absent means no run — it is opt-in by
+   *  check before reporting. Absent means no run — it is opt-in by
    *  construction, so an absent section has exactly one meaning and needs no
    *  "unavailable" placeholder the way the always-rendered retry-queue line
    *  does. */
@@ -222,9 +222,9 @@ export interface FormatReportBodyParams {
  *    2. Environment block (app version, OS, arch, truncated device ID, and
  *       the retry-queue line #4854 adds — see `formatRetryQueue`).
  *    3. Recent errors list (if any) — already redacted by the backend
- *       (#609: `collect_bug_report_metadata` runs the tail through the
+ *       (`collect_bug_report_metadata` runs the tail through the
  *       same pipeline as the ZIP export before it ever reaches the UI).
- *    4. Integrity check (#4886, only when `reconciliation` is supplied).
+ *    4. Integrity check (only when `reconciliation` is supplied).
  *    5. Attachment reminder (if `zipFileName` supplied).
  */
 export function formatReportBody(params: FormatReportBodyParams): string {
@@ -240,7 +240,7 @@ export function formatReportBody(params: FormatReportBodyParams): string {
     `- **App version:** \`${metadata.app_version}\``,
     `- **OS:** \`${metadata.os}\``,
     `- **Arch:** \`${metadata.arch}\``,
-    // #609: never embed the full device ID in a public issue — the same
+    // Never embed the full device ID in a public issue — the same
     // identifier is scrubbed to [REDACTED_DEVICE_ID] in the ZIP export.
     `- **Device ID:** \`${truncateDeviceId(metadata.device_id)}\` _(truncated)_`,
     `- **Retry queue:** ${formatRetryQueue(metadata.retry_queue)}`,
@@ -303,7 +303,7 @@ export interface FormatReportFieldsParams {
  *  integrity section at [`MAX_INTEGRITY_CHARS`] — the two inputs large enough
  *  to cost the reporter the prefill. The full log is in the diagnostic ZIP and
  *  the full integrity section in the copied report. The device ID is truncated
- *  (#609) before it can reach a public issue. */
+ * before it can reach a public issue. */
 export function formatReportFields(params: FormatReportFieldsParams) {
   const { metadata, title, description, zipFileName, reconciliation } = params
 
@@ -315,7 +315,7 @@ export function formatReportFields(params: FormatReportFieldsParams) {
 
   const notesLines = [
     `Arch: ${metadata.arch}`,
-    // #609: never embed the full device ID in a public issue — the same
+    // Never embed the full device ID in a public issue — the same
     // identifier is scrubbed to [REDACTED_DEVICE_ID] in the ZIP export.
     `Device ID: ${truncateDeviceId(metadata.device_id)} (truncated)`,
   ]

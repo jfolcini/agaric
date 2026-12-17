@@ -1,8 +1,8 @@
 /**
  * ListEditor — the items of a property whose definition holds several values
- * (#6741): each item a removable chip, then an add control of the item type
+ *: each item a removable chip, then an add control of the item type
  * (text and url an input, number a number input, date the date input, datetime
- * the date and time inputs, its items shown in local time (#6758), select
+ * the date and time inputs, its items shown in local time, select
  * the options not yet in the list, ref the page picker). Every change writes
  * the whole list (`savePropertyList`); removing the last item deletes the
  * property. A ref item shows its target's title.
@@ -222,7 +222,7 @@ function AddTypedItem({
       value={draft}
       placeholder={t('property.addListItemPlaceholder')}
       // Read-only, not disabled: a disabled field drops the focus, and the next
-      // item could not follow (#6912).
+      // item could not follow.
       readOnly={busy}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {

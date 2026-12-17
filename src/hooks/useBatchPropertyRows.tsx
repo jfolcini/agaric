@@ -16,7 +16,7 @@
  * single batched query mounted at the AgendaResults level. Mirror of
  * `BatchAttachmentsProvider` (Tier 2.7).
  *
- * ## Delta fetching (#2701)
+ * ## Delta fetching
  *
  * `blockIds` is often the scroll-windowed set (BlockTree), so its
  * membership changes on almost every scroll settle even though most of the
@@ -28,7 +28,7 @@
  * signal is id-scoped — the mutation that triggered it may belong to an
  * id that isn't currently windowed, and only the window gets refetched.
  *
- * ## List styles shown before they are written (#7457)
+ * ## List styles shown before they are written
  *
  * A `listStyle` write (`setListStyle`, `showListStyle`) patches the cache at
  * once and holds the style over any fetch that answers before the write
@@ -65,7 +65,7 @@ interface BatchPropertiesValue {
    * Read the cached property list for a block. Returns `undefined` iff the
    * block has never been part of a completed fetch (initial fetch pending,
    * or the id hasn't entered the window yet). A block that WAS fetched and
-   * has no properties reads as `[]` (#2701) — the delta-fetch cache needs
+   * has no properties reads as `[]` — the delta-fetch cache needs
    * this distinction to know which windowed ids are safe to skip refetching.
    */
   get: (blockId: string) => PropertyRow[] | undefined
@@ -75,7 +75,7 @@ interface BatchPropertiesValue {
 
 export const BatchPropertiesContext = createContext<BatchPropertiesValue | null>(null)
 
-// Split from `BatchPropertiesValue` (#2701) so consumers that only read
+// Split from `BatchPropertiesValue` so consumers that only read
 // `get`/`invalidate` (`useExtraBlockProperties`) don't re-render on the
 // loading:false→true→false blip around every fetch — only consumers that
 // call `useBatchPropertyRowsLoading()` do. Outside a provider this
@@ -103,7 +103,7 @@ interface ProviderProps {
 
 /**
  * True iff two `PropertyRow`s are field-wise equal: the scalar slots by value,
- * a list (#6741) item by item.
+ * a list item by item.
  */
 function propertyRowEqual(a: PropertyRow, b: PropertyRow): boolean {
   return (
@@ -176,7 +176,7 @@ export function BatchPropertiesProvider({
   // membership, read synchronously inside the effect below.
   const cacheRef = useRef<Map<string, PropertyRow[]>>(new Map())
   const lastInvalidationSignalRef = useRef(`${invalidationToken}|${invalidationKey ?? ''}`)
-  // #5443 — a response is kept for its ids however far the window has moved
+  // A response is kept for its ids however far the window has moved
   // since it was asked; only an invalidation (which bumps the generation)
   // makes it stale. Ids asked for and not yet answered are not asked again.
   const generationRef = useRef(0)
@@ -311,7 +311,7 @@ export function BatchPropertiesProvider({
     setInvalidationToken((prev) => prev + 1)
   }, [])
 
-  // `loading` is deliberately NOT in this memoized value (#2701) — see
+  // `loading` is deliberately NOT in this memoized value — see
   // `BatchPropertiesLoadingContext` above. This value only changes when
   // `propertiesByBlock` is actually replaced with new content, i.e. once
   // per fetch that returns new data — not on the loading:true blip that
@@ -334,7 +334,7 @@ export function useBatchPropertyRows(): BatchPropertiesValue | null {
 /**
  * Whether the provider's initial fetch or a refetch (window growth /
  * `invalidate()` / `invalidationKey` bump) is in flight. Split out of
- * `useBatchPropertyRows()`'s value (#2701) so only consumers that actually
+ * `useBatchPropertyRows()`'s value so only consumers that actually
  * need the loading state subscribe to its churn. Returns `false` outside a
  * provider.
  */

@@ -47,18 +47,18 @@ export interface ExecuteFiltersResult {
    * The `today` used for date-preset translation on the active-filter
    * path. Callers must thread it back into `loadMoreAgendaFilters` so a
    * page fetched after midnight continues page 1's predicate instead of
-   * recomputing a different one (#720). Unset on the no-filter path
+   * recomputing a different one. Unset on the no-filter path
    * (its queries carry no date predicates).
    */
   today?: Date
 }
 
 // ---------------------------------------------------------------------------
-// No-filter pagination (#721)
+// No-filter pagination
 // ---------------------------------------------------------------------------
 
 /**
- * Composite cursor state for the unfiltered agenda (#721). One entry per
+ * Composite cursor state for the unfiltered agenda. One entry per
  * source query; a key that is ABSENT means the source is exhausted, a
  * `null` value means "fetch the first page", a string is the source's
  * own backend keyset cursor.
@@ -224,7 +224,7 @@ async function fetchUnfilteredAgendaPage(
 
 /**
  * Fetch the next window of the no-filter agenda from a composite cursor
- * minted by `executeAgendaFilters`' empty-filter branch (#721). Sources
+ * minted by `executeAgendaFilters`' empty-filter branch. Sources
  * already exhausted are skipped; the rest resume from their own keyset
  * cursors. Callers should dedupe against already-rendered blocks (a
  * block with both dates can surface from two sources in different
@@ -314,7 +314,7 @@ function toHalfOpenRange(range: { start: string; end: string }): [string, string
 /**
  * Client-side residual predicate applied to every page returned by
  * `filtered_blocks_query`. Used only where a within-dimension OR cannot
- * ride the backend's AND-only composed id-set shape (#720: Overdue
+ * ride the backend's AND-only composed id-set shape (Overdue
  * combined with other date presets). Pages may shrink after filtering;
  * `hasMore` / `cursor` stay valid because the backend keyset walks the
  * SQL superset.
@@ -357,7 +357,7 @@ export function unionRanges(
 /**
  * Translate ALL selected values of one future-date dimension (dueDate /
  * scheduledDate) into property filters with OR-within-the-dimension
- * semantics (#720).
+ * semantics.
  *
  * The previous per-value translation pushed one AND filter per selected
  * checkbox, so `Today + Overdue` emitted `due_date = today AND
@@ -467,7 +467,7 @@ function appendPastDateDimension(
 
 /**
  * Translate the custom `property` dimension values (e.g. `assignee` or
- * `assignee:Alice`) with OR semantics for values sharing a key (#720):
+ * `assignee:Alice`) with OR semantics for values sharing a key:
  * same-key valued entries collapse into one `valueTextIn` filter, and a
  * bare key (is-set) subsumes any valued entries for that key. Distinct
  * keys still AND together — OR across different property keys is not
@@ -499,7 +499,7 @@ function appendCustomPropertyDimension(values: string[], out: TranslatedFilters)
  * Translate every non-tag dimension into the `filtered_blocks_query`
  * property-filter payload plus any client-side residual predicates.
  * Values WITHIN a dimension OR together; dimensions AND together
- * (#720). Tag dimensions are handled separately by `resolveTagFilters`.
+ *. Tag dimensions are handled separately by `resolveTagFilters`.
  */
 function translateFilters(filters: AgendaFilter[], today: Date): TranslatedFilters {
   const out: TranslatedFilters = { propertyFilters: [], postFilters: [] }
@@ -566,7 +566,7 @@ function applyPostFilters(blocks: BlockRow[], postFilters: BlockPostFilter[]): B
 /**
  * Dispatch ONE logical page of `filtered_blocks_query`, applying the
  * residual post-filters and advancing past backend pages whose every
- * row the residual rejects (#720).
+ * row the residual rejects.
  *
  * Without the walk, a page fully consumed by the residual would return
  * `blocks: []` with `hasMore: true` — on page 1 AgendaResults renders
@@ -613,7 +613,7 @@ async function fetchFilteredBlocksWindow(
  * HAD values but none of them resolved to a real tag. The dimension is
  * then unsatisfiable: since dimensions AND together, the whole query must
  * collapse to the empty set rather than dropping the tag constraint
- * (#1594). It cannot be expressed as a backend payload — an empty
+ *. It cannot be expressed as a backend payload — an empty
  * `tagIds: []` is treated as "no tag filter" server-side
  * (`filtered_blocks_query` only builds a predicate when `tag_ids` is
  * non-empty), which would WIDEN the result. Callers must short-circuit.
@@ -653,7 +653,7 @@ async function resolveTagFilters(
     if (match) tagIds.push(match.tag_id)
   }
   // Values were present but none resolved → unsatisfiable, not "no tag
-  // filter". Collapse the cross-dimension AND to empty (#1594).
+  // filter". Collapse the cross-dimension AND to empty.
   if (tagIds.length === 0) return TAG_FILTER_UNSATISFIABLE
   // Multiple tag values within a single tag dimension union (legacy
   // `queryTag` Map-merge semantics). `filtered_blocks_query` honours
@@ -670,15 +670,15 @@ async function resolveTagFilters(
  *
  * - Empty filter list → default unfiltered: all blocks with due_date /
  *   scheduled_date, plus undated tasks. ONE windowed page per source
- *   (#721) — the remainder is surfaced via `hasMore` + a composite
+ * — the remainder is surfaced via `hasMore` + a composite
  *   cursor consumed by `loadMoreUnfilteredAgenda`.
  * - Non-empty → ONE `filtered_blocks_query` IPC. Property filters AND
  *   together server-side; values WITHIN a dimension
- *   OR together (#720); tag filters union via `mode: 'or'` across
+ *   OR together; tag filters union via `mode: 'or'` across
  *   resolved tag IDs.
  *
  * `spaceId` — the active space every dispatched IPC is scoped to; `null`
- * (store not hydrated) returns an empty result without dispatching (#5415).
+ * (store not hydrated) returns an empty result without dispatching.
  */
 export async function executeAgendaFilters(
   filters: AgendaFilter[],
@@ -696,7 +696,7 @@ export async function executeAgendaFilters(
   //    `filtered_blocks_query` IPC. AND-intersection across dimensions
   //    happens server-side; OR within a dimension is encoded via
   //    valueTextIn / range-union (+ residual post-filters for
-  //    Overdue-with-range combos, #720).
+  //    Overdue-with-range combos).
   const today = new Date()
   const { propertyFilters, postFilters } = translateFilters(filters, today)
   const tagFilters = await resolveTagFilters(filters, spaceId)
@@ -705,7 +705,7 @@ export async function executeAgendaFilters(
   // because dimensions AND together, the whole query is empty — even if
   // other dimensions (e.g. a status filter) survive. Short-circuit here
   // instead of dropping the tag constraint, which would widen the result
-  // to the OTHER-dimensions superset (#1594).
+  // to the OTHER-dimensions superset.
   if (tagFilters === TAG_FILTER_UNSATISFIABLE) {
     return { blocks: [], hasMore: false, cursor: null, today }
   }
@@ -742,7 +742,7 @@ export async function executeAgendaFilters(
  * - Same `propertyFilters` / `tagFilters` translation per dimension.
  * - Same short-circuit when every dimension resolves to nothing.
  *
- * `today` (#720) — the reference date page 1's translation used
+ * `today` — the reference date page 1's translation used
  * (`ExecuteFiltersResult.today`). Threading it through keeps every page
  * of one pagination run on the SAME date predicate; recomputing
  * `new Date()` here meant page 2 fetched after midnight silently used
@@ -761,7 +761,7 @@ export async function loadMoreAgendaFilters(
   const tagFilters = await resolveTagFilters(filters, spaceId)
 
   // Mirror `executeAgendaFilters`: an all-unresolved tag dimension is
-  // unsatisfiable and collapses the cross-dimension AND to empty (#1594).
+  // unsatisfiable and collapses the cross-dimension AND to empty.
   if (tagFilters === TAG_FILTER_UNSATISFIABLE) {
     return { blocks: [], hasMore: false, cursor: null, today }
   }

@@ -15,7 +15,7 @@
  * offset because the saved position is meaningless against a re-ordered
  * or re-filtered set.
  *
- * Extracted verbatim from `PageBrowser.tsx` (#1263). Pure move — same
+ * Extracted verbatim from `PageBrowser.tsx`. Pure move — same
  * effects, same deps, same timing.
  */
 

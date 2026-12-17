@@ -1,5 +1,5 @@
 /**
- * useCardEditor — a canvas's one roving editor (#7214), which moves between its cards as
+ * useCardEditor — a canvas's one roving editor, which moves between its cards as
  * `BlockTree`'s moves between its rows. The card it is on is the app's focused block, so the
  * editor's own blur saves the text and ends the edit (`useEditorBlur`), as in an outline.
  *

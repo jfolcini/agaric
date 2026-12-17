@@ -1,5 +1,5 @@
 /**
- * TipTap extension: footnote_ref inline node (#6033), a `[^label]` reference.
+ * TipTap extension: footnote_ref inline node, a `[^label]` reference.
  *
  * Atomic inline node, attr `label`. It shows its label's number on the page
  * (`options.footnotes`), muted with a tooltip when no block defines the label,

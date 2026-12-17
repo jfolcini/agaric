@@ -1,5 +1,5 @@
 /**
- * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
+ * CanvasView — a page drawn as a canvas: its top-level blocks as cards on a surface that
  * pans and zooms, where they are selected, moved, resized, connected, styled (`SelectionToolbar`),
  * deleted and their text edited, and their connectors selected, styled (`ConnectorToolbar`),
  * labelled (`EdgeLabels`) and deleted. It replaces the page's `BlockTree`, as page mode does, and

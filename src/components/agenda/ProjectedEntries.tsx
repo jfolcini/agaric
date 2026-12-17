@@ -34,7 +34,7 @@ interface ProjectedEntryContentProps {
 }
 
 /**
- * Rich-content body of a projected agenda entry. Memoized (#2193) so the
+ * Rich-content body of a projected agenda entry. Memoized so the
  * `renderRichContent` → `parse(content)` cost isn't paid for every projected
  * row each time the host list re-renders (arrow-key roving focus flips
  * `focusedIndex` on the host on every keypress).
@@ -50,7 +50,7 @@ function ProjectedEntryContentInner({
   callbacks,
 }: ProjectedEntryContentProps): React.ReactElement {
   const onTagClickRef = useRef(onTagClick)
-  // oxlint-disable-next-line react/refs -- render-phase mirrors the memo below calls while rendering (and on tag click), so each must hold this render's value; the refs keep a fresh parent closure from busting the memo (see the docblock), and a rewrite in this `.tsx` file can switch the React Compiler on (#4469); see #4406
+  // oxlint-disable-next-line react/refs -- render-phase mirrors the memo below calls while rendering (and on tag click), so each must hold this render's value; the refs keep a fresh parent closure from busting the memo (see the docblock), and a rewrite in this `.tsx` file can switch the React Compiler on; see #4406
   onTagClickRef.current = onTagClick
   const callbacksRef = useRef(callbacks)
   // oxlint-disable-next-line react/refs -- render-phase mirror; see the one above
@@ -67,10 +67,10 @@ function ProjectedEntryContentInner({
         // than to the entry's page. (Block-link chips stay inert regardless —
         // `renderBlockLink` needs `onNavigate` too, and none is passed.)
         interactive: true,
-        // #4719 — the output lands in the row's text span below, a single
+        // The output lands in the row's text span below, a single
         // clamped line. Without `inline` a projected entry whose content
         // starts `# ` or `- ` puts an <h1> / <ul> block box inside that span
-        // and breaks the row layout (#1533).
+        // and breaks the row layout.
         inline: true,
         onTagClick: (id) => onTagClickRef.current(id),
         resolveBlockTitle: (id) => callbacksRef.current.resolveBlockTitle(id),
@@ -105,7 +105,7 @@ interface ProjectedEntryRowProps {
 }
 
 /**
- * One projected-agenda `<li>`. Memoized (#2200) so host re-renders driven
+ * One projected-agenda `<li>`. Memoized so host re-renders driven
  * by arrow-key roving focus (which flips `focusedIndex` on the host every
  * keypress) only re-render the two rows whose `isFocused` actually changed,
  * instead of rebuilding every projected row's `cn()` / `Badge` / `ListItem`
@@ -124,7 +124,7 @@ function ProjectedEntryRowInner({
   projectedBadgeLabel,
   emptyContentLabel,
 }: ProjectedEntryRowProps): React.ReactElement {
-  // #2200 — source the rich-content callbacks INSIDE the memoized row (the
+  // Source the rich-content callbacks INSIDE the memoized row (the
   // `BlockListItem` pattern) rather than taking them as a prop.
   // `useRichContentCallbacks()` returns a fresh object literal each render, so
   // threading it through a prop would fail this row's `memo` shallow-compare on
@@ -142,7 +142,7 @@ function ProjectedEntryRowInner({
       ref={rowRef}
       data-block-list-item
       data-testid="projected-entry"
-      // #1520 — roving tabindex, mirroring the host's `BlockListItem` rows: only
+      // Roving tabindex, mirroring the host's `BlockListItem` rows: only
       // the keyboard-focused projected entry is a tab stop so the list keeps a
       // single roving tab stop instead of one per row.
       tabIndex={isFocused ? 0 : -1}

@@ -10,14 +10,13 @@ import { logger } from '@/lib/logger'
 
 const STORAGE_KEY = 'agaric-keyboard-shortcuts'
 
-// #754 / #789 — module-level overrides cache. `getCustomOverrides` sits on
+// Module-level overrides cache. `getCustomOverrides` sits on
 // the hot path of `matchesShortcutBinding`, which the always-on keydown
 // listeners call ~10-20× per keystroke; without caching every keydown
-// re-runs `JSON.parse` on the same blob that many times (the cost #754/#789
-// removes).
+// would re-run `JSON.parse` on the same blob that many times.
 //
-// #754 caches the PARSED object keyed on the raw string, so repeated calls
-// against an unchanged blob skip the parse. #789 adds explicit invalidation
+// The cache holds the PARSED object keyed on the raw string, so repeated calls
+// against an unchanged blob skip the parse, and it is invalidated explicitly
 // on the settings-changed signals so the cache is dropped the instant a
 // rebinding is saved, rather than relying solely on the raw string differing:
 //
@@ -41,7 +40,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Validate a parsed overrides blob (#3881): the previous `JSON.parse(raw) as
+ * Validate a parsed overrides blob: the previous `JSON.parse(raw) as
  * Record<string, string>` was a bare type assertion — a hand-edited devtools
  * value, a stale entry from an older schema, or a future migration could
  * hand a non-string `keys` value straight to `normalizeBinding` /
@@ -112,8 +111,8 @@ export function getCustomOverrides(): Record<string, string> {
     if (raw === cachedRaw) return cachedOverrides
     const parsed: unknown = JSON.parse(raw)
     const { overrides, changed } = sanitizeOverrides(parsed)
-    // Same re-warn loop #3889 fixed for GraphFilterBar's persisted filters,
-    // now closed here too: without a write-back, a corrupt blob would
+    // Same re-warn loop as GraphFilterBar's persisted filters: without a
+    // write-back, a corrupt blob would
     // re-log its drop warning on every cache invalidation (every `storage`
     // event / settings save) forever, since nothing else in this module
     // ever re-persists a cleaned value — unlike GraphFilterBar, whose
@@ -166,11 +165,11 @@ export function getShortcutKeys(id: string): string {
 /**
  * Convert a human-readable display binding ("Ctrl + Shift + Arrow Up") to the
  * canonical `aria-keyshortcuts` token form ("Control+Shift+ArrowUp") so
- * assistive tech announces the binding (#216 C2 — tooltips don't fire on
- * touch). Modifier aliases are normalised to the ARIA names; non-modifier
- * keys have their internal whitespace stripped ("Arrow Up" → "ArrowUp") and
- * arrow glyphs are expanded to their UI Events key names ("←" → "ArrowLeft").
- * Slash-separated alternatives become the space-separated shortcut list that
+ * assistive tech announces the binding (tooltips don't fire on touch). Modifier
+ * aliases are normalised to the ARIA names; non-modifier keys have their internal
+ * whitespace stripped ("Arrow Up" → "ArrowUp") and arrow glyphs are expanded to
+ * their UI Events key names ("←" → "ArrowLeft"). Slash-separated alternatives
+ * become the space-separated shortcut list that
  * `aria-keyshortcuts` expects. Returns `''` for an empty/unknown binding so
  * callers can omit the attribute.
  */
@@ -231,9 +230,9 @@ export function getCurrentShortcuts(): (ShortcutBinding & { isCustom: boolean })
 }
 
 export function setCustomShortcut(id: string, keys: string): void {
-  // Clone — `getCustomOverrides` may return the shared cache object (#754).
+  // Clone — `getCustomOverrides` may return the shared cache object.
   const overrides = { ...getCustomOverrides() }
-  // #723 — normalise user-typed formats (`Ctrl+E`, `Cmd + K`, `Mod-K`…)
+  // Normalise user-typed formats (`Ctrl+E`, `Cmd + K`, `Mod-K`…)
   // to the canonical `'Ctrl + Shift + E'` form before persisting, so the
   // saved binding is always something the matcher honours.
   const normalized = normalizeBinding(keys)
@@ -245,8 +244,8 @@ export function setCustomShortcut(id: string, keys: string): void {
   }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides))
-    // #789 — same-tab writes no longer self-invalidate via a raw re-read,
-    // so the writer must drop the cache itself. Only invalidate after the
+    // Same-tab writes do not self-invalidate via a raw re-read, so the writer
+    // must drop the cache itself. Only invalidate after the
     // write actually landed; a throwing `setItem` leaves storage (and thus
     // the cache) unchanged.
     invalidateCache()
@@ -256,7 +255,7 @@ export function setCustomShortcut(id: string, keys: string): void {
 }
 
 export function resetShortcut(id: string): void {
-  // Clone — `getCustomOverrides` may return the shared cache object (#754).
+  // Clone — `getCustomOverrides` may return the shared cache object.
   const overrides = { ...getCustomOverrides() }
   delete overrides[id]
   try {
@@ -283,7 +282,7 @@ export function resetAllShortcuts(): void {
  * `PageHeader`'s document-level `exportPageMarkdown` listener — mounted
  * whenever a page is open, regardless of focus). Two bindings in
  * DIFFERENT categories of this set still race for the same keystroke, so
- * `findConflicts` must compare them cross-category (#754) — the
+ * `findConflicts` must compare them cross-category — the
  * per-category grouping below only covers surfaces whose listeners are
  * scoped to a focused element (editor, lists, graph) and therefore can't
  * co-fire across categories.
@@ -307,7 +306,7 @@ export function findConflicts(): Array<{ ids: string[]; keys: string; category: 
   // Group by exact (keys, category, condition) triple. A missing condition is
   // treated as a wildcard sentinel — wildcards fire unconditionally and so
   // conflict with every other binding on the same (keys, category) pair.
-  // #3288 — buckets are per CHORD, not per `keys` string, so a rebind onto
+  // Buckets are per CHORD, not per `keys` string, so a rebind onto
   // one alternative of `'Ctrl + Y / Ctrl + Shift + Z'` co-buckets with it.
   const byTriple = new Map<string, ChordBucket>()
   // Also index by (chord, category) so we can surface wildcard cross-conflicts
@@ -360,13 +359,13 @@ export function findConflicts(): Array<{ ids: string[]; keys: string; category: 
       }
     }
   }
-  // Pass 3 (#754): cross-category collisions between always-on listeners.
+  // Pass 3: cross-category collisions between always-on listeners.
   conflicts.push(...findAlwaysOnCrossCategoryConflicts(current))
   return conflicts
 }
 
 /**
- * Pass 3 (#754): the `GLOBAL_LISTENER_CATEGORIES` listeners (global /
+ * Pass 3: the `GLOBAL_LISTENER_CATEGORIES` listeners (global /
  * journal / page-editor / spaces / tabs / undo-redo) all see the same
  * document/window keystrokes, so two bindings on the same chord in two
  * DIFFERENT categories of that set race each other — the per-category
@@ -381,7 +380,7 @@ function findAlwaysOnCrossCategoryConflicts(
 ): Array<{ ids: string[]; keys: string; category: string }> {
   const byChord = new Map<string, ShortcutBinding[]>()
   for (const s of current) {
-    // #1592 — a binding races the always-on listeners when its category is in
+    // A binding races the always-on listeners when its category is in
     // the global set OR when it is an individually-flagged document-level
     // listener (e.g. Escape `zoomOut`/`clearSelection`/`listClearSelection`)
     // sitting inside an otherwise focus-scoped category. Focus-scoped entries

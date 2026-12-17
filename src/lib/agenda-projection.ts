@@ -1,6 +1,6 @@
 /**
  * Which projected occurrences of repeating tasks Agenda mode lists for its
- * filters (#5735). `list_projected_agenda` answers a date range only, so the
+ * filters. `list_projected_agenda` answers a date range only, so the
  * other filters are judged here against each occurrence's source block, and a
  * filter that no field of that block can answer (tag, property, completed or
  * created date) hides the projection rather than list occurrences it would

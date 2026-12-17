@@ -1,5 +1,5 @@
 /**
- * MarkdownReveal (#5689) — with the "Show Markdown syntax around the cursor"
+ * MarkdownReveal — with the "Show Markdown syntax around the cursor"
  * preference on, the caret shows the Markdown syntax it is in or touches:
  * the markers of bold, italic, code, strikethrough, highlight and external
  * links at a run's edges, and a heading's `#` run at the start of its line,
@@ -121,7 +121,7 @@ function markerDom(text: string, kind = 'marker'): HTMLElement {
   // In-page find matches what the user reads in the note, not these markers.
   span.setAttribute('data-find-skip', '')
   span.textContent = text
-  // A callout's `[!NOTE]` reads left to right and does not decide the block's direction (#7040).
+  // A callout's `[!NOTE]` reads left to right and does not decide the block's direction.
   if (kind === 'syntax-marker') span.dir = 'ltr'
   return span
 }
@@ -313,7 +313,7 @@ function enterTextblockOutsideMarkers(
  * ProseMirror steps over a chip or past a widget itself, the way it reads from
  * the editor's root on Chromium. Page mode's root runs left to right, so in an
  * Arabic or Hebrew block there it would step back, or stay put: step one place
- * through the text in `dir` here instead, as it would (#7040).
+ * through the text in `dir` here instead, as it would.
  */
 function stepInRtlText(view: EditorView, dir: 1 | -1): boolean {
   const { selection, doc } = view.state

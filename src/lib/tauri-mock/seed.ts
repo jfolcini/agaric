@@ -17,7 +17,7 @@ let counter = 0
  *
  * Must be 26 chars from the Crockford-base32 alphabet (`[0-9A-Z]`) so that
  * blocks created *during* a test can be `[[ULID]]` link targets — see the token
- * grammar in `./link-scan.ts`, its single owner (#762, #3332). The old
+ * grammar in `./link-scan.ts`, its single owner. The old
  * 12-char `MOCK00000001` form could never match, silently making
  * test-created blocks unlinkable. We keep the `MOCK` marker (still valid
  * base32) and left-pad with `0` to the full ULID width, matching the
@@ -57,7 +57,7 @@ export const unresolvedLinks = new Map<string, Set<string>>()
 // (`link-scan.ts`) reads it; `indexLinks` (`link-index.ts`) keeps it.
 export const keptLinkKinds = new Map<string, Map<string, MockLinkKind>>()
 
-// Property definitions store, per space (#5841): space_id → key → row
+// Property definitions store, per space: space_id → key → row
 export const propertyDefs = new Map<string, Map<string, Record<string, unknown>>>()
 
 /** `spaceId`'s definitions, an empty map the first time it is asked for. */
@@ -83,7 +83,7 @@ export const attachmentBytes = new Map<string, number[]>()
 
 // Link metadata cache: url → LinkMetadata-like object (see `LinkMetadata` in
 // `src/lib/bindings.ts`). `get_link_metadata` reads it and
-// `fetch_link_metadata` upserts into it (#3830).
+// `fetch_link_metadata` upserts into it.
 export const linkMetadata = new Map<string, Record<string, unknown>>()
 
 // Settings › GitHub & GitLab: host → `Integration` (see `src/lib/bindings.ts`),
@@ -114,7 +114,7 @@ export const SEED_ISSUE_STATUSES: readonly IssueStatus[] = [
 ]
 
 // Peer refs store: peer_id → PeerRef-like object (see `PeerRef` in
-// `src/lib/bindings.ts` for the field shape). #3469 — a peer row lands here
+// `src/lib/bindings.ts` for the field shape). A peer row lands here
 // some time AFTER `confirm_pairing` (mimicking the real TOFU-pin, which
 // happens on the first authenticated connection and never inside the
 // confirm call itself), so the joiner's post-confirm `list_peer_refs` poll
@@ -146,27 +146,27 @@ export interface MockDraftRow {
 
 export const blockDrafts = new Map<string, MockDraftRow>()
 
-// Device-local `page_opens` rows: page id → `opened_ms` (#5371), written only
+// Device-local `page_opens` rows: page id → `opened_ms`, written only
 // by `record_page_open`.
 export const pageOpens = new Map<string, number>()
 
-// Device-local `mcp_agents` rows (#5667): agent id → row, written only by
+// Device-local `mcp_agents` rows: agent id → row, written only by
 // `create_mcp_agent` and `revoke_mcp_agent`.
 export const mcpAgents = new Map<string, McpAgent>()
 
 // Device-local `app_settings` rows: key → value, both TEXT as in the table.
 // `get_reminder_settings` / `set_reminder_settings` read and write the two
 // `reminders.*` keys through it the way `reminders::get_settings` /
-// `set_settings` do (#3830).
+// `set_settings` do.
 export const appSettings = new Map<string, string>()
 
-// `loro_sync_quarantine` rows (#6057): quarantine id → row. No command writes
+// `loro_sync_quarantine` rows: quarantine id → row. No command writes
 // one (only the boot replay does), so e2e seeds through
 // `window.__addMockQuarantinedSlot`.
 export const syncQuarantine = new Map<number, QuarantinedSlot>()
 let quarantineIdCounter = 0
 
-// #3469 (review) — the "how much longer until the pinned peer shows up"
+// The "how much longer until the pinned peer shows up"
 // counter that keeps `confirm_pairing` from materializing a peer
 // synchronously. Held here rather than as a module-local in
 // `handlers/sync.ts` for one reason: `seedBlocks()` below must be able to
@@ -195,13 +195,10 @@ export interface MockOpLogEntry {
   /**
    * `op_log.is_undo` (migration 0090) — provenance, NOT a naming convention.
    *
-   * #4868: this used to be encoded in `op_type` as an `undo_` / `redo_` /
-   * `revert_` prefix, which the backend's undo queries forbid:
-   * a reverse op "uses a plain `op_type` (e.g. `edit_block`), NOT an
-   * `undo_`/`redo_` prefix, so the filter must key on the `is_undo` flag".
-   * A redo op is forward-equivalent and keeps `is_undo = 0`
-   * (`src-tauri/src/commands/history.rs`), so it stays undoable — which the prefix
-   * filter got backwards.
+   * A reverse op uses a plain `op_type` (e.g. `edit_block`), not an `undo_` /
+   * `redo_` / `revert_` prefix, as on the backend. A redo op is
+   * forward-equivalent and keeps `is_undo = 0`
+   * (`src-tauri/src/commands/history.rs`), so it stays undoable.
    */
   is_undo: boolean
   /** `op_log.origin` (migration 0033); absent is the column default, `'user'`. */
@@ -214,11 +211,8 @@ let opSeqCounter = 0
 /**
  * Push an op-log entry stamped "now". Delegates to {@link pushOpAt} — see its
  * doc for the full shape of a `MockOpLogEntry` and why the two must stay
- * IDENTICAL apart from `created_at`: they used to be two verbatim, separately
- * maintained copies, so a future field added to one could silently be
- * forgotten on the other and seeded rows would drift from runtime-pushed
- * ones. Delegating makes that impossible — there is exactly one entry shape,
- * defined once.
+ * IDENTICAL apart from `created_at`: there is exactly one entry shape, defined
+ * once, so seeded rows cannot drift from runtime-pushed ones.
  */
 export function pushOp(
   opType: string,
@@ -235,15 +229,11 @@ export function pushOp(
  * The backend derives a page's last edit from its `op_log` rows, falling
  * back only to the creation time in the page's ULID: the Pages list and its
  * `LastEdited` filter from the rows of every block on the page
- * (`pages_cache.last_edited_ms`, #5371), other surfaces from the block's own
+ * (`pages_cache.last_edited_ms`), other surfaces from the block's own
  * rows (`last_edited_ms_sql`, `agaric-store/src/filters/primitive.rs`). There is no
  * "seeded stamp" column, map, or fallback anywhere on the backend.
  *
- * This mock used to fake that with a mock-only `pageLastModified` map that
- * `pageLastModifiedAt` layered on top of the op-log scan, which is what made
- * `list_pages_with_metadata` diverge from the engine on both its `LastEdited`
- * FILTER (#3898) and its `RecentlyModified` SORT (#3884) — one root cause,
- * two symptoms. The map is gone: the seed now writes REAL `op_log` rows, so
+ * The seed writes REAL `op_log` rows rather than a mock-only stamp map, so
  * `MAX(op_log.created_at)` *is* the intended last-edited stamp and the mock
  * reads it the way the engine does, through `blockLastEditedAt` (`shared.ts`).
  */
@@ -368,7 +358,7 @@ export const MOCK_APP_VERSION = '0.0.0-mock'
  *  parse correctly through the markdown serializer. */
 export const SEED_IDS = {
   // Spelled as the backend's first boot makes them (`agaric-engine/src/spaces.rs`),
-  // so a spec that names a space runs unchanged on the real backend (#6529).
+  // so a spec that names a space runs unchanged on the real backend.
   SPACE_PERSONAL: '00000000000000000AGAR1CPER',
   SPACE_WORK: '00000000000000000AGAR1CWRK',
   PAGE_GETTING_STARTED: '00000000000000000000PAGE01',
@@ -425,7 +415,7 @@ export function makeBlock(
     priority: null,
     due_date: null,
     scheduled_date: null,
-    // #3081 — mirror the backend `blocks.space_id` column (null = unscoped /
+    // Mirror the backend `blocks.space_id` column (null = unscoped /
     // global; stamped by `create_block` for tags/pages and by the seed loader
     // for the canonical space-scoped fixtures).
     space_id: null,
@@ -433,7 +423,7 @@ export function makeBlock(
 }
 
 /**
- * The editable definitions a new space starts with (#5841), mirroring
+ * The editable definitions a new space starts with, mirroring
  * `DEFAULT_PROPERTY_DEFS` in `src-tauri/src/commands/properties.rs`, so a
  * typed `effort:: soon` meets the same `select` definition here as in the
  * app. The built-ins are not rows: `propertyDefinition` serves them.
@@ -448,7 +438,7 @@ export const DEFAULT_PROPERTY_DEFS: ReadonlyArray<[string, string, readonly stri
 
 /**
  * The `{ value_type, options }` a `set_property_def` op carries for a
- * definition row, with `multiple` only when it holds a list (#6741).
+ * definition row, with `multiple` only when it holds a list.
  */
 function defState(row: Record<string, unknown> | null): Record<string, unknown> | null {
   return (
@@ -462,7 +452,7 @@ function defState(row: Record<string, unknown> | null): Record<string, unknown> 
 }
 
 /**
- * Append the `set_property_def` op (#5841) moving `spaceId`'s `key` from
+ * Append the `set_property_def` op moving `spaceId`'s `key` from
  * `prior` to `def` (null: absent), stamped `createdAt`; answers its ref.
  */
 export function pushPropertyDefOp(
@@ -518,11 +508,9 @@ export function seedBlocks(): void {
   attachmentBytes.clear()
   linkMetadata.clear()
   integrations.clear()
-  // #3469 (review) — `peerRefs` (and its pending-reveal counter) were added
-  // as mock stores but never reset here, so a peer pinned by one seeded
-  // session survived into the next one and every later `list_peer_refs`
-  // reported a device that this run never paired with. `blockTagRefs` /
-  // `attachmentBytes` had the same pre-existing leak; cleared alongside.
+  // `peerRefs` and its pending-reveal counter reset too, or a peer pinned by
+  // one seeded session would survive into the next one and every later
+  // `list_peer_refs` would report a device this run never paired with.
   peerRefs.clear()
   pairingPeerReveal.readsRemaining = 0
   mcpEnabled.on = false
@@ -743,7 +731,7 @@ export function seedBlocks(): void {
   blocks.set(SEED_IDS.TAG_IDEA, makeBlock(SEED_IDS.TAG_IDEA, 'tag', 'idea', null, 2))
 
   // Every seeded page and tag belongs to the canonical Personal space: the
-  // `blocks.space_id` column (#533), which every space-scoped read resolves
+  // `blocks.space_id` column, which every space-scoped read resolves
   // through `ownerSpaceOf`.
   for (const id of [
     SEED_IDS.PAGE_GETTING_STARTED,
@@ -856,7 +844,7 @@ export function seedBlocks(): void {
     options: JSON.stringify(['alpha', 'beta', 'gamma']),
     created_at: new Date().toISOString(),
   })
-  // #5057 — a definition NO block uses. `context` and `project` are both
+  // A definition NO block uses. `context` and `project` are both
   // carried by seeded blocks, and `delete_property_def` refuses a key with any
   // `block_properties` row referencing it, so without an unused definition the
   // delete flow cannot be exercised against a faithful mock at all. The e2e
@@ -869,10 +857,8 @@ export function seedBlocks(): void {
   })
 
   // -- The canonical "Personal" space --
-  // #5057 — a space is an ordinary top-level page block flagged
-  // `is_space='true'`; `list_spaces` used to prepend this row as a literal
-  // no block backed, which is the one artefact that kept the command
-  // unpinnable against the backend. It carries no `space`/`space_id`: a
+  // A space is an ordinary top-level page block flagged
+  // `is_space='true'`, as on the backend. It carries no `space`/`space_id`: a
   // space is not a member of itself (the backend leaves a space block's
   // `space_id` NULL), so it stays out of every space-scoped page listing.
   blocks.set(
@@ -959,7 +945,7 @@ export function seedBlocks(): void {
   //
   // These rows ARE the pages' `last_modified_at`: the mock resolves it as
   // `MAX(op_log.created_at)` and nothing else, exactly like the engine
-  // (#3898 / #3884 — see {@link stampPageLastEdited}). They must be written
+  // (see {@link stampPageLastEdited}). They must be written
   // AFTER the page blocks exist, since the stamp copies each page's title
   // into the op's `from_text`/`to_text`.
   //
@@ -1034,7 +1020,7 @@ export function addMockAttachment(
   filename: string,
   mimeType: string,
   sizeBytes: number,
-  // #1451: optional UTF-8 text content. When provided, its bytes are stored so
+  // Optional UTF-8 text content. When provided, its bytes are stored so
   // `read_attachment` round-trips them (needed for the inline .md/text preview).
   // When omitted, `size_bytes` keeps the caller-supplied value (legacy callers).
   content?: string,
@@ -1061,7 +1047,7 @@ export function addMockAttachment(
 }
 
 /**
- * #6057: seed one quarantined sync delta, as the boot replay would leave it
+ * Seed one quarantined sync delta, as the boot replay would leave it
  * after `QUARANTINE_AFTER_BOOTS` failed boots. Exposed on
  * `window.__addMockQuarantinedSlot`; fields the caller omits get plausible
  * defaults. Returns a copy of the stored row.
@@ -1086,7 +1072,7 @@ export function addMockQuarantinedSlot(fields: Partial<QuarantinedSlot> = {}): Q
 }
 
 /**
- * #548: bulk-insert `count` agenda items so the virtualized AgendaResults list
+ * Bulk-insert `count` agenda items so the virtualized AgendaResults list
  * is long enough to actually recycle rows under a real browser (jsdom can't
  * scroll, so this path is only exercisable in Playwright). Each block is a
  * `TODO` child of the given page (default Projects) with a staggered due date,

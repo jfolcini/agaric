@@ -29,15 +29,14 @@ import { queryClient } from '@/lib/query-client'
 import { syncTouchAttribute } from '@/lib/touch'
 
 /**
- * App-level tooltip baseline (#1094, made user-tunable in #2851). One
- * provider here means every surface shares a single hover-delay source of
- * truth instead of each wrapping its own (24 surfaces + the IconButton
- * primitive used to).
+ * App-level tooltip baseline, user-tunable. One provider here means every
+ * surface shares a single hover-delay source of truth instead of each
+ * wrapping its own.
  *
  * `main()` below is not a component, so it can't call `useTooltipDelay`
  * itself — this thin wrapper resolves the preference (default `300` ms)
  * and threads it into the provider. Every tooltip inherits it: no surface
- * sets its own `delayDuration` (#6895).
+ * sets its own `delayDuration`.
  *
  * `skipDelayDuration` tracks the same value, keeping the "move between
  * adjacent tooltips without re-waiting" window consistent with the chosen
@@ -54,7 +53,7 @@ function AppRoot() {
 
 // The browser's ResizeObserver loop notice is benign (layout converges next
 // frame): debug, which production drops, keeps it out of the user's log and
-// off the e2e console-error gate (#3518).
+// off the e2e console-error gate.
 const RESIZE_OBSERVER_LOOP_RE =
   /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/
 
@@ -83,10 +82,9 @@ window.addEventListener('unhandledrejection', (event) => {
 })
 
 async function main() {
-  // Wire the IPC log call into the logger's backend-transport seam (#761).
-  // Explicit, and first: it used to ride on an import-time side effect in the
-  // wrapper layer #2927 deleted, so nothing but this call keeps frontend
-  // warn/error entries reaching the Rust log file.
+  // Wire the IPC log call into the logger's backend-transport seam.
+  // Explicit, and first: nothing but this call keeps frontend warn/error
+  // entries reaching the Rust log file.
   setLogBackendSink(logFrontend)
 
   // Before the first paint, so the `coarse` CSS variant agrees with `useIsTouch`.
@@ -102,27 +100,24 @@ async function main() {
   // and the dynamic import is dropped). The runtime `__TAURI_INTERNALS__`
   // check is retained for the dev/test paths where PROD is `false`.
   //
-  // `VITE_E2E` (#1458): the Playwright e2e suite no longer runs against the
-  // HMR `vite dev` server (which stalled under shard load and cascaded a
-  // random shard to the 20m CI cap). It runs against a *production* build
+  // `VITE_E2E`: the Playwright e2e suite runs against a *production* build
   // served by `vite preview`. A prod build sets PROD=`true`, which would
   // tree-shake the mock the suite depends on — so an explicit, build-time
   // `VITE_E2E=1` keeps the mock in that one build. `import.meta.env.VITE_E2E`
   // is statically `undefined` in a normal `npm run build` (the env var is
-  // unset), so the OR arm folds to `false` and the shipped bundle is mock-free
-  // exactly as before — the tree-shake win is preserved for real releases.
+  // unset), so the OR arm folds to `false` and the shipped bundle is mock-free.
   if ((!import.meta.env.PROD || import.meta.env.VITE_E2E) && !window.__TAURI_INTERNALS__) {
     const { setupMock } = await import('@/lib/tauri-mock')
     setupMock()
   }
 
-  // Initialise frontend observability (#2110, M3b). Off by default — this is a
+  // Initialise frontend observability (M3b). Off by default — this is a
   // no-op unless explicitly enabled (window.__AGARIC_OTEL__ / VITE_OTEL_FRONTEND),
   // in which case it lazily registers the tracer + installs the invoke
   // trace-context propagation patch. Awaited (after mock setup so the IPC bridge
   // exists) so the patch is in place before the app dispatches its first command.
   //
-  // Best-effort (#2924): `initFrontendObservability` deliberately re-throws on
+  // Best-effort: `initFrontendObservability` deliberately re-throws on
   // a transient dynamic-import/chunk-load failure or a throwing patch install
   // (see the comment on that function) so a *subsequent* call can retry. But
   // that means a single opt-in tracing failure must never abort the render —
@@ -139,7 +134,7 @@ async function main() {
     )
   }
 
-  // #4555 — resolve the stored language preference and load its catalog
+  // Resolve the stored language preference and load its catalog
   // BEFORE the first render, so a Spanish user's first paint is Spanish
   // rather than an English frame that swaps a tick later. English is
   // statically bundled, so for the default this awaits an already-resolved
@@ -155,7 +150,7 @@ async function main() {
 
   // Free the quota a v1 `image_collapsed` could have exhausted, before the
   // first preference write of the session rather than whenever a page happens
-  // to render an image (#4864).
+  // to render an image.
   pruneImageCollapse()
 
   // Links read the integrations list from the cache, so it loads once here.
@@ -167,7 +162,7 @@ async function main() {
     <StrictMode>
       <ErrorBoundary>
         {/*
-         * Single app-root QueryClient provider (#2596). The migrated read-path
+         * Single app-root QueryClient provider. The migrated read-path
          * hooks pass this same client explicitly, so the provider is the
          * idiomatic root wiring / Devtools anchor rather than the only way the
          * client is reached. Read-path only — never the op_log write path.
@@ -184,13 +179,12 @@ async function main() {
   )
 }
 
-// #2924: `main()` above is async and was previously invoked bare — any
-// rejection before `createRoot(...).render(...)` (a mock-setup import
-// failure in dev/e2e, a missing `#root`, or any other pre-mount throw)
-// aborted silently. React never mounts in that case, so the root
-// `ErrorBoundary` doesn't exist yet to catch anything — the user was left
-// with a blank window and nothing but a console log (the `unhandledrejection`
-// listener above only logs, it doesn't render).
+// `main()` above is async; invoked bare, any rejection before
+// `createRoot(...).render(...)` (a mock-setup import failure in dev/e2e, a
+// missing `#root`, or any other pre-mount throw) would abort silently. React
+// never mounts in that case, so the root `ErrorBoundary` doesn't exist yet to
+// catch anything — the user would be left with a blank window and nothing but a
+// console log (the `unhandledrejection` listener above only logs, it doesn't render).
 //
 // This is the last line of defence: build a minimal static fallback screen
 // by hand, with plain DOM APIs only (no React — it may not have loaded, and

@@ -1,5 +1,5 @@
 /**
- * ConnectPreview — what a connect drag shows (#7214): the line from the pressed dot and, over a
+ * ConnectPreview — what a connect drag shows: the line from the pressed dot and, over a
  * card, that card marked as the target. Drawn above the cards, and written to by
  * `useConnectSession` frame by frame, not rendered.
  */

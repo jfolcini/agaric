@@ -1,5 +1,5 @@
 /**
- * Page mode's typed tags (#5743): a `#name` a block holds as text becomes the
+ * Page mode's typed tags: a `#name` a block holds as text becomes the
  * tag it names through block mode's own commit (`commitTypedTags`): the
  * existing tag of that name in any case, else a new one, in the active space.
  * The editor runs it for a block once its text is saved and the caret has left

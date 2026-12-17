@@ -1,5 +1,5 @@
 /**
- * SectionCount — how a section header writes its count (#7040): the label,
+ * SectionCount — how a section header writes its count: the label,
  * then the number in the muted count tone, at the header's own type size:
  * "Completed 2". Several pairs on one header join with a middle dot,
  * "Due 1 · Scheduled 2". A count known only as a bound comes as its text ("50+").

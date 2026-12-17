@@ -1,6 +1,6 @@
 /**
  * QueryColumnPicker — chooses and orders the columns of an inline query table
- * (#6544). The choice is written into the query itself (`readQueryColumns`),
+ *. The choice is written into the query itself (`readQueryColumns`),
  * so it syncs with the block; until the user picks, the table derives its
  * columns from the rows.
  */

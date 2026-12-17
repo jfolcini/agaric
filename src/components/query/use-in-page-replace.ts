@@ -1,5 +1,5 @@
 /**
- * useInPageReplace — the replace half of in-page find (#6608).
+ * useInPageReplace — the replace half of in-page find.
  *
  * Where the bar searches block trees, a replace rewrites each changed block's
  * stored text through the page store's `edit`, the save a typed edit makes,

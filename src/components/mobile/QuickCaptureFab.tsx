@@ -1,5 +1,5 @@
 /**
- * QuickCaptureFab — mobile entry point for quick-capture (#920).
+ * QuickCaptureFab — mobile entry point for quick-capture.
  *
  * On desktop, QuickCaptureDialog is reachable only via the OS global
  * shortcut chord (`useQuickCaptureShortcut`). That chord is a no-op on
@@ -24,11 +24,11 @@
  * hides while a text field has focus, which on a touch phone means the
  * on-screen keyboard is up: the screen's foot is then the keyboard's top, and
  * the button would land on whatever follows the field, a form's submit button
- * included (#6789). That frees it to sit 1rem from the bottom,
+ * included. That frees it to sit 1rem from the bottom,
  * stacked on the bottom safe-area inset via `var(--safe-area-bottom)` (see
  * `index.css` — every consumer reads the variable, never `env()` directly).
  * Settings shows none: its rows end in right-aligned switches and selects,
- * which the button would cover at rest (#7040).
+ * which the button would cover at rest.
  */
 
 import { PenLine } from 'lucide-react'
@@ -131,7 +131,7 @@ export function QuickCaptureFab({
       data-shown={shown}
       aria-label={t('quickCapture.fabLabel')}
       onClick={() => setQuickCaptureOpen(true)}
-      // Brand red: one of the two marks that wear it (#5332). `invisible` takes
+      // Brand red: one of the two marks that wear it. `invisible` takes
       // a hidden FAB out of the tab order and the accessibility tree too.
       className={cn(
         'fixed right-4 z-40 size-14 rounded-full bg-brand text-brand-foreground hover:bg-brand/90 active:bg-brand/80 shadow-(--shadow-floating) bottom-[calc(1rem+var(--safe-area-bottom))] transition-[opacity,translate,visibility] duration-normal ease-smooth motion-reduce:transition-none',

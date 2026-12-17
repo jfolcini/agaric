@@ -1,5 +1,5 @@
 /**
- * Page mode's document (#5691): one ProseMirror document for the whole page, a
+ * Page mode's document: one ProseMirror document for the whole page, a
  * flat run of `pageBlock(blockId, depth)` nodes. Each holds what one block holds
  * in block mode, under the same content nodes, so a block's markdown is its
  * node's content serialised as a block-mode document. Depth stands in for the

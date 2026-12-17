@@ -1,5 +1,5 @@
 /**
- * IPC trace-context propagation patch (#2110, M3b).
+ * IPC trace-context propagation patch (M3b).
  *
  * Tauri's `invoke()` (and therefore every tauri-specta binding) dispatches
  * through `window.__TAURI_INTERNALS__.invoke(cmd, args, options)`

@@ -1,5 +1,5 @@
 /**
- * The canvas properties a view reads (#7214): the page's marker, a card's place, shape, colour and
+ * The canvas properties a view reads: the page's marker, a card's place, shape, colour and
  * connectors. A reader never throws: inbound sync skips validation, so a value that does not
  * parse reads as absent, which for a shape is a rectangle and for a colour none. A writer deletes
  * a key to go back to its default. The keys are internal (`block-utils.ts`).

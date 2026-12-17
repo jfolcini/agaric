@@ -49,7 +49,7 @@ export function FilterSortControls({
 }: FilterSortControlsProps): React.ReactElement {
   const { t } = useTranslation()
   const current = sort ?? DEFAULT_BACKLINK_SORT
-  // The active space's definitions (#5841); a failed read offers the built-ins alone.
+  // The active space's definitions; a failed read offers the built-ins alone.
   const { data: defs } = useSpacePropertyDefList(loadProperties)
   const propertyFields = useMemo(() => propertySortFields(defs ?? []), [defs])
   const hasPropertyFields = propertyFields.length > 0

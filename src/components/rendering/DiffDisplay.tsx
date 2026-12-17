@@ -63,7 +63,7 @@ export function DiffDisplay({ spans }: DiffDisplayProps): React.ReactElement {
   const visibleSpans = isLarge && !expanded ? spans.slice(0, COLLAPSED_SPAN_COUNT) : spans
   const hiddenCount = spans.length - visibleSpans.length
 
-  // #1623 — memoize the recursive-descent parse of each visible span so a
+  // Memoize the recursive-descent parse of each visible span so a
   // hunk-nav click (which only flips the active-hunk ring) doesn't re-run
   // `renderRichContent` → `parse` for every span on the screen. The parse
   // depends solely on `span.value` + the resolve callbacks (which are stable
@@ -82,7 +82,7 @@ export function DiffDisplay({ spans }: DiffDisplayProps): React.ReactElement {
           renderRichContent(span.value, {
             interactive: false,
             // Diff spans render inside inline <del>/<ins>/<span> within a
-            // <p>; inline mode avoids invalid block-in-inline nesting (#1533).
+            // <p>; inline mode avoids invalid block-in-inline nesting.
             inline: true,
             resolveBlockTitle,
             resolveBlockStatus,
@@ -175,7 +175,7 @@ export function DiffDisplay({ spans }: DiffDisplayProps): React.ReactElement {
         <p className="diff-display text-block-sm leading-relaxed whitespace-pre-wrap break-words m-0">
           {visibleSpans.map((span, i) => {
             const key = `${i}-${span.tag}`
-            // #1623 — reuse the memoized parse so the active-hunk ring update
+            // Reuse the memoized parse so the active-hunk ring update
             // on prev/next nav doesn't re-parse every span.
             const content = renderedSpans[i] ?? span.value
             const hunkIdx = hunkOfSpan[i]

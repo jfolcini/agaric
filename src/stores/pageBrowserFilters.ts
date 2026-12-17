@@ -1,9 +1,9 @@
 /**
- * Pages view filter chips, per space and persisted (#1750). Out of component
+ * Pages view filter chips, per space and persisted. Out of component
  * state because opening the editor unmounts the view and reset them, and a
  * space switch leaked one space's chips into another; persisted so they last
  * as long as the graph view's filters. A space with no stored slice reads as
- * `DEFAULT_PAGE_FILTERS` (#5370); a stored `[]` is the user having removed it.
+ * `DEFAULT_PAGE_FILTERS`; a stored `[]` is the user having removed it.
  */
 
 import { create } from 'zustand'
@@ -156,7 +156,7 @@ export const usePageBrowserFiltersStore = create<PageBrowserFiltersState>()(
         nextAddId: state.nextAddId,
       }),
       // A corrupt blob must not crash PageBrowser on a non-array slice or turn
-      // `nextAddId` into string concatenation (#3323).
+      // `nextAddId` into string concatenation.
       migrate: (persisted, _version) => coercePersistedPageBrowserFilters(persisted),
       merge: (persisted, current) => ({
         ...current,

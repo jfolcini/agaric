@@ -1,5 +1,5 @@
 /**
- * Advanced-query working set (#1280): the chips, the nested And/Or/Not builder
+ * Advanced-query working set: the chips, the nested And/Or/Not builder
  * tree and the sort, group, aggregate and full-text controls of
  * `AdvancedQueryView`. Kept apart from the Pages chip store so the two
  * surfaces do not share a working set, partitioned by space because values
@@ -72,7 +72,7 @@ export function builderTreeToFilterExpr(root: BuilderGroupNode): FilterExpr {
 }
 
 /**
- * Inverse of {@link compileNode} for saved views (#1460). A leading `Not` sets
+ * Inverse of {@link compileNode} for saved views. A leading `Not` sets
  * `negated` on what it wraps; a doubled `Not` toggles back, keeping the
  * three-valued semantics. `allocId` mints the React-key ids, which compile drops.
  */
@@ -94,7 +94,7 @@ function filterExprToBuilderNode(expr: FilterExpr, allocId: () => number): Build
 }
 
 /**
- * Rebuild a root group from a saved `FilterExpr` (#1460). The root must be a
+ * Rebuild a root group from a saved `FilterExpr`. The root must be a
  * group, so a hand-written spec with a leaf root is wrapped in an `And`.
  */
 export function filterExprToBuilderTree(expr: FilterExpr, allocId: () => number): BuilderGroupNode {
@@ -104,7 +104,7 @@ export function filterExprToBuilderTree(expr: FilterExpr, allocId: () => number)
 }
 
 /**
- * A saved view's spec (#1460; the payload of a view page since #6544): the
+ * A saved view's spec (the payload of a view page): the
  * whole working state except pagination.
  */
 export interface SavedQuerySpec {
@@ -118,7 +118,7 @@ export interface SavedQuerySpec {
   group_by: GroupSpec | null
   /** Global / grouped aggregates. */
   aggregates: AggregateSpec[]
-  /** Present only for a board (#6542), so a list view's payload is what it always was. */
+  /** Present only for a board, so a list view's payload is what it always was. */
   view?: QueryViewMode
 }
 
@@ -159,7 +159,7 @@ export function parseQuerySpec(parsed: unknown): SavedQuerySpec {
   }
 }
 
-/** `board` lays the results out as one column per value of the group key (#6542). */
+/** `board` lays the results out as one column per value of the group key. */
 export type QueryViewMode = 'list' | 'board'
 
 /** The non-chip controls, per space and not persisted, like the chips. */
@@ -217,7 +217,7 @@ interface AdvancedQueryState {
   /** Set the results layout for the space. */
   setView: (spaceKey: string, view: QueryViewMode) => void
   /**
-   * Replace a space's builder tree and controls from a saved view (#1460),
+   * Replace a space's builder tree and controls from a saved view,
    * minting fresh node ids so they never collide with existing keys.
    */
   loadView: (spaceKey: string, spec: SavedQuerySpec) => void
@@ -327,7 +327,7 @@ function updateNodeAt(
 
 /**
  * Pure tree edits, shared by the store and the `has-parent-matching`
- * mini-builder, which keeps its own tree and id counter (#1478). The caller
+ * mini-builder, which keeps its own tree and id counter. The caller
  * passes the new node's id.
  */
 export function addLeafToTree(
@@ -377,7 +377,7 @@ export function toggleNegateInTree(root: BuilderGroupNode, path: BuilderPath): B
   return updateNodeAt(root, path, (node) => ({ ...node, negated: !node.negated }))
 }
 
-/** A fresh, unfrozen empty root `And` for the mini-builder's local state (#1478). */
+/** A fresh, unfrozen empty root `And` for the mini-builder's local state. */
 export function makeEmptyRoot(id = 0): BuilderGroupNode {
   return { kind: 'group', id, op: 'And', negated: false, children: [] }
 }

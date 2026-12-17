@@ -5,7 +5,7 @@
  *   - **Insert query…** — deletes the `{{` and opens the visual query builder
  *     for the focused block (via the shared slash-command dispatch — the
  *     `query` command id already maps to `openQueryBuilder`).
- *   - **Insert embed…** (#4550) — rewrites the trigger to `{{embed ` so the
+ *   - **Insert embed…** — rewrites the trigger to `{{embed ` so the
  *     same popup re-opens in embed mode, listing block and page targets.
  *
  * Typing the literal `{{embed ` reaches embed mode directly. That is the
@@ -15,7 +15,7 @@
  * `{{embed ((ULID))}}` token into the block's content; `StaticBlock` sniffs
  * it on the next static render.
  *
- * Boundary with QueryHint (#907): the query item is only offered while the
+ * Boundary with QueryHint: the query item is only offered while the
  * query is empty (immediately after `{{`). Once the user types anything that
  * is not the embed prefix, the gate DEACTIVATES the plugin so manual
  * `{{query …}}` syntax + the QueryHint ghost-text completion take over.
@@ -72,11 +72,11 @@ export interface QueryPickerOptions {
    * Execute the embed-query affordance. Production wires this to the same
    * slash-command thunk used by `/query`, so it opens the visual builder for
    * the focused block. No `editor` param: handlers obtain it independently
-   * (matching SlashCommand, #1668).
+   * (matching SlashCommand).
    */
   onCommand: (item: PickerItem) => void
   /**
-   * #4550 — search embed targets (blocks AND pages; a page IS a block here,
+   * Search embed targets (blocks AND pages; a page IS a block here,
    * so one list covers both). Called on every keystroke after `{{embed `.
    */
   embedItems: (query: string) => PickerItem[] | Promise<PickerItem[]>
@@ -101,7 +101,7 @@ export const QueryPicker = Extension.create<QueryPickerOptions>({
         displayName: t('embed.pickerHeader'),
         pluginKey: queryPickerPluginKey,
         char: '{{',
-        // #4550 — spaces must survive the match, because `{{embed ` HAS one
+        // Spaces must survive the match, because `{{embed ` HAS one
         // and an embed search is free text. This does not loosen the
         // `{{query …}}` handoff: the `allow` gate below is what closes the
         // popup there, and it rejects anything that is neither the bare `{{`

@@ -4,7 +4,7 @@
  *
  * Eliminates the repetitive conditional found across 19+ list views.
  *
- * #3306 — the `error` branch is not optional decoration. Before it existed the
+ * The `error` branch is not optional decoration. Before it existed the
  * machine had no way to say "the load failed", so every consumer painted its
  * empty state over a failure: a settled error gave `loading === false` with
  * `items === []`, which is byte-identical to an empty list. The empty branch is
@@ -85,7 +85,7 @@ export interface ListViewStateProps<T> {
   /** Content shown when not loading and items are empty. */
   empty: React.ReactNode
   /**
-   * Set when the last load SETTLED IN FAILURE (#3306).
+   * Set when the last load SETTLED IN FAILURE.
    *
    * Without this the state machine had three states and no fourth for error,
    * so a failed load — `loading === false`, `items === []` — was
@@ -128,7 +128,7 @@ export function ListViewState<T>({
   }
 
   // 2. Settled in failure → error card + retry, the failure's one report: a
-  //    list on this state raises no toast for it (#7040). Checked BEFORE the
+  //    list on this state raises no toast for it. Checked BEFORE the
   //    empty branch: that ordering is the fix. Items already on screen are
   //    kept under the card (a refresh that fails should not blank the list).
   const errorCard = !loading && error && (

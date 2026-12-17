@@ -1,5 +1,5 @@
 /**
- * useEmojiRecents — localStorage-backed FREQUENTLY-USED emoji list (#286).
+ * useEmojiRecents — localStorage-backed FREQUENTLY-USED emoji list.
  *
  * Shared by the browse-grid `<EmojiPicker>` dialog, the inline `:` picker, and
  * the page-title / tag emoji buttons so a "Frequently used" row can surface the

@@ -96,7 +96,7 @@ export function JournalPage({
       })
     }
   }, [loading, mode, currentDate, currentSpaceId])
-  // #1448 — DISPLAY-ONLY journal title format. The lookup/identity key stays
+  // DISPLAY-ONLY journal title format. The lookup/identity key stays
   // the ISO `dateStr` (see makeDayEntry); only the rendered `displayDate` honors
   // this preference.
   const { journalDateFormat } = useJournalDateFormat()
@@ -201,7 +201,7 @@ export function JournalPage({
     // (usePrimaryFocus, Ctrl+F host). It is NOT an interactive control, so it
     // must NOT paint a focus ring: `focus-ring-visible` drew a 3px `--ring`
     // outline around the ENTIRE journal whenever primary focus landed here
-    // (#1243). A large panel taking keyboard focus shows no visible
+    //. A large panel taking keyboard focus shows no visible
     // ring — only the block the user actually edits gets a focus treatment.
     // `outline-none` is still needed: at app start no pointer has moved yet, so
     // the programmatic `.focus()` App.tsx fires matches `:focus-visible` and

@@ -5,7 +5,7 @@
  * (`@tiptap/extension-code-block-lowlight`) walks the whole document twice on
  * every transaction, selection moves included, and re-highlights every code
  * block when one changes; in page mode's whole-page document that is each
- * keystroke (#5691).
+ * keystroke.
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model'

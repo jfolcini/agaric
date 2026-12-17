@@ -1,11 +1,11 @@
 /**
  * useVirtualizedGroupedRows — shared virtualized grouped-list scaffolding
- * (#2252, extracted from DuePanel / DonePanel / AgendaResults).
+ * (extracted from DuePanel / DonePanel / AgendaResults).
  *
  * Flattens grouped items into a single `VirtualGroupedRow[]` (a `group-header`
  * row before each group's `item` rows) so `useVirtualizer` can window headers
  * and items as siblings and drop offscreen groups in their entirety instead of
- * mounting every sub-list (perf-review Tier 2 #6, 2026-05-14).
+ * mounting every sub-list.
  *
  * Each item row carries `flatItemIndex`, threading it back to the items-only
  * flat array used by keyboard navigation (`focusedIndex` indexes that array,
@@ -158,7 +158,7 @@ export function useVirtualizedGroupedRows<TGroup, TItem extends { id: string }>(
     [scrollParentRef],
   )
 
-  // oxlint-disable-next-line react/incompatible-library -- a `.ts` file the Compiler never sees, so its compiled consumers get no bail-out; they are safe because only the once-bound `measureElement` crosses a memo boundary, and e2e/agenda-virtualization.spec.ts pins row recycling on the compiled build (#4409)
+  // oxlint-disable-next-line react/incompatible-library -- a `.ts` file the Compiler never sees, so its compiled consumers get no bail-out; they are safe because only the once-bound `measureElement` crosses a memo boundary, and e2e/agenda-virtualization.spec.ts pins row recycling on the compiled build
   const virtualizer = useVirtualizer<HTMLDivElement, Element>({
     count: virtualRows.length,
     getScrollElement: () => scrollParentRef.current,

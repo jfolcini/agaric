@@ -1,6 +1,6 @@
 /**
  * usePageRenameNotices — tell the user which of their pages this device
- * renamed after a sync (#6278).
+ * renamed after a sync.
  *
  * Two devices that each make a page with one name (`Foo`, `foo`) keep both
  * once they sync. The device that made the newer page renames it `Foo (2)`

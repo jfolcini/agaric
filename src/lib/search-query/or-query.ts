@@ -1,5 +1,5 @@
 /**
- * The grammar of a query holding the word `OR` (#6742): `OR` between filters,
+ * The grammar of a query holding the word `OR`: `OR` between filters,
  * and parentheses to group them. `parse` comes here only for such a query, so
  * every other query keeps the flat reading of `classify`.
  *

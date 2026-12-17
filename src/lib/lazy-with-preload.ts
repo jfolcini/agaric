@@ -7,7 +7,7 @@ import { type ComponentType, lazy } from 'react'
  * resolves synchronously, so the first render does not suspend. A render that
  * suspends commits its Suspense fallback, and React then holds the component
  * back until 300 ms after that fallback (its Suspense fallback throttle),
- * however fast the chunk arrived (#5444).
+ * however fast the chunk arrived.
  */
 export function lazyWithPreload<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
   let loaded: { default: T } | undefined

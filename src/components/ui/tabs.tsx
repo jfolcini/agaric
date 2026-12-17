@@ -1,5 +1,5 @@
 /**
- * Tabs — Radix Tabs for a control that swaps one panel for another (#5920).
+ * Tabs — Radix Tabs for a control that swaps one panel for another.
  *
  * Variants, set once on `Tabs`:
  *  - `underline` (default): muted labels on a hairline. The selected tab is

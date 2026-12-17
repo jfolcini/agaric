@@ -1,6 +1,6 @@
 /**
  * Leaked-empty-block cleanup: BlockTree's focus-change effect drops an empty
- * block when the user leaves it (#4729). Nothing else ever deletes these, and
+ * block when the user leaves it. Nothing else ever deletes these, and
  * many sit between blocks with content.
  *
  * A block with no text can still carry meaning, so a block is a candidate only
@@ -22,7 +22,7 @@
  *
  * Local guards run first; only a blank, childless, metadata-free block pays
  * the IPCs, and only once a save of it that lands past an IPC has landed
- * (#5448). Every IPC failure keeps the block: the boot sweep is the
+ *. Every IPC failure keeps the block: the boot sweep is the
  * backstop.
  */
 
@@ -65,8 +65,8 @@ function unfocusedBlankTail(blocks: readonly FlatBlock[], pageId: string): strin
  * "Add block" on a page that has blocks: the caret goes to its unfocused blank
  * tail, or to a new block after its last top-level one. That block is focused
  * as soon as the store holds it, not once the create answers, so keys typed
- * meanwhile land in it rather than in the block being edited (as Enter does,
- * #6559); a failed create, which the store rolls back and toasts, puts the
+ * meanwhile land in it rather than in the block being edited (as Enter does);
+ * a failed create, which the store rolls back and toasts, puts the
  * focus back. `false` when the page has no block to add after.
  */
 export async function addBlockAtEnd(
@@ -153,7 +153,7 @@ export function isLeakedEmptyCandidate({
  * Guards 5 and 6, in parallel: `true` only when the block provably carries
  * nothing (`block_links` behind `get_backlinks` holds both `((id))` and
  * `[[id]]`). A failed query, or no active space, keeps the block. The backlink
- * probe is space-scoped (#5415): cross-space links are refused at write time,
+ * probe is space-scoped: cross-space links are refused at write time,
  * and one a "Move to space" left behind already renders broken.
  */
 async function carriesNothing(blockId: string, spaceId: string | null): Promise<boolean> {
@@ -230,7 +230,7 @@ export async function deleteBlockIfLeakedEmpty({
   if (!isLeakedEmptyCandidate({ blocks: readBlocks(), blockId, zoomedBlockId })) return false
 
   // A typed `key:: value` or task marker is stored only once its IPC answers,
-  // until when the block can look blank (#5448). Decide on the settled block.
+  // until when the block can look blank. Decide on the settled block.
   try {
     await settlePendingSaves(blockId)
   } catch (err: unknown) {
@@ -246,7 +246,7 @@ export async function deleteBlockIfLeakedEmpty({
 
   try {
     // Housekeeping the user did not ask for: no undo entry, no lost redo
-    // (#4729). The delete still syncs and lands in Trash.
+    //. The delete still syncs and lands in Trash.
     await remove(blockId, { undoable: false })
   } catch (err: unknown) {
     logger.warn('emptyBlockCleanup', 'failed to delete leaked empty block', { blockId }, err)

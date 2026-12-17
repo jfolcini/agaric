@@ -1,5 +1,5 @@
 /**
- * Page mode after a change made elsewhere (#5691): a peer, MCP, another view,
+ * Page mode after a change made elsewhere: a peer, MCP, another view,
  * a page-level undo. `rows` is the page as the backend now holds it, read after
  * page mode's own writes; `save` is what page mode last knew it held. Each
  * block is brought in by id, all in one transaction kept out of undo history,
@@ -17,7 +17,7 @@
  *
  * Where both sides changed a block's text, the next save sends the text page
  * mode last knew it held, and the backend keeps both changes unless they
- * touched the same text, as it does for block mode (#6533). `adoptPatch` then
+ * touched the same text, as it does for block mode. `adoptPatch` then
  * records the backend's tree and every block the patch brought in as saved. A
  * patch that moved or removed blocks ends the undo history there
  * (`forgetHistory`).

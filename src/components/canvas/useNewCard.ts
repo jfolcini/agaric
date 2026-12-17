@@ -1,5 +1,5 @@
 /**
- * useNewCard — a canvas's new cards (#7214), each opened in the editor. A double-click on empty
+ * useNewCard — a canvas's new cards, each opened in the editor. A double-click on empty
  * canvas centres one of the default size on the pointer; *Add card* and `N` put one at the first
  * free spot from the middle of the view (`freeSpot`). A card made from another takes that card's
  * shape, colour and size: by a click on its side dot or Alt and an arrow key it goes at the first
@@ -162,7 +162,7 @@ export function useNewCard(
   const discard = async (id: string, pageId: string, refs: OpRef[]): Promise<void> => {
     if (!(await useUndoStore.getState().discard(pageId, `edit:${id}`, refs))) return
     // No reducer drops a row without an op. After the revert answered, as `remove` drops a row a
-    // racing load restored (#2543).
+    // racing load restored.
     pageStore.setState((state) =>
       state.blocksById.has(id)
         ? {

@@ -7,7 +7,7 @@ import type { BulletListNode, OrderedListNode, ParagraphNode } from '@/editor/ty
 /**
  * Render an orderedList node as an ordered list. Each item's leading paragraph
  * is flattened into the `<li>`; nested `bulletList`/`orderedList` children
- * (created by Tab/sinkListItem, #1513) are rendered as a sublist inside the
+ * (created by Tab/sinkListItem) are rendered as a sublist inside the
  * `<li>` via the `renderNestedList` dispatcher (passed in to avoid an import
  * cycle with block.tsx).
  */

@@ -1,5 +1,5 @@
 /**
- * HighlightColorPicker — the highlight's colour swatches (#6759): the theme's
+ * HighlightColorPicker — the highlight's colour swatches: the theme's
  * default and Obsidian's six. A press highlights the selection in that colour,
  * or recolours the highlight it is in. Hosted by the selection bubble's
  * *Highlight colour* popover and by the toolbar's Format popover.

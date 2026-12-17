@@ -10,7 +10,7 @@
  *   - `handlers.ts`  — per-command dispatch map
  *   - `injection.ts` — error and latency injection for E2E tests
  *   - `change-feed.ts` — the `blocks:changed` the backend sends after local writes
- *   - `bridge.ts`    — the real backend in the mock's place (#6529)
+ *   - `bridge.ts`    — the real backend in the mock's place
  */
 
 import { emit } from '@tauri-apps/api/event'
@@ -50,7 +50,7 @@ function answer(cmd: string, args: unknown): unknown {
   if (injectedError !== undefined) {
     // String injections throw a plain Error (non-IPC-shaped failure);
     // structured AppError injections are thrown raw, mirroring a real
-    // Tauri command rejection (#2251).
+    // Tauri command rejection.
     if (typeof injectedError === 'string') throw new Error(injectedError)
     // Deliberately the raw `{ kind, message, code? }` wire object, exactly
     // as Tauri rejects (now a typed AppError, so no lint suppression needed).
@@ -62,7 +62,7 @@ function answer(cmd: string, args: unknown): unknown {
 }
 
 export function setupMock(): void {
-  // #6529 — a Playwright run on the real backend names its bridge; the
+  // A Playwright run on the real backend names its bridge; the
   // commands go there, and nothing below is installed.
   const bridge = bridgeUrl()
   if (bridge !== undefined) {
@@ -82,7 +82,7 @@ export function setupMock(): void {
       if (latency === 0) return answer(cmd, args)
       return new Promise((resolve) => setTimeout(resolve, latency)).then(() => answer(cmd, args))
     },
-    // #2683 — `shouldMockEvents` turns on `@tauri-apps/api/mocks`' own
+    // `shouldMockEvents` turns on `@tauri-apps/api/mocks`' own
     // `plugin:event|listen` / `|unlisten` / `|emit` handling: `listen()`
     // callbacks are retained in a real Map keyed by event name and an
     // `emit()` call actually invokes them with the `{event, payload}` shape
@@ -118,7 +118,7 @@ export function setupMock(): void {
 
   const w = window as unknown as Record<string, unknown>
 
-  // #2683 — expose a way for E2E tests to fire a backend event. Goes
+  // Expose a way for E2E tests to fire a backend event. Goes
   // through the REAL `@tauri-apps/api/event` `emit()`, so it exercises the
   // exact `plugin:event|emit` invoke path production code's `listen()`
   // callbacks are registered against (see the `shouldMockEvents` mockIPC
@@ -140,6 +140,6 @@ export function setupMock(): void {
   // Expose bulk agenda-item seeding to E2E tests (#548 virtualization spec).
   w['__addMockAgendaItems'] = addMockAgendaItems
 
-  // #6057 — seed a quarantined sync delta; no command creates one.
+  // Seed a quarantined sync delta; no command creates one.
   w['__addMockQuarantinedSlot'] = addMockQuarantinedSlot
 }

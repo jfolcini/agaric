@@ -1,5 +1,5 @@
 /**
- * DateChip — the one drawing of a due or a scheduled date (#7040): on a
+ * DateChip — the one drawing of a due or a scheduled date: on a
  * block, in a task row and as a day's count in the Week headers.
  *
  * Each kind has one glyph (`DATE_ICONS`), and colour is for urgency alone. A

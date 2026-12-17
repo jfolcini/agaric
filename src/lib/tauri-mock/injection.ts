@@ -3,7 +3,7 @@
  * or answer late. Kept in a tiny dedicated module so tests and the dispatch
  * layer share the same in-memory state without routing through seed state.
  *
- * #2251 — an injection can be either:
+ * An injection can be either:
  *   - a plain `string`: thrown as `new Error(message)` (a non-IPC-shaped
  *     failure, exercising the generic error paths), or
  *   - a structured `AppError`: thrown as the raw `{ kind, message, code? }`
@@ -34,7 +34,7 @@ let latencyMs = 0
 
 /**
  * Answer every mock command `ms` later, as a real backend round trip does, so a
- * spec can race a handler that awaits an IPC and then moves the editor (#6559).
+ * spec can race a handler that awaits an IPC and then moves the editor.
  * `0`, the default, answers synchronously, as the mock always has.
  */
 export function setMockLatency(ms: number): void {

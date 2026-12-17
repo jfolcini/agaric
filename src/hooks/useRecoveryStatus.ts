@@ -1,5 +1,5 @@
 /**
- * useRecoveryStatus — surface a degraded boot to the user (#1255).
+ * useRecoveryStatus — surface a degraded boot to the user.
  *
  * The backend's boot-time op-log replay can fail wholesale (a corrupted
  * `op_log`, a stuck foreground queue, or the #412 multi-device hard-abort).
@@ -22,7 +22,7 @@
  * user a restart usually re-runs recovery cleanly and to avoid large edits
  * until then.
  *
- * The same backfill also carries the boot's sync-quarantine count (#6057);
+ * The same backfill also carries the boot's sync-quarantine count;
  * see `showSyncQuarantinedToast`.
  *
  * No-op outside Tauri (browser dev sessions without `__TAURI_INTERNALS__`).
@@ -48,7 +48,7 @@ export const RECOVERY_DEGRADED_EVENT = 'recovery:degraded'
  *  one persistent banner instead of stacking two. */
 export const RECOVERY_DEGRADED_TOAST_ID = 'recovery-degraded'
 
-/** Fixed sonner id for the boot-quarantine warning (#6057). */
+/** Fixed sonner id for the boot-quarantine warning. */
 export const SYNC_QUARANTINED_TOAST_ID = 'sync-quarantined'
 
 /** Defensive shape check for the `RecoveryStatus` payload. */
@@ -86,7 +86,7 @@ function openSyncSettings(): void {
 }
 
 /**
- * #6057: warn on the boot that moved inbound sync deltas to quarantine. Only
+ * Warn on the boot that moved inbound sync deltas to quarantine. Only
  * that boot reports a non-zero count, so a backlog nobody can clear does not
  * nag on every start. Persistent and deduped by `id`, like the degraded banner.
  */

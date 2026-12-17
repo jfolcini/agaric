@@ -66,7 +66,7 @@ export function CodeLanguageSelector({
     [filter],
   )
 
-  // #215 — when the filter matches no built-in language, let the user
+  // When the filter matches no built-in language, let the user
   // apply the raw typed string (e.g. Elixir, Kotlin, Swift, PHP, R). Lowlight
   // highlights what it knows and degrades to plain monospace otherwise.
   const customLang = filter.trim().toLowerCase()
@@ -80,7 +80,7 @@ export function CodeLanguageSelector({
     onTurnIntoCode?.()
     if (blockId === undefined) return
     // The code block is committed first: the store's edit takes the block off its list in the
-    // edit's own undo entry, as `/code` does (#6156). A style cleared before that commit is in
+    // edit's own undo entry, as `/code` does. A style cleared before that commit is in
     // no entry, and one Ctrl+Z brings the text back without its bullet.
     flushActiveDraft()
       .then(() => setListStyle(blockId, listStyleForBlockType('code')))
@@ -133,7 +133,7 @@ export function CodeLanguageSelector({
         />
       ))}
       {showCustom && (
-        // #215 — no built-in match: apply the raw typed language.
+        // No built-in match: apply the raw typed language.
         <>
           <span className="px-2 py-1 text-xs text-muted-foreground" data-testid="no-language-match">
             {t('toolbar.noLanguageMatch')}

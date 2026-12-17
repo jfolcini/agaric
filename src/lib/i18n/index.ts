@@ -94,7 +94,7 @@ void i18n.use(initReactI18next).init({
   fallbackLng: DEFAULT_LOCALE,
   // Every catalog key is flat (`journal.today` is one key, not a path), so a
   // lookup must not split on '.': the default walks a nested path that never
-  // exists and then searches the flat keys, on every `t()` call (#5440).
+  // exists and then searches the flat keys, on every `t()` call.
   keySeparator: false,
   interpolation: {
     escapeValue: false, // React already escapes
@@ -102,7 +102,7 @@ void i18n.use(initReactI18next).init({
 })
 
 /**
- * #4555 — keep `document.documentElement.lang` in sync with the resolved
+ * Keep `document.documentElement.lang` in sync with the resolved
  * i18next language, instead of the `lang="en"` `index.html` hardcodes at
  * build time and nothing in `src/` ever updated. Without this, every AT
  * announces content with English phonetics regardless of the actual page

@@ -39,7 +39,7 @@ function blockLinkProps(linkId: string, onNavigate: (id: string) => void): Recor
 
 /**
  * A broken link in content that can be edited: a tap explains it, with a Remove
- * button, so a stray tap removes nothing (#6895). In a static block there is no
+ * button, so a stray tap removes nothing. In a static block there is no
  * editor for the popover to keep; in the editor's node view (`block-link.ts`)
  * `focusEditor` is given, so the popover keeps the editor mounted and closing it
  * hands the editor its focus back.
@@ -118,7 +118,7 @@ export function renderBlockLink(
   // Bug 1: inline `[[link]]` chip renders the LEAF only. The full
   // path stays available via the `title=""` tooltip — the chip lives inside
   // flowing text where a full namespaced path overflows the line. A stored
-  // label is shown in the leaf's place (#5160 D9).
+  // label is shown in the leaf's place.
   const label = node.attrs.label ?? getPageDisplayName(title, 'leaf').label
   if (status === 'deleted' && ctx.interactive === true && ctx.removeBrokenLink !== undefined) {
     return (
@@ -155,11 +155,11 @@ export function renderBlockLink(
         linkId === ctx.anchorRefId && 'ref-chip-anchor',
       )}
       data-testid="block-link-chip"
-      // Its own direction, so its title does not decide the block's (#7040).
+      // Its own direction, so its title does not decide the block's.
       dir="auto"
       // The editor's NodeView carries the same pair; `pageLinkIdAt` finds either.
       {...(clickable ? { 'data-type': 'block-link', 'data-id': linkId } : {})}
-      // oxlint-disable-next-line react/forbid-dom-props -- the rule's second sanctioned case: a chip showing a leaf or a label is shortened text, so its full target stays on hover; one showing its full title carries none (#6895)
+      // oxlint-disable-next-line react/forbid-dom-props -- the rule's second sanctioned case: a chip showing a leaf or a label is shortened text, so its full target stays on hover; one showing its full title carries none
       title={label === title ? undefined : title}
       {...deletedProps}
       {...interactiveProps}

@@ -22,10 +22,10 @@
  *    no-op (matches the disabled-button semantics).
  *
  * The global shortcut opens it on desktop, and its description names that
- * key combination (#7040). The floating quick-capture button opens it on a
+ * key combination. The floating quick-capture button opens it on a
  * touch phone, which registers no global shortcut, so there and wherever no
  * keyboard has shown itself the description has a wording that names no key.
- * An `agaric://capture?text=…` link opens it holding the link's text (#6555);
+ * An `agaric://capture?text=…` link opens it holding the link's text;
  * the link never saves by itself.
  *
  * On a phone (`usePhoneLayout`) the dialog
@@ -67,7 +67,7 @@ interface QuickCaptureDialogProps {
 /**
  * The field once a link's text arrives: below what the user typed, never over it.
  * A launch URL delivered twice (the live event and the `getCurrent()` backfill) would
- * add its text twice; that has not been seen, so nothing dedupes it (#6680).
+ * add its text twice; that has not been seen, so nothing dedupes it.
  */
 function withLinkText(typed: string, linkText: string): string {
   if (linkText.length === 0) return typed
@@ -128,7 +128,7 @@ export function QuickCaptureDialog({
         throw new Error('No active space; cannot quick-capture')
       }
       const row = unwrap(await commands.quickCaptureBlock(trimmed, spaceId))
-      // An out-of-band write (#5291): its op shifts the page's positional undo, so re-anchor too.
+      // An out-of-band write: its op shifts the page's positional undo, so re-anchor too.
       reloadChangedPageStores(row.page_id == null ? undefined : [row.page_id])
       notify.success(t('quickCapture.successToast'))
       onOpenChange(false)
@@ -147,7 +147,7 @@ export function QuickCaptureDialog({
 
   const parts = useDialogOrSheet('dialog')
   const { Root, Content, Header, Title, Description, Footer } = parts
-  // #2281 — match BugReportDialog: the mobile bottom-sheet path uses the
+  // Match BugReportDialog: the mobile bottom-sheet path uses the
   // Sheet body primitive so padding/scroll behaviour comes from the Sheet
   // scaffolding rather than Dialog's.
   const Body = parts.isMobile ? SheetBody : DialogBody

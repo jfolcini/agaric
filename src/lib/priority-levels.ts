@@ -1,6 +1,6 @@
 /**
  * priority-levels — the priority levels, highest first: the built-in
- * `priority` options (#5841), the same in every vault.
+ * `priority` options, the same in every vault.
  *
  * A block can still hold a level from before the levels were fixed. It keeps
  * it, and sorts after every level here.

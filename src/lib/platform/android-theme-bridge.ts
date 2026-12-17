@@ -1,10 +1,10 @@
 /**
- * Web -> native theme-background bridge for Android (#4433).
+ * Web -> native theme-background bridge for Android.
  *
  * ## What this fixes
  *
  * `MainActivity.kt` pads the webview's parent (the activity's content frame)
- * by the system-bar insets (#4426), so the strip behind the status and
+ * by the system-bar insets, so the strip behind the status and
  * navigation bars is no longer painted by the webview — it falls back to
  * whatever fills that content frame natively. Before this file existed that
  * was the Android theme's DayNight `windowBackground`, resolved once at

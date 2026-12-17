@@ -1,7 +1,7 @@
 /**
  * useEditorEventDispatch — owns the late-bound editor-event handler refs that
  * `BlockTree` previously declared, captured, and synced by hand in three
- * separate places (#1019).
+ * separate places.
  *
  * ## Why this exists
  *
@@ -52,7 +52,7 @@ export interface EditorEventHandlers {
   slashCommand: (item: PickerItem) => void
   /** Persist the state of a checkbox (`[ ]`, `[/]`, `[x]`, `[-]`) typed at the block's start. */
   checkbox: (state: TodoState) => void
-  /** Persist a `listStyle` set from the block-level `1. ` / `- ` input rule (#4552). */
+  /** Persist a `listStyle` set from the block-level `1. ` / `- ` input rule. */
   listStyle: (style: 'bullet' | 'ordered') => void
   /** Write the property selected from the `::` picker. */
   propertySelect: (item: PickerItem) => void

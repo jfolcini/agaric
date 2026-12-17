@@ -25,7 +25,7 @@ import {
   type ShortcutBinding,
   setCustomShortcut,
 } from '@/lib/keyboard-config'
-// #723 — imported from the submodule (not the barrel) so the validator is
+// Imported from the submodule (not the barrel) so the validator is
 // the SAME tokenizer the matcher parses with; the two previously drifted
 // (validator accepted `Ctrl+E`/`Cmd + K` formats the matcher saved dead).
 import { type BindingValidationError, validateBindingInput } from '@/lib/keyboard-config/parse'
@@ -41,7 +41,7 @@ export function KeyboardTab(): React.ReactElement {
   const [editValue, setEditValue] = useState('')
   const [confirmResetAll, setConfirmResetAll] = useState(false)
 
-  // #2709 — `getCurrentShortcuts()` reads from `localStorage`, a mutable
+  // `getCurrentShortcuts()` reads from `localStorage`, a mutable
   // source outside React's reactive graph; `version` exists purely to force
   // a re-render after a save/reset (which otherwise touches no React
   // state). It was previously threaded through as a `useMemo` dependency
@@ -75,7 +75,7 @@ export function KeyboardTab(): React.ReactElement {
     if (!editingId) return null
     return validateBindingInput(editValue)
   }, [editingId, editValue])
-  // #3308 — `'empty'` has its own message below the list; the other two are
+  // `'empty'` has its own message below the list; the other two are
   // blocking errors rendered inline next to the input.
   const inlineError = validationError === 'modifierOnly' || validationError === 'unknownKey'
 

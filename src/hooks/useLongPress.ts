@@ -5,7 +5,7 @@
  * to the block drag sensor and context-menu plumbing). This one is a
  * plain "fire `onLongPress` after the finger has held still for
  * `delay` ms" primitive — used by the mobile search-sheet scope toggle
- * to pin a scope (#135).
+ * to pin a scope.
  *
  * Returns pointer-event handlers to spread onto the target. Pointer
  * events (not touch) so the same gesture works for stylus and

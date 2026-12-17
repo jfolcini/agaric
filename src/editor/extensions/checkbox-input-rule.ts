@@ -7,7 +7,7 @@
  * callback to set the block's state (#5160 D6, P9, X11). `- [ ] ` and a bare
  * `[ ] ` mean the same thing, as they do in the Edit as Markdown buffer.
  *
- * #1494 — when `BulletList` is also registered (since #1436), its `- ` input
+ * When `BulletList` is also registered (since #1436), its `- ` input
  * rule fires on the space right after the dash and wraps the line in a
  * `bulletList` before `- [ ] ` can finish, so live-typed checkboxes were
  * shadowed. To recover the typed path the bare rule matches the bracket
@@ -38,7 +38,7 @@ const DIRECT_RE = new RegExp(`^- ${CHECKBOX}`)
 /**
  * `[ ] ` at the start of a textblock: a bare checkbox at the block's start, or
  * the tail of a typed `- [ ] ` inside the bullet item BulletList's rule just
- * created (#1494).
+ * created.
  */
 const BARE_RE = new RegExp(`^${CHECKBOX}`)
 
@@ -68,7 +68,7 @@ export const CheckboxInputRule = Extension.create<CheckboxInputRuleOptions>({
 
     // Bare path: `[ ] ` at the start of the block's first textblock makes it
     // a task (X11), and typed inside the single bullet item BulletList just
-    // created from `- ` (#1494) replaces that one-item list with a paragraph
+    // created from `- ` replaces that one-item list with a paragraph
     // holding the text after the trigger, the cursor at its start. Returns
     // null — leaving the typed text intact — inside a real list, and anywhere
     // but the block's start (a table cell, a quote, a later paragraph).

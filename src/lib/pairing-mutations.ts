@@ -1,6 +1,6 @@
 /**
  * The three backend commands that write this device's pending-pairing marker,
- * and the queue that orders them (#3628, #3715).
+ * and the queue that orders them.
  *
  * `start_pairing` and `confirm_pairing` upsert the marker; `cancel_pairing`
  * deletes it. All three write the SAME single device-global row, and they are
@@ -11,13 +11,13 @@
  *
  *   * a reopen's arm overtaking the previous close's in-flight clear, so the
  *     clear deletes the window the user is looking at — passphrase on screen,
- *     countdown ticking, nothing armed on the backend (#3620);
+ *     countdown ticking, nothing armed on the backend;
  *   * a close's clear overtaking an arm still in flight, so the DELETE removes
  *     a row that does not exist yet and the late upsert stands — a live
  *     pairing window admitting unpaired peers with no dialog behind it
- *     (#3628).
+ *.
  *
- * # Why this lives in a module rather than in `PairingDialog` (#3715)
+ * # Why this lives in a module rather than in `PairingDialog`
  *
  * The queue was a `useRef` promise tail inside the dialog, which scoped it to
  * a component INSTANCE while the row it protects is device-global. Unmount the
@@ -28,7 +28,7 @@
  * the device. A module-level tail is exactly that scope: one per app process,
  * shared by every mount, for as long as the device is running.
  *
- * # Why every mutation is bounded (#3715)
+ * # Why every mutation is bounded
  *
  * The tail used to be extended unconditionally, so an IPC that never settles —
  * daemon wedged, mDNS stack stuck — left every later mutation queued forever
@@ -112,7 +112,7 @@ function runPairingMutation<T>(op: () => Promise<T>): Promise<T> {
 /**
  * The pairing-state mutations, each wrapped at its DEFINITION.
  *
- * "Is this queued?" is answerable by looking at this one object (#3715). It
+ * "Is this queued?" is answerable by looking at this one object. It
  * used to be answerable only by reading every call site: `start_pairing` and
  * `cancel_pairing` were wrapped where their `useIpcCommand` was defined but
  * `confirm_pairing` was wrapped at its call site inside a larger `call` body,
@@ -131,7 +131,7 @@ export const pairingMutations = {
   /**
    * Joiner: arm this device's marker with the proof of the typed passphrase.
    *
-   * `scannedPeer` is the host a v2 pairing QR named (#4037), or `null` when the
+   * `scannedPeer` is the host a v2 pairing QR named, or `null` when the
    * passphrase was typed. The backend races it against mDNS; it never replaces
    * it, so passing `null` is always correct behaviour, just slower on a LAN
    * where multicast does not work.

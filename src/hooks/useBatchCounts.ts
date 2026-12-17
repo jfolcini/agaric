@@ -40,11 +40,11 @@ export function useBatchCounts(entries: DayEntry[]) {
   // property event; the graph-structure counter is what notices it.
   const { structureKey } = useGraphStructureEvents()
   // A date write stales `agenda_cache`; the change feed's `properties` domain
-  // bumps this counter once the cache is rebuilt (#6567).
+  // bumps this counter once the cache is rebuilt.
   const { invalidationKey } = useBlockPropertyEvents()
 
   useEffect(() => {
-    // #5415 — no active space: nothing to count, never dispatch.
+    // No active space: nothing to count, never dispatch.
     if (currentSpaceId == null) return
     const scope = requireActiveScope(currentSpaceId)
     let cancelled = false
@@ -76,7 +76,7 @@ export function useBatchCounts(entries: DayEntry[]) {
     return () => {
       cancelled = true
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `dates`/`pageIds` arrive as their serialized keys, so a new `entries` array with the same dates does not re-run the effect (#1632)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `dates`/`pageIds` arrive as their serialized keys, so a new `entries` array with the same dates does not re-run the effect
   }, [datesKey, pageIdsKey, t, currentSpaceId, structureKey, invalidationKey])
 
   return { agendaCounts, agendaCountsBySource, backlinkCounts }

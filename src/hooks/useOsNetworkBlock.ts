@@ -1,5 +1,5 @@
 /**
- * useOsNetworkBlock — surface an OS-level block on this app's network (#3852).
+ * useOsNetworkBlock — surface an OS-level block on this app's network.
  *
  * The sync daemon emits `SyncEvent::NetworkBlockedByOs` when the platform tells
  * it — authoritatively, about this uid — that it is dropping the app's traffic.
@@ -12,7 +12,7 @@
  * devices show "Waiting for the other device…" until the pairing window expires.
  * A first-ever pair could not complete at all, and nothing anywhere said why.
  *
- * ## Why there IS a mount-time query (#4035), and why it is not a backfill
+ * ## Why there IS a mount-time query, and why it is not a backfill
  *
  * Note first what this is *not* about. The subscription below is not tied to
  * the pairing dialog being open: `DeviceManagement` mounts `PairingDialog`
@@ -157,7 +157,7 @@ export function useOsNetworkBlock(): UseOsNetworkBlockResult {
     },
     {
       enabled,
-      // #4035 — ask what is true NOW, and only once the subscription above is
+      // Ask what is true NOW, and only once the subscription above is
       // live. A block already in progress produced its one event before this
       // listener existed, and the daemon's dedup means it will not produce
       // another until the block ends, so this query is the only thing that can

@@ -1,5 +1,5 @@
 /**
- * CollapsibleImage — an image the reader can fold down to a labelled chip (#4711).
+ * CollapsibleImage — an image the reader can fold down to a labelled chip.
  *
  * Collapse is a VIEW preference, not document content. The block's markdown
  * stays `![alt](url)`, so nothing is appended to the op log, markdown export is
@@ -47,7 +47,7 @@ export interface CollapsibleImageProps {
   src: string
   /** The alt text, already stripped of its `|width` suffix (`parseImageAlt`). */
   alt: string
-  /** Display width in px (#4712); forwarded to `GatedImage`. */
+  /** Display width in px; forwarded to `GatedImage`. */
   width?: number | null
   /** Extra classes for the real `<img>`; forwarded to `GatedImage`. */
   imgClassName?: string
@@ -65,7 +65,7 @@ export function CollapsibleImage({
   const { t } = useTranslation()
   const [collapsedKeys, setCollapsedKeys] = usePreference(PREFERENCES.imageCollapse)
   // A digest, never the src: a pasted screenshot's `data:` src is megabytes,
-  // and the stored list has to stay inside the origin's quota (#4864).
+  // and the stored list has to stay inside the origin's quota.
   //
   // Memoised because the digest walks the whole src, and `usePreference`
   // subscribes every mounted copy to the `image_collapsed` broadcast: folding
@@ -121,7 +121,7 @@ export function CollapsibleImage({
         }
         // preventDefault on mousedown so clicking the toggle does not blur the
         // ProseMirror editor — a blur flushes the block and unmounts the node
-        // view mid-click, swallowing it (#1498, and the Mermaid toggle #1438).
+        // view mid-click, swallowing it (and the Mermaid toggle #1438).
         onMouseDown={(e) => e.preventDefault()}
         onClick={toggle}
         onKeyDown={stopActivationKeys}

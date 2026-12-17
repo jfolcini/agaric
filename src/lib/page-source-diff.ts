@@ -1,10 +1,10 @@
 /**
- * What changed between two page buffers, block by block (#5140, #5160 A).
+ * What changed between two page buffers, block by block (#5160 A).
  *
  * Both are `get_page_buffer` texts, each line beside the id it carries. A block
  * starts at the line carrying its id and runs to the next line that carries
  * one, and is keyed by that id, so one that only moved is not a change. The
- * lines above the first block, the page's front matter (#5160 S8), are one
+ * lines above the first block, the page's front matter, are one
  * more.
  */
 

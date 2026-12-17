@@ -11,14 +11,14 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { peerDisplayName, peerName } from '@/lib/peer-display-name'
 import { lastSyncActivityAt } from '@/lib/peer-sync-activity'
-// #3715 — moved down to `lib` when the pairing mutation queue became its
+// Moved down to `lib` when the pairing mutation queue became its
 // second caller; a lib module may not import a hook (tier layering).
 import { runWithTimeout } from '@/lib/promise-timeout'
 import type { PeerInfo } from '@/stores/sync'
 import { useSyncStore } from '@/stores/sync'
 
 /**
- * Maps a backend `PeerRef` to the store-facing `PeerInfo` shape (#1076).
+ * Maps a backend `PeerRef` to the store-facing `PeerInfo` shape.
  *
  * Single source of truth for the row → store mapping so `useSyncStore.peers`
  * — consumed by `StatusPanel` (Sync panel) and `AppSidebar` (Sync row) —
@@ -28,7 +28,7 @@ import { useSyncStore } from '@/stores/sync'
  * The source is backend epoch-ms (or null); `PeerInfo.lastSyncedAt` is the
  * ISO-string form the store documents and its tests assert.
  *
- * #4084: it reads `MAX(synced_at, streamed_at)`, matching the device list.
+ * It reads `MAX(synced_at, streamed_at)`, matching the device list.
  * `synced_at` alone is the puller's clock — a device that only ever succeeds
  * as responder never advances it (#610 forbids the streamer touching it), so
  * the StatusPanel and sidebar Sync row showed "never synced" for a peer that
@@ -54,7 +54,7 @@ export function mapPeerRefToInfo(row: PeerRef): PeerInfo {
 // (60s → 600s on failure). The two schedulers do not coordinate: when
 // the backend is mid-backoff, a scheduled `startSync()` from here dials
 // nothing and resolves with state `backoff`, which is the peer waiting and
-// not a failure (#6523). Only a press clears that backoff. Do not add
+// not a failure. Only a press clears that backoff. Do not add
 // cross-scheduler coordination here without first reading
 // `sync_scheduler.rs` end-to-end.
 const BASE_INTERVAL_MS = 60_000
@@ -88,27 +88,27 @@ export function computeNextSyncDelay(current: number, hadFailure: boolean): numb
  */
 type SessionEnd = 'complete' | 'failed' | 'reported'
 
-/** `busy`: a session with the peer was already running, so none was queued (#7457). */
+/** `busy`: a session with the peer was already running, so none was queued. */
 type PeerSyncOutcome = 'synced' | 'busy' | 'failed'
 
 /**
  * Syncs a single peer with a timeout guard.
  *
- * #6870: while a pressed sync runs its peer is in `pressedSyncPeers`, so a
+ * While a pressed sync runs its peer is in `pressedSyncPeers`, so a
  * failure the backend reports on `sync:error` is toasted there; one it does not
  * report is toasted here.
  *
- * #6551: `start_sync` resolves once the daemon is woken, before any session
+ * `start_sync` resolves once the daemon is woken, before any session
  * ran, and resolves just the same with the peer switched off. With
  * `pressed`, success is the terminal `complete` on the channel this call
  * opened, within the same `SYNC_TIMEOUT_MS`; a terminal `error` is a failure.
  * Without it (the scheduled tick, which does not answer anyone) success only
  * means the daemon was asked.
  *
- * #6523: `pressed` also tells the backend to dial a peer it is backing off
+ * `pressed` also tells the backend to dial a peer it is backing off
  * from, so the press reports that dial. The tick leaves the backoff alone.
  *
- * #7457: a peer the daemon is already syncing with is answered `in_progress`
+ * A peer the daemon is already syncing with is answered `in_progress`
  * and gets no channel, so a press is answered at once and is no failure.
  *
  * Per-peer failures are transient (network, peer-offline, timeout)
@@ -116,7 +116,7 @@ type PeerSyncOutcome = 'synced' | 'busy' | 'failed'
  * for the same peer. Permanent failures (protocol mismatch, etc.) are
  * surfaced via separate channels and not routed through this helper.
  *
- * #748: `shouldToast` lets the caller suppress the failure toast for a
+ * `shouldToast` lets the caller suppress the failure toast for a
  * run that has been invalidated (e.g. an Android WebView suspended the
  * sync in the background; on resume the throttled `runWithTimeout` timer
  * fires late and rejects with "Sync timeout"). A fresh resume-triggered
@@ -143,8 +143,8 @@ async function syncOnePeerWithToast(
           const unanswered = useSyncStore.getState().state === 'syncing'
           // The terminal `error` follows the `sync:error` event of the same outcome
           // (`useSyncEvents`), which set `error` for a failure and `idle` for a cancel
-          // (#5739): it must not undo that. It only ends a `syncing` no event ended,
-          // a failure whose report was suppressed (#4120).
+          //: it must not undo that. It only ends a `syncing` no event ended,
+          // a failure whose report was suppressed.
           if (update.state !== 'error' || unanswered) {
             store.setState(mapBackendState(update.state))
           }
@@ -171,7 +171,7 @@ async function syncOnePeerWithToast(
     if (ending === 'failed') throw new Error('Sync session failed')
     return 'synced'
   } catch {
-    // #748: a superseded (resume-invalidated) run swallows its toast but
+    // A superseded (resume-invalidated) run swallows its toast but
     // still reports failure so the caller's backoff bookkeeping is honest.
     if (!pressed || !shouldToast()) return 'failed'
     notify.error(i18n.t('sync.failedForDevice', { name: peerDisplayName(peer) }), {
@@ -196,7 +196,7 @@ async function syncOnePeerWithToast(
 /**
  * Syncs every peer at once.
  *
- * #6551: at once, not one by one, because one `start_sync` wakes a daemon round
+ * At once, not one by one, because one `start_sync` wakes a daemon round
  * with every paired peer. Every peer's channel is registered before that round
  * starts; one by one, a later peer's session from the first round could still
  * be running, which answers its `start_sync` `in_progress` with no channel.
@@ -212,9 +212,9 @@ async function syncAllPeers(
 /**
  * Manages automatic and manual sync triggering.
  *
- * - Syncs all peers once on mount (sync-on-open, #377).
- * - Re-syncs with exponential backoff on failure (#418).
- * - Exposes `syncAll` for manual trigger (#376).
+ * - Syncs all peers once on mount (sync-on-open).
+ * - Re-syncs with exponential backoff on failure.
+ * - Exposes `syncAll` for manual trigger.
  */
 export function useSyncTrigger() {
   const [syncing, setSyncing] = useState(false)
@@ -245,12 +245,12 @@ export function useSyncTrigger() {
   const syncGenerationRef = useRef(0)
   const setState = useSyncStore((s) => s.setState)
 
-  // #4305 — `syncAll` is BOTH the 60 s scheduled tick and the user pressing
+  // `syncAll` is BOTH the 60 s scheduled tick and the user pressing
   // Sync; only the press is answered (`pressedSyncPeers`).
   const syncAll = useCallback(
     async (options?: { userInitiated?: boolean }) => {
       const userInitiated = options?.userInitiated === true
-      // Skip sync when offline — set state so UI can reflect it (#429, #667)
+      // Skip sync when offline — set state so UI can reflect it
       if (isOffline()) {
         setState('offline')
         return
@@ -258,18 +258,18 @@ export function useSyncTrigger() {
       if (syncInProgressRef.current) return
       syncInProgressRef.current = true
       setSyncing(true)
-      // #6551 — a scheduled tick only wakes the daemon and does not wait for the
+      // A scheduled tick only wakes the daemon and does not wait for the
       // session, so the store is the session's own updates' to write. It only
       // drops an `offline` the network's return has made untrue.
       if (userInitiated) {
         setState('syncing')
-        // #4305 — same reasoning as the completion announcement below.
+        // Same reasoning as the completion announcement below.
         announce(i18n.t('announce.syncStarted'))
       } else if (useSyncStore.getState().state === 'offline') {
         setState('idle')
       }
 
-      // #748: snapshot this run's generation. If a resume bumps the counter
+      // Snapshot this run's generation. If a resume bumps the counter
       // while we're mid-flight (background-suspended), a late timeout from
       // this run must not surface a toast — the resume already kicked a
       // fresh sync that supersedes it.
@@ -280,7 +280,7 @@ export function useSyncTrigger() {
 
       try {
         const peers = unwrap(await commands.listPeerRefs())
-        // #1076: reflect the authoritative backend peer list into the store
+        // Reflect the authoritative backend peer list into the store
         // so `StatusPanel`'s Sync panel and `AppSidebar`'s Sync row (both
         // gated on `useSyncStore.peers`) become correct. Runs for the empty
         // case too, clearing any stale peers when the last device unpairs.
@@ -293,7 +293,7 @@ export function useSyncTrigger() {
         hadFailure = outcomes.includes('failed')
         if (!mountedRef.current) return
         intervalRef.current = computeNextSyncDelay(intervalRef.current, hadFailure)
-        // #4305 — the confirmation belongs to the button press, not to the
+        // The confirmation belongs to the button press, not to the
         // clock. `announce` is likewise gated: a screen-reader user does not
         // want "Sync completed" read out once a minute either.
         if (userInitiated && !hadFailure) {
@@ -307,7 +307,7 @@ export function useSyncTrigger() {
       } catch {
         if (mountedRef.current) {
           intervalRef.current = computeNextSyncDelay(intervalRef.current, true)
-          // #748: a resume-invalidated run stays silent — the superseding
+          // A resume-invalidated run stays silent — the superseding
           // run owns the user-facing state/toast.
           if (shouldToast()) {
             setState('error', i18n.t('device.syncFailed'))
@@ -331,7 +331,7 @@ export function useSyncTrigger() {
   const scheduleNext = useCallback(
     function scheduleNext() {
       if (!mountedRef.current) return
-      // #748: cancel any pending timer before arming so there is never more
+      // Cancel any pending timer before arming so there is never more
       // than one live chain. Without this, a resume that re-arms while a
       // prior `scheduleNext` timer is mid-`syncAll()` (fired, not yet
       // re-armed) would leak a second concurrent chain when that run's
@@ -351,8 +351,8 @@ export function useSyncTrigger() {
   useEffect(() => {
     mountedRef.current = true
 
-    // Sync on open (#377) — small delay to let the app finish booting.
-    // #748: tracked in `timerRef` (the single "next pending sync timer"
+    // Sync on open — small delay to let the app finish booting.
+    // Tracked in `timerRef` (the single "next pending sync timer"
     // handle) so a resume during the boot window cancels it instead of
     // letting it fire and arm a SECOND concurrent chain alongside the
     // resume-armed one.
@@ -369,8 +369,8 @@ export function useSyncTrigger() {
     }
   }, [syncAll, scheduleNext])
 
-  // Trigger immediate sync when coming back online (#667). The Sync button
-  // says the network is back; no toast (#6870).
+  // Trigger immediate sync when coming back online. The Sync button
+  // says the network is back; no toast.
   useEffect(() => {
     const handleOnline = () => {
       // `syncAll` catches its own failure; never rejects.
@@ -380,7 +380,7 @@ export function useSyncTrigger() {
     return () => window.removeEventListener('online', handleOnline)
   }, [syncAll])
 
-  // #748: recover sync on resume from a backgrounded/suspended WebView.
+  // Recover sync on resume from a backgrounded/suspended WebView.
   //
   // Android WebViews throttle/suspend background timers, so the
   // self-rescheduling `setTimeout` chain stalls while hidden — on resume

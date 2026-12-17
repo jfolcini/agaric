@@ -123,7 +123,7 @@ function renderAttachmentLink(
 
 /** Apply bold / italic / code / strike / highlight / underline / link marks to a text node, innermost-out. */
 function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.ReactNode {
-  // Perf (#2201) — single pass over `node.marks`: collect the mark-presence
+  // Perf — single pass over `node.marks`: collect the mark-presence
   // flags and the (first) link mark in ONE scan rather than ~7 independent
   // `find`/`some` array searches. The wrapping order below is fixed and
   // independent of the marks' array order, so the output is byte-identical to
@@ -184,13 +184,13 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
       <code className="bg-muted rounded-sm px-1 py-0.5 text-[0.85em] font-mono">{content}</code>
     )
   }
-  // #211 — strike and highlight previously had no static-render branch,
+  // Strike and highlight previously had no static-render branch,
   // so the marks were silently invisible once a block rendered statically.
   if (hasStrike) {
     content = <s>{content}</s>
   }
   if (hasHighlight) {
-    // #1096 — the user-highlight (highlighter-pen) semantic now routes
+    // The user-highlight (highlighter-pen) semantic now routes
     // through the fully-themed `--highlight` amber token (`bg-highlight`)
     // instead of raw `bg-yellow-*` literals. The editor `<mark>`
     // (`.ProseMirror mark`, index.css) is kept aligned to the same token so
@@ -212,7 +212,7 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
   if (hasBold) {
     content = <strong>{content}</strong>
   }
-  // #211 — underline is the outermost mark (mirrors the serializer's
+  // Underline is the outermost mark (mirrors the serializer's
   // `<u>…</u>` wrapping), so apply it last.
   if (hasUnderline) {
     content = <u>{content}</u>
@@ -221,7 +221,7 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
   return linkMark ? applyLinkMark(content, node.text, linkMark, ctx, key) : content
 }
 
-/** Wrap `content`, a marked text run or an image (#6342) named `name`, in the link `mark` opens. */
+/** Wrap `content`, a marked text run or an image named `name`, in the link `mark` opens. */
 export function applyLinkMark(
   content: React.ReactNode,
   name: string,

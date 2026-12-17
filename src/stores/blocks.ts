@@ -18,7 +18,7 @@ import { selectPageStack, useTabsStore } from '@/stores/tabs'
 /** @public Kept on this facade although callers import `FlatBlock` from `tree-utils`. */
 export type { FlatBlock }
 
-/** Direction for keyboard range extension (#922). */
+/** Direction for keyboard range extension. */
 export type ExtendDirection = 'up' | 'down'
 
 interface BlockStore {
@@ -27,14 +27,14 @@ interface BlockStore {
   /** IDs of currently selected blocks (multi-select). */
   selectedBlockIds: string[]
   /**
-   * Fixed end of a keyboard range selection (#922); Shift+Arrow moves the
+   * Fixed end of a keyboard range selection; Shift+Arrow moves the
    * other end. Null when no keyboard range is in progress.
    */
   selectionAnchorId: string | null
   /**
-   * Keyboard focus in block-select mode (#5734), separate from the selection as
+   * Keyboard focus in block-select mode, separate from the selection as
    * in a WAI-ARIA multi-select listbox: the block Ctrl+Arrow moves to, Ctrl+Click
-   * or Ctrl+Space toggles, and the moving end of a Shift+Arrow range (#922). Read
+   * or Ctrl+Space toggles, and the moving end of a Shift+Arrow range. Read
    * it through {@link selectCursorBlockId}, which falls back to the last selected
    * block while this is null.
    */
@@ -47,29 +47,29 @@ interface BlockStore {
   toggleSelected: (blockId: string) => void
   /**
    * Select the range from the anchor to `blockId` (Shift+Click), replacing the
-   * selection so it can shrink as well as grow (#1729). The anchor is
+   * selection so it can shrink as well as grow. The anchor is
    * `selectionAnchorId` if still visible, else the cursor. `visibleIds` is
    * brand-gated (`MountedIds`) on the primitive itself, because an ungated
-   * list injected here is what batch delete and batch TODO then act on (#3642).
+   * list injected here is what batch delete and batch TODO then act on.
    */
   rangeSelect: (blockId: string, visibleIds: MountedIds) => void
   /**
    * Extend the selection by one visible block (Shift+Arrow in block-select
-   * mode, #922): a fixed anchor and a moving focus end, so the opposite
+   * mode): a fixed anchor and a moving focus end, so the opposite
    * direction shrinks the range. Seeds the anchor from the cursor; a no-op with
    * no cursor or at the list edge. Brand-gated as `rangeSelect` is.
    */
   extendSelection: (direction: ExtendDirection, visibleIds: MountedIds) => void
   /**
    * Move the cursor one visible block without changing the selection
-   * (Ctrl+Arrow, #5734); clamped at the edges, a no-op while the cursor is not
+   * (Ctrl+Arrow); clamped at the edges, a no-op while the cursor is not
    * visible. Brand-gated, since Ctrl+Space selects what it lands on.
    */
   moveCursor: (direction: ExtendDirection, visibleIds: MountedIds) => void
   /**
    * Select all (Ctrl+A when not editing). Gated on `SelectAllScopeIds`, not
    * `MountedIds`: at the page root it takes collapse-hidden rows and rows past
-   * the mount cap too, so the two must not substitute for each other (#3642).
+   * the mount cap too, so the two must not substitute for each other.
    */
   selectAll: (visibleIds: SelectAllScopeIds) => void
   /** Clear the selection. */
@@ -79,7 +79,7 @@ interface BlockStore {
 }
 
 /**
- * The block-select cursor (#5734): `selectionFocusId`, else the last selected
+ * The block-select cursor: `selectionFocusId`, else the last selected
  * block, the block Shift+Arrow and Ctrl+Space acted on before the cursor
  * existed. Null with nothing selected or toggled.
  */
@@ -107,9 +107,9 @@ export const useBlockStore = create<BlockStore>((set) => ({
   toggleSelected: (blockId) => {
     set((state) => {
       const ids = state.selectedBlockIds
-      // The cursor stays on the toggled block, selected or not (#5734), so a
+      // The cursor stays on the toggled block, selected or not, so a
       // second Ctrl+Space undoes the first; the next Shift+Arrow anchors on it.
-      // Block-select and edit mode are exclusive (#2465), so this clears focus
+      // Block-select and edit mode are exclusive, so this clears focus
       // even for a direct store call.
       return {
         selectedBlockIds: ids.includes(blockId)
@@ -126,7 +126,7 @@ export const useBlockStore = create<BlockStore>((set) => ({
     set((state) => {
       const { selectedBlockIds, selectionAnchorId } = state
       // Replace, not union, so a second Shift+Click nearer the anchor shrinks
-      // the range as Shift+Arrow does (#1729). Every branch exits edit mode.
+      // the range as Shift+Arrow does. Every branch exits edit mode.
       if (selectedBlockIds.length === 0) {
         // The click seeds the selection and the anchor.
         return {
@@ -188,7 +188,7 @@ export const useBlockStore = create<BlockStore>((set) => ({
       const start = Math.min(anchorIdx, nextFocusIdx)
       const end = Math.max(anchorIdx, nextFocusIdx)
       const rangeIds = visibleIds.slice(start, end + 1)
-      // Exits edit mode too (#2465).
+      // Exits edit mode too.
       return {
         selectedBlockIds: rangeIds,
         selectionAnchorId: anchorId,
@@ -207,10 +207,10 @@ export const useBlockStore = create<BlockStore>((set) => ({
     })
   },
 
-  // Populating the selection exits edit mode (#2465).
+  // Populating the selection exits edit mode.
   selectAll: (visibleIds) => {
     set((state) => {
-      // The cursor stays where it is, else lands on the first block (#5734): left
+      // The cursor stays where it is, else lands on the first block: left
       // to fall back to the last selected block it would be the page's last, and
       // its row takes DOM focus, scrolling the page there.
       const cursorId = selectCursorBlockId(state)

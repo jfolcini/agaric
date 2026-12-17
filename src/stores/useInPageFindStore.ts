@@ -3,7 +3,7 @@
  * the registered `container` and reports counts through `setResult`; the
  * store stays free of DOM access. Unregistering the container (its view
  * unmounting) closes the toolbar. `lastQuery` survives `close()` so reopening
- * without a selection restores it; the replace row (#6608) hides on close and
+ * without a selection restores it; the replace row hides on close and
  * keeps its text.
  */
 
@@ -38,7 +38,7 @@ interface InPageFindState {
   lastQuery: string
   /**
    * The block holding the current match, for the `BlockTree` that owns it to
-   * mount (#6557: past the mount cap, under a collapsed block). Null when none.
+   * mount (past the mount cap, under a collapsed block). Null when none.
    */
   revealBlockId: string | null
   /** Whether the replace row is shown. */

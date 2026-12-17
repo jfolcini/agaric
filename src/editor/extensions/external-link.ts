@@ -6,7 +6,7 @@
  * - linkOnPaste: pasting a URL over selected text creates a link
  * - markdownLinks: typing `[text](url)` creates a link
  * - openOnClick: false — a plain click places the caret (to edit the link);
- *   Ctrl/Cmd+Click opens the URL via the `handleClick` plugin prop (#924).
+ *   Ctrl/Cmd+Click opens the URL via the `handleClick` plugin prop.
  * - Mod-k keyboard shortcut: dispatches a custom DOM event so the React
  *   FormattingToolbar can open the link edit popover.
  * - Paste-to-link: pasting a bare URL with empty selection inserts a linked
@@ -72,7 +72,7 @@ export const ExternalLink = Link.extend({
       new Plugin({
         key: pastePluginKey,
         props: {
-          // #924 — open an external link while editing. `openOnClick:false`
+          // Open an external link while editing. `openOnClick:false`
           // means a plain click places the caret (so the user can edit the
           // link text); a Ctrl/Cmd+Click opens it — the behaviour the docstring
           // claimed but never actually wired (the base Link extension registers
@@ -96,7 +96,7 @@ export const ExternalLink = Link.extend({
               scrollToAnchor(slug, anchor)
               return true
             }
-            // #2209 — re-check the scheme denylist before handing the href to the
+            // Re-check the scheme denylist before handing the href to the
             // OS shell. Input-time validation (`isAllowedUri` / the link editor) is
             // bypassed by markdown import / peer sync, so a stored
             // `javascript:`/`file:`/`data:` link mark could otherwise reach
@@ -150,7 +150,7 @@ export const ExternalLink = Link.extend({
   openOnClick: false,
   autolink: true,
   linkOnPaste: true,
-  // A typed or pasted `[text](url)` becomes a link, as the stored form reads (#5160 N11).
+  // A typed or pasted `[text](url)` becomes a link, as the stored form reads.
   markdownLinks: true,
   isAllowedUri: (url, ctx) => parseAttachmentRef(url) !== null || ctx.defaultValidate(url),
   HTMLAttributes: {

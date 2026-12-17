@@ -93,7 +93,7 @@ function coerceModeBySpace(raw: unknown): Record<string, JournalMode> {
 }
 
 /**
- * Coerce a whole persisted blob field by field (#823). Both `migrate` and
+ * Coerce a whole persisted blob field by field. Both `migrate` and
  * `merge` call it: zustand runs `migrate` only on a version mismatch, so a
  * corrupt blob with the current version reaches `merge` raw. Idempotent.
  */
@@ -112,7 +112,7 @@ function coercePersistedJournal(
 
 /**
  * Per-space slice of the `{ date, mode }` pair, which flush and pull together
- * (#3322). It carries a real `Date`, narrowed to `YYYY-MM-DD` only in the map.
+ *. It carries a real `Date`, narrowed to `YYYY-MM-DD` only in the map.
  * `seedOnSwitch`: a fresh space's slice is seeded with today and `daily`, so a
  * later flush round-trips even if the view is never touched.
  */
@@ -187,7 +187,7 @@ export const useJournalStore = create<JournalStore>()(
         modeBySpace: state.modeBySpace,
       }),
       // Both coerce: zustand calls `migrate` only on a version mismatch and
-      // hands a same-version blob straight to `merge` (#823). Without
+      // hands a same-version blob straight to `merge`. Without
       // `migrate`, a version bump would discard every space's date and mode.
       migrate: (persisted, _version) => coercePersistedJournal(persisted),
       merge: (persisted, current) => ({

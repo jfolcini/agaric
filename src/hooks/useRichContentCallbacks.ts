@@ -50,7 +50,7 @@ export function useRichContentCallbacks(): RichContentCallbacks {
   const resolveBlockStatus = useCallback((id: string): 'active' | 'deleted' => {
     const spaceId = useSpaceStore.getState().currentSpaceId
     const cached = cacheRef.current.get(keyFor(spaceId, id))
-    // #4515 — `!resolved` counts as deleted, mirroring
+    // `!resolved` counts as deleted, mirroring
     // `useResolveStore.resolveStatus` (this reads the same entries): an entry
     // the backend never returned is a broken target, not a live chip. Inert
     // today — every `resolved: false` writer also sets `deleted: true`.
@@ -118,7 +118,7 @@ export function useTagClickHandler(): (tagId: string) => void {
         return
       }
 
-      // #2996 — guard against navigating to a tag that doesn't exist. A tag
+      // Guard against navigating to a tag that doesn't exist. A tag
       // pill can reference a tag that was never persisted (e.g. an orphan whose
       // creation failed), or one that was since deleted; navigating there lands
       // on a random/incorrect destination. Mirror the `[[` block-link path

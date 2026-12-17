@@ -1,5 +1,5 @@
 /**
- * OutgoingLinks — what a page's blocks link to (#6749), beside its incoming
+ * OutgoingLinks — what a page's blocks link to, beside its incoming
  * links and mentions: grouped by the page each target lives on, the targets
  * that do not resolve (trashed, purged, another space) in a group of their
  * own, page links and block references told apart by the kind toggle the

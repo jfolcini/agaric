@@ -1,5 +1,5 @@
 /**
- * GroupedResults — renders the GROUPED-mode advanced-query response (#1280 D2).
+ * GroupedResults — renders the GROUPED-mode advanced-query response.
  *
  * Each `QueryGroup` becomes a section: a header (group key label + full bucket
  * count + per-group aggregate chips) over its previewed member rows. Members are
@@ -23,7 +23,7 @@ export interface GroupedResultsProps {
    * The active grouping dimension (mirrors the request). Used to label the
    * bucket headers: Tag/Page keys are raw block ids resolved via `pageTitles`;
    * BlockType/Priority keys are raw enum codes mapped to display labels;
-   * State/Property/DateBucket keys are rendered verbatim (#1447). `null` should
+   * State/Property/DateBucket keys are rendered verbatim. `null` should
    * not occur in grouped mode but is tolerated (keys render verbatim).
    */
   groupBy?: GroupSpec | null
@@ -56,7 +56,7 @@ export function GroupedResults({
     // could not be resolved (e.g. a foreign-space or deleted target).
     if (isIdKeyed) return displayPageTitle(pageTitles.get(key) ?? key)
     // BlockType keys are the raw `block_type` enum codes (`content`/`page`/`tag`)
-    // — map to their human label, matching the rest of the app (#1447). Unknown
+    // — map to their human label, matching the rest of the app. Unknown
     // codes (e.g. future enum values) fall back to the raw key.
     if (keyType === 'BlockType') {
       const blockTypeLabels: Record<string, string> = {

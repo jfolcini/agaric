@@ -1,5 +1,5 @@
 /**
- * The `/voice` recorder's audio-thread end (#5730): hands the microphone's
+ * The `/voice` recorder's audio-thread end: hands the microphone's
  * samples to the main thread, which encodes them. Loaded with
  * `audioWorklet.addModule` from a same-origin file, since the CSP refuses a
  * `blob:` module; never import it, it runs only in an `AudioWorkletGlobalScope`.

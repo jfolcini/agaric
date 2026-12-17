@@ -50,7 +50,7 @@
  * the current format on the next write (the mount-effect in
  * `useLocalStoragePreference` handles this for the hook path).
  *
- * ## Change notification (#2666)
+ * ## Change notification
  *
  * `writePreference` / `removePreference` broadcast every successful write
  * via `broadcastPreferenceChange` (a synthetic `StorageEvent` — the
@@ -341,7 +341,7 @@ const ALL_SORTS: ReadonlyArray<SortOption> = [
 /**
  * A stored sort as an option. The retired `default` (id ASC) reads as
  * `created`, so neither the preference nor a saved view holding it is reset
- * or dropped (#5371). `undefined` for anything else unknown.
+ * or dropped. `undefined` for anything else unknown.
  */
 export function readSort(raw: unknown): SortOption | undefined {
   if (raw === 'default') return 'created'
@@ -389,23 +389,21 @@ const WEEK_START_PREFERENCE: PreferenceDefinition<WeekStartDay> = {
  * calendar/agenda render, so it must never throw — `readPreference`
  * degrades to the Monday default on any storage failure.
  *
- * #4006 — moved down from `@/hooks/useWeekStart` (which re-exports it
+ * Moved down from `@/hooks/useWeekStart` (which re-exports it
  * unchanged): it is a plain function, not a hook, so it belongs alongside
  * `WEEK_START_PREFERENCE` in `lib/` rather than in a `hooks/`-tier module,
  * letting `date-utils.ts` (a `lib/`-tier module) read it without importing
- * `hooks/`, which the lib-layering guard (#3121) forbids.
+ * `hooks/`, which the lib-layering guard forbids.
  */
 export function getWeekStartDay(): WeekStartDay {
   return readPreference(WEEK_START_PREFERENCE)
 }
 
 /**
- * Allowed journal-title display formats (#1448, `useJournalDateFormat`).
+ * Allowed journal-title display formats (`useJournalDateFormat`).
  *
  * - `'locale'` is a sentinel for the app's pre-existing localized rendering
- *   (`formatDateDisplay`, e.g. "Mon, Jun 17 2026"). It is the DEFAULT, so the
- *   journal title looks exactly as it did before this feature — nothing changes
- *   for existing users.
+ *   (`formatDateDisplay`, e.g. "Mon, Jun 17 2026"). It is the DEFAULT.
  * - The remaining entries are date-fns format token strings (the same dialect
  *   already used across `date-utils.ts`). `'yyyy-MM-dd'` reproduces the canonical
  *   stored ISO shape, so formatting under it is an identity transform.
@@ -459,7 +457,7 @@ const SORT_PREFERENCE: PreferenceDefinition<SortOption> = {
 const jsonSerialize = <T>(value: T): string => JSON.stringify(value)
 
 /**
- * Parse a persisted `string[]` (#3881), dropping any non-array stored value
+ * Parse a persisted `string[]`, dropping any non-array stored value
  * and any non-string entry rather than casting `JSON.parse`'s `unknown`
  * result straight to `string[]`. Mirrors the sibling `PATH_HISTORY_PREFERENCE`
  * / `RECENT_SEARCHES_PREFERENCE` parsers below.
@@ -500,7 +498,7 @@ const ONBOARDING_DONE_PREFERENCE: PreferenceDefinition<boolean> = {
 }
 
 /**
- * `agaric:default-space` — the space this device opens in on launch (#5362).
+ * `agaric:default-space` — the space this device opens in on launch.
  * Empty on disk = Last used: launch keeps the space the device was on. Read by
  * `useSpaceStore`'s first reconcile; reset to Last used once the space is gone.
  */
@@ -515,8 +513,8 @@ const DEFAULT_SPACE_PREFERENCE: PreferenceDefinition<string | null> = {
 
 /**
  * `agaric:space-text-journal-templates-deleted` — this device has deleted the
- * retired per-space `journal_template` values (#5373,
- * `deleteSpaceTextJournalTemplates` in `src/lib/template-utils.ts`).
+ * retired per-space `journal_template` values (`deleteSpaceTextJournalTemplates`
+ * in `src/lib/template-utils.ts`).
  */
 const SPACE_TEXT_JOURNAL_TEMPLATES_DELETED_PREFERENCE: PreferenceDefinition<boolean> = {
   key: 'agaric:space-text-journal-templates-deleted',
@@ -528,7 +526,7 @@ const SPACE_TEXT_JOURNAL_TEMPLATES_DELETED_PREFERENCE: PreferenceDefinition<bool
 }
 
 /**
- * `agaric:debug` — debug mode (#1987): error surfaces append the raw error
+ * `agaric:debug` — debug mode: error surfaces append the raw error
  * code (`formatErrorForDisplay`). Stored in the zustand `persist` envelope it
  * was first written in, so an existing setting keeps working.
  */
@@ -604,7 +602,7 @@ const EMOJI_PICKER_ENABLED_PREFERENCE: PreferenceDefinition<boolean> = {
 
 /**
  * `sidebar-bookmarks-collapsed` — the sidebar Bookmarks section's disclosure
- * state (#4713). Device-scoped: the bookmarks themselves are per-space (they
+ * state. Device-scoped: the bookmarks themselves are per-space (they
  * are the pinned entries of `recent-pages`), but "keep this section open" is
  * view chrome for this client. Default false (expanded), so the section is
  * discoverable on first upgrade.
@@ -616,7 +614,7 @@ const BOOKMARKS_COLLAPSED_PREFERENCE: PreferenceDefinition<boolean> = {
   defaultValue: false,
   // `jsonSerialize` writes the bare `true` / `false` literal, so the raw
   // comparison is the whole validation — anything else on disk reads as the
-  // expanded default (#3881: no unchecked `JSON.parse(...) as T`).
+  // expanded default (no unchecked `JSON.parse(...) as T`).
   parse: (raw) => raw === 'true',
   serialize: jsonSerialize<boolean>,
 }
@@ -636,8 +634,8 @@ const TAB_INDENTS_BLOCKS_PREFERENCE: PreferenceDefinition<boolean> = {
 
 /**
  * `agaric-reveal-markdown-syntax` — show the Markdown markers of the inline
- * mark the caret is in or touching (`src/editor/extensions/markdown-reveal.ts`,
- * #5689). Default true, as Obsidian's Live Preview; a stored `false` keeps it off.
+ * mark the caret is in or touching (`src/editor/extensions/markdown-reveal.ts`).
+ * Default true, as Obsidian's Live Preview; a stored `false` keeps it off.
  */
 const REVEAL_MARKDOWN_SYNTAX_PREFERENCE: PreferenceDefinition<boolean> = {
   key: 'agaric-reveal-markdown-syntax',
@@ -650,8 +648,8 @@ const REVEAL_MARKDOWN_SYNTAX_PREFERENCE: PreferenceDefinition<boolean> = {
 
 /**
  * `link-preview-hover-fetch` — hovering or Tab-focusing an external link may
- * fetch that link's metadata from the host the note names (#3684,
- * `src/hooks/useLinkPreview.ts`). Default true. Off leaves the cache read in
+ * fetch that link's metadata from the host the note names
+ * (`src/hooks/useLinkPreview.ts`). Default true. Off leaves the cache read in
  * place, so previews already stored still show.
  */
 const LINK_PREVIEW_HOVER_FETCH_PREFERENCE: PreferenceDefinition<boolean> = {
@@ -665,7 +663,7 @@ const LINK_PREVIEW_HOVER_FETCH_PREFERENCE: PreferenceDefinition<boolean> = {
 
 /**
  * `sync-internet-facing-bind-ack` — the sync bind address the user has
- * acknowledged as expected (#3864). Empty string on disk = nothing
+ * acknowledged as expected. Empty string on disk = nothing
  * acknowledged.
  *
  * The value is the **address**, not a boolean, and that is the whole point:
@@ -690,7 +688,7 @@ const INTERNET_FACING_BIND_ACK_PREFERENCE: PreferenceDefinition<string> = {
 
 /**
  * `starred-pages` — the device's bookmark list from before bookmarks became a
- * page property (#6544); `migrateDeviceBookmarks` (`src/lib/starred-pages.ts`)
+ * page property; `migrateDeviceBookmarks` (`src/lib/starred-pages.ts`)
  * moves it once and removes it.
  */
 const STARRED_PAGES_PREFERENCE: PreferenceDefinition<string[]> = {
@@ -708,7 +706,7 @@ const STARRED_PAGES_PREFERENCE: PreferenceDefinition<string[]> = {
 
 /**
  * A Pages-view saved view as this device stored it before saved views became
- * pages (#2003 piece 1, #6544). Only `migrateDeviceSavedViews`
+ * pages. Only `migrateDeviceSavedViews`
  * (`src/lib/saved-views.ts`) reads it.
  */
 interface DeviceSavedPagesView {
@@ -781,7 +779,7 @@ function parseSavedPagesViewsPayload(raw: string): SavedPagesViewsPayload {
 
 /**
  * `agaric:pages:savedViews:v1` — this device's Pages-view saved views from
- * before they became pages (#6544); `migrateDeviceSavedViews` moves them once
+ * before they became pages; `migrateDeviceSavedViews` moves them once
  * and removes the key.
  */
 const SAVED_PAGES_VIEWS_PREFERENCE: PreferenceDefinition<SavedPagesViewsPayload> = {
@@ -795,7 +793,7 @@ const SAVED_PAGES_VIEWS_PREFERENCE: PreferenceDefinition<SavedPagesViewsPayload>
 
 /**
  * An Advanced Query saved view as this device stored it before saved views
- * became pages (#5738, #6544). `spec` is the JSON of a `SavedQuerySpec`.
+ * became pages. `spec` is the JSON of a `SavedQuerySpec`.
  */
 interface DeviceSavedQueryView {
   id: string
@@ -816,7 +814,7 @@ function isSavedQueryView(value: unknown): value is DeviceSavedQueryView {
 
 /**
  * `agaric:advancedQuery:savedViews:<spaceId>` — this device's Advanced Query
- * saved views of one space from before they became pages (#6544);
+ * saved views of one space from before they became pages;
  * `migrateDeviceSavedViews` moves them once and removes the key.
  */
 const SAVED_QUERY_VIEWS_PREFERENCE: PreferenceDefinition<DeviceSavedQueryView[]> = {
@@ -901,7 +899,7 @@ const MOTION_PREFERENCE: PreferenceDefinition<MotionPreference> = {
  * animations the `prefers-reduced-motion` CSS rules cannot reach (d3
  * transitions, rAF loops, `scrollIntoView({ behavior: 'smooth' })`, dnd-kit
  * drop animations). Those sites read this instead of `matchMedia` directly so
- * the app's own knob is not invisible to them (#3285): `'off'` means no
+ * the app's own knob is not invisible to them: `'off'` means no
  * motion even when the OS never asked, `'full'` means motion even when it
  * did, and `'system'` / `'fast'` defer to the OS query.
  *
@@ -921,7 +919,7 @@ export function shouldReduceMotion(): boolean {
 
 /**
  * Tooltip hover-open delay choices for the global tooltip-latency knob
- * (`src/hooks/useTooltipDelay.ts`, surfaced in AppearanceTab, #2851).
+ * (`src/hooks/useTooltipDelay.ts`, surfaced in AppearanceTab).
  *
  * - `'default'` — DEFAULT. Resolves to the pre-existing `300` ms baseline
  *   (`src/main.tsx`), so nothing changes for existing users.
@@ -929,7 +927,7 @@ export function shouldReduceMotion(): boolean {
  * - `'instant'` — `0` ms, no hover dwell at all.
  *
  * Sets the app-level `TooltipProvider` delay, which every tooltip inherits
- * (#6895).
+ *.
  */
 export type TooltipDelay = 'instant' | 'fast' | 'default'
 
@@ -953,7 +951,7 @@ const TOOLTIP_DELAY_PREFERENCE: PreferenceDefinition<TooltipDelay> = {
 }
 
 /**
- * `agaric-language` — the UI language (#4555, `src/hooks/useLanguage.ts`).
+ * `agaric-language` — the UI language (`src/hooks/useLanguage.ts`).
  * Device-scoped: a language is a property of the person reading this
  * screen, not of the notes, so it is deliberately NOT written to SQLite and
  * never crosses the sync wire — the same phone and laptop can run different
@@ -996,7 +994,7 @@ const FONT_SIZE_PREFERENCE: PreferenceDefinition<FontSize> = {
 }
 
 /**
- * `agaric-custom-css` — the user stylesheet (#6558), written into one
+ * `agaric-custom-css` — the user stylesheet, written into one
  * `<style>` after the app's own by `useCustomCss`. Per device, never synced.
  */
 const CUSTOM_CSS_PREFERENCE: PreferenceDefinition<string> = {
@@ -1019,7 +1017,7 @@ const CUSTOM_CSS_ENABLED_PREFERENCE: PreferenceDefinition<boolean> = {
 }
 
 /**
- * Interface zoom factors (`src/hooks/useInterfaceZoom.ts`, #5646): Chrome's
+ * Interface zoom factors (`src/hooks/useInterfaceZoom.ts`): Chrome's
  * page-zoom steps, capped at the largest that keeps the default window
  * (`tauri.conf.json`) at least as wide as the narrowest layout
  * `e2e/mobile-overflow.spec.ts` sweeps. `e2e/interface-zoom.spec.ts` lays
@@ -1064,7 +1062,7 @@ const LAST_UPDATE_CHECK_PREFERENCE: PreferenceDefinition<string | null> = {
 
 /**
  * Discrete state of the most recent app-update check, surfaced persistently on
- * the Settings → Help "Updates" card (#3076). `useUpdateCheck` owns the
+ * the Settings → Help "Updates" card. `useUpdateCheck` owns the
  * transitions; the card only reads them.
  *
  * - `'idle'` — no check has run yet this install (the default).
@@ -1078,7 +1076,7 @@ const LAST_UPDATE_CHECK_PREFERENCE: PreferenceDefinition<string | null> = {
 export type UpdateCheckStatus = 'idle' | 'checking' | 'up-to-date' | 'available' | 'error'
 
 /**
- * The persisted, user-visible outcome of the last update check (#3076). Only
+ * The persisted, user-visible outcome of the last update check. Only
  * `status` is guaranteed; the rest are best-effort context populated when
  * known. Stored as a JSON envelope under `agaric:update-status`.
  */
@@ -1107,7 +1105,7 @@ const UPDATE_CHECK_STATUSES: ReadonlyArray<UpdateCheckStatus> = [
 
 /**
  * `agaric:update-status` — the last update-check outcome shown on the Help
- * card (`src/hooks/useUpdateCheck.ts`, #3076). Distinct from
+ * card (`src/hooks/useUpdateCheck.ts`). Distinct from
  * `lastUpdateCheck` (a bare success-only ISO timestamp that drives the 24 h
  * debounce): this JSON envelope captures the full display state, INCLUDING
  * failures, so the card never silently shows nothing. A malformed/unknown
@@ -1155,7 +1153,7 @@ const SETTINGS_ACTIVE_TAB_PREFERENCE: PreferenceDefinition<string> = {
 }
 
 /**
- * `collapsed_ids` — pre-#752 GLOBAL collapsed-block-id list
+ * `collapsed_ids` — legacy GLOBAL collapsed-block-id list
  * (`src/components/block-tree/use-block-collapse.ts`). Read-only migration fallback; never
  * written again. Distinct effective key from `blockCollapse` below despite
  * the same base `key` — this one is `device`-scoped (bare key), the other
@@ -1190,7 +1188,7 @@ const PATH_HISTORY_PREFERENCE: PreferenceDefinition<string[]> = {
 
 /**
  * `agaric:meeting-template:<spaceId>` — the template the *New meeting* dialog
- * last made a meeting from in that space, on this device (#5364). Empty means
+ * last made a meeting from in that space, on this device. Empty means
  * none.
  */
 const MEETING_TEMPLATE_PREFERENCE: PreferenceDefinition<string> = {
@@ -1202,7 +1200,7 @@ const MEETING_TEMPLATE_PREFERENCE: PreferenceDefinition<string> = {
   serialize: (value) => value,
 }
 
-/** The graph's local mode and its hop depth (#5433). */
+/** The graph's local mode and its hop depth. */
 export interface LocalGraphPreference {
   active: boolean
   hops: LocalGraphHops
@@ -1211,7 +1209,7 @@ export interface LocalGraphPreference {
 /**
  * `agaric:graph-local:<spaceId>` — the graph's local mode and depth, kept per
  * space beside its filters (`agaric:graph-filters:<spaceId>`) so the graph
- * reopens in the mode it was left in (#5433).
+ * reopens in the mode it was left in.
  */
 const GRAPH_LOCAL_PREFERENCE: PreferenceDefinition<LocalGraphPreference> = {
   key: 'agaric:graph-local',
@@ -1283,7 +1281,7 @@ const RECENT_COMMANDS_PALETTE_PREFERENCE: PreferenceDefinition<RecentCommand[]> 
 }
 
 /**
- * `recent_slash:<spaceId>` — #1105 the slash menu reuses `recent-commands.ts`
+ * `recent_slash:<spaceId>` — the slash menu reuses `recent-commands.ts`
  * under its own namespace (distinct key prefix) so palette and slash command
  * ids never collide. Same shape/cap/move-to-top semantics as
  * `recentCommandsPalette`.
@@ -1299,8 +1297,8 @@ const RECENT_COMMANDS_SLASH_PREFERENCE: PreferenceDefinition<RecentCommand[]> = 
 
 /**
  * `collapsed_ids:<pageKey>` — collapsed block ids, keyed by page root id
- * (#752, `src/components/block-tree/use-block-collapse.ts`). Page-keyed (not space-keyed) —
- * see `blockCollapseLegacy` above for the pre-#752 global fallback.
+ * (`src/components/block-tree/use-block-collapse.ts`). Page-keyed (not space-keyed) —
+ * see `blockCollapseLegacy` above for the legacy global fallback.
  */
 const BLOCK_COLLAPSE_PREFERENCE: PreferenceDefinition<string[]> = {
   key: 'collapsed_ids',
@@ -1313,7 +1311,7 @@ const BLOCK_COLLAPSE_PREFERENCE: PreferenceDefinition<string[]> = {
 
 /**
  * `embed_collapsed:<hostPageKey>` — the HOST BLOCK ids whose `{{embed …}}`
- * containers are collapsed to their header strip (#4550).
+ * containers are collapsed to their header strip.
  *
  * Shaped exactly like `blockCollapse` above — one entry per page holding a
  * list of ids — and for the same two reasons. **Prunability:** a
@@ -1328,7 +1326,7 @@ const BLOCK_COLLAPSE_PREFERENCE: PreferenceDefinition<string[]> = {
  * deleted host block id is left behind in `embed_collapsed:<hostPageKey>`
  * indefinitely. The shape does not forbid adding that sweep later; it just
  * doesn't have one yet.
- * **Validation (#3881):** the list shape reuses {@link parseStringArray},
+ * **Validation:** the list shape reuses {@link parseStringArray},
  * which drops a non-array stored value and every non-string entry instead of
  * asserting `JSON.parse`'s result into shape — a stale entry from an older
  * schema or a hand-edited devtools value cannot reach a consumer typed
@@ -1382,7 +1380,7 @@ function cyrb53(str: string): number {
  * so a pasted screenshot is a multi-megabyte src; storing it verbatim exhausted
  * the ~5 MB origin quota and — because `writePreference` swallows
  * `QuotaExceededError` — silently stopped EVERY preference in the app from
- * persisting (#4864). Digesting unconditionally rather than only long srcs:
+ * persisting. Digesting unconditionally rather than only long srcs:
  * one format is one code path, and no src is short enough to be worth a branch.
  */
 export function imageCollapseKey(src: string): string {
@@ -1391,8 +1389,7 @@ export function imageCollapseKey(src: string): string {
 
 /**
  * `image_collapsed` — one `imageCollapseKey` per inline `![alt](url)` image the
- * reader has folded down to a chip (#4711,
- * `src/components/rendering/CollapsibleImage.tsx`).
+ * reader has folded down to a chip (`src/components/rendering/CollapsibleImage.tsx`).
  *
  * Keyed by `src` and NOT page-scoped, unlike `blockCollapse` / `embedCollapse`
  * above: the two surfaces that draw one image — the roving editor's node view on
@@ -1424,7 +1421,7 @@ const IMAGE_COLLAPSE_PREFERENCE: PreferenceDefinition<string[]> = {
  *
  * `migrate` prunes them on READ, but nothing persists that until something
  * writes the key back, and the only writer is a mounted `CollapsibleImage`
- * (#4864). Until then the megabytes are still occupying the origin's quota,
+ *. Until then the megabytes are still occupying the origin's quota,
  * which is the state where every OTHER preference in the app silently fails
  * to persist — so an upgraded user keeps that failure until they happen to
  * open a page that renders an image. Called once from `main.tsx`.
@@ -1439,7 +1436,7 @@ export function pruneImageCollapse(): void {
 
 type PageSourceDraft =
   /**
-   * The text, in the Document dialect (#5691), and the id each of its lines
+   * The text, in the Document dialect, and the id each of its lines
    * Carries, and the buffer the edit started from.
    */
   | { dialect: 'document'; base: PageBuffer; text: string; lineIds: Array<string | null> }
@@ -1482,7 +1479,7 @@ function parsePageSourceDraft(raw: string): PageSourceDraft {
 /**
  * A draft with line ids but no dialect was written in the Source dialect
  *, whose plain line is a bullet's text: read as a Document
- * buffer, a save of it would restyle its blocks (#5691). It becomes a draft
+ * buffer, a save of it would restyle its blocks. It becomes a draft
  * of an earlier version, its text shown to copy from.
  */
 function migratePageSourceDraft(raw: string): string {
@@ -1502,10 +1499,10 @@ function migratePageSourceDraft(raw: string): string {
 
 /**
  * `agaric-page-source-draft:<pageId>` — source mode's unsaved buffer, the id
- * each of its lines carries, and the buffer it was loaded from (#5140,
- * `src/components/pages/PageSourceEditor.tsx`), so a save of a restored draft
- * still catches what changed since, and the conflict dialog lists it.
- * Page-keyed; `null` when there is none.
+ * each of its lines carries, and the buffer it was loaded from
+ * (`src/components/pages/PageSourceEditor.tsx`), so a save of a restored draft
+ * still catches what changed since, and the conflict dialog lists it. Page-keyed;
+ * `null` when there is none.
  */
 const PAGE_SOURCE_DRAFT_PREFERENCE: PreferenceDefinition<PageSourceDraft | null> = {
   key: 'agaric-page-source-draft',
@@ -1517,12 +1514,12 @@ const PAGE_SOURCE_DRAFT_PREFERENCE: PreferenceDefinition<PageSourceDraft | null>
   migrate: migratePageSourceDraft,
 }
 
-/** How a page is edited: one block at a time, or the whole page as one document (#5691). */
+/** How a page is edited: one block at a time, or the whole page as one document. */
 export type EditMode = 'blocks' | 'page'
 
 /**
  * `agaric-edit-mode` — Settings › Editor › *Edit pages as*: the mode pages open
- * in on this device (#5691). A page header's switch changes only the page on
+ * in on this device. A page header's switch changes only the page on
  * screen. The journal's week and stream views always edit blocks. Default
  * `blocks`; anything else on disk reads as it.
  */

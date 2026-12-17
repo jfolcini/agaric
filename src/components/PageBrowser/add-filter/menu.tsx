@@ -1,5 +1,5 @@
 /**
- * AddFilterPopover — category-menu primitives (#1648, extracted from
+ * AddFilterPopover — category-menu primitives (extracted from
  * `AddFilterPopover.tsx`). `FilterCategoryGroup` renders a labelled facet
  * group; `FilterMenuItem` renders one selectable facet row.
  */

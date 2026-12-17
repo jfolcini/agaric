@@ -1,5 +1,5 @@
 /**
- * useBlockRefCounts — how many blocks reference each block of a page (#6746),
+ * useBlockRefCounts — how many blocks reference each block of a page,
  * one `count_backlinks_in_page` read per page, whatever its size. Only the
  * blocks something references are in the map.
  *

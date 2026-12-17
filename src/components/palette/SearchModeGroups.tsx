@@ -1,6 +1,6 @@
 /**
  * Search-mode result groups renderer. Extracted from CommandPalette.tsx
- * (#751).
+ *.
  */
 
 import { FileText } from 'lucide-react'

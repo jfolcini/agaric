@@ -1,5 +1,5 @@
 /**
- * useLanguage — the app's UI language preference (#4555).
+ * useLanguage — the app's UI language preference.
  *
  * Same shape as the other DOM-applying preference hooks (`useTheme`,
  * `useFontSize`, `useMotionPreference`): `usePreference` owns persistence
@@ -12,7 +12,7 @@
  * (the stored preference already matches the locale `src/main.tsx` resolved
  * and loaded before the first render) does no work at all. Guarding on
  * `i18n.language` instead would skip the second of two quick switches
- * (#4812): that value is one switch behind while a catalog chunk is in
+ *: that value is one switch behind while a catalog chunk is in
  * flight, so picking Espanol and then English reads `'en'` and returns
  * early, and `setLocale('en')` never runs. `setLocale` owns the other half —
  * dropping the abandoned Spanish load when it finally settles.

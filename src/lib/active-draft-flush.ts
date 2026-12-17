@@ -1,5 +1,5 @@
 /**
- * Active-draft flush registry (#2969).
+ * Active-draft flush registry.
  *
  * The editor commits typed content on a short idle DEBOUNCE (see
  * `useDebouncedContentCommit`, `CONTENT_COMMIT_DEBOUNCE_MS`), in addition to
@@ -30,7 +30,7 @@
  * split the store's content, which would desync it from the still-mounted
  * editor's document, so they stay blur-only (`useBlockFlush`, `useEditorBlur`,
  * and `persistUnmount` in EditableBlock share that decision chain — see
- * `unmount-flush.ts`, #3278; the skips are `commitNow`'s, #4976). Accepted
+ * `unmount-flush.ts`, #3278; the skips are `commitNow`'s). Accepted
  * trade, same class as #2675: such drafts are rarer at export time than the
  * "typed text, hit the export shortcut without blurring" race this closes.
  */
@@ -60,7 +60,7 @@ export function registerActiveDraftFlush(blockId: string, flush: () => Promise<v
  * Flush the currently-focused block's pending debounced content commit, if
  * any is registered. Resolves immediately (no-op) when no block is focused.
  * Export entry points MUST `await` this before reading a page's markdown so
- * a just-typed, still-debouncing edit is durably committed first (#2969).
+ * a just-typed, still-debouncing edit is durably committed first.
  */
 export async function flushActiveDraft(): Promise<void> {
   if (registration) await registration.flush()

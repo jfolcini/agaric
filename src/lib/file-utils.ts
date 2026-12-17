@@ -117,7 +117,7 @@ export function isAttachmentAllowed(
 
 /**
  * Encode a `Blob` (a `File` is one) as base64, the shape upload bytes cross IPC
- * in (#6539; Rust `agaric_core::base64_bytes`). `FileReader` encodes natively
+ * in (Rust `agaric_core::base64_bytes`). `FileReader` encodes natively
  * and off the UI thread, where one JS number per byte costs seconds for a
  * recording.
  */

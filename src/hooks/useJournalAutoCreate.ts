@@ -21,7 +21,7 @@ interface UseJournalAutoCreateOptions {
   /** The journal's `dateStr → pageId` map for the range on screen. */
   pageMap: Map<string, string>
   /**
-   * #5438 — `useCalendarPageDates().fetchedThisMount`: when the map is this
+   * `useCalendarPageDates().fetchedThisMount`: when the map is this
    * mount's own round trip, it already answers the `get_journal_page_by_date`
    * probe, so the mount path creates (or not) from it directly.
    */
@@ -58,7 +58,7 @@ export function useJournalAutoCreate({
   // `Add block` button.
   //
   // The page state is read, not depended on: re-running whenever the page map
-  // changed re-created today's page the moment the user deleted it (#5358).
+  // changed re-created today's page the moment the user deleted it.
   // It is read again when the probe lands, because the user may have created
   // the page through "Add your first block" while the probe was out.
   const hasCreatedPage = useEffectEvent((dateStr: string) => createdPages.has(dateStr))
@@ -74,7 +74,7 @@ export function useJournalAutoCreate({
     if (dateStr !== formatDate(new Date())) return
     if (autoCreatedRef.current === dateStr) return
     if (hasCreatedPage(dateStr)) return
-    // #5438 — a map this mount fetched is the probe's answer; skip the round trip.
+    // A map this mount fetched is the probe's answer; skip the round trip.
     const fresh = freshPageMap()
     if (fresh != null) {
       if (fresh.has(dateStr)) return
@@ -114,8 +114,8 @@ export function useJournalAutoCreate({
       const dateStr = formatDate(currentDate)
       if (createdPages.has(dateStr)) return
       if (isEditableTarget(e.target)) return
-      // Enter on a focused control is its activation; claiming it swallows the click (#5301).
-      // On a block row it edits that block (#6537).
+      // Enter on a focused control is its activation; claiming it swallows the click.
+      // On a block row it edits that block.
       if (
         e.key === 'Enter' &&
         e.target instanceof Element &&
@@ -136,7 +136,7 @@ export function useJournalAutoCreate({
         .then(unwrap)
         .then((page) => {
           if (page != null) return
-          // #755 — same in-flight guard as the mount path. Rapid double
+          // Same in-flight guard as the mount path. Rapid double
           // presses fire two probes before either resolves; both see
           // "no page" and would each create one. First resolution claims
           // the date; the second bails.

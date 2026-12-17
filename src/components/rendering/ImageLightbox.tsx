@@ -5,7 +5,7 @@
  * Closes on Escape, click outside, or the top-right close button
  * (provided by DialogContent via CloseButtonIcon).
  *
- * When the surrounding block contains more than one image (#212 item 2),
+ * When the surrounding block contains more than one image,
  * on-screen Prev/Next buttons and a counter appear, and ArrowLeft/ArrowRight
  * cycle through the set. Navigation clamps at the ends (no wrap); the Prev/Next
  * button is disabled at the corresponding boundary. A single image shows no
@@ -84,7 +84,7 @@ export function ImageLightbox({
     setImgError(false)
   }, [safeIndex, open])
 
-  // Zoom/pan (#294 item 7): zoom 1 is the fitted image. Arrows navigate the set
+  // Zoom/pan: zoom 1 is the fitted image. Arrows navigate the set
   // while not zoomed in, and pan it once zoomed.
   const onUnzoomedArrow = useCallback(
     (key: 'ArrowLeft' | 'ArrowRight') => {
@@ -117,7 +117,7 @@ export function ImageLightbox({
           'flex items-center justify-center',
           '[&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:hover:text-white/80',
         )}
-        // #1104 — direct initial focus to the dialog container rather than the
+        // Direct initial focus to the dialog container rather than the
         // first focusable control (the new zoom cluster). IconButton embeds a
         // Radix tooltip that opens on focus; an open tooltip is a DismissableLayer
         // that swallows Escape, so auto-focusing a zoom button would break the

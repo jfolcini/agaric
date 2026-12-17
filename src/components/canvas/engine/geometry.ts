@@ -1,5 +1,5 @@
 /**
- * geometry — a card's shape and where a canvas connector runs (#7214), as pure functions.
+ * geometry — a card's shape and where a canvas connector runs, as pure functions.
  *
  * A card's text sits in the box inscribed in its shape, as wide and as tall as the share
  * `INSCRIBED` gives it of the card's, so a card grows taller than its text to hold it.

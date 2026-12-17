@@ -1,5 +1,5 @@
 /**
- * <EmojiPickerDialog> — the responsive shell around <EmojiPicker> (#286).
+ * <EmojiPickerDialog> — the responsive shell around <EmojiPicker>.
  *
  * Renders the picker in a centred `Dialog` on pointer/desktop and a bottom
  * `Sheet` on mobile (coarse pointer / narrow viewport), mirroring how

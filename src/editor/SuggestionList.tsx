@@ -24,7 +24,7 @@ export interface PickerItem {
   label: string
   /**
    * A page's full title, namespace included, where `label` is its leaf. The
-   * `[[text]]` input rule matches on this (#5160 N4), never on the leaf.
+   * `[[text]]` input rule matches on this, never on the leaf.
    */
   title?: string
   /** When true, selecting this item creates a new page instead of linking to an existing one. */
@@ -89,14 +89,14 @@ export interface SuggestionListProps {
    */
   query?: string
   /**
-   * Stable DOM id for the listbox container (#1102). The combobox
+   * Stable DOM id for the listbox container. The combobox
    * contenteditable points its `aria-controls` here, so it must be a known,
    * stable value rather than an auto-generated one.
    */
   listboxId?: string
   /**
    * Reports the currently-highlighted option's id (`suggestion-<id>`), or
-   * `null` when there is no active option (#1102). The suggestion renderer
+   * `null` when there is no active option. The suggestion renderer
    * uses this to keep `aria-activedescendant` in sync on the FOCUSED
    * contenteditable (the listbox itself never holds focus), implementing the
    * WCAG editable-combobox pattern.
@@ -106,7 +106,7 @@ export interface SuggestionListProps {
 }
 
 /**
- * Default stable id for the suggestion listbox container (#1102). Only one
+ * Default stable id for the suggestion listbox container. Only one
  * picker is open at a time (a single `.suggestion-popup` in the DOM), so a
  * constant id is unambiguous and gives `aria-controls` a fixed target.
  */
@@ -166,7 +166,7 @@ export const SuggestionList = ({
     })
   }, [items])
 
-  // #1102 — the id of the currently-highlighted option, or null when there is
+  // The id of the currently-highlighted option, or null when there is
   // no active row (empty list). This is the source of truth fed to the FOCUSED
   // contenteditable's `aria-activedescendant` (the listbox stays unfocused).
   const activeDescendantId = optionIds[selectedIndex] ?? null
@@ -181,7 +181,7 @@ export const SuggestionList = ({
     }
   }, [selectedIndex])
 
-  // #1102 — report the active option id to the renderer so it can mirror it as
+  // Report the active option id to the renderer so it can mirror it as
   // `aria-activedescendant` on the contenteditable that actually holds focus.
   // Fires on every highlight move (arrow nav) and on every results change.
   useEffect(() => {
@@ -237,7 +237,7 @@ export const SuggestionList = ({
               ? 'suggestion.noResults.emoji'
               : 'suggestion.noResults'
     return (
-      // #216 C1 — name the live region so AT announces it in context
+      // Name the live region so AT announces it in context
       // ("Tags: No results") rather than a bare, origin-less message. Mirrors
       // the listbox's `aria-label` below.
       <output
@@ -289,7 +289,7 @@ export const SuggestionList = ({
       item.label
     )
     if (item.emoji) {
-      // #130 — the `:` emoji picker. Show the native glyph then its
+      // The `:` emoji picker. Show the native glyph then its
       // `:shortcode` so the binding is reinforced as the user scans.
       return (
         <span className="flex items-center">
@@ -343,7 +343,7 @@ export const SuggestionList = ({
       )}
       data-testid="suggestion-item"
       onClick={() => selectItem(index)}
-      // #924 — preventDefault on pointerdown so focus never leaves the editor
+      // preventDefault on pointerdown so focus never leaves the editor
       // when an item is clicked (belt-and-suspenders with the portal blur-guard,
       // matching the bubble-menu mark buttons).
       onPointerDown={(e) => e.preventDefault()}
@@ -379,10 +379,10 @@ export const SuggestionList = ({
       <ScrollArea className="max-h-[min(300px,40vh)]" viewportClassName="[&>div]:!block">
         <div
           ref={listRef}
-          // #1102 — stable id so the combobox contenteditable's `aria-controls`
+          // Stable id so the combobox contenteditable's `aria-controls`
           // (set by the suggestion renderer on `editor.view.dom`) has a target.
           id={listboxId}
-          // #1009 — scale the whole list up on coarse pointers so the label,
+          // Scale the whole list up on coarse pointers so the label,
           // breadcrumb and kbd chip grow in lockstep with the `py-3` rows
           // (the footer keeps its own `text-xs` outside this container).
           className="flex flex-col gap-0.5 coarse:text-base"
@@ -390,7 +390,7 @@ export const SuggestionList = ({
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- custom editor-suggestion listbox driven by aria-activedescendant; <datalist>/<select> can't host the grouped clickable <button> options
           role="listbox"
           aria-label={label ?? 'Suggestions'}
-          // #1102 — the editable-combobox source of truth for the active option
+          // The editable-combobox source of truth for the active option
           // lives on the FOCUSED contenteditable (driven by the renderer via
           // `onActiveDescendantChange`); the unfocused listbox mirrors it so the
           // relationship is also expressed structurally for AT that inspects it.

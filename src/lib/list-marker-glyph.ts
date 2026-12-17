@@ -1,5 +1,5 @@
 /**
- * Pure list-marker glyph rules (#3000), shared by the read-only `ListMarker`
+ * Pure list-marker glyph rules, shared by the read-only `ListMarker`
  * React component and the roving editor's `ListMarkerDecoration` plugin so the
  * focused and unfocused marker are byte-identical. Kept dependency-free (no
  * React, no IPC bindings) so the editor extension can import it without pulling

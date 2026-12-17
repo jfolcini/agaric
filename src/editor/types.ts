@@ -31,7 +31,7 @@ export interface StrikeMark {
 
 export interface HighlightMark {
   readonly type: 'highlight'
-  /** None, or a null colour from the editor, is the theme's default highlight (#6759). */
+  /** None, or a null colour from the editor, is the theme's default highlight. */
   readonly attrs?: { readonly color: HighlightColor | null }
 }
 
@@ -68,7 +68,7 @@ export interface TagRefNode {
 }
 
 /**
- * A `[[ULID]]` page link, or `[[ULID|label]]` (#5160 D9): the label is shown
+ * A `[[ULID]]` page link, or `[[ULID|label]]`: the label is shown
  * in place of the page's title and is omitted, never empty, when there is none.
  */
 export interface BlockLinkNode {
@@ -86,7 +86,7 @@ export interface HardBreakNode {
 }
 
 /**
- * A footnote reference `[^label]` (#6033): the label is one or more characters
+ * A footnote reference `[^label]`: the label is one or more characters
  * other than whitespace, `[`, `]` and `\`. A block whose text starts `[^label]: ` defines
  * it (`definedLabel`).
  */
@@ -96,7 +96,7 @@ export interface FootnoteRefNode {
 }
 
 /**
- * Inline math (#1437): a `$…$` span rendered via KaTeX. The LaTeX source is
+ * Inline math: a `$…$` span rendered via KaTeX. The LaTeX source is
  * stored verbatim in `attrs.latex` and serializes back to `$…$`. Atomic inline
  * node (the LaTeX is never directly editable as inline text — it is edited
  * through the node view's raw-source affordance).
@@ -107,12 +107,12 @@ export interface MathInlineNode {
 }
 
 /**
- * Image (#1434): a markdown `![alt](url)` image. An atomic INLINE node whose
+ * Image: a markdown `![alt](url)` image. An atomic INLINE node whose
  * `attrs.alt` holds the alt text and `attrs.src` the image URL. Serializes back
  * to `![alt](url)` (loss-free, escaping `]` in alt and unbalanced parens in the
  * URL exactly as the link serializer does). The leading `!` is what
  * distinguishes it from a `[text](url)` link on parse. An image inside a link,
- * `[![alt](src)](href)` (a README badge), carries the link mark (#6342).
+ * `[![alt](src)](href)` (a README badge), carries the link mark.
  *
  * SCOPE (#1434 slice): markdown round-trip + render only. Binary image paste /
  * drag-drop → attachment and attachment-ref ↔ export-path resolution are
@@ -125,7 +125,7 @@ export interface ImageNode {
 }
 
 /**
- * Block (display) math (#1437): a `$$…$$` fenced block rendered via KaTeX in
+ * Block (display) math: a `$$…$$` fenced block rendered via KaTeX in
  * display mode. The LaTeX source is stored verbatim in `attrs.latex` and
  * serializes back to a `$$…$$` fence.
  */
@@ -138,7 +138,7 @@ export interface MathBlockNode {
 
 /**
  * Task state carried on a paragraph block so a GFM task list item
- * (`- [ ]` / `- [x]`) round-trips through markdown (#1435).
+ * (`- [ ]` / `- [x]`) round-trips through markdown.
  *
  * The app's fixed cycle is TODO → DOING → DONE → CANCELLED. GFM only has
  * checked/unchecked, so the two non-binary states use the de-facto
@@ -225,7 +225,7 @@ export interface TableNode {
  * produces) an item can also carry a `codeBlock`, `heading`, `blockquote`,
  * `table`, `math_block` or `horizontalRule` (toggle a code block with the caret
  * in an item, or paste HTML). The serializer and parser preserve this nesting
- * so indented list content round-trips without loss (#1513, #2213).
+ * so indented list content round-trips without loss.
  */
 export interface ListItemNode {
   readonly type: 'listItem'
@@ -234,7 +234,7 @@ export interface ListItemNode {
 
 export interface OrderedListNode {
   readonly type: 'orderedList'
-  /** The number the list starts at, when not 1 (#6530). TipTap's node always carries both. */
+  /** The number the list starts at, when not 1. TipTap's node always carries both. */
   readonly attrs?: { readonly start?: number; readonly type?: string | null }
   readonly content?: readonly ListItemNode[]
 }

@@ -1,5 +1,5 @@
 /**
- * The time buckets of a journal day's task panel (#7155 R7), counted from that
+ * The time buckets of a journal day's task panel, counted from that
  * day: every open task under the one tab its earlier date (due or scheduled)
  * puts it in, sorted by that date, then priority.
  */

@@ -1,9 +1,9 @@
 /**
- * KatexMath — renders LaTeX math via KaTeX (#1437).
+ * KatexMath — renders LaTeX math via KaTeX.
  *
  * Lazy-loaded (this whole module, KaTeX itself, and KaTeX's CSS are pulled in
  * only when a math node is shown) so the ~250 kB KaTeX library stays OUT of the
- * editor/index chunk and off the first-paint critical path (#750). Mirrors the
+ * editor/index chunk and off the first-paint critical path. Mirrors the
  * MermaidDiagram lazy pattern.
  *
  * `katex.renderToString` is called with `throwOnError: false`, so invalid
@@ -28,7 +28,7 @@ export interface KatexMathProps {
   /** Display (block) mode vs inline mode. */
   display?: boolean
   /**
-   * Display mode only: add the Expand button and full-screen viewer (#5638).
+   * Display mode only: add the Expand button and full-screen viewer.
    * Off where the equation already sits inside a button (the editor node view).
    */
   expandable?: boolean

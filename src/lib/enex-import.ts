@@ -1,5 +1,5 @@
 /**
- * Frontend-only Evernote `.enex` importer (#1282, Evernote slice).
+ * Frontend-only Evernote `.enex` importer (Evernote slice).
  *
  * An Evernote export (`.enex`) is a single XML document: a root `<en-export>`
  * carrying one or more `<note>`s. Each note's body lives in a `<content>`
@@ -15,7 +15,7 @@
  * folder→namespace, and YAML frontmatter, so we only PRODUCE markdown here and
  * never reimplement any of that.
  *
- * ATTACHMENTS (#2513, part 1): ENEX embeds attachments as base64 `<resource>`
+ * ATTACHMENTS (part 1): ENEX embeds attachments as base64 `<resource>`
  * blocks referenced from the note body by `<en-media hash=… type=…/>`, where
  * `hash` is the lowercase MD5 hex of the resource's raw (decoded) bytes. We
  * decode each `<resource>`, index them by that MD5, match `en-media` refs to
@@ -28,7 +28,7 @@
  * hash matches no resource is dropped (graceful, no crash); a resource nobody
  * references is simply never shipped.
  *
- * ADVANCED ENML FIDELITY (#2513, part 3): nested `<table>`s are flattened to
+ * ADVANCED ENML FIDELITY (part 3): nested `<table>`s are flattened to
  * an inline representation inside the outer cell (GFM pipe tables can't nest,
  * and a raw nested table corrupts the outer one); undecryptable `<en-crypt>`
  * blocks become a `> [!warning]` callout placeholder (ciphertext never leaked);
@@ -36,20 +36,20 @@
  * (`- [ ]`/`- [x]`) instead of a bullet wrapping a task. See
  * {@link transformEnmlDom} and {@link enmlToMarkdown}.
  *
- * TASKS AND REMINDERS (#6032): Evernote 10 writes each task as a `<task>`
+ * TASKS AND REMINDERS: Evernote 10 writes each task as a `<task>`
  * child of the `<note>`, and in the body only a placeholder `<div>` for its
  * task group. The group's tasks replace that placeholder as task blocks (see
  * {@link placeTaskGroups}); an older note reminder opens the note with a task
  * block named after it, as a Joplin to-do does (see {@link reminderTask}).
  *
- * LINKS BETWEEN NOTES (#6032): an export carries no note GUID, so an
+ * LINKS BETWEEN NOTES: an export carries no note GUID, so an
  * `evernote:///view/…` link whose text names a note of the same file (as page
  * names match, {@link nameKey}) links that note's page; any other stays an
  * Evernote link, counted by {@link countEvernoteNoteLinks}.
  *
  * DEFERRED (separate follow-up): Joplin `.jex` import.
  *
- * ACCEPTED MUTATION GAPS (#4815). The mutants still surviving here are
+ * ACCEPTED MUTATION GAPS. The mutants still surviving here are
  * equivalent — no input this module can be handed distinguishes them — and are
  * left as gaps rather than chased with tests that pin nothing:
  *   1. fallbacks that cannot fire: the `?? ''` the type system forces on
@@ -75,7 +75,7 @@ import { createMarkdownTurndown } from '@/lib/markdown-turndown'
 import { nameKey } from '@/lib/name-tokens'
 
 /**
- * One decoded, referenced `<resource>` attachment for a note (#2513). Only
+ * One decoded, referenced `<resource>` attachment for a note. Only
  * resources actually referenced by an `<en-media>` in the body are surfaced —
  * `path` matches the markdown ref emitted into {@link EnexNote.markdown}, and
  * `bytes` are the raw decoded resource bytes. The caller ships these as
@@ -113,7 +113,7 @@ export interface EnexNote {
   /** `<note-attributes><source-url>`: the page a web clip came from, or null. */
   sourceUrl: string | null
   /**
-   * Decoded attachments referenced by the body's `<en-media>` tags (#2513),
+   * Decoded attachments referenced by the body's `<en-media>` tags,
    * in first-referenced order. Empty when the note embeds no (resolvable)
    * media. Shipped as `importMarkdown`'s `vaultFiles`.
    */
@@ -160,7 +160,7 @@ const TODO_UNCHECKED_SENTINEL = '\uE001'
 const MEDIA_SENTINEL_OPEN = '\uE002'
 const MEDIA_SENTINEL_CLOSE = '\uE003'
 /**
- * Sentinel for an `<en-crypt>` block (#2513). Encrypted Evernote content can't
+ * Sentinel for an `<en-crypt>` block. Encrypted Evernote content can't
  * be decrypted on import, so we drop the ciphertext (never leak it) and, in
  * its place, emit a clear callout marker. Like the other markers we route it
  * through Turndown as a private-use text char and swap it for the real
@@ -189,7 +189,7 @@ export function createHtmlTurndown(): TurndownService {
   // would open a column, and so would one after an odd backslash run, which
   // only raw `<code>` leaves (Turndown doubles text backslashes). Added after
   // the plugin's cell rule, so it wins: the order counts, Turndown never reads
-  // the rule's name (#4815).
+  // the rule's name.
   td.addRule('enmlTableCell', {
     filter: ['th', 'td'],
     replacement: (cellContent, node) => {
@@ -204,7 +204,7 @@ export function createHtmlTurndown(): TurndownService {
 }
 
 /**
- * Compute the lowercase MD5 hex digest of a byte array (#2513).
+ * Compute the lowercase MD5 hex digest of a byte array.
  *
  * Evernote references an embedded `<resource>` from the note body via
  * `<en-media hash=…/>`, where `hash` is the MD5 of the resource's RAW decoded
@@ -288,7 +288,7 @@ function md5Hex(input: Uint8Array): string {
 }
 
 /**
- * Decode a base64 `<resource>` payload to raw bytes (#2513). ENEX wraps the
+ * Decode a base64 `<resource>` payload to raw bytes. ENEX wraps the
  * base64 across lines, so all non-base64 characters (whitespace/newlines) are
  * stripped before `atob`. Returns null when the payload is empty or `atob`
  * rejects it (malformed base64) so the caller can skip the resource rather
@@ -355,7 +355,7 @@ interface ResourceEntry {
 
 /**
  * Decode a note's `<resource>` blocks and index them by lowercase MD5 hex
- * (#2513) — the key an `<en-media hash=…>` matches against. Resources are
+ * — the key an `<en-media hash=…>` matches against. Resources are
  * deduped by hash (identical bytes → one entry). Each entry is assigned a
  * deterministic, note-unique `path`: the resource's `<file-name>` when present
  * (basename only, extension inferred from `<mime>` if absent), else
@@ -418,7 +418,7 @@ function uniqueResourcePath(
  *  - `<en-crypt>…</en-crypt>` → a block sentinel (later a `> [!warning]`
  *    callout). The ciphertext can't be decrypted on import, so its children are
  *    discarded (never leaked) and replaced by a clear, non-destructive marker
- *    (#2513, advanced ENML fidelity).
+ *    (advanced ENML fidelity).
  *  - a code block (a `<div>` styled `-en-codeblock:true`, or `--en-codeblock`
  *    in Evernote 10, holding one `<div>` per line) → `<pre><code>`, so Turndown
  *    fences it and leaves its indentation, `#` and `TODO` unread,
@@ -492,7 +492,7 @@ function transformEnmlDom(
  *    table — so each nested table is flattened to a single-line
  *    `cell / cell ; row` string (see {@link flattenNestedTable}) that survives
  *    intact inside the outer pipe cell. The outer (top-level) table still
- *    renders as a real Markdown table (#2513, advanced ENML fidelity).
+ *    renders as a real Markdown table (advanced ENML fidelity).
  *  - a table with no rows → its contents, and one with no header row → its
  *    first row as the header.
  */
@@ -563,7 +563,7 @@ function flattenNestedTable(table: Element): string {
     // Keep the row only if a CELL has content. Testing the joined line instead
     // lets a row of empty cells through on the ` / ` separators alone, which
     // emits a stray ` ; / ` slot in the outer cell — and drops a one-cell empty
-    // row while keeping a two-cell one (#4815).
+    // row while keeping a two-cell one.
     const texts = cells.map((c) => normalizeInlineCell(c.textContent ?? ''))
     if (texts.some((t) => t.length > 0)) rows.push(texts.join(' / '))
   }
@@ -601,7 +601,7 @@ function enmlToMarkdown(
   // Round-trip through an HTML document so the custom/void tags serialize
   // with explicit close tags (see the doc comment). Reading the en-note's
   // innerHTML strips the wrapper element itself.
-  // The title is never read — only this document's body is (#4815).
+  // The title is never read — only this document's body is.
   const htmlDoc = document.implementation.createHTMLDocument('')
   const imported = htmlDoc.importNode(enNote, true) as Element
   // Rewrite `<en-todo>` → sentinel and `<en-media>` → indexed sentinel (with
@@ -609,7 +609,7 @@ function enmlToMarkdown(
   // matched resources are appended to `used`. Keeping the resource path out of
   // the HTML avoids the DOM-text-reinterpreted-as-HTML flow CodeQL flags.
   // Seeded empty or otherwise, each ref is keyed by its own index, so the
-  // starting contents cannot be observed (#4815).
+  // starting contents cannot be observed.
   const mediaRefs: string[] = []
   transformEnmlDom(imported, resources, used, mediaRefs)
   const taskRefs = placeTaskGroups(imported, taskGroups)
@@ -732,7 +732,7 @@ export function parseEnex(xmlText: string, fileName: string): EnexNote[] {
   return noteEls.map((noteEl, index) => {
     const title = titles[index] ?? UNTITLED_PLACEHOLDER
 
-    // Decode+index this note's `<resource>` attachments by MD5 (#2513) before
+    // Decode+index this note's `<resource>` attachments by MD5 before
     // converting the body, so `<en-media hash=…>` refs can be matched.
     const resources = indexNoteResources(noteEl)
     // Attachments actually referenced by the body (first-referenced order).
@@ -890,7 +890,7 @@ function reminderTask(noteEl: Element, title: string): string {
 
 /**
  * The look-alike for each character a page name splits into namespace levels on:
- * `/`, and `\`, which the backend reads as `/` (#6032).
+ * `/`, and `\`, which the backend reads as `/`.
  */
 const SEPARATOR_LOOKALIKES = { '/': '\u2215', '\\': '\u29F5' } as const
 
@@ -929,7 +929,7 @@ export function enexPageName(fileName: string, title: string): string {
  *
  *   1. a YAML frontmatter block (`created` / `updated` as ISO strings and
  *      `source-url` when known, the note's `tags`, plus `source: evernote`) —
- *      applied by the importer as page properties (#1432) and page tags,
+ *      applied by the importer as page properties and page tags,
  *   2. the converted ENML body.
  *
  * The tags are written as `jexNoteToMarkdown` writes Joplin's, so `C++` or

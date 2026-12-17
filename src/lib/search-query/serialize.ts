@@ -18,9 +18,9 @@ import { tokenize } from '@/lib/search-query/tokenize'
 import type { FilterNode, FilterToken, SearchQueryAST } from '@/lib/search-query/types'
 
 /**
- * #152 / #718 — emit a filter value bare when the tokeniser reads it back
+ * Emit a filter value bare when the tokeniser reads it back
  * as one self-contained word, else wrap it in `"..."`. Used by `prop:` /
- * `not-prop:` (#152), `path:` / `not-path:` (#718) and `tag:#`, and by the
+ * `not-prop:`, `path:` / `not-path:` and `tag:#`, and by the
  * autocomplete insertion path (`applyAutocompleteReplacement`) so all
  * emitters share one predicate.
  *

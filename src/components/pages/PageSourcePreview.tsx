@@ -1,7 +1,7 @@
 /**
  * PageSourcePreview — the *Edit as Markdown* buffer as the page shows its
- * blocks (#5160): each block as the save's grammar reads the Document buffer
- * (`readBlocks`, #5691) at its depth, with its task checkbox, its text through
+ * blocks: each block as the save's grammar reads the Document buffer
+ * (`readBlocks`) at its depth, with its task checkbox, its text through
  * the static block renderer and its property lines as chips; the front
  * matter's lines as the page's property chips. A `[[Name]]` or `#name`
  * (`scanNameTokens`) shows as the chip of the page or tag the save would link:
@@ -93,7 +93,7 @@ function newNameId({ ids, titles }: NewNames, name: string): string {
 
 /**
  * Titles the resolve cache holds in the active space by `nameKey`, the lowest
- * id where several share one, as the save links it (#6278).
+ * id where several share one, as the save links it.
  */
 function useTitleIds(): (name: string) => string | null {
   const cache = useResolveStore((s) => s.cache)

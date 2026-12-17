@@ -14,7 +14,7 @@ export interface PageTitleEditorProps {
   onInput: (e: React.InputEvent<HTMLDivElement>) => void
   onBlur: () => void
   onKeyDown: (e: React.KeyboardEvent) => void
-  /** Fired on keyup so the parent can track the caret offset (#286). */
+  /** Fired on keyup so the parent can track the caret offset. */
   onKeyUp?: () => void
 }
 

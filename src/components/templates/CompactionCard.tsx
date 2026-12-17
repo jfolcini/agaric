@@ -65,7 +65,7 @@ export function CompactionCard(): React.ReactElement {
     }
   }, [status, fetchStatus, t])
 
-  // #4555 — pass the app locale (not implicit `undefined`/OS locale) so
+  // Pass the app locale (not implicit `undefined`/OS locale) so
   // this can never disagree with the i18next UI catalog it renders next to.
   const formattedDate =
     status?.oldest_op_date != null

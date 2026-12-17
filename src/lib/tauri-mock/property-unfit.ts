@@ -1,12 +1,12 @@
 /**
- * Tauri mock — a key's values that don't fit its definition (#6206): counted,
+ * Tauri mock — a key's values that don't fit its definition: counted,
  * listed, removed, converted as the user maps each, moved to another key where
  * they fit, and added to a select's options. Mirrors
  * `src-tauri/src/commands/property_unfit.rs`.
  *
  * A value doesn't fit when its row is not in a slot its key's type takes, or
  * when it is a select's text outside the options. Under a key that holds a
- * list (#6741) a value fits when it is a list `set_property` would take, and
+ * list a value fits when it is a list `set_property` would take, and
  * under any other key a list doesn't. The built-ins count but
  * `space` and `is_space`; an undeclared key has none. The space's blocks are
  * read Trash included, as the backend reads them.

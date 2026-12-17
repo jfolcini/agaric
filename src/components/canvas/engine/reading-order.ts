@@ -1,5 +1,5 @@
 /**
- * reading-order — the order Tab walks a canvas's cards in (#7214): rows, top to bottom, then left
+ * reading-order — the order Tab walks a canvas's cards in: rows, top to bottom, then left
  * to right within a row, never DOM order. A row is the topmost card left and every card whose
  * vertical centre lies within half that card's height below its centre.
  */

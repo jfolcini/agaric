@@ -1,5 +1,5 @@
 /**
- * PageReader — a page's blocks, read-only (#6550).
+ * PageReader — a page's blocks, read-only.
  *
  * The `{{embed}}` read path for a whole page: its own page store, drawn by
  * `EmbeddedBlockTree`, which mounts no editor, no drag context and no document

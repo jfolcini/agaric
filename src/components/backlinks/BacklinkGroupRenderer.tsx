@@ -61,7 +61,7 @@ export interface BacklinkGroupRendererProps {
    */
   rowDomId?: (blockId: string) => string
   /**
-   * #4551 — the block these references point AT. Chips naming it are given
+   * The block these references point AT. Chips naming it are given
    * the `.ref-chip-anchor` highlight so a row carrying several links shows
    * which one earned it a place in this list.
    */
@@ -69,7 +69,7 @@ export interface BacklinkGroupRendererProps {
   /** Names a group's row list; defaults to "Backlinks from {title}". */
   listAriaLabel?: ((title: string) => string) | undefined
   /**
-   * Gives each row a disclosure that draws `render(block)` below it (#5679).
+   * Gives each row a disclosure that draws `render(block)` below it.
    * The caller owns which rows are open; keep `onToggle` and `render` stable,
    * since the rows are memoized.
    */
@@ -100,7 +100,7 @@ interface BacklinkRowProps {
   /** See {@link BacklinkGroupRendererProps.anchorRefId}. */
   anchorRefId?: string | undefined
   /**
-   * #3316 item 3 — virtualization context for this row. `style` positions it at
+   * Virtualization context for this row. `style` positions it at
    * its virtual offset, `measureRef` reports its real height back to the
    * virtualizer, and `dataIndex` is the `data-index` attribute `measureElement`
    * reads. All three are absent on the (unvirtualized) legacy path.
@@ -109,7 +109,7 @@ interface BacklinkRowProps {
   measureRef?: ((el: HTMLElement | null) => void) | undefined
   dataIndex?: number | undefined
   /**
-   * Note 4 (#3732/#3733) — whether this row is the last of the WHOLE group.
+   * Note 4 — whether this row is the last of the WHOLE group.
    * Only supplied on the windowed path, where the `last:` CSS variant would
    * match the last MOUNTED row instead and drop the divider mid-list.
    * `undefined` means "unvirtualized", where `:last-child` is correct.
@@ -125,7 +125,7 @@ interface BacklinkRowProps {
  * A single backlink list row. Memoized so that the parent
  * `LinkedReferences` re-rendering on every arrow-key / focus change does not
  * re-run `renderRichContent` → `parse(block.content)` for every visible
- * backlink (#2193).
+ * backlink.
  *
  * The rich-content parse is wrapped in a `useMemo` keyed on `block.content`
  * and the resolve-store `version`. All click / resolve callbacks are threaded
@@ -158,7 +158,7 @@ function BacklinkRowInner({
   const { t } = useTranslation()
   const childrenRef = useRef<HTMLDivElement>(null)
   const onBlockClickRef = useRef(onBlockClick)
-  // oxlint-disable-next-line react/refs -- render-phase mirrors: the row handlers read theirs on user action, and the rich-content memo below calls the tag/resolve ones while rendering, so each must hold this render's value; the refs keep a parent's fresh closures from re-parsing the row, and a rewrite in this `.tsx` file can switch the React Compiler on (#4469); see #4406
+  // oxlint-disable-next-line react/refs -- render-phase mirrors: the row handlers read theirs on user action, and the rich-content memo below calls the tag/resolve ones while rendering, so each must hold this render's value; the refs keep a parent's fresh closures from re-parsing the row, and a rewrite in this `.tsx` file can switch the React Compiler on; see #4406
   onBlockClickRef.current = onBlockClick
   const onBlockKeyDownRef = useRef(onBlockKeyDown)
   // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
@@ -176,7 +176,7 @@ function BacklinkRowInner({
   // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   resolveTagNameRef.current = resolveTagName
 
-  // #2850 — hover/focus intent for the page this reference row navigates
+  // Hover/focus intent for the page this reference row navigates
   // to. Mirrors `handleBlockClick`'s own target (`block.page_id`, NOT the
   // group's) so a prefetch always warms exactly the page a click lands on.
   // `block.page_id` is nullable in the wire type (root/page blocks carry
@@ -322,7 +322,7 @@ export function BacklinkGroupRenderer({
       headerClassName={cn('linked-references-group-header', GROUP_HEADER_CLASS)}
       listClassName={cn('linked-references-blocks', GROUP_LIST_CLASS)}
       listAriaLabel={listAriaLabel ?? ((title) => t('references.backlinksFrom', { title }))}
-      // #3316 item 3 — window each expanded group's rows.
+      // Window each expanded group's rows.
       virtualizeRows
       activeBlockId={focusedBlockId ?? null}
       renderBlock={(block, group, virtualRow) => (

@@ -1,7 +1,7 @@
 /**
  * Palette tuning constants — shared across the palette body, the
  * ranking helper, and the tags mode. Extracted from CommandPalette.tsx
- * (#751) so both the pure-logic units and the rendering subcomponents
+ * so both the pure-logic units and the rendering subcomponents
  * read the same caps without re-importing the whole orchestrator.
  */
 

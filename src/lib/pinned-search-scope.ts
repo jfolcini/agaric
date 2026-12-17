@@ -1,6 +1,6 @@
 /**
  * Pinned search scope — localStorage-backed default segment for the
- * mobile search sheet (#135).
+ * mobile search sheet.
  *
  * A long-press on a search scope (the "This page" / "All pages" segment
  * toggle) pins it as the user's preferred default. When set, the pinned

@@ -2,7 +2,7 @@
  * TruncatedText — one line of text cut with an ellipsis, whose full text shows
  * on hover when the line does not show all of it.
  *
- * The native `title` is banned in app code (`react/forbid-dom-props`, #6895): a
+ * The native `title` is banned in app code (`react/forbid-dom-props`): a
  * tap never shows it, and a title that repeats visible text is noise. This is
  * its sanctioned home, for the text a desktop user cannot otherwise read:
  * - the line is cut: overflow is measured when the pointer arrives;
@@ -52,7 +52,7 @@ function TruncatedText({
     <span
       data-slot="truncated-text"
       className={cn('min-w-0 truncate', className)}
-      // oxlint-disable-next-line react/forbid-dom-props -- the sanctioned home: the full text of a line that is cut or shortened (#6895)
+      // oxlint-disable-next-line react/forbid-dom-props -- the sanctioned home: the full text of a line that is cut or shortened
       title={cut || shortened ? full : undefined}
       onPointerEnter={(e) => {
         setCut(isCut(e.currentTarget))

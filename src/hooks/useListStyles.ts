@@ -1,5 +1,5 @@
 /**
- * useListStyles — derives the per-block {@link ListStyle} map (#3000) from the
+ * useListStyles — derives the per-block {@link ListStyle} map from the
  * shared `BatchPropertiesProvider` (see `useBatchPropertyRows`).
  *
  * Like {@link useExtraBlockProperties}, this is a pure PROJECTION of the single
@@ -56,7 +56,7 @@
  * `BlockListRenderer.tsx`'s own
  * `listMarkerValue` gate depends on via `prev.listStyles === listStyles`.
  *
- * oxlint's `react/refs` (error, #4406) flags this read/write pair on its
+ * oxlint's `react/refs` (error) flags this read/write pair on its
  * own merits, so both lines carry a reviewed suppression that points here.
  * The safety argument rests entirely on `mapsEqual`'s content-equality
  * check.

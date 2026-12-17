@@ -42,7 +42,7 @@ export const references: Record<string, string> = {
   'references.showChildren': 'Show child blocks',
   'references.hideChildren': 'Hide child blocks',
 
-  // #4551 — the link-kind segmented control above the backlink filter builder.
+  // The link-kind segmented control above the backlink filter builder.
   // Translators: Segmented control above the Incoming links and Outgoing links lists: aria-label,
   // then its three short segments. "Page links" = [[page]] links, "Block refs" = ((block)) references.
   'references.kindFilterLabel': 'Filter by link kind',
@@ -56,7 +56,7 @@ export const references: Record<string, string> = {
   'references.filtersAppliedAriaLabel_one': '{{count}} filter applied',
   'references.filtersAppliedAriaLabel_other': '{{count}} filters applied',
 
-  // ── Outgoing links (#6749) ────────────────────────────────────────
+  // ── Outgoing links ────────────────────────────────────────
   // Translators: Under a page (PageEditor), beside Incoming links: what this page's blocks link to,
   // grouped by target page. Collapsible header (also the list's screen-reader name; the number of
   // links follows it as a separate muted count), empty state (only when a link kind is chosen),
@@ -70,14 +70,14 @@ export const references: Record<string, string> = {
   // Translators: aria-label of one group's list; {{title}} = title of the page the links point to.
   'outgoingLinks.listLabel': 'Links to {{title}}',
 
-  // ── Reference count on a referenced block (#6746) ─────────────────
+  // ── Reference count on a referenced block ─────────────────
   // Translators: Tooltip and aria-label of the small count chip beside a block that other blocks
   // reference with ((…)); clicking it zooms into the block, which lists the references. {{count}} =
   // number of referencing blocks.
   'refCount.label_one': 'Referenced by {{count}} block — zoom in to list it',
   'refCount.label_other': 'Referenced by {{count}} blocks — zoom in to list them',
 
-  // ── Block-reference peek (#4551) ──────────────────────────────────
+  // ── Block-reference peek ──────────────────────────────────
   // The chip shows one capped line; the peek shows what it cannot — the
   // target's full content, where it lives, and how many blocks point at it.
   // Translators: Reference peek: small popover that opens on hovering or focusing a ((block
@@ -119,7 +119,7 @@ export const references: Record<string, string> = {
     'This page is not in the current space. Switch space to follow the link.',
   'refPeek.pageError': 'Could not load this page just now.',
 
-  // ── Embeds (#4550) ────────────────────────────────────────────────
+  // ── Embeds ────────────────────────────────────────────────
   // `{{embed ((ULID))}}` renders the target's subtree inline. Read-only in
   // The two exits are `embed.openSource` and the block-ref chips
   // inside the embedded content.
@@ -233,7 +233,7 @@ export const references: Record<string, string> = {
   'graph.filterByTag': 'Filter by tag',
   'graph.allPages': 'All pages',
 
-  // Local-graph mode (#1429) — per-page "focus on this page" neighborhood.
+  // Local-graph mode — per-page "focus on this page" neighborhood.
   // Translators: Graph view, local-graph control: toggle button that shows only the pages around
   // the open page, its exit, the status text, and a button back to the page focus started from.
   // {{page}} = page title.
@@ -274,10 +274,10 @@ export const references: Record<string, string> = {
   'graph.filter.filtersApplied_one': '{{count}} filter applied',
   'graph.filter.filtersApplied_other': '{{count}} filters applied',
   'graph.filter.showingCount': 'Showing {{filtered}} of {{total}} pages',
-  // #2298 count-then-cap — the backend edge cap fired; the graph renders
+  // Count-then-cap — the backend edge cap fired; the graph renders
   // a partial edge set and says so instead of truncating silently.
   'graph.filter.edgesTruncated': 'Showing {{shown}} of {{total}} links — large graph truncated',
-  // #3314 finding 3 — sibling of `edgesTruncated`: when the edge cap fires
+  // Sibling of `edgesTruncated`: when the edge cap fires
   // the backend drops the weakest edges first, so per-node backlink counts
   // (and therefore the "Has backlinks" filter dimension) are unreliable
   // too, not just the raw edge count. Rendered alongside `edgesTruncated`.
@@ -444,7 +444,7 @@ export const references: Record<string, string> = {
   'backlink.doingStatus': 'DOING',
   'backlink.doneStatus': 'DONE',
 
-  // Issue #1647 follow-up — the SINGLE canonical task-state vocabulary,
+  // The SINGLE canonical task-state vocabulary,
   // shared by the search "State" builder form and the backlink "Status"
   // category form (see components/filters/forms/stateVocabulary.ts). One
   // label set so the two surfaces can never drift.
@@ -566,7 +566,7 @@ export const references: Record<string, string> = {
   'search.noResultsHeadline': 'No results',
   'search.noResultsFound': 'No results found. Try different keywords or check your spelling.',
 
-  // #3315 item 1 — regex mode scans only a bounded window of the newest blocks,
+  // Regex mode scans only a bounded window of the newest blocks,
   // so an empty regex result set does NOT mean the pattern is absent from the
   // vault. Deliberately quotes no row count: the bound is a backend constant
   // (`REGEX_PRE_FILTER_CAP`) and a number duplicated here would drift.
@@ -632,9 +632,9 @@ export const references: Record<string, string> = {
   // One line per invalid chip in the shared row-level alert region.
   'search.invalidFilterError': '{{label}}: {{error}}',
 
-  // #4555 — parser-level validation strings from `search-query/register.ts`.
+  // Parser-level validation strings from `search-query/register.ts`.
   // `{{prefix}}`/`{{noun}}` carry search-DSL glossary tokens (`tag:`,
-  // `state:`, `prop`, …) verbatim — per #4555 §1.5 these tokens are NEVER
+  // `state:`, `prop`, …) verbatim — these tokens are NEVER
   // translated (queries are persisted verbatim and sync across devices), so
   // only the surrounding sentence is localized.
   // Translators: Search query errors for an invalid filter chip, inserted as {{error}} after the
@@ -705,13 +705,13 @@ export const references: Record<string, string> = {
   'search.filterHelper.propValueLabel': 'Property value',
   'search.filterHelper.propValuePlaceholder': 'value',
   // Round-trip guards: the forms reject keys/values
-  // they can't serialise back unambiguously. #152 added value quoting, so
+  // they can't serialise back unambiguously. Values are quoted, so
   // spaces are fine in VALUES; a literal `"` still has no escape syntax.
   // Translators: Inline validation errors; = and quotes are literal characters. "Glob" = a
   // page-name pattern with * wildcards.
   'search.filterHelper.propKeyInvalid': "Key can't contain spaces, = or quotes",
   'search.filterHelper.propValueInvalid': "Value can't contain quotes",
-  // #718 — same rule for the path-glob form (globs quote like prop values).
+  // Same rule for the path-glob form (globs quote like prop values).
   'search.filterHelper.pathValueInvalid': "Glob can't contain quotes",
 
   // Translators: Search › Add filter: page picker empty result.
@@ -843,7 +843,7 @@ export const references: Record<string, string> = {
   'search.help.section.tips': 'Tips',
 
   // Toggle row (`Aa` / `Ab|` / `.*`) + search history.
-  // #154 the abbreviation is now rendered as always-visible text
+  // The abbreviation is rendered as always-visible text
   // on each toggle, so it is dropped from the accessible name here to
   // avoid a doubled "Case-sensitive A a" screen-reader announcement.
   // Translators: Search view: full names of the three mode toggle buttons beside the input
@@ -990,8 +990,8 @@ export const references: Record<string, string> = {
   'palette.cmdGroupNavigate': 'Navigate',
   'palette.cmdGroupAction': 'Actions',
 
-  // #2942 — one entry per `NAV_ITEMS` destination (`nav-items.ts`), plus
-  // the Settings › App health tab (#5269, #5360).
+  // One entry per `NAV_ITEMS` destination (`nav-items.ts`), plus
+  // the Settings › App health tab.
   // Translators: Command palette: navigation commands. "App health" is a Settings tab; "Query view"
   // is the advanced query builder; "…" means a further step follows.
   'palette.cmdGoJournal': 'Open Journal view',
@@ -1007,7 +1007,7 @@ export const references: Record<string, string> = {
   'palette.cmdGoSettings': 'Open Settings',
   'palette.cmdSearchEverywhere': 'Search across all pages…',
 
-  // #2942 — global actions that already existed as keyboard shortcuts but
+  // Global actions that already existed as keyboard shortcuts but
   // had no palette entry.
   // Translators: Command palette: action commands. "Toggle theme" cycles light/dark/system; "page
   // mode" = one editor for the whole page instead of block by block; "New meeting" opens the dialog

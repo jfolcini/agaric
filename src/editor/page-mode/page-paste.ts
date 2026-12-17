@@ -1,8 +1,8 @@
 /**
- * Page mode's paste of Markdown text (#5691): text of more than one line, with
+ * Page mode's paste of Markdown text: text of more than one line, with
  * no HTML beside it, comes in as the blocks it reads as. It is read as block
  * mode's paste reads it (`parsePastedText`, the backend's
- * `import::parse_pasted_text`, #6190), so both modes make the same blocks from
+ * `import::parse_pasted_text`), so both modes make the same blocks from
  * the same text: each list item, paragraph, heading or fence is a block, a
  * nested item one deeper than its item, with its marks and links as marks; the
  * save creates them as it creates typed blocks. A `- x` or `* x` item is a
@@ -13,7 +13,7 @@
  * block's task state or property once the caret has left it (`page-tasks.ts`,
  * `page-properties.ts`).
  *
- * HTML from outside our editors goes the same way (#6727): block mode's
+ * HTML from outside our editors goes the same way: block mode's
  * conversion writes it as Document text (`outlineToDocument`), which is then
  * read as above, or as one line below. So each item of a list is a block where
  * ProseMirror's own paste would put the whole list in one, and text showing
@@ -33,7 +33,7 @@
  * ProseMirror reads its text, with no paste event for the paste rules either.
  *
  * Text naming a page or holding a foreign form, which only block mode's block
- * path resolves or writes in Agaric's form (`onlyBlockPathReads`, #6033), goes
+ * path resolves or writes in Agaric's form (`onlyBlockPathReads`), goes
  * there instead, by the test block mode routes it by: one line block mode
  * sends there (`needsBlockPath`), or lines read as blocks. A paste of text
  * alone (a drop, or HTML beside the text, keeps ProseMirror's own) within one

@@ -5,11 +5,11 @@
  * synced), the block-property counter (a TODO ticked) — is not part of what a
  * panel queries, and moves while the user is doing something else. Joining the
  * query key would drop the loaded pages, the expanded groups and the header
- * count to a skeleton each time (#4962); invalidating refetches them in place.
+ * count to a skeleton each time; invalidating refetches them in place.
  * The counter's first value is the mount, not a change, so the initial render
  * never invalidates.
  *
- * A Load more in flight waits to land first (#6911): invalidating cancels a
+ * A Load more in flight waits to land first: invalidating cancels a
  * running fetch and refetches only the pages the cache already holds, so the
  * page the user asked for would be dropped. Once it lands, the refetch covers it.
  *

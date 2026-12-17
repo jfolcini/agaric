@@ -1,7 +1,7 @@
 /**
- * Tauri mock handler -- `add_meeting` (#5364).
+ * Tauri mock handler -- `add_meeting`.
  *
- * #6529 — a stub: the meeting answers on the real backend only, where
+ * A stub: the meeting answers on the real backend only, where
  * `meeting_add.json` and the bridge's `meeting-attachments.spec.ts` pin it.
  */
 

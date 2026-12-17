@@ -158,7 +158,7 @@ export function ConfirmDialog({
   const tk = useCallback((key: string): string => (values ? t(key, values) : t(key)), [t, values])
 
   // ─── Resolve labels (i18n key > default) ──────────────────────────────
-  // #1612: AlertDialog/Sheet require a non-empty accessible name (axe
+  // AlertDialog/Sheet require a non-empty accessible name (axe
   // aria-dialog-name). `titleKey` is optional, so a caller omitting it would
   // otherwise ship an empty Title node. Fall back to a generic i18n "Confirm"
   // string and warn in dev so the omission is caught.
@@ -302,7 +302,7 @@ export function ConfirmDialog({
             <>
               <AlertDialogCancel
                 disabled={isPending}
-                // #1611: bind `handleCancel` (which honors the isPending guard)
+                // Bind `handleCancel` (which honors the isPending guard)
                 // rather than the raw `onCancel`, so cancellation can't slip
                 // through while a confirm is in flight even if `disabled` is
                 // bypassed. handleCancel calls onCancel?.() then onOpenChange.

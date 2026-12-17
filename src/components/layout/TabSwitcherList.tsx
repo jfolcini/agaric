@@ -3,7 +3,7 @@
  * The filter is a case-insensitive substring over the shown label and the full
  * path; the list is in memory, so there is no debounce. cmdk supplies the
  * combobox: ArrowUp / ArrowDown move through the matches, Enter activates.
- * Its own module so cmdk stays off the boot path (#5441).
+ * Its own module so cmdk stays off the boot path.
  */
 
 import { Check, X } from 'lucide-react'

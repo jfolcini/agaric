@@ -1,5 +1,5 @@
 /**
- * VoiceNoteDialog — the `/voice` recorder (#5364, slice 1).
+ * VoiceNoteDialog — the `/voice` recorder (slice 1).
  *
  * Records the microphone through `getUserMedia`, the capture route the pairing
  * QR scanner already uses, and a `VoiceRecorder` (`voice-recorder.ts`), and

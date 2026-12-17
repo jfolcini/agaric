@@ -45,7 +45,7 @@ import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils
 import { requireActiveScope } from '@/lib/space-scope'
 
 /**
- * Source format accepted by the `import_bibliography` command (#1454).
+ * Source format accepted by the `import_bibliography` command.
  * `'bibtex'` for `.bib` files, `'csl-json'` for CSL-JSON `.json` files.
  * Passing `null` as the command's `format` asks the backend to auto-detect
  * from the content.
@@ -54,7 +54,7 @@ export type BibliographyFormat = 'bibtex' | 'csl-json'
 
 /**
  * Normalize a path to the vault-root-relative, `/`-separated form the backend
- * matches against (#1925). Strips the leading top-folder segment of a
+ * matches against. Strips the leading top-folder segment of a
  * `webkitRelativePath` (the browser always prefixes the chosen folder name,
  * e.g. `MyVault/assets/a.png` → `assets/a.png`), backslashes → `/`, and a
  * leading `./`; the BE expects vault-root-relative `path`s.
@@ -69,7 +69,7 @@ export function vaultRelativePath(webkitRelativePath: string | undefined): strin
 
 /**
  * A file of a picked folder: a browser `File` from a folder pick, or one the
- * desktop app reads from disk when a folder is adopted in place (#6540).
+ * desktop app reads from disk when a folder is adopted in place.
  * `webkitRelativePath` is the folder's name then the file's path below it,
  * as a folder pick gives it; `base64`, when present, reads the bytes.
  */
@@ -103,7 +103,7 @@ export function pathTitle(path: string): string {
 
 /**
  * The folder an export keeps, below a space's folder, what its files cannot
- * carry (#6277 decision 8). Only it is skipped, not every hidden folder: the
+ * carry. Only it is skipped, not every hidden folder: the
  * export files a `.NET` page as `.NET.md`.
  */
 const AGARIC_DIR = '.agaric/'
@@ -114,11 +114,11 @@ export const SPACE_FILE_PATH = `${AGARIC_DIR}space.json`
 /**
  * The contents of {@link SPACE_FILE_PATH}: the space's name (only an
  * all-spaces export writes it), its own property definitions (`multiple` only
- * on one that holds several values, #6741, `description` only on one that has
+ * on one that holds several values, `description` only on one that has
  * one), the title of each file whose
  * path does not read back as it ({@link pathTitle}), keyed by that path, and
  * each tag that has a colour or offers its blocks keys (`tag_properties`),
- * which no note carries (#7454; absent from an older export).
+ * which no note carries (absent from an older export).
  */
 export interface SpaceFile {
   name?: string
@@ -310,7 +310,7 @@ function atPath(entry: VaultEntry, path: string): VaultEntry {
 }
 
 /**
- * The spaces of a folder pick of an unzipped *Export all spaces* ZIP (#6554),
+ * The spaces of a folder pick of an unzipped *Export all spaces* ZIP,
  * in pick order, or null for any other pick: one holding no
  * {@link SPACE_FILE_PATH} of its own, no top-level file but a hidden one, and
  * some top-level folder, every one of which (but the root {@link AGARIC_DIR}
@@ -359,7 +359,7 @@ export function basename(path: string): string {
 }
 
 /**
- * A vault-folder file pick, indexed for attachment matching (#1925).
+ * A vault-folder file pick, indexed for attachment matching.
  *
  * `byPath` is keyed by the vault-root-relative path (exact-match, the precise
  * resolution); `byBase` holds every file of each basename, in pick order, for
@@ -428,7 +428,7 @@ export function resolveVaultRef(
 
 /**
  * Collect the referenced sibling files for one markdown document into the
- * `VaultFile[]` IPC payload (#1925). Pre-scans `content` for attachment refs,
+ * `VaultFile[]` IPC payload. Pre-scans `content` for attachment refs,
  * resolves each against the picked-folder index from the note's folder
  * `noteDir`, and reads ONLY the matched files' bytes (a ref with no matching
  * file is omitted — the backend warns).
@@ -482,7 +482,7 @@ export function sanitizeSpaceNameForFilename(name: string): string {
 
 /**
  * Map a picked bibliography file's extension to the `import_bibliography`
- * `format` param (#1454): `.bib` → BibTeX, `.json` → CSL-JSON. Returns `null`
+ * `format` param: `.bib` → BibTeX, `.json` → CSL-JSON. Returns `null`
  * for any other extension so the handler can reject before reading the file.
  * The backend also accepts `format: null` (content auto-detect), but with a
  * filename in hand the extension is authoritative — the hidden input filters
@@ -521,7 +521,7 @@ export interface ImportUnit {
   bytes: number
   /**
    * The `path` a unit the backend may merge into the page of its title
-   * imports as, which the run asks about first (#6277 decision 7): known
+   * imports as, which the run asks about first: known
    * before the run, or for a Logseq page or an Org file read from its text,
    * whose title can be its own (`title::`, `#+TITLE`).
    */
@@ -543,7 +543,7 @@ const WIKILINK_NAME_RE = /\[\[((?:[^\]|#\n\\]|\\(?!\|))+)/g
 
 /**
  * The paths of the notes in `notesByName` (keyed by lowercased file stem) that
- * a `[[Name]]` or `![[Name]]` in `content` may name (#5740). The backend
+ * a `[[Name]]` or `![[Name]]` in `content` may name. The backend
  * writes such a link with the note's title and picks between notes of one
  * name, so every note of a matching name ships. A loose scan, like
  * {@link scanAttachmentRefs}: a path the backend then finds no link for is
@@ -603,12 +603,12 @@ export function skippedFiles(
 
 /**
  * The filename `importMarkdown` gets for a note, ending in `.md`, the only
- * extension the backend takes off a title. #1446 Part B — a folder/vault pick
+ * extension the backend takes off a title. A folder/vault pick
  * carries `webkitRelativePath`, whose path below the picked folder the backend
  * maps `a/b/API.md` → namespace `a/b/API`; the picked folder's own name is no
- * part of any title, so a restored export titles its pages as they were
- * (#6277 decision 8). A plain file pick has an empty `webkitRelativePath`, so
- * fall back to the basename. A Notion export's ids leave every segment.
+ * part of any title, so a restored export titles its pages as they were. A plain
+ * file pick has an empty `webkitRelativePath`, so fall back to the basename. A
+ * Notion export's ids leave every segment.
  */
 function importPath(file: VaultEntry, extension: string, notion: boolean): string {
   const path = vaultRelativePath(file.webkitRelativePath) || file.name
@@ -638,9 +638,9 @@ interface NamedNotes {
 
 /**
  * Name a pick's `notes`, each keyed by its file stem as Obsidian links it. A
- * Logseq graph's pages and journals are titled as Logseq titles them (#6033),
+ * Logseq graph's pages and journals are titled as Logseq titles them,
  * by the `title::` a page names itself by (not in a Notion export) or else its
- * file name, a Markdown page the graph makes a tag as that tag's page (#6755), and only
+ * file name, a Markdown page the graph makes a tag as that tag's page, and only
  * one outside a namespace is keyed, since a Logseq link names a whole title.
  * Every note of a graph is read here, for those titles and its tags.
  */
@@ -690,7 +690,7 @@ interface OrgPickTargets {
 }
 
 /**
- * Where each `:ID:` of a pick's Org files leads (#6032 N4), a headline's to
+ * Where each `:ID:` of a pick's Org files leads, a headline's to
  * its block and a file's to the page the file imports as, and each Org file's
  * page title, the title the backend gives its path.
  */
@@ -712,18 +712,18 @@ async function orgPickTargets(
 /**
  * Folder/vault/file producer: one unit per note, a file with one of the
  * {@link NOTE_EXTENSIONS} outside {@link AGARIC_DIR}, so a folder pick's other
- * files are attachments only (#5740). Content is read lazily inside `load` (so
+ * files are attachments only. Content is read lazily inside `load` (so
  * a cancel avoids reading not-yet-reached files), `path` is the folder-relative
- * path for the #1446 namespace mapping (basename fallback for a plain pick),
- * or the title `titles` records for it (#6277 decision 8), and vault siblings
+ * path for the namespace mapping (basename fallback for a plain pick),
+ * or the title `titles` records for it, and vault siblings
  * and the notes a file links are collected only when a `vaultIndex` is
  * present. An Org file is converted, a Notion export's pages lose the ids in
- * their names and links (#6032), and a Logseq graph's pages and journals take
- * Logseq's titles, its own `logseq/` folder left out (#6033). An Org file's
+ * their names and links, and a Logseq graph's pages and journals take
+ * Logseq's titles, its own `logseq/` folder left out. An Org file's
  * `id:` links, and its `file:` links read from its own folder, resolve through
  * the `:ID:`s and the page titles of every Org file of the pick, by the paths
  * they import as, which the first Org file loaded reads. A Logseq `{{query}}`
- * with an equivalent becomes a query block (#6754), and `keptQueries.count`
+ * with an equivalent becomes a query block, and `keptQueries.count`
  * counts those left as code blocks.
  */
 export function mdFilesToUnits(
@@ -795,7 +795,7 @@ export function mdFilesToUnits(
         }
         content = graph.rewrite(content, tagPages)
       }
-      // #1925 — on a vault/folder import, ship matched sibling bytes; a
+      // On a vault/folder import, ship matched sibling bytes; a
       // single-file import (no index) has no siblings. A folder note always
       // ships its note names, even none: that marks it as a folder's, whose
       // references into other notes wait for `link_import_anchors`.
@@ -811,7 +811,7 @@ export function mdFilesToUnits(
 /**
  * Build a note's `vaultFiles` payload from its decoded attachments, encoding
  * each `Uint8Array` as the base64 the IPC wire shape needs. Called from
- * `load()` (#2899), so only the note being imported holds its encoded copy.
+ * `load()`, so only the note being imported holds its encoded copy.
  */
 async function attachmentsToVaultFiles(
   attachments: readonly { path: string; bytes: Uint8Array }[],
@@ -831,12 +831,12 @@ async function attachmentsToVaultFiles(
  * markdown is produced eagerly (so `bytes` reflects its length, matching the
  * pre-refactor `unit.content.length` byte accounting), and any decoded
  * `<en-media>` attachments ship as `vaultFiles` through the SAME plumbing the
- * folder import uses (#2513). A note is titled `<file stem>/<title>`, as a
+ * folder import uses. A note is titled `<file stem>/<title>`, as a
  * Joplin note is by its notebook path: an `.enex` names no notebook, so its
  * file name does, and two files' "Meeting"s stay two pages. The stem and the
  * title each go through the Evernote title sanitizer, so each is one level.
  *
- * #2899 — the base64 encoding happens inside `load()`, NOT here, so a large
+ * The base64 encoding happens inside `load()`, NOT here, so a large
  * `.enex` doesn't hold every note's attachments encoded up front (peak memory
  * stays O(one note's attachments), not O(all notes')). The parsed
  * `note.attachments` (already-decoded `Uint8Array`s from `parseEnex`) are
@@ -865,13 +865,13 @@ export function enexNotesToUnits(notes: EnexNote[], fileName: string): ImportUni
 /**
  * Joplin producer: one {@link ImportUnit} per parsed note. Mirrors
  * {@link enexNotesToUnits} — content composed eagerly, resources shipped as
- * `vaultFiles`, and (#2899) the base64 encoding deferred into `load()`
+ * `vaultFiles`, and the base64 encoding deferred into `load()`
  * for the same peak-memory reason. The filename is the note's title as
  * `parseJex` built it, each notebook and note name already sanitized, so the
  * `/` between them is the namespace.
  *
  * A note link is written `[[Title]]`, and one to a title holding a `|` reads as
- * that page only once it exists, else it splits on the `|` (#5160 D10), so
+ * that page only once it exists, else it splits on the `|`, so
  * those notes import first. Such a note linking to another one imported after
  * it still splits.
  */

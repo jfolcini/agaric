@@ -1,6 +1,6 @@
 /**
  * ImportSection — the Import card of the Data settings tab, extracted from
- * `DataTab.tsx` (#2898 / #2932).
+ * `DataTab.tsx`.
  *
  * Owns the hidden file inputs and their buttons for every import affordance
  * (`.md`/folder/Obsidian vault, Evernote `.enex`, Joplin `.jex`, and
@@ -61,18 +61,18 @@ export function ImportSection(): React.ReactElement {
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  // #1927 — a phone's folder pick: a hidden `webkitdirectory` input, whose
+  // A phone's folder pick: a hidden `webkitdirectory` input, whose
   // files carry the `webkitRelativePath` the #1446 folder→namespace mapping
   // reads. The desktop app reads the folder from disk instead, because
-  // WebKitGTK ignores `webkitdirectory` and offers only files (#7201).
+  // WebKitGTK ignores `webkitdirectory` and offers only files.
   const folderInputRef = useRef<HTMLInputElement>(null)
-  // #2510 — the "Import Obsidian vault" affordance's input: the SAME folder
+  // The "Import Obsidian vault" affordance's input: the SAME folder
   // import as `folderInputRef` (an Obsidian vault IS a folder of `.md` files);
   // the separate, explicitly-named button just makes Obsidian support
   // discoverable. The backend resolves Obsidian wikilinks/`^block-id` anchors
   // unconditionally on import.
   const obsidianVaultInputRef = useRef<HTMLInputElement>(null)
-  // #1282 — hidden input for the Evernote `.enex` importer. Kept separate
+  // Hidden input for the Evernote `.enex` importer. Kept separate
   // from the `.md`/folder inputs since each `.enex` file expands into one
   // page PER note (ENML → Markdown), a different iteration unit than a file.
   const enexInputRef = useRef<HTMLInputElement>(null)
@@ -105,12 +105,12 @@ export function ImportSection(): React.ReactElement {
     goToImportedPage,
   } = useImportRunner()
 
-  // #1454 — bibliography import (single-IPC) shares the `importing` gate.
+  // Bibliography import (single-IPC) shares the `importing` gate.
   const { bibInputRef, bibResult, handleBibliographyImport } = useBibliographyImport(setImporting)
 
   const [vaultQuestion, setVaultQuestion] = useState<VaultQuestion | null>(null)
 
-  // #6554 — each space of an all-spaces export imports into the live space of
+  // Each space of an all-spaces export imports into the live space of
   // its name, created when there is none, once the user agrees to the list.
   // Null when the user declines, which writes nothing.
   const restoreVault = useCallback(
@@ -221,12 +221,12 @@ export function ImportSection(): React.ReactElement {
           : undefined
 
       if (cancelled) {
-        // #1927 — user aborted mid-loop. Report how many imported before
+        // User aborted mid-loop. Report how many imported before
         // cancel rather than a generic success/error.
         notify(t('data.importCancelled', { count: succeededFiles }))
       } else if (totalBlocks === 0 && pagesUpdated === 0 && !upToDate) {
         // Nothing imported — either every file failed or all files were
-        // empty. Never fire a success toast here (#1928); surface an error.
+        // empty. Never fire a success toast here; surface an error.
         notify.error(
           failedFiles.length > 0
             ? t('data.importAllFailed', { count: failedFiles.length })
@@ -255,7 +255,7 @@ export function ImportSection(): React.ReactElement {
     [importFiles],
   )
 
-  // #7201 — the desktop app's folder pick: the system's folder dialog, then
+  // The desktop app's folder pick: the system's folder dialog, then
   // each file read from disk as the import reaches it. Hidden files are
   // listed, as a browser folder pick gives them, for an export's
   // `.agaric/space.json`.
@@ -276,7 +276,7 @@ export function ImportSection(): React.ReactElement {
     await importFiles(files)
   }, [t, importFiles])
 
-  // #1282 — Evernote `.enex` import. Frontend-only: each picked `.enex` file
+  // Evernote `.enex` import. Frontend-only: each picked `.enex` file
   // is parsed in the browser (`parseEnex`) and each note it contains becomes a
   // page via the SAME `importMarkdown` IPC as the `.md` path — one note → one
   // page. A parse failure fires its OWN per-file toast; `parseFailures` gates
@@ -348,7 +348,7 @@ export function ImportSection(): React.ReactElement {
       if (cancelled) {
         notify(t('data.importCancelled', { count: succeededFiles }))
       } else if (totalBlocks === 0 && pagesUpdated === 0 && !upToDate) {
-        // #2513 — nothing imported. Each PARSE failure already fired its own
+        // Nothing imported. Each PARSE failure already fired its own
         // per-file error toast above (`importEnexParseFailed`), so the summary
         // fallback must only fire when there is MORE to say: a note that PARSED
         // but failed to import (no per-file toast), or a genuinely empty
@@ -365,7 +365,7 @@ export function ImportSection(): React.ReactElement {
           enexInputRef.current?.click(),
         )
       } else {
-        // #2513 — each unit is a NOTE (not a file), so label the aggregate
+        // Each unit is a NOTE (not a file), so label the aggregate
         // toast "notes" rather than reusing the file-worded `.md` string.
         notify.success(
           upToDate
@@ -459,7 +459,7 @@ export function ImportSection(): React.ReactElement {
       if (cancelled) {
         notify(t('data.importCancelled', { count: succeededFiles }))
       } else if (totalBlocks === 0 && pagesUpdated === 0 && !upToDate) {
-        // #2513 — nothing imported. Each PARSE failure already fired its own
+        // Nothing imported. Each PARSE failure already fired its own
         // per-file toast, so the summary fallback only fires when there is MORE
         // to say (a note that PARSED but failed to import, or an empty
         // selection), mirroring the `.enex` path's no-double-toast gating.
@@ -486,7 +486,7 @@ export function ImportSection(): React.ReactElement {
     [t, begin, run, goToImportedPage],
   )
 
-  // #1927 — name of the space an import will land in, for the target
+  // Name of the space an import will land in, for the target
   // label below the controls. `null` when no space is active (the
   // not-ready hint covers that case instead).
   const currentSpaceName =
@@ -822,7 +822,7 @@ export function ImportSection(): React.ReactElement {
                 className="import-result mt-3 text-xs space-y-1"
                 data-testid="import-result"
                 // Announce the outcome once the progress region clears
-                // (#1929), mirroring the not-ready hint pattern above.
+                //, mirroring the not-ready hint pattern above.
                 // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> takes phrasing content only, and this wraps a <p> and a <details> list
                 role="status"
                 aria-live="polite"

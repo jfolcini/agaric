@@ -41,7 +41,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 
-// #3546 — the dedicated non-reversible toast branches on the SHARED
+// The dedicated non-reversible toast branches on the SHARED
 // `isNonReversible` narrowing predicate (`@/lib/app-error`), never on a
 // local copy of the rule.  This file used to hand-roll one that accepted
 // any object carrying `kind === 'non_reversible'`; the shared predicate
@@ -102,7 +102,7 @@ export function ActivityFeed({ entries }: ActivityFeedProps): React.ReactElement
       })
       try {
         unwrap(await commands.revertOps([opRef, ...additionalOpRefs]))
-        // #5276 — the full reload a History revert runs.
+        // The full reload a History revert runs.
         reloadChangedPageStores()
         notify.success(t('agentAccess.undoAgentOp.success'))
         // Mark this opRef's button as terminal-success so it

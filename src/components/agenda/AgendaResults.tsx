@@ -1,5 +1,5 @@
 /**
- * AgendaResults -- flat results list for the agenda view (#606).
+ * AgendaResults -- flat results list for the agenda view.
  *
  * Replaces the 3 hardcoded TaskSection panels (TODO/DOING/DONE) with a single
  * flat list of blocks. Each item is the one task row (`BlockListItem`): task
@@ -54,7 +54,7 @@ export interface AgendaResultsProps {
   /** Whether blocks are still loading */
   loading: boolean
   /**
-   * Whether the initial agenda query failed (#1345). When true a distinct
+   * Whether the initial agenda query failed. When true a distinct
    * error card with a Retry action is rendered instead of the benign
    * "No tasks found" / "No blocks match" empty state.
    */
@@ -87,7 +87,7 @@ export interface AgendaResultsProps {
  * Which i18n key (if any) a group header should be translated with.
  *
  * Keyed off the DISCRIMINANT, not the display label. Three states, and the
- * middle one is the whole point (#3845):
+ * middle one is the whole point:
  *
  *   `SpecialLabel` — a genuine special bucket; translate it.
  *   `null`         — a `groupByDate` DATE bucket; NEVER translate, whatever
@@ -165,14 +165,14 @@ export function AgendaResults({
 
   // ── Keyboard navigation ────────────────────────────────────
   const listRef = useRef<HTMLDivElement>(null)
-  // perf-review Tier 2 #6 (2026-05-14) — scroll container ref for the
+  // Scroll container ref for the
   // virtualizer. Distinct from `listRef` (the keyboard-nav container
   // that holds the result-count `role="status"` and the
   // `LoadMoreButton`); the virtualizer needs to scroll the inner
   // flat-row container, while keyboard arrow keys still target the
   // outer `listRef`.
   const scrollParentRef = useRef<HTMLDivElement>(null)
-  // In the phone layout the list has no scroller of its own (#5927): a box
+  // In the phone layout the list has no scroller of its own: a box
   // nested in the page's scroll trapped the swipe and kept the header pinned.
   // The virtualizer windows against App's main scroller instead, offset by
   // where the list sits in it.
@@ -268,7 +268,7 @@ export function AgendaResults({
   // chain to `Object.prototype.constructor` — a function, therefore
   // truthy — handing `t()` a function instead of a translation key, which
   // renders as `''` and strips the header's text. The exact hazard #3814
-  // fixed one layer up, reappearing here (#3845). `Map#get` has no
+  // fixed one layer up, reappearing here. `Map#get` has no
   // prototype chain to leak through.
   //
   // Which labels actually reach this lookup is worth being precise about,
@@ -291,7 +291,7 @@ export function AgendaResults({
     [],
   )
 
-  // Shared grouped-list scaffolding (#2252): `useVirtualizedGroupedRows`
+  // Shared grouped-list scaffolding: `useVirtualizedGroupedRows`
   // builds the flat row list consumed by the virtualizer. When grouped,
   // a `group-header` row is interspersed before each group's items so
   // the virtualizer treats headers and items as siblings and can skip
@@ -315,7 +315,7 @@ export function AgendaResults({
     scrollMargin,
   })
 
-  // ── Error state (#1345) ────────────────────────────────────────────
+  // ── Error state ────────────────────────────────────────────
   // The initial agenda query failed. Render a distinct, retryable error
   // card instead of the benign empty state so a backend failure is not
   // mistaken for an empty agenda. Mirrors the SearchPanel error card

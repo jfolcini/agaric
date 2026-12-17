@@ -1,5 +1,5 @@
 /**
- * FilterBar — the one filter-bar layout every view shares (#7165 U3): the
+ * FilterBar — the one filter-bar layout every view shares: the
  * active chips on their own wrapping row, then one actions row of Add filter,
  * Clear all and the view's own trailing controls, which end the row at the
  * inline end. Each view keeps its chips,

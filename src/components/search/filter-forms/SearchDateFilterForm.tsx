@@ -66,7 +66,7 @@ export function SearchDateFilterForm({
   const categoryLabel =
     kind === 'due' ? t('search.filterCategory.due') : t('search.filterCategory.scheduled')
 
-  // #2275 — op-mode must apply the SAME calendar-aware ISO check the parser
+  // Op-mode must apply the SAME calendar-aware ISO check the parser
   // uses. Gating only on non-empty let a malformed date (a `type=date` input
   // that degrades to a text field, or a programmatically-set value) emit a
   // `due:`/`scheduled:` token the parser would reject as invalid.

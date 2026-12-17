@@ -25,7 +25,7 @@
  * `cycleThemePreference` (the palette's `toggle-theme` command) cycles
  * through `auto → dark → light` with smart skip (avoids visual no-ops).
  *
- * #733 — the preference lives in a MODULE-LEVEL store (localStorage as the
+ * The preference lives in a MODULE-LEVEL store (localStorage as the
  * source of truth + a shared listener set), consumed via
  * `useSyncExternalStore`. The hook is mounted twice (App.tsx for the
  * Toaster, AppearanceTab for the Settings Select); the
@@ -35,7 +35,7 @@
  * choice, and (c) an OS `prefers-color-scheme` flip re-applied the stale
  * instance's documentElement classes over the user's explicit choice.
  *
- * #4433 — on Android, `MainActivity.kt` no longer paints its own background
+ * On Android, `MainActivity.kt` no longer paints its own background
  * behind the status/navigation bars (#4426 insets the webview out of that
  * strip), so it falls back to native unless told otherwise. The class-apply
  * effect below also pushes the newly-resolved theme's background colour to
@@ -210,7 +210,7 @@ function applyThemeClasses(resolved: ResolvedTheme) {
 export function cycleThemePreference(): void {
   // Read both inputs LIVE from their stores — never from a render-time
   // closure — so the cycle always starts from the preference the user
-  // most recently chose anywhere in the app (#733).
+  // most recently chose anywhere in the app.
   const prev = getPreferenceSnapshot()
   const sd = getSystemDark()
   const prevDark = isResolvedDark(resolveTheme(prev, sd))
@@ -241,7 +241,7 @@ export interface UseThemeReturn {
 }
 
 export function useTheme(): UseThemeReturn {
-  // #733 — every instance reads the SAME module-level preference store,
+  // Every instance reads the SAME module-level preference store,
   // so a Settings change reaches the App shell instance synchronously.
   const theme = useSyncExternalStore(
     subscribePreference,
@@ -258,11 +258,11 @@ export function useTheme(): UseThemeReturn {
   // Apply theme classes on documentElement whenever resolved theme changes
   useEffect(() => {
     applyThemeClasses(resolved)
-    // #4433 — re-painted on every resolved-theme change, not only once at
+    // Re-painted on every resolved-theme change, not only once at
     // Android activity creation; see module doc above and
     // `android-theme-bridge.ts`. No-op off Android.
     pushThemeBackgroundToNative(isResolvedDark(resolved))
-    // Paper is white: print on the light palette (#6558). `beforeprint` runs
+    // Paper is white: print on the light palette. `beforeprint` runs
     // before the browser lays the page out for printing.
     const printLight = () => applyThemeClasses('light')
     const restore = () => applyThemeClasses(resolved)

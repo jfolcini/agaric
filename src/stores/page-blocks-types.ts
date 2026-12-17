@@ -10,7 +10,7 @@ export type { FlatBlock }
 
 /**
  * Options for `PageBlockState.remove`. `undoable: false` marks housekeeping
- * the user did not ask for (the leaked-empty-block cleanup, #4729): the delete
+ * the user did not ask for (the leaked-empty-block cleanup): the delete
  * still appends its op, syncs and lands in Trash, but the undo store is not
  * told, so it neither takes the next Ctrl+Z nor drops a pending Ctrl+Y. Trash
  * is its recovery. Every user-initiated delete keeps the default.
@@ -91,14 +91,14 @@ export interface PageBlockState {
   loading: boolean
   /**
    * Loads that brought a snapshot in (failed or superseded ones do not count).
-   * A reload keeps rows mounted (#6533), so what the tree reads beside the
+   * A reload keeps rows mounted, so what the tree reads beside the
    * blocks, their properties, is re-read when this moves.
    */
   completedLoads: number
 
   /**
    * The true descendant count when the backend truncated the page at
-   * `PAGE_SUBTREE_MAX_BLOCKS`, else `null` (#1258). The cap orders by a flat
+   * `PAGE_SUBTREE_MAX_BLOCKS`, else `null`. The cap orders by a flat
    * (position, id) key, so a child whose parent row was cut is dropped from
    * `blocks`; this is the only honest signal of that loss.
    */
@@ -106,7 +106,7 @@ export interface PageBlockState {
 
   /**
    * The focused block a reload kept at its pre-reload text, because the fresh
-   * text differed while its editor held uncommitted text (#5278, #6533), with
+   * text differed while its editor held uncommitted text, with
    * the text kept. Leaving it without typing reloads it.
    */
   staleFocusedBlock: { id: string; content: FlatBlock['content'] } | null
@@ -126,16 +126,16 @@ export interface PageBlockState {
    * `optimisticWrite` does not fit (a row appended once its create answers, a
    * bulk write) while its command is in flight: a snapshot read before the
    * command commits would lack or revert it, and a load that began before
-   * this call reads again (#6972).
+   * this call reads again.
    */
   holdLoads: () => () => void
 
   /**
    * An optimistic write to block `blockId`. Writes to one block run one at a
-   * time (#774), and `plan` runs when its turn comes, on the state the write
+   * time, and `plan` runs when its turn comes, on the state the write
    * before it left: it returns the write, or `{ skip }` with the result when
    * there is nothing to send. Loads wait from the write until its command
-   * answers (#6972).
+   * answers.
    */
   optimisticWrite: <Answer, Result>(
     blockId: string,
@@ -229,7 +229,7 @@ export interface PageBlockState {
 
   /**
    * Move a block to sibling slot `newIndex` (0 = first) under the same parent,
-   * splicing locally without a `load()` (#404).
+   * splicing locally without a `load()`.
    */
   reorder: (blockId: string, newIndex: number) => Promise<void>
 
@@ -243,7 +243,7 @@ export interface PageBlockState {
   /**
    * Move the selection roots `ids` under `newParentId`, landing contiguously
    * from slot `newIndex` in their document order, in one `move_blocks_batch`
-   * transaction (#914, #2274). A block nested in another moved block must not
+   * transaction. A block nested in another moved block must not
    * be listed (`computeSelectionRoots`); it travels with its ancestor. `false`
    * when the batch failed (toasted, nothing moved).
    */
@@ -266,13 +266,13 @@ export interface PageBlockState {
   /**
    * Paste clipboard text (an HTML paste's as Document text) after
    * `anchorBlockId`, as one `paste_blocks` command and one undo entry, then
-   * reload (#913, #5140). Resolves the pasted content ids in document order,
+   * reload. Resolves the pasted content ids in document order,
    * empty when the anchor is not on this page or the command failed (toasted).
    *
    * With a `splice` the paste goes into the anchor's text: the anchor becomes
    * the first pasted block (`before` + its content) and the first id; `after`
    * ends the last one. The anchor's new text reaches the store and `onSpliced`
-   * before the reload (#5160).
+   * before the reload.
    */
   pasteBlocks: (
     anchorBlockId: string,
@@ -290,7 +290,7 @@ export interface PageBlockState {
 
   /**
    * Save the page edited as its source, as one `apply_page_source` command and
-   * one undo entry, then reload (#5140). `source` is the buffer in the Document
+   * one undo entry, then reload. `source` is the buffer in the Document
    * dialect, `lineIds` the block id each line carries, `baseSource` the
    * `get_page_buffer` source it was loaded from; `merge` folds in what changed
    * since instead of refusing a stale base. Rejects with the backend's error

@@ -26,7 +26,7 @@
  * `tauri-plugin-global-shortcut` compiles only on desktop). Gating
  * visibility on the viewport width (`useIsMobile`, < 768 px) instead
  * would let an Android tablet ≥ 768 px render the row and silently
- * accept a chord that never registers (#742). The screen drives LAYOUT
+ * accept a chord that never registers. The screen drives LAYOUT
  * (`usePhoneLayout`); capability drives whether this SETTING exists.
  */
 
@@ -123,7 +123,7 @@ export function QuickCaptureRow(): React.ReactElement | null {
     }
   }, [draft, shortcut, t])
 
-  // Capability gate, NOT a width gate (#742): hide the row wherever the
+  // Capability gate, NOT a width gate: hide the row wherever the
   // global-shortcut plugin can't register the chord. `isMobilePlatform()`
   // is the same check `registerGlobalShortcut` uses, so we never render a
   // setting that would silently no-op (e.g. an Android tablet ≥ 768 px).

@@ -211,7 +211,7 @@ export async function resolveAndInsertPickerToken({
 
   // Every insertion leaves the caret where the user has it, which can be past
   // the insertion point: after a typed tag's terminator, or further on when
-  // typing went on during the lookup (#5160 D8).
+  // typing went on during the lookup.
   //
   // InsertContentAt clamps silently when the offset is past the doc's end
   // (only reachable when tracking is unavailable — mapped positions are

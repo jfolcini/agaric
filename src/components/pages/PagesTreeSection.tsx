@@ -7,7 +7,7 @@
  * Editor body, not buried under the references stack (Bug 2).
  *
  * Data source: `listPagesWithMetadata` narrowed by a `PathGlob` on the
- * page's own namespace prefix (#3342). It used to call the explicitly
+ * page's own namespace prefix. It used to call the explicitly
  * unpaginated `listAllPagesInSpace`, which pulled EVERY live page row in
  * the space on every page open and on every title edit, only to keep the
  * handful prefixed `pageTitle + '/'` — and to `return null` when there
@@ -170,7 +170,7 @@ export function PagesTreeSection({
   // visually. Local state, not a store, because `useUiPrefsStore`
   // doesn't exist in this codebase.
   const [collapsed, setCollapsed] = useState(true)
-  // A child page created while this page is open (#5253) arrives with a page
+  // A child page created while this page is open arrives with a page
   // create or a `[[link]]` edit, and both bump the structure counter.
   const { structureKey } = useGraphStructureEvents()
 
@@ -243,7 +243,7 @@ export function PagesTreeSection({
         <div className="pages-tree-section-content mt-1">
           {children.map((child) => (
             <PageTreeItem
-              // #4709 — `fullPath` is not unique across duplicate-title
+              // `fullPath` is not unique across duplicate-title
               // siblings; `nodeKey` is set on exactly those.
               key={child.nodeKey ?? child.fullPath}
               node={child}

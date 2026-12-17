@@ -1,6 +1,6 @@
 /**
  * useAndroidShareTarget — text shared from another Android app opens Quick
- * Capture holding it (#6555), as an `agaric://capture?text=` link does: the
+ * Capture holding it, as an `agaric://capture?text=` link does: the
  * user still presses Capture.
  *
  * The text is read when the app mounts (a share that started the app) and

@@ -1,5 +1,5 @@
 /**
- * Tauri mock — what a property value becomes under another type (#5841),
+ * Tauri mock — what a property value becomes under another type,
  * mirroring `agaric-engine/src/loro/coerce.rs`: the conversion a type change
  * applies to each value, and the one the SQL projection applies to a string
  * under its key's declared type. A leaf module, so `property-keys.ts` and
@@ -12,7 +12,7 @@ import { isIsoDate } from '@/lib/search-query/is-iso-date'
 
 /** `PropertyValue` as the engine holds it: a string (text, date or ref), a number or a boolean. */
 export type HeldValue = string | number | boolean
-/** `PropertyList` (#6741): the items of a list value, in order. */
+/** `PropertyList`: the items of a list value, in order. */
 export type ListValue = readonly (string | number)[]
 /** A held value of either shape. */
 export type Held = HeldValue | ListValue
@@ -30,7 +30,7 @@ const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/i
 const STRING_COERCIONS: Readonly<Record<string, (s: string) => HeldValue | null>> = {
   number: (s) => readFiniteNumber(s.replace(RUST_TRIM, '')),
   date: (s) => (isIsoDate(s) ? s : null),
-  // #6758 — what a datetime reads, as its canonical UTC value; a day alone is none.
+  // What a datetime reads, as its canonical UTC value; a day alone is none.
   datetime: parseDatetimeInput,
   boolean: (s) => (s === 'true' ? true : s === 'false' ? false : null),
   ref: (s) => (ULID.test(s) ? s.toUpperCase() : null),

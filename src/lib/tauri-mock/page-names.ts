@@ -1,5 +1,5 @@
 /**
- * #6278 — the names the live pages of a space hold: titles and aliases, one
+ * The names the live pages of a space hold: titles and aliases, one
  * name under `nameKey`. Mock twin of `SpacePageNames`
  * (`src-tauri/src/commands/spaces.rs`).
  */
@@ -11,7 +11,7 @@ import { ownerSpaceOf } from '@/lib/tauri-mock/link-index'
 import { blocks, pageAliases, properties } from '@/lib/tauri-mock/seed'
 
 /**
- * #6544 — a saved view is a page carrying `saved_view`. The backend's
+ * A saved view is a page carrying `saved_view`. The backend's
  * `NOT_SAVED_VIEW` (`src-tauri/agaric-store/src/filters/mod.rs`) leaves it out
  * of the page listings, search, the query surfaces and the names a space's
  * pages hold; this is that predicate.

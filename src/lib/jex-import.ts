@@ -1,5 +1,5 @@
 /**
- * Frontend-only Joplin `.jex` importer (#2513, part 2).
+ * Frontend-only Joplin `.jex` importer (part 2).
  *
  * A Joplin export (`.jex`) is a plain **tar archive** (USTAR) whose members are:
  *  - one `<id>.md` file per Joplin *item* — a note, notebook (folder), resource,
@@ -63,7 +63,7 @@ import {
 } from '@/lib/enex-import'
 import { NOTE_EXTENSIONS } from '@/lib/import-attachments'
 
-/** A decoded resource attachment referenced by a note (#2513, part 2). */
+/** A decoded resource attachment referenced by a note (part 2). */
 export interface JexResource {
   /** Vault-relative path used both as the markdown embed target and shipped `VaultFile.path`. */
   path: string

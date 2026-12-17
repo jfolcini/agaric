@@ -1,5 +1,5 @@
 /**
- * TipTap extensions: math_inline and math_block nodes (#1437).
+ * TipTap extensions: math_inline and math_block nodes.
  *
  * `math_inline` — an atomic INLINE node for `$…$` math. `attrs.latex` holds the
  * raw LaTeX. Rendered via a React node view (`MathInlineNodeView`) that draws
@@ -73,7 +73,7 @@ export const MathInline = Node.create({
       new InputRule({
         find: /\$([^\s$0-9][^$]*?)\$$/,
         handler: ({ state, range, match }) => {
-          // #1537 — keep `$…$` literal inside code contexts (a code block, or
+          // Keep `$…$` literal inside code contexts (a code block, or
           // text carrying the inline-code mark). Defense-in-depth: TipTap's
           // `InputRule.run` already declines rules in those contexts before this
           // handler fires, so this guard makes the behavior explicit and
@@ -148,7 +148,7 @@ export const MathBlock = Node.create({
         handler: ({ state, range, match }) => {
           const latex = (match[1] ?? '').trim()
           const $from = state.doc.resolve(range.from)
-          // #1537 — keep `$$…$$` literal inside code contexts (defense-in-depth;
+          // Keep `$$…$$` literal inside code contexts (defense-in-depth;
           // TipTap's `InputRule.run` already declines rules in a code block /
           // inline-code mark, but we guard explicitly here too).
           const codeMark = state.schema.marks['code']

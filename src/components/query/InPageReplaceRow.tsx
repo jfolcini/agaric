@@ -1,5 +1,5 @@
 /**
- * InPageReplaceRow — the replace row of the in-page find bar (#6608): the
+ * InPageReplaceRow — the replace row of the in-page find bar: the
  * replacement text, Replace (the current match, then the next) and Replace
  * all, and what the last replace did. The work is `useInPageReplace`'s.
  */

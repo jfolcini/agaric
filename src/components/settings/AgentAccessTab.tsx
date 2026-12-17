@@ -8,7 +8,7 @@
  *   1. The switch for the one MCP socket (backed by the `mcp-enabled`
  *      marker file; toggling fires `mcp_set_enabled`), and while it is on,
  *      the socket path and the connections with Disconnect all.
- *   2. Agents (#5667): each client's token, mode and spaces, with its config
+ *   2. Agents: each client's token, mode and spaces, with its config
  *      snippets. Always shown, since agents are set up before access is on.
  *   3. Recent activity feed (rolling 100-entry subscription to the
  *      `mcp:activity` Tauri event), always shown: its Undo buttons revert

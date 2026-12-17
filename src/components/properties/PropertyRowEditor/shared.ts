@@ -12,7 +12,7 @@ import { joinListItems } from '@/lib/property-list'
 
 /**
  * Extract the canonical string value for the current property, picking the
- * first non-null typed slot; a list (#6741) is its items as one line of text,
+ * first non-null typed slot; a list is its items as one line of text,
  * so an editor of one value fed a list never shows it blank. Lifted out of the
  * component body so the main function stays under oxlint's eslint/complexity
  * budget.

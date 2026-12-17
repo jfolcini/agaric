@@ -36,7 +36,7 @@ export function PageMetadataBar({ blocks, pageId }: PageMetadataBarProps) {
   const wordCount = useMemo(() => countWords(blocks), [blocks])
   const blockCount = blocks.length
 
-  // #4555 — `getAppLocaleTag()` (`i18n.language`) instead of an implicit
+  // `getAppLocaleTag()` (`i18n.language`) instead of an implicit
   // `undefined`/OS-locale guess, so this can never disagree with the UI
   // catalog it renders next to. Read outside the memo and listed as a dep
   // so a future `changeLanguage()` re-formats this (this component already

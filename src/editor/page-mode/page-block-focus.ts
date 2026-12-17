@@ -1,5 +1,5 @@
 /**
- * Page mode's current block (#5691): while the document has focus, the block
+ * Page mode's current block: while the document has focus, the block
  * holding the cursor is marked for `index.css` (`page-block-current`), and
  * shows its chevron as block mode's focused row does (`block-active`).
  * Built from the selection alone, never by walking the document. A node view

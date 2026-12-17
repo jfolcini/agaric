@@ -1,12 +1,12 @@
 /**
- * List-style syntax handler (#4552) — invoked when the block-level `1. ` /
+ * List-style syntax handler — invoked when the block-level `1. ` /
  * `- ` input rule (`list-style-input-rule.ts`) detects a marker typed at the
  * start of a block and strips it. Persists the block's `listStyle` property,
  * mirroring `useCheckboxSyntax`'s shape (checkbox syntax is the existing
  * precedent for "a typed markdown-ish prefix commits an immediate property
- * write, not a content edit"). A task is a list kind (#5691 D3): once the style
+ * write, not a content edit"). A task is a list kind: once the style
  * is written, a block that was a task loses its task state. Both are one undo
- * step (#6156).
+ * step.
  */
 
 import { useCallback, useRef } from 'react'

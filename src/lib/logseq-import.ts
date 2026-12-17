@@ -1,5 +1,5 @@
 /**
- * A Logseq graph folder as the pages a folder import makes (#6033).
+ * A Logseq graph folder as the pages a folder import makes.
  *
  * Logseq names a page by its file name alone, never its folder: a namespace
  * `a/b` is the file `pages/a___b.md` (`a.b.md` in the legacy file-name
@@ -177,7 +177,7 @@ export function logseqGraph(edn: string | null, paths: readonly string[]): Logse
 }
 
 /**
- * A graph's tag pages (#6755): each Markdown page under `pages/` (of the
+ * A graph's tag pages: each Markdown page under `pages/` (of the
  * vault-relative `paths`) whose title (`titles`, as it imports) the graph makes
  * a tag, a name of `tags` in lowercase, imports as that tag's page,
  * `Tag/<title>`. Keyed by the title in lowercase, as Logseq matches a

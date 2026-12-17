@@ -1,5 +1,5 @@
 /**
- * Batching IPC span exporter for the frontend tracer (#2110, M3b).
+ * Batching IPC span exporter for the frontend tracer (M3b).
  *
  * Finished spans are enqueued here and flushed to the backend `traces/` sink in
  * batches over the `ingestOtelSpans` IPC command (registered via

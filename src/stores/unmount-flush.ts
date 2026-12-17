@@ -1,12 +1,12 @@
 /**
- * The shared post-`unmount()` decision chain (#3278): a split, else the task
+ * The shared post-`unmount()` decision chain: a split, else the task
  * marker, inline properties and tags written as text that the edit typed, all
  * committed on one leave as page mode does, else a plain edit. Every
  * unmount-triggered save (`useEditorBlur`, EditableBlock's `persistUnmount`,
  * `useBlockFlush`) goes through it, so one user action cannot fold a marker on
  * one path and save it verbatim on another.
  *
- * The chain acts only on what the edit added (#5160): each branch compares
+ * The chain acts only on what the edit added: each branch compares
  * `changed` with `loaded`, the content the editor mounted with (or last
  * committed). A block loaded with several paragraphs, a `key:: value` line or
  * a task marker (from Source, import or paste) keeps them after a typo fix;
@@ -20,7 +20,7 @@
  * blur path's `flushSync`), the other branches' first text write included.
  * `onWillSplit` fires just before `splitBlock`, to capture state before the
  * split lands. `dedupe` skips a text write byte-identical to one already issued
- * (#1062); the other branches always run, as their processing has not happened
+ *; the other branches always run, as their processing has not happened
  * on the early raw copy.
  */
 
@@ -45,7 +45,7 @@ import {
 import { trackPageFlush } from '@/stores/page-blocks'
 
 // Saves that land only once an IPC answers (the checkbox and property
-// branches, a paste into the block), by block id (#5448, #6952). Until then a
+// branches, a paste into the block), by block id. Until then a
 // new block can be blank with its task state or property not yet stored, so
 // the empty-block cleanup awaits this (`settlePendingSaves`) rather than
 // delete under the commit.
@@ -137,7 +137,7 @@ export interface UnmountFlushDeps {
   invokeSync?: <T>(fn: () => T) => T
   /** Fires just before `splitBlock` in the split branch. */
   onWillSplit?: () => void
-  /** Skips the first text write when it matches (#1062). */
+  /** Skips the first text write when it matches. */
   dedupe?: { content: string; outcome: Promise<boolean> | void } | undefined
 }
 
@@ -194,7 +194,7 @@ export function runUnmountFlush(deps: UnmountFlushDeps): UnmountFlushResult {
  * order, each on the text the one before wrote. The text they produce when
  * every write succeeds is written first, before their IPCs: the page store,
  * an editor reopened on the block and a newer save then start from it, and a
- * run that newer save supersedes has already written it (#7457). A step whose
+ * run that newer save supersedes has already written it. A step whose
  * write fails writes its text back; tags wait for saved text. Stops once a
  * newer save started. Resolves `false` only when the last text write failed.
  */

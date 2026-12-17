@@ -23,7 +23,7 @@
  * Settled-but-unresolved names are cached as `null` entries, which also
  * prevents the resolve effect from re-firing the lookup for the same
  * unknown name on every map identity change. A name-change event that
- * could have created the tag drops them again (#5255).
+ * could have created the tag drops them again.
  *
  * The cache keys on the lowercased name only and is therefore
  * space-scoped: the same name can map to a different tag_id (or none) in
@@ -58,7 +58,7 @@ export function useTagResolution(
   // no tag holds, or `null` when the lookup settled with neither (#717 —
   // "attempted, definitively unresolved").
   const [tagNameMap, setTagNameMap] = useState<Map<string, string | string[] | null>>(new Map())
-  // #5255 — bumped by the name-change subscriber below. A lookup in flight
+  // Bumped by the name-change subscriber below. A lookup in flight
   // when a name change lands caches nothing for that subscriber to drop, and
   // may have read the tag list before the change committed: `reloadKey`
   // re-runs the resolve effect to ask again, and `nameChangesRef` discards the
@@ -88,7 +88,7 @@ export function useTagResolution(
 
   // Resolve unsettled tag names from the active space's own tag list, one
   // listing for all of them. A name is unique per space, not per vault
-  // (#5237), so the unscoped prefix lookup could answer another space's id
+  //, so the unscoped prefix lookup could answer another space's id
   // and the space-scoped search then matched nothing. `null` entries count
   // as settled, so an unknown name is not re-fetched on every map identity
   // change — only after a name change drops it (below). With no active space
@@ -101,7 +101,7 @@ export function useTagResolution(
     if (unsettled.length === 0) return
     let cancelled = false
     const nameChanges = nameChangesRef.current
-    // #717 — record the settled outcome either way: an exact match resolves
+    // Record the settled outcome either way: an exact match resolves
     // to its id; no match settles as `null` so the caller can project a
     // matches-nothing filter instead of silently dropping the tag constraint.
     const settle = (tags: readonly TagCacheRow[]) => {
@@ -144,7 +144,7 @@ export function useTagResolution(
     setTagNameMap((prev) => (prev.size === 0 ? prev : new Map()))
   }, [currentSpaceId])
 
-  // #5255 — a name settled as unknown can come into existence later: a synced
+  // A name settled as unknown can come into existence later: a synced
   // peer or an MCP agent creates the tag (`invalidated`), or a local surface
   // creates or renames one. Drop the `null`s so the resolve effect looks them up
   // again; resolved ids are left alone, so the search is not re-held each sync.

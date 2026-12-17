@@ -104,7 +104,7 @@ export function useBlockNavigation({
           onClick: () => handleBlockClick(block),
           onKeyDown: (e: React.KeyboardEvent) => handleBlockKeyDown(e, block),
         }
-        // oxlint-disable-next-line react/immutability -- the cache only grows, with entries that are a pure function of the key and this memo's deps, so a discarded render's write is idempotent (#4409)
+        // oxlint-disable-next-line react/immutability -- the cache only grows, with entries that are a pure function of the key and this memo's deps, so a discarded render's write is idempotent
         cache.set(key, entry)
       }
       return entry

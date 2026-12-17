@@ -14,14 +14,14 @@ import { SPACE_FILE_PATH, type SpaceFile, type SpaceTag, pathTitle } from '@/lib
  * Characters that are illegal in a path SEGMENT on common filesystems
  * (Windows being the strictest). Note `/` is deliberately NOT in this class:
  * a namespaced page title (`Project/Backend/API`) uses `/` as the namespace
- * separator, which we map to nested folders (#1446 Part A). Only the genuinely
+ * separator, which we map to nested folders. Only the genuinely
  * illegal-per-segment characters are sanitized.
  */
 const ILLEGAL_SEGMENT_CHARS_RE = /[\\:*?"<>|]/g
 
 /**
- * The folder inside the export ZIP that holds emitted attachment bytes (#1490,
- * #2961). Both inline images and block-scoped file attachments are stored as
+ * The folder inside the export ZIP that holds emitted attachment bytes. Both
+ * inline images and block-scoped file attachments are stored as
  * `attachment:<id>` refs that are not portable, so on export we write each
  * referenced attachment here and rewrite the markdown link to a relative path
  * into this folder so the exported link (image or plain file link) renders in
@@ -126,10 +126,9 @@ export function sanitizeSegment(segment: string): string {
 
 /**
  * Map a page title to its ZIP-relative path WITHOUT the `.md` extension,
- * splitting the namespace on `/` into nested folders (#1446 Part A). Each
- * segment is sanitized independently so the namespace hierarchy survives the
- * round-trip (`Project/Backend/API` → `Project/Backend/API`), fixing the prior
- * data-loss bug that flattened `/` to `_`. Empty segments (leading/trailing or
+ * splitting the namespace on `/` into nested folders. Each segment is
+ * sanitized independently so the namespace hierarchy survives the round-trip
+ * (`Project/Backend/API` → `Project/Backend/API`). Empty segments (leading/trailing or
  * doubled slashes) are NOT dropped — `sanitizeSegment` maps each of them to
  * `Untitled`, so `/etc/x` becomes `Untitled/etc/x` and `a//b` becomes
  * `a/Untitled/b`. The extra level stays inside the export root, so this is a
@@ -138,9 +137,7 @@ export function sanitizeSegment(segment: string): string {
  *
  * No emptiness handling is needed here: `split` always yields ≥ 1 segment and
  * `sanitizeSegment` never returns an empty string, so the join can never
- * produce one either. (A `.filter(s => s.length > 0)` and a
- * `segments.length > 0 ? … : 'Untitled'` ternary used to guard both; both were
- * provably unreachable and were removed — see #3798.)
+ * produce one either.
  */
 function titleToZipPath(title: string): string {
   return title
@@ -165,14 +162,14 @@ function relativePrefixForDepth(zipPath: string): string {
  * entries to a flat namespace tracked case-insensitively in `seen`. If
  * `base` is not already in `seen` it is returned as-is. Otherwise it is
  * first suffixed with the first 8 chars of `id` (the shared-prefix window
- * ULIDs minted in the same ~256ms bulk-import chunk can collide on, #2723);
+ * ULIDs minted in the same ~256ms bulk-import chunk can collide on);
  * if THAT still collides, an incrementing counter is appended until unique.
  * Whichever name is returned is added to `seen` (case-folded) before
  * returning, so callers never re-add it themselves.
  *
  * Shared by the page path-collision dedup inside {@link exportSpacePagesIntoZip}
- * (originally inline here, #1490/#2723) and the all-spaces exporter's
- * space-folder-name dedup (#2964) — both need the exact same "same name
+ * and the all-spaces exporter's
+ * space-folder-name dedup — both need the exact same "same name
  * twice must never overwrite one of them" guarantee.
  */
 function disambiguate(base: string, id: string, seen: Set<string>): string {
@@ -193,7 +190,7 @@ function disambiguate(base: string, id: string, seen: Set<string>): string {
 /**
  * Map a name read as one path segment to a filesystem-safe one: a space's
  * display name as a top-level ZIP folder for {@link exportAllSpacesAsZip}
- * (#2964), a page title as the name of the one file it is saved to. Any `/`
+ *, a page title as the name of the one file it is saved to. Any `/`
  * it holds is flattened to `_` (not treated as a nesting separator, unlike
  * {@link titleToZipPath}) before the usual per-segment sanitization
  * (`sanitizeSegment`) runs.
@@ -203,7 +200,7 @@ export function nameToFlatSegment(name: string): string {
 }
 
 /**
- * Result of {@link exportGraphAsZip} (#2965). `skippedPages` and
+ * Result of {@link exportGraphAsZip}. `skippedPages` and
  * `skippedAttachments` let the caller distinguish a fully-successful export
  * from a partial one — the ZIP-building loop below never rejects on a
  * per-page or per-attachment failure (partial output is more useful than
@@ -235,7 +232,7 @@ interface SkippedAttachmentEntry {
 
 /**
  * Render the plain-text {@link EXPORT_REPORT_PATH} written into the ZIP whenever
- * anything was skipped (#2965). Kept dead simple (no counts-in-docs style
+ * anything was skipped. Kept dead simple (no counts-in-docs style
  * table, just a flat list) since this is a one-shot artifact, not a
  * long-lived doc.
  */
@@ -276,32 +273,32 @@ interface SpaceExportAccumulation {
  * Export every page of `spaceId` into `zip`, with every entry's path
  * prefixed by `pathPrefix` — `''` for {@link exportGraphAsZip}'s top-level
  * single-space layout, or `"<folder>/"` for {@link exportAllSpacesAsZip}'s
- * per-space folder (#2964). This holds the exact page-export /
+ * per-space folder. This holds the exact page-export /
  * attachment-rewrite / collision-dedup logic `exportGraphAsZip` has always
- * run (#1490/#2723/#2965) — extracted so the all-spaces exporter can reuse
+ * run — extracted so the all-spaces exporter can reuse
  * it verbatim once per space instead of duplicating it. `exportGraphAsZip`
  * itself is unchanged by this extraction: it calls this helper with
  * `pathPrefix: ''`, which reproduces its prior inline behavior byte-for-byte.
  *
  * Each page becomes a `.md` file whose path mirrors its namespace: the title is
  * split on `/` into nested folders (`Project/Backend/API` → `Project/Backend/
- * API.md`), so the hierarchy round-trips (#1446 Part A). True filename
+ * API.md`), so the hierarchy round-trips. True filename
  * collisions (same full path, case-insensitively) are deduped with a
  * ULID-derived suffix that is re-checked and, if still colliding, extended
- * with an incrementing counter until unique (#2723) — no entry is ever
+ * with an incrementing counter until unique — no entry is ever
  * silently overwritten in the output ZIP.
  *
- * Inline images (`attachment:<id>` refs, #1434) are not portable, so each
+ * Inline images (`attachment:<id>` refs) are not portable, so each
  * referenced attachment's bytes are emitted under `<pathPrefix>assets/` and the
  * markdown link is rewritten to a relative path (`![alt](../assets/<file>)`) so
- * the exported image renders in other tools (#1490 residual).
+ * the exported image renders in other tools.
  *
  * Per-page/attachment failures are caught and skipped (partial output beats
  * none) but are COUNTED and returned via `skippedPageEntries` /
- * `skippedAttachmentEntries` (#2965) rather than silently disappearing —
+ * `skippedAttachmentEntries` rather than silently disappearing —
  * callers combine these into their own {@link EXPORT_REPORT_PATH}. What a
  * file cannot carry goes in the space's {@link SPACE_FILE_PATH}, and each file
- * drops the `# Title` line its path now names (#6277 decision 8). Given a
+ * drops the `# Title` line its path names. Given a
  * `spaceName`, the space file names the space and is always written.
  */
 async function exportSpacePagesIntoZip(
@@ -343,14 +340,14 @@ async function exportSpacePagesIntoZip(
     // Namespace `/` → nested folders, sanitizing per segment; dedup true
     // collisions (same full path, case-insensitively so 'API'/'api' don't
     // clash at extraction on case-insensitive filesystems) via `disambiguate`
-    // (#1490/#2723 — see its doc comment for the suffix/counter scheme).
+    // (see its doc comment for the suffix/counter scheme).
     const zipPath = disambiguate(titleToZipPath(title), page.id, seen)
     // The import titles a page from a path, so a title no path reads back as
     // (`a\b`, `Q1 / Q2`) is left to its sanitised file name.
     const recordable = pathTitle(`${title}.md`) === title
     if (recordable && pathTitle(`${zipPath}.md`) !== title) titles[`${zipPath}.md`] = title
 
-    // #1490 / #2961 — rewrite `attachment:<id>` refs (both inline image links
+    // Rewrite `attachment:<id>` refs (both inline image links
     // AND block-scoped file links) to portable asset paths, emitting the
     // bytes into `<pathPrefix>assets/`. Done per page because the relative
     // `../` prefix depends on this page's namespace depth.
@@ -379,7 +376,7 @@ async function exportSpacePagesIntoZip(
 
   const propertyDefinitions = (await listAllPropertyDefs(spaceId))
     .filter((def) => !def.builtin)
-    // The flag only on a key that holds several values (#6741), the description only on one
+    // The flag only on a key that holds several values, the description only on one
     // that has one.
     .map(({ key, value_type, options, multiple, description }) => {
       const def: SpaceFile['propertyDefinitions'][number] = { key, value_type, options }
@@ -389,7 +386,7 @@ async function exportSpacePagesIntoZip(
     })
   const tags = await spaceTags(spaceId)
   // A folder import tells an all-spaces export's folders for spaces by their
-  // named space files (#6554).
+  // named space files.
   if (
     spaceName !== undefined ||
     propertyDefinitions.length > 0 ||
@@ -409,7 +406,7 @@ async function exportSpacePagesIntoZip(
 }
 
 /**
- * Each tag of `spaceId` with a colour or offered keys (#7454): a note names a
+ * Each tag of `spaceId` with a colour or offered keys: a note names a
  * tag only by `#name`, so these would not come back from the notes.
  */
 async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
@@ -435,7 +432,7 @@ async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
 /**
  * `md` without the `# {title}` line `render_page_markdown` starts with, and
  * the blank line after it, found at the very start or after closing front
- * matter and the blank line the export writes there (#6277 A1); any other
+ * matter and the blank line the export writes there; any other
  * heading is content.
  */
 function dropTitleLine(md: string, title: string): string {
@@ -456,22 +453,21 @@ function dropTitleLine(md: string, title: string): string {
  * included in the export. The caller (DataTab) guards on a null active
  * space and short-circuits to an empty export before reaching this
  * function, since listAllPagesInSpace now requires an active
- * SpaceScope (#2248) rather than accepting an empty-string sentinel.
+ * SpaceScope rather than accepting an empty-string sentinel.
  *
- * #2965 — per-page/attachment failures are still caught and skipped (partial
+ * Per-page/attachment failures are still caught and skipped (partial
  * output beats none), but are now COUNTED and returned instead of silently
  * disappearing behind an unconditional success; when anything was skipped an
  * {@link EXPORT_REPORT_PATH} listing what and where is also written into the ZIP.
  *
- * #2964 — the page-export/attachment-rewrite/dedup logic itself now lives in
- * {@link exportSpacePagesIntoZip} (called here with `pathPrefix: ''`, which
- * reproduces this function's prior behavior exactly) so
+ * The page-export/attachment-rewrite/dedup logic itself lives in
+ * {@link exportSpacePagesIntoZip} (called here with `pathPrefix: ''`) so
  * {@link exportAllSpacesAsZip} can reuse it per space instead of duplicating it.
  */
 export async function exportGraphAsZip(spaceId: string | null): Promise<ExportGraphResult> {
   const zip = new JSZip()
 
-  // #2969 — flush the focused block's pending debounced content commit (if
+  // Flush the focused block's pending debounced content commit (if
   // any) before reading ANY page's markdown below, so a just-typed run of
   // keystrokes isn't silently missing from the export.
   await flushActiveDraft()
@@ -500,7 +496,7 @@ export async function exportGraphAsZip(spaceId: string | null): Promise<ExportGr
   }
 }
 
-/** Result of {@link exportAllSpacesAsZip} (#2964). */
+/** Result of {@link exportAllSpacesAsZip}. */
 export interface ExportAllSpacesResult {
   blob: Blob
   /** Number of spaces enumerated by `listSpaces()`. `0` means the vault has
@@ -521,10 +517,10 @@ export interface ExportAllSpacesResult {
 
 /**
  * Export EVERY space's pages into a single ZIP, one top-level folder per
- * space (#2964) — the whole-vault counterpart to `exportGraphAsZip`, which
+ * space — the whole-vault counterpart to `exportGraphAsZip`, which
  * only ever sees the active space. Reuses {@link exportSpacePagesIntoZip} once
- * per space (the same page-export/attachment-rewrite/collision-dedup logic,
- * #1490/#2723/#2965) so this is genuinely additive over the single-space path,
+ * per space (the same page-export/attachment-rewrite/collision-dedup logic)
+ * so this is genuinely additive over the single-space path,
  * not a parallel reimplementation.
  *
  * Folder names are a filesystem-safe form of each space's display name
@@ -538,7 +534,7 @@ export interface ExportAllSpacesResult {
 export async function exportAllSpacesAsZip(): Promise<ExportAllSpacesResult> {
   const zip = new JSZip()
 
-  // #2969 — see exportGraphAsZip: flush before reading ANY page's markdown.
+  // See exportGraphAsZip: flush before reading ANY page's markdown.
   await flushActiveDraft()
 
   const spaces = unwrap(await commands.listSpaces())
@@ -591,7 +587,7 @@ function collectAttachmentIds(md: string): Set<string> {
 /**
  * The name an attachment's file takes in `assets/<id>/`: one FLAT segment,
  * each path separator in the stored filename made `_` BEFORE sanitizing
- * (#2961). Without that, a filename like `../../evil` (settable via
+ *. Without that, a filename like `../../evil` (settable via
  * `rename_attachment`, which has no traversal check, and syncable from a peer
  * device) would produce a ZIP entry `assets/<id>/../../evil` that escapes the
  * assets root on naive extraction (Zip-Slip); `sanitizeSegment` strips `\` and
@@ -616,18 +612,18 @@ interface RewriteAttachmentRefsResult {
 /**
  * Rewrite every `attachment:<id>` ref in `md` — both inline image links
  * (`![alt](attachment:<id>)`) and block-scoped file links
- * (`[label](attachment:<id>)`, #2961) — to a portable relative path into the
+ * (`[label](attachment:<id>)`) — to a portable relative path into the
  * ZIP's `assets/` folder, emitting the attachment's bytes there once per id
- * (#1490). An attachment whose bytes/metadata cannot be read is left as its
+ *. An attachment whose bytes/metadata cannot be read is left as its
  * original ref (nothing dropped) and logged, and its id is reported back via
- * `skippedAttachmentIds` (#2965) so the caller can count/report it instead of
+ * `skippedAttachmentIds` so the caller can count/report it instead of
  * the failure disappearing behind an unconditional export success. `relPrefix`
  * climbs from the page's folder depth back to the ZIP root (or, for the
  * all-spaces exporter, back to the space's own top-level folder — see
  * {@link exportSpacePagesIntoZip}) so the link resolves. `assetsPathPrefix`
  * is prepended to the ZIP entry the bytes are written under
  * (`<assetsPathPrefix>assets/<file>`), so a per-space folder's assets land
- * nested inside that same folder rather than at the ZIP root (#2964); it does
+ * nested inside that same folder rather than at the ZIP root; it does
  * NOT affect `relPrefix`, since the relative `../` hop count between a page
  * and its assets is unchanged by an outer folder both are nested under.
  */
@@ -650,7 +646,7 @@ async function rewriteAttachmentRefs(
       const bytes = await readAttachment(id)
       // A folder per attachment id, so two attachments sharing a filename
       // (e.g. `image.png`) never collide in `assets/`, and the file keeps its
-      // name, which an import attaches it under (#6277 G3).
+      // name, which an import attaches it under.
       const assetPath = `${id}/${assetName(meta.filename)}`
       zip.file(`${assetsPathPrefix}${ASSETS_DIR}/${assetPath}`, bytes)
       emittedAssets.set(id, `${ASSETS_DIR}/${assetPath}`)
@@ -661,7 +657,7 @@ async function rewriteAttachmentRefs(
   }
 
   // Rewrite each ref to a portable relative path; leave un-emittable ones as-is
-  // (and note them in `skippedAttachmentIds`, deduped within this page — #2965).
+  // (and note them in `skippedAttachmentIds`, deduped within this page).
   // The captured `!` prefix (group 1) is preserved verbatim so image refs stay
   // images and plain file links stay plain links — the backend never emits a
   // stray `!` immediately before a non-image link, so this is safe in practice.
@@ -684,7 +680,7 @@ async function rewriteAttachmentRefs(
 
 /**
  * Rewrite every `attachment:<id>` ref in `md` to a portable form for a BARE
- * single-page copy (#2967) — the "Copy as Markdown" clipboard action,
+ * single-page copy — the "Copy as Markdown" clipboard action,
  * which (unlike `exportGraphAsZip`) has no accompanying `assets/` folder to
  * write attachment bytes into. There is nowhere to put a link that still
  * resolves once the markdown is pasted elsewhere, so the best available
@@ -692,13 +688,10 @@ async function rewriteAttachmentRefs(
  * `readAttachmentMeta`, the same lookup `rewriteAttachmentRefs` uses) — it
  * tells the reader what was there even though it no longer links to it.
  *
- * DESIGN NOTE — flagged, not silently decided: this is a genuine trade-off
- * (the alternatives are embedding the bytes as a base64 data URI, which
- * would bloat every clipboard paste, or dropping a footnote-style "not
- * exported" marker). The filename stand-in was chosen as the minimal, safe
- * fix — it removes the dead Agaric-only `attachment:` scheme without
- * inventing new markdown conventions. Revisit if users report it as
- * confusing.
+ * The alternatives are embedding the bytes as a base64 data URI, which would
+ * bloat every clipboard paste, or a footnote-style "not exported" marker. The
+ * filename stand-in removes the dead Agaric-only `attachment:` scheme without
+ * inventing new markdown conventions.
  *
  * The ONE invariant this function guarantees unconditionally: the returned
  * markdown never contains `attachment:` — an attachment whose metadata can't
@@ -728,7 +721,7 @@ export async function resolveAttachmentRefsForCopy(md: string): Promise<string> 
       // Flatten any path separator in the stored filename (settable via
       // `rename_attachment`, which has no traversal check) so the stand-in
       // never reads as a nested path — mirrors `rewriteAttachmentRefs`'s
-      // `flatName` handling for the same reason (#2961).
+      // `flatName` handling for the same reason.
       resolved.set(id, meta.filename.replaceAll('/', '_'))
     } catch (err) {
       logger.warn('export-graph', 'attachment resolve failed', { attachmentId: id }, err)
@@ -746,8 +739,8 @@ export async function resolveAttachmentRefsForCopy(md: string): Promise<string> 
 
 /**
  * A page's Markdown as every "copy page" command puts it on the clipboard:
- * the focused block's pending draft committed first (#2969), then the
- * `attachment:` refs resolved (#2967).
+ * the focused block's pending draft committed first, then the
+ * `attachment:` refs resolved.
  */
 export async function pageMarkdownForCopy(pageId: string): Promise<string> {
   await flushActiveDraft()

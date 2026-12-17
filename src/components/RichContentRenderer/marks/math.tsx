@@ -3,12 +3,12 @@ import { lazy, Suspense } from 'react'
 
 import type { MathBlockNode, MathInlineNode } from '@/editor/types'
 
-// Lazy-load KatexMath so KaTeX (+ CSS) stays out of the initial bundle (#750).
+// Lazy-load KatexMath so KaTeX (+ CSS) stays out of the initial bundle.
 const LazyKatexMath = lazy(() =>
   import('@/components/rendering/KatexMath').then((m) => ({ default: m.KatexMath })),
 )
 
-/** Static (read-only) render of an inline `$…$` math node (#1437). */
+/** Static (read-only) render of an inline `$…$` math node. */
 export function renderMathInline(node: MathInlineNode, key: string): React.ReactElement {
   return (
     <Suspense
@@ -20,7 +20,7 @@ export function renderMathInline(node: MathInlineNode, key: string): React.React
   )
 }
 
-/** Static (read-only) render of a block `$$…$$` math node (#1437). */
+/** Static (read-only) render of a block `$$…$$` math node. */
 export function renderMathBlock(node: MathBlockNode, key: string): React.ReactElement {
   return (
     <Suspense key={key} fallback={<div className="text-muted-foreground">{node.attrs.latex}</div>}>

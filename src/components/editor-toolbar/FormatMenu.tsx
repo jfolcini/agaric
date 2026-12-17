@@ -1,6 +1,6 @@
 /**
  * FormatMenu — the content of the always-visible toolbar's "Format" popover
- * (#1958).
+ *.
  *
  * Hosts the same inline mark toggles as `SelectionBubbleMenu` (Bold, Italic,
  * Code, Strike, Highlight, Underline), but reachable WITHOUT a selection: the
@@ -55,7 +55,7 @@ export function FormatMenu({ editor }: FormatMenuProps): React.ReactElement {
   const markToggles = useMemo(() => createMarkToggles(editor), [editor])
   const state = useEditorState({
     editor,
-    // #3056 — `ctx.editor` can be momentarily null during mount/teardown even
+    // `ctx.editor` can be momentarily null during mount/teardown even
     // though the `editor` prop is typed non-null. Guard before touching
     // `.isActive()`/`.can()` and fall back to inert defaults.
     selector: (ctx) => {
@@ -75,7 +75,7 @@ export function FormatMenu({ editor }: FormatMenuProps): React.ReactElement {
         italic: ctx.editor.isActive('italic'),
         code: ctx.editor.isActive('code'),
         strike: ctx.editor.isActive('strike'),
-        // #2995 — strike is excluded from the mark set inside inline `code` /
+        // Strike is excluded from the mark set inside inline `code` /
         // `codeBlock`; `can()` reports false there so the button greys out
         // instead of rendering as a no-op toggle.
         canStrike: ctx.editor.can().toggleStrike(),

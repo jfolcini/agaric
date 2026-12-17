@@ -49,10 +49,10 @@ export interface UsePageAliasesReturn {
  * inline implementation, including the same toast/announcer wiring.
  *
  * A committed write's change-feed event bumps the graph-structure counter
- * (#5249): aliases are unlinked-reference search terms, and that panel
+ *: aliases are unlinked-reference search terms, and that panel
  * refreshes on the counter.
  *
- * A write is ops (#5387), so it lands on the page's undo stack, and the list
+ * A write is ops, so it lands on the page's undo stack, and the list
  * reloads on an `invalidated` name change — the one an Undo, a sync or an
  * MCP write emits.
  *
@@ -128,7 +128,7 @@ export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UseP
           // and rolling back to `previous` here would silently discard
           // that later state. Only roll back if nothing has superseded us.
           setAliases((current) => (current === next ? previous : current))
-          // Another page holds the alias, in any space or the Trash (#5280).
+          // Another page holds the alias, in any space or the Trash.
           if (validationCode(err) === ValidationCode.DuplicatePageAlias) {
             notify.error(t('pageHeader.aliasTaken'))
             return

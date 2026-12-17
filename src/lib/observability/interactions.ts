@@ -1,5 +1,5 @@
 /**
- * The central registry of traced interaction span names (#2110, M4).
+ * The central registry of traced interaction span names.
  *
  * Every `traceInteraction` call MUST name its span with a member of this map —
  * enforced by its `InteractionName` parameter type, which `as const` narrows to

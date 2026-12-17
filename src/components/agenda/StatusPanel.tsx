@@ -1,22 +1,22 @@
 /**
  * StatusPanel — shows materializer status info (p2-t15, p2-t16).
  *
- * The Settings › App health tab's body (#5269), below the integrity check
- * (#5360, #5629), so it renders no `<h1>` of its own: SettingsView owns the
+ * The Settings › App health tab's body, below the integrity check
+ *, so it renders no `<h1>` of its own: SettingsView owns the
  * page heading. Polls getStatus() every 5 seconds.
  * Displays 6 metrics: foreground queue depth, background queue depth,
  * grand-total ops dispatched (foreground + background combined), the
  * background-only dispatched count, and the two counts of writes the sync
  * engine missed (`sql_only_fallback_count`, `descendant_fanout_dropped`),
- * which stay at zero unless a block has stopped syncing (#6047).
+ * which stay at zero unless a block has stopped syncing.
  *
  * SyncStatusCard — the overall sync state, at the top of Settings › Sync &
- * devices (below any quarantined sync changes, #6057) once a device is paired
- * (#5629). Status only: the device list below owns every sync action. It
+ * devices (below any quarantined sync changes) once a device is paired
+ *. Status only: the device list below owns every sync action. It
  * lives here because it shares the metric-card helpers.
  *
  * ExportRefusedNotice — names the spaces whose changes are not being sent to
- * other devices (#6523), in both cards.
+ * other devices, in both cards.
  */
 
 import type { TFunction } from 'i18next'
@@ -49,7 +49,7 @@ function queueHealthClasses(depth: number): string {
  * body doesn't carry the `&&` chain (keeps its cyclomatic complexity under
  * the lint ceiling).
  *
- * #3382: the former `fgPanics` / `bgPanics` terms are gone with the counters
+ * The former `fgPanics` / `bgPanics` terms are gone with the counters
  * that fed them. `panic = "abort"` in the release profile means a handler
  * panic aborts the process, so those two numbers were zero in every shipped
  * build no matter what happened — a panel that reassured rather than reported.
@@ -121,7 +121,7 @@ function syncStateDotClasses(state: SyncState): string {
  * adjacent text label carries the canonical state name for assistive
  * Tech, so we mark it `aria-hidden`. See.
  *
- * #1076: the `discovering` / `pairing` branches were removed alongside
+ * The `discovering` / `pairing` branches were removed alongside
  * those (dead, never-written) SyncState members.
  */
 function SyncStateIcon({ state }: { state: SyncState }): React.ReactElement {
@@ -164,7 +164,7 @@ function SyncStateIcon({ state }: { state: SyncState }): React.ReactElement {
 }
 
 /**
- * Bounded-staleness cue (#2471). Cache-backed reads — search (`fts_blocks`),
+ * Bounded-staleness cue. Cache-backed reads — search (`fts_blocks`),
  * the agenda, backlinks, and per-page/per-tag counts — can lag primary state
  * by up to the materializer's 1h retry-queue backoff cap after a background
  * rebuild is dropped and persisted. This notice makes that otherwise-silent

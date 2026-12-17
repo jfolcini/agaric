@@ -5,7 +5,7 @@
  * `text/*` → FileText, everything else → File.
  *
  * Sized from the font-size setting rather than in em: the chips pin text-xs,
- * where 1em would stay 12px at every setting (#5369).
+ * where 1em would stay 12px at every setting.
  */
 
 import { File, FileText, Image as ImageIcon } from 'lucide-react'

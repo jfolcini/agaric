@@ -1,6 +1,6 @@
 /**
  * A Logseq simple query, `{{query (and (task TODO) [[work]])}}`, as the query
- * block text of the search syntax (#6754), where every clause has an
+ * block text of the search syntax, where every clause has an
  * equivalent. Any other stays on the page as a code block holding the macro
  * as written, and is counted so the import can say how many to rebuild.
  *
@@ -141,7 +141,7 @@ function priorityClause(args: Sexp[]): Node {
 /**
  * The page named exactly: a glob with no wildcard still matches as a substring, so its first
  * character is a one-character class. A page of `tagPages` imports as its tag's page, a spaced
- * name dashed as the import dashes it (#6755).
+ * name dashed as the import dashes it.
  */
 function pageClause(args: Sexp[], tagPages: ReadonlyMap<string, string>): Node {
   const written = argument(args[0])

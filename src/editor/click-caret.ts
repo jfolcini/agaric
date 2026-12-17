@@ -1,8 +1,8 @@
 /**
  * Where a click on a block's static render landed, as a point in the block's
  * text, and where that point is in the editor's document once the block is
- * mounted (#6562). Arrow Up / Down into a block reads its landing the same way
- * (#6537).
+ * mounted. Arrow Up / Down into a block reads its landing the same way
+ *.
  *
  * The static render and the editor draw the same document differently (a
  * chip's label, the list marker, a highlighted code block's spans), so the
@@ -146,7 +146,7 @@ export function textPointAtClick(
 /**
  * The point in `content`'s text at viewport `x` on the first or last line of
  * `root`, its static render, as a click there would read it: where Arrow Down
- * or Arrow Up lands keeping the caret's x (#6537). `x` is held inside `root`.
+ * or Arrow Up lands keeping the caret's x. `x` is held inside `root`.
  * `null` when the render shows none of the document's text.
  */
 export function textPointAtLine(

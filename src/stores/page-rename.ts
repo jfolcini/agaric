@@ -1,8 +1,9 @@
 /**
- * Page-rename fan-out (#3322). Besides the resolve cache, the recents MRU and
+ * Page-rename fan-out. Besides the resolve cache, the recents MRU and
  * the tab stacks persist their own copy of a page title (shown before the
- * resolve preload lands). A rename that missed the recents copy came back:
- * clicking the entry re-stamped the old title onto the tab, across restarts.
+ * resolve preload lands). A rename that missed the recents copy would come
+ * back: clicking the entry would re-stamp the old title onto the tab, across
+ * restarts.
  * This is the one entry point; each store's action is a no-op when current.
  */
 
@@ -19,11 +20,11 @@ import { useTabsStore } from '@/stores/tabs'
 /**
  * Record a page's new title in every copy (resolve cache, tab stacks and
  * labels, the active space's recents) and broadcast it to the pickers' name
- * caches, which only `@/lib/name-change-bus` reaches (#4007). Call it after the
+ * caches, which only `@/lib/name-change-bus` reaches. Call it after the
  * backend write commits; it does no IPC.
  *
  * `spaceId` is the space the caller had before its awaits, required so a new
- * call site cannot silently emit a mislabelled event (#4391). Reading it here
+ * call site cannot silently emit a mislabelled event. Reading it here
  * would be a fresh read at emit time. `null` skips the bus notification but
  * still updates the three copies, none of which is space-scoped; why the skip
  * loses nothing is in "When the caller has NO active space" in
@@ -37,7 +38,7 @@ export function renamePage(pageId: string, title: string, spaceId: string | null
 }
 
 /**
- * #6755 — a tag and its page `Tag/<tag>` are renamed together, so after a
+ * A tag and its page `Tag/<tag>` are renamed together, so after a
  * rename that moved both (its `edit_block` answered two op refs) the other
  * one's copies follow: a renamed tag's page, found by its new title, or a
  * renamed page's tag, found by either name, as the tag list may not have
@@ -73,10 +74,10 @@ export async function renameTagPagePartner(
 
 /**
  * Carry out-of-band renames into the title copies the active space's tabs and
- * recents persist, which only local renames reach otherwise (#5242). Reads the
+ * recents persist, which only local renames reach otherwise. Reads the
  * resolve cache a preload just refreshed; `targeted` null means it rescanned
  * all. Also runs after each space switch's preload, for renames that landed
- * while another space was active (#5277).
+ * while another space was active.
  */
 export function retitleHeldPages(
   targeted: ReadonlySet<string> | null,

@@ -2,7 +2,7 @@ import type { PeerRef } from '@/lib/bindings'
 import { truncateId } from '@/lib/format'
 
 /**
- * #4298: the one place that decides what a paired device is called.
+ * The one place that decides what a paired device is called.
  *
  * There are two name columns and a fallback, and they are strictly ordered:
  *

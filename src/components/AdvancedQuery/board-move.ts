@@ -1,6 +1,6 @@
 /**
  * One write of a block's value from a query view, and the two ways to take it
- * back: moving a board card (#6542) and committing a query table cell (#6743).
+ * back: moving a board card and committing a query table cell.
  * The write joins the undo stack of the block's page, so that page's own undo
  * reverses it, and the toast's Undo reverses it from the view.
  */

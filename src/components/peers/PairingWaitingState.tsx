@@ -1,7 +1,7 @@
 /**
  * PairingWaitingState -- joiner-side "waiting for the other device" state.
  *
- * #3469 — after `confirm_pairing`, the joiner's device has only armed its
+ * After `confirm_pairing`, the joiner's device has only armed its
  * own side of the handshake; it has no way to know whether the typed
  * passphrase was correct until the peer actually appears (TOFU-pinned on
  * first authenticated connection). This component renders that honest
@@ -12,7 +12,7 @@
  * Extracted from PairingDialog, matching the PairingQrDisplay /
  * PairingEntryForm sub-component-for-testability convention.
  *
- * #3496 — mirrors the host path's #424 sr-only countdown
+ * Mirrors the host path's #424 sr-only countdown
  * (PairingQrDisplay.tsx) so a screen-reader user gets more than one
  * "waiting for the other device" announcement before up to five minutes of
  * silence: `waitCountdown` announces at the same key-interval cadence

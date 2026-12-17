@@ -1,10 +1,10 @@
 /**
- * Whether a property value fits its key's definition (#6206): the one
+ * Whether a property value fits its key's definition: the one
  * TypeScript copy of `unfit_values`' rule (`src-tauri/src/commands/property_unfit.rs`),
  * read by the marks on a value that doesn't fit and by the tauri mock's
  * counts. A value doesn't fit when it is in a slot its key's type does not
  * take, or when it is a select's text outside the options. A key that holds
- * several values (#6741) takes only a list, each item of its type; any other
+ * several values takes only a list, each item of its type; any other
  * key takes no list.
  */
 

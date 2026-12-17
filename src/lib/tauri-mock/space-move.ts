@@ -144,7 +144,7 @@ export function dropAcknowledgedLosses(ids: string[], target: string, rawAck: un
  * must then rank: a move into the space a root already holds leaves every rank
  * as it was.
  *
- * #5100: the backend purges a root from the doc of the space it left and
+ * The backend purges a root from the doc of the space it left and
  * reprojects that group's dense ranks PER BLOCK, so a survivor that sat behind
  * it moves up one — and the next arrival from that group departs carrying its
  * shifted rank. Unstamped roots stand in for the conformance harness space,

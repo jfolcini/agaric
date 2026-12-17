@@ -1,14 +1,14 @@
 /**
  * Sync store: the sync lifecycle (idle, syncing, waiting, error, offline),
  * connected peers, op counters, and each peer's in-flight session progress.
- * Add a `state` member only together with something that writes it (#1076).
+ * Add a `state` member only together with something that writes it.
  */
 
 import { create } from 'zustand'
 
 import type { SyncProgressUpdate } from '@/lib/bindings'
 
-/** `waiting`: a paired device is away, which is no failure (#6523). */
+/** `waiting`: a paired device is away, which is no failure. */
 export type SyncState = 'idle' | 'syncing' | 'waiting' | 'error' | 'offline'
 
 export interface PeerInfo {
@@ -68,7 +68,7 @@ interface SyncStore {
   peerProgress: Record<string, PeerSyncProgress>
   /**
    * Spaces whose changes are not sent to other devices, as the backend's last
-   * `sync:export_refused` report listed them (#6523). Not session state: a
+   * `sync:export_refused` report listed them. Not session state: a
    * state change leaves it.
    */
   exportRefusedSpaces: string[]
@@ -113,7 +113,7 @@ export const useSyncStore = create<SyncStore>((set) => ({
   },
 
   setPeers: (peers: PeerInfo[]) => {
-    // #6523 — a peer's stored sync time outlives a restart; this session's
+    // A peer's stored sync time outlives a restart; this session's
     // `lastSyncedAt` starts empty.
     set((s) => ({
       peers,

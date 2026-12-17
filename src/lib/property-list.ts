@@ -1,5 +1,5 @@
 /**
- * A list value (#6741) as one line of text: `key:: Smith, "Doe, Jane", [[Page, One]]`.
+ * A list value as one line of text: `key:: Smith, "Doe, Jane", [[Page, One]]`.
  * Typed in a block, written by Edit as Markdown and read back by Duplicate. Rust reads and
  * writes the same text (`import::property_list_items`, `import::write_property_list`).
  */

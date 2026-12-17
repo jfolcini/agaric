@@ -1,5 +1,5 @@
 /**
- * Shared palette value types. Extracted from CommandPalette.tsx (#751).
+ * Shared palette value types. Extracted from CommandPalette.tsx.
  */
 
 import type { SearchBlockRow } from '@/lib/bindings'

@@ -119,7 +119,7 @@ export function JournalCalendarDropdown({
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const [agendaBySource, setAgendaBySource] = useState<Record<string, Record<string, number>>>({})
   const [agendaLoading, setAgendaLoading] = useState(true)
-  // #3340 — the picker's month is CONTROLLED. It used to be uncontrolled
+  // The picker's month is CONTROLLED. It used to be uncontrolled
   // (`defaultMonth={currentDate}`) with react-day-picker's prev/next nav
   // rendered, so paging the chevrons moved the grid while every indicator
   // fetch stayed pinned to `currentDate`'s month: the paged-to month rendered
@@ -145,7 +145,7 @@ export function JournalCalendarDropdown({
     // oxlint-disable-next-line react/set-state-in-effect -- arms `aria-busy` for the agenda-count IPC this effect fires for the displayed month; loading tracks that request; see #4407
     setAgendaLoading(true)
     setAgendaBySource({})
-    // #5415 — no active space: nothing to count, never dispatch.
+    // No active space: nothing to count, never dispatch.
     if (currentSpaceId == null) {
       setAgendaLoading(false)
       return

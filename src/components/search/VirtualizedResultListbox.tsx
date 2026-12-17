@@ -72,7 +72,7 @@ export function VirtualizedResultListbox({
 }: VirtualizedResultListboxProps): React.ReactElement {
   const scrollRef = useRef<HTMLUListElement>(null)
 
-  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component; the memoized `SearchResultBlockRow` gets only the once-bound `measureElement` and a `style` literal rebuilt every render, so its compare never keeps a stale offset (#4409)
+  // oxlint-disable-next-line react/incompatible-library -- the Compiler skips this component; the memoized `SearchResultBlockRow` gets only the once-bound `measureElement` and a `style` literal rebuilt every render, so its compare never keeps a stale offset
   const virtualizer = useVirtualizer({
     count: blocks.length,
     getScrollElement: () => scrollRef.current,
@@ -97,7 +97,7 @@ export function VirtualizedResultListbox({
   // too. `block: 'nearest'` is a no-op when the row is already visible, so
   // this never hijacks scroll position unnecessarily.
   //
-  // CR-A11Y (#151): each page-group is its own `role="listbox"` and only the
+  // CR-A11Y: each page-group is its own `role="listbox"` and only the
   // group owning the focused row carries `aria-activedescendant`. DOM focus,
   // however, stays put when roving arrows cross a group boundary — so after a
   // boundary crossing the focused `<ul>` is the OLD group, which no longer
@@ -144,13 +144,13 @@ export function VirtualizedResultListbox({
       ref={scrollRef}
       // `max(…, 12rem)` floors the viewport-derived cap for a SHORT
       // viewport — a landscape phone, a phone with the keyboard up (on
-      // Android the layout viewport ends at the keyboard, #6790), a small
+      // Android the layout viewport ends at the keyboard), a small
       // desktop window — where `100dvh` itself is small enough that
       // subtracting a fixed 320px leaves little or nothing. The floor keeps
       // ~5 rows visible in that case; small groups are unaffected (their
       // intrinsic height is below the cap either way).
       //
-      // #737 — in-flow `::before` spacer instead of `height: totalSize` on
+      // In-flow `::before` spacer instead of `height: totalSize` on
       // the `<ul>` itself. The `<ul>` is the SCROLL CONTAINER (max-h cap +
       // overflow-y-auto): an element cannot overflow itself with its own
       // height declaration, so once totalSize exceeded the cap, scrollHeight

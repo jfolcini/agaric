@@ -56,7 +56,7 @@ import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { useSpaceStore } from '@/stores/space'
 
-/** The space marker every space block carries is app bookkeeping (#5629). */
+/** The space marker every space block carries is app bookkeeping. */
 const SPACE_MARKER_KEY = 'is_space'
 
 export function PropertyDefinitionsList(): React.ReactElement {
@@ -70,7 +70,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
   const loadSeq = useRef(0)
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([])
   const [loading, setLoading] = useState(true)
-  // #3306 — settled failure vs genuinely-empty vocabulary.
+  // Settled failure vs genuinely-empty vocabulary.
   const [loadError, setLoadError] = useState(false)
   const [searchFilter, setSearchFilter] = useState('')
   // Live blocks holding a value and the values that don't fit, per key; null while loading or
@@ -119,7 +119,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
       setDefinitions(defs)
     } catch (error) {
       if (seq !== loadSeq.current) return
-      // The list's inline alert is the user's one report (#7040).
+      // The list's inline alert is the user's one report.
       setLoadError(true)
       logger.error(
         'PropertyDefinitionsList',
@@ -167,7 +167,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
       refreshUsage()
     } catch (error) {
       // See loadDefinitions above — unified error reporting, but this one
-      // keeps the backend's REASON (#4399). `create_property_def` refuses to
+      // keeps the backend's REASON. `create_property_def` refuses to
       // declare a type over a key whose existing values contradict it, and
       // the refusal names the key, how many values are in the way and what
       // shape they hold. This is the entry point the issue calls "the direct

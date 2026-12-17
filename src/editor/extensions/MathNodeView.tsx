@@ -1,5 +1,5 @@
 /**
- * React node views for inline + block math (#1437).
+ * React node views for inline + block math.
  *
  * The editor models math as two atomic nodes whose LaTeX source lives in an
  * `attrs.latex` string:
@@ -16,7 +16,7 @@
  * raw-source toggle is always available to fix it.
  *
  * KaTeX is lazy-loaded (React.lazy + Suspense) so the ~250 kB library stays out
- * of the editor/index chunk (#750), exactly like the Mermaid node view.
+ * of the editor/index chunk, exactly like the Mermaid node view.
  */
 
 import { type NodeViewProps, NodeViewWrapper } from '@tiptap/react'
@@ -45,7 +45,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
   const deletedRef = useRef(false)
 
   // Close the source editor. #2453 — a whitespace-only atom has no canonical
-  // serialized form: the serializer already drops it on emit (#2451), so an
+  // serialized form: the serializer already drops it on emit, so an
   // atom wedged between two delimiter-wrapped runs makes serialize → parse →
   // serialize non-idempotent. Drop the invisible atom when the user finishes
   // editing its source rather than leaving it in the document. This runs on
@@ -64,11 +64,11 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
     }
     setShowSource(false)
   }
-  // #2453 — the document-level capture listener below is registered once per
+  // The document-level capture listener below is registered once per
   // `showSource` toggle, so a plain closure would trap a render that predates
   // the user's edits (and `closeSource` reads `latex`). `useEffectEvent`
   // always dispatches to the newest committed `closeSource`, which is what
-  // the latest-value ref mirror here used to buy (#4377). The JSX `onBlur`
+  // the latest-value ref mirror here used to buy. The JSX `onBlur`
   // calls `closeSource` directly — an effect event must not be called from a
   // React event handler, and it does not need to be: that closure is already
   // this render's.
@@ -76,7 +76,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
     closeSource()
   })
 
-  // Finding 44 — while the LaTeX source field is shown:
+  // While the LaTeX source field is shown:
   //  - focus it (revealing it via the rendered-math button preventDefaults the
   //    mousedown, so nothing else moves focus into the field), and
   //  - contain its keydowns. `use-block-keyboard` attaches a CAPTURE-phase
@@ -94,7 +94,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
       if (e.target !== inputRef.current) return
       if (e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault()
-        // #2453 — closing may drop an empty atom instead of just hiding the
+        // Closing may drop an empty atom instead of just hiding the
         // source field; either way return focus to the contenteditable.
         closeSourceFromKeydown()
         editor.commands.focus()
@@ -120,7 +120,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
       {showSource ? (
         <span
           className="math-source-editor inline-flex items-center gap-1"
-          // Finding 44 — the roving editor's blur guard (useEditorBlur Step 4a)
+          // The roving editor's blur guard (useEditorBlur Step 4a)
           // keeps the block mounted when focus moves into a `data-editor-portal`
           // element. Without it, focusing the input blurs the contenteditable,
           // which saves + unmounts the block and destroys this input under the
@@ -149,7 +149,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
         <button
           type="button"
           // A button sizes to its content, so a display equation's own scroller
-          // never overflows and the column clips it; fill the column instead (#5693).
+          // never overflows and the column clips it; fill the column instead.
           className={cn(
             'math-rendered cursor-pointer focus-ring-visible',
             display && 'block w-full',

@@ -1,5 +1,5 @@
 /**
- * Client-side ULID generation for optimistic block creation (#2849 PR2).
+ * Client-side ULID generation for optimistic block creation.
  *
  * The optimistic `createBelow` path needs the new block's id BEFORE the
  * `create_block` IPC resolves, so it can splice the row into the store
@@ -58,7 +58,7 @@ function encodeRandom(): string {
 /**
  * Generate a fresh, monotonic-ish, spec-compliant ULID (26 uppercase Crockford
  * base32 chars) for a new block. Accepted verbatim by the backend's
- * `create_block(blockId)` path (#2849 PR2).
+ * `create_block(blockId)` path.
  */
 export function newBlockId(): string {
   return encodeTime(Date.now()) + encodeRandom()

@@ -1,5 +1,5 @@
 /**
- * `setLocale` and its lazy catalog loader (#4555), deliberately NOT in
+ * `setLocale` and its lazy catalog loader, deliberately NOT in
  * `src/lib/i18n/index.ts`.
  *
  * That module is imported by **206 files** — its own docblock says so, and
@@ -10,7 +10,7 @@
  * that need it (`src/main.tsx` and `useLanguage`), and under `--coverage`
  * that is not free.
  *
- * Measured (#4818), same `src/components/agenda` subset, nothing to do with
+ * Measured, same `src/components/agenda` subset, nothing to do with
  * i18n, `--maxWorkers=2`:
  *
  * | | without `--coverage` | with `--coverage` |
@@ -87,7 +87,7 @@ export async function loadLocale(lng: SupportedLocale): Promise<void> {
  * catalog settles after a later one must not apply: `en` is bundled and
  * every other locale is a chunk, so an abandoned Spanish load reliably
  * resolves LAST and would otherwise leave a Spanish UI under a Settings
- * select reading "English" (#4812).
+ * select reading "English".
  */
 let latestRequest: SupportedLocale = DEFAULT_LOCALE
 
@@ -97,7 +97,7 @@ let latestRequest: SupportedLocale = DEFAULT_LOCALE
  * the UI would flash a fully-English render between the two. A load
  * superseded by a newer `setLocale` while it was in flight is dropped
  * instead of applied, so switching twice mid-load lands on the locale the
- * user asked for last (#4812).
+ * user asked for last.
  *
  * A failed chunk load leaves the current language in place and logs; the
  * user keeps a working UI in the language they already had, which is a

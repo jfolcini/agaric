@@ -9,7 +9,7 @@ import { notify } from '@/lib/notify'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
 /**
- * #3647 — the message for the backend's rejection of a `repeat` rule, or
+ * The message for the backend's rejection of a `repeat` rule, or
  * `null` when this is not that error.
  *
  * The backend validates the recurrence grammar at `set_property` (see
@@ -42,7 +42,7 @@ export async function setTodoState(
 /**
  * Reload the page after `blockId` moved to DONE, when it carries a `repeat` rule:
  * `set_todo_state` creates the next occurrence as a sibling but reports only the
- * completed block (#5285).
+ * completed block.
  */
 export async function reloadIfRepeating(
   blockId: string,

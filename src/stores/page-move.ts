@@ -1,5 +1,5 @@
 /**
- * Page-move fan-out (#5248) — the one entry point for "these pages just left this space",
+ * Page-move fan-out — the one entry point for "these pages just left this space",
  * shared by `PageHeader`'s and `PageBrowserBatchToolbar`'s move to space.
  */
 

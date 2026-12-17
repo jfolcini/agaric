@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- Page listing, metadata query, creation, aliases, markdown import/export.
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
+ * Split out of the former monolithic `handlers.ts`. Every handler
  * body below is UNCHANGED from the original -- only relocated. Shared
  * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
  * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
@@ -98,7 +98,7 @@ import {
 /**
  * The metadata-rich row for every live page in `spaceId`. Its
  * `lastModifiedAt` is page-wide, `pages_cache.last_edited_ms`, and it carries
- * the title key and the open stamp the sorts read (#5371).
+ * the title key and the open stamp the sorts read.
  */
 function pageSortRows(spaceId: string): PageSortRow[] {
   // Block-link edges derived from `[[ULID]]` tokens (mock stand-in for the
@@ -136,12 +136,9 @@ const LIST_PAGES_WITH_METADATA_MAX_LIMIT = 100
  * REJECT an out-of-range ask rather than clamping it (AGENTS.md invariant 10:
  * "Pagination `limit` is validated, not clamped").
  *
- * This mirrored a `Math.min(..., 100)` clamp, and that is exactly how #4805
- * shipped: `PagesTreeSection` asked for 200, every mock-backed test quietly got
- * 100 and passed, and the real backend refused the call with a `Validation`
- * error, so the child-pages tree was dead for every user on every page. A mock
- * that accepts what the backend rejects trains callers on a contract that does
- * not exist.
+ * A mock that clamps where the backend rejects trains callers on a contract
+ * that does not exist: every mock-backed test passes while the real call fails
+ * with a `Validation` error.
  */
 function listPagesWithMetadataLimit(raw: unknown): number {
   if (raw == null) return 50
@@ -213,7 +210,7 @@ function pushAnchoredDocumentBlock(
 }
 
 /**
- * `render_page_document` (#5691): the page's front
+ * `render_page_document`: the page's front
  * matter ({@link renderFrontMatter}), then every live content descendant,
  * depth-first in sibling order, each with its `^ID`. A plain block is its own
  * paragraph, a bullet block `- x`, a numbered one `N. x` by its place in its
@@ -224,7 +221,7 @@ function pushAnchoredDocumentBlock(
  * properties follow as `key:: value` lines at its text's column. Like the
  * backend, a nested page and what is under it are left out; unlike it, no id
  * in the text is written as a name. `exported`, it is `render_page_markdown`
- * (#6277 E2): the `# Title` after the front matter, the first block laid out
+ *: the `# Title` after the front matter, the first block laid out
  * as if it opened the file, and no `^ID`, which the backend writes only on a
  * block something addresses or that leaves a fence open. Returns the buffer
  * and the ids it holds, in order.
@@ -318,8 +315,8 @@ function pushPropertyLines(
 }
 
 /**
- * The page's properties, aliases and tags, as its front matter writes them (#5160 S8), a
- * list's value its items' text (#6741).
+ * The page's properties, aliases and tags, as its front matter writes them, a
+ * list's value its items' text.
  */
 interface FrontMatter {
   properties: Map<string, string>
@@ -343,8 +340,8 @@ const FOLDED_RESERVED_KEYS: ReadonlySet<string> = new Set(
 
 /**
  * `frontmatter_row_value` with no titles: a ref value is its id. A list is one
- * line of text (#6741), and so is a text under a key `def` says holds a list:
- * a list of one, which reads back as one item. A datetime (#6758) is its local
+ * line of text, and so is a text under a key `def` says holds a list:
+ * a list of one, which reads back as one item. A datetime is its local
  * time with its offset, which reads back as the same instant.
  */
 function frontMatterValue(
@@ -400,7 +397,7 @@ function pageFrontMatter(pid: string): FrontMatter {
 /**
  * DELIBERATE APPROXIMATION of `render_frontmatter`: the export's YAML, written
  * only when there is something to write, every value and alias or tag bare, a
- * property's list (#6741) as a YAML list whose item is quoted where it holds a
+ * property's list as a YAML list whose item is quoted where it holds a
  * flow character or reads as a number (`yaml_flow_item`). The Rust tests own
  * the quoting and the block scalars.
  */
@@ -444,7 +441,7 @@ function unquoteYaml(value: string): string {
 
 /**
  * `import::front_matter_scalar`: a property's value, unquoted, a double-quoted
- * one also losing the `\\`, `\r` and `\n` escapes the export writes (#6325).
+ * one also losing the `\\`, `\r` and `\n` escapes the export writes.
  */
 function readFrontMatterScalar(value: string): string {
   const quoted = /^"(.*)"$/s.exec(value)?.[1]
@@ -458,15 +455,15 @@ function refusedAt(line: number | undefined, message: string): Error {
 }
 
 /**
- * DELIBERATE APPROXIMATION of `import::read_page_properties` (#5160 S8): the
+ * DELIBERATE APPROXIMATION of `import::read_page_properties`: the
  * YAML front matter a buffer opens with, as `key: value` lines, `aliases:` and
  * `tags:` (or `alias:` and `tag:`) as `[a, b]` lists split on every comma, one
  * layer of quotes stripped, and any other key's `[a, "b, c"]` as a list
- * (#6741). A line that is none of these, a key only the app
+ *. A line that is none of these, a key only the app
  * sets and a key written twice refuse the save by their line, as does a `---`
  * nothing closes. No Logseq `key::` lines, block scalars or block sequences. Returns
  * the front matter, each key's line, and the buffer with its lines left blank,
- * so a block after it names its line in the buffer (#5160 X3).
+ * so a block after it names its line in the buffer.
  */
 function readFrontMatter(source: string): {
   front: FrontMatter
@@ -515,7 +512,7 @@ function readFrontMatter(source: string): {
 /** What a save writes to the page's front matter (`markdown_source_front_matter.rs`). */
 interface FrontMatterWrites {
   set: Array<[string, string]>
-  /** The keys `set` writes a list under though no definition says they hold one (#6741). */
+  /** The keys `set` writes a list under though no definition says they hold one. */
   lists: Set<string>
   deleted: string[]
   /** The page's aliases after the save, or `null` when they stay. */
@@ -599,7 +596,7 @@ function wantedAliases(aliases: readonly string[]): string[] {
 /**
  * The page other than `pageId` holding `alias`, if any: as an alias anywhere
  * (`page_aliases.alias` is NOCASE), or as a title or alias of a live page of
- * `pageId`'s space under `nameKey` (`alias_holder_other_than`, #6278).
+ * `pageId`'s space under `nameKey` (`alias_holder_other_than`).
  */
 function aliasHolder(alias: string, pageId: string): string | null {
   for (const [owner, held] of pageAliases) {
@@ -611,7 +608,7 @@ function aliasHolder(alias: string, pageId: string): string | null {
   return spaceId === null ? null : (pageNameHolder(alias, spaceId, pageId)?.id ?? null)
 }
 
-/** `require_live_page`: the alias writes probe for a live page block first (#661). */
+/** `require_live_page`: the alias writes probe for a live page block first. */
 function requireLivePage(pageId: string): void {
   const page = blocks.get(pageId)
   if (!page || page['block_type'] !== 'page' || page['deleted_at']) {
@@ -719,7 +716,7 @@ interface SourceBullet {
   anchor: string | null
   /** The buffer line the bullet starts on, which a refusal names (#5160 X3). */
   line?: number | undefined
-  /** Its line's marker, checkbox and property lines (#5691); none on a block a merge forked. */
+  /** Its line's marker, checkbox and property lines; none on a block a merge forked. */
   marks?: Marks | undefined
   /** What the save writes to the block beside its text, planned by {@link planMarkWrites}. */
   writes?: MarkWrites | undefined
@@ -749,10 +746,10 @@ function isBlockId(word: string): boolean {
 }
 
 /**
- * The text `get_page_buffer` gives (#5160 A, `anchor_free`): `source` less the
+ * The text `get_page_buffer` gives (`anchor_free`): `source` less the
  * `^ID` each block wrote, at the end of its last line or on a line of its own,
  * which goes, and the id each line carries, the block's on the line it starts
- * on. The front matter's lines are kept as written, carrying none (#5160 S8).
+ * on. The front matter's lines are kept as written, carrying none.
  */
 function anchorFree(source: string): { text: string; lineIds: Array<string | null> } {
   const lines = source.split('\n')
@@ -803,7 +800,7 @@ function readOwnText(source: string): SourceBullet[] {
  * Mirrors `read_by_line` (`markdown_source_apply.rs`): `text` read into
  * bullets, each under the id `lineIds` gives the line it starts on, refused
  * unless `lineIds` holds one entry per line. A copy is a new block and a cut
- * is a move (#5160 D15): an id on more than one line stays with the first,
+ * is a move: an id on more than one line stays with the first,
  * and one that is not `known` is read as none, each with a warning naming the
  * line.
  */
@@ -1052,7 +1049,7 @@ function mergeSourceOrder(
 }
 
 /**
- * The buffer with what changed on the page since `base` folded in (#5140):
+ * The buffer with what changed on the page since `base` folded in:
  * blocks by anchor, text, parent and order each merged three ways,
  * as `mergeSourceBlocks`, `mergeSourceParents` and `mergeSourceOrder` say.
  * Bullets in pre-order, depth from the merged tree.
@@ -1164,7 +1161,7 @@ function newMarkWrites(marks: Marks): MarkWrites {
 /**
  * The typed value columns `key:: value` is written to
  * (`typed_property_args_for_registry_value`); under a key that holds a list,
- * the list its text writes (`PropertyLines::read_list`, #6741).
+ * the list its text writes (`PropertyLines::read_list`).
  */
 function lineColumns(spaceId: string | null, key: string, value: string): Record<string, unknown> {
   const def = propertyDefinition(spaceId, key)
@@ -1183,7 +1180,7 @@ function lineColumns(spaceId: string | null, key: string, value: string): Record
     return { value_bool: word.toLowerCase() === 'true' }
   }
   if (type === 'date') return { value_date: value }
-  // #6758 — what the datetime reads, as its canonical value; one it does not is refused.
+  // What the datetime reads, as its canonical value; one it does not is refused.
   if (type === 'datetime') return { value_date: parseDatetimeInput(word) ?? value }
   return { value_text: value }
 }
@@ -1293,7 +1290,7 @@ function writeMarks(id: string, writes: MarkWrites): OpRefs {
  * a stale base unless `merge` folds the page's changes into the buffer, a page
  * that does not read back as its own source, `lineIds` that are not one per
  * line, front matter it cannot read or a value in it `set_property` refuses
- * (#5160 S8), a property line of a Document buffer `set_property` refuses,
+ *, a property line of a Document buffer `set_property` refuses,
  * and a delete that would take a nested page with it. Returns the
  * buffer's bullets, the page's text per id as it reads back, the rendered ids
  * the buffer left out, what the front matter writes and the warnings.
@@ -1432,7 +1429,7 @@ function placeSourceBullets(
 
 /**
  * Whether an import writes `key:: value` as a property rather than keeping it
- * as text (#5160 D11), for what the mock models: the value `set_property`
+ * as text, for what the mock models: the value `set_property`
  * accepts (a select option, a valid repeat rule), or a priority letter, which
  * the import reads as the option it stands for (`import_priority_value`).
  */
@@ -1464,7 +1461,7 @@ const PAGES_PRIMITIVE_TYPES: ReadonlySet<string> = new Set([
  * `content`'s lines less a leading byte order mark and a `# Title` equal to
  * `title`, the first line or the first after a leading front matter, and the
  * blank lines after it, so front matter is still leading, as the backend's
- * `strip_title_heading` does (#5160 S6, #6277 A1).
+ * `strip_title_heading` does.
  */
 /**
  * The page title a file imports as, as the backend derives it (`import_title`
@@ -1547,7 +1544,7 @@ export const pagesHandlers = {
     return items
   },
 
-  // `resolve_page_title_inner` (#6527): the page `create_page_in_space` opens
+  // `resolve_page_title_inner`: the page `create_page_in_space` opens
   // for `title` (the smallest-id live page titled under `nameKey`) with its
   // title as written, else the trimmed title, or for a blank one the first
   // free `Untitled N`. Titles only: a name an alias holds answers no page.
@@ -1635,7 +1632,7 @@ export const pagesHandlers = {
     const spaceId = readActiveSpaceScope('load_page_subtree', a)
     // Space-membership check — mirrors the backend.
     if (ownerSpaceOf(blocks.get(rootBlockId) ?? { id: rootBlockId }) !== spaceId) {
-      // #2463 / #2810 — mirrors `load_page_subtree_inner`'s `Validation`
+      // Mirrors `load_page_subtree_inner`'s `Validation`
       // rejection (`src-tauri/src/commands/pages/listing.rs`), not
       // `not_found`; carries the structured `PageNotInSpace` code the
       // frontend's `page-blocks.ts` `load()` heal keys on.
@@ -1645,7 +1642,7 @@ export const pagesHandlers = {
         message: `block '${rootBlockId}' not in current space '${spaceId}'`,
       })
     }
-    // #5243 — a trashed root is `not_found`, checked after the space.
+    // A trashed root is `not_found`, checked after the space.
     if (blocks.get(rootBlockId)?.['deleted_at']) {
       throw notFoundRejection('page is in the trash')
     }
@@ -1662,7 +1659,7 @@ export const pagesHandlers = {
       if (px !== py) return px - py
       return (x['id'] as string).localeCompare(y['id'] as string)
     })
-    // #1258 — backend returns `{ blocks, truncated, total }` (see
+    // Backend returns `{ blocks, truncated, total }` (see
     // `PageSubtree`). The mock never exceeds the 10k cap, so `truncated`
     // is always false and `total === items.length`.
     return { blocks: items, truncated: false, total: items.length }
@@ -1707,7 +1704,7 @@ export const pagesHandlers = {
       let decoded: Record<string, unknown> | null = null
       try {
         // `base64UrlToUtf8`, not `atob`: the inverse of `encodeNextCursor`'s
-        // UTF-8 base64url encoding (#3888). A bare `atob` reads the UTF-8
+        // UTF-8 base64url encoding. A bare `atob` reads the UTF-8
         // bytes of a non-ASCII title back as Latin-1 code units, so the
         // `alphabetical` cursor round-trip would mojibake. It also still
         // accepts standard-alphabet `btoa` cursors (standard base64 never
@@ -1723,7 +1720,7 @@ export const pagesHandlers = {
         // `validate_pages_metadata_cursor`: a cursor minted under one sort
         // carries that sort's `position` discriminator; reusing it after a
         // sort change is rejected with a `Validation` error carrying the
-        // structured `RequiresRefresh` code (#2251) the frontend's
+        // structured `RequiresRefresh` code the frontend's
         // `withCursorRecovery` recognises (drop cursor → refetch page 1).
         const cursorDisc = decoded['position'] as number | undefined
         if (cursorDisc !== sortDiscriminator(sort)) {
@@ -1754,7 +1751,7 @@ export const pagesHandlers = {
     return { items, next_cursor: nextCursor, has_more: hasMore, total_count: totalCount }
   },
 
-  // #5371 — `record_page_open_inner`: stamp a live page as opened now, on
+  // `record_page_open_inner`: stamp a live page as opened now, on
   // this device only (no op); a live tag is Ok with nothing stamped, anything
   // else is `NotFound`.
   record_page_open: (args) => {
@@ -1808,11 +1805,8 @@ export const pagesHandlers = {
   // picker) guarded by `if (!isReady || currentSpaceId == null) return` in
   // `App.tsx`.
   //
-  // #5057 — "Personal" used to be PREPENDED here as a literal row no block
-  // backed, so the mock listed one space the backend could not and the two
-  // stacks' `list_spaces` differed by that artefact alone. Projecting only
-  // block-backed spaces is what lets `spaces_lifecycle.json` pin this
-  // command.
+  // Projecting only block-backed spaces, never a literal row no block backs, is
+  // what lets `spaces_lifecycle.json` pin this command.
   //
   // `ORDER BY COALESCE(content,'') ASC, id ASC` (`list_spaces_inner`), and
   // `SpaceSwitcher`'s `Alt+1`..`Alt+9` hotkeys index into this order, so a
@@ -1895,7 +1889,7 @@ export const pagesHandlers = {
       value_date: null,
       value_ref: null,
     })
-    // #2684 — mirror the op-log write into the queryable `properties` map
+    // Mirror the op-log write into the queryable `properties` map
     // (the pattern every other `set_property`-style handler in this file
     // follows, e.g. `create_page_in_space`'s `space` write above). Before
     // this fix `is_space`/`accent_color` only ever reached the op log, so
@@ -1931,7 +1925,7 @@ export const pagesHandlers = {
         value_bool: null,
       })
     }
-    // #5841 — a new space starts with the default definitions, not a copy of
+    // A new space starts with the default definitions, not a copy of
     // another space's.
     seedDefaultPropertyDefs(id, new Date().toISOString())
     return id
@@ -1976,7 +1970,7 @@ export const pagesHandlers = {
         // `b.deleted_at IS NULL`: a soft-deleted page keeps its alias rows
         // (only a purge cascades them) but stops resolving.
         if (page['deleted_at']) continue
-        // `b.space_id = ?`, the #533 column.
+        // `b.space_id = ?`.
         if (page['space_id'] !== spaceId) continue
         return [pid, (page['content'] as string) ?? null]
       }
@@ -2004,7 +1998,7 @@ export const pagesHandlers = {
       const page = blocks.get(pid)
       if (!page) continue
       if (page['deleted_at']) continue
-      // `b.space_id = ?`, the #533 column.
+      // `b.space_id = ?`.
       if (page['space_id'] !== spaceId) continue
       const title = (page['content'] as string | null) ?? null
       for (const alias of aliases) {
@@ -2026,13 +2020,13 @@ export const pagesHandlers = {
   // Markdown export
   // ---------------------------------------------------------------------------
 
-  // The file for other tools, laid out as the page's buffer is (#6277 E2),
+  // The file for other tools, laid out as the page's buffer is,
   // without the attachment lines and names the backend writes.
   export_page_markdown: (args) =>
     renderPageDocument((args as Record<string, unknown>)['pageId'] as string, true).source,
 
-  // #5160 A — the page's buffer with each block's id beside its text: the
-  // mock's Document render less its anchors ({@link anchorFree}, #5691).
+  // The page's buffer with each block's id beside its text: the
+  // mock's Document render less its anchors ({@link anchorFree}).
   get_page_buffer: (args) => {
     const { source } = renderPageDocument((args as Record<string, unknown>)['pageId'] as string)
     const { text, lineIds } = anchorFree(source)
@@ -2040,15 +2034,15 @@ export const pagesHandlers = {
   },
 
   // Save the page edited as its source buffer: moves and
-  // creates first, then edits, then the page's front matter (#5160 S8), then
+  // creates first, then edits, then the page's front matter, then
   // deletes, so a child kept out of a deleted block has moved before the
   // delete cascades. The text is read by `readByLine`; the backend's op cap
   // and depth limit are not modelled, and tests must not rely on the mock for
   // them. The names a new or edited bullet writes resolve in the page's space
-  // (`resolveInboundNames`, #5160 N4), the created pages and tags in
+  // (`resolveInboundNames`), the created pages and tags in
   // `names_created`. with `merge`, a stale buffer is saved with the
   // page's changes folded in (`mergeSourceBuffer`).
-  // #5691: the buffer is rendered and read as the backend's Document grammar
+  // The buffer is rendered and read as the backend's Document grammar
   // writes and reads it, and its save writes a block's list marker, checkbox
   // and `key:: value` lines as the backend does: `listStyle`, the task state
   // and each property, by key, a task's hidden list style going with an edit
@@ -2120,14 +2114,14 @@ export const pagesHandlers = {
     }
   },
 
-  // #7457 — Search's *Replace all* answers on the real backend only, where
+  // Search's *Replace all* answers on the real backend only, where
   // `edit_blocks_batch.json` and the bridge's `search-replace.spec.ts` pin it.
   edit_blocks_batch: () => {
     throw needsRealBackend('edit_blocks_batch')
   },
 
   // DELIBERATE APPROXIMATION of `get_blocks_source`, the
-  // clipboard copy, in the Document dialect a paste reads (#6190), as
+  // clipboard copy, in the Document dialect a paste reads, as
   // `renderPageDocument` writes a page: each root at depth 0 and, with
   // `withChildren`, its live content descendants under it, each with its list
   // marker, checkbox and property lines. No anchors and no humanised names —
@@ -2177,10 +2171,10 @@ export const pagesHandlers = {
   },
 
   // ---------------------------------------------------------------------------
-  // Markdown import (#660)
+  // Markdown import
   // ---------------------------------------------------------------------------
 
-  // DELIBERATE APPROXIMATION of the Rust importer (#1919). The real import
+  // DELIBERATE APPROXIMATION of the Rust importer. The real import
   // contract lives in `agaric-engine/src/import/outline.rs` (`parse_markdown_file`)
   // and `src-tauri/src/commands/pages/markdown.rs` (`import_markdown_with_progress`)
   // / `src-tauri/src/commands/pages/markdown_links.rs`
@@ -2193,16 +2187,16 @@ export const pagesHandlers = {
   //   - Title: derived from the filename/folder path the same way the backend
   //     does (strip `.md`, normalise `\`→`/`, drop empty segments, rejoin with
   //     `/`), falling back to "Imported Page". A leading `# heading` equal to
-  //     that title is the title, not a block (#5160 S6); any other heading is
+  //     that title is the title, not a block; any other heading is
   //     ordinary content.
   //   - Blocks: a `Markdown` file's reading (`parseMarkdownFile`, as a paste
-  //     reads text, #6277 decision 1): one block per list item of any
+  //     reads text): one block per list item of any
   //     marker, heading and paragraph, a checkbox after the marker as the
-  //     block's `todo_state` (#5160 D6). Front matter and the `key:: value`
+  //     block's `todo_state`. Front matter and the `key:: value`
   //     lines before the first block are the page's, and a `key:: value` line
   //     under a block is its property, neither a block, as on import.
   //   - Names: `[[Page]]` and `#tag` resolve in the target space through
-  //     `resolveInboundNames` (#5160 N4), and a file whose title names an
+  //     `resolveInboundNames`, and a file whose title names an
   //     empty page of the space fills that page (D12).
   //
   // It intentionally does NOT model (and tests MUST NOT rely on the mock for
@@ -2217,9 +2211,9 @@ export const pagesHandlers = {
   //     every dialect reads as `Markdown` here, so a Logseq task keyword is
   //     text and a heading owns nothing.
   //   - Attachment handling (kept as literal text).
-  //   - A folder pick's note names (`vault.notes`, #5740): a bare `[[Name]]`
+  //   - A folder pick's note names (`vault.notes`): a bare `[[Name]]`
   //     resolves as `Name`, never as the vault's note of that name.
-  //   - A file whose title names a page with blocks (#6277 decision 7): the
+  //   - A file whose title names a page with blocks: the
   //     backend merges a Markdown file into it, or imports `Title (2)`, and
   //     reads `runPages`; the mock makes another page of the title.
   //
@@ -2227,7 +2221,7 @@ export const pagesHandlers = {
   // fidelity. Validate import semantics against the Rust tests, not this mock.
   import_markdown: (args) => {
     const a = args as Record<string, unknown>
-    // `dialect` (#6277 E1) goes unread: the mock models the `Markdown` reading alone.
+    // `dialect` goes unread: the mock models the `Markdown` reading alone.
     const content = (a['content'] as string) ?? ''
     const filename = (a['filename'] as string | null) ?? null
     // Backend now requires `space_id`. Mirror the
@@ -2239,7 +2233,7 @@ export const pagesHandlers = {
     // don't break.
     const spaceId = (a['spaceId'] as string | undefined) ?? ''
 
-    // `onProgress` (#128) — the real backend streams per-block progress over a
+    // `onProgress` — the real backend streams per-block progress over a
     // `Channel<ImportProgressUpdate>`. The FE wrapper (`importMarkdown` in
     // `tauri.ts`) ALWAYS passes a `Channel` as the `progress` arg, even when no
     // callback is wired. `mockIPC` forwards args verbatim (no IPC
@@ -2272,12 +2266,12 @@ export const pagesHandlers = {
       return match !== null && importKeepsProperty(spaceId, match[1] ?? '', (match[2] ?? '').trim())
     }).length
 
-    // A title under `Tag/` brings its tag, made first (#6755).
+    // A title under `Tag/` brings its tag, made first.
     const tagged = spaceId
       ? importTagPageTitle(pageTitle, spaceId, [])
       : { title: pageTitle, warnings: [] }
     // Create the page block in the space, unless an empty page of the space
-    // already carries the title (#5160 D12).
+    // already carries the title.
     const adopted = spaceId ? findEmptyPageTitled(tagged.title, spaceId) : null
     const pageId = adopted ?? fakeId()
     if (adopted === null) {
@@ -2301,7 +2295,7 @@ export const pagesHandlers = {
     // `started` (the real backend reports the parser's count up front so the UI
     // can render a determinate bar from the very first event).
     // The mock stamps no property on a block, so a task line's Tasks fields stay
-    // its text (#6277 D2).
+    // its text.
     const parsed = parseMarkdownFile(lines.join('\n'))
     const parsedLines = parsed.map((block) => block.contentAsWritten)
     const blocksTotal = parsedLines.length
@@ -2324,7 +2318,7 @@ export const pagesHandlers = {
     for (const [i, trimmed] of contentLines.entries()) {
       const blockId = fakeId()
       const block = makeBlock(blockId, 'content', trimmed, pageId, position)
-      // A checkbox after the bullet is the block's task state (#5160 D6).
+      // A checkbox after the bullet is the block's task state.
       block['todo_state'] = parsed[i]?.todoState ?? null
       blocks.set(blockId, block)
       // A token whose target is not linkable is owed an edge, not given one.
@@ -2363,7 +2357,7 @@ export const pagesHandlers = {
     }
   },
 
-  // `list_import_merges_inner` (#6277 G5): the page each file's title names
+  // `list_import_merges_inner`: the page each file's title names
   // that holds blocks, once each, in file order. The mock's import does not
   // merge into it, which the Rust tests own.
   list_import_merges: (args) => {
@@ -2371,7 +2365,7 @@ export const pagesHandlers = {
     const listed = new Map<string, string>()
     for (const filename of filenames) {
       const title = importTitle(filename)
-      // A spaced name under `Tag/` imports under its dashed title (#6755).
+      // A spaced name under `Tag/` imports under its dashed title.
       const page = findPageTitled(importTagPageNaming(title, spaceId)?.title ?? title, spaceId)
       if (page?.hasBlocks && !listed.has(page.id)) {
         listed.set(page.id, (blocks.get(page.id)?.['content'] as string | null) ?? '')
@@ -2388,7 +2382,7 @@ export const pagesHandlers = {
   // Attachment commands
   // ---------------------------------------------------------------------------
 
-  // #7457 — the bibliography grammar is Rust's alone (#5071): the import
+  // The bibliography grammar is Rust's alone: the import
   // answers on the real backend, where `markdown_imports.json` and the
   // bridge's `import-formats.spec.ts` pin it.
   import_bibliography: () => {

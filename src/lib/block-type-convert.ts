@@ -1,5 +1,5 @@
 /**
- * #264 — block-type conversion ("Turn into").
+ * Block-type conversion ("Turn into").
  *
  * Single source of truth for converting a block's markdown content from one
  * structural type to another. Shared by:
@@ -47,7 +47,7 @@ const HEADING_RE = /^(#{1,6})\s+/
 // difference between a marker and a link whose visible
 // text starts with `!` — `> [!a](https://example.com)a` is a blockquote holding
 // a link, so the Turn-into menu must call it a quote and `stripBlockMarker`
-// must leave it alone; stripping `> [!a]` off it would delete the link (#4072).
+// must leave it alone; stripping `> [!a]` off it would delete the link.
 // Both patterns below are built from this one fragment so the module cannot
 // drift from itself: whatever is not a callout here IS a plain quote.
 const CALLOUT_MARKER_SRC = String.raw`\[![\w-]+\](?!\()([+-]?)`
@@ -75,7 +75,7 @@ const CALLOUT_RE = new RegExp(`^>\\s+${CALLOUT_MARKER_SRC}\\s*`)
 const ORDERED_RE = new RegExp(`^${MARKER_INDENT_SRC}\\d+\\.\\s+`)
 // content-regex-allow: interpolates a compile-time quantifier, never user prose
 const BULLET_RE = new RegExp(`^${MARKER_INDENT_SRC}[-*+]\\s+`)
-/** A code fence's opening run, backticks or tildes, as the parser reads one (#6033). */
+/** A code fence's opening run, backticks or tildes, as the parser reads one. */
 const FENCE_RE = /^(`{3,}|~{3,})/
 
 /**
@@ -158,7 +158,7 @@ function escapeListMarker(text: string): string {
 /**
  * `content` converted to `type` as stored markdown: [`convertBlockText`], with
  * a list marker the text of a heading or quote starts with escaped, as it
- * would otherwise read back as a list item once its marker is gone (#6370).
+ * would otherwise read back as a list item once its marker is gone.
  */
 export function convertBlockContent(
   content: string,

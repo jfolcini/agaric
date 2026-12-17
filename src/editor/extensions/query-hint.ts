@@ -1,5 +1,5 @@
 /**
- * TipTap extension: inline `{{query …}}` syntax-hint (#907).
+ * TipTap extension: inline `{{query …}}` syntax-hint.
  *
  * Renders a passive **ghost-text** completion as a ProseMirror *widget
  * decoration* (a `<span class="query-hint">`), NOT a `.suggestion-popup`.

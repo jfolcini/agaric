@@ -83,12 +83,12 @@ function resolveUnknownDuration(
 const PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const
 
 /**
- * Inline player for an `audio/*` attachment (#5364): play, a seek bar, the
+ * Inline player for an `audio/*` attachment: play, a seek bar, the
  * time, a playback speed and a download, drawn with the app's own controls so
  * it looks the same in every webview and theme; the `<audio>` element plays
  * and has no controls of its own. The byte read waits for the player to near
  * the viewport, and the blob URL is revoked on unmount. When the bytes cannot
- * be read, or the webview cannot play them (#5730: a Mac M4A on Linux), it
+ * be read, or the webview cannot play them (a Mac M4A on Linux), it
  * shows `fallback` so the recording stays downloadable.
  */
 export function AttachmentAudio({
@@ -194,7 +194,7 @@ export function AttachmentAudio({
       {loaded && (
         // `auto`, not `metadata`: the bytes are already in memory, and under
         // `metadata` WebKitGTK reports an Ogg Opus note's duration from however much
-        // it happened to read, often a fraction of it (#5730).
+        // it happened to read, often a fraction of it.
         // oxlint-disable-next-line jsx-a11y/media-has-caption -- the transcript is an attachment beside the player, not a caption track
         <audio
           ref={bindPlayer}

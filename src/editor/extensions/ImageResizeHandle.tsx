@@ -1,5 +1,5 @@
 /**
- * Resize handle on the editor's inline image (#4712).
+ * Resize handle on the editor's inline image.
  *
  * Drag the corner, or focus it and use the arrow keys (Shift for a bigger
  * step); a double-click or Home returns the image to its natural size. Each
@@ -131,7 +131,7 @@ export function ImageResizeHandle({
       className="touch-target absolute right-0 bottom-0 flex cursor-nwse-resize touch-none items-end justify-end rounded-sm transition-opacity focus-ring-visible opacity-0 group-hover/image:opacity-100 focus-visible:opacity-100 coarse:opacity-100"
       onPointerDown={(e) => {
         // Cancelling the press suppresses its mousedown, so the editor keeps
-        // focus (a blur flushes the block, #1498) and ProseMirror neither
+        // focus (a blur flushes the block) and ProseMirror neither
         // selects nor drags the image node.
         e.preventDefault()
         e.currentTarget.setPointerCapture(e.pointerId)

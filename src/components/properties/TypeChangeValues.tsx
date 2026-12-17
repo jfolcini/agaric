@@ -1,5 +1,5 @@
 /**
- * The values a type change previews (#5841): the ones that don't fit the new
+ * The values a type change previews: the ones that don't fit the new
  * type and the converted ones, a tab each, a page at a time, each with what it
  * becomes. A ref shows its target's title.
  */
@@ -185,7 +185,7 @@ function TypeChangeValues({
 
 /**
  * A row's value, and what it becomes; a ref shows its target's title as the
- * cache holds it now, a datetime its local date and time (#6758).
+ * cache holds it now, a datetime its local date and time.
  */
 function ValueText({
   row,

@@ -5,8 +5,8 @@
  * ones into a `MoreHorizontal` overflow popover when the bar is too narrow
  * (`useToolbarOverflow`, measured on an off-screen sentinel; a bottom-sheet
  * list on a phone, as the block menu is), keeps one tab
- * stop with arrow-key roving (#1724), and on touch pins the bar to the bottom
- * of the screen, on top of the soft keyboard (#925 f3). What each item is, and what it does, is the
+ * stop with arrow-key roving, and on touch pins the bar to the bottom
+ * of the screen, on top of the soft keyboard. What each item is, and what it does, is the
  * caller's `renderItem`.
  */
 
@@ -53,10 +53,10 @@ export function ToolbarFrame({
   className,
 }: ToolbarFrameProps): React.ReactElement {
   const { t } = useTranslation()
-  // #925 f3 — on coarse-pointer (touch) devices an inline toolbar scrolls away
+  // On coarse-pointer (touch) devices an inline toolbar scrolls away
   // with its editor and ends up hidden behind the soft keyboard. Pin the touch
   // instance to the bottom of the layout viewport, which on Android ends at the
-  // keyboard's top (`MainActivity.kt`, #6790). Desktop keeps the inline layout.
+  // keyboard's top (`MainActivity.kt`). Desktop keeps the inline layout.
   const isTouch = useIsTouch()
   usePinToolbar(isTouch)
   const phoneLayout = usePhoneLayout()
@@ -65,7 +65,7 @@ export function ToolbarFrame({
   const sentinelRef = useRef<HTMLDivElement>(null)
   const overflowMenuId = useId()
 
-  // WAI-ARIA toolbar roving-tabindex model (#1724): one tab stop, Arrow/Home/End
+  // WAI-ARIA toolbar roving-tabindex model: one tab stop, Arrow/Home/End
   // move focus between the visible buttons. The hook needs the container node;
   // compose its callback ref with `containerRef` (used for overflow
   // measurement) so both observe the same element. The off-screen measurement
@@ -116,7 +116,7 @@ export function ToolbarFrame({
   const overflowRows = (
     <div className="flex flex-col gap-0.5">
       {/*
-       * #217 A2 — preserve group structure in the overflow popover.
+       * Preserve group structure in the overflow popover.
        * `render` drops separator items in overflow mode, so the
        * list was previously flat. Filter the separators out and
        * re-insert a divider whenever the group index changes,
@@ -151,7 +151,7 @@ export function ToolbarFrame({
       aria-controls={controls}
       className={cn(
         'formatting-toolbar flex items-center gap-0.5 border-border/40 bg-muted/30 px-2 py-px',
-        // #925 f3 — touch: pinned to the screen's foot; desktop: inline, beside its editor.
+        // Touch: pinned to the screen's foot; desktop: inline, beside its editor.
         isTouch
           ? 'fixed inset-x-0 bottom-0 z-30 gap-1 overflow-x-auto border-t py-1.5 bg-muted/90 backdrop-blur supports-[backdrop-filter]:bg-muted/80'
           : // `rounded-t-md` matches the frame it heads (Edit as Markdown).

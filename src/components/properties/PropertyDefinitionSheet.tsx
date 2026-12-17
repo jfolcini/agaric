@@ -1,6 +1,6 @@
 /**
  * PropertyDefinitionSheet -- Settings › Properties' one place for a user
- * property (#7040), opened by tapping its row: its name, its description and a
+ * property, opened by tapping its row: its name, its description and a
  * select's options, written together on Save, then the actions that change or end it
  * (Change type, Merge, Copy to another space, Delete), each its own dialog
  * over this one; a written type change, merge or delete closes this one too,

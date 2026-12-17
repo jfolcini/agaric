@@ -1,5 +1,5 @@
 /**
- * Single-source chord parser for keyboard binding strings (#723).
+ * Single-source chord parser for keyboard binding strings.
  *
  * Before this module existed there were two divergent tokenizers: the
  * Settings-tab validator split on `/[+\-\s]+/` and accepted
@@ -143,7 +143,7 @@ export type BindingValidationError = 'empty' | 'modifierOnly' | 'unknownKey'
  * alternative must parse to a chord with a real key, AND that key must be a
  * token the matcher can actually compare equal to a `KeyboardEvent.key`.
  *
- * #3308 — the key check is the `'unknownKey'` outcome. `parseChord` strips
+ * The key check is the `'unknownKey'` outcome. `parseChord` strips
  * known modifier prefixes and accepts ANY non-empty leftover as the key, so
  * `Ctrl + Shift + Esc` / `Cmd + Return` used to validate clean and save a
  * dead override (`match.normalizeKey` compares `esc` literally against

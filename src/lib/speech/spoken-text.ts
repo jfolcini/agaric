@@ -1,5 +1,5 @@
 /**
- * The text *Read aloud* speaks for a run of blocks (#5745): what the static renderer shows,
+ * The text *Read aloud* speaks for a run of blocks: what the static renderer shows,
  * as words. Pure — the caller passes the blocks in tree order, the resolvers its
  * `RenderContext` uses, and `t`.
  *

@@ -1,13 +1,13 @@
 /**
  * IntegrityCheckSection — the reconciliation oracle's card in Settings › App
- * health, after the sync card (#4886, #5360).
+ * health, after the sync card.
  *
  * The oracle rebuilds every derived table from the base tables and diffs the
  * result against the maintained state. Nothing runs until the Run button is
  * pressed — not on mount, not when the tab renders: the sweep is
  * O(pages × blocks), so the button is the opt-in.
  *
- * The result is written for someone who is not us (#6488). Each divergence
+ * The result is written for someone who is not us. Each divergence
  * falls in one of three groups (`@/lib/integrity-report`): caches the app can
  * rebuild from the notes, rows where the database disagrees with the sync
  * engine, and blocks stored under a non-standard id. Each group says what it is, whether it is harmless, and what to do;

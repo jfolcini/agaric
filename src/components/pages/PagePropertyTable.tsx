@@ -1,6 +1,6 @@
 /**
  * PagePropertyTable — a page's properties, in a dialog on desktop and a bottom
- * sheet on a phone (#7155 R13).
+ * sheet on a phone.
  *
  * Opened from the page header's Properties chip and its ⋮ › Properties….
  * Shows page properties with typed inputs based on property definitions, and
@@ -59,23 +59,23 @@ export function PagePropertyTable({
   returnFocusRef,
 }: PagePropertyTableProps) {
   const { t } = useTranslation()
-  // The page is in the active space, whose definitions apply (#5841).
+  // The page is in the active space, whose definitions apply.
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const [properties, setProperties] = useState<PropertyRow[]>([])
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
-  // #2792 — keys of properties added but not yet persisted (`opensDraftRow`). Mirrors `BlockPropertyDrawer`'s `draftKeys` (#2656): such
-  // properties have no valid empty value (the real backend rejects it), so we
-  // render a local DRAFT row for value entry and only write on the first
-  // non-empty save. A draft is dropped (no backend call) if the user leaves it
-  // empty or removes it.
+  // Keys of properties added but not yet persisted (`opensDraftRow`). Mirrors
+  // `BlockPropertyDrawer`'s `draftKeys`: such properties have no valid empty
+  // value (the real backend rejects it), so we render a local DRAFT row for value
+  // entry and only write on the first non-empty save. A draft is dropped (no
+  // backend call) if the user leaves it empty or removes it.
   const [draftKeys, setDraftKeys] = useState<Set<string>>(() => new Set())
 
   const { data: storedRows, error: storedRowsError, isPending } = usePageProperties(pageId)
-  // #6755 — keys the page's tags offer it, shown as empty rows.
+  // Keys the page's tags offer it, shown as empty rows.
   // Read once the table opens, not on every page open (#5445 pins that IPC).
   const suggestions = useSuggestedProperties(open ? pageId : null)
   // The shared definitions query, so a definition edited elsewhere reaches this
-  // header's inputs through `invalidatePropertyCaches()` (#6946).
+  // header's inputs through `invalidatePropertyCaches()`.
   const { data: storedDefs, error: defsError, isPending: defsPending } = useSpacePropertyDefList()
   const definitions = useMemo(() => storedDefs ?? [], [storedDefs])
   const loading = isPending || defsPending
@@ -92,7 +92,7 @@ export function PagePropertyTable({
   // Adopted during render, not in an effect: a frame with the fetch settled but
   // `properties` still empty renders nothing and swallows a click on the header.
   // A refetch keeps this page's unsaved draft rows: the backend has no row for them.
-  // #2792 — a page switch drops them, in this same render: a cached page's rows
+  // A page switch drops them, in this same render: a cached page's rows
   // are adopted at once and must not carry the previous page's drafts.
   const [adopted, setAdopted] = useState<{ pageId: string; rows: PropertyRow[] | undefined }>({
     pageId,
@@ -168,7 +168,7 @@ export function PagePropertyTable({
   /**
    * Wrapper that resolves valueType from def before delegating to hook.
    *
-   * #2792 — for a not-yet-persisted DRAFT (text/select) row, an empty value
+   * For a not-yet-persisted DRAFT (text/select) row, an empty value
    * means "nothing entered": drop the draft locally without a backend call
    * (an empty `value_text` would be rejected). A non-empty value clears the
    * draft flag and persists via the shared save hook (the reload then
@@ -205,14 +205,14 @@ export function PagePropertyTable({
     }
   }, [deleteTarget, doDeleteProperty, draftKeys, dropDraft])
 
-  // #2792 / #2804 — `opensDraftRow` names the definitions with no valid empty
+  // `opensDraftRow` names the definitions with no valid empty
   // initializer (the backend rejects an empty `value_text`, a ref with no
   // target, for select any value outside the definition's options, and
-  // anything but a list under a list definition, #6741). Add a local draft row
+  // anything but a list under a list definition). Add a local draft row
   // for value entry instead of persisting an invalid placeholder; it writes on
   // the first non-empty save (see `doSaveProperty`). Shared by both
   // `handleAddFromDef` (existing def) and `handleCreateDef` (brand-new
-  // def, #2804) since both land on the same "just-added property with no
+  // def) since both land on the same "just-added property with no
   // value yet" state.
   const addDraftRow = useCallback((def: PropertyDefinition) => {
     setDraftKeys((prev) => {
@@ -240,7 +240,7 @@ export function PagePropertyTable({
 
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
-      // #2792 — mirrors `BlockPropertyDrawer.handleAddFromDef` (#2656).
+      // Mirrors `BlockPropertyDrawer.handleAddFromDef`.
       if (opensDraftRow(def)) {
         addDraftRow(def)
         return
@@ -282,7 +282,7 @@ export function PagePropertyTable({
           ),
         )
         updateDefinitions((prev) => [...prev, newDef])
-        // #2804 — same rationale as `handleAddFromDef`: a brand-new def
+        // Same rationale as `handleAddFromDef`: a brand-new def
         // `opensDraftRow` names has no valid empty initializer, so add a
         // draft row instead of init-persisting an empty value.
         if (opensDraftRow(newDef)) {
@@ -304,7 +304,7 @@ export function PagePropertyTable({
           setProperties(updated)
         }
       } catch (err: unknown) {
-        // #4399 — this intended to surface the backend's own reason, and
+        // This intended to surface the backend's own reason, and
         // could not: `unwrap` throws the deserialized `AppError` OBJECT, so
         // `err instanceof Error` is false for exactly the IPC rejections
         // whose message matters and every one of them fell through to the

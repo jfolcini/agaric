@@ -1,7 +1,7 @@
 /**
  * Tauri mock handlers -- block/page history reads and page-level undo/redo.
  *
- * #6529 — the History view's writes and diffs (`revert_ops`,
+ * The History view's writes and diffs (`revert_ops`,
  * `restore_page_to_op`, `compute_edit_diff`, `compute_block_vs_current_diff`,
  * `compact_op_log_cmd`) refuse here: they answer on the real backend only,
  * where the bridge's specs and the Rust tests pin them. Undo and redo stay, so
@@ -13,10 +13,10 @@
  * copy of any store.
  */
 
-// #3824 — the two history queries page the SAME way every other keyset does
+// The two history queries page the SAME way every other keyset does
 // (`LIMIT ?limit + 1` over a `pagination::Cursor`), so they reuse `list_blocks`'
 // paginator rather than growing a second cursor codec free to drift from the
-// backend's `Cursor` shape. Same move #4667 made for `get_backlinks`.
+// backend's `Cursor` shape, as `get_backlinks` does.
 import { type SortKey, compareSortKeysDesc, paginateKeyset } from '@/lib/tauri-mock/handlers/blocks'
 import {
   type TypedHandlers,
@@ -50,15 +50,15 @@ import {
 import { MAX_REVERT_OPS } from '@/lib/tauri-mock/space-move'
 
 // Mirror `enumerate_undo_group_in_tx`: walk the in-memory `opLog` newest-first,
-// filtering out `is_undo` ops (#4868), seed at index `depth`, and take
+// filtering out `is_undo` ops, seed at index `depth`, and take
 // consecutive same-device + within-window ops.
 //
-// The OPS, not a count. `undo_page_group` used to size the group here and then
-// issue `groupSize` offset-addressed undos, which is the drift the backend's
-// own doc-block names (history.rs): the list is a live `parent_id` walk, so
-// reverting a `move_block` that had pulled a block INTO the named page sends it
-// back out mid-group, and `depth + i` stops indexing the ops this walk counted.
-// The backend enumerates once inside its write transaction for that reason.
+// The OPS, not a count: `groupSize` offset-addressed undos would drift, as the
+// backend's own doc-block says (history.rs). The list is a live `parent_id`
+// walk, so reverting a `move_block` that had pulled a block INTO the named page
+// sends it back out mid-group, and `depth + i` stops indexing the ops this walk
+// counted. The backend enumerates once inside its write transaction for that
+// reason.
 function enumerateUndoGroup(
   pageId: string,
   depth: number,
@@ -66,7 +66,7 @@ function enumerateUndoGroup(
   scope: Set<string>,
 ): MockOpLogEntry[] {
   // Newest-first ordering on (created_at DESC, seq DESC) — see
-  // `sortOpLogNewestFirst` (shared.ts). #5259 — the page's birth ops are
+  // `sortOpLogNewestFirst` (shared.ts). The page's birth ops are
   // outside the row universe, as on the backend.
   const undoableOps = sortOpLogNewestFirst(
     opLog.filter((o) => !o.is_undo && opInPageScope(o, scope) && !isPageBirthOp(o, pageId)),
@@ -115,12 +115,9 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
  * (migration 0030). The mock has no such column, so it reads the same value
  * back out of the JSON payload — which is where the backend put it.
  *
- * #4868 — the undo and redo arms now stamp a `block_id` of their own,
- * so this returns one for them too. It used to return `null`: their payload
- * only wrapped the target op, and the two branches that require a block id —
- * the per-page scope and `get_block_history` — therefore dropped every undo
- * row the backend lists. The fix was in the write path, which is where it
- * landed; this reader was always right.
+ * The undo and redo arms stamp a `block_id` of their own, so this returns one
+ * for them too, and the per-page scope and `get_block_history` keep every undo
+ * row the backend lists.
  */
 function opBlockId(entry: MockOpLogEntry): string | null {
   try {
@@ -142,14 +139,14 @@ function opPropertyKey(entry: MockOpLogEntry): string | null {
 }
 
 /**
- * #5259 — a page's BIRTH ops are not positional-undo targets: the root's own
+ * A page's BIRTH ops are not positional-undo targets: the root's own
  * `create_block` and its first `set_property(space)` (`create_page_in_space`
  * appends both). Mirrors the `NOT (...)` pair on `enumerate_undo_group_in_tx`
  * (history.rs): page creation pushes no undo entry, so a Ctrl+Z past the page's
  * content fell through to the positional walk and reversed the birth — a trashed
  * root left open, or a page in no space. "First" means no earlier
  * `set_property(space)` on the root in `(created_at, seq)` order, `is_undo` and
- * replicated rows included (#5262: a peer's assignment is the space this device
+ * replicated rows included (a peer's assignment is the space this device
  * received the page in), exactly as the backend's `prior` probe counts them.
  */
 function isPageBirthOp(entry: MockOpLogEntry, pageId: string): boolean {
@@ -177,7 +174,7 @@ function isPageBirthOp(entry: MockOpLogEntry, pageId: string): boolean {
  * `payload.attachment_id` back to a block in the page (history.rs). Resolving
  * the owning block here is that same probe — without it these ops fall out of
  * EVERY page, and a positional undo silently skips a rename the backend
- * reverses, which is the wrong-target class #4247 closed.
+ * reverses.
  */
 function opInPageScope(entry: MockOpLogEntry, scope: Set<string>): boolean {
   const blockId = opBlockId(entry) ?? attachmentOwnerBlockId(entry)
@@ -193,8 +190,8 @@ function opInPageScope(entry: MockOpLogEntry, scope: Set<string>): boolean {
  * it this way either: `delete_attachment_inner` hard-DELETEs the row in the
  * transaction that appends the op, so the live-`attachments` probe is false
  * from that instant. Its second disjunct reaches the owner through the paired
- * `add_attachment` op-log row (history.rs, #4247), which the mock now appends
- * (#5057) — so this arm is writable. It stays unwritten because no fixture can
+ * `add_attachment` op-log row (history.rs), which the mock now appends
+ * — so this arm is writable. It stays unwritten because no fixture can
  * drive it: reaching it needs a POSITIONAL undo over a page holding a
  * `delete_attachment` op, and deleting an attachment an op created means naming
  * it, which needs a label convention fixtures do not have (`Cn` names a created
@@ -217,7 +214,7 @@ function matchesOpType(entry: MockOpLogEntry, opTypeFilter: string | null): bool
   return opTypeFilter === null || entry.op_type === opTypeFilter
 }
 
-/** The op types whose `op_log.block_id` is their space (#5841). */
+/** The op types whose `op_log.block_id` is their space. */
 const SPACE_KEYED_OP_TYPES: ReadonlySet<string> = new Set([
   'set_property_def',
   'rename_property_key',
@@ -230,19 +227,17 @@ const SPACE_KEYED_OP_TYPES: ReadonlySet<string> = new Set([
  * requested space, resolved through its owning page (`ownerSpaceOf`).
  *
  * More permissive than the backend in one place — a row whose payload names no
- * block is KEPT, where `ol.block_id IN (…)` drops it. That allowance existed
- * for the mock's block-less undo rows; #4868 gave those a real `block_id`, so
- * what it now covers is only a seeded or synthetic row that genuinely names no
- * block.
+ * block is KEPT, where `ol.block_id IN (…)` drops it. That covers only a seeded
+ * or synthetic row that genuinely names no block.
  */
 function inSpace(entry: MockOpLogEntry, spaceId: string): boolean {
   const blockId = opBlockId(entry)
   if (blockId === null) return true
-  // #5841 — a definition op's block is its space, which belongs to no space.
+  // A definition op's block is its space, which belongs to no space.
   if (SPACE_KEYED_OP_TYPES.has(entry.op_type)) return blockId === spaceId
   const block = blocks.get(blockId)
   if (block !== undefined) return ownerSpaceOf(block) === spaceId
-  // #7343 — a block with no row was purged: its ops are listed in every space
+  // A block with no row was purged: its ops are listed in every space
   // unless a purge records another one for it, as its root or a descendant.
   return !opLog.some((o) => {
     if (o.op_type !== 'purge_block') return false
@@ -290,7 +285,7 @@ function pageSubtreeIds(pageId: string): Set<string> {
 }
 
 /**
- * The backend's `purged_blocks` CTE (#7394): the blocks a purge records with
+ * The backend's `purged_blocks` CTE: the blocks a purge records with
  * this page, its root and the `descendants` purged with it. They have no row
  * for {@link pageSubtreeIds} to walk to. History only: the undo group keeps to
  * the live subtree, as `enumerate_undo_group_in_tx` does.
@@ -329,10 +324,9 @@ function historyEntries(keep: (entry: MockOpLogEntry) => boolean): Record<string
 }
 
 /** `(created_at, seq, device_id)` — the `ORDER BY` BOTH history listings
- *  share (#4964), read descending through {@link compareSortKeysDesc}.
- *  `list_block_history` used to lead on `seq` alone, which ranks a
- *  multi-device vault by each device's lifetime op count because the op_log
- *  PK is `(device_id, seq)`. */
+ *  share, read descending through {@link compareSortKeysDesc}. Leading on
+ *  `seq` alone would rank a multi-device vault by each device's lifetime op
+ *  count, because the op_log PK is `(device_id, seq)`. */
 function historyKey(row: Record<string, unknown>): SortKey {
   return [row['created_at'] as string, row['seq'] as number, row['device_id'] as string]
 }
@@ -340,27 +334,22 @@ function historyKey(row: Record<string, unknown>): SortKey {
 export const historyHandlers = {
   // `ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC LIMIT
   // ?limit + 1` over the `Cursor::for_history_full` `{deleted_at, seq, id}`
-  // keyset — the sibling's, verbatim (#4964), where `deleted_at` carries
-  // `created_at` and `id` carries `device_id`. Keying on `seq` first, as this
-  // did, ranks a multi-device vault by each device's lifetime op count: the
+  // keyset — the sibling's, verbatim, where `deleted_at` carries
+  // `created_at` and `id` carries `device_id`. Keying on `seq` first would rank
+  // a multi-device vault by each device's lifetime op count: the
   // op_log PK is `(device_id, seq)`, so `seq` is per-device and a peer paired
   // last week sorts below every op of a long-lived device
   // (`pagination::list_block_history`).
   //
-  // #3824 — this used to be an UNCONDITIONAL empty page, waived on the grounds
-  // that "browser-mode callers don't currently exercise per-block history", so
-  // every argument it takes was ignored and no test could tell a working
-  // handler from a broken one.
-  //
   // NOT modelled: the backend's `delete_attachment` / `rename_attachment`
   // disjunct, an `EXISTS` over live `attachments` that reaches ops whose
-  // `block_id` column is NULL. It is no longer UNREACHABLE — #5057 gave both
-  // writers op-log rows — so this is a real gap rather than a branch nothing
-  // can enter. `attachmentOwnerBlockId` above is that probe for a RENAME,
-  // applied to the positional-undo scope; these two listings want it too, with
-  // the pagination arithmetic that entails, so they get it with the fixture
-  // that pins them. A DELETE needs the paired-`add_attachment` disjunct
-  // instead, which no mock op-log row can serve yet — see that function.
+  // `block_id` column is NULL. Both writers append op-log rows, so this is a
+  // real gap rather than a branch nothing can enter. `attachmentOwnerBlockId`
+  // above is that probe for a RENAME, applied to the positional-undo scope; these
+  // two listings want it too, with the pagination arithmetic that entails, so
+  // they get it with the fixture that pins them. A DELETE needs the
+  // paired-`add_attachment` disjunct instead, which no mock op-log row can serve
+  // yet — see that function.
   get_block_history: (args) => {
     const a = (args ?? {}) as Record<string, unknown>
     const blockId = (a['blockId'] as string | undefined) ?? null
@@ -381,12 +370,6 @@ export const historyHandlers = {
   // ?limit + 1` over the `Cursor::for_history_full` `{deleted_at, seq, id}`
   // keyset — the "composite overload" in which `deleted_at` carries
   // `created_at` and `id` carries `device_id` (`pagination::list_page_history`).
-  //
-  // #3824 — this used to read NEITHER `pageId` nor `cursor` nor `limit` nor
-  // `opTypeFilter`: it answered every request with the whole space-filtered op
-  // log under `{ next_cursor: null, has_more: false }`, so per-page history was
-  // global history and every page was the first page. The same shape #3870
-  // found in `list_blocks` and #4849 in `get_backlinks`.
   //
   // The attachment disjunct is NOT modelled here either, for the reason
   // `get_block_history` above gives.
@@ -422,7 +405,7 @@ export const historyHandlers = {
     )
   },
 
-  // #2190 — batched group-undo. Mirrors `undo_page_group_inner`: enumerate the
+  // Batched group-undo. Mirrors `undo_page_group_inner`: enumerate the
   // consecutive same-device, within-window group, then apply the per-op reverse
   // newest-first, returning one UndoResult per reverted op. Shares
   // `applyUndoForTarget` with the ref-addressed path so the reverse effects
@@ -431,7 +414,7 @@ export const historyHandlers = {
     const a = (args ?? {}) as Record<string, unknown>
     const depth = (a['depth'] as number) ?? 0
     const windowMs = (a['windowMs'] as number) ?? 0
-    // #5057 — `undo_page_group_inner` refuses BOTH args' negative sign before
+    // `undo_page_group_inner` refuses BOTH args' negative sign before
     // it opens its transaction. The mock had neither guard, so a negative
     // depth walked `depth + i` from a negative index and a negative window
     // sized an empty group — both returning success where the backend
@@ -443,7 +426,7 @@ export const historyHandlers = {
     // the page's scope.
     const pageId = a['pageId'] as string
     const group = enumerateUndoGroup(pageId, depth, windowMs, pageSubtreeIds(pageId))
-    // #6755 — a tag's rename and its page's are reverted together.
+    // A tag's rename and its page's are reverted together.
     return withTagPathPartners(group.map(effectiveUndoTarget)).map(applyUndoForTarget)
   }),
 
@@ -455,12 +438,11 @@ export const historyHandlers = {
     // previous undo appended (the FE stores each undo's `new_op_ref` on its
     // redo stack), and redo re-applies the ORIGINAL op that undo reversed.
     // A ref to a forward (non-undo) op is REJECTED, mirroring the backend's
-    // #659 provenance check on `op_log.is_undo` — the same column since #4868,
-    // rather than the op_type prefix that used to stand in for it.
+    // provenance check on `op_log.is_undo`.
     const undoOp: MockOpLogEntry | undefined = opLog.find((o) => o.seq === undoSeq)
-    // #2463 — mirrors `redo_page_op_inner`'s two rejections
+    // Mirrors `redo_page_op_inner`'s two rejections
     // (`src-tauri/src/commands/history.rs`): a missing op_log row is
-    // `NotFound`, a non-undo provenance ref is `Validation` (#659).
+    // `NotFound`, a non-undo provenance ref is `Validation`.
     if (!undoOp) throw notFoundRejection(`op_log (${a['undoDeviceId'] as string}, ${undoSeq})`)
     if (!undoOp.is_undo) {
       throw validationRejection(
@@ -469,7 +451,7 @@ export const historyHandlers = {
       )
     }
     const originalOp = (JSON.parse(undoOp.payload) as { reversed: MockOpLogEntry }).reversed
-    // mock-internal invariant (#2463) — the mock stashes the reversed op
+    // mock-internal invariant — the mock stashes the reversed op
     // inline on its own `undo_*` op_log entry; a missing `reversed` payload
     // means the mock corrupted its own bookkeeping, which has no real-backend
     // counterpart (the backend recomputes the reverse from `op_log` on every
@@ -477,13 +459,11 @@ export const historyHandlers = {
     if (!originalOp) throw new Error('undo op carries no reversed payload')
 
     const redoOpType = reverseOpTypeFor(undoOp)
-    // #4870 — a redo is the REVERSE OF THE UNDO, which is exactly what the
+    // A redo is the REVERSE OF THE UNDO, which is exactly what the
     // backend computes: `redo_page_op` builds `compute_reverse(undo_op)` and
     // runs it through `apply_reverse_in_tx`
-    // (`src-tauri/src/commands/history.rs`). Now that the undo row carries a
-    // genuine payload rather than a stash, reversing it here says the same
-    // thing the per-type chain this replaces spelled out for five op types and
-    // stayed silent on for the property and tag ones.
+    // (`src-tauri/src/commands/history.rs`), which covers every op type the
+    // undo row can carry.
     const redoPayload = reversePayloadFor(undoOp)
     applyRevertForOp(undoOp, blocks, { properties, blockTags, attachments, pageAliases })
 
@@ -508,7 +488,7 @@ export const historyHandlers = {
     }
   },
 
-  // #2468 — ref-addressed single undo. The FE submits the exact `OpRef` it
+  // Ref-addressed single undo. The FE submits the exact `OpRef` it
   // captured from the mutation's `op_refs` response; validation + reversal
   // live in `resolveUndoTarget` / `applyUndoForTarget` (shared with
   // `undo_ops`), which delegate to the mock op-log's reversal core
@@ -518,7 +498,7 @@ export const historyHandlers = {
     const a = args as Record<string, unknown>
     const opRef = a['opRef'] as { device_id: string; seq: number }
     const target = resolveUndoTarget(opRef)
-    // #6755 — its partner goes too; the answer is the named op's.
+    // Its partner goes too; the answer is the named op's.
     const results = withTagPathPartners([target]).map((t) => applyUndoForTarget(t))
     return results.find((r) => {
       const reversed = r['reversed_op'] as { seq: number }
@@ -526,7 +506,7 @@ export const historyHandlers = {
     }) as Record<string, unknown>
   }),
 
-  // #2468 — ref-addressed group undo (`undo_page_group` successor) with
+  // Ref-addressed group undo (`undo_page_group` successor) with
   // ATOMIC-ABORT semantics: every ref is validated (same reject rules as
   // `undo_op`, plus duplicate detection) BEFORE any reversal is applied, so a
   // bad ref anywhere in the set reverts nothing. Ops revert newest-first and
@@ -548,22 +528,20 @@ export const historyHandlers = {
     const newestFirst = [...ops].toSorted((x, y) => y.seq - x.seq)
     // Validate ALL before applying ANY (atomic-abort).
     const targets = newestFirst.map((ref) => resolveUndoTarget(ref))
-    // #6755 — a tag's rename and its page's are reverted together.
+    // A tag's rename and its page's are reverted together.
     return withTagPathPartners(targets).map((target) => applyUndoForTarget(target))
   }),
 
-  // `MIN(op_log.created_at)` in epoch ms, the two things the old expression got
-  // wrong: it answered `opLog[0].created_at`, an ISO STRING (the mock's own
-  // column type) at the position the first op was PUSHED — and the seed pushes
-  // older ops after newer ones (`stampPageLastEdited`), so that is not the
+  // `MIN(op_log.created_at)` in epoch ms. Not `opLog[0].created_at`: that is an
+  // ISO STRING (the mock's own column type), and the seed pushes older ops after
+  // newer ones (`stampPageLastEdited`), so the first pushed op is not the
   // minimum. `CompactionStatus.oldest_op_date` is `number | null`, which
   // `CompactionCard` hands to `new Date(...)`.
   //
   // `eligible_ops` is `COUNT(*) WHERE created_at < now() - DEFAULT_RETENTION_DAYS`,
   // the cutoff `get_compaction_status_inner` computes per call. The seed mints
   // ops old enough to clear it — `stampPageLastEdited` writes a real
-  // `edit_block` op ≈90 days back for each canonical page — so the hard-coded
-  // `0` told `CompactionCard` there was nothing to compact where the backend
+  // `edit_block` op ≈90 days back for each canonical page, and the backend
   // counts one per stamp.
   get_compaction_status: () => {
     const createdAtMs = opLog.map((op) => new Date(op.created_at).getTime())
@@ -576,7 +554,7 @@ export const historyHandlers = {
     }
   },
 
-  // #6529 — the History view's writes and diffs answer on the real backend
+  // The History view's writes and diffs answer on the real backend
   // only; see the module doc.
   revert_ops: () => {
     throw needsRealBackend('revert_ops')

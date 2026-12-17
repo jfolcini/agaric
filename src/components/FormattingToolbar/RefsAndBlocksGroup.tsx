@@ -1,7 +1,7 @@
 /**
  * Renderers for the popover-trigger toolbar buttons that can't go through
  * `renderConfigButton` because they open Radix `Popover`s anchored to
- * themselves: Format (#1958, inline marks), Turn into (#1960, block-type
+ * themselves: Format (inline marks), Turn into (block-type
  * transforms — replaced the old heading/code/callout/etc. buttons), and the
  * table picker / table-ops triggers. Their open/close state is owned by the
  * orchestrator and threaded in via props.
@@ -28,12 +28,12 @@ interface FormatButtonProps {
   t: (key: string) => string
   open: boolean
   setOpen: (next: boolean | ((prev: boolean) => boolean)) => void
-  /** The popover's content in place of `FormatMenu`: *Edit as Markdown*'s marks (#5160). */
+  /** The popover's content in place of `FormatMenu`: *Edit as Markdown*'s marks. */
   menu?: React.ReactNode
 }
 
 /**
- * Render the "Format" popover trigger (#1958). Opens a `FormatMenu` holding the
+ * Render the "Format" popover trigger. Opens a `FormatMenu` holding the
  * inline mark toggles so formatting can be applied at the caret WITHOUT a
  * selection (and on touch, where the selection bubble is suppressed). Mirrors
  * the callout / table popover triggers; unlike them it needs no overflow-close
@@ -91,7 +91,7 @@ export function renderFormatButton({
         align="start"
         className="w-auto max-w-[calc(100vw-2rem)] p-1"
         data-editor-portal
-        // #1958 — keep focus in the editor while the Format popover is open
+        // Keep focus in the editor while the Format popover is open
         // (don't auto-focus the popover on open, don't snap focus back to the
         // trigger on close). The mark toggles run `editor.chain().focus()
         // .toggle…()`, which set a STORED mark at an empty caret; if Radix
@@ -120,12 +120,12 @@ interface TurnIntoButtonProps {
   listStyle?: ListStyle | undefined
   /** What turning that block into code does beyond the editor (page mode). */
   onTurnIntoCode?: (() => void) | undefined
-  /** The popover's content in place of `TurnIntoMenu`: *Edit as Markdown*'s (#5160). */
+  /** The popover's content in place of `TurnIntoMenu`: *Edit as Markdown*'s. */
   menu?: React.ReactNode
 }
 
 /**
- * Render the "Turn into" popover trigger (#1960, `Pilcrow` icon). Hosts
+ * Render the "Turn into" popover trigger (`Pilcrow` icon). Hosts
  * `TurnIntoMenu` — the structural block-type transforms that replaced the
  * standalone Heading / Code / Callout / Blockquote / Ordered-list / Divider
  * buttons. Unlike Format it is a one-shot menu: picking an entry converts the
@@ -186,7 +186,7 @@ export function renderTurnIntoButton({
         align="start"
         className="w-auto max-w-[calc(100vw-2rem)] p-1"
         data-editor-portal
-        // Same guards as the Format popover (#1958): don't pull DOM focus out
+        // Same guards as the Format popover: don't pull DOM focus out
         // of the editor on open, and don't let Radix's close autofocus strand
         // focus on <body> after Escape/outside dismissal (these popovers
         // anchor to a PopoverAnchor, so there is no trigger to restore to).
@@ -217,7 +217,7 @@ interface TableOpsButtonProps {
 }
 
 /**
- * Render the table-operations popover trigger (#215). Only added to the
+ * Render the table-operations popover trigger. Only added to the
  * toolbar item list when the selection is inside a table (see
  * `buildToolbarItems`'s `includeTableOps`), so unlike the other triggers it
  * has no inactive/empty state — it simply isn't present otherwise. Opens a
@@ -299,7 +299,7 @@ interface TablePickerButtonProps {
 }
 
 /**
- * Render the table-insert grid-picker trigger (#215b). Mirrors the callout /
+ * Render the table-insert grid-picker trigger. Mirrors the callout /
  * table-ops popover triggers; opens the `TablePicker` grid the `/table` slash
  * command also opens, whose selection inserts an N×M table. Unlike the
  * table-ops trigger this is always present (it inserts a new table) — it does

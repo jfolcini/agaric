@@ -8,7 +8,7 @@ import { notify } from '@/lib/notify'
 import { isAndroid, isMac } from '@/lib/platform'
 
 /**
- * Upper bound on the decoded text an inline Markdown preview renders (#1451):
+ * Upper bound on the decoded text an inline Markdown preview renders:
  * past it the preview is cut and says so, so a huge file does not parse and
  * mount an unbounded tree on every render.
  */
@@ -41,8 +41,8 @@ export function bytesToBlob(bytes: Uint8Array, mimeType: string): Blob {
  * so a caller claims success only after it.
  *
  * - Android and macOS write through the backend. The Android WebView handles
- *   no `blob:` download (#6546), and WKWebView cancels a download no handler
- *   claims, of which the app registers none (#6652).
+ *   no `blob:` download, and WKWebView cancels a download no handler
+ *   claims, of which the app registers none.
  * - Android shows no download of its own, so the save says where the file
  *   went, under the name the OS gave it.
  * - Elsewhere the webview downloads a transient anchor's `blob:` URL.
@@ -60,7 +60,7 @@ export async function saveBlob(blob: Blob, filename: string): Promise<string> {
   document.body.append(anchor)
   anchor.click()
   anchor.remove()
-  // #2275: WebKitGTK can start the download after `click()` returns, so a
+  // WebKitGTK can start the download after `click()` returns, so a
   // revoke on the next line races the fetch and can abort it.
   setTimeout(() => URL.revokeObjectURL(url), 0)
   return filename

@@ -1,7 +1,7 @@
 /**
  * Recently run palette commands, per space and capped at
  * `MAX_RECENT_COMMANDS`. The slash menu keeps its own list under
- * `RECENT_SLASH_PREFIX`, so palette and slash ids never collide (#1105).
+ * `RECENT_SLASH_PREFIX`, so palette and slash ids never collide.
  */
 
 import {
@@ -18,7 +18,7 @@ export type { RecentCommand } from '@/lib/preferences'
 const SPACE_KEY_PREFIX = 'recent_commands'
 const MAX_RECENT_COMMANDS = 5
 
-/** The slash menu's namespace (#1105). */
+/** The slash menu's namespace. */
 export const RECENT_SLASH_PREFIX = 'recent_slash'
 
 /** The preference behind a namespace; there are only the two. */

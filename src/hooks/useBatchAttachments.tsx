@@ -17,7 +17,7 @@
  * derived as `rows.length`, eliminating a redundant Tauri command, IPC,
  * specta binding, and tauri-mock handler.
  *
- * ## Delta fetching (#2701)
+ * ## Delta fetching
  *
  * `blockIds` is the scroll-windowed set (see `useViewportWindow`), so its
  * membership changes on almost every scroll settle even though ~90% of the
@@ -55,7 +55,7 @@ interface BatchAttachmentsValue {
    * Read the cached attachment list for a block. Returns `undefined` iff the
    * block has never been part of a completed fetch (initial fetch pending,
    * or the id hasn't entered the window yet). A block that WAS fetched and
-   * has no attachments reads as `[]` (#2701) — the delta-fetch cache needs
+   * has no attachments reads as `[]` — the delta-fetch cache needs
    * this distinction to know which windowed ids are safe to skip refetching.
    */
   get: (blockId: string) => AttachmentRow[] | undefined
@@ -72,7 +72,7 @@ interface BatchAttachmentsValue {
 
 export const BatchAttachmentsContext = createContext<BatchAttachmentsValue | null>(null)
 
-// Split from `BatchAttachmentsValue` (#2701) so consumers that only read
+// Split from `BatchAttachmentsValue` so consumers that only read
 // `get`/`getCount`/`invalidate` (SortableBlock's paperclip badge,
 // StaticBlockAttachments) don't re-render on the loading:false→true→false
 // blip around every fetch — only consumers that call
@@ -155,7 +155,7 @@ export function BatchAttachmentsProvider({ blockIds, children }: ProviderProps):
   // fetched" membership, read synchronously inside the effect below.
   const cacheRef = useRef<Map<string, AttachmentRow[]>>(new Map())
   const lastInvalidationTokenRef = useRef(invalidationToken)
-  // #5443 — a response is kept for its ids however far the window has moved
+  // A response is kept for its ids however far the window has moved
   // since it was asked; only `invalidate()` (which bumps the generation)
   // makes it stale. Ids asked for and not yet answered are not asked again.
   const generationRef = useRef(0)
@@ -269,7 +269,7 @@ export function BatchAttachmentsProvider({ blockIds, children }: ProviderProps):
     setInvalidationToken((prev) => prev + 1)
   }, [])
 
-  // #4335 review — a revert/restore issued from the History view mutates
+  // A revert/restore issued from the History view mutates
   // `attachments` directly (bypassing `invalidate` above, which only
   // `useBlockAttachments`'s own delete/rename handlers call). Subscribe to
   // the cross-tree invalidation bus and force the SAME whole-batch refetch
@@ -283,7 +283,7 @@ export function BatchAttachmentsProvider({ blockIds, children }: ProviderProps):
     return unsubscribe
   }, [])
 
-  // `loading` is deliberately NOT in this memoized value (#2701) — see
+  // `loading` is deliberately NOT in this memoized value — see
   // `BatchAttachmentsLoadingContext` above. This value only changes when
   // `attachmentsByBlock` is actually replaced with new content, i.e. once
   // per fetch that returns new data — not on the loading:true blip that
@@ -309,7 +309,7 @@ export function useBatchAttachments(): BatchAttachmentsValue | null {
 /**
  * Whether the provider's initial fetch or a refetch (window growth /
  * `invalidate()`) is in flight. Split out of `useBatchAttachments()`'s
- * value (#2701) so only consumers that actually need the loading state
+ * value so only consumers that actually need the loading state
  * subscribe to its churn. Returns `false` outside a provider.
  */
 export function useBatchAttachmentsLoading(): boolean {

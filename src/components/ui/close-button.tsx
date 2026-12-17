@@ -10,7 +10,7 @@ import { XIcon } from 'lucide-react'
 import type * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
-// #1013: anchor the box on the 24px content frame (top-6 right-6) and grow
+// Anchor the box on the 24px content frame (top-6 right-6) and grow
 // the hit-target OUTWARD via negative margins that cancel the button's own
 // padding — so the glyph lands exactly on the gutter line while the clickable
 // area (and 44px coarse touch target) expands past the frame instead of

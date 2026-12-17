@@ -1,6 +1,6 @@
 /**
  * SettingRow — the one settings row: label and description on the left, the
- * row's control on the right from `sm` up, stacked on phones (#5345).
+ * row's control on the right from `sm` up, stacked on phones.
  *
  * With `controlId` the label is a `<Label htmlFor>` naming the control and the
  * description gets `settingDescriptionId(controlId)`; the caller puts

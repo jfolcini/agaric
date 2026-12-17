@@ -1,6 +1,6 @@
 /**
  * DuplicateTitleCue — creation-date cue for a row whose title another
- * page in the same view also carries (#4709).
+ * page in the same view also carries.
  *
  * Two rows both reading `Agaric` are worse than one if the user cannot
  * tell which is which. Every other candidate cue is unavailable or

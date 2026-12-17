@@ -78,7 +78,7 @@ export function useTauriEventListener<T = unknown>(
 
   // Non-reactive views of the three callbacks, so the registered listener
   // always invokes the latest one without re-subscribing. `useEffectEvent`
-  // replaces the latest-value ref mirror this used to carry (#4377): same
+  // replaces the latest-value ref mirror this used to carry: same
   // "read the newest committed closure" semantics, but published during the
   // commit phase instead of written during render, so `react/refs` has
   // nothing to flag. Every call site below is inside the effect or inside a

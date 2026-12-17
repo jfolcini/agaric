@@ -16,7 +16,7 @@ import { isAllowedUrl } from '@/lib/url-validation'
  * success toast now gates on the returned boolean to avoid claiming
  * "issue opened" when neither path actually opened a tab.
  *
- * #2960 — this is the single choke point every caller (context menu,
+ * This is the single choke point every caller (context menu,
  * long-press "Open link", editor click sinks, dialogs) funnels through
  * before handing a URL to the OS shell / a new tab. Individual call
  * sites (e.g. the static render sink in `RichContentRenderer/marks/text.tsx`,
@@ -34,7 +34,7 @@ export async function openUrl(url: string): Promise<boolean> {
   } catch (err) {
     logger.warn('open-url', 'the opener refused the link', { url }, err)
     // The Android app has one web view, so `window.open` would load the site
-    // over the app, where the back gesture cannot leave it (#6774).
+    // over the app, where the back gesture cannot leave it.
     if (isAndroid() && '__TAURI_INTERNALS__' in window) return false
     const handle = window.open(url, '_blank', 'noopener,noreferrer')
     return Boolean(handle)

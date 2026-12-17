@@ -1,6 +1,6 @@
 /**
  * useJournalDateFormat — localStorage-backed preference for the *display*
- * format of journal page titles (#1448).
+ * format of journal page titles.
  *
  * DISPLAY-ONLY. The canonical stored journal page content stays ISO
  * `yyyy-MM-dd` (it is the journal page's structural identity: exact-match
@@ -13,7 +13,7 @@
  * Backed by the preferences registry (`PREFERENCES.journalDateFormat`,
  * key 'journal-date-format'); the allowlist and default live there. The
  * shared `usePreference` primitive provides the cross-instance /
- * cross-window sync (#2666) — this hook previously hand-rolled the same
+ * cross-window sync — this hook previously hand-rolled the same
  * synthetic-StorageEvent broadcast (mirroring `useWeekStart`). A non-hook
  * getter (`getJournalDateFormat`) remains for pure functions like
  * `formatJournalTitle` in `date-utils.ts`.

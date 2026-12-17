@@ -6,7 +6,7 @@
  * Extracted from `useBlockSlashCommands` so the main orchestrator stays
  * focused on slash-command dispatch. Mirrors the TODO/DONE logic from the
  * `/todo` and `/done` slash commands, including the `blocked_by` dependency warning
- * on completion. A task is a list kind (#5691 D3): once the state is written,
+ * on completion. A task is a list kind: once the state is written,
  * a block that held none loses its list style.
  */
 
@@ -54,7 +54,7 @@ export function useCheckboxSyntax({
       const priorTodoState = pageStore.getState().blocksById.get(focusedBlockId)?.todo_state ?? null
       setTodoState(focusedBlockId, state)
         .then(async (set) => {
-          // The state and the style it takes off are one undo entry (#6156).
+          // The state and the style it takes off are one undo entry.
           const cleared = priorTodoState === null ? await clearListStyles([focusedBlockId]) : []
           if (rootParentId) {
             useUndoStore.getState().onNewAction(rootParentId, [...set.op_refs, ...cleared])

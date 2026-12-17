@@ -1,5 +1,5 @@
 /**
- * The integrity report in plain words (#6488).
+ * The integrity report in plain words.
  *
  * The backend names each divergence by its internal artefact,
  * `table.column`. This module sorts those into the two kinds the user acts on

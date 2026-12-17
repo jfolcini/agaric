@@ -15,7 +15,7 @@
  * destructive / …) is available without re-implementing chrome.
  *
  * The tooltip relies on the app-level `<TooltipProvider>` mounted once in
- * `src/main.tsx` (#1094) — there is a single hover-delay source of truth for
+ * `src/main.tsx` — there is a single hover-delay source of truth for
  * the whole app, so the primitive no longer embeds its own provider. Tests
  * that render IconButton in isolation get the provider from the shared test
  * render wrapper (`src/test/render.tsx`).
@@ -58,7 +58,7 @@ export interface IconButtonProps extends Omit<
   /**
    * The keyboard shortcut, shown after the name in the tooltip on a device
    * with a keyboard. A touch-only device's press-and-hold shows the name
-   * alone: a shortcut there is noise (#6895). Keep it out of `tooltip`.
+   * alone: a shortcut there is noise. Keep it out of `tooltip`.
    */
   shortcut?: string
   /**
@@ -81,7 +81,7 @@ const IconButton = ({
   const phoneLayout = usePhoneLayout()
   const showShortcut = shortcut !== undefined && !(isTouch && phoneLayout)
   return (
-    // #1735: opt into the press-and-hold tooltip fallback. Radix hover tooltips
+    // Opt into the press-and-hold tooltip fallback. Radix hover tooltips
     // never open on a coarse-pointer tap, so this is the only way the visible
     // label surfaces to a sighted touch user (the `aria-label` covers AT only).
     <Tooltip openOnLongPress>

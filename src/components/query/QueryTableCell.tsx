@@ -1,9 +1,9 @@
 /**
- * One editable cell of a query table (#6743): a button showing the value that
+ * One editable cell of a query table: a button showing the value that
  * opens, in place, the Properties table's editor for the key's type. Committing
  * is one write of that block, with the board's Undo toast (`recordBlockWrite`);
  * Escape closes the editor and writes nothing. A key that holds several values
- * (#6741) shows its items, a ref list its pages' titles, and opens the list
+ * shows its items, a ref list its pages' titles, and opens the list
  * editor, each added or removed item one write of the whole list.
  */
 

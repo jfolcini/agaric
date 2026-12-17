@@ -1,6 +1,6 @@
 /**
  * useTaskStateCycle — moves a task in a list row (Due panel, Agenda) to its
- * next state, the step a click on a block's checkbox takes (#6544). The row's
+ * next state, the step a click on a block's checkbox takes. The row's
  * list refetches on the property-change event the write emits.
  */
 

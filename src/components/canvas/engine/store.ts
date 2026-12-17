@@ -1,5 +1,5 @@
 /**
- * CanvasStore — a canvas view's transient scene (#7214): immutable card records replaced on
+ * CanvasStore — a canvas view's transient scene: immutable card records replaced on
  * write, with one listener set per card id, so a change re-renders only the card it touches.
  * A plain class made per mounted view and dropped with it: it persists nothing and can always
  * be rebuilt with `sceneFrom`. Not a Zustand store, whose one listener set would wake every card.

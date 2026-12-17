@@ -1,5 +1,5 @@
 /**
- * *Open a folder of notes* in the mirror's card (#6540): the row that picks
+ * *Open a folder of notes* in the mirror's card: the row that picks
  * and imports a folder, and the preview shown before it is adopted in place
  * as its space's mirror folder, saying what adopting does to its files, the
  * lines of each file Agaric writes in its own form once their block is
@@ -96,7 +96,7 @@ export function AdoptFolderDialog({
 }
 
 /**
- * *Open a folder of notes* (#6540): one folder picked, imported and, once
+ * *Open a folder of notes*: one folder picked, imported and, once
  * the preview is confirmed, kept in place as its space's mirror folder.
  */
 export function AdoptFolderRow({

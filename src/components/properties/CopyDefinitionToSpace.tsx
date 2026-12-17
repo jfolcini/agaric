@@ -1,6 +1,6 @@
 /**
  * CopyDefinitionToSpace -- "Copy to space…" on a user property definition
- * (#5841). Definitions are per space; this declares the same key, type and
+ *. Definitions are per space; this declares the same key, type and
  * options in another space through `create_property_def`. That command keeps
  * a definition the target already has, so a differing one is reported, not
  * overwritten.

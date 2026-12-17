@@ -17,7 +17,7 @@
  *  - ViewHeaderOutletSlot renders the host div that becomes the portal
  *    target. It sits between App.tsx's fixed <header> and the <ScrollArea>;
  *    on a touch phone a second slot inside the scroller takes over, so the
- *    header scrolls away with the content (#5927). A narrow mouse window
+ *    header scrolls away with the content. A narrow mouse window
  *    keeps the outer slot.
  *  - useViewHeaderOutlet returns the outlet DOM element (or null). When the
  *    hook is used outside a provider, it returns `undefined` so consumers can

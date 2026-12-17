@@ -87,7 +87,7 @@ interface DaySectionProps {
    * `mounted`/`onVisible` are two scalar props rather than the whole
    * `DayMountWindow` object because the object's identity changes on every
    * mount-set mutation, which defeated `memo(DaySectionInner)` for EVERY day
-   * whenever ANY day was mounted (#3342). A boolean only changes for the one
+   * whenever ANY day was mounted. A boolean only changes for the one
    * day whose mount state actually flipped, and `markVisible` is already a
    * stable `useCallback`.
    */
@@ -108,7 +108,7 @@ const LAZY_PLACEHOLDER_MIN_HEIGHT = 200
 /**
  * Same one-shot-while-not-entered observer shape as `useEnteredViewport`,
  * but reports every transition into view via `onEnter` instead of
- * owning local state (#2670). Used by the `mountWindow`-controlled path,
+ * owning local state. Used by the `mountWindow`-controlled path,
  * where "entered" comes from the caller's LRU (`mountWindow.isMounted`), not
  * local state — so a day that scrolls back into view AFTER being evicted can
  * re-trigger a remount. Only observes while `!hasEntered` (mirrors the
@@ -180,10 +180,10 @@ function DaySectionInner({
   templatePreview,
 }: DaySectionProps): React.ReactElement {
   const { t } = useTranslation()
-  /** Delegation container for this day's block-reference peek (#4551). */
+  /** Delegation container for this day's block-reference peek. */
   const [sectionEl, setSectionEl] = useState<HTMLElement | null>(null)
   // The daily view's linked references follow the zoomed block, as a page's do: a block's
-  // reference count zooms it to list its references (#6746).
+  // reference count zooms it to list its references.
   const [zoomedBlockId, setZoomedBlockId] = useState<string | null>(null)
   const navigateToDate = useJournalStore((s) => s.navigateToDate)
   const goToDateAndPanel = useJournalStore((s) => s.goToDateAndPanel)
@@ -239,7 +239,7 @@ function DaySectionInner({
   }
   // A multi-day list shows an empty day as one row, the date plus "+", as
   // calendar and agenda lists do; a placeholder card per day made an empty week
-  // a long scroll on phones (#5928). Daily mode's single day keeps EmptyState.
+  // a long scroll on phones. Daily mode's single day keeps EmptyState.
   const emptyRow = compact && !entry.pageId
   const shouldLazyMount = lazyMount && !prefersReducedMotion && !firstBlockRequested
   const isWindowControlled = shouldLazyMount && onVisible != null
@@ -250,7 +250,7 @@ function DaySectionInner({
     shouldLazyMount && !isWindowControlled,
   )
 
-  // Externally-controlled LRU path (StreamView, #2670): mount state comes
+  // Externally-controlled LRU path (StreamView): mount state comes
   // from the caller's window, and every entry (not just the first) reports
   // back so a day evicted by the LRU can remount when scrolled back to.
   const controlledEntered = isWindowControlled && mounted
@@ -300,7 +300,7 @@ function DaySectionInner({
   }, [isWindowControlled, hasEntered])
 
   // In daily mode (heading hidden) the day page's bookmark sits on its title
-  // row; the delete is in that row's *Page actions* menu (#7155 R6).
+  // row; the delete is in that row's *Page actions* menu.
   const dailyActions =
     hideHeading && entry.pageId ? (
       <PageQuickActions
@@ -314,7 +314,7 @@ function DaySectionInner({
 
   return (
     <section
-      // #4551 — the day is the peek's delegation container. `PageEditor`'s
+      // The day is the peek's delegation container. `PageEditor`'s
       // host does not cover the journal: this section mounts its own
       // `BlockTree` and `LinkedReferences`, outside any page editor.
       ref={setSectionEl}
@@ -325,7 +325,7 @@ function DaySectionInner({
       // block row is itself `.sortable-block.group` and reveals its gutter
       // controls on `group-hover`; a `group` on this section (an ancestor of
       // every row) made hovering anywhere in the day reveal EVERY row's gutter
-      // controls at once (#1243). The section-level group is also unnecessary:
+      // controls at once. The section-level group is also unnecessary:
       // `PageQuickActions variant="journal"` is `hoverReveal: false` (always
       // visible), so nothing depended on it.
       // Today's tint bleeds to the screen edge on a phone, so its text stays
@@ -379,7 +379,7 @@ function DaySectionInner({
                   onClick: () => goToDateAndPanel(entry.date, 'due'),
                   'aria-label': t('journal.agendaCountBadge', { count, label }),
                 }
-                // A due or a scheduled count is that date's own chip (#7040).
+                // A due or a scheduled count is that date's own chip.
                 const kind = DATE_KIND_OF_SOURCE[source]
                 if (kind) {
                   return (

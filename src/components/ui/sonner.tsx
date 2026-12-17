@@ -31,7 +31,7 @@ const Toaster = ({ ref, ...props }: ToasterProps & { ref?: React.Ref<HTMLElement
     }
     // Sonner's stylesheet is unlayered, so a layered utility needs `!` to beat
     // its hardcoded `0 4px 12px` shadow. The close button, laid out inside the
-    // toast by `index.css`, gets a 44 px coarse-pointer hit area (#5930).
+    // toast by `index.css`, gets a 44 px coarse-pointer hit area.
     toastOptions={{
       classNames: { toast: 'shadow-(--shadow-floating)!', closeButton: 'touch-hit-area' },
     }}

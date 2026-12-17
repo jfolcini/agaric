@@ -1,6 +1,6 @@
 /**
  * PageSourceConflictDialog — a source save found the page changed since the
- * buffer was loaded (#5140). Lists what changed elsewhere and offers Merge,
+ * buffer was loaded. Lists what changed elsewhere and offers Merge,
  * Reload, Overwrite, or Keep editing. On a phone (`usePhoneLayout`) it is a
  * bottom sheet.
  */

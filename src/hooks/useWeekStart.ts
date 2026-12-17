@@ -4,7 +4,7 @@
  * Returns 0 (Sunday) or 1 (Monday, default). Reads/writes the localStorage
  * key 'week-start-preference' via the preferences registry
  * (`PREFERENCES.weekStart`). Cross-instance / cross-window sync comes from
- * the shared `usePreference` primitive (#2666) — this hook previously
+ * the shared `usePreference` primitive — this hook previously
  * hand-rolled the same synthetic-StorageEvent broadcast itself.
  */
 

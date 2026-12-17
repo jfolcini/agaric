@@ -29,7 +29,7 @@
  * - ArrowLeft / ArrowRight move focus across breadcrumb buttons.
  * - Home / End jump to the first / last button.
  * - The container has `role="toolbar"` so AT announces the grouping.
- * - Inside the overflow popover (#759): the list is a `role="menu"` per the
+ * - Inside the overflow popover: the list is a `role="menu"` per the
  *   APG menu pattern — focus moves to the first `menuitem` on open, and
  *   ArrowDown / ArrowUp (wrapping) + Home / End rove focus across the
  *   menuitems (the toolbar's roving handler only queries
@@ -274,7 +274,7 @@ function OverflowPopover({ items, ariaLabel }: OverflowPopoverProps): React.Reac
       list.querySelectorAll<HTMLButtonElement>('button[data-breadcrumb-overflow-item]'),
     )
   }, [])
-  // APG menu pattern (#759): focus moves to the first menuitem when the menu
+  // APG menu pattern: focus moves to the first menuitem when the menu
   // opens (Radix would otherwise focus the first tabbable inside the content).
   const handleOpenAutoFocus = useCallback(
     (event: Event) => {
@@ -283,7 +283,7 @@ function OverflowPopover({ items, ariaLabel }: OverflowPopoverProps): React.Reac
     },
     [getMenuItems],
   )
-  // APG menu pattern (#759): ArrowDown / ArrowUp rove focus across the
+  // APG menu pattern: ArrowDown / ArrowUp rove focus across the
   // menuitems (wrapping); Home / End jump to the first / last. The toolbar's
   // ArrowLeft/ArrowRight handler can't reach these — the popover content is
   // portaled and it only queries `data-breadcrumb-crumb` anyway.
@@ -404,7 +404,7 @@ export function Breadcrumb({
       // React portals bubble events through the REACT tree — so keydowns on
       // the popover's menuitems reach this handler too. Without this guard,
       // any key the popover doesn't swallow (e.g. ArrowLeft/ArrowRight) would
-      // yank focus out to a toolbar crumb and dismiss the menu (#759).
+      // yank focus out to a toolbar crumb and dismiss the menu.
       if (!root.contains(e.target as Node)) return
       const buttons = Array.from(
         root.querySelectorAll<HTMLButtonElement>('button[data-breadcrumb-crumb]'),

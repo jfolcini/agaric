@@ -1,5 +1,5 @@
 /**
- * The columns of an inline query table (#6544): the ones its query names, in
+ * The columns of an inline query table: the ones its query names, in
  * that order, or else the ones derived from the rows; and the picker's props,
  * which write the choice into the query.
  */
@@ -21,7 +21,7 @@ import {
 /**
  * Known block property keys that can become table columns. Holds i18n KEYS,
  * not literal text — the display label is resolved inside `detectColumns()`
- * from the `t` the CALLER passes in, not a module-scope import (#4555).
+ * from the `t` the CALLER passes in, not a module-scope import.
  */
 const KNOWN_PROPERTY_KEYS: { key: keyof BlockRow; labelKey: string }[] = [
   { key: 'todo_state', labelKey: 'query.column.status' },
@@ -35,7 +35,7 @@ const KNOWN_PROPERTY_KEYS: { key: keyof BlockRow; labelKey: string }[] = [
  * followed by data-driven columns for any custom properties present on the
  * result blocks (sorted alphabetically).
  *
- * #4555 — `t` is a PARAMETER, not a module-scope import, and deliberately
+ * `t` is a PARAMETER, not a module-scope import, and deliberately
  * so: the only caller (`useQueryTableColumns`, below) reads it from
  * `useTranslation()` and lists it in the `useMemo` dependency array.
  * `useTranslation()`'s `t`
@@ -52,7 +52,7 @@ export function detectColumns(
   chosen: string[] | null = null,
 ): TableColumn[] {
   const content = { key: 'content', label: t('query.column.content') }
-  // #6544 — a query that names its columns shows exactly those, in its order.
+  // A query that names its columns shows exactly those, in its order.
   if (chosen) return [content, ...chosen.map((key) => namedColumn(key, t))]
   return [
     content,

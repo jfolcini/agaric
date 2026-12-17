@@ -1,5 +1,5 @@
 /**
- * The ULIDs *Edit as Markdown* leaves in its text (#5686): `[[ULID]]`,
+ * The ULIDs *Edit as Markdown* leaves in its text: `[[ULID]]`,
  * `[[ULID|label]]`, `#[ULID]` and `((ULID))`, and a `key:: ULID` property value.
  * The render writes a title wherever the save reads it back to the same id, so
  * what stays an id is a block ref, a ref property, or a link or tag whose title

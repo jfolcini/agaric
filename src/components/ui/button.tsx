@@ -61,7 +61,7 @@ const buttonVariants = cva(
   },
 )
 
-/** Ghost and outline icons take the theme's icon color (#5368); a `text-*` on the icon wins. */
+/** Ghost and outline icons take the theme's icon color; a `text-*` on the icon wins. */
 const paletteIcons = "[&_svg:not([class*='text-'])]:text-icon"
 
 const Button = ({

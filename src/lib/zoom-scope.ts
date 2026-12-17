@@ -1,5 +1,5 @@
 /**
- * Zoom-scope brands (#3344) — the types that keep one render transform's
+ * Zoom-scope brands — the types that keep one render transform's
  * output out of a command path that never had that transform applied.
  *
  * A render transform applied to the view but NOT to the command path. The
@@ -9,7 +9,7 @@
  * rows) and #3252 (Ctrl+A selecting the whole page while zoomed, then batch
  * deleting it) happened. The brands make that wiring unrepresentable.
  *
- * These live in `lib/` rather than beside `useBlockZoom` (#3642) so the
+ * These live in `lib/` rather than beside `useBlockZoom` so the
  * `stores/` layer can name them: the block store's selection primitives are
  * the widest injection point into the selection that batch actions consume,
  * and gating them only at `BlockTree`'s adapters left every other importer of
@@ -41,8 +41,8 @@ declare const ZOOM_SCOPED: unique symbol
  * Without the discriminant a one-bit brand would let `selectAllIds` — a
  * page-wide list containing rows the pane never rendered — pass as a rendered
  * list into Shift+Arrow extend / range-select, which is the very defect class
- * (#3251/#3252) this brand exists to close. The `'view'`/`'mounted'` split is
- * the same argument one transform further down (#3641): the uncapped list is
+ * this brand exists to close. The `'view'`/`'mounted'` split is
+ * the same argument one transform further down: the uncapped list is
  * a legal *input* to the cap and an illegal argument to anything that steps
  * through mounted rows.
  */
@@ -50,7 +50,7 @@ type ScopeKind = 'view' | 'mounted' | 'select-all'
 
 /**
  * Brand applied by `useBlockZoom`'s derivation, `useBlockMountLimit`'s
- * truncation, and nothing else. The arrays are `readonly` (#3643): `.sort()`
+ * truncation, and nothing else. The arrays are `readonly`: `.sort()`
  * and `.reverse()` are typed as returning `this`, so on a mutable array a
  * caller could reorder a branded projection and hand it on with the brand
  * intact — while the brand's whole claim is *this is the list that was
@@ -76,7 +76,7 @@ export type ZoomedBlocks = ZoomScoped<readonly FlatBlock[], 'view'>
  * Command paths that step through document order — focus prev/next, the
  * Backspace merge target, the delete boundary guard, DnD's drop projection —
  * take this type, so neither the un-zoomed page list nor the uncapped zoom
- * projection is a legal argument. The uncapped one matters (#3641): with the
+ * projection is a legal argument. The uncapped one matters: with the
  * cap engaged, focus-next or Backspace-merge sourced from it can target a row
  * `BlockListRenderer` never mounted, which is #3251 again with virtualization
  * standing in for zoom.

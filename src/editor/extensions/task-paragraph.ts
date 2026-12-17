@@ -1,9 +1,9 @@
 /**
- * TipTap extension: Paragraph + GFM task-list `todoState` attribute (#1481).
+ * TipTap extension: Paragraph + GFM task-list `todoState` attribute.
  *
  * The stock `@tiptap/extension-paragraph` declares no custom attributes, so
  * `schema.nodeFromJSON` SILENTLY DROPS any `attrs.todoState` produced by the
- * markdown parser (#1435). Without this declaration, parsing `- [ ] x` into a
+ * markdown parser. Without this declaration, parsing `- [ ] x` into a
  * paragraph carrying `todoState: 'TODO'` and feeding it to `setContent` would
  * round-trip back to a plain paragraph — the checkbox state would be lost.
  *
@@ -22,7 +22,7 @@ import { isTodoState, type TodoState } from '@/lib/task-states'
 
 /**
  * Paragraph extension declaring the `todoState` attribute so parsed GFM task
- * state survives the live editor's schema (#1481). Drop-in replacement for the
+ * state survives the live editor's schema. Drop-in replacement for the
  * stock `Paragraph` in the editor extension list.
  */
 export const TaskParagraph = Paragraph.extend({

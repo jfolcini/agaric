@@ -1,6 +1,6 @@
 /**
  * TagPageLink — on a page titled `Tag/<tag>`, the link to the tag whose notes
- * it holds (#6755). The pairing is the title alone, so the tag is looked up by
+ * it holds. The pairing is the title alone, so the tag is looked up by
  * name among the space's tags; a page under `Tag/` whose tag does not exist is
  * an ordinary page and shows nothing.
  */

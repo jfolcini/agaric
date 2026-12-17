@@ -25,7 +25,7 @@ interface QrScannerProps {
 
 export function QrScanner({ onScan }: QrScannerProps) {
   const { t } = useTranslation()
-  // #1615: html5-qrcode keys its render target on the element id, so a
+  // Html5-qrcode keys its render target on the element id, so a
   // hardcoded id would collide if two scanners are mounted at once. Derive a
   // per-instance id from useId(). useId() yields colon-bearing strings (`:r0:`)
   // which are valid HTML ids but invalid CSS selectors, so we strip the colons
@@ -106,7 +106,7 @@ export function QrScanner({ onScan }: QrScannerProps) {
           ? Promise.resolve()
           : Promise.resolve().then(() => scanner.stop())
       session.stop = stopIfStarted
-      // #758 item 2: html5-qrcode keeps decoding frames (fps: 10) while the
+      // Html5-qrcode keeps decoding frames (fps: 10) while the
       // async stop() settles, so the decode callback can fire multiple times
       // for one physical scan. Latch on the first decode and drop the rest.
       let scanned = false

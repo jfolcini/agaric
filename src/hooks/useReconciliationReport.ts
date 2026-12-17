@@ -1,6 +1,6 @@
 /**
  * useReconciliationReport — runs the reconciliation oracle on demand and
- * holds its report (#4886).
+ * holds its report.
  *
  * `compute_reconciliation_report` rebuilds every derived artefact
  * (`pages_cache`, the link caches, `agenda_cache`, …) from the base tables
@@ -9,10 +9,10 @@
  * presses Run in Settings › App health and at no other time. Nothing here fires on
  * mount. A failure is logged by `useIpcCommand` and toasted here.
  *
- * `rebuild` runs `rebuild_derived_state` (#6488): it rewrites every derived
+ * `rebuild` runs `rebuild_derived_state`: it rewrites every derived
  * cache from the notes and returns the report that leaves, which replaces the
  * one on screen. It appends no op, so the change feed sends no event for it
- * (#6545): every view's cache is dropped here.
+ *: every view's cache is dropped here.
  */
 
 import { useCallback, useState } from 'react'

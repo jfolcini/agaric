@@ -1,5 +1,5 @@
 /**
- * #774 — last-interacted BlockTree registry.
+ * Last-interacted BlockTree registry.
  *
  * Journal week/month views mount many BlockTrees, each installing its own
  * document-level zoom-out-Escape listener (`useBlockTreeKeyboardShortcuts`).
@@ -42,7 +42,7 @@ export function isLastInteractedTree(token: TreeToken): boolean {
   return lastInteracted === null || lastInteracted === token
 }
 
-/** The most-recently-interacted tree, `null` before any: the journal's undo target (#6541). */
+/** The most-recently-interacted tree, `null` before any: the journal's undo target. */
 export function lastInteractedTree(): TreeToken | null {
   return lastInteracted
 }

@@ -1,5 +1,5 @@
 /**
- * Page mode's gutter (#5691): block mode's grip and chevron
+ * Page mode's gutter: block mode's grip and chevron
  * (`BlockGutterControls`, `BlockCollapseControl`), where block mode's sit, left
  * of a task's checkbox or a plain line's text and on the first line, the
  * chevron just left of it and the grip left of that, as plain DOM with block
@@ -17,7 +17,7 @@
  * opens the block's menu (`PageBlockMenu`). It is no tab stop: with no pointer
  * it has no block, and the menu key and Shift+F10 open the menu at the
  * cursor's. A press on either keeps the editor's focus and caret, as block
- * mode's chevron does (#1498).
+ * mode's chevron does.
  */
 
 import type { EditorState } from '@tiptap/pm/state'

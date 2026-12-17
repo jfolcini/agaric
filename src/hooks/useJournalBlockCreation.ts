@@ -2,7 +2,7 @@
  * useJournalBlockCreation — orchestrates the daily-journal page-create +
  * block-insert flow used by JournalPage's "add block" affordances and the
  * auto-create-on-mount path. The journal template is the backend's: a new
- * day is born with it (#5395), and this hook only focuses its first block.
+ * day is born with it, and this hook only focuses its first block.
  *
  * Previously inlined as `handleAddBlock` in `JournalPage.tsx`.
  * Extracted to keep the page component slim while preserving the
@@ -52,7 +52,7 @@ export interface UseJournalBlockCreationResult {
   createdPages: Map<string, string>
   /** Add a new block under `dateStr`'s page, creating the page if needed. */
   handleAddBlock: (dateStr: string) => Promise<void>
-  /** Forget `dateStr`'s locally-created page once it has been deleted (#5358). */
+  /** Forget `dateStr`'s locally-created page once it has been deleted. */
   forgetCreatedPage: (dateStr: string) => void
 }
 
@@ -71,7 +71,7 @@ export function useJournalBlockCreation({
     () => ({ spaceId: activeSpaceId, pages: NO_CREATED_PAGES }),
   )
   const createdPages = created.spaceId === activeSpaceId ? created.pages : NO_CREATED_PAGES
-  // #2543 — in-flight guard, mirroring useJournalAutoCreate's #755
+  // In-flight guard, mirroring useJournalAutoCreate's #755
   // `autoCreatedRef` guard. `createdPages` is only updated AFTER the
   // page-create IPC settles, so two invocations for
   // the same dateStr fired before the first resolves (double-click on
@@ -109,7 +109,7 @@ export function useJournalBlockCreation({
           if (typeof newId !== 'string' || newId.length === 0) {
             throw new Error('createPageInSpace returned no page ULID')
           }
-          // #4358 / #4338 — the date page now exists and displays as
+          // The date page now exists and displays as
           // `dateStr`. This hook never calls `useBlockResolve()`, so the bus
           // is its only route to the picker caches; without it a warm
           // `pagesListRef` cannot offer the journal day the user is looking
@@ -130,7 +130,7 @@ export function useJournalBlockCreation({
         }
 
         if (isNewPage) {
-          // #5395 — the backend copies the space's journal template under a
+          // The backend copies the space's journal template under a
           // new day inside `create_page_in_space` (a date title names a day),
           // so the day renders what the backend created and nothing is
           // inserted here. DaySection mounts BlockTree only after
@@ -152,7 +152,7 @@ export function useJournalBlockCreation({
           } catch (err) {
             logger.warn('useJournalBlockCreation', 'first-child probe failed', { pageId }, err)
           }
-          // #5438 — a day the backend left empty (no journal template): BlockTree's
+          // A day the backend left empty (no journal template): BlockTree's
           // first load takes this instead of a `load_page_subtree` round trip.
           // Only after a successful probe: parking an empty subtree for a day
           // the backend seeded would make `autoCreateFirstBlock` add a block.
@@ -170,7 +170,7 @@ export function useJournalBlockCreation({
           // The caret lands on the template's first block, as it did when
           // this hook inserted the template itself.
           if (first) {
-            // #2543 — route through setFocused (not a raw setState
+            // Route through setFocused (not a raw setState
             // partial) so the #2465 focus/selection mutual-exclusivity
             // invariant holds: setFocused atomically clears
             // selectedBlockIds/selectionAnchorId/selectionFocusId along
@@ -197,7 +197,7 @@ export function useJournalBlockCreation({
             spaceId,
           })
           await getPageStore(pageId)?.getState().load()
-          // #2543 — setFocused, see comment above.
+          // setFocused, see comment above.
           useBlockStore.getState().setFocused(block.id)
         }
       } catch (err) {

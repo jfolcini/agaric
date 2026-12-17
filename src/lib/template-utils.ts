@@ -15,7 +15,7 @@ import { requireActiveScope } from '@/lib/space-scope'
  * Load all pages marked as templates (property `template` = 'true').
  *
  * `spaceId` — the active space; `null` (store not hydrated) returns no
- * templates without dispatching (#5415).
+ * templates without dispatching.
  *
  * `blockType: 'page'` is pushed into SQL via
  * Tier 3.4's `query_by_property` push-down filter. The previous
@@ -52,7 +52,7 @@ export async function loadTemplatePages(spaceId: string | null): Promise<BlockRo
  * multiple journal templates are found so the caller can surface it to the user.
  *
  * `spaceId` — the active space; `null` (store not hydrated) returns no
- * template without dispatching (#5415).
+ * template without dispatching.
  *
  * `blockType: 'page'` is pushed into SQL so non-page
  * rows are dropped at query time rather than via a JS-side filter.
@@ -159,7 +159,7 @@ type LegacyResolver = (arg: string | null, now: Date, ctx: LegacyTemplateContext
 function formatWithFallback(date: Date, userFormat: string | null, fallback: string): string {
   if (userFormat == null || userFormat.length === 0) return fallback
   try {
-    // #4555 — a user FORMAT string can carry textual month/weekday tokens
+    // A user FORMAT string can carry textual month/weekday tokens
     // (`<% today: MMMM d, yyyy %>`), so it must resolve through the same
     // single locale point as every other date-fns call.
     const out = formatDateFns(date, toDateFnsPattern(userFormat), {
@@ -447,7 +447,7 @@ export async function insertTemplateBlocks(
     return []
   }
 
-  // #1258 — `loadPageSubtree` returns `{ blocks, truncated, total }`.
+  // `loadPageSubtree` returns `{ blocks, truncated, total }`.
   // Templates are authored, small subtrees, so truncation is not expected
   // here; take the blocks array.
   const descendants = unwrap(
@@ -504,7 +504,7 @@ export async function insertTemplateBlocks(
 const SPACE_TEXT_JOURNAL_TEMPLATE_KEY = 'journal_template'
 
 /**
- * #5373 — delete the retired per-space text journal templates once per device.
+ * Delete the retired per-space text journal templates once per device.
  *
  * Ordinary `DeleteProperty` ops rather than a SQL migration: property state
  * lives in the op log and Loro, which a migration editing `block_properties`

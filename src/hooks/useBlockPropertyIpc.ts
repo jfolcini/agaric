@@ -45,7 +45,7 @@ export interface UseBlockPropertyIpcReturn {
   getProperties: (blockId: string) => Promise<PropertyRow[]>
   /**
    * Fetch the first page of the active space's typed property definitions
-   * (the vocabulary, #5841); none with no active space. Throws on IPC
+   * (the vocabulary); none with no active space. Throws on IPC
    * failure.
    *
    * `list_property_defs` is cursor-paginated; the drawer this hook serves is

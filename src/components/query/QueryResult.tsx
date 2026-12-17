@@ -30,7 +30,7 @@ import { type FilterNode, type FilterToken, tokenKey, tokenSource } from '@/lib/
 import { usePageBlockStoreOptional } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
-// #5441 — lazy: the builder loads when "edit query" is first used, not with every query block.
+// Lazy: the builder loads when "edit query" is first used, not with every query block.
 const QueryBuilderModal = lazy(() =>
   import('@/components/dialogs/QueryBuilderModal').then((m) => ({ default: m.QueryBuilderModal })),
 )
@@ -67,7 +67,7 @@ function QueryTokenPill({ token }: { token: FilterToken }): React.ReactElement {
 const firstIndex = (node: FilterNode): number =>
   node.kind === 'token' ? node.index : firstIndex(node.children[0] ?? { kind: 'token', index: -1 })
 
-/** An OR tree's pills in order (#6742): `OR` between its branches, an OR inside an AND in parentheses. */
+/** An OR tree's pills in order: `OR` between its branches, an OR inside an AND in parentheses. */
 function treePills(filters: FilterToken[], node: FilterNode, nested = false): React.ReactNode[] {
   if (node.kind === 'token') {
     const token = filters[node.index]
@@ -87,7 +87,7 @@ function treePills(filters: FilterToken[], node: FilterNode, nested = false): Re
   return [<Fragment key={`group-${firstIndex(node)}`}>({parts})</Fragment>]
 }
 
-/** A search-syntax query (#6628) as the search box's chips: one per token, then the free text. */
+/** A search-syntax query as the search box's chips: one per token, then the free text. */
 function QueryTextPills({ expression }: { expression: string }): React.ReactElement {
   const { ast } = readQueryText(expression)
   return (
@@ -130,7 +130,7 @@ function QueryExpressionPills({ expression }: { expression: string }): React.Rea
   }
 
   for (const [key, value] of Object.entries(parsed.params)) {
-    // The column list is the table's layout, not a filter (#6544).
+    // The column list is the table's layout, not a filter.
     if (key === 'type' || key === 'columns') continue
     pills.push(
       <Badge key={`param-${key}`} tone="secondary">
@@ -139,7 +139,7 @@ function QueryExpressionPills({ expression }: { expression: string }): React.Rea
     )
   }
 
-  // #1525 — derive each key from the filter's own data (key + operator + value)
+  // Derive each key from the filter's own data (key + operator + value)
   // and disambiguate true duplicates with a per-key occurrence counter, so
   // repeated property filters on the same key (e.g. a range `due>=X due<=Y`) or
   // identical filters do not collapse to the same React key — which triggers a
@@ -178,7 +178,7 @@ function QueryExpressionPills({ expression }: { expression: string }): React.Rea
 }
 
 /**
- * #3315 item 3 — a column sort in an inline query table is a `toSorted` over
+ * A column sort in an inline query table is a `toSorted` over
  * `results` (`useQuerySorting`), which holds only the pages loaded so far,
  * while `useQueryExecution` pages at 50 with a Load-more button below the
  * table. "Click Priority to see the top task" therefore answers over the loaded
@@ -218,7 +218,7 @@ function SortPartialNotice({
 }
 
 /**
- * The column picker, for a table a block holds (#6544). A component of its own
+ * The column picker, for a table a block holds. A component of its own
  * so its guard adds no decision point to `QueryResult`, as `SortPartialNotice`.
  */
 function ColumnPickerSlot({
@@ -245,7 +245,7 @@ export interface QueryResultProps {
   /**
    * Write the expression the builder saved; resolves whether it did. The page
    * store's `edit` of `blockId` when absent. Page mode writes it in turn with
-   * its saves (#5743).
+   * its saves.
    */
   onSave?: ((expression: string) => Promise<boolean>) | undefined
 }
@@ -311,8 +311,10 @@ export function QueryResult({
       cancelled = true
     }
     // The `eslint-` spelling is load-bearing: the React Compiler skips a component only for
-    // that spelling, so `oxlint-` here would switch the Compiler on for QueryResult (#4469).
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on every fetch, not on `results`: a property-only change leaves the ids, and so `results`, alone (#5298)
+    // that spelling, so `oxlint-` here would switch the Compiler on for QueryResult.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on every
+    // fetch, not on `results`: a property-only change leaves the ids, and so
+    // `results`, alone
   }, [tableMode, resultsUpdatedAt, t, blockId])
 
   const { sortedResults, sortKey, sortDir, handleColumnSort } = useQuerySorting({
@@ -320,7 +322,7 @@ export function QueryResult({
     customProps: sortProps,
   })
 
-  // #2663 — the page store's `edit()` action (tolerant of no ambient
+  // The page store's `edit()` action (tolerant of no ambient
   // `PageBlockStoreProvider`, e.g. in isolated tests: falls back to a shared
   // empty store whose writes are inert). Selecting the action itself (not a
   // value) keeps this reference stable across renders.
@@ -480,7 +482,7 @@ export function QueryResult({
               resolveBlockTitle={resolveBlockTitle}
               customProps={customProps}
               propertyRows={propertyRows}
-              // #3315 item 3 — the sort is client-side over the loaded pages.
+              // The sort is client-side over the loaded pages.
               partial={hasMore}
             />
           )}

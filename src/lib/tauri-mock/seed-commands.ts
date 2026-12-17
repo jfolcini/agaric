@@ -1,5 +1,5 @@
 /**
- * #6529 — the mock's seed as the commands that write it.
+ * The mock's seed as the commands that write it.
  *
  * A Playwright worker on the real backend sends these to its bridge once, so
  * the vault every test starts from holds what `seedBlocks` holds, under the

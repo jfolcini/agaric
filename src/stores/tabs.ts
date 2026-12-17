@@ -28,7 +28,7 @@ import type { View } from '@/types/view'
 export interface PageEntry {
   pageId: string
   title: string
-  /** The block the page is zoomed into (#7455), part of its Back / Forward history entry. */
+  /** The block the page is zoomed into, part of its Back / Forward history entry. */
   zoomedBlockId?: string | undefined
 }
 
@@ -40,7 +40,7 @@ export interface Tab {
    * The view the stack was entered from, where `goBack` returns once it pops
    * the stack empty. Recorded by `navigateToPage`, `openInNewTab` and
    * `switchTab` whenever they enter from a non-editor view, a re-open of the
-   * top page included (#4707, #4732); consumed by `goBack`. Undefined means
+   * top page included; consumed by `goBack`. Undefined means
    * unknown, which falls back to `DEFAULT_PAGE_EXIT_VIEW`. One slot only: the
    * header's Back / Forward history lives in `navigation-history`.
    */
@@ -58,7 +58,7 @@ export interface Tab {
 let nextTabId = 1
 
 /**
- * Per-tab page-stack cap (#754). Each hop pushes an entry (A → B → A is three),
+ * Per-tab page-stack cap. Each hop pushes an entry (A → B → A is three),
  * so Back retraces every step like browser history; past the cap the oldest
  * entry drops, bounding the persisted `agaric:tabs` blob.
  */
@@ -114,7 +114,7 @@ interface TabsStore {
   goBack: () => void
   /**
    * Retitle every stack entry naming `pageId` in every tab of the active space
-   * (#3322). Prefer `renamePage` in `@/stores/page-rename`, which also updates
+   *. Prefer `renamePage` in `@/stores/page-rename`, which also updates
    * recents and the resolve cache.
    */
   renamePage: (pageId: string, title: string) => void
@@ -144,7 +144,7 @@ interface TabsStore {
   moveTab: (from: number, to: number) => void
   /**
    * Zoom the active tab's top entry into `blockId`, or out to the page with `null`, when that
-   * entry is `pageId` (#7455). The navigation history records the change as a step.
+   * entry is `pageId`. The navigation history records the change as a step.
    */
   setZoom: (pageId: string, blockId: string | null) => void
 }
@@ -207,7 +207,7 @@ function parseDateTitleToLocalDate(title: string): Date | null {
  */
 function readActiveSlice(state: TabsState): { tabs: Tab[]; activeTabIndex: number } {
   const tabs = state.tabs ?? emptyTabList()
-  // Clamp on read, so a persisted index past the end self-heals (#1608).
+  // Clamp on read, so a persisted index past the end self-heals.
   const activeTabIndex = clampIndex(state.activeTabIndex ?? 0, tabs.length)
   return { tabs, activeTabIndex }
 }
@@ -252,10 +252,10 @@ function setNavigationView(view: View): void {
 }
 
 /**
- * The `enteredFrom` a tab carries after a page push (#4287). A push from inside
+ * The `enteredFrom` a tab carries after a page push. A push from inside
  * the editor is a step within the stack and keeps its origin; any other push
  * records the current view. No "empty stack only" guard: leaving the editor
- * does not clear the stack, so such a guard almost never recorded (#4707).
+ * does not clear the stack, so such a guard almost never recorded.
  */
 function nextEnteredFrom(tab: Tab): View | undefined {
   return currentEntryView() ?? tab.enteredFrom
@@ -264,7 +264,7 @@ function nextEnteredFrom(tab: Tab): View | undefined {
 /**
  * `tabs` with `tabs[index]`'s origin set to `entered`, or the same array when
  * unchanged, so the caller can skip `set()` and not re-render
- * `selectPageStack` subscribers for nothing (#4732).
+ * `selectPageStack` subscribers for nothing.
  */
 function withRecordedOrigin(
   tabs: Tab[],
@@ -365,7 +365,7 @@ function coerceIndex(raw: unknown): number {
 /**
  * Clamp a tab index into `[0, length - 1]` (0 when empty). A corrupt blob can
  * hold an in-range-looking index past the end of `tabs`, which turned every
- * page click into a silent no-op (#1608).
+ * page click into a silent no-op.
  */
 function clampIndex(idx: number, length: number): number {
   if (length <= 0) return 0
@@ -386,7 +386,7 @@ function coerceIndexBySpace(raw: unknown): Record<string, number> {
 /**
  * Coerce a whole persisted blob field by field. Both `migrate` and `merge` call
  * it: zustand runs `migrate` only on a version mismatch, so a corrupt blob with
- * the current version reaches `merge` raw (#823). Idempotent.
+ * the current version reaches `merge` raw. Idempotent.
  */
 function coercePersistedTabs(
   persisted: unknown,
@@ -414,7 +414,7 @@ function coercePersistedTabs(
 
 /**
  * A completed page open: the `recent-pages` visit, and the device-local stamp
- * the Pages view's "Last opened" sort reads (#5371). The stamp is
+ * the Pages view's "Last opened" sort reads. The stamp is
  * fire-and-forget; a failed one only leaves that sort an open behind.
  */
 function recordPageOpen(pageId: string, title: string): void {
@@ -443,7 +443,7 @@ export const useTabsStore = create<TabsStore>()(
         // would break that.
 
         // Each branch records the visit only after its bail-outs, so an aborted
-        // navigation leaves recents alone (#753). Date titles route to the
+        // navigation leaves recents alone. Date titles route to the
         // journal's daily view for every caller; an impossible date falls
         // through to the editor so the page stays reachable.
         const parsedDate = parseDateTitleToLocalDate(title)
@@ -512,7 +512,7 @@ export const useTabsStore = create<TabsStore>()(
             const newIndex = Math.min(activeTabIndex, newTabs.length - 1)
             set(spliceTabs(state, enterTab(newTabs, newIndex), newIndex))
           } else {
-            // Last tab: leave for the stack's origin (#4287), consuming it, so
+            // Last tab: leave for the stack's origin, consuming it, so
             // the next stack opened in this tab records its own.
             const exitView = exitViewForTab(activeTab)
             const newTabs = [{ id: activeTab?.id ?? '0', pageStack: [], label: '' }]
@@ -691,7 +691,7 @@ export const useTabsStore = create<TabsStore>()(
         const sameTab = tabIndex === activeTabIndex
         if (sameTab && inEditor) return
         // A switch from a non-editor view enters the stack from that route, its
-        // new origin (#4732); read before `setNavigationView` overwrites
+        // new origin; read before `setNavigationView` overwrites
         // `currentView`. From inside the editor the origin stays as it was.
         const entered = nextEnteredFrom(target)
         if (sameTab) {
@@ -751,7 +751,7 @@ export const useTabsStore = create<TabsStore>()(
         activeTabIndexBySpace: state.activeTabIndexBySpace,
       }),
       // Both coerce: zustand calls `migrate` only on a version mismatch and
-      // hands a same-version blob straight to `merge` (#823). Without
+      // hands a same-version blob straight to `merge`. Without
       // `migrate`, a version bump would discard every tab.
       migrate: (persisted, _version) => coercePersistedTabs(persisted),
       merge: (persisted, current) => ({

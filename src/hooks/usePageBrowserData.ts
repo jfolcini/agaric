@@ -45,7 +45,7 @@ import { ValidationCode } from '@/lib/search-query/validation-codes'
 /**
  * Wrap a paginating IPC call so that a v2 cursor
  * rejection (`AppError::Validation` carrying the structured
- * `RequiresRefresh` code, #2251) automatically retries once with no
+ * `RequiresRefresh` code) automatically retries once with no
  * cursor. The cursor format bumped from v1 → v2 alongside the new sort
  * modes, so a session that started before the new build emitted a stale
  * cursor will round-trip safely on the next page load. If the cursorless
@@ -68,8 +68,8 @@ async function withCursorRecovery<T>(
 
 /**
  * The backend can reject a malformed / disallowed compound filter
- * with an `InvalidFilter`-coded validation error (#2251 — a structured
- * `code` field, formerly an `InvalidFilter:` message prefix). Without
+ * with an `InvalidFilter`-coded validation error (a structured `code`
+ * field). Without
  * explicit recognition this falls through to the generic
  * `pageBrowser.loadFailed` error card, which misleads the user into
  * thinking the list itself failed to load rather than that a filter chip
@@ -83,8 +83,8 @@ const PAGE_BROWSER_QUERY_ROOT = 'pageBrowserData'
 
 /**
  * Mark the Pages list stale: after any local write (the change feed's
- * `blocks:changed`, #6545) or an out-of-band one (a synced peer or an MCP
- * agent, #5258). A mounted list refetches now, an unmounted one on its next
+ * `blocks:changed`) or an out-of-band one (a synced peer or an MCP
+ * agent). A mounted list refetches now, an unmounted one on its next
  * mount; TanStack refetches every loaded page in order from page 1,
  * recomputing each cursor from the fresh rows.
  */
@@ -109,20 +109,17 @@ interface UsePageBrowserDataResult {
   pages: PageWithMetadataRow[]
   loading: boolean
   /**
-   * #3306 — the last load SETTLED IN FAILURE. `PageBrowser` paints it as the
+   * The last load SETTLED IN FAILURE. `PageBrowser` paints it as the
    * error card, above any rows still cached, and nothing else reports it: no
-   * toast (#7040). An invalid filter is not one: it toasts its own reason.
+   * toast. An invalid filter is not one: it toasts its own reason.
    *
-   * The hook previously exposed only `pages` and `loading`, so a failed
-   * `list_pages_with_metadata` produced exactly the same observable state as an
-   * empty space (`loading === false`, `pages === []`) and `PageBrowser` painted
-   * "No pages yet" with a "Create your first page" CTA over it. A user with
-   * 5,000 pages was told their vault was empty and invited to start over, the
-   * only error signal being a ~4s toast.
+   * Without it a failed `list_pages_with_metadata` looks exactly like an empty
+   * space (`loading === false`, `pages === []`), and `PageBrowser` would paint
+   * "No pages yet" with a "Create your first page" CTA over a full vault.
    *
    * Gated on `!isFetching`: a failure invalidates the query, so a remount goes
    * straight into `isFetching`, and a stale cached failure must not paint the
-   * error card before the fresh fetch settles (#2639).
+   * error card before the fresh fetch settles.
    */
   isError: boolean
   hasMore: boolean
@@ -141,10 +138,10 @@ export function usePageBrowserData({
   wireFilters,
   wireFiltersKey,
 }: UsePageBrowserDataParams): UsePageBrowserDataResult {
-  // The query key IS the (space, sort, filters) tuple the old `queryFn`
-  // `useCallback` closed over — the stale-guard. `wireFilters` is `useMemo`'d
-  // on `[filters]`, so its identity only changes on a real chip add/remove;
-  // TanStack deep-hashes it deterministically. Held in a ref too so the stable
+  // The query key IS the (space, sort, filters) tuple — the stale-guard.
+  // `wireFilters` is `useMemo`'d on `[filters]`, so its identity only changes on
+  // a real chip add/remove; TanStack deep-hashes it deterministically. Held in a
+  // ref too so the stable
   // `removeFromCache` can target this exact cache entry without re-deriving.
   const queryKey = useMemo(
     () => [PAGE_BROWSER_QUERY_ROOT, currentSpaceId, sortOption, wireFilters] as const,
@@ -168,7 +165,7 @@ export function usePageBrowserData({
     {
       queryKey,
       queryFn: async ({ pageParam }): Promise<PageResponse<PageWithMetadataRow>> => {
-        // #5415 — the IPC requires a space; with none known, nothing is
+        // The IPC requires a space; with none known, nothing is
         // dispatched. The `enabled: spaceIsReady` gate below normally holds
         // the query before this branch fires.
         if (currentSpaceId == null) {
@@ -241,14 +238,14 @@ export function usePageBrowserData({
   // `PageResponse`, so this is only reachable via a stubbed IPC mock — but when
   // it happens we must NOT blank the list, so the last successfully-flattened
   // list is retained; a genuinely empty *valid* response still clears it.
-  // #4406 — a `useMemo` cache: `lastGoodPagesRef` is both written and read
+  // A `useMemo` cache: `lastGoodPagesRef` is both written and read
   // inside this same memo, within the same render (docs/architecture/
   // frontend.md § Latest-value mirrors' "different hazard" bucket — a ref
   // written and read during the same render, not a mirror candidate).
   // Moving the write to an effect would empty the cache exactly when a
   // malformed response needs it read back on THIS render. `pages` itself,
   // and the returned object below, carry the same finding downstream by
-  // construction, so each site carries its own #4406 disable.
+  // construction, so each site carries its own `react/refs` disable.
   const lastGoodPagesRef = useRef<PageWithMetadataRow[]>([])
   const pages = useMemo<PageWithMetadataRow[]>(() => {
     const raw = data?.pages
@@ -342,7 +339,7 @@ export function usePageBrowserData({
   // leaves `totalCount` `undefined`; ignoring that keeps the retained
   // first-page value on screen.
   //
-  // #2634 — the effect must key on the settle transition, not on `totalCount`
+  // The effect must key on the settle transition, not on `totalCount`
   // alone. `totalCount` is now derived from `data`, and `keepPreviousData`
   // keeps `data` continuously defined across a basis change, so when the new
   // basis carries the SAME total (a sort switch never changes the count) the

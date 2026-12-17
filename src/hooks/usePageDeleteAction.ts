@@ -147,7 +147,7 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         .then(unwrap)
         .then(() => {
           setResolveDeletedStatus(deletedTarget, false)
-          // #5246 — and the cascade the delete struck through with it.
+          // And the cascade the delete struck through with it.
           void useResolveStore.getState().refreshDeleted(deletedTarget.originSpaceId)
           recordGraphStructureChange()
           deletedTarget.onRestored?.(deletedTarget.id)
@@ -176,20 +176,20 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
           await commands.deleteBlock(id),
         )
         setResolveDeletedStatus(target, true)
-        // #5246 — the nested pages the cascade trashed render deleted too.
+        // The nested pages the cascade trashed render deleted too.
         useResolveStore.getState().markDeleted(originSpaceId, cascadedPageIds)
-        // #4007 — the `[[` picker's page-name cache is filled once per space
+        // The `[[` picker's page-name cache is filled once per space
         // and has no other delete signal; without this it keeps offering the
         // deleted page for the rest of the session.
         //
-        // #4391 — `target.originSpaceId` (captured at `requestDelete` time,
+        // `target.originSpaceId` (captured at `requestDelete` time,
         // same field `setResolveDeletedStatus` above already gates on) is the
         // space this delete belongs to, not whatever is active once the IPC
         // settles. `null` (space unhydrated when the dialog opened) publishes
         // nothing; the "When the caller has NO active space" section of
         // `src/lib/name-change-bus.ts` settles that for all the publishers.
         //
-        // #4523 — the set to evict is NOT just `id`. `delete_block`'s cascade
+        // The set to evict is NOT just `id`. `delete_block`'s cascade
         // walks `parent_id` with no page-boundary stop, so deleting a page
         // trashes its nested PAGE children too; the picker cache is keyed on
         // `list_all_pages_in_space` (`block_type = 'page' AND deleted_at IS
@@ -199,7 +199,7 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         // membership, which only the backend can see; the frontend must not
         // re-derive it by walking the tree itself, because a second walk is
         // exactly how the two arms drift apart. This mirrors
-        // `PageBrowserBatchToolbar.handleTrash` (#4480/#4521) one command over
+        // `PageBrowserBatchToolbar.handleTrash` one command over
         // — the single delete is the more common gesture of the two.
         //
         // The seed is published UNCONDITIONALLY. #4523 got that by unioning it
@@ -230,7 +230,7 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         // Asserting it from this hook against the mock would pass whether or
         // not this line is correct.
         //
-        // `notifyPagesRemoved` (#4524, landed in #4534) owns the de-duplication,
+        // `notifyPagesRemoved` (landed in #4534) owns the de-duplication,
         // the `NAME_CACHE_FANOUT_MAX_IDS` budget and the null-space fallback,
         // so this is the straight substitution session-1442 said it would be
         // once that publisher was on `main`. Measuring the budget against the
@@ -239,7 +239,7 @@ export function usePageDeleteAction(): UsePageDeleteActionReturn {
         // would wave a 200-nested-page delete straight past the threshold the
         // budget exists to enforce.
         //
-        // #4558 — cascade is space-less, see notifyPageRemoved.
+        // Cascade is space-less, see notifyPageRemoved.
         notifyPagesRemoved([canonicalSeedId], originSpaceId, cascadedPageIds)
         // A trashed page must leave every tab, not just the one it was deleted from.
         useTabsStore.getState().removePages([canonicalSeedId, ...cascadedPageIds])

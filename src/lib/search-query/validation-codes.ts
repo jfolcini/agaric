@@ -1,5 +1,5 @@
 /**
- * #1061 / #2251 — the `AppError::Validation` sub-kind vocabulary.
+ * The `AppError::Validation` sub-kind vocabulary.
  *
  * The Rust enum `error::ValidationCode` is the single source of truth; the
  * specta-generated `ValidationCode` string-literal union in `bindings.ts` is
@@ -36,25 +36,25 @@ export const ValidationCode = {
   RequiresRefresh: 'RequiresRefresh',
   /** Requested page/root block does not belong to the requesting space. */
   PageNotInSpace: 'PageNotInSpace',
-  /** Malformed `repeat` recurrence rule rejected at `set_property` (#3647). */
+  /** Malformed `repeat` recurrence rule rejected at `set_property`. */
   InvalidRepeatRule: 'InvalidRepeatRule',
-  /** Page rename to a title another live page in the same space carries (#4723). */
+  /** Page rename to a title another live page in the same space carries. */
   DuplicatePageTitle: 'DuplicatePageTitle',
-  /** An alias another page already holds, at `set_page_aliases` or its undo (#5387). */
+  /** An alias another page already holds, at `set_page_aliases` or its undo. */
   DuplicatePageAlias: 'DuplicatePageAlias',
-  /** An MCP agent name that is blank, holds a control character, or is too long (#5667). */
+  /** An MCP agent name that is blank, holds a control character, or is too long. */
   InvalidAgentName: 'InvalidAgentName',
-  /** An MCP agent name another agent holds in any letter case (#5667). */
+  /** An MCP agent name another agent holds in any letter case. */
   DuplicateAgentName: 'DuplicateAgentName',
-  /** A write to a built-in property definition, which is fixed in code (#5841). */
+  /** A write to a built-in property definition, which is fixed in code. */
   BuiltinPropertyLocked: 'BuiltinPropertyLocked',
-  /** A cross-space move's acknowledged property losses are stale; preview again (#5841). */
+  /** A cross-space move's acknowledged property losses are stale; preview again. */
   UnacknowledgedPropertyLoss: 'UnacknowledgedPropertyLoss',
   /** A tag created or renamed to a name holding whitespace (#6278 I4). */
   TagNameWhitespace: 'TagNameWhitespace',
-  /** A page created under `Tag/`, or renamed across its tag's path, other than by the tag (#6755). */
+  /** A page created under `Tag/`, or renamed across its tag's path, other than by the tag. */
   ReservedTagPageTitle: 'ReservedTagPageTitle',
-  /** A tag rename whose page would move onto a title another page holds (#6755). */
+  /** A tag rename whose page would move onto a title another page holds. */
   TagPageTitleTaken: 'TagPageTitleTaken',
 } as const satisfies { [K in GeneratedValidationCode]: K }
 
@@ -62,7 +62,7 @@ export const ValidationCode = {
  * Build the `"<code>: <reason>"` display string used by the frontend-side
  * validators (`glob-validate.ts`, `register.ts`) for the invalid-chip UX.
  *
- * #2251 — this is **display copy only** (chip tooltips / the shared
+ * This is **display copy only** (chip tooltips / the shared
  * `role="alert"` row in `FilterChipRow`). Nothing parses it back out:
  * IPC validation errors carry the code as a structured field, and the
  * client-side validators keep this label purely so the chip error text

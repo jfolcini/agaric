@@ -2,7 +2,7 @@ import type React from 'react'
 import { useCallback, useState } from 'react'
 
 /**
- * One-shot viewport gate (#758 item 5, #2670): returns `true` once the
+ * One-shot viewport gate (#758 item 5): returns `true` once the
  * referenced element has entered the viewport (+ `rootMargin` buffer), then
  * stays `true` — no flip-back, so a brief scroll away doesn't tear down what
  * the caller mounted. `enabled === false` starts entered (eager path).
@@ -14,7 +14,7 @@ import { useCallback, useState } from 'react'
  * pages).
  *
  * The ref is a callback that observes the element it is given, so an element
- * that mounts after the hook did (a week day whose page arrives later, #6990)
+ * that mounts after the hook did (a week day whose page arrives later)
  * is still observed.
  */
 export function useEnteredViewport<T extends HTMLElement>(

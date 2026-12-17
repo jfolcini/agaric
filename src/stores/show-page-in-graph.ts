@@ -1,5 +1,5 @@
 /**
- * "Show in graph" (#5433): open the Graph view in local mode on the page in
+ * "Show in graph": open the Graph view in local mode on the page in
  * the editor. One entry point for the page-actions menu, its shortcut and the
  * palette.
  */

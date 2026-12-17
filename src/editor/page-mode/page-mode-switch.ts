@@ -1,5 +1,5 @@
 /**
- * What a switch between block mode and page mode (#5691) carries over: the
+ * What a switch between block mode and page mode carries over: the
  * caret, as a block and a position in that block's own document (block mode's
  * editor holds one block's content as its document, page mode's `pageBlock`
  * holds the same nodes), and the place the page is scrolled to, as the block

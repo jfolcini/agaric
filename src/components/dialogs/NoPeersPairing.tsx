@@ -1,6 +1,6 @@
 /**
  * NoPeersPairing — what the sidebar Sync button opens while no device is
- * paired: `NoPeersDialog`, whose CTA opens the pairing dialog itself (#6520),
+ * paired: `NoPeersDialog`, whose CTA opens the pairing dialog itself,
  * so pairing is one step away rather than three.
  *
  * Rendered inside `SidebarProvider` because on a phone the Sync button lives
