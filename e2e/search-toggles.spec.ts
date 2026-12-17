@@ -118,6 +118,13 @@ test.describe('Search toggles @search', () => {
     await expect.poll(() => searchResultIds(page)).toEqual([capitalised, lowerTodo].toSorted())
   })
 
+  test('whole-word toggle counts an accented letter as part of the word', async ({ page }) => {
+    await seedSearchBlocks(page, [{ content: 'quokkaé ici' }])
+    await page.getByTestId('search-toggle-whole-word').click()
+    await submitSearch(page, 'quokka')
+    await expect.poll(() => searchResultIds(page)).toEqual([capitalised, lowerTodo].toSorted())
+  })
+
   test('regex mode parses structured filters out of the pattern (symmetric with normal mode)', async ({
     page,
   }) => {
