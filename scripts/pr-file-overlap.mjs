@@ -67,8 +67,8 @@
 // A baseline, an allowlist or a lockfile encodes a fact about the WHOLE tree,
 // so a branch that re-anchors one from a stale base is wrong the moment
 // anything else lands — and the resulting red is in a guard, not a test,
-// which is why #3672 concludes that a merge-result check has to run
-// `prek --all-files` and not just the suites.
+// which is why the PR's CI runs `prek --all-files` over the merge ref and
+// not just the suites.
 //
 // Usage:
 //   node scripts/pr-file-overlap.mjs --pr <n> --prs prs.json \
@@ -83,17 +83,13 @@
 // Omitted or unreadable, the divergence section reports "not computed" and
 // never "nothing diverged".
 //
-// Output: the analysis as JSON on stdout, the comment as Markdown to
-// `--comment-body`, and `overlaps=`/`ratchets=`/`diverged=`/`basechanged=`
-// appended to `$GITHUB_OUTPUT`. `basechanged` (#3979) is the gate that
-// actually covers the merged tree: every path the base has changed since
-// this branch's merge base, unfiltered by whether this branch touches any of
-// them — see `baseChangedCount` below for why `diverged` alone is not enough.
+// Output: the analysis as JSON on stdout and the comment as Markdown to
+// `--comment-body`.
 //
 // Exit: 0 always when the arguments parse — this lane reports, it never
 // gates. 2 for bad usage.
 
-import { appendFileSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import process from 'node:process'
 
 import { errorMessage } from './lib/error-message.mjs'
@@ -175,19 +171,6 @@ export function computeOverlap({ pr, prs, divergedPaths = null }) {
   const divergedFiles =
     divergedPaths === null ? null : divergedPaths.filter((p) => mine.has(p)).toSorted()
 
-  // #3979: `divergedFiles` above is filtered to paths THIS PR ALSO touches,
-  // which is exactly the wrong set for deciding whether the merge-result gate
-  // has anything to do. A ratchet is a whole-tree invariant — a `.rs` file the
-  // base adds under a crate root can break `check-dynamic-sql` (say) without
-  // this branch sharing a single path with it, so `divergedFiles` is empty,
-  // `overlaps` is empty, and a gate keyed on either NEVER RUNS for the exact
-  // case it exists for. `baseChangedCount` is deliberately unfiltered — every
-  // path `main` has changed since this branch's merge base, independent of
-  // what this branch touches — because the hazard is a property of the
-  // MERGED TREE, not of the intersection of two changed-path sets. `null`
-  // means "not computed", same distinction as `divergedFiles`.
-  const baseChangedCount = divergedPaths === null ? null : divergedPaths.length
-
   return {
     pr: Number(pr),
     // `null` when this PR is not in the payload at all — which is NOT the same
@@ -198,7 +181,6 @@ export function computeOverlap({ pr, prs, divergedPaths = null }) {
     ratchetCount: overlaps.reduce((n, o) => n + o.ratchets.length, 0),
     divergedFiles,
     divergedRatchets: divergedFiles === null ? null : divergedFiles.filter(isRatchetFile),
-    baseChangedCount,
   }
 }
 
@@ -470,30 +452,6 @@ function main(argv) {
   const result = computeOverlap({ pr: args.pr, prs: readPrs(args.prs), divergedPaths })
   console.log(JSON.stringify(result, null, 2))
   if (args.commentBody) writeFileSync(args.commentBody, `${renderComment(result)}\n`, 'utf8')
-
-  const out = process.env['GITHUB_OUTPUT']
-  if (out) appendFileSync(out, renderGithubOutput(result), 'utf8')
-}
-
-/**
- * The `$GITHUB_OUTPUT` lines for one result. Pulled out of `main` so the
- * exact keys `merge-result`'s `if:` reads live in one named place, rather
- * than only the `computeOverlap` fields those keys are derived from — the
- * #3979 gap was in exactly this translation (a field existed, `main` never
- * exported it).
- *
- * @param {ReturnType<typeof computeOverlap>} result
- */
-export function renderGithubOutput(result) {
-  return (
-    `overlaps=${result.overlaps.length}\n` +
-    `ratchets=${result.ratchetCount}\n` +
-    `diverged=${result.divergedFiles === null ? 'unknown' : result.divergedFiles.length}\n` +
-    // #3979: unfiltered — see `baseChangedCount`'s own comment in
-    // `computeOverlap`. This is the key `merge-result`'s `if:` now gates on
-    // instead of (well, in addition to) `diverged`.
-    `basechanged=${result.baseChangedCount === null ? 'unknown' : result.baseChangedCount}\n`
-  )
 }
 
 // Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is a

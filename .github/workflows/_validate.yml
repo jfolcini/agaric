@@ -17,13 +17,12 @@ name: Validate (prek-equivalent)
 #                        check across every file scripts/bump-version.sh
 #                        bumps, the fuzz crate's own lock included (#2975);
 #                        no path gating, no docs-only skip.
-#   - verify-lockfiles — asserts BOTH Cargo.lock files (src-tauri/ and
-#                        src-tauri/fuzz/) are a faithful resolution of their
-#                        manifests (#4142); no build. Gated on backend
-#                        changes.
 #   - lint            — the full prek hook suite (clippy, cargo-deny,
 #                        zizmor, sqlx-prepare, …); skipped on a provably
-#                        docs-only diff.
+#                        docs-only diff. On a backend change it first asserts
+#                        BOTH Cargo.lock files (src-tauri/ and src-tauri/fuzz/)
+#                        are a faithful resolution of their manifests
+#                        (verify-lockfiles, #4142).
 #   - docs-lint       — a cheap doc-only hook subset (markdownlint, the
 #                        markdown link/citation checks, typos, lychee); runs
 #                        ONLY on a docs-only diff (exactly one of
@@ -49,17 +48,10 @@ name: Validate (prek-equivalent)
 #                        classifier's `bridge` (a Rust build path, the whole
 #                        Playwright lane, or a picked spec the list names).
 #   - cargo-tests     — backend `cargo nextest` + llvm-cov instrumentation,
-#                        one job; gated on the classifier's
+#                        one job, then publishes the lcov and gates it on the
+#                        #648 coverage ratchet; gated on the classifier's
 #                        `rust_tests`: a backend change outside the paths
 #                        only `lint` reads.
-#   - cargo-coverage  — turns the cargo-tests lcov into the published
-#                        report and gates it; gated on `rust_tests` like cargo-tests
-#                        (`validate-all` requires success/allowed-skip). Its
-#                        merge/upload steps can fail on a genuine
-#                        merge/upload breakage, and (since #648 wired
-#                        `--gate` into the rust ratchet call below) on a real
-#                        coverage drop beyond tolerance — this job gates the
-#                        merge like its siblings.
 #   - mcp-tests       — `agaric-mcp` sidecar release build + UDS smoke +
 #                        externalBin verify; gated on `rust_build`: a Rust
 #                        path a build compiles, not a test-only one.
@@ -80,18 +72,13 @@ name: Validate (prek-equivalent)
 
 # NO `schedule:` HERE — ON PURPOSE. A scheduled whole-tree re-validation of `main`
 # is genuinely wanted, but this is not the workflow that should carry it:
-#   * `scheduled-deep-checks.yml` already runs it weekly, and runs MORE. Its
-#     `full-suite` legs are a strict superset of a scheduled run of this file —
-#     the FULL prek suite in BOTH stages with NO category SKIPs, plus full
-#     vitest + full playwright (sharded like here) + full nextest + doc-tests, and it
-#     hard-fails on whole-tree pre-commit-stage drift. It exists precisely as
-#     the counterweight to the per-PR category gating `detect-changes` below
-#     performs. A scheduled copy of THIS workflow would re-run the same work,
-#     more weakly.
+#   * Every `main` run already takes this file's full set, and
+#     `scheduled-deep-checks.yml`'s weekly `full-suite` legs add what that
+#     lacks (the whole-tree pre-push stage, the `engines.node` floor). A
+#     scheduled copy of THIS workflow would re-run the same work.
 #   * `detect-changes` has no diff to classify on a `schedule` event
 #     (`github.event.before` is empty), so it would take the fail-closed
-#     `full_suite` branch every run — i.e. degrade to exactly what
-#     `full-suite` already does, minus the unskipped pre-push stage.
+#     `full_suite` branch every run — i.e. repeat what every `main` run does.
 #   * `validate / validate-all` is a REQUIRED status-check context (asserted by
 #     `branch-protection-assert.yml`). Emitting that context from a scheduled,
 #     non-PR event puts scheduled pass/fail runs of a required check name onto
@@ -227,99 +214,115 @@ jobs:
           fi
 
   # ---------------------------------------------------------------------------
-  # verify-lockfiles (#4142) — assert BOTH Cargo.lock files are a faithful
-  # resolution of their manifests. Nothing else in the pipeline did: no job
-  # builds with `--locked`, so cargo's default on a lock that disagrees with
-  # the dependency graph is to silently re-resolve and rewrite it. In a runner
-  # that rewrite is discarded with the workspace, the build goes green, and
-  # `main` keeps the bad lock. #4139 hand-applied a lock stanza and leaned on
-  # a LOCAL `cargo metadata --locked` as the only thing that would have caught
-  # a wrong `dependencies` array; this job is that check made repeatable.
-  #
-  # It covers `src-tauri/Cargo.lock` AND `src-tauri/fuzz/Cargo.lock` — fuzz is
-  # its own workspace with its own lock, and #4139 established it sits outside
-  # the advisory lane entirely, so a check that stopped at the first lock would
-  # leave exactly the half-covered pair this job exists to avoid.
-  #
-  # THE OBLIGATION THIS CREATES, stated plainly because it is not obvious from
-  # the paths a PR touches: `src-tauri/fuzz` path-depends on `agaric`,
-  # `agaric-store`, `agaric-sync` and `agaric-engine`, so its lock resolves
-  # every requirement declared in the parent manifests too. Adding or changing
-  # a dependency REQUIREMENT in ANY `src-tauri/**/Cargo.toml` therefore
-  # invalidates `src-tauri/fuzz/Cargo.lock` as well, and step (1) reds until it
-  # is regenerated — even though the diff never went near `src-tauri/fuzz`.
-  # Refreshing only `src-tauri/Cargo.lock` is not enough. The remedy is in the
-  # step's `::error::` (`cd src-tauri/fuzz && cargo metadata --format-version 1
-  # >/dev/null`, then commit the lock), and the same note is in `AGENTS.md`
-  # § Coupled Dependency Updates and `docs/BUILD.md`.
-  #
-  # This lands hardest on Dependabot, and by design cannot self-heal there.
-  # `.github/dependabot.yml`'s `/src-tauri` entry sets no
-  # `versioning-strategy`, so it defaults to `increase-if-necessary` and MAY
-  # edit `src-tauri/Cargo.toml` (a mdns-sd 0.20 -> 0.21 bump is exactly that
-  # shape); the `/src-tauri/fuzz` entry is `lockfile-only` — load-bearing, per
-  # #3432 — so it cannot regenerate the fuzz lock in response. Such a PR reds
-  # here and a human has to push the one-command fix above. That is a
-  # deliberate trade: `lockfile-only` is what stops a fuzz-scoped Dependabot PR
-  # from silently editing the SHARED parent manifest (#3432 shipped an
-  # `rmcp` ^2.0 -> ^3.0 major that way), and a loud red with the fix in the
-  # annotation is cheaper than that failure mode. Do not "fix" it by relaxing
-  # the fuzz entry's strategy.
-  #
-  # NOT about checksums: cargo verifies the sha256 on download and fails hard,
-  # so a bad checksum cannot reach `main` green. This is the GRAPH half —
-  # package versions, `dependencies` arrays, and the resolution they imply.
-  #
-  # TWO steps, because `--locked` alone is NOT sufficient (measured, cargo
-  # 1.95.0): a `dependencies` entry naming a package with no `[[package]]`
-  # stanza is silently DROPPED when cargo reads the lock, so
-  # `cargo metadata --locked` exits 0 with no warning on it — and so do
-  # `cargo tree/fetch/update --locked` and a full `cargo build --locked`
-  # (all re-measured on 1.95.0). The second half re-runs cargo WITHOUT
-  # `--locked` (and `--offline`, see the step body) and diffs the lock it
-  # actually writes against a snapshot, which catches that residue.
-  #
-  # NO false positive from a stale-but-valid lock: cargo's resolver is
-  # conservative, so an older locked version that still satisfies every
-  # requirement is kept rather than bumped, and an existing lockfile
-  # `version =` is preserved rather than migrated. Step (2) only ever
-  # rewrites a lock cargo genuinely disagrees with. (Both verified on 1.95.0.)
-  #
-  # No build, no system deps (cargo metadata never runs build scripts), and
-  # deliberately NO rust-cache: the whole job runs in comfortably under a
-  # minute even from a cold CARGO_HOME, where the cost is registry download
-  # bandwidth rather than compute. No frozen figure here on purpose — a
-  # measured number in a comment is what this PR removed from
-  # `src-tauri/tests/AGENTS.md`; the 10-minute ceiling below is the bound that
-  # matters. And any action that invokes cargo before the step could
-  # re-resolve and rewrite the lock ahead of the snapshot, masking the very
-  # drift being looked for. 10-min ceiling sized for slow-mirror/runner
-  # variance over that minute, per the file's convention.
+  # lint — prek hook suite (excluding no-commit-to-branch),
+  # npm audit signatures and cargo deny advisories (blocking when a dependency
+  # manifest changes or the run is not a PR), and the sqlx
+  # offline-cache drift check. Needs the full Node + Rust + mold + cargo
+  # plugins stack because prek's hooks invoke clippy, cargo-deny, sqruff,
+  # zizmor, etc.
   # ---------------------------------------------------------------------------
-  verify-lockfiles:
+  lint:
     needs: detect-changes
-    # Gated on the `backend` category, which is exactly right and needs no new
-    # classifier bucket: both lockfiles and all eight Cargo.toml manifests live
-    # under `src-tauri/`, which `backend_re` matches at the root anchor. The
-    # classifier is also fail-closed, so an unrecognized path (e.g. a
-    # `rust-toolchain.toml` bump, which CAN change resolution through the
-    # MSRV-aware resolver) pins backend=true and runs this too.
-    # A PR editing this job's shell, in this file, runs it too: the classifier
-    # sets every lane, `backend` included, for `_validate.yml`
-    # (`validate_lanes_re`).
-    if: needs.detect-changes.outputs.backend == 'true'
+    # #833: the FULL lint job (clippy, cargo-deny, sqlx-prepare, zizmor, the
+    # whole prek suite + the heavy Rust/Node toolchain it needs) is skipped on
+    # a provably docs-only diff. Docs are still linted by the
+    # lightweight `docs-lint` job below, which runs the cheap doc-only hooks
+    # (typos, markdownlint, lychee) with no toolchain. Fail-closed: an
+    # uncertain classification ⇒ docs_only=false ⇒ this full job runs.
+    #
+    # This is the CROSS-CUTTING guard: clippy / oxfmt / import-baseline / zizmor
+    # all live here and must run on ANY non-docs change, so it stays gated on
+    # `docs_only != 'true'` (NOT on a single category) — the prek hooks
+    # self-filter by file type, so it is cheap-ish on a small diff.
+    if: needs.detect-changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Observed wall-clock 11.2 min (run 25966040732, 2026-05-16,
+    # n=1 after the job split). +50% headroom + round up to nearest 5 → 20 min.
+    # 20 → 30 (#1458): the `Install system dependencies` apt step can crawl to
+    # ~12 min on a slow Ubuntu mirror (same root cause as the playwright cap
+    # bump), which ran this job out the 20-min budget mid-clippy. The deb
+    # re-download itself is tracked as #1464; 30 min absorbs the variance.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # gitleaks (run via prek) inspects git history, so we need the
+          # full commit graph rather than the default shallow checkout.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Read pins.txt
         id: pins
         run: bash scripts/pins.sh github-output
 
-      - name: Install Rust toolchain
+      # verify-lockfiles (#4142) — assert BOTH Cargo.lock files are a faithful
+      # resolution of their manifests. Nothing else in the pipeline did: no job
+      # builds with `--locked`, so cargo's default on a lock that disagrees with
+      # the dependency graph is to silently re-resolve and rewrite it. In a runner
+      # that rewrite is discarded with the workspace, the build goes green, and
+      # `main` keeps the bad lock. #4139 hand-applied a lock stanza and leaned on
+      # a LOCAL `cargo metadata --locked` as the only thing that would have caught
+      # a wrong `dependencies` array; this step is that check made repeatable.
+      #
+      # It covers `src-tauri/Cargo.lock` AND `src-tauri/fuzz/Cargo.lock` — fuzz is
+      # its own workspace with its own lock, and #4139 established it sits outside
+      # the advisory lane entirely, so a check that stopped at the first lock would
+      # leave exactly the half-covered pair this step exists to avoid.
+      #
+      # THE OBLIGATION THIS CREATES, stated plainly because it is not obvious from
+      # the paths a PR touches: `src-tauri/fuzz` path-depends on `agaric`,
+      # `agaric-store`, `agaric-sync` and `agaric-engine`, so its lock resolves
+      # every requirement declared in the parent manifests too. Adding or changing
+      # a dependency REQUIREMENT in ANY `src-tauri/**/Cargo.toml` therefore
+      # invalidates `src-tauri/fuzz/Cargo.lock` as well, and step (1) reds until it
+      # is regenerated — even though the diff never went near `src-tauri/fuzz`.
+      # Refreshing only `src-tauri/Cargo.lock` is not enough. The remedy is in the
+      # step's `::error::` (`cd src-tauri/fuzz && cargo metadata --format-version 1
+      # >/dev/null`, then commit the lock), and the same note is in `AGENTS.md`
+      # § Coupled Dependency Updates and `docs/BUILD.md`.
+      #
+      # This lands hardest on Dependabot, and by design cannot self-heal there.
+      # `.github/dependabot.yml`'s `/src-tauri` entry sets no
+      # `versioning-strategy`, so it defaults to `increase-if-necessary` and MAY
+      # edit `src-tauri/Cargo.toml` (a mdns-sd 0.20 -> 0.21 bump is exactly that
+      # shape); the `/src-tauri/fuzz` entry is `lockfile-only` — load-bearing, per
+      # #3432 — so it cannot regenerate the fuzz lock in response. Such a PR reds
+      # here and a human has to push the one-command fix above. That is a
+      # deliberate trade: `lockfile-only` is what stops a fuzz-scoped Dependabot PR
+      # from silently editing the SHARED parent manifest (#3432 shipped an
+      # `rmcp` ^2.0 -> ^3.0 major that way), and a loud red with the fix in the
+      # annotation is cheaper than that failure mode. Do not "fix" it by relaxing
+      # the fuzz entry's strategy.
+      #
+      # NOT about checksums: cargo verifies the sha256 on download and fails hard,
+      # so a bad checksum cannot reach `main` green. This is the GRAPH half —
+      # package versions, `dependencies` arrays, and the resolution they imply.
+      #
+      # TWO steps, because `--locked` alone is NOT sufficient (measured, cargo
+      # 1.95.0): a `dependencies` entry naming a package with no `[[package]]`
+      # stanza is silently DROPPED when cargo reads the lock, so
+      # `cargo metadata --locked` exits 0 with no warning on it — and so do
+      # `cargo tree/fetch/update --locked` and a full `cargo build --locked`
+      # (all re-measured on 1.95.0). The second half re-runs cargo WITHOUT
+      # `--locked` (and `--offline`, see the step body) and diffs the lock it
+      # actually writes against a snapshot, which catches that residue.
+      #
+      # NO false positive from a stale-but-valid lock: cargo's resolver is
+      # conservative, so an older locked version that still satisfies every
+      # requirement is kept rather than bumped, and an existing lockfile
+      # `version =` is preserved rather than migrated. Step (2) only ever
+      # rewrites a lock cargo genuinely disagrees with. (Both verified on 1.95.0.)
+      #
+      # PLACEMENT: before the toolchain composite, because its rust-cache step
+      # runs `cargo metadata` to compute the cache key, and any cargo invocation
+      # before the snapshot could re-resolve and rewrite the lock, masking the
+      # very drift being looked for. No build and no system deps: cargo metadata
+      # never runs build scripts. Gated on the `backend` category: both lockfiles
+      # and every Cargo.toml live under `src-tauri/`, and an unrecognized path
+      # (a `rust-toolchain.toml` bump, which CAN change resolution through the
+      # MSRV-aware resolver) pins backend=true.
+      - name: Install Rust toolchain (for verify-lockfiles)
+        if: needs.detect-changes.outputs.backend == 'true'
         uses: ./.github/actions/rust-toolchain
         with:
           # #640: rust-toolchain.toml's exact channel. It matters more here
@@ -328,7 +331,8 @@ jobs:
           # committed lock for reasons that have nothing to do with the diff.
           toolchain: ${{ steps.pins.outputs.rust }}
 
-      - name: Verify both Cargo.lock files resolve their manifests
+      - name: verify-lockfiles — both Cargo.lock files resolve their manifests
+        if: needs.detect-changes.outputs.backend == 'true'
         working-directory: src-tauri
         run: |
           set -euo pipefail
@@ -497,44 +501,6 @@ jobs:
           fi
           echo "Both Cargo.lock files are graph-consistent with their manifests."
 
-  # ---------------------------------------------------------------------------
-  # lint — prek hook suite (excluding no-commit-to-branch),
-  # npm audit signatures and cargo deny advisories (blocking when a dependency
-  # manifest changes or the run is not a PR), and the sqlx
-  # offline-cache drift check. Needs the full Node + Rust + mold + cargo
-  # plugins stack because prek's hooks invoke clippy, cargo-deny, sqruff,
-  # zizmor, etc.
-  # ---------------------------------------------------------------------------
-  lint:
-    needs: detect-changes
-    # #833: the FULL lint job (clippy, cargo-deny, sqlx-prepare, zizmor, the
-    # whole prek suite + the heavy Rust/Node toolchain it needs) is skipped on
-    # a provably docs-only diff. Docs are still linted by the
-    # lightweight `docs-lint` job below, which runs the cheap doc-only hooks
-    # (typos, markdownlint, lychee) with no toolchain. Fail-closed: an
-    # uncertain classification ⇒ docs_only=false ⇒ this full job runs.
-    #
-    # This is the CROSS-CUTTING guard: clippy / oxfmt / import-baseline / zizmor
-    # all live here and must run on ANY non-docs change, so it stays gated on
-    # `docs_only != 'true'` (NOT on a single category) — the prek hooks
-    # self-filter by file type, so it is cheap-ish on a small diff.
-    if: needs.detect-changes.outputs.docs_only != 'true'
-    runs-on: ubuntu-24.04
-    # Observed wall-clock 11.2 min (run 25966040732, 2026-05-16,
-    # n=1 after the job split). +50% headroom + round up to nearest 5 → 20 min.
-    # 20 → 30 (#1458): the `Install system dependencies` apt step can crawl to
-    # ~12 min on a slow Ubuntu mirror (same root cause as the playwright cap
-    # bump), which ran this job out the 20-min budget mid-clippy. The deb
-    # re-download itself is tracked as #1464; 30 min absorbs the variance.
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # gitleaks (run via prek) inspects git history, so we need the
-          # full commit graph rather than the default shallow checkout.
-          fetch-depth: 0
-          persist-credentials: false
-
       - name: Toolchain (apt, mold, Rust, Node, npm ci)
         uses: ./.github/actions/toolchain
         with:
@@ -558,52 +524,20 @@ jobs:
         # coverage scripts are the exception, routed to the suites that call
         # them by `scripts/classify-changes.sh`'s backend_re / frontend_re).
         #
-        # Named explicitly rather than globbed: a glob here would silently
-        # adopt every future `scripts/*.test.mjs` into this job, including
-        # ones needing a toolchain it does not install. Adding a line is the
-        # deliberate act; the cost of forgetting is a test that runs nowhere,
-        # which is the defect class #4544 itself is about.
+        # Every tracked `scripts/**/*.test.mjs`, so a new test file cannot be
+        # forgotten here. `check-bundle-budget.test.mjs` is the exception: it
+        # imports the bundle-budget data and runs in `vitest-coverage`, beside
+        # the build it gates.
         #
         # The report goes to a file that is printed when the run fails, not to
         # the `dot` reporter: `dot` drops a test file's stderr, which is the
         # only diagnosis when the file fails to load (a syntax error, a missing
         # export).
-        run: >-
-          node --test --test-reporter=spec
-          --test-reporter-destination="$RUNNER_TEMP/node-test.log"
-          scripts/pr-diff-base.test.mjs
-          scripts/check-workflow-liveness.test.mjs
-          scripts/file-fuzz-findings.test.mjs
-          scripts/npm-audit-retry.test.mjs
-          scripts/apt-install-action.test.mjs
-          scripts/check-npm-licenses.test.mjs
-          scripts/playwright-setup-action.test.mjs
-          scripts/lib/rust-scan.test.mjs
-          scripts/lib/sqlx-query-range.test.mjs
-          scripts/check-table-ownership.test.mjs
-          scripts/lib/check-dynamic-sql.test.mjs
-          scripts/check-baseline-paths.test.mjs
-          scripts/ci-capacity-report.test.mjs
-          scripts/session-log-guards.test.mjs
-          scripts/check-migrations-immutable.test.mjs
-          scripts/pins.test.mjs
-          scripts/heavy-lock.test.mjs
-          scripts/prune-advisory-waivers.test.mjs
-          scripts/sbom.test.mjs
-          scripts/e2e-related.test.mjs
-          scripts/e2e-coverage-map.test.mjs
-          scripts/android-launch-smoke.test.mjs
-          scripts/render-mutation-summary.test.mjs
-          scripts/select-mutation-modules.test.mjs
-          scripts/file-scheduled-failures.test.mjs
-          scripts/node-modules-drift.test.mjs
-          scripts/next-session-log.test.mjs
-          scripts/session-logs.test.mjs
-          scripts/lint-catalog.test.mjs
-          scripts/falsify.test.mjs
-          scripts/merge-ready.test.mjs
-          scripts/appimage-xdg-open.test.mjs
-          || { cat "$RUNNER_TEMP/node-test.log"; exit 1; }
+        run: |
+          mapfile -t tests < <(git ls-files 'scripts/*.test.mjs' | grep -vx 'scripts/check-bundle-budget.test.mjs')
+          node --test --test-reporter=spec \
+            --test-reporter-destination="$RUNNER_TEMP/node-test.log" "${tests[@]}" \
+            || { cat "$RUNNER_TEMP/node-test.log"; exit 1; }
 
       - name: Classify dependency changes (advisory gating)
         # A new upstream advisory (RUSTSEC/GHSA), or a registry answering the
@@ -692,10 +626,6 @@ jobs:
       # typos-cli (typo check), and sqruff (SQL-migration lint). None invoke
       # cargo (sqruff/typos/taplo run standalone binaries), and all must run on
       # every non-docs PR — so they are installed regardless of the backend flag.
-      - name: Read pins.txt
-        id: pins
-        run: bash scripts/pins.sh github-output
-
       - name: Install prek + non-Rust lint tools via prebuilt binaries
         uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
@@ -1159,8 +1089,7 @@ jobs:
     # This reverses the earlier collapse to one job, whose two stated reasons
     # have both expired: the suite was ~8-9 min then (it is not now), and the
     # critical path was gated by a ~16-min cargo-tests that collapse itself
-    # sharded away. The merge job it declined to keep is the same shape
-    # cargo-coverage adopted in that commit.
+    # sharded away.
     #
     # Measured on the first sharded CI run: 7m15s per cell including checkout
     # and npm ci, against 18m09s for the single-job suite. 20 min is ~2.7x that
@@ -1242,8 +1171,8 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # vitest-coverage — replays all shard blobs into one report, and is where
-  # the #749 coverage thresholds gate. It is in `validate-all`'s needs (as
-  # `cargo-coverage` is): the threshold check moved OUT of `vitest` when that
+  # the #749 coverage thresholds gate. It is in `validate-all`'s needs: the
+  # threshold check moved OUT of `vitest` when that
   # job was sharded, so leaving this one ungated would retire the coverage
   # floor without anyone noticing.
   #
@@ -1254,7 +1183,7 @@ jobs:
   vitest-coverage:
     runs-on: ubuntu-24.04
     needs: vitest
-    # Same rule as cargo-coverage: `success() || failure()` means the shards
+    # `success() || failure()` means the shards
     # actually RAN. A frontend-absent PR skips `vitest`, and a skipped upstream
     # would otherwise let this job run and then fail downloading blobs that
     # were never produced.
@@ -1617,15 +1546,13 @@ jobs:
     # a Rust test can see (`rust_tests`: src-tauri/, .rs, Cargo.toml/lock,
     # migrations, .sqlx/, minus the benches, fuzz crate, lint configs and
     # guard baselines only `lint` reads). Fail-closed classifier — see
-    # detect-changes. cargo-coverage `needs: cargo-tests`, so it skips
-    # transitively when this job is skipped.
+    # detect-changes.
     if: needs.detect-changes.outputs.rust_tests == 'true'
     runs-on: ubuntu-24.04
     # One job, not shards: each shard spent most of its time compiling the
     # same instrumented workspace and setting up, against a few minutes of
     # tests, so a second shard bought little wall clock for a whole runner
-    # slot. The lcov goes to `cargo-coverage` below, which gates it (#648's
-    # `--gate`).
+    # slot. The coverage steps at the end gate the lcov (#648's `--gate`).
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1659,7 +1586,8 @@ jobs:
 
       - name: Install system dependencies
         # Same apt list as the `lint` sibling — both jobs compile Rust and
-        # need the webkit/gtk/ssl/rsvg/soup stack plus mold for fast linking.
+        # need the webkit/gtk/ssl/rsvg/soup stack plus mold for fast linking —
+        # and lcov for the coverage steps.
         # #4163: `apt-get update` is ADVISORY inside this action -- a mirror
         # that cannot serve the index no longer reds this job as a code
         # failure; the INSTALL decides. Measured trace + exit codes in
@@ -1675,6 +1603,7 @@ jobs:
             libsoup-3.0-dev
             pkg-config
             mold
+            lcov
 
       - name: Enable mold linker (CI-only .cargo/config.toml)
         run: |
@@ -1747,7 +1676,7 @@ jobs:
       - name: Cargo test (nextest, with llvm-cov)
         working-directory: src-tauri
         # Run the whole suite under llvm-cov, then emit the lcov the
-        # `cargo-coverage` job below gates. `--no-fail-fast` mirrors plain
+        # coverage steps below gate. `--no-fail-fast` mirrors plain
         # nextest so the coverage map shape is pass/fail-independent.
         #
         # `--workspace` (#2817): without it, only the ROOT package's tests ran
@@ -1773,77 +1702,18 @@ jobs:
           cargo llvm-cov report --lcov --workspace \
             --output-path coverage-raw.lcov
 
-      - name: Upload the raw coverage artifact
-        # Retained 7 days — the `rust-coverage-lcov` artifact the
-        # `cargo-coverage` job publishes is the long-lived one.
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rust-coverage-raw
-          path: src-tauri/coverage-raw.lcov
-          if-no-files-found: error
-          retention-days: 7
-
-  # ---------------------------------------------------------------------------
-  # cargo-coverage — normalise cargo-tests' lcov into the canonical
-  # `rust-coverage-lcov` artifact + a step-summary, and ratchet it.
-  # GATING: this job IS in `validate-all`'s needs (`check_job cargo-coverage`
-  # requires success, allowed-skip only when `rust_tests` is absent from the
-  # diff) — an lcov-tool quirk, a missing artifact, or (since #648 wired `--gate`
-  # into the rust ratchet call below) a real coverage drop all fail the push.
-  # ---------------------------------------------------------------------------
-  cargo-coverage:
-    runs-on: ubuntu-24.04
-    needs: cargo-tests
-    # `success() || failure()` (i.e. cargo-tests actually ran) — NOT
-    # `!cancelled()`, because a `rust_tests`-absent PR SKIPS cargo-tests, and
-    # a skipped upstream would otherwise let this job run and then fail
-    # downloading an artifact that was never produced. Skipping coverage
-    # when no tested Rust changed is correct and consistent with the
-    # `rust_tests` gate on cargo-tests: this job stays paired with cargo-tests and
-    # runs iff cargo-tests ran.
-    if: ${{ (success() || failure()) && needs.cargo-tests.result != 'cancelled' }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install lcov
-        # 120s, not the 300s default: this job is `timeout-minutes: 10`, so two
-        # 300s attempts would BE the whole budget. Before #4163 this site had no
-        # retry at all AND no `::error::` marker, so its 124 surfaced as the bare
-        # `Process completed with exit code 124` the issue reports (job
-        # 95981259083). It now gets the same two advisory attempts as every other
-        # site, and `lcov` installs from the image's own lists when they suffice.
-        # #4163: `apt-get update` is ADVISORY inside this action -- the install,
-        # not the index refresh, decides this step. See the action for the trace.
-        uses: ./.github/actions/apt-install
-        with:
-          cache: 'true'
-          packages: >-
-            lcov
-          update-timeout: '120'
-
-      - name: Download the raw coverage artifact
-        # Fails, naming the artifact, when cargo-tests went red: its upload is
-        # success-gated, so a failed suite is never ratcheted as a coverage
-        # drop (#3170).
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: rust-coverage-raw
-          path: ./rust-coverage-raw
-
+      # The coverage steps keep the default `success()` gate: a red suite is
+      # never ratcheted as a coverage drop (#3170).
       - name: Normalise the lcov
         # `lcov --add-tracefile` rewrites the report in the shape the ratchet's
         # baseline was measured on; `--ignore-errors` keeps it resilient to
         # llvm-cov/lcov-2.x format strictness.
         run: |
           lcov --ignore-errors inconsistent,unused,empty,format \
-            --add-tracefile rust-coverage-raw/coverage-raw.lcov \
+            --add-tracefile src-tauri/coverage-raw.lcov \
             --output-file coverage.lcov
 
       - name: Coverage summary (rust)
-        if: hashFiles('coverage.lcov') != ''
         run: |
           {
             echo "## Coverage (rust)"
@@ -1855,20 +1725,12 @@ jobs:
             echo "_LLVM source-based coverage of the whole nextest run._"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Install Node.js (for the coverage ratchet)
-        if: hashFiles('coverage.lcov') != ''
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-
       - name: Coverage ratchet (#648, gated via --gate)
-        if: hashFiles('coverage.lcov') != ''
         # HARD GATE: compares total Rust line coverage (summed LF/LH from the
         # merged lcov) against the checked-in baseline and surfaces a drop in
         # the step summary. `--gate` below makes coverage-ratchet.mjs exit 1
         # when coverage dropped beyond tolerance, which fails this step and
-        # (via validate-all's `check_job cargo-coverage`) the merge gate.
+        # (via validate-all's `check_job cargo-tests`) the merge gate.
         # The `rust` baseline key is seeded from the first main run via
         # `--update` (no cargo-llvm-cov is available off-CI to measure it
         # locally).
@@ -1876,7 +1738,6 @@ jobs:
 
       - name: Upload merged rust coverage artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: hashFiles('coverage.lcov') != ''
         with:
           name: rust-coverage-lcov
           path: coverage.lcov
@@ -1987,8 +1848,8 @@ jobs:
   #   - success always OK; failure/cancelled NEVER OK; skipped OK only when the
   #     job's category is absent — lint iff docs_only; vitest/vitest-coverage iff
   #     !vitest; vitest-e2e-tauri iff !vitest_e2e_tauri; playwright iff
-  #     !playwright; cargo-tests/cargo-coverage iff !rust_tests; mcp-tests
-  #     iff !rust_build; verify-lockfiles iff !backend; docs-lint is the complement (success iff docs_only, else
+  #     !playwright; cargo-tests iff !rust_tests; mcp-tests
+  #     iff !rust_build; docs-lint is the complement (success iff docs_only, else
   #     skipped).
   # INVARIANT: under classifier failure or any category true, that category's
   # heavy jobs MUST be success — no code change rides in on a skip (classifier is
@@ -1996,7 +1857,7 @@ jobs:
   # flips frontend). Full truth table in the PR body.
   # ---------------------------------------------------------------------------
   validate-all:
-    needs: [detect-changes, verify-lockfiles, lint, docs-lint, vitest, vitest-coverage, vitest-e2e-tauri, playwright, bridge-build, bridge-specs, cargo-tests, cargo-coverage, mcp-tests]
+    needs: [detect-changes, lint, docs-lint, vitest, vitest-coverage, vitest-e2e-tauri, playwright, bridge-build, bridge-specs, cargo-tests, mcp-tests]
     if: always()
     runs-on: ubuntu-24.04
     # Trivial jq/bash assertion (~2s observed); 5-min floor.
@@ -2107,18 +1968,12 @@ jobs:
           check_job bridge-build "$br_skip_ok"
           check_job bridge-specs "$br_skip_ok"
 
-          # Rust suites (+ cargo-tests' transitive coverage): skip allowed only
-          # when no path a Rust test can see changed.
+          # Rust suites (cargo-tests gates the Rust coverage too): skip allowed
+          # only when no path a Rust test can see changed.
           rt_skip_ok="false"; if [ "$rust_tests" != "true" ]; then rt_skip_ok="true"; fi
           check_job cargo-tests "$rt_skip_ok"
-          check_job cargo-coverage "$rt_skip_ok"
           rb_skip_ok="false"; if [ "$rust_build" != "true" ]; then rb_skip_ok="true"; fi
           check_job mcp-tests "$rb_skip_ok"
-          # #4142: the Cargo.lock graph check is gated on the `backend`
-          # category (both lockfiles and every Cargo.toml live under
-          # src-tauri/), so it takes that category's skip rule.
-          be_skip_ok="false"; if [ "$backend" != "true" ]; then be_skip_ok="true"; fi
-          check_job verify-lockfiles "$be_skip_ok"
 
           # ---- docs-lint: the complement (runs on docs-only PRs) ------------
           # success → OK only under docs_only (it should have run)
@@ -2156,15 +2011,6 @@ jobs:
     uses: ./.github/workflows/_stop-pr-ci.yml
     with:
       failed-job: detect-changes
-
-  stop-after-verify-lockfiles:
-    needs: verify-lockfiles
-    if: failure() && needs.verify-lockfiles.result == 'failure' && github.event_name == 'pull_request'
-    permissions:
-      actions: write
-    uses: ./.github/workflows/_stop-pr-ci.yml
-    with:
-      failed-job: verify-lockfiles
 
   stop-after-lint:
     needs: lint
@@ -2246,15 +2092,6 @@ jobs:
     uses: ./.github/workflows/_stop-pr-ci.yml
     with:
       failed-job: cargo-tests
-
-  stop-after-cargo-coverage:
-    needs: cargo-coverage
-    if: failure() && needs.cargo-coverage.result == 'failure' && github.event_name == 'pull_request'
-    permissions:
-      actions: write
-    uses: ./.github/workflows/_stop-pr-ci.yml
-    with:
-      failed-job: cargo-coverage
 
   stop-after-mcp-tests:
     needs: mcp-tests

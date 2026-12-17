@@ -68,10 +68,8 @@
 // either language reaches for when they need to know which copy they are
 // reading: A GUARD JUDGES THE TREE THAT CONTAINS IT. Its root is its own
 // `scripts/..` (`import.meta.dirname` / `Path(__file__).parent.parent`),
-// never a root derived from the process cwd. That is the contract
-// `scripts/pr-merge-result-check.sh` is built on — it runs each ratchet guard
-// out of the MERGED WORKTREE's own `scripts/` precisely so the copy's
-// location states which tree to judge. `check-table-ownership.mjs`,
+// never a root derived from the process cwd, so a copy of the guard placed
+// in another tree judges that tree. `check-table-ownership.mjs`,
 // `check-raw-tx.mjs` and `check-dynamic-sql.mjs` are
 // all spelled this way.
 //
@@ -90,8 +88,8 @@
 // a throwaway fixture with `cwd` set to it; a script-anchored root would send
 // them scanning the real repository from there and passing for entirely the
 // wrong reason. The Rust-scanning guards solve the same problem by copying
-// the guard into the fixture (`scripts/check-table-ownership.test.mjs`,
-// `pr-merge-result-check.sh`), which is the better answer and the one to
+// the guard into the fixture (`scripts/check-table-ownership.test.mjs`),
+// which is the better answer and the one to
 // adopt if these five ever need it.
 //
 // They take the exception through ONE function — `repoRootFromCwd` below —

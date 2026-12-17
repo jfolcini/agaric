@@ -60,7 +60,7 @@ runs:
         # it list every file, cached or not. URIs are dropped because the mirror
         # host differs per runner region; name, size and checksum identify a .deb.
         # The restore writes, and the save reads, as the runner user. Here and
-        # not only in prepare-apt: cargo-coverage's lcov runs without it.
+        # not only in prepare-apt: bridge-specs' runtime install runs without it.
         sudo install -d -m 0777 /var/cache/apt/archives/partial
         sudo chmod 0777 /var/cache/apt/archives /var/lib/apt/lists
         empty="$(mktemp -d)"

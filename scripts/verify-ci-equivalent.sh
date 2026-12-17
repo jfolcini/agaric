@@ -245,7 +245,7 @@ MCP_PATH_RE='^src-tauri/src/mcp/.*\.rs$|^src-tauri/src/commands/mcp\.rs$|^src-ta
 # scripts a local phase depends on are routed by `HOOK_OWNER_TS_RE` below.
 # The one routing the two sides do not share: the coverage and bundle-budget
 # scripts and their JSON baselines are `ci` alone here, since no local phase
-# runs those gates, while CI routes them to `vitest` and `cargo-coverage`.
+# runs those gates, while CI routes them to `vitest` and `cargo-tests`.
 # Safe direction: CI does more.
 #
 # Deliberately NOT widened: a ROOT-level `*.sh`, `rust-toolchain.toml`,

@@ -271,9 +271,8 @@ export default defineConfig({
   // job — making any future cascade diagnosable instead of self-obscuring.
   // Sized for one shard under CI=1 plus the `webServer` build, with a wide
   // margin: `_validate.yml`'s `playwright` job deals three shards by measured
-  // time (`scripts/playwright-shard.mjs`), and the weekly
-  // `full-suite-playwright` in `scheduled-deep-checks.yml` and both bridge
-  // lanes cut theirs by count (`--shard`). Unbounded locally.
+  // time (`scripts/playwright-shard.mjs`), and the bridge lanes cut theirs by
+  // count (`--shard`). Unbounded locally.
   globalTimeout: process.env['CI'] ? 25 * 60_000 : 0,
   // File-level parallelism via `fullyParallel: true`, with
   // per-suite `test.describe.configure({ mode: 'serial' })` annotations on
