@@ -835,7 +835,15 @@ async fn sync_pairing_commands_clear_the_backoff_that_would_swallow_their_wake_3
 async fn sync_start_sync_returns_queued_info() {
     let (pool, _dir) = test_pool().await;
     let scheduler = SyncScheduler::new();
-    let result = start_sync_inner(&pool, &scheduler, "device-local", "peer-1".into(), true).await;
+    let result = start_sync_inner(
+        &pool,
+        &scheduler,
+        "device-local",
+        "peer-1".into(),
+        true,
+        Box::new(|sink| sink),
+    )
+    .await;
     assert!(result.is_ok(), "start_sync must succeed for a fresh peer");
 
     let info = result.unwrap();
@@ -853,6 +861,10 @@ async fn sync_start_sync_returns_queued_info() {
     );
     assert_eq!(info.ops_received, 0, "fresh sync should receive zero ops");
     assert_eq!(info.ops_sent, 0, "fresh sync should send zero ops");
+    assert!(
+        scheduler.take_channel("peer-1").is_some(),
+        "the queued session streams to the caller's progress channel"
+    );
 }
 
 /// #6523: the scheduled tick leaves a backoff alone and is told the peer is
@@ -864,9 +876,16 @@ async fn a_scheduled_start_sync_leaves_a_backoff_alone_and_reports_it_6523() {
     scheduler.record_failure("peer-1");
     let rounds_asked = scheduler.change_count();
 
-    let info = start_sync_inner(&pool, &scheduler, "device-local", "peer-1".into(), false)
-        .await
-        .expect("a peer in backoff is waiting, not failing");
+    let info = start_sync_inner(
+        &pool,
+        &scheduler,
+        "device-local",
+        "peer-1".into(),
+        false,
+        Box::new(|sink| sink),
+    )
+    .await
+    .expect("a peer in backoff is waiting, not failing");
 
     assert_eq!(info.state, "backoff");
     assert!(
@@ -878,6 +897,10 @@ async fn a_scheduled_start_sync_leaves_a_backoff_alone_and_reports_it_6523() {
         scheduler.change_count(),
         rounds_asked,
         "a tick refused for backoff asks the daemon for nothing"
+    );
+    assert!(
+        scheduler.take_channel("peer-1").is_none(),
+        "#7457: no session was queued, so no channel is left for the next one to take"
     );
 }
 
@@ -891,9 +914,16 @@ async fn a_pressed_start_sync_clears_that_peers_backoff_and_dials_6523() {
     scheduler.record_failure("peer-2");
     let rounds_asked = scheduler.change_count();
 
-    let info = start_sync_inner(&pool, &scheduler, "device-local", "peer-1".into(), true)
-        .await
-        .expect("a press dials a peer in backoff");
+    let info = start_sync_inner(
+        &pool,
+        &scheduler,
+        "device-local",
+        "peer-1".into(),
+        true,
+        Box::new(|sink| sink),
+    )
+    .await
+    .expect("a press dials a peer in backoff");
 
     assert_eq!(info.state, "queued");
     assert!(
@@ -915,7 +945,15 @@ async fn sync_start_sync_after_backoff_reset_succeeds() {
     scheduler.record_failure("peer-1");
     scheduler.clear_peer_backoff("peer-1"); // reset backoff
 
-    let result = start_sync_inner(&pool, &scheduler, "device-local", "peer-1".into(), true).await;
+    let result = start_sync_inner(
+        &pool,
+        &scheduler,
+        "device-local",
+        "peer-1".into(),
+        true,
+        Box::new(|sink| sink),
+    )
+    .await;
     assert!(
         result.is_ok(),
         "start_sync must succeed after backoff is reset"
@@ -933,7 +971,7 @@ async fn sync_start_sync_after_backoff_reset_succeeds() {
 // These tests are that missing coverage. Reverting the fix — probing `&peer_id`
 // again — reddens the first two:
 //
-//   * `..._reports_busy_...`   — the collision arm, reached for real by
+//   * `..._reports_in_progress_...` — the collision arm, reached for real by
 //                                pre-holding the daemon's own per-peer lock key.
 //   * `..._probes_the_key_the_daemon_locks_under` — pins WHICH key, so a probe
 //                                that collides under some other spelling (e.g.
@@ -974,8 +1012,11 @@ async fn bind_peer_and_lock_key(pool: &sqlx::SqlitePool, peer_id: &str) -> Strin
     agaric_sync::sync_daemon::peer_lock_key_from_stored(&endpoint_id).unwrap()
 }
 
+/// #7457: the session already running is the sync the caller asked for, so busy
+/// is an answer, not an error, and it leaves no channel behind for the next,
+/// unrelated session to stream into.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn sync_start_sync_reports_busy_while_the_daemon_holds_the_peer_lock() {
+async fn sync_start_sync_reports_in_progress_while_the_daemon_holds_the_peer_lock() {
     let (pool, _dir) = test_pool().await;
     let scheduler = SyncScheduler::new();
     let lock_key = bind_peer_and_lock_key(&pool, "peer-1").await;
@@ -985,16 +1026,28 @@ async fn sync_start_sync_reports_busy_while_the_daemon_holds_the_peer_lock() {
     let _daemon_session = scheduler
         .try_lock_peer(&lock_key)
         .expect("the daemon's per-peer lock must be free before the test takes it");
+    let rounds_asked = scheduler.change_count();
 
-    let result = start_sync_inner(&pool, &scheduler, "device-local", "peer-1".into(), true).await;
+    let info = start_sync_inner(
+        &pool,
+        &scheduler,
+        "device-local",
+        "peer-1".into(),
+        true,
+        Box::new(|sink| sink),
+    )
+    .await
+    .expect("a peer already syncing is not a failure");
 
-    let err = result.expect_err(
-        "start_sync must refuse while the daemon holds the per-peer lock for this peer's endpoint id",
-    );
+    assert_eq!(info.state, "in_progress");
     assert!(
-        matches!(err, AppError::InvalidOperation(ref m)
-            if m == "Sync already in progress for this peer"),
-        "the busy probe must surface the in-progress message verbatim, got: {err:?}"
+        scheduler.take_channel("peer-1").is_none(),
+        "no session was queued, so no channel is left for the next one to take"
+    );
+    assert_eq!(
+        scheduler.change_count(),
+        rounds_asked,
+        "the running session is the sync; no other round is asked for"
     );
 }
 
@@ -1016,7 +1069,15 @@ async fn sync_start_sync_probes_the_key_the_daemon_locks_under() {
         .try_lock_peer("peer-1")
         .expect("device-id-keyed lock must be free");
 
-    let result = start_sync_inner(&pool, &scheduler, "device-local", "peer-1".into(), true).await;
+    let result = start_sync_inner(
+        &pool,
+        &scheduler,
+        "device-local",
+        "peer-1".into(),
+        true,
+        Box::new(|sink| sink),
+    )
+    .await;
     assert!(
         result.is_ok(),
         "a lock held under the device id is not the daemon's lock; \
@@ -1041,8 +1102,15 @@ async fn sync_start_sync_succeeds_when_a_different_peer_is_syncing() {
 
     let _daemon_session = scheduler.try_lock_peer(&busy_key).unwrap();
 
-    let result =
-        start_sync_inner(&pool, &scheduler, "device-local", "peer-idle".into(), true).await;
+    let result = start_sync_inner(
+        &pool,
+        &scheduler,
+        "device-local",
+        "peer-idle".into(),
+        true,
+        Box::new(|sink| sink),
+    )
+    .await;
     assert!(
         result.is_ok(),
         "the busy probe is per-peer, not a global sync mutex; got: {:?}",
@@ -1073,6 +1141,7 @@ async fn sync_start_sync_succeeds_for_a_peer_with_no_bound_endpoint_id() {
         "device-local",
         "legacy-peer".into(),
         true,
+        Box::new(|sink| sink),
     )
     .await;
     assert!(
@@ -1116,6 +1185,7 @@ async fn sync_start_sync_rejects_a_corrupt_stored_endpoint_id() {
         "device-local",
         "corrupt-peer".into(),
         true,
+        Box::new(|sink| sink),
     )
     .await
     .expect_err("an unparseable stored endpoint id must not be silently skipped");
