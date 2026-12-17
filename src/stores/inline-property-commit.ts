@@ -133,16 +133,20 @@ export async function commitInlineProperties(opts: {
         keptAsText.push(`${prop.key}:: ${prop.value}`)
         continue
       }
-      const resp = unwrap(
-        await commands.setProperty(params.blockId, params.key, {
-          value_text: params.valueText ?? null,
-          value_num: params.valueNum ?? null,
-          value_date: params.valueDate ?? null,
-          value_ref: null,
-          value_bool: params.valueBool ?? null,
-          ...(params.valueList === undefined ? {} : { value_list: params.valueList }),
-        }),
-      )
+      // A task state goes through `setTodoState`, which says when a repeat needs a date.
+      const resp =
+        key === 'todo_state'
+          ? await setTodoState(blockId, prop.value)
+          : unwrap(
+              await commands.setProperty(params.blockId, params.key, {
+                value_text: params.valueText ?? null,
+                value_num: params.valueNum ?? null,
+                value_date: params.valueDate ?? null,
+                value_ref: null,
+                value_bool: params.valueBool ?? null,
+                ...(params.valueList === undefined ? {} : { value_list: params.valueList }),
+              }),
+            )
       if (resp?.op_refs) opRefs.push(...resp.op_refs)
       strippedLines.add(prop.lineIndex)
     } catch (err: unknown) {

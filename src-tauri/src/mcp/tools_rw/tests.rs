@@ -901,7 +901,8 @@ async fn set_property_done_on_an_undated_repeat_reports_repeat_needs_date() {
     };
     let undated = mk_in_space_content_block(&pool, &mat, &space, "undated").await;
     let dated = mk_in_space_content_block(&pool, &mat, &space, "dated").await;
-    for block in [&undated, &dated] {
+    let batched = mk_in_space_content_block(&pool, &mat, &space, "batched").await;
+    for block in [&undated, &dated, &batched] {
         set(
             block.id.as_str(),
             "repeat",
@@ -922,11 +923,20 @@ async fn set_property_done_on_an_undated_repeat_reports_repeat_needs_date() {
     let done = |block: &str| set(block, "todo_state", json!({ "value_text": "DONE" }));
     let undated_result = done(undated.id.as_str()).await.unwrap();
     let dated_result = done(dated.id.as_str()).await.unwrap();
+    let batch = json!({
+        "ops": [{ "op": "set_property", "block_id": batched.id.clone(), "key": "todo_state", "value_text": "DONE" }],
+        "space_id": &space,
+    });
+    let batch_result = tools
+        .call_tool("batch", batch, &test_ctx_agent())
+        .await
+        .unwrap();
     settle(&mat).await;
 
     assert_eq!(undated_result["todo_state"], "DONE");
     assert_eq!(undated_result["repeat_needs_date"], true);
     assert_eq!(dated_result["repeat_needs_date"], Value::Null);
+    assert_eq!(batch_result["results"][0]["repeat_needs_date"], true);
     let contents: Vec<String> = sqlx::query_scalar(
         "SELECT content FROM blocks WHERE todo_state = 'TODO' AND deleted_at IS NULL",
     )
