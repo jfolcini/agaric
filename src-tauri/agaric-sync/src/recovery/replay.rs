@@ -2,14 +2,14 @@
 //!
 //! Runs on a boot that built its engines from the snapshots alone: the first
 //! after an update from a build that saved no engine rows, and any that cannot
-//! use the rows it has (#6521). A boot from saved rows applies no op and calls
+//! use the rows it has. A boot from saved rows applies no op and calls
 //! only `fan_out_ops_past_the_cursor`.
 //!
 //! Walk `op_log WHERE seq > materialized_through_seq`, leave out the
-//! ops every saved snapshot already holds (#6521), and enqueue the rest in
+//! ops every saved snapshot already holds, and enqueue the rest in
 //! chunks of at most `REPLAY_CHUNK_SIZE` as `ReplayApplyOps` tasks on the
 //! materializer's foreground queue. The materializer applies each
-//! chunk in one transaction, advancing the cursor with it (#5418). If the same
+//! chunk in one transaction, advancing the cursor with it. If the same
 //! crash recurs mid-replay, the next boot picks up where this one stopped.
 //!
 //! Idempotency: every op handler in `materializer/handlers.rs::apply_op_tx`
@@ -39,7 +39,7 @@ use agaric_store::op_log::OpRecord;
 /// per-chunk depth never exceeds `FOREGROUND_CAPACITY`.
 pub(crate) const REPLAY_CHUNK_SIZE: i64 = 200;
 
-/// #3311 — prefix of the `replay_errors` entries that describe a DEGRADED
+/// Prefix of the `replay_errors` entries that describe a DEGRADED
 /// end-of-replay reprojection rather than a failed replay.
 ///
 /// Entries carrying this prefix arrive on the `Ok` path: every op was
@@ -103,26 +103,25 @@ pub struct ReplayReport {
 /// already prevents an under-shoot from causing incorrect state — only
 /// the wasted boot time.
 ///
-/// # Interaction with the #3309 snapshot watermarks (#4020)
+/// # Interaction with the snapshot watermarks
 ///
-/// Recorded here because the clamp and the watermark refresh landed in the
-/// same PR and neither side said it: this clamp can WALK BACK the
-/// `loro_doc_state.applied_through_seq` watermarks that #3309 exists to keep
-/// fresh. If compaction purges this device's op_log to zero surviving rows,
-/// `max_seq` is 0, so the clamp lands the cursor at 0; a row is stamped with
-/// the op-log head, so any `save_all_engines`
-/// pass firing in that window writes `applied_through_seq = 0` over a
+/// This clamp can WALK BACK the `loro_doc_state.applied_through_seq`
+/// watermarks that the snapshot pass keeps fresh. If compaction purges this
+/// device's op_log to zero surviving rows, `max_seq` is 0, so the clamp lands
+/// the cursor at 0; a row is stamped with the op-log head, so any
+/// `save_all_engines` pass firing in that window writes
+/// `applied_through_seq = 0` over a
 /// previously-high watermark for every DIRTY space (the `INSERT OR REPLACE`
 /// in that pass is unconditional — unlike the stamps of the rows it does not
 /// write, which `snapshot::write_pass` moves only upward). A
 /// later boot whose cursor has advanced again then rewinds to 0 and re-fires
-/// the #619 under-rebuild `error!`.
+/// the under-rebuild `error!`.
 ///
 /// This is deliberately left as-is rather than clamped-with-a-floor, on two
-/// grounds. It is not a regression — the pre-clamp cursor on that same vault
-/// is above `MAX(seq)` and drives the heal into the same rewind — and the
-/// walked-back watermark is an UNDER-claim, never a false one:
-/// `applied_through_seq` asserts only "this blob reflects every op with
+/// grounds. An unclamped cursor on that same vault is above `MAX(seq)` and
+/// drives the heal into the same rewind, and the walked-back watermark is an
+/// UNDER-claim, never a false one: `applied_through_seq` asserts only "this blob
+/// reflects every op with
 /// `seq <= watermark`", which 0 satisfies trivially. The cost is a wasted
 /// full replay of a log that compaction just proved to be tiny, plus one
 /// spurious `error!`, on a vault that would have paid both anyway.
@@ -138,7 +137,7 @@ async fn read_apply_cursor(pool: &SqlitePool) -> Result<i64, AppError> {
     // is append-only per AGENTS.md invariant #1, so MAX(seq) is the
     // strict upper bound for any legitimate cursor value.
     //
-    // #1538 (scope note): `materialized_through_seq` is a SINGLE GLOBAL
+    // Scope note: `materialized_through_seq` is a SINGLE GLOBAL
     // scalar (table `materializer_apply_cursor`, one `id = 1` row, no
     // `device_id`), while `op_log.seq` is a PER-DEVICE counter (PK
     // `(device_id, seq)`). `advance_apply_cursor` bumps the global cursor
@@ -150,14 +149,14 @@ async fn read_apply_cursor(pool: &SqlitePool) -> Result<i64, AppError> {
     // current global cursor that would lower the bound below seqs the
     // cursor legitimately reached on other devices and FALSE-flag a valid
     // cursor. The per-device fix belongs to the per-device cursor
-    // partitioning (#412), which adds a `device_id` to the cursor row and
+    // partitioning, which adds a `device_id` to the cursor row and
     // a `WHERE device_id = ?` replay walk; only then does a per-device
-    // ceiling become correct. Until #412 lands this check intentionally
+    // ceiling become correct. Until then this check intentionally
     // assumes a single-device op_log (the multi-device hard-abort guard in
     // `replay_unmaterialized_ops` enforces that downstream), so it is NOT
     // multi-device-safe in any sense beyond "the global ceiling is still
     // the right ceiling for a global cursor".
-    // #2481: `is_replicated = 0` scopes the ceiling to locally-authored ops.
+    // `is_replicated = 0` scopes the ceiling to locally-authored ops.
     // Replicated audit rows (foreign devices) are never applied and never
     // advance the cursor, so they must not raise the cursor's legitimate
     // upper bound either.
@@ -192,7 +191,7 @@ async fn read_apply_cursor(pool: &SqlitePool) -> Result<i64, AppError> {
     Ok(cursor)
 }
 
-/// #619: does rewinding the apply cursor to `reset_to` under-rebuild
+/// Does rewinding the apply cursor to `reset_to` under-rebuild
 /// because the op-log head below the rewind target was compacted away?
 ///
 /// `compact_op_log` deletes rows older than the retention window, so after
@@ -202,7 +201,7 @@ async fn read_apply_cursor(pool: &SqlitePool) -> Result<i64, AppError> {
 /// `reset_to >= oldest_surviving_seq - 1`. Anything lower silently
 /// reconstructs the engines from the surviving tail only.
 ///
-/// #851 (per-device floor): `op_log.seq` is a PER-DEVICE counter
+/// Per-device floor: `op_log.seq` is a PER-DEVICE counter
 /// (PK `(device_id, seq)`), and `compact_op_log` purges per device. A
 /// GLOBAL `MIN(seq)` therefore false-negatives the floor: if device A was
 /// compacted up to seq 100 but a freshly-paired device B still has its
@@ -211,8 +210,8 @@ async fn read_apply_cursor(pool: &SqlitePool) -> Result<i64, AppError> {
 /// evaluated PER DEVICE: a rewind under-rebuilds iff ANY device's oldest
 /// surviving seq sits above `reset_to + 1`, i.e. the binding floor is the
 /// MAX over devices of `MIN(seq)`. (Today the replay walk itself is single
-/// device per the #412 guard, but the detection is the correctness surface
-/// here and must be right ahead of multi-device sync shipping.)
+/// device per the single-device guard, but the detection is the correctness
+/// surface here and must be right ahead of multi-device sync shipping.)
 ///
 /// Split out of [`heal_orphaned_apply_cursor`] so the floor predicate is
 /// directly unit-testable without staging a full heal scenario.
@@ -224,7 +223,7 @@ pub(super) async fn compacted_floor_above(
     // (`MIN(seq)`), then take the MAX of those per-device minima. That
     // largest per-device head is the binding compaction floor — a rewind
     // below it leaves at least one device's purged head unrecoverable.
-    // #2481: `is_replicated = 0` — the compaction floor is a statement about
+    // `is_replicated = 0` — the compaction floor is a statement about
     // this device's OWN authored history (what a cursor rewind can rebuild
     // from the local Loro engines). Replicated foreign audit rows are never
     // rebuilt into engine state, so they must not participate in the floor.
@@ -266,13 +265,13 @@ pub(super) async fn compacted_floor_above(
 /// re-applying them over already-materialized SQL is safe (`INSERT OR
 /// IGNORE/REPLACE`, keyed `UPDATE`s, a `MAX` cursor). Re-applying an op to an
 /// engine that already holds it is not: it lands as a new write, over whatever
-/// a peer wrote to the same block since (#6521). So a pass stamps the head it
+/// a peer wrote to the same block since. So a pass stamps the head it
 /// read and a healthy boot rewinds nothing.
 ///
-/// # Rewind target (#3309)
+/// # Rewind target
 ///
 /// The reset target is the most-stale watermark across all spaces. What
-/// bounds it is `save_all_engines`: since #2201 that pass re-encodes only
+/// bounds it is `save_all_engines`: that pass re-encodes only
 /// DIRTY spaces, but it also advances `applied_through_seq` for every space
 /// it did not re-encode (`snapshot::write_pass`), taking
 /// a clean engine to reflect the ops below the pass's head without rewriting
@@ -285,7 +284,7 @@ pub(super) async fn compacted_floor_above(
 /// the target must cover the MOST-behind engine, and a rewind that lands
 /// too high leaves that engine short of the cursor — the "loro: block not
 /// found" wedge this heal exists to fix. If clean-space watermarks ever
-/// stop being refreshed, the frozen-`MIN` boot stall of #3309 comes back;
+/// stop being refreshed, every boot stalls on a frozen `MIN`;
 /// fix that at the source (the persist path), not by narrowing this bound.
 ///
 /// MUST be called at boot only (after snapshot rehydrate, before the
@@ -303,9 +302,9 @@ pub(super) async fn heal_orphaned_apply_cursor(pool: &SqlitePool) -> Result<bool
         return Ok(false);
     };
 
-    // #619: compaction-floor check. `compact_op_log` purges ops below the
+    // Compaction-floor check. `compact_op_log` purges ops below the
     // retention frontier, so the oldest surviving row is NOT necessarily
-    // seq 1. A `reset_to` below the per-device compaction floor (#851 —
+    // seq 1. A `reset_to` below the per-device compaction floor (the
     // `MAX` over devices of each device's `MIN(seq)`) means the replay walk
     // (`seq > reset_to`) can only reconstruct the surviving TAIL: blocks
     // created before the retention window exist in SQL but will be missing
@@ -373,7 +372,7 @@ async fn plan_cursor_rewind(pool: &SqlitePool) -> Result<Option<RewindPlan>, App
         return Ok(None);
     }
 
-    // #2481: locally-authored ops only (see `read_apply_cursor`).
+    // Locally-authored ops only (see `read_apply_cursor`).
     let max_seq: i64 = sqlx::query_scalar!(
         r#"SELECT MAX(seq) as "max_seq: i64" FROM op_log WHERE is_replicated = 0"#,
     )
@@ -396,9 +395,9 @@ async fn plan_cursor_rewind(pool: &SqlitePool) -> Result<Option<RewindPlan>, App
         // Snapshots exist. Each reflects ops only up to its
         // `applied_through_seq`; the most-stale one bounds what replay must
         // re-apply. A backfilled/legacy `0` watermark forces a full rebuild
-        // for that space, which is correct — and #3309 makes it genuinely
-        // one-time: the first `save_all_engines` pass after the rebuild
-        // advances that row even if its space is never touched again.
+        // for that space, which is correct and one-time: the first
+        // `save_all_engines` pass after the rebuild advances that row even if
+        // its space is never touched again.
         Some((min_watermark, _)) => {
             if cursor <= min_watermark {
                 // Every snapshot already covers the cursor — nothing to heal.
@@ -439,7 +438,7 @@ async fn lowest_saved_watermark(pool: &SqlitePool) -> Result<Option<(i64, i64)>,
 /// them with it. Replay re-applies the op and advances the cursor past it, so
 /// without this pass the block's index rows stay stale until someone edits that
 /// block again: text typed in the final seconds before an OOM kill is simply
-/// not findable (#3298).
+/// not findable.
 ///
 /// A second chunked walk rather than keeping the first walk's records:
 /// [`REPLAY_CHUNK_SIZE`] exists so a multi-thousand-op replay never holds the
@@ -469,7 +468,7 @@ async fn fan_out_replayed_ops(
     let mut dispatched = 0usize;
     let mut next = from_seq;
     while next < through_seq {
-        // #2481: `is_replicated = 0`, matching the replay walk — a replicated
+        // `is_replicated = 0`, matching the replay walk — a replicated
         // audit row is never applied, so it has no derived state to re-derive.
         let rows: Vec<OpRecord> = sqlx::query_as!(
             OpRecord,
@@ -508,7 +507,7 @@ async fn fan_out_replayed_ops(
 /// propagated: the ops are applied, so a read failure here is stale indexes,
 /// not an aborted replay. `?` would reach `recover_at_boot` and surface the
 /// user-visible replay-failed banner for a replay that succeeded. The
-/// [`REPROJECT_DEGRADED_PREFIX`] marker is what keeps it a diagnostic (#3311),
+/// [`REPROJECT_DEGRADED_PREFIX`] marker is what keeps it a diagnostic,
 /// the same treatment the dense reproject gives its errors.
 async fn fan_out_or_record(
     pool: &SqlitePool,
@@ -536,9 +535,9 @@ async fn fan_out_or_record(
 }
 
 /// What boot does with the ops past the cursor when the engines were built
-/// from their saved rows (#6521) and so hold every one of them: nothing is
+/// from their saved rows and so hold every one of them: nothing is
 /// applied, and only the index fan-out a kill took with the queue is
-/// dispatched again (#3298). The cursor stays where the last snapshot pass
+/// dispatched again. The cursor stays where the last snapshot pass
 /// left it; the next pass moves it once the queue has drained.
 pub(super) async fn fan_out_ops_past_the_cursor(
     pool: &SqlitePool,
@@ -554,7 +553,7 @@ pub(super) async fn fan_out_ops_past_the_cursor(
     report
 }
 
-/// How the walked ops reach the materializer. Production chunks (#5418); the
+/// How the walked ops reach the materializer. Production chunks; the
 /// per-op shape it replaced stays as the oracle the chunked replay is
 /// compared against.
 #[derive(Clone, Copy)]
@@ -587,7 +586,7 @@ pub async fn replay_unmaterialized_ops(
     replay_unmaterialized_ops_with(pool, materializer, ReplayGranularity::Chunked).await
 }
 
-/// The per-op oracle for [`replay_unmaterialized_ops`] (#5418): the same walk,
+/// The per-op oracle for [`replay_unmaterialized_ops`]: the same walk,
 /// one `ReplayApplyOp` task per row.
 #[cfg(test)]
 pub(crate) async fn replay_unmaterialized_ops_per_op(
@@ -605,7 +604,7 @@ async fn replay_unmaterialized_ops_with(
     let cursor = read_apply_cursor(pool).await?;
     ensure_single_device_op_log(pool).await?;
 
-    // #6521: every saved engine holds this device's ops up to its row's stamp,
+    // Every saved engine holds this device's ops up to its row's stamp,
     // and a pass commits all its rows under one stamp or none of them
     // (`snapshot::write_pass`), so together they hold the ops up to the lowest.
     // A pass moves the cursor there only once the queue has drained, and a
@@ -643,7 +642,7 @@ async fn replay_unmaterialized_ops_with(
 
     let mut report = ReplayReport::default();
 
-    // #2295 — the per-space Loro engine state the apply pipeline mutates.
+    // The per-space Loro engine state the apply pipeline mutates.
     // Boot replay drives every op through `apply_op_tx(chunk = None)`, so each
     // replayed create/move would reproject its whole sibling group INLINE
     // (O(N²) across a recovery boot). Instead we SUPPRESS the inline
@@ -651,7 +650,7 @@ async fn replay_unmaterialized_ops_with(
     // touched parent ONCE, below, from the engine's FINAL state.
     let state = materializer.loro_state();
 
-    // #2896 — the EXPLICIT reprojection-deferral sink. This replaces the retired
+    // The EXPLICIT reprojection-deferral sink. This replaces the retired
     // ambient boot-replay suppression global on `LoroState` + its comment-enforced
     // quiescence invariant: instead of flipping a process-wide flag, we OWN this
     // sink here and thread a clone into every chunk we enqueue (via
@@ -680,7 +679,7 @@ async fn replay_unmaterialized_ops_with(
     // interleave with the replayed real ops.
     materializer.flush_foreground().await?;
 
-    // #2295/#2896 — every replayed op has now applied, so the per-space engines
+    // Every replayed op has now applied, so the per-space engines
     // hold FINAL state. Drain the replay-owned sink and reproject each touched
     // `(space_id, parent)` group ONCE from that final sibling order. No flag to
     // clear: the sink is local to this driver, so any op that applied without it
@@ -698,7 +697,7 @@ async fn replay_unmaterialized_ops_with(
         "replay: batched end-of-replay reproject complete (#2295)"
     );
 
-    // #3298 — re-derive the per-block indexes the replayed ops invalidated.
+    // Re-derive the per-block indexes the replayed ops invalidated.
     // AFTER the barrier and the reproject: a background task must see committed
     // `blocks` rows and final `position` ranks, the same ordering `dispatch_op`
     // documents.
@@ -714,7 +713,7 @@ async fn replay_unmaterialized_ops_with(
 }
 
 async fn ensure_single_device_op_log(pool: &SqlitePool) -> Result<(), AppError> {
-    // #412: the apply cursor is a SINGLE GLOBAL scalar, but `op_log.seq` is a
+    // The apply cursor is a SINGLE GLOBAL scalar, but `op_log.seq` is a
     // PER-DEVICE counter (PK `(device_id, seq)`). The `WHERE seq > cursor` walk
     // below is only sound when the entire op_log belongs to ONE device — with
     // two devices, device B's low seqs sit `<= cursor` and are silently never
@@ -727,10 +726,10 @@ async fn ensure_single_device_op_log(pool: &SqlitePool) -> Result<(), AppError> 
     // loudly rather than silently diverge. The full fix (a per-device cursor +
     // `WHERE device_id = ? AND seq > ?` replay) is deferred to when
     // multi-device sync ships (schema migration, AGENTS.md arch-stability gate).
-    // #2481: `is_replicated = 0` — count only locally-authored devices. A
+    // `is_replicated = 0` — count only locally-authored devices. A
     // replicated foreign device's audit rows legitimately live in op_log now
     // (audit-only replication) but are NEVER replayed, so they must not trip
-    // the #412 single-device guard. This is the isolation boundary that lets
+    // the single-device guard. This is the isolation boundary that lets
     // replicated records coexist in op_log without breaking boot replay.
     let distinct_devices: i64 = sqlx::query_scalar!(
         r#"SELECT COUNT(DISTINCT device_id) AS "n!: i64" FROM op_log WHERE is_replicated = 0"#
@@ -769,7 +768,7 @@ async fn enqueue_ops_for_replay(
     report: &mut ReplayReport,
 ) -> Result<(i64, Option<String>), AppError> {
     let mut last_seen: i64 = after;
-    // #2295 — remember the (single, per the #412 guard above) device id so we
+    // Remember the (single, per the guard above) device id so we
     // can acquire the right per-space engine for the end-of-replay reproject.
     let mut replay_device_id: Option<String> = None;
 
@@ -778,7 +777,7 @@ async fn enqueue_ops_for_replay(
     // — no offset cursor to drift if a concurrent writer (there is
     // none at boot, but defence in depth) committed mid-walk.
     loop {
-        // #2481: `is_replicated = 0` — replay only locally-authored ops.
+        // `is_replicated = 0` — replay only locally-authored ops.
         // Replicated audit rows are inert (never applied to state); this
         // clause is what keeps them from ever being enqueued onto the
         // materializer.
@@ -801,11 +800,11 @@ async fn enqueue_ops_for_replay(
 
         for record in &rows {
             last_seen = last_seen.max(record.seq);
-            // #2295: capture the device id before the records move into the
+            // Capture the device id before the records move into the
             // task — the end-of-replay reproject needs it to reach the engine.
             replay_device_id = Some(record.device_id.clone());
         }
-        // #2896: carry a clone of the replay-owned sink on each task so the
+        // Carry a clone of the replay-owned sink on each task so the
         // consumer applies its ops in `ApplyMode::ReplaySuppressed(dirty)`.
         let tasks: Vec<(MaterializeTask, u64)> = match granularity {
             ReplayGranularity::Chunked => {
@@ -849,7 +848,7 @@ async fn enqueue_ops_for_replay(
     Ok((last_seen, replay_device_id))
 }
 
-/// #2541: per-group failures are LOGGED + RECORDED, never propagated.
+/// Per-group failures are LOGGED + RECORDED, never propagated.
 /// The dirty set is already drained and the apply cursor has already
 /// advanced past every replayed op, so a `?` here was unretryable —
 /// one poisoned group aborted the dense reproject for every REMAINING
@@ -857,9 +856,9 @@ async fn enqueue_ops_for_replay(
 /// to heal them; no background task rebuilds positions — RebuildPageIds
 /// covers `page_id` only). Instead, each group is attempted
 /// independently and failures land in `report.replay_errors` with the
-/// [`REPROJECT_DEGRADED_PREFIX`] prefix. #3311: that prefix is what
+/// [`REPROJECT_DEGRADED_PREFIX`] prefix. That prefix is what
 /// `RecoveryReport::replay_failed` filters on, so a degraded
-/// reprojection no longer raises the user-visible "replay failed"
+/// reprojection does not raise the user-visible "replay failed"
 /// signal reserved for an aborted replay — it stays a diagnostic.
 fn record_group_error(
     errors: &mut Vec<String>,
@@ -877,7 +876,7 @@ fn record_group_error(
          group — continuing with the remaining groups (#2541); this \
          group's SQL positions stay stale until its next move/create"
     );
-    // #3311: the prefix is the STRUCTURAL marker `replay_failed()`
+    // The prefix is the STRUCTURAL marker `replay_failed()`
     // filters on — it must stay in lockstep with the constant.
     errors.push(format!(
         "{REPROJECT_DEGRADED_PREFIX}{space_id}/{}, {stage}): {e}",
@@ -1066,7 +1065,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #6521 — a snapshot one op behind the cursor is stale like any other:
+    /// A snapshot one op behind the cursor is stale like any other:
     /// the heal rewinds to it and says so. A pass stamps the head it read, so
     /// a healthy boot never shows this gap.
     #[tokio::test]
@@ -1332,15 +1331,15 @@ mod tests {
         );
     }
 
-    /// #3309: the multi-space regression. A vault with a space that was used
+    /// The multi-space regression. A vault with a space that was used
     /// once and then went quiescent must NOT make every boot rewind the apply
     /// cursor to that space's frozen watermark.
     ///
     /// End-to-end because the defect spans two modules: the heal's `MIN` is
-    /// correct (it must cover the most-behind engine), and what used to be
-    /// broken was the persist side — since #2201 `save_all_engines` re-encodes
-    /// only DIRTY spaces, so the quiescent row's `applied_through_seq` stayed
-    /// frozen at 1 forever and `MIN` with it. This test runs a real snapshot
+    /// correct (it must cover the most-behind engine); the persist side must
+    /// keep the quiescent row's `applied_through_seq` moving even though
+    /// `save_all_engines` re-encodes only DIRTY spaces, or `MIN` freezes at 1
+    /// forever. This test runs a real snapshot
     /// pass (one dirty space, one quiescent row) and then the heal, which must
     /// find nothing to rewind.
     #[tokio::test]
@@ -1430,7 +1429,7 @@ mod tests {
         );
     }
 
-    /// #619: the compaction-floor predicate. A "full rebuild" rewind target
+    /// The compaction-floor predicate. A "full rebuild" rewind target
     /// below `MIN(op_log.seq) - 1` means the op-log head was compacted away
     /// and the replay can only reconstruct the surviving tail.
     #[tokio::test]
@@ -1476,11 +1475,11 @@ mod tests {
         );
     }
 
-    /// #851: the compaction floor is PER DEVICE, not global. `op_log.seq` is
+    /// The compaction floor is PER DEVICE, not global. `op_log.seq` is
     /// per-device (PK `(device_id, seq)`); `compact_op_log` purges per device.
     /// A device compacted up to a high head must trip the floor even when
     /// another device's freshly-paired low seq keeps the GLOBAL `MIN(seq)`
-    /// at 1 (the old global query false-negatived this).
+    /// at 1.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn compacted_floor_is_per_device_not_global_851() {
         let (pool, _dir) = test_pool().await;
@@ -1534,7 +1533,7 @@ mod tests {
         );
     }
 
-    /// #851: a genuinely non-compacted multi-device log (every device's head
+    /// A genuinely non-compacted multi-device log (every device's head
     /// starts at seq 1) must NOT trip the floor — the per-device fix must not
     /// over-fire on a healthy multi-device op_log.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1565,7 +1564,7 @@ mod tests {
         );
     }
 
-    /// #619: the heal still rewinds on a compacted log (replaying the tail
+    /// The heal still rewinds on a compacted log (replaying the tail
     /// heals strictly more than leaving the engines empty) — the floor
     /// violation is surfaced via `error!`, not by aborting the heal. Pins
     /// the rewind-still-happens behaviour the loud log documents.

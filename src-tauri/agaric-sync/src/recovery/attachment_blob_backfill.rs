@@ -1,4 +1,4 @@
-//! #1993 Phase 1 — backfill the content-addressed `attachment_blobs` store
+//! backfill the content-addressed `attachment_blobs` store
 //! from the pre-existing per-row `attachments` files.
 //!
 //! Migration `0094` creates an EMPTY `attachment_blobs` table and drops the

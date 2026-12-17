@@ -10,7 +10,7 @@
 //! # Recovery sequence
 //!
 //! 1. **The ops past the apply cursor.** When the engines were built from
-//!    their saved rows (#6521) they hold every such op, and only its index
+//!    their saved rows they hold every such op, and only its index
 //!    fan-out is dispatched again. Otherwise, **boot-time op-log
 //!    replay**: walks
 //!    `op_log WHERE seq > materializer_apply_cursor.materialized_through_seq`,
@@ -26,12 +26,10 @@
 //! 3. All draft rows are deleted regardless of whether they were recovered or
 //!    already flushed.
 //!
-//! # No pending-snapshot cleanup (#4699)
+//! # No pending-snapshot cleanup
 //!
-//! Step 1 used to be `DELETE FROM log_snapshots WHERE status = 'pending'`,
-//! sweeping the half-written blob of a crash mid-snapshot. #4699 deleted the
-//! blob: compaction is now a single purge transaction, so there is no
-//! two-phase write and no pending state to clean up.
+//! Compaction is a single purge transaction, so there is no two-phase
+//! write and no pending snapshot state to clean up.
 //!
 //! If recovery of an individual draft fails, the error is captured in
 //! [`RecoveryReport::draft_errors`] and processing continues with the remaining
@@ -62,7 +60,7 @@ pub use sync_inbox::replay_sync_inbox;
 // Test wrapper: re-export the once-only-guard reset for in-crate
 // test code (`integration_tests.rs`) so multi-test runs aren't poisoned
 // by the production guard. Gated on `cfg(test)` / the dev-only `test-util`
-// feature (#4499); no release build carries it.
+// feature; no release build carries it.
 #[cfg(any(test, feature = "test-util"))]
 pub use boot::reset_recovery_guard;
 
@@ -91,18 +89,18 @@ pub struct RecoveryReport {
     pub ops_skipped_idempotent: u64,
     /// Non-fatal errors encountered during replay enqueue.
     pub replay_errors: Vec<String>,
-    /// #535: number of leftover write-ahead `loro_sync_inbox` slots replayed
+    /// Number of leftover write-ahead `loro_sync_inbox` slots replayed
     /// (re-imported + re-projected, then cleared) at boot. Non-zero means a
     /// prior crash interrupted the apply-remote durability window.
     pub sync_inbox_replayed: u64,
-    /// #3226: leftover `loro_sync_inbox` slots this boot MOVED to
+    /// Leftover `loro_sync_inbox` slots this boot MOVED to
     /// `loro_sync_quarantine` after they stayed unresolved across
     /// [`QUARANTINE_AFTER_BOOTS`](crate::sync_protocol::loro_sync_quarantine::QUARANTINE_AFTER_BOOTS)
     /// boot replays. Disjoint from `sync_inbox_replayed` — nothing of a
-    /// quarantined slot was projected. The bytes are preserved verbatim (#535);
+    /// quarantined slot was projected. The bytes are preserved verbatim;
     /// only the retrying stopped.
     pub sync_inbox_quarantined: u64,
-    /// #3226: how many blobs sit in `loro_sync_quarantine` after this boot —
+    /// How many blobs sit in `loro_sync_quarantine` after this boot —
     /// i.e. the standing backlog of inbound content that never reached the
     /// projection and is no longer being retried. Non-zero means a user-visible
     /// diagnostic exists: see
@@ -111,10 +109,10 @@ pub struct RecoveryReport {
 }
 
 impl RecoveryReport {
-    /// #1255: were unmaterialized ops LEFT UNAPPLIED by the boot-time op-log
+    /// Were unmaterialized ops LEFT UNAPPLIED by the boot-time op-log
     /// replay?
     ///
-    /// # What `replay_errors` actually holds (#3311)
+    /// # What `replay_errors` actually holds
     ///
     /// The vector carries two structurally different kinds of entry, and
     /// only the first means "the materialized view is behind the op-log":
@@ -122,7 +120,7 @@ impl RecoveryReport {
     /// 1. **Ops not applied.** `"replay aborted: …"` — synthesised by
     ///    `boot::recover_at_boot` when [`replay_unmaterialized_ops`]
     ///    returned an `Err` (a corrupted `op_log`, a stuck foreground
-    ///    queue, or the #412 multi-device hard-abort), and `"enqueue: …"`
+    ///    queue, or the multi-device hard-abort), and `"enqueue: …"`
     ///    — a record that failed to reach the foreground queue. In both
     ///    cases ops were skipped and the cursor did not advance past them.
     /// 2. **Reprojection degraded.** Entries prefixed
@@ -132,12 +130,10 @@ impl RecoveryReport {
     ///    sibling group's SQL `position` ranks stale, which self-heals on
     ///    that group's next move/create. Nothing is missing or unapplied.
     ///
-    /// This predicate is true only for kind 1. Before #3311 it was
-    /// `!replay_errors.is_empty()`, so a single transient reproject failure
-    /// raised the same user-facing "recent edits may not appear yet" banner
-    /// as a wholesale abort — and, conversely, an operator could not tell
-    /// the two apart. Kind-2 entries stay in `replay_errors` for the logs
-    /// and the bug-report bundle.
+    /// This predicate is true only for kind 1, so a single transient
+    /// reproject failure does not raise the user-facing "recent edits may not
+    /// appear yet" banner a wholesale abort raises. Kind-2 entries stay in
+    /// `replay_errors` for the logs and the bug-report bundle.
     ///
     /// (Per-draft failures land in `draft_errors`, NOT here — those are the
     /// deliberate "a single corrupt draft does not block boot" design and
@@ -158,7 +154,7 @@ impl RecoveryReport {
     /// Build the durable, user-visible [`RecoveryStatus`] signal from this
     /// report. Returns `degraded = true` exactly when [`Self::replay_failed`]
     /// is true — i.e. NOT for a report that carries only degraded-reprojection
-    /// diagnostics (#3311).
+    /// diagnostics.
     #[must_use]
     pub fn to_status(&self) -> RecoveryStatus {
         RecoveryStatus {
@@ -169,7 +165,7 @@ impl RecoveryReport {
     }
 }
 
-/// #1255: name of the Tauri event emitted once at boot when the boot-time
+/// Name of the Tauri event emitted once at boot when the boot-time
 /// op-log replay failed wholesale. The frontend listens for this and
 /// shows a persistent "data may be incomplete" banner; it also backfills
 /// the state via the `get_recovery_status` command for the late-mount
@@ -202,7 +198,7 @@ pub struct RecoveryStatus {
     pub sync_quarantined_this_boot: u64,
 }
 
-/// #1255: managed-state holder for the boot [`RecoveryStatus`].
+/// Managed-state holder for the boot [`RecoveryStatus`].
 ///
 /// Populated exactly once during `setup` (after `recover_at_boot`) and
 /// read by the `get_recovery_status` command. Wrapped in a `Mutex` only
@@ -210,7 +206,7 @@ pub struct RecoveryStatus {
 /// and read-only thereafter.
 pub struct RecoveryStatusState(pub std::sync::Mutex<RecoveryStatus>);
 
-/// #3311 — the replay-failure SIGNAL, as distinct from the replay-error
+/// The replay-failure SIGNAL, as distinct from the replay-error
 /// DIAGNOSTICS. Lives inline (rather than in `tests.rs`) because it is a
 /// pure unit test over [`RecoveryReport`] with no DB or materializer.
 #[cfg(test)]

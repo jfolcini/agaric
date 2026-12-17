@@ -126,7 +126,7 @@ impl FileTransferProgress<'_> {
 ///
 /// Rejects everything [`agaric_core::attachment_path::AttachmentFsPath::parse`]
 /// rejects: empty, absolute, `..` traversal, drive/stream separators, control
-/// characters, and — the part that matters most here (#3370) — any relative
+/// characters, and — the part that matters most here — any relative
 /// path *outside* `attachments/`. `app_data_dir` also holds the SQLite database
 /// and its WAL, so an unconfined relative path is a write primitive over them.
 ///
@@ -145,15 +145,6 @@ pub fn validate_attachment_fs_path(
     let canonical = AttachmentFsPath::parse(fs_path)?;
     Ok(app_data_dir.join(canonical.as_str()))
 }
-
-// `check_attachment_fs_path_shape` lived here: a `pub` wrapper returning
-// `Result<(), _>` for callers that wanted the lexical check without a resolved
-// path. #3370 moved the rules into `AttachmentFsPath::parse` and repointed the
-// last production caller, which left the wrapper reachable only from tests —
-// and being `pub`, nothing warned about it (#3734). It is gone rather than kept
-// as test-only surface: `AttachmentFsPath::parse(p)` says the same thing at
-// every remaining site, and a second public name for one rule is what lets a
-// reader believe there are two.
 
 /// Query the `attachments` table and return entries whose `fs_path` file
 /// is missing — or corrupted — on disk under `app_data_dir`.
@@ -202,14 +193,13 @@ pub async fn find_missing_attachments(
     .fetch_all(pool)
     .await?;
 
-    // Issue #112 sub-item 4: probe up to 16 attachment files in parallel via
+    // Probe up to 16 attachment files in parallel via
     // `buffer_unordered(16)` instead of awaiting each `tokio::fs::metadata`
     // serially. On a vault with thousands of attachments this turns the
     // per-row syscall latency (cold-cache fs, mobile flash) into a bounded
     // concurrent fanout, while still capping the open-fd / outstanding-syscall
-    // count so SMB/NFS/rotational mounts do not thrash. The maintainer fixed
-    // the constant at 16 — measured as the safe cross-environment default
-    // (issue #112 comment 2026-05-28T09:38); local SSD shows no measurable
+    // count so SMB/NFS/rotational mounts do not thrash. 16 is the measured
+    // safe cross-environment default: local SSD shows no measurable
     // downside vs 32, and slow shares avoid the saturation seen at 32.
     //
     // Prefer the async syscall over std's blocking `Path::exists` so
@@ -240,7 +230,7 @@ pub async fn find_missing_attachments(
             Ok(meta) => {
                 let expected = u64::try_from(size_bytes).unwrap_or(0);
                 if meta.len() != expected {
-                    // #1993: before classifying as missing, check whether the
+                    // Before classifying as missing, check whether the
                     // bytes are already held under a content-addressed blob.
                     if maybe_link_local_blob(
                         pool,
@@ -264,7 +254,7 @@ pub async fn find_missing_attachments(
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                // #1993: the row's own file is gone, but if a local blob with
+                // The row's own file is gone, but if a local blob with
                 // this row's content_hash is present we already hold the bytes
                 // under another path — repoint the row and do NOT request it.
                 if maybe_link_local_blob(pool, app_data_dir, &id, content_hash.as_deref(), &fs_path)
@@ -297,7 +287,7 @@ pub async fn find_missing_attachments(
 
 /// Look up the `fs_path` for a given attachment ID.
 ///
-/// #2189: the sender path now fetches `fs_path` + `size_bytes` +
+/// The sender path now fetches `fs_path` + `size_bytes` +
 /// `content_hash` together via [`get_attachment_send_meta`] so it can prefer
 /// the stored hash; this bare single-column lookup remains for its focused
 /// unit test.
@@ -314,7 +304,7 @@ pub async fn get_attachment_fs_path(
     Ok(row)
 }
 
-/// Metadata loaded from the `attachments` row on the SENDER path (#2189).
+/// Metadata loaded from the `attachments` row on the SENDER path.
 ///
 /// Carries the `fs_path` plus the two columns the offer-hash short-circuit
 /// needs: the DB-authoritative `size_bytes` (the size guard) and the
@@ -334,7 +324,7 @@ pub struct AttachmentSendMeta {
 }
 
 /// Look up `fs_path`, `size_bytes`, and `content_hash` for a requested
-/// attachment on the sender path (#2189).
+/// attachment on the sender path.
 ///
 /// Replaces the bare [`get_attachment_fs_path`] fetch in the send loop so the
 /// stored `content_hash` can populate `FileOffer.blake3_hash` directly instead
@@ -343,7 +333,7 @@ async fn get_attachment_send_meta(
     pool: &SqlitePool,
     attachment_id: &str,
 ) -> Result<Option<AttachmentSendMeta>, AppError> {
-    // #2189: compile-checked macro (not runtime `query_as`) so the query is
+    // Compile-checked macro (not runtime `query_as`) so the query is
     // validated against the schema at build time and lands in the .sqlx cache.
     let row = sqlx::query_as!(
         AttachmentSendMeta,
@@ -357,7 +347,7 @@ async fn get_attachment_send_meta(
 }
 
 /// Decide the `(size_bytes, blake3_hex)` pair a `FileOffer` should carry,
-/// preferring the DB's stored `content_hash` over a full file re-hash (#2189).
+/// preferring the DB's stored `content_hash` over a full file re-hash.
 ///
 /// Fast path: when `meta.content_hash` is present AND the on-disk file's size
 /// matches `meta.size_bytes`, the persisted digest is byte-for-byte the value
@@ -375,8 +365,8 @@ async fn get_attachment_send_meta(
 /// The `attachments` table has no `mtime` column (see migration 0081's schema),
 /// so the drift guard is size-only; the receiver's mid-stream blake3 check is
 /// the backstop against a same-size content change on the stored-hash branch —
-/// but that window is identical to the pre-#2189 two-pass path, where the file
-/// could equally change between the hash pass and the stream pass.
+/// as it would be in a two-pass design, where the file could equally change
+/// between the hash pass and the stream pass.
 pub async fn resolve_offer_hash(
     app_data_dir: &Path,
     meta: &AttachmentSendMeta,
@@ -407,7 +397,7 @@ pub struct AttachmentReceiveMeta {
     /// Authoritative size from the local DB; an inbound `FileOffer` whose
     /// `size_bytes` disagrees with this value must be rejected.
     pub size_bytes: i64,
-    /// The hash the attachment was added with (#5608 step 6); an inbound
+    /// The hash the attachment was added with; an inbound
     /// `FileOffer` naming other bytes must be rejected. `None` for a row that
     /// predates the field, which accepts the offer's own hash as before.
     pub content_hash: Option<String>,
@@ -435,9 +425,9 @@ pub async fn get_attachment_receive_meta(
     ))
 }
 
-/// #2200 (Tier-2) — pre-tally `bytes_total` for a progress-enabled send in
-/// ONE `json_each(?)` batch query instead of the former per-attachment N+1
-/// (`get_attachment_receive_meta` once per id).
+/// Pre-tally `bytes_total` for a progress-enabled send in
+/// ONE `json_each(?)` batch query, not one `get_attachment_receive_meta`
+/// per id.
 ///
 /// Tally semantics are preserved exactly:
 /// - Each requested id that resolves to an `attachments` row contributes its
@@ -481,7 +471,7 @@ pub async fn pretally_bytes_total(pool: &SqlitePool, attachment_ids: &[String]) 
     }
 }
 
-/// #1993 — if `content_hash` resolves to a locally-present blob, repoint the
+/// If `content_hash` resolves to a locally-present blob, repoint the
 /// attachment row's `fs_path` at that blob file and return `true` (the bytes
 /// are already held locally, so the row is NOT missing). Returns `false` when
 /// there is no usable local blob, so the caller falls back to classifying the
@@ -491,7 +481,7 @@ async fn maybe_link_local_blob(
     app_data_dir: &Path,
     attachment_id: &str,
     content_hash: Option<&str>,
-    // #2652: the failing row's own `fs_path`. Belt-and-suspenders so a row can
+    // The failing row's own `fs_path`. Belt-and-suspenders so a row can
     // never self-satisfy from the very file that just failed its size check.
     own_fs_path: &str,
 ) -> bool {
@@ -501,7 +491,7 @@ async fn maybe_link_local_blob(
     let Some(blob_path) = local_blob_path_if_present(pool, app_data_dir, hash).await else {
         return false;
     };
-    // #2652: refuse to "link" the row to its own on-disk file. If the candidate
+    // Refuse to "link" the row to its own on-disk file. If the candidate
     // blob path is this row's `fs_path`, the blob is the same file that just
     // failed the caller's size check — linking it would mask the corruption.
     // The size check in `local_blob_path_if_present` already guards this, but
@@ -527,7 +517,7 @@ async fn maybe_link_local_blob(
     true
 }
 
-/// #1993 — return the on-disk path of a local content-addressed blob for
+/// Return the on-disk path of a local content-addressed blob for
 /// `content_hash` IFF the blob is registered AND its file is actually present
 /// on disk.
 ///
@@ -536,7 +526,7 @@ async fn maybe_link_local_blob(
 /// on-disk presence check is essential: a blob row whose file vanished must NOT
 /// suppress a transfer, or the bytes would be lost.
 ///
-/// #2652: a bare existence check is NOT enough — a truncated or partially
+/// A bare existence check is NOT enough — a truncated or partially
 /// written blob file still `exists`, and reporting it as "held locally" masks
 /// the corruption forever (the attachment is never re-requested and inbound
 /// offers of the correct bytes are drained + discarded). We therefore stat the
@@ -549,7 +539,7 @@ pub async fn local_blob_path_if_present(
     app_data_dir: &Path,
     content_hash: &str,
 ) -> Option<String> {
-    // #2652: also pull `size_bytes` so we can verify the blob is complete, not
+    // Also pull `size_bytes` so we can verify the blob is complete, not
     // merely present.
     // dynamic-sql: static SQL; the attachment_blobs table is not in the offline .sqlx cache.
     let (on_disk_path, size_bytes) = sqlx::query_as::<_, (String, i64)>(
@@ -561,7 +551,7 @@ pub async fn local_blob_path_if_present(
     .ok()
     .flatten()?;
     let full = app_data_dir.join(&on_disk_path);
-    // #2652: require the on-disk length to match the recorded `size_bytes`. A
+    // Require the on-disk length to match the recorded `size_bytes`. A
     // truncated / zero-length stub (interrupted download, partial write, AV
     // quarantine) would otherwise pass a bare existence check and mask the
     // corruption forever. Any metadata error → treat as no usable blob.
@@ -574,7 +564,7 @@ pub async fn local_blob_path_if_present(
     }
 }
 
-/// #3652 — the index is wrong about these bytes; make it agree with what the
+/// The index is wrong about these bytes; make it agree with what the
 /// commit just verified. Two statements, deliberately NOT wrapped in a
 /// transaction: each is independently correct, and the only ordering that
 /// matters is DELETE-then-INSERT (the reverse would collide on the UNIQUE
@@ -638,14 +628,14 @@ async fn repoint_stale_blob_mapping(
     }
 }
 
-/// #1993 — register a verified, content-addressed blob.
+/// Register a verified, content-addressed blob.
 ///
 /// Called after a receive's hash-verified commit, so `content_hash` is
 /// authoritative for the bytes now sitting at `on_disk_path`. Best-effort:
 /// errors are logged, never propagated — the blob store is a dedup
 /// optimization, and the per-row `fs_path` already resolves the bytes.
 ///
-/// # Why a bare `INSERT OR IGNORE` is not enough (#3652)
+/// # Why a bare `INSERT OR IGNORE` is not enough
 ///
 /// `attachment_blobs` is the dedup INDEX: `content_hash` → the one canonical
 /// file holding those bytes. A plain `INSERT OR IGNORE` claims that mapping
@@ -653,7 +643,7 @@ async fn repoint_stale_blob_mapping(
 /// entry in two reachable states:
 ///
 /// * **A stale mapping for this hash.** The only way this receive happened at
-///   all is that the #1993 content-addressed skip declined, and (per #2652) it
+///   all is that the content-addressed skip declined, and it
 ///   declines exactly when the mapping's file is gone or the wrong length. The
 ///   `OR IGNORE` then leaves `hash → vanished path` in place. Nothing repairs
 ///   it: `cleanup_orphaned_attachments` prunes blob rows by `on_disk_path` and
@@ -669,11 +659,10 @@ async fn repoint_stale_blob_mapping(
 ///
 /// The repair belongs here rather than in the GC's prune. Keying the prune on
 /// `content_hash` reachability would preserve the stale row instead of
-/// deleting it, and #3371 established the asymmetry that makes that the worse
-/// choice: a mapping that outlives its bytes is a permanently broken reference,
-/// while a missing mapping costs one redundant re-copy. The index can only be
-/// pointed at bytes that exist where the bytes have just been verified to
-/// exist, which is here.
+/// deleting it, which is the worse choice: a mapping that outlives its bytes is a
+/// permanently broken reference, while a missing mapping costs one redundant
+/// re-copy. The index can only be pointed at bytes that exist where the bytes
+/// have just been verified to exist, which is here.
 ///
 /// The healthy case still costs exactly one statement: the `INSERT OR IGNORE`
 /// runs first and, when it claims the mapping, nothing else executes.
@@ -700,7 +689,7 @@ async fn register_received_blob(
         // First mapping for these bytes — the common path, done.
         Ok(r) if r.rows_affected() > 0 => return,
         // Ignored: some row already claims this `content_hash`, or this
-        // `on_disk_path`. Fall through to the #3652 repair.
+        // `on_disk_path`. Fall through to the repair.
         Ok(_) => {}
         Err(e) => {
             tracing::warn!(
@@ -712,7 +701,7 @@ async fn register_received_blob(
         }
     }
 
-    // #3652 — a mapping for this hash that still resolves to a present,
+    // A mapping for this hash that still resolves to a present,
     // complete file is a perfectly good dedup target. Leave it alone: the bytes
     // are identical by definition (same hash), so repointing would only churn
     // the canonical path back and forth between two copies of the same content.
@@ -735,18 +724,15 @@ async fn register_received_blob(
 /// escape `app_data_dir` (absolute path, `..` traversal, drive prefix on
 /// Windows) is rejected with [`AppError::Validation`].
 ///
-/// **#2918 scope note:** this does *not* verify the returned bytes against
-/// the row's stored `content_hash`. #2918 fixed the *write* side (atomic
-/// rename + fsync, see [`write_attachment_file`]) so a crash can no longer
-/// silently leave a truncated file on disk; adding read-path corruption
-/// detection here — surfacing a distinct "attachment corrupted" error
-/// instead of returning bad bytes, as the issue's recommendation notes as
-/// optional — needs a new `AppError` variant in `agaric_core`, which is out
-/// of scope for this fix and intentionally deferred, not silently dropped.
+/// This does *not* verify the returned bytes against the row's stored
+/// `content_hash`. The *write* side (atomic rename + fsync, see
+/// [`write_attachment_file`]) keeps a crash from leaving a truncated file on
+/// disk; read-path corruption detection would need a new `AppError` variant
+/// in `agaric_core`.
 ///
-/// ** note:** this is the buffered-shape helper kept for utility
+/// This is the buffered-shape helper kept for utility
 /// callers (and the existing test suite). The production sync sender
-/// path no longer goes through here — see
+/// path does not go through here — see
 /// [`read_attachment_file_metadata`] (path-validate + size + hash via
 /// streaming) and [`open_attachment_for_read`] (async file handle the
 /// bulk sender copies straight to the stream) for the low-memory path.
@@ -770,7 +756,7 @@ pub fn read_attachment_file(
 /// The `fs_path` is validated via [`validate_attachment_fs_path`] before
 /// Any I/O is performed.
 ///
-/// **#2918 — durable + atomic.** This is the writer the local-add path
+/// Durable + atomic.** This is the writer the local-add path
 /// (`add_attachment_with_bytes_inner`) uses to land bytes on disk *before*
 /// the row-inserting transaction commits. The previous implementation was a
 /// plain `std::fs::write(&full_path, data)`: no fsync at all, and — because
@@ -1109,7 +1095,7 @@ impl TempAttachmentWriter {
                     format!("flushing attachment {}: {e}", self.temp_path.display()),
                 ))
             })?;
-            // #2660 — durability: flush() only pushes tokio's userspace
+            // Durability: flush() only pushes tokio's userspace
             // buffer into the kernel page cache. `sync_all()` fsyncs the
             // file's data *and* metadata to the physical device BEFORE the
             // rename below. Without it, a power loss can persist the rename
@@ -1158,7 +1144,7 @@ impl TempAttachmentWriter {
                 ))
             })?;
 
-        // #2660 — durability: on ext4/f2fs a rename is not durable until
+        // Durability: on ext4/f2fs a rename is not durable until
         // the *containing directory* is fsynced. `sync_all()` above made the
         // file's bytes durable; this makes the rename directory entry itself
         // durable, so a power loss immediately after commit cannot lose the
@@ -1179,7 +1165,7 @@ impl TempAttachmentWriter {
     }
 }
 
-/// #2660 — fsync a directory so a rename (or file creation) *into* it is
+/// Fsync a directory so a rename (or file creation) *into* it is
 /// durable. On ext4/f2fs the directory entry produced by
 /// `tokio::fs::rename` is not persisted until the containing directory is
 /// itself fsynced; without this a power loss can lose the rename even
@@ -1336,7 +1322,7 @@ pub async fn write_attachment_streaming(
 /// `attachment_id` advertises, or `None` when the file cannot be offered and the
 /// caller should count it as skipped.
 ///
-/// #2189: prefer the DB's persisted `content_hash` (migrations 0093/0094) —
+/// Prefer the DB's persisted `content_hash` (migrations 0093/0094) —
 /// which is the SAME blake3 digest a full re-hash would produce — and only
 /// stream + re-hash the whole file when the hash is NULL or the on-disk size
 /// drifted from the DB row. The receiver re-verifies mid-stream either way, so
@@ -1518,8 +1504,7 @@ pub async fn receive_request_and_send_files(
     let files_total = attachment_ids.len() as u64;
     let mut bytes_total: u64 = 0;
     if progress.is_some() && files_total > 0 {
-        // #2200 (Tier-2): one `json_each(?)` IN query instead of the former
-        // per-attachment N+1. Same tally set + missing-id handling — see
+        // One `json_each(?)` IN query, not one per attachment — see
         // `pretally_bytes_total`.
         bytes_total = pretally_bytes_total(pool, &attachment_ids).await;
         if let Some(p) = progress {
@@ -1547,7 +1532,7 @@ pub async fn receive_request_and_send_files(
             continue;
         };
 
-        // Send FileOffer metadata. #1993: populate the additive `content_hash`
+        // Send FileOffer metadata. Populate the additive `content_hash`
         // with the same content-addressed digest as `blake3_hash` so a
         // forward peer can reason about content-addressing explicitly. The
         // wire stays back-compatible (the field is `#[serde(default)]`).
@@ -1715,8 +1700,7 @@ async fn send_file_request(
     let files_total = ids.len() as u64;
     let mut bytes_total: u64 = 0;
     if progress.is_some() && files_total > 0 {
-        // #2200 (Tier-2): one `json_each(?)` IN query instead of the former
-        // per-attachment N+1. Same tally set + missing-id handling — see
+        // One `json_each(?)` IN query, not one per attachment — see
         // `pretally_bytes_total`.
         bytes_total = pretally_bytes_total(pool, &ids).await;
         if let Some(p) = progress {
@@ -1734,7 +1718,7 @@ async fn send_file_request(
     Ok((files_total, bytes_total))
 }
 
-/// #1993 Phase 2 — content-addressed skip. The offer carries the bytes' content
+/// content-addressed skip. The offer carries the bytes' content
 /// hash (`blake3_hash`, mirrored into the optional `content_hash`). If we
 /// ALREADY have a local blob with that hash whose file is present on disk, we do
 /// not need these bytes: link this attachment row to the existing blob file
@@ -1797,8 +1781,7 @@ fn cross_check_offer_size(
     Ok(expected_size_u64)
 }
 
-/// Refuse an offer whose hash is not the one the attachment was added with
-/// (#5608 step 6).
+/// Refuse an offer whose hash is not the one the attachment was added with.
 ///
 /// The commit checks the bytes against the offer's own `blake3_hash`, which
 /// only proves the sender hashed what it sent. This ties them to the row: a
@@ -1839,7 +1822,7 @@ fn refuse_offer_of_other_bytes(
 /// bytes are discarded rather than stored, so what needs bounding is memory, and
 /// `recv_bulk` bounds that with a fixed copy buffer regardless of `total_size`.
 ///
-/// #638: ALWAYS ACK after draining the bytes. Without this the sender blocks on
+/// ALWAYS ACK after draining the bytes. Without this the sender blocks on
 /// its receive for this offer's `FileReceived` until the 180s `RECV_TIMEOUT`,
 /// which then errors the whole file phase and loses the round's remaining files.
 /// The protocol has no skip/declined variant, so we send `FileReceived` for the
@@ -1863,7 +1846,7 @@ async fn decline_unknown_offer(
     Ok(())
 }
 
-/// #638: same no-ACK stall as the unknown-attachment path. We failed to open the
+/// Same no-ACK stall as the unknown-attachment path. We failed to open the
 /// temp writer (e.g. a create_dir_all/permission error), but the sender has
 /// already shipped (or is about to ship) the bytes and is waiting on
 /// `FileReceived`. Drain the offered bytes to keep the stream aligned, then ACK
@@ -2037,14 +2020,14 @@ async fn receive_offered_file(
         return Err(e);
     }
 
-    // #1993 Phase 2 — register the freshly-verified bytes in the
+    // Register the freshly-verified bytes in the
     // content-addressed blob store so subsequent offers/adds of the
     // same hash dedup against this file. The commit verified the
     // bytes match `blake3_hash`, so the blob's key is authoritative.
     // Best-effort: a failure here does not jeopardise the transfer
     // — the boot-time backfill / next add reconciles the blob row,
     // and reads still resolve via fs_path.
-    // #3652: `app_data_dir` lets the registration tell a stale
+    // `app_data_dir` lets the registration tell a stale
     // mapping (its file gone / wrong length) from a healthy one, so
     // it can repoint the former instead of silently declining.
     register_received_blob(
@@ -2121,7 +2104,7 @@ pub async fn request_and_receive_files(
             );
             break;
         }
-        // (#317): the top-of-loop check above only observes a cancel
+        //: the top-of-loop check above only observes a cancel
         // that is *already* visible when we re-enter the loop. If the peer
         // has also cancelled and will therefore never send the next
         // message, a bare unbounded receive would block until the
@@ -2224,7 +2207,7 @@ async fn consume_binary_data(recv: &mut RecvStream, size_bytes: u64) -> Result<(
 ///
 /// `progress` ends on a `complete` tick, or on a `failed` one when the
 /// exchange errors part-way, so the peer's device row never keeps a stale
-/// frame (#5842).
+/// frame.
 pub async fn run_file_transfer_initiator(
     send: &mut SendStream,
     recv: &mut RecvStream,
@@ -2251,14 +2234,14 @@ async fn exchange_files_as_initiator(
 ) -> Result<FileTransferStats, AppError> {
     let mut stats = FileTransferStats::default();
 
-    // Phase 1: Request our missing files from responder
+    // Request our missing files from responder
     let recv_stats =
         request_and_receive_files(send, recv, pool, app_data_dir, cancel, progress).await?;
     stats.files_received += recv_stats.files_received;
     stats.bytes_received += recv_stats.bytes_received;
     stats.skipped_not_found += recv_stats.skipped_not_found;
 
-    // Phase 2: Respond to responder's file request
+    // Respond to responder's file request
     let send_stats =
         receive_request_and_send_files(send, recv, pool, app_data_dir, cancel, progress).await?;
     stats.files_sent += send_stats.files_sent;
@@ -2310,7 +2293,7 @@ pub async fn run_file_transfer_responder(
 ) -> Result<FileTransferStats, AppError> {
     let mut stats = FileTransferStats::default();
 
-    // #1605: bail before Phase 1's first blocking `recv` if cancellation
+    // Bail before Phase 1's first blocking `recv` if cancellation
     // is already pending. Phase 1 (`receive_request_and_send_files`) blocks
     // on the initiator's `FileRequest` *before* its per-file cancel check;
     // a slow/hung initiator that finished op-sync but never sends that
@@ -2322,14 +2305,14 @@ pub async fn run_file_transfer_responder(
         return Err(AppError::InvalidOperation("sync cancelled".into()));
     }
 
-    // Phase 1: Respond to initiator's file request
+    // Respond to initiator's file request
     let send_stats =
         receive_request_and_send_files(send, recv, pool, app_data_dir, cancel, progress).await?;
     stats.files_sent += send_stats.files_sent;
     stats.bytes_sent += send_stats.bytes_sent;
     stats.skipped_not_found += send_stats.skipped_not_found;
 
-    // Phase 2: Request our missing files from initiator
+    // Request our missing files from initiator
     let recv_stats =
         request_and_receive_files(send, recv, pool, app_data_dir, cancel, progress).await?;
     stats.files_received += recv_stats.files_received;
@@ -2365,7 +2348,7 @@ pub async fn run_file_transfer_responder(
 /// the parent directory of that file is the app data dir where attachments
 /// are stored.
 ///
-/// # #3328: this is the FALLBACK, not the source of truth
+/// # This is the FALLBACK, not the source of truth
 /// The authority for the attachment root is the app-side host, reached
 /// through [`ApplyHost::app_data_dir`]; prefer [`attachment_root`], which
 /// asks the host first and only lands here when the host has no registered
@@ -2397,13 +2380,13 @@ pub async fn app_data_dir_from_pool(pool: &SqlitePool) -> Result<PathBuf, AppErr
 
 /// The root under which sync reads and writes attachment files.
 ///
-/// #3328 — the single entry point every sync file-transfer and
+/// The single entry point every sync file-transfer and
 /// snapshot-catch-up path should use. It asks the app-side host
 /// ([`ApplyHost::app_data_dir`]) first, so the directory the sync layer
 /// writes into is by construction the one the app's
-/// `CleanupOrphanedAttachments` task later walks. Before this, the sync layer
-/// derived its own root from the database file's parent directory and the two
-/// agreed only by coincidence of how `lib.rs` composes the DB path.
+/// `CleanupOrphanedAttachments` task later walks. Deriving it from the
+/// database file's parent directory would agree only by coincidence of how
+/// `lib.rs` composes the DB path.
 ///
 /// Falls back to [`app_data_dir_from_pool`] when the host reports no root.
 /// That keeps every pool-only test harness working and makes the change
@@ -2429,8 +2412,8 @@ pub async fn attachment_root(host: &dyn ApplyHost, pool: &SqlitePool) -> Result<
 }
 
 // ===========================================================================
-// Tests — hosted app-side (`src/sync_files/tests.rs`) via the app shim (#2621
-// Sync-D): they reference app-only `Materializer`/`recovery`.
+// Tests — hosted app-side (`src/sync_files/tests.rs`) via the app shim:
+// they reference app-only `Materializer`/`recovery`.
 // ===========================================================================
 
 #[cfg(test)]
@@ -2566,9 +2549,8 @@ mod cancel_poll_tests {
 #[cfg(test)]
 mod reap_window_tests {
     /// The materializer's temp-file reaper must outwait a stalled receive by a
-    /// wide margin, or it deletes a transfer that is still arriving (#4502
-    /// moved the pin here from the materializer, which no longer sees the
-    /// transport).
+    /// wide margin, or it deletes a transfer that is still arriving. The pin
+    /// lives here because the materializer does not see the transport.
     #[test]
     fn reap_window_is_twenty_receive_timeouts() {
         assert_eq!(

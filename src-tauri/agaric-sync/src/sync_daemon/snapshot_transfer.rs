@@ -1,17 +1,16 @@
 //! Snapshot-driven catch-up for the sync orchestrator.
 //!
-//! ## #2503 — Loro-snapshot catch-up (merge, not wipe)
+//! ## Loro-snapshot catch-up (merge, not wipe)
 //!
 //! When a catch-up needs a full-state transfer (the initiator's Loro
-//! version vector is unreachable from the responder's — own-lineage loss
-//! per #2502, or an unbridgeable delta caught by the receiver-side
+//! version vector is unreachable from the responder's — own-lineage loss,
+//! or an unbridgeable delta caught by the receiver-side
 //! `apply_remote` reachability gate), the responder ships its per-space
 //! **Loro snapshots** (the engine's truth) and the initiator *merges*
 //! them into its own engine via
 //! [`crate::sync_protocol::loro_sync::apply_remote`], then reprojects SQL
 //! from the merged engine state. The initiator's unsynced local content
-//! **survives** and syncs back out — inverting the #2474 data-loss
-//! contract of the old CBOR RESET.
+//! **survives** and syncs back out.
 //!
 //! * Responder: [`try_offer_loro_snapshot_catchup`] streams
 //!   `SyncMessage::LoroSync { LoroSyncMessage::Snapshot, .. }` per space.
@@ -31,12 +30,6 @@
 //!    [`crate::transport::session::RECV_TIMEOUT`]) — merges each into its
 //!    engine, and records the merged frontier in `peer_refs` so the next
 //!    scheduled sync begins a normal delta exchange.
-//!
-//! #3487: the pre-#2503 CBOR `SnapshotOffer` / `SnapshotAccept` RESET
-//! sub-flow this replaced is **gone**. The iroh port made it unreachable —
-//! `SYNC_ALPN` is negotiated before any application byte moves, so a build
-//! predating it cannot open a session at all, never mind offer a CBOR
-//! snapshot.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -55,7 +48,7 @@ use agaric_engine::loro::registry::{InboundSync, LoroEngineRegistry};
 use agaric_store::peer_refs;
 
 // ---------------------------------------------------------------------------
-// Responder side — Loro-snapshot catch-up (#2503, production path)
+// Responder side — Loro-snapshot catch-up
 // ---------------------------------------------------------------------------
 
 /// Byte length of a [`LoroSyncMessage`]'s CRDT payload (for progress
@@ -68,7 +61,7 @@ fn loro_msg_payload_len(msg: &LoroSyncMessage) -> u64 {
     }
 }
 
-/// Result of the responder-side Loro-snapshot catch-up (#2503).
+/// Result of the responder-side Loro-snapshot catch-up.
 #[derive(Debug, PartialEq, Eq)]
 pub struct LoroCatchupSent {
     /// Number of per-space Loro snapshots streamed to the initiator.
@@ -78,13 +71,11 @@ pub struct LoroCatchupSent {
 }
 
 /// Stream full per-space **Loro snapshots** to the initiator after the
-/// responder's main loop reached [`SyncState`](crate::sync_protocol::SyncState)`::ResetRequired`
-/// (#2503).
+/// responder's main loop reached
+/// [`SyncState`](crate::sync_protocol::SyncState)`::ResetRequired`.
 ///
-/// This replaced the legacy CBOR RESET sub-flow (deleted in #3487). Rather
-/// than ship a zstd-CBOR blob of SQL tables that the initiator applied by
-/// **wiping + replacing** its core tables — destroying any unsynced local
-/// edits (the #2474 data-loss contract) — the responder
+/// Rather than ship SQL tables for the initiator to **wipe + replace** its
+/// core tables with — destroying any unsynced local edits — the responder
 /// exports each registered space's `LoroDoc` snapshot
 /// (`ExportMode::Snapshot`, the engine's truth) and streams it over the same
 /// framed transport the normal streaming phase uses
@@ -113,7 +104,7 @@ pub async fn try_offer_loro_snapshot_catchup(
 
     // Build one full snapshot per registered space. `None` peer-vv forces
     // `ExportMode::Snapshot` (engine truth) rather than an incremental delta.
-    // The #1257 freshness gate may refuse a space whose engine is stale vs
+    // The freshness gate may refuse a space whose engine is stale vs
     // SQL (returns `None`); that space is skipped and reported, never shipped
     // as a half-truth.
     let sql_deleted = loro_sync::read_sql_soft_deleted_ids(pool).await?;
@@ -142,7 +133,7 @@ pub async fn try_offer_loro_snapshot_catchup(
         // Nothing to catch the initiator up with. Send a terminal
         // `SyncComplete` so it stops waiting on the wire; it ends the session
         // successfully with nothing merged and retries on the next scheduled
-        // sync (#4960).
+        // sync.
         tracing::info!(
             peer_id = %remote_device_id,
             "loro-snapshot catch-up: responder has no exportable space state to offer"
@@ -160,7 +151,7 @@ pub async fn try_offer_loro_snapshot_catchup(
         });
     }
 
-    // #6524: as the session's own stream does, before the first snapshot leaves.
+    // As the session's own stream does, before the first snapshot leaves.
     agaric_store::db::make_commits_durable(pool).await?;
 
     tracing::info!(
@@ -181,7 +172,7 @@ pub async fn try_offer_loro_snapshot_catchup(
         let is_last = idx + 1 == total;
         bytes_sent += loro_msg_payload_len(&msg);
         // A header frame, then the snapshot's bytes raw, up to
-        // `MAX_LORO_SYNC_PAYLOAD_SIZE` (#5761, `transport::session`).
+        // `MAX_LORO_SYNC_PAYLOAD_SIZE` (`transport::session`).
         send_sync_message(send, &SyncMessage::LoroSync { msg, is_last }).await?;
     }
 
@@ -208,7 +199,7 @@ pub struct EngineReloadCtx<'a> {
     pub registry: &'a agaric_engine::loro::registry::LoroEngineRegistry,
     /// This device's stable id, threaded into the rehydrate path.
     pub device_id: &'a str,
-    /// #5712: the claim the session's main loop took on the registry's
+    /// The claim the session's main loop took on the registry's
     /// in-flight inbound syncs when it imported before the reset, which a
     /// merging catch-up's sweep ends (an empty one drops it). `None` when it
     /// imported nothing, and the catch-up claims for itself.
@@ -224,12 +215,8 @@ pub struct EngineReloadCtx<'a> {
 ///
 /// The pure half of what
 /// [`SyncOrchestrator::resolve_remote_peer_id`](crate::sync_protocol::SyncOrchestrator)
-/// does inside the state machine, extracted (#4097) because the two catch-up
-/// entry points of the time had grown two hand-rolled copies of the same
-/// three-way choice — one of which logged the *expected* fallback at `warn!`
-/// while the other logged it not at all. #3487 deleted the CBOR one, so there
-/// is a single caller now; the extraction stays because it is also what keeps
-/// that caller's identity handling honest, pinned by the #4097 tests.
+/// does inside the state machine, extracted so the catch-up's identity
+/// handling is pinned by its own tests.
 ///
 /// `None` means neither source carried an identity; the caller turns that into
 /// a hard error rather than key a `peer_refs` row on the empty string.
@@ -262,7 +249,7 @@ fn catchup_peer_identity<'a>(
 /// [`SyncMessage::LoroSync`] to `receive_loro_snapshot_catchup`, which merges
 /// each per-space snapshot into the local engine and reprojects SQL. A
 /// terminal [`SyncMessage::SyncComplete`] means the responder had nothing
-/// exportable to offer and returns `Ok(())` (#4960) — after the same
+/// exportable to offer and returns `Ok(())` — after the same
 /// `record_catchup_pull` stamp the merging path takes, because a pull that
 /// merged nothing still happened. Any other variant returns
 /// [`AppError::InvalidOperation`] so the caller records a sync failure (same
@@ -282,11 +269,10 @@ fn catchup_peer_identity<'a>(
 /// as fully unknown again). The empty shape merged nothing to
 /// misattribute, so it logs and skips the stamp instead.
 ///
-/// #4097 resolves that choice **once, up front** rather than at the
+/// That choice is resolved **once, up front** rather than at the
 /// completion write, so the resolved id is what every `Progress` /
-/// `Error` event carries and what every log line names — the same
-/// "make the identity available from frame 0" move #4085 made in the
-/// state machine, where the fix was not cosmetic: a UI keyed on
+/// `Error` event carries and what every log line names — as the state
+/// machine makes the identity available from frame 0: a UI keyed on
 /// `remote_device_id` drops an event carrying `""`.
 ///
 /// Taking the fallback logs at `debug!`, not `warn!`. `HeadExchange`
@@ -307,7 +293,7 @@ pub async fn try_receive_snapshot_catchup(
     expected_remote_id: Option<&str>,
     engine_reload: Option<EngineReloadCtx<'_>>,
 ) -> Result<(), AppError> {
-    // #4097: settle the peer identity before anything is emitted, and shadow
+    // Settle the peer identity before anything is emitted, and shadow
     // the parameter with it so every event, log field and bookkeeping write
     // below is attributed to the peer we actually resolved instead of to `""`.
     // Resolution itself is unchanged (session id wins, daemon identity fills
@@ -323,7 +309,7 @@ pub async fn try_receive_snapshot_catchup(
     }
     let remote_device_id: &str = resolved_identity.unwrap_or_default();
 
-    // #2503: read the responder's first post-ResetRequired message: a
+    // Read the responder's first post-ResetRequired message: a
     // header frame and the snapshot's raw bytes, which `recv_sync_message`
     // returns as one `LoroSync`. Bounded by `RECV_TIMEOUT` because this runs
     // AFTER the driver loop, on the same stream, and QUIC gives a receive no
@@ -342,7 +328,7 @@ pub async fn try_receive_snapshot_catchup(
             )
             .await
         }
-        // #4960: the responder had nothing exportable and ended the catch-up
+        // The responder had nothing exportable and ended the catch-up
         // with its terminal frame. Erroring here booked a backoff failure and a
         // toast on a pair that could then never converge.
         SyncMessage::SyncComplete { .. } => {
@@ -350,18 +336,18 @@ pub async fn try_receive_snapshot_catchup(
                 peer_id = %remote_device_id,
                 "snapshot catch-up: peer had nothing to catch us up with"
             );
-            // #5712: no sweep. Nothing was merged, so the docs from the one that
+            // No sweep. Nothing was merged, so the docs from the one that
             // fell back onwards never landed, and a block the main loop deferred
             // may be a page moved into one of them. The session's claim leaves
             // with `engine_reload`; the next completed pull sweeps.
-            // #4960: an empty catch-up is still a completed pull from this
+            // An empty catch-up is still a completed pull from this
             // peer, so `synced_at` has to advance. `clear_peer_backoff` clears the
             // backoff while `peers_due_for_resync` reads `synced_at` alone, so
             // a session that left it stale kept this peer permanently due and
             // the initiator redialled it every `RESYNC_TICK`, forever.
             match engine_reload {
                 // The merging path's two preconditions: an identity to key the
-                // row on (#4097) and our own device id to name our frontier
+                // row on and our own device id to name our frontier
                 // with. Nothing was merged here, so missing either costs a
                 // stamp and a log line, not the session.
                 Some(ctx) if !remote_device_id.is_empty() => {
@@ -374,11 +360,11 @@ pub async fn try_receive_snapshot_catchup(
                      this peer stays due for resync"
                 ),
             }
-            // The one terminal event of this session for this role (#2539):
+            // The one terminal event of this session for this role:
             // the orchestrator ends in `ResetRequired` and emits none itself,
             // so without this the UI keeps the `reset_required` state it last
             // saw. `changed_blocks: Some(0)` is the converged no-op that keeps
-            // the frontend silent (#4305) — nothing was merged.
+            // the frontend silent — nothing was merged.
             event_sink.on_sync_event(SyncEvent::Complete {
                 remote_device_id: remote_device_id.to_string(),
                 ops_received: 0,
@@ -465,31 +451,31 @@ async fn merge_one_snapshot(
 }
 
 /// How the catch-up's error opens when a peer's snapshot would fork this
-/// device's own `(peer, counter)` space (#792). A snapshot passes every other
+/// device's own `(peer, counter)` space. A snapshot passes every other
 /// gate of `apply_remote`, so the fork guard is the only way one is turned
 /// away.
 const OWN_HISTORY_FORK: &str =
     "loro-snapshot catch-up: the peer's snapshot forks this device's own history";
 
 /// Whether `error` is the catch-up turning away a snapshot that forks this
-/// device's own history, which no retry heals (#6523).
+/// device's own history, which no retry heals.
 pub(super) fn is_own_history_fork(error: &AppError) -> bool {
     matches!(error, AppError::InvalidOperation(message) if message.starts_with(OWN_HISTORY_FORK))
 }
 
 /// How the catch-up's error opens when Loro refuses a peer's snapshot for
 /// reusing op ids this device holds with other content: the peer's history
-/// forked from the one this device holds of it (#7065).
+/// forked from the one this device holds of it.
 const PEER_HISTORY_FORK: &str =
     "loro-snapshot catch-up: the peer's snapshot comes from a history that forked";
 
 /// Whether `error` is the catch-up turning away a snapshot from a peer whose
-/// history forked, which no retry heals (#7065).
+/// history forked, which no retry heals.
 pub(super) fn is_peer_history_fork(error: &AppError) -> bool {
     matches!(error, AppError::InvalidOperation(message) if message.starts_with(PEER_HISTORY_FORK))
 }
 
-/// #5712: the catch-up carried every space's snapshot, so it ends the pull the
+/// The catch-up carried every space's snapshot, so it ends the pull the
 /// way `complete_pull_session` does: the blocks its imports, or the main
 /// loop's before the reset, took out of a doc that no engine holds now are
 /// purged, unless another pull is still importing.
@@ -532,7 +518,7 @@ async fn next_snapshot_frame(recv: &mut RecvStream) -> Result<(LoroSyncMessage, 
     }
 }
 
-/// #2503 — receive + MERGE full per-space Loro snapshots from a peer after
+/// Receive + MERGE full per-space Loro snapshots from a peer after
 /// the initiator's main loop reached
 /// [`SyncState`](crate::sync_protocol::SyncState)`::ResetRequired`.
 ///
@@ -540,8 +526,8 @@ async fn next_snapshot_frame(recv: &mut RecvStream) -> Result<(LoroSyncMessage, 
 /// [`LoroSyncMessage::Snapshot`] is imported into THIS device's per-space
 /// engine via [`crate::sync_protocol::loro_sync::apply_remote`], which merges
 /// (Loro CRDT semantics — the initiator's unsynced local content is preserved,
-/// not destroyed) and reprojects the changed blocks into SQL. Unlike the CBOR
-/// RESET this replaced (deleted in #3487) there is:
+/// not destroyed) and reprojects the changed blocks into SQL. Unlike a
+/// RESET there is:
 ///   * NO core-table wipe (SQL is reprojected from the merged engine),
 ///   * NO engine registry reload / drop (the live engines are merged in place),
 ///   * NO `reset_count` / peer-epoch bump (no reset occurred).
@@ -550,8 +536,8 @@ async fn next_snapshot_frame(recv: &mut RecvStream) -> Result<(LoroSyncMessage, 
 /// applies against; it is REQUIRED — a merge has nothing to merge into
 /// without it. A `None` is a programmer error → `InvalidOperation`.
 ///
-/// Residual (#2503 open q1): if an inbound snapshot forks our own
-/// `(peer, counter)` space (a corrupt / pre-epoch-reset local doc — #792),
+/// Residual: if an inbound snapshot forks our own
+/// `(peer, counter)` space (a corrupt / pre-epoch-reset local doc),
 /// `apply_remote` returns `SnapshotFallbackRequested`. A pure merge cannot heal
 /// that without an engine-only reset (not yet implemented); it surfaces as an
 /// error ([`is_own_history_fork`]) so the session records a failure and tells
@@ -559,12 +545,11 @@ async fn next_snapshot_frame(recv: &mut RecvStream) -> Result<(LoroSyncMessage, 
 /// device meets the same fork from the other side: the snapshot it is offered
 /// reuses op ids it holds with other content, Loro refuses the import and
 /// leaves the doc as it was, and that surfaces as its own error
-/// ([`is_peer_history_fork`], #7065).
+/// ([`is_peer_history_fork`]).
 ///
-/// `remote_device_id` arrives **already resolved** (#4097): its sole caller,
+/// `remote_device_id` arrives **already resolved**: its sole caller,
 /// [`try_receive_snapshot_catchup`], runs [`catchup_peer_identity`] before it
-/// dispatches here, so this function no longer takes `expected_remote_id` and
-/// no longer carries a third hand-rolled copy of the same fallback. Empty here
+/// dispatches here, so this function takes no `expected_remote_id`. Empty here
 /// therefore means "neither source had an identity", which is fatal at the
 /// bookkeeping write below — not a cue to look somewhere else for one.
 #[tracing::instrument(skip_all, err)]
@@ -623,7 +608,7 @@ async fn receive_loro_snapshot_catchup(
     }
     sweep_after_catchup(pool, &engine, materializer, remote_device_id, inbound).await?;
 
-    // #4097: the caller already resolved the identity (session id, else the
+    // The caller already resolved the identity (session id, else the
     // daemon's authenticated peer identity, logged there). Empty at this point
     // means neither source had one — the genuinely surprising case, and the one
     // that keeps a `warn!`: refuse an empty-keyed row.
@@ -653,7 +638,7 @@ async fn receive_loro_snapshot_catchup(
         ops_received: 0,
         ops_sent: 0,
         changed_page_ids,
-        // #4305: as above — the loro-snapshot catch-up merges a whole peer
+        // As above — the loro-snapshot catch-up merges a whole peer
         // state. It resolved page ids, but not a block count, and `None` is
         // the value that means "changed, count unknown".
         changed_blocks: None,
@@ -663,7 +648,7 @@ async fn receive_loro_snapshot_catchup(
 }
 
 /// Record a finished snapshot catch-up in `peer_refs` — the pull bookkeeping
-/// both catch-up shapes share (#4960).
+/// both catch-up shapes share.
 ///
 /// A catch-up only ever receives, so this advances the PULL bookkeeping exactly
 /// like a normal `LoroSync` completion: `last_hash` is our own local frontier
@@ -707,16 +692,14 @@ async fn record_catchup_pull(
     }
 }
 
-/// #2696 — boot-time sweep of orphaned snapshot-receive temp files.
+/// Boot-time sweep of orphaned snapshot-receive temp files.
 ///
-/// The CBOR catch-up deleted in #3487 streamed each in-flight blob into
-/// a `<app_data_dir>/snapshot-recv-<ulid>.tmp` file whose guard unlinked it
-/// on every normal exit path (apply success, decode error, peer drop,
-/// cancel). `Drop` never runs on `SIGKILL` / OOM-kill / power-loss, so a
-/// process death mid-receive stranded the temp — up to 256 MB — directly in
+/// An older build streamed each in-flight catch-up blob into a
+/// `<app_data_dir>/snapshot-recv-<ulid>.tmp` file, and a process death
+/// mid-receive stranded the temp — up to 256 MB — directly in
 /// `app_data_dir` with no other GC path reclaiming it. No build produces one
-/// any more; this sweep still runs so a vault carried over from a build that
-/// did is not left holding the orphan forever.
+/// now; this sweep runs so a vault carried over from one that did is not
+/// left holding the orphan forever.
 ///
 /// It removes every `snapshot-recv-*.tmp` file directly under
 /// `app_data_dir`. It is deliberately called **once at startup, before
@@ -780,6 +763,6 @@ pub fn sweep_orphaned_snapshot_temps(app_data_dir: &Path) -> usize {
 // Tests
 // ===========================================================================
 
-// #2621 Sync-D: `snapshot_transfer_tests.rs` is hosted app-side by the
+// `snapshot_transfer_tests.rs` is hosted app-side by the
 // `sync_daemon` shim (`src/sync_daemon/mod.rs`) — it references app-only
 // `Materializer` / `recovery`, so the declaration lives in the app crate.

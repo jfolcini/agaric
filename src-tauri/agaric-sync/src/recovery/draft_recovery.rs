@@ -28,14 +28,14 @@ fn check_block_id_shape(block_id: &str) -> Result<(), AppError> {
 /// Process a single draft: returns `Ok(true)` if the draft was recovered
 /// (synthetic op created), `Ok(false)` if it was already flushed, and `Err`
 /// for content over [`agaric_engine::block_ops::MAX_CONTENT_LENGTH`] — the reason is
-/// at that check (#3262).
+/// at that check.
 ///
 /// When recovering, both the op_log append and the `blocks.content` update
 /// are wrapped in a single IMMEDIATE transaction — mirroring the production
 /// path in `commands::edit_block_inner`. This ensures `blocks.content` is
 /// always consistent with the op_log after recovery.
 ///
-/// ## Materializer note (F04 / #620)
+/// ## Materializer note
 ///
 /// `recover_at_boot` receives the already-created materializer, and the
 /// boot-time op-log replay (step 1.5) has fully drained the foreground
@@ -94,17 +94,17 @@ pub(super) async fn recover_single_draft(
     // Check if an edit_block or create_block op exists for this block_id
     // that supersedes the draft.
     //
-    // #1256 — MONOTONIC supersession anchor (replaces the #384 wall-clock
-    // comparison). `op_log.created_at` and `block_drafts.updated_at` are both
+    // MONOTONIC supersession anchor, not a wall-clock comparison.
+    // `op_log.created_at` and `block_drafts.updated_at` are both
     // INTEGER epoch-ms from `now_ms()`, which `db/pool.rs` documents as
     // NON-monotonic: it steps BACKWARD on an NTP correction or a manual clock
-    // change. The old check counted ops with `created_at > draft.updated_at`
-    // (plus a same-ms content tie-breaker). A backward step > 1 ms between the
-    // last `save_draft` and the superseding flush op made the flush op's
-    // `created_at < draft.updated_at` → 0 matching ops → recovery re-applied
-    // the OLDER draft as a fresh `edit_block`, clobbering the newer edit.
+    // change. Counting ops with `created_at > draft.updated_at` would break on
+    // a backward step > 1 ms between the last `save_draft` and the superseding
+    // flush op: the flush op's `created_at < draft.updated_at` → 0 matching
+    // ops → recovery re-applies the OLDER draft as a fresh `edit_block`,
+    // clobbering the newer edit.
     //
-    // The fix: each draft now carries `(draft_anchor_device, draft_anchor_seq)`
+    // So each draft carries `(draft_anchor_device, draft_anchor_seq)`
     // — the local device's op-log high-water `MAX(seq)` captured at save time
     // (migration 0092, written by `draft::save_draft`). `seq` is a per-device
     // strictly-increasing counter (`op_log` PRIMARY KEY `(device_id, seq)`,
@@ -169,12 +169,10 @@ async fn write_back_unflushed_draft(
     materializer: &agaric_engine::materializer::Materializer,
     draft: &agaric_engine::draft::Draft,
 ) -> Result<(), AppError> {
-    // #3262: never append an over-cap op. `edit_block_inner` and the flush
+    // Never append an over-cap op. `edit_block_inner` and the flush
     // paths reject this content, so recovery must not smuggle it into the
-    // op log and on to peers. This LOSES that text, deliberately: recovery
-    // was the one path that persisted an over-cap paste, so such a draft
-    // used to survive a boot and no longer does. The `block_drafts` row
-    // stays — the #2540 invariant — but nothing reads one back. `Err`, not
+    // op log and on to peers. This LOSES that text, deliberately. The
+    // `block_drafts` row stays, but nothing reads one back. `Err`, not
     // `Ok(false)`, because the caller deletes the row on either `Ok`.
     if draft.content.len() > agaric_engine::block_ops::MAX_CONTENT_LENGTH {
         return Err(AppError::validation(format!(
@@ -200,20 +198,20 @@ async fn write_back_unflushed_draft(
     // consistent with op_log even if the engine dispatch below fails.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "draft_recovery").await?;
     let record = append_local_op_in_tx(&mut tx, device_id, op, agaric_store::db::now_ms()).await?;
-    // #2895 slice 2: the direct content UPDATE now lives behind the
+    // The direct content UPDATE lives behind the
     // `blocks`-owning engine crate (`set_block_content` — unguarded
     // `UPDATE blocks SET content = ? WHERE id = ?`, byte-identical SQL).
     agaric_engine::block_ops::set_block_content(&mut tx, draft.block_id.as_str(), &draft.content)
         .await?;
     tx.commit().await?;
 
-    // #620 / #1322: dispatch the synthetic record to the materializer as a
+    // Dispatch the synthetic record to the materializer as a
     // foreground ApplyOp so the Loro engine applies the recovered content
     // and the apply cursor advances over the synthetic seq. The apply is
     // idempotent over the direct SQL write above (the EditBlock projection
     // writes the same content).
     //
-    // #1322: if the enqueue fails, the op is committed to op_log but the
+    // If the enqueue fails, the op is committed to op_log but the
     // engine never observes it — it sits with `seq > cursor`, unapplied.
     // Returning `Ok(true)` here would let the caller push this block into
     // `drafts_recovered` and report a phantom success while the engine is
@@ -247,7 +245,7 @@ async fn write_back_unflushed_draft(
 
 /// Find the most recent edit head for a given block using DAG-based resolution.
 ///
-/// ## Phase 4 DAG-based resolution (replaces `ORDER BY created_at DESC`)
+/// ## DAG-based resolution, not `ORDER BY created_at DESC`
 ///
 /// Uses [`agaric_engine::dag::get_block_edit_heads`] to discover all `edit_block`
 /// heads across devices, then resolves to a single `(device_id, seq)`:
@@ -261,8 +259,8 @@ async fn write_back_unflushed_draft(
 ///   exists (defensive — shouldn't occur during local crash recovery).
 ///   Emits a `tracing::warn` for observability.
 ///
-/// This replaces the Phase 1 `ORDER BY created_at DESC` approach, which
-/// could select a causally-earlier op from a device with a faster clock
+/// `ORDER BY created_at DESC` could select a causally-earlier op from a
+/// device with a faster clock
 /// over a causally-later op from a device with a slower clock.
 ///
 /// The create_block fallback path uses the indexed op_log.block_id
@@ -277,7 +275,7 @@ pub async fn find_prev_edit(
     // Normalize to uppercase — BlockId serializes uppercase in JSON payloads.
     let bid_upper = block_id.to_ascii_uppercase();
 
-    // Phase 4: Use DAG-based head resolution instead of created_at ordering.
+    // Use DAG-based head resolution instead of created_at ordering.
     let heads = agaric_engine::dag::get_block_edit_heads(pool, &bid_upper).await?;
 
     match heads.len() {
@@ -285,7 +283,7 @@ pub async fn find_prev_edit(
             // No edit_block heads — fall back to the create_block op (root
             // of the edit chain). If no create_block exists either, there
             // are no ops for this block and prev_edit is None.
-            // #383: deterministic LIMIT 1 — without an ORDER BY, SQLite is
+            // Deterministic LIMIT 1 — without an ORDER BY, SQLite is
             // free to return any matching row, so the create_block "chain
             // root" picked here could vary between runs. Order by
             // (created_at, device_id, seq) ascending so the earliest create
@@ -324,12 +322,12 @@ pub async fn find_prev_edit(
                 // No local head among the edit heads — pick one
                 // deterministically.
                 //
-                // M6 (#348): this is a DAG-frontier tie-break, NOT a
+                // This is a DAG-frontier tie-break, NOT a
                 // causal ordering. The heads are a concurrent frontier
                 // across devices, so per-device `seq`s are not comparable
                 // (device A's seq 5 and device B's seq 5 are causally
-                // unrelated); the old `max_by_key(seq)` therefore picked
-                // an arbitrary, device-naming-dependent head. We instead
+                // unrelated); a `max_by_key(seq)` would pick an arbitrary,
+                // device-naming-dependent head. We instead
                 // sort on the full `(device_id, seq)` key so the choice is
                 // explicit and reproducible across runs. This branch does
                 // NOT occur during normal local crash recovery (the local

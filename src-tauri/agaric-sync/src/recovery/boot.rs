@@ -104,7 +104,7 @@ pub async fn recover_at_boot(
 
     let start = Instant::now();
 
-    // #6521: with the marker set, `rehydrate_registry` built every engine
+    // With the marker set, `rehydrate_registry` built every engine
     // from its saved rows, which hold every op in the log, so no op is applied
     // and the cursor needs no heal. Without it, the engines are the snapshots
     // alone and steps 1 and 1.5 replay the op log past them.
@@ -122,7 +122,7 @@ pub async fn recover_at_boot(
         .any(|e| !e.starts_with(REPROJECT_DEGRADED_PREFIX));
 
     // -----------------------------------------------------------------
-    // Step 1.6: #535 — replay leftover write-ahead Loro-sync inbox slots.
+    // Step 1.6: replay leftover write-ahead Loro-sync inbox slots.
     //
     // `apply_remote` durably writes each inbound message's raw bytes to
     // `loro_sync_inbox` before importing them, and clears the slot in the
@@ -131,7 +131,7 @@ pub async fn recover_at_boot(
     // `op_log` never carries remote Loro-only data — so the op-log replay
     // above cannot reconstruct it. Re-running the import+project for each
     // leftover slot reconciles SQL and clears the slot. Placed AFTER the
-    // op-log replay and BEFORE the draft loop. #2541: the replay also fires
+    // op-log replay and BEFORE the draft loop. The replay also fires
     // the inbound cache/FTS rebuild fan-out for everything it imported,
     // mirroring the live sync path (hence the `materializer` argument).
     //
@@ -157,9 +157,9 @@ pub async fn recover_at_boot(
     every_op_applied &= drafts.applied;
 
     // -----------------------------------------------------------------
-    // Step 3: #1453 Phase 1 — backfill blake3 content_hash for attachment
+    // Step 3: backfill blake3 content_hash for attachment
     // rows that pre-date migration 0093 (or were materialized from a remote
-    // AddAttachment op that predates the hash in its payload, #5728).
+    // AddAttachment op that predates the hash in its payload).
     // Idempotent (only `content_hash IS NULL` rows are touched) and tolerant
     // of a missing file (leaves NULL). Best-effort: a failure is logged and
     // boot continues — the persisted hash is an availability optimization,
@@ -170,7 +170,7 @@ pub async fn recover_at_boot(
     // -----------------------------------------------------------------
     run_attachment_backfills(pool, materializer).await;
 
-    // #6521: from here on boot may build the engines from their saved rows,
+    // From here on boot may build the engines from their saved rows,
     // unless an op is in the log and in no engine: the replay or a draft
     // write-back did not finish, or an op that exhausted its retries is parked.
     every_op_applied = every_op_applied
@@ -221,7 +221,7 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     // -----------------------------------------------------------------
     match heal_orphaned_apply_cursor(pool).await {
         // Silent here: the heal announces its own rewind, with the readings
-        // this call site lacks (#4018).
+        // this call site lacks.
         Ok(_) => {}
         Err(e) => {
             tracing::warn!(error = %e, "recovery: cursor self-heal check failed — continuing");
@@ -243,7 +243,7 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     // uses for individual-draft errors. Boot must succeed so the user
     // can at least open the app and recover via UI.
     //
-    // #2541: the two failure shapes are distinguishable in the report.
+    // The two failure shapes are distinguishable in the report.
     // A WHOLESALE failure lands here in the `Err` arm and is recorded as
     // a single "replay aborted: …" entry. Per-group failures in the
     // end-of-replay dense reproject do NOT abort the replay any more —
@@ -274,7 +274,7 @@ async fn replay_sync_inbox_with_quarantine_census(
     device_id: &str,
     materializer: &Materializer,
 ) -> SyncInboxOutcome {
-    // #3226: bracket the walk with the quarantine census so the report can say
+    // Bracket the walk with the quarantine census so the report can say
     // BOTH "n slots gave up this boot" and "n blobs are stuck right now".
     // Boot recovery holds exclusive write access (see the module contract), so
     // nothing else can move rows in or out between these two reads and the
@@ -311,9 +311,10 @@ async fn replay_sync_inbox_with_quarantine_census(
     if sync_inbox_quarantine_pending > 0 {
         // Mentioned once per boot, because a blob that stopped being retried
         // must not also stop being mentioned — but at a level that matches what
-        // happened. #3226 exists to end "an error every boot forever"; emitting
-        // an ERROR for an unchanged, already-reported backlog would reinstate
-        // exactly that at a coarser grain and train the reader to ignore it.
+        // happened. Quarantine exists to end "an error every boot forever";
+        // emitting an ERROR for an unchanged, already-reported backlog would
+        // reinstate exactly that at a coarser grain and train the reader to
+        // ignore it.
         // So: ERROR on the boot that MOVED something (a state change, and the
         // moment a human could still act on it), WARN for the standing backlog
         // afterwards. The per-slot move is separately logged at ERROR by
@@ -353,7 +354,7 @@ struct SyncInboxOutcome {
 }
 
 /// Walk `block_drafts` and recover every unflushed draft, deleting only the
-/// rows whose recovery succeeded (#2540).
+/// rows whose recovery succeeded.
 async fn recover_drafts(
     pool: &SqlitePool,
     device_id: &str,
@@ -389,7 +390,7 @@ async fn recover_drafts(
                 }
             };
 
-        // #2540: only delete the draft row when recovery SUCCEEDED.
+        // Only delete the draft row when recovery SUCCEEDED.
         //
         // `recover_single_draft` can return `Err` BEFORE its `tx.commit()`
         // (the `parent_valid` SELECT, the supersession COUNT, `find_prev_edit`,
@@ -406,7 +407,7 @@ async fn recover_drafts(
         //   `blocks.content` updated; the draft is stale, delete it.
         // - `Ok(false)` — already flushed / orphan / superseded: no unflushed
         //   text is at risk, delete it.
-        // - Post-commit `Err` (#1322 enqueue failure): the synthetic op is
+        // - Post-commit `Err` (enqueue failure): the synthetic op is
         //   already committed, so next boot's seq-anchored supersession check
         //   (draft_recovery.rs) sees `matching_ops > 0` and returns `Ok(false)`
         //   — the retained row is deleted then, no double-apply.
@@ -423,7 +424,7 @@ async fn recover_drafts(
         }
     }
 
-    // #620: drain the foreground queue so the synthetic ApplyOps enqueued by
+    // Drain the foreground queue so the synthetic ApplyOps enqueued by
     // `recover_single_draft` are fully applied (engine + cursor) before the
     // caller proceeds — `refresh_caches_for_recovered_drafts` and the first
     // user ops must observe a settled state. Non-fatal, same "log +
@@ -509,7 +510,7 @@ async fn run_attachment_backfills(pool: &SqlitePool, materializer: &Materializer
                 );
             }
 
-            // #1993 Phase 1 — build the content-addressed `attachment_blobs`
+            // Build the content-addressed `attachment_blobs`
             // store from the (now-hashed) `attachments` rows and repoint
             // duplicate rows at one canonical file per distinct hash. Runs
             // AFTER the hash backfill above so as many rows as possible carry a

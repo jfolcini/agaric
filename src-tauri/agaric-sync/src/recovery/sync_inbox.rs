@@ -1,4 +1,4 @@
-//! #535 — boot replay of leftover write-ahead Loro-sync inbox slots.
+//! Boot replay of leftover write-ahead Loro-sync inbox slots.
 //!
 //! [`apply_remote`](crate::sync_protocol::loro_sync::apply_remote) durably
 //! INSERTs each inbound message's raw bytes into `loro_sync_inbox` BEFORE
@@ -28,7 +28,7 @@ use agaric_engine::materializer::Materializer;
 /// replay and draft-recovery steps use, so a single poison slot cannot block
 /// boot.
 ///
-/// # Batched per space (#3164)
+/// # Batched per space
 ///
 /// Within a chunk, the rows of ONE space are replayed as a single batch:
 /// `LoroDoc::import_batch` for all of that space's blobs (one detached oplog
@@ -39,15 +39,15 @@ use agaric_engine::materializer::Materializer;
 /// into ~2 per space per chunk. Measured on the 205-row test below: 0.95s →
 /// 0.48s wall.
 ///
-/// This does not weaken #535 ("a slot is deleted IFF its projection
-/// committed"): the union projection and ALL of the batch's slot DELETEs share
+/// This keeps the invariant "a slot is deleted IFF its projection
+/// committed": the union projection and ALL of the batch's slot DELETEs share
 /// one transaction, which commits or rolls back as a unit, and an engine
 /// import that fails clears no slot, whatever part of it landed. See
 /// `crate::sync_protocol::loro_sync::replay_inbox_batch` for the full
 /// argument and for the per-slot fallback that keeps one poison blob from
 /// stranding its space's other slots.
 ///
-/// # Inbound cache/FTS fan-out (#2541)
+/// # Inbound cache/FTS fan-out
 ///
 /// The live inbound path always follows `import_and_project` with
 /// [`Materializer::enqueue_inbound_sync_rebuilds`] (see
@@ -57,13 +57,13 @@ use agaric_engine::materializer::Materializer;
 /// sets are accumulated (deduped) across the whole walk and
 /// `enqueue_inbound_sync_rebuilds` is fired ONCE at the end. The blocks a
 /// replay takes out of a doc, the crashed slot's tombstone among them, wait in
-/// `sync_deferred_purges` for the next completed pull's sweep (#5712). A
+/// `sync_deferred_purges` for the next completed pull's sweep. A
 /// fan-out enqueue failure is non-fatal (logged), matching the live path's
 /// convention: the projections have already committed, and each seeded the
 /// rebuilds it owes in its own transaction (`seed_inbound_sync_rebuilds_tx`),
 /// which the retry sweeper runs.
 ///
-/// # Bounded memory (#1574)
+/// # Bounded memory
 ///
 /// Each inbox row carries a *raw Loro-sync blob* (`bytes`), so the table can
 /// hold many multi-KB-to-MB payloads after a crash storm. A single
@@ -79,17 +79,17 @@ use agaric_engine::materializer::Materializer;
 /// boot). Without this, a poison row at the chunk head would be re-fetched
 /// forever — an infinite boot loop. Advancing the cursor unconditionally
 /// makes the walk monotonic: each row is attempted exactly once per boot,
-/// preserving the #792/#1054 poison-slot semantics (drop-or-leave is decided
+/// preserving the poison-slot semantics (drop-or-leave is decided
 /// inside `replay_inbox_batch`, not here). The cursor advances over a whole
-/// chunk before any of its batches run (#3164), which is the same guarantee:
+/// chunk before any of its batches run, which is the same guarantee:
 /// nothing in the chunk is re-fetched, whatever each batch's outcome.
 ///
-/// # Purged-space tolerance (#1574)
+/// # Purged-space tolerance
 ///
 /// A row whose `space_id` no longer exists in the `spaces` registry (the
 /// space block was purged after the crash but before this replay) does NOT
 /// wedge boot: `import_and_project` stamps `blocks.space_id` via a
-/// `(SELECT id FROM spaces WHERE id = ?)` subquery (loro projection #708), so
+/// `(SELECT id FROM spaces WHERE id = ?)` subquery in the loro projection, so
 /// the FK can never fire — the blocks import with a NULL `space_id` and the
 /// inbox row is cleared. We emit one `tracing::warn!` per purged-space row so
 /// the condition is visible in logs rather than silent.
@@ -107,7 +107,7 @@ pub async fn replay_sync_inbox(
     let mut last_seen: i64 = 0;
 
     // Walk the inbox in id-ascending chunks so at most `REPLAY_CHUNK_SIZE`
-    // raw blobs are resident at once (#1574). Re-read by `id > last_seen`
+    // raw blobs are resident at once. Re-read by `id > last_seen`
     // each iteration — stateless across chunks, exactly like the op-log walk.
     loop {
         let groups = next_chunk_grouped_by_space(pool, &mut last_seen).await?;
@@ -124,10 +124,10 @@ pub async fn replay_sync_inbox(
         changed_all,
     } = tally;
 
-    // #2541: fire the inbound cache/FTS fan-out ONCE for everything the walk
+    // Fire the inbound cache/FTS fan-out ONCE for everything the walk
     // imported — the exact rebuild set the live path enqueues after each
     // import (`enqueue_inbound_sync_rebuilds` short-circuits when nothing
-    // changed, #2264). Non-fatal: the projections committed in-tx above,
+    // changed). Non-fatal: the projections committed in-tx above,
     // so an enqueue failure (queue closed at shutdown) must not fail boot —
     // log and continue, mirroring the live orchestrator's convention.
     let changed: Vec<agaric_core::ulid::BlockId> = changed_all.into_iter().collect();
@@ -161,17 +161,17 @@ pub async fn replay_sync_inbox(
 struct InboxReplayTally {
     /// Slots whose projection committed (and which are therefore cleared).
     replayed: u64,
-    /// #3226: slots moved to durable quarantine during this walk.
+    /// Slots moved to durable quarantine during this walk.
     quarantined: u64,
     errors: Vec<String>,
-    /// #2541: the per-row changed block ids, so the inbound cache/FTS
+    /// The per-row changed block ids, so the inbound cache/FTS
     /// fan-out fires exactly once after the walk (a set: the same block can
     /// recur across slots; the fan-out is per-id).
     changed_all: HashSet<agaric_core::ulid::BlockId>,
 }
 
 /// The next bounded chunk of inbox rows, grouped so each space's slots replay
-/// as one batch (#3164). Empty means the walk is done.
+/// as one batch. Empty means the walk is done.
 ///
 /// `last_seen` advances over the WHOLE chunk before any of it is replayed —
 /// the monotonic-walk guarantee [`replay_sync_inbox`] documents.
@@ -190,7 +190,7 @@ async fn next_chunk_grouped_by_space(
     .fetch_all(pool)
     .await?;
 
-    // #3164: rows of the SAME space are replayed as ONE batch (one
+    // Rows of the SAME space are replayed as ONE batch (one
     // `import_batch`, one union projection, one tx). Group in first-seen
     // space order, preserving id order inside each group — the batch gate
     // walks a group's blobs in that order against a cumulative version
@@ -203,7 +203,7 @@ async fn next_chunk_grouped_by_space(
         // into the next chunk — see fn docs.
         *last_seen = (*last_seen).max(row.id);
 
-        // #1574: surface a purged/unregistered target space. This does
+        // Surface a purged/unregistered target space. This does
         // NOT block the replay — `import_and_project` tolerates it (the
         // blocks land with a NULL `space_id`); we only log so the
         // condition is observable rather than silent.
@@ -248,8 +248,7 @@ async fn next_chunk_grouped_by_space(
 /// A batch is all-or-nothing at the SQL layer (projection + slot deletes share
 /// a tx), and falls back to a per-slot walk internally if the batched engine
 /// import fails — so a single poison blob still cannot strand its space's
-/// other slots (#3164; #535 unchanged: a slot is cleared iff its projection
-/// landed).
+/// other slots, and a slot is still cleared iff its projection landed.
 async fn replay_space_batches(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,
@@ -266,7 +265,7 @@ async fn replay_space_batches(
         {
             Ok(outcome) => {
                 tally.replayed += outcome.replayed;
-                // #3226: slots this batch moved to `loro_sync_quarantine`.
+                // Slots this batch moved to `loro_sync_quarantine`.
                 // Counted separately from `replayed` (nothing was projected)
                 // and from `errors` (they are no longer retried). The boot
                 // report gets the authoritative figure from the quarantine
@@ -303,7 +302,7 @@ async fn replay_space_batches(
 }
 
 // ---------------------------------------------------------------------------
-// Tests (#1574 — chunked streaming replay + purged-space tolerance)
+// Tests: chunked streaming replay + purged-space tolerance
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -345,7 +344,7 @@ mod tests {
     /// This is for the SINGLE-slot tests below. The multi-chunk test seeds via
     /// [`chained_update_blobs`] instead, which gets per-row distinctness from
     /// one peer's ascending counters rather than from 205 distinct peers
-    /// (#3165) — see that helper for why the distinct-peer shape was wrong.
+    /// — see that helper for why the distinct-peer shape was wrong.
     fn snapshot_with_block(block_id: &str, peer_id: &str) -> Vec<u8> {
         let mut e = LoroEngine::with_peer_id(peer_id).expect("engine");
         e.apply_create_block(block_id, "content", "payload", None, 0)
@@ -354,7 +353,7 @@ mod tests {
     }
 
     /// Build `count` inbox blobs as ONE remote peer's linear op chain, each
-    /// blob an incremental update carrying exactly one new block (#3165).
+    /// blob an incremental update carrying exactly one new block.
     ///
     /// Returns `(parent_id, block_ids, blobs)`; `blobs[i]` is the sole
     /// carrier of `block_ids[i]`, and `blobs[0]` additionally carries the
@@ -362,15 +361,15 @@ mod tests {
     ///
     /// ## Why not `snapshot_with_block` per row
     ///
-    /// The pre-#3165 seeding called [`snapshot_with_block`] once per row with
-    /// a distinct `device-{i}` peer id. Each such snapshot is a FRESH engine
-    /// with empty deps, so importing 205 of them into one doc produced a
-    /// 205-wide frontier of mutually-concurrent branches plus 205 root
+    /// Calling [`snapshot_with_block`] once per row with a distinct
+    /// `device-{i}` peer id makes each snapshot a FRESH engine with empty
+    /// deps, so importing 205 of them into one doc produces a 205-wide
+    /// frontier of mutually-concurrent branches plus 205 root
     /// siblings — a shape production cannot reach: frontier width tracks the
     /// number of concurrent PEERS, not the number of queued messages, and
-    /// real inbox leftovers come from one or two peers inside the #535 crash
-    /// window. That artificial shape put Loro's import and the sibling
-    /// reprojection (#3162) at their worst case, so the test's runtime was
+    /// real inbox leftovers come from one or two peers inside the crash
+    /// window. That artificial shape puts Loro's import and the sibling
+    /// reprojection at their worst case, so the test's runtime would be
     /// dominated by its own seeding rather than by the walk it asserts.
     ///
     /// ## Why the chunk-boundary assertion is unweakened
@@ -414,9 +413,9 @@ mod tests {
         (parent_id, block_ids, blobs)
     }
 
-    /// #2292: `purged_ids` is the durable purge tombstone (JSON array of block
+    /// `purged_ids` is the durable purge tombstone (JSON array of block
     /// ids), or `None` for a non-purge slot (the overwhelmingly common case,
-    /// and what the pre-#2292 write-ahead path always stored).
+    /// and what a slot written before purge tombstones existed holds).
     async fn seed_inbox(pool: &SqlitePool, space_id: &str, bytes: &[u8], purged_ids: Option<&str>) {
         sqlx::query(
             "INSERT INTO loro_sync_inbox (space_id, bytes, purged_ids, created_at) \
@@ -431,7 +430,7 @@ mod tests {
         .expect("seed inbox");
     }
 
-    /// #1574: seed MORE than one chunk's worth of inbox rows
+    /// Seed MORE than one chunk's worth of inbox rows
     /// (`REPLAY_CHUNK_SIZE + 5`) and assert every row replays (blocks
     /// projected) and is deleted — proving the id-ascending chunked walk
     /// covers the whole table without a single `.fetch_all` of all blobs.
@@ -443,7 +442,7 @@ mod tests {
 
         // 205 — spans 2 chunks.
         let row_count = usize::try_from(REPLAY_CHUNK_SIZE).expect("chunk size fits usize") + 5;
-        // #3165: one peer, one linear dep chain — 205 ROWS, not 205 concurrent
+        // One peer, one linear dep chain — 205 ROWS, not 205 concurrent
         // peers. `blobs[i]` is still the sole carrier of `block_ids[i]`.
         let (parent_id, block_ids, blobs) = chained_update_blobs(row_count);
         assert_eq!(blobs.len(), row_count, "one blob per seeded row");
@@ -505,7 +504,7 @@ mod tests {
             "every seeded block must be projected as a live child of the common parent"
         );
 
-        // #3165: the replayed doc's frontier must stay NARROW. One peer, one
+        // The replayed doc's frontier must stay NARROW. One peer, one
         // linear dep chain ⇒ exactly one frontier tip, regardless of how many
         // rows were queued. If this ever widens, the seeding drifted back to
         // the artificial mutually-concurrent shape.
@@ -519,16 +518,15 @@ mod tests {
         );
     }
 
-    /// ADVERSARIAL (#3164 review) — the case the change's own tests do NOT
-    /// cover: the batched engine import SUCCEEDS and the projection
-    /// transaction then FAILS.
+    /// The batched engine import SUCCEEDS and the projection transaction then
+    /// FAILS.
     ///
-    /// The author's partial-failure test relies on `import_batch`'s up-front
+    /// The partial-failure test relies on `import_batch`'s up-front
     /// `decode_import_blob_meta` pass rejecting the whole batch, so in that
     /// test nothing ever reaches the engine and the tx never opens. This test
-    /// drives the other half of claim 4: the engine is genuinely AHEAD of SQL
-    /// (all blobs imported) when the Phase-2 tx aborts. #535 requires that ZERO
-    /// slots be cleared — the engine-ahead-of-SQL state with every slot still
+    /// drives the other half: the engine is genuinely AHEAD of SQL
+    /// (all blobs imported) when the projection tx aborts. ZERO
+    /// slots may be cleared — the engine-ahead-of-SQL state with every slot still
     /// present is exactly what a later boot heals.
     ///
     /// The abort is injected with a `BEFORE INSERT ON blocks` trigger, which
@@ -544,7 +542,7 @@ mod tests {
         }
 
         // Make every projection write to `blocks` abort — the import is
-        // untouched, so the failure lands strictly INSIDE the Phase-2 tx.
+        // untouched, so the failure lands strictly INSIDE the projection tx.
         sqlx::query(
             "CREATE TRIGGER adversarial_block_insert_abort BEFORE INSERT ON blocks \
              BEGIN SELECT RAISE(ABORT, 'adversarial: projection tx must fail'); END",
@@ -580,7 +578,7 @@ mod tests {
             );
         }
 
-        // #535 direction: nothing projected ⇒ nothing cleared.
+        // Nothing projected ⇒ nothing cleared.
         let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM loro_sync_inbox")
             .fetch_one(&pool)
             .await
@@ -600,7 +598,7 @@ mod tests {
         );
     }
 
-    /// #6521 — an import whose projection fails stays in the engine, so what it
+    /// An import whose projection fails stays in the engine, so what it
     /// added is saved on its own: the retry that later projects the same bytes
     /// and clears their slots imports nothing, and would save nothing.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -643,7 +641,7 @@ mod tests {
         );
     }
 
-    /// #3164 happy path — every row of a space replays in ONE batch: all
+    /// Happy path — every row of a space replays in ONE batch: all
     /// blocks projected, ALL slots deleted.
     ///
     /// The 205-row test above proves the batched walk crosses chunk
@@ -694,7 +692,7 @@ mod tests {
         assert_eq!(children, 4, "all four blocks must land under the parent");
     }
 
-    /// #3164 / #535 — a batch in which ONE row cannot be imported must leave
+    /// A batch in which ONE row cannot be imported must leave
     /// EXACTLY that row's slot behind, and clear every other row's.
     ///
     /// This is the invariant batching puts at risk: "a slot is deleted IFF its
@@ -757,7 +755,7 @@ mod tests {
         }
     }
 
-    /// #535 — the batch failure the test above does not reach: a blob that
+    /// The batch failure the test above does not reach: a blob that
     /// passes `import_batch`'s up-front metadata decode and then fails its own
     /// import (a wrong checksum). The batch keeps what its other blobs
     /// imported and returns the error, so the per-slot retry finds their ops
@@ -809,7 +807,7 @@ mod tests {
 
     /// The same failed batch, where the blob that did import purges a page this
     /// device holds. The purge reaches SQL, and a block written here that the
-    /// purging device never received is kept in the Trash (#6561), as when the
+    /// purging device never received is kept in the Trash, as when the
     /// purge arrives alone.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn replay_batch_that_fails_after_importing_a_purge_purges_and_keeps() {
@@ -923,7 +921,7 @@ mod tests {
     /// the retry reads the slot's tombstone again.
     ///
     /// The trigger fails the batch's transaction only: an import whose
-    /// projection failed has its delta saved on its own (#6521), so the retry
+    /// projection failed has its delta saved on its own, so the retry
     /// finds one more `loro_doc_delta` row.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn retry_after_a_failed_projection_sweeps_what_the_batch_purged() {
@@ -1005,7 +1003,7 @@ mod tests {
         );
     }
 
-    /// #3164 — rows of DIFFERENT spaces in the same chunk are batched
+    /// Rows of DIFFERENT spaces in the same chunk are batched
     /// separately; a batch must never import one space's blob into another's
     /// engine, and every space's slots must clear.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1046,7 +1044,7 @@ mod tests {
         }
 
         // Space B's engine must hold ONLY space B's block — proof the grouping
-        // routed each batch to its own per-space engine (#2205).
+        // routed each batch to its own per-space engine.
         let mut guard = registry
             .for_space(&space_b, "device-B")
             .expect("engine for space B");
@@ -1068,7 +1066,7 @@ mod tests {
         );
     }
 
-    /// #1574: an inbox row whose `space_id` is NOT in the `spaces` registry
+    /// An inbox row whose `space_id` is NOT in the `spaces` registry
     /// (the space was purged after the crash) must NOT wedge boot. The row
     /// is replayed (block imported), the slot cleared, and the projected
     /// block lands space-less (NULL `space_id`) per the FK-safe projection.
@@ -1116,7 +1114,7 @@ mod tests {
         );
     }
 
-    /// #2292: a non-purge slot (NULL `purged_ids`) replays exactly as before —
+    /// A non-purge slot (NULL `purged_ids`) replays exactly as before —
     /// the block is projected and the slot cleared, with the new column path
     /// decoding NULL to an empty tombstone (no Pass-D sweep triggered).
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1152,7 +1150,7 @@ mod tests {
         assert_eq!(remaining, 0, "the NULL-tombstone slot must be cleared");
     }
 
-    /// #2541: the boot sync-inbox replay must fire the SAME inbound
+    /// The boot sync-inbox replay must fire the SAME inbound
     /// cache/FTS fan-out the live path runs after `apply_remote`. A slot
     /// whose snapshot carries new content for an already-FTS-indexed block
     /// must leave the FTS row reflecting the NEW content after

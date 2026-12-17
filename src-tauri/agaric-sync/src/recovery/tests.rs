@@ -29,7 +29,7 @@ async fn recover_at_boot_test(
 ) -> Result<RecoveryReport, AppError> {
     super::boot::reset_recovery_guard();
     let materializer = Materializer::new(pool.clone());
-    // #535: recovery now replays the write-ahead sync inbox into a registry.
+    // Recovery now replays the write-ahead sync inbox into a registry.
     // A fresh empty registry is fine here — these fixtures don't seed the
     // inbox, so the replay step is a no-op.
     let registry = agaric_engine::loro::registry::LoroEngineRegistry::new();
@@ -235,7 +235,7 @@ async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
     assert!(drafts.is_empty());
 }
 
-/// #620: the recovered draft's synthetic op must be dispatched through the
+/// The recovered draft's synthetic op must be dispatched through the
 /// materializer as a foreground `ApplyOp` — not just written to SQL. The
 /// observable contract: the apply cursor advances over the synthetic seq
 /// (only `apply_op`'s in-tx `advance_apply_cursor` moves it), so the next
@@ -289,7 +289,7 @@ async fn recovered_draft_is_dispatched_as_foreground_apply_op_620() {
     assert_eq!(content.as_deref(), Some("recovered content"));
 }
 
-/// #1322: when the synthetic edit op is committed to `op_log` but the
+/// When the synthetic edit op is committed to `op_log` but the
 /// foreground `enqueue_foreground` fails, `recover_single_draft` must NOT
 /// report a phantom success (`Ok(true)`) — it must return `Err` so the boot
 /// loop funnels it into `draft_errors` instead of `drafts_recovered`.
@@ -365,7 +365,7 @@ async fn recover_single_draft_returns_err_when_enqueue_fails_1322() {
     );
 }
 
-/// #3262: a draft whose content exceeds `MAX_CONTENT_LENGTH` must not be
+/// A draft whose content exceeds `MAX_CONTENT_LENGTH` must not be
 /// recovered — boot recovery would otherwise append an over-cap `edit_block`
 /// op that `edit_block_inner` and the flush paths both reject, and replicate
 /// it to peers. `recover_single_draft` returns `Err` rather than `Ok(false)`
@@ -428,7 +428,7 @@ async fn recover_single_draft_rejects_oversized_draft_3262() {
     assert_eq!(content.as_deref(), Some("old content"));
 }
 
-/// #2540: a draft whose `recover_single_draft` FAILS before commit must NOT
+/// A draft whose `recover_single_draft` FAILS before commit must NOT
 /// be deleted — the `block_drafts` row is the only surviving copy of the
 /// user's unflushed text, and a transient DB error (WAL-lock contention,
 /// busy_timeout) during boot must not convert a recoverable crash-draft into
@@ -602,7 +602,7 @@ async fn already_flushed_draft_just_gets_deleted() {
     assert!(drafts.is_empty());
 }
 
-/// #384 regression: a real `edit_block` op at the EXACT same millisecond as
+/// a real `edit_block` op at the EXACT same millisecond as
 /// the draft's `updated_at`, but with DIFFERENT content, must NOT be
 /// clobbered by recovery. `op_log.created_at` and `block_drafts.updated_at`
 /// are both INTEGER ms from `now_ms()`, so same-ms collisions are real. The
@@ -677,7 +677,7 @@ async fn same_ms_real_edit_is_not_clobbered_by_recovery() {
     );
 }
 
-/// #1256 regression: a BACKWARD wall-clock step must not resurrect a stale
+/// a BACKWARD wall-clock step must not resurrect a stale
 /// draft over a newer flushed edit.
 ///
 /// Reproduces the bug: the user saved a draft, then a superseding flush op was
@@ -1205,7 +1205,7 @@ async fn find_prev_edit_returns_most_recent_op_not_first() {
 /// dropping the `op_log` table so `recover_single_draft` fails on its first
 /// SELECT. This covers the `Err(e)` match arm.
 ///
-/// #2540: on a FAILED recovery the loop must NOT attempt `delete_draft` — the
+/// On a FAILED recovery the loop must NOT attempt `delete_draft` — the
 /// draft is the only surviving copy of the user's text. We deliberately do
 /// NOT install a delete-blocking trigger here: the only thing that can keep
 /// the `block_drafts` row alive is the fix skipping the delete on `Err`. So
@@ -1232,7 +1232,7 @@ async fn recover_at_boot_records_errors_when_draft_processing_fails() {
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
 
     // Single draft row → the loop iterates once. `recover_single_draft` fails
-    // (op_log SELECT errors), and the delete is now SKIPPED (#2540), so there
+    // (op_log SELECT errors), and the delete is now SKIPPED, so there
     // is exactly ONE draft error (the recover), not two. Under the old
     // unconditional-delete behaviour this was 2.
     assert_eq!(
@@ -1252,7 +1252,7 @@ async fn recover_at_boot_records_errors_when_draft_processing_fails() {
         "no drafts should be recovered when op_log is missing"
     );
 
-    // #2540: the draft row must SURVIVE the failed recovery so the next boot
+    // The draft row must SURVIVE the failed recovery so the next boot
     // can retry it.
     let surviving: i64 = sqlx::query_scalar!("SELECT COUNT(*) FROM block_drafts")
         .fetch_one(&pool)
@@ -1554,7 +1554,7 @@ async fn find_prev_edit_rejects_like_wildcard_block_id() {
     );
 }
 
-/// #4638: the same shape check on the draft path, pinned at its own site. A
+/// The same shape check on the draft path, pinned at its own site. A
 /// `create_block` op for the malformed id makes the supersession COUNT
 /// positive, so without the check `recover_single_draft` answers `Ok(false)`
 /// and `recover_at_boot` deletes the draft as already flushed. It must
@@ -1794,7 +1794,7 @@ async fn find_prev_edit_prefers_local_device_head_when_multiple_heads_exist() {
     assert_eq!(seq, b_edit.seq, "should return device B's edit seq");
 }
 
-/// M6 (#348): when there is NO local-device head among a multi-device
+/// M6: when there is NO local-device head among a multi-device
 /// frontier, the tie-break must be deterministic — `max` on the full
 /// `(device_id, seq)` key — rather than the old causally-meaningless
 /// `max(seq)`. This branch does not occur during normal local crash
@@ -1997,7 +1997,7 @@ async fn refresh_caches_for_recovered_drafts_updates_fts_for_recovered_blocks() 
     );
 }
 
-/// #6277 B3: a recovered draft of a block-ref target re-strips the block
+/// A recovered draft of a block-ref target re-strips the block
 /// that references it, which indexes the target's first line.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn refresh_caches_for_recovered_drafts_re_strips_a_block_refs_referrer_6277() {
@@ -2370,7 +2370,7 @@ async fn draft_recovery_filters_to_target_block_only() {
 /// Scale test: 10K ops spread across 10 block_ids plus one target block.
 /// Draft recovery for the target must complete correctly at 10K-op scale.
 ///
-/// ## #3560 — why this is not (and cannot honestly be) `..._is_fast`
+/// ## Why this is not (and cannot honestly be) `..._is_fast`
 ///
 /// The name used to claim a wall-clock property (`_is_fast`) that the body
 /// never checked — the only thing that could fail it was the nextest
@@ -2380,7 +2380,7 @@ async fn draft_recovery_filters_to_target_block_only() {
 /// leash and pass silently; a loaded box can redden it with nothing
 /// regressed at all (already observed: TIMED OUT at 120.048s under load).
 ///
-/// ## #3612 — the runtime that motivated #3560 was a fixture artifact
+/// ## The runtime that motivated #3560 was a fixture artifact
 ///
 /// #3560 concluded the above while measuring 622ms insert vs 42.3s
 /// "recovery", and reasoned that the 42.3s was "proportional, unavoidable
@@ -2480,7 +2480,7 @@ async fn draft_recovery_at_10k_ops() {
     }
     tx.commit().await.unwrap();
 
-    // #3612: mark the seeded ops as ALREADY MATERIALIZED.
+    // Mark the seeded ops as ALREADY MATERIALIZED.
     //
     // `append_local_op_in_tx` writes `op_log` rows without materializing
     // them, so without this the 10K seeded ops are all "unmaterialized" and
@@ -2627,7 +2627,7 @@ async fn draft_recovery_at_10k_ops() {
         "target draft must be recovered correctly at 10K scale"
     );
 
-    // #3612: keep the fixture honest about what `recover_elapsed` measures.
+    // Keep the fixture honest about what `recover_elapsed` measures.
     //
     // Both halves are load-bearing and neither implies the other.
     // `ops_replayed == 0` alone is ALSO what a wholesale replay failure
@@ -2751,7 +2751,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
     );
 }
 
-/// #6522: with `idx_op_log_block_id` dropped (migration 0130),
+/// With `idx_op_log_block_id` dropped (migration 0130),
 /// `find_prev_edit`'s create-op fallback seeks `idx_op_log_block_created`.
 #[tokio::test]
 async fn find_prev_edit_create_fallback_seeks_block_created_index_6522() {
@@ -3101,7 +3101,7 @@ async fn replay_walks_unmaterialized_ops() {
     mat.shutdown();
 }
 
-/// #3298 — boot replay re-derives the per-block indexes, not just `blocks`.
+/// Boot replay re-derives the per-block indexes, not just `blocks`.
 ///
 /// Applying an op writes `blocks`; the derived indexes come from the
 /// background fan-out `commit_and_dispatch` fires after the commit, in memory.
@@ -3243,7 +3243,7 @@ async fn replay_of_several_hundred_ops_sheds_no_background_task() {
     mat.shutdown();
 }
 
-/// #2237 — the chunked cursor walk (`REPLAY_CHUNK_SIZE = 200`) was never
+/// The chunked cursor walk (`REPLAY_CHUNK_SIZE = 200`) was never
 /// exercised beyond a single chunk, so multi-chunk pagination and the
 /// classic chunk-boundary off-by-ones (an op at `seq == last_seen` skipped
 /// or replayed twice across the chunk seam) had no coverage. This seeds 450
@@ -3350,7 +3350,7 @@ async fn replay_paginates_across_multiple_chunks_2237() {
     mat.shutdown();
 }
 
-/// #412 — replay must FAIL LOUDLY when `op_log` spans multiple devices: the
+/// Replay must FAIL LOUDLY when `op_log` spans multiple devices: the
 /// single global apply cursor cannot represent per-device watermarks, so the
 /// `WHERE seq > cursor` walk would silently drop the other device's low-seq
 /// ops. The guard surfaces the latent multi-device bug instead.
@@ -3449,7 +3449,7 @@ async fn replay_empty_op_log_is_noop() {
     mat.shutdown();
 }
 
-/// #5418 — a space, a page under it, both in SQL and in the engine, so the
+/// A space, a page under it, both in SQL and in the engine, so the
 /// ops a test appends under `page_id` take the engine path rather than the
 /// `SpaceUnresolved` SQL-only fallback.
 async fn seed_space_and_page(
@@ -3496,7 +3496,7 @@ async fn seed_space_and_page(
 /// position, page, space, deleted.
 type ProjectedRow = (String, String, String, i64, String, String, bool);
 
-/// #5418 — the oracle workload: `creates` children under `page_id`, a move of
+/// The oracle workload: `creates` children under `page_id`, a move of
 /// the first child to the end of the group, edits round-robin over the
 /// children, then a delete of the last child; `total` ops in all. Both halves
 /// of a two-chunk replay are mixed, so the chunk transaction, the replay sink
@@ -3541,7 +3541,7 @@ fn oracle_workload(page_id: &str, child_ids: &[String], total: usize) -> Vec<OpP
     ops
 }
 
-/// #5418 — append the oracle workload to the op log without applying it: the
+/// Append the oracle workload to the op log without applying it: the
 /// state a boot finds after a session whose ops no snapshot holds.
 async fn seed_oracle_workload(
     pool: &SqlitePool,
@@ -3567,7 +3567,7 @@ async fn projected_rows(pool: &SqlitePool) -> Vec<ProjectedRow> {
     .unwrap()
 }
 
-/// #5418 — seed the oracle workload on a fresh vault, replay it chunked
+/// Seed the oracle workload on a fresh vault, replay it chunked
 /// (production) or per op (the oracle), and read back the projection and
 /// the cursor.
 async fn replay_oracle_run(
@@ -3607,7 +3607,7 @@ fn oracle_child_ids(creates: usize) -> Vec<String> {
         .collect()
 }
 
-/// #5418 — chunked replay must leave the same `blocks` projection and cursor
+/// Chunked replay must leave the same `blocks` projection and cursor
 /// as the per-op replay it replaced. The same workload, spanning a chunk
 /// boundary, on two vaults.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3661,7 +3661,7 @@ async fn chunked_replay_matches_per_op_oracle_5418() {
     );
 }
 
-/// #5418 — boot-replay wall clock, per op against chunked, on the oracle
+/// Boot-replay wall clock, per op against chunked, on the oracle
 /// workload at 300 and 1,000 ops. A timing, not an assertion: run by hand with
 /// `cargo nextest run --workspace --run-ignored only --no-capture -E 'test(replay_timing_5418)'`
 /// and read the `replay_timing_5418:` lines.
@@ -3682,7 +3682,7 @@ async fn replay_timing_5418() {
     }
 }
 
-/// #5418 — apply `payload` the way a LOCAL command does: append it and apply
+/// Apply `payload` the way a LOCAL command does: append it and apply
 /// it to SQL and the engine in one `BEGIN IMMEDIATE` transaction, leaving the
 /// apply cursor where it is, then hand the index fan-out to the background
 /// queue.
@@ -3755,7 +3755,7 @@ fn engine_blocks(
         .collect()
 }
 
-/// #5418 — a crash after a snapshot pass replays only the ops that pass did
+/// A crash after a snapshot pass replays only the ops that pass did
 /// not persist, and still recovers the session's state.
 ///
 /// The session applies ops the way commands do (SQL and engine in each op's
@@ -3777,7 +3777,7 @@ async fn crash_after_a_snapshot_pass_replays_only_the_tail_5418() {
     let mut snapshotted = oracle_workload(PAGE_ID, &child_ids, TOTAL);
     // Children 5..=9 are created after the pass, then moved among and edited,
     // against siblings only the snapshot holds; child 9 is edited and then
-    // deleted, so SQL already shows it deleted when its edit replays (#5630).
+    // deleted, so SQL already shows it deleted when its edit replays.
     let tail = snapshotted.split_off(SNAPSHOTTED);
     let (pool, _dir) = test_pool().await;
 
@@ -3844,7 +3844,7 @@ async fn crash_after_a_snapshot_pass_replays_only_the_tail_5418() {
     boot.shutdown();
 }
 
-/// #6521 — a crash that finds rows saved and the cursor behind them: a kill
+/// A crash that finds rows saved and the cursor behind them: a kill
 /// between a pass's rows and its cursor move, or after a save that never
 /// moves it (a direct `save_all_engines`). Boot must not apply the ops those rows hold a second time: a
 /// replayed op is a new write, over whatever a peer wrote to the block since.
@@ -3966,7 +3966,7 @@ async fn a_crash_with_rows_saved_and_the_cursor_behind_replays_only_the_tail_652
     boot.shutdown();
 }
 
-/// #6521 — rows under different stamps, as an older build's pass could leave
+/// Rows under different stamps, as an older build's pass could leave
 /// them: boot applies what is above the lowest, since the row carrying it
 /// holds nothing later.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4033,7 +4033,7 @@ async fn boot_applies_the_ops_above_the_lowest_stamp_6521() {
     boot.shutdown();
 }
 
-/// #5630 — a crash leaves ops in the replayed tail on a block, and on a page,
+/// A crash leaves ops in the replayed tail on a block, and on a page,
 /// that later ops in the same tail delete. SQL already shows them deleted when
 /// those ops replay, so each op must still reach the engine through the space
 /// the row names, and each delete must reach it with its whole cascade.
@@ -4274,7 +4274,7 @@ async fn crash_tail_ops_on_blocks_deleted_later_reach_the_engine_5630() {
     boot.shutdown();
 }
 
-/// #5630 — a block moved into a node, moved back out, then the node deleted,
+/// A block moved into a node, moved back out, then the node deleted,
 /// all in the replayed tail. The node's delete is already in SQL when the
 /// moves replay, so the first move lands W under a tombstone the session never
 /// saw there; W must come out live, in SQL and in the engine.
@@ -4385,7 +4385,7 @@ async fn crash_tail_move_in_move_out_then_delete_the_old_parent_5630() {
     boot.shutdown();
 }
 
-/// #5670 — the sequence that lost a block from the maintainer's Work engine.
+/// The sequence that lost a block from the maintainer's Work engine.
 /// A pre-#5418 session saved its engines at exit but left the apply cursor
 /// behind, so the next boot replayed the whole session onto an engine that
 /// already held it. Replayed over SQL that already shows C90 deleted, AKQ's
@@ -4444,7 +4444,7 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
     }
     // The exit save of a pre-#5418 build: every engine persisted, the cursor
     // left before the session, and the row's stamp no higher than that cursor.
-    // Boot applies what is above the stamp (#6521).
+    // Boot applies what is above the stamp.
     let pass =
         agaric_engine::loro::snapshot::save_all_engines(&pool, &session.loro_state().registry)
             .await;
@@ -4531,7 +4531,7 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
     boot.shutdown();
 }
 
-/// #5647 — the crash: `session` dies without the exit save, so its tail is in
+/// The crash: `session` dies without the exit save, so its tail is in
 /// the op log and SQL only. Then boot: rehydrate the `spaces` engines the last
 /// snapshot pass persisted, and recover.
 async fn crash_and_boot(
@@ -4576,7 +4576,7 @@ fn create_under(block: &str, parent: &str, index: i64) -> OpPayload {
     })
 }
 
-/// #5647 — a delete and a purge in the replayed tail, of a block the snapshot
+/// A delete and a purge in the replayed tail, of a block the snapshot
 /// holds. SQL no longer has the row, so neither op can name its space from
 /// it; the purge must still reach the engine that holds the block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4642,7 +4642,7 @@ async fn crash_tail_delete_then_purge_reaches_the_engine_5647() {
     boot.shutdown();
 }
 
-/// #5647 — a restore in the replayed tail of a block deleted before the
+/// A restore in the replayed tail of a block deleted before the
 /// snapshot, with its child, under a parent deleted after it. SQL already
 /// holds the restore, so no row still carries the delete's timestamp and the
 /// parent is live; the engine must still get the child and the parent back.
@@ -4733,12 +4733,12 @@ async fn crash_tail_restore_then_delete_again_5647() {
     crash_tail_restore(true).await;
 }
 
-/// #5647 — a page moved to another space in the replayed tail, and with
+/// A page moved to another space in the replayed tail, and with
 /// `delete_after` deleted there later in the tail. SQL already names the new
 /// space when the move replays (or, deleted, resolves none), so the move must
 /// still prune the old space's doc and seed the new one, rows tombstoned
 /// since included, and the row trashed before the move tombstoned at its own
-/// delete (#6080). With `same_ms` the move is stamped in the millisecond the
+/// delete. With `same_ms` the move is stamped in the millisecond the
 /// row was trashed, a tie that `deleted_at` cannot order against the move.
 async fn crash_tail_space_move(delete_after: bool, same_ms: bool) {
     use agaric_store::op::{DeleteBlockPayload, SPACE_PROPERTY_KEY, SetPropertyPayload};
@@ -4867,7 +4867,7 @@ async fn attachment_rows(pool: &SqlitePool) -> Vec<(String, String, String, i64)
         .unwrap()
 }
 
-/// #5608 — attachment ops in a crashed tail reach the engine on replay, and
+/// Attachment ops in a crashed tail reach the engine on replay, and
 /// leave it agreeing with SQL. The delete's row is gone by then, so it finds
 /// its block through the engine that holds the entry.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -4969,7 +4969,7 @@ async fn crash_tail_attachment_ops_reach_the_engine_5608() {
     boot.shutdown();
 }
 
-/// #5647 — a replayed op that exhausted its retries comes back from the
+/// A replayed op that exhausted its retries comes back from the
 /// retry queue. A later op in the same tail deleted its block, which only
 /// replay routing still resolves a space through, so the retry must keep it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5066,7 +5066,7 @@ async fn retried_replay_op_keeps_replay_routing_5647() {
     boot.shutdown();
 }
 
-/// #5418 — one bad op inside a chunk. The chunk's transaction rolls back and
+/// One bad op inside a chunk. The chunk's transaction rolls back and
 /// the consumer re-applies its ops one at a time, so the bad op alone lands in
 /// the retry queue, every sibling applies, and the cursor passes all of them:
 /// the outcome one task per op produced. A chunk persisted as a batch would
@@ -5173,7 +5173,7 @@ async fn bad_op_inside_a_chunk_keeps_the_per_op_outcome_5418() {
     mat.shutdown();
 }
 
-/// #5418, #6521 — a delete's descendant cohort reaches the engine with the
+/// A delete's descendant cohort reaches the engine with the
 /// delete, so a purge behind it in the same chunk finds the cohort mirrored.
 /// Mirrored only after the chunk's commit, the purge would have removed the
 /// subtree first and the fan-out would meter each child as a block missing
@@ -5232,7 +5232,7 @@ async fn delete_then_purge_meters_no_fallback_5418() {
     mat.shutdown();
 }
 
-/// #5418 — replay `P` with children `C1, C2`, padding edits up to the chunk
+/// Replay `P` with children `C1, C2`, padding edits up to the chunk
 /// boundary, `DeleteBlock(P)` as the last op of the first chunk, then
 /// `RestoreBlock(P)` and a create of `N` under `P` at live index 1, the two
 /// in one chunk. Returns `P`'s children ordered by `position`.
@@ -5312,7 +5312,7 @@ async fn replay_restore_then_create(per_op: bool) -> Vec<String> {
     children
 }
 
-/// #5418, #6521 — a restore's descendant cohort reaches the engine with the
+/// A restore's descendant cohort reaches the engine with the
 /// restore, so a create under the restored block in the same chunk lands at
 /// live index 1, between `C1` and `C2`, as it does per op. Mirrored only after
 /// the chunk's commit, the create would still see both tombstoned and land
@@ -5397,7 +5397,7 @@ async fn recover_at_boot_includes_replay_step() {
             .unwrap();
         assert!(exists.is_some(), "replayed block {bid} must exist");
     }
-    // #620: the recovered draft's synthetic edit op (seq 6) is now also
+    // The recovered draft's synthetic edit op (seq 6) is now also
     // dispatched as a foreground ApplyOp, so the cursor covers it too —
     // before the fix it stopped at the last replayed op (5) and the
     // synthetic op was never engine-applied.
@@ -5477,7 +5477,7 @@ async fn replay_progress_marker_survives_second_crash() {
 }
 
 // =====================================================================
-// #603 — boot-replay sibling-order regression.
+// Boot-replay sibling-order regression.
 //
 // Boot replay re-drives every op past the apply cursor through the
 // FULL `apply_op` path (foreground queue → `apply_op_tx` in-tx engine
@@ -5506,7 +5506,7 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
     let device_id = "dev-replay-order-603";
 
     let (pool, _dir) = test_pool().await;
-    // #2249: construct the materializer up front — its per-instance
+    // Construct the materializer up front — its per-instance
     // LoroState is the registry both the engine seeding below and the
     // boot-replay pipeline mutate (no process global).
     let mat = Materializer::new(pool.clone());
@@ -5522,7 +5522,7 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
     .execute(&pool)
     .await
     .unwrap();
-    // #708: `blocks.space_id` REFERENCES spaces(id) since migration 0089 —
+    // `blocks.space_id` REFERENCES spaces(id) since migration 0089 —
     // register the space before stamping memberships.
     sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
         .bind(SPACE)
@@ -5542,7 +5542,7 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
     // Boot replay re-applies ops over ALREADY-materialized SQL (the
     // prior session's local commands wrote the rows; only the engine
     // is behind). Seed the children as the prior session left them —
-    // full rows with `page_id`/`space_id` (#533) and final positions —
+    // full rows with `page_id`/`space_id` and final positions —
     // so each replayed op's in-tx space resolution stays on the engine
     // path (a MoveBlock anchors on the moved block itself).
     for (id, pos) in [(BLOCK_C, 1_i64), (BLOCK_B, 2), (BLOCK_A, 3)] {
@@ -5654,7 +5654,7 @@ async fn boot_replay_preserves_new_scheme_sibling_order_603() {
     );
 }
 
-/// #2295 — boot replay must reproject each touched parent group ONCE from the
+/// Boot replay must reproject each touched parent group ONCE from the
 /// engine's FINAL state, and that batched reproject must be correct even when
 /// the replayed ops span MORE THAN ONE read-chunk (`REPLAY_CHUNK_SIZE = 200`).
 ///
@@ -5683,7 +5683,7 @@ async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
     let mat = Materializer::new(pool.clone());
     let state = mat.loro_state();
 
-    // Space block + registered space (#708) + page with `space_id`.
+    // Space block + registered space + page with `space_id`.
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
          VALUES (?, 'tag', 'space', NULL, 0)",
@@ -5848,7 +5848,7 @@ async fn boot_replay_reprojects_batched_over_chunk_boundary_2295() {
     );
 }
 
-/// #2541: the end-of-replay dense reproject (#2295) must be per-group fault
+/// The end-of-replay dense reproject must be per-group fault
 /// isolated. Pre-fix, the per-parent loop `?`-propagated the FIRST error out
 /// of `replay_unmaterialized_ops`, losing the dense reproject for every
 /// remaining parent — unretryably, because the dirty set was already drained
@@ -5874,7 +5874,7 @@ async fn end_of_replay_reproject_continues_past_poisoned_group_2541() {
     let mat = Materializer::new(pool.clone());
     let state = mat.loro_state();
 
-    // Space block + registered space (#708) + two pages.
+    // Space block + registered space + two pages.
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
          VALUES (?, 'tag', 'space', NULL, 0)",
@@ -6172,7 +6172,7 @@ async fn rewind_boot_then_create_lands_in_projection_with_intact_content() {
     let (pool, _dir) = test_pool().await;
     let dev = "wdio-rewind-device";
 
-    // Phase 1: build a vault through the real local-op path — a page block with
+    // build a vault through the real local-op path — a page block with
     // one pre-existing child — exactly as an earlier session leaves the shared
     // vault before the next boot.
     let page = BlockId::test_id("PAGEROOT0000000000000000000");
@@ -6230,7 +6230,7 @@ async fn rewind_boot_then_create_lands_in_projection_with_intact_content() {
         "no snapshot persisted — this is the cursor-ahead-of-snapshot precondition"
     );
 
-    // Phase 2: boot into the rewind path. `heal_orphaned_apply_cursor` rewinds
+    // boot into the rewind path. `heal_orphaned_apply_cursor` rewinds
     // the cursor to 0 and the replay walk re-applies the whole op-log. We own the
     // materializer here (rather than the `recover_at_boot_test` wrapper, which
     // shuts its own down) so we can drive a post-boot create through it.
@@ -6246,7 +6246,7 @@ async fn rewind_boot_then_create_lands_in_projection_with_intact_content() {
         report.ops_replayed
     );
 
-    // Phase 3: create a NEW block AFTER the rewind-rebuild boot.
+    // create a NEW block AFTER the rewind-rebuild boot.
     let created = BlockId::test_id("BLOCK2000000000000000000000");
     let record = append_local_op(
         &pool,
@@ -6301,7 +6301,7 @@ async fn rewind_boot_then_create_lands_in_projection_with_intact_content() {
     );
 }
 
-/// #4018, #6521 — a healthy boot replays nothing and says nothing at warn
+/// A healthy boot replays nothing and says nothing at warn
 /// level about the apply cursor. A pass stamps its rows with the head it moves
 /// the cursor to, so a vault that exited cleanly boots with nothing to heal.
 ///
@@ -6425,7 +6425,7 @@ async fn a_healthy_boot_replays_nothing_and_is_silent_about_the_cursor_4018() {
     );
 }
 
-/// #6057 — the boot that moves a stuck sync delta to quarantine reports it in
+/// The boot that moves a stuck sync delta to quarantine reports it in
 /// the frontend-facing status, and the next boot reports 0 even though the
 /// quarantined row is still there: the toast fires once, not on every start.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -6455,7 +6455,7 @@ async fn status_reports_quarantine_only_on_the_boot_that_moved_it_6057() {
 }
 
 // ---------------------------------------------------------------------------
-// #6521 — boot from each engine's saved rows
+// Boot from each engine's saved rows
 // ---------------------------------------------------------------------------
 
 /// The app's boot over `pool`: a new process's materializer, the rehydrate,
@@ -6523,7 +6523,7 @@ async fn create_child_6521(
     }
 }
 
-/// #6521 — a vault an older build left has a snapshot and, past it, ops that
+/// A vault an older build left has a snapshot and, past it, ops that
 /// are in no saved row. Its first boot replays them, as every boot did, and
 /// from then on the saved rows hold every engine write: the next boot builds
 /// the engines from them and applies no op, so nothing a peer wrote since is
@@ -6614,12 +6614,12 @@ async fn the_first_boot_replays_the_op_log_and_the_next_builds_from_saved_rows_6
     second.shutdown();
 }
 
-/// #6521 — a replay that aborted left ops in no engine, so the saved rows do
+/// A replay that aborted left ops in no engine, so the saved rows do
 /// not hold every op and the next boot must replay again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_aborted_replay_leaves_the_next_boot_on_the_replay_6521() {
     let (pool, _dir) = test_pool().await;
-    // Two local devices in one op log: the replay refuses it (#412).
+    // Two local devices in one op log: the replay refuses it.
     for (d, dev) in ["dev-A-6521", "dev-B-6521"].iter().enumerate() {
         append_local_op(
             &pool,
@@ -6647,7 +6647,7 @@ async fn an_aborted_replay_leaves_the_next_boot_on_the_replay_6521() {
     mat.shutdown();
 }
 
-/// #6521 — an op that exhausted its apply retries is in the op log and in no
+/// An op that exhausted its apply retries is in the op log and in no
 /// engine. While one is parked, boot keeps replaying.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_parked_op_leaves_the_next_boot_on_the_replay_6521() {
@@ -6671,7 +6671,7 @@ async fn a_parked_op_leaves_the_next_boot_on_the_replay_6521() {
     mat.shutdown();
 }
 
-/// #6521 — a draft's op commits before its engine apply. Between the two the
+/// A draft's op commits before its engine apply. Between the two the
 /// saved rows do not hold every op, so the marker is gone before the op
 /// commits (a kill there boots through the replay, which applies it) and back
 /// once the apply has run.
@@ -6737,7 +6737,7 @@ async fn a_draft_is_written_back_with_the_marker_cleared_6521() {
     assert_eq!(in_engine.as_deref(), Some("typed and not saved"));
     second.shutdown();
 }
-/// #6521 — a draft that fails before its op commits leaves no op behind, so
+/// A draft that fails before its op commits leaves no op behind, so
 /// it does not keep the vault on the replay boot: an over-long draft fails
 /// that way at every boot, for as long as its row stays. One whose op
 /// committed and whose engine apply could not be enqueued does.
@@ -6794,7 +6794,7 @@ async fn only_a_draft_whose_op_committed_unapplied_keeps_boot_on_the_replay_6521
     );
 }
 
-/// #6521 — what boot costs over one database each way: from the saved rows,
+/// What boot costs over one database each way: from the saved rows,
 /// and replaying the op log. The vault is one space of `blocks` blocks whose
 /// engine a pass saved, then `tail` edits a session committed with their
 /// deltas and was killed before the next pass. Each sample boots a fresh copy

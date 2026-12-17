@@ -1,8 +1,8 @@
-//! #1453 Phase 1 — backfill blake3 `content_hash` for pre-existing attachments.
+//! backfill blake3 `content_hash` for pre-existing attachments.
 //!
 //! Migration `0093` adds a NULLABLE `content_hash` column. Rows attached before
 //! the column existed (and rows materialized from a remote `AddAttachment` op
-//! that predates the hash in its payload, #5728) have `content_hash IS NULL`.
+//! that predates the hash in its payload) have `content_hash IS NULL`.
 //! This one-shot boot-time pass fills them in by hashing the bytes on disk.
 //!
 //! ## Design
@@ -79,11 +79,9 @@ pub async fn backfill_attachment_content_hashes(
         // fs_path shape, opens the file once, and computes the blake3 hash
         // through a fixed-size buffer (peak heap = one 256 KiB buffer,
         // independent of file size) instead of materialising the whole file
-        // in a `Vec<u8>` just to hash and discard it. This is the same blake3
-        // over the same bytes as the old buffered `read_attachment_file`, so a
-        // backfilled hash still matches a sync offer's `blake3_hash`
-        // byte-for-byte — only the memory profile changes (avoids boot-time
-        // OOM on mobile with large unhashed attachments). We only need the
+        // in a `Vec<u8>` just to hash and discard it, which would OOM a phone
+        // at boot on large unhashed attachments. A backfilled hash still
+        // matches a sync offer's `blake3_hash` byte-for-byte. We only need the
         // hash; the returned size is ignored (the UPDATE writes content_hash).
         let hash = match crate::sync_files::read_attachment_file_metadata(app_data_dir, &c.fs_path)
             .await
@@ -223,7 +221,7 @@ mod tests {
         let stored = fetch_hash(&pool, "ATT-1").await.expect("now hashed");
 
         // The streaming backfill must produce EXACTLY the same blake3 digest as
-        // the old buffered full-read path — byte-for-byte. blake3 streamed
+        // a one-shot full read — byte-for-byte. blake3 streamed
         // through `read_attachment_file_metadata`'s fixed-size buffer equals the
         // one-shot `blake3::hash` over the same bytes, so the persisted hash is
         // identical regardless of which read path produced it.
