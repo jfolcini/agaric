@@ -897,11 +897,11 @@ describe('AddFilterPopover', () => {
 
       // The picker, not a bare text box: no plain "Value" text input, and the
       // shared page-search UI (same testid `LinkTargetEditor` builds on) mounts.
-      expect(screen.getByTestId('property-ref-value-input')).toBeInTheDocument()
+      expect(screen.getByTestId('page-ref-input')).toBeInTheDocument()
       await screen.findByText('Roadmap')
       await user.click(screen.getByText('Roadmap'))
       // The "you picked this" readout appears once a page is chosen.
-      expect(screen.getByTestId('property-ref-selected')).toBeInTheDocument()
+      expect(screen.getByTestId('page-ref-selected')).toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: 'Apply' }))
 

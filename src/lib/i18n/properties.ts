@@ -323,9 +323,7 @@ export const properties: Record<string, string> = {
   'queryBuilder.propertyOperator': 'Operator',
   'queryBuilder.propertyValue': 'Value',
   'queryBuilder.propertyValuePlaceholder': 'e.g. 1, 2025-04-01',
-  'queryBuilder.backlinkTarget': 'Target page ID',
-  'queryBuilder.backlinkTargetPlaceholder': 'Enter page ULID',
-  'queryBuilder.backlinkTargetHelper': 'Enter the ID of the page to show backlinks for',
+  'queryBuilder.backlinkTarget': 'Target page',
 
   // Translators: Build Query dialog: checkbox to show the results as a table, and the heading of
   // the preview of the generated query.
