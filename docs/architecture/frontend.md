@@ -121,7 +121,7 @@ Page membership lives in the native, indexed `blocks.space_id` column — the so
 ### Scoping rules
 
 - **Tauri commands.** Every list / agenda / backlink / history command takes a `SpaceScope` naming exactly one space (`{ kind: 'active', space_id }`); there is no unscoped form. Search takes `SearchFilter.scope`, a required `SearchScope`: an explicit list of spaces or every space.
-- **SQL.** The canonical space-filter clause is pinned by the `SPACE_FILTER_CANONICAL` constant + a parity test (`agaric-store/src/space_filter_canonical.rs`) that ensures the same predicate appears at every read site.
+- **SQL.** The space-filter clause `(?N IS NULL OR b.space_id = ?N)` is inlined at every read site (`sqlx::query!` needs a string literal).
 - **Cross-space links.** Three enforcement points: `edit_block`'s content scan, `set_property`'s ref-type validation, `add_tag`'s space check. A `[[ULID]]` to a foreign-space target is rejected at write time AND rendered as a broken-link chip at render time; a paste first writes one as the text its chip shows, with a warning.
 - **`create_block`.** Pages without a `space_id` are rejected at the IPC boundary; frontend page creation routes through `createPageInSpace`.
 

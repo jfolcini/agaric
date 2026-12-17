@@ -23,9 +23,9 @@ import {
 } from './helpers'
 
 const AUTHORS: ReadonlyArray<[blockId: string, authors: string[]]> = [
-  ['0000000000000000000B10CK13', ['Ann', 'Bob']], // Ship v2.0 release
-  ['0000000000000000000B10CK14', ['Bob']], // Fix login bug
-  ['0000000000000000000B10CK15', ['Cy', 'Ann']], // Update dependencies
+  [SEED_IDS.BLOCK_PROJ_1, ['Ann', 'Bob']], // Ship v2.0 release
+  [SEED_IDS.BLOCK_PROJ_2, ['Bob']], // Fix login bug
+  [SEED_IDS.BLOCK_PROJ_3, ['Cy', 'Ann']], // Update dependencies
 ]
 
 /** Give the Projects blocks their authors and put a table of Ann's blocks in Getting Started. */

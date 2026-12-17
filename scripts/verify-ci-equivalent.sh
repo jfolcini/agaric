@@ -228,68 +228,48 @@ e2e_related_phase() { # <phase> <what> <command…>
 #
 # `^src-tauri/binaries/` stays a bare prefix: it holds the prebuilt
 # artifacts themselves, which are not `.rs` and must still trigger.
-#
-# Defined up here so `--self-test` below can drive it directly.
 MCP_PATH_RE='^src-tauri/src/mcp/.*\.rs$|^src-tauri/src/commands/mcp\.rs$|^src-tauri/src/bin/agaric-mcp\.rs$|^src-tauri/binaries/'
-
-# ── CI/tooling change classifier ────────────────────────────────────
-# Workflows, the lint-tool configs the CI `lint` job keys on, the
-# repo's own tooling under `scripts/` and `.claude/`, and the editor and
-# `just` files no suite reads (`justfile`, `.editorconfig`, `.vscode/`; why in
-# the comment above `ci_re`).
-#
-# `^scripts/` and `^\.claude/` are deliberate, and mirror `classify-changes.sh`'s
-# `ci_re`; the rationale (tooling is attributable: its guards run in Phase
-# A and CI's `lint` job; the scripts a suite consumes are routed to that
-# suite) lives once, in the comment above `ci_re` in `classify-changes.sh`. The
-# scripts a local phase depends on are routed by `HOOK_OWNER_TS_RE` below.
-# The one routing the two sides do not share: the coverage and bundle-budget
-# scripts and their JSON baselines are `ci` alone here, since no local phase
-# runs those gates, while CI routes them to `vitest` and `cargo-coverage`.
-# Safe direction: CI does more.
-#
-# Deliberately NOT widened: a ROOT-level `*.sh`, `rust-toolchain.toml`,
-# `.cargo/config.toml` and friends still hit fail-closed. Those change how
-# everything is built, and no per-category suite covers them.
-#
-# DISCOVERABLE COUPLING (#4454): the four toml arms above are UNANCHORED on
-# purpose (see the divergence note near `_vci` further down). Widening,
-# narrowing, or adding one requires updating, in lockstep, the `_tracked=`
-# exclusion, the synthetic unanchored-path loop just above it (`for _p in
-# docs/prek.toml …`), and the `_survivors=` expected-list check just below
-# it — none of which derive from `CI_PATH_RE` automatically.
-#
-# Defined up here so `--self-test` below can drive it directly.
-CI_PATH_RE='^\.github/|^scripts/|^\.claude/|prek\.toml$|\.taplo\.toml$|lychee\.toml$|\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$|^(\.nsprc|osv-scanner\.toml|\.oxlintrc\.json|\.oxfmtrc\.json|_typos\.toml|\.mcp\.json|components\.json)$|^packaging/'
-
-# Frontend sources, the FE build/config surface and the conformance fixtures
-# the vitest tests read: sets HAS_TS, and the fail-closed arm below counts it
-# as recognised.
-FE_PATH_RE='^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$|^stryker\.(config|modules|vitest\.config)\.mjs$|^conformance/'
 
 # Rust library sources and the manifests: the only inputs of a doc-test or a
 # rustdoc build. An integration test, bench or test-only module holds neither.
 # The `cargo-doc-links` hook in `prek.toml` keys on the same pattern.
 RS_LIB_RE='^src-tauri/(src|[^/]+/src)/.*\.rs$|^src-tauri/(.*/)?Cargo\.(toml|lock)$'
 
-# Scripts whose prek hook lives in a category the SKIP list can drop, and
-# reads the script itself: editing one would otherwise run shellcheck alone.
-# (Careful reflowing this: a comment line STARTING with the word after `# `
-#  being "shellcheck" is parsed as a shellcheck DIRECTIVE, and prose then
-#  fails SC1072/SC1073. That is how this very comment broke a commit.)
-#
-#   check-axe-presence.sh       -> hook `axe-presence`      (dropped when HAS_TS=0)
-#   axe-presence-baseline.txt   -> hook `axe-presence`      (dropped when HAS_TS=0)
-#
-# The TS list also carries every script a `src/**/*.test.ts` imports or
-# spawns (the seven `check-*.mjs` guards with unit tests in `src/__tests__/`,
-# `scripts/lib/js-scanner.mjs`, and `scripts/classify-changes.sh` with the
-# `scripts/lib/e2e-areas.sh` it sources): their
-# tests run only in Phase C, so a guard-only edit must flip HAS_TS or its own
-# tests never execute. Mirrors
-# `classify-changes.sh`'s `frontend_re`; add to both when a script gains a test.
-#
-HOOK_OWNER_TS_RE='^scripts/check-axe-presence\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|lib/e2e-areas)\.sh$'
+# ── Change categories ──────────────────────────────────────────────
+# Prints `<docs> <frontend> <backend> <ci> <rust_lib> <mcp>`, each 0 or 1, for
+# the changed paths on stdin. The first four are `classify-changes.sh`'s, the
+# flags CI's `lint` job computes its SKIP from, so a push and its PR skip the
+# same hooks; the last two gate Phases D2 and F, which have no CI category.
+# A classifier that fails, or prints a flag as neither true nor false, runs
+# every category.
+CLASSIFY_SH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/classify-changes.sh"
+change_categories() {
+  local paths classes flag rs_lib=0 mcp=0
+  local -a flags=()
+  paths="$(cat)"
+  if [ -z "$paths" ]; then
+    echo "0 0 0 0 0 0"
+    return
+  fi
+  # From the repo root: the classifier lists a changed spec only while it is on disk.
+  if classes="$(cd "$(dirname "$CLASSIFY_SH")/.." && bash "$CLASSIFY_SH" --stdin <<<"$paths" 2>/dev/null)"; then
+    for flag in docs frontend backend ci; do
+      case "$(sed -n "s/^$flag=//p" <<<"$classes")" in
+        true) flags+=(1) ;;
+        false) flags+=(0) ;;
+        *) break ;;
+      esac
+    done
+  fi
+  if [ "${#flags[@]}" -ne 4 ]; then
+    echo "→ classify-changes.sh could not classify the range; failing closed (running every category)." >&2
+    echo "1 1 1 1 1 1"
+    return
+  fi
+  grep -qE "$RS_LIB_RE" <<<"$paths" && rs_lib=1
+  grep -qE "$MCP_PATH_RE" <<<"$paths" && mcp=1
+  echo "${flags[*]} $rs_lib $mcp"
+}
 
 # ── Node dependency preflight (#3656) ──────────────────────────────
 # A `git worktree add` checkout has no `node_modules` — it is not a
@@ -617,15 +597,18 @@ if [ "${1:-}" = "--print-skip" ]; then
   exit 0
 fi
 
+# `--print-categories` prints `change_categories` for the paths on stdin and
+# exits: what a push of those paths runs.
+if [ "${1:-}" = "--print-categories" ]; then
+  change_categories
+  exit 0
+fi
+
 # ── self-test ──────────────────────────────────────────────────────
 # Fixture suite for the probe-DB isolation above (#3257), run as the
 # `verify-ci-equivalent-selftest` prek hook — `manual` stage, so in CI on
-# every PR rather than at commit time (#4556 Phase 2). It also carries the
-# #4424 divergence ratchet, which compares this file's `CI_PATH_RE` against
-# `classify-changes.sh`'s `ci_re` (and the `_tracked` exclusion that derives from
-# it). It does not cover the skip list: there is only one now, and CI reads it
-# through `--print-skip` above. Runs BEFORE the bypass guard and the
-# multi-minute verifier body, so it is fast and side-effect free.
+# every PR rather than at commit time (#4556 Phase 2). Runs BEFORE the bypass
+# guard and the multi-minute verifier body, so it is fast and side-effect free.
 if [ "${1:-}" = "--self-test" ]; then
   st_fail=0
   st_ok() { printf '  ok   - %s\n' "$1"; }
@@ -670,285 +653,6 @@ if [ "${1:-}" = "--self-test" ]; then
   else
     st_bad "cleanup removes the probe dir including -wal/-shm siblings" \
       "$(ls -A "$d1" 2>/dev/null | tr '\n' ' ')"
-  fi
-
-  # 4b. MCP classifier (#4419): the gate decides whether a push pays for
-  #     a full `agaric-mcp` RELEASE build. Drive the real pattern against
-  #     sample paths — a string ratchet would pass against a dead
-  #     constant, so this applies MCP_PATH_RE the way the classifier does.
-  st_mcp() { # <path> <expected: yes|no> <label>
-    local got=no
-    grep -qE "$MCP_PATH_RE" <<<"$1" && got=yes
-    if [ "$got" = "$2" ]; then
-      st_ok "MCP gate: $3"
-    else
-      st_bad "MCP gate: $3" "path '$1' matched=$got, expected $2"
-    fi
-  }
-  # MUST trigger — these end up in the binary.
-  st_mcp 'src-tauri/src/mcp/server.rs' yes 'a .rs file in the mcp module triggers'
-  st_mcp 'src-tauri/src/mcp/server/tests.rs' yes 'a nested .rs file triggers'
-  st_mcp 'src-tauri/src/commands/mcp.rs' yes 'the Tauri command wrapper triggers'
-  st_mcp 'src-tauri/src/bin/agaric-mcp.rs' yes 'the binary entry point triggers'
-  st_mcp 'src-tauri/binaries/agaric-mcp-x86_64' yes 'a prebuilt artifact triggers (not .rs)'
-  # MUST NOT trigger — nothing here is compiled into anything. Each of
-  # these matched the old bare `^src-tauri/src/mcp/` prefix, so they are
-  # the cases that fail if it is ever restored.
-  st_mcp 'src-tauri/src/mcp/AGENTS.md' no 'docs in the mcp module do NOT trigger'
-  st_mcp 'src-tauri/src/mcp/tools_ro/snapshots/agaric_lib__mcp__tools_ro__tests__tool_descriptions.snap' \
-    no 'a .snap fixture does NOT trigger'
-  st_mcp 'docs/mcp.md' no 'an unrelated doc does NOT trigger'
-
-  # 4c. CI classifier: decides whether a path is attributable to the CI
-  #     category or falls through to the fail-closed arm that pins EVERY
-  #     suite. Drives the real constant, and asserts the fail-closed arm
-  #     reuses it — those two were verbatim copies, so a change to one
-  #     silently left the other behind.
-  st_ci() { # <path> <expected: yes|no> <label>
-    local got=no
-    grep -qE "$CI_PATH_RE" <<<"$1" && got=yes
-    if [ "$got" = "$2" ]; then
-      st_ok "CI gate: $3"
-    else
-      st_bad "CI gate: $3" "path '$1' matched=$got, expected $2"
-    fi
-  }
-  st_ci 'scripts/verify-ci-equivalent.sh' yes 'a scripts/*.sh change is CI (covered by shellcheck + its self-tests)'
-  st_ci 'scripts/push.sh' yes 'ditto for push.sh'
-  st_ci '.github/workflows/release.yml' yes 'a workflow is CI'
-  st_ci 'prek.toml' yes 'the hook config is CI'
-  st_ci 'justfile' yes 'the just facade is CI (nothing in CI runs it)'
-  st_ci '.editorconfig' yes 'the editor config is CI (read by oxfmt)'
-  st_ci '.vscode/extensions.json' yes 'editor settings are CI'
-  # MUST NOT be CI — these change how everything is built, no per-category
-  # suite covers them, and they must keep hitting the fail-closed arm.
-  st_ci 'rust-toolchain.toml' no 'the toolchain pin is NOT CI (must fail closed)'
-  st_ci '.cargo/config.toml' no 'cargo config is NOT CI (must fail closed)'
-  st_ci 'bootstrap.sh' no 'a ROOT-level *.sh is NOT CI (must fail closed)'
-  st_ci '.gitattributes' no 'gitattributes sets eol on scripts, NOT CI (must fail closed)'
-  st_ci '.gitignore' no 'gitignore steers Tailwind and knip, NOT CI (must fail closed)'
-  st_ci 'src-tauri/src/lib.rs' no 'Rust is not CI'
-  # A script whose ONLY hook lives in a skippable category must re-enable that
-  # category, or attributing it to CI leaves it covered by shellcheck alone.
-  st_hook() { # <path> <re-var> <expected> <label>
-    local got=no
-    grep -qE "$2" <<<"$1" && got=yes
-    if [ "$got" = "$3" ]; then
-      st_ok "hook-owner gate: $4"
-    else st_bad "hook-owner gate: $4" "path '$1' matched=$got, expected $3"; fi
-  }
-  st_hook 'scripts/check-axe-presence.sh' "$HOOK_OWNER_TS_RE" yes 'axe-presence re-enables HAS_TS'
-  st_hook 'scripts/check-store-layering.mjs' "$HOOK_OWNER_TS_RE" yes 'a guard with a vitest unit test re-enables HAS_TS'
-  st_hook 'scripts/lib/js-scanner.mjs' "$HOOK_OWNER_TS_RE" yes 'js-scanner (imported by a vitest test) re-enables HAS_TS'
-  st_hook 'scripts/lib/e2e-areas.sh' "$HOOK_OWNER_TS_RE" yes 'the area lib the classifier sources (run by a vitest test) re-enables HAS_TS'
-  st_hook 'scripts/check-type-aware-liveness.mjs' "$HOOK_OWNER_TS_RE" no 'a guard only mentioned in a test comment stays CI-only'
-  st_hook 'scripts/push.sh' "$HOOK_OWNER_TS_RE" no 'push.sh is not a hook owner'
-
-  # RATCHET the documented divergence from `classify-changes.sh`'s `ci_re`. The
-  # comment this replaces ("mirrors _validate.yml's classifier") went stale
-  # precisely because nothing checked it. Assert the difference is EXACTLY
-  # the four toml arms (`prek.toml`, `.taplo.toml`, `lychee.toml`,
-  # `.gitleaks.toml`): anchored to the repo root in `classify-changes.sh`
-  # (`^prek\.toml$`, …) but UNANCHORED here (`prek\.toml$`, …), so ANY path
-  # merely ENDING in one of those filenames — a nested copy
-  # (`docs/prek.toml`) or a differently prefixed file at the repo root
-  # (`myprek.toml`) alike — is CI here and not there. (`scripts/` and
-  # `.claude/` used to be a second divergence; both classifiers route them
-  # to CI now, and the tooling-path checks above assert that.)
-  # Every other CI path — including these same filenames at the repo TOP
-  # LEVEL, where anchored and unanchored agree — must still agree with
-  # classify-changes.sh, or the divergence is wider than documented.
-  #
-  # Hence the `.+` on each toml alternative in the exclusion below. An
-  # UNANCHORED `prek\.toml$` also strips the root copies, so all four of
-  # prek.toml / .taplo.toml / lychee.toml / .gitleaks.toml — every one of
-  # them tracked and at the root — would leave `_tracked` entirely and
-  # never be compared, while this comment claimed they were. Deleting
-  # `^prek\.toml$` from `classify-changes.sh`'s `ci_re` (a NARROWING edit, the
-  # unsafe direction) then still reported green. `.+` excludes only the
-  # nested and prefixed copies that are the actual documented divergence.
-  #
-  # `_vy` is resolved via `${BASH_SOURCE[0]}`, not a bare relative path:
-  # this self-test runs BEFORE the `cd "$REPO_ROOT"` further down, so a
-  # relative path would silently vanish (and this whole ratchet with it)
-  # when invoked from any directory other than the repo root.
-  _vy="$(dirname "${BASH_SOURCE[0]}")/classify-changes.sh"
-  if [ ! -f "$_vy" ]; then
-    st_bad "divergence ratchet: found classify-changes.sh" "no such file: $_vy"
-  else
-    _vci_matches=$(sed -n "s/^[[:space:]]*ci_re='\(.*\)'[[:space:]]*$/\1/p" "$_vy")
-    _vci_count=$(printf '%s\n' "$_vci_matches" | sed '/^$/d' | wc -l)
-    if [ "$_vci_count" -ne 1 ]; then
-      # Fail closed the same way the sibling guards in this block do
-      # (`[ ! -f "$_vy" ]`, `[ -z "$_tracked" ]`): a `head -1` here
-      # would silently compare against only the FIRST `ci_re=` line
-      # if `classify-changes.sh` ever grows a second one,
-      # leaving the second diverge unwatched instead of caught.
-      st_bad "divergence ratchet: found exactly one classify-changes.sh ci_re= line" \
-        "found $_vci_count (expected 1)"
-    else
-      _vci="$_vci_matches"
-      # Tooling paths are CI on BOTH sides (a `scripts/*.mjs`-only push
-      # used to fail closed into the full Rust suite; 2026-09-02).
-      for _p in scripts/push.sh scripts/coverage-ratchet.mjs .claude/skills/batch-issues/SKILL.md; do
-        _ours=no
-        _theirs=no
-        grep -qE "$CI_PATH_RE" <<<"$_p" && _ours=yes
-        grep -qE "$_vci" <<<"$_p" && _theirs=yes
-        if [ "$_ours" = yes ] && [ "$_theirs" = yes ]; then
-          st_ok "divergence ratchet: $_p is CI here AND in classify-changes.sh (tooling is attributable)"
-        else
-          st_bad "divergence ratchet: $_p is CI here AND in classify-changes.sh" \
-            "ours=$_ours theirs=$_theirs — keep CI_PATH_RE and classify-changes.sh's ci_re in step"
-        fi
-      done
-      # The four toml arms are unanchored here but anchored there, so
-      # ANY path merely ENDING in one of the four filenames must
-      # diverge the same documented way scripts/*.sh does above — not
-      # just a nested copy (`docs/prek.toml`) but also a differently
-      # prefixed file sitting at the repo root (`myprek.toml`), which
-      # the unanchored regex matches just as readily.
-      for _p in docs/prek.toml sub/.taplo.toml nested/lychee.toml deep/dir/.gitleaks.toml \
-        myprek.toml custom.taplo.toml oldlychee.toml backup.gitleaks.toml; do
-        _a=no
-        _b=no
-        grep -qE "$CI_PATH_RE" <<<"$_p" && _a=yes
-        grep -qE "$_vci" <<<"$_p" && _b=yes
-        if [ "$_a" = yes ] && [ "$_b" = no ]; then
-          st_ok "divergence ratchet: unanchored $_p is CI here and NOT in classify-changes.sh (documented, unanchored-toml divergence)"
-        else
-          st_bad "divergence ratchet: unanchored $_p is CI here and NOT in classify-changes.sh" \
-            "ours=$_a theirs=$_b — if the toml arms got (un)anchored to match, update the divergence note"
-        fi
-      done
-      # ...and every OTHER CI path must still agree with classify-changes.sh,
-      # or the divergence is wider than documented. "Every other" used
-      # to mean a hardcoded five-path list — .github/workflows/ci.yml,
-      # prek.toml, .taplo.toml, lychee.toml, .gitleaks.toml — which
-      # made the "fails closed if a new one opens anywhere else" claim
-      # in the comment above CI_PATH_RE untrue: a new arm added to
-      # either regex covering a path outside that list (e.g. a future
-      # `^Dockerfile$`) would pass silently, PROVIDED that path is
-      # already tracked. Run both regexes over the actual tracked
-      # tree instead, so the claim holds for any currently tracked
-      # path — see the note above CI_PATH_RE for the residual gap
-      # (a not-yet-tracked path).
-      #
-      # Two `grep -E` passes over the WHOLE tracked-file list, diffed
-      # with `comm`, replace what used to fork a `printf | grep` pair
-      # PER TRACKED FILE — roughly 9.6k processes at this repo's
-      # ~4810 tracked paths — with a handful total, regardless of
-      # tree size. This hook runs before every push (prek.toml calls
-      # it "Fast: exercised before the verifier body").
-      #
-      # `git ls-files` returning EMPTY — no git, not a repo, an
-      # exported tarball, a container without git — must fail CLOSED,
-      # not report a pass having compared zero paths: every sibling
-      # guard in this block does (`[ ! -f "$_vy" ]`, and the
-      # `_vci_count -ne 1` cardinality check above),
-      # and this ratchet is not exempt just because its failure mode
-      # is a command returning nothing instead of a missing file.
-      #
-      # The documented divergence must be excluded here, or the two
-      # halves of this very check disagree with each other: the four
-      # toml arms, which are UNANCHORED in `CI_PATH_RE` (see the
-      # divergence note above
-      # `CI_PATH_RE`) — so ANY tracked path merely ending in one of
-      # those four filenames (a nested `docs/prek.toml`, a
-      # differently-prefixed `myprek.toml`) is CI here and not in
-      # `classify-changes.sh`'s anchored `ci_re`, same as (a). Omitting (b)
-      # here would make this loop flag that exact documented case as
-      # "wider than documented" and tell you to update a note that
-      # already says it — the failure this fix (#4424) closes.
-      _tracked=$(git -C "$(dirname "${BASH_SOURCE[0]}")/.." ls-files | grep -vE '.+prek\.toml$|.+\.taplo\.toml$|.+lychee\.toml$|.+\.gitleaks\.toml$')
-      if [ -z "$_tracked" ]; then
-        st_bad "divergence ratchet: every tracked path outside the documented divergence agrees with classify-changes.sh" \
-          "git ls-files returned no tracked paths — the comparison would silently pass having checked zero"
-      else
-        _ours_list=$(printf '%s\n' "$_tracked" | grep -E "$CI_PATH_RE" | sort -u)
-        _theirs_list=$(printf '%s\n' "$_tracked" | grep -E "$_vci" | sort -u)
-        _mismatch=$(
-          comm -23 <(printf '%s\n' "$_ours_list" | sed '/^$/d') <(printf '%s\n' "$_theirs_list" | sed '/^$/d') | sed 's/$/(ours=yes,theirs=no)/'
-          comm -13 <(printf '%s\n' "$_ours_list" | sed '/^$/d') <(printf '%s\n' "$_theirs_list" | sed '/^$/d') | sed 's/$/(ours=no,theirs=yes)/'
-        )
-        _count=$(printf '%s\n' "$_tracked" | wc -l)
-        if [ -z "$_mismatch" ]; then
-          st_ok "divergence ratchet: every tracked path outside the documented divergence agrees with classify-changes.sh ($_count paths compared)"
-        else
-          st_bad "divergence ratchet: every tracked path outside the documented divergence agrees with classify-changes.sh" \
-            "$(printf '%s' "$_mismatch" | tr '\n' ' ')"
-        fi
-      fi
-
-      # RATCHET (#4424): the exclusion just above must actually
-      # cover divergence (b), not just (a) — a nested or
-      # differently-prefixed toml path must not survive into
-      # `_tracked` and trip the loop above as an undocumented
-      # mismatch. This is a pure string/regex property of the
-      # exclusion pattern itself — it needs no git fixture, tracked
-      # or otherwise, to exercise: apply the SAME pattern the
-      # `_tracked=` line uses to a synthetic path list and check what
-      # survives. (An earlier version of this check built a throwaway
-      # `git init` fixture to get a "real" tracked path; #3722's
-      # git-fixture-isolation guard correctly rejected that — a
-      # self-test run as a prek hook executes inside the invoking
-      # git environment, where GIT_DIR/GIT_INDEX_FILE/GIT_WORK_TREE
-      # outrank `git -C <dir>`, so that fixture's `git init`/`add`/
-      # `commit` would have landed on the real repository, not a
-      # scratch one. No fixture is simpler AND safer here.)
-      #
-      # Extract the exclusion pattern from the `_tracked=` line
-      # itself (not a hand copy that could silently drift from it —
-      # the same failure mode `unrec_ci` already had once in this
-      # file).
-      _tracked_line=$(grep -E '^[[:space:]]*_tracked=\$\(git -C' "${BASH_SOURCE[0]}")
-      # Cardinality guard, matching the `_vci_count` sibling above: a
-      # second `_tracked=$(git -C` line would make the parameter
-      # expansions below splice ACROSS both lines and silently yield a
-      # mangled exclusion pattern, which would then be compared as if it
-      # were the real one. Fail closed instead.
-      _tracked_line_count=$(grep -cE '^[[:space:]]*_tracked=\$\(git -C' "${BASH_SOURCE[0]}")
-      if [ "$_tracked_line_count" -ne 1 ]; then
-        st_bad "divergence ratchet: exactly one _tracked= line" \
-          "found $_tracked_line_count (expected 1) — the extraction below would splice across them"
-        _tracked_line=''
-      fi
-      _tracked_excl=${_tracked_line#*grep -vE \'}
-      _tracked_excl=${_tracked_excl%\'*}
-      if [ -z "$_tracked_excl" ] || [ "$_tracked_excl" = "$_tracked_line" ]; then
-        st_bad "divergence ratchet: _tracked excludes nested/prefixed toml paths" \
-          "could not extract the grep -vE pattern from the _tracked= line"
-      else
-        # The eight unanchored-toml shapes from the loop above, PLUS
-        # a scripts/*.sh path (CI on both sides since the tooling
-        # widening, so it must SURVIVE the exclusion and be compared)
-        # and two ordinary tracked paths that must NOT be swept up by
-        # an over-broad pattern.
-        _survivors=$(printf '%s\n' \
-          docs/prek.toml sub/.taplo.toml nested/lychee.toml deep/dir/.gitleaks.toml \
-          myprek.toml custom.taplo.toml oldlychee.toml backup.gitleaks.toml \
-          scripts/push.sh src-tauri/src/lib.rs README.md \
-          | grep -vE "$_tracked_excl")
-        if [ "$_survivors" = "$(printf 'scripts/push.sh\nsrc-tauri/src/lib.rs\nREADME.md')" ]; then
-          st_ok "divergence ratchet: _tracked excludes nested/prefixed toml paths (and only those)"
-        else
-          st_bad "divergence ratchet: _tracked excludes nested/prefixed toml paths (and only those)" \
-            "expected scripts/push.sh, src-tauri/src/lib.rs and README.md to survive; got: $(printf '%s' "$_survivors" | tr '\n' ' ')"
-        fi
-      fi
-    fi
-  fi
-  if grep -qE '^[[:space:]]*has_match "\$HOOK_OWNER_TS_RE" && HAS_TS=1$' "${BASH_SOURCE[0]}"; then
-    st_ok "hook-owner gate: the classifier consults HOOK_OWNER_TS_RE"
-  else
-    st_bad "hook-owner gate: the classifier consults HOOK_OWNER_TS_RE" "no has_match call found"
-  fi
-  # The fail-closed arm must not carry its own copy of the pattern.
-  if grep -qE '^[[:space:]]*unrec_ci="\$CI_PATH_RE"$' "${BASH_SOURCE[0]}"; then
-    st_ok "CI gate: the fail-closed arm reuses CI_PATH_RE rather than copying it"
-  else
-    st_bad "CI gate: the fail-closed arm reuses CI_PATH_RE rather than copying it" \
-      "$(grep -nE '^[[:space:]]*unrec_ci=' "${BASH_SOURCE[0]}" | tr '\n' ' ')"
   fi
 
   # 7. Ratchet (#3361): the root lane's OLD vulnerable form must not come
@@ -2463,106 +2167,13 @@ has_match() {
   [ -n "$CHANGED" ] && grep -qE "$1" <<<"$CHANGED"
 }
 
-# Per-category change flags. HAS_RS/HAS_MCP gate the Rust/MCP phases (unchanged);
-# HAS_TS/HAS_CI/HAS_DOCS join them to make Phase A's prek SKIP category-aware
-# (mirroring the CI `lint` job's per-category plan — see the SKIP build below).
-HAS_RS=0
-HAS_RS_LIB=0
-HAS_TS=0
-HAS_CI=0
-HAS_DOCS=0
-HAS_MCP=0
 if [ "$CHANGED_OK" = "0" ]; then
-  # Could not compute the changed-file set → fail closed: run everything.
   echo "→ Could not compute changed-file set for '$RANGE'; failing closed (running every category)."
-  HAS_RS=1
-  HAS_RS_LIB=1
-  HAS_TS=1
-  HAS_CI=1
-  HAS_DOCS=1
-  HAS_MCP=1
+  CATEGORIES="1 1 1 1 1 1"
 else
-  # Backend: Rust sources, the crate manifests/lockfile, shipped migrations.
-  has_match '\.rs$|^src-tauri/Cargo\.(toml|lock)$|^src-tauri/migrations/.*\.sql$' && HAS_RS=1
-  # The conformance fixtures: Phase D maps them to the Rust conformance tests.
-  has_match '^conformance/' && HAS_RS=1
-  # Library sources, the ones with doc-tests and rustdoc: Phase D2.
-  has_match "$RS_LIB_RE" && HAS_RS_LIB=1
-  # Frontend: TS/JS/CSS sources, e2e specs, and the FE build/config surface.
-  has_match "$FE_PATH_RE" && HAS_TS=1
-  # ...and scripts whose only hook would otherwise be skipped (HOOK_OWNER_TS_RE).
-  has_match "$HOOK_OWNER_TS_RE" && HAS_TS=1
-  # CI/tooling: workflows plus the lint-tool configs the CI lint job keys on.
-  has_match "$CI_PATH_RE" && HAS_CI=1
-  # Docs: any Markdown file plus the docs/ tree.
-  has_match '\.md$|^docs/' && HAS_DOCS=1
-  # MCP gate: only the binary, its module, the Tauri command wrapper, and
-  # the prebuilt-binary directory. Catches the surface that affects the
-  # agaric-mcp build + UDS smoke + externalBin pin verification.
-  has_match "$MCP_PATH_RE" && HAS_MCP=1
-
-  # Fail-closed for UNRECOGNIZED non-docs paths.
-  #
-  # DIVERGENCE FROM `classify-changes.sh` (#4419, 2026-08-26; ratcheted by the
-  # "divergence ratchet" --self-test checks below, #4424): this classifier
-  # differs from `classify-changes.sh`'s `ci_re` in one documented way: the four
-  # toml arms (`prek.toml`, `.taplo.toml`, `lychee.toml`, `.gitleaks.toml`)
-  # are anchored to the repo root in `classify-changes.sh` (`^prek\.toml$`, …)
-  # but UNANCHORED here (`prek\.toml$`, …), so ANY path merely ENDING in
-  # one of those filenames — a nested copy (`docs/prek.toml`) or a
-  # differently prefixed file at the repo root (`myprek.toml`) alike — is
-  # CI here and not there. (`scripts/` used to be a second one; both
-  # classifiers route tooling to CI now.)
-  # The asymmetry is deliberate and in the SAFE direction — CI does
-  # strictly more than the local gate, never less — so this is no longer a
-  # mirror. Unlike the stale version of this note, the parity IS now
-  # ratcheted: the --self-test divergence-ratchet checks fail closed if
-  # either gap widens, narrows, or a new one opens for any CURRENTLY
-  # TRACKED path — the checks scan `git ls-files`, so an arm added for a
-  # path that is not yet tracked (a future `^Dockerfile$`, say, before any
-  # Dockerfile is committed) still passes silently — so this note itself is
-  # what they mean by "update the divergence note" on failure. Widening
-  # `classify-changes.sh` to match is a separate change with its own blast
-  # radius.
-  #
-  # Otherwise mirrors `classify-changes.sh`: a changed file matching neither docs nor any known category
-  # (frontend/backend/ci) — e.g. rust-toolchain.toml, .cargo/config.toml, a
-  # root *.sh — is a build/toolchain change we cannot attribute to a suite.
-  # Without this the per-category SKIP below would drop nearly every hook for
-  # such a push. Pin frontend+backend+ci so their hooks still run — the ci
-  # hooks (shell lint + the skip-ci-verify guard) then cover *.sh. The
-  # recognizer regexes are the SAME patterns that set HAS_TS/HAS_RS/HAS_CI
-  # above (so "recognized" ⟺ "set some category flag"), plus a broad docs
-  # matcher (LICENSE/NOTICE/… beyond the HAS_DOCS *.md set) so a licence edit
-  # is NOT over-escalated to the full suite. A file matching none of these set
-  # no flag → fail closed.
-  unrec_docs='^(docs/|.*\.md$|LICENSE([.-].*)?$|NOTICE$|AUTHORS$|CHANGELOG$)'
-  unrec_fe="$FE_PATH_RE"
-  unrec_be='\.rs$|^src-tauri/Cargo\.(toml|lock)$|^src-tauri/migrations/.*\.sql$'
-  # Reuse the SAME constant the classifier uses. This was a verbatim copy,
-  # so narrowing or widening one arm silently left the other behind — and
-  # the fail-closed check is the one that decides whether a category-less
-  # path pins every suite. A shell-only change would have kept paying the
-  # full Rust suite here even after the classifier learned to attribute it.
-  unrec_ci="$CI_PATH_RE"
-  # The generated Android project: only CI's `android-build` reads it, so it
-  # runs no local suite. Read from the classifier, not copied; an unreadable
-  # pattern matches nothing, so such a path fails closed.
-  unrec_android="$(sed -n "s/^android_only_re='\(.*\)'$/\1/p" "$REPO_ROOT/scripts/classify-changes.sh")"
-  [ -n "$unrec_android" ] || unrec_android='^$'
-  while IFS= read -r f; do
-    [ -z "$f" ] && continue
-    if [[ "$f" =~ $unrec_docs || "$f" =~ $unrec_fe || "$f" =~ $unrec_be || "$f" =~ $unrec_ci || "$f" =~ $unrec_android ]]; then
-      continue
-    fi
-    echo "→ Unrecognized non-docs path: $f → failing closed (frontend+backend+ci)."
-    HAS_TS=1
-    HAS_RS=1
-    HAS_RS_LIB=1
-    HAS_CI=1
-    break
-  done <<<"$CHANGED"
+  CATEGORIES="$(change_categories <<<"$CHANGED")"
 fi
+read -r HAS_DOCS HAS_TS HAS_RS HAS_CI HAS_RS_LIB HAS_MCP <<<"$CATEGORIES"
 
 # ── Preflight: dev.db migration gap (#4266) ─────────────────────────
 # Before Phase A, and gated the same as Phase D/D2 below (HAS_RS) — those

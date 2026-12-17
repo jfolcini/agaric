@@ -22,9 +22,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { attachFile, expect, expect44, openPage, reopenPage, test, waitForBoot } from './helpers'
 
-const BLOCK_GS_1 = '0000000000000000000B10CK01'
+const BLOCK_GS_1 = SEED_IDS.BLOCK_GS_1
 
 // 120x120 solid-orange PNG (8-bit RGB, zlib-deflated raw scanlines).
 // Generated once via Node's `zlib.deflateSync` + hand-built IHDR/IDAT/IEND

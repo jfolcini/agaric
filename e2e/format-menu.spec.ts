@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   expect,
@@ -18,7 +19,7 @@ import {
  * under it. Each is read back as the block's stored markdown.
  */
 
-const GS_1 = '0000000000000000000B10CK01'
+const GS_1 = SEED_IDS.BLOCK_GS_1
 
 async function storedText(page: Page): Promise<string> {
   return (await ipc<{ content: string | null }>(page, 'get_block', { blockId: GS_1 })).content ?? ''

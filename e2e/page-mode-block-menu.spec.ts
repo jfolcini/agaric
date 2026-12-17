@@ -18,6 +18,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { openInPageMode, openPageByTitle } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -49,30 +50,6 @@ async function seedRows(page: Page, title: string, rows: readonly Row[]): Promis
     ids.push(row.id)
   }
   return { pageId, ids }
-}
-
-async function openViaPalette(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Escape')
-  // Escape leaves page mode's editor for the box around it; a Ctrl+K in the editor is its link's.
-  await expect
-    .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, EDITOR))
-    .toBe(false)
-  await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
-  await input.fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-  await expect(page.getByTestId('view-transition-wrapper')).toHaveCSS('opacity', '1')
-}
-
-async function openInPageMode(page: Page, title: string, count: number): Promise<void> {
-  await openViaPalette(page, title)
-  await page
-    .getByRole('radiogroup', { name: 'Editing mode' })
-    .getByRole('radio', { name: 'Page' })
-    .click()
-  await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(count)
 }
 
 const block = (page: Page, id: string | undefined): Locator =>
@@ -117,8 +94,8 @@ async function arrange(page: Page, name: string): Promise<void> {
 
 /** Leave the page and come back to it, which re-reads it from the backend. */
 async function reopen(page: Page, title: string, count: number): Promise<void> {
-  await openViaPalette(page, 'Getting Started')
-  await openViaPalette(page, title)
+  await openPageByTitle(page, 'Getting Started')
+  await openPageByTitle(page, title)
   await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(count)
 }
 

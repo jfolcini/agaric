@@ -352,7 +352,7 @@ async function pickJournalTemplate(
 
 test.describe('Journal template setting @editor @pages @settings @journal', () => {
   const SPACE_SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
-  const BLOCK_TMPL_ATTENDEES = '0000000000000000000B10CK20'
+  const BLOCK_TMPL_ATTENDEES = SEED_IDS.BLOCK_TMPL_M1
   const NESTED = 'Nested under attendees'
 
   interface Row {
@@ -562,7 +562,7 @@ test.describe('The recording placeholder @editor @pages', () => {
     await ipc(page, 'create_block', {
       blockType: 'content',
       content: '<% recording %>',
-      parentId: '00000000000000000000PAGE06',
+      parentId: SEED_IDS.PAGE_TMPL_MEETING,
       index: null,
       scope,
       blockId: null,
@@ -579,7 +579,7 @@ test.describe('The recording placeholder @editor @pages', () => {
     const { blocks } = await ipc<{ blocks: Array<{ content: string | null }> }>(
       page,
       'load_page_subtree',
-      { rootBlockId: '00000000000000000000PAGE01', scope },
+      { rootBlockId: SEED_IDS.PAGE_GETTING_STARTED, scope },
     )
     const contents = blocks.map((b) => b.content)
     expect(contents).toContain('## Attendees')
@@ -607,7 +607,7 @@ test.describe('The recording placeholder in a journal day @editor @pages @journa
     const placeholder = await ipc<{ id: string }>(page, 'create_block', {
       blockType: 'content',
       content: '<% Recording %>',
-      parentId: '00000000000000000000PAGE06',
+      parentId: SEED_IDS.PAGE_TMPL_MEETING,
       index: null,
       scope: SCOPE,
       blockId: null,

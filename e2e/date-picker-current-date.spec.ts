@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   expect,
@@ -22,7 +23,7 @@ import {
  */
 
 const PINNED_NOW = new Date('2026-03-11T12:00:00')
-const QUICK_NOTES = '00000000000000000000PAGE02'
+const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: PINNED_NOW })

@@ -652,7 +652,7 @@ test.describe('A tablet stays a tablet with its keyboard up (#7040) @mobile @pag
   })
 })
 
-const MEETINGS = '00000000000000000000PAGE05'
+const MEETINGS = SEED_IDS.PAGE_MEETINGS
 
 /** Open the Pages view on a phone or a desktop. */
 async function openPages(page: Page, phone: boolean): Promise<void> {

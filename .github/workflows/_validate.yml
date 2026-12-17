@@ -603,6 +603,7 @@ jobs:
           scripts/falsify.test.mjs
           scripts/merge-ready.test.mjs
           scripts/appimage-xdg-open.test.mjs
+          scripts/verify-ci-equivalent.test.mjs
           || { cat "$RUNNER_TEMP/node-test.log"; exit 1; }
 
       - name: Classify dependency changes (advisory gating)

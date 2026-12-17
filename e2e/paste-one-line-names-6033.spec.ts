@@ -6,6 +6,7 @@ import {
   focusBlockById,
   ipc,
   openPage,
+  pasteText,
   readClipboard,
   reopenPage,
   selectEditorRange,
@@ -23,8 +24,8 @@ import {
  */
 
 const PAGE = 'Getting Started'
-const PAGE_ID = '00000000000000000000PAGE01'
-const GS1 = '0000000000000000000B10CK01'
+const PAGE_ID = SEED_IDS.PAGE_GETTING_STARTED
+const GS1 = SEED_IDS.BLOCK_GS_1
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 
 interface Row {
@@ -48,17 +49,6 @@ async function childIds(page: Page): Promise<string[]> {
 async function pagesTitled(page: Page, title: string): Promise<string[]> {
   const pages = await ipc<Row[]>(page, 'list_all_pages_in_space', { scope: SCOPE, tagIds: null })
   return pages.filter((p) => p.content === title).map((p) => p.id)
-}
-
-/** Dispatch a native paste of `text/plain` onto the live editor. */
-async function pasteText(editor: Locator, text: string): Promise<void> {
-  await editor.evaluate((el, value) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', value)
-    el.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    )
-  }, text)
 }
 
 /** Give GS1 `content`, open it, and put the caret `offset` characters into its text. */

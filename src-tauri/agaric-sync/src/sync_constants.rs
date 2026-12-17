@@ -5,7 +5,7 @@
 //! constant carries a one-line rationale next to its definition.
 //!
 //! Constants scoped to a single layer (e.g. `transport::session::MAX_FRAME_SIZE`,
-//! `transport::driver`'s `RECV_TIMEOUT`) intentionally stay where they live —
+//! `transport::session::RECV_TIMEOUT`) intentionally stay where they live —
 //! this module is only for values that were previously duplicated in two or more
 //! files across the sync stack.
 
@@ -56,26 +56,10 @@ pub const MAX_LORO_SYNC_PAYLOAD_SIZE: u64 = 256 * 1024 * 1024;
 // OpLogBatch payload transport (#2593, #2481 follow-up)
 // ---------------------------------------------------------------------------
 
-// Largest serialised `OpLogBatch.records` payload (`serde_json::to_vec` of the
-// `Vec<OpTransfer>`) shipped *inline* as part of the JSON message. Anything
-// larger used to ride the chunked binary path
-// (`SyncMessage::OpLogBatchChunked`); since #3464 removed it, an over-threshold
-// batch ships inline and this bound only gates the peer-capability check in
-// `collect_op_batches_for_peer`.
-//
-// It is on the wire: a chunking-era peer split its batches here, under the
-// retired WebSocket transport's 10 MB per-message cap. The records serialise
-// as JSON objects/strings (~1× plus escaping), so a batch under this bound sat
-// comfortably within that cap once wrapped in the
-// `{"type":"OpLogBatch","records":[..],"is_last":..}` envelope. The decision
-// is made on the serialised payload length (not the whole message) so the
-// capability check never requires materialising an over-cap JSON just to
-// measure it.
-//
-// Compatibility: batches at or under this threshold keep the exact inline
-// `OpLogBatch` wire shape, so a peer that understands `OpLogBatch` (#2481
-// phase 1) but not the chunked envelope (#2593) interoperates untouched for
-// every batch it could ever successfully receive.
+// Size bound `collect_op_batches_for_peer` partitions the outgoing op records
+// by (`batch_ops_for_wire`, measured on the serialised `Vec<OpTransfer>`), so a
+// large op log streams as many modest `OpLogBatch` frames instead of one huge
+// one. A lone record above it still ships, in a batch of its own.
 pub const OP_LOG_BATCH_INLINE_MAX_BYTES: usize = 2_400_000;
 
 // Hard cap on a serialised `OpLogBatch` payload, mirroring
@@ -99,7 +83,7 @@ pub const MAX_OP_LOG_BATCH_PAYLOAD_SIZE: u64 = 256 * 1024 * 1024;
 // the freshly accepted connection is refused immediately rather than spending
 // the CPU and file-descriptor cost of setting it up. The permit is then held
 // for the whole responder session, which can live up to
-// `transport::driver`'s `RECV_TIMEOUT` (180 s).
+// `transport::session::RECV_TIMEOUT` (180 s).
 //
 // This is a *stability* bound, not adversarial DoS hardening — per AGENTS.md
 // §"Threat Model" the sync peers are the user's own paired devices and there is

@@ -1,5 +1,6 @@
 import { devices } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   createPageFromPagesView,
   deleteBlockViaContextMenu,
@@ -16,10 +17,10 @@ import {
   waitForBoot,
 } from './helpers'
 
-const SEED_GS_1 = '0000000000000000000B10CK01'
-const SEED_GS_2 = '0000000000000000000B10CK02'
-const SEED_GS_3 = '0000000000000000000B10CK03'
-const SEED_GS_4 = '0000000000000000000B10CK04'
+const SEED_GS_1 = SEED_IDS.BLOCK_GS_1
+const SEED_GS_2 = SEED_IDS.BLOCK_GS_2
+const SEED_GS_3 = SEED_IDS.BLOCK_GS_3
+const SEED_GS_4 = SEED_IDS.BLOCK_GS_4
 
 /**
  * Editor lifecycle: CRUD operations, navigation, persistence.

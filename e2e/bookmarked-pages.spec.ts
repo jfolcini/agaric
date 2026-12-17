@@ -44,9 +44,9 @@ import {
 
 // Seed ids (`src/lib/tauri-mock/seed.ts`), in the order the reorder specs bookmark them.
 const BOOKMARKED = [
-  '00000000000000000000PAGE02', // Quick Notes
-  '00000000000000000000PAGE04', // Projects
-  '00000000000000000000PAGE05', // Meetings
+  SEED_IDS.PAGE_QUICK_NOTES, // Quick Notes
+  SEED_IDS.PAGE_PROJECTS, // Projects
+  SEED_IDS.PAGE_MEETINGS, // Meetings
 ]
 
 /**

@@ -31,10 +31,10 @@ import {
  * block uses; Quick Notes has no properties.
  */
 
-const GETTING_STARTED = '00000000000000000000PAGE01'
-const QUICK_NOTES = '00000000000000000000PAGE02'
-const GS_1 = '0000000000000000000B10CK01'
-const MTG_1 = '0000000000000000000B10CK17'
+const GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
+const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
+const GS_1 = SEED_IDS.BLOCK_GS_1
+const MTG_1 = SEED_IDS.BLOCK_MTG_1
 
 function blockRow(page: Page, blockId: string): Locator {
   return page.locator(`[data-testid="sortable-block"][data-block-id="${blockId}"]`)
