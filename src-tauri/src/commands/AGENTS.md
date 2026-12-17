@@ -52,7 +52,7 @@ assert_eq!(err.validation_code(), Some(ValidationCode::InvalidGlob)); // tests
 
 ## One op, several interpreters
 
-- An op is interpreted by the local command, the apply kernel (`src-tauri/agaric-engine/src/apply/`), the recovery projection (`src-tauri/src/db/recovery/op_log_replay.rs`) and the Loro engine (`src-tauri/agaric-engine/src/loro/engine/apply.rs`). Change them in lockstep, with a test per interpreter. Inbound sync (`loro_sync::apply_remote`) skips the command's validation, so a guard in the command does not cover it.
+- An op is interpreted by the local command, the apply kernel (`src-tauri/agaric-engine/src/apply/`) and the Loro engine (`src-tauri/agaric-engine/src/loro/engine/apply.rs`). Change them in lockstep, with a test per interpreter. Inbound sync (`loro_sync::apply_remote`) skips the command's validation, so a guard in the command does not cover it.
 - Replay runs after SQL already holds the op's effect, so a lookup keyed on pre-op SQL state (a moved block's old space, a purged row's space, a restore's cohort) comes back empty there. Resolve it from the engines (`LoroEngineRegistry::spaces_containing`) on the replay path only, with a replay test per case.
 - A command that removes something the block does not hold appends no op (`held_property_value`): an op with no prior value has no reverse, and its `NotFound` aborts the page's whole undo group. The mock mirrors it, with a conformance fixture.
 - A new field on an op payload is `#[serde(default, skip_serializing_if = "Option::is_none")]` with a test pinning an old op's bytes and hash: remote ingest hashes the raw payload, so any other shape forks the hash chain.

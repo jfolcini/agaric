@@ -105,9 +105,7 @@ wiped database. Both are gone. Three reasons, each sufficient:
   and encoding it buffered the whole vault against Android's ~24 MB release
   heap, on every compaction tick, for an artifact nothing consumed.
 
-Disaster recovery is unchanged and is the path that was always tested:
-reproject from `loro_doc_state` (`db/recovery/engine.rs`), with
-`recover_blocks_from_op_log` behind it.
+Disaster recovery reprojects from `loro_doc_state` (`db/recovery/engine.rs`).
 
 ## Crash recovery
 
@@ -124,20 +122,16 @@ Per-draft errors are captured in a `RecoveryReport`; a single corrupt draft does
 
 **Materializer is constructed before recovery runs**, then passed by reference into `recover_at_boot`. Recovery's foreground enqueues use the constructed materializer.
 
-### Missing-`blocks`-table rebuild is engine-first (#2504)
+### Missing-`blocks`-table rebuild
 
 Separate from `recover_at_boot` above, `init_pools` runs disaster recovery around the migration step (`src-tauri/src/db/pool.rs`, helpers in `src-tauri/src/db/recovery/`):
 
-1. `ensure_blocks_table_exists` **before migrations** — if the `blocks` table is missing (a partial blocks-rebuild migration DROP that was not rolled back, or external corruption), recreate it and replay the op_log into it via `recover_blocks_from_op_log`.
-2. `recover_derived_state_from_op_log` after migrations — restores properties/tags/page aliases a CASCADE would have taken.
-3. `reproject_blocks_from_engine` — the authoritative pass. It upserts every block, property, tag, page alias and attachment row out of the per-space Loro snapshots in `loro_doc_state` (a page the engine holds no alias map for keeps its rows, and an attachment row the engine holds no entry for is left to step 4: those are the ones the boot backfills have not reached), overwriting the op-log passes' rows, then rebuilds the visibility-critical caches (`blocks.page_id`, `fts_blocks`, tag inheritance) that the live sync path would normally rebuild via the materializer (which does not exist yet at `init_pools` time).
-4. `recover_attachments_from_op_log` **after** the engine pass — replays `add_attachment` / `delete_attachment` / `rename_attachment` for the ids no engine snapshot holds; step 3 has projected the rest from the merge truth. The rows are FK-guarded on the owning block and a peer-authored block exists only once step 3 has reprojected it; running these arms inside step 2 silently drops every attachment on a peer-authored block, permanently. This last pass is also what retires the `DERIVED_RECOVERY_PENDING_KEY` marker, so a crash anywhere in steps 1–4 retries the whole sequence on the next boot.
+1. `ensure_blocks_table_exists` **before migrations**: if the `blocks` table is missing (a partial blocks-rebuild migration DROP that was not rolled back, or external corruption), recreate it empty in its head shape and arm the `engine_reproject_pending` marker in the same transaction. A vault older than migration 0089, or one with no engine snapshot, is refused with a boot error that says to open it once with Agaric 1.0.10, whose op-log replay rebuilds it.
+2. `reproject_blocks_from_engine` after migrations: upserts every block, property, tag, page alias and attachment row out of the per-space Loro snapshots in `loro_doc_state`, each space's own block first so its `is_space` row registers the space before its pages are stamped into it, then rebuilds the visibility-critical caches (`blocks.page_id`, `fts_blocks`, tag inheritance) that the live sync path would normally rebuild via the materializer (which does not exist yet at `init_pools` time). A Personal or Work doc saved before its space block joined it gets the block from its fixed genesis, as every device's doc does. A block no doc holds (one whose ops all took a SQL-only fallback) is not rebuilt.
 
-The engine pass is what makes this whole-vault rather than device-local. The op_log holds a foreign device's ops only as audit records (`is_replicated = 1`) and recovery replays just the local ones (`is_replicated = 0`), so steps 1–2 alone reconstruct only locally-authored content — `recover_blocks_from_op_log` logs loudly (`tracing::error!`) when engine snapshots exist and it is about to drop remote content, and step 3 then puts it back. Step 3 does not make steps 1–2 redundant: it can project a space's pages before the space block whose `is_space` row registers the space, and stamps a block's `space_id` only into a registered space, so the `spaces` rows come from the op log (`a_lost_blocks_table_comes_back_with_its_spaces_7457`). Local ops authored after the last engine snapshot are replayed on top from the op_log tail by boot replay: step 3 clears the saved-rows marker, because it rebuilds SQL from the snapshots without what the `loro_doc_delta` rows hold, and so the boot that follows is a replay boot.
+Step 2 runs on this boot's recovery signal or on the persisted marker, which it clears only when every space and block projected, so a crash or a skipped space retries on the next boot. Local ops authored after the last engine snapshot are replayed on top from the op_log tail by boot replay: step 2 clears the saved-rows marker, because it rebuilds SQL from the snapshots without what the `loro_doc_delta` rows hold, and so the boot that follows is a replay boot.
 
-Steps 2–4 are gated on this boot's block-recovery signal, plus a persisted retry marker (`engine_reproject_pending`) so a partial engine reprojection is retried on the next boot instead of being lost permanently.
-
-The three-truths boundary is what this ordering encodes: **op log = audit truth (every device's records; only the local ones replay), Loro engine = state truth, SQL = query truth**; only the engine can rebuild whole synced state. Pinned by `recover_blocks_from_op_log_is_device_local_only_2504` and `reproject_blocks_from_engine_no_snapshots_is_noop_2504`.
+The three-truths boundary is what this encodes: **op log = audit truth, Loro engine = state truth, SQL = query truth**; only the engine can rebuild whole synced state (`a_lost_blocks_table_comes_back_with_its_spaces_7457`).
 
 ## What's intentionally NOT crash-safe
 

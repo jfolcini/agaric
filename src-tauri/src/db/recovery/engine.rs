@@ -15,8 +15,9 @@ use crate::db::now_ms;
 /// again on a later boot, which makes the `blocks_recovered` gate this-boot-only
 /// and would otherwise never re-fire. Without this marker a partial engine
 /// recovery is silently, permanently lost (remote-authored content invisible in
-/// SQL). Mirrors the [`DERIVED_RECOVERY_PENDING_KEY`] philosophy: retries on
-/// every boot until the reprojection lands fully. A block that fails
+/// SQL). It retries on every boot until the reprojection lands fully.
+/// [`super::ensure_blocks_table_exists`] arms it with the table it recreates,
+/// so a crash before the reprojection commits leaves it armed too. A block that fails
 /// DETERMINISTICALLY (e.g. an unrecognised `block_type` the local CHECK rejects)
 /// keeps the marker armed until a re-sync or an upgrade makes it projectable —
 /// one extra (idempotent) reprojection per boot, which is the correct trade for
@@ -80,16 +81,8 @@ pub(crate) async fn engine_reproject_pending(
 /// `loro_doc_state`. Returns `0` when the table is absent (an ancient pre-0052
 /// database) or empty.
 ///
-/// This is the signal the op-log rebuild ([`recover_blocks_from_op_log`]) uses
-/// to decide whether it is about to silently drop remote-authored content. The
-/// op_log holds a foreign device's ops only as audit records
-/// (`is_replicated = 1`) that the replay skips, so a full-log replay
-/// reconstructs **only** locally-authored blocks. A
-/// non-empty `loro_doc_state` means the device has synced: the engine holds the
-/// complete convergent state — including every remote-authored block, property,
-/// and tag — that this rebuild cannot see. The count is emitted as a loud log so
-/// the disaster is not silent (issue #2504; the engine-first reprojection that
-/// would actually recover that content is a separate rework — see #2503).
+/// [`super::ensure_blocks_table_exists`] refuses a vault with none: there is
+/// nothing to rebuild `blocks` from.
 pub(super) async fn persisted_engine_snapshot_count(
     executor: &mut sqlx::SqliteConnection,
 ) -> Result<i64, agaric_core::error::AppError> {
@@ -406,17 +399,25 @@ async fn reproject_space_from_engine(
     agaric_core::error::AppError,
 > {
     // Build a throwaway engine and load this space's persisted snapshot. A
-    // decode failure is non-fatal: skip this space (its local content still
-    // stands from the op-log pass) and keep rebuilding the rest.
+    // decode failure is non-fatal: skip this space, whose rows stay missing
+    // until a later boot or a re-sync, and keep rebuilding the rest.
     let mut engine = agaric_engine::loro::engine::LoroEngine::new();
     if let Err(e) = engine.import(bytes) {
         tracing::error!(
             space_id = %space_id_str,
             error = %e,
-            "recovery (#2504): failed to load persisted Loro snapshot — remote-authored \
-             content for this space cannot be reprojected and will be missing until re-sync"
+            "recovery (#2504): failed to load persisted Loro snapshot — this space's \
+             content cannot be reprojected and will be missing until re-sync"
         );
         return Ok(None);
+    }
+    // A seeded space's doc saved before its block joined it (#7457) gets the
+    // block as every device's does, with its default name and colour.
+    if let Some(genesis) = agaric_engine::loro::engine::SEEDED_GENESES
+        .iter()
+        .find(|g| g.block_id == space_id_str)
+    {
+        engine.import_seeded_genesis(genesis, genesis.name)?;
     }
     if !project_engine_property_defs(tx, space_id_str, &engine).await? {
         return Ok(None);
@@ -429,30 +430,57 @@ async fn reproject_space_from_engine(
     // Full live tree, parent-before-child (soft-deleted nodes are included,
     // so Pass C can re-stamp their tombstones). Hard-purged blocks are gone
     // from the engine index already, so there is nothing to sweep here.
-    let block_ids = engine.live_blocks_preorder();
-    if block_ids.is_empty() {
+    let mut rest = engine.live_blocks_preorder();
+    if rest.is_empty() {
         return Ok(Some((0, 0, engine)));
     }
-    let n = block_ids.len();
-    // Per-block skip flags for THIS space. A block flagged here is excluded
-    // from every later pass, so a failure in one pass can't cascade into a
-    // hard error in the next (e.g. a tag edge onto a block whose core row
-    // never landed).
-    let mut skipped = vec![false; n];
-    let core = read_engine_core_rows(&engine, space_id_str, &block_ids, &mut skipped);
-    let states = read_engine_block_states(&engine, space_id_str, &block_ids, &mut skipped);
-    project_engine_core_rows(tx, &space_id, &block_ids, &core, &mut skipped).await?;
+    let n = rest.len();
+    // The space's own block goes first and whole: its `is_space` row registers
+    // the space, and every other block's `space_id` is stamped only into a
+    // registered space. It is a root with no children, so the rest stay
+    // parent-before-child.
+    let own: Vec<_> = rest
+        .iter()
+        .position(|b| b.as_str() == space_id_str)
+        .map(|i| rest.remove(i))
+        .into_iter()
+        .collect();
+    let mut space_skipped = 0;
+    for block_ids in [own, rest] {
+        space_skipped += project_blocks(tx, &engine, &space_id, &value_types, &block_ids).await?;
+    }
+    Ok(Some((n, space_skipped, engine)))
+}
+
+/// [`reproject_space_from_engine`]'s projection of `block_ids`, core columns
+/// then the derived rows. Returns how many it skipped.
+async fn project_blocks(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    engine: &agaric_engine::loro::engine::LoroEngine,
+    space_id: &agaric_store::space::SpaceId,
+    value_types: &std::collections::HashMap<String, String>,
+    block_ids: &[agaric_core::ulid::BlockId],
+) -> Result<usize, agaric_core::error::AppError> {
+    if block_ids.is_empty() {
+        return Ok(0);
+    }
+    // Per-block skip flags. A block flagged here is excluded from every later
+    // pass, so a failure in one pass can't cascade into a hard error in the
+    // next (e.g. a tag edge onto a block whose core row never landed).
+    let mut skipped = vec![false; block_ids.len()];
+    let core = read_engine_core_rows(engine, space_id.as_str(), block_ids, &mut skipped);
+    let states = read_engine_block_states(engine, space_id.as_str(), block_ids, &mut skipped);
+    project_engine_core_rows(tx, space_id, block_ids, &core, &mut skipped).await?;
     project_engine_derived_rows(
         tx,
-        space_id_str,
-        &block_ids,
+        space_id.as_str(),
+        block_ids,
         &states,
-        &value_types,
+        value_types,
         &mut skipped,
     )
     .await?;
-    let space_skipped = skipped.iter().filter(|&&s| s).count();
-    Ok(Some((n, space_skipped, engine)))
+    Ok(skipped.iter().filter(|&&s| s).count())
 }
 
 /// [`reproject_space_from_engine`]'s definitions pass: upsert every
@@ -595,16 +623,11 @@ async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
 
 /// Engine-first disaster rebuild of the SQL primary state.
 ///
-/// [`recover_blocks_from_op_log`] rebuilds `blocks` by replaying only the
-/// locally-authored op_log rows (a foreign device's are `is_replicated = 1`
-/// audit records the replay skips), so on a
-/// device that has ever synced it reconstructs **only locally-authored content**
-/// and silently drops every remote-authored block, property, and tag. The
-/// complete convergent state lives instead in the per-space Loro engine
-/// snapshots (`loro_doc_state`, persisted every 60s-if-dirty + at shutdown).
-/// This function reprojects the SQL primary state — `blocks`, `block_properties`,
-/// `block_tags`, and `blocks.deleted_at` — directly from those engines, so
-/// remote-authored content survives the rebuild.
+/// The per-space Loro engine snapshots (`loro_doc_state`) hold the complete
+/// convergent state, local and remote. This function reprojects the SQL
+/// primary state — `blocks`, `block_properties`, `block_tags`, page aliases,
+/// attachments and `blocks.deleted_at` — directly from them, and with each
+/// space block's `is_space` row the `spaces` registry.
 ///
 /// It reuses the SAME projection helpers the live inbound-sync path
 /// (`sync_protocol::loro_sync::import_and_project`) runs — a throwaway
@@ -615,33 +638,13 @@ async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
 /// truth, so this is the canonical Loro→SQL projection, not a recovery-only
 /// reimplementation.
 ///
-/// ## Ordering / fallback contract
+/// Runs AFTER migrations: the projection helpers need the full post-migration
+/// schema and `property_definitions`. A block no doc holds (one whose ops all
+/// took a SQL-only fallback) is not rebuilt.
 ///
-/// Runs AFTER migrations (the projection helpers need the full post-migration
-/// schema and `property_definitions`) and AFTER the op-log derived recovery
-/// ([`recover_derived_state_from_op_log`]), gated by the caller on
-/// `blocks_recovered`. Ordering rationale:
-///
-/// * The op-log derived pass runs first and restores device-local
-///   properties/tags into the empty derived tables.
-/// * This engine pass then runs authoritatively: `project_block_full_to_sql`
-///   upserts every engine block (adding remote-authored blocks the op-log pass
-///   never saw), and the property/tag reprojections DELETE-then-reinsert per
-///   block, so the engine's complete set (local + remote) overwrites the op-log
-///   pass's local-only rows. Attachment rows the engine holds entries for are
-///   reprojected too.
-/// * #3268: [`recover_attachments_from_op_log`] runs AFTER this pass, not
-///   before, for the ids no engine holds. Its rows are FK-guarded on the owning
-///   block, and a peer-authored owning block exists only once THIS pass has
-///   reprojected it. Replaying the attachment arms before this pass silently
-///   drops every attachment on a peer-authored block, permanently.
-///
-/// Returns `Ok(true)` iff at least one engine snapshot was reprojected. Returns
-/// `Ok(false)` when `loro_doc_state` is absent/empty (a device that never
-/// synced — local content is already complete via the op-log pass) or when every
-/// snapshot failed to decode (the op-log pass's local content stands, and
-/// [`recover_blocks_from_op_log`] has already logged the remote-content-missing
-/// hazard).
+/// Returns `Ok(true)` iff at least one engine snapshot was reprojected, and
+/// `Ok(false)` when `loro_doc_state` is empty or every snapshot failed to
+/// decode.
 ///
 /// Local ops authored AFTER the last engine snapshot are not in these
 /// snapshots; they are replayed on top from the op_log tail by the boot replay
@@ -701,10 +704,9 @@ pub(crate) async fn reproject_blocks_from_engine(
 
     if spaces_reprojected == 0 {
         // Every snapshot failed to DECODE — nothing rebuilt. Roll back the
-        // (empty) tx and let the op-log pass's local content stand. Arm the
-        // engine-reproject retry marker so a subsequent boot re-attempts
-        // instead of the blocks-table-present gate silently skipping recovery
-        // forever (the decode may succeed on a later boot, e.g. after a re-sync).
+        // (empty) tx. Arm the engine-reproject retry marker so a subsequent
+        // boot re-attempts instead of the blocks-table-present gate silently
+        // skipping recovery forever (the decode may succeed on a later boot, e.g. after a re-sync).
         tx.rollback().await?;
         set_engine_reproject_pending(pool, true).await?;
         tracing::error!(
