@@ -63,11 +63,12 @@ function takesPageLink(content: string): boolean {
  * edit. Returns the changed markdown, or null if unchanged.
  *
  * #770 gap 1 — drop the previous block's `block_drafts` row here. This
- * function is the programmatic-move path (auto-mount effect + `handleFocus`),
- * which does NOT go through `useEditorBlur`'s `discardDraft()`. Without the
- * delete a debounced draft row left behind by the previous block survives to
- * the next boot, where `flush_all_drafts` replays it as an `edit_block` op —
- * potentially clobbering newer content.
+ * function is the programmatic-move path (auto-mount effect + `handleFocus`,
+ * and the leave of a view unmounted with no blur: `BlockTree`, the canvas's
+ * card editor), which does NOT go through `useEditorBlur`'s `discardDraft()`.
+ * Without the delete a debounced draft row left behind by the previous block
+ * survives to the next boot, where `flush_all_drafts` replays it as an
+ * `edit_block` op — potentially clobbering newer content.
  *
  * #2409 — but the delete is GATED on the appended op actually committing,
  * mirroring the blur path (`useEditorBlur` Step 5 → `discardDraftFor`).
@@ -86,7 +87,7 @@ function takesPageLink(content: string): boolean {
  * up unchanged at unmount). Best-effort delete: deleting an absent row is a
  * harmless no-op.
  */
-function persistUnmount(
+export function persistUnmount(
   re: RovingEditorHandle,
   prevId: string,
   editFn: (id: string, content: string) => Promise<boolean> | void,

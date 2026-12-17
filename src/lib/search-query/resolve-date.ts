@@ -1,11 +1,13 @@
 import type { DatePredicate } from '@/lib/bindings'
+import { getWeekStartDay } from '@/lib/preferences'
 import type { NamedDateRange } from '@/lib/search-query/types'
 
 /**
  * `resolve_named_range` (`agaric-store/src/fts/metadata_filter.rs`) composed
  * with `meta_date_to_primitive`: a date bucket as the predicate search runs for
  * it on `today`, `null` for a name that is no bucket. `today` is read in local
- * time, as `chrono::Local` reads it; weeks run Monday to Sunday.
+ * time, as `chrono::Local` reads it; weeks start on the week-start setting's day,
+ * as the agenda's do.
  */
 export function resolveNamedDate(name: string, today: Date): DatePredicate | null {
   const iso = (d: Date): string =>
@@ -20,8 +22,8 @@ export function resolveNamedDate(name: string, today: Date): DatePredicate | nul
     from: iso(from),
     to: iso(to),
   })
-  // JS weeks start on Sunday.
-  const monday = -((today.getDay() + 6) % 7)
+  // `getDay()` counts from Sunday, as `WeekStartDay` does.
+  const weekStart = -((today.getDay() - getWeekStartDay() + 7) % 7)
   switch (name as NamedDateRange) {
     case 'none': {
       return { type: 'IsNull' }
@@ -39,10 +41,10 @@ export function resolveNamedDate(name: string, today: Date): DatePredicate | nul
       return { type: 'Before', date: iso(shifted(-30)) }
     }
     case 'this-week': {
-      return between(shifted(monday), shifted(monday + 6))
+      return between(shifted(weekStart), shifted(weekStart + 6))
     }
     case 'next-week': {
-      return between(shifted(monday + 7), shifted(monday + 13))
+      return between(shifted(weekStart + 7), shifted(weekStart + 13))
     }
     case 'this-month': {
       return between(

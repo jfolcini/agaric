@@ -101,7 +101,7 @@ export const sync: Record<string, string> = {
   'device.mdnsDisabledHint':
     'Détection automatique indisponible\u00A0: {{reason}}. Associez un nouvel appareil en scannant son code QR\u00A0; les appareils déjà associés pourraient encore se synchroniser.',
   'device.internetFacingBindHint':
-    'La synchronisation écoute sur {{address}}, port UDP {{port}} — en dehors des plages de réseau privé, elle pourrait donc être accessible depuis l’extérieur de votre réseau local. C’est normal si votre routeur attribue des adresses publiques. Sur un VPS ou un autre hôte public, bloquez le trafic UDP entrant vers cet appareil ou désactivez la synchronisation. Le port change à chaque redémarrage.',
+    'La synchronisation écoute sur {{address}}, port UDP {{port}} — en dehors des plages de réseau privé, elle pourrait donc être accessible depuis l’extérieur de votre réseau local. C’est normal si votre routeur attribue des adresses publiques. Sur un VPS ou un autre hôte public, bloquez le trafic UDP entrant vers cet appareil ou désactivez la synchronisation. Le port reste le même d’un redémarrage à l’autre.',
   'device.internetFacingBindAck': 'Compris',
   'device.internetFacingBindAckLabel':
     'Prendre acte de cette adresse de synchronisation\u00A0; l’avertissement réapparaîtra si l’adresse change',
@@ -159,6 +159,7 @@ export const sync: Record<string, string> = {
   'device.syncComplete': 'Synchronisation terminée',
   'device.syncFailed': 'Échec de la synchronisation',
   'sync.failedForDevice': 'Échec de la synchronisation avec {{name}}',
+  'sync.alreadySyncing': 'Synchronisation avec {{name}} déjà en cours',
   'sync.failed': 'Échec de la synchronisation\u00A0: {{message}}',
   'sync.localTextKept_one':
     'Un autre appareil a supprimé ou déplacé “{{title}}”. Les blocs que vous y aviez ajoutés sur cet appareil et qui n’étaient pas encore synchronisés se trouvent dans la corbeille.',

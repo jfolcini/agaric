@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ListViewState } from '@/components/common/ListViewState'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { MimeIcon } from '@/components/rendering/MimeIcon'
+import { IconButton } from '@/components/ui/icon-button'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useBlockAttachments } from '@/hooks/useBlockAttachments'
 import { formatSize } from '@/lib/attachment-utils'
@@ -164,17 +165,19 @@ export function AttachmentList({ blockId }: AttachmentListProps): React.ReactEle
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {formatRelativeTime(attachment.created_at, t)}
                   </span>
-                  <button
-                    type="button"
-                    aria-label={t('attachments.rename', { name: attachment.filename })}
-                    className="shrink-0 rounded-sm p-1 text-muted-foreground hover:text-foreground hover-reveal focus-ring-visible active:scale-95"
+                  <IconButton
+                    variant="ghost"
+                    size="icon-xs"
+                    ariaLabel={t('attachments.rename', { name: attachment.filename })}
+                    tooltip={t('attachments.rename', { name: attachment.filename })}
+                    className="text-muted-foreground hover:text-foreground hover-reveal"
                     onClick={() => {
                       setEditingId(attachment.id)
                       setEditValue(attachment.filename)
                     }}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
+                    <Pencil />
+                  </IconButton>
                   <button
                     type="button"
                     // Armed state (first tap) is reflected on the accessible
@@ -187,7 +190,7 @@ export function AttachmentList({ blockId }: AttachmentListProps): React.ReactEle
                     }
                     aria-pressed={pendingDeleteId === attachment.id}
                     className={cn(
-                      'shrink-0 rounded-sm p-1 focus-ring-visible active:scale-95 touch-target coarse:min-w-(--touch-target) coarse:flex coarse:items-center coarse:justify-center',
+                      'shrink-0 rounded-sm p-1 focus-ring-visible active:scale-95 touch-target coarse:flex coarse:items-center coarse:justify-center',
                       pendingDeleteId === attachment.id
                         ? 'text-destructive bg-destructive/10'
                         : 'text-muted-foreground hover:text-destructive hover-reveal',

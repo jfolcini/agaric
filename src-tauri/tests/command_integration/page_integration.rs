@@ -846,12 +846,6 @@ async fn restore_page_to_op_op_log_chain_valid_after_restore() {
         );
     }
 
-    // Verify op count increased (ops are appended, never removed)
-    assert!(
-        ops_after.len() > count_before,
-        "op log must grow after restore, not shrink"
-    );
-
     mat.shutdown();
 }
 

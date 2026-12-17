@@ -120,8 +120,8 @@ describe('runUnmountFlush classifies the edit against the loaded content (#5160)
   })
 })
 
-// #5448 — the branches that write the text only after an IPC answers are
-// registered per block, so the empty-block cleanup can wait for them.
+// #5448 — the branches whose save lasts until an IPC answers are registered per
+// block, so the empty-block cleanup can wait for them.
 describe('settlePendingSaves', () => {
   it('resolves at once for a block with no save in flight', async () => {
     await expect(settlePendingSaves('NOBODY')).resolves.toBeUndefined()
@@ -130,40 +130,37 @@ describe('settlePendingSaves', () => {
   it.each([
     { line: 'key:: v', ipc: 'set_property' as const, saved: '' },
     { line: '- [ ] ', ipc: 'set_todo_state' as const, saved: '' },
-  ])(
-    'waits for a typed `$line` until its $ipc has answered and the text is written',
-    async ({ line, ipc, saved }) => {
-      const answer = deferred<ReturnType<typeof stateRow> | undefined>()
-      vi.mocked(invoke).mockImplementation(
-        mockInvokeCommands({
-          get_property_def: () => null,
-          list_property_defs: () => ({
-            items: [],
-            next_cursor: null,
-            has_more: false,
-            total_count: null,
-          }),
-          [ipc]: () => answer.promise,
-          get_batch_properties: () => ({}),
+  ])('waits for a typed `$line` until its $ipc has answered', async ({ line, ipc, saved }) => {
+    const answer = deferred<ReturnType<typeof stateRow> | undefined>()
+    vi.mocked(invoke).mockImplementation(
+      mockInvokeCommands({
+        get_property_def: () => null,
+        list_property_defs: () => ({
+          items: [],
+          next_cursor: null,
+          has_more: false,
+          total_count: null,
         }),
-      )
-      const { result, edit } = run('', line)
-      let settled = false
-      const waiting = settlePendingSaves('BLOCK').then(() => {
-        settled = true
-      })
-      await Promise.resolve()
-      expect(settled).toBe(false)
-      expect(edit).not.toHaveBeenCalled()
+        [ipc]: () => answer.promise,
+        get_batch_properties: () => ({}),
+      }),
+    )
+    const { result, edit } = run('', line)
+    let settled = false
+    const waiting = settlePendingSaves('BLOCK').then(() => {
+      settled = true
+    })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', saved)
 
-      answer.resolve(ipc === 'set_todo_state' ? stateRow() : undefined)
-      await waiting
-      expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', saved)
-      await result.outcome
-      // Settled: a second wait does not block on the finished save.
-      await expect(settlePendingSaves('BLOCK')).resolves.toBeUndefined()
-    },
-  )
+    answer.resolve(ipc === 'set_todo_state' ? stateRow() : undefined)
+    await waiting
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', saved)
+    await result.outcome
+    // Settled: a second wait does not block on the finished save.
+    await expect(settlePendingSaves('BLOCK')).resolves.toBeUndefined()
+  })
 
   it('a plain edit, which writes its text synchronously, registers nothing', async () => {
     const { result } = run('', 'plain text')
@@ -329,7 +326,6 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
     await expect(result.outcome).resolves.toBe(true)
     expect(calls).toEqual(['todo:TODO', 'property:status=done'])
     expect(edit.mock.calls.map(([, content]) => content)).toEqual([
-      'call mom #work\\\nstatus:: done',
       'call mom #work',
       'call mom #[TAG_WORK]',
     ])
@@ -347,19 +343,14 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
     expect(edit).toHaveBeenLastCalledWith('BLOCK', '- [ ] call mom #[TAG_WORK]')
   })
 
-  it('a failed text write is carried by the next one', async () => {
-    const { result, edit } = run('', TYPED)
-    edit.mockResolvedValueOnce(false)
-    await expect(result.outcome).resolves.toBe(true)
+  it('a failed text write resolves false and writes no tag, so the draft is kept', async () => {
+    const { result, edit } = run('', TYPED, false)
+    await expect(result.outcome).resolves.toBe(false)
     expect(calls).toEqual(['todo:TODO', 'property:status=done'])
-    expect(edit.mock.calls.map(([, content]) => content)).toEqual([
-      'call mom #work\\\nstatus:: done',
-      'call mom #work',
-      'call mom #[TAG_WORK]',
-    ])
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work')
   })
 
-  it('a refused property line writes the text once, then the tag', async () => {
+  it('a refused property line writes its line back, then the tag', async () => {
     mockCommands({
       set_property: () => {
         throw new Error('refused')
@@ -368,6 +359,7 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
     const { result, edit } = run('', TYPED)
     await expect(result.outcome).resolves.toBe(true)
     expect(edit.mock.calls.map(([, content]) => content)).toEqual([
+      'call mom #work',
       'call mom #work\\\nstatus:: done',
       'call mom #[TAG_WORK]\\\nstatus:: done',
     ])
@@ -383,11 +375,11 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
     const { result, edit } = run('', TYPED)
     await expect(result.outcome).resolves.toBe(true)
     expect(calls).toEqual([])
-    expect(edit).not.toHaveBeenCalled()
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work')
   })
 
-  // Overtaken during its property step, it writes no text: the tag step would
-  // write the raw text, property line included, over the newer save.
+  // Overtaken during its property step, it writes nothing past the text it
+  // wrote on the leave: the tag step would write over the newer save.
   it('stops after the property step once a newer save of the block has started', async () => {
     mockCommands({
       set_property: () => {
@@ -397,6 +389,42 @@ describe('one leave commits every kind the edit typed, as page mode does', () =>
     })
     const { result, edit } = run('', 'call mom #work\\\nstatus:: done')
     await expect(result.outcome).resolves.toBe(true)
-    expect(edit).not.toHaveBeenCalled()
+    expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', 'call mom #work')
   })
+})
+
+// #7457 — the property and task-marker branches write the text the leave
+// produces before their IPCs answer, so a newer save of the block (the user
+// back in it) starts from the reword, not the pre-edit text, and the run it
+// supersedes has already written it.
+describe('a deferred branch writes its text before its IPC answers', () => {
+  it.each([
+    { typed: 'reworded\nsize:: big', ipc: 'set_property' as const, text: 'reworded' },
+    { typed: '- [ ] reworded', ipc: 'set_todo_state' as const, text: 'reworded' },
+  ])(
+    '$ipc: the text is written at once and stands when a newer save supersedes it',
+    async ({ typed, ipc, text }) => {
+      const answer = deferred<ReturnType<typeof stateRow> | undefined>()
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          get_property_def: () => null,
+          list_property_defs: () => ({
+            items: [],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }),
+          [ipc]: () => answer.promise,
+          get_batch_properties: () => ({}),
+        }),
+      )
+      const { result, edit } = run('old text', typed)
+      expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', text)
+
+      bumpFlushSeq('BLOCK')
+      answer.resolve(ipc === 'set_todo_state' ? stateRow() : undefined)
+      await expect(result.outcome).resolves.toBe(true)
+      expect(edit).toHaveBeenCalledExactlyOnceWith('BLOCK', text)
+    },
+  )
 })

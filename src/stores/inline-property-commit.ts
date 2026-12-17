@@ -33,7 +33,7 @@ import { notifyTagAdded } from '@/lib/name-change-bus'
 import { dashedTagName, type TagToken } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { listAllPropertyDefs } from '@/lib/property-save-utils'
-import { invalidRepeatRuleMessage, reloadIfRepeating } from '@/lib/repeat-utils'
+import { invalidRepeatRuleMessage, reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
 import { requireActiveScope } from '@/lib/space-scope'
 import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -133,16 +133,20 @@ export async function commitInlineProperties(opts: {
         keptAsText.push(`${prop.key}:: ${prop.value}`)
         continue
       }
-      const resp = unwrap(
-        await commands.setProperty(params.blockId, params.key, {
-          value_text: params.valueText ?? null,
-          value_num: params.valueNum ?? null,
-          value_date: params.valueDate ?? null,
-          value_ref: null,
-          value_bool: params.valueBool ?? null,
-          ...(params.valueList === undefined ? {} : { value_list: params.valueList }),
-        }),
-      )
+      // A task state goes through `setTodoState`, which says when a repeat needs a date.
+      const resp =
+        key === 'todo_state'
+          ? await setTodoState(blockId, prop.value)
+          : unwrap(
+              await commands.setProperty(params.blockId, params.key, {
+                value_text: params.valueText ?? null,
+                value_num: params.valueNum ?? null,
+                value_date: params.valueDate ?? null,
+                value_ref: null,
+                value_bool: params.valueBool ?? null,
+                ...(params.valueList === undefined ? {} : { value_list: params.valueList }),
+              }),
+            )
       if (resp?.op_refs) opRefs.push(...resp.op_refs)
       strippedLines.add(prop.lineIndex)
     } catch (err: unknown) {
@@ -207,7 +211,7 @@ export async function commitCheckboxState(opts: {
   const { blockId, content, cleanContent, todoState, mySeq, edit, pageStore, rootParentId } = opts
   const wasTask = (pageStore?.getState().blocksById?.get(blockId)?.todo_state ?? null) !== null
   try {
-    const echo = unwrap(await commands.setTodoState(blockId, todoState))
+    const echo = await setTodoState(blockId, todoState)
     const cleared = wasTask ? [] : await clearListStyles([blockId])
     if (readFlushSeq(blockId) !== mySeq) return true
     const settledState = typeof echo.todo_state === 'string' ? echo.todo_state : todoState

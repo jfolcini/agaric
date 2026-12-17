@@ -205,12 +205,6 @@ async fn read_projected_agenda_horizon(
     // reference date is not today (`update_projected_agenda_block`), so this
     // holds for the ordinary read; when it does not, the empty-window read
     // falls through to the projector exactly as it did before this change.
-    // (That job fires on the UTC day boundary while the rebuild anchors on
-    // the LOCAL date, so west-of-UTC installs left running overnight sit on a
-    // stale reference date — and therefore on the pre-#3160 cost — until the
-    // next UTC rollover. Aligning the job to the local day is tracked
-    // separately; it is a latency question, not a correctness one, because of
-    // this check.)
     //
     // A row written by a pre-0105 binary has `rebuild_today = NULL` and is
     // likewise treated as unproven until the next rebuild fills it in.

@@ -219,7 +219,7 @@ Each op records what it overwrites, read from the materialised state in its tran
 
 Repeating tasks rely on a shared per-block projection function (`src-tauri/agaric-store/src/recurrence_math.rs::project_block_dates`) that both the cache rebuild (`projected_agenda_cache`) and the on-the-fly fallback (`list_projected_agenda_on_the_fly`) call. The function owns: rule parsing (`+` / `.+` / `++` mode dispatch), `plus_plus` catch-up + pre-emit, `until_date` / `remaining` end conditions, an iteration safety bound, and `[range_start, range_end]` clipping. The parity test `projected_agenda_cached_equals_on_the_fly` pins the two callsites' agreement.
 
-Marking a repeating task DONE rolls it forward: a synthetic new occurrence is generated, `repeat-seq` increments, the previous occurrence stays as a completed entry in History.
+Marking a repeating task DONE rolls it forward: a synthetic new occurrence is generated, `repeat-seq` increments, the previous occurrence stays as a completed entry in History. A task with neither date makes none, and `set_todo_state` answers `repeat_needs_date` (`RecurrenceOutcome::NeedsDate`).
 
 ## Viewport rendering
 
@@ -251,4 +251,4 @@ The backend has a bench-validated envelope (`docs/architecture/operations.md` §
 
 ## Zoom-in
 
-Block zoom is a per-block focus mode. The breadcrumb in the page header shows `Page › Section › Block`; clicking a breadcrumb segment zooms out. Zoom state is ephemeral (not persisted, not synced) — closing the page or navigating away resets to the page root.
+Block zoom is a per-block focus mode. The breadcrumb in the page header shows `Page › Section › Block`; clicking a breadcrumb segment zooms out. A page's zoom is kept on its tab's page entry (persisted with the tabs, not synced), so each zoom is a Back / Forward history step and a switched-to, reopened or restored tab opens zoomed; a held zoom on a block the page no longer has opens at the page root. Journal day trees keep their own zoom, reset when the day changes.

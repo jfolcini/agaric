@@ -680,8 +680,9 @@ async fn purge_roots_one_at_a_time(
 }
 
 /// Issue #157 sub-item H — fire `RebuildProjectedAgendaCache` at most
-/// once per UTC calendar day. The daemon's outer ticker fires every
-/// `TICK_INTERVAL` (60 s); this body keeps a "last-fired UTC
+/// once per local calendar day, the day the rebuild anchors `.+` / `++`
+/// projections on. The daemon's outer ticker fires every
+/// `TICK_INTERVAL` (60 s); this body keeps a "last-fired local
 /// day-number" in a shared atomic, compares it to today's day-number,
 /// and enqueues whenever the two differ. Boot seeds the atomic with today
 /// (`projected_agenda_midnight_job` in `lib.rs`). CAS-on-update prevents
@@ -690,7 +691,7 @@ pub async fn projected_agenda_midnight_tick(
     materializer: &crate::materializer::Materializer,
     last_fired_day: &AtomicI32,
 ) -> Result<(), AppError> {
-    let today = utc_day_number();
+    let today = local_day_number();
     let previous = last_fired_day.load(Ordering::Acquire);
     if previous == today {
         return Ok(());
@@ -707,15 +708,20 @@ pub async fn projected_agenda_midnight_tick(
     tracing::info!(
         previous_day = previous,
         today,
-        "projected_agenda_midnight: UTC day rolled — RebuildProjectedAgendaCache enqueued"
+        "projected_agenda_midnight: local day rolled — RebuildProjectedAgendaCache enqueued"
     );
     Ok(())
 }
 
-/// Today's UTC day number, the value [`projected_agenda_midnight_tick`]
+/// Today's local day number, the value [`projected_agenda_midnight_tick`]
 /// compares its atomic against.
-pub fn utc_day_number() -> i32 {
-    chrono::Utc::now().date_naive().num_days_from_ce()
+pub fn local_day_number() -> i32 {
+    day_number(&chrono::Local::now())
+}
+
+/// The day number of `now`'s calendar date in its own offset.
+fn day_number<Tz: chrono::TimeZone>(now: &chrono::DateTime<Tz>) -> i32 {
+    now.date_naive().num_days_from_ce()
 }
 
 /// Spawn the maintenance daemon. Mirrors the shape of
@@ -2068,11 +2074,34 @@ mod tests {
             .await
             .expect("first call must succeed (enqueue path)");
 
-        let today = chrono::Utc::now().date_naive().num_days_from_ce();
+        let today = chrono::Local::now().date_naive().num_days_from_ce();
         assert_eq!(
             last_day.load(Ordering::Acquire),
             today,
             "last_fired_day must be updated to today's day-number after the first enqueue"
+        );
+    }
+
+    /// The midnight job's day is the local calendar date the rebuild
+    /// anchors on, not the UTC one: west of UTC the local day starts before
+    /// the UTC one, east of it after.
+    #[test]
+    fn the_midnight_day_is_the_local_date_on_either_side_of_utc() {
+        let day = |y, m, d| {
+            chrono::NaiveDate::from_ymd_opt(y, m, d)
+                .unwrap()
+                .num_days_from_ce()
+        };
+        let instant = |s: &str| chrono::DateTime::parse_from_rfc3339(s).unwrap();
+        assert_eq!(
+            day_number(&instant("2026-12-15T19:00:00-08:00")),
+            day(2026, 12, 15),
+            "03:00 UTC on the 16th is still the 15th at UTC-8"
+        );
+        assert_eq!(
+            day_number(&instant("2026-12-16T05:00:00+09:00")),
+            day(2026, 12, 16),
+            "20:00 UTC on the 15th is already the 16th at UTC+9"
         );
     }
 
@@ -2084,7 +2113,7 @@ mod tests {
             .await
             .unwrap();
         let mat = crate::materializer::Materializer::new(pool);
-        let today = chrono::Utc::now().date_naive().num_days_from_ce();
+        let today = chrono::Local::now().date_naive().num_days_from_ce();
         let last_day = AtomicI32::new(today);
 
         projected_agenda_midnight_tick(&mat, &last_day)
@@ -2107,7 +2136,7 @@ mod tests {
             .await
             .unwrap();
         let mat = crate::materializer::Materializer::new(pool);
-        let today = chrono::Utc::now().date_naive().num_days_from_ce();
+        let today = chrono::Local::now().date_naive().num_days_from_ce();
         let yesterday = today - 1;
         let last_day = AtomicI32::new(yesterday);
 
@@ -2187,7 +2216,7 @@ mod tests {
             .await
             .unwrap();
         let mat = crate::materializer::Materializer::new(pool);
-        let today = chrono::Utc::now().date_naive().num_days_from_ce();
+        let today = chrono::Local::now().date_naive().num_days_from_ce();
         // Start one day behind so EVERY tick sees a rollover and contends
         // for the CAS.
         let last_day = Arc::new(AtomicI32::new(today - 1));

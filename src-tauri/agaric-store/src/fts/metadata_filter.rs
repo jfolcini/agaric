@@ -282,11 +282,16 @@ pub fn prepare_metadata_with_today(
         }
     }
 
+    let week_start = if filter.week_starts_on_sunday {
+        Weekday::Sun
+    } else {
+        Weekday::Mon
+    };
     if let Some(df) = &filter.due_filter {
-        out.due = Some(resolve_date_filter(df, today)?);
+        out.due = Some(resolve_date_filter(df, today, week_start)?);
     }
     if let Some(df) = &filter.scheduled_filter {
-        out.scheduled = Some(resolve_date_filter(df, today)?);
+        out.scheduled = Some(resolve_date_filter(df, today, week_start)?);
     }
 
     // Reject an empty `prop:` key, matching the
@@ -364,9 +369,13 @@ fn validate_search_expr(expr: &FilterExpr) -> Result<(), AppError> {
 }
 
 /// Resolve one [`DateFilter`] into a [`DatePredicate`].
-fn resolve_date_filter(df: &DateFilter, today: NaiveDate) -> Result<DatePredicate, AppError> {
+fn resolve_date_filter(
+    df: &DateFilter,
+    today: NaiveDate,
+    week_start: Weekday,
+) -> Result<DatePredicate, AppError> {
     match df {
-        DateFilter::Named(range) => Ok(resolve_named_range(*range, today)),
+        DateFilter::Named(range) => Ok(resolve_named_range(*range, today, week_start)),
         DateFilter::Op { op, date } => {
             let parsed = NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| {
                 AppError::validation_coded(
@@ -383,9 +392,13 @@ fn resolve_date_filter(df: &DateFilter, today: NaiveDate) -> Result<DatePredicat
 }
 
 /// Resolve a [`NamedDateRange`] to a concrete [`DatePredicate`] given
-/// `today`. Weeks are Mon..Sun (the convention agenda views already use
-/// — see `chrono::Weekday::Mon` references in agenda/property tests).
-fn resolve_named_range(range: NamedDateRange, today: NaiveDate) -> DatePredicate {
+/// `today`. Weeks start on `week_start`, the app's week-start setting.
+fn resolve_named_range(
+    range: NamedDateRange,
+    today: NaiveDate,
+    week_start: Weekday,
+) -> DatePredicate {
+    let week_start_of_today = today.week(week_start).first_day();
     let to_iso = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
     match range {
         NamedDateRange::None => DatePredicate::IsNull,
@@ -412,22 +425,14 @@ fn resolve_named_range(range: NamedDateRange, today: NaiveDate) -> DatePredicate
                 date: to_iso(cutoff),
             }
         }
-        NamedDateRange::ThisWeek => {
-            let monday = monday_of(today);
-            let sunday = monday + Duration::days(6);
-            DatePredicate::Range {
-                from: to_iso(monday),
-                to: to_iso(sunday),
-            }
-        }
-        NamedDateRange::NextWeek => {
-            let monday = monday_of(today) + Duration::days(7);
-            let sunday = monday + Duration::days(6);
-            DatePredicate::Range {
-                from: to_iso(monday),
-                to: to_iso(sunday),
-            }
-        }
+        NamedDateRange::ThisWeek => DatePredicate::Range {
+            from: to_iso(week_start_of_today),
+            to: to_iso(week_start_of_today + Duration::days(6)),
+        },
+        NamedDateRange::NextWeek => DatePredicate::Range {
+            from: to_iso(week_start_of_today + Duration::days(7)),
+            to: to_iso(week_start_of_today + Duration::days(13)),
+        },
         NamedDateRange::ThisMonth => {
             let first = NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap_or(today);
             // Last day of month: first day of next month - 1.
@@ -460,19 +465,6 @@ fn resolve_named_range(range: NamedDateRange, today: NaiveDate) -> DatePredicate
 // `add_excluded_property_via_projection`. `MetadataPredicates` still carries
 // `property_includes` / `property_excludes` verbatim (resolved in
 // `prepare_metadata_with_today`); only the SQL-emission site moved.
-
-fn monday_of(d: NaiveDate) -> NaiveDate {
-    let offset = match d.weekday() {
-        Weekday::Mon => 0,
-        Weekday::Tue => 1,
-        Weekday::Wed => 2,
-        Weekday::Thu => 3,
-        Weekday::Fri => 4,
-        Weekday::Sat => 5,
-        Weekday::Sun => 6,
-    };
-    d - Duration::days(offset)
-}
 
 #[cfg(test)]
 mod tests {
@@ -715,6 +707,39 @@ mod tests {
                 from: "2026-05-18".into(),
                 to: "2026-05-24".into(),
             })
+        );
+    }
+
+    #[test]
+    fn weeks_follow_a_sunday_week_start() {
+        let range = |named, today: NaiveDate| {
+            let f = SearchFilter {
+                due_filter: Some(DateFilter::Named(named)),
+                week_starts_on_sunday: true,
+                ..unfiltered()
+            };
+            prepare_metadata_with_today(&f, today).unwrap().due
+        };
+        let between = |from: &str, to: &str| {
+            Some(DatePredicate::Range {
+                from: from.into(),
+                to: to.into(),
+            })
+        };
+        // 2026-05-20 is a Wednesday; 2026-05-24 a Sunday, which starts its own week.
+        let wed = NaiveDate::from_ymd_opt(2026, 5, 20).unwrap();
+        let sun = NaiveDate::from_ymd_opt(2026, 5, 24).unwrap();
+        assert_eq!(
+            range(NamedDateRange::ThisWeek, wed),
+            between("2026-05-17", "2026-05-23")
+        );
+        assert_eq!(
+            range(NamedDateRange::NextWeek, wed),
+            between("2026-05-24", "2026-05-30")
+        );
+        assert_eq!(
+            range(NamedDateRange::ThisWeek, sun),
+            between("2026-05-24", "2026-05-30")
         );
     }
 

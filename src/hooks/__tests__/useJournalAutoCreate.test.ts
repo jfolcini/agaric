@@ -13,6 +13,7 @@ import {
 import { useJournalAutoCreate } from '@/hooks/useJournalAutoCreate'
 import type { BlockRow } from '@/lib/bindings'
 import { getCalendarMonthRange } from '@/lib/date-utils'
+import { logger } from '@/lib/logger'
 import { useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
 
@@ -665,5 +666,30 @@ describe('useJournalAutoCreate', () => {
     await Promise.resolve()
     expect(spy).not.toHaveBeenCalled()
     removeEventListenerSpy.mockRestore()
+  })
+
+  describe('when the today probe fails', () => {
+    it('logs a warning and does not create the page', async () => {
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          get_journal_page_by_date: () => {
+            throw new Error('probe down')
+          },
+        }),
+      )
+      const opts = makeOptions()
+      renderHook(() => useJournalAutoCreate(opts))
+      await waitFor(() => {
+        expect(warn).toHaveBeenCalledWith(
+          'useJournalAutoCreate',
+          'journal page probe failed',
+          { dateStr: todayStr },
+          expect.anything(),
+        )
+      })
+      expect(opts.handleAddBlock).not.toHaveBeenCalled()
+      warn.mockRestore()
+    })
   })
 })

@@ -68,12 +68,13 @@ import { notifyUndo } from '@/components/block-tree/use-block-slash-commands/hel
 import { useBlockTreeContextBags } from '@/components/block-tree/use-block-tree-context-bags'
 import { useBlockTreeEventListeners } from '@/components/block-tree/use-block-tree-event-listeners'
 import { useBlockTreeKeyboardShortcuts } from '@/components/block-tree/use-block-tree-keyboard-shortcuts'
-import { useBlockZoom } from '@/components/block-tree/use-block-zoom'
+import { type HeldZoom, useBlockZoom } from '@/components/block-tree/use-block-zoom'
 import { useBlockZoomEmptySeed } from '@/components/block-tree/use-block-zoom-empty-seed'
 import { useFindReveal } from '@/components/block-tree/use-find-reveal'
 import { BlockListRenderer } from '@/components/editor/BlockListRenderer'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 import { BlockZoomBar } from '@/components/editor/BlockZoomBar'
+import { persistUnmount } from '@/components/editor/EditableBlock'
 import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
 import { getActiveEmbed, subscribeActiveEmbed } from '@/components/editor/embed/active-embed'
 import { EmbedRowEditorContext } from '@/components/editor/embed/embed-row-editor-context'
@@ -240,10 +241,11 @@ interface BlockTreeProps {
   revealNonce?: number | undefined
   /**
    * #4551 — reports every zoom transition of this tree: the new zoom root's
-   * block id, or `null` at the page root. Lets a caller OUTSIDE the tree
-   * retarget on the active zoom — `PageEditor` points the linked-references
-   * panel at the zoomed block. Held in a ref inside `useBlockZoom` for the
-   * same reason `onRevealSettled` is, so an un-memoized callback is safe.
+   * block id, or `null` at the page root. A journal day retargets its
+   * linked-references panel on it; `PageEditor`, whose zoom is held
+   * (`heldZoom`), only drops its `zoomOnMount` once the tree has zoomed.
+   * Held in a ref inside `useBlockZoom` for the same reason `onRevealSettled`
+   * is, so an un-memoized callback is safe.
    */
   onZoomChange?: ((id: string | null) => void) | undefined
   /**
@@ -251,6 +253,12 @@ interface BlockTreeProps {
    * count opens block mode zoomed on its block. Read once, at mount.
    */
   zoomOnMount?: string | null | undefined
+  /**
+   * #7455 — the zoom, kept by the caller instead of this tree: `PageEditor`
+   * keeps it on the tab, where the navigation history records it. Without
+   * it the tree keeps its own, reset whenever `parentId` changes.
+   */
+  heldZoom?: HeldZoom | undefined
 }
 
 export function BlockTree({
@@ -261,6 +269,7 @@ export function BlockTree({
   revealNonce,
   onZoomChange,
   zoomOnMount,
+  heldZoom,
 }: BlockTreeProps = {}): React.ReactElement {
   const { t } = useTranslation()
   // Per-page data from context
@@ -376,7 +385,7 @@ export function BlockTree({
     // zoomed projection re-apply collapse WITHIN the pane, from the unfiltered
     // tree, instead of inheriting the page-wide filtering — under which a
     // collapsed ANCESTOR of the zoom root emptied the pane outright.
-  } = useBlockZoom(blocks, collapseFilteredVisible, collapsedIds, onZoomChange)
+  } = useBlockZoom(blocks, collapseFilteredVisible, collapsedIds, onZoomChange, heldZoom)
 
   // Zoom means "show me inside this block". Expand the target through the
   // collapse hook's persisted, idempotent path before changing projection, so
@@ -822,14 +831,16 @@ export function BlockTree({
     foldedSiblings,
   })
 
-  // Reload + reset zoom when the page changes (parentId). `load` and
-  // `zoomToRoot` are stable identities, so listing them is safe and only
-  // `parentId` actually drives re-runs.
+  // Reload + reset an own zoom when the page changes (parentId); a held zoom
+  // belongs to the page it was held for. `load` and `zoomToRoot` are stable
+  // identities, so listing them is safe and only `parentId` actually drives
+  // re-runs.
+  const zoomHeld = heldZoom !== undefined
   useEffect(() => {
     // The store's `load` logs its own failure; never rejects.
     void load()
-    zoomToRoot()
-  }, [load, parentId, zoomToRoot])
+    if (!zoomHeld) zoomToRoot()
+  }, [load, parentId, zoomToRoot, zoomHeld])
   // After the reset above, which runs first on mount.
   const zoomOnMountRef = useRef(zoomOnMount ?? null)
   useEffect(() => {
@@ -1082,6 +1093,24 @@ export function BlockTree({
   useLayoutEffect(() => {
     rovingEditorRef.current = rovingEditor
   })
+
+  // A view change taken while a block is edited (Back, Focus search) unmounts
+  // the tree with no blur, so the leave runs here, while the editor is alive:
+  // a layout cleanup runs before the editor's own teardown (#7457). An
+  // embedded row is another page's and keeps its own unmount save. A block
+  // already left (a modal took focus, then wrote the block through the store)
+  // is not edited, and its stale editor must not write over that.
+  const leaveOnUnmount = useRef(() => {})
+  useLayoutEffect(() => {
+    leaveOnUnmount.current = () => {
+      const re = rovingEditorRef.current
+      const id = re?.activeBlockId
+      if (!re || !id || !storeOwnsBlock(pageStore, id)) return
+      if (useBlockStore.getState().focusedBlockId !== id) return
+      persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
+    }
+  })
+  useLayoutEffect(() => () => leaveOnUnmount.current(), [])
 
   // ── Draft discard callback (Discard, caret split) ─────────────────────
   const handleDiscardDraft = useCallback((blockId: string) => {

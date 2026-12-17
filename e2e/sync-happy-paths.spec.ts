@@ -60,6 +60,18 @@ function releaseStartSync(page: Page): Promise<void> {
   return page.evaluate(() => (window as unknown as MockWindow).__releaseStartSync?.())
 }
 
+/** Answer every `start_sync` as the backend does while it is already syncing with the peer. */
+function answerStartSyncInProgress(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    const w = window as unknown as MockWindow
+    const invoke = w.__TAURI_INTERNALS__.invoke
+    w.__TAURI_INTERNALS__.invoke = async (cmd, args, opts) => {
+      const answer = await invoke(cmd, args, opts)
+      return cmd === 'start_sync' ? { ...(answer as object), state: 'in_progress' } : answer
+    }
+  })
+}
+
 test('the sidebar Sync row shows no devices paired, idle, syncing, failed and offline, and when it last synced @sync', async ({
   page,
 }) => {
@@ -227,6 +239,38 @@ test('a failure answers the press it ended; a background one shows on the button
   await expect(button).toHaveAccessibleDescription('Sync failed: Timed out Never synced')
   await page.clock.runFor(100)
   await expect(toasts).toHaveCount(0)
+})
+
+// #7457 — the daemon is already syncing with the peer: `start_sync` answers
+// `in_progress` and opens no channel, so the press is answered at once.
+test('a press on a device already syncing says so, and not that it failed @sync', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await waitForBoot(page)
+  await pairOnePeer(page)
+  await navigateToView(page, 'Settings')
+  await openSettingsTab(page, 'Sync & devices')
+  await expect(page.getByTestId('settings-panel-sync').locator('.device-peer-name')).toHaveText(
+    'Paired Device',
+  )
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+  const button = syncButton(page)
+  const toasts = page.locator('[data-sonner-toast]')
+  await answerStartSyncInProgress(page)
+
+  await button.click()
+  await page.clock.runFor(100)
+  await expect(
+    toasts.getByText('Already syncing with Paired Device', { exact: true }),
+  ).toBeVisible()
+  await expect(button).toHaveAttribute('aria-disabled', 'false')
+  await expect(toasts.getByText('Sync complete', { exact: true })).toHaveCount(0)
+
+  // Past the press's own timeout, nothing has called it a failure.
+  await page.clock.fastForward('01:00')
+  await page.clock.runFor(100)
+  await expect(toasts.getByText('Sync with Paired Device failed', { exact: true })).toHaveCount(0)
 })
 
 // #6870 — on a phone the Sync button sits in the closed drawer, so the button

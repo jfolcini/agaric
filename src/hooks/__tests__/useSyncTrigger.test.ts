@@ -510,6 +510,43 @@ describe('useSyncTrigger', () => {
       expect(toast.error).not.toHaveBeenCalled()
       expect(useSyncStore.getState().error).toBe('Connection timed out')
     })
+
+    // #7457 — the daemon is mid-session with the peer: `start_sync` queued nothing
+    // and opened no channel, so no terminal update will come for this press.
+    it('answers a press on a peer already syncing at once, and not as a failure (#7457)', async () => {
+      mockListPeerRefs.mockResolvedValue([
+        makePeerRow({ peer_id: 'PEER_BUSY', remote_device_name: 'Pixel 8' }),
+      ])
+      mockStartSync.mockResolvedValue({
+        state: 'in_progress',
+        local_device_id: 'L',
+        remote_device_id: 'PEER_BUSY',
+        ops_received: 0,
+        ops_sent: 0,
+      })
+      const { result } = renderHook(() => useSyncTrigger())
+      let run: Promise<void> | undefined
+      act(() => {
+        run = result.current.syncAll({ userInitiated: true })
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      expect(result.current.syncing).toBe(false)
+      expect(toast.info).toHaveBeenCalledWith(
+        'Already syncing with Pixel 8',
+        expect.objectContaining({ id: 'sync-peer-busy:PEER_BUSY' }),
+      )
+      expect([...pressedSyncPeers]).toEqual([])
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_100)
+        await run
+      })
+      expect(toast.error).not.toHaveBeenCalled()
+      // The running session has not finished, so nothing says it has.
+      expect(toast.success).not.toHaveBeenCalled()
+    })
   })
 
   // #6551 — the scheduled tick does not wait for its session, so its resolved

@@ -5,17 +5,17 @@
  *  - Renders 3 query type buttons
  *  - Tag form shown by default
  *  - Switching to property shows property fields
- *  - Switching to backlinks shows target field
+ *  - Switching to backlinks shows the target page picker
  *  - Generates tag expression
  *  - Generates property expression with operator
- *  - Generates backlinks expression
+ *  - Generates backlinks expression from the picked page's id
  *  - "table:true" appended when checkbox checked
  *  - Insert button disabled when required fields empty
  *  - Insert button calls onSave with expression
  *  - Parses initialExpression to populate form (tag)
  *  - Parses initialExpression to populate form (property with operator)
  *  - Expression preview shows generated syntax
- *  - Parses initialExpression to populate form (backlinks)
+ *  - Parses initialExpression to populate form (backlinks, shown by title)
  *  - Parses initialExpression with table:true flag
  *  - Parses initialExpression with gte operator and value
  *  - Parses initialExpression with property key only (no value or operator)
@@ -29,9 +29,11 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makePageHeading } from '@/__tests__/fixtures'
 import { QueryBuilderModal } from '@/components/dialogs/QueryBuilderModal'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
+import { keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
@@ -47,6 +49,8 @@ vi.mock('@/hooks/useIsMobile', () => ({
 const mockedInvoke = vi.mocked(invoke)
 const mockedUseIsMobile = vi.mocked(useIsMobile)
 
+const ROADMAP_ID = '01HZ00000000000000ROADMAP0'
+
 describe('QueryBuilderModal', () => {
   const defaultProps = {
     open: true,
@@ -58,12 +62,21 @@ describe('QueryBuilderModal', () => {
     vi.clearAllMocks()
     // The known keys are the active space's definitions (#5841).
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    // The boot preload caches the active space's page titles.
+    useResolveStore.setState({
+      cache: new Map([
+        [keyFor('SPACE_1', ROADMAP_ID), { title: 'Roadmap', deleted: false, resolved: true }],
+      ]),
+      version: useResolveStore.getState().version + 1,
+    })
     // Default to the desktop path so existing test bodies keep their semantics.
     mockedUseIsMobile.mockReturnValue(false)
     mockedInvoke.mockImplementation(async (cmd: string) => {
       // `list_property_defs` returns a paginated PageResponse envelope.
       if (cmd === 'list_property_defs')
         return { items: [], next_cursor: null, has_more: false, total_count: null }
+      if (cmd === 'list_all_pages_in_space')
+        return [makePageHeading({ id: ROADMAP_ID, content: 'Roadmap' })]
       return null
     })
   })
@@ -117,7 +130,10 @@ describe('QueryBuilderModal', () => {
       'aria-checked',
       'true',
     )
-    expect(screen.getByLabelText(/target page id/i)).toBeInTheDocument()
+    // A page picker over the space's pages, not a raw-id text box.
+    expect(screen.getByRole('group', { name: /target page/i })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /search pages/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Roadmap' })).toBeInTheDocument()
   })
 
   // #205: roving keyboard navigation across the role="radiogroup" type
@@ -244,15 +260,16 @@ describe('QueryBuilderModal', () => {
     expect(preview).toHaveTextContent('type:property key:priority value:1 operator:neq')
   })
 
-  it('generates backlinks expression', async () => {
+  it("generates backlinks expression from the picked page's id", async () => {
     const user = userEvent.setup()
-    render(<QueryBuilderModal {...defaultProps} />)
+    const { container } = render(<QueryBuilderModal {...defaultProps} />)
 
     await user.click(screen.getByRole('radio', { name: /^Backlinks$/i }))
-    await user.type(screen.getByLabelText(/target page id/i), '01ABC123')
+    await user.click(await screen.findByRole('button', { name: 'Roadmap' }))
 
     const preview = screen.getByTestId('expression-preview')
-    expect(preview).toHaveTextContent('type:backlinks target:01ABC123')
+    expect(preview).toHaveTextContent(`type:backlinks target:${ROADMAP_ID}`)
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('appends table:true when checkbox checked', async () => {
@@ -373,16 +390,23 @@ describe('QueryBuilderModal', () => {
     expect(preview).toHaveTextContent('type:tag expr:test')
   })
 
-  it('parses initialExpression to populate form (backlinks)', () => {
+  it('parses initialExpression to populate form (backlinks, shown by title)', () => {
     render(
-      <QueryBuilderModal {...defaultProps} initialExpression="type:backlinks target:01ABC123" />,
+      <QueryBuilderModal
+        {...defaultProps}
+        initialExpression={`type:backlinks target:${ROADMAP_ID}`}
+      />,
     )
 
     expect(screen.getByRole('radio', { name: /^Backlinks$/i })).toHaveAttribute(
       'aria-checked',
       'true',
     )
-    expect(screen.getByLabelText(/target page id/i)).toHaveValue('01ABC123')
+    expect(screen.getByTestId('page-ref-selected')).toHaveTextContent('Selected: Roadmap')
+    expect(screen.getByTestId('readable-preview')).toHaveTextContent('Blocks that link to Roadmap')
+    expect(screen.getByTestId('expression-preview')).toHaveTextContent(
+      `type:backlinks target:${ROADMAP_ID}`,
+    )
   })
 
   it('parses initialExpression with table:true flag', () => {
@@ -456,10 +480,10 @@ describe('QueryBuilderModal', () => {
     render(<QueryBuilderModal {...defaultProps} />)
 
     await user.click(screen.getByRole('radio', { name: /^Backlinks$/i }))
-    await user.type(screen.getByLabelText(/target page id/i), '01ABC123')
+    await user.click(await screen.findByRole('button', { name: 'Roadmap' }))
 
     const readable = screen.getByTestId('readable-preview')
-    expect(readable).toHaveTextContent('Blocks that link to 01ABC123')
+    expect(readable).toHaveTextContent('Blocks that link to Roadmap')
   })
 
   it('adds "Display as a table." line when showAsTable is checked', async () => {

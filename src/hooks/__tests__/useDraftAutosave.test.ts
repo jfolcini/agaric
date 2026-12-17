@@ -73,7 +73,7 @@ function makeEditor(
 ) {
   const getSpy = vi.fn(() => state.markdown)
   const state = {
-    activeBlockId: init.activeBlockId ?? 'BLOCK_1',
+    activeBlockId: (init.activeBlockId ?? 'BLOCK_1') as string | null,
     markdown: init.markdown ?? '',
   }
   const handle = {
@@ -630,6 +630,28 @@ describe('useDraftAutosave', () => {
       expect(mockedSaveDraft).not.toHaveBeenCalled()
       expect(mockedFlushDraft).not.toHaveBeenCalled()
       expect(mockedDeleteDraft).toHaveBeenCalledExactlyOnceWith('BLOCK_1')
+    })
+
+    // A view's unmount leave (`persistUnmount`) leaves the block first (#7457)
+    // and disposes of the row itself, so the row is not flushed over its save.
+    it('an editor already gone from the block flushes no row on unmount', async () => {
+      const { ref, state } = makeEditor({ markdown: 'hello', originalMarkdown: 'committed' })
+      const { result, unmount } = renderAutosave(ref)
+      act(() => {
+        result.current.onContentChange()
+      })
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+      expect(mockedSaveDraft).toHaveBeenCalledExactlyOnceWith('BLOCK_1', 'hello')
+      state.activeBlockId = null
+      state.markdown = ''
+
+      unmount()
+      await flushMicrotasks()
+
+      expect(mockedSaveDraft).toHaveBeenCalledTimes(1)
+      expect(mockedFlushDraft).not.toHaveBeenCalled()
     })
 
     it('unmount save respects #1065 (a discarded block is not resurrected)', async () => {

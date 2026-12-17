@@ -153,7 +153,7 @@ Drafts, undo stacks (per-page, not per-space — `useUndoStore` is not space-par
 
 ### Preferences registry (device scope, not synced)
 
-`localStorage` is a SECOND persistence tier, distinct from the SQL tier and from the Zustand `persist`-backed stores above. `src/lib/preferences.ts` is its typed, central registry of `localStorage`-backed preferences (`page-browser-sort`, `tag-colors`, per-space recent searches/commands, per-page block-collapse state, …). `scripts/check-raw-local-storage.mjs` fails a raw `localStorage.getItem`/`setItem`/`removeItem`/`clear` call outside a small grandfathered list, so a new preference has to go through the registry.
+`localStorage` is a SECOND persistence tier, distinct from the SQL tier and from the Zustand `persist`-backed stores above. `src/lib/preferences.ts` is its typed, central registry of `localStorage`-backed preferences (`page-browser-sort`, `tag-colors`, per-space recent searches/commands, per-page block-collapse state, …). oxlint's `no-restricted-properties` (`.oxlintrc.json`) fails a raw `localStorage.getItem`/`setItem`/`removeItem`/`clear` call outside a small grandfathered list, so a new preference has to go through the registry.
 
 The contract:
 
@@ -163,7 +163,7 @@ The contract:
 - **Versioning.** `version` is contract metadata (documentation of the current on-disk shape), NOT a stored envelope — it's where a future incompatible shape change attaches a `migrate` transform.
 - **Mutation-safe defaults.** `readPreference` never hands back a shared reference to `defaultValue` on the "nothing stored" branch (`cloneDefault`) — several call sites read a fresh array/object and mutate it in place before writing it back.
 - **`hasPreference` vs. equality.** Distinguishes "never stored" from "stored, and happens to equal the default" (e.g. an explicitly-persisted empty array) — `useBlockCollapse` needs this to tell a page's genuinely-empty scoped collapse list apart from "no scoped entry yet, fall back to the legacy global key".
-- **Multi-window coherence is a separate concern.** The registry itself does not broadcast writes across windows — a real `localStorage` write already fires a native `storage` event in every OTHER window. A caller that needs same-tab reactivity (the tab that made the write) still owns its own `useSyncExternalStore` + synthetic `StorageEvent` dispatch (`useTheme`, `useWeekStart`, `useJournalDateFormat`, `useExternalImagePolicy` — these are exactly the guard's grandfathered exemptions, see the script's `EXEMPT_FILES` for the full per-file rationale).
+- **Multi-window coherence is a separate concern.** The registry itself does not broadcast writes across windows — a real `localStorage` write already fires a native `storage` event in every OTHER window. A caller that needs same-tab reactivity (the tab that made the write) still owns its own `useSyncExternalStore` + synthetic `StorageEvent` dispatch (`useTheme`, `useWeekStart`, `useJournalDateFormat`, `useExternalImagePolicy` — these are grandfathered in the raw-`localStorage` exemption override in `.oxlintrc.json`, with the rationale).
 
 Consume via `usePreference` (which wraps `useLocalStoragePreference`) or the pure `readPreference` / `writePreference` / `hasPreference` / `removePreference` helpers. New preference keys MUST be added to the registry rather than reaching into `localStorage` ad hoc, so all preferences stay discoverable with one naming/versioning/migration contract. Zustand-`persist`-backed stores (`tabs.ts`, `navigation.ts`, `journal.ts`, `recent-pages.ts`, `search-history.ts`, `pageBrowserFilters.ts`) are explicitly OUT of the registry's scope: they already carry their own versioned envelope and migrate function via `persist` middleware.
 
@@ -193,7 +193,7 @@ The full inventory lives in [`docs/UI-MAP.md`](../UI-MAP.md). The architecture-r
 - `src/components/` — domain components.
 - `src/components/<Feature>/` — per-feature sub-component directories (FormattingToolbar, settings/SpacesTab, properties/PropertyRowEditor, …).
 
-Four of these layering rules are mechanically enforced as prek hooks, `store-layering` and `no-ui-store-imports` at commit, `import-cycles` and `lib-layering` in CI's `manual` stage: `store-layering` (`scripts/check-store-layering.mjs`, page-block stores → global focus only), `import-cycles` (`scripts/check-import-cycles.mjs`), `no-ui-store-imports` (`src/components/ui/` primitives may not import stores), and `lib-layering` (`scripts/check-lib-layering.mjs`, below). The rest are conventions upheld in review.
+Four of these layering rules are mechanically enforced: `store-layering` (`scripts/check-store-layering.mjs`, page-block stores → global focus only) as a prek hook at commit, `import-cycles` (`scripts/check-import-cycles.mjs`) and `lib-layering` (`scripts/check-lib-layering.mjs`, below) as prek hooks in CI's `manual` stage, and the ban on `src/components/ui/` primitives importing stores as oxlint's `no-restricted-imports` (`.oxlintrc.json`). The rest are conventions upheld in review.
 
 ### `lib-layering` — the frontend tier guard
 

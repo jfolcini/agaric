@@ -63,6 +63,12 @@ const mockedInvoke = vi.mocked(invoke)
 
 let pageStore: StoreApi<PageBlockState>
 
+/** The text of every `edit_block` sent, in order. */
+const editedTexts = () =>
+  mockedInvoke.mock.calls
+    .filter(([cmd]) => cmd === 'edit_block')
+    .map(([, args]) => (args as { toText: string }).toText)
+
 /** A minimal RovingEditorHandle that flushes `content` for `blockId`. */
 function makeHandle(blockId: string, content: string): RovingEditorHandle {
   return {
@@ -174,18 +180,11 @@ describe('useBlockFlush — checkbox markdown', () => {
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to set task state')
     })
 
-    // The marker survives: the raw content (with `- [ ] `) is persisted so the
-    // box stays re-parseable, NOT the cleaned 'task'.
+    // The marker survives: the raw content (with `- [ ] `) is written back over
+    // the cleaned 'task' the leave wrote (#7457), so the box stays re-parseable.
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith(
-        'edit_block',
-        expect.objectContaining({ blockId: 'BLK', toText: '- [ ] task' }),
-      )
+      expect(editedTexts()).toEqual(['task', '- [ ] task'])
     })
-    expect(mockedInvoke).not.toHaveBeenCalledWith(
-      'edit_block',
-      expect.objectContaining({ toText: 'task' }),
-    )
     // No optimistic todo_state was written → no drift.
     expect(pageStore.getState().blocksById.get('BLK')?.todo_state).toBeNull()
     expect(pageStore.getState().blocksById.get('BLK')?.content).toBe('- [ ] task')
@@ -551,10 +550,8 @@ describe('useBlockFlush — inline `key:: value` properties (#2675)', () => {
       await Promise.resolve()
     })
     expect(pageStore.getState().blocksById.get(BLK)?.content).toBe('rewritten prose')
-    expect(mockedInvoke).not.toHaveBeenCalledWith(
-      'edit_block',
-      expect.objectContaining({ blockId: BLK, toText: '' }),
-    )
+    // Flush 1 wrote its stripped text on the leave, before flush 2 (#7457).
+    expect(editedTexts()).toEqual(['', 'rewritten prose'])
   })
 
   it('non-property `::` text (std::vector, mid-sentence ::) saves verbatim with no writes', async () => {

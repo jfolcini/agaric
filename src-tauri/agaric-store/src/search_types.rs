@@ -150,10 +150,8 @@ pub struct SearchFilter {
     /// field and observe today's behaviour unchanged.
     #[serde(default)]
     pub case_sensitive: bool,
-    /// Whole-word search toggle. ASCII-only via the regex
-    /// crate's `(?-u:\b)` predicate. CJK content does NOT match `\b`
-    /// (no ASCII word boundary inside CJK runs); v1 documents this and
-    /// a future plan revisits Unicode whole-word.
+    /// Whole-word search toggle: a match counts only when no letter, digit
+    /// or `_` of any script touches it on either side, as in find in page.
     #[serde(default)]
     pub whole_word: bool,
     /// Regex-mode search toggle. The query string is treated
@@ -177,12 +175,10 @@ pub struct SearchFilter {
     #[serde(default)]
     pub block_type_filter: Option<String>,
     /// Restrict matches to blocks with `blocks.todo_state IN
-    /// (...)`. Each entry is matched verbatim — the column is a
-    /// free-form `TEXT` so custom states are allowed. The literal
+    /// (...)`. Each entry is matched verbatim; the search syntax only
+    /// writes the task states (`register.ts` `isKnownState`). The literal
     /// keyword `none` (case-insensitive) selects `todo_state IS NULL`
-    /// (the `state:none` token); a custom state literally called
-    /// `"none"` is still matched correctly because the AST projects
-    /// `state:none` into a distinct sentinel (see the SQL composition).
+    /// (the `state:none` token).
     #[serde(default)]
     pub state_filter: Vec<String>,
     /// `blocks.priority IN (...)`. Same `none` sentinel
@@ -258,6 +254,11 @@ pub struct SearchFilter {
     /// the search syntax writes are accepted (`prepare_metadata`).
     #[serde(default)]
     pub filter_expr: Option<FilterExpr>,
+    /// Weeks of the `this-week` / `next-week` date buckets start on Sunday
+    /// instead of Monday: the app sends its week-start setting, as the agenda
+    /// reads it.
+    #[serde(default)]
+    pub week_starts_on_sunday: bool,
 }
 
 /// Match span emitted by the toggle pipeline.

@@ -17,7 +17,7 @@ use sqlx::SqlitePool;
 /// 4. Copies recurrence properties to the new block
 ///
 /// Returns `Ok(true)` if a sibling was created, `Ok(false)` if recurrence
-/// was skipped (no repeat rule, end condition met, etc.).
+/// was skipped (no repeat rule, end condition met, no date to shift).
 ///
 /// # Concurrency
 ///
@@ -59,9 +59,9 @@ pub(crate) async fn handle_recurrence(
     // uniquely identifies the op so the source block can still be
     // recovered via the op log.
     let mut tx = crate::db::CommandTx::begin_immediate(pool, "recurrence_handle").await?;
-    let created = handle_recurrence_in_tx(&mut tx, &state, device_id, block_id).await?;
+    let outcome = handle_recurrence_in_tx(&mut tx, &state, device_id, block_id).await?;
     tx.commit_and_dispatch(materializer).await?;
-    Ok(created)
+    Ok(outcome == agaric_engine::recurrence::RecurrenceOutcome::Created)
 }
 
 /// Inner-tx variant of [`handle_recurrence`] for callers that already hold
@@ -70,15 +70,15 @@ pub(crate) async fn handle_recurrence(
 /// change + timestamp writes + recurrence sibling creation in one tx so a
 /// crash mid-sequence cannot leave a recurring task stuck).
 ///
-/// Returns `Ok(true)` if a sibling was created. The caller is responsible
-/// for committing the transaction and dispatching background work — this
+/// Returns what the completion did about the next occurrence. The caller is
+/// responsible for committing the transaction and dispatching background work — this
 /// function only enqueues op records via `tx.enqueue_background(...)`.
 pub(crate) async fn handle_recurrence_in_tx(
     tx: &mut crate::db::CommandTx,
     state: &agaric_engine::loro::shared::LoroState,
     device_id: &str,
     block_id: &str,
-) -> Result<bool, agaric_core::error::AppError> {
+) -> Result<agaric_engine::recurrence::RecurrenceOutcome, agaric_core::error::AppError> {
     // #2621 THE INVERSION: the recurrence-sibling core moved down into
     // `agaric_engine::recurrence`. This shim keeps the `CommandTx` /
     // `Materializer` orchestration app-side: it forwards the open
@@ -88,13 +88,13 @@ pub(crate) async fn handle_recurrence_in_tx(
     // `tx` is `&mut CommandTx`, which `DerefMut`s to `sqlx::Transaction`; the
     // deref coercion happens at the call site so we pass `tx` directly rather
     // than an explicit `&mut **tx` (clippy::explicit_auto_deref).
-    let (created, ops) =
+    let (outcome, ops) =
         agaric_engine::recurrence::build_recurrence_sibling_in_tx(tx, state, device_id, block_id)
             .await?;
     for op in ops {
         tx.enqueue_background(op);
     }
-    Ok(created)
+    Ok(outcome)
 }
 
 #[cfg(test)]

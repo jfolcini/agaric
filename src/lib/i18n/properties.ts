@@ -323,9 +323,7 @@ export const properties: Record<string, string> = {
   'queryBuilder.propertyOperator': 'Operator',
   'queryBuilder.propertyValue': 'Value',
   'queryBuilder.propertyValuePlaceholder': 'e.g. 1, 2025-04-01',
-  'queryBuilder.backlinkTarget': 'Target page ID',
-  'queryBuilder.backlinkTargetPlaceholder': 'Enter page ULID',
-  'queryBuilder.backlinkTargetHelper': 'Enter the ID of the page to show backlinks for',
+  'queryBuilder.backlinkTarget': 'Target page',
 
   // Translators: Build Query dialog: checkbox to show the results as a table, and the heading of
   // the preview of the generated query.
@@ -514,11 +512,11 @@ export const properties: Record<string, string> = {
     'How a task repeats, such as +1w, .+1w or daily. Marking it DONE creates its next occurrence.',
   'propertiesView.builtinDescription.repeatUntil': 'The last day a repeating task can fall on.',
   'propertiesView.builtinDescription.repeatCount':
-    'How many times a repeating task happens in all.',
+    'How many times a repeating task repeats after its first occurrence.',
   'propertiesView.builtinDescription.repeatSeq':
-    'How many times a repeating task has been completed so far. Set by the app.',
+    'How many times a repeating task has repeated so far. Counted only when the task has a repeat count. Set by the app.',
   'propertiesView.builtinDescription.repeatOrigin':
-    'The date a repeating task started from. Set by the app.',
+    'The first task of this repeating series, which later ones link back to. Set by the app.',
   'propertiesView.builtinDescription.space': 'The space the block belongs to. Set by the app.',
   'propertiesView.builtinDescription.isSpace': 'Marks a page as a space. Set by the app.',
   'propertiesView.builtinDescription.listStyle':
@@ -575,7 +573,7 @@ export const properties: Record<string, string> = {
   // screen-reader label of the new-type dropdown. {{key}} = property key.
   'propertiesView.typeChangeTitle': 'Change the type of {{key}}',
   'propertiesView.typeChangeDescription':
-    "Each value of {{key}} in this space is converted to the new type. A value that doesn't fit is kept as text and no longer counts as that type: the Agenda, for example, skips a value that isn't a date.",
+    "Each value of {{key}} in this space is converted to the new type. A value that doesn't fit is kept as it is and no longer counts as that type: the Agenda, for example, skips a value that isn't a date.",
   'propertiesView.typeChangeTypeLabel': 'New type',
 
   // Translators: Change type dialog, when values become lists or lists become one value: a question
@@ -596,9 +594,9 @@ export const properties: Record<string, string> = {
   'propertiesView.typeChangeConverts_one': '{{count}} value is converted.',
   'propertiesView.typeChangeConverts_other': '{{count}} values are converted.',
   'propertiesView.typeChangeUnfit_one':
-    "{{count}} value isn't a {{type}}: it is kept as text and no longer counts as one.",
+    "{{count}} value isn't a {{type}}: it is kept as it is and no longer counts as one.",
   'propertiesView.typeChangeUnfit_other':
-    "{{count}} values aren't a {{type}}: they are kept as text and no longer count as one.",
+    "{{count}} values aren't a {{type}}: they are kept as they are and no longer count as one.",
   'propertiesView.typeChangeTrashNote': 'Blocks in the Trash count too.',
   'propertiesView.typeChangeValuesLabel': 'Values the change touches',
   'propertiesView.typeChangeUnfitTab_one': "Don't fit ({{count}})",

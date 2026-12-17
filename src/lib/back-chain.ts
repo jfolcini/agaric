@@ -12,7 +12,9 @@
  *   - `BACK_PRIORITY_OVERLAY` (300) — close the topmost open overlay
  *     (dialog / sheet / popover / menu / picker).
  *   - `BACK_PRIORITY_ZOOM` (200) — step out one level inside the view:
- *     zoom out of a zoomed BlockTree (`useBlockZoom`, while zoomed), or
+ *     zoom out of a zoomed journal-day BlockTree (`useBlockZoom`, while
+ *     zoomed; a page's zoom is a history step, which the navigation band
+ *     walks), or
  *     leave a Settings section for the section list (`SettingsView`, on a
  *     phone while a section is open).
  *   - `BACK_PRIORITY_NAVIGATION` (100) — pop the in-app navigation

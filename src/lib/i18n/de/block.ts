@@ -88,6 +88,8 @@ export const block: Record<string, string> = {
   'repeat.everyMonths_other': 'alle {{count}} Monate',
   'repeat.everyYears_one': 'jedes {{count}}. Jahr',
   'repeat.everyYears_other': 'alle {{count}} Jahre',
+  'repeat.needsDate':
+    'Keine nächste Wiederholung: Die Wiederholung braucht ein Fälligkeits- oder Planungsdatum.',
   'callout.info': 'Info',
   'callout.warning': 'Warnung',
   'callout.tip': 'Tipp',
@@ -103,7 +105,7 @@ export const block: Record<string, string> = {
   'status.addressInvalidWithFormat':
     'Ungültiges Adressformat. Erwartet wird host:port (z. B. {{format}}).',
   'status.manualIpHint':
-    'Zum Koppeln müssen beide Geräte im selben lokalen Netzwerk sein; durch Eingabe einer Adresse lässt sich nicht koppeln. Wird ein gekoppeltes Gerät in diesem Netzwerk später nicht mehr gefunden, gib unten seine Adresse ein.',
+    'Geräte im selben lokalen Netzwerk koppeln, oder über das Internet per QR-Code oder Kopplungscode, wenn auf beiden die Ausweichverbindung über das Internet eingeschaltet ist; durch Eingabe einer Adresse lässt sich nicht koppeln. Wird ein gekoppeltes Gerät in diesem Netzwerk später nicht mehr gefunden, gib unten seine Adresse ein.',
   'status.importTitle': 'Importieren',
   'status.importDesc':
     'Logseq- oder Markdown-Dateien importieren. Seiten werden aus Dateinamen erstellt, Blöcke aus eingerückten Listeneinträgen.',

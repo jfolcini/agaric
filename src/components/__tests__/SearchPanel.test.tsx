@@ -300,6 +300,7 @@ describe('SearchPanel', () => {
           excludedStateFilter: [],
           excludedPriorityFilter: [],
           tagsMatchInlineAndInherited: false,
+          weekStartsOnSunday: false,
         },
       })
     })
@@ -348,6 +349,7 @@ describe('SearchPanel', () => {
           excludedStateFilter: [],
           excludedPriorityFilter: [],
           tagsMatchInlineAndInherited: false,
+          weekStartsOnSunday: false,
         },
       })
     })
@@ -441,6 +443,7 @@ describe('SearchPanel', () => {
           excludedStateFilter: [],
           excludedPriorityFilter: [],
           tagsMatchInlineAndInherited: false,
+          weekStartsOnSunday: false,
         },
       })
     })
@@ -498,6 +501,7 @@ describe('SearchPanel', () => {
         excludedStateFilter: [],
         excludedPriorityFilter: [],
         tagsMatchInlineAndInherited: false,
+        weekStartsOnSunday: false,
       },
     })
   })
@@ -1114,6 +1118,7 @@ describe('SearchPanel', () => {
           excludedStateFilter: [],
           excludedPriorityFilter: [],
           tagsMatchInlineAndInherited: false,
+          weekStartsOnSunday: false,
         },
       })
     })
@@ -1155,6 +1160,7 @@ describe('SearchPanel', () => {
           excludedStateFilter: [],
           excludedPriorityFilter: [],
           tagsMatchInlineAndInherited: false,
+          weekStartsOnSunday: false,
         },
       })
     })
@@ -1214,6 +1220,7 @@ describe('SearchPanel', () => {
         excludedStateFilter: [],
         excludedPriorityFilter: [],
         tagsMatchInlineAndInherited: false,
+        weekStartsOnSunday: false,
       },
     })
   })
