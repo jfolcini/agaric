@@ -777,8 +777,7 @@ pub async fn create_space_inner(
 ) -> Result<BlockId, AppError> {
     // CommandTx couples commit + post-commit dispatch. See
     // `create_page_in_space_inner` for the rationale — enqueuing
-    // during the transaction removes the post-commit re-fetch helper
-    // this function previously required.
+    // during the transaction removes the need for a post-commit re-fetch.
     let mut tx = CommandTx::begin_immediate(pool, "create_space").await?;
     // Rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());

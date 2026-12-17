@@ -133,9 +133,8 @@ pub(super) struct ReplayDiagnostics {
     /// and whose id is NOT in the table — the row was refused by a table
     /// CONSTRAINT (the head shape's `block_type_valid` / `page_id_self_for_pages`
     /// CHECK constraints, or STRICT typing), not by an id collision. A DIFFERENT event from
-    /// a duplicate create, and the pre-#3269 code could not tell them apart:
-    /// both landed in the duplicate warning, which would have told a
-    /// post-mortem reader that a perfectly healthy op_log was corrupt — on the
+    /// a duplicate create, kept apart so the duplicate warning never tells a
+    /// post-mortem reader that a perfectly healthy op_log was corrupt, on the
     /// one path where the op_log is the only forensic artefact left.
     pub(super) constraint_rejected_creates: Vec<String>,
     /// Ids of blocks a replayed `move_block` parked LIVE under a
@@ -328,10 +327,10 @@ impl ReplayDiagnostics {
     /// depth cap.
     fn emit_cascade_truncations(&self) {
         // A walk that ran out of rope answered from a PARTIAL view of
-        // the tree, so the rebuilt table may be wrong and no longer merely
+        // the tree, so the rebuilt table may be wrong, not merely
         // noisy — hence an error, alongside the data-loss report, rather
-        // than a warning. Before this the failure was indistinguishable from
-        // success, which is the worst property a recovery path can have.
+        // than a warning: a recovery path must never make failure look like
+        // success.
         //
         // The message states what the probe actually establishes and no more.
         // The probe is STRUCTURAL (see `materialize_cascade_cohort`): it
@@ -407,10 +406,10 @@ impl ReplayDiagnostics {
     /// the replay finished.
     fn emit_purge_tails_finished(&self) {
         // The repair, reported separately from the truncation that
-        // caused it. A truncated purge used to end with its unreached tail
+        // caused it. Left alone, a truncated purge's unreached tail would be
         // adopted by the orphan cleanup as a live, FTS-indexed top-level block
         // — hard-purged content the user could neither find in the outline nor
-        // re-delete from the trash. It is now finished off instead, and a
+        // re-delete from the trash. It is finished off instead, and a
         // post-mortem reader is told how much went, because "recovery deleted
         // rows nothing in the op_log names" must never be silent even when it
         // is the correct thing to have done.
@@ -737,9 +736,8 @@ pub(super) async fn materialize_cascade_cohort(
 /// cascade that named such an id has already deleted it, so re-seeding from it
 /// materialises an empty cohort, its step removes no rows, and the
 /// `step.rows_removed == 0` skip drops it before it can be recorded as a
-/// finished head or contribute successors. (The retired `still_orphaned` guard
-/// is what used to do this in the post-loop version — see that function's
-/// "Why this runs INSIDE the replay loop" for why it went.)
+/// finished head or contribute successors. See that function's "Why this runs
+/// INSIDE the replay loop".
 pub(super) async fn cascade_cohort_unreached_children(
     executor: &mut sqlx::SqliteConnection,
 ) -> Result<Vec<String>, sqlx::Error> {
@@ -933,8 +931,8 @@ async fn purge_truncated_tails(
 /// julianday() backfill is the designated converter).
 ///
 /// **Device-local recovery caveat.** This rebuild replays the op_log,
-/// and replays only the LOCALLY-AUTHORED rows in it (#3268: post-#2481-phase-1
-/// the log is no longer strictly device-local — the sync puller lands foreign
+/// and replays only the LOCALLY-AUTHORED rows in it (the log is not strictly
+/// device-local: the sync puller lands foreign
 /// audit records stamped `is_replicated = 1`, which migration 0099 defines as
 /// inert for state). On a device that has ever synced it therefore reconstructs
 /// **only locally-authored content** and silently omits every remote-authored
@@ -1058,17 +1056,16 @@ async fn load_local_ops(
     // deterministic tiebreaker for ops sharing a millisecond. (This is NOT
     // the canonical `(created_at, seq, device_id)` order that
     // `agaric_store::op_log::BlockEditScan`, `commands::history`, and every
-    // `reverse::*` scan use — a pre-existing divergence, unrelated to and
-    // not widened by #4402.)
-    // Replay LOCALLY-AUTHORED ops only. Post-#2481-phase-1 the op_log is
-    // no longer strictly device-local: the sync puller lands foreign audit
+    // `reverse::*` scan use.)
+    // Replay LOCALLY-AUTHORED ops only. The op_log is not strictly
+    // device-local: the sync puller lands foreign audit
     // records through `dag::insert_replicated_op`, stamped `is_replicated = 1`.
     // Migration 0099 makes the filter the isolation boundary — "Boot replay and
     // the apply-cursor bookkeeping filter on `is_replicated = 0` so a replicated
     // audit row can never be enqueued onto the materializer … that filter is
     // what keeps replicated records provably inert for state" — and every other
-    // consumer honours it (`recovery::replay`, all of `reverse::*`). This read
-    // did not, so a rebuild replayed a PEER's create/edit/move/delete ops into
+    // consumer honours it (`recovery::replay`, all of `reverse::*`). Without
+    // it a rebuild would replay a PEER's create/edit/move/delete ops into
     // this device's `blocks`.
     //
     // The column-existence probe is required, not defensive: unlike the derived
@@ -1303,8 +1300,8 @@ async fn climb_to_tombstoned_ancestor(
     // MAY, not WILL: the un-sweep short-circuits when the new
     // position already implies the same cohort, and then the
     // subject is STILL tombstoned when the sweep runs. So this
-    // probe answering `Some` no longer means "safe to sweep", and
-    // the live-subject guard moved to where the answer is CONSUMED
+    // probe answering `Some` does not mean "safe to sweep", and
+    // the live-subject guard sits where the answer is CONSUMED
     // — see the re-read below the un-sweep.
     // depth<100: DESCENDANT_DEPTH_CAP, mirroring
     // the `delete_block` arm's bound (a corrupt `parent_id` cycle

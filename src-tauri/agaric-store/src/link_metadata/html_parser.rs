@@ -9,8 +9,7 @@
 //
 // `detect_auth_required` scans the response body for two ladders of fingerprints
 // that strongly suggest a login wall: form action paths and title keywords.
-// Both ladders used to be hand-unrolled `if … || …` chains; they are now
-// data-driven so adding a new heuristic (e.g. `/oauth`, "verify your email")
+// Both ladders are data-driven so adding a new heuristic (e.g. `/oauth`, "verify your email")
 // is a one-line array push rather than a control-flow edit.
 
 /// Path roots seen on form `action="…"` attributes that indicate the form
@@ -304,10 +303,9 @@ pub(super) fn extract_meta_refresh_url(html: &str) -> Option<String> {
 
 /// Strip the userinfo (`user:pwd@`) prefix from a URL authority slice.
 ///
-/// `extract_origin` / `extract_domain` previously preserved
-/// userinfo, surfacing the user's own credentials in cached
+/// Kept, userinfo would surface the user's own credentials in cached
 /// `link_metadata.favicon_url` rows and tracing output. This helper
-/// removes them at the parse step before any caller can persist them.
+/// removes it at the parse step before any caller can persist them.
 ///
 /// The authority proper ends at the first `/`, `?`, or `#`. Userinfo,
 /// if present, is everything before the rightmost `@` in that
@@ -371,10 +369,9 @@ pub(super) fn extract_domain(url: &str) -> Option<String> {
 ///
 /// The joined result has its userinfo stripped, so the
 /// credential-stripping policy `extract_origin` applies (see
-/// `strip_userinfo` above) no longer depends on which branch fired:
+/// `strip_userinfo` above) does not depend on which branch fired:
 /// `Url::join` carries a base's `user:pwd@` into every resolved form,
-/// including plain relative paths, which the previous hand-rolled
-/// relative-path arm never stripped at all.
+/// including plain relative paths.
 ///
 /// The strip goes through [`url::Url::set_username`] /
 /// [`url::Url::set_password`] rather than the string-surgery

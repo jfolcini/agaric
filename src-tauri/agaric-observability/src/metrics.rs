@@ -399,9 +399,9 @@ mod tests {
     /// record. So a `record_op_apply_duration` that fires with no real provider
     /// installed is a safe no-op that CANNOT pin the no-op meter, and once
     /// instruments are registered against a real provider the record reaches it.
-    /// Under the old lazy-from-global design the first record populated the
-    /// OnceLock with the no-op meter forever — this test asserts that no longer
-    /// happens (nextest runs each test in its own process, so the process-global
+    /// A lazy-from-global design would populate the OnceLock with the no-op
+    /// meter forever on the first record — this test asserts that does not
+    /// happen (nextest runs each test in its own process, so the process-global
     /// HISTOGRAMS OnceLock is fresh here).
     #[test]
     fn record_before_register_does_not_pin_noop_meter() {

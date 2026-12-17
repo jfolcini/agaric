@@ -512,18 +512,12 @@ use std::sync::atomic::AtomicBool;
 /// daemon hasn't started yet.
 pub struct SyncCancelFlag(pub Arc<AtomicBool>);
 
-// The per-sweeper shutdown flags were previously also wrapped in
-// dedicated managed-state newtypes (`RetryQueueSweeperShutdown`,
-// `OrphanDraftsSweeperShutdown`, `MaintenanceDaemonShutdown`,
-// `SnapshotTaskShutdown`) "for the rare case a shutdown handler wants to
-// stop them cleanly". Nothing ever called `.store(true)` on any of them
-// and `RunEvent::Exit` only persists snapshots, so the newtypes were dead
-// speculative machinery. They were removed. The background tasks still
-// receive an `Arc<AtomicBool>` flag (always observed `false`), so their
-// behaviour is unchanged — crash-safety-by-design (each tick is its own
-// transaction) is what makes an abrupt exit correct, not a shutdown
-// signal. Re-introducing an exit-time purge is deliberately out of scope
-// (it risks the single-transaction invariant).
+// The per-sweeper shutdown flags are not in managed state: nothing stops
+// them, and `RunEvent::Exit` only persists snapshots. The background tasks
+// receive an `Arc<AtomicBool>` flag (always observed `false`);
+// crash-safety-by-design (each tick is its own transaction) is what makes an
+// abrupt exit correct, not a shutdown signal. An exit-time purge is
+// deliberately out of scope (it risks the single-transaction invariant).
 
 /// Keeps the tracing-appender non-blocking worker alive for the
 /// application lifetime.
@@ -753,8 +747,7 @@ fn is_windows_apps_path(path: &str) -> bool {
 // (all cheap `Arc`-backed clones) explicitly through the helper signatures:
 // the wiring helpers receive exactly the clones they need, while the
 // originals are moved into managed state by `register_managed_state`. The
-// borrow checker now enforces what was previously an implicit "must clone
-// before line 1390" rule.
+// borrow checker enforces the clone-before-move order.
 // ---------------------------------------------------------------------------
 
 /// Default `EnvFilter` directives every build ships for the stderr + file log
@@ -1046,25 +1039,16 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // on every platform (Linux, macOS, Windows, Android).
     let log_dir = log_dir_for_app_data(app_data_dir);
 
-    // Issue #157 sub-item A — size-bounded daily rotation with a
-    // hard cap on retained files. Replaces the pre-#157 setup that
-    // paired an unbounded `rolling::daily(...)` appender with a
-    // boot-only `cleanup_old_log_files(&log_dir, 30)` retention
-    // sweep. The new builder caps retained files at 14, so
-    // retention is enforced continuously by the appender itself
-    // (no separate sweep needed) and the file count cannot grow
-    // unbounded between boots even if the prune somehow failed.
-    // Drops `cleanup_old_log_files` + its 7 unit tests as part of
-    // this change.
+    // Daily rotation with a hard cap on retained files: the appender
+    // enforces retention continuously, so the file count cannot grow
+    // unbounded between boots and no separate sweep is needed.
     //
-    // `tracing-appender` still has no per-file size cap, so a
-    // single bad day can spike a file beyond expectations. See
-    // #157 sub-item D's `retry_queue_giveup` job for the upstream
-    // root-cause fix that prevents the noisy-warn-storm class.
+    // `tracing-appender` has no per-file size cap, so a single bad day
+    // can spike a file beyond expectations; the `retry_queue_giveup` job
+    // prevents the noisy-warn-storm class at its root.
     //
-    // A read-only / full disk used to abort here (silent
-    // create_dir_all + `.expect()` before the subscriber existed).
-    // `build_log_file_appender` now degrades to `None`, and the
+    // A read-only / full disk must not abort boot:
+    // `build_log_file_appender` degrades to `None`, and the
     // file layer below is simply omitted so the app keeps running
     // with stderr-only logging.
     let (non_blocking, log_guard) = match build_log_file_appender(&log_dir) {
@@ -2436,7 +2420,7 @@ const NON_IDENTIFYING_HOSTNAMES: [&str; 2] = ["localhost", "(none)"];
 /// both reading `localhost`, where before #4298 it rendered two distinct hex
 /// ids. Returning `None` here keeps the truncated id — the one field on the
 /// row that is unique per device — as what the user reads, which is exactly
-/// the pre-#4298 behaviour, so the feature can only ever add information.
+/// what the user would see without a name, so the feature can only ever add information.
 ///
 /// Filtering at the boot refresh rather than at the display keeps the useless
 /// value out of the system entirely: it is never stored in `app_settings`,
@@ -2663,7 +2647,7 @@ fn wire_mcp_server<R: tauri::Runtime>(
     app_data_dir: &std::path::Path,
     w: McpServerWiring,
 ) {
-    // Access that was on under either pre-#5667 socket stays on.
+    // Access that was on under either legacy socket stays on.
     if let Err(e) = mcp::adopt_legacy_markers(app_data_dir) {
         tracing::error!(target: "mcp", error = %e, "could not adopt the legacy MCP markers");
     }
@@ -2941,7 +2925,7 @@ fn install_panic_hook() {
     // Fix: (a) write the payload/location + a force-captured backtrace
     // synchronously to stderr via `eprintln!` (no worker thread, abort-safe);
     // (b) still emit the structured `tracing::error!` event for the file/JSON
-    // sink on the normal (unwind / non-abort) path; (c) chain the previously
+    // sink on the normal (unwind / non-abort) path; (c) chain the already
     // installed hook so the std default backtrace behaviour is preserved.
     // Normal (non-panic) logging is untouched.
     let previous_hook = std::panic::take_hook();
@@ -3239,9 +3223,8 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // Surface a degraded boot to the user. When the boot-time
     // op-log replay failed wholesale (`replay_errors` non-empty),
-    // the materialized view is behind the canonical `op_log` —
-    // previously this was downgraded to a `warn` and the user
-    // edited a stale view with zero signal. Store the status in
+    // the materialized view is behind the canonical `op_log`, and
+    // the user must not edit a stale view with zero signal. Store the status in
     // managed state (so a late-mounting frontend can backfill it
     // via `get_recovery_status`), emit a durable `recovery:degraded`
     // event, and log at `error` (not `info`). Boot still continues —
@@ -3318,8 +3301,8 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Sweep orphaned `snapshot-recv-*.tmp` files left in
     // `app_data_dir` by a previous process that died mid-receive
     // (SIGKILL / OOM / power-loss, where the receive path's temp-file
-    // guard never ran). #3487 deleted that receive path, so no NEW
-    // orphan can appear — this sweeps ones a pre-#3487 build left
+    // guard never ran). That receive path is gone, so no NEW
+    // orphan can appear; this sweeps ones an older build left
     // behind, which can be 256 MB each. Safe to delete unconditionally
     // here because it
     // runs BEFORE `wire_sync_daemon` below starts accepting inbound
@@ -4038,7 +4021,7 @@ mod boot_path_tests {
         );
     }
 
-    /// Access that was on under either pre-#5667 socket stays on: the boot
+    /// Access that was on under either legacy socket stays on: the boot
     /// phase that starts the MCP server turns a legacy marker into
     /// `mcp-enabled`.
     #[test]

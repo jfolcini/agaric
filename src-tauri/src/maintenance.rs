@@ -354,14 +354,14 @@ const TOMBSTONE_PURGE_MAX_BATCHES_PER_RUN: usize = 4;
 /// bounded. Eligibility is `deleted_at < cutoff`, minus any cohort that
 /// holds a block created after its delete (see the query).
 ///
-/// **Poison tolerance:** a batch that fails to purge no longer
-/// aborts the run. This is the same contract every other unattended loop
+/// **Poison tolerance:** a batch that fails to purge does not
+/// abort the run. This is the same contract every other unattended loop
 /// in this domain already honours — `replay_unmaterialized_ops` logs and
 /// continues per op, `replay_sync_inbox` advances its cursor past poison
 /// slots — and it matters
 /// most here because this is the only unattended disk-space-reclaiming
-/// path: a single bad root used to leave `blocks` growing monotonically
-/// with tombstones that were never reclaimed. On a batch error the run
+/// path: a single bad root must not leave `blocks` growing monotonically
+/// with tombstones that are never reclaimed. On a batch error the run
 /// retries that batch ONE ROOT AT A TIME, so only the genuinely poison
 /// roots are skipped, and those roots are then excluded for the remainder
 /// of the run (which is what keeps the drain loop from re-selecting them
@@ -1035,8 +1035,7 @@ mod tests {
     /// The CONSEQUENCE of the `last_run`-only-on-`Ok` rule that
     /// `run_tick_does_not_advance_last_run_on_failure` pins as state: a
     /// failed job actually re-runs on the very NEXT tick, without waiting
-    /// for its own (24 h here) `interval`. This is the contract the module
-    /// docs used to deny; the docs were the defect, not the code.
+    /// for its own (24 h here) `interval`.
     ///
     /// The third tick is the other half of the pair: once the job SUCCEEDS,
     /// its own interval gates it again — "always due" must not be sticky.

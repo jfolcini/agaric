@@ -109,7 +109,7 @@ mod tests {
         report
     }
 
-    /// A content block under Personal holding `ids` as pre-#5608 rows: SQL only.
+    /// A content block under Personal holding `ids` as legacy rows: SQL only.
     async fn block_with_legacy_attachments(pool: &SqlitePool, ids: &[&str]) -> String {
         let id = next_id();
         insert(

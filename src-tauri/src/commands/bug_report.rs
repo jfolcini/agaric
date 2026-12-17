@@ -626,7 +626,7 @@ fn extract_recent_errors<'a, I: Iterator<Item = &'a str>>(lines: I) -> Vec<Recen
 /// report bundle (`should_include_log_file` accepts them); they just never
 /// reached the summary field a triager reads first.
 ///
-/// The cap is by distinct-line count, not by file, so a day boundary is no longer a
+/// The cap is by distinct-line count, not by file, so a day boundary is not a
 /// cliff. Two bounds, both taken from constants this module already
 /// enforces rather than invented for this walk:
 ///
@@ -722,8 +722,8 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
             if !is_within_log_retention(file_date, today) {
                 continue;
             }
-            // `entry.metadata()` is `lstat`, unlike the `Path::is_file`
-            // this used to call: a symlink is classified as a symlink here
+            // `entry.metadata()` is `lstat`, unlike `Path::is_file`: a
+            // symlink is classified as a symlink here
             // instead of as whatever it points at. Dropping it now, rather than
             // relying on the open in `read_capped_file` to refuse it, keeps a
             // planted link from influencing `plain_log_outranks_dated`'s mtime
@@ -740,20 +740,18 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
     // prefix, no date), and hand-written test fixtures use it.
     //
     // Which family wins is decided by RECENCY, not by the mere
-    // ABSENCE of the other. The pre-#4290 rule (read the plain file only
-    // when no usable in-window dated file exists) defeated the very
-    // scenario the fallback was justified by: on the day the rotation
+    // ABSENCE of the other. Reading the plain file only when no usable
+    // in-window dated file exists would defeat the very scenario the
+    // fallback is for: on the day the rotation
     // policy is switched to `Rotation::NEVER`, the dated files written
     // BEFORE the switch stay inside [`MAX_ROLLED_AGE_DAYS`] for a whole
     // week, so `days` stays non-empty for that whole week and the live
     // plain file — the only one still being appended to — is ignored. The
     // summary then stops on the day of the switch, which is the "silently
-    // going blind" the fallback exists to prevent, and is a regression
-    // against the pre-#4216 code (that read `agaric.log` whenever
-    // `agaric.log.<today>` was absent).
+    // going blind" the fallback exists to prevent.
     //
-    // #4127's guarantee survives because it is the SAME comparison read the
-    // other way: a stale plain leftover is, by definition, older than the
+    // A stale plain leftover is never preferred, by the SAME comparison read
+    // the other way: it is, by definition, older than the
     // dated files production is still writing, so it loses and can neither
     // be preferred over nor mixed into them. Only the inverse shape — a
     // plain file NEWER than every in-window dated file — changes behaviour.
@@ -810,8 +808,7 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
 /// clock separates them.
 ///
 /// `days` being empty is the one case needing no comparison: there is
-/// nothing to outrank. That is the pre-#4290 fallback condition, kept
-/// exactly — an out-of-window, future-dated, or non-regular-file dated
+/// nothing to outrank. An out-of-window, future-dated, or non-regular-file dated
 /// entry still leaves the plain file as the only readable log.
 ///
 /// Everything else resolves toward #4127's conservative default:
@@ -836,7 +833,7 @@ fn recent_errors_from_log_dir_at(log_dir: &Path, today: chrono::NaiveDate) -> Ve
 /// decide which log family is read.
 ///
 /// Stated plainly, because it is the same TOCTOU class as the OTel-directory
-/// residual and was previously unmentioned: this narrows the window's
+/// residual: this narrows the window's
 /// value, it does not close the window. An attacker who still wins it gets a
 /// candidate stamped with the LINK's own mtime, which they also control (it is
 /// the moment they create the link), and the open that follows then refuses
@@ -1069,8 +1066,7 @@ fn is_within_log_retention(file_date: chrono::NaiveDate, today: chrono::NaiveDat
 /// `true` iff `path` names a **regular file** without resolving a symlink at
 /// its final component.
 ///
-/// `Path::is_file` — what every enumeration site here used to call — follows
-/// symlinks, so it answers "is the thing this name eventually resolves to a
+/// `Path::is_file` follows symlinks, so it answers "is the thing this name eventually resolves to a
 /// regular file", which is the wrong question when the name lives in a
 /// directory an attacker may be able to write to. `symlink_metadata` is
 /// `lstat`: a symlink reports `FileType::is_symlink()`, so `is_file()` is
@@ -1185,7 +1181,7 @@ compile_error!(
 ///   retarget an already-open descriptor.
 /// * `read_capped_file` then sizes, seeks and reads that same descriptor, so
 ///   the size the cap is computed from and the bytes returned are the same
-///   file too (the old code `stat`ed the path and then re-opened it).
+///   file too, where a `stat` of the path then a re-open could see two files.
 /// * `O_NONBLOCK` is there because opening first and classifying second means
 ///   a FIFO planted under a log name would otherwise block the open until a
 ///   writer appeared. With it the open returns immediately and the `fstat`
@@ -1630,14 +1626,13 @@ fn redact_line(line: &str, ctx: &RedactionContext<'_>) -> String {
 /// file's PROVENANCE at the two [`read_logs_for_report_inner`] call sites,
 /// never sniffed from the bytes.
 ///
-/// The dispatch used to be a per-line content sniff: "parses as a JSON
-/// object" took the deny-by-default [`redact_json_value`] path and EVERYTHING
-/// ELSE fell through to [`apply_allow_list`], which passes all text verbatim
-/// except four known needles and an email regex. `agaric.log` is JSON, so it
-/// took the strong path; the OpenTelemetry signal files are tab-separated
-/// `key=value` (see `agaric_observability::exporter`), so they silently took
-/// the weak one — a page title that was redacted in `agaric.log` was
-/// bundled verbatim from `otel-logs/`. Making the format an explicit input
+/// A per-line content sniff would not do: "parses as a JSON object" takes the
+/// deny-by-default [`redact_json_value`] path and EVERYTHING ELSE falls
+/// through to [`apply_allow_list`], which passes all text verbatim except
+/// four known needles and an email regex. The OpenTelemetry signal files are
+/// tab-separated `key=value` (see `agaric_observability::exporter`), so a
+/// sniff sends them down the weak path and bundles verbatim a page title that
+/// `agaric.log` redacts. Making the format an explicit input
 /// means a file cannot get the wrong (weaker) treatment by looking like
 /// something it is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2951,7 +2946,7 @@ mod tests {
     /// false positives whenever an INFO/DEBUG payload happened to mention
     /// the word " ERROR " in the message body. Bounding the substring
     /// search to the first 40 bytes (where the level always lives) means
-    /// such body matches no longer trigger.
+    /// such body matches do not trigger.
     #[test]
     fn is_error_or_warn_line_rejects_body_match() {
         let info_with_error_in_body = "2026-04-28T10:23:45.123456Z  INFO  agaric::module: this contains ERROR somewhere in the message body but level is INFO";
@@ -3711,7 +3706,7 @@ mod tests {
     /// Read as a discriminator, this pins the ENUMERATION filter specifically:
     /// the link never reaches the ranking at all, because `entry.metadata()` is
     /// an `lstat` and drops it. The second, independent reason the same attack
-    /// now fails — the ranking's own `stat` no longer follows either — is
+    /// fails (the ranking's own `stat` does not follow either) is
     /// exercised on its own by
     /// `ranking_a_swapped_in_link_reads_its_own_mtime_not_its_targets_4283`,
     /// because an assertion that would pass for either reason cannot tell you
@@ -4209,9 +4204,7 @@ mod tests {
 
         // Characterisation: with every dated file OUT of the retention
         // window, `days` is empty and the plain fallback does fire. This is
-        // unchanged from pre-#4216 (which also fell through whenever
-        // `agaric.log.<today>` was absent), and it is why the fallback
-        // comment says "no usable in-window dated file" rather than "no
+        // why the fallback comment says "no usable in-window dated file" rather than "no
         // dated file".
         let dir2 = TempDir::new().unwrap();
         let log_dir2 = dir2.path().join("logs");
@@ -4243,7 +4236,7 @@ mod tests {
     /// is the live log, and must win.
     ///
     /// This is the `Rotation::NEVER` switch the fallback's own comment
-    /// justified itself by, and the shape the pre-#4290 predicate got
+    /// justified itself by, and the shape a "no dated file" predicate gets
     /// backwards: the dated files written before the switch stay inside
     /// [`MAX_ROLLED_AGE_DAYS`], so `days` is non-empty for the whole
     /// retention window and the "no usable in-window dated file" condition
@@ -5000,9 +4993,9 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let log_dir = dir.path();
         fs::write(log_dir.join("agaric.log"), "today content\n").unwrap();
-        // Realistic signal lines (tab-separated `key=value`) — #3317 made the
-        // OTel branch parse that shape, so a prose fixture would no longer
-        // exercise the production path.
+        // Realistic signal lines (tab-separated `key=value`): the OTel branch
+        // parses that shape, so a prose fixture would not exercise the
+        // production path.
         for (subdir, file, body) in [
             (
                 "traces",
@@ -6171,7 +6164,7 @@ mod tests {
 
     /// The whole-line truncation marker `read_capped_file` prepends
     /// to an oversized file's tail carries no `=`, so on the `OtelSignal`
-    /// branch `redact_kv_line`'s deny-by-default fallback used to collapse
+    /// branch `redact_kv_line`'s deny-by-default fallback would collapse
     /// it to `[REDACTED:<tag>]`, erasing the notice that content was dropped.
     ///
     /// Deleting `is_truncation_marker_line`'s early return in `redact_kv_line`

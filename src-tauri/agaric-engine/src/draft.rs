@@ -53,9 +53,9 @@ pub struct Draft {
 /// Alongside `content`/`updated_at`, this records the MONOTONIC
 /// supersession anchor — the local device's op-log high-water (`MAX(seq)`) at
 /// save time (migration 0092). `updated_at` (a `now_ms()` wall-clock) is kept
-/// for display/ordering, but recovery's supersession check now keys on the
+/// for display/ordering, but recovery's supersession check keys on the
 /// clock-independent `(draft_anchor_device, draft_anchor_seq)` pair so a
-/// backward clock step can no longer resurrect a stale draft.
+/// backward clock step cannot resurrect a stale draft.
 #[tracing::instrument(skip(pool, device_id, content), fields(content_len = content.len()), err)]
 pub async fn save_draft(
     pool: &SqlitePool,

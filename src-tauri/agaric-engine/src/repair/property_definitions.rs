@@ -124,7 +124,7 @@ mod tests {
         report
     }
 
-    /// A definition as a pre-#5841 writer left it: a row, no op.
+    /// A definition as an older writer left it: a row, no op.
     async fn legacy_def(pool: &SqlitePool, space: &str, key: &str, value_type: &str) {
         sqlx::query!(
             "INSERT INTO property_definitions (space_id, key, value_type, created_at) \

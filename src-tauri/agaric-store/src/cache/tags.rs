@@ -375,8 +375,8 @@ async fn apply_tags_diff(
             //
             // The desired projection de-duplicates names deterministically per
             // space (DESIRED_TAGS_SQL), so each rebuild's insert set holds
-            // at most one row per (space_id, name) and OR REPLACE no longer
-            // flip-flops between two same-name tags: the same winner (smallest
+            // at most one row per (space_id, name) and OR REPLACE does not
+            // flip-flop between two same-name tags: the same winner (smallest
             // id) is inserted every rebuild and the cache converges (changed ==
             // 0 once settled).
             "INSERT OR REPLACE INTO tags_cache (tag_id, space_id, name, usage_count, updated_at) \

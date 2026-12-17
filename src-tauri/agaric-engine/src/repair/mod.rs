@@ -24,7 +24,7 @@
 //!   Each gets its `SetPropertyDef`.
 //! * [`engine_missing_blocks`](crate::repair::engine_missing_blocks) — live
 //!   blocks this device created that their space's Loro engine does not hold:
-//!   lost to a purge after a pre-#5418 boot replay, or created under
+//!   lost to a purge after an older build's boot replay, or created under
 //!   a peer's page the engine lacked. Each is hydrated from its rows.
 //! * [`attachments`](crate::repair::attachments) — `attachments` rows written
 //!   before attachments were in the engine. Each row's fields enter its

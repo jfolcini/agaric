@@ -1177,7 +1177,7 @@ async fn load_attachments(
     //     below dedups on that token — via a plain substring check against
     //     `attachment:<id>`, which is reliable because ULIDs are unique —
     //     so inline images and links aren't double-emitted while block-file
-    //     attachments (previously invisible in export) get a link line.
+    //     attachments get a link line.
     //
     //     Mirrors `list_attachments_batch_inner`'s `json_each(?)` batching
     //     and the tag/page-reference batching just below: one query for
@@ -1534,7 +1534,7 @@ async fn load_page_properties(
         // a property line: those keys are emitted as frontmatter from their OWN
         // sources (`page_aliases` rows / `block_tags` associations, read in step
         // 4b below). A page carrying a legacy stale `aliases`/`tags` TEXT
-        // property (left by a pre-#2722 re-import) would otherwise DOUBLE-emit
+        // property (left by an older re-import) would otherwise DOUBLE-emit
         // the key (a duplicate YAML key). Filtered in Rust — not the SQL `NOT
         // IN` — so the query string (and its offline `.sqlx` entry) is
         // unchanged. New imports intercept both keys and never create such rows,

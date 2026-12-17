@@ -83,12 +83,12 @@ pub struct PageLinksResponse {
 /// implies the tag predicate filters the **page being linked TO** —
 /// so a graph filtered by `#project` shows only the edges whose
 /// target page is project-tagged. `None` / empty leaves the edge
-/// set unfiltered (pre-Tier-4.5 behaviour).
+/// set unfiltered.
 ///
-/// Pushed down so the renderer no longer ships every space-wide edge
-/// then drops any whose endpoint is not in the post-filtered node
+/// Pushed down so the renderer does not ship every space-wide edge
+/// then drop any whose endpoint is not in the post-filtered node
 /// set. The unfiltered path passes a SQL NULL via the `(?2 IS NULL OR
-/// …)` short-circuit so the planner picks the same shape as before.
+/// …)` short-circuit so the planner picks the unfiltered shape.
 #[instrument(skip(pool, tag_ids), err(level = "info"))]
 pub async fn list_page_links_inner(
     pool: &SqlitePool,
@@ -328,7 +328,7 @@ mod tests {
     };
     use agaric_store::space::SpaceId;
 
-    /// The pre-#5547 edge read, whose `space_members` held every block in the
+    /// The plain edge read, whose `space_members` holds every block in the
     /// space. Oracle for [`fetch_page_link_edges`].
     async fn all_blocks_oracle_fetch_page_link_edges(
         pool: &SqlitePool,
@@ -380,7 +380,7 @@ mod tests {
         .unwrap()
     }
 
-    /// The pre-#5547 edge count. Oracle for [`count_page_link_edges`].
+    /// The plain edge count. Oracle for [`count_page_link_edges`].
     async fn all_blocks_oracle_count_page_link_edges(
         pool: &SqlitePool,
         scope: &SpaceScope,

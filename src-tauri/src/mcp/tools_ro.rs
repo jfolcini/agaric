@@ -1441,9 +1441,9 @@ fn tool_desc_list_attachments() -> ToolDescription {
 /// An [`AppError::Validation`]. The dispatcher then surfaces
 /// it as JSON-RPC `-32602 invalid params` via `app_error_to_rmcp`,
 /// matching the strict `serde(deny_unknown_fields)` posture used
-/// elsewhere on the MCP boundary. Silent clamping previously hid
+/// elsewhere on the MCP boundary. Silent clamping would hide
 /// out-of-range typos and let agents request pages that quietly
-/// exceeded the documented cap. Returns the value unchanged so the
+/// exceed the documented cap. Returns the value unchanged so the
 /// caller can pass it straight through to `*_inner`.
 ///
 /// On the MCP path this check *shadows* the equivalent range
@@ -2045,7 +2045,7 @@ async fn handle_journal_for_date(
     // / #694: normalise the space ULID at the MCP boundary like
     // every other handler — the per-space lookup inside
     // `resolve_or_create_journal_page` matches `blocks.space_id`
-    // case-sensitively, so a lowercase ULID previously surfaced as a
+    // case-sensitively, so a lowercase ULID would surface as a
     // spurious "space not found" on this one tool.
     let space_id = normalize_ulid_arg(&args.space_id);
     let formatted = date.format("%Y-%m-%d").to_string();
@@ -2722,8 +2722,7 @@ mod split_pool_tests {
             .to_string();
 
         // No journal page exists for this date — the call must hit the
-        // create branch, which is the path that previously failed on the
-        // query_only=ON reader pool.
+        // create branch, which must not run on the query_only=ON reader pool.
         let result = tools
             .call_tool(
                 "journal_for_date",
@@ -2936,7 +2935,7 @@ mod split_pool_tests {
 // op pair into `op_log`). These tests pin the bounded-window fix:
 //
 //   (a) an in-window MISSING date still creates exactly one page — the
-//       pre-#2719 happy path is unchanged.
+//       happy path.
 //   (b) an out-of-window MISSING date is rejected with `NotFound` and
 //       appends NO op to `op_log` — the create path stays closed.
 //   (c) an out-of-window EXISTING date is returned as a pure read (no
@@ -3004,8 +3003,7 @@ mod tests_2719 {
             .unwrap()
     }
 
-    /// (a) In-window happy path: preserves the pre-#2719 behaviour
-    /// exactly — a missing date inside today ± JOURNAL_CREATE_WINDOW_MONTHS
+    /// (a) In-window happy path: a missing date inside today ± JOURNAL_CREATE_WINDOW_MONTHS
     /// creates exactly one page.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn in_window_missing_date_creates_page() {

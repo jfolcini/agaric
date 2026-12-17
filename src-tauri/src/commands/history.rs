@@ -28,13 +28,11 @@ use agaric_store::space::SpaceScope;
 use super::*;
 
 /// C5: upper bound on the number of ops a single batch revert may
-/// process, and where the group walk of [`undo_page_group_inner`] stops. A
-/// point-in-time restore (`restore_page_to_op_inner`) previously
-/// collected *every* reversible op past the restore point with no
-/// ceiling, so a long-lived page could hand `revert_ops_inner` a Vec
-/// large enough to overflow even the chunked batch helpers' work and,
-/// before chunking, SQLite's bind-parameter limit. Capping the op count
-/// here returns a clean error instead.
+/// process, and where the group walk of [`undo_page_group_inner`] stops.
+/// Without a ceiling a point-in-time restore (`restore_page_to_op_inner`)
+/// of a long-lived page could hand `revert_ops_inner` a Vec large enough to
+/// overflow even the chunked batch helpers' work; the cap returns a clean
+/// error instead.
 pub const MAX_REVERT_OPS: usize = 5000;
 
 /// Re-densify the LIVE children of `parent_id` to dense 1-based positions
@@ -293,11 +291,11 @@ async fn reverse_move_block(
 }
 
 /// Target group of a reverse move — the payload's placement is a 0-based SLOT
-/// (`new_index`; `new_position - 1` for pre-#400 payloads), so place the block
+/// (`new_index`; `new_position - 1` for older payloads without it), so place the block
 /// at that slot among the group's OTHER live siblings and densify in that
 /// explicit order — the same interpretation the forward engine path gives the
 /// same fields. Re-densifying by `(position, id)` with the raw provisional rank
-/// (the pre-#2274 approach) is NOT faithful when that rank collides with an
+/// is NOT faithful when that rank collides with an
 /// existing sibling's: the ULID tie-break, not the slot, would decide the
 /// order, so undoing/redoing a move could land the block on the wrong side
 /// of a same-ranked sibling (caught by the batched-move undo→redo→undo
@@ -798,7 +796,7 @@ impl ReverseCohortFanout {
 
     /// Run the repair. POST-COMMIT and infallible / log-only, the same
     /// contract as the command sites' fan-outs: the reverse has committed, and
-    /// a row left wrong is the pre-#4733 state, which the next rebuild
+    /// a row left wrong is stale derived state, which the next rebuild
     /// reconciles.
     pub async fn apply(&self, pool: &sqlx::SqlitePool) {
         // Links first, as `handlers::apply` orders the same pair.
@@ -2484,7 +2482,7 @@ async fn redo_target(
     // caller could hand any forward op ref to redo and get it reversed,
     // mislabelled `is_redo: true`. The flag is stamped at append time by
     // `revert_ops_in_tx` (`op_log.is_undo`, migration 0090); pre-0090
-    // undo ops backfill to 0 and are no longer redoable (the FE redo stack
+    // undo ops backfill to 0 and are not redoable (the FE redo stack
     // is session-scoped, so no live ref can point at one).
     if undo_row.is_undo == 0 {
         return Err(AppError::validation(format!(
@@ -2516,8 +2514,7 @@ async fn redo_target(
 
 /// Redo by reversing an undo op.
 ///
-/// The `(undo_device_id, undo_seq)` identifies the UNDO op that was
-/// previously appended. Reversing the undo effectively re-applies the
+/// The `(undo_device_id, undo_seq)` identifies the UNDO op being reversed. Reversing the undo effectively re-applies the
 /// original operation.
 #[instrument(skip_all, fields(undo_seq), err(level = "info"))]
 pub async fn redo_page_op_inner(
@@ -2614,7 +2611,7 @@ pub async fn redo_page_op_inner(
 /// within-window undo group starting at the Nth-most-recent **undoable** op
 /// of a page.
 ///
-/// Mirrors the frontend grouping semantics that previously required
+/// Mirrors the frontend grouping semantics in one call, rather than
 /// `list_page_history` re-fetches with a growing window after every
 /// Ctrl+Z:
 ///
@@ -4084,11 +4081,11 @@ mod tests {
     // The op-log row for a `delete_attachment` carries a NULL `block_id`
     // (`OpPayload::block_id()` returns `None` for it), and
     // `delete_attachment_inner` hard-DELETEs the `attachments` row in the
-    // same transaction that appends the op — so neither of the two
-    // disjuncts the target query used to have could ever match it. The
-    // fix resolves the owning block from the paired `add_attachment`
-    // op-log row instead; these tests pin that, and the deliberate #3706
-    // consequence of reaching the arm at all.
+    // same transaction that appends the op, so neither a `block_id` match
+    // nor an `attachments` join can find it. The target query resolves the
+    // owning block from the paired `add_attachment` op-log row instead;
+    // these tests pin that, and the deliberate consequence of reaching the
+    // arm at all.
     // -----------------------------------------------------------------
 
     /// Seed a page → child block, a live `attachments` row on the child, and
@@ -5273,8 +5270,8 @@ mod tests {
         assert_eq!(sweep.swept.len(), 3, "all three empties must be swept");
 
         // Guard against a false pass: the sweep's rows satisfy EVERY
-        // pre-#4741 positional filter — local device, forward, not
-        // replicated — and are the newest ops on the page. Only `origin`
+        // positional filter (local device, forward, not
+        // replicated) and are the newest ops on the page. Only `origin`
         // tells them apart.
         let rows: Vec<(String, i64, i64, i64, String)> = sqlx::query_as(
             "SELECT device_id, is_undo, is_replicated, created_at, origin FROM op_log \
@@ -5750,7 +5747,7 @@ mod tests {
     /// A multi-select drag undo (MoveBlock reverses on DISTINCT blocks)
     /// applies in ascending `(parent, slot)` order — insertion-sort order — not
     /// the newest-first order the batch arrives in, and maps every member to
-    /// its reverse-target parent. A pre-#400 payload (`new_index: None`)
+    /// its reverse-target parent. An older payload (`new_index: None`)
     /// takes its slot from `new_position - 1`.
     #[test]
     fn plan_reverse_apply_order_sorts_a_distinct_move_group_by_parent_then_slot() {

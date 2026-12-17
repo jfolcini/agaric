@@ -123,13 +123,12 @@ impl<'de> serde::Deserialize<'de> for BlockId {
         // uppercase matches `from_trusted` byte-for-byte for those non-ULID
         // inputs (AGENTS.md invariant #8).
         //
-        // The THIRD class, which used to be folded into the first and
-        // is the reason this is no longer a two-arm match: a 26-character
-        // Crockford string whose leading character encodes more than 2 bits
-        // DECODES (so it took the `Ok` arm) but decodes to a different id than
-        // it spells, because `ulid`'s base32 decoder shifts 130 bits into a
-        // `u128` without an overflow check. Canonicalising it was therefore
-        // not canonicalisation at all — it silently RETARGETED the op at
+        // The THIRD class, and the reason this is not a two-arm match: a
+        // 26-character Crockford string whose leading character encodes more
+        // than 2 bits DECODES (so it would take the `Ok` arm) but decodes to a
+        // different id than it spells, because `ulid`'s base32 decoder shifts
+        // 130 bits into a `u128` without an overflow check. Canonicalising it
+        // would not be canonicalisation at all — it would silently RETARGET the op at
         // another block, and this is the entry point the doc above names as
         // genuinely untrusted. It is refused rather than passed through
         // unchanged: the lenient fallback exists to keep synthetic fixtures

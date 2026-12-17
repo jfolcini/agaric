@@ -268,12 +268,10 @@ impl Default for McpToggleGate {
 /// Holding the toggle gate across this wait forces the next enable to
 /// see `is_running() == false` and spawn a fresh, bound listener. The
 /// wait is **bounded** (`MAX_WAIT`) so a wedged serve loop can never
-/// block the command indefinitely — on timeout we log and proceed, no
-/// worse off than the pre-fix behaviour.
+/// block the command indefinitely — on timeout we log and proceed.
 ///
-/// Mirrors what `mcp/server/tests.rs`'s rebind test already does by hand
-/// (waits for `task_running == false` before re-enabling); production
-/// previously lacked that wait.
+/// Mirrors what `mcp/server/tests.rs`'s rebind test does by hand
+/// (waits for `task_running == false` before re-enabling).
 async fn await_accept_loop_exit(lifecycle: &McpLifecycle) {
     const POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(10);
     const MAX_WAIT: std::time::Duration = std::time::Duration::from_secs(2);

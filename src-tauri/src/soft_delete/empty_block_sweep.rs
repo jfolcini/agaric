@@ -132,7 +132,7 @@ mod tests {
     /// assertions are pinned by the next rather than being true because the
     /// driver never ran at all:
     ///
-    /// 1. `bootstrap_spaces` (the boot-fatal step) no longer sweeps.
+    /// 1. `bootstrap_spaces` (the boot-fatal step) does not sweep.
     /// 2. A sweep that fails part-way returns normally — a log line, not a
     ///    failed boot — and leaves nothing behind (no tombstone, no op, no
     ///    cursor), so the next boot retries the same range.

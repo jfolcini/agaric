@@ -193,8 +193,7 @@ pub fn build_file_exporter(log_dir: &Path) -> Option<FileSpanExporter> {
 /// to its own fields (including its attribute keys), so a `\n`/`\t`/`\\`
 /// embedded in any of those positions cannot split or misalign a record —
 /// matching that function's "no field can ever split a record" guarantee,
-/// which previously held only for logs, not spans, and which
-/// previously excluded attribute keys in both writers.
+/// for spans as for logs, and for attribute keys as for values.
 fn format_span(span: &SpanData) -> String {
     use std::fmt::Write as _;
 
@@ -329,18 +328,15 @@ pub(crate) fn sanitize_inline(s: &str) -> String {
 /// — this is the log↔trace correlation. Bodies/attributes mirror what already
 /// goes to `agaric.log`.
 ///
-/// # Redaction (this doc used to be wrong)
+/// # Redaction
 ///
-/// It previously claimed "the same redaction pass that covers the human log
-/// covers this file, for defense-in-depth". It did not. The bug-report
-/// redactor dispatched per line on "does this parse as JSON?": `agaric.log` is
-/// JSON so it took the deny-by-default path, while these tab-separated
-/// `key=value` records fell through to a four-needle allow-list that passes all
-/// other text verbatim. A `tracing::info!(page = %page_title, …)` that was
-/// redacted in `agaric.log` was bundled here in the clear. The bundle now
-/// declares this format (`LineFormat::OtelSignal` in `commands::bug_report`)
-/// and applies a deny-by-default pass over every VALUE on the line, so the
-/// claim holds — but note the file itself is still written verbatim: redaction
+/// These tab-separated `key=value` records are not JSON, so a redactor that
+/// sniffs "does this parse as JSON?" would send them to a four-needle
+/// allow-list that passes all other text verbatim, and bundle in the clear a
+/// `tracing::info!(page = %page_title, …)` that `agaric.log` redacts. The
+/// bundle declares this format (`LineFormat::OtelSignal` in `commands::bug_report`)
+/// and applies a deny-by-default pass over every VALUE on the line. The file
+/// itself is still written verbatim: redaction
 /// is a property of the BUNDLE, not of this sink.
 fn format_log_record(record: &SdkLogRecord) -> String {
     use std::fmt::Write as _;

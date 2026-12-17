@@ -119,17 +119,16 @@ pub async fn propagate_tag_to_descendants(
 /// call-site. Step 2 hand-rolls its own copy of the descendants walk and is
 /// untouched.
 ///
-/// ## No backfill for pre-#3923 vaults — and why none is needed
+/// ## No backfill for older vaults — and why none is needed
 ///
-/// This PR does not migrate existing rows. A vault that hit the bug before
-/// upgrading is still missing whatever `(descendant, tag, ancestor)` rows the
-/// old exclusions refused to (re-)insert, and nothing here retroactively
-/// scans `block_tag_inherited` for that shape.
+/// A vault written by an older build may be missing `(descendant, tag,
+/// ancestor)` rows that a `NOT IN block_tags` exclusion refused to
+/// (re-)insert, and nothing here retroactively scans `block_tag_inherited`
+/// for that shape.
 ///
-/// It doesn't need to: every row this bug could drop belongs to a
-/// descendant that ALSO holds the tag DIRECTLY (all three removed
-/// exclusions were `NOT IN block_tags`-shaped — a descendant with no direct
-/// row of its own was never excluded). For such a descendant the missing
+/// It doesn't need to: every such row belongs to a descendant that ALSO
+/// holds the tag DIRECTLY (a descendant with no direct row of its own was
+/// never excluded). For such a descendant the missing
 /// row is provably silent: every "does this block have tag T, including
 /// inherited" read (`resolve_tag_leaves` & friends) is a `UNION` of
 /// `block_tags` with `block_tag_inherited`, and the inherited-chip UI

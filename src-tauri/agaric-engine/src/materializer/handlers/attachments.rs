@@ -347,8 +347,8 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// already-first-class state: `find_missing_attachments` detects a row whose
 /// file is absent (or whose length disagrees) and re-requests the bytes from a
 /// peer on the next sync. This function's contract is the one it can actually
-/// keep — it never contradicts its own answer — and the doc no longer implies
-/// a race-freedom it cannot have.
+/// keep — it never contradicts its own answer — and implies no race-freedom
+/// it cannot have.
 ///
 /// The cost is one extra `rename` and one extra write-pool `SELECT` per
 /// *orphan candidate* — files that miss the bulk snapshot, not every walked

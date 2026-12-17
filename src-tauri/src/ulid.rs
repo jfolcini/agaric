@@ -49,8 +49,8 @@ pub async fn verify_active(pool: &SqlitePool, id: &BlockId) -> Result<ActiveBloc
 /// messages — but against a live transaction executor instead of the
 /// pool. This lets a write command fold the activeness gate INTO the
 /// same `BEGIN IMMEDIATE` transaction that performs the write, so the
-/// row is read exactly once (TOCTOU-safe) and the previously redundant
-/// pre-transaction round-trip on the pool is eliminated.
+/// row is read exactly once (TOCTOU-safe), with no separate
+/// pre-transaction round-trip on the pool.
 ///
 /// The returned [`ActiveBlockId`] carries the same type-state guarantee
 /// as [`verify_active`]'s — it is minted only after the row is confirmed

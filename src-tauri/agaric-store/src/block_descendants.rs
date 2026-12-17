@@ -724,11 +724,10 @@ async fn root_page_context(
 
 /// Re-derive `page_id` + `space_id` for a moved/restored subtree root and its
 /// non-page active descendants, synchronously and in the caller's IMMEDIATE tx.
-/// The `page_id` + `space_id` rederive CTE previously appeared
-/// four times (`move_ops.rs`, `crud.rs` restore, and the two reverse arms in
-/// `history.rs`); two of them had drifted to skip the `space_id` step,
-/// leaving stale space membership after an undo until the async
-/// `RebuildPageIds` task landed.
+/// The one copy of the `page_id` + `space_id` rederive CTE for `move_ops.rs`,
+/// `crud.rs` restore and the two reverse arms in `history.rs`: a copy that
+/// skips the `space_id` step leaves stale space membership after an undo
+/// until the async `RebuildPageIds` task lands.
 ///
 /// Behaviour (mirrors the forward `move_block_inner` template):
 ///   1. Compute the new `page_id`: the parent's `page_id` (or the parent's
@@ -777,19 +776,18 @@ async fn root_page_context(
 /// it IS wrong for is (a) the space-scoped trash list, which reads a
 /// soft-deleted row's derived `space_id` live (`pagination::trash::list_trash`
 /// filters `b.space_id = ?5` over `deleted_at IS NOT NULL` rows), so the
-/// tombstone sat in the OLD space's trash while its parent had moved to the
+/// tombstone would sit in the OLD space's trash while its parent moved to the
 /// new one; and (b) every `page_id` / `space_id` consumer the moment the block
 /// is RESTORED — alive again, naming a page it no longer belongs to.
 /// `restore_all_deleted_inner` carries a hand-rolled whole-table `page_id` backfill
-/// whose comment named exactly this bug (see `commands/blocks/crud.rs`). That
-/// backfill is NOT made dead by this change and is deliberately left alone: it
-/// is a fixpoint over the whole table, so it also covers drift this walk
-/// cannot reach (subtrees below its `depth < 100` cap, replayed remote ops,
-/// half-written state after a crash). What changes is that it is no longer
-/// load-bearing for the move.
+/// (see `commands/blocks/crud.rs`). That backfill is a fixpoint over the
+/// whole table, so it also covers drift this walk cannot reach (subtrees
+/// below its `depth < 100` cap, replayed remote ops, half-written state after
+/// a crash); it is not load-bearing for the move.
 ///
-/// It also fed #3909: a retried `SetBlockPageId` on such a descendant copies
-/// the parent's NEW page over the child's stale OLD one, producing the
+/// Skipping descendants also breaks a retried `SetBlockPageId` on such a
+/// descendant: it copies the parent's NEW page over the child's stale OLD one,
+/// producing the
 /// `Some(P1) → Some(P2)` transition the task handler's guard was written to
 /// treat as unreachable.
 ///
@@ -1003,7 +1001,7 @@ mod tests {
     /// #2218 drift tripwire: the named [`DESCENDANT_DEPTH_CAP`] and the literal
     /// baked into every macro's SQL must stay in lockstep. If someone bumps the
     /// const but forgets the string literals (or vice-versa), this fails —
-    /// making the "un-named `100`" no longer silently drift from its name.
+    /// so the "un-named `100`" cannot silently drift from its name.
     #[test]
     fn macros_emit_the_named_depth_cap() {
         let needle = format!("depth < {DESCENDANT_DEPTH_CAP}");
@@ -1465,8 +1463,8 @@ mod cohort_cascade_drift_guard {
             &std::fs::read_to_string(&crud)
                 .unwrap_or_else(|e| panic!("read {} failed: {e}", crud.display())),
         );
-        // The multi-root bulk delete/restore no longer run their own
-        // recursive CTEs — the cascade walk lives in ONE place
+        // The multi-root bulk delete/restore run no recursive CTEs of their
+        // own — the cascade walk lives in ONE place
         // (`collect_delete_cohort` / `collect_restore_cohort`, both backed by
         // the depth-unbounded `collect_subtree_ids_unbounded` walker) and the
         // UPDATEs stamp exactly the captured cohort union via `json_each`, so

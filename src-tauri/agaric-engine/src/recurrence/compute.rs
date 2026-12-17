@@ -89,17 +89,15 @@ pub async fn build_recurrence_sibling_in_tx(
 
     // Pre-compute shifted dates for end-condition checks.
     //
-    // `shift_date` now returns
+    // `shift_date` returns
     // `Result<Option<String>, AppError>` so the caller can distinguish
-    // "rule could not be parsed" (`Ok(None)` — keep silent, mirrors the
-    // pre-fix `None` channel) from the two `++`-arm dead-ends that
-    // previously returned silent garbage:
+    // "rule could not be parsed" (`Ok(None)` — keep silent) from the two
+    // `++`-arm dead-ends:
     //
     // * single-step `NaiveDate` arithmetic overflow inside the `++` loop
-    // (pre-fix the `?` propagation flushed this through
-    //   as `None`, and this caller created a sibling with no due date).
-    // * 10 000-iteration cap exhausted without `current > today` (
-    //   pre-fix the loop returned a stale past date silently).
+    //   (as `None` this caller would create a sibling with no due date).
+    // * 10 000-iteration cap exhausted without `current > today` (a stale
+    //   past date would come back silently).
     //
     // Both are `Err(AppError::Validation)` and propagate via `?` here so
     // The IMMEDIATE tx rolls back cleanly — same shape as the

@@ -109,7 +109,7 @@
 //! `CreateBlock` gap surfaces structurally rather than by someone noticing an
 //! empty graph.
 //!
-//! # The counts' page-ownership assumption is no longer unfalsifiable
+//! # The counts' page-ownership assumption is falsifiable
 //!
 //! Both `pages_cache` count rules read the denormalised `blocks.page_id`, and
 //! so does the incremental UPDATE they audit — so on its own the count
@@ -121,20 +121,20 @@
 //! agreed on, which is what makes the count comparison meaningful rather than
 //! self-confirming.
 //!
-//! # `block_links` used to be a base table with no independent expected side
+//! # `block_links` has an independent expected side
 //!
 //! Two artefacts above fold `block_links` as GROUND TRUTH, and so does the
 //! roll-up's vault-wide maintainer (`rebuild_page_link_cache_impl` reads
 //! `FROM block_links bl` — it rolls *up from* the table and never re-parses
-//! content). A wrong row in `block_links` therefore produced a
+//! content). A wrong row in `block_links` therefore produces a
 //! CONSISTENT wrong answer on both sides of every diff above: the divergence
-//! was not merely unlikely to be generated, it was arithmetically impossible
-//! for [`reconcile`] to express. The pushed-down cross-space filter
-//! dropping same-space links whose target `space_id` was not yet stamped — is
-//! exactly that shape, and every oracle run stayed green throughout.
+//! is not merely unlikely to be generated, it is arithmetically impossible
+//! for [`reconcile`] to express. A pushed-down cross-space filter
+//! dropping same-space links whose target `space_id` is not yet stamped is
+//! exactly that shape, and keeps every oracle run green.
 //!
-//! [`reconcile_block_links`] closes it the way #3654 closed the same class for
-//! `blocks.page_id`: by auditing the table against an INDEPENDENT source —
+//! [`reconcile_block_links`] closes it the way the `blocks.page_id` audit
+//! closes the same class: by auditing the table against an INDEPENDENT source —
 //! here the link tokens in `blocks.content`, resolved by a Rust transcription
 //! of `reindex_block_links`' rules — rather than against a derivation that
 //! already trusts it.
@@ -551,7 +551,7 @@ pub struct PageCounts {
 /// from the correlated-subquery UPDATE it audits.
 ///
 /// # The input this rebuild shares with the thing it audits — and why that is
-/// no longer an unfalsifiable assumption
+/// not an unfalsifiable assumption
 ///
 /// Both count rules above read the denormalised `blocks.page_id` column, and
 /// so does the maintenance UPDATE. On its own that would put page ownership
@@ -993,9 +993,9 @@ fn fold_content_link_targets(content: Option<&str>) -> BTreeSet<String> {
 /// * its OWN `space_id` wins when present;
 /// * otherwise the OWNING PAGE's `space_id` is the fallback, and that page
 ///   must itself be live (the `LEFT JOIN` predicate) — this is the term the
-///   pre-#3894 target-side subquery omitted, so a target inside the
-///   `SetBlockPageId` stamping window resolved `NULL`, `NULL = ?3` was falsy,
-///   and a legitimate SAME-space link was dropped;
+///   target-side subquery needs, or a target inside the
+///   `SetBlockPageId` stamping window resolves `NULL`, `NULL = ?3` is falsy,
+///   and a legitimate SAME-space link is dropped;
 /// * a `page_id` pointing at a row that is not in `blocks` yields `None` (the
 ///   `LEFT JOIN` produces no match).
 ///
@@ -3714,28 +3714,18 @@ fn fold_ref_maps(blocks: &[BaseBlock]) -> agaric_store::fts::strip::RefMaps {
 ///
 /// # A tombstoned block's row is a divergence
 ///
-/// It used to be tolerated, and counted, because production really did leave
-/// one behind: `DeleteBlock` soft-deletes the whole cohort but its dispatch
-/// arm emitted `RemoveFtsBlock` for `record.block_id` ALONE, and
-/// `RebuildFtsIndex` is not a member of `FULL_CACHE_REBUILD_TASKS`, so every
-/// DESCENDANT of a deleted subtree kept its row until the next full rebuild
-/// (boot, or a large inbound sync). The rows were unreachable — every search
-/// read inner-joins `blocks` and filters `b.deleted_at IS NULL`
-/// (`fts/search/fetch.rs`, `fts/toggle_filter.rs`) — but they cost trigram
-/// index size and skewed bm25 corpus statistics.
+/// Every delete and restore site runs a post-commit fan-out over the cohort
+/// the cascade consumed (`remove_deleted_cohort_fts` /
+/// `reindex_restored_cohort_fts`, beside the engine fan-outs), so every
+/// DESCENDANT of a deleted subtree loses its row too, not only
+/// `record.block_id`. Such rows would be unreachable (every search read
+/// inner-joins `blocks` and filters `b.deleted_at IS NULL`) but cost trigram
+/// index size and skew bm25 corpus statistics. This rebuild states the rule
+/// without a carve-out: a tombstoned block owes no row, and a row it still
+/// has is reported.
 ///
-/// #4733 closed it with a post-commit fan-out over the cohort the cascade
-/// consumed (`remove_deleted_cohort_fts` / `reindex_restored_cohort_fts`,
-/// beside the engine fan-outs at every delete and restore site), so the rule
-/// the column semantics state is now the rule production keeps, and this
-/// rebuild states it without a carve-out: a tombstoned block owes no row, and
-/// a row it still has is reported.
-///
-/// The rows earlier deletes had ALREADY stranded are swept once by migration
-/// 0118. Nothing else reached them then: the only pass that would,
-/// `RebuildFtsIndex`, was enqueued at boot solely when `fts_blocks` was
-/// entirely empty, which a vault carrying residue is not. Boot now also runs
-/// it while the current version of `Derivation::FtsStrip` is not recorded
+/// Rows stranded by older builds are swept once by migration 0118, and boot
+/// runs `RebuildFtsIndex` while the current version of `Derivation::FtsStrip` is not recorded
 /// (`agaric-store/src/derivations.rs`).
 ///
 /// The reference maps ARE folded independently (see [`fold_ref_maps`]) and

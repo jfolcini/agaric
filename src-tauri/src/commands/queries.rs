@@ -149,10 +149,9 @@ pub use agaric_store::search_types::{
 /// (`search_blocks_inner`) and partitioned (`search_blocks_partitioned_inner`)
 /// search paths.
 ///
-/// Both inner functions previously open-coded the identical filter
-/// marshalling (brace-expand + validate page-name globs, bundle the three
-/// toggle flags, resolve metadata predicates) — duplicated bug-for-bug.
-/// This struct + [`prepare_search_filter`] centralise it so a fix lands
+/// Both inner functions need the identical filter marshalling (brace-expand +
+/// validate page-name globs, bundle the three toggle flags, resolve metadata
+/// predicates). This struct + [`prepare_search_filter`] centralise it so a fix lands
 /// once on both surfaces.
 ///
 /// The `tag_ids` borrow stays at each call site (it is a trivial slice
@@ -389,9 +388,8 @@ pub async fn list_unfinished_tasks_inner(
 /// so `total_count` and `filtered_count` reflect the post-space-filter
 /// universe.
 ///
-/// `kind` — #4551. `Some` narrows the result to one link shape (`[[ULID]]`
-/// page links or `((ULID))` block references); `None` is every shape, the
-/// pre-#4551 behaviour.
+/// `kind`: `Some` narrows the result to one link shape (`[[ULID]]`
+/// page links or `((ULID))` block references); `None` is every shape.
 ///
 /// # Errors
 /// - [`AppError::Validation`] — `block_id` is empty
@@ -1163,9 +1161,8 @@ pub async fn list_outgoing_links(
 // ---------------------------------------------------------------------------
 //
 // AND-intersection of property + tag predicates resolved entirely in SQL, so
-// the only row cap is the requested page limit. The FE used to intersect
-// per-filter IPC results, each capped at 200, in JS and silently dropped
-// matches outside any one cap.
+// the only row cap is the requested page limit. Intersecting per-filter IPC
+// results in JS, each capped, would silently drop matches outside any one cap.
 //
 // Every non-reserved property filter and every tag clause becomes a
 // `b.id IN (<id set>)` candidate set; a reserved key is a predicate on its

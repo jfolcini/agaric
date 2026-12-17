@@ -16,9 +16,9 @@ use crate::db::{DbPools, base_connect_options};
 
 /// Bundled write-path context for the IPC arg ceiling.
 ///
-/// Write commands previously threaded the same three Tauri `State` args —
+/// Threading the same three Tauri `State` args —
 /// `pool: State<'_, WritePool>` + `device_id: State<'_, DeviceId>` +
-/// `materializer: State<'_, Materializer>` — which permanently burned 3 of
+/// `materializer: State<'_, Materializer>` — through every write command burns 3 of
 /// tauri-specta's hard 10-argument IPC ceiling (see
 /// `commands/AGENTS.md` §`tauri-specta` 10-argument ceiling). Bundling the
 /// triple into one managed `WriteCtx` collapses those 3 slots to 1, raising
@@ -126,9 +126,9 @@ const MAX_KEPT_BACKUPS: usize = 3;
 /// the user's data. Before `sqlx::migrate!` touches the file, snapshot it to a
 /// timestamped sibling so the user can recover.
 ///
-/// The backup used to fire on EVERY boot, even the common case where the
-/// DB is already fully migrated and no migration will run. That grew a fresh
-/// timestamped copy per launch forever. This gate skips the copy when the
+/// A backup on EVERY boot, even when the DB is already fully migrated and no
+/// migration will run, would grow a fresh timestamped copy per launch
+/// forever. This gate skips the copy when the
 /// embedded migration set has nothing new to apply, and prunes old backups down
 /// to [`MAX_KEPT_BACKUPS`].
 ///

@@ -102,9 +102,9 @@
 //!    #3712 widened it three times over: span-macro inline fields were not
 //!    scanned at all, `.record` matched only a binding named exactly `span`,
 //!    and the generic `span!` the shorthands expand to was still missed.
-//!    Both scans are now deny-by-default — the `.record` scan checks every
+//!    Both scans are deny-by-default — the `.record` scan checks every
 //!    receiver and skips only an explicit list confirmed not to be spans, so
-//!    the guard no longer rests on what a span binding is called. It is
+//!    the guard does not rest on what a span binding is called. It is
 //!    still a text scan, so a non-literal key and `.record_all(...)` are
 //!    outside it.
 //!

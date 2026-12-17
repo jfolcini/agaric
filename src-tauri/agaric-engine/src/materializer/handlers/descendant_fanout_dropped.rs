@@ -13,8 +13,8 @@
 //! divergent: since #5418 boot replay re-applies only the ops after the last
 //! snapshot pass.
 //!
-//! That skip was previously invisible (only a log line). This module
-//! makes it *observable* without changing any control flow: a
+//! A log line alone leaves that skip invisible. This module makes it
+//! *observable* without changing any control flow: a
 //! process-global counter (incremented at every divergence-leaving skip
 //! site) that a nonzero value of signals the engine may be diverged from
 //! SQL on this run. It mirrors the sibling

@@ -791,8 +791,7 @@ mod tests {
 
     /// The v2 shape, pinned exactly: four keys, no more and no fewer.
     ///
-    /// This replaces the "exactly {{v, passphrase}}" assertion that encoded the
-    /// pre-#4037 decision. It is deliberately just as tight — a payload that
+    /// It is deliberately tight — a payload that
     /// grows a fifth field is a schema change a joiner has to be told about,
     /// which is what `v` is for.
     #[test]

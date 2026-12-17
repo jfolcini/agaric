@@ -1,15 +1,15 @@
 //! Repair 5 — live blocks their space's Loro engine does not hold.
 //!
-//! A pre-#5418 boot replayed the last session onto engines that already held
-//! it, and before #5630 that replay could leave a block's engine node under a
-//! parent SQL had moved it out of. Purging that parent then took the node
-//! with it, while SQL kept the block live: it reaches no peer, and an
-//! engine-first recovery loses it.
+//! Older builds' boot replayed the last session onto engines that already
+//! held it, and that replay could leave a block's engine node under a parent
+//! SQL had moved it out of. Purging that parent then took the node with it,
+//! while SQL kept the block live: it reaches no peer, and an engine-first
+//! recovery loses it.
 //!
 //! The op log already holds every op of such a block, and no new op can
 //! reach the engine: a `CreateBlock` collides with the row and a `MoveBlock`
 //! finds no node to move. So the repair is engine hydration from the block's
-//! rows, the shape #4775 seeds a space block with
+//! rows, the shape a space block is seeded with
 //! ([`crate::apply::loro_apply::hydrate_space_block_into_own_engine`]): no
 //! op, and no SQL write beyond the dense positions the seed reprojects.
 //!

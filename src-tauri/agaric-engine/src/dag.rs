@@ -142,9 +142,8 @@ fn verify_remote_record_integrity(record: &OpRecord) -> Result<(), AppError> {
     // (`append_local_op_in_tx_with_provenance`) runs every SetProperty
     // payload through `agaric_store::op::validate_set_property` (key format,
     // exactly-one-value, finite num, non-empty string fields) before it
-    // can land. Remote ingest previously validated only null
-    // bytes / hash / parents, so a peer or a buggy/older client could
-    // land a hash-valid SetProperty with an empty/oversized/special-char
+    // can land. Checking only null bytes / hash / parents would let a peer
+    // or a buggy/older client land a hash-valid SetProperty with an empty/oversized/special-char
     // key, an empty value, or multiple value fields — all rejected
     // locally — which then flow into `engine_apply` and downstream (e.g.
     // agenda ISO-date parsing). We re-decode the inner payload (the

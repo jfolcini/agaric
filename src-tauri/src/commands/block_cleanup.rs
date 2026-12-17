@@ -1,27 +1,21 @@
 //! Shared subtree-cleanup helpers.
 //!
-//! Two SQL chains used to be hand-duplicated across the block command
-//! handlers, and the duplication had already drifted:
+//! Two SQL chains are needed by several block command handlers, and
+//! hand-copied versions drift:
 //!
-//! * The ~13-table **physical purge** chain (every `DELETE FROM
-//!   <satellite>` for a subtree's block ids) appeared three times in
-//!   `commands/blocks/crud.rs` — the `purge_descendants_table!` macro
-//!   variant (`purge_block_inner`), the `query!` variant
-//!   (`purge_all_deleted_inner`), and the `format!("{cte}…")` variant
-//!   (`purge_blocks_by_ids_inner`). Adding a new satellite table meant
-//!   hand-editing all three; this is the exact bug class #417/#446/#533
-//!   kept patching.
-//! * The **`page_id` + `space_id` rederive** CTE appeared four times
-//!   (`move_ops.rs`, `crud.rs` restore, and the two reverse arms in
-//!   `history.rs`). The two `history.rs` arms had drifted to rederive
-//!   only `page_id` and skip `space_id` (the step), so a moved /
-//!   restored subtree read stale space membership after an undo until
-//!   the async `RebuildPageIds` chain landed.
+//! * The **physical purge** chain (every `DELETE FROM <satellite>` for a
+//!   subtree's block ids) serves `purge_block_inner`,
+//!   `purge_all_deleted_inner` and `purge_blocks_by_ids_inner`; a new
+//!   satellite table must reach all three.
+//! * The **`page_id` + `space_id` rederive** CTE serves `move_ops.rs`,
+//!   `crud.rs` restore, and the two reverse arms in `history.rs`; a copy
+//!   that skips `space_id` leaves a moved / restored subtree reading stale
+//!   space membership after an undo until the async `RebuildPageIds` chain
+//!   lands.
 //!
-//! Collapsing every call site onto [`rederive_page_and_space_ids`](agaric_store::block_descendants::rederive_page_and_space_ids) makes
-//! the complete (both-column) behaviour structurally impossible to drift
-//! again, and [`purge_subtree_tables`] gives the satellite-table list one
-//! home.
+//! Every call site goes through [`rederive_page_and_space_ids`](agaric_store::block_descendants::rederive_page_and_space_ids),
+//! so the complete (both-column) behaviour cannot drift, and
+//! [`purge_subtree_tables`] gives the satellite-table list one home.
 //!
 //! Both helpers operate on a borrowed `&mut SqliteConnection` (obtained by
 //! the callers via `&mut **tx` from their existing `CommandTx` /

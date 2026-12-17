@@ -243,7 +243,7 @@ pub(crate) async fn set_property_inner_in_tx(
     // with its existing wording, which also tolerates count==0 for
     // reserved-key clears). Callers that pass `Some(_)` (currently
     // only the MCP `set_property` tool boundary) reject any non-1
-    // count up front, matching what the MCP precheck used to do.
+    // count up front.
     if let Some(name) = caller_context {
         let provided = [
             value_text.is_some(),
@@ -645,14 +645,13 @@ pub(crate) async fn set_todo_state_in_tx(
 /// carry one, because none of the batch paths run the per-block recurrence
 /// advance the single-row `set_todo_state_inner` performs.
 ///
-/// This used to be open-coded inside [`set_todo_state_batch_inner`]
-/// only. [`set_property_batch_inner`] — its generalisation across the four
-/// reserved column-backed keys — skips recurrence identically but emitted
-/// nothing, so the two live batch surfaces behaved the same and logged
-/// differently. The concrete cost: a user multi-selects pages in the Pages
+/// Shared by [`set_todo_state_batch_inner`] and
+/// [`set_property_batch_inner`] (its generalisation across the four
+/// reserved column-backed keys), which skip recurrence identically and must
+/// log identically. Otherwise, when a user multi-selects pages in the Pages
 /// browser and sets `todo_state = DONE` through
-/// `PageBrowserBatchToolbar`, any `repeat`-carrying page never rolls forward,
-/// and the daily log is silent — triage has to first work out WHICH of the two
+/// `PageBrowserBatchToolbar`, a `repeat`-carrying page that never rolls forward
+/// can leave the daily log silent — triage has to first work out WHICH of the two
 /// batch commands the click routed to before it can even look for the
 /// diagnostic. One helper, one target, both callers.
 ///
@@ -1320,9 +1319,9 @@ pub async fn get_properties_inner<'e>(
 /// then `find(p => p.key === '<one-key>')`" pattern: five FE callsites
 /// (`loadJournalTemplateForSpace`, `StaticBlock` image-width read, the
 /// three `blocked_by` dependency probes in `useBlockProperties` /
-/// `useBlockSlashCommands` / `useCheckboxSyntax`) used to ship the full
-/// vocabulary across the IPC boundary just to read one well-known key.
-/// This dedicated PK lookup collapses that O(N) wire payload to one row.
+/// `useBlockSlashCommands` / `useCheckboxSyntax`) would otherwise ship the
+/// full vocabulary across the IPC boundary just to read one well-known key;
+/// this dedicated PK lookup is one row.
 ///
 /// Block id is normalised to canonical uppercase per AGENTS.md
 /// invariant #8 — callers occasionally pass lowercase ids (sync replay,
@@ -2014,9 +2013,8 @@ pub async fn list_property_defs_inner(
 /// inside [`create_property_def_inner`] (post-INSERT readback) and
 /// [`update_property_def_options_inner`] (existing-row probe) — both
 /// fetch the same four columns from `property_definitions WHERE key =
-/// ?`. Two FE call sites previously called `list_property_defs` (the
-/// full vocabulary) just to read one well-known key; the dedicated PK
-/// SELECT collapses that O(N) wire payload to one row.
+/// ?`. A dedicated PK SELECT lets FE call sites read one well-known key
+/// without fetching the full vocabulary through `list_property_defs`.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn get_property_def_inner(
     pool: &SqlitePool,

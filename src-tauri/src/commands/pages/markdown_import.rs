@@ -68,8 +68,7 @@ pub(super) fn marked_blocks(
 /// per ingest) does NOTHING to bound the aggregate. An over-budget payload is
 /// rejected up front — a clear error, no partial write and no ingest attempted —
 /// rather than letting a multi-hundred-MB `Vec` push the process toward OOM.
-/// `None`/empty ⇒ the whole check is a no-op, so the pre-#2724 no-attachment
-/// path is byte-for-byte unchanged. (The frontend `DataTab` should pre-check the
+/// `None`/empty ⇒ the whole check is a no-op. (The frontend `DataTab` should pre-check the
 /// same budget for a nicer UX, but THIS backend cap is the load-bearing guard —
 /// it protects the MCP / test / scripted paths that never touch the frontend.)
 ///
@@ -1275,7 +1274,7 @@ pub(super) fn finish(
     }
 
     // Completion summary line with the final counts and the
-    // measured elapsed time, so a completed import is no longer invisible in
+    // measured elapsed time, so a completed import is visible in
     // logs and its duration/size are observable in the field.
     let elapsed_ms = started_at.elapsed().as_millis();
     tracing::info!(

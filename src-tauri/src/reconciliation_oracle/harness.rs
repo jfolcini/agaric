@@ -233,11 +233,11 @@ pub async fn settle_pages_cache_rows(pool: &SqlitePool) -> Result<(), AppError> 
 
 /// Recompute `blocks.page_id` for every block from the `parent_id` tree.
 ///
-/// This is the artefact the `pages_cache` count rebuild used to have to
-/// ASSUME. Both count rules read `blocks.page_id` as page ownership and so
-/// does the incremental UPDATE they audit, so ownership drift,
-/// a cross-page move whose re-derivation is missed, used to be invisible:
-/// both sides read the same drifted column and agreed. Auditing the column
+/// The `pages_cache` count rebuild would otherwise have to ASSUME this. Both
+/// count rules read `blocks.page_id` as page ownership and so does the
+/// incremental UPDATE they audit, so ownership drift (a cross-page move whose
+/// re-derivation is missed) would be invisible: both sides read the same
+/// drifted column and agree. Auditing the column
 /// against the tree it is a cache of is what turns that shared input from an
 /// assumption into a checked fact.
 pub async fn rebuild_page_ownership_from_base(
@@ -361,10 +361,10 @@ pub async fn settle_page_link_cache_rebuild(pool: &SqlitePool) -> Result<(), App
 /// and boot (which never carry it), which is also what the apply-path proptest
 /// drivers model.
 ///
-/// `move_same_page` is no longer always `None` at B6's call site. Doing
-/// so meant the same-page skip — the branch that actually DROPS
-/// `RebuildPageLinkCache` — was never exercised by the oracle, so a wrong skip
-/// could not become a divergence. B6 now computes it by calling production's
+/// `move_same_page` is not always `None` at B6's call site: that would leave
+/// the same-page skip — the branch that actually DROPS
+/// `RebuildPageLinkCache` — unexercised by the oracle, so a wrong skip
+/// could not become a divergence. B6 computes it by calling production's
 /// own `materializer::move_same_page_hint` on the moved root's `page_id` before
 /// and after the apply, i.e. the same two reads `commands/blocks/move_ops.rs`
 /// performs, so the rule cannot drift out of sync with a mirror kept in test
@@ -376,8 +376,8 @@ pub async fn settle_page_link_cache_rebuild(pool: &SqlitePool) -> Result<(), App
 /// hint is `Some(true)` for every generated move. That is exactly what makes
 /// the skip branch reachable here (see the non-vacuity `prop_assert` at the
 /// end of B6), but it also means B6 generates NO page-less move — reverting
-/// `move_same_page_hint` to its pre-#3886 `old == new` form leaves this
-/// property GREEN. The page-less shape #3886 fixes is pinned by the dedicated
+/// `move_same_page_hint` to a bare `old == new` form leaves this
+/// property GREEN. The page-less shape is pinned by the dedicated
 /// tests instead (`move_same_page_hint_rejects_a_pageless_move_3886`,
 /// `invalidations_for_op_move_block_pageless_subtree_keeps_page_link_rebuild_3886`,
 /// and the end-to-end
@@ -440,9 +440,9 @@ pub struct BlockLinksCoverage {
     /// owning-page fallback.
     ///
     /// This is the non-vacuity counter and the sharpest one here: a
-    /// fixture with zero of these leaves the pre-#3894 subquery and the
-    /// post-#3894 one indistinguishable, so the artefact could not tell them
-    /// apart however many other edges it audited.
+    /// fixture with zero of these leaves a subquery without the owning-page
+    /// fallback indistinguishable from one with it, however many other edges
+    /// the artefact audited.
     pub page_fallback_space_targets: i64,
 }
 

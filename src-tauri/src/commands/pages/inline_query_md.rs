@@ -895,10 +895,8 @@ mod tests {
         );
         // The importer's OWN bare-tag regex, not a hand-copy of it.
         // This assertion is only worth anything if it uses the grammar the
-        // importer actually applies; the copy that used to live here silently
-        // went stale when `HUMAN_TAG_RE` gained `\p{M}`, so it was asserting a
-        // neutralized name against a grammar no importer ran. The static is
-        // `pub(super)` for exactly this.
+        // importer actually applies; a local copy goes stale silently when
+        // `HUMAN_TAG_RE` changes. The static is `pub(super)` for exactly this.
         assert!(
             !super::super::markdown::HUMAN_TAG_RE.is_match(&out),
             "description re-parses as an inline tag: {out}"

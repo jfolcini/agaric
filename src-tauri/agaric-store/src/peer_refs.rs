@@ -2136,7 +2136,7 @@ mod tests {
         let (pool, _dir) = test_pool().await;
 
         // Reach past `bind_endpoint_id`'s new guard to construct the row a
-        // version-skewed peer used to produce.
+        // version-skewed peer can produce.
         upsert_peer_ref(&pool, "").await.unwrap();
         sqlx::query!(
             "UPDATE peer_refs SET endpoint_id = ? WHERE peer_id = ?",
@@ -2252,7 +2252,7 @@ mod tests {
 
     // ── endpoint_id: the rule SQL cannot state ──────────────────
 
-    /// The gap this closes, stated as the value that used to fall through it.
+    /// The gap this closes, stated as a value that would fall through it.
     ///
     /// `deadbeef…deadbeef` is 64 lowercase hex characters, so the shape rule admits it
     /// and migration 0107's column CHECK admits it. It is nonetheless not a compressed

@@ -452,7 +452,7 @@ pub(crate) const INTERNAL_ERROR_WIRE_MESSAGE: &str = "an internal error occurred
 /// hand-rolled path deliberately uses -32001 to leave -32002 free
 /// for a future second resource class.
 ///
-/// The catch-all arm no longer copies `err.to_string()` onto the
+/// The catch-all arm does not copy `err.to_string()` onto the
 /// wire: internal `AppError` variants (Database / Io / Json / …) embed
 /// sqlx / OS detail that has no business reaching an automation client
 /// (the Tauri IPC boundary already strips the same variants via

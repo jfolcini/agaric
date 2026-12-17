@@ -1,8 +1,7 @@
 //! The change-notification seam for MCP read-write tools.
 //!
-//! An MCP RW tool commits a write in SQL + the Loro engine and (pre-#2505)
-//! emitted only `mcp:activity` — nothing told an open page to reload. This
-//! module supplies the trait-object seam the RW handlers use to emit the two
+//! An MCP RW tool commits a write in SQL + the Loro engine, and
+//! `mcp:activity` alone tells no open page to reload. This module supplies the trait-object seam the RW handlers use to emit the two
 //! events that DO drive open views, without pulling Tauri's runtime generics
 //! into [`super::tools_rw`]:
 //!

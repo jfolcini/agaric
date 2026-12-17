@@ -237,9 +237,8 @@ pub(crate) async fn move_block_in_tx(
     //    previous move's committed-in-tx state (#774 semantics preserved).
     validate_move_in_tx(tx, &block_id, new_parent_id.as_deref()).await?;
 
-    // 1b. #400: `new_index` is a 0-based sibling slot. "Move to the top" / "nest
-    // as first child" are slot 0 — both previously rejected as `position <= 0`.
-    // The old positive-position validation is gone; clamp a stray negative.
+    // 1b. `new_index` is a 0-based sibling slot. "Move to the top" / "nest
+    // as first child" are slot 0; clamp a stray negative.
     let new_index = new_index.max(0);
     // Provisional 1-based dense rank for the optimistic SQL write + response;
     // the materializer reprojects the authoritative ranks from the engine's
@@ -252,8 +251,8 @@ pub(crate) async fn move_block_in_tx(
     // is a 1-based breadcrumb mirroring it for legacy readers).
     // (#383's NULL_POSITION_SENTINEL rejection is obsolete here: callers supply
     // a 0-based `new_index` slot, not a verbatim position. `provisional_position`
-    // is a transient optimistic rank the materializer reprojects, so a caller can
-    // no longer push a block into the synthetic sentinel tail bucket.)
+    // is a transient optimistic rank the materializer reprojects, so a caller
+    // cannot push a block into the synthetic sentinel tail bucket.)
     let new_parent_block_id = new_parent_id.as_ref().map(|s| BlockId::from_trusted(s));
     // #1257 keep the typed `MoveBlockPayload` so the command path can append it
     // to the op_log; `apply_op_projected` then re-derives the payload from the
@@ -290,7 +289,7 @@ pub(crate) async fn move_block_in_tx(
     //    `reproject_dense_positions` of both sibling groups →
     //    `recompute_subtree_inheritance` for the moved subtree), PLUS — via
     //    `PreOpState::Move` in `maintain_pages_cache_counts_after_op` —
-    //    ALL of the LOCAL maintenance that used to live inline here:
+    //    ALL of the LOCAL maintenance:
     //      * the shared `rederive_page_and_space_ids` (page_id AND space_id for
     //        the moved subtree),
     //      * the IDENTICAL affected-pages CTE (old owning page ∪ the moved
@@ -705,7 +704,7 @@ pub(crate) async fn move_blocks_batch_in_tx(
     // member ON that chain fails the cycle probe here first) nor deepens
     // another member's subtree — so a batch that passes this pass cannot be
     // rejected mid-loop. The one asymmetry is deliberately conservative: a
-    // batch member nested inside ANOTHER member's subtree no longer gets
+    // batch member nested inside ANOTHER member's subtree gets no
     // depth-cap credit for that member moving out first (the frontend only
     // ever sends selection ROOTS, so members are never nested in practice).
     for id in &block_ids {

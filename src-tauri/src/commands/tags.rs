@@ -604,11 +604,9 @@ pub async fn list_tags_by_prefix_inner(
 /// Return every tag in `space_id`, ordered by name.  No pagination,
 /// no clamp — bounded by the space's intrinsic tag count.
 ///
-/// limit-clamp-followup — backs the tag-management list view
-/// (`TagList.tsx`), which used to call
-/// `list_tags_by_prefix({ prefix: "", limit: 500 })` and silently get
-/// only 200 rows because `list_tags_by_prefix_inner` clamped at
-/// `MAX_TAGS_PREFIX = 200`.  Tags are space-scoped via the tag block's
+/// Backs the tag-management list view (`TagList.tsx`), which needs every
+/// tag where `list_tags_by_prefix_inner` caps at `MAX_TAGS_PREFIX`.
+/// Tags are space-scoped via the tag block's
 /// own `blocks.space_id` column (migration 0086 — see
 /// `add_tag_inner`'s cross-space guard), so this command takes a
 /// `space_id` and applies the same filter shape as

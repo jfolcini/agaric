@@ -12,11 +12,7 @@
 //! the returned op records into the tx's pending queue, and drives commit +
 //! post-commit materializer dispatch exactly as before.
 //!
-//! The one-shot Personal→Work migration's selector helpers
-//! (`migration_marker_set`, `pages_to_migrate`, `MIGRATION_THRESHOLD_ULID`)
-//! used to live here too. They were deleted with their app-side caller,
-//! whose doc block had said to delete them once `0.3.0` was cut.
-//!
+
 //! Every helper here takes an already-open executor (a `&mut sqlx::Transaction`,
 //! a generic `Executor`, or a `&SqlitePool`) — none of them touch `CommandTx`
 //! or the `Materializer`.
@@ -1018,12 +1014,12 @@ mod tests {
         // `reindex_block_tag_refs` refuses to record a ref whose tag is in a
         // different space from the source block ("Phase 3 — filter out
         // cross-space tag-refs"). A tag with NO space matches nothing, so it
-        // can never earn a cache row *before* it has been placed — and the
-        // placement used to be decided by reading that very cache. Every
-        // orphan tag therefore scored zero references and fell back to
-        // Personal, no matter where it was actually used; once parked there,
-        // a Work-space reference stayed permanently cross-space and the ref
-        // was dropped forever.
+        // can never earn a cache row *before* it has been placed, so a
+        // placement decided by reading that very cache would score every
+        // orphan tag zero references and fall back to Personal, no matter
+        // where it was actually used; once parked there,
+        // a Work-space reference would stay permanently cross-space and the
+        // ref would be dropped forever.
         //
         // Seeding `block_tag_refs` (as the sibling tests do) hides this
         // completely: the fixture hands the migration the very row the

@@ -68,7 +68,7 @@ pub async fn append_local_op(
 ///
 /// # How the contract is enforced
 ///
-/// This was previously a doc-only contract. It is now lint-enforced by the
+/// The contract is lint-enforced by the
 /// `check-raw-tx` prek hook (`scripts/check-raw-tx.mjs`, the CommandTx
 /// guard): in any file that references `append_local_op_in_tx` /
 /// `append_local_undo_op_in_tx`, a bare `pool.begin()` (the sqlx default,

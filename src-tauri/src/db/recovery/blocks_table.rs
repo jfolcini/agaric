@@ -210,8 +210,8 @@ async fn try_head_shape_rebuild(pool: &SqlitePool) -> Result<bool, agaric_core::
         match rebuild_blocks_table(pool, head_shape).await {
             Ok(diagnostics) => {
                 // Emitted HERE, by the attempt that actually
-                // committed. The replay used to log from inside itself, so
-                // the retry below double-reported the `DISASTER RECOVERY
+                // committed. Were the replay to log from inside itself,
+                // the retry below would double-report the `DISASTER RECOVERY
                 // DATA LOSS` error and every per-op warning — a
                 // post-mortem reading the log would double-count the damage.
                 diagnostics.emit();
@@ -248,7 +248,7 @@ async fn try_head_shape_rebuild(pool: &SqlitePool) -> Result<bool, agaric_core::
 /// Returns `true` iff block recovery actually fired this boot (the
 /// temp table was created and ops replayed). The caller threads this
 /// positive corruption signal into [`recover_derived_state_from_op_log`],
-/// which no longer infers corruption from empty derived tables alone (a
+/// which does not infer corruption from empty derived tables alone (a
 /// reserved-key-only vault legitimately keeps `block_properties` and
 /// `block_tags` empty forever post-0088). For crash-retry coverage the
 /// same signal is also persisted as the [`DERIVED_RECOVERY_PENDING_KEY`]
@@ -363,7 +363,7 @@ pub(crate) async fn ensure_blocks_table_exists(
     // was destroyed by the same external damage that took `blocks`, aborts at
     // COMMIT). Wedging boot on the disaster path would be strictly worse than
     // today's degraded-but-live table, so any failure logs loudly and falls back
-    // to exactly the pre-#3269 scaffold. The head index set is issued on BOTH
+    // to the plain scaffold. The head index set is issued on BOTH
     // paths: it is pure DDL that cannot reject data, so a fallback vault is
     // still index-complete even when it is constraint-incomplete.
     if head_shape_applies && try_head_shape_rebuild(pool).await? {
@@ -379,7 +379,7 @@ pub(crate) async fn ensure_blocks_table_exists(
     // has already established the vault is damaged AND that the preferred
     // rebuild failed, and `try_head_shape_rebuild`'s pre-flight removes the one failure mode
     // known to be reachable. The DIAGNOSTICS, which is what a post-mortem
-    // reads, are no longer duplicated: the replay reports rather than logs, and
+    // reads, are not duplicated: the replay reports rather than logs, and
     // only the attempt that commits emits.
     let diagnostics = rebuild_blocks_table(
         pool,

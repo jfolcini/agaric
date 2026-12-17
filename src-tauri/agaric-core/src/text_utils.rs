@@ -1,7 +1,6 @@
 //! Small text-handling helpers shared across IPC boundaries.
 //!
-//! extracted to deduplicate the UTF-8-safe truncation logic that
-//! previously lived in both `commands::logging::truncate_log_field`
+//! the one UTF-8-safe truncation shared by `commands::logging::truncate_log_field`
 //! (frontend log field cap) and `commands::bug_report::cap_line_length`
 //! (per-line cap inside the redacted bug-report bundle). Both call sites
 //! enforce a per-field byte ceiling but format the truncation marker

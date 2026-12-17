@@ -155,7 +155,7 @@ pub fn folder_path_to_namespace_title(path: &str) -> String {
 /// existing page-name handling), and `anchor` is the raw text after the first
 /// `#` (which may itself begin with `^` for a block id, or contain further
 /// `#`). Returns `(name_trimmed, None)` when there is no `#` — a plain
-/// `[[Page]]` link, byte-for-byte the pre-#1282 behaviour so Logseq / plain
+/// `[[Page]]` link, so Logseq / plain
 /// Markdown (whose page links carry no `#`) are unaffected. An anchor-only link
 /// like `[[#heading]]` yields an EMPTY base; the caller MUST treat that as "no
 /// page target" and leave the token literal (it must never create an

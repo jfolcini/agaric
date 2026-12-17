@@ -468,8 +468,8 @@ pub async fn create_block_in_chunk(
     // 3b. Build CreateBlockPayload (#400: carries the 0-based `index`; only a
     // top-level append leaves it `None`, which the engine resolves to the end
     // of the root list). The engine derives the authoritative DENSE 1-based
-    // `position` from the fractional sibling order, so this payload no longer
-    // carries a provisional SQL position.
+    // `position` from the fractional sibling order, so this payload carries
+    // no provisional SQL position.
     let parent_block_id = parent_id.as_ref().map(|s| BlockId::from_trusted(s));
     let create_payload = CreateBlockPayload {
         block_id: block_id.clone(),
@@ -502,11 +502,9 @@ pub async fn create_block_in_chunk(
     // `inherit_parent_tags`), PLUS the in-tx maintenance the Create arm of
     // `apply_op_tx` runs via `maintain_pages_cache_counts_after_op`: the #2349
     // non-page `page_id`/`space_id` stamp AND the owning-page `pages_cache`
-    // count recompute + `reindex_block_links`. Those two used to be duplicated
-    // inline on this LOCAL path (the old (a) re-stamp UPDATE and (d) count
-    // recompute) and are now REMOVED as redundant — #2349 proved LOCAL and
-    // REMOTE create commit identical state (the `..._identical_rows_2250` pin
-    // now compares page_id/space_id too). The apply cursor stays put: the
+    // count recompute + `reindex_block_links`, so LOCAL and REMOTE create
+    // commit identical state (the `..._identical_rows_2250` pin compares
+    // page_id/space_id too). The apply cursor stays put: the
     // snapshot pass, not the command, moves it past LOCAL ops
     // (see `apply_op_projected`). If the block's space
     // can't be resolved (#2250: `SpaceUnresolved` — e.g. a brand-new top-level
@@ -522,13 +520,11 @@ pub async fn create_block_in_chunk(
     // recompute run inline here; with one they wait for its flush.
     crate::apply::kernel::apply_op_tx(&mut *tx, &op_record, chunk, state).await?;
 
-    // The `page_id`/`space_id` in-tx re-stamp that used to live here (old
-    // step (a)) is now performed by the routed `apply_op_tx` maintenance
-    // step — the `PreOpState::Create` arm of
-    // `maintain_pages_cache_counts_after_op` runs the IDENTICAL
+    // The `page_id`/`space_id` in-tx re-stamp is the routed `apply_op_tx`
+    // maintenance step — the `PreOpState::Create` arm of
+    // `maintain_pages_cache_counts_after_op` runs
     // `UPDATE blocks SET page_id = ?, space_id = (SELECT space_id ...)` for
-    // non-page blocks, shared with the REMOTE `ApplyOp` path. The redundant
-    // LOCAL copy is gone; `block_id_str` is retained for the fixups below.
+    // non-page blocks, shared with the REMOTE `ApplyOp` path.
     let block_id_str = block_id.as_str();
 
     // #1257 engine-absent append position parity.
@@ -1103,7 +1099,7 @@ pub async fn held_property_value(
 /// degrade contract), but the LOCAL command boundary must reject it loudly
 /// (the generic `set_property` IPC/MCP path reaches this unvalidated). Keep
 /// this TOCTOU-safe Validation check on the LOCAL path BEFORE the engine
-/// helper runs, preserving the pre-#1257 behaviour. (The helper's projection
+/// helper runs. (The helper's projection
 /// then performs the identical `UPDATE blocks SET space_id = ? WHERE id = ?
 /// OR page_id = ?` fan-out.)
 async fn validate_space_target_in_tx(

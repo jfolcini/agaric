@@ -496,8 +496,7 @@ pub async fn import_markdown_inner(
     content: String,
     filename: Option<String>,
     space_id: String,
-    // Referenced sibling files' bytes. `None`/empty ⇒ exactly the
-    // pre-#1925 behaviour (no attachment ingest).
+    // Referenced sibling files' bytes. `None`/empty ⇒ no attachment ingest.
     vault_files: Option<Vec<VaultFile>>,
 ) -> Result<ImportResult, AppError> {
     // Progress-free path (MCP tools, sync replay, scripted imports, tests
@@ -604,7 +603,7 @@ pub async fn import_markdown_with_progress(
     space_id: String,
     dialect: ImportDialect,
     // Referenced sibling files' bytes. `None`/empty ⇒ no attachment
-    // ingest (exact pre-#1925 behaviour).
+    // ingest.
     vault_files: Option<Vec<VaultFile>>,
     // The folder pick's `.md` paths a `[[Name]]` here may name.
     vault_notes: Option<Vec<String>>,
@@ -636,7 +635,7 @@ pub async fn import_markdown_with_progress(
 // while `blocks_total` is derived inside and back-filled via
 // `Span::current().record(...)` once known.
 //
-// `page_title` used to be a third span field here. It is user content:
+// `page_title` is deliberately not a span field here. It is user content:
 // the title is derived from the imported filename, so it is a real name (often
 // a real vault path) out of the user's notes. A span attribute has NO redaction
 // boundary in front of it — `agaric_observability::exporter::format_span`
@@ -2062,7 +2061,7 @@ mod tests {
     /// an anchor-only link (`[[#heading]]`) so the caller leaves it literal.
     #[test]
     fn split_wikilink_anchor_splits_on_first_hash_1282() {
-        // Base only (no `#`) — plain `[[Page]]`, unchanged pre-#1282 behaviour.
+        // Base only (no `#`) — plain `[[Page]]`.
         assert_eq!(split_wikilink_anchor("Page"), ("Page", None));
         assert_eq!(
             split_wikilink_anchor("Project/Backend/API"),
@@ -2214,7 +2213,7 @@ mod tests {
     /// (19 bytes) collapses to `#[ULID]` (29 bytes), sliding the following
     /// `[[Project #alpha]]` ten bytes to the right; spans computed over the
     /// original content would no longer cover `#alpha`, and the rewrite would
-    /// corrupt the link exactly as it did before the fix.
+    /// corrupt the link.
     #[test]
     fn tag_rewrite_recomputes_wiki_link_spans_after_multiword_pass_3598() {
         let mut resolved: HashMap<String, String> = HashMap::new();

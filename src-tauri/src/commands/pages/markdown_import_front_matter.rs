@@ -75,10 +75,9 @@ pub(super) async fn apply_frontmatter_properties(
     for (key, value) in &frontmatter_values(parse_output) {
         // `aliases` and `tags` are SEMANTIC frontmatter keys the
         // exporter emits from the `page_aliases` table and `block_tags`
-        // associations (NOT from `block_properties`). The pre-#2722 importer
-        // had no special-casing, so it stamped them as inert TEXT properties
-        // named `aliases`/`tags` — silently killing alias resolution/search
-        // and tag filtering on re-import. Intercept both here so neither is
+        // associations (NOT from `block_properties`). Stamped as inert TEXT
+        // properties named `aliases`/`tags` they would silently kill alias
+        // resolution/search and tag filtering on re-import. Intercept both here so neither is
         // ever persisted as a misleading text property:
         //   * `aliases` → `AddPageAlias` ops, written below in THIS tx;
         //   * `tags`    → real `block_tags` associations, written by the
@@ -308,11 +307,9 @@ pub(super) async fn apply_frontmatter_tags(
     let device_id = ctx.device_id;
     let page_id = ctx.page_id.clone();
     // Apply page-level frontmatter `tags:` as REAL `block_tags`
-    // associations on the imported page, instead of the inert text property the
-    // pre-#2722 importer stamped (which silently disabled tag filtering on
-    // re-import). The historical blocker cited in #1924/#1950 was #1917 (typed
-    // arrays could not be parsed); that is RESOLVED — the exported `[a, b]` flow
-    // sequence now arrives as a comma-joined scalar via `parse_frontmatter`
+    // associations on the imported page, not an inert text property (which
+    // would silently disable tag filtering on re-import). The exported `[a, b]`
+    // flow sequence arrives as a comma-joined scalar via `parse_frontmatter`
     // (see the frontmatter parser), so the value is available here.
     //
     // Runs in the FIRST chunk's tx (before the block loop opens any new chunk),

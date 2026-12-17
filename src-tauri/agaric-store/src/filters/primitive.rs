@@ -3261,7 +3261,7 @@ mod explain_query_plan_tests {
         );
     }
 
-    /// The pre-#5426 `PagesProjection::compile_path_glob`: the GLOB alone,
+    /// The plain `PagesProjection::compile_path_glob`: the GLOB alone,
     /// scanning `pages_cache`. The oracle the title-range form must agree with.
     fn compile_path_glob_scan_oracle(pattern: &str, exclude: bool, alias: &str) -> WhereClause {
         let op = if exclude { "NOT IN" } else { "IN" };

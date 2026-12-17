@@ -95,9 +95,9 @@ mod engine_apply_unit_tests {
         );
 
         // The engine for SPACE_A must hold BLOCK_1 with content "hello".
-        // (Since #2205 the registry is sharded — `for_space` holds only
-        // the per-space engine lock and `len` only the map lock — so the
-        // scoped guard is no longer required for `len` to proceed, but it
+        // (The registry is sharded — `for_space` holds only the per-space
+        // engine lock and `len` only the map lock — so the scoped guard is
+        // not required for `len` to proceed, but it
         // keeps the critical section tight.)
         {
             let mut guard = state

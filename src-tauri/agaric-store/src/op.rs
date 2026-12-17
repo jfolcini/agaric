@@ -170,7 +170,7 @@ pub struct CreateBlockPayload {
     pub block_id: BlockId,
     pub block_type: String,
     pub parent_id: Option<BlockId>,
-    /// Legacy sparse 1-based sibling position (pre-#400 ops only).
+    /// Legacy sparse 1-based sibling position (ops from before slots only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<i64>,
     /// New-scheme 0-based sibling slot among `parent_id`'s children.
@@ -260,7 +260,7 @@ pub struct MoveBlockPayload {
     /// `new_index` (0-based) as a non-authoritative breadcrumb; the materializer
     /// routes on `new_index` when present.
     pub new_position: i64,
-    /// New-scheme 0-based sibling slot. `None` ⇒ a pre-#400 op.
+    /// New-scheme 0-based sibling slot. `None` ⇒ an op from before slots.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_index: Option<i64>,
     /// Where the block sat before the move, which its undo restores. The op
@@ -1424,7 +1424,7 @@ mod tests {
         assert!(inner.index.is_none(), "index should be None");
     }
 
-    /// #400 backwards-compat: a pre-#400 `create_block` row serialized
+    /// Backwards-compat: an older `create_block` row serialized
     /// `"position":null` (and no `index`). It must still deserialize, with
     /// `position` → `None` and `index` → `None` (serde default).
     #[test]
@@ -1445,7 +1445,7 @@ mod tests {
         assert!(inner.index.is_none());
     }
 
-    /// #400 backwards-compat: a pre-#400 `move_block` row carried `new_position`
+    /// Backwards-compat: an older `move_block` row carried `new_position`
     /// and no `new_index`. It must deserialize with `new_index` → `None`.
     #[test]
     fn move_block_legacy_json_without_new_index_deserializes() {
@@ -1682,11 +1682,10 @@ mod tests {
     /// defaulting to the empty string — the sentinel
     /// `reverse::attachment_ops::adopt_delete_time_state` reads as "no
     /// delete-time name was ever recorded", so the reverse falls back to the
-    /// original `add_attachment`'s name (the pre-#4262 behaviour, for exactly
-    /// the ops that predate the fix).
+    /// original `add_attachment`'s name.
     #[test]
     fn delete_attachment_payload_legacy_json_deserializes_without_filename() {
-        // The pre-#4262 shape: `fs_path` present (delete-time capture added it), `filename`
+        // The older shape: `fs_path` present (delete-time capture added it), `filename`
         // absent. This is the JSON actually sitting in op logs today.
         let legacy = r#"{"attachment_id":"ATT-LEGACY-3","fs_path":"attachments/photo.png"}"#;
         let parsed: DeleteAttachmentPayload = serde_json::from_str(legacy)

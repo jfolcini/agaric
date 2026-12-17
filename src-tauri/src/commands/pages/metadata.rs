@@ -639,8 +639,8 @@ fn validate_pages_filters(filters: &[FilterPrimitive]) -> Result<(), AppError> {
 
 /// Compile ONE `PathGlob` primitive into a single multi-`?` fragment.
 ///
-/// #1320-A — `PathGlob` no longer compiles via `proj.compile`: the
-/// Pages surface now uses the SAME `LOWER(title) GLOB ?` dialect as
+/// `PathGlob` does not compile via `proj.compile`: the
+/// Pages surface uses the SAME `LOWER(title) GLOB ?` dialect as
 /// Search (`GLOB` + brace + `[class]`), so the raw user pattern must
 /// first be run through `prepare_globs` (brace-expanded,
 /// substring-wrapped, ASCII-lowercased — the SAME preprocessing the

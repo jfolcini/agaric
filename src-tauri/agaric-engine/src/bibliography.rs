@@ -1812,8 +1812,8 @@ mod tests {
     fn bibtex_large_whitespace_author_is_linear_not_quadratic() {
         // Regression guard for the O(n^2) whitespace-run rescan in
         // `split_bibtex_authors`: a long run of spaces in an `author` value
-        // used to rescan the run once per char. 1 MB of spaces would take tens
-        // of seconds under the old code; linear scanning finishes instantly.
+        // must not rescan the run once per char. 1 MB of spaces takes tens
+        // of seconds when quadratic; linear scanning finishes instantly.
         let mut src = String::from("@article{k, author={");
         src.push_str(&" ".repeat(1_000_000));
         src.push_str("Doe, Jane}, year={2020}}");

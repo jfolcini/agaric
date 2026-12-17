@@ -1042,8 +1042,8 @@ mod harness_self_tests {
     /// way), so this divergence is invisible in every other table the snapshot
     /// reads: it is the record of the OWED edge, and nothing else.
     ///
-    /// Against the pre-#4217 six-table snapshot this test reports ZERO
-    /// divergences — the oracle passes and the divergence ships.
+    /// Against a snapshot without the unresolved-link index this test reports
+    /// ZERO divergences — the oracle passes and the divergence ships.
     #[tokio::test]
     async fn diff_reports_a_divergence_only_in_the_unresolved_link_index_4217() {
         let batch_dir = TempDir::new().expect("tempdir");

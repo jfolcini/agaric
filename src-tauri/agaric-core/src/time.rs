@@ -2,10 +2,9 @@
 //!
 //! Pure formatting over `chrono::Utc::now()` — no DB access, no other app
 //! module. Lives in `agaric-core` so store/engine/app modules can read it
-//! *downward* instead of reaching up into the `agaric` crate root, where
-//! it used to live (`crate::now_rfc3339`). The `agaric` crate re-exports it
-//! (`pub use agaric_core::time::now_rfc3339;`) so every existing
-//! `crate::now_rfc3339()` call site resolves unchanged.
+//! *downward* instead of reaching up into the `agaric` crate root. The
+//! `agaric` crate re-exports it (`pub use agaric_core::time::now_rfc3339;`)
+//! so `crate::now_rfc3339()` resolves there too.
 
 /// Return the current UTC time as an RFC 3339 string with millisecond
 /// precision and a `Z` suffix (e.g. `2025-01-15T12:34:56.789Z`).

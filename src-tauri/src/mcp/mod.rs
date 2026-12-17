@@ -275,9 +275,8 @@ impl McpLifecycle {
     ///    freshly-bound listener.
     /// 2. `disconnect_signal.notify_waiters()` (edge-triggered) kicks any
     ///    per-connection handler currently parked in its grace-period
-    ///    `select!`, so in-flight clients are torn down too. This
-    ///    preserves the pre-#2824 behavior; only the *accept-loop* wake
-    ///    moved to the level-triggered channel (the per-connection kick
+    ///    `select!`, so in-flight clients are torn down too. Only the
+    ///    *accept-loop* wake uses the level-triggered channel (the per-connection kick
     ///    has a live waiter by construction, so edge-triggered is fine).
     ///
     /// Distinct from [`disconnect_all`](McpLifecycle::disconnect_all),
@@ -435,7 +434,7 @@ pub fn mcp_enabled(app_data_dir: &Path) -> bool {
     app_data_dir.join(MCP_ENABLED_MARKER).is_file()
 }
 
-/// Agent access that was on under either of the two pre-#5667 sockets stays
+/// Agent access that was on under either of the two legacy sockets stays
 /// on: either legacy marker becomes [`MCP_ENABLED_MARKER`], and both go.
 pub fn adopt_legacy_markers(app_data_dir: &Path) -> std::io::Result<()> {
     let legacy: Vec<PathBuf> = LEGACY_ENABLED_MARKERS

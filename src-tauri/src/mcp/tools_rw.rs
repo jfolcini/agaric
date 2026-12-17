@@ -1274,10 +1274,10 @@ async fn prepare_append_block(
     .await?;
     // The JSON schema declares `position` `minimum: 1`, but serde does
     // not enforce JSON-Schema constraints, so an out-of-range `position` (0 or
-    // negative) used to be silently clamped to the first child. That violated
-    // the loud-rejection posture the MCP boundary takes elsewhere (see
-    // `validate_limit` in tools_ro.rs), hiding agent typos. Reject `position < 1`
-    // with a Validation error (→ JSON-RPC -32602) instead.
+    // negative) is rejected rather than clamped to the first child, the
+    // loud-rejection posture the MCP boundary takes elsewhere (see
+    // `validate_limit` in tools_ro.rs), so agent typos surface: `position < 1`
+    // is a Validation error (→ JSON-RPC -32602).
     if let Some(p) = args.position
         && p < 1
     {

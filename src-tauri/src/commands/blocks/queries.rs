@@ -562,10 +562,9 @@ pub async fn trash_descendant_counts(
 /// every positioned sibling. Parents with no active children are omitted;
 /// callers should treat missing keys as "no preview".
 ///
-/// The templates view used to fire one
-/// `list_blocks({ parent_id, limit: 1 })` IPC per template just to
-/// surface a one-line preview. This batch endpoint collapses that
-/// N+1 into a single query using SQLite's `ROW_NUMBER()` window
+/// Lets the templates view surface a one-line preview per template
+/// without one `list_blocks({ parent_id, limit: 1 })` IPC each: a single
+/// query using SQLite's `ROW_NUMBER()` window
 /// function partitioned by `parent_id`.
 ///
 /// Soft-deleted rows (`deleted_at IS NOT NULL`) are excluded inside the CTE,

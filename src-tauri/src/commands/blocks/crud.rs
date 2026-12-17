@@ -638,8 +638,8 @@ async fn write_edit_in_tx(
     // (resolve space → per-space Loro engine apply → IDENTICAL
     // `UPDATE blocks SET content = ? WHERE id = ?`, with no `deleted_at` filter),
     // PLUS the in-tx `reindex_block_links` + `inbound_link_count` recompute the
-    // Edit arm of `apply_op_tx` runs (previously deferred to the background
-    // `enqueue_edit_background` fan-out on the LOCAL path). We pass
+    // Edit arm of `apply_op_tx` runs, in this tx rather than the background
+    // `enqueue_edit_background` fan-out. We pass
     // `advance_cursor = false`: the snapshot pass, not the command, moves the
     // apply cursor past LOCAL ops (see `apply_op_projected`). If the
     // block's space can't be resolved
@@ -723,7 +723,7 @@ async fn reject_duplicate_page_title(
     )
     .fetch_one(&mut *conn)
     .await?;
-    // A page with no space (pre-#3081 backfill leftovers) has no namespace to
+    // A page with no space (a vault the space backfill missed) has no namespace to
     // clash in; the per-space rule does not apply to it.
     let Some(space_id) = space_id else {
         return Ok(());
@@ -849,7 +849,7 @@ pub(crate) async fn reject_taken_names(
     let mut page_names = HashMap::new();
     let mut tag_names = HashMap::new();
     for block in named {
-        // A block with no space (pre-#3081 leftovers) has no namespace to clash in.
+        // A block with no space (missed by the space backfill) has no namespace to clash in.
         let Some(space_id) = block.space_id else {
             continue;
         };
@@ -1090,8 +1090,8 @@ pub(crate) async fn delete_block_in_tx(
     // Loro `apply_delete_block`, the IDENTICAL `project_delete_block_to_sql`
     // cascade (stamping `deleted_at = op_record.created_at = now` on the seed
     // AND every active descendant via `descendants_cte_active!()`), the
-    // `remove_subtree_inherited` tag sweep — all previously hand-rolled here —
-    // and the cohort's tombstones on the engine.
+    // `remove_subtree_inherited` tag sweep, and the cohort's tombstones on the
+    // engine.
     // `apply_op_projected` re-derives the `DeleteBlockPayload` from
     // `op_record.payload`. We pass `advance_cursor = false`: the snapshot pass,
     // not the command, moves the apply cursor past LOCAL ops (see
@@ -1101,9 +1101,8 @@ pub(crate) async fn delete_block_in_tx(
     // `apply_op_projected` borrows `&op_record` here, BEFORE the enqueue
     // moves it below. The returned `ApplyEffects` carries the pre-UPDATE
     // `deleted_cohort` (seed + descendants) for the caller's post-commit FTS
-    // removal and its reply. The #1582/#2268 depth-cap
-    // saturation warn that used to live here now runs (still gated on the
-    // cascade's affected-row count >= SATURATION_PROBE_MIN_ROWS) inside
+    // removal and its reply. The depth-cap saturation warn (gated on the
+    // cascade's affected-row count >= SATURATION_PROBE_MIN_ROWS) lives in
     // `project_delete_block_to_sql`, so it also covers the sql_only/replay paths.
     let effects = crate::materializer::apply_op_projected(tx, &op_record, state, false).await?;
 
@@ -1311,11 +1310,9 @@ async fn append_delete_ops_in_tx(
 ///
 /// Soft-deletes every block in `block_ids` plus all their descendants
 /// (via a single recursive CTE seeded from every root) inside one
-/// `BEGIN IMMEDIATE` transaction. Replaces the per-row IPC loop the
-/// FE used to drive in `useBlockMultiSelect.handleBatchDelete` —
-/// 50 selected rows previously took 50 round-trips, 50 writer-lock
-/// acquisitions, and 50 op_log append windows. The new path is one
-/// of each.
+/// `BEGIN IMMEDIATE` transaction, so deleting 50 selected rows costs one
+/// round-trip, one writer-lock acquisition and one op_log append window
+/// instead of 50 of each.
 ///
 /// **CTE shape**: a `WITH RECURSIVE` whose seed selects every id from
 /// the input list (via `json_each`) that resolves to a non-deleted
@@ -2127,20 +2124,15 @@ pub async fn restore_all_deleted_inner(
     // (a) + P7: refresh `page_id` for every restored block
     // synchronously. No vault-wide `RebuildPageIds` follows a restore,
     // so without this sync update callers would read a stale
-    // `page_id`. (This used to cite the move as the source — "a
-    // soft-deleted block keeps its pre-move `page_id` because
-    // `move_block_inner`'s recursive UPDATE skips deleted descendants".
-    // #3919 dropped that filter, so the move is no longer a source of the
-    // drift; the backfill below is NOT thereby dead, because it is a
+    // `page_id`. A move updates deleted descendants too, so it is not a
+    // source of drift; the backfill below still earns its place because it is a
     // whole-table fixpoint that also covers drift the in-tx walk cannot
     // reach — subtrees deeper than its `depth < 100` cap, rows repaired by
-    // a replayed remote op, and anything a crash left half-written.)
+    // a replayed remote op, and anything a crash left half-written.
     //
-    // The prior implementation looped ~4 single-row queries per root
-    // (SELECT parent_id, SELECT parent page_id, SELECT block_type, UPDATE
-    // self, then a per-root recursive UPDATE). Because `restore_all_deleted_inner`
-    // clears `deleted_at` on the ENTIRE table above, every block is now
-    // alive, so `page_id` can be recomputed for the whole tree set-based in
+    // Because `restore_all_deleted_inner` clears `deleted_at` on the ENTIRE
+    // table above, every block is now alive, so `page_id` is recomputed for
+    // the whole tree set-based in
     // two statements regardless of root count:
     //   1. pages self-reference (`page_id = id`);
     //   2. a single recursive CTE walks parent→child from the page roots,
@@ -2354,11 +2346,11 @@ async fn restore_ancestor_chains_in_tx(
     // do not double-restore or double-emit — the second walk finds the chain
     // already live and returns an empty result.
     //
-    // The returned `chain` is KEPT (it used to be dropped on the floor
-    // in favour of the `apply_op` → `dispatch_restore_ancestors` replay arm,
-    // which runs for a locally authored op only if boot replays it — the
-    // snapshot pass moves the cursor past LOCAL ops — and by then the
-    // chain is already live in SQL and the projection returns an EMPTY chain).
+    // The returned `chain` is KEPT rather than left to the `apply_op` →
+    // `dispatch_restore_ancestors` replay arm, which runs for a locally
+    // authored op only if boot replays it (the snapshot pass moves the cursor
+    // past LOCAL ops), and by then the chain is already live in SQL and the
+    // projection returns an EMPTY chain.
     // It is stashed on this root's `restore_fanout` entry and driven onto the
     // engine alongside the descendant cohort.
     //
@@ -3389,28 +3381,20 @@ pub async fn create_blocks_batch(
     .map_err(sanitize_internal_error)
 }
 
-// `anonymize_attachment_path` lived here to render a purged
-// attachment's path into the unlink warn-logs without leaking the user's
-// filename. The purge paths no longer unlink anything (byte reclamation
-// belongs to the refcount-aware `cleanup_orphaned_attachments` GC pass — see
-// `enqueue_purged_attachment_gc`), so there is no longer a call site and the
-// helper is gone with the code it served.
-
 /// Post-commit byte reclamation for a purge, delegated to the refcount-aware
 /// `CleanupOrphanedAttachments` GC pass.
 ///
 /// # Why not unlink the purged rows' files directly
 ///
-/// All three purge paths used to capture
-/// `SELECT fs_path FROM attachments WHERE block_id IN (<member>)` before the
-/// DELETE and `remove_file` each captured path post-commit, checking only the
-/// path's SHAPE. Since #1993, N `attachments` rows legitimately share ONE
+/// Capturing `SELECT fs_path FROM attachments WHERE block_id IN (<member>)`
+/// before the DELETE and calling `remove_file` on each captured path
+/// post-commit is wrong: N `attachments` rows legitimately share ONE
 /// canonical file — attachment ingest points a new row at an existing
 /// `attachment_blobs.on_disk_path` when the content hash matches, and
 /// `backfill_attachment_blobs` repoints every duplicate-hash row in the vault
 /// onto one canonical path at boot (markdown import makes this the norm: one
 /// banner embedded on 20 notes is 20 rows over 1 file). That unfiltered
-/// capture therefore deleted bytes surviving rows on non-purged blocks still
+/// capture deletes bytes surviving rows on non-purged blocks still
 /// referenced: broken images, `read_attachment_inner` failures, and sync
 /// `MissingAttachment` reports for a file the user never deleted.
 ///

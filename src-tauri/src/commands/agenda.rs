@@ -485,7 +485,7 @@ pub async fn list_projected_agenda_inner_with_today(
     // date the rows were projected from, so a rebuild still pending after
     // midnight keeps the window it actually wrote. A pre-0105 row has no
     // `rebuild_today` and keeps the forward-only floor of `today`. A row
-    // written by a pre-#5421 binary claims a backward window it never
+    // written by an older binary claims a backward window it never
     // materialized until the boot rebuild replaces it.
     let cache_floor = rebuild_today.map_or(today, |r| {
         r - chrono::Duration::days(agaric_store::cache::BACKWARD_WINDOW_DAYS)
@@ -538,8 +538,7 @@ pub async fn list_projected_agenda_inner_with_today(
     // measured 217 ms against a 200 ms SLO, and it was the *only*
     // thing the SLO probe was measuring.
     //
-    // Since #2601 there is a direct signal, so the proxy is no longer
-    // needed: `cache_is_fresh` means today's rebuild wrote the span this
+    // A direct signal makes the proxy unnecessary: `cache_is_fresh` means today's rebuild wrote the span this
     // range lies inside. An empty result over a complete range is a true
     // empty, and the projector — which is exhaustive over the same range —
     // would return exactly the same empty page, just slowly.
@@ -726,7 +725,7 @@ fn try_insert_projected_entry(
     // Cursor predicate: keep only entries strictly AFTER the
     // cursor's `(date, id, source)`. Mirrors the cache path's
     // three-disjunct keyset `WHERE`, including its NULL-`source`
-    // (pre-#3206 cursor) degradation to the two-term test.
+    // (older cursor) degradation to the two-term test.
     if let Some((cd, ci, cs)) = bounds.cursor_key {
         let at_or_before = match cs {
             Some(cs) => (projected_date.as_str(), block_id, source) <= (cd, ci, cs),
@@ -946,16 +945,14 @@ pub async fn list_projected_agenda_on_the_fly(
     // the cache path applies in SQL. Source is part of the key because
     // `(projected_date, block_id)` is not unique — the cache table's primary
     // key `(block_id, projected_date, source)` admits both a `due_date` and a
-    // `scheduled_date` row for one block on one day, and since #3206 that
+    // `scheduled_date` row for one block on one day, so that
     // third term is load-bearing rather than merely deterministic: it is the
     // term that makes the keyset cursor total, so a page boundary falling
-    // between the pair no longer drops the second row.
+    // between the pair does not drop the second row.
     //
-    // The previous post-hoc `entries.sort_by(...)` and `entries.retain(...)`
-    // are eliminated: ordering happens at insertion time, and the cursor
-    // predicate is checked inline before each insert. This mirrors the
-    // SQL `ORDER BY` + keyset-cursor `WHERE` clause the cache path uses
-    // (line ~270-275).
+    // Ordering happens at insertion time, and the cursor predicate is checked
+    // inline before each insert. This mirrors the SQL `ORDER BY` +
+    // keyset-cursor `WHERE` clause the cache path uses.
     //
     // NOTE on "push LIMIT into SQL": the projected dates here are computed
     // in Rust via `crate::recurrence::shift_date_once`, which parses
@@ -973,7 +970,7 @@ pub async fn list_projected_agenda_on_the_fly(
     // second of any two same-day/same-block rows (one `due_date`, one
     // `scheduled_date`) that a page boundary fell between.
     //
-    // A pre-#3206 cursor carries no `source`; that page falls back to the old
+    // An older cursor carries no `source`; that page falls back to the
     // two-term test, matching what the cache path's SQL does when it binds a
     // NULL `?8`, so the two branches stay swappable mid-pagination.
     let after = after.cloned();

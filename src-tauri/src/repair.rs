@@ -254,8 +254,8 @@ const ENGINE_MISSING_BLOCKS_MARKER: &str = "repair.engine_missing_live_blocks.v2
 /// space's engine does not hold, once. Returns how many it hydrated, or `None`
 /// when the marker says it already ran.
 ///
-/// One-shot because it repairs what two defects left: the pre-#5418 replays,
-/// and the sync imports a kill took before the session-end save existed.
+/// One-shot because it repairs what older builds left: their replays, and
+/// the sync imports a kill took before the session-end save existed.
 /// Drift that arises later is for the integrity check to report, not
 /// for a boot pass to hide. The hydration is in memory until a snapshot
 /// persists it and no op replays it, so the marker is written after the save:
@@ -662,7 +662,7 @@ mod tests {
         );
     }
 
-    /// The cache as the pre-#5074 projection left it for `done`: a
+    /// The cache as an older projection left it for `done`: a
     /// `completed_at` lifecycle row.
     async fn insert_lifecycle_agenda_row(pool: &SqlitePool, done: &str) {
         sqlx::query(

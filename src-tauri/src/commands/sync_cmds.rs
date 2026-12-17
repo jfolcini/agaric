@@ -334,21 +334,15 @@ pub async fn confirm_pairing_inner(
 /// connection, so a handshake already in flight can still complete. This is
 /// inherent — cancel is a local state change, not a wire abort — and it is
 /// bounded by a single in-flight handshake rather than the full 5-minute TTL,
-/// which is the whole of what #3493 removes.
+/// which is the whole of what the unconditional clear buys.
 ///
-/// # Behaviour change (review, not a bug): closing the host dialog now genuinely cancels
+/// # Closing the host dialog genuinely cancels
 ///
-/// The frontend already called `cancel_pairing` when the *host* dialog
-/// closed, before this fix existed — but the marker clear used to be gated
-/// (or, pre-#3493, simply absent in the ways described above), so that call
-/// was effectively a no-op on the marker: a joiner mid-attempt could still
-/// complete pairing after the host had closed its dialog. Now that the
-/// clear is unconditional, that same call genuinely disarms the marker, so
-/// a joiner submitting a passphrase after the host closes its dialog can no
-/// longer complete against it. This follows directly from the fix above
-/// rather than being a bug in its own right, but it regresses a flow that
-/// used to work (by accident) and is worth knowing before assuming "host
-/// closed its dialog" is harmless to an in-flight joiner.
+/// The frontend calls `cancel_pairing` when the *host* dialog closes, and
+/// the clear is unconditional, so that call disarms the marker: a joiner
+/// submitting a passphrase after the host closes its dialog cannot complete
+/// against it. Worth knowing before assuming "host closed its dialog" is
+/// harmless to an in-flight joiner.
 #[instrument(skip(pool, pairing_state, scheduler), err(level = "info"))]
 pub async fn cancel_pairing_inner(
     pool: &SqlitePool,
@@ -446,12 +440,11 @@ pub async fn start_sync_inner(
 ///
 /// The flag is only latched while a session is actually live
 /// ([`SyncScheduler::request_cancel`] gates on the scheduler's
-/// live-session count). With nothing running the call is a no-op —
-/// previously the flag was stored unconditionally, and since the only
-/// resetter was the initiator-side session guard, a cancel with no active
-/// session latched `true` forever, instantly failing every inbound
-/// responder session and burning the next outbound one (recorded as a
-/// backoff-doubling failure) just to clear it.
+/// live-session count). With nothing running the call is a no-op: the only
+/// resetter is the initiator-side session guard, so a flag stored with no
+/// active session would latch `true` forever, instantly failing every
+/// inbound responder session and burning the next outbound one (recorded as
+/// a backoff-doubling failure) just to clear it.
 #[instrument(skip(cancel_flag, scheduler), err(level = "info"))]
 pub fn cancel_sync_inner(
     cancel_flag: &AtomicBool,
@@ -794,9 +787,9 @@ mod relay_settings_tests {
 
 #[cfg(test)]
 mod peer_address_tests {
-    //! `set_peer_address_inner` previously rejected hostnames despite
-    //! advertising "host:port" semantics. The validator now accepts arbitrary
-    //! `host:port` (host opaque, port a non-zero u16), so mDNS `*.local`
+    //! `set_peer_address_inner` advertises "host:port" semantics, so the
+    //! validator accepts arbitrary `host:port` (host opaque, port a non-zero
+    //! u16), and mDNS `*.local`
     //! hosts and other DNS names round-trip without resolution at the
     //! command layer. Resolution is deferred to the daemon.
     use super::{AppError, validate_host_port};

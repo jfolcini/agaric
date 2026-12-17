@@ -115,17 +115,15 @@ pub fn validate_repeat_rule(rule: &str) -> Result<(), AppError> {
 ///   blamed "arithmetic overflow" for a typo. Three prefixes, one
 ///   behaviour for one bad input.
 /// * `Err(AppError::Validation)` — the `++` arm hit one of two
-///   distinct dead-ends that previously returned silent garbage:
+///   distinct dead-ends that must not return silent garbage:
 ///   **overflow:** [`try_shift_date_once`] reported
 ///   [`ShiftFailure::Overflow`] mid-loop — a genuine `NaiveDate` / i64
 ///   arithmetic overflow, or a result outside the calendar guard rail.
-///   The pre-fix `?` propagation surfaced as `Ok(None)`, which the
-///   compute caller treated as "no recurrence requested" and created
-///   a sibling with no due date.
+///   Surfaced as `Ok(None)`, the compute caller would treat it as "no
+///   recurrence requested" and create a sibling with no due date.
 ///   **cap:** the 10 000-iteration safety budget elapsed
 ///   without `current > today` (e.g. `+1d` against an `original` ~30
-///   years in the past). The pre-fix loop returned the stale past
-///   date silently.
+///   years in the past); returning the stale past date would be silent.
 pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
     let parts: Vec<&str> = date.split('-').collect();
     if parts.len() != 3 {
@@ -167,18 +165,17 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
         REPEAT_MODE_PLUS_PLUS => {
             // Keep shifting from original until result > today.
             //
-            // Two dead-ends that previously returned silent garbage now
-            // surface as `Err(AppError::Validation)`:
+            // Two dead-ends surface as `Err(AppError::Validation)` rather
+            // than silent garbage:
             //
             // * `shift_date_once` returns `None` mid-loop
-            //   (single-step `NaiveDate` arithmetic overflow). The
-            //   pre-fix `?` propagated `None` out of `shift_date`,
-            //   which the compute caller treated as "no recurrence"
-            //   and created a sibling with no due date.
+            //   (single-step `NaiveDate` arithmetic overflow). `None` out of
+            //   `shift_date` would read to the compute caller as "no
+            //   recurrence" and create a sibling with no due date.
             // * the 10 000-iteration safety budget
             //   elapses without `current > today` (e.g. `+1d` from an
-            //   `original` ~30 years in the past). The pre-fix loop
-            //   returned the stale past date silently.
+            //   `original` ~30 years in the past), where a stale past date
+            //   would come back silently.
             //
             // Both errors carry `original`/`interval`/`today` so the
             // operator can reproduce the input that tripped the guard
@@ -228,7 +225,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
             }
             if hit_cap {
                 // Cap exhausted without catching up to
-                // today; previously returned a stale past date.
+                // today; never return a stale past date.
                 return Err(AppError::validation(format!(
                     "recurrence ++ cap exceeded: original={original} interval={interval} today={today}"
                 )));

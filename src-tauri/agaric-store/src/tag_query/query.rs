@@ -1765,7 +1765,7 @@ mod tests {
         // Space-scoped blocks: assign a couple of result blocks into `space`
         // so the space filter is non-trivial. The projection
         // filters on `b.space_id` directly (the sole source of truth; the
-        // `block_properties(key='space')` row is no longer read), so set the
+        // `block_properties(key='space')` row is not read), so set the
         // column on the result blocks. Give DBLK_A and BOTH_BLK a page_id
         // pointing at the space-scoped page too, mirroring real materialized
         // shape.

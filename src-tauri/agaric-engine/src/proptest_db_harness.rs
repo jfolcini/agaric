@@ -64,9 +64,8 @@
 //! Restore / **Purge** / Move / AddTag / RemoveTag / SetProperty /
 //! DeleteProperty / **AddAttachment** / **DeleteAttachment**.
 //!
-//! **#2681:** `PurgeBlock` and the attachment ops used to be excluded here
-//! ("covered by the mapping test directly"), so no randomized chain ever
-//! interleaved them. They are now generated:
+//! `PurgeBlock` and the attachment ops are generated too, so randomized
+//! chains interleave them:
 //!
 //! * `PurgeBlock` is gated on a currently soft-deleted block (a *deleted
 //!   seed*), mirroring the "purge from trash" lifecycle; the model removes

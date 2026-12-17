@@ -231,8 +231,7 @@ pub enum AppError {
 
     /// Business-rule / input rejection. `message` is the human-readable
     /// reason; `code` optionally carries a machine-discriminable
-    /// [`ValidationCode`] sub-kind (previously packed into the
-    /// message as a `"<Code>: <reason>"` prefix). Construct via
+    /// [`ValidationCode`] sub-kind, kept out of the message. Construct via
     /// [`AppError::validation`] / [`AppError::validation_coded`].
     #[error("Validation error: {message}")]
     Validation {
@@ -736,9 +735,8 @@ mod tests {
 
     // --- #2251: wire-format pins (typed AppErrorKind / ValidationCode) ---
     //
-    // The `kind` discriminant used to be a hand-written `&str` match inside
-    // the manual `Serialize` impl. It is now the `AppErrorKind` enum (so the
-    // specta binding is a string-literal union); these tests pin every
+    // The `kind` discriminant is the `AppErrorKind` enum (so the specta
+    // binding is a string-literal union); these tests pin every
     // variant's wire string byte-for-byte against the legacy table so the
     // type-level promotion can never drift the JSON reaching the webview.
     //
@@ -759,7 +757,7 @@ mod tests {
     //
     // What is deliberately NOT done here: snapshotting. The expectations stay
     // INDEPENDENT of the production mapping — the strings are transcribed
-    // from the pre-#2251 hand-written match, and the envelope is rebuilt from
+    // from the legacy hand-written table, and the envelope is rebuilt from
     // scratch with `serde_json::json!` — so re-blessing one means editing a
     // literal and justifying it, not pressing `cargo insta accept`.
 
@@ -883,7 +881,7 @@ mod tests {
     #[test]
     fn wire_format_pinned_for_every_variant() {
         // Full-envelope pin: for every variant, the serialized JSON string
-        // must be IDENTICAL to what the pre-#2251 implementation emitted
+        // must be IDENTICAL to the legacy wire format
         // (`{"kind":"<legacy kind>","message":"<Display output>"}` with that
         // exact field order). Coded validation is the ONE deliberate
         // exception, pinned separately above.

@@ -116,9 +116,9 @@ const ACCEPT_BACKOFF_CAP: std::time::Duration = std::time::Duration::from_secs(3
 /// cap in nine failures rather than logging thousands of times.
 ///
 /// Rationale: a transient `accept()` error (EMFILE / ENFILE /
-/// ECONNABORTED) used to propagate out of the serve loop via `?`,
-/// permanently killing the socket until the user toggled the setting
-/// off and on. The loop now logs, backs off, and retries; the back-off
+/// ECONNABORTED) propagated out of the serve loop via `?` would
+/// permanently kill the socket until the user toggled the setting
+/// off and on. The loop logs, backs off, and retries; the back-off
 /// is CPU protection against a runaway error, never a DoS guard
 /// (single-user local socket — see AGENTS.md threat model).
 pub(crate) fn compute_accept_backoff_duration(failure_count: u32) -> std::time::Duration {
@@ -299,8 +299,8 @@ fn lifecycle_disabled(lifecycle: Option<&McpLifecycle>) -> bool {
 /// Resolves as soon as [`McpLifecycle::shutdown`] has flipped the
 /// `shutdown_signal` `watch` channel to `true`, **including the case
 /// where the flip happened before this future was first polled**. That
-/// is the whole point: `watch` stores the level, so unlike the
-/// edge-triggered `Notify::notify_waiters` used previously, a shutdown
+/// is the whole point: `watch` stores the level, so unlike an
+/// edge-triggered `Notify::notify_waiters`, a shutdown
 /// that fires while the accept loop is mid-FFI (not parked in this
 /// future) is not lost — the first poll observes the stored level and
 /// returns immediately. The caller then re-checks [`lifecycle_disabled`]
@@ -726,10 +726,9 @@ mod tests_rmcp;
 // Regression tests
 // ---------------------------------------------------------------------------
 //
-// `serve_pipe` previously hard-coded the successor pipe path to a
-// constant, which re-bound a second server's successor named-pipe
-// instances onto the first one's namespace. The fix threads the
-// bound pipe path through the `SocketKind::Pipe { server, path }` variant
+// A successor pipe path hard-coded to a constant would re-bind a second
+// server's successor named-pipe instances onto the first one's namespace,
+// so `serve_pipe` threads the bound pipe path through the `SocketKind::Pipe { server, path }` variant
 // so the type system makes the correct path available to the accept loop.
 //
 // Linux / macOS see no behaviour change — Windows named pipes are the

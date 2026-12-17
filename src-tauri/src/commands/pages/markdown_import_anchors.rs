@@ -364,8 +364,7 @@ fn push_anchor_warnings(warnings: &mut Vec<String>, outcomes: &AnchorOutcomes) {
     for name in &outcomes.unresolved_empty_base_headings {
         // An anchor-only `[[#Heading]]` with no matching heading is
         // left literal; surface the same per-occurrence "no page target"
-        // diagnostic the pre-#2567 pre-pass emitted, so behavior (and the
-        // #1282 test) is unchanged for the unresolved case.
+        // diagnostic as any unresolved link.
         warnings.push(format!(
             "wiki-link '[[{name}]]' has no page target (intra-note anchor); left as plain text"
         ));

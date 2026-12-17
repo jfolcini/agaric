@@ -313,7 +313,7 @@ where
 /// A **purge** targets an already soft-deleted block, so
 /// [`resolve_block_space`] — which excludes tombstones per AGENTS.md
 /// invariant #9 — returns `None` for it. On the REMOTE materializer purge
-/// path that `None` used to drop the engine fan-out and clear only SQL,
+/// path that `None` would drop the engine fan-out and clear only SQL,
 /// leaving the per-space Loro tombstone behind to resurrect the purged
 /// block on a snapshot-syncing peer. The purge cohort is being
 /// physically removed, so tombstone-participation concerns do not apply

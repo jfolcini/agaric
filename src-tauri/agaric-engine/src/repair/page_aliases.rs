@@ -100,7 +100,7 @@ mod tests {
         report
     }
 
-    /// A page under Personal holding `aliases` as pre-#5387 rows: SQL only.
+    /// A page under Personal holding `aliases` as legacy rows: SQL only.
     async fn page_with_legacy_aliases(pool: &SqlitePool, aliases: &[&str]) -> String {
         let id = next_id();
         insert(

@@ -2185,8 +2185,8 @@ mod tests {
             expand("<% time:HH|H|hh|h|mm|m|ss|s|a %>"),
             "21|21|09|9|05|5|07|7|PM"
         );
-        // The Templates view's examples and the shapes the old path's tests
-        // pinned, on today, time, datetime and the `{{ }}` spelling.
+        // The Templates view's examples and the common shapes, on today,
+        // time, datetime and the `{{ }}` spelling.
         assert_eq!(expand("<% today:DD/MM/YYYY %>"), "02/01/2031");
         assert_eq!(expand("<% today: MMMM d, yyyy %>"), "January 2, 2031");
         assert_eq!(expand("<% time:HH:mm %>"), "21:05");

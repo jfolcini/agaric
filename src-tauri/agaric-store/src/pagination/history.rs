@@ -245,7 +245,7 @@ pub async fn list_page_history(
 /// alone, so rows that share a millisecond still sort in a temp B-tree, one
 /// tie group at a time
 /// (`LAST 2 TERMS OF ORDER BY`). `pagination::tests::global_history_keyset_5424`
-/// pins both plans, and keeps the pre-#5424 query as the oracle for the rows.
+/// pins both plans, and keeps the plain query as the oracle for the rows.
 /// The first page names the index: from SQLite 3.54 the planner otherwise
 /// scans the whole log and sorts it, even with `ANALYZE` statistics.
 async fn list_global_history(

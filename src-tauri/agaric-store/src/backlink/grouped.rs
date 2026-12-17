@@ -119,8 +119,8 @@ pub async fn eval_backlink_query_grouped(
     //
     // The grouped counts (`total_count` / `filtered_count`)
     // are page-invariant — the "N references" header shows the FIRST page's
-    // total, and the FE keeps that value across load-more (it no longer
-    // overwrites `totalCount` on append; see `LinkedReferences.tsx`). So only
+    // total, and the FE keeps that value across load-more (it does not
+    // overwrite `totalCount` on append; see `LinkedReferences.tsx`). So only
     // the FIRST page pays for the two COUNT round-trips (and the count-driven
     // early-returns). On a later page (`page.after` is `Some`) we skip both
     // COUNTs and return `total_count: 0, filtered_count: 0`; the FE ignores

@@ -230,8 +230,7 @@ pub fn shift_date_once(base: chrono::NaiveDate, interval: &str) -> Option<chrono
 /// Extracted so the write-time validator, the completion-time
 /// string shifter (`agaric_engine::recurrence::shift_date`) and the
 /// read-time projector ([`project_block_dates`]) cannot disagree about what
-/// "the same rule" is. All three previously spelled `rule.trim().to_lowercase()`
-/// inline.
+/// "the same rule" is.
 #[must_use]
 pub fn normalize_repeat_rule(rule: &str) -> String {
     rule.trim().to_lowercase()
@@ -469,25 +468,24 @@ fn catch_up_past_today(
 ///   weekly ⇒ ~N weeks).
 ///
 /// Source iteration order is fixed: `due_date` first, then
-/// `scheduled_date`. Both the cache and on-the-fly paths previously
-/// pushed in this order, so preserving it here keeps the parity test
-/// observable.
+/// `scheduled_date`, the order both the cache and on-the-fly paths rely on,
+/// which keeps the parity test observable.
 ///
 /// `remaining` is pre-computed by the caller from
 /// `repeat_count - repeat_seq` (see callsites). `None` means unbounded.
 ///
 /// # Drift notes
 ///
-/// The two pre-refactor callsites diverged on one subtle detail:
-/// the cache previously clipped emissions against `today..horizon`
-/// (`if current >= today && current <= horizon`) while the on-the-fly
-/// path clipped against `range_start..range_end`. For a `dot_plus`
+/// Two callsites clipping differently drift on one subtle detail:
+/// clipping emissions against `today..horizon`
+/// (`if current >= today && current <= horizon`) versus
+/// `range_start..range_end`. For a `dot_plus`
 /// rule like `.+1w` starting at `today`, the first emit happens on the
 /// **next** week boundary (because the loop shifts before the
 /// emit-check), so a difference in clip boundary by even one day at
-/// either end produces a 1-2 entry drift in long windows. The new
+/// either end produces a 1-2 entry drift in long windows. The
 /// shared signature pushes the clip boundaries onto the caller —
-/// since #2601 the cache passes `range_start = today`, a far-future
+/// the cache passes `range_start = today`, a far-future
 /// `range_end` sentinel, and `max_emitted = Some(HORIZON_OCCURRENCES)`
 /// (so a fixed occurrence count, not a calendar window, bounds it), while
 /// the on-the-fly path passes its caller-supplied range and `max_emitted =

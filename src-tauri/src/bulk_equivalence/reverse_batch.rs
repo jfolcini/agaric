@@ -98,7 +98,7 @@ fn fixed_id(label: &str) -> BlockId {
 /// reconstructable without a round trip.
 ///
 /// Half the eligible edits are left at `prev_edit: None` on purpose: that is
-/// the shape production still emits for pre-#1526 ops, and it is the only way
+/// the shape production still emits for ops without a `prev_edit`, and it is the only way
 /// the TIMESTAMP-fallback arm of `resolve_prior_text` gets exercised. Stamping
 /// all of them would swap the harness's original blindness for its mirror
 /// image.

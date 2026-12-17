@@ -2589,8 +2589,7 @@ mod tests {
     }
 
     /// #2037 pt2: an absent hint (`None`) — the correctness-preserving
-    /// default — keeps the full set for delete/restore/purge, matching the
-    /// pre-#2037-pt2 behaviour. Pins that the narrowing never triggers
+    /// default — keeps the full set for delete/restore/purge. Pins that the narrowing never triggers
     /// without a positive `"content"` proof.
     #[test]
     fn invalidations_for_op_delete_unknown_hint_keeps_full_cache_rebuild() {
@@ -2794,7 +2793,7 @@ mod tests {
     ///
     /// That byte-for-byte claim was only made true by removing the
     /// `NOT IN block_tags` exclusion from `remove_inherited_tag`; with no
-    /// rebuild backstop on this arm, the row it used to drop was durable wrong
+    /// rebuild backstop on this arm, a row it dropped would be durable wrong
     /// state. See the `AddTag | RemoveTag` arm's comment.
     #[test]
     fn invalidations_for_op_remove_tag_uses_scoped_tag_refresh() {
@@ -3306,7 +3305,7 @@ mod tests {
     /// The `page_link_cache` roll-up key is `COALESCE(page_id, parent_id, id)`,
     /// so a page-less block is keyed on its PARENT. A reparent inside a
     /// page-less subtree therefore moves the key while `page_id` stays NULL —
-    /// the raw `old == new` comparison the hint used to be reports "same page"
+    /// a raw `old == new` comparison reports "same page"
     /// and the fast path drops the very rebuild that would fix the key.
     #[test]
     fn move_same_page_hint_rejects_a_pageless_move_3886() {
@@ -3454,10 +3453,8 @@ mod tests {
         assert!(tasks.is_empty(), "delete_attachment must not enqueue tasks");
     }
 
-    /// `rename_attachment` previously fell into the removed `other`
-    /// catch-all (an accidental no-op); it is now an explicit empty arm in
-    /// the exhaustive `OpType` match. This pins that the fan-out stays empty
-    /// — the behaviour is unchanged, only the safety is.
+    /// `rename_attachment` is an explicit empty arm in the exhaustive
+    /// `OpType` match. This pins that the fan-out stays empty.
     #[test]
     fn invalidations_for_op_rename_attachment_returns_empty() {
         let r = make_record(

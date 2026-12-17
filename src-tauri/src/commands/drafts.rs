@@ -108,8 +108,8 @@ pub async fn flush_draft_inner(
 
     // 2b. SUPERSESSION GUARD (mirrors
     //    `recovery::draft_recovery::recover_single_draft`). Unlike boot
-    //    draft-recovery, the flush path previously had NO supersession check:
-    //    a stale stored draft flushed AFTER a newer `edit_block`/`create_block`
+    //    draft-recovery, the flush path has its own reason to check: without
+    //    it a stale stored draft flushed AFTER a newer `edit_block`/`create_block`
     //    would land as the newest edit head and REGRESS the block's content on
     //    the next boot replay. The draft carries a MONOTONIC anchor
     //    `(draft_anchor_device, draft_anchor_seq)` — the local device's op-log
@@ -737,7 +737,7 @@ mod draft_recovery_check_tests {
 
     /// Inserting a draft for a `block_id` that has no row in `blocks`
     /// must fail with a FOREIGN KEY constraint violation. This is the
-    /// schema-level guarantee that orphan drafts can no longer be
+    /// schema-level guarantee that orphan drafts cannot be
     /// created — only existing-block drafts are valid.
     #[tokio::test]
     async fn cannot_save_draft_for_nonexistent_block() {
