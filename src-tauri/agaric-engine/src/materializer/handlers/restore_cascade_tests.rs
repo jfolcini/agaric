@@ -109,12 +109,6 @@ async fn seed_deleted_subtree(pool: &SqlitePool) {
 /// still sound under `cargo nextest run` and NOT under concurrent plain
 /// `cargo test`, see `crate::loro::shared`'s module docs (the
 /// canonical statement, #3983); this file does not restate the mechanism.
-///
-/// This file is NOT listed in `.config/nextest.toml`'s
-/// `spy-counter-serial` test-group, unlike the sibling
-/// `*_convergence_tests` files — but per that same canonical statement,
-/// group membership makes no difference to counter pollution either way,
-/// so this file's exposure is the SAME as those siblings', not worse.
 fn fresh_loro_state() -> LoroState {
     // #2249: per-test isolated state (no process global).
     LoroState::new()
@@ -315,8 +309,7 @@ async fn dispatch_restore_descendants_parse_failure_bumps_divergence_metric() {
     // it is monotonic, and under plain `cargo test` (one process, tests on
     // threads) other tests bump it from `apply.rs`. Under `cargo nextest
     // run` this test owns its process, so nothing else can move the counter
-    // between the two reads — see the note on `fresh_loro_state` above for
-    // why the `spy-counter-serial` group is not what provides that.
+    // between the two reads.
     let before = super::descendant_fanout_dropped::count();
     let mut conn = pool.acquire().await.unwrap();
     super::dispatch_restore_descendants(&mut conn, &root, &cohort, &state).await;

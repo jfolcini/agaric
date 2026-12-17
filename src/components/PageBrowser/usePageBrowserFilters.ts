@@ -31,7 +31,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { pageFilterSummary } from '@/components/PageBrowser/PageBrowserFilterRow'
+import { builderLeafLabel } from '@/components/AdvancedQuery/query-summary'
 import { unwrap } from '@/lib/app-error'
 import type { FilterPrimitive } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -48,7 +48,7 @@ interface UsePageBrowserFiltersResult {
   handleAddFilter: (f: FilterPrimitive) => void
   handleRemoveFilter: (index: number) => void
   handleClearAllFilters: () => void
-  tagResolver: (id: string) => string
+  filterLabel: (filter: FilterPrimitive) => string
   wireFilters: FilterPrimitive[]
   wireFiltersKey: string
   filterText: string
@@ -94,27 +94,19 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
     () => clearFiltersForSpace(filterSpaceKey),
     [clearFiltersForSpace, filterSpaceKey],
   )
-  // Resolve a `tag:` chip's tag id to its human-readable
-  // name. The tags are preloaded into the global resolve cache on boot
-  // (and re-fetched per space), the same source the editor uses to render
-  // `#[ULID]` tag refs. Subscribe to `version` so the chip re-renders when
-  // the cache fills in. `resolveTitle` returns a `[[xxxx…]]` placeholder
-  // for an id it can't resolve; fall back to the raw id in that case so an
-  // unknown tag chip renders the id (the prior behaviour) rather than the
-  // block-style placeholder.
+  // Chip labels show tag and page ids as their names, from the global resolve
+  // cache the editor renders refs from. Subscribe to `version` so the chips
+  // re-render when the cache fills in.
   const resolveTitle = useResolveStore((s) => s.resolveTitle)
   const resolveVersion = useResolveStore((s) => s.version)
   // `resolveVersion` is load-bearing: `resolveTitle` reads a mutable store
-  // cache, so the version bump is the trigger that re-derives the resolver
-  // (and re-renders the chips) when tags finish loading — oxlint flags it as
+  // cache, so the version bump is the trigger that re-derives the labels
+  // (and re-renders the chips) when the cache fills in — oxlint flags it as
   // an "extra" dep because the callback body never names it directly.
-  const tagResolver = useCallback(
-    (id: string): string => {
-      const title = resolveTitle(id)
-      return title.startsWith('[[') ? id : title
-    },
+  const filterLabel = useCallback(
+    (filter: FilterPrimitive): string => builderLeafLabel(filter, t, resolveTitle),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- resolveVersion drives re-resolution of the mutable cache
-    [resolveTitle, resolveVersion],
+    [t, resolveTitle, resolveVersion],
   )
   // Wire-shaped primitives (the `_addId` React key is dropped). A stable
   // JSON serialisation is the queryFn dep so a chip add/remove refetches
@@ -211,7 +203,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
       const added = filters.find((f) => !prevIds.has(f._addId))
       if (added) {
         prefix = t('pageBrowser.filter.announceAdded', {
-          label: pageFilterSummary(added, t),
+          label: filterLabel(added),
         })
       }
     } else if (filters.length === 0 && prev.length > 1) {
@@ -226,7 +218,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
       const removed = prev.find((f) => !curIds.has(f._addId))
       if (removed) {
         prefix = t('pageBrowser.filter.announceRemoved', {
-          label: pageFilterSummary(removed, t),
+          label: filterLabel(removed),
         })
       }
     }
@@ -234,14 +226,14 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
     filterAnnouncePrefixRef.current = prefix
     filterAnnouncePendingRef.current = true
     setFilterAnnouncement(prefix)
-  }, [wireFiltersKey, filters, t])
+  }, [wireFiltersKey, filters, t, filterLabel])
 
   return {
     filters,
     handleAddFilter,
     handleRemoveFilter,
     handleClearAllFilters,
-    tagResolver,
+    filterLabel,
     wireFilters,
     wireFiltersKey,
     filterText,

@@ -12,6 +12,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   activeSheet,
+  attachFile,
   expect,
   expect44,
   hits44,
@@ -31,7 +32,7 @@ async function left(el: Locator): Promise<number> {
   return Math.round((await el.boundingBox())?.x ?? Number.NaN)
 }
 
-test.describe('phone touch targets @mobile @search @editor', () => {
+test.describe('phone touch targets @mobile @search @editor @attachments', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: iPhone13.hasTouch,
@@ -98,6 +99,16 @@ test.describe('phone touch targets @mobile @search @editor', () => {
     await navigateToView(page, 'Templates')
     const templateName = page.getByRole('textbox', { name: 'New template name' })
     expect((await templateName.boundingBox())?.height).toBe(36)
+  })
+
+  test("an attachment's rename and delete", async ({ page }) => {
+    await waitForBoot(page)
+    await attachFile(page, SEED_IDS.BLOCK_GS_1, 'notes.pdf', 'application/pdf', new Uint8Array(64))
+    await openPageMobile(page, 'Getting Started')
+    await page.getByRole('button', { name: '1 attachment', exact: true }).tap()
+    const list = page.getByRole('list', { name: 'Attachments' })
+    await expect44(list.getByRole('button', { name: 'Rename attachment notes.pdf' }), 'rename')
+    await expect44(list.getByRole('button', { name: 'Delete attachment notes.pdf' }), 'delete')
   })
 
   test("Advanced query's NOT toggle", async ({ page }) => {

@@ -19,7 +19,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ZoomControls } from '@/components/rendering/ZoomControls'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { IconButton } from '@/components/ui/icon-button'
 import { useZoomPan } from '@/hooks/useZoomPan'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { cn } from '@/lib/utils'
@@ -141,23 +143,19 @@ export function ImageLightbox({
             <p className="text-sm font-medium">{current.alt}</p>
             <p className="text-sm text-white/70">{t('lightbox.loadError')}</p>
             {onOpenExternal && (
-              <button
-                type="button"
-                className={cn(
-                  'mt-2 inline-flex items-center gap-1.5',
-                  'rounded-md bg-black/60 px-3 py-1.5 text-xs text-white/80',
-                  'transition-colors hover:bg-black/80 hover:text-white',
-                  'focus-ring-visible',
-                )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-2"
                 onClick={(e) => {
                   e.stopPropagation()
                   onOpenExternal()
                 }}
                 data-testid="lightbox-error-open-external"
               >
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                <ExternalLink aria-hidden="true" />
                 {t('lightbox.openExternal')}
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -210,45 +208,35 @@ export function ImageLightbox({
 
         {!imgError && hasMultiple && (
           <>
-            <button
-              type="button"
+            <IconButton
+              variant="outline"
               disabled={!canPrev}
-              aria-label={t('lightbox.previous')}
-              className={cn(
-                'absolute top-1/2 left-4 -translate-y-1/2 inline-flex items-center justify-center',
-                'rounded-full bg-black/60 p-2 text-white/80',
-                'transition-colors hover:bg-black/80 hover:text-white',
-                'focus-ring-visible',
-                'disabled:opacity-30 disabled:pointer-events-none',
-              )}
+              ariaLabel={t('lightbox.previous')}
+              tooltip={t('lightbox.previous')}
+              className="absolute top-1/2 left-4 -translate-y-1/2 rounded-full"
               onClick={(e) => {
                 e.stopPropagation()
                 goPrev()
               }}
               data-testid="lightbox-prev"
             >
-              <ChevronLeft className="h-6 w-6" aria-hidden="true" />
-            </button>
+              <ChevronLeft />
+            </IconButton>
 
-            <button
-              type="button"
+            <IconButton
+              variant="outline"
               disabled={!canNext}
-              aria-label={t('lightbox.next')}
-              className={cn(
-                'absolute top-1/2 right-4 -translate-y-1/2 inline-flex items-center justify-center',
-                'rounded-full bg-black/60 p-2 text-white/80',
-                'transition-colors hover:bg-black/80 hover:text-white',
-                'focus-ring-visible',
-                'disabled:opacity-30 disabled:pointer-events-none',
-              )}
+              ariaLabel={t('lightbox.next')}
+              tooltip={t('lightbox.next')}
+              className="absolute top-1/2 right-4 -translate-y-1/2 rounded-full"
               onClick={(e) => {
                 e.stopPropagation()
                 goNext()
               }}
               data-testid="lightbox-next"
             >
-              <ChevronRight className="h-6 w-6" aria-hidden="true" />
-            </button>
+              <ChevronRight />
+            </IconButton>
 
             <span
               className="absolute top-4 left-1/2 -translate-x-1/2 rounded-md bg-black/60 px-2 py-1 text-xs text-white/80"
@@ -261,23 +249,19 @@ export function ImageLightbox({
         )}
 
         {!imgError && onOpenExternal && (
-          <button
-            type="button"
-            className={cn(
-              'absolute bottom-4 right-4 inline-flex items-center gap-1.5',
-              'rounded-md bg-black/60 px-3 py-1.5 text-xs text-white/80',
-              'transition-colors hover:bg-black/80 hover:text-white',
-              'focus-ring-visible',
-            )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="absolute bottom-4 right-4"
             onClick={(e) => {
               e.stopPropagation()
               onOpenExternal()
             }}
             data-testid="lightbox-open-external"
           >
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <ExternalLink aria-hidden="true" />
             {t('lightbox.openExternal')}
-          </button>
+          </Button>
         )}
       </DialogContent>
     </Dialog>
