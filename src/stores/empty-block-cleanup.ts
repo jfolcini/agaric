@@ -21,8 +21,8 @@
  * (`useBlockZoomEmptySeed`) would be re-minted after every delete, churning ops.
  *
  * Local guards run first; only a blank, childless, metadata-free block pays
- * the IPCs, and only once a save of it that defers its text past an IPC has
- * landed (#5448). Every IPC failure keeps the block: the boot sweep is the
+ * the IPCs, and only once a save of it that lands past an IPC has landed
+ * (#5448). Every IPC failure keeps the block: the boot sweep is the
  * backstop.
  */
 
@@ -229,8 +229,8 @@ export async function deleteBlockIfLeakedEmpty({
 
   if (!isLeakedEmptyCandidate({ blocks: readBlocks(), blockId, zoomedBlockId })) return false
 
-  // A typed `key:: value` or task marker is saved only after its IPC answers,
-  // until when the block looks blank (#5448). Decide on the settled block.
+  // A typed `key:: value` or task marker is stored only once its IPC answers,
+  // until when the block can look blank (#5448). Decide on the settled block.
   try {
     await settlePendingSaves(blockId)
   } catch (err: unknown) {

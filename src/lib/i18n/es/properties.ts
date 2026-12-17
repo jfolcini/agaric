@@ -179,9 +179,7 @@ export const properties: Record<string, string> = {
   'queryBuilder.propertyOperator': 'Operador',
   'queryBuilder.propertyValue': 'Valor',
   'queryBuilder.propertyValuePlaceholder': 'p. ej. 1, 2025-04-01',
-  'queryBuilder.backlinkTarget': 'ID de la página de destino',
-  'queryBuilder.backlinkTargetPlaceholder': 'Escribe el ULID de la página',
-  'queryBuilder.backlinkTargetHelper': 'Escribe el ID de la página cuyos retroenlaces quieres ver',
+  'queryBuilder.backlinkTarget': 'Página de destino',
   'queryBuilder.showAsTable': 'Mostrar resultados como tabla',
   'queryBuilder.preview': 'Vista previa',
   'queryBuilder.readable.tag': 'Páginas etiquetadas con {{expr}}',
@@ -303,11 +301,11 @@ export const properties: Record<string, string> = {
   'propertiesView.builtinDescription.repeatUntil':
     'El último día en que puede caer una tarea recurrente.',
   'propertiesView.builtinDescription.repeatCount':
-    'Cuántas veces ocurre una tarea recurrente en total.',
+    'Cuántas veces se repite una tarea recurrente después de su primera aparición.',
   'propertiesView.builtinDescription.repeatSeq':
-    'Cuántas veces se ha completado hasta ahora una tarea recurrente. Lo establece la aplicación.',
+    'Cuántas veces se ha repetido hasta ahora una tarea recurrente. Solo se cuenta si la tarea tiene un número de repeticiones. Lo establece la aplicación.',
   'propertiesView.builtinDescription.repeatOrigin':
-    'La fecha de la que partió una tarea recurrente. La establece la aplicación.',
+    'La primera tarea de esta serie recurrente, a la que enlazan las siguientes. La establece la aplicación.',
   'propertiesView.builtinDescription.space':
     'El espacio al que pertenece el bloque. Lo establece la aplicación.',
   'propertiesView.builtinDescription.isSpace':
@@ -348,7 +346,7 @@ export const properties: Record<string, string> = {
   'propertiesView.mergePreviewFailed': 'No se han podido contar los valores que fusionar',
   'propertiesView.typeChangeTitle': 'Cambiar el tipo de {{key}}',
   'propertiesView.typeChangeDescription':
-    'Cada valor de {{key}} en este espacio se convierte al nuevo tipo. Un valor que no encaja se conserva como texto y deja de contar como ese tipo: la agenda, por ejemplo, omite un valor que no es una fecha.',
+    'Cada valor de {{key}} en este espacio se convierte al nuevo tipo. Un valor que no encaja se conserva tal cual y deja de contar como ese tipo: la agenda, por ejemplo, omite un valor que no es una fecha.',
   'propertiesView.typeChangeTypeLabel': 'Nuevo tipo',
   'propertiesView.typeChangeSplitLabel': 'Dividir cada valor en elementos',
   'propertiesView.typeChangeSplitComma': 'Dividir por comas',
@@ -361,9 +359,9 @@ export const properties: Record<string, string> = {
   'propertiesView.typeChangeConverts_one': 'Se convierte {{count}} valor.',
   'propertiesView.typeChangeConverts_other': 'Se convierten {{count}} valores.',
   'propertiesView.typeChangeUnfit_one':
-    '{{count}} valor no es de tipo {{type}}: se conserva como texto y deja de contar como tal.',
+    '{{count}} valor no es de tipo {{type}}: se conserva tal cual y deja de contar como tal.',
   'propertiesView.typeChangeUnfit_other':
-    '{{count}} valores no son de tipo {{type}}: se conservan como texto y dejan de contar como tales.',
+    '{{count}} valores no son de tipo {{type}}: se conservan tal cual y dejan de contar como tales.',
   'propertiesView.typeChangeTrashNote': 'Los bloques de la papelera también cuentan.',
   'propertiesView.typeChangeValuesLabel': 'Valores afectados por el cambio',
   'propertiesView.typeChangeUnfitTab_one': 'No encaja ({{count}})',

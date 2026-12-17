@@ -173,7 +173,7 @@ On a phone the search sheet has no suggestions.
 `due:` and `scheduled:` accept:
 
 - **A keyword**: `today`, `yesterday`, `this-week`, `next-week`, `this-month`, `overdue` (before today, done tasks included), `older` (more than 30 days ago) or `none` (no date).
-  Weeks run Monday to Sunday here, whatever your week-start setting.
+  Weeks start on the day your week-start setting names, as the agenda's do.
   Keywords are read on the day the search runs.
 - **A date**: `due:2026-05-17`.
 - **A comparison**: `<`, `<=`, `=`, `>=` or `>` before a date, as in `due:>=2026-01-01`.
@@ -234,7 +234,7 @@ Three toggles sit to the right of the search box, and your choices are remembere
 | Toggle | Icon | Effect |
 |---|---|---|
 | **Case-sensitive** | `Aa` | Keeps only matches with the same case. Searches get a little slower. |
-| **Whole word** | `Ab\|` | Treats only `A-Z`, `a-z`, `0-9` and `_` as word characters, unlike find in page: a word is cut at an accented or CJK letter (`caf` matches inside *café*), and CJK text never matches. |
+| **Whole word** | `Ab\|` | Keeps only matches not flanked by a letter of any script, a digit or `_`, as find in page does: `caf` does not match inside *café*. |
 | **Regex** | `.*` | The free text is a regular expression ([Regex syntax](#regex-syntax)); filters still apply. |
 
 ## Replace across pages

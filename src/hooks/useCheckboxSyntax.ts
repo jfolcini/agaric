@@ -19,7 +19,7 @@ import { commands } from '@/lib/bindings'
 import { clearListStyles } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { reloadIfRepeating } from '@/lib/repeat-utils'
+import { reloadIfRepeating, setTodoState } from '@/lib/repeat-utils'
 import type { TodoState } from '@/lib/task-states'
 import type { PageBlockState } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
@@ -52,9 +52,7 @@ export function useCheckboxSyntax({
       // Snapshot prior todo_state so the optimistic mutation can be
       // reverted if `set_todo_state` rejects.
       const priorTodoState = pageStore.getState().blocksById.get(focusedBlockId)?.todo_state ?? null
-      commands
-        .setTodoState(focusedBlockId, state)
-        .then(unwrap)
+      setTodoState(focusedBlockId, state)
         .then(async (set) => {
           // The state and the style it takes off are one undo entry (#6156).
           const cleared = priorTodoState === null ? await clearListStyles([focusedBlockId]) : []

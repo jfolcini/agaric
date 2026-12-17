@@ -10,9 +10,10 @@
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
 import { TagsModeBody } from '@/components/palette/TagsModeBody'
-import { Command } from '@/components/ui/command'
+import { Command, CommandList } from '@/components/ui/command'
 import { searchBlocks } from '@/lib/ipc-helpers'
 import { notify } from '@/lib/notify'
 import { useSpaceStore } from '@/stores/space'
@@ -38,10 +39,12 @@ function renderBody(onEscalate: (query: string) => void = vi.fn()) {
   useSpaceStore.setState({ currentSpaceId: 'space-1', isReady: true })
   const t = ((key: string) => key) as never
   // TagsModeBody renders cmdk `CommandGroup`/`CommandItem`/`CommandEmpty`
-  // primitives that require the `Command` root's context.
+  // primitives, which sit in the palette's `Command` root and its listbox.
   return render(
-    <Command>
-      <TagsModeBody onEscalate={onEscalate} t={t} />
+    <Command label="Palette">
+      <CommandList>
+        <TagsModeBody onEscalate={onEscalate} t={t} />
+      </CommandList>
     </Command>,
   )
 }
@@ -65,6 +68,15 @@ describe('TagsModeBody', () => {
     })
     expect(mockSearch).toHaveBeenCalled()
     expect(mockNotify.error).not.toHaveBeenCalled()
+  })
+
+  it('has no a11y violations with matched tags', async () => {
+    mockSearch.mockResolvedValue({
+      items: [{ id: 'b1', content: 'urgent' } as never],
+    } as never)
+    const { container } = renderBody()
+    await screen.findByTestId('palette-tag-b1')
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   // #3288 — a multi-word tag escalates as one `tag:` chip, not `tag:#my`

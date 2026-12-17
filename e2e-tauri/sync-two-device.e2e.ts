@@ -195,8 +195,8 @@ async function clickSyncNow(deviceId: string): Promise<void> {
 /**
  * Freeze the peer and press "Sync now" until the app dials it; resolves to the
  * dial's Cancel. A session already running with the peer (one the daemon
- * started on its own, or one the peer dialled) refuses the press with "Sync
- * already in progress for this peer" and shows no Cancel. Frozen, the peer
+ * started on its own, or one the peer dialled) answers the press "in_progress"
+ * and shows no Cancel. Frozen, the peer
  * would hold that session until a transport timeout, so it thaws between
  * presses; the app shows no end for that session, so the thaw is timed.
  */
@@ -218,7 +218,7 @@ async function freezeAndDial(device: SyncPeer, deviceId: string) {
     },
     {
       timeout: ACTION_TIMEOUT,
-      timeoutMsg: 'every "Sync now" to the frozen peer was refused or showed no Cancel',
+      timeoutMsg: 'every "Sync now" to the frozen peer found a session running or showed no Cancel',
     },
   )
   return cancel

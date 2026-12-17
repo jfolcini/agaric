@@ -9,7 +9,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { FileSearch, Tag as TagIcon } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -35,12 +35,14 @@ import { matchesSearchFolded } from '@/lib/fold-for-search'
 import { logger } from '@/lib/logger'
 import { pageIndexQuery } from '@/lib/page-index'
 import { queryClient } from '@/lib/query-client'
+import { validateGlob } from '@/lib/search-query'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 /**
  * Editor for the `PathGlob` facet. Mirrors `InlineValueEditor`'s UX (autoFocus +
- * Enter-to-apply, Apply gated on a non-blank pattern) but
+ * Enter-to-apply, Apply gated on a non-blank pattern the Search parser's
+ * `validateGlob` accepts, its error shown inline) but
  * adds the "Exclude" toggle so the user can emit `PathGlob{exclude:true}`
  * ("not path:"); previously only `exclude:false` was reachable.
  */
@@ -60,7 +62,10 @@ export function PathEditor({
   onApply: () => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  const canApply = value.trim().length > 0
+  const pattern = value.trim()
+  const globError = pattern.length > 0 ? validateGlob(pattern) : null
+  const globErrorId = useId()
+  const canApply = pattern.length > 0 && globError === null
   return (
     <div className="flex flex-col gap-2">
       <span className="px-1 text-xs font-medium">{t('pageBrowser.filter.facetPath')}</span>
@@ -77,7 +82,14 @@ export function PathEditor({
         }}
         placeholder={t('pageBrowser.filter.pathPlaceholder')}
         aria-label={t('pageBrowser.filter.pathPlaceholder')}
+        aria-invalid={globError !== null ? true : undefined}
+        aria-describedby={globError !== null ? globErrorId : undefined}
       />
+      {globError !== null && (
+        <p id={globErrorId} className="px-1 text-xs text-destructive" role="alert">
+          {globError.message}
+        </p>
+      )}
       <label className="flex items-center gap-2 px-1 text-xs">
         <Checkbox
           checked={exclude}
@@ -117,8 +129,8 @@ export function PathEditor({
  * parent's `applyProperty`.
  *
  * #4553 Phase 1 — `ops` and `valueKind` are now passed in by the caller
- * (derived from the property's declared `value_type` on the advanced
- * surface; fixed to the classic 4-op/Text pair on the Pages browser) rather
+ * (derived from the property's declared `value_type`; the Pages browser
+ * keeps only the classic four operators of that set) rather
  * than hardcoded here, so this editor renders whatever comparison set and
  * value control the caller decides are in scope for the current surface +
  * key. The value control itself follows `valueKind`: a plain text box for
@@ -198,7 +210,7 @@ export function PropertyEditor({
       </select>
       {needsValue &&
         (valueKind === 'Ref' ? (
-          <PropertyRefValueInput value={propValue} onChange={onValueChange} />
+          <PageRefInput value={propValue} onChange={onValueChange} />
         ) : (
           <Input
             type={valueKind === 'Num' ? 'number' : valueKind === 'Date' ? 'date' : 'text'}
@@ -532,7 +544,7 @@ const NO_PAGES: readonly PageHeading[] = []
  * space's page index (`src/lib/page-index.ts`), filtered client-side with the
  * Unicode-aware fold.
  * Extracted (#4553 Phase 1) so `LinkTargetEditor` (the LinksTo/LinkedFrom
- * facets) and `PropertyRefValueInput` (the `Ref`-valued property picker)
+ * facets) and `PageRefInput` (the `Ref`-valued property and backlink-target picker)
  * share ONE "search pages by title, resolve missing titles" implementation
  * rather than growing a second, drifting copy.
  */
@@ -572,7 +584,7 @@ function usePagePicker(search: string): {
 
 /**
  * Renders the scrollable page-picker list body (spinner / empty state / rows)
- * shared by `LinkTargetEditor` and `PropertyRefValueInput` (#4553 Phase 1).
+ * shared by `LinkTargetEditor` and `PageRefInput` (#4553 Phase 1).
  */
 function PagePickerResults({
   filtered,
@@ -669,7 +681,8 @@ export function LinkTargetEditor({
 /**
  * #4553 Phase 1 — the value control `PropertyEditor` renders for a `Ref`-kind
  * property (a `HasProperty` predicate whose `PropertyValue` is `Ref`,
- * compared against `block_properties.value_ref`). Reuses `usePagePicker` +
+ * compared against `block_properties.value_ref`), and the query builder's
+ * backlink target. Reuses `usePagePicker` +
  * `PagePickerResults` — the SAME search-by-title / emit-the-id picker
  * `LinkTargetEditor` ships for `LinksTo`/`LinkedFrom` — rather than asking
  * the user to type a raw block ULID into a bare text box. Embedded inline
@@ -677,7 +690,7 @@ export function LinkTargetEditor({
  * which already owns the key input's focus and the Back/Apply footer one
  * level up.
  */
-function PropertyRefValueInput({
+export function PageRefInput({
   value,
   onChange,
 }: {
@@ -691,7 +704,7 @@ function PropertyRefValueInput({
   const { filtered, loading, labelFor } = usePagePicker(search)
 
   return (
-    <div className="flex flex-col gap-1" data-testid="property-ref-value-input">
+    <div className="flex flex-col gap-1" data-testid="page-ref-input">
       <Input
         className="h-8 text-sm"
         value={search}
@@ -706,7 +719,7 @@ function PropertyRefValueInput({
         onSelect={onChange}
       />
       {value && (
-        <p className="px-1 text-xs text-muted-foreground" data-testid="property-ref-selected">
+        <p className="px-1 text-xs text-muted-foreground" data-testid="page-ref-selected">
           {t('pageBrowser.filter.propertyRefSelected', { title: selectedTitle })}
         </p>
       )}

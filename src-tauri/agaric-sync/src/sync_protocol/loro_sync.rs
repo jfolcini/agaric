@@ -81,6 +81,51 @@ fn cpu_block_in_place<T>(f: impl FnOnce() -> T) -> T {
     }
 }
 
+/// How long [`export_settled`] waits for an open transaction: as long as a
+/// writer waits for the write lock that transaction holds.
+const EXPORT_SETTLE: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Run `export` on `space_id`'s engine once no transaction holds an engine
+/// write it may yet rewind (#7457).
+///
+/// A command writes the engine before it commits and releases the engine lock
+/// between its writes. A rollback rewinds the engine under the same peer id,
+/// so the next write reuses the rolled-back op ids: a peer sent those ops
+/// would keep them and drop the write that reuses their ids. The check runs
+/// under the engine lock, so no transaction can open a checkpoint on this
+/// space during the export; an own-peer write `export` makes there (the format
+/// stamp) cannot be rewound either. A transaction still open after
+/// [`EXPORT_SETTLE`] fails the export as it fails a writer.
+///
+/// #2188: the encode is CPU-bound under the per-space engine lock, so it runs
+/// inside `cpu_block_in_place`.
+async fn export_settled<T>(
+    registry: &LoroEngineRegistry,
+    space_id: &SpaceId,
+    device_id: &str,
+    mut export: impl FnMut(&mut agaric_engine::loro::engine::LoroEngine) -> T,
+) -> Result<T, AppError> {
+    let deadline = tokio::time::Instant::now() + EXPORT_SETTLE;
+    loop {
+        let exported = cpu_block_in_place(|| {
+            registry.with_engine(space_id, device_id, |engine| {
+                (!registry.has_open_checkpoint()).then(|| export(engine))
+            })
+        })?;
+        if let Some(exported) = exported {
+            return Ok(exported);
+        }
+        if tokio::time::Instant::now() >= deadline {
+            tracing::warn!(
+                space_id = %space_id.as_str(),
+                "loro_sync: a transaction held an engine write open; nothing exported"
+            );
+            return Err(AppError::PoolTimedOut);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+    }
+}
+
 /// Outcome of [`apply_remote`].  Discriminates between a successful
 /// engine import and a `from_vv`-unreachable snapshot-fallback signal.
 ///
@@ -308,27 +353,14 @@ pub async fn prepare_outgoing(
 
     match peer_vv {
         None => {
-            // Initial sync — full snapshot.
-            //
-            // #2188: the CRDT snapshot encode is CPU-bound and runs while
-            // holding this space's engine mutex (#2205 — per-space, so other
-            // spaces' engine work proceeds concurrently). Wrapping the guard
-            // acquisition + encode in `cpu_block_in_place` lets the multi-thread
-            // reactor drive other tasks for the duration instead of stalling
-            // the async worker. This does NOT release the engine lock — the
-            // guard is still held across the encode, preserving same-space
-            // atomicity vs concurrent mutation exactly as before. The guard is
-            // `!Send`, but the closure runs inline on this same worker thread,
-            // so a `!Send` guard inside it is fine. See `cpu_block_in_place`
-            // for the current-thread-runtime fallback. `export_snapshot` may
-            // stamp the format version, an op the peer then holds; `with_engine`
-            // sees the op log move and marks the space, so the stamp is saved,
-            // and its delta is saved here (#6521).
-            let (bytes, stamp) = cpu_block_in_place(|| {
-                registry.with_engine(space_id, device_id, |engine| {
-                    engine.capturing_delta(|engine| engine.export_snapshot())
-                })
-            })??;
+            // Initial sync — full snapshot. `export_snapshot` may stamp the
+            // format version, an op the peer then holds; `with_engine` sees
+            // the op log move and marks the space, so the stamp is saved, and
+            // its delta is saved here (#6521).
+            let (bytes, stamp) = export_settled(registry, space_id, device_id, |engine| {
+                engine.capturing_delta(|engine| engine.export_snapshot())
+            })
+            .await??;
             if let Some(stamp) = &stamp
                 && let Err(error) = save_stamp_delta(pool, space_id, stamp).await
             {
@@ -349,14 +381,10 @@ pub async fn prepare_outgoing(
         }
         Some(vv) => {
             // Incremental — export only ops since `vv`.
-            //
-            // #2188: see the `None` arm — the incremental encode is likewise
-            // CPU-bound under the per-space engine lock, so it runs inside
-            // `cpu_block_in_place` to unblock the reactor without releasing the
-            // lock.
-            let bytes = cpu_block_in_place(|| {
-                registry.with_engine(space_id, device_id, |engine| engine.export_update_since(vv))
-            })??;
+            let bytes = export_settled(registry, space_id, device_id, |engine| {
+                engine.export_update_since(vv)
+            })
+            .await??;
             Ok(Some(LoroSyncMessage::Update {
                 protocol_version: LORO_SYNC_PROTOCOL_VERSION,
                 space_id: space_id.clone(),

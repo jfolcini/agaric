@@ -343,7 +343,7 @@ export const references: Record<string, string> = {
   'search.filterHelper.back': 'Zurück',
   'search.filterHelper.add': 'Hinzufügen',
   'search.filterHelper.tagResultsLabel': 'Tag-Vorschläge',
-  'search.filterHelper.pathPlaceholder': 'Journal/2026-*',
+  'search.filterHelper.pathPlaceholder': '2026-01-*',
   'search.filterHelper.matchMode': 'Abgleichsmodus',
   'search.filterHelper.include': 'Einschließen',
   'search.filterHelper.exclude': 'Ausschließen',
@@ -575,14 +575,14 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.boolean':
     'Boolesche Operatoren (großgeschrieben) — werden an FTS5 übergeben.',
   'search.help.filter.datePredicates':
-    '<strong>Datumsprädikate</strong>: Die Zeitraum-Schlüsselwörter sind <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Wochen beginnen am Montag.',
+    '<strong>Datumsprädikate</strong>: Die Zeitraum-Schlüsselwörter sind <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. Wochen beginnen an dem Tag, der in der Einstellung zum Wochenstart festgelegt ist.',
   'search.help.filter.propertyFilters':
     '<strong>Eigenschaftsfilter</strong>: <mono>prop:KEY=VALUE</mono> findet einen gespeicherten Eigenschaftswert; ein leerer Wert (<mono>prop:KEY=</mono>) prüft nur, ob der Schlüssel vorhanden ist. Bei Eigenschaftsschlüsseln wird <strong>Groß- und Kleinschreibung unterschieden</strong>.',
   'search.help.filter.globs':
     'Glob-Filter <strong>ignorieren Groß- und Kleinschreibung</strong> und werden mit dem Seitentitel abgeglichen. Ein einfaches Token wie <mono>path:Journal</mono> wird zu <mono>*Journal*</mono> erweitert (Teilstring-Suche); füge <mono>*</mono>, <mono>?</mono> oder <mono>[...]</mono> für explizite Glob-Syntax hinzu. Klammererweiterung mit <mono>{{brace}}</mono> wird unterstützt (ohne Verschachtelung).',
   'search.help.filter.examplesIntro': 'Beispiele:',
   'search.help.filter.example.todo':
-    '<mono>TODO path:Journal/2026-* tag:#urgent</mono> — TODOs auf Journalseiten vom Januar 2026 mit dem Tag urgent.',
+    '<mono>TODO path:2026-01-* tag:#urgent</mono> — TODOs auf Journalseiten vom Januar 2026 mit dem Tag urgent.',
   'search.help.filter.example.meeting':
     '<mono>tag:#meeting not-path:Archive/**</mono> — Meetings außerhalb des Archivs.',
   'search.help.filter.example.brace':
@@ -598,7 +598,7 @@ export const references: Record<string, string> = {
   'search.help.toggles.notes.caseSensitive':
     'Erzwingt einen Durchlauf nach der FTS-Suche — kostet auch dann Zeit, wenn die anderen Schalter aus sind.',
   'search.help.toggles.notes.wholeWord':
-    'Wortgrenzen nur für ASCII. CJK-Inhalte werden nicht gefunden.',
+    'Kein Buchstabe gleich welcher Schrift, keine Ziffer und kein Unterstrich darf an den Treffer grenzen: caf findet café nicht.',
   'search.help.toggles.notes.regex':
     'Umgeht den FTS-Index — der verbleibende Freitext wird zu einem Rust-Regex-Muster; strukturelle Filter (tag:, path:, …) gelten weiterhin.',
   'search.help.regex.intro':

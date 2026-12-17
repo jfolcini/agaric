@@ -148,18 +148,13 @@ export function AddFilterPopover({
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   // #4553 Phase 1 — fetch the property-defs registry once the has-property
-  // editor opens, but ONLY on the advanced surface (`showAdvancedFacets`):
-  // the Pages browser's Add filter popover must keep its classic
-  // 4-operator/Text-only behaviour untouched (acceptance criterion 7), and
-  // never issue this IPC call at all. `listPropertyDefs` is paginated; this
-  // popover is single-page-by-design (mirrors `QueryBuilderModal`'s datalist
-  // fetch) — the seeded vocabulary fits well under a single page, and a key
-  // beyond the first page simply falls back to the undeclared (Text)
-  // behaviour rather than blocking on a full walk.
+  // editor opens. `listPropertyDefs` is paginated; this popover reads one page
+  // (mirrors `QueryBuilderModal`'s datalist fetch) — a key beyond it falls
+  // back to the undeclared (Text) behaviour rather than blocking on a full walk.
   // The active space's definitions (#5841).
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   useEffect(() => {
-    if (!showAdvancedFacets || editor !== 'property' || spaceId === null) return
+    if (editor !== 'property' || spaceId === null) return
     let cancelled = false
     commands
       .listPropertyDefs(spaceId, null, null)
@@ -175,12 +170,13 @@ export function AddFilterPopover({
     return () => {
       cancelled = true
     }
-  }, [showAdvancedFacets, editor, spaceId])
+  }, [editor, spaceId])
 
   // The `PropertyValue` variant + operator set the has-property editor offers
-  // for the CURRENTLY TYPED key. On the Pages browser (`!showAdvancedFacets`)
-  // both are pinned to the historical Text/4-op pair regardless of the
-  // registry, matching acceptance criterion 7.
+  // for the CURRENTLY TYPED key, from its declared type. The Pages browser
+  // (`!showAdvancedFacets`) offers only the classic four operators of that set,
+  // but its operand still carries the declared type: a Text operand against a
+  // number, date or ref property compares a NULL `value_text` and never matches.
   //
   // ONE memo, not two, since both are answers to the same registry lookup.
   // #4571 item 2 — boolean keys are existence-only, see propertyOpsForValueType.
@@ -188,11 +184,13 @@ export function AddFilterPopover({
     kind: PropertyValueKind
     ops: ReadonlyArray<{ value: PropertyOpKind; labelKey: string }>
   } => {
-    if (!showAdvancedFacets) return { kind: 'Text', ops: PROPERTY_OPS }
     const valueType = propertyValueTypes.get(propKey.trim())
+    const ops = propertyOpsForValueType(valueType)
     return {
       kind: propertyValueKindForType(valueType),
-      ops: propertyOpsForValueType(valueType),
+      ops: showAdvancedFacets
+        ? ops
+        : ops.filter((op) => PROPERTY_OPS.some((classic) => classic.value === op.value)),
     }
   }, [showAdvancedFacets, propKey, propertyValueTypes])
 
@@ -280,8 +278,7 @@ export function AddFilterPopover({
   //
   // #4553 Phase 1 — the emitted `PropertyValue` variant is `propertyValueKind`
   // (derived above from the key's declared `value_type`), NOT hardcoded to
-  // Text. On the Pages browser `propertyValueKind` is pinned to `'Text'`, so
-  // this reduces to the exact predicate the popover always emitted there.
+  // Text.
   const applyProperty = useCallback(() => {
     const k = propKey.trim()
     if (!k) return

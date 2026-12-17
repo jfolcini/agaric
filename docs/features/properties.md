@@ -101,6 +101,7 @@ Five properties drive recurrence on a task:
 | `repeat-origin` | Links each occurrence to the first task of its chain. Set by the app. |
 
 Marking a repeating task DONE creates its next occurrence as a new TODO with the shifted dates, and the completed one stays in the Completed panel and History.
+A repeating task with neither a `due_date` nor a `scheduled_date` is still marked DONE, but makes no next occurrence, and a toast says the repeat needs a date.
 The Agenda lists the occurrences still to come ([Projected entries](journal-and-agenda.md#projected-future-occurrence-entries)).
 
 Removing `repeat` (`/repeat remove`, its delete button, or its line in *Edit as Markdown*) removes the `repeat-until`, `repeat-count` and `repeat-seq` the task holds with it, in one undo, so a rule set later starts over.
@@ -148,8 +149,8 @@ Inline lines follow the same rules as imported files:
   A ref key takes a block id, a `[[Title]]` or a plain title of a page in the block's space (by title, ignoring case, then by alias; the oldest page where several match).
   A key with no definition is written as text; no definition is created for it, so it won't appear in Settings › Properties until you declare it.
 - If the key already has a value on the block, the line replaces it.
-- A line is removed **only after its property is saved.**
-  If it is refused (a value that doesn't fit the type, a bad option or rule), the line stays as literal text, so nothing you typed is lost, and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it).
+- The line is removed as you leave the block, and the rest of the text is saved at once.
+  If its property is refused (a value that doesn't fit the type, a bad option or rule), the line comes back as literal text, and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it).
 - A key with no value stays text.
 - The keys the app manages are never parsed inline, in any spelling; those lines stay literal.
   The list is `space`, `is_space`, `template`, `attachments`, `created_at`, `completed_at`, `repeat-seq` and `repeat-origin`.
@@ -243,4 +244,4 @@ Leaving such a value without changing it writes nothing; an edit saves as usual.
 - **Select options are part of the definition, not the value.**
   Removing an option leaves the values that hold it alone; only renaming an option changes them.
 - **A repeat needs a due or scheduled date.**
-  Without one, nothing is projected, and marking the task DONE creates an undated copy.
+  Without one, nothing is projected, and marking the task DONE makes no next occurrence.

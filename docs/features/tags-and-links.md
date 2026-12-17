@@ -203,7 +203,7 @@ An `{{query …}}` block shows a live, filtered list inside any page.
 `/query` opens the *Build query* dialog to compose it; the list updates whenever the underlying data changes.
 Results load more on demand, stay in the active space, and a table sorts by a column over the rows loaded so far.
 
-The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag whose name starts with the text), **Property** (a key compared to a value) or **Backlinks** (blocks linking to a page, given by its id).
+The dialog's *Simple* tab writes one of three queries: **Tag** (blocks with a tag whose name starts with the text), **Property** (a key compared to a value) or **Backlinks** (blocks linking to a page, picked by searching the space's pages by title).
 Its *Advanced* tab combines conditions in groups of *All* and *Any*, and shows the text it will save.
 A filter the search syntax cannot express (NOT, a date range, a comparison) is saved in a coded form, and the dialog says so.
 

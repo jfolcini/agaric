@@ -57,7 +57,7 @@ The buckets count back from now, not from the start of the week or month, using 
 |---|---|---|
 | **Tag** | Pages carrying the tag, or a tag nested under it (`projects` also matches `projects/web`). Pick the tag from the space's tag list. Several Tag chips AND together. | Picking `urgent` returns every page tagged urgent; the chip reads `tag: urgent`. |
 | **Page path** | Pages whose title matches a glob, with the same syntax as Search's `path:` ([Glob matching](SEARCH.md#glob-matching)). A word with no wildcard matches anywhere in the title. Tick **Exclude** for pages that do *not* match. | `Projects/*` matches every title starting with `Projects/`; with **Exclude**, everything outside it. |
-| **Has property** | Pages by a property key: **exists** / **doesn't exist** test the key alone; **is** / **is not** compare the text you type with the property's text value (a text or select property). Number, date and page properties never match **is**; use the Advanced Query for those. **is not** also keeps pages that do not have the property. | Key `status` + **is** + `draft` matches pages whose `status` is draft. |
+| **Has property** | Pages by a property key: **exists** / **doesn't exist** test the key alone; **is** / **is not** compare a value of the property's type: a number for a number property, a date for a date property, a page you pick for a page property. **is not** also keeps pages that do not have the property. A yes/no property offers only **exists** / **doesn't exist**. | Key `status` + **is** + `draft` matches pages whose `status` is draft. |
 | **Priority** | Pages with the priority `1`, `2` or `3`. | **Priority** `1` returns the top-priority pages. |
 
 ## Worked example

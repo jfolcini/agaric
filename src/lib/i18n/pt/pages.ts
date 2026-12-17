@@ -106,7 +106,7 @@ export const pages: Record<string, string> = {
   'templates.journalIndicator': 'Modelo de diário',
   'templates.pageIndicator': 'Modelo de página',
   'templates.pageTooltip':
-    'Um modelo de página — inseri-lo cria uma nova página a partir deste conteúdo.',
+    'Um modelo de página — inseri-lo adiciona os blocos deste conteúdo à página atual.',
   'templates.scopeInfoLabel': 'Sobre o tipo de modelo de {{name}}',
   'templates.navigateLabel': 'Abrir modelo {{name}}',
   'templates.removeTemplateLabel': 'Remover status de modelo de {{name}}',

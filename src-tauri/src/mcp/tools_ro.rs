@@ -1848,6 +1848,8 @@ fn search_filter(
         excluded_tag_ids: Vec::new(),
         // An agent that needs an OR of filters uses `query`.
         filter_expr: None,
+        // The week-start setting lives in the app's frontend, out of reach here.
+        week_starts_on_sunday: false,
     }
 }
 

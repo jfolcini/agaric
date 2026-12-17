@@ -484,7 +484,7 @@ describe('Agaric real-backend Enter and merge latency, and a 300-line paste (#65
     // and the app pulls them on a press of the sidebar's Sync button every 2 s.
     // A local write's own pull waits for a pause in writing
     // (`LOCAL_EDIT_DEBOUNCE`), which keys pressed one after another never
-    // leave. A press while the peer is pulling back is refused with a toast, so
+    // leave. A press while the peer is pulling back is answered with a toast, so
     // not oftener. `click()` from the page moves no focus.
     await browser.execute((selector: string) => {
       const timer = setInterval(() => {

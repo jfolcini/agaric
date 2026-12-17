@@ -284,19 +284,20 @@ function setSpaceProperty(
  * (`handle_recurrence_in_tx`). The backend writes it all in one transaction,
  * so the occurrence is read before the first write: a rule that cannot advance
  * refuses the whole write. The batch writers skip the occurrence, as the
- * backend's do.
+ * backend's do. `repeatNeedsDate`: a repeat with no date to shift made none.
  */
 function writeTodoState<R>(
   blockId: string,
   toState: string | null,
   write: (fromState: string | null) => R,
-): R {
+): { result: R; repeatNeedsDate: boolean } {
   const fromState = (blocks.get(blockId)?.['todo_state'] as string | null | undefined) ?? null
   const next = toState === 'DONE' && fromState !== 'DONE' ? nextOccurrence(blockId) : null
   const result = write(fromState)
   writeTaskStampTransitions(blockId, fromState, toState)
+  if (next === NEEDS_DATE) return { result, repeatNeedsDate: true }
   if (next !== null) createOccurrence(next)
-  return result
+  return { result, repeatNeedsDate: false }
 }
 
 /** What `build_recurrence_sibling_in_tx` reads before it writes the next occurrence. */
@@ -319,14 +320,17 @@ function shiftedColumn(date: unknown, rule: string): string | null {
   return shifted.ok
 }
 
+/** `RecurrenceOutcome::NeedsDate`: the task repeats but has no date to shift. */
+const NEEDS_DATE = 'needs-date'
+
 /**
  * The reads of `build_recurrence_sibling_in_tx` (`agaric-engine/src/recurrence/compute.rs`)
  * and `remaining_repeat_bounds`: null when the block has no `repeat` rule or
- * an end condition fires. `repeat-until` is checked against the shifted due
- * date, else the scheduled one, and only when there is one; one that is not a
- * `YYYY-MM-DD` date ends the chain.
+ * an end condition fires, {@link NEEDS_DATE} when it has neither date. `repeat-until`
+ * is checked against the shifted due date, else the scheduled one, and only when
+ * there is one; one that is not a `YYYY-MM-DD` date ends the chain.
  */
-function nextOccurrence(blockId: string): Occurrence | null {
+function nextOccurrence(blockId: string): Occurrence | typeof NEEDS_DATE | null {
   const props = properties.get(blockId)
   const read = (key: string, column: string): unknown => props?.get(key)?.[column] ?? null
   const rule = read('repeat', 'value_text') as string | null
@@ -341,6 +345,7 @@ function nextOccurrence(blockId: string): Occurrence | null {
   const count = read('repeat-count', 'value_num') as number | null
   const seq = read('repeat-seq', 'value_num') as number | null
   if (count !== null && Math.trunc(seq ?? 0) >= Math.trunc(count)) return null
+  if (original['due_date'] == null && original['scheduled_date'] == null) return NEEDS_DATE
   const originId = (read('repeat-origin', 'value_ref') as string | null) ?? blockId
   return { original, rule, due, scheduled, until, count, seq, originId }
 }
@@ -820,7 +825,8 @@ export const propertiesHandlers = {
       const write = () =>
         setReservedColumnProperty(blockId, key, reservedChannel, v.valueText, v.valueDate)
       // #5394 — `set_property_inner` routes `todo_state` through `set_todo_state_in_tx`.
-      const row = key === 'todo_state' ? writeTodoState(blockId, v.valueText, write) : write()
+      const row =
+        key === 'todo_state' ? writeTodoState(blockId, v.valueText, write).result : write()
       return propertiesChanged([blockId], [key], row)
     }
     if (key === 'space')
@@ -992,7 +998,7 @@ export const propertiesHandlers = {
     const state = (a['state'] as string | null) ?? null
     assertValidReservedPropertyValue('todo_state', 'value_text', state)
     const start = opLog.length
-    writeTodoState(blockId, state, (fromState) => {
+    const { repeatNeedsDate } = writeTodoState(blockId, state, (fromState) => {
       b['todo_state'] = state
       // `set_property_in_tx`'s op, as the batch below writes it: there is no `set_todo_state` op.
       pushOp('set_property', {
@@ -1006,6 +1012,7 @@ export const propertiesHandlers = {
     // among them (#6156).
     return propertiesChanged([blockId], ['todo_state'], {
       ...b,
+      ...(repeatNeedsDate && { repeat_needs_date: true }),
       op_refs: opLog.slice(start).map(({ device_id, seq }) => ({ device_id, seq })),
     })
   },

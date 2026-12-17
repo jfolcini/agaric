@@ -222,7 +222,8 @@ export const pages: Record<string, string> = {
   // search matches nothing; the create form at the top (button, placeholder, label) and its error
   // toasts. {{name}} = a template's page title; {{total}} = number of templates.
   'templates.pageIndicator': 'Page template',
-  'templates.pageTooltip': 'A page template — inserting it creates a new page from this content.',
+  'templates.pageTooltip':
+    "A page template — inserting it adds this content's blocks to the current page.",
   'templates.scopeInfoLabel': 'About the template type of {{name}}',
   'templates.navigateLabel': 'Open template {{name}}',
   'templates.removeTemplateLabel': 'Remove template status from {{name}}',

@@ -12,6 +12,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import type React from 'react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SetOnTaggedBlocks } from '@/components/pages/SetOnTaggedBlocks'
@@ -19,15 +20,14 @@ import { AddPropertyPopover } from '@/components/properties/AddPropertyPopover'
 import { notifyDefinitionWrite } from '@/components/properties/notify-definition-write'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useSpacePropertyDefList } from '@/hooks/useSpacePropertyDefs'
 import { unwrap } from '@/lib/app-error'
-import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { isInternalPropertyKey } from '@/lib/block-utils'
-import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils'
+import { savePropertyList } from '@/lib/property-save-utils'
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcError, reportIpcErrorWithReason } from '@/lib/report-ipc-error'
-import { useSpaceStore } from '@/stores/space'
 
 const KEY = 'tag_properties'
 
@@ -57,32 +57,13 @@ function useTagKeys(tagId: string): string[] {
   return data ?? []
 }
 
-function useSpaceDefinitions(spaceId: string | null): PropertyDefinition[] {
-  const { t } = useTranslation()
-  const { data } = useQuery(
-    {
-      queryKey: ['tagPropertiesDefs', spaceId],
-      enabled: spaceId !== null,
-      staleTime: 0,
-      queryFn: async (): Promise<PropertyDefinition[]> => {
-        try {
-          return await listAllPropertyDefs(spaceId ?? '')
-        } catch (err) {
-          reportIpcError('TagPropertiesSection', 'tagProperties.loadFailed', err, t, { spaceId })
-          return []
-        }
-      },
-    },
-    queryClient,
-  )
-  return data ?? []
-}
-
 export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): React.ReactElement {
   const { t } = useTranslation()
-  const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const keys = useTagKeys(tagId)
-  const definitions = useSpaceDefinitions(spaceId)
+  const { data: definitions = [], error: defsError } = useSpacePropertyDefList()
+  useEffect(() => {
+    if (defsError) reportIpcError('TagPropertiesSection', 'tagProperties.loadFailed', defsError, t)
+  }, [defsError, t])
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['tagProperties', tagId] })
 
   const write = async (next: string[], message: string): Promise<void> => {

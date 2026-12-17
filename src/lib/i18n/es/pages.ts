@@ -107,7 +107,7 @@ export const pages: Record<string, string> = {
   'templates.journalIndicator': 'Plantilla del diario',
   'templates.pageIndicator': 'Plantilla de página',
   'templates.pageTooltip':
-    'Una plantilla de página — al insertarla se crea una página nueva con este contenido.',
+    'Una plantilla de página — al insertarla se añaden los bloques de este contenido a la página actual.',
   'templates.scopeInfoLabel': 'Acerca del tipo de plantilla de {{name}}',
   'templates.navigateLabel': 'Abrir la plantilla {{name}}',
   'templates.removeTemplateLabel': 'Quitar el estado de plantilla de {{name}}',

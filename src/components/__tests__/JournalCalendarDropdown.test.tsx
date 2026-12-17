@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import type React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -10,6 +10,7 @@ import {
   computeSourceModifiers,
   JournalCalendarDropdown,
 } from '@/components/journal/JournalCalendarDropdown'
+import { Popover } from '@/components/ui/popover'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
 import { logger } from '@/lib/logger'
 import { useSpaceStore } from '@/stores/space'
@@ -58,6 +59,11 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}) {
       ...handlers,
     }),
   )
+}
+
+/** The dropdown is a `PopoverContent`: its opener (`JournalControls`) owns the root. */
+function renderOpen(ui: React.ReactElement) {
+  return render(<Popover open>{ui}</Popover>)
 }
 
 beforeEach(() => {
@@ -166,71 +172,36 @@ describe('JournalCalendarDropdown', () => {
     currentDate: new Date(2025, 5, 15),
     onSelectDate: vi.fn(),
     onSelectWeek: vi.fn(),
-    onClose: vi.fn(),
   }
 
   it('renders a dialog with date picker label', () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
     expect(screen.getByRole('dialog', { name: /date picker/i })).toBeInTheDocument()
   })
 
   it('does NOT claim aria-modal (it is a non-trapping anchored dropdown)', () => {
-    // CR-A11Y (#151): aria-modal="true" would lie to assistive tech because
-    // this dropdown does not trap focus or auto-focus on open. Dismissal is
-    // still covered by the Escape and backdrop-click tests below.
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    // CR-A11Y (#151): aria-modal="true" would lie to assistive tech, as the
+    // popover does not trap focus.
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
     expect(screen.getByRole('dialog', { name: /date picker/i })).not.toHaveAttribute('aria-modal')
   })
 
   it('renders the calendar component', () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
     expect(screen.getByTestId('mock-calendar')).toBeInTheDocument()
-  })
-
-  it('renders a backdrop overlay', () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
-    const backdrop = document.querySelector('.fixed.inset-0')
-    expect(backdrop).not.toBeNull()
-  })
-
-  it('marks the backdrop overlay with role="presentation"', () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
-    const backdrop = document.querySelector('.fixed.inset-0') as HTMLElement
-    expect(backdrop).not.toBeNull()
-    expect(backdrop).toHaveAttribute('role', 'presentation')
-  })
-
-  it('calls onClose when backdrop is clicked', async () => {
-    const user = userEvent.setup()
-    const onClose = vi.fn()
-    render(<JournalCalendarDropdown {...defaultProps} onClose={onClose} />)
-
-    const backdrop = document.querySelector('.fixed.inset-0') as HTMLElement
-    await user.click(backdrop)
-
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  it('calls onClose when Escape is pressed', () => {
-    const onClose = vi.fn()
-    render(<JournalCalendarDropdown {...defaultProps} onClose={onClose} />)
-
-    fireEvent.keyDown(document, { key: 'Escape' })
-
-    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   // #5415 — no active space: no count is requested.
   it('fetches nothing while there is no active space', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
     await screen.findByRole('dialog', { name: /date picker/i })
 
     expect(mockedInvoke).not.toHaveBeenCalledWith('count_agenda_batch_by_source', expect.anything())
   })
 
   it('fetches agenda counts on mount', async () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith(
@@ -249,7 +220,7 @@ describe('JournalCalendarDropdown', () => {
     })
     stubInvoke({ count_agenda_batch_by_source: () => pending })
 
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     // While the fetch is hanging: aria-busy is "true" and the calendar is dimmed.
     const dialog = screen.getByRole('dialog', { name: /date picker/i })
@@ -279,85 +250,15 @@ describe('JournalCalendarDropdown', () => {
       ],
     })
 
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     await waitFor(() => {
       expect(screen.getByTestId('mock-calendar')).toHaveAttribute('data-has-content', '2')
     })
   })
 
-  it('positions below by default (top-full class)', () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
-
-    const dropdown = screen.getByRole('dialog')
-    expect(dropdown.className).toContain('top-full')
-    expect(dropdown.className).not.toContain('bottom-full')
-  })
-
-  it('flips above when calendar overflows viewport bottom', () => {
-    const gbcr = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({
-      top: 500,
-      bottom: 900,
-      left: 100,
-      right: 400,
-      width: 300,
-      height: 400,
-      x: 100,
-      y: 500,
-      toJSON: () => {},
-    }))
-    // The mock object intentionally lacks `addEventListener`. If left in
-    // place, floating-ui's `autoUpdate` will crash on the next Radix
-    // Tooltip/Popover mount (see the matching test in JournalPage.test.tsx
-    // and the global afterEach in test-setup.ts for the full story).
-    Object.defineProperty(window, 'visualViewport', {
-      value: { height: 600, width: 1024 },
-      writable: true,
-      configurable: true,
-    })
-
-    try {
-      render(<JournalCalendarDropdown {...defaultProps} />)
-
-      const dropdown = screen.getByRole('dialog')
-      expect(dropdown.className).toContain('bottom-full')
-    } finally {
-      gbcr.mockRestore()
-      delete (window as { visualViewport?: unknown }).visualViewport
-    }
-  })
-
-  it('shifts right when calendar overflows left edge', () => {
-    const gbcr = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => ({
-      top: 50,
-      bottom: 350,
-      left: -20,
-      right: 280,
-      width: 300,
-      height: 300,
-      x: -20,
-      y: 50,
-      toJSON: () => {},
-    }))
-    Object.defineProperty(window, 'visualViewport', {
-      value: { height: 800, width: 300 },
-      writable: true,
-      configurable: true,
-    })
-
-    try {
-      render(<JournalCalendarDropdown {...defaultProps} />)
-
-      const dropdown = screen.getByRole('dialog') as HTMLElement
-      expect(dropdown.style.translate).toBe('28px 0')
-    } finally {
-      gbcr.mockRestore()
-      delete (window as { visualViewport?: unknown }).visualViewport
-    }
-  })
-
   it('passes custom DayButton component to Calendar instead of inline styles', () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     // No inline <style> tag should be present
     const styleEl = document.querySelector('style')
@@ -369,9 +270,9 @@ describe('JournalCalendarDropdown', () => {
   })
 
   it('has no a11y violations', async () => {
-    const { container } = render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
     await waitFor(async () => {
-      const results = await axe(container)
+      const results = await axe(screen.getByRole('dialog', { name: /date picker/i }))
       expect(results).toHaveNoViolations()
     })
   })
@@ -382,11 +283,11 @@ describe('JournalCalendarDropdown', () => {
       list_journal_pages_in_range: () => [makePage({ id: 'P1', content: '2025-06-10' })],
     })
 
-    const { container } = render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
     await waitFor(() => {
       expect(screen.getByTestId('mock-calendar')).toHaveAttribute('data-has-content', '1')
     })
-    const results = await axe(container)
+    const results = await axe(screen.getByRole('dialog', { name: /date picker/i }))
     expect(results).toHaveNoViolations()
   })
 
@@ -399,7 +300,7 @@ describe('JournalCalendarDropdown', () => {
       count_agenda_batch_by_source: () => Promise.reject(new Error('Backend unavailable')),
     })
 
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith(
@@ -417,7 +318,7 @@ describe('JournalCalendarDropdown', () => {
       count_agenda_batch_by_source: () => Promise.reject(new Error('DB connection lost')),
     })
 
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     await waitFor(() => {
       expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
@@ -432,7 +333,7 @@ describe('JournalCalendarDropdown', () => {
   it('shows zero agenda-source dots when countAgendaBatchBySource rejects', async () => {
     stubInvoke({ count_agenda_batch_by_source: () => Promise.reject(new Error('Timeout')) })
 
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalled()
@@ -449,7 +350,7 @@ describe('JournalCalendarDropdown', () => {
       count_agenda_batch_by_source: () => Promise.reject('string error without Error wrapper'),
     })
 
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     await waitFor(() => {
       expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
@@ -466,7 +367,7 @@ describe('JournalCalendarDropdown', () => {
   // ── Calendar dot legend ─────────────────────────────────────────────
 
   it('renders color dot legend with all 4 source labels inside the dropdown', () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     const legend = screen.getByTestId('calendar-legend')
     expect(legend).toBeInTheDocument()
@@ -479,7 +380,7 @@ describe('JournalCalendarDropdown', () => {
   })
 
   it('exposes the legend as a labelled list with one <li> per source', () => {
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen(<JournalCalendarDropdown {...defaultProps} />)
 
     // The legend container is the labelled list itself (role="list" → <ul>)
     const legend = screen.getByRole('list', { name: /calendar dot legend/i })
