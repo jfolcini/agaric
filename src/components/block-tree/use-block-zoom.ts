@@ -23,6 +23,7 @@ import { hiddenRows, outlineOf } from '@/lib/section-fold'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { getDragDescendants } from '@/lib/tree-utils'
 import type { SelectAllScopeIds, ZoomedBlocks } from '@/lib/zoom-scope'
+import { canNavigateBack, recordNextAsReplace } from '@/stores/navigation-history'
 
 export interface BreadcrumbItem {
   id: string
@@ -51,6 +52,16 @@ function selectAllScope(ids: readonly string[]): SelectAllScopeIds {
  * unedited row keeps its identity across recomputes; anything else re-clones.
  */
 type RebaseCache = Map<string, { src: FlatBlock; depthOffset: number; out: FlatBlock }>
+
+/**
+ * A zoom kept outside the tree (#7455): `PageEditor` keeps it on the tab's page
+ * entry, so the navigation history records each zoom as a step and a restored
+ * or reopened tab opens zoomed.
+ */
+export interface HeldZoom {
+  zoomedBlockId: string | null
+  setZoomedBlockId: (id: string | null) => void
+}
 
 export interface UseBlockZoomReturn {
   zoomedBlockId: string | null
@@ -95,18 +106,25 @@ export interface UseBlockZoomReturn {
  *   pass it would silently render a pane with every collapsed subtree open.
  * @param onZoomChange #4551 — reports every zoom transition (the new zoom
  *   root's id, or `null` at the page root) so a caller outside the tree can
- *   retarget on it; `PageEditor` points the linked-references panel at the
+ *   retarget on it; a journal day points its linked-references panel at the
  *   zoomed block. Held in a ref and deliberately absent from the effect's
  *   deps, for the reason `BlockTree`'s `onRevealSettled` is: an un-memoized
  *   parent callback would otherwise re-fire the report on every parent render.
+ * @param held Where the zoom is kept when not in this hook's own state; see
+ *   `HeldZoom`. The journal's day trees keep their own.
  */
 export function useBlockZoom(
   blocks: FlatBlock[],
   collapseVisible: FlatBlock[],
   collapsedIds: ReadonlySet<string>,
   onZoomChange?: (id: string | null) => void,
+  held?: HeldZoom,
 ): UseBlockZoomReturn {
-  const [zoomedBlockId, setZoomedBlockId] = useState<string | null>(null)
+  const [ownZoom, setOwnZoom] = useState<string | null>(null)
+  const zoomedBlockId = held === undefined ? ownZoom : held.zoomedBlockId
+  const setHeldZoom = held?.setZoomedBlockId
+  const setZoomedBlockId = setHeldZoom ?? setOwnZoom
+  const isHeld = held !== undefined
 
   const onZoomChangeRef = useRef(onZoomChange)
   useEffect(() => {
@@ -121,9 +139,12 @@ export function useBlockZoom(
   const rebaseCacheRef = useRef<RebaseCache>(undefined)
   rebaseCacheRef.current ??= new Map()
 
-  const zoomIn = useCallback((blockId: string) => {
-    setZoomedBlockId(blockId)
-  }, [])
+  const zoomIn = useCallback(
+    (blockId: string) => {
+      setZoomedBlockId(blockId)
+    },
+    [setZoomedBlockId],
+  )
 
   const zoomOut = useCallback(() => {
     // Navigate up one level: find the zoomed block's parent and zoom to it
@@ -140,25 +161,32 @@ export function useBlockZoom(
     } else {
       setZoomedBlockId(null)
     }
-  }, [zoomedBlockId, blocks])
+  }, [zoomedBlockId, blocks, setZoomedBlockId])
 
   const zoomToRoot = useCallback(() => {
     setZoomedBlockId(null)
-  }, [])
+  }, [setZoomedBlockId])
 
   // #716 — while zoomed, the Android system back button should zoom out
   // one level before any view/page navigation happens. Registering is a
   // no-op on desktop: the chain is only ever run by the Android-only
   // plugin listener (`useAndroidBackButton`). LIFO tie-breaking in the
   // registry means the most recently zoomed BlockTree wins when several
-  // are mounted (journal week/month views).
+  // are mounted (journal week/month views). A held zoom is a history step
+  // (#7455), so the press walks the history like the header's Back; only a
+  // history with nothing behind it (a fresh launch on a zoomed tab) zooms
+  // out here, replacing the entry as `navigationBackHandler`'s fallback does.
   useEffect(() => {
     if (zoomedBlockId === null) return
     return registerBackHandler(() => {
+      if (isHeld) {
+        if (canNavigateBack()) return false
+        recordNextAsReplace()
+      }
       zoomOut()
       return true
     }, BACK_PRIORITY_ZOOM)
-  }, [zoomedBlockId, zoomOut])
+  }, [zoomedBlockId, zoomOut, isHeld])
 
   const breadcrumbs = useMemo<BreadcrumbItem[]>(() => {
     if (!zoomedBlockId) return []
