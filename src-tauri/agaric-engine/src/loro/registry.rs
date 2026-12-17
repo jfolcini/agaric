@@ -339,6 +339,14 @@ impl LoroEngineRegistry {
             .store(true, Ordering::Release);
     }
 
+    /// Whether a transaction holds an engine write it has neither committed nor
+    /// rewound. `false` read under a space's engine lock holds for that space
+    /// until the lock is released: a transaction records its checkpoint under
+    /// that lock, before its first write.
+    pub fn has_open_checkpoint(&self) -> bool {
+        self.dirty.open_checkpoints.load(Ordering::Acquire) > 0
+    }
+
     /// Whether no engine was rewound since `rewinds` was read, once every
     /// transaction that wrote an engine has either committed or rewound it
     /// (#6521). `false` when one has not within [`CHECKPOINT_SETTLE`].
@@ -350,7 +358,7 @@ impl LoroEngineRegistry {
     /// the rewind is counted before they close.
     pub(crate) async fn no_rewind_since(&self, rewinds: u64) -> bool {
         let deadline = tokio::time::Instant::now() + CHECKPOINT_SETTLE;
-        while self.dirty.open_checkpoints.load(Ordering::Acquire) > 0 {
+        while self.has_open_checkpoint() {
             if tokio::time::Instant::now() >= deadline {
                 return false;
             }
