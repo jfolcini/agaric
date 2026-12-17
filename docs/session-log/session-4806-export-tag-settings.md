@@ -1,4 +1,4 @@
-# Session 4802 — Export and folder import keep each tag's colour and offered keys
+# Session 4806 — Export and folder import keep each tag's colour and offered keys
 
 Set out to close #7454, a gap found in the comparison review: an export wrote a tag only as its `#name`, so a round trip lost its colour and its `tag_properties`.
 
