@@ -40,10 +40,9 @@
 //! signals an unexpected fallback (both reasons are unreachable on a
 //! well-formed, fully-reconciled op log): SQL holds a block its space's engine
 //! does not, so the block's edits stop syncing. Not counted, since no engine
-//! could hold the block yet, or ever: a new page or tag root (its space is set
-//! by the op right after its create), the `is_space` op that registers a space
-//! (`create_space` seeds the block into its doc right after), and an edit or
-//! property of the seeded Personal or Work block (in no doc by design).
+//! could hold the block yet: a new page or tag root (its space is set by the op
+//! right after its create), and the `is_space` op that registers a space (the
+//! space's block joins its doc right after).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

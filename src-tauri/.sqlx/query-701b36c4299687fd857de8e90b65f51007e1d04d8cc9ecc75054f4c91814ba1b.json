@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT b.content, accent.value_text AS \"accent: String\"\n                 FROM blocks b\n                 LEFT JOIN block_properties accent\n                   ON accent.block_id = b.id AND accent.key = 'accent_color'\n                WHERE b.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "content",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "blocks",
+            "name": "content"
+          }
+        }
+      },
+      {
+        "name": "accent: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "block_properties",
+            "name": "value_text"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "701b36c4299687fd857de8e90b65f51007e1d04d8cc9ecc75054f4c91814ba1b"
+}

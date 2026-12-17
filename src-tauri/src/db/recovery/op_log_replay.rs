@@ -1,10 +1,10 @@
 //! The op-log replay: the per-op-type rebuild of `blocks` and its dependent
 //! tables from the locally-authored `op_log` rows.
 //!
-//! The engine reprojection does not replace it. Personal and Work are in no
-//! doc, so their blocks and the `spaces` rows their `is_space` rows register
-//! come from here, and the reprojection stamps a block's `space_id` only into
-//! a registered space (`a_lost_blocks_table_comes_back_with_its_spaces_7457`).
+//! The engine reprojection does not replace it yet: it can project a space's
+//! pages before the space block whose `is_space` row registers the space, and
+//! stamps a block's `space_id` only into a registered space, so the `spaces`
+//! rows come from here (`a_lost_blocks_table_comes_back_with_its_spaces_7457`).
 
 use agaric_core::attachment_filename::sanitize_attachment_filename;
 // The recursion-depth cap every recursive CTE in this file carries. The

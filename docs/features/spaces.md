@@ -13,6 +13,7 @@ Every page belongs to exactly one space, and switching the active space changes 
 - **Cycle the active space**: on a collapsed sidebar, click the coloured circle with the space's initial (below the logo) to switch to the next space.
 - **Manage spaces** in Settings › Spaces, also reached from *Manage spaces…* at the end of the switcher's list.
   There you create a space (a name and an accent colour), rename it inline, or change its colour (emerald, blue, violet, amber, rose, slate).
+  A space's name and colour reach your other devices, *Personal* and *Work* included.
 - **Choose the space Agaric opens in**: *Open on launch* in Settings › Spaces, either *Last used* (the default) or one space.
   It is per device, like the active space.
   If that space is deleted, the setting returns to *Last used*.
