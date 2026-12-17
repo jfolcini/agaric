@@ -162,8 +162,8 @@ export function opIcon(opType: string): LucideIcon {
 
 export interface HistoryItemCoreProps {
   entry: HistoryEntry
-  /** When omitted, the diff-toggle button is hidden (Part B —
-   *  `BlockHistoryItem` drives expansion from the row click instead). */
+  /** When omitted, the diff-toggle button is hidden (`BlockHistoryItem`
+   *  drives expansion from the row click instead). */
   isExpanded?: boolean
   isLoadingDiff?: boolean
   onToggleDiff?: (entry: HistoryEntry) => void
