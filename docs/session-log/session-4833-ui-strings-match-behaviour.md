@@ -1,4 +1,4 @@
-# Session 4812 — UI strings that contradicted shipped behaviour
+# Session 4833 — UI strings that contradicted shipped behaviour
 
 Found by the feature-docs review (session 4800). Fixed in English, German, Spanish, French and Portuguese: the `repeat-origin`, `repeat-count` and `repeat-seq` descriptions; the type-change "kept as text" wording (description and both unfit counts); the manual-address hint (pairing across networks works by QR or pairing code); the internet-facing port hint (the port is kept across restarts); the page-template tooltip (inserting adds blocks to the current page); and the search help example, now `path:2026-01-*`, since journal titles are plain dates. `useJournalAutoCreate` logged nothing on a failed probe (`.catch(() => {})`, banned by AGENTS.md § Logging); it now warns.
 

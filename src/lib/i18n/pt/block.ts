@@ -103,7 +103,7 @@ export const block: Record<string, string> = {
   'status.addressInvalidWithFormat':
     'Formato de endereço inválido. Esperado host:port (ex.: {{format}}).',
   'status.manualIpHint':
-    'Pareie os dispositivos na mesma rede local, ou pela internet com um código QR ou código de pareamento; não é possível parear digitando um endereço. Se um dispositivo pareado nesta rede deixar de ser encontrado, defina o endereço dele abaixo.',
+    'Pareie os dispositivos na mesma rede local, ou pela internet com um código QR ou código de pareamento quando ambos estiverem com a alternativa pela internet ativada; não é possível parear digitando um endereço. Se um dispositivo pareado nesta rede deixar de ser encontrado, defina o endereço dele abaixo.',
   'status.importTitle': 'Importar',
   'status.importDesc':
     'Importe arquivos do Logseq ou Markdown. As páginas são criadas a partir dos nomes dos arquivos e os blocos a partir de itens de lista recuados.',
