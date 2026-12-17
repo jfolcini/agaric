@@ -18,6 +18,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makePageHeading } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { clearGraphCache, GraphView } from '@/components/graph/GraphView'
 import type { GraphEdge, GraphNode } from '@/lib/graph-types'
 import { logger } from '@/lib/logger'
@@ -64,16 +66,16 @@ const mockedInvoke = vi.mocked(invoke)
 // Chain: hub — a — b — c.  hub also links `solo`-free; `island` is isolated.
 //   hub → a, a → b, b → c, hub → island? no — island has no links.
 const PAGES = [
-  { id: 'hub', content: 'Hub', block_type: 'page' },
-  { id: 'a', content: 'Alpha', block_type: 'page' },
-  { id: 'b', content: 'Bravo', block_type: 'page' },
-  { id: 'c', content: 'Charlie', block_type: 'page' },
-  { id: 'island', content: 'Island', block_type: 'page' },
+  makePageHeading({ id: 'hub', content: 'Hub' }),
+  makePageHeading({ id: 'a', content: 'Alpha' }),
+  makePageHeading({ id: 'b', content: 'Bravo' }),
+  makePageHeading({ id: 'c', content: 'Charlie' }),
+  makePageHeading({ id: 'island', content: 'Island' }),
 ]
 const LINKS = [
-  { source_id: 'hub', target_id: 'a' },
-  { source_id: 'a', target_id: 'b' },
-  { source_id: 'b', target_id: 'c' },
+  { source_id: 'hub', target_id: 'a', ref_count: 1 },
+  { source_id: 'a', target_id: 'b', ref_count: 1 },
+  { source_id: 'b', target_id: 'c', ref_count: 1 },
 ]
 
 function seedTab(pageId: string | null): void {
@@ -109,16 +111,18 @@ beforeEach(() => {
   })
   useNavigationStore.setState({ currentView: 'graph', selectedBlockId: null })
   seedTab('hub')
-  mockedInvoke.mockImplementation((cmd: string) => {
-    if (cmd === 'list_all_pages_in_space') return Promise.resolve(PAGES)
-    // #2298 count-then-cap — `list_page_links` ships a `PageLinksResponse`
-    // envelope (edges + true total + truncated flag).
-    if (cmd === 'list_page_links')
-      return Promise.resolve({ edges: LINKS, total: LINKS.length, truncated: false })
-    if (cmd === 'list_template_page_ids_in_space') return Promise.resolve(templateIds)
-    if (cmd === 'list_all_tags_in_space') return Promise.resolve([{ tag_id: 'work', name: 'work' }])
-    return Promise.resolve(null)
-  })
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands({
+      list_all_pages_in_space: () => PAGES,
+      // #2298 count-then-cap — `list_page_links` ships a `PageLinksResponse`
+      // envelope (edges + true total + truncated flag).
+      list_page_links: () => ({ edges: LINKS, total: LINKS.length, truncated: false }),
+      list_template_page_ids_in_space: () => templateIds,
+      list_all_tags_in_space: () => [
+        { tag_id: 'work', name: 'work', usage_count: 1, updated_at: '' },
+      ],
+    }),
+  )
 })
 
 afterEach(() => {
@@ -190,21 +194,22 @@ describe('GraphView local-graph mode (#1429)', () => {
     localStorage.removeItem('agaric:graph-filters:SPACE_TEST')
     const pages = [
       ...PAGES,
-      { id: 'day', content: '2026-10-08', block_type: 'page' },
-      { id: 'other-day', content: '2026-10-07', block_type: 'page' },
+      makePageHeading({ id: 'day', content: '2026-10-08' }),
+      makePageHeading({ id: 'other-day', content: '2026-10-07' }),
     ]
     const links = [
       ...LINKS,
-      { source_id: 'day', target_id: 'hub' },
-      { source_id: 'hub', target_id: 'other-day' },
+      { source_id: 'day', target_id: 'hub', ref_count: 1 },
+      { source_id: 'hub', target_id: 'other-day', ref_count: 1 },
     ]
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pages)
-      if (cmd === 'list_page_links')
-        return Promise.resolve({ edges: links, total: links.length, truncated: false })
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pages,
+        list_page_links: () => ({ edges: links, total: links.length, truncated: false }),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
     seedTab('day')
     await renderGraph()
     await waitFor(() =>
