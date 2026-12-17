@@ -240,7 +240,7 @@ async fn fetch_anchor_block_content(
 ///   * otherwise (marker not found anywhere in this document, or its owning
 ///     block was skipped) → fall back to a link to THIS page, mirroring #1282's
 ///     dropped-anchor fallback, with its label unless that is `page_title`.
-/// The one exception is an anchor-only
+///     The one exception is an anchor-only
 ///     `[[#Heading]]` that matched no heading: it is left LITERAL with a
 ///     per-token "no page target" warning, exactly as before #2567.
 fn rewrite_anchor_tokens(

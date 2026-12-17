@@ -12,7 +12,7 @@
 //!   device holds ops this device made after the snapshot was taken. Under
 //!   the old PeerID the restored engines would mint new ops at those
 //!   counters, and the edits the snapshot lacks would be lost with no error.
-//! Under a new PeerID the old one is one more peer, whose later
+//!   Under a new PeerID the old one is one more peer, whose later
 //!   ops the paired device gives back.
 //! - The replaced vault's op-log high-water marks and each device's last
 //!   `seq`, so the `seq` allocator never mints again an address a paired

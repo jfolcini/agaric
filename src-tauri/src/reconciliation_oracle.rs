@@ -1133,12 +1133,12 @@ const BLOCK_LINKS_OWNER: &str = "reindex_block_links_conn (the single-pool write
 ///
 /// * **MISSING** (expected edge, no row). Sound for the shape it exists to
 ///   catch — the insert-time filter dropping an edge it should have kept.
-/// It CAN also fire when the target only became linkable after the
+///   It CAN also fire when the target only became linkable after the
 ///   source's last reindex: the target was created later, or its `space_id`
 ///   was stamped later. #4118 closed that as an ONGOING loss — the declined
 ///   token is recorded in `block_links_unresolved` and the referrer is
 ///   re-linked when the target is next reindexed — and `backfill_block_links`
-/// reindexed every token-bearing block once, so losses from before
+///   reindexed every token-bearing block once, so losses from before
 ///   either landed are repaired too. The arm can still fire transiently, in
 ///   the window between the target becoming linkable and the referrer's
 ///   repair draining. That is a finding to triage, not a regression signal,

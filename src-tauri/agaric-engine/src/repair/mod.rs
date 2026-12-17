@@ -8,7 +8,7 @@
 //!   are re-homed under an `Unreachable` page in their space.
 //! * [`journal_duplicates`](crate::repair::journal_duplicates) — several live journal pages for one date in one
 //!   space, minted while the journal lookup could not see a space-less page,
-//! or by two devices that each created the day (which also
+//!   or by two devices that each created the day (which also
 //!   runs this after each sync). Their children are folded onto the oldest
 //!   page and the emptied duplicates are soft-deleted.
 //! * [`completed_at`](crate::repair::completed_at) — blocks on the wrong side

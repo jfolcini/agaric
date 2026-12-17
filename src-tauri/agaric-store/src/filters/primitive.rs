@@ -769,7 +769,7 @@ impl FilterPrimitive {
     ///   `LOWER(title) GLOB ?` (#1320-A — the SAME dialect as Search;
     ///   `GLOB` + brace + `[class]` semantics). On Pages a pattern with a
     ///   literal head adds a range on `idx_pages_cache_title_nocase`,
-    /// but an unanchored one (every bare word, which
+    ///   but an unanchored one (every bare word, which
     ///   `prepare_globs` wraps as `*word*`) and every Search pattern still
     ///   scan `pages_cache`, so `PathGlob` ranks last among the SQL
     ///   primitives and never runs before a SARGable clause.

@@ -1042,7 +1042,7 @@ struct AggTerm {
 ///   only where it is the key's own column, under an undeclared or text-like
 ///   type: under a type with a column of its own (the built-in definition's,
 ///   else the row's space's) it holds the strings that type does not take,
-/// which the guard can pass (`"2026-02-30"`).
+///   which the guard can pass (`"2026-02-30"`).
 fn agg_target_expr(target: &AggregateTarget, pos: usize) -> (String, Option<Bind>) {
     match target {
         AggregateTarget::Column { name } => {

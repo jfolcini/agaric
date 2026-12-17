@@ -730,7 +730,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
     // 3. Get existing outbound links (same tx — consistent snapshot), AND
-    // the source's currently-recorded unresolved tokens.
+    //    the source's currently-recorded unresolved tokens.
     //
     //    One `UNION ALL` rather than two statements: the unresolved read is
     //    needed on EVERY reindex (that is how a stale row gets dropped), and

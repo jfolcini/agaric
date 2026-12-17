@@ -30,7 +30,7 @@
 //!   `move_convergence_tests`) so the NEXT op's space resolves in-line — via
 //!   `resolve_block_space`'s owning-page fallback — without waiting on the
 //!   deferred `SetBlockPageId` background task. `space_id` is NOT stamped:
-//! it is a derived column production fills from that task, and a
+//!   it is a derived column production fills from that task, and a
 //!   harness write to it would make any oracle over it self-confirming; B6
 //!   settles it through production's own fan-out instead; and
 //! * asserts `sql_only_fallback::count()` did NOT advance across the whole chain
