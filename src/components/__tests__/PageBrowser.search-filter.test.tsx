@@ -125,6 +125,28 @@ describe('PageBrowser', () => {
       expect(pageTitleSpan('Shopping list')).not.toBeInTheDocument()
     })
 
+    it('keeps the search text when the view remounts, as opening a result and going back does', async () => {
+      const user = userEvent.setup()
+      stubPageRowInvoke(mockedInvoke, {
+        list_pages_with_metadata: () =>
+          pageList([
+            makePage({ id: 'P1', content: 'Meeting notes' }),
+            makePage({ id: 'P2', content: 'Shopping list' }),
+          ]),
+      })
+
+      const { unmount } = render(<PageBrowser />)
+      await screen.findByText('Shopping list')
+      await user.type(screen.getByPlaceholderText('Search pages...'), 'Meeting')
+      unmount()
+
+      render(<PageBrowser />)
+
+      expect(screen.getByPlaceholderText('Search pages...')).toHaveValue('Meeting')
+      expect(await screen.findByText('Meeting')).toBeInTheDocument()
+      expect(pageTitleSpan('Shopping list')).not.toBeInTheDocument()
+    })
+
     it('search filters namespaced pages and expands matching ancestors', async () => {
       const user = userEvent.setup()
       stubPageRowInvoke(mockedInvoke, {

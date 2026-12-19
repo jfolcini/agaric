@@ -291,6 +291,7 @@ Zooming a page into a block, or back out, is a step too: Back returns to the zoo
 A journal day's zoom is not a step; there the back gesture zooms out first.
 `Ctrl+Alt+←` / `Ctrl+Alt+→` and the mouse's back and forward buttons do the same ([keyboard.md](keyboard.md)).
 Android's back gesture, the phone's way back, walks the same history.
+Going back to the Pages, Search or Templates view finds its search text as it was left, with its filter chips and results, until a restart.
 
 ## First run
 

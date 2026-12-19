@@ -268,6 +268,34 @@ describe('TemplatesView', () => {
     expect(screen.queryByText('Weekly Review')).not.toBeInTheDocument()
   })
 
+  it('keeps the search when the view remounts, as opening a template and going back does', async () => {
+    const user = userEvent.setup()
+    mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === 'query_by_property') {
+        const params = (args as { request: { key: string } }).request
+        if (params.key === 'template') {
+          return {
+            items: [makeTemplate('T1', 'Meeting Notes'), makeTemplate('T2', 'Weekly Review')],
+            next_cursor: null,
+            has_more: false,
+            total_count: null,
+          }
+        }
+      }
+      return emptyPage
+    })
+
+    const { unmount } = render(<TemplatesView />)
+    await user.type(await screen.findByPlaceholderText('Search templates\u2026'), 'meeting')
+    unmount()
+
+    render(<TemplatesView />)
+
+    expect(await screen.findByPlaceholderText('Search templates\u2026')).toHaveValue('meeting')
+    expect(screen.getByText('Meeting Notes')).toBeInTheDocument()
+    expect(screen.queryByText('Weekly Review')).not.toBeInTheDocument()
+  })
+
   // Unicode-aware fold: template search matches Turkish /
   // German / accented titles via `matchesSearchFolded`.
   it('template search matches Turkish İstanbul when query is lowercase istanbul', async () => {
