@@ -131,7 +131,6 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
   const [filterText, setFilterText] = useRetainedText('pages', pendingFilter)
   useEffect(() => {
     if (pendingFilter == null) return
-    // oxlint-disable-next-line react/set-state-in-effect -- seeds the filter from the palette's one-shot store handoff, which this effect consumes and clears; a render-time read could not clear the slot; see #4407
     setFilterText(pendingFilter)
     setPendingPageBrowserFilter(null)
   }, [pendingFilter, setFilterText, setPendingPageBrowserFilter])
