@@ -13,8 +13,8 @@ import {
   takeOnceLeaks,
 } from '@/__tests__/helpers/once-residue'
 import { prototypeLeakMessage, snapshotPrototypes } from '@/__tests__/helpers/prototype-residue'
-import { __resetAnnouncerForTests } from '@/lib/announcer'
 import { _resetRetainedTextForTest } from '@/hooks/useRetainedText'
+import { __resetAnnouncerForTests } from '@/lib/announcer'
 import { _resetGraphStructureEventsForTest } from '@/lib/graph-structure-events'
 import '@/lib/i18n'
 import { setLogLevel } from '@/lib/logger'

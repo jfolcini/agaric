@@ -15,7 +15,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -107,6 +107,19 @@ describe('SearchPanel — pendingViewQuery handoff', () => {
 
     // (c) the transient slot is consumed exactly once.
     expect(useCommandPaletteStore.getState().pendingViewQuery).toBeNull()
+  })
+
+  it('an empty-string handoff drops the query retained from the last visit', () => {
+    const { unmount } = render(<SearchPanel />)
+    fireEvent.change(screen.getByPlaceholderText(t('search.searchPlaceholder')), {
+      target: { value: 'kept' },
+    })
+    unmount()
+    useCommandPaletteStore.setState({ pendingViewQuery: '' })
+
+    render(<SearchPanel />)
+
+    expect(screen.getByPlaceholderText(t('search.searchPlaceholder'))).toHaveValue('')
   })
 
   it('clears the slot but seeds nothing for an empty-string handoff', async () => {

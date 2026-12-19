@@ -254,10 +254,13 @@ export function SearchPanel(): React.ReactElement {
   // `input.selectionStart` after React commits the new value (the input is
   // controlled, so otherwise the caret stays at its previous position and the
   // autocomplete detector fires against a stale offset).
-  const setQueryAndCaret = useCallback((value: string, caret?: number): void => {
-    pendingCaretRef.current = caret ?? value.length
-    setQuery(value)
-  }, [setQuery])
+  const setQueryAndCaret = useCallback(
+    (value: string, caret?: number): void => {
+      pendingCaretRef.current = caret ?? value.length
+      setQuery(value)
+    },
+    [setQuery],
+  )
   // `cleared` is true iff the user emptied the input AFTER a search
   // had been performed (surfaces a `t('search.statusCleared')` announcement).
   const [cleared, setCleared] = useState(false)
@@ -360,16 +363,12 @@ export function SearchPanel(): React.ReactElement {
   useEffect(() => {
     const pending = useCommandPaletteStore.getState().pendingViewQuery
     if (pending != null) {
-      // Accept empty-string escalation seeds (the commands-mode
-      // "Search everywhere" entry writes `''` to land the user on this panel
-      // with a clean input). The previous `length > 0` gate left the slot
-      // dirty across the session.
-      if (pending.length > 0) {
-        setQueryAndCaret(pending)
-        // oxlint-disable-next-line react/set-state-in-effect -- seeds the query from the palette's one-shot store handoff, which this mount effect consumes and clears; a render-time read could not clear the slot
-        setDebouncedQuery(pending)
-        setSearched(true)
-      }
+      // The commands-mode "Search everywhere" entry writes `''` to land on a
+      // clean input, which also drops a query retained from the last visit.
+      setQueryAndCaret(pending)
+      // oxlint-disable-next-line react/set-state-in-effect -- seeds the query from the palette's one-shot store handoff, which this mount effect consumes and clears; a render-time read could not clear the slot
+      setDebouncedQuery(pending)
+      setSearched(pending.length > 0)
       useCommandPaletteStore.getState().setPendingViewQuery(null)
     }
   }, [setQueryAndCaret])
