@@ -9,7 +9,8 @@
  *    on.
  *  - The `tag:` chip resolver (resolves a tag id to its human-readable
  *    name via the resolve cache).
- *  - The free-text filter input, seeded from the navigation handoff slot
+ *  - The free-text filter input, retained across remounts and seeded from
+ *    the navigation handoff slot
  *  - The per-render alias resolution (stale-fetch guard).
  *  - The add/remove/clear screen-reader announcement *prefix*.
  *    The settled result-count suffix is appended by
@@ -32,6 +33,7 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { builderLeafLabel } from '@/components/AdvancedQuery/query-summary'
+import { useRetainedText } from '@/hooks/useRetainedText'
 import { unwrap } from '@/lib/app-error'
 import type { FilterPrimitive } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
@@ -126,13 +128,13 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
   // to Pages does not re-apply the old filter.
   const pendingFilter = useNavigationStore((s) => s.pendingPageBrowserFilter)
   const setPendingPageBrowserFilter = useNavigationStore((s) => s.setPendingPageBrowserFilter)
-  const [filterText, setFilterText] = useState(() => pendingFilter ?? '')
+  const [filterText, setFilterText] = useRetainedText('pages', pendingFilter)
   useEffect(() => {
     if (pendingFilter == null) return
     // oxlint-disable-next-line react/set-state-in-effect -- seeds the filter from the palette's one-shot store handoff, which this effect consumes and clears; a render-time read could not clear the slot; see #4407
     setFilterText(pendingFilter)
     setPendingPageBrowserFilter(null)
-  }, [pendingFilter, setPendingPageBrowserFilter])
+  }, [pendingFilter, setFilterText, setPendingPageBrowserFilter])
 
   // Polite live-region copy for compound-filter changes. The
   // prefix (e.g. "Filter added: Orphan.") is set synchronously when a

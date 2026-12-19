@@ -14,6 +14,7 @@ import {
 } from '@/__tests__/helpers/once-residue'
 import { prototypeLeakMessage, snapshotPrototypes } from '@/__tests__/helpers/prototype-residue'
 import { __resetAnnouncerForTests } from '@/lib/announcer'
+import { _resetRetainedTextForTest } from '@/hooks/useRetainedText'
 import { _resetGraphStructureEventsForTest } from '@/lib/graph-structure-events'
 import '@/lib/i18n'
 import { setLogLevel } from '@/lib/logger'
@@ -137,6 +138,7 @@ configure({ asyncUtilTimeout: 8000 })
 // failing test can skip.
 beforeEach(() => {
   _resetGraphStructureEventsForTest()
+  _resetRetainedTextForTest()
 })
 
 // RTL auto-cleanup relies on a global `afterEach`, which isn't available

@@ -26,6 +26,7 @@ import { ListItem, listCardVariants } from '@/components/ui/list-item'
 import { SearchInput } from '@/components/ui/search-input'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useRetainedText } from '@/hooks/useRetainedText'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -79,7 +80,7 @@ export function TemplatesView(): React.ReactElement {
   const [loading, setLoading] = useState(true)
   // A failed load must not render "No templates yet".
   const [loadError, setLoadError] = useState(false)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useRetainedText('templates')
   const [pendingRemoval, setPendingRemoval] = useState<{ id: string; name: string } | null>(null)
   const [newTemplateName, setNewTemplateName] = useState('')
   const [isCreating, setIsCreating] = useState(false)

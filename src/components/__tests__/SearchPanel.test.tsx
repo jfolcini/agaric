@@ -310,6 +310,22 @@ describe('SearchPanel', () => {
     })
   })
 
+  it('keeps the query and its results when the panel remounts, as opening a result and going back does', async () => {
+    stubInvoke({
+      search_blocks: () => searchPage([makeSearchResult()]),
+    })
+
+    const { unmount } = render(<SearchPanel />)
+    typeAndSubmit(screen.getByPlaceholderText(t('search.searchPlaceholder')), 'test')
+    await screen.findByText(textContent('test content'))
+    unmount()
+
+    render(<SearchPanel />)
+
+    expect(screen.getByPlaceholderText(t('search.searchPlaceholder'))).toHaveValue('test')
+    expect(await screen.findByText(textContent('test content'))).toBeInTheDocument()
+  })
+
   it('searches via button click', async () => {
     const user = userEvent.setup()
 
