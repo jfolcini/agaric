@@ -632,11 +632,11 @@ describe('SortableBlock collapse/expand chevron', () => {
 
     // The old aria-hidden `w-5 h-5` placeholder is gone. Alignment now
     // comes from the lane reserving a fixed 2-slot min-width (desktop), with the
-    // hover-revealed drag handle at its start via justify-start, a gap clear of the chevron.
+    // hover-revealed drag handle filling the text-adjacent slot via justify-end.
     expect(container.querySelector('span.w-5.h-5[aria-hidden]')).not.toBeInTheDocument()
     const lane = container.querySelector('.block-control-lane')
     expect(lane?.className).toContain('min-w-(--block-lane)')
-    expect(lane?.className).toContain('justify-start')
+    expect(lane?.className).toContain('justify-end')
   })
 
   it('applies rotate-90 class when expanded (not collapsed)', () => {
@@ -3408,7 +3408,7 @@ describe('SortableBlock vertical alignment', () => {
     }
   })
 
-  it('chevron icon uses size 16 (matching other gutter icons)', () => {
+  it('chevron icon uses size 14, filling its box short of the first glyph', () => {
     render(
       <SortableBlock
         blockId="B1"
@@ -3420,8 +3420,8 @@ describe('SortableBlock vertical alignment', () => {
     )
 
     const chevron = screen.getByTestId('chevron-right-icon')
-    expect(chevron.classList.contains('h-4')).toBe(true)
-    expect(chevron.classList.contains('w-4')).toBe(true)
+    expect(chevron.classList.contains('h-3.5')).toBe(true)
+    expect(chevron.classList.contains('w-3.5')).toBe(true)
   })
 
   it('inline-controls set an explicit gap (#1968)', () => {

@@ -405,14 +405,14 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
         data-testid="block-frame"
       >
         {/* ── Leading control lane (desktop) — drag handle ── */}
-        {/* `justify-start` keeps the grip a gap clear of the chevron. Touch
+        {/* `justify-end` keeps the grip hugging the chevron's slot. Touch
             reserves nothing: the row is the drag activator, so only the
             multi-select checkbox renders here, and only while a selection is
             active. */}
         {isTouchDevice ? (
           <BlockGutterControls blockId={blockId} isSelected={isSelected} onSelect={onSelect} />
         ) : (
-          <div className="block-control-lane relative z-10 flex flex-shrink-0 items-center justify-start min-h-block-line min-w-(--block-lane)">
+          <div className="block-control-lane relative z-10 flex flex-shrink-0 items-center justify-end min-h-block-line min-w-(--block-lane)">
             <BlockGutterControls
               blockId={blockId}
               dragAttributes={attributes}
@@ -423,12 +423,12 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           </div>
         )}
 
-        {/* ── Collapse chevron — out of flow, in the text box's inset, ending
-            `--chevron-clearance` short of the first glyph (`--block-hang`), on the first line. A touch
+        {/* ── Collapse chevron — out of flow, in the text box's inset just left
+            of the first glyph (`--block-hang`), on the first line. A touch
             row's selection checkbox sits in flow before the text and moves it
             right by its touch-target slot and the gap, so the chevron moves with it. ── */}
         {hasChildren && !chevronAtRowEnd && (
-          <div className="pointer-events-none absolute top-0 z-10 left-[calc(var(--block-hang)-1rem-var(--chevron-clearance))] [.touch-select-slot~&]:left-[calc(var(--block-hang)-1rem-var(--chevron-clearance)+var(--touch-target)+var(--block-gap))] flex min-h-block-line items-center">
+          <div className="pointer-events-none absolute top-0 z-10 left-[calc(var(--block-hang)-1rem)] [.touch-select-slot~&]:left-[calc(var(--block-hang)-1rem+var(--touch-target)+var(--block-gap))] flex min-h-block-line items-center">
             <BlockCollapseControl
               blockId={blockId}
               isCollapsed={isCollapsed}

@@ -1447,16 +1447,16 @@
 .page-mode-editor [data-page-block][data-todo-state] {
   padding-left: var(--block-task-shift);
 }
-/* A block's chevron (`page-gutter.ts`) ends `--chevron-clearance` left of its edge, on the first line. */
+/* A block's chevron (`page-gutter.ts`) ends just left of its edge, on the first line. */
 .page-mode-editor .page-block-gutter {
-  @apply absolute -top-1 right-full z-10 mr-(--chevron-clearance) flex min-h-block-line items-center select-none;
+  @apply absolute -top-1 right-full z-10 flex min-h-block-line items-center select-none;
 }
 /* The editor's one grip (`page-gutter.ts`), outside its text, placed at the top
-   left corner of the block under the pointer and moved from there to the start
-   of that block's lane, a gap clear of the chevron, as block mode's grip. The
-   text's font size, as the lane's. */
+   left corner of the block under the pointer and moved from there into that
+   block's lane, left of the gap and the inset the chevron sits in. The text's
+   font size, as the lane's. */
 .page-grip {
-  @apply absolute -mt-1 -ml-(--block-hang) flex min-h-block-line items-center select-none;
+  @apply absolute -mt-1 -ml-[calc(var(--block-gap)+var(--block-inset))] flex min-h-block-line -translate-x-full items-center select-none;
   font-size: var(--agaric-font-size, 1rem);
 }
 /* Its block's chevron stays shown while the pointer is on the grip, outside the
@@ -1484,7 +1484,7 @@
   padding-right: var(--touch-target);
 }
 .page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter {
-  @apply right-0 mr-0;
+  @apply right-0;
 }
 .page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter > .collapse-toggle {
   @apply w-(--touch-target);
