@@ -182,10 +182,11 @@ test.describe('page mode gutter (#5691) @editor @pages', () => {
     const parentText = await text(ids[0])
     const parentGrip = await box(grip(page))
     const parentChevron = await box(chevron(page, ids[0]))
-    // In the frame, the grip just left of the chevron, the chevron just left of the text, on its line.
+    // In the frame, the grip a gap left of the chevron, the chevron just clear of the text, on its line.
     expect(parentGrip.x).toBeGreaterThanOrEqual(frame.x)
-    expect(parentChevron.x - parentGrip.right).toBeCloseTo(0, 0)
-    expect(parentChevron.right).toBeLessThanOrEqual(parentText.x)
+    expect(parentChevron.x - parentGrip.right).toBeGreaterThanOrEqual(1)
+    expect(parentChevron.x - parentGrip.right).toBeLessThanOrEqual(4)
+    expect(parentChevron.right).toBeLessThanOrEqual(parentText.x - 1.5)
     expect(Math.abs(parentGrip.middle - parentText.middle)).toBeLessThanOrEqual(1)
     expect(Math.abs(parentChevron.middle - parentText.middle)).toBeLessThanOrEqual(1)
     // A block with no chevron has its grip as far left of its text as one with a chevron.

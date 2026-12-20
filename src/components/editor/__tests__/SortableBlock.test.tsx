@@ -632,11 +632,11 @@ describe('SortableBlock collapse/expand chevron', () => {
 
     // The old aria-hidden `w-5 h-5` placeholder is gone. Alignment now
     // comes from the lane reserving a fixed 2-slot min-width (desktop), with the
-    // hover-revealed drag handle filling the text-adjacent slot via justify-end.
+    // hover-revealed drag handle at its start via justify-start, a gap clear of the chevron.
     expect(container.querySelector('span.w-5.h-5[aria-hidden]')).not.toBeInTheDocument()
     const lane = container.querySelector('.block-control-lane')
     expect(lane?.className).toContain('min-w-(--block-lane)')
-    expect(lane?.className).toContain('justify-end')
+    expect(lane?.className).toContain('justify-start')
   })
 
   it('applies rotate-90 class when expanded (not collapsed)', () => {

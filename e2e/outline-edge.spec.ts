@@ -4,10 +4,12 @@
  * heading and each top-level block's first glyph (its text, or a task's
  * checkbox) start at one x, the grip and the chevron hanging left of it; a
  * child starts one indent step in, wider on a phone than before; a faint guide
- * runs down each nesting level without taking a click; and a parent's chevron
- * sits just left of its first glyph, folding its children, except a top-level
- * parent's on a phone, which ends its row with a 44 px target and leaves the
- * checkbox's whole hit area to a top-level task.
+ * runs down each nesting level from its block's bullet without taking a click;
+ * a parent's chevron sits just clear of its first glyph, folding its children,
+ * except a top-level parent's on a phone, which ends its row with a 44 px
+ * target and leaves the checkbox's whole hit area to a top-level task. A
+ * bullet's dot anchors its guide and, collapsed, wears a ring in place of its
+ * resting chevron; hover marks the whole row, grip and chevron inside.
  */
 
 import { devices, type Locator, type Page } from '@playwright/test'
@@ -176,13 +178,10 @@ for (const [name, profile] of Object.entries(PROFILES)) {
         const guide = guides.nth(level)
         const at = await box(guide)
         expect(at.right - at.x, `guide ${level}: a hairline`).toBeLessThanOrEqual(1)
-        // Left of the level's children, within a chevron's width of its own first glyph.
-        expect(at.x, `guide ${level}: left of the level's children`).toBeLessThan(
-          (levels[level] ?? 0) + profile.indent,
-        )
-        expect(at.x, `guide ${level}: under its block's chevron`).toBeGreaterThanOrEqual(
-          (levels[level] ?? 0) - 16,
-        )
+        // Down from where its block's bullet sits, a few px past that block's first glyph.
+        const glyph = levels[level] ?? 0
+        expect(at.x, `guide ${level}: at its block's bullet`).toBeGreaterThanOrEqual(glyph + 3)
+        expect(at.x, `guide ${level}: at its block's bullet`).toBeLessThanOrEqual(glyph + 9)
         // Faint: drawn in the border token, at reduced strength.
         const alpha = await guide.evaluate((el) => {
           const c = getComputedStyle(el).backgroundColor
@@ -204,7 +203,7 @@ for (const [name, profile] of Object.entries(PROFILES)) {
       }
     })
 
-    test("a parent's chevron sits just left of its first glyph, or ends a phone's top-level row, and folds its children", async ({
+    test("a parent's chevron sits just clear of its first glyph, or ends a phone's top-level row, and folds its children", async ({
       page,
     }) => {
       // Every depth on a desktop; on a phone, a nested parent only.
@@ -213,8 +212,8 @@ for (const [name, profile] of Object.entries(PROFILES)) {
         const chevron = parent.getByTestId('collapse-toggle')
         const glyph = await blockGlyphX(page, ids[i])
         const at = await box(chevron)
-        expect(at.right, `${ROWS[i]?.[1]}: chevron left of its first glyph`).toBeLessThanOrEqual(
-          glyph + 0.5,
+        expect(at.right, `${ROWS[i]?.[1]}: chevron clear of its first glyph`).toBeLessThanOrEqual(
+          glyph - 1.5,
         )
         expect(at.x, `${ROWS[i]?.[1]}: chevron right beside it`).toBeGreaterThanOrEqual(glyph - 24)
         if (phone) {
@@ -274,7 +273,7 @@ for (const [name, profile] of Object.entries(PROFILES)) {
 test.describe('the outline on one left edge, a touch tablet with the sidebar open @editor @pages @mobile', () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, colorScheme: 'light' })
 
-  test("a top-level parent's chevron sits left of its text, its whole 44 px hit area inside the pane", async ({
+  test("a top-level parent's chevron sits clear of its text, its whole 44 px hit area inside the pane", async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -283,10 +282,10 @@ test.describe('the outline on one left edge, a touch tablet with the sidebar ope
     const chevron = row(page, ids[PARENT]).getByTestId('collapse-toggle')
     await expect(chevron).toBeVisible()
     const at = await box(chevron)
-    expect(at.right, 'chevron left of its text').toBeLessThanOrEqual(
-      (await blockGlyphX(page, ids[PARENT])) + 0.5,
+    expect(at.right, 'chevron clear of its text').toBeLessThanOrEqual(
+      (await blockGlyphX(page, ids[PARENT])) - 1.5,
     )
-    // Its hit area ends at the glyph and reaches 44 px left, where the column
+    // Its hit area ends with the chevron and reaches 44 px left, where the column
     // keeps room for it (`--block-room`), so the sidebar takes none of it.
     const hitWidth = await chevron.evaluate((el) => {
       const r = el.getBoundingClientRect()
@@ -298,5 +297,68 @@ test.describe('the outline on one left edge, a touch tablet with the sidebar ope
       return width
     })
     expect(hitWidth, 'chevron hit area width').toBe(44)
+  })
+})
+
+test.describe('the outline on one left edge, a bullet parent on a desktop @editor @pages', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
+
+  test('its guide drops from its dot, hover marks the whole row, and collapsed its dot wears a ring for its chevron', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const ids = await seed(page)
+    await ipc(page, 'set_property', {
+      blockId: ids[PARENT],
+      key: 'listStyle',
+      value: { value_text: 'bullet' },
+    })
+    await openPage(page, TITLE)
+    const parent = row(page, ids[PARENT])
+    const dot = parent.getByTestId('list-marker')
+    await expect(dot).toHaveAttribute('data-list-style', 'bullet')
+    const dotAt = await dot.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const s = getComputedStyle(el, '::before')
+      const left = r.left + Number.parseFloat(s.left)
+      return { center: left + Number.parseFloat(s.width) / 2, ring: s.boxShadow }
+    })
+    expect(dotAt.ring, 'expanded: no ring').toBe('none')
+    const guide = await box(row(page, ids[CHILD]).getByTestId('indent-guide'))
+    expect(Math.abs(guide.x - dotAt.center), 'the guide under the dot').toBeLessThanOrEqual(1)
+
+    const frame = parent.getByTestId('block-frame')
+    const fill = () => frame.evaluate((el) => getComputedStyle(el).backgroundColor)
+    const restFill = await fill()
+    await parent.hover()
+    await expect.poll(fill, 'hover marks the row').not.toBe(restFill)
+    const marked = await box(frame)
+    const chevron = parent.getByTestId('collapse-toggle')
+    expect((await box(chevron)).x - marked.x, 'the chevron inside the mark').toBeGreaterThan(4)
+    expect(
+      (await box(parent.getByTestId('drag-handle'))).x,
+      'the grip inside the mark',
+    ).toBeGreaterThanOrEqual(marked.x)
+
+    await chevron.click()
+    await expect(chevron).toHaveAttribute('aria-expanded', 'false')
+    await expect(row(page, ids[CHILD])).toHaveCount(0)
+    await expect
+      .poll(() => dot.evaluate((el) => getComputedStyle(el, '::before').boxShadow))
+      .not.toBe('none')
+    await expect(chevron, 'shown while pointed at').toHaveCSS('opacity', '1')
+    await page.mouse.move(1400, 880)
+    await expect(chevron, 'the ring stands in for it at rest').toHaveCSS('opacity', '0')
+    // A collapsed parent with no dot to ring keeps its chevron at rest.
+    const taskParent = row(page, ids[TASK_PARENT])
+    await taskParent.hover()
+    await taskParent.getByTestId('collapse-toggle').click()
+    await expect(taskParent.getByTestId('collapse-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await page.mouse.move(1400, 880)
+    await expect(taskParent.getByTestId('collapse-toggle')).toHaveCSS('opacity', '1')
   })
 })

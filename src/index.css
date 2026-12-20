@@ -1025,13 +1025,20 @@
     var(--block-checkbox) - 0.125rem + var(--block-gap) + var(--block-inset)
   );
   --block-tree-task-shift: var(--block-task-shift);
+  /* What the chevron leaves clear of the first glyph, a heading's or a bullet's. */
+  --chevron-clearance: 0.125rem;
+  /* A bullet's dot (`.list-marker`), and the x of its centre past the text's edge,
+   * which the indent guides drop from. */
+  --bullet-size: calc(var(--agaric-font-size, 1rem) * 0.375);
+  --bullet-lead: calc(var(--agaric-font-size, 1rem) * 0.1875);
+  --bullet-center: calc(var(--bullet-lead) + var(--bullet-size) / 2);
 }
 :root {
   @variant coarse {
     --block-hang: calc(var(--block-gap) + var(--block-inset));
-    /* A top-level chevron's 44 px hit area, which ends at its block's first glyph,
-     * so a tablet's pane does not clip it against the sidebar. */
-    --block-room: calc(var(--block-hang) + 1.75rem);
+    /* A top-level chevron's 44 px hit area, which ends `--chevron-clearance` short
+     * of its block's first glyph, so a tablet's pane does not clip it against the sidebar. */
+    --block-room: calc(var(--block-hang) + 1.75rem + var(--chevron-clearance));
     --block-controls-lead: var(--block-hang);
     --block-tree-task-shift: 0px;
 
@@ -1053,8 +1060,8 @@
     }
   }
 }
-/* The chevron's hit area ends at the block's first glyph, so a tap there edits the
- * text or cycles the task rather than folding. */
+/* The chevron's hit area ends with the chevron, short of the block's first glyph,
+ * so a tap there edits the text or cycles the task rather than folding. */
 .collapse-toggle {
   @variant coarse {
     &::before {
@@ -1066,8 +1073,7 @@
 }
 
 /* A faint line down each nesting level of block mode's tree (`SortableBlock`),
- * under the chevron of the block it hangs from, or, for a phone's top-level
- * parent, whose chevron ends its row, where that chevron would sit. The border
+ * from the bullet of the block it hangs from (`--bullet-center`). The border
  * token's hairline, which `prefers-contrast` darkens. */
 .indent-guide {
   @apply pointer-events-none absolute bottom-0 w-px bg-border/70;
@@ -1441,16 +1447,16 @@
 .page-mode-editor [data-page-block][data-todo-state] {
   padding-left: var(--block-task-shift);
 }
-/* A block's chevron (`page-gutter.ts`) ends just left of its edge, on the first line. */
+/* A block's chevron (`page-gutter.ts`) ends `--chevron-clearance` left of its edge, on the first line. */
 .page-mode-editor .page-block-gutter {
-  @apply absolute -top-1 right-full z-10 flex min-h-block-line items-center select-none;
+  @apply absolute -top-1 right-full z-10 mr-(--chevron-clearance) flex min-h-block-line items-center select-none;
 }
 /* The editor's one grip (`page-gutter.ts`), outside its text, placed at the top
-   left corner of the block under the pointer and moved from there into that
-   block's lane, left of the gap and the inset the chevron sits in. The text's
-   font size, as the lane's. */
+   left corner of the block under the pointer and moved from there to the start
+   of that block's lane, a gap clear of the chevron, as block mode's grip. The
+   text's font size, as the lane's. */
 .page-grip {
-  @apply absolute -mt-1 -ml-[calc(var(--block-gap)+var(--block-inset))] flex min-h-block-line -translate-x-full items-center select-none;
+  @apply absolute -mt-1 -ml-(--block-hang) flex min-h-block-line items-center select-none;
   font-size: var(--agaric-font-size, 1rem);
 }
 /* Its block's chevron stays shown while the pointer is on the grip, outside the
@@ -1478,7 +1484,7 @@
   padding-right: var(--touch-target);
 }
 .page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter {
-  @apply right-0;
+  @apply right-0 mr-0;
 }
 .page-mode-phone [data-page-block][data-depth='0'] > .page-block-gutter > .collapse-toggle {
   @apply w-(--touch-target);
@@ -1839,6 +1845,51 @@
   @apply me-1.5 inline-block text-muted-foreground select-none;
   min-width: 1.25em;
   font-variant-numeric: tabular-nums;
+}
+/* A bullet is a drawn dot, not the font's `•`, so its size and height on the
+   line do not change with the font; the glyph stays for the marker's width. A
+   collapsed block's dot wears a ring, which says what its chevron would, so a
+   collapsed bullet's chevron hides at rest as an expanded one does. */
+.list-marker[data-list-style='bullet'] {
+  position: relative;
+  color: transparent;
+}
+.list-marker[data-list-style='bullet']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: var(--bullet-lead);
+  top: 50%;
+  width: var(--bullet-size);
+  height: var(--bullet-size);
+  border-radius: 9999px;
+  background-color: var(--muted-foreground);
+  translate: 0 -50%;
+}
+@media (forced-colors: active) {
+  .list-marker[data-list-style='bullet']::before {
+    background-color: CanvasText;
+  }
+}
+:is(
+    li[aria-expanded='false'] > .sortable-block :is(.block-static, .ProseMirror),
+    li[aria-expanded='false'] > .sortable-block .ProseMirror > p:first-child,
+    [data-page-block]:has(> .page-block-gutter > [data-collapsed='true'])
+  )
+  > .list-marker[data-list-style='bullet']::before {
+  box-shadow: 0 0 0 calc(var(--bullet-size) * 0.6)
+    color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+}
+:root:not([data-touch])
+  :is(
+    li[aria-expanded='false']
+      > .sortable-block:has(
+        :is(.block-static, .ProseMirror, .ProseMirror > p:first-child)
+          > .list-marker[data-list-style='bullet']
+      ),
+    [data-page-block]:has(> .list-marker[data-list-style='bullet'])
+  ):not(:hover, :focus-within, .block-active, [data-page-grip-on])
+  .collapse-toggle[data-collapsed='true']:not(:focus-visible) {
+  opacity: 0;
 }
 
 /* #5689 — a revealed Markdown marker beside the caret's inline mark: a widget

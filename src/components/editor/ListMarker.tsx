@@ -40,6 +40,7 @@ export function ListMarker({
   return (
     <span
       className="list-marker"
+      data-list-style={style}
       aria-hidden="true"
       contentEditable={false}
       data-testid="list-marker"

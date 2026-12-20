@@ -103,7 +103,7 @@ export interface BlockMetadataRowProps {
 /**
  * The collapse chevron's classes, page mode's chevron's too: the glyph's own
  * width, so it fits the text box's inset left of the block's first glyph, and a
- * 44 px hit area that adds no width (`touch-hit-area`, ending at that glyph,
+ * 44 px hit area that adds no width (`touch-hit-area`, ending with the chevron,
  * `index.css`). It takes the pointer though its frame does not, so a hidden one
  * leaves a click in the inset to the text box.
  */
@@ -126,8 +126,9 @@ export interface BlockCollapseControlProps {
 
 /**
  * The collapse chevron of a block with children (the caller renders none for
- * a leaf). It sits just left of the block's first glyph, in the text box's inset, centred on
- * the first text line, where the block's indent guides hang from.
+ * a leaf). It sits just clear of the block's first glyph (`--chevron-clearance`),
+ * in the text box's inset, centred on the first text line. A collapsed bullet's
+ * hides at rest, its dot's ring saying it is collapsed (`index.css`).
  * Desktop: hover-revealed while expanded. Touch: always visible; the row itself
  * is the touch drag activator, so the chevron only toggles. On a phone a
  * top-level parent's ends the row instead (`atRowEnd`): the margin left of its

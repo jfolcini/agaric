@@ -73,6 +73,7 @@ import type { AttachmentRow, OpRef } from '@/lib/bindings'
 import { isInternalPropertyKey, processCheckboxSyntax } from '@/lib/block-utils'
 import { t } from '@/lib/i18n'
 import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config'
+import { BULLET_GLYPH } from '@/lib/list-marker-glyph'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
 import { scrollParentY } from '@/lib/scroll-parent'
 import type { TodoState } from '@/lib/task-states'
@@ -444,6 +445,7 @@ class PageBlockView implements NodeView {
       this.dom.insertBefore(this.marker, this.contentDOM)
     }
     this.marker.textContent = text
+    this.marker.setAttribute('data-list-style', text === BULLET_GLYPH ? 'bullet' : 'ordered')
   }
 
   /** Mount the controls, and from now on every control the block gains. */
