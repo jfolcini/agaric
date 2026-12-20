@@ -235,7 +235,6 @@ export const settings: Record<string, string> = {
   // Translators: Settings › Tasks & reminders: test button, the hint shown while it is disabled,
   // the test notification itself (title and body, shown by the operating system), and toasts.
   'notifications.sendTestButton': 'Send test notification',
-  'notifications.testDisabledHint': 'Enable notifications above to send a test.',
   'notifications.testTitle': 'Agaric test notification',
   'notifications.testBody': 'If you can see this, notifications are working.',
   'notifications.testSent': 'Test notification sent',

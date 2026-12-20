@@ -134,7 +134,6 @@ export const settings: Record<string, string> = {
   'notifications.permissionGranted': 'Autorisation des notifications accordée',
   'notifications.permissionDenied': 'L’autorisation des notifications n’a pas été accordée',
   'notifications.sendTestButton': 'Envoyer une notification de test',
-  'notifications.testDisabledHint': 'Activez les notifications ci-dessus pour envoyer un test.',
   'notifications.testTitle': 'Notification de test d’Agaric',
   'notifications.testBody': 'Si vous voyez ceci, les notifications fonctionnent.',
   'notifications.testSent': 'Notification de test envoyée',

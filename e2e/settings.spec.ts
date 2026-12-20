@@ -126,7 +126,7 @@ test.describe('Settings panel @settings @pages', () => {
 
   // Notifications tab was never opened by any spec. It is
   // Tasks & reminders now.
-  test('Tasks & reminders tab renders the enable toggle and gates the test-send button', async ({
+  test('Tasks & reminders tab gates the reminder time on the switch, not the test-send button', async ({
     page,
   }) => {
     await page.getByRole('tab', { name: 'Tasks & reminders' }).click()
@@ -139,17 +139,16 @@ test.describe('Settings panel @settings @pages', () => {
       page.locator('[data-testid="notifications-request-permission-button"]'),
     ).toBeVisible()
 
-    // Representative interaction: "Send test notification" and the reminder
-    // time are disabled until the switch is on (`disabled={!enabled}`).
-    // The preference is backend state now (`set_reminder_settings`),
+    // The reminder time is disabled until the switch is on; the test
+    // button checks the OS path, so it works with reminders off.
+    // The preference is backend state (`set_reminder_settings`),
     // so leaving and re-entering the tab must re-read it as on.
     const reminderTime = page.locator('[data-testid="notifications-reminder-time"]')
     await expect(enabledSwitch).toHaveAttribute('aria-checked', 'false')
-    await expect(sendTestButton).toBeDisabled()
+    await expect(sendTestButton).toBeEnabled()
     await expect(reminderTime).toBeDisabled()
     await enabledSwitch.click()
     await expect(enabledSwitch).toHaveAttribute('aria-checked', 'true')
-    await expect(sendTestButton).toBeEnabled()
     await expect(reminderTime).toBeEnabled()
 
     await page.getByRole('tab', { name: 'General' }).click()

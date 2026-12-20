@@ -135,7 +135,6 @@ export const settings: Record<string, string> = {
   'notifications.permissionGranted': 'Permissão de notificação concedida',
   'notifications.permissionDenied': 'A permissão de notificação não foi concedida',
   'notifications.sendTestButton': 'Enviar notificação de teste',
-  'notifications.testDisabledHint': 'Ative as notificações acima para enviar um teste.',
   'notifications.testTitle': 'Notificação de teste do Agaric',
   'notifications.testBody': 'Se você está vendo isto, as notificações estão funcionando.',
   'notifications.testSent': 'Notificação de teste enviada',

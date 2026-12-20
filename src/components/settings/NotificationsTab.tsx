@@ -13,9 +13,9 @@
  *  - "Request permission" — wires {@link ensureNotificationPermission};
  *    on Android 13+ this prompts for `POST_NOTIFICATIONS`, on desktop it
  *    resolves once the capability is granted.
- *  - "Send test notification" — gated on the switch; first ensures the
- *    permission, then fires a sample notification via
- *    {@link commands.notifyTask}.
+ *  - "Send test notification" — independent of the switch, since it checks
+ *    the OS path, not the reminder job; first ensures the permission, then
+ *    fires a sample notification via {@link commands.notifyTask}.
  *
  * Every IPC / plugin call has an error-path fallback per AGENTS.md
  * §Testing Conventions — log + toast, never throw out of a handler.
@@ -183,7 +183,7 @@ export function NotificationsTab(): React.ReactElement {
                 variant="outline"
                 size="sm"
                 onClick={() => void handleSendTest()}
-                disabled={!enabled || testing}
+                disabled={testing}
                 aria-busy={testing}
                 data-testid="notifications-send-test-button"
               >
@@ -191,11 +191,6 @@ export function NotificationsTab(): React.ReactElement {
                 {t('notifications.sendTestButton')}
               </Button>
             </div>
-            {!enabled && (
-              <p className="text-xs text-muted-foreground" role="note">
-                {t('notifications.testDisabledHint')}
-              </p>
-            )}
           </div>
         </CardContent>
       </Card>
