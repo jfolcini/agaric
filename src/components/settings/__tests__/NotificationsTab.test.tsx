@@ -7,10 +7,10 @@
  * on the call shape.
  *
  * Validates:
- *  - Renders from the loaded settings (off / 09:00 by default): the test
- *    button and the time input are disabled while reminders are off.
+ *  - Renders from the loaded settings (off / 09:00 by default): the time
+ *    input is disabled while reminders are off; the test button is not.
  *  - Toggling the switch persists `enabled` through `setReminderSettings`
- *    and enables the test button and the time input.
+ *    and enables the time input.
  *  - A whole `HH:MM` time persists; an incomplete value does not.
  *  - A rejected save toasts and rolls the UI back to the stored value.
  *  - A rejected load toasts and keeps the defaults.
@@ -101,11 +101,10 @@ async function renderLoaded() {
 }
 
 describe('NotificationsTab', () => {
-  it('renders with reminders off by default; test button and time input disabled', async () => {
+  it('renders with reminders off by default; time input disabled', async () => {
     await renderLoaded()
     const toggle = screen.getByTestId('notifications-enabled-switch')
     expect(toggle).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByTestId('notifications-send-test-button')).toBeDisabled()
     expect(screen.getByTestId('notifications-reminder-time')).toBeDisabled()
     expect(screen.getByTestId('notifications-reminder-time')).toHaveValue('09:00')
     expect(screen.getByTestId('notifications-request-permission-button')).toBeEnabled()
@@ -131,14 +130,13 @@ describe('NotificationsTab', () => {
     ).toBeInTheDocument()
   })
 
-  it('toggling persists the switch and enables the test button and time input', async () => {
+  it('toggling persists the switch and enables the time input', async () => {
     const user = userEvent.setup()
     await renderLoaded()
     await user.click(screen.getByTestId('notifications-enabled-switch'))
     await waitFor(() => {
       expect(stored).toEqual({ enabled: true, time: '09:00' })
     })
-    expect(screen.getByTestId('notifications-send-test-button')).toBeEnabled()
     expect(screen.getByTestId('notifications-reminder-time')).toBeEnabled()
   })
 
@@ -246,6 +244,20 @@ describe('NotificationsTab', () => {
       title: t('notifications.testTitle'),
       body: t('notifications.testBody'),
       channelName: t('notifications.reminderChannelName'),
+    })
+  })
+
+  it('send test: works with reminders off, since it checks the OS path', async () => {
+    const user = userEvent.setup()
+    await renderLoaded()
+    expect(screen.getByTestId('notifications-enabled-switch')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    await user.click(screen.getByTestId('notifications-send-test-button'))
+    await waitFor(() => {
+      expect(mockNotify).toHaveBeenCalledTimes(1)
+      expect(toast.success).toHaveBeenCalledWith(t('notifications.testSent'))
     })
   })
 

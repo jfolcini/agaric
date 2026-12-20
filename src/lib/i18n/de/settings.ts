@@ -135,8 +135,6 @@ export const settings: Record<string, string> = {
   'notifications.permissionGranted': 'Benachrichtigungsberechtigung erteilt',
   'notifications.permissionDenied': 'Benachrichtigungsberechtigung wurde nicht erteilt',
   'notifications.sendTestButton': 'Testbenachrichtigung senden',
-  'notifications.testDisabledHint':
-    'Aktiviere oben die Benachrichtigungen, um einen Test zu senden.',
   'notifications.testTitle': 'Agaric-Testbenachrichtigung',
   'notifications.testBody': 'Wenn du das siehst, funktionieren Benachrichtigungen.',
   'notifications.testSent': 'Testbenachrichtigung gesendet',
