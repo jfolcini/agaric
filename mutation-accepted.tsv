@@ -530,3 +530,7 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markd
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
 # #7307 vault-import: the always-true arm only adds `description: undefined` to a parsed definition, which never leaves this module; its one reader passes `def.description ?? null`, as the absent key does
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof def['description'] === 'string' ? { description: def['description'] } : {}),
+# export-graph spaceTags: a placeholder row array finds neither key, so a tag missing from the batch answer still reads as having no colour and no keys.
+frontend	src/lib/export-graph.ts	ArrayDeclaration	31	1	const rows = props[tag_id] ?? []
+# vault-import parseTag: the always-true arm only adds `color: undefined`, and restoreTag tests `tag.color !== undefined`, as for the absent key.
+frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof value['color'] === 'string' ? { color: value['color'] } : {}),

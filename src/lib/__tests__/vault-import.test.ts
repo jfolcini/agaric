@@ -1068,11 +1068,11 @@ describe('restoring a space file', () => {
           value_text: string | null
           value_list: PropertyList | null
         }>
-        const color = rows.find((r) => r.key === 'color')?.value_text
-        const properties = rows.find((r) => r.key === 'tag_properties')?.value_list
+        const color = rows.find((r) => r.key === 'color')
+        const properties = rows.find((r) => r.key === 'tag_properties')
         out[name] = {
-          ...(color === undefined ? {} : { color }),
-          ...(properties === undefined ? {} : { properties }),
+          ...(color === undefined ? {} : { color: color.value_text }),
+          ...(properties === undefined ? {} : { properties: properties.value_list }),
         }
       }
       return out
@@ -1090,16 +1090,18 @@ describe('restoring a space file', () => {
             { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'] },
             { name: 'work/meeting', properties: ['agenda'] },
             { name: 'red', color: '#ff0000' },
+            { name: 'bare', properties: [] },
           ],
         }),
         'SPACE',
       )
 
       expect(restored.warnings).toEqual([])
-      expect(await tagSettings(tags)).toEqual({
+      expect(await tagSettings(tags)).toStrictEqual({
         work: { color: 'accent-blue', properties: ['effort', 'owner'] },
         'work/meeting': { properties: ['agenda'] },
         red: { color: '#ff0000' },
+        bare: {},
       })
     })
 

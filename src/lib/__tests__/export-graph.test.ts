@@ -36,6 +36,7 @@ vi.mock('@/lib/active-draft-flush', () => ({
 }))
 
 import { flushActiveDraft } from '@/lib/active-draft-flush'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -1260,9 +1261,14 @@ describe('the space file and the title line (#6277 decision 8)', () => {
         tag('T2', 'bare'),
         tag('T3', 'work/meeting'),
         tag('T4', 'red'),
+        tag('T5', 'no-colour'),
+        tag('T6', 'empty-colour'),
+        tag('T7', 'no-keys'),
+        tag('T8', 'unread'),
+        tag('T9', 'mixed-keys'),
       ],
       get_batch_properties: (args) => {
-        expect(args['blockIds']).toEqual(['T1', 'T2', 'T3', 'T4'])
+        expect(args['blockIds']).toEqual(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9'])
         return {
           T1: [
             row('color', { value_text: 'accent-blue' }),
@@ -1271,6 +1277,10 @@ describe('the space file and the title line (#6277 decision 8)', () => {
           T2: [row('note', { value_text: 'kept elsewhere' })],
           T3: [row('tag_properties', { value_list: ['agenda'] })],
           T4: [row('color', { value_text: '#ff0000' })],
+          T5: [row('color', {}), row('tag_properties', {})],
+          T6: [row('color', { value_text: '' })],
+          T7: [row('tag_properties', { value_list: [] })],
+          T9: [row('tag_properties', { value_list: ['owner', 3] })],
         }
       },
     })
@@ -1285,7 +1295,51 @@ describe('the space file and the title line (#6277 decision 8)', () => {
         { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'] },
         { name: 'work/meeting', properties: ['agenda'] },
         { name: 'red', color: '#ff0000' },
+        { name: 'mixed-keys', properties: ['owner'] },
       ],
+    })
+  })
+
+  // The backend refuses a `get_batch_properties` call over MAX_BATCH_BLOCK_IDS ids.
+  it('reads the tags of a space holding more tags than one batch takes', async () => {
+    const tags = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) => ({
+      tag_id: `T${i}`,
+      name: `tag-${i}`,
+      usage_count: 0,
+      updated_at: '2026-01-01T00:00:00.000Z',
+    }))
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Plain' })],
+      export_page_markdown: () => '- body\n',
+      list_all_tags_in_space: () => tags,
+      get_batch_properties: (args) => {
+        const ids = args['blockIds'] as string[]
+        if (ids.length > MAX_BATCH_BLOCK_IDS) throw new Error(`${ids.length} ids in one batch`)
+        return ids.includes('T5000')
+          ? {
+              T5000: [
+                {
+                  key: 'color',
+                  value_text: 'accent-blue',
+                  value_num: null,
+                  value_date: null,
+                  value_ref: null,
+                  value_bool: null,
+                  value_list: null,
+                },
+              ],
+            }
+          : {}
+      },
+    })
+
+    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
+
+    expect(await spaceFile(unzipped)).toEqual({
+      propertyDefinitions: [],
+      titles: {},
+      tags: [{ name: 'tag-5000', color: 'accent-blue' }],
     })
   })
 
