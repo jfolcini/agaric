@@ -164,12 +164,12 @@ on:
         default: false
       lanes:
         description: >-
-          The lanes to run, comma-separated: the one your change touches, out
-          of clippy-clean, bench-smoke, bench-slo, mutants, mutants-frontend,
-          fuzz, type-aware-lint, android-launch, full-suite, stale-pins,
-          e2e-coverage-map. No
-          `all`: every lane at once holds most of the account's runners for
-          hours, and the weekly cron already runs them.
+          The lanes to run, comma-separated, out of clippy-clean, bench-smoke,
+          bench-slo, mutants, mutants-frontend, fuzz, type-aware-lint,
+          android-launch, full-suite, stale-pins, e2e-coverage-map; `all` runs
+          the weekly set. A PR checking one change names only the lane it
+          touches: every lane at once holds most of the account's runners for
+          hours.
 
           A dispatch still WRITES for the two mutation lanes: each owns its own
           tracking issue, so running one alone is complete data about the
@@ -177,6 +177,7 @@ on:
           scheduled-failure trackers, which span the whole run — those
           `--dry-run` on any dispatch (see `CRON_EQUIVALENT`).
         required: true
+        default: all
         type: string
 
 permissions:
@@ -291,8 +292,7 @@ jobs:
             echo "::error::lanes is empty after normalising '$LANES'. Name the lane your change touches, out of: $known"
             exit 1
           fi
-          # `all` is not a lane: every lane at once holds most of the account's
-          # runners for hours, starving every PR. The weekly cron runs them all.
+          if [ "$sel" = all ]; then sel=$known; fi
           for name in $sel; do
             case " $known " in
               *" $name "*) ;;
