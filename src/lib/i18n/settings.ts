@@ -232,7 +232,7 @@ export const settings: Record<string, string> = {
   'notifications.permissionGranted': 'Notification permission granted',
   'notifications.permissionDenied': 'Notification permission was not granted',
 
-  // Translators: Settings › Tasks & reminders: test button, the hint shown while it is disabled,
+  // Translators: Settings › Tasks & reminders: test button,
   // the test notification itself (title and body, shown by the operating system), and toasts.
   'notifications.sendTestButton': 'Send test notification',
   'notifications.testTitle': 'Agaric test notification',
