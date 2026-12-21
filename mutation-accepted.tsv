@@ -355,3 +355,5 @@ frontend	src/lib/enex-import.ts	StringLiteral	66	1	const hash = media.getAttribu
 frontend	src/lib/enex-import.ts	MethodExpression	26	1	const enNote = parseEnml(enml.trim())
 # vault-import: the always-true arm only adds a null key, and `orgToMarkdown` looks ids up only by the strings a link holds
 frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== null) ids.set(org.fileId, title)
+# jex-import: `Date.parse(undefined)` is NaN, so without the guard a missing stamp is still null; the guard is the plain way to say it (PR review)
+frontend	src/lib/jex-import.ts	ConditionalExpression	5	1	if (raw === undefined) return null

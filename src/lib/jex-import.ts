@@ -244,8 +244,8 @@ function normalizeBody(lines: string[]): string {
 
 /** Parse a Joplin ISO-8601 (or epoch-ms) timestamp to epoch ms, or null. */
 function parseJoplinTime(raw: string | undefined): number | null {
-  // A missing stamp reads as `'undefined'`, which parses to NaN as well.
-  const ms = Date.parse(String(raw))
+  if (raw === undefined) return null
+  const ms = Date.parse(raw)
   return Number.isNaN(ms) ? null : ms
 }
 
