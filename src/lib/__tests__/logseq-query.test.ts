@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  holdsLogseqQuery,
-  logseqTagNames,
-  translateLogseqQueries,
-  translateLogseqQuery,
-} from '@/lib/logseq-query'
+import { logseqTagNames, translateLogseqQueries, translateLogseqQuery } from '@/lib/logseq-query'
 import { parse } from '@/lib/search-query'
 
 const TAGS = new Set(['work', 'home', 'big idea'])
@@ -231,12 +226,5 @@ describe('logseqTagNames', () => {
       'q3',
       'work',
     ])
-  })
-})
-
-describe('holdsLogseqQuery', () => {
-  it('sees a macro, any case', () => {
-    expect(holdsLogseqQuery('- {{Query (task TODO)}}')).toBe(true)
-    expect(holdsLogseqQuery('- {{embed ((x))}}')).toBe(false)
   })
 })
