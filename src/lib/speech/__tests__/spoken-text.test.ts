@@ -1,6 +1,8 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
+import { parse } from '@/editor/markdown-serializer'
+import type { BlockLevelNode, DocNode } from '@/editor/types'
 import {
   unresolvedBlockLabel,
   unresolvedBlockRefLabel,
@@ -14,6 +16,11 @@ import {
   splitUtteranceText,
   spokenUtterances,
 } from '@/lib/speech/spoken-text'
+
+vi.mock('@/editor/markdown-serializer', async (importOriginal) => {
+  const mod = await importOriginal<typeof import('@/editor/markdown-serializer')>()
+  return { ...mod, parse: vi.fn(mod.parse) }
+})
 
 const PAGE = '01HX4ZQ8AAAAAAAAAAAAAAAAAA'
 const TAG = '01HX4ZQ8BBBBBBBBBBBBBBBBBB'
@@ -155,6 +162,48 @@ describe('spokenUtterances — block-level content', () => {
   it('reads text that only starts or only ends like a query block', () => {
     expect(spoken('{{query todo:TODO')).toBe('{{query todo:TODO')
     expect(spoken('see {{x}}')).toBe('see {{x}}')
+  })
+})
+
+// The node types leave `content` optional, and TipTap JSON omits it on an empty node; the
+// parser happens to fill it, so these documents are handed over directly.
+describe('spokenUtterances — nodes without content', () => {
+  const kept = { type: 'paragraph', content: [{ type: 'text', text: 'kept' }] } as const
+
+  function spokenDoc(doc: DocNode): string[] {
+    vi.mocked(parse).mockReturnValueOnce(doc)
+    return spokenUtterances([block('stand-in')], resolvers, t).map((u) => u.text)
+  }
+
+  it('says nothing for a document without content', () => {
+    expect(spokenDoc({ type: 'doc' })).toEqual([])
+  })
+
+  it.each<[string, BlockLevelNode]>([
+    ['quote', { type: 'blockquote' }],
+    ['bullet list', { type: 'bulletList' }],
+    ['ordered list', { type: 'orderedList' }],
+    ['list item', { type: 'bulletList', content: [{ type: 'listItem' }] }],
+    ['table', { type: 'table' }],
+    ['table row', { type: 'table', content: [{ type: 'tableRow' }] }],
+  ])('says nothing for a %s without content', (_, node) => {
+    expect(spokenDoc({ type: 'doc', content: [node, kept] })).toEqual(['kept'])
+  })
+
+  it('reads a table cell without content as empty', () => {
+    const cell = { type: 'tableCell', content: [kept] } as const
+    const row = { type: 'tableRow', content: [{ type: 'tableCell' }, cell] } as const
+    expect(spokenDoc({ type: 'doc', content: [{ type: 'table', content: [row] }] })).toEqual([
+      ', kept',
+    ])
+  })
+
+  it('reads a table cell of several paragraphs with a space between them', () => {
+    const cell = { type: 'tableCell', content: [kept, kept] } as const
+    const row = { type: 'tableRow', content: [cell] } as const
+    expect(spokenDoc({ type: 'doc', content: [{ type: 'table', content: [row] }] })).toEqual([
+      'kept kept',
+    ])
   })
 })
 

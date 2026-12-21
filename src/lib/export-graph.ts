@@ -2,7 +2,7 @@ import JSZip from 'jszip'
 
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
-import { ATTACHMENT_REF_SCHEME, parseAttachmentRef } from '@/lib/attachment-ref'
+import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { commands, type PropertyRow } from '@/lib/bindings'
 import { MAX_BATCH_BLOCK_IDS, readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
@@ -103,22 +103,12 @@ function escapeReservedDeviceName(name: string): string {
  * its argument, never empty it.
  */
 export function sanitizeSegment(segment: string): string {
-  let cleaned = segment.replace(ILLEGAL_SEGMENT_CHARS_RE, '_').trim()
-  // A segment that is empty or consists solely of dots (`.`, `..`, `...`) is a
-  // traversal/relative-path token, not a usable folder name — replace it.
-  //
-  // BELT-AND-BRACES, not load-bearing: this guard is subsumed by the trailing
-  // `[. ]+$` trim below for EVERY input, not merely the tested ones. It fires
-  // iff `cleaned` is `''` or matches `/^\.+$/`, and in both cases the trim
-  // erases the string end-to-end and the re-check two lines down returns the
-  // identical `'Untitled'`. It is kept as EXPLICIT, documented Zip-Slip intent
-  // rather than leaning on a coincidence of the trim regex — so don't
-  // "simplify" it away, and don't read it as the only thing holding the
-  // traversal case. (Its mutants are permanently unkillable for the same
-  // reason; see the equivalent-mutant ledger in export-graph.test.ts.)
-  if (cleaned.length === 0 || /^\.+$/.test(cleaned)) return 'Untitled'
-
-  cleaned = cleaned.replace(/[. ]+$/, '')
+  const cleaned = segment
+    .replace(ILLEGAL_SEGMENT_CHARS_RE, '_')
+    .trim()
+    .replace(/[. ]+$/, '')
+  // An empty or dots-only segment (`.`, `..`) is a traversal token, not a folder name: the
+  // trim above erases it whole.
   if (cleaned.length === 0) return 'Untitled'
 
   return escapeReservedDeviceName(cleaned)
@@ -394,7 +384,7 @@ async function exportSpacePagesIntoZip(
     tags.length > 0
   ) {
     const space: SpaceFile = {
-      ...(spaceName === undefined ? {} : { name: spaceName }),
+      name: spaceName,
       propertyDefinitions,
       titles,
       ...(tags.length > 0 ? { tags } : {}),
@@ -417,10 +407,10 @@ async function spaceTags(spaceId: string): Promise<SpaceTag[]> {
     Object.assign(props, unwrap(await commands.getBatchProperties(chunk)))
   }
   return tags.flatMap(({ tag_id, name }) => {
-    const rows = props[tag_id] ?? []
-    const color = rows.find((row) => row.key === 'color')?.value_text
+    const rows = props[tag_id]
+    const color = rows?.find((row) => row.key === 'color')?.value_text
     const properties = rows
-      .find((row) => row.key === 'tag_properties')
+      ?.find((row) => row.key === 'tag_properties')
       ?.value_list?.filter((key): key is string => typeof key === 'string')
     const tag: SpaceTag = { name }
     if (typeof color === 'string' && color.length > 0) tag.color = color
@@ -578,7 +568,7 @@ export async function exportAllSpacesAsZip(): Promise<ExportAllSpacesResult> {
 function collectAttachmentIds(md: string): Set<string> {
   const ids = new Set<string>()
   for (const m of md.matchAll(ATTACHMENT_REF_RE)) {
-    const id = parseAttachmentRef(m[3] ?? '')
+    const id = parseAttachmentRef(String(m[3]))
     if (id != null) ids.add(id)
   }
   return ids
@@ -635,7 +625,6 @@ async function rewriteAttachmentRefs(
   assetsPathPrefix: string,
 ): Promise<RewriteAttachmentRefsResult> {
   const ids = collectAttachmentIds(md)
-  if (ids.size === 0) return { md, skippedAttachmentIds: [] }
 
   // Emit each not-yet-emitted attachment's bytes once, caching the asset's
   // ZIP-relative path (or `null` on failure) so a repeat ref reuses it.
@@ -707,33 +696,24 @@ async function rewriteAttachmentRefs(
  * id didn't resolve.
  */
 export async function resolveAttachmentRefsForCopy(md: string): Promise<string> {
-  // Bail out on the literal scheme substring, NOT on `collectAttachmentIds`'s
-  // result — a ref whose id fails shape validation is excluded from `ids`
-  // (so `ids.size` alone can be 0 even though the dead scheme is present) and
-  // still needs to reach the final `.replace()` pass below to be stripped.
-  if (!md.includes(ATTACHMENT_REF_SCHEME)) return md
-  const ids = collectAttachmentIds(md)
-
-  const resolved = new Map<string, string | null>()
-  for (const id of ids) {
+  // Keyed by what `parseAttachmentRef` gives, so a malformed ref's `null` finds no filename.
+  const filenames = new Map<string | null, string>()
+  for (const id of collectAttachmentIds(md)) {
     try {
       const meta = unwrap(await commands.readAttachmentMeta(id))
       // Flatten any path separator in the stored filename (settable via
       // `rename_attachment`, which has no traversal check) so the stand-in
       // never reads as a nested path — mirrors `rewriteAttachmentRefs`'s
       // `flatName` handling for the same reason.
-      resolved.set(id, meta.filename.replaceAll('/', '_'))
+      filenames.set(id, meta.filename.replaceAll('/', '_'))
     } catch (err) {
       logger.warn('export-graph', 'attachment resolve failed', { attachmentId: id }, err)
-      resolved.set(id, null)
     }
   }
 
   return md.replace(ATTACHMENT_REF_RE, (_match, bang: string, alt: string, url: string) => {
-    const id = parseAttachmentRef(url)
-    if (id == null) return alt
-    const filename = resolved.get(id)
-    return filename == null ? alt : `${bang}[${alt}](${markdownDestination(filename)})`
+    const filename = filenames.get(parseAttachmentRef(url))
+    return filename === undefined ? alt : `${bang}[${alt}](${markdownDestination(filename)})`
   })
 }
 
