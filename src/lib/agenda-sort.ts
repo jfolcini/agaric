@@ -2,12 +2,7 @@ import type { BlockRow } from '@/lib/bindings'
 import { getAppLocaleTag } from '@/lib/date-locale'
 import { displayPageTitle } from '@/lib/date-utils'
 import { PRIORITY_LEVELS, priorityRank } from '@/lib/priority-levels'
-import {
-  isTodoState,
-  TASK_STATE_SORT_ORDER,
-  taskStateRank,
-  type TodoState,
-} from '@/lib/task-states'
+import { TASK_STATE_SORT_ORDER, taskStateRank, type TodoState } from '@/lib/task-states'
 
 export type AgendaSortBy = 'date' | 'priority' | 'state' | 'page'
 export type AgendaGroupBy = 'date' | 'priority' | 'state' | 'page' | 'none'
@@ -312,20 +307,16 @@ export function groupByDate(blocks: BlockRow[]): AgendaGroup[] {
  * the Overdue one.
  */
 export function groupByPriority(blocks: BlockRow[]): AgendaGroup[] {
-  const levels = PRIORITY_LEVELS
-  const groupLabel = (p: string) => `P${p}`
-  const NO_PRIORITY = 'No priority'
-
-  const buckets = new Map<string, BlockRow[]>()
-  for (const lv of levels) buckets.set(groupLabel(lv), [])
-  buckets.set(NO_PRIORITY, [])
-
+  const levels: readonly (string | null)[] = PRIORITY_LEVELS
+  const buckets = PRIORITY_LEVELS.map((lv): AgendaGroup => ({ label: `P${lv}`, blocks: [] }))
+  const noPriority: AgendaGroup = {
+    label: 'No priority',
+    blocks: [],
+    className: 'text-muted-foreground',
+  }
   for (const block of blocks) {
-    const key =
-      block.priority != null && levels.indexOf(block.priority) >= 0
-        ? groupLabel(block.priority)
-        : NO_PRIORITY
-    buckets.get(key)?.push(block)
+    const bucket = buckets[levels.indexOf(block.priority)] ?? noPriority
+    bucket.blocks.push(block)
   }
 
   const sortWithin = (a: BlockRow, b: BlockRow): number => {
@@ -336,17 +327,9 @@ export function groupByPriority(blocks: BlockRow[]): AgendaGroup[] {
     return taskStateRank(a.todo_state) - taskStateRank(b.todo_state)
   }
 
-  const result: AgendaGroup[] = []
-  for (const [label, group] of buckets) {
-    if (group.length === 0) continue
-    const className = label === NO_PRIORITY ? 'text-muted-foreground' : undefined
-    result.push({
-      label,
-      blocks: [...group].toSorted(sortWithin),
-      className,
-    })
-  }
-  return result
+  const groups = [...buckets, noPriority].filter((group) => group.blocks.length > 0)
+  for (const group of groups) group.blocks.sort(sortWithin)
+  return groups
 }
 
 /**
@@ -354,15 +337,22 @@ export function groupByPriority(blocks: BlockRow[]): AgendaGroup[] {
  * Within each group, blocks are sorted by date ASC then priority.
  */
 export function groupByState(blocks: BlockRow[]): AgendaGroup[] {
-  const NO_STATE = 'No state'
-  const buckets = new Map<string, BlockRow[]>(
-    TASK_STATE_SORT_ORDER.map((state) => [state, []] as const),
-  )
-  buckets.set(NO_STATE, [])
-
+  const CLASS_MAP = {
+    DOING: 'text-status-pending-foreground',
+    TODO: 'text-status-active-foreground',
+    DONE: 'text-status-done-foreground',
+    CANCELLED: 'text-task-cancelled',
+  } satisfies Record<TodoState, string>
+  const states: readonly (string | null)[] = TASK_STATE_SORT_ORDER
+  const buckets = TASK_STATE_SORT_ORDER.map((state): AgendaGroup => ({
+    label: state,
+    blocks: [],
+    className: CLASS_MAP[state],
+  }))
+  const noState: AgendaGroup = { label: 'No state', blocks: [], className: 'text-muted-foreground' }
   for (const block of blocks) {
-    const key = isTodoState(block.todo_state) ? block.todo_state : NO_STATE
-    buckets.get(key)?.push(block)
+    const bucket = buckets[states.indexOf(block.todo_state)] ?? noState
+    bucket.blocks.push(block)
   }
 
   const sortWithin = (a: BlockRow, b: BlockRow): number => {
@@ -373,24 +363,9 @@ export function groupByState(blocks: BlockRow[]): AgendaGroup[] {
     return priorityRank(a.priority) - priorityRank(b.priority)
   }
 
-  const CLASS_MAP = {
-    DOING: 'text-status-pending-foreground',
-    TODO: 'text-status-active-foreground',
-    DONE: 'text-status-done-foreground',
-    CANCELLED: 'text-task-cancelled',
-    [NO_STATE]: 'text-muted-foreground',
-  } satisfies Record<TodoState | typeof NO_STATE, string>
-
-  const result: AgendaGroup[] = []
-  for (const [label, group] of buckets) {
-    if (group.length === 0) continue
-    result.push({
-      label,
-      blocks: [...group].toSorted(sortWithin),
-      className: CLASS_MAP[label as TodoState | typeof NO_STATE],
-    })
-  }
-  return result
+  const groups = [...buckets, noState].filter((group) => group.blocks.length > 0)
+  for (const group of groups) group.blocks.sort(sortWithin)
+  return groups
 }
 
 /**
@@ -512,15 +487,10 @@ export function sortByPage(blocks: BlockRow[], pageTitles: Map<string, string>):
     const titleA = a.page_id ? (pageTitles.get(a.page_id) ?? a.page_id) : null
     const titleB = b.page_id ? (pageTitles.get(b.page_id) ?? b.page_id) : null
 
-    // Blocks with no page_id sort to the end
-    if (titleA === null && titleB !== null) return 1
-    if (titleA !== null && titleB === null) return -1
-
-    // Both have page titles — compare alphabetically.
-    // The two `!== null` clauses are always true here (the one-sided-null
-    // cases returned above), but they are required for narrowing: without
-    // them TS reports `'titleA' is possibly 'null'` on `.localeCompare`.
-    if (titleA !== null && titleB !== null && titleA !== titleB) {
+    if (titleA !== titleB) {
+      // Blocks with no page_id sort to the end
+      if (titleA === null) return 1
+      if (titleB === null) return -1
       return titleA.localeCompare(titleB)
     }
 
@@ -578,12 +548,8 @@ export function sortAgendaBlocksBy(
 function formatGroupDate(dateStr: string): string {
   const parts = dateStr.split('-')
   if (parts.length !== 3) return dateStr
-  const [y, m, d] = parts.map(Number)
-  // Unreachable at runtime — `parts.length === 3` is guaranteed by the early
-  // return above, so all three destructured slots exist. Kept for narrowing:
-  // `noUncheckedIndexedAccess` types them `number | undefined`, and without
-  // this guard `new Date(y, m - 1, d)` fails to typecheck.
-  if (y === undefined || m === undefined || d === undefined) return dateStr
+  // The defaults only narrow `noUncheckedIndexedAccess`: three parts always exist.
+  const [y = Number.NaN, m = Number.NaN, d = Number.NaN] = parts.map(Number)
   if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d)) return dateStr
   const date = new Date(y, m - 1, d)
   const sameYear = y === new Date().getFullYear()

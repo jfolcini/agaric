@@ -46,10 +46,9 @@ export interface ProvisionalMoveHandle {
   provParent: string | null
 }
 
-/** A page after a structural write, with the ids of the blocks it re-allocated. */
+/** A page after a structural write. */
 export interface SplicedBlocks {
   blocks: FlatBlock[]
-  touchedIds: Iterable<string>
 }
 
 /**

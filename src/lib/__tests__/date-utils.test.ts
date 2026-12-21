@@ -28,31 +28,6 @@ import {
 } from '@/lib/i18n/locales'
 
 /**
- * #3752 EQUIVALENCE LEDGER — `date-utils.ts` mutants no input can distinguish
- * (114:40 is not one of them: see 'rejects a calendar day the host timezone
- * skipped' under `formatJournalTitle`).
- *
- * 93:7 [ConditionalExpression] `fmt === 'yyyy-MM-dd'` -> false — the slow path
- *   formats the same Date back to the identical 4-2-2 string.
- * 93:15 [StringLiteral] -> `fmt === ''` — only `''` takes the mutated fast path,
- *   and date-fns 4 throws on an empty format string, so the existing `catch`
- *   already returns that same `isoContent`.
- * 166:38 [ConditionalExpression] `monthIndex1 >= 1` -> true — the sole caller
- *   `formatCompactDate` has already returned at `m < 1`.
- * 166:38 [EqualityOperator] `>=` -> `>` — differs only at exactly 1, where the
- *   ternary's fallback value is also 1. (`>=` -> `<` is killed by 'formats a
- *   same-year date compactly'.)
- * 166:58 [ConditionalExpression] `monthIndex1 <= 12` -> true — the same sole
- *   caller has already returned at `m > 12`.
- * 182:7 [ConditionalExpression] (x3), 182:7 [LogicalOperator] (x2),
- * 182:26 and 182:45 [ConditionalExpression] — the guard is already always false
- *   (`Number()` yields NaN, never `undefined`, for the three parts
- *   `parts.length === 3` guarantees), so no rearrangement of its operands can
- *   change a result; deleting it instead fails `npm run typecheck` with TS18048
- *   under `noUncheckedIndexedAccess`.
- */
-
-/**
  * Falsification helper. `getDateLocale()`/`getAppLocaleTag()`
  * resolve from `i18n.language`, and Phase 0 ships English only (no `es`
  * bundle). To prove a call site actually TRACKS the app locale — rather
@@ -638,19 +613,18 @@ describe('formatJournalTitle (#1448 — display-only journal date format)', () =
     expect(formatJournalTitle('2026-04-31', 'MMMM d, yyyy')).toBe('2026-04-31')
   })
 
-  it('rejects a calendar day the host timezone skipped (getDate arm of the round-trip)', () => {
-    // The getMonth() arm's counterpart. Samoa jumped the date line at
-    // the end of 2011, so local 2011-12-30 never existed: `new Date(2011, 11,
-    // 30)` lands on Dec 31 while getMonth() still agrees, and without the
-    // getDate() arm the title renders "December 31, 2011" for a page keyed
-    // "2011-12-30".
+  it('rejects a calendar day the host timezone skipped', () => {
+    // Samoa jumped the date line at the end of 2011, so local 2011-12-30 never
+    // existed: `new Date(2011, 11, 30)` lands on Dec 31 in the same month, and
+    // without the round-trip the title renders "December 31, 2011" for a page
+    // keyed "2011-12-30".
     vi.stubEnv('TZ', 'Pacific/Apia')
     try {
       const probe = new Date(2011, 11, 30)
       // A worker thread ignores `process.env.TZ`: under the `pool: 'threads'`
       // the Stryker vitest runner forces, there is no skipped day to reject.
       if (probe.getDate() === 30) return
-      // Pins that this input isolates the getDate() arm, not the getMonth() one.
+      // Pins that the month alone would not catch it.
       expect(probe.getMonth()).toBe(11)
       expect(formatJournalTitle('2011-12-30', 'MMMM d, yyyy')).toBe('2011-12-30')
     } finally {

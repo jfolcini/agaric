@@ -2,7 +2,7 @@
  * Shared date utility helpers for the journal views.
  */
 
-import { addMonths, eachDayOfInterval, endOfWeek, format, startOfWeek } from 'date-fns'
+import { addMonths, eachDayOfInterval, endOfWeek, format, parse, startOfWeek } from 'date-fns'
 
 import { getAppLocaleTag, getDateLocale } from '@/lib/date-locale'
 import { getWeekStartDay, PREFERENCES, readPreference } from '@/lib/preferences'
@@ -88,40 +88,22 @@ export function formatDateDisplay(d: Date): string {
  *   Display never crashes the view.
  */
 export function formatJournalTitle(isoContent: string, fmt: string): string {
-  // Identity fast-path: the canonical stored shape needs no reformatting.
-  if (fmt === 'yyyy-MM-dd') return isoContent
-
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoContent)
-  if (!m) return isoContent
-  const year = Number(m[1])
-  const month = Number(m[2])
-  const day = Number(m[3])
-  // `new Date(2026, 12, 45)` silently wraps, and a wrapped Date would render a
-  // wrong-but-plausible title. Only the year needs checking up front: years 0-99
-  // map to 1900-1999 yet still round-trip cleanly, so the check below cannot see
-  // them. Out-of-range months and days need no explicit check — see below.
-  if (year < 1000) {
-    return isoContent
-  }
-  const date = new Date(year, month - 1, day)
-  // This round-trip subsumes every month/day range check: getMonth() only ever
-  // returns 0-11 and getDate() 1-31, so agreement on both implies month was in
-  // 1-12 and day in 1-31 to begin with. Both arms are load-bearing — an
-  // out-of-range month shifts getMonth() while getDate() still agrees
-  // ("1000-00-01"), and a date-line skip shifts getDate() while getMonth()
-  // agrees ("2011-12-30" under Pacific/Apia, a day that never existed there).
-  if (date.getMonth() !== month - 1 || date.getDate() !== day) return isoContent
-
-  // The default preset preserves the existing localized rendering exactly.
-  if (fmt === 'locale') return formatDateDisplay(date)
-
   try {
+    const date = parse(isoContent, 'yyyy-MM-dd', new Date())
+    // Formatting the date back must give the input: that rejects a wrapped
+    // month or day ("2026-04-31"), an unpadded field, and a day the host
+    // timezone skipped ("2011-12-30" under Pacific/Apia). An unparsable input
+    // is an Invalid Date, which `formatDate` throws on. Years before 1000 are
+    // refused outright.
+    if (date.getFullYear() < 1000 || formatDate(date) !== isoContent) return isoContent
+    // The default preset preserves the existing localized rendering exactly.
+    if (fmt === 'locale') return formatDateDisplay(date)
     // Every preset but 'locale' carries textual tokens (MMMM/EEE/…),
     // so it must resolve through the same single locale point as the rest of
     // the app's date-fns calls, not the library default (en-US).
     return format(date, fmt, { locale: getDateLocale() })
   } catch {
-    // Unknown/invalid token string — degrade to the raw ISO content.
+    // Not a date, or an unknown/invalid token string: degrade to the raw ISO content.
     return isoContent
   }
 }
@@ -155,12 +137,11 @@ export function formatWeekRange(d: Date): string {
  * date display.
  *
  * No hardcoded English month table, as in `agenda-sort.ts`'s
- * `formatGroupDate`: resolve through the app's date locale. `monthIndex1` is 1-12; out-of-range values are clamped to 1
+ * `formatGroupDate`: resolve through the app's date locale. `monthIndex1` is 1-12 (the caller checks the range); a fractional one falls back to 1
  * ("Jan") rather than indexing out of bounds.
  */
 function monthShortLabel(monthIndex1: number): string {
-  const safeIndex =
-    Number.isInteger(monthIndex1) && monthIndex1 >= 1 && monthIndex1 <= 12 ? monthIndex1 : 1
+  const safeIndex = Number.isInteger(monthIndex1) ? monthIndex1 : 1
   return format(new Date(2000, safeIndex - 1, 1), 'MMM', { locale: getDateLocale() })
 }
 
@@ -171,12 +152,8 @@ function monthShortLabel(monthIndex1: number): string {
 export function formatCompactDate(dateStr: string): string {
   const parts = dateStr.split('-')
   if (parts.length !== 3) return dateStr
-  const [y, m, d] = parts.map(Number)
-  // Unreachable at runtime — `parts.length === 3` and `Number()` yields NaN, never
-  // undefined — but required for narrowing: `noUncheckedIndexedAccess` types the
-  // destructured elements as `number | undefined`, and the comparisons below need
-  // plain numbers.
-  if (y === undefined || m === undefined || d === undefined) return dateStr
+  // The defaults only narrow `noUncheckedIndexedAccess`: three parts always exist.
+  const [y = Number.NaN, m = Number.NaN, d = Number.NaN] = parts.map(Number)
   if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d)) return dateStr
   if (m < 1 || m > 12 || d < 1 || d > 31) return dateStr
   // The fallback-to-1 branch inside `monthShortLabel` is live: a fractional

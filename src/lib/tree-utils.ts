@@ -220,25 +220,17 @@ export function computeSelectionRoots(
   selectedIds: Iterable<string>,
 ): string[] {
   const selected = selectedIds instanceof Set ? selectedIds : new Set(selectedIds)
-  if (selected.size === 0) return []
-
   const roots: string[] = []
-  // `ancestorStack[d]` holds the id of the block currently open at depth `d`
-  // as we DFS-walk the flat list. For the item at index `i`, its ancestors are
-  // exactly `ancestorStack[0 .. depth-1]`.
-  const ancestorStack: string[] = []
-
+  // Depth of the selected root whose subtree the walk is inside, if any: in a
+  // DFS-flattened list the subtree ends at the first item no deeper than it.
+  let openRootDepth = Number.POSITIVE_INFINITY
   for (const item of items) {
-    // Pop the stack back to this item's depth, then this item owns depth.
-    ancestorStack.length = item.depth
-    if (selected.has(item.id)) {
-      // A root iff none of its ancestors (shallower open blocks) is selected.
-      const nested = ancestorStack.some((ancestorId) => selected.has(ancestorId))
-      if (!nested) roots.push(item.id)
+    if (item.depth <= openRootDepth) openRootDepth = Number.POSITIVE_INFINITY
+    if (openRootDepth === Number.POSITIVE_INFINITY && selected.has(item.id)) {
+      roots.push(item.id)
+      openRootDepth = item.depth
     }
-    ancestorStack[item.depth] = item.id
   }
-
   return roots
 }
 
@@ -262,22 +254,26 @@ export function selectionRuns(
   selectedIds: Iterable<string>,
 ): string[][] {
   const indexById = buildIndexById(items)
+  // Called only with a root, which `items` holds.
   const nextSiblingId = (id: string): string | null => {
-    const i = indexById.get(id) ?? -1
+    const i = indexById.get(id) as number
     const depth = (items[i] as TreeItem).depth
-    for (let j = i + 1; j < items.length; j++) {
-      const item = items[j] as TreeItem
+    for (const item of items.slice(i + 1)) {
       if (item.depth < depth) return null
       if (item.depth === depth) return item.id
     }
     return null
   }
   const runs: string[][] = []
+  let run: string[] = []
   for (const id of computeSelectionRoots(items, selectedIds)) {
-    const run = runs.at(-1)
-    const last = run?.at(-1)
-    if (run !== undefined && last !== undefined && nextSiblingId(last) === id) run.push(id)
-    else runs.push([id])
+    const last = run.at(-1)
+    if (last !== undefined && nextSiblingId(last) === id) {
+      run.push(id)
+    } else {
+      run = [id]
+      runs.push(run)
+    }
   }
   return runs
 }
@@ -324,7 +320,8 @@ export function planRunMove(
       const prev = siblings[firstSlot - 1]
       if (prev === undefined) return outOfParent(false)
       // Before the folded heading that hides the sibling before it, if one does.
-      const fold = siblings.findIndex((s, i) => i < firstSlot - 1 && hidden(s.id).includes(prev.id))
+      // Only a heading before `prev` can hide it: a fold hides siblings after its heading.
+      const fold = siblings.findIndex((s) => hidden(s.id).includes(prev.id))
       return { ids, parentId, index: fold === -1 ? firstSlot - 1 : fold }
     }
     case 'down': {
@@ -480,6 +477,11 @@ export function simulateProjection(
   }
 }
 
+/** The horizontal drag offset less the dead zone that keeps a small movement from indenting. */
+function pastDeadZone(dragOffset: number): number {
+  return Math.sign(dragOffset) * Math.max(0, Math.abs(dragOffset) - DEAD_ZONE_PX)
+}
+
 /**
  * Offset-dependent half of the projection (steps 2–4): compute the projected
  * depth from the horizontal drag offset, clamp to [minDepth, maxDepth] (and the
@@ -503,8 +505,7 @@ export function projectDepth(
   if (sim.kind === 'sentinel') {
     const { rest, lastItem, maxEndDepth, rootParentId } = sim
     // Use drag offset to allow indentation even at the end
-    const effectiveOffset =
-      Math.abs(dragOffset) > DEAD_ZONE_PX ? dragOffset - Math.sign(dragOffset) * DEAD_ZONE_PX : 0
+    const effectiveOffset = pastDeadZone(dragOffset)
     const dragDepthVal = Math.round(effectiveOffset / indentWidth)
     let endDepth = (lastItem?.depth ?? 0) + dragDepthVal
     endDepth = Math.max(0, Math.min(endDepth, maxEndDepth))
@@ -529,9 +530,7 @@ export function projectDepth(
     rootParentId,
   } = sim
 
-  // Dead zone: ignore small horizontal movements to prevent accidental indent
-  const effectiveOffset =
-    Math.abs(dragOffset) > DEAD_ZONE_PX ? dragOffset - Math.sign(dragOffset) * DEAD_ZONE_PX : 0
+  const effectiveOffset = pastDeadZone(dragOffset)
   const dragDepth = Math.round(effectiveOffset / indentWidth)
   const projectedDepth = activeItem.depth + dragDepth
 
@@ -543,30 +542,27 @@ export function projectDepth(
   // Min depth: must be at least the depth of the next item (to maintain tree structure)
   const minDepth = nextItem ? nextItem.depth : 0
 
-  let depth = projectedDepth
-  if (depth > maxDepth) depth = maxDepth
-  if (depth < minDepth) depth = minDepth
+  const clamped = Math.max(Math.min(projectedDepth, maxDepth), minDepth)
   // The depth ceiling is authoritative. `minDepth` (the next item's
   // depth) can exceed it when a tall subtree is dropped directly above a deep
   // row; letting minDepth win would offer a drop the backend always rejects
   // (the dragged subtree's bottom would pass MAX_BLOCK_DEPTH). The shallower
   // projection keeps a valid parent chain — `getParentId` walks back to the
   // ancestor at depth - 1, which precedes any deeper previous item.
-  if (depth > depthCeiling) depth = depthCeiling
-  depth = Math.max(0, depth)
+  const depth = Math.max(0, Math.min(clamped, depthCeiling))
 
   // Determine the parent ID at this depth
   function getParentId(): string | null {
     if (depth === 0 || !previousItem) return rootParentId
 
-    if (depth === previousItem.depth) {
-      // Same level as previous → same parent
-      return previousItem.parent_id ?? rootParentId
-    }
-
     if (depth > previousItem.depth) {
       // Deeper → child of previous
       return previousItem.id
+    }
+
+    if (depth === previousItem.depth) {
+      // Same level as previous → same parent
+      return previousItem.parent_id ?? rootParentId
     }
 
     // Shallower → walk backwards to find ancestor at (depth - 1)
@@ -658,15 +654,15 @@ export function computeDropIndex(
     insertAt = without.length // unknown target (incl. the sentinel) → append
   } else {
     // dnd-kit semantics: dragging downward (active was above the target)
-    // drops AFTER the target; dragging upward drops BEFORE it.
-    const overIdxInItems = items.findIndex((i) => i.id === overId)
-    insertAt = overIdxInItems > activeIndex ? overIdxInWithout + 1 : overIdxInWithout
+    // drops AFTER the target; dragging upward drops BEFORE it. Removing the
+    // active block shifts a target below it up by one, onto `activeIndex` or later.
+    insertAt = overIdxInWithout >= activeIndex ? overIdxInWithout + 1 : overIdxInWithout
   }
 
   // Slot = number of the parent's children that appear before `insertAt` in the
   // post-removal order. (Pre-move depth/parent are correct for the non-moved
   // blocks we're counting against.)
-  const parentDepth = parentId === null ? -1 : (items.find((i) => i.id === parentId)?.depth ?? -1)
+  const parentDepth = items.find((i) => i.id === parentId)?.depth ?? -1
   const childDepth = parentDepth + 1
   // `insertAt` is `<= without.length` by construction (both branches above
   // cap it at `without.length`), so `i < insertAt` is always the binding

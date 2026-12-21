@@ -9,7 +9,7 @@
  */
 
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
-import { parse, serialize } from '@/editor/markdown-serializer'
+import { parse, serializeBlocks } from '@/editor/markdown-serializer'
 import type { BlockLevelNode } from '@/editor/types'
 import {
   buildIndexById,
@@ -41,9 +41,9 @@ export function isNonEmptyBlock(b: BlockLevelNode): boolean {
   return b.type !== 'paragraph' || (b.content != null && b.content.length > 0)
 }
 
-/** Serialize a single block-level node by wrapping it in a one-element doc. */
+/** Serialize a single block-level node as a one-block document. */
 function serializeSingleBlock(b: BlockLevelNode): string {
-  return serialize({ type: 'doc', content: [b] }, notifyUnknownNodeTypeToast)
+  return serializeBlocks([b], notifyUnknownNodeTypeToast)
 }
 
 /**
