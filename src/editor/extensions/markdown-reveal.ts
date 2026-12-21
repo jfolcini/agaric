@@ -74,7 +74,7 @@ import {
 import { isRtlAt } from '@/editor/text-direction'
 import { isMarkdownRevealEnabled } from '@/lib/editor-preferences'
 
-const markdownRevealPluginKey = new PluginKey<DecorationSet>()
+const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 
 const DEEPEST_HEADING = 6
 
@@ -119,7 +119,7 @@ function markerDom(text: string, kind = 'marker'): HTMLElement {
   // characters the note does not contain.
   span.setAttribute('aria-hidden', 'true')
   // In-page find matches what the user reads in the note, not these markers.
-  span.toggleAttribute('data-find-skip', true)
+  span.setAttribute('data-find-skip', '')
   span.textContent = text
   // A callout's `[!NOTE]` reads left to right and does not decide the block's direction.
   if (kind === 'syntax-marker') span.dir = 'ltr'

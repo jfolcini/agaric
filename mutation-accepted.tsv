@@ -384,5 +384,9 @@ frontend	src/editor/page-mode/remote-patch.ts	ConditionalExpression	5	1	if (mark
 # markdown-reveal: `markerBesideCaret` (`revealed-markers.ts`) reads any side but 'before' as 'after', and the type admits only the two; the side has no other reader here
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	27	1	: crossMarkerBeside(view, 'after') || enterTextblockOutsideMarkers(view, 1, side)
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	46	1	const marker = markerBesideCaret(view.state, 'after')
+# markdown-reveal: `isOutsideHeadingMarker` tests the brand with `in`, never its value; `[data-find-skip]` matches the attribute whatever its value; nothing looks the plugin key up by name, which only labels it while debugging
+frontend	src/editor/extensions/markdown-reveal.ts	BooleanLiteral	37	1	readonly [OUTSIDE_HEADING_MARKER] = true
+frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	37	1	span.setAttribute('data-find-skip', '')
+frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 # markdown-reveal: the extension's name is read only by page-mode-surface-parity.test.tsx's inventory, which holds it on both editors' sides, so '' matches there too
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
