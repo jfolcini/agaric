@@ -111,8 +111,8 @@ function decodeUnfilteredCursor(cursor: string): UnfilteredCursorState {
   try {
     // A JSON primitive reads as all fields absent, and `null` throws into the
     // catch: either way, every source counts as exhausted.
-    const p = JSON.parse(cursor.slice(UNFILTERED_CURSOR_PREFIX.length)) as Record<string, unknown>
-    const { due, scheduled, undated } = p
+    const parsed: unknown = JSON.parse(cursor.slice(UNFILTERED_CURSOR_PREFIX.length))
+    const { due, scheduled, undated } = parsed as Record<string, unknown>
     if (
       !isValidCursorField(due) ||
       !isValidCursorField(scheduled) ||
