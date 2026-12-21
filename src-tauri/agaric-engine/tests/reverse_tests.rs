@@ -3081,7 +3081,7 @@ async fn compute_reverse_batch_set_delete_set_yields_delete_property() {
 /// Why 501 and not 400: the limit that actually bites is
 /// `SQLITE_MAX_COMPOUND_SELECT` (500), not the bind cap, because each
 /// helper emits one `UNION ALL SELECT` term per op. At 400 ops a chunk
-/// size of `MAX_SQL_PARAMS * BINDS_PER_OP` still yields one statement of
+/// size of 400 or more still yields one statement of
 /// 400 terms and prepares fine; at 501 it fails with "too many terms in
 /// compound SELECT". 501 is under `MAX_REVERT_OPS`, so it is legal input.
 #[tokio::test]

@@ -489,7 +489,9 @@ impl PropertyValue {
 /// [`Self::children_ordered_block_ids`] in the transaction of every create/move, so
 /// `ORDER BY position, id` pagination and the frontend stay on integer
 /// positions while the CRDT owns rank + concurrent-reorder convergence (equal
-/// fractional indices tie-break by `idlp`; see `Self::FRACTIONAL_INDEX_JITTER`).
+/// fractional indices tie-break by `idlp`). The index is Loro's default one, at
+/// jitter `0`: the smallest encoding, and concurrent inserts at the same slot
+/// still converge (`concurrent_reorder_converges`).
 /// Ops carry a 0-based sibling **slot** (`index`/`new_index`); Loro derives the
 /// convergent fractional key at apply time. The legacy `i64` `FIELD_POSITION`
 /// meta survives only as the replay-conversion input for position-scheme ops
@@ -521,13 +523,11 @@ impl LoroEngine {
     /// first commit; for any path that needs a stable peer id (sync,
     /// op-log replay) use [`LoroEngine::with_peer_id`].
     pub fn new() -> Self {
-        let engine = Self {
+        Self {
             doc: LoroDoc::new(),
             index: HashMap::new(),
             pending_parent: HashMap::new(),
-        };
-        engine.init_sibling_ordering();
-        engine
+        }
     }
 
     /// Construct a `LoroEngine` whose Loro peer id is derived
@@ -562,32 +562,11 @@ impl LoroEngine {
                 "loro: set_peer_id from device_id {device_id} failed: {e}"
             ))
         })?;
-        let engine = Self {
+        Ok(Self {
             doc,
             index: HashMap::new(),
             pending_parent: HashMap::new(),
-        };
-        engine.init_sibling_ordering();
-        Ok(engine)
-    }
-
-    /// Jitter for Loro's fractional-index generator. `0` = deterministic,
-    /// smallest encoding (Loro's default). Concurrent inserts at the *same*
-    /// slot still converge — equal indices break the tie by `idlp` (peer +
-    /// Lamport), which is deterministic across peers (see
-    /// `concurrent_reorder_converges`). Jitter `>0` only trades doc size to
-    /// avoid that tie; we don't need it for convergence. DO NOT change without
-    /// re-validating convergence + snapshot size.
-    const FRACTIONAL_INDEX_JITTER: u8 = 0;
-
-    /// Enable Loro's native movable-tree fractional index as the sibling-order
-    /// source. Idempotent; safe to call on every engine construction.
-    /// On a *legacy* doc the migration ([`Self::migrate_legacy_sibling_order`])
-    /// runs at [`Self::import`] time, since enabling alone orders pre-existing
-    /// nodes by creation (idlp), not by the legacy `position` meta.
-    fn init_sibling_ordering(&self) {
-        self.tree()
-            .enable_fractional_index(Self::FRACTIONAL_INDEX_JITTER);
+        })
     }
 
     /// Read back the engine's current Loro peer id.  Useful for
@@ -4127,6 +4106,21 @@ mod tree_tests {
         assert_eq!(e.list_children_walk("P").unwrap(), vec!["A", "M", "Z"]);
     }
 
+    /// `legacy_slot` counts the siblings strictly before `(position, id)`:
+    /// one already holding that very key is not before it.
+    #[test]
+    fn legacy_slot_does_not_count_a_sibling_with_the_same_key() {
+        let mut e = LoroEngine::new();
+        e.apply_create_block_at("P", "page", "P", None, 0).unwrap();
+        for (i, id) in ["A", "B", "C"].iter().enumerate() {
+            e.apply_create_block_at(id, "content", "", Some("P"), i)
+                .unwrap();
+        }
+        e.force_legacy_scheme_for_test(&[("A", 1), ("B", 2), ("C", 3)]);
+        let parent = e.tree_parent_readonly(Some("P"));
+        assert_eq!(e.legacy_slot(parent, 2, "B", None), 1);
+    }
+
     /// A parent with NO legacy `position` on any child is a pure
     /// new-scheme subtree — the migration must leave its fractional order
     /// untouched, even when some *other* parent in the doc carries legacy
@@ -4209,7 +4203,7 @@ mod tree_tests {
     /// jitter=0 soundness: two peers concurrently reordering siblings (including
     /// to the SAME slot) converge to an identical sibling order after a snapshot
     /// exchange — equal fractional indices tie-break deterministically by idlp.
-    /// This is the property the `FRACTIONAL_INDEX_JITTER` docstring rests on.
+    /// This is the property the struct docs' jitter note rests on.
     #[test]
     fn concurrent_reorder_converges() {
         let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
